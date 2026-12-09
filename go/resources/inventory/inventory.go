@@ -134,7 +134,7 @@ func (s *Service) Stock(ctx context.Context, product string, variant *string) (S
 	if row == nil {
 		return Stock{}, ErrStockMissing
 	}
-	return stock(row), nil
+	return StockFromRow(row), nil
 }
 
 func (s *Service) Alerts(ctx context.Context, override *int64) ([]Alert, error) {
@@ -144,13 +144,13 @@ func (s *Service) Alerts(ctx context.Context, override *int64) ([]Alert, error) 
 	}
 	result := make([]Alert, 0)
 	for _, row := range rows {
-		info := stock(row)
-		threshold := info.LowStockThreshold
+		alert := AlertFromRow(row)
+		threshold := alert.Threshold
 		if override != nil {
 			threshold = *override
 		}
-		if info.Available <= threshold {
-			result = append(result, Alert{info.ProductID, info.VariantID, info.Available, info.LowStockThreshold})
+		if alert.Available <= threshold {
+			result = append(result, alert)
 		}
 	}
 	return result, nil
@@ -174,10 +174,7 @@ func (s *Service) Movements(ctx context.Context, product string, page, limit int
 	}
 	result := MovementPage{Data: make([]Movement, 0, len(rows)), Total: total, Page: page, Limit: limit}
 	for _, row := range rows {
-		result.Data = append(result.Data, Movement{ID: resourcewire.ID(row["id"]), ProductID: text(row["productId"]),
-			VariantID: optional(row["variantId"]), Type: text(row["type"]), Quantity: number(row["quantity"]),
-			Reason: optional(row["reason"]), ReferenceID: optional(row["referenceId"]), CreatedAt: resourcewire.Time(row["createdAt"]),
-		})
+		result.Data = append(result.Data, MovementFromRow(row))
 	}
 	return result, nil
 }
@@ -206,7 +203,7 @@ func (e *Editor) Adjust(ctx context.Context, input Adjustment) (Stock, error) {
 			if err != nil && !errors.Is(err, ErrStockMissing) {
 				return err
 			}
-			info := stock(row)
+			info := StockFromRow(row)
 			quantity, change := *input.Quantity, *input.Quantity
 			switch input.Type {
 			case "add":
@@ -239,13 +236,13 @@ func (e *Editor) Adjust(ctx context.Context, input Adjustment) (Stock, error) {
 				if created.Data == nil {
 					return errors.New("inventory: database omitted the created stock row")
 				}
-				out = stock(created.Data)
+				out = StockFromRow(created.Data)
 			} else {
 				updated, err := tx.UpdateByID(ctx, stockTable, resourcewire.ID(row["id"]), database.Record{"total": info.Total, "updatedAt": now})
 				if err != nil {
 					return err
 				}
-				out = stock(updated.Data)
+				out = StockFromRow(updated.Data)
 			}
 			return movement(ctx, tx, input.ProductID, input.VariantID, "adjustment", change, input.Reason, nil, now)
 		})
@@ -297,7 +294,7 @@ func (s *Service) Reserve(ctx context.Context, actor, product string, variant *s
 		if err != nil {
 			return err
 		}
-		info := stock(current)
+		info := StockFromRow(current)
 		if info.Available < quantity {
 			return ErrInsufficient
 		}
@@ -315,7 +312,7 @@ func (s *Service) Reserve(ctx context.Context, actor, product string, variant *s
 		}); err != nil {
 			return err
 		}
-		result = reservation(created.Data)
+		result = ReservationFromRow(created.Data)
 		return movement(ctx, tx, product, variant, "reservation", -quantity, nil, &order, now)
 	})
 	return result, err
@@ -337,7 +334,7 @@ func (s *Service) Resolve(ctx context.Context, actor, id string, confirm bool) e
 		if row == nil {
 			return ErrReservationMissing
 		}
-		item := reservation(row)
+		item := ReservationFromRow(row)
 		if !isEditor && (item.UserID == nil || *item.UserID != actor) {
 			return ErrReservationOwner
 		}
@@ -364,7 +361,7 @@ func (s *Service) Resolve(ctx context.Context, actor, id string, confirm bool) e
 			name, change = "confirmation", -item.Quantity
 		}
 		if current != nil {
-			info := stock(current)
+			info := StockFromRow(current)
 			data := database.Record{"reserved": max(0, info.Reserved-item.Quantity), "updatedAt": now}
 			if confirm {
 				if info.Total < item.Quantity {
@@ -423,7 +420,8 @@ func validReference(product string, variant *string) bool {
 	return resourcewire.ReferenceSegment(product) && (variant == nil || *variant == "" || resourcewire.ReferenceSegment(*variant))
 }
 
-func stock(row database.Record) Stock {
+// StockFromRow projects a stored inventory record into public stock information.
+func StockFromRow(row database.Record) Stock {
 	result := Stock{ProductID: text(row["productId"]), VariantID: optional(row["variantId"]),
 		Reserved: number(row["reserved"]), Total: number(row["total"]), LowStockThreshold: number(row["lowStockThreshold"])}
 	result.Available = result.Total - result.Reserved
@@ -431,9 +429,23 @@ func stock(row database.Record) Stock {
 	return result
 }
 
-func reservation(row database.Record) Reservation {
+// ReservationFromRow projects a stored reservation and handles legacy null owner IDs.
+func ReservationFromRow(row database.Record) Reservation {
 	return Reservation{ID: resourcewire.ID(row["id"]), ProductID: text(row["productId"]), VariantID: optional(row["variantId"]),
 		Quantity: number(row["quantity"]), OrderID: text(row["orderId"]), UserID: optional(row["userId"]), CreatedAt: resourcewire.Time(row["createdAt"])}
+}
+
+// MovementFromRow projects one stored change in stock.
+func MovementFromRow(row database.Record) Movement {
+	return Movement{ID: resourcewire.ID(row["id"]), ProductID: text(row["productId"]),
+		VariantID: optional(row["variantId"]), Type: text(row["type"]), Quantity: number(row["quantity"]),
+		Reason: optional(row["reason"]), ReferenceID: optional(row["referenceId"]), CreatedAt: resourcewire.Time(row["createdAt"])}
+}
+
+// AlertFromRow calculates the available units and configured low-stock threshold.
+func AlertFromRow(row database.Record) Alert {
+	return Alert{ProductID: text(row["productId"]), VariantID: optional(row["variantId"]),
+		Available: number(row["total"]) - number(row["reserved"]), Threshold: number(row["lowStockThreshold"])}
 }
 
 func text(value any) string { result, _ := value.(string); return result }
@@ -454,6 +466,8 @@ func normalizeVariant(value *string) *string {
 
 func number(value any) int64 {
 	switch n := value.(type) {
+	case int:
+		return int64(n)
 	case int64:
 		return n
 	case int32:
