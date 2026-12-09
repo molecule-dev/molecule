@@ -45,9 +45,17 @@ func (panicProvider) SetUser(*errortracking.User) { panic("go-test") }
 func (panicProvider) Flush(context.Context) bool  { panic("go-test") }
 
 func metadata() errortracking.Context {
+	type upload struct {
+		Safe      string `json:"status"`
+		SecretKey string `json:"aws_secret_access_key"`
+	}
 	return errortracking.Context{Tags: map[string]any{"source": "go-contract", "count": 2, "api_key": "go-synthetic-private"},
-		Extra: map[string]any{"nested": map[string]any{"password": "go-synthetic-private", "status": "go-kept"}},
-		Request: &errortracking.Request{Method: "GET", URL: "https://go-user:go-synthetic-private@example.invalid/api?token=go-synthetic-private&view=full#ignored",
+		Extra: map[string]any{
+			"nested": map[string]any{"password": "go-synthetic-private", "status": "go-kept"},
+			"typed":  []upload{{Safe: "go-typed-kept", SecretKey: "go-synthetic-private"}},
+			"raw":    json.RawMessage(`{"status":"go-raw-kept","X-Amz-Security-Token":"go-synthetic-private"}`),
+		},
+		Request: &errortracking.Request{Method: "GET", URL: "https://go-user:go-synthetic-private@example.invalid/api?token=go-synthetic-private&view=full&X-Amz-Signature=go-synthetic-private#ignored",
 			Headers: map[string][]string{"Authorization": {"go-synthetic-private"}, "Cookie": {"go-synthetic-private"}, "X-Request-Id": {"go-id"}},
 			Query:   map[string]any{"refresh_token": "go-synthetic-private", "view": "full"},
 		}}
@@ -85,7 +93,8 @@ func TestErrorTrackingCoreAndConsole(t *testing.T) {
 	id := tracking.CaptureMessage(ctx, "go-message", errortracking.Warning, input)
 	body, _ := json.Marshal(output.fields)
 	if id == "" || output.level != logger.Warn || strings.Contains(string(body), "go-synthetic-private") ||
-		!strings.Contains(string(body), "go-id") || !strings.Contains(string(body), "go-event-user") || !strings.Contains(string(body), "go-kept") {
+		!strings.Contains(string(body), "go-id") || !strings.Contains(string(body), "go-event-user") || !strings.Contains(string(body), "go-kept") ||
+		!strings.Contains(string(body), "go-typed-kept") || !strings.Contains(string(body), "go-raw-kept") {
 		t.Fatal("console severity, per-event metadata or credential filtering did not pass")
 	}
 	tracking.CaptureException(ctx, errors.New("go-probe"), errortracking.Context{})
@@ -130,6 +139,7 @@ func TestSentryEnvelopeProtocol(t *testing.T) {
 	}
 	first, second := <-received, <-received
 	if !strings.Contains(first, `"level":"warning"`) || !strings.Contains(first, `"count":"2"`) ||
+		!strings.Contains(first, "go-typed-kept") || !strings.Contains(first, "go-raw-kept") ||
 		!strings.Contains(first, "go-kept") || !strings.Contains(first, "go-sentry-user") || !strings.Contains(first, "go-acceptance") || strings.Contains(first, "go-synthetic-private") ||
 		!strings.Contains(second, `"exception":`) || !strings.Contains(second, "go-error") || strings.Contains(second, "go-sentry-user") {
 		t.Fatal("Sentry lost normalized metadata or leaked scoped credentials or users")

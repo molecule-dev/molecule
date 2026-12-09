@@ -1,7 +1,10 @@
 package report
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/url"
+	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -52,7 +55,9 @@ func sensitive(key string) bool {
 	key = compact.Replace(strings.ToLower(key))
 	switch key {
 	case "authorization", "proxyauthorization", "cookie", "setcookie", "apikey", "xapikey", "password", "passwd", "passphrase", "pwd", "token",
-		"accesstoken", "refreshtoken", "idtoken", "csrftoken", "xcsrftoken", "secret", "clientsecret", "credential", "credentials", "signature", "dsn":
+		"accesstoken", "refreshtoken", "idtoken", "csrftoken", "xcsrftoken", "secret", "clientsecret", "credential", "credentials", "signature", "dsn",
+		"jwt", "apisecret", "privatekey", "secretaccesskey", "awssecretaccesskey", "awsaccesskeyid", "sessiontoken", "awssecuritytoken", "awssessiontoken",
+		"xamzcredential", "xamzsecuritytoken", "xamzsignature":
 		return true
 	default:
 		return false
@@ -95,7 +100,26 @@ func filterValue(value any, depth int) any {
 		}
 		return filtered
 	default:
-		return value
+		if _, marshaler := value.(json.Marshaler); !marshaler {
+			switch reflect.ValueOf(value).Kind() {
+			case reflect.Array, reflect.Map, reflect.Pointer, reflect.Slice, reflect.Struct:
+			default:
+				return value
+			}
+		}
+		// Normalize typed containers to their emitted JSON shape before redaction.
+		// This also covers structs with JSON field aliases and json.RawMessage.
+		serialized, err := json.Marshal(value)
+		if err != nil {
+			return nil
+		}
+		var decoded any
+		decoder := json.NewDecoder(bytes.NewReader(serialized))
+		decoder.UseNumber()
+		if err := decoder.Decode(&decoded); err != nil {
+			return nil
+		}
+		return filterValue(decoded, depth)
 	}
 }
 
