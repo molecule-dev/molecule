@@ -136,6 +136,7 @@
     "rust/evidence/native-queue-brokers-live.json",
     "rust/evidence/mysql-configured-database-local.json",
     "rust/evidence/memcached-settings-lifecycle-local-live.json",
-    "rust/evidence/minio-upload-download-stream-local.json"
+    "rust/evidence/minio-upload-download-stream-local.json",
+    "rust/evidence/redis-cache-expiry-lifecycle-local.json"
   ]
 }
