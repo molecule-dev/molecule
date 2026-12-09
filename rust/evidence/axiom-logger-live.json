@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "case": "axiom_log_live_rust_sandbox_record",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "0497300eb6f22072984534ab7033f85fbce69174",
+  "sourceTree": "13cb0e4d3ad858d9bb3873197db0f79c382fc133",
+  "runDate": "2026-12-09",
+  "environment": "molecule saved Cloud with configured Axiom sandbox bindings",
+  "command": [
+    "cargo", "test", "--manifest-path", "rust/Cargo.toml", "--locked",
+    "-p", "molecule-api-analytics-axiom", "--test", "axiom_contract",
+    "axiom_log_live_rust_sandbox_record", "--", "--ignored", "--exact"
+  ],
+  "scope": {
+    "operation": "Ingest one structured application log and flush the provider",
+    "level": "info",
+    "fieldsMode": "json",
+    "recordPrefix": "rust-",
+    "acceptedRecords": 1
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

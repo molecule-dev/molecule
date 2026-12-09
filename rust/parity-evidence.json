@@ -6729,6 +6729,12 @@
         "case": "axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest",
         "mode": "stub-server",
         "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs"
+      },
+      {
+        "case": "axiom_log_live_rust_sandbox_record",
+        "mode": "vendor-live",
+        "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
+        "receipt": "rust/evidence/axiom-logger-live.json"
       }
     ],
     "implementation": [
