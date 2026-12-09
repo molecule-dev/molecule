@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "cd6756dce16df4348bb1c1d24eeb43b15ce5088a",
+  "sourceTree": "208c1d94f06070959f87975e1d10870f8d11c512",
+  "verifiedAt": "2026-12-09T18:35:00Z",
+  "environment": "molecule saved Cloud with isolated Docker Memcached 1.6",
+  "isolationPrefix": "rust-",
+  "publishedClient": "@molecule/api-cache-memcached@1.1.3",
+  "scope": "Rust and the published TypeScript provider exchanged data in both directions including versioned keys, JSON and legacy values, atomically appended tag logs, a tag detach during replacement, invalidation and namespace rotation. A separate Rust test checked concurrent tag writes and protected an unrelated namespace. The wire compatibility check used one Memcached server.",
+  "references": [
+    {
+      "path": "packages/api/bonds/cache/memcached/src/provider.ts",
+      "gitBlob": "dca5f6bb374d0150c17a29218ab9fd8f6476c328"
+    },
+    {
+      "path": "packages/api/bonds/cache/memcached/src/utilities.ts",
+      "gitBlob": "448057c08a25ae10b056cdc36ae3104fd9c4729f"
+    }
+  ],
+  "services": {
+    "Memcached": {
+      "cases": [
+        {
+          "case": "memcached_live_typescript_namespace_and_tags_share_the_wire_layout",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "memcached_live_typescript_published_package_interoperates",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

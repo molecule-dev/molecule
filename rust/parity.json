@@ -3316,12 +3316,25 @@
           "mode": "local-live",
           "path": "rust/crates/cache/tests/cache_contract.rs",
           "receipt": "rust/evidence/memcached-registry-read-docker-live.json"
+        },
+        {
+          "case": "memcached_live_typescript_namespace_and_tags_share_the_wire_layout",
+          "mode": "local-live",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "receipt": "rust/evidence/memcached-typescript-interop-docker-live.json"
+        },
+        {
+          "case": "memcached_live_typescript_published_package_interoperates",
+          "mode": "local-live",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "receipt": "rust/evidence/memcached-typescript-interop-docker-live.json"
         }
       ],
       "implementation": [
         "rust/crates/cache/src/memcached.rs",
         "rust/crates/cache/src/memcached/settings.rs",
-        "rust/crates/cache/src/lifecycle.rs"
+        "rust/crates/cache/src/lifecycle.rs",
+        "rust/crates/cache/src/memcached/typescript.rs"
       ]
     },
     "@molecule/api-cache-memory": {
