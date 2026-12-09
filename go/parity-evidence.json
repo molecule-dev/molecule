@@ -12980,7 +12980,7 @@
     ]
   },
   "@molecule/api-resource-readings": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/resources/readings/readings.go",
       "go/resources/readings/queries.go",
