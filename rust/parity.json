@@ -10757,7 +10757,7 @@
     "@molecule/api-paracrine-file": {
       "group": "bonds",
       "source": "packages/api/bonds/paracrine/file",
-      "version": "1.3.3",
+      "version": "1.3.4",
       "dependencies": [
         "@molecule/api-paracrine"
       ],
