@@ -9,6 +9,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/roomtype"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var roomTypeSchema = []string{
@@ -47,14 +48,14 @@ func (h handlers) mountRoomTypes(r chi.Router) {
 
 func (h handlers) listRoomTypes(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
-	page, _ := decimalPrefix(params.Get("page"))
-	limit, _ := decimalPrefix(params.Get("limit"))
+	page := int64(validation.QueryDecimalPrefix(params.Get("page")))
+	limit := int64(validation.QueryDecimalPrefix(params.Get("limit")))
 	var propertyID string
 	if len(params["propertyId"]) == 1 {
 		propertyID = params.Get("propertyId")
 	}
 	query := roomtype.Query{PropertyID: propertyID, ActiveOnly: len(params["activeOnly"]) == 1 && params.Get("activeOnly") != "false", Page: page, Limit: limit}
-	if capacity, valid := decimalPrefix(params.Get("minCapacity")); valid {
+	if capacity := int64(validation.QueryDecimalPrefix(params.Get("minCapacity"))); capacity != 0 {
 		query.MinCapacity = &capacity
 	}
 	result, err := h.roomTypes.List(r.Context(), query)
@@ -67,9 +68,9 @@ func (h handlers) readRoomType(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) createRoomType(w http.ResponseWriter, r *http.Request, editor *roomtype.Editor) {
-	var input roomtype.Create
 	const invalid = "Invalid room-type payload"
-	if !parseRoomType(w, r, &input, invalid) {
+	input, ok := parseRoomType(w, r, roomtype.DecodeCreate, invalid)
+	if !ok {
 		return
 	}
 	result, err := editor.Create(r.Context(), input)
@@ -80,8 +81,8 @@ func (h handlers) createRoomType(w http.ResponseWriter, r *http.Request, editor 
 }
 
 func (h handlers) updateRoomType(w http.ResponseWriter, r *http.Request, editor *roomtype.Editor) {
-	var input roomtype.Input
-	if !parseRoomType(w, r, &input, "") {
+	input, ok := parseRoomType(w, r, roomtype.DecodeUpdate, "")
+	if !ok {
 		return
 	}
 	result, err := editor.Update(r.Context(), chi.URLParam(r, "id"), input)
@@ -93,28 +94,18 @@ func (h handlers) deleteRoomType(w http.ResponseWriter, r *http.Request, editor 
 	roomTypeResponse(w, http.StatusNoContent, nil, err, "deleteFailed", "Failed to delete room type")
 }
 
-func parseRoomType(w http.ResponseWriter, r *http.Request, input any, fallback string) bool {
+func parseRoomType[T any](w http.ResponseWriter, r *http.Request, decode func([]byte) (T, error), fallback string) (T, bool) {
+	var input T
 	var raw json.RawMessage
 	if !httpmiddleware.ParseJSON(r, w, &raw) {
-		return false
+		return input, false
 	}
-	if err := json.Unmarshal(raw, input); err != nil {
-		var field *json.UnmarshalTypeError
-		failure := roomtype.ErrFields
-		if errors.As(err, &field) {
-			switch field.Field {
-			case "capacity":
-				failure = roomtype.ErrCapacity
-			case "baseRateCents":
-				failure = roomtype.ErrRate
-			case "totalUnits":
-				failure = roomtype.ErrUnits
-			}
-		}
-		roomTypeValidation(w, failure, fallback)
-		return false
+	input, err := decode(raw)
+	if err != nil {
+		roomTypeValidation(w, err, fallback)
+		return input, false
 	}
-	return true
+	return input, true
 }
 
 func roomTypeResponse(w http.ResponseWriter, status int, value any, err error, key, message string) {

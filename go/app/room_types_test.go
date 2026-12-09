@@ -60,11 +60,13 @@ func roomTypeHTTP(t *testing.T, pool database.Pool) {
 		}
 		return result
 	}
-	const input = `{"propertyId":"go-hotel","name":"Go family","description":"Go adjacent room","capacity":5,"baseRateCents":15200,` +
-		`"currency":"EUR","totalUnits":2,"photos":["https://example.test/go-suite"],"metadata":{"floor":"go-ground"}}`
+	const input = `{"propertyId":"go-hotel","name":"Go family","description":"Go adjacent room","capacity":5.0,"baseRateCents":1.52e4,` +
+		`"currency":"EUR","totalUnits":2e0,"photos":["https://example.test/go-suite"],"metadata":{"floor":"go-ground"}}`
 	checkError(f.call(401, "POST", root, "", input), "unauthorized")
 	checkError(f.call(403, "POST", root, unprivileged, input), "forbidden")
 	checkError(f.call(400, "POST", root, admin, `{"name":"Go missing property"}`), "fieldsRequired")
+	checkError(f.call(400, "POST", root, admin, `{"capacity":"go-invalid","name":"Go missing property","currency":"EUR"}`), "fieldsRequired")
+	checkError(f.call(400, "POST", root, admin, `{"baseRateCents":"go-invalid","capacity":0,"propertyId":"go-hotel","name":"Go suite","currency":"EUR","totalUnits":2}`), "invalidCapacity")
 	missingCapacity := f.call(400, "POST", root, admin, `{"name":"Go missing capacity","propertyId":"go-hotel","currency":"EUR","baseRateCents":0,"totalUnits":0}`)
 	checkError(missingCapacity, "invalidCapacity")
 	if missingCapacity.Body.String() != `{"error":"Invalid room-type payload","errorKey":"roomType.error.invalidCapacity"}` {
@@ -98,6 +100,10 @@ func roomTypeHTTP(t *testing.T, pool database.Pool) {
 	list = f.call(200, "GET", root+"?propertyId=go-hotel&propertyId=go-other&activeOnly=true&activeOnly=false", "", "")
 	if json.Unmarshal(list.Body.Bytes(), &result) != nil || result.Total != 3 {
 		t.Fatal("repeated string and boolean query fields selected an unintended listing filter")
+	}
+	list = f.call(200, "GET", root+"?minCapacity=%EF%BB%BF8", "", "")
+	if json.Unmarshal(list.Body.Bytes(), &result) != nil || result.Total != 1 || len(result.Data) != 1 || result.Data[0].ID != other.ID {
+		t.Fatal("the room filter did not apply a decimal after JavaScript whitespace")
 	}
 	if publicRoom := read(f.call(200, "GET", root+"/"+inactive.ID, "", "")); publicRoom.ID != inactive.ID {
 		t.Fatal("direct read changed public catalog behavior")
@@ -152,6 +158,7 @@ func roomTypeHTTP(t *testing.T, pool database.Pool) {
 	checkError(f.call(403, "DELETE", path, unprivileged, ""), "forbidden")
 	checkError(f.call(400, "PATCH", path, admin, `{"capacity":0}`), "invalidCapacity")
 	checkError(f.call(400, "PATCH", path, admin, `{"capacity":"four"}`), "invalidCapacity")
+	checkError(f.call(400, "PATCH", path, admin, `{"totalUnits":"go-invalid","baseRateCents":-1,"capacity":0}`), "invalidCapacity")
 	checkError(f.call(400, "PATCH", path, admin, `{"baseRateCents":-1}`), "invalidRate")
 	checkError(f.call(400, "PATCH", path, admin, `{"totalUnits":2147483648}`), "invalidTotalUnits")
 	updated := read(f.call(200, "PATCH", path, admin,
