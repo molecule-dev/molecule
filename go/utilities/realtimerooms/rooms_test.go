@@ -236,7 +236,10 @@ func verifyRooms(t *testing.T, pool database.Pool, input database.DataStore) {
 	awaitFrame(guestSocket, realtime.LeftEvent)
 	join(guestSocket)
 	awaitFrame(guestSocket, realtime.DeniedEvent)
-	if _, err := service.Broadcast(ctx, roomID, owner, realtimerooms.BroadcastOptions{Kind: "go-announce", Payload: map[string]int{"value": 1}}); err != nil || callbacks.Load() != 1 {
+	if _, err := service.Broadcast(ctx, roomID, owner, realtimerooms.BroadcastOptions{Kind: "go-announce", Payload: map[string]int{"value": 1}}); err != nil {
+		t.Fatalf("an authorized publication with no transport subscribers failed: %v", err)
+	}
+	if callbacks.Load() != 1 {
 		t.Fatal("removed member subscription was still active")
 	}
 	if _, err := service.Join(ctx, roomID, guest, code); err != nil {
