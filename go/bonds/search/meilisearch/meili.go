@@ -284,6 +284,10 @@ func (p *Provider) Search(ctx context.Context, name string, query search.Query) 
 	}
 	for _, doc := range body.Hits {
 		id, _ := doc["id"].(string)
+		if number, ok := doc["id"].(float64); ok {
+			// Existing Meilisearch indexes may use numeric primary keys.
+			id = strconv.FormatFloat(number, 'f', -1, 64)
+		}
 		score, _ := doc["_rankingScore"].(float64)
 		highlight, _ := doc["_formatted"].(map[string]any)
 		for _, key := range []string{"_formatted", "_matchesPosition", "_rankingScore", "_rankingScoreDetails", "_federation"} {
@@ -303,9 +307,11 @@ func (p *Provider) Search(ctx context.Context, name string, query search.Query) 
 	if len(body.FacetDistribution) > 0 {
 		out.Facets = make(map[string][]search.Facet)
 		for field, facts := range body.FacetDistribution {
+			counts := make([]search.Facet, 0, len(facts))
 			for _, value := range slices.Sorted(maps.Keys(facts)) {
-				out.Facets[field] = append(out.Facets[field], search.Facet{Value: value, Count: facts[value]})
+				counts = append(counts, search.Facet{Value: value, Count: facts[value]})
 			}
+			out.Facets[field] = counts
 		}
 	}
 	return out, nil

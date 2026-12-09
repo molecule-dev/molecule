@@ -54,6 +54,29 @@ func TestTaskReceiptAndDocumentNotFoundContract(t *testing.T) {
 	}
 }
 
+func TestSearchPreservesNumericIDsAndEmptyFacets(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/indexes/go-shared/search" {
+			t.Error("unexpected Meilisearch search request")
+		}
+		_, _ = io.WriteString(w, `{"hits":[{"id":42,"title":"go-document","_rankingScore":0.85,"_formatted":{"title":"<em>go</em>-document"}}],"estimatedTotalHits":3,"facetDistribution":{"tag":{}}}`)
+	}))
+	t.Cleanup(server.Close)
+	provider, err := meilisearch.New(meilisearch.Config{URL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := provider.Search(t.Context(), "go-shared", search.Query{Highlight: true, Facets: []string{"tag"}})
+	if err != nil || len(result.Hits) != 1 || result.Total != 3 || result.Facets["tag"] == nil || len(result.Facets["tag"]) != 0 {
+		t.Fatalf("search lost the hit count or an empty facet: %+v %v", result, err)
+	}
+	hit := result.Hits[0]
+	if hit.ID != "42" || hit.Document["id"] != float64(42) || hit.Document["_formatted"] != nil ||
+		hit.Score != 0.85 || len(hit.Highlights["title"]) != 1 {
+		t.Fatalf("search changed the public hit shape: %+v", hit)
+	}
+}
+
 func TestBulkIndexDistinguishesUnconfirmedTasks(t *testing.T) {
 	for _, sample := range []struct {
 		name, status string
