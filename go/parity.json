@@ -2821,6 +2821,16 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/ai-tools"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/aitools/playwright_report_test.go",
+          "case": "TestPlaywrightReportKeepsTheFailedAttempt"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/aitools/playwright_report_test.go",
+          "case": "TestPlaywrightReportBoundsDetailsAndPreservesMissingEvidence"
         }
       ],
       "implementation": [
@@ -2830,7 +2840,8 @@
         "go/core/aitools/playwright_timings.go",
         "go/core/aitools/failure.go",
         "go/core/aitools/line_diff.go",
-        "go/core/aitools/browser_js.go"
+        "go/core/aitools/browser_js.go",
+        "go/core/aitools/playwright_report.go"
       ]
     },
     "@molecule/api-ai-translation": {
@@ -18803,6 +18814,18 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/resource-medication"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/medications_test.go",
+          "case": "TestSQLiteMedicationHTTP",
+          "receipt": "go/evidence/local-live-medication-project-schema-266802e7e2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/medications_test.go",
+          "case": "TestPostgreSQLMedicationHTTP",
+          "receipt": "go/evidence/local-live-medication-project-schema-266802e7e2.json"
         }
       ],
       "implementation": [
@@ -19191,11 +19214,29 @@
           "mode": "contract",
           "path": "go/app/resource_routes_test.go",
           "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-project"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/projects_test.go",
+          "case": "TestSQLiteProjectsHTTP",
+          "receipt": "go/evidence/local-live-medication-project-schema-266802e7e2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/projects_test.go",
+          "case": "TestPostgreSQLProjectsHTTP",
+          "receipt": "go/evidence/local-live-medication-project-schema-266802e7e2.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/resource-project"
         }
       ],
       "implementation": [
         "go/resources/project/project.go",
-        "go/app/projects.go"
+        "go/app/projects.go",
+        "go/resources/project/browser_js.go"
       ]
     },
     "@molecule/api-resource-property": {
