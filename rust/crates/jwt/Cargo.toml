@@ -10,8 +10,10 @@ base64.workspace = true
 chrono.workspace = true
 jsonwebtoken = { workspace = true, features = ["use_pem"] }
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+p521 = "=0.13.3"
 rand = "=0.8.8"
 rsa = "=0.9.10"
+serde.workspace = true
 serde_json.workspace = true
 tempfile = "=3.27.0"
 zeroize.workspace = true

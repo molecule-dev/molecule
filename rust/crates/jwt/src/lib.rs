@@ -1,5 +1,6 @@
 //! JWTs with algorithm-pinned keys, bounded inputs, and verified standard claims.
 
+mod es512;
 mod keys;
 mod webcrypto;
 
@@ -37,9 +38,16 @@ const MIN_RSA_BITS: usize = 2048;
 
 pub struct JsonWebToken {
     algorithm: Algorithm,
-    signer: Option<EncodingKey>,
-    verifier: DecodingKey,
+    keys: KeyMaterial,
     expires_in: Duration,
+}
+
+enum KeyMaterial {
+    Native {
+        signer: Option<EncodingKey>,
+        verifier: DecodingKey,
+    },
+    Es512(Box<es512::Es512>),
 }
 
 impl JsonWebToken {
@@ -55,8 +63,10 @@ impl JsonWebToken {
         }
         Ok(Self {
             algorithm,
-            signer: Some(EncodingKey::from_secret(secret)),
-            verifier: DecodingKey::from_secret(secret),
+            keys: KeyMaterial::Native {
+                signer: Some(EncodingKey::from_secret(secret)),
+                verifier: DecodingKey::from_secret(secret),
+            },
             expires_in: DEFAULT_EXPIRES_IN,
         })
     }
@@ -110,11 +120,13 @@ impl JsonWebToken {
             .map_err(|_| JwtError::InvalidKey)?;
         Ok(Self {
             algorithm,
-            signer,
-            verifier: DecodingKey::from_rsa_raw_components(
-                &public.n().to_bytes_be(),
-                &public.e().to_bytes_be(),
-            ),
+            keys: KeyMaterial::Native {
+                signer,
+                verifier: DecodingKey::from_rsa_raw_components(
+                    &public.n().to_bytes_be(),
+                    &public.e().to_bytes_be(),
+                ),
+            },
             expires_in: DEFAULT_EXPIRES_IN,
         })
     }
@@ -171,12 +183,22 @@ impl JsonWebToken {
 
     /// Open a pinned elliptic curve key pair. Validate key agreement through a signed probe.
     pub fn ec(algorithm: Algorithm, private: Option<&str>, public: &str) -> Result<Self, JwtError> {
-        if !matches!(algorithm, Algorithm::ES256 | Algorithm::ES384) {
+        if !matches!(
+            algorithm,
+            Algorithm::ES256 | Algorithm::ES384 | Algorithm::ES512
+        ) {
             return Err(JwtError::UnsupportedAlgorithm);
         }
         if public.len() > MAX_KEY_BYTES || private.is_some_and(|value| value.len() > MAX_KEY_BYTES)
         {
             return Err(JwtError::InvalidKey);
+        }
+        if algorithm == Algorithm::ES512 {
+            return Ok(Self {
+                algorithm,
+                keys: KeyMaterial::Es512(Box::new(es512::Es512::from_pem(private, public)?)),
+                expires_in: DEFAULT_EXPIRES_IN,
+            });
         }
         let signer = private
             .map(|value| EncodingKey::from_ec_pem(value.as_bytes()))
@@ -186,11 +208,10 @@ impl JsonWebToken {
             DecodingKey::from_ec_pem(public.as_bytes()).map_err(|_| JwtError::InvalidKey)?;
         let provider = Self {
             algorithm,
-            signer,
-            verifier,
+            keys: KeyMaterial::Native { signer, verifier },
             expires_in: DEFAULT_EXPIRES_IN,
         };
-        if provider.signer.is_some() {
+        if private.is_some() {
             let probe = provider
                 .sign(Claims::new(), SignOptions::default())
                 .map_err(|_| JwtError::InvalidKey)?;
@@ -212,16 +233,17 @@ impl JsonWebToken {
 
 impl JwtProvider for JsonWebToken {
     fn sign(&self, mut payload: Claims, options: SignOptions) -> Result<String, JwtError> {
-        let signer = self.signer.as_ref().ok_or(JwtError::InvalidKey)?;
-        let mut header = NativeHeader::new(native(self.algorithm)?);
-        if let Some(key_id) = options.key_id {
-            require_text(&key_id)?;
-            header.kid = Some(key_id);
+        if let Some(key_id) = options.key_id.as_deref() {
+            require_text(key_id)?;
         }
-        if let Some(token_type) = options.token_type {
-            require_text(&token_type)?;
-            header.typ = Some(token_type);
+        if let Some(token_type) = options.token_type.as_deref() {
+            require_text(token_type)?;
         }
+        let header = Header {
+            algorithm: self.algorithm,
+            key_id: options.key_id,
+            token_type: Some(options.token_type.unwrap_or_else(|| "JWT".to_owned())),
+        };
         let issued_at = match payload.get("iat") {
             Some(value) => value.as_u64().ok_or(JwtError::InvalidClaims)?,
             None => Utc::now()
@@ -266,13 +288,26 @@ impl JwtProvider for JsonWebToken {
             insert_claim(&mut payload, "aud", value)?;
         }
         validate_claims(&payload)?;
-        let token = encode(&header, &payload, signer).map_err(|_| JwtError::InvalidKey)?;
+        let token = match &self.keys {
+            KeyMaterial::Native { signer, .. } => {
+                let signer = signer.as_ref().ok_or(JwtError::InvalidKey)?;
+                let mut native_header = NativeHeader::new(native(self.algorithm)?);
+                native_header.kid = header.key_id;
+                native_header.typ = header.token_type;
+                encode(&native_header, &payload, signer).map_err(|_| JwtError::InvalidKey)?
+            }
+            KeyMaterial::Es512(keys) => keys.sign(&header, &payload)?,
+        };
         token_size(&token)?;
         Ok(token)
     }
 
     fn verify(&self, token: &str, options: VerifyOptions) -> Result<VerifiedToken, JwtError> {
         token_size(token)?;
+        let verifier = match &self.keys {
+            KeyMaterial::Native { verifier, .. } => verifier,
+            KeyMaterial::Es512(keys) => return keys.verify(token, &options),
+        };
         let header = decode_header(token).map_err(|_| JwtError::InvalidToken)?;
         let algorithm = native(self.algorithm)?;
         if header.alg != algorithm
@@ -286,46 +321,24 @@ impl JwtProvider for JsonWebToken {
         validation.leeway = options.clock_tolerance.as_secs().min(300);
         validation.validate_nbf = true;
         validation.validate_aud = options.audience.is_some();
-        if let Some(expected) = options.audience {
-            require_names(&expected)?;
-            validation.set_audience(&expected);
+        if let Some(expected) = options.audience.as_deref() {
+            require_names(expected)?;
+            validation.set_audience(expected);
             validation.required_spec_claims.insert("aud".to_owned());
         }
-        if let Some(expected) = options.issuer {
-            require_names(&expected)?;
-            validation.set_issuer(&expected);
+        if let Some(expected) = options.issuer.as_deref() {
+            require_names(expected)?;
+            validation.set_issuer(expected);
             validation.required_spec_claims.insert("iss".to_owned());
         }
-        if let Some(expected) = options.subject {
-            require_text(&expected)?;
-            validation.sub = Some(expected);
+        if let Some(expected) = options.subject.as_deref() {
+            require_text(expected)?;
+            validation.sub = Some(expected.to_owned());
             validation.required_spec_claims.insert("sub".to_owned());
         }
         let verified =
-            decode::<Claims>(token, &self.verifier, &validation).map_err(verification_error)?;
-        let expiry = validate_claims(&verified.claims)?;
-        let now = u64::try_from(Utc::now().timestamp()).map_err(|_| JwtError::InvalidClaims)?;
-        let leeway = validation.leeway;
-        if now >= expiry.saturating_add(leeway) {
-            return Err(JwtError::Expired);
-        }
-        if let Some(max_age) = options.max_age {
-            let issued_at = verified
-                .claims
-                .get("iat")
-                .and_then(Value::as_u64)
-                .ok_or(JwtError::InvalidClaims)?;
-            if issued_at > now.saturating_add(leeway) {
-                return Err(JwtError::TooEarly);
-            }
-            if now
-                >= issued_at
-                    .saturating_add(max_age.as_secs())
-                    .saturating_add(leeway)
-            {
-                return Err(JwtError::Expired);
-            }
-        }
+            decode::<Claims>(token, verifier, &validation).map_err(verification_error)?;
+        validate_token_times(&verified.claims, &options)?;
         Ok(VerifiedToken {
             header: convert_header(self.algorithm, verified.header),
             claims: verified.claims,
@@ -334,7 +347,9 @@ impl JwtProvider for JsonWebToken {
 
     fn decode_unverified(&self, token: &str) -> Result<UnverifiedToken, JwtError> {
         token_size(token)?;
-        let decoded = insecure_decode::<Claims>(token).map_err(|_| JwtError::InvalidToken)?;
+        let Ok(decoded) = insecure_decode::<Claims>(token) else {
+            return es512::decode_unverified(token);
+        };
         let algorithm = algorithm_from_native(decoded.header.alg)?;
         Ok(UnverifiedToken {
             header: convert_header(algorithm, decoded.header),
@@ -412,6 +427,39 @@ fn validate_claims(payload: &Claims) -> Result<u64, JwtError> {
         }
     }
     Ok(expiry)
+}
+
+fn validate_token_times(payload: &Claims, options: &VerifyOptions) -> Result<(), JwtError> {
+    let expiry = validate_claims(payload)?;
+    let now = u64::try_from(Utc::now().timestamp()).map_err(|_| JwtError::InvalidClaims)?;
+    let leeway = options.clock_tolerance.as_secs().min(300);
+    if now >= expiry.saturating_add(leeway) {
+        return Err(JwtError::Expired);
+    }
+    if payload
+        .get("nbf")
+        .and_then(Value::as_u64)
+        .is_some_and(|not_before| not_before > now.saturating_add(leeway))
+    {
+        return Err(JwtError::TooEarly);
+    }
+    if let Some(max_age) = options.max_age {
+        let issued_at = payload
+            .get("iat")
+            .and_then(Value::as_u64)
+            .ok_or(JwtError::InvalidClaims)?;
+        if issued_at > now.saturating_add(leeway) {
+            return Err(JwtError::TooEarly);
+        }
+        if now
+            >= issued_at
+                .saturating_add(max_age.as_secs())
+                .saturating_add(leeway)
+        {
+            return Err(JwtError::Expired);
+        }
+    }
+    Ok(())
 }
 
 fn convert_header(algorithm: Algorithm, header: NativeHeader) -> Header {

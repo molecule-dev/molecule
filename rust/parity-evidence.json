@@ -5900,12 +5900,18 @@
         "runtimeCommit": "8ffe53c58d73abc1c092f6c2b611b4a470f94467",
         "url": "https://github.com/molecule-dev/mlcl/blob/115ae1ce1f08ce6e2151182f858f9a363818fe8d/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-scaffold-isolated-frontend-hosted.json"
+      },
+      {
+        "case": "es512_matches_webcrypto_and_pins_the_curve_header_and_registered_claims",
+        "mode": "contract",
+        "path": "rust/crates/jwt/tests/jwt_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/molecule-api/src/jwt.rs",
       "rust/crates/molecule-api/src/jwt/session.rs",
-      "rust/crates/jwt/src/keys.rs"
+      "rust/crates/jwt/src/keys.rs",
+      "rust/crates/jwt/src/es512.rs"
     ],
     "status": "partial"
   },
@@ -5954,12 +5960,18 @@
         "runtimeCommit": "ad3e1716a08be1473c42cc8285c2bb0fca67ba6a",
         "url": "https://github.com/molecule-dev/mlcl/blob/f262bb67f1806974be2a55d8eca906e8dd4b0624/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-mlcl-runtime-ad3e171-live.json"
+      },
+      {
+        "case": "es512_matches_webcrypto_and_pins_the_curve_header_and_registered_claims",
+        "mode": "contract",
+        "path": "rust/crates/jwt/tests/jwt_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/auth/src/session.rs",
       "rust/crates/jwt/src/lib.rs",
-      "rust/crates/jwt/src/keys.rs"
+      "rust/crates/jwt/src/keys.rs",
+      "rust/crates/jwt/src/es512.rs"
     ],
     "status": "partial"
   },

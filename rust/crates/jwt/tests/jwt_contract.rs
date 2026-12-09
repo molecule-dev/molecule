@@ -17,6 +17,7 @@ use molecule_api::{
     secrets::SecretValue,
 };
 use molecule_api_jwt_jsonwebtoken::{JsonWebToken, RsaKeyPair, WebCryptoJwt};
+use p521::SecretKey as P521SecretKey;
 use rand::rngs::OsRng;
 use rsa::{
     RsaPrivateKey,
@@ -199,6 +200,120 @@ fn hmac_token(header: Value, payload: Value) -> String {
     format!("{input}.{signature}")
 }
 
+fn node_fixture(name: &str, request: Value) -> Value {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join(name);
+    let mut child = Command::new("node")
+        .arg(file)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let encoded = Zeroizing::new(request.to_string());
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(encoded.as_bytes())
+        .unwrap();
+    let result = child.wait_with_output().unwrap();
+    assert!(
+        result.status.success(),
+        "{name} reported a cryptographic fixture failure"
+    );
+    serde_json::from_slice(&result.stdout).unwrap()
+}
+
+#[test]
+fn es512_matches_webcrypto_and_pins_the_curve_header_and_registered_claims() {
+    let secret = P521SecretKey::random(&mut OsRng);
+    let private = secret.to_pkcs8_pem(LineEnding::LF).unwrap();
+    let public = secret
+        .public_key()
+        .to_public_key_pem(LineEnding::LF)
+        .unwrap();
+    let unrelated = P521SecretKey::random(&mut OsRng)
+        .public_key()
+        .to_public_key_pem(LineEnding::LF)
+        .unwrap();
+    assert!(matches!(
+        JsonWebToken::ec(Algorithm::ES512, Some(private.as_str()), &unrelated),
+        Err(JwtError::InvalidKey)
+    ));
+    let signer = JsonWebToken::ec(Algorithm::ES512, Some(private.as_str()), &public).unwrap();
+    let verifier = JsonWebToken::ec(Algorithm::ES512, None, &public).unwrap();
+    assert_eq!(
+        verifier.sign(Claims::new(), SignOptions::default()).err(),
+        Some(JwtError::InvalidKey)
+    );
+    let token = signer
+        .sign(
+            claims(json!({"profile":{"active":true}})),
+            SignOptions {
+                audience: Some(vec!["rust-viewer".to_owned(), "rust-reader".to_owned()]),
+                issuer: Some("rust-fixture".to_owned()),
+                subject: Some("rust-user".to_owned()),
+                key_id: Some("rust-p521".to_owned()),
+                ..SignOptions::default()
+            },
+        )
+        .unwrap();
+    let cross = node_fixture(
+        "es512-fixture.mjs",
+        json!({"privateKey":private.as_str(), "publicKey":public, "token":token}),
+    );
+    assert_eq!(cross["valid"], true);
+    assert_eq!(cross["signatureLength"], 132);
+    let external = cross["token"].as_str().unwrap();
+    let verified = verifier
+        .verify(
+            external,
+            VerifyOptions {
+                audience: Some(vec!["rust-reader".to_owned()]),
+                issuer: Some(vec!["rust-fixture".to_owned()]),
+                subject: Some("rust-user".to_owned()),
+                ..VerifyOptions::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(verified.header.algorithm, Algorithm::ES512);
+    assert_eq!(verified.header.key_id.as_deref(), Some("rust-p521"));
+    assert_eq!(verified.claims["fromWebCrypto"], true);
+    assert_eq!(
+        verifier.decode_unverified(external).unwrap().claims,
+        verified.claims
+    );
+    assert_eq!(
+        verifier
+            .verify(
+                external,
+                VerifyOptions {
+                    audience: Some(vec!["rust-other".to_owned()]),
+                    ..VerifyOptions::default()
+                }
+            )
+            .err(),
+        Some(JwtError::InvalidToken)
+    );
+    let hmac = JsonWebToken::hmac(Algorithm::HS256, FIXTURE_SECRET).unwrap();
+    assert_eq!(
+        hmac.verify(external, VerifyOptions::default()).err(),
+        Some(JwtError::InvalidToken)
+    );
+    let expired = signer
+        .sign(
+            claims(json!({"iat":now()-60,"exp":now()-1})),
+            SignOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(
+        verifier.verify(&expired, VerifyOptions::default()).err(),
+        Some(JwtError::Expired)
+    );
+}
+
 #[test]
 fn webcrypto_hs256_and_rust_verify_each_others_tokens() {
     let secret = std::str::from_utf8(FIXTURE_SECRET).unwrap();
@@ -211,26 +326,10 @@ fn webcrypto_hs256_and_rust_verify_each_others_tokens() {
         SignOptions::default(),
     )
     .unwrap();
-    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/webcrypto-fixture.mjs");
-    let mut child = Command::new("node")
-        .arg(file)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(
-            json!({"secret":secret,"token":outbound})
-                .to_string()
-                .as_bytes(),
-        )
-        .unwrap();
-    let result = child.wait_with_output().unwrap();
-    assert!(result.status.success());
-    let result: Value = serde_json::from_slice(&result.stdout).unwrap();
+    let result = node_fixture(
+        "webcrypto-fixture.mjs",
+        json!({"secret":secret,"token":outbound}),
+    );
     assert_eq!(result["valid"], true);
     assert_eq!(result["header"], json!({"typ":"JWT", "alg":"HS256"}));
     let verified = jwt::verify(
