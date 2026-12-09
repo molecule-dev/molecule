@@ -8626,10 +8626,17 @@
           "mode": "stub-server",
           "path": "go/bonds/geolocation/conformance/geolocation_test.go",
           "case": "TestGoogleCredentialScopeAndRedirects"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/geolocation-google"
         }
       ],
       "implementation": [
-        "go/bonds/geolocation/google/google.go"
+        "go/bonds/geolocation/google/google.go",
+        "go/bonds/geolocation/google/secrets.go",
+        "go/bonds/geolocation/google/browser_js.go"
       ]
     },
     "@molecule/api-geolocation-mapbox": {
@@ -11071,7 +11078,7 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -11113,6 +11120,11 @@
           "mode": "contract",
           "path": "go/middleware/httpmiddleware/body_express_test.go",
           "case": "TestExpressFormAndMultipartWireContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/middleware/httpmiddleware/body_express_test.go",
+          "case": "TestExpressBodyParserMediaHelpersAndRequestMatcher"
         },
         {
           "mode": "contract",
@@ -11735,7 +11747,7 @@
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -11762,6 +11774,11 @@
           "mode": "contract",
           "path": "go/middleware/httpmiddleware/cookies_express_test.go",
           "case": "TestExpressCookieWireRotationAndFallbacks"
+        },
+        {
+          "mode": "contract",
+          "path": "go/middleware/httpmiddleware/cookies_express_test.go",
+          "case": "TestExpressCookieFirstValueCompatibility"
         },
         {
           "mode": "contract",
@@ -17378,6 +17395,18 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/resource-journal-entry"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/journal_test.go",
+          "case": "TestSQLiteJournalHTTP",
+          "receipt": "go/evidence/local-live-readings-journal-c0c68f4154.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/journal_test.go",
+          "case": "TestPostgreSQLJournalHTTP",
+          "receipt": "go/evidence/local-live-readings-journal-c0c68f4154.json"
         }
       ],
       "implementation": [
@@ -17900,6 +17929,18 @@
           "mode": "contract",
           "path": "go/app/resource_routes_test.go",
           "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-readings"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/readings_test.go",
+          "case": "TestSQLiteReadingsHTTP",
+          "receipt": "go/evidence/local-live-readings-journal-c0c68f4154.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/readings_test.go",
+          "case": "TestPostgreSQLReadingsHTTP",
+          "receipt": "go/evidence/local-live-readings-journal-c0c68f4154.json"
         }
       ],
       "implementation": [
@@ -17908,7 +17949,8 @@
         "go/app/readings.go",
         "go/core/database/database.go",
         "go/bonds/database/postgresql/postgresql.go",
-        "go/bonds/database/sqlite/sqlite.go"
+        "go/bonds/database/sqlite/sqlite.go",
+        "go/resources/readings/request.go"
       ]
     },
     "@molecule/api-resource-review": {
@@ -20503,6 +20545,12 @@
           "mode": "local-live",
           "path": "go/staging/dockercompose/driver_test.go",
           "case": "TestLiveDockerComposeConfig",
+          "receipt": "go/evidence/local-live-staging-sqlite-path-2fccd68398.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/driver_test.go",
+          "case": "TestLiveDockerComposeConfig",
           "receipt": "go/evidence/local-live-staging-compose-016304e4b5.json"
         },
         {
@@ -20672,10 +20720,27 @@
           "path": "go/bonds/templating/handlebars/handlebars_test.go",
           "case": "TestHandlebarsNodeCompatibilityLive",
           "receipt": "go/evidence/local-live-templating-ea69270768.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/templating-handlebars"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/templating/handlebars/handlebars_test.go",
+          "case": "TestHandlebarsNodeCompatibilityLive",
+          "receipt": "go/evidence/local-live-templating-node-1032a4b4f.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/templating/handlebars/handlebars_test.go",
+          "case": "TestHandlebarsDynamicPartialSelection"
         }
       ],
       "implementation": [
-        "go/bonds/templating/handlebars/handlebars.go"
+        "go/bonds/templating/handlebars/handlebars.go",
+        "go/bonds/templating/handlebars/browser_js.go"
       ]
     },
     "@molecule/api-templating-mjml": {
@@ -20692,10 +20757,22 @@
           "path": "go/bonds/templating/mjml/mjml_test.go",
           "case": "TestMJMLNodeResponsiveHTMLLive",
           "receipt": "go/evidence/local-live-templating-ea69270768.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/templating-mjml"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/templating/mjml/mjml_test.go",
+          "case": "TestMJMLNodeResponsiveHTMLLive",
+          "receipt": "go/evidence/local-live-templating-node-1032a4b4f.json"
         }
       ],
       "implementation": [
-        "go/bonds/templating/mjml/mjml.go"
+        "go/bonds/templating/mjml/mjml.go",
+        "go/bonds/templating/mjml/browser_js.go"
       ]
     },
     "@molecule/api-testing": {

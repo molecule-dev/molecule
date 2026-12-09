@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "2fccd68398459090b5e40827c599893965f99f75",
+  "mode": "local-live",
+  "checks": [
+    {
+      "path": "go/staging/dockercompose/driver_test.go",
+      "case": "TestLiveDockerComposeConfig",
+      "status": "passed"
+    }
+  ]
+}
