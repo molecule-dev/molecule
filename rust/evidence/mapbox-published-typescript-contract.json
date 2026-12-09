@@ -10,7 +10,7 @@
   "reference": {
     "npm": "@molecule/api-geolocation-mapbox@1.0.3",
     "gitBlob": "e2880290be9a3fdadc0e39f52ceff5c4faf22ee3",
-    "secretDefinitionsGitBlob": "c38eeb99046405988ca21f068882cd9ba92ebd34"
+    "metadataGitBlob": "c38eeb99046405988ca21f068882cd9ba92ebd34"
   },
   "scope": "The published provider and Rust matched forward and reverse Geocoding v6 and Search Box requests, address normalization, bounds, coordinate ordering, suggestion fallbacks, distance in kilometers and miles, public credential metadata, and a redacted 403. The independent comparator used a loopback server with synthetic inputs.",
   "tests": {
