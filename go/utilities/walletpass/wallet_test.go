@@ -23,10 +23,69 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/smallstep/pkcs7"
 	"github.com/youmark/pkcs8"
 )
+
+func TestWalletPassRoutesDecodeTheIdentityOnce(t *testing.T) {
+	var called string
+	apple, err := NewAppleHandler(AppleHandlerOptions{Resolve: func(_ *http.Request, id string) (*AppleOptions, error) {
+		called = id
+		return nil, nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	standard := http.NewServeMux()
+	standard.HandleFunc("GET /wallet/apple/{passId}", apple)
+	chiRouter := chi.NewRouter()
+	chiRouter.Get("/wallet/apple/{passId}", apple)
+	for _, router := range []struct {
+		name string
+		mux  http.Handler
+	}{{"net-http", standard}, {"chi", chiRouter}} {
+		t.Run(router.name, func(t *testing.T) {
+			for _, test := range []struct{ segment, expected string }{
+				{"go%2Fa", "go/a"}, {"go%252Fa", "go%2Fa"}, {"g%6f%252Fa", "go%2Fa"},
+			} {
+				called = ""
+				request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/wallet/apple/"+test.segment, nil)
+				response := httptest.NewRecorder()
+				router.mux.ServeHTTP(response, request)
+				if response.Code != http.StatusNotFound || called != test.expected {
+					t.Errorf("segment %q resolved to %q with HTTP %d", test.segment, called, response.Code)
+				}
+			}
+			called = ""
+			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/wallet/apple/go%00invalid", nil)
+			response := httptest.NewRecorder()
+			router.mux.ServeHTTP(response, request)
+			if response.Code != http.StatusBadRequest || called != "" {
+				t.Fatal("control bytes reached the pass resolver")
+			}
+		})
+	}
+}
+
+func TestWalletSigningConfigDoesNotSerializeSecrets(t *testing.T) {
+	const synthetic = "go-fixture-private-signing-data"
+	for _, config := range []any{
+		AppleCertificates{SignerKeyPEM: synthetic, Password: synthetic},
+		GoogleServiceAccount{PrivateKey: synthetic},
+	} {
+		data, err := json.Marshal(config)
+		if err != nil || string(data) != "{}" || strings.Contains(fmt.Sprintf("%v %+v %#v", config, config, config), synthetic) {
+			t.Fatal("signing material appeared in diagnostic serialization")
+		}
+	}
+	pass := ApplePass{AuthenticationToken: synthetic}
+	data, err := json.Marshal(pass)
+	if err != nil || !strings.Contains(string(data), synthetic) || strings.Contains(fmt.Sprintf("%v %+v %#v", pass, pass, pass), synthetic) {
+		t.Fatal("the Apple's signed pass token was lost from the payload or exposed in diagnostics")
+	}
+}
 
 func certificates(t *testing.T) AppleCertificates {
 	t.Helper()

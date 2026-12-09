@@ -24,15 +24,28 @@ var (
 )
 
 const secretsPath = "/configs/config/secrets"
+const defaultEndpoint = "https://api.doppler.com/v3"
 
 type Config struct {
-	Token, Project, Environment, BaseURL string
-	TTL, Timeout                         time.Duration
-	DisableEnvironmentFallback           bool
+	Token                      string `json:"-"`
+	BaseURL                    string `json:"-"`
+	Project, Environment       string
+	TTL, Timeout               time.Duration
+	FallbackToEnv              *bool
+	DisableEnvironmentFallback bool
 	// ObserveFallback receives only the name of the operation whose live lookup failed.
-	ObserveFallback func(operation string)
-	HTTP            httpclient.Client
-	Clock           func() time.Time
+	ObserveFallback func(operation string) `json:"-"`
+	HTTP            httpclient.Client      `json:"-"`
+	Clock           func() time.Time       `json:"-"`
+}
+
+func (Config) String() string     { return "Doppler secrets configuration" }
+func (c Config) GoString() string { return c.String() }
+
+// SecretDefinitions describes the service token needed by the Doppler bond.
+func SecretDefinitions() []secrets.Definition {
+	return []secrets.Definition{{Key: "DOPPLER_TOKEN", Description: "Doppler service token scoped to the application project config.",
+		HelpURL: "https://dashboard.doppler.com/", Example: "dp.st...."}}
 }
 
 type Provider struct {
@@ -56,14 +69,14 @@ var _ secrets.Mutable = (*Provider)(nil)
 var _ secrets.Synchronizer = (*Provider)(nil)
 
 func New(cfg Config) (*Provider, error) {
-	if cfg.Token == "" {
+	if cfg.BaseURL == "" {
+		cfg.BaseURL = defaultEndpoint
+	}
+	if cfg.Token == "" && cfg.HTTP == nil && strings.TrimRight(cfg.BaseURL, "/") == defaultEndpoint {
 		cfg.Token = os.Getenv("DOPPLER_TOKEN")
 	}
 	if strings.ContainsAny(cfg.Token, "\x00\r\n") || cfg.TTL < 0 {
 		return nil, errors.New("doppler: invalid provider configuration")
-	}
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = "https://api.doppler.com/v3"
 	}
 	if cfg.HTTP == nil {
 		client, err := nethttp.New(nethttp.Config{BaseURL: cfg.BaseURL, Timeout: cfg.Timeout, MaxResponseBytes: 4 << 20, RejectRedirects: true})
@@ -82,13 +95,17 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.Clock == nil {
 		cfg.Clock = time.Now
 	}
-	fallback := !cfg.DisableEnvironmentFallback
-	switch strings.ToLower(os.Getenv("DOPPLER_FALLBACK_TO_ENV")) {
-	case "false", "0", "no", "off":
-		fallback = false
+	fallback := true
+	if cfg.FallbackToEnv != nil {
+		fallback = *cfg.FallbackToEnv
+	} else {
+		switch strings.ToLower(os.Getenv("DOPPLER_FALLBACK_TO_ENV")) {
+		case "false", "0", "no", "off":
+			fallback = false
+		}
 	}
 	return &Provider{wire: wire, token: cfg.Token, project: cfg.Project, config: cfg.Environment, ttl: cfg.TTL,
-		fallback: fallback, observer: cfg.ObserveFallback, clock: cfg.Clock}, nil
+		fallback: fallback && !cfg.DisableEnvironmentFallback, observer: cfg.ObserveFallback, clock: cfg.Clock}, nil
 }
 
 func (*Provider) Name() string       { return "doppler" }
@@ -114,7 +131,7 @@ func (p *Provider) get(ctx context.Context, keys []string, operation string) (ma
 	if len(keys) == 0 {
 		return map[string]string{}, nil
 	}
-	values, err := p.fetch(ctx, false)
+	values, err := p.fetch(ctx)
 	if err == nil {
 		return subset(keys, values), nil
 	}
@@ -135,8 +152,7 @@ func (p *Provider) get(ctx context.Context, keys []string, operation string) (ma
 }
 
 func (p *Provider) Available(ctx context.Context) bool {
-	_, err := p.fetch(ctx, true)
-	return err == nil
+	return p.Probe(ctx) == nil
 }
 
 // Probe checks authorization through the names-only API and discards the reply.
@@ -176,19 +192,19 @@ func (p *Provider) SyncToEnv(ctx context.Context, keys []string) error {
 	if len(keys) == 0 {
 		return nil
 	}
-	values, err := p.fetch(ctx, false)
+	values, err := p.fetch(ctx)
 	if err != nil {
 		return err
 	}
 	return secrets.WriteEnvironment(keys, values)
 }
 
-func (p *Provider) fetch(ctx context.Context, force bool) (map[string]string, error) {
+func (p *Provider) fetch(ctx context.Context) (map[string]string, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	p.mu.Lock()
-	if !force && !p.denied && p.cached != nil && p.clock().Before(p.expires) {
+	if !p.denied && p.cached != nil && p.clock().Before(p.expires) {
 		cached := p.cached
 		p.mu.Unlock()
 		return cached, nil

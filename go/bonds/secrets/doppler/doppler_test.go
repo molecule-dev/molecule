@@ -3,9 +3,11 @@ package doppler_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -13,6 +15,55 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/secrets/doppler"
 	"github.com/molecule-dev/molecule/go/core/secrets"
 )
+
+func TestDopplerNamesOnlyAvailabilityAndCredentialScope(t *testing.T) {
+	const token = "go-synthetic-doppler-token"
+	const key = "GO_DOPPLER_TEST_FALLBACK"
+	t.Setenv("DOPPLER_TOKEN", token)
+	t.Setenv("DOPPLER_FALLBACK_TO_ENV", "off")
+	t.Setenv(key, "go-test-fallback")
+	var calls atomic.Int32
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.Method != http.MethodGet || r.URL.Path != "/v3/configs/config/secrets/names" || r.Header.Get("Authorization") != "Bearer "+token {
+			t.Error("availability made an unexpected request or attempted to download values")
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer origin.Close()
+	config := doppler.Config{BaseURL: origin.URL + "/v3"}
+	withoutToken, err := doppler.New(config)
+	if err != nil || !errors.Is(withoutToken.Probe(t.Context()), doppler.ErrToken) || calls.Load() != 0 {
+		t.Fatal("ambient token escaped to an alternate service")
+	}
+	if _, found, err := withoutToken.Get(t.Context(), key); found || !errors.Is(err, doppler.ErrToken) {
+		t.Fatal("disabled fallback did not propagate the credential error")
+	}
+	allow := true
+	config.FallbackToEnv = &allow
+	withExplicitFallback, err := doppler.New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, found, err := withExplicitFallback.Get(t.Context(), key); err != nil || !found || value != "go-test-fallback" || calls.Load() != 0 {
+		t.Fatal("the explicit fallback policy did not use the environment")
+	}
+	config.Token = token
+	withToken, err := doppler.New(config)
+	if err != nil || !withToken.Available(t.Context()) || calls.Load() != 1 {
+		t.Fatal("availability did not use the scoped names endpoint")
+	}
+	data, err := json.Marshal(config)
+	if err != nil || strings.Contains(string(data), token) || strings.Contains(fmt.Sprintf("%+v %#v", config, config), token) {
+		t.Fatal("Doppler configuration serialization exposed a credential")
+	}
+	definitions := doppler.SecretDefinitions()
+	if len(definitions) != 1 || definitions[0].Key != "DOPPLER_TOKEN" {
+		t.Fatal("the service-token declaration is missing")
+	}
+}
 
 func TestDopplerProtocol(t *testing.T) {
 	t.Setenv("GO_DOPPLER_FIXTURE", "go-environment-value")

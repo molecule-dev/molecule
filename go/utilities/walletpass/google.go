@@ -32,8 +32,9 @@ type GoogleServiceAccount struct {
 	PrivateKey  string
 }
 
-func (GoogleServiceAccount) String() string     { return "Google Wallet service account" }
-func (a GoogleServiceAccount) GoString() string { return a.String() }
+func (GoogleServiceAccount) String() string               { return "Google Wallet service account" }
+func (a GoogleServiceAccount) GoString() string           { return a.String() }
+func (GoogleServiceAccount) MarshalJSON() ([]byte, error) { return []byte("{}"), nil }
 
 type GoogleOptions struct {
 	Class          GoogleClass

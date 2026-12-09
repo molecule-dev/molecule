@@ -59,6 +59,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"notification-center-database", "bonds/notificationcenter/database"},
 		{"process-lifecycle-express", "bonds/processlifecycle/nethttp"},
 		{"instance-leadership-postgresql", "bonds/instanceleadership/postgresql"},
+		{"secrets-doppler", "bonds/secrets/doppler"},
 		{"ai-image-generation-pipeline", "ai/imagepipeline"},
 		{"ai-image-generation-vllm-omni", "bonds/aiimage/vllmomni"},
 		{"ai-video-generation-kandinsky", "bonds/aivideo/kandinsky"},
@@ -77,6 +78,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"imap", "utilities/imap"},
 		{"audio-render", "utilities/audiorender"},
 		{"video-render", "utilities/videorender"},
+		{"wallet-pass", "utilities/walletpass"},
 		{"image-compositor", "utilities/imagecompositor"},
 		{"image-jimp", "bonds/image/jimp"},
 		{"image-sharp", "bonds/image/sharp"},
@@ -160,8 +162,8 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 				if name == "logger-axiom" {
 					guarded = guarded || strings.Contains(string(output), "molecule logger-console is server-only")
 				}
-				if name == "rate-limit-redis" || name == "rate-limit-memory" {
-					// The rate-limit core imports server-only HTTP middleware.
+				if name == "rate-limit-redis" || name == "rate-limit-memory" || name == "wallet-pass" {
+					// These providers initialize server-only HTTP middleware first.
 					guarded = guarded || strings.Contains(string(output), "molecule http-middleware is server-only")
 				}
 				if name == "fx-rates-ecb" || name == "fx-rates-openexchange" {

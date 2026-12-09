@@ -86,8 +86,11 @@ type AppleCertificates struct {
 	SignerCertPEM, SignerKeyPEM, WWDRCertPEM, Password string
 }
 
-func (AppleCertificates) String() string     { return "Apple Wallet certificates" }
-func (c AppleCertificates) GoString() string { return c.String() }
+func (ApplePass) String() string                       { return "Apple Wallet pass" }
+func (p ApplePass) GoString() string                   { return p.String() }
+func (AppleCertificates) String() string               { return "Apple Wallet certificates" }
+func (c AppleCertificates) GoString() string           { return c.String() }
+func (AppleCertificates) MarshalJSON() ([]byte, error) { return []byte("{}"), nil }
 
 type Entry struct {
 	Name string

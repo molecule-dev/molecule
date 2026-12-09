@@ -32,14 +32,25 @@ type GoogleHandlerOptions struct {
 
 func passID(r *http.Request) string {
 	id := r.PathValue("passId")
-	if id == "" {
-		id = chi.URLParam(r, "passId")
-	}
-	if decoded, err := url.PathUnescape(id); err == nil {
-		id = decoded
+	if routeID := chi.URLParam(r, "passId"); routeID != "" {
+		id = routeID
+		// Chi matches RawPath when it is present and leaves those values escaped.
+		if r.URL.RawPath != "" {
+			id = unescapePassID(id)
+		}
+	} else if r.URL.RawPath != "" && strings.HasSuffix(r.URL.RawPath, "/"+id) {
+		// A custom router may pass through the final escaped segment verbatim.
+		id = unescapePassID(id)
 	}
 	if strings.ContainsAny(id, "\x00\r\n") || len(id) > 1024 {
 		return ""
+	}
+	return id
+}
+
+func unescapePassID(id string) string {
+	if decoded, err := url.PathUnescape(id); err == nil {
+		return decoded
 	}
 	return id
 }
