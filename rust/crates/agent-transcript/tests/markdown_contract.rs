@@ -56,6 +56,38 @@ fn markdown_chat_recognizes_typescript_fixtures_and_ignores_fenced_markers() {
 }
 
 #[test]
+fn markdown_chat_matches_original_unicode_markers_and_normalized_turns() {
+    let text = [
+        "##\u{00A0}User:",
+        "\u{FEFF}rust request\u{FEFF}",
+        "\u{FEFF}~~~code",
+        "## Assistant",
+        "fenced speaker",
+        "~~~",
+        "##\u{2003}Assistant\u{FEFF}:",
+        "\u{0085}kept\u{0085}",
+        "---\u{FEFF}",
+    ]
+    .join("\r");
+    assert_eq!(chat_style(&text), Some(ChatStyle::Heading));
+    let parsed = MarkdownChat.read(input(&text)).unwrap();
+    assert_eq!(
+        serde_json::to_value(parsed).unwrap(),
+        serde_json::json!({
+            "format":"markdown-chat", "harness":"Markdown chat", "turns":[
+                {"role":"user", "text":"rust request\u{FEFF}\n\u{FEFF}~~~code\n## Assistant\nfenced speaker\n~~~", "files":[]},
+                {"role":"assistant", "text":"\u{0085}kept\u{0085}", "files":[]}
+            ]
+        })
+    );
+    assert_eq!(chat_style("User: rust\u{2028}\nAssistant: reply"), None);
+    assert_eq!(
+        chat_style("User:\u{2028}rust\nAssistant: reply"),
+        Some(ChatStyle::Plain)
+    );
+}
+
+#[test]
 fn autodetect_dispatches_in_configured_order() {
     let both = "# Codex conversation\n\n## User\nRust example\n\n## Assistant\nThe same text also has generic markers.";
     let specialized = AutoDetect::new(vec![Arc::new(CodexReader), Arc::new(MarkdownChat)]);

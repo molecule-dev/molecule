@@ -29,6 +29,9 @@ pub enum ChatStyle {
     Plain,
 }
 
+const SPEAKER_SPACE: &str = r"[\u{0009}-\u{000D}\u{0020}\u{00A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]";
+const INLINE_TEXT: &str = r"([^\u{2028}\u{2029}]*)";
+
 static PATTERNS: LazyLock<[(ChatStyle, Regex); 3]> = LazyLock::new(|| {
     let names = USER_NAMES
         .iter()
@@ -39,13 +42,16 @@ static PATTERNS: LazyLock<[(ChatStyle, Regex); 3]> = LazyLock::new(|| {
     [
         (
             ChatStyle::Heading,
-            format!(r"(?i)^#{{1,4}}\s+({names})\s*:?\s*$"),
+            format!(r"(?i)^#{{1,4}}{SPEAKER_SPACE}+({names}){SPEAKER_SPACE}*:?{SPEAKER_SPACE}*$"),
         ),
         (
             ChatStyle::Bold,
-            format!(r"(?i)^\*\*({names})(?::\*\*|\*\*:?)\s*(.*)$"),
+            format!(r"(?i)^\*\*({names})(?::\*\*|\*\*:?){SPEAKER_SPACE}*{INLINE_TEXT}$"),
         ),
-        (ChatStyle::Plain, format!(r"(?i)^({names}):\s*(.*)$")),
+        (
+            ChatStyle::Plain,
+            format!(r"(?i)^({names}):{SPEAKER_SPACE}*{INLINE_TEXT}$"),
+        ),
     ]
     .map(|(style, pattern)| {
         (
@@ -55,8 +61,13 @@ static PATTERNS: LazyLock<[(ChatStyle, Regex); 3]> = LazyLock::new(|| {
     })
 });
 
-static SEPARATOR: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\n+-{3,}\s*$").expect("static Markdown separator pattern"));
+static SEPARATOR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(&format!(r"\n+-{{3,}}{SPEAKER_SPACE}*$")).expect("static Markdown separator pattern")
+});
+
+fn speaker_space(character: char) -> bool {
+    character == '\u{FEFF}' || (character != '\u{0085}' && character.is_whitespace())
+}
 
 pub struct MarkdownChat;
 
@@ -98,7 +109,7 @@ impl TranscriptReader for MarkdownChat {
         finish(&mut current, &mut turns);
         for turn in &mut turns {
             let clean = SEPARATOR.replace(&turn.text, "");
-            turn.text = clean.trim().to_owned();
+            turn.text = clean.trim_matches(speaker_space).to_owned();
         }
         Ok(Session {
             format: self.format().to_owned(),
@@ -163,7 +174,9 @@ fn marker(line: &str, only: Option<ChatStyle>) -> Option<(ChatStyle, Role, &str)
         } else {
             Role::Assistant
         };
-        let rest = captures.get(2).map_or("", |rest| rest.as_str().trim());
+        let rest = captures
+            .get(2)
+            .map_or("", |rest| rest.as_str().trim_matches(speaker_space));
         return Some((*style, role, rest));
     }
     None
@@ -172,7 +185,7 @@ fn marker(line: &str, only: Option<ChatStyle>) -> Option<(ChatStyle, Role, &str)
 fn lines_with_fences(text: &str) -> impl Iterator<Item = (&str, bool)> {
     let mut fence = None;
     text.split('\n').map(move |line| {
-        let trimmed = line.trim_start();
+        let trimmed = line.trim_start_matches(speaker_space);
         let delimiter = if trimmed.starts_with("\x60\x60\x60") {
             Some('\x60')
         } else if trimmed.starts_with("~~~") {
@@ -197,7 +210,7 @@ fn finish(current: &mut Option<(Role, Vec<&str>)>, turns: &mut Vec<Turn>) {
         return;
     };
     let body = body.join("\n");
-    let body = body.trim();
+    let body = body.trim_matches(speaker_space);
     if body.is_empty() {
         return;
     }

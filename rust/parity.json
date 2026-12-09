@@ -438,10 +438,15 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "markdown_chat_recognizes_typescript_fixtures_and_ignores_fenced_markers",
+          "mode": "contract",
+          "path": "rust/crates/agent-transcript/tests/markdown_contract.rs"
+        },
+        {
+          "case": "markdown_chat_matches_original_unicode_markers_and_normalized_turns",
           "mode": "contract",
           "path": "rust/crates/agent-transcript/tests/markdown_contract.rs"
         }
