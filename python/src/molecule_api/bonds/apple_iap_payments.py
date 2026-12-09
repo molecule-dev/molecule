@@ -18,7 +18,11 @@ from molecule_api.bonds.apple_iap_signatures import (
 from molecule_api.bonds.private_endpoint import PrivateEndpoint, encode_payload
 from molecule_api.bonds.stripe_webhooks import period_iso
 from molecule_api.http import ApiError
-from molecule_api.payments import ParsedNotification, VerifiedSubscription
+from molecule_api.payments import (
+    NormalizedSubscription,
+    ParsedNotification,
+    VerifiedSubscription,
+)
 from molecule_api.secrets import SecretDefinition, Secrets
 
 _PRODUCTION = "https://buy.itunes.apple.com/verifyReceipt"
@@ -39,7 +43,18 @@ _RENEW = {
     "DID_RECOVER",
     "PRICE_INCREASE_CONSENT",
 }
-_ACTIONABLE_NOTIFICATIONS = _RENEW | _EXPIRE | _REVOKE
+_STATUS_DESCRIPTION = {
+    21000: "The request to Apple was not a valid JSON POST (malformed request).",
+    21002: "The receipt data was malformed or missing.",
+    21003: "The receipt could not be authenticated — not a genuine App Store receipt.",
+    21004: "The shared secret does not match Apple’s records — APPLE_SHARED_SECRET is missing or wrong (App Store Connect → App Information → App-Specific Shared Secret).",
+    21005: "Apple’s receipt server is temporarily unavailable — retry later.",
+    21006: "The receipt is valid but the subscription has expired.",
+    21007: "This is a SANDBOX receipt sent to the production endpoint (rejected unless APPLE_ALLOW_SANDBOX_RECEIPTS=true, for local/CI testing only).",
+    21008: "This is a PRODUCTION receipt sent to the sandbox endpoint.",
+    21009: "Internal Apple data access error — retry later.",
+    21010: "The user account cannot be found or has been deleted.",
+}
 
 
 class AppleReceiptError(RuntimeError):
@@ -89,8 +104,14 @@ def _endpoint(value: str) -> str:
     return value
 
 
+def describe_apple_status(status: int) -> str:
+    return _STATUS_DESCRIPTION.get(status, "Unrecognized Apple verifyReceipt status.")
+
+
 def latest_subscription(response: Mapping[str, object]) -> Mapping[str, object] | None:
     value = response.get("latest_receipt_info")
+    if value is None:
+        value = _object(response.get("receipt")).get("in_app")
     if not isinstance(value, list):
         return None
     latest, maximum = None, -1
@@ -109,7 +130,7 @@ def _refunded(subscription: Mapping[str, object]) -> bool:
     )
 
 
-def _auto_renews(response: Mapping[str, object], original: str) -> bool | None:
+def get_auto_renew_status(response: Mapping[str, object], original: str) -> bool | None:
     pending = response.get("pending_renewal_info")
     if not isinstance(pending, list):
         return None
@@ -119,6 +140,58 @@ def _auto_renews(response: Mapping[str, object], original: str) -> bool | None:
             if status in ("1", "0", 1, 0):
                 return status in ("1", 1)
     return None
+
+
+def is_subscription_active(
+    subscription: Mapping[str, object] | None, *, now: float | None = None
+) -> bool:
+    if subscription is None or _refunded(subscription):
+        return False
+    expiry = _timestamp(subscription.get("expires_date_ms"))
+    return expiry is not None and expiry > (time() if now is None else now) * 1000
+
+
+def normalize_subscription(
+    subscription: Mapping[str, object],
+    renewal_response: Mapping[str, object] | None = None,
+    *,
+    now: float | None = None,
+) -> NormalizedSubscription:
+    original = _text(subscription.get("original_transaction_id"))
+    product = _text(subscription.get("product_id"))
+    if original is None or product is None:
+        raise ValueError(
+            "An Apple subscription requires its transaction and product IDs"
+        )
+    active = is_subscription_active(subscription, now=now)
+    renew = (
+        get_auto_renew_status(renewal_response, original)
+        if renewal_response is not None
+        else None
+    )
+    result: NormalizedSubscription = {
+        "provider": "apple",
+        "subscriptionId": original,
+        "productId": product,
+        "status": "canceled"
+        if _refunded(subscription)
+        else (
+            "expired"
+            if not active
+            else "trialing"
+            if subscription.get("is_trial_period") == "true"
+            else "active"
+        ),
+        "isActive": active,
+        "currentPeriodEnd": _timestamp(subscription.get("expires_date_ms")) or 0,
+        "willRenew": active if renew is None else renew,
+        "rawData": subscription,
+    }
+    if (start := _timestamp(subscription.get("purchase_date_ms"))) is not None:
+        result["currentPeriodStart"] = start
+    if (canceled := _timestamp(subscription.get("cancellation_date_ms"))) is not None:
+        result["canceledAt"] = canceled
+    return result
 
 
 def _notification_type(event: str) -> str:
@@ -143,7 +216,7 @@ class AppleIapPayments:
         ),
         SecretDefinition(
             "APPLE_IAP_BUNDLE_ID",
-            "App Store bundle ID for signed notification verification.",
+            "App Store bundle ID — Required to accept signed App Store Server Notifications V2.",
             required=False,
         ),
     )
@@ -183,7 +256,7 @@ class AppleIapPayments:
         if self._bonds is None:
             self._bonds = bonds
 
-    async def _read_receipt(
+    async def verify_apple_receipt(
         self, receipt: str, *, sandbox: bool = False
     ) -> Mapping[str, object]:
         if sandbox and not self._allow_sandbox:
@@ -205,12 +278,12 @@ class AppleIapPayments:
                 raise AppleReceiptError("Apple sandbox receipts are disabled.")
             response = await self._receipt_request(self._sandbox, payload)
         if response.get("environment") == "Sandbox" and not self._allow_sandbox:
-            return {}
+            raise AppleReceiptError("Apple sandbox receipts are disabled.")
         if (
             self._bundle
             and _object(response.get("receipt")).get("bundle_id") != self._bundle
         ):
-            return {}
+            raise AppleReceiptError("Receipt belongs to another App Store bundle.")
         return response
 
     async def _receipt_request(
@@ -230,7 +303,7 @@ class AppleIapPayments:
         self, receipt: str, product_id: str
     ) -> VerifiedSubscription | None:
         try:
-            response = await self._read_receipt(receipt)
+            response = await self.verify_apple_receipt(receipt)
         except AppleReceiptError:
             return None
         subscription = (
@@ -239,18 +312,18 @@ class AppleIapPayments:
         if (
             not subscription
             or subscription.get("product_id") != product_id
-            or _refunded(subscription)
+            or not is_subscription_active(subscription, now=self._clock())
         ):
             return None
         deadline = _timestamp(subscription.get("expires_date_ms"))
         original = _text(subscription.get("original_transaction_id"))
-        if not original or deadline is None or deadline <= self._clock() * 1000:
+        if not original or deadline is None:
             return None
         verified: VerifiedSubscription = {
             "productId": product_id,
             "transactionId": original,
             "data": subscription,
-            "autoRenews": _auto_renews(response, original) is not False,
+            "autoRenews": get_auto_renew_status(response, original) is not False,
         }
         if expiry := period_iso(deadline / 1000):
             verified["expiresAt"] = expiry
@@ -267,7 +340,8 @@ class AppleIapPayments:
         outer = self._signed(signed_payload)
         event, app = _text(outer.get("notificationType")), _object(outer.get("data"))
         if (
-            event not in _ACTIONABLE_NOTIFICATIONS
+            not event
+            or event in {"TEST", "CONSUMPTION_REQUEST"}
             or not self._bundle
             or app.get("bundleId") != self._bundle
         ):
@@ -330,9 +404,9 @@ class AppleIapPayments:
             receipt = _text(
                 _object(body.get("unified_receipt")).get("latest_receipt")
             ) or _text(body.get("latest_receipt"))
-            if event not in _ACTIONABLE_NOTIFICATIONS or not receipt:
+            if not event or event in {"TEST", "CONSUMPTION_REQUEST"} or not receipt:
                 return None
-            response = await self._read_receipt(receipt)
+            response = await self.verify_apple_receipt(receipt)
             subscription = (
                 latest_subscription(response) if response.get("status") == 0 else None
             )
@@ -345,11 +419,7 @@ class AppleIapPayments:
             if not original or not product:
                 return None
             expires = _timestamp(subscription.get("expires_date_ms"))
-            active = (
-                expires is not None
-                and expires > self._clock() * 1000
-                and not _refunded(subscription)
-            )
+            active = is_subscription_active(subscription, now=self._clock())
             if (
                 (event in _RENEW and not active)
                 or (event in _EXPIRE and active)
@@ -363,7 +433,7 @@ class AppleIapPayments:
             }
             if expires is not None and (iso := period_iso(expires / 1000)):
                 result["expiresAt"] = iso
-            if (renewal := _auto_renews(response, original)) is not None:
+            if (renewal := get_auto_renew_status(response, original)) is not None:
                 result["autoRenews"] = renewal
             return result
         except (AppleReceiptError, AppleSigningError, ApiError):

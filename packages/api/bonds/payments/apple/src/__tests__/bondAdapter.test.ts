@@ -240,6 +240,7 @@ describe('paymentProvider.parseNotification', () => {
       product_id: 'com.app.basic',
       expires_date_ms: '1700000000000',
     })
+    mockIsSubscriptionActive.mockReturnValue(true)
 
     const out = await paymentProvider.parseNotification!({
       notification_type: 'DID_RENEW',
@@ -301,6 +302,7 @@ describe('paymentProvider.parseNotification', () => {
       original_transaction_id: 'txn-1',
       product_id: 'com.app.pro',
       expires_date_ms: '1700000000000',
+      cancellation_date_ms: '1699990000000',
     })
     mockIsSubscriptionActive.mockReturnValue(false)
     const out = await paymentProvider.parseNotification!({

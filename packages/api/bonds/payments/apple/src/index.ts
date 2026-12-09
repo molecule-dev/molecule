@@ -22,6 +22,9 @@
  *   signature chain IS the proof). App Store Connect defaults NEW apps to v2;
  *   both are handled the same way downstream (mapped to the same simplified
  *   event vocabulary), so no notification-version configuration is required.
+ *   Set `APPLE_IAP_BUNDLE_ID` to the app's bundle identifier for V2 notifications.
+ *   The signed notification and transaction must both name that bundle and the
+ *   same App Store environment.
  * - Verification uses Apple's legacy `verifyReceipt` endpoint with
  *   `APPLE_SHARED_SECRET` for the CLIENT-DRIVEN verify flow
  *   (`verifyReceipt`/`verifyPayment`) — this is unrelated to which

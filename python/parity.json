@@ -8282,16 +8282,16 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_apple_iap_payments.py",
-          "case": "legacy App Store receipt verification, production-to-sandbox retry with explicit opt-in, product and bundle matching, paid-through status, refund rejection, and server-to-server receipt re-verification",
+          "case": "Original TypeScript and Python use the same authenticated loopback App Store receiver. They agree on receipt fields, status descriptions, explicit sandbox retry, bundle and product ownership, normalized trial and renewal state, missing-configuration errors, and v1 receipt re-verification.",
           "mode": "stub-server"
         },
         {
           "path": "python/tests/test_apple_iap_payments.py",
-          "case": "App Store V2 ES256 chain, purpose, validity, and nested signature verification, bundle and environment binding, and public Apple Root CA G3 pin",
+          "case": "Both runtimes use a generated App Store PKI for signed V2 events, ES256 chain and signing purpose, nested claims, expiry and binding to bundle and environment. A consumption request leaves entitlements alone. Both production adapters use the public Apple Root CA G3.",
           "mode": "contract"
         }
       ],

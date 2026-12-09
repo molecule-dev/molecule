@@ -9,7 +9,7 @@
  * @module
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockDecodeAndVerifyJWS, mockLogger } = vi.hoisted(() => ({
   mockDecodeAndVerifyJWS: vi.fn(),
@@ -23,10 +23,20 @@ vi.mock('@molecule/api-bond', async (importOriginal) => ({
 }))
 
 const { parseV2Notification } = await import('../notificationV2.js')
+const scope = { bundleId: 'test.molecule.store', environment: 'Production' }
+const futureExpiry = Date.now() + 60_000
+const verifiedSubscription = {
+  ...scope,
+  originalTransactionId: 'orig-1',
+  productId: 'com.app.pro',
+  expiresDate: futureExpiry,
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.stubEnv('APPLE_IAP_BUNDLE_ID', scope.bundleId)
 })
+afterEach(() => vi.unstubAllEnvs())
 
 describe('parseV2Notification', () => {
   it('REGRESSION: returns null (not a crash) when the signedPayload fails JWS authentication', () => {
@@ -65,20 +75,28 @@ describe('parseV2Notification', () => {
     expect(parseV2Notification('valid.jws.here')).toBeNull()
   })
 
+  it('ignores consumption requests without changing entitlements', () => {
+    mockDecodeAndVerifyJWS.mockReturnValue({
+      notificationType: 'CONSUMPTION_REQUEST',
+      data: { ...scope, signedTransactionInfo: 'txn' },
+    })
+    expect(parseV2Notification('outer')).toBeNull()
+  })
+
   it('REGRESSION: derives transactionId/productId/expiresAt/type from the VERIFIED signedTransactionInfo, never from the outer payload', () => {
     mockDecodeAndVerifyJWS.mockImplementation((jws: string) => {
       if (jws === 'outer-jws') {
         return {
           notificationType: 'DID_RENEW',
-          data: { signedTransactionInfo: 'txn-jws', signedRenewalInfo: 'renewal-jws' },
+          data: { ...scope, signedTransactionInfo: 'txn-jws', signedRenewalInfo: 'renewal-jws' },
         }
       }
       if (jws === 'txn-jws') {
         return {
+          ...verifiedSubscription,
           originalTransactionId: 'orig-txn-1',
           transactionId: 'txn-1',
           productId: 'com.app.pro',
-          expiresDate: 1700000000000,
         }
       }
       if (jws === 'renewal-jws') {
@@ -96,7 +114,7 @@ describe('parseV2Notification', () => {
       transactionId: 'orig-txn-1',
       productId: 'com.app.pro',
       type: 'renewed',
-      expiresAt: new Date(1700000000000).toISOString(),
+      expiresAt: new Date(futureExpiry).toISOString(),
       autoRenews: true,
     })
   })
@@ -104,8 +122,8 @@ describe('parseV2Notification', () => {
   it('falls back to transactionId when originalTransactionId is absent', () => {
     mockDecodeAndVerifyJWS.mockImplementation((jws: string) => {
       if (jws === 'outer')
-        return { notificationType: 'REFUND', data: { signedTransactionInfo: 'txn' } }
-      if (jws === 'txn') return { transactionId: 'txn-only' }
+        return { notificationType: 'REFUND', data: { ...scope, signedTransactionInfo: 'txn' } }
+      if (jws === 'txn') return { ...scope, transactionId: 'txn-only', productId: 'com.app.pro' }
       throw new Error('unexpected')
     })
 
@@ -118,7 +136,10 @@ describe('parseV2Notification', () => {
   it('rejects (null) when signedTransactionInfo fails authentication', () => {
     mockDecodeAndVerifyJWS.mockImplementation((jws: string) => {
       if (jws === 'outer') {
-        return { notificationType: 'DID_RENEW', data: { signedTransactionInfo: 'bad-txn' } }
+        return {
+          notificationType: 'DID_RENEW',
+          data: { ...scope, signedTransactionInfo: 'bad-txn' },
+        }
       }
       throw new Error('JWS signature does not verify against the leaf certificate public key.')
     })
@@ -131,10 +152,10 @@ describe('parseV2Notification', () => {
       if (jws === 'outer') {
         return {
           notificationType: 'DID_RENEW',
-          data: { signedTransactionInfo: 'txn', signedRenewalInfo: 'bad-renewal' },
+          data: { ...scope, signedTransactionInfo: 'txn', signedRenewalInfo: 'bad-renewal' },
         }
       }
-      if (jws === 'txn') return { originalTransactionId: 'orig-1', productId: 'com.app.pro' }
+      if (jws === 'txn') return verifiedSubscription
       throw new Error('renewal info JWS failed')
     })
 
@@ -153,13 +174,15 @@ describe('parseV2Notification', () => {
     ['EXPIRED', 'expired'],
     ['GRACE_PERIOD_EXPIRED', 'expired'],
     ['REFUND', 'refund'],
-    ['CONSUMPTION_REQUEST', 'refund'],
     ['REVOKE', 'canceled'],
   ])('maps v2 notificationType %s to the shared vocabulary type %s', (v2Type, expectedType) => {
     mockDecodeAndVerifyJWS.mockImplementation((jws: string) => {
       if (jws === 'outer')
-        return { notificationType: v2Type, data: { signedTransactionInfo: 'txn' } }
-      return { originalTransactionId: 'orig-1' }
+        return { notificationType: v2Type, data: { ...scope, signedTransactionInfo: 'txn' } }
+      return {
+        ...verifiedSubscription,
+        expiresDate: expectedType === 'expired' ? futureExpiry - 120_000 : futureExpiry,
+      }
     })
 
     expect(parseV2Notification('outer')?.type).toBe(expectedType)
@@ -168,9 +191,12 @@ describe('parseV2Notification', () => {
   it('falls through to the lower-cased raw type for an unrecognized notificationType', () => {
     mockDecodeAndVerifyJWS.mockImplementation((jws: string) => {
       if (jws === 'outer') {
-        return { notificationType: 'METADATA_UPDATE', data: { signedTransactionInfo: 'txn' } }
+        return {
+          notificationType: 'METADATA_UPDATE',
+          data: { ...scope, signedTransactionInfo: 'txn' },
+        }
       }
-      return { originalTransactionId: 'orig-1' }
+      return verifiedSubscription
     })
 
     expect(parseV2Notification('outer')?.type).toBe('metadata_update')

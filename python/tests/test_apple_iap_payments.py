@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import os
 from base64 import b64encode
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -15,8 +16,14 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
-
-from molecule_api.bonds.apple_iap_payments import AppleIapPayments
+from molecule_api.bonds.apple_iap_payments import (
+    AppleIapPayments,
+    describe_apple_status,
+    get_auto_renew_status,
+    is_subscription_active,
+    latest_subscription,
+    normalize_subscription,
+)
 from molecule_api.bonds.apple_iap_signatures import (
     AppleSigningError,
     apple_signing_root,
@@ -37,6 +44,7 @@ class ReceiptReceiver:
     canceled: bool = False
     sandbox: bool = False
     bundle: str = BUNDLE
+    expires_ms: int = field(default_factory=lambda: int((time() + 3600) * 1000))
 
 
 @pytest.fixture
@@ -48,8 +56,11 @@ async def apple_receipt_stub(monkeypatch):
         try:
             lines = (await reader.readuntil(b"\r\n\r\n")).decode().split("\r\n")
             method, path, _ = lines[0].split(" ", 2)
-            headers = dict(line.split(": ", 1) for line in lines[1:] if line)
-            body = json.loads(await reader.readexactly(int(headers["Content-Length"])))
+            headers = {
+                name.lower(): value
+                for name, value in (line.split(": ", 1) for line in lines[1:] if line)
+            }
+            body = json.loads(await reader.readexactly(int(headers["content-length"])))
             status = 200
             if (
                 method != "POST"
@@ -64,11 +75,13 @@ async def apple_receipt_stub(monkeypatch):
                 result = {"status": 21007}
             elif path in {"/production", "/sandbox"}:
                 stub.requests.append(path)
-                expiry = int((time() + 3600) * 1000)
                 primary = {
                     "product_id": PRODUCT,
                     "original_transaction_id": "original-purchase",
-                    "expires_date_ms": str(expiry),
+                    "transaction_id": "current-purchase",
+                    "expires_date_ms": str(stub.expires_ms),
+                    "purchase_date_ms": str(stub.expires_ms - 90_000_000),
+                    "is_trial_period": "true",
                 }
                 if stub.canceled:
                     primary["cancellation_date_ms"] = str(int(time() * 1000))
@@ -174,6 +187,98 @@ async def test_legacy_receipt_verification_and_sandbox_opt_in(
     assert missing.value.status == 503 and missing.value.key == "config.notConfigured"
 
 
+async def test_original_apple_receipt_and_normalization_match_python(
+    apple_receipt_stub, run_original_provider
+):
+    fixture = os.getenv("MOLECULE_TEST_HOSTED_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned original Apple payment dependencies are unavailable")
+    stub = apple_receipt_stub
+    stub.sandbox = True
+    provider = _provider(stub, allow_sandbox=True)
+    default = _provider(stub)
+    try:
+        assert await default.verify_receipt(stub.receipt, PRODUCT) is None
+        response = await provider.verify_apple_receipt(stub.receipt)
+        primary = latest_subscription(response)
+        assert primary is not None
+        original = await run_original_provider(
+            "bonds/payments/apple",
+            """
+            process.env.APPLE_SHARED_SECRET = data.secret;
+            process.env.APPLE_IAP_BUNDLE_ID = data.bundle;
+            const originalFetch = globalThis.fetch;
+            globalThis.fetch = (target, init) => {
+              const hostname = new URL(target).hostname;
+              const endpoints = {'buy.itunes.apple.com': '/production',
+                'sandbox.itunes.apple.com': '/sandbox'};
+              if (!endpoints[hostname]) throw new Error('Unexpected App Store host');
+              return originalFetch(data.origin + endpoints[hostname], init);
+            };
+            const holder = provider.paymentProvider;
+            const rejectedSandbox = await holder.verifyReceipt(data.receipt, data.product);
+            process.env.APPLE_ALLOW_SANDBOX_RECEIPTS = 'true';
+            const response = await provider.verifyReceipt(data.receipt);
+            const primary = provider.getLatestSubscription(response);
+            const answer = {
+              rejectedSandbox, response, primary,
+              statusMessages: data.statuses.map(provider.describeAppleStatus),
+              active: provider.isSubscriptionActive(primary),
+              renew: provider.getAutoRenewStatus(response, primary.original_transaction_id),
+              trial: provider.normalizeSubscription(primary, response),
+              verified: await holder.verifyReceipt(data.receipt, data.product),
+              wrongProduct: await holder.verifyReceipt(data.receipt, 'other-product'),
+              v1: await holder.parseNotification({notification_type: 'DID_RENEW',
+                unified_receipt: {latest_receipt: data.receipt}}),
+            };
+            process.env.APPLE_IAP_BUNDLE_ID = 'another.apps.bundle';
+            answer.wrongBundle = await holder.verifyReceipt(data.receipt, data.product);
+            delete process.env.APPLE_SHARED_SECRET;
+            try { await holder.verifyReceipt(data.receipt, data.product);
+                  answer.missingKey = false; }
+            catch (error) { answer.missingKey = error.code === 'config.notConfigured'
+                || error.name === 'ConfigNotConfiguredError'
+                || error.message.includes('APPLE_SHARED_SECRET'); }
+            console.log(JSON.stringify(answer));
+            """,
+            {
+                "secret": stub.secret,
+                "bundle": BUNDLE,
+                "origin": stub.origin,
+                "receipt": stub.receipt,
+                "product": PRODUCT,
+                "statuses": list(range(21000, 21012)),
+            },
+            fixtures=[fixture],
+        )
+        assert original == {
+            "rejectedSandbox": None,
+            "response": response,
+            "primary": primary,
+            "statusMessages": [
+                describe_apple_status(status) for status in range(21000, 21012)
+            ],
+            "active": is_subscription_active(primary),
+            "renew": get_auto_renew_status(response, "original-purchase"),
+            "trial": normalize_subscription(primary, response),
+            "verified": await provider.verify_receipt(stub.receipt, PRODUCT),
+            "wrongProduct": await provider.verify_receipt(
+                stub.receipt, "other-product"
+            ),
+            "v1": await provider.parse_notification(
+                {
+                    "notification_type": "DID_RENEW",
+                    "unified_receipt": {"latest_receipt": stub.receipt},
+                }
+            ),
+            "wrongBundle": None,
+            "missingKey": True,
+        }
+    finally:
+        await provider.close()
+        await default.close()
+
+
 @dataclass
 class SigningChain:
     root: x509.Certificate
@@ -255,7 +360,7 @@ def _chain(*, app_store=True):
     )
 
 
-async def test_signed_notifications_verify_all_trust_scopes():
+async def test_signed_notifications_verify_all_trust_scopes(run_original_provider):
     chain, unrelated = _chain(), _chain()
     provider = AppleIapPayments(bundle_id=BUNDLE, signing_root=chain.root)
     expiry = int((time() + 3600) * 1000)
@@ -283,6 +388,44 @@ async def test_signed_notifications_verify_all_trust_scopes():
         and normalized["transactionId"] == "original-purchase"
     )
     assert normalized["productId"] == PRODUCT and normalized["autoRenews"] is False
+    if fixture := os.getenv("MOLECULE_TEST_HOSTED_JS_DIR"):
+        wrong_environment = chain.sign(
+            {**outer, "data": {**outer["data"], "environment": "Sandbox"}}
+        )
+        different_bundle = chain.sign(
+            {**outer, "data": {**outer["data"], "bundleId": "test.other.store"}}
+        )
+        no_purpose = _chain(app_store=False)
+        informational = chain.sign({**outer, "notificationType": "CONSUMPTION_REQUEST"})
+        payloads = [signed, wrong_environment, different_bundle, informational]
+        original = await run_original_provider(
+            "bonds/payments/apple",
+            """
+            process.env.APPLE_IAP_BUNDLE_ID = data.bundle;
+            const root = Buffer.from(data.root, 'base64');
+            const parsed = data.payloads.map(payload => provider.parseV2Notification(payload, root));
+            let acceptsOtherCertificatePurpose = false;
+            try {
+              provider.decodeAndVerifyJWS(data.otherPurpose, Buffer.from(data.otherRoot, 'base64'));
+              acceptsOtherCertificatePurpose = true;
+            } catch {}
+            console.log(JSON.stringify({parsed, acceptsOtherCertificatePurpose}));
+            """,
+            {
+                "bundle": BUNDLE,
+                "root": chain.certificates[-1],
+                "payloads": payloads,
+                "otherPurpose": no_purpose.sign(transaction),
+                "otherRoot": no_purpose.certificates[-1],
+            },
+            fixtures=[fixture],
+        )
+        expected = [
+            await provider.parse_notification({"signedPayload": payload})
+            for payload in payloads
+        ]
+        assert expected[-1] is None
+        assert original == {"parsed": expected, "acceptsOtherCertificatePurpose": False}
     assert (
         await provider.parse_notification({"signedPayload": unrelated.sign(outer)})
         is None

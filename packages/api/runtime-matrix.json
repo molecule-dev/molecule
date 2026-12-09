@@ -5812,6 +5812,9 @@
         "nodeImports": [
           "crypto"
         ],
+        "nodeTypes": [
+          "crypto"
+        ],
         "globals": [
           "Buffer",
           "process"

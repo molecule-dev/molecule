@@ -24,25 +24,8 @@ import {
   isSubscriptionActive,
   verifyReceipt as appleVerifyReceipt,
 } from './provider.js'
+import { subscriptionEvent } from './subscriptionEvent.js'
 import type { VerifyReceiptResponse } from './types.js'
-
-/**
- * Maps Apple S2S notification_type values to simplified notification types.
- */
-const NOTIFICATION_TYPE_MAP: Record<string, string> = {
-  DID_RENEW: 'renewed',
-  DID_CHANGE_RENEWAL_STATUS: 'renewed',
-  DID_CHANGE_RENEWAL_PREF: 'renewed',
-  CANCEL: 'canceled',
-  DID_FAIL_TO_RENEW: 'expired',
-  REFUND: 'refund',
-  CONSUMPTION_REQUEST: 'refund',
-  INITIAL_BUY: 'renewed',
-  INTERACTIVE_RENEWAL: 'renewed',
-  DID_RECOVER: 'renewed',
-  PRICE_INCREASE_CONSENT: 'renewed',
-  REVOKE: 'canceled',
-}
 
 /**
  * Converts an Apple `expires_date_ms` string to an ISO 8601 date string.
@@ -133,7 +116,7 @@ export const paymentProvider: PaymentProvider = {
       if (isConfigNotConfiguredError(error)) {
         throw error
       }
-      logger.error('Apple bondAdapter verifyReceipt error:', error)
+      logger.error('Apple subscription verification failed')
       return null
     }
   },
@@ -169,21 +152,21 @@ export const paymentProvider: PaymentProvider = {
       const notification = body as Record<string, unknown>
       const notificationType = notification.notification_type as string | undefined
 
-      if (!notificationType) {
+      if (typeof notification.signedPayload === 'string') {
+        return parseV2Notification(notification.signedPayload)
+      }
+      if (typeof notificationType !== 'string' || !notificationType) {
         // No top-level notification_type — this is either a v2 signedPayload
         // or junk. v2 authenticates itself via its JWS x5c chain (no receipt
         // to re-verify), so dispatch to the v2 parser rather than rejecting.
-        const signedPayload = notification.signedPayload as string | undefined
-        if (!signedPayload) {
-          logger.warn(
-            'Apple parseNotification: missing both notification_type (v1) and signedPayload (v2)',
-          )
-          return null
-        }
-        return parseV2Notification(signedPayload)
+        logger.warn(
+          'Apple parseNotification: missing both notification_type (v1) and signedPayload (v2)',
+        )
+        return null
       }
+      if (notificationType === 'TEST' || notificationType === 'CONSUMPTION_REQUEST') return null
 
-      const type = NOTIFICATION_TYPE_MAP[notificationType] ?? notificationType.toLowerCase()
+      const type = subscriptionEvent(notificationType)
 
       // Pull the base64 receipt out of the notification (v1: in unified_receipt,
       // or at the body root). This is the ONLY field we use from the body, and
@@ -213,19 +196,26 @@ export const paymentProvider: PaymentProvider = {
         return null
       }
 
-      const autoRenews =
-        getAutoRenewStatus(verified, subscription.original_transaction_id) ??
-        isSubscriptionActive(subscription)
+      const active = isSubscriptionActive(subscription)
+      const canceled = !!(subscription.cancellation_date || subscription.cancellation_date_ms)
+      if (
+        !subscription.original_transaction_id ||
+        !subscription.product_id ||
+        (type === 'renewed' && !active) ||
+        (type === 'expired' && active) ||
+        ((type === 'canceled' || type === 'refund') && !canceled)
+      )
+        return null
 
       return {
-        transactionId: subscription.original_transaction_id ?? subscription.transaction_id,
+        transactionId: subscription.original_transaction_id,
         productId: subscription.product_id,
         type,
         expiresAt: toISOExpires(subscription.expires_date_ms),
-        autoRenews,
+        autoRenews: getAutoRenewStatus(verified, subscription.original_transaction_id),
       }
-    } catch (error) {
-      logger.error('Apple bondAdapter parseNotification error:', error)
+    } catch (_error) {
+      logger.error('Apple notification verification failed')
       return null
     }
   },

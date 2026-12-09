@@ -44,6 +44,7 @@ const { mockGetConfig } = vi.hoisted(() => ({ mockGetConfig: vi.fn() }))
 vi.mock('@molecule/api-config', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   get: mockGetConfig,
+  hasProvider: () => true,
 }))
 
 describe('Apple Provider', () => {
@@ -176,6 +177,9 @@ describe('Apple Provider', () => {
     })
 
     it('should use sandbox endpoint directly when useSandbox is true', async () => {
+      mockGetConfig.mockImplementation((key: string, defaultValue?: unknown) =>
+        key === 'APPLE_ALLOW_SANDBOX_RECEIPTS' ? 'true' : defaultValue,
+      )
       const { post } = await import('@molecule/api-http')
       const mockResponse: VerifyReceiptResponse = {
         status: 0,
