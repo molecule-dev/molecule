@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-ai-rag-llm",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "LLM-backed retrieval-augmented-generation provider for molecule.dev — composes semantic-search (embeddings + vector-store) and the ai chat bond for grounded answers",
   "homepage": "https://www.molecule.dev/packages/api-ai-rag-llm",
   "type": "module",

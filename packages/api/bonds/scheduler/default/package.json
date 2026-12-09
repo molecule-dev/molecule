@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-scheduler-default",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Default in-process task scheduler",
   "type": "module",
   "main": "dist/index.js",

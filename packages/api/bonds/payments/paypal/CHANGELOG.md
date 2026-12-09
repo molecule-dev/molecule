@@ -1,5 +1,11 @@
 # @molecule/api-payments-paypal
 
+## 1.0.10
+
+### Patch Changes
+
+- Fix request validation, error handling, provider compatibility, and peer dependency ranges across API packages.
+
 ## 1.0.9
 
 ### Patch Changes

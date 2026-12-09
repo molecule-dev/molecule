@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-resource-share",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "description": "Generic ACL grants keyed by (resourceType, resourceId, principalType, principalId) with roles and expiry, plus public link-share tokens resolved by slug.",
   "type": "module",
   "main": "dist/index.js",

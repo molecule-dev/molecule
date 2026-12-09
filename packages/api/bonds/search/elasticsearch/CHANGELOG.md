@@ -1,5 +1,11 @@
 # @molecule/api-search-elasticsearch
 
+## 1.0.7
+
+### Patch Changes
+
+- Fix request validation, error handling, provider compatibility, and peer dependency ranges across API packages.
+
 ## 1.0.6
 
 ### Patch Changes
