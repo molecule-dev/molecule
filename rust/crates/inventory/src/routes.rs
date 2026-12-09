@@ -14,7 +14,9 @@ use molecule_api::{
     middleware::body::{BodyRejection, JsonBody},
     resource::Error,
 };
-use molecule_api_auth::{Auth, ResourceUser, authenticate_resource, can_manage_resource};
+use molecule_api_auth::{
+    Auth, ResourceUser, VerifiedResourceClaims, authenticate_resource, can_manage_resource,
+};
 use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
@@ -34,7 +36,10 @@ pub struct TrustedInventoryClaims {
     pub permissions: Vec<String>,
 }
 
-type Claims = Option<Extension<TrustedInventoryClaims>>;
+type Claims = (
+    Option<Extension<TrustedInventoryClaims>>,
+    Option<Extension<VerifiedResourceClaims>>,
+);
 
 #[derive(Clone)]
 pub struct InventoryRoutes {
@@ -71,7 +76,7 @@ impl InventoryRoutes {
             .with_state(self.clone())
     }
 
-    async fn admin(&self, user: Uuid, claims: Claims) -> bool {
+    async fn admin(&self, user: Uuid, (claims, signed): Claims) -> bool {
         claims.is_some_and(|Extension(claims)| {
             claims.user == user
                 && (claims.is_admin
@@ -80,7 +85,8 @@ impl InventoryRoutes {
                     || claims.permissions.iter().any(|permission| {
                         matches!(permission.as_str(), "admin" | "inventory:manage")
                     }))
-        }) || can_manage_resource(&self.registry, user, "inventory").await
+        }) || signed.is_some_and(|Extension(claims)| claims.grants_admin(user, "inventory:manage"))
+            || can_manage_resource(&self.registry, user, "inventory").await
     }
 
     async fn require_admin(&self, user: Uuid, claims: Claims) -> Result<(), Error> {

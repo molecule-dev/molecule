@@ -8,8 +8,10 @@ use axum::{
 use molecule_api::{
     bond::Registry,
     database::{Cell, Database, Parameter},
+    jwt::{Algorithm, JwtProvider, SignOptions, VerifyOptions},
 };
 use molecule_api_auth::{Auth, AuthConfig};
+use molecule_api_jwt_jsonwebtoken::JsonWebToken;
 use molecule_api_product::{Dialect, ProductStore, Products, TrustedProductClaims};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
@@ -112,6 +114,23 @@ async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {
     assert_eq!(code, StatusCode::BAD_REQUEST);
     assert_eq!(response["errorKey"], "product.error.invalidPrice");
 
+    let signer = JsonWebToken::hmac(Algorithm::HS256, &auth_key).unwrap();
+    let mut signed = signer
+        .verify(&ordinary, VerifyOptions::default())
+        .unwrap()
+        .claims;
+    signed.remove("exp");
+    signed.insert("permissions".to_owned(), json!(["roomType:manage"]));
+    let unrelated = signer.sign(signed.clone(), SignOptions::default()).unwrap();
+    assert_eq!(
+        call(&app, "POST", "/products", Some(&unrelated), input.clone())
+            .await
+            .0,
+        StatusCode::FORBIDDEN
+    );
+    signed.insert("roles".to_owned(), json!(["admin"]));
+    let signed_admin = signer.sign(signed, SignOptions::default()).unwrap();
+
     let (first, again) = tokio::join!(
         call(
             &operator,
@@ -120,7 +139,7 @@ async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {
             Some(&admin_token),
             input.clone()
         ),
-        call(&operator, "POST", "/products", Some(&admin_token), input),
+        call(&app, "POST", "/products", Some(&signed_admin), input),
     );
     assert_eq!(first.0, StatusCode::CREATED);
     assert_eq!(again.0, StatusCode::CREATED);

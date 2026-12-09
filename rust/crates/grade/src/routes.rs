@@ -14,7 +14,9 @@ use molecule_api::{
     middleware::body::{BodyRejection, JsonBody},
     resource::Error,
 };
-use molecule_api_auth::{Auth, ResourceUser, authenticate_resource, can_manage_resource};
+use molecule_api_auth::{
+    Auth, ResourceUser, VerifiedResourceClaims, authenticate_resource, can_manage_resource,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
@@ -42,7 +44,10 @@ pub struct GradeRoutes {
     registry: Arc<Registry>,
 }
 
-type Claims = Option<Extension<TrustedGradeClaims>>;
+type Claims = (
+    Option<Extension<TrustedGradeClaims>>,
+    Option<Extension<VerifiedResourceClaims>>,
+);
 
 impl GradeRoutes {
     pub fn new(store: Grades, auth: Auth, registry: Arc<Registry>) -> Self {
@@ -70,7 +75,7 @@ impl GradeRoutes {
             .with_state(self.clone())
     }
 
-    async fn admin(&self, user: Uuid, claims: Claims) -> bool {
+    async fn admin(&self, user: Uuid, (claims, signed): Claims) -> bool {
         let granted = claims.is_some_and(|Extension(claims)| {
             claims.user == user
                 && (claims.is_admin
@@ -81,7 +86,9 @@ impl GradeRoutes {
                         .iter()
                         .any(|claim| matches!(claim.as_str(), "admin" | "grade:manage")))
         });
-        granted || can_manage_resource(&self.registry, user, "grade").await
+        granted
+            || signed.is_some_and(|Extension(claims)| claims.grants_admin(user, "grade:manage"))
+            || can_manage_resource(&self.registry, user, "grade").await
     }
 
     async fn require_admin(&self, user: Uuid, claims: Claims) -> Result<(), Error> {

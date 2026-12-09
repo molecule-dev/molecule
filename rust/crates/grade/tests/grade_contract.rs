@@ -5,11 +5,16 @@ use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode, header},
 };
-use molecule_api::{bond::Registry, database::Database};
+use molecule_api::{
+    bond::Registry,
+    database::Database,
+    jwt::{Algorithm, JwtProvider, SignOptions, VerifyOptions},
+};
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_grade::{
     GradeRoutes, GradeScale, GradeScaleRung, Grades, TrustedGradeClaims, resolve_letter,
 };
+use molecule_api_jwt_jsonwebtoken::JsonWebToken;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -97,14 +102,15 @@ async fn contract(database: Arc<dyn Database>) {
             .0,
         403
     );
-    let (status, grade) = call(
-        &operator,
-        "POST",
-        "/grades",
-        Some(&admin_token),
-        input.clone(),
-    )
-    .await;
+    let signer = JsonWebToken::hmac(Algorithm::HS256, &auth_key).unwrap();
+    let mut signed = signer
+        .verify(&admin_token, VerifyOptions::default())
+        .unwrap()
+        .claims;
+    signed.remove("exp");
+    signed.insert("permissions".to_owned(), json!(["grade:manage"]));
+    let signed_admin = signer.sign(signed, SignOptions::default()).unwrap();
+    let (status, grade) = call(&app, "POST", "/grades", Some(&signed_admin), input.clone()).await;
     assert_eq!(status, 201);
     assert_eq!(grade["letter"], "test");
     assert_eq!(grade["comment"], "Rust feedback");

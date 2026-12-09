@@ -102,7 +102,7 @@ async fn require_admin(
 ) -> Result<Response, Error> {
     let verified = app
         .auth
-        .verify_session(request.headers(), request.method())
+        .verify_resource_session(request.headers(), request.method())
         .await
         .map_err(|error| match error {
             AuthenticationError::Unauthorized => app.error(
@@ -114,19 +114,20 @@ async fn require_admin(
                 app.failure("resource.error.unknownError", "Something went wrong.")
             }
         })?;
-    let user = verified.user_id;
-    let claimed = request
-        .extensions()
-        .get::<TrustedRoomTypeClaims>()
-        .is_some_and(|claim| {
-            claim.user == user
-                && (claim.is_admin
-                    || claim.role.as_deref() == Some("admin")
-                    || claim.roles.iter().any(|role| role == "admin")
-                    || claim.permissions.iter().any(|permission| {
-                        matches!(permission.as_str(), "admin" | ROOM_TYPE_ADMIN_PERMISSION)
-                    }))
-        });
+    let user = verified.user();
+    let claimed = verified.grants_admin(user, ROOM_TYPE_ADMIN_PERMISSION)
+        || request
+            .extensions()
+            .get::<TrustedRoomTypeClaims>()
+            .is_some_and(|claim| {
+                claim.user == user
+                    && (claim.is_admin
+                        || claim.role.as_deref() == Some("admin")
+                        || claim.roles.iter().any(|role| role == "admin")
+                        || claim.permissions.iter().any(|permission| {
+                            matches!(permission.as_str(), "admin" | ROOM_TYPE_ADMIN_PERMISSION)
+                        }))
+            });
     if !claimed && !can_manage_resource(&app.registry, user, ROOM_TYPE_PERMISSION_RESOURCE).await {
         return Err(app.error(
             StatusCode::FORBIDDEN,

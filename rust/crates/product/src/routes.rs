@@ -16,7 +16,9 @@ use molecule_api::{
     middleware::body::JsonBody,
     resource::Error,
 };
-use molecule_api_auth::{Auth, ResourceUser, authenticate_resource, can_manage_resource};
+use molecule_api_auth::{
+    Auth, ResourceUser, VerifiedResourceClaims, authenticate_resource, can_manage_resource,
+};
 use molecule_api_utilities::slug::slugify;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -101,7 +103,11 @@ async fn require_admin(
                         .iter()
                         .any(|value| matches!(value.as_str(), "admin" | "product:manage")))
         });
-    if !claims && !can_manage_resource(&app.registry, user, "product").await {
+    let signed = request
+        .extensions()
+        .get::<VerifiedResourceClaims>()
+        .is_some_and(|claims| claims.grants_admin(user, "product:manage"));
+    if !claims && !signed && !can_manage_resource(&app.registry, user, "product").await {
         return Err(app.error(
             StatusCode::FORBIDDEN,
             "product.error.forbidden",

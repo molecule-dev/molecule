@@ -9,9 +9,11 @@ use chrono::DateTime;
 use molecule_api::{
     bond::Registry,
     database::{Database, Parameter},
+    jwt::{Algorithm, JwtProvider, SignOptions, VerifyOptions},
     permissions::{CreateRole, PERMISSIONS, Permission, PermissionsProvider},
 };
 use molecule_api_auth::{Auth, AuthConfig};
+use molecule_api_jwt_jsonwebtoken::JsonWebToken;
 use molecule_api_permissions_custom::CustomPermissions;
 use molecule_api_room_type::{
     Dialect, ROOM_TYPE_PERMISSION_ACTION, ROOM_TYPE_PERMISSION_RESOURCE, RoomTypeResource,
@@ -81,6 +83,14 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, fixture: &str) 
     let (admin, admin_token) = signup(&app, &format!("{fixture}-admin")).await;
     let (delegate, delegate_token) = signup(&app, &format!("{fixture}-delegate")).await;
     let (_, stranger_token) = signup(&app, &format!("{fixture}-stranger")).await;
+    let signer = JsonWebToken::hmac(Algorithm::HS256, &secret).unwrap();
+    let mut signed = signer
+        .verify(&admin_token, VerifyOptions::default())
+        .unwrap()
+        .claims;
+    signed.remove("exp");
+    signed.insert("permissions".to_owned(), json!(["roomType:manage"]));
+    let signed_admin = signer.sign(signed, SignOptions::default()).unwrap();
     let admin_app = app.clone().layer(Extension(TrustedRoomTypeClaims {
         user: admin,
         permissions: vec!["roomType:manage".to_owned()],
@@ -116,10 +126,10 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, fixture: &str) 
         assert_eq!(result["errorKey"], key);
     }
     let (status, first) = call(
-        &admin_app,
+        &app,
         "POST",
         "/room-types",
-        Some(&admin_token),
+        Some(&signed_admin),
         payload.clone(),
     )
     .await;

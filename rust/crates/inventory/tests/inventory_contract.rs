@@ -8,9 +8,11 @@ use axum::{
 use molecule_api::{
     bond::Registry,
     database::{Database, Parameter},
+    jwt::{Algorithm, JwtProvider, SignOptions, VerifyOptions},
 };
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_inventory::{Inventory, InventoryRoutes, TrustedInventoryClaims};
+use molecule_api_jwt_jsonwebtoken::JsonWebToken;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -100,7 +102,23 @@ async fn run_contract(database: Arc<dyn Database>, product: String) {
             .1["errorKey"],
         "inventory.error.forbidden"
     );
-    let (status, created) = call(&operator, "PUT", &stock, Some(&admin_token), initial).await;
+    let signer = JsonWebToken::hmac(Algorithm::HS256, &secret).unwrap();
+    let mut signed = signer
+        .verify(&admin_token, VerifyOptions::default())
+        .unwrap()
+        .claims;
+    signed.remove("exp");
+    signed.insert("isAdmin".to_owned(), json!("true"));
+    let malformed = signer.sign(signed.clone(), SignOptions::default()).unwrap();
+    assert_eq!(
+        call(&app, "PUT", &stock, Some(&malformed), initial.clone())
+            .await
+            .0,
+        403
+    );
+    signed.insert("isAdmin".to_owned(), json!(true));
+    let signed_admin = signer.sign(signed, SignOptions::default()).unwrap();
+    let (status, created) = call(&app, "PUT", &stock, Some(&signed_admin), initial).await;
     assert_eq!(status, 200);
     assert_eq!(
         created,

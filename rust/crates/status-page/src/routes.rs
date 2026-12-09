@@ -179,7 +179,7 @@ impl App {
                         .permissions
                         .iter()
                         .any(|permission| matches!(permission.as_str(), "admin" | MANAGE_STATUS)))
-        }) || signed.is_some_and(|claims| signed_status_admin(claims, *user))
+        }) || signed.is_some_and(|claims| claims.grants_admin(*user, MANAGE_STATUS))
         {
             return true;
         }
@@ -198,24 +198,6 @@ impl App {
             });
         }
     }
-}
-
-fn signed_status_admin(claims: &VerifiedResourceClaims, user: Uuid) -> bool {
-    let included = |key, permitted: &[&str]| {
-        claims
-            .get(user, key)
-            .and_then(Value::as_array)
-            .is_some_and(|values| {
-                values
-                    .iter()
-                    .filter_map(Value::as_str)
-                    .any(|value| permitted.contains(&value))
-            })
-    };
-    claims.get(user, "isAdmin").and_then(Value::as_bool) == Some(true)
-        || claims.get(user, "role").and_then(Value::as_str) == Some("admin")
-        || included("roles", &["admin"])
-        || included("permissions", &["admin", MANAGE_STATUS])
 }
 
 async fn require_admin(
