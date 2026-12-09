@@ -60,6 +60,13 @@ func wikiPagesHTTP(t *testing.T, pool database.Pool) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	publicSpace, err := service.AccessibleSpace(t.Context(), reader, publicID)
+	if err != nil || publicSpace.ID != publicID || publicSpace.OwnerID != owner || !publicSpace.IsPublic || publicSpace.Visibility != "public" {
+		t.Fatal("an authenticated reader could not inspect a public wiki space")
+	}
+	if private, err := service.AccessibleSpace(t.Context(), reader, spaceID); !errors.Is(err, wikipage.ErrSpace) || private.OwnerID != "" {
+		t.Fatal("the space lookup returned metadata for an unauthorized private wiki")
+	}
 	const path = "/api/pages"
 	f.call(401, "GET", path+"?space_id="+spaceID, "", "")
 	f.call(400, "GET", path, ownerToken, "")
@@ -201,16 +208,30 @@ func wikiPagesHTTP(t *testing.T, pool database.Pool) {
 	if !strings.Contains(nullUpdate.Body.String(), `"field":"body"`) || !strings.Contains(nullUpdate.Body.String(), `"code":"invalid_type"`) {
 		t.Fatal("wiki update did not distinguish a null body field from omission")
 	}
+	index.mu.Lock()
+	index.broken = true
+	index.mu.Unlock()
+	independent := makePage(ownerToken, spaceID, "Go page with an unavailable index", "")
+	patched := read(200, "PUT", path+"/"+independent.ID, ownerToken, `{"body":"go-persisted despite search failure"}`)
+	if patched.Body != "go-persisted despite search failure" {
+		t.Fatal("a search provider failure changed the committed page update")
+	}
+	f.call(204, "DELETE", path+"/"+independent.ID, ownerToken, "")
+	f.call(404, "GET", path+"/"+independent.ID, ownerToken, "")
 }
 
 type wikiTestIndex struct {
 	mu        sync.Mutex
 	documents map[string]search.Document
+	broken    bool
 }
 
 func (s *wikiTestIndex) Index(_ context.Context, _ string, value search.Document) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.broken {
+		panic("synthetic search provider failure")
+	}
 	s.documents[value.ID] = value
 	return nil
 }
@@ -218,6 +239,9 @@ func (s *wikiTestIndex) Index(_ context.Context, _ string, value search.Document
 func (s *wikiTestIndex) Delete(_ context.Context, _ string, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.broken {
+		panic("synthetic search provider failure")
+	}
 	delete(s.documents, id)
 	return nil
 }

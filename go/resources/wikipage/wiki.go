@@ -45,6 +45,13 @@ type Page struct {
 	UpdatedAt   string  `json:"updated_at"`
 }
 
+type Space struct {
+	ID         string `json:"id"`
+	OwnerID    string `json:"owner_id"`
+	IsPublic   bool   `json:"is_public"`
+	Visibility string `json:"visibility,omitempty"`
+}
+
 type Breadcrumb struct {
 	ID    string `json:"id"`
 	Slug  string `json:"slug"`
@@ -128,11 +135,28 @@ func (s *Service) CreateSpace(ctx context.Context, owner, name, key string, publ
 	return id, nil
 }
 
+// AccessibleSpace returns the space only when the authenticated viewer may read it.
+func (s *Service) AccessibleSpace(ctx context.Context, viewer, id string) (Space, error) {
+	if !uuid.Valid(viewer) || !uuid.Valid(id) {
+		return Space{}, ErrSpace
+	}
+	row, err := s.store.FindByID(ctx, spaces, id)
+	if err != nil {
+		return Space{}, err
+	}
+	space := Space{ID: resourcewire.ID(row["id"]), OwnerID: resourcewire.ID(row["owner_id"]),
+		IsPublic: resourcewire.Bool(row["is_public"]), Visibility: resourcewire.ID(row["visibility"])}
+	if row == nil || space.OwnerID != viewer && !space.IsPublic {
+		return Space{}, ErrSpace
+	}
+	return space, nil
+}
+
 func (s *Service) List(ctx context.Context, viewer, spaceID string, query Query) ([]Page, error) {
 	if !uuid.Valid(spaceID) || !parentValid(query.Parent.ID) {
 		return nil, ErrInput
 	}
-	if err := canRead(ctx, s.store, viewer, spaceID); err != nil {
+	if _, err := s.AccessibleSpace(ctx, viewer, spaceID); err != nil {
 		return nil, err
 	}
 	where := []database.Condition{equal("space_id", spaceID)}
@@ -160,7 +184,7 @@ func (s *Service) List(ctx context.Context, viewer, spaceID string, query Query)
 }
 
 func (s *Service) BySlug(ctx context.Context, viewer, spaceID, key string) (Page, error) {
-	if err := canRead(ctx, s.store, viewer, spaceID); err != nil {
+	if _, err := s.AccessibleSpace(ctx, viewer, spaceID); err != nil {
 		return Page{}, err
 	}
 	row, err := s.store.FindOne(ctx, pages, []database.Condition{equal("space_id", spaceID), equal("slug", key)})
@@ -178,7 +202,7 @@ func (s *Service) Get(ctx context.Context, viewer, id string) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	if err := canRead(ctx, s.store, viewer, page.SpaceID); err != nil {
+	if _, err := s.AccessibleSpace(ctx, viewer, page.SpaceID); err != nil {
 		return Page{}, hideSpace(err)
 	}
 	return page, nil
@@ -319,14 +343,14 @@ func (s *Service) Delete(ctx context.Context, viewer, id string) error {
 	})
 	if err == nil && s.indexer != nil {
 		for _, id := range deleted {
-			_ = s.indexer.Delete(ctx, pages, id)
+			updateSearchIndex(ctx, func() error { return s.indexer.Delete(ctx, pages, id) })
 		}
 	}
 	return err
 }
 
 func (s *Service) Count(ctx context.Context, viewer, spaceID string) (int64, error) {
-	if err := canRead(ctx, s.store, viewer, spaceID); err != nil {
+	if _, err := s.AccessibleSpace(ctx, viewer, spaceID); err != nil {
 		return 0, err
 	}
 	return s.store.Count(ctx, pages, []database.Condition{equal("space_id", spaceID)})
@@ -334,10 +358,20 @@ func (s *Service) Count(ctx context.Context, viewer, spaceID string) (int64, err
 
 func (s *Service) index(ctx context.Context, page Page) {
 	if s.indexer != nil {
-		_ = s.indexer.Index(ctx, pages, search.Document{ID: page.ID, Fields: map[string]any{
-			"title": page.Title, "body": page.Body, "space_id": page.SpaceID, "slug": page.Slug, "is_published": page.IsPublished,
-		}})
+		updateSearchIndex(ctx, func() error {
+			return s.indexer.Index(ctx, pages, search.Document{ID: page.ID, Fields: map[string]any{
+				"title": page.Title, "body": page.Body, "space_id": page.SpaceID, "slug": page.Slug, "is_published": page.IsPublished,
+			}})
+		})
 	}
+}
+
+func updateSearchIndex(ctx context.Context, update func() error) {
+	if ctx.Err() != nil {
+		return
+	}
+	defer func() { _ = recover() }()
+	_ = update()
 }
 
 func findPage(ctx context.Context, store database.DataStore, id string) (Page, error) {
@@ -359,20 +393,6 @@ func pageFromRow(row database.Record) Page {
 	return Page{ID: resourcewire.ID(row["id"]), SpaceID: resourcewire.ID(row["space_id"]), ParentID: resourcewire.OptionalID(row["parent_id"]),
 		Slug: resourcewire.ID(row["slug"]), Title: resourcewire.ID(row["title"]), Body: resourcewire.ID(row["body"]), Position: int(position),
 		IsPublished: resourcewire.Bool(row["is_published"]), CreatedAt: resourcewire.Time(row["created_at"]), UpdatedAt: resourcewire.Time(row["updated_at"])}
-}
-
-func canRead(ctx context.Context, store database.DataStore, viewer, id string) error {
-	if !uuid.Valid(viewer) || !uuid.Valid(id) {
-		return ErrSpace
-	}
-	row, err := store.FindByID(ctx, spaces, id)
-	if err != nil {
-		return err
-	}
-	if row == nil || resourcewire.ID(row["owner_id"]) != viewer && !resourcewire.Bool(row["is_public"]) {
-		return ErrSpace
-	}
-	return nil
 }
 
 func lockOwnedSpace(ctx context.Context, tx database.DataStore, viewer, spaceID string) error {
