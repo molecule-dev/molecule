@@ -3,7 +3,6 @@ package resource
 import (
 	"errors"
 	"net/http"
-	"strconv"
 	"strings"
 	"sync"
 
