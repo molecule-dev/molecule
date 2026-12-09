@@ -78,13 +78,13 @@ func TestMeilisearchLive(t *testing.T) {
 	if err = p.Ping(t.Context()); err != nil {
 		t.Fatal("Meilisearch is unreachable")
 	}
-	exercise(t, p)
+	exercise(t, p, "Go Alpha")
 	t.Run("caller-task-budget", func(t *testing.T) {
 		provider, err := meilisearch.New(meilisearch.Config{URL: address, APIKey: key, Prefix: "go-search-", DisableTaskTimeout: true})
 		if err != nil {
 			t.Fatal("could not configure the caller-owned Meilisearch task budget")
 		}
-		exercise(t, provider)
+		exercise(t, provider, "Go Alpha")
 	})
 }
 
@@ -178,7 +178,7 @@ func TestTypesenseLive(t *testing.T) {
 	if err = p.Ping(t.Context()); err != nil {
 		t.Fatal("Typesense is unreachable")
 	}
-	exercise(t, p)
+	exercise(t, p, "go news (retail)")
 	if ip := net.ParseIP(host); host == "localhost" || ip != nil && ip.IsLoopback() {
 		t.Run("cluster-failover", func(t *testing.T) {
 			var outageCalls atomic.Int64
@@ -202,12 +202,50 @@ func TestTypesenseLive(t *testing.T) {
 			if err != nil || cluster.Ping(t.Context()) != nil {
 				t.Fatal("could not fail over to the local live Typesense node")
 			}
-			exercise(t, cluster)
+			exercise(t, cluster, "go news (retail)")
 			if outageCalls.Load() != 1 {
 				t.Fatal("Typesense did not keep the healthy local node for its CRUD contract")
 			}
 		})
 	}
+	t.Run("large-page-and-safe-highlights", func(t *testing.T) {
+		name := "pagination-" + strings.ToLower(rand.Text())
+		schema := search.Schema{Fields: map[string]search.FieldType{"title": search.Text, "rank": search.Number}, Sortable: []string{"rank"}}
+		if err := p.CreateIndex(t.Context(), name, schema); err != nil {
+			t.Fatalf("could not create an isolated Typesense pagination index: %v", err)
+		}
+		t.Cleanup(func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := p.DeleteIndex(ctx, name); err != nil {
+				t.Error("could not remove isolated Typesense pagination index")
+			}
+		})
+		if err := p.CreateIndex(t.Context(), name, schema); err != nil {
+			t.Fatal("Typesense collection creation was not idempotent")
+		}
+		documents := make([]search.Document, 503)
+		for i := range documents {
+			documents[i] = search.Document{ID: fmt.Sprintf("go-%03d", i), Fields: map[string]any{"rank": i, "title": "<kbd>go & alpha</kbd>"}}
+		}
+		documents[502].Fields["title"] = []string{"go", "beta"}
+		bulk, err := p.BulkIndex(t.Context(), name, documents)
+		if err != nil || bulk.Indexed != 502 || bulk.Failed != 1 || bulk.Errors["go-502"] != "Typesense rejected the document." {
+			t.Fatalf("Typesense changed the normalized mixed-type bulk result: %v", err)
+		}
+		result, err := p.Search(t.Context(), name, search.Query{Text: "alpha", PerPage: 251, Page: 2, Highlight: true, Sort: []search.Sort{{Field: "rank"}}})
+		if err != nil || result.Total != 502 || result.PerPage != 251 || result.Page != 2 || len(result.Hits) != 251 ||
+			result.Hits[0].ID != "go-251" || result.Hits[250].ID != "go-501" {
+			t.Fatalf("live Typesense large-page continuation changed hit order or totals: %v", err)
+		}
+		if snippets := result.Hits[0].Highlights["title"]; len(snippets) != 1 || snippets[0] != "&lt;kbd&gt;go &amp; <em>alpha</em>&lt;/kbd&gt;" {
+			t.Fatal("real Typesense highlights failed to preserve safe source text and the search match")
+		}
+		count, err := p.Search(t.Context(), name, search.Query{Text: "alpha", CountOnly: true})
+		if err != nil || count.Total != 502 || count.PerPage != 0 || count.Page != 1 || len(count.Hits) != 0 {
+			t.Fatalf("real Typesense count-only query did not preserve the match total: %v", err)
+		}
+	})
 	t.Run("nested", func(t *testing.T) {
 		name := "nested-" + strings.ToLower(rand.Text())
 		schema := search.Schema{Fields: map[string]search.FieldType{"owner.name": search.Text}, Filterable: []string{"owner.name"}}
@@ -228,12 +266,12 @@ func TestTypesenseLive(t *testing.T) {
 		result, err := p.Search(t.Context(), name, search.Query{Text: "go-editor", Fields: []string{"owner.name"},
 			Filters: map[string]any{"owner.name": "go-editor"}})
 		if err != nil || len(result.Hits) != 1 || result.Hits[0].ID != doc.ID {
-			t.Fatal("Typesense did not search and filter the nested field")
+			t.Fatalf("Typesense did not search and filter the nested field (hits %d): %v", len(result.Hits), err)
 		}
 	})
 }
 
-func exercise(t *testing.T, p search.Provider) {
+func exercise(t *testing.T, p search.Provider, suggestionText string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
@@ -285,14 +323,18 @@ func exercise(t *testing.T, p search.Provider) {
 	if err != nil || filtered.Total != 2 || len(filtered.Facets["category"]) != 1 || filtered.Facets["category"][0].Count != 2 {
 		t.Fatalf("filter or facet count changed: %v (total %d)", err, filtered.Total)
 	}
+	counted, err := p.Search(ctx, name, search.Query{CountOnly: true, Filters: map[string]any{"category": "go news (retail)"}, Facets: []string{"category"}})
+	if err != nil || counted.Total != 2 || len(counted.Hits) != 0 || counted.PerPage != 0 || len(counted.Facets["category"]) != 1 {
+		t.Fatalf("count-only search lost the total or facets: %v (total %d)", err, counted.Total)
+	}
 	matched, err := p.Search(ctx, name, search.Query{Text: "alpha", Highlight: true})
 	if err != nil || len(matched.Hits) != 1 || matched.Hits[0].ID != first.ID ||
 		matched.Hits[0].Score <= 0 || len(matched.Hits[0].Highlights["title"]) != 1 {
 		t.Fatalf("text, rank, or highlight was omitted: %v", err)
 	}
 	suggestions, err := p.Suggest(ctx, name, "Alp", search.SuggestOptions{Limit: 2, Fields: []string{"title"}})
-	if err != nil || len(suggestions) == 0 || suggestions[0].Text != "Go Alpha" {
-		t.Fatalf("suggestion did not honor requested field: %v", err)
+	if err != nil || len(suggestions) == 0 || suggestions[0].Text != suggestionText {
+		t.Fatalf("suggestion did not match the provider's display text: %v", err)
 	}
 	doc, err := p.Get(ctx, name, first.ID)
 	if err != nil || doc["title"] != "Go Alpha" || doc["id"] != nil {

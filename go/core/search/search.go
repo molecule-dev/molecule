@@ -81,14 +81,16 @@ func (sort *Sort) UnmarshalJSON(payload []byte) error {
 
 // Query is a full-text or browse request with filters and optional facets.
 type Query struct {
-	Text      string         `json:"text"`
-	Filters   map[string]any `json:"filters,omitempty"`
-	Facets    []string       `json:"facets,omitempty"`
-	Sort      []Sort         `json:"sort,omitempty"`
-	Page      int            `json:"page,omitempty"`
-	PerPage   int            `json:"perPage,omitempty"`
-	Highlight bool           `json:"highlight,omitempty"`
-	Fields    []string       `json:"fields,omitempty"`
+	Text    string         `json:"text"`
+	Filters map[string]any `json:"filters,omitempty"`
+	Facets  []string       `json:"facets,omitempty"`
+	Sort    []Sort         `json:"sort,omitempty"`
+	Page    int            `json:"page,omitempty"`
+	PerPage int            `json:"perPage,omitempty"`
+	// CountOnly requests the total and facets with no hits. On the wire it is perPage: 0.
+	CountOnly bool     `json:"-"`
+	Highlight bool     `json:"highlight,omitempty"`
+	Fields    []string `json:"fields,omitempty"`
 }
 
 // Hit is a single ranked matching document.

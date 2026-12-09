@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
-	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -39,17 +38,14 @@ func Fields(names []string) error {
 
 // Page supplies bounded pagination defaults and a checked offset.
 func Page(input search.Query) (page, perPage, offset int, err error) {
-	page, perPage = input.Page, input.PerPage
-	if page == 0 {
-		page = 1
+	page, perPage, offset, err = input.Pagination()
+	if err != nil {
+		return 0, 0, 0, err
 	}
-	if perPage == 0 {
-		perPage = 20
-	}
-	if page < 1 || perPage < 1 || perPage > 250 || page > math.MaxInt/perPage {
+	if perPage > 250 {
 		return 0, 0, 0, errors.New("search: invalid pagination")
 	}
-	return page, perPage, (page - 1) * perPage, nil
+	return page, perPage, offset, nil
 }
 
 // Sort validates and formats field direction clauses.

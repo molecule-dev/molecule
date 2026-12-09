@@ -48,6 +48,10 @@ func TestSQLiteFTS5SearchAndPersistence(t *testing.T) {
 		len(filtered.Facets["type.dot"]) != 2 || len(filtered.Facets["available"]) != 1 || filtered.Facets["available"][0].Value != "true" {
 		t.Fatalf("prefix search did not preserve bound JSON types, numeric sort, page total and facets: %+v %v", filtered, err)
 	}
+	count, err := provider.Search(ctx, index, search.Query{Text: "caf", CountOnly: true, Facets: []string{"available"}})
+	if err != nil || count.Total != 2 || count.PerPage != 0 || len(count.Hits) != 0 || len(count.Facets["available"]) != 1 {
+		t.Fatalf("explicit count-only SQLite search did not retain totals and facets: %v", err)
+	}
 	ctxResult, err := provider.Search(ctx, index, search.Query{Text: "café roast", Highlight: true, Filters: map[string]any{"type.dot": "go-beverage"}})
 	if err != nil || ctxResult.Total != 1 || len(ctxResult.Hits) != 1 || ctxResult.Hits[0].ID != "go-first" ||
 		!strings.Contains(ctxResult.Hits[0].Highlights["_content"][0], "&lt;b&gt;<em>Café</em> <em>roast</em>&lt;/b&gt;") {

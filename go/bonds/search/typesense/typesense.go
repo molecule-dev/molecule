@@ -4,11 +4,13 @@ package typesense
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"io"
 	"maps"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"slices"
@@ -19,6 +21,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/search/internal/searchwire"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/search"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 // Config chooses the Typesense endpoints and their index scope.
@@ -101,10 +104,11 @@ func (p *Provider) CreateIndex(ctx context.Context, name string, schema search.S
 		return err
 	}
 	type field struct {
-		Name  string `json:"name"`
-		Type  string `json:"type"`
-		Facet bool   `json:"facet,omitempty"`
-		Sort  bool   `json:"sort,omitempty"`
+		Name     string `json:"name"`
+		Type     string `json:"type"`
+		Facet    *bool  `json:"facet,omitempty"`
+		Sort     *bool  `json:"sort,omitempty"`
+		Optional bool   `json:"optional,omitempty"`
 	}
 	fields := make([]field, 0, len(schema.Fields))
 	for _, key := range slices.Sorted(maps.Keys(schema.Fields)) {
@@ -113,7 +117,13 @@ func (p *Provider) CreateIndex(ctx context.Context, name string, schema search.S
 		}
 		var native string
 		switch schema.Fields[key] {
-		case search.Text, search.Keyword:
+		case search.Text:
+			native = "string*"
+			// Typesense cannot infer a searchable string* type for a declared dotted field.
+			if strings.ContainsRune(key, '.') {
+				native = "string"
+			}
+		case search.Keyword:
 			native = "string"
 		case search.Number:
 			native = "float"
@@ -126,14 +136,18 @@ func (p *Provider) CreateIndex(ctx context.Context, name string, schema search.S
 		default:
 			return errors.New("typesense: unsupported schema field")
 		}
-		fields = append(fields, field{Name: key, Type: native, Facet: slices.Contains(schema.Filterable, key), Sort: slices.Contains(schema.Sortable, key)})
+		fields = append(fields, field{Name: key, Type: native, Facet: new(slices.Contains(schema.Filterable, key)),
+			Sort: new(slices.Contains(schema.Sortable, key)), Optional: schema.Fields[key] == search.Text})
 	}
-	if len(fields) == 0 {
+	if schema.Fields == nil {
 		fields = append(fields, field{Name: ".*", Type: "auto"})
 	}
-	_, err = p.client.Do(ctx, httpclient.Request{Method: "POST", URL: "/collections", Body: map[string]any{
+	response, err := p.client.Do(ctx, httpclient.Request{Method: "POST", URL: "/collections", Body: map[string]any{
 		"name": name, "fields": fields, "enable_nested_fields": true,
 	}})
+	if response.Status == http.StatusConflict {
+		return nil
+	}
 	return err
 }
 
@@ -161,8 +175,11 @@ func (p *Provider) Index(ctx context.Context, name string, item search.Document)
 
 func (p *Provider) BulkIndex(ctx context.Context, name string, docs []search.Document) (search.BulkResult, error) {
 	result := search.BulkResult{Errors: make(map[string]string)}
+	if len(docs) == 0 {
+		return result, nil
+	}
 	path, err := p.path(name)
-	if err != nil || len(docs) == 0 {
+	if err != nil {
 		return result, err
 	}
 	var payload bytes.Buffer
@@ -183,35 +200,48 @@ func (p *Provider) BulkIndex(ctx context.Context, name string, docs []search.Doc
 	decoder := json.NewDecoder(bytes.NewReader(resp.Body))
 	for _, item := range docs {
 		var status struct {
-			Success bool
-			Code    int
+			Success *bool
 		}
-		if err = decoder.Decode(&status); err != nil {
-			return result, errors.New("typesense: incomplete bulk confirmation")
+		if err = decoder.Decode(&status); err != nil || status.Success == nil {
+			return search.BulkResult{}, errors.New("typesense: incomplete bulk confirmation")
 		}
-		if status.Success {
+		if *status.Success {
 			result.Indexed++
 		} else {
 			result.Failed++
-			result.Errors[item.ID] = "typesense: document was rejected (" + strconv.Itoa(status.Code) + ")"
+			result.Errors[item.ID] = "Typesense rejected the document."
 		}
 	}
 	if err = decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
-		return result, errors.New("typesense: excess bulk confirmations")
+		return search.BulkResult{}, errors.New("typesense: excess bulk confirmations")
 	}
 	return result, nil
 }
 
-func (p *Provider) Search(ctx context.Context, name string, query search.Query) (search.Result, error) {
-	return p.search(ctx, name, query, nil)
+const pageSize = 250
+
+type searchPage struct {
+	Found int64
+	Hits  []struct {
+		Document   map[string]any
+		Score      float64 `json:"text_match"`
+		Highlights []struct {
+			Field   string
+			Snippet *string
+		}
+	}
+	Facets []struct {
+		Field  string `json:"field_name"`
+		Counts []search.Facet
+	} `json:"facet_counts"`
 }
 
-func (p *Provider) search(ctx context.Context, name string, query search.Query, suggest *search.SuggestOptions) (search.Result, error) {
+func (p *Provider) Search(ctx context.Context, name string, query search.Query) (search.Result, error) {
 	path, err := p.path(name)
 	if err != nil {
 		return search.Result{}, err
 	}
-	page, perPage, _, err := searchwire.Page(query)
+	page, perPage, offset, err := query.Pagination()
 	if err != nil {
 		return search.Result{}, err
 	}
@@ -222,30 +252,25 @@ func (p *Provider) search(ctx context.Context, name string, query search.Query, 
 	if err != nil {
 		return search.Result{}, err
 	}
-	text := strings.TrimSpace(query.Text)
-	if text == "" {
+	text := query.Text
+	if strings.TrimFunc(text, validation.JavaScriptWhitespace) == "" {
 		text = "*"
 	}
 	queryBy := "*"
 	if len(query.Fields) > 0 {
 		queryBy = strings.Join(query.Fields, ",")
 	}
-	parameters := url.Values{
-		"q": {text}, "query_by": {queryBy}, "page": {strconv.Itoa(page)}, "per_page": {strconv.Itoa(perPage)},
-	}
-	if suggest != nil {
-		parameters.Set("prefix", "true")
-		if suggest.Fuzzy {
-			parameters.Set("num_typos", "2")
-		}
-	}
+	parameters := url.Values{"q": {text}, "query_by": {queryBy}}
 	if len(sort) > 0 {
 		parameters.Set("sort_by", strings.Join(sort, ","))
 	}
+	var startTag, endTag string
 	if query.Highlight {
+		marker := rand.Text()
+		startTag, endTag = marker+"[", marker+"]"
 		parameters.Set("highlight_full_fields", "*")
-		parameters.Set("highlight_start_tag", "<em>")
-		parameters.Set("highlight_end_tag", "</em>")
+		parameters.Set("highlight_start_tag", startTag)
+		parameters.Set("highlight_end_tag", endTag)
 	}
 	if len(query.Facets) > 0 {
 		parameters.Set("facet_by", strings.Join(query.Facets, ","))
@@ -268,33 +293,49 @@ func (p *Provider) search(ctx context.Context, name string, query search.Query, 
 		}
 		parameters.Set("filter_by", strings.Join(filters, " && "))
 	}
+	if perPage <= pageSize {
+		parameters.Set("page", strconv.Itoa(page))
+		parameters.Set("per_page", strconv.Itoa(perPage))
+	} else {
+		parameters.Set("offset", strconv.Itoa(offset))
+		parameters.Set("limit", strconv.Itoa(pageSize))
+	}
 	start := time.Now()
-	body, _, err := httpclient.JSON[struct {
-		Found int64
-		Hits  []struct {
-			Document   map[string]any
-			Score      float64 `json:"text_match"`
-			Highlights []struct{ Field, Snippet string }
-		}
-		Facets []struct {
-			Field  string `json:"field_name"`
-			Counts []search.Facet
-		} `json:"facet_counts"`
-	}](ctx, p.client, httpclient.Request{URL: path + "/documents/search", Query: parameters})
+	request := httpclient.Request{URL: path + "/documents/search", Query: parameters}
+	body, _, err := httpclient.JSON[searchPage](ctx, p.client, request)
 	if err != nil {
 		return search.Result{}, err
 	}
+	for fetched := pageSize; fetched < perPage && int64(offset+fetched) < body.Found && len(body.Hits) == fetched; fetched += pageSize {
+		parameters.Set("offset", strconv.Itoa(offset+fetched))
+		parameters.Set("limit", strconv.Itoa(min(pageSize, perPage-fetched)))
+		next, _, err := httpclient.JSON[searchPage](ctx, p.client, request)
+		if err != nil {
+			return search.Result{}, err
+		}
+		body.Hits = append(body.Hits, next.Hits...)
+	}
 	out := search.Result{Page: page, PerPage: perPage, Total: body.Found, ProcessingTimeMs: time.Since(start).Milliseconds(),
 		Hits: make([]search.Hit, 0, len(body.Hits))}
+	escape := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 	for _, item := range body.Hits {
 		id, _ := item.Document["id"].(string)
+		if numericID, ok := item.Document["id"].(float64); ok {
+			id = strconv.FormatFloat(numericID, 'f', -1, 64)
+		}
 		delete(item.Document, "id")
+		if item.Document == nil {
+			item.Document = map[string]any{}
+		}
 		hit := search.Hit{ID: id, Score: item.Score, Document: item.Document}
 		if query.Highlight {
-			hit.Highlights = make(map[string][]string)
 			for _, highlight := range item.Highlights {
-				if highlight.Snippet != "" {
-					hit.Highlights[highlight.Field] = []string{highlight.Snippet}
+				if highlight.Snippet != nil {
+					if hit.Highlights == nil {
+						hit.Highlights = make(map[string][]string)
+					}
+					snippet := strings.ReplaceAll(escape.Replace(*highlight.Snippet), startTag, "<em>")
+					hit.Highlights[highlight.Field] = []string{strings.ReplaceAll(snippet, endTag, "</em>")}
 				}
 			}
 		}
@@ -310,14 +351,72 @@ func (p *Provider) search(ctx context.Context, name string, query search.Query, 
 }
 
 func (p *Provider) Suggest(ctx context.Context, name, text string, options search.SuggestOptions) ([]search.Suggestion, error) {
-	if options.Limit == 0 {
-		options.Limit = 10
-	}
-	result, err := p.search(ctx, name, search.Query{Text: text, PerPage: options.Limit, Fields: options.Fields}, &options)
+	path, err := p.path(name)
 	if err != nil {
 		return nil, err
 	}
-	return searchwire.Suggestions(result, options.Fields), nil
+	if options.Limit == 0 {
+		options.Limit = 10
+	}
+	if options.Limit < 0 {
+		return nil, errors.New("typesense: suggestion limit must be nonnegative")
+	}
+	if err := searchwire.Fields(options.Fields); err != nil {
+		return nil, err
+	}
+	queryBy := "*"
+	if options.Fields != nil {
+		queryBy = strings.Join(options.Fields, ",")
+	}
+	params := url.Values{"q": {text}, "query_by": {queryBy}, "per_page": {strconv.Itoa(options.Limit)}, "prefix": {"true"}}
+	if options.Fuzzy {
+		params.Set("num_typos", "2")
+	}
+	result, _, err := httpclient.JSON[struct {
+		Hits []struct {
+			Document json.RawMessage
+			Score    float64 `json:"text_match"`
+		}
+	}](ctx, p.client, httpclient.Request{URL: path + "/documents/search", Query: params})
+	if err != nil {
+		return nil, err
+	}
+	suggestions := make([]search.Suggestion, 0, len(result.Hits))
+	for _, hit := range result.Hits {
+		text, err := firstSuggestionText(hit.Document)
+		if err != nil {
+			return nil, err
+		}
+		suggestions = append(suggestions, search.Suggestion{Text: text, Score: hit.Score})
+	}
+	return suggestions, nil
+}
+
+// Typesense searches the requested fields and displays the document's first
+// text field in response order, regardless of which field matched.
+func firstSuggestionText(document json.RawMessage) (string, error) {
+	if len(document) == 0 || bytes.Equal(document, []byte("null")) {
+		return "", nil
+	}
+	decoder := json.NewDecoder(bytes.NewReader(document))
+	start, err := decoder.Token()
+	if err != nil || start != json.Delim('{') {
+		return "", errors.New("typesense: invalid suggestion document")
+	}
+	for decoder.More() {
+		key, err := decoder.Token()
+		if err != nil {
+			return "", errors.New("typesense: invalid suggestion field")
+		}
+		var value any
+		if decoder.Decode(&value) != nil {
+			return "", errors.New("typesense: invalid suggestion value")
+		}
+		if text, ok := value.(string); ok && key != "id" {
+			return text, nil
+		}
+	}
+	return "", nil
 }
 
 func (p *Provider) Get(ctx context.Context, name, id string) (map[string]any, error) {

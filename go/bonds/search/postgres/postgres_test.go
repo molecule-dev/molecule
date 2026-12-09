@@ -64,6 +64,10 @@ func TestPostgreSQLRankedSearchAndLegacyIndex(t *testing.T) {
 		len(result.Facets["category.dot"]) != 2 || len(result.Facets["active"]) != 1 || result.Facets["active"][0].Value != "true" {
 		t.Fatalf("PostgreSQL prefix filtering, numeric sort, facets or total failed: %+v %v", result, err)
 	}
+	count, err := provider.Search(ctx, index, search.Query{Text: "ship", CountOnly: true, Facets: []string{"active"}})
+	if err != nil || count.Total != 2 || count.PerPage != 0 || len(count.Hits) != 0 || len(count.Facets["active"]) != 1 {
+		t.Fatalf("explicit count-only PostgreSQL search did not retain totals and facets: %v", err)
+	}
 	first, err := provider.Search(ctx, index, search.Query{Text: "shipping routes", Highlight: true, Fields: []string{"title"}})
 	if err != nil || first.Total != 1 || len(first.Hits) != 1 || first.Hits[0].ID != "go-first" || len(first.Hits[0].Document) != 1 ||
 		len(first.Hits[0].Highlights["_content"]) != 1 || !strings.Contains(first.Hits[0].Highlights["_content"][0], "<em>Shipping</em> <em>routes</em>") ||
