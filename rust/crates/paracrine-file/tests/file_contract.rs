@@ -1,6 +1,11 @@
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
+#[cfg(unix)]
+use std::{fs, time::SystemTime};
+
 use chrono::{TimeDelta, Utc};
+#[cfg(unix)]
+use molecule_api::paracrine::{Error, MessageId};
 use molecule_api::{
     bond::Registry,
     paracrine::{AgentId, PARACRINE, Purge, Query, Recipient, SendInput, Store, provider},
@@ -136,6 +141,99 @@ async fn file_waits_for_a_fresh_sqlite_write_lock_before_enabling_wal() {
         .unwrap();
     assert_eq!(current, "wal");
     store.close().await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn file_imports_legacy_mailboxes_once_and_preserves_receipts_and_unreadable_bytes() {
+    let temp = TestRoot::new();
+    let target = agent("rust-reader");
+    let message = |id, recipient| {
+        json!({"id":id,"from":"rust-origin","to":recipient,"body":"rust-legacy",
+            "sentAt":"2025-04-05T14:00:00.000Z"})
+    };
+    let write = |relative: &str, content: &[u8]| {
+        let path = temp.0.join(relative);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, content).unwrap();
+        path
+    };
+    fs::create_dir_all(temp.0.join("pending/rust-reader")).unwrap();
+    for (path, value) in [
+        (
+            "messages/rust-reader/old-name.json",
+            message("rust-legacy-direct", "rust-reader"),
+        ),
+        (
+            "messages/*/rust-broadcast.json",
+            message("rust-legacy-broadcast", "*"),
+        ),
+        (
+            "messages/rust-reader/rust-misfiled.json",
+            message("rust-misfiled", "rust-another"),
+        ),
+        ("reads/rust-legacy-direct/rust-reader.json", json!({})),
+        ("reads/rust-purged/rust-reader.json", json!({})),
+    ] {
+        write(path, &serde_json::to_vec(&value).unwrap());
+    }
+    let malformed = "messages/rust-reader/rust-aged.json";
+    let unreadable = b"rust-invalid-json{";
+    let original = write(malformed, unreadable);
+    assert!(matches!(
+        FileStore::open(&temp.0).await,
+        Err(Error::CorruptStore)
+    ));
+    assert_eq!(fs::read(&original).unwrap(), unreadable);
+    fs::OpenOptions::new()
+        .write(true)
+        .open(&original)
+        .unwrap()
+        .set_modified(SystemTime::now() - Duration::from_secs(120))
+        .unwrap();
+
+    let (first, second) = tokio::join!(FileStore::open(&temp.0), FileStore::open(&temp.0));
+    let first = first.unwrap();
+    let second = second.unwrap();
+    let messages = first.receive(query(&target)).await.unwrap();
+    assert_eq!(messages.len(), 2);
+    assert!(
+        messages
+            .iter()
+            .all(|message| message.id.as_str() != "rust-misfiled")
+    );
+    let direct = MessageId::try_from("rust-legacy-direct".to_owned()).unwrap();
+    let direct_reads = first.reads(&direct).await.unwrap();
+    assert_eq!(direct_reads.len(), 1);
+    assert_eq!(direct_reads[0].at.to_rfc3339(), "2025-04-05T14:00:00+00:00");
+    let purged = MessageId::try_from("rust-purged".to_owned()).unwrap();
+    assert_eq!(second.reads(&purged).await.unwrap()[0].at.timestamp(), 0);
+    let outstanding = second
+        .claim_pending(&target, ClaimOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(outstanding.claims.len(), 1);
+    assert_eq!(
+        outstanding.claims[0].message.id.as_str(),
+        "rust-legacy-broadcast"
+    );
+    let preserved = format!("legacy-unreadable/{malformed}");
+    assert_eq!(
+        first.unreadable_legacy_files().await.unwrap().as_slice(),
+        std::slice::from_ref(&preserved)
+    );
+    assert_eq!(fs::read(temp.0.join(preserved)).unwrap(), unreadable);
+    assert!(!original.exists());
+    first.close().await;
+    second.close().await;
+
+    write(
+        "messages/rust-reader/rust-late.json",
+        &serde_json::to_vec(&message("rust-late", "rust-reader")).unwrap(),
+    );
+    let reopened = FileStore::open(&temp.0).await.unwrap();
+    assert_eq!(reopened.receive(query(&target)).await.unwrap().len(), 2);
+    reopened.close().await;
 }
 
 #[tokio::test]

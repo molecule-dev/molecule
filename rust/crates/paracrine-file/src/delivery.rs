@@ -162,7 +162,7 @@ impl FileStore {
     }
 }
 
-async fn register(tx: &mut SqliteConnection, recipient: &AgentId) -> Result<(), Error> {
+pub(super) async fn register(tx: &mut SqliteConnection, recipient: &AgentId) -> Result<(), Error> {
     let inserted = sqlx::query("INSERT OR IGNORE INTO recipients(id,registered_at) VALUES (?1,?2)")
         .bind(recipient.as_str())
         .bind(iso(Utc::now()))

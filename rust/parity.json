@@ -10777,13 +10777,19 @@
           "case": "file_waits_for_a_fresh_sqlite_write_lock_before_enabling_wal",
           "mode": "contract",
           "path": "rust/crates/paracrine-file/tests/file_contract.rs"
+        },
+        {
+          "case": "file_imports_legacy_mailboxes_once_and_preserves_receipts_and_unreadable_bytes",
+          "mode": "contract",
+          "path": "rust/crates/paracrine-file/tests/file_contract.rs"
         }
       ],
       "implementation": [
         "rust/crates/paracrine-file/src/lib.rs",
         "rust/crates/paracrine-file/src/delivery.rs",
         "rust/crates/paracrine-file/src/filesystem.rs",
-        "rust/crates/paracrine-file/src/schema.sql"
+        "rust/crates/paracrine-file/src/schema.sql",
+        "rust/crates/paracrine-file/src/legacy.rs"
       ]
     },
     "@molecule/api-password": {

@@ -2,6 +2,7 @@
 
 mod delivery;
 mod filesystem;
+mod legacy;
 
 use std::{path::Path, time::Duration};
 
@@ -37,7 +38,8 @@ impl FileStore {
     /// Open a private SQLite mailbox root, including stores written by the TypeScript bond.
     pub async fn open(root: impl AsRef<Path>) -> Result<Self, Error> {
         let root = root.as_ref().to_path_buf();
-        let filename = tokio::task::spawn_blocking(move || filesystem::prepare(&root))
+        let prepare_root = root.clone();
+        let filename = tokio::task::spawn_blocking(move || filesystem::prepare(&prepare_root))
             .await
             .map_err(|_| Error::Unavailable)?
             .map_err(|_| Error::Unavailable)?;
@@ -61,6 +63,7 @@ impl FileStore {
             .execute(&mut *tx)
             .await
             .map_err(unavailable)?;
+        legacy::import(&mut tx, root).await?;
         tx.commit().await.map_err(unavailable)?;
         Ok(store)
     }
