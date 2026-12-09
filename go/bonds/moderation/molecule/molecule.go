@@ -2,8 +2,10 @@
 package molecule
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -17,6 +19,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/moderation"
 	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/hostedwire"
+	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
 const (
@@ -34,9 +37,10 @@ type Classifier struct{ config Config }
 var _ moderation.Classifier = (*Classifier)(nil)
 
 type ServiceError struct {
-	Status   int
-	ErrorKey string
-	Cause    error
+	Status     int
+	ErrorKey   string
+	RetryAfter *time.Duration
+	Cause      error
 }
 
 func (e *ServiceError) Error() string {
@@ -119,21 +123,34 @@ func (p *Classifier) request(ctx context.Context, operation string, input payloa
 		return moderation.Result{}, &ServiceError{Status: 401, ErrorKey: "hostedServices.error.tokenInvalid", Cause: moderation.ErrMissingKey}
 	}
 	input.Categories, input.Threshold = options.Categories, options.Threshold
-	wire, response, err := httpclient.JSON[struct {
+	response, err := p.config.Client.Do(ctx, httpclient.Request{Method: http.MethodPost, URL: p.config.ServicesURL + "/moderation/" + operation,
+		Timeout: p.config.Timeout, Header: http.Header{"Authorization": {"Bearer " + p.config.APIKey}}, Body: input})
+	if ctx.Err() != nil {
+		return moderation.Result{}, ctx.Err()
+	}
+	if response.Status == 0 {
+		return moderation.Result{}, &ServiceError{Status: http.StatusBadGateway, Cause: moderation.ErrUpstream}
+	}
+	if response.Status < 200 || response.Status >= 300 {
+		return moderation.Result{}, &ServiceError{Status: response.Status, ErrorKey: hostedwire.ErrorKey(response.Body),
+			RetryAfter: vendorwire.RetryAfter(response.Header.Get("Retry-After"), time.Now()), Cause: moderation.ErrUpstream}
+	}
+	body := bytes.TrimSpace(response.Body)
+	if err != nil || len(body) == 0 || body[0] != '{' || !json.Valid(body) {
+		return moderation.Result{}, &ServiceError{Status: http.StatusBadGateway, Cause: moderation.ErrUpstream}
+	}
+	var wire struct {
 		Flagged    *bool                       `json:"flagged"`
 		Categories []moderation.CategoryResult `json:"categories"`
 		Reasoning  string                      `json:"reasoning"`
-	}](ctx, p.config.Client, httpclient.Request{Method: http.MethodPost, URL: p.config.ServicesURL + "/moderation/" + operation,
-		Timeout: p.config.Timeout, Header: http.Header{"Authorization": {"Bearer " + p.config.APIKey}}, Body: input})
-	if err != nil || response.Status < 200 || response.Status >= 300 || wire.Flagged == nil || wire.Categories == nil {
-		if ctx.Err() != nil {
-			return moderation.Result{}, ctx.Err()
-		}
-		return moderation.Result{}, &ServiceError{Status: response.Status, ErrorKey: hostedwire.ErrorKey(response.Body), Cause: moderation.ErrUpstream}
+	}
+	const invalidResponse = "hostedServices.error.invalidResponse"
+	if json.Unmarshal(body, &wire) != nil || wire.Flagged == nil || wire.Categories == nil {
+		return moderation.Result{}, &ServiceError{Status: http.StatusBadGateway, ErrorKey: invalidResponse, Cause: moderation.ErrUpstream}
 	}
 	for _, category := range wire.Categories {
 		if category.Category == "" || !moderation.ValidScore(category.Score) {
-			return moderation.Result{}, &ServiceError{Status: response.Status, Cause: moderation.ErrUpstream}
+			return moderation.Result{}, &ServiceError{Status: http.StatusBadGateway, ErrorKey: invalidResponse, Cause: moderation.ErrUpstream}
 		}
 	}
 	return moderation.Result{Flagged: *wire.Flagged, Categories: wire.Categories, Reasoning: wire.Reasoning}, nil

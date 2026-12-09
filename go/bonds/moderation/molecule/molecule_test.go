@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/core/moderation"
 )
@@ -70,6 +71,54 @@ func TestMoleculeModerationProtocol(t *testing.T) {
 	}
 	if _, err := New(Config{ServicesURL: "http://host.docker.internal:3000/services"}); err != nil {
 		t.Fatal("trusted private development gateway was rejected")
+	}
+}
+
+func TestMoleculeModerationFailureStatusAndRetryHint(t *testing.T) {
+	const key = "go-synthetic-moderation-credential"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request payload
+		if json.NewDecoder(r.Body).Decode(&request) != nil || r.Header.Get("Authorization") != "Bearer "+key {
+			t.Error("moderation request lost the contract fixture credential")
+		}
+		switch request.Content {
+		case "go-rate-limit":
+			w.Header().Set("Retry-After", "2.5")
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = fmt.Fprintf(w, `{"errorKey":"broker.error.rateLimited","message":%q}`, key)
+		case "go-shape":
+			_, _ = fmt.Fprint(w, `{"flagged":false,"categories":"go-invalid-shape"}`)
+		case "go-array":
+			_, _ = fmt.Fprint(w, `[]`)
+		default:
+			_, _ = fmt.Fprint(w, `{"flagged":false,"categories":[{"score":3,"flagged":false}]}`)
+		}
+	}))
+	defer server.Close()
+	client, err := New(Config{APIKey: key, ServicesURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var serviceErr *ServiceError
+	if _, err := client.Check(t.Context(), "go-rate-limit", moderation.Options{}); !errors.As(err, &serviceErr) ||
+		serviceErr.Status != 429 || serviceErr.ErrorKey != "broker.error.rateLimited" || serviceErr.RetryAfter == nil ||
+		*serviceErr.RetryAfter != 3*time.Second || strings.Contains(err.Error(), key) {
+		t.Fatal("a hosted refusal lost its classification, safe retry hint, or secret redaction")
+	}
+	for _, input := range []struct{ content, key string }{
+		{"go-shape", "hostedServices.error.invalidResponse"},
+		{"go-array", ""},
+		{"go-invalid-category", "hostedServices.error.invalidResponse"},
+	} {
+		if _, err := client.Check(t.Context(), input.content, moderation.Options{}); !errors.As(err, &serviceErr) ||
+			serviceErr.Status != http.StatusBadGateway || serviceErr.ErrorKey != input.key || serviceErr.RetryAfter != nil {
+			t.Fatal("an unusable success response had the wrong typed gateway failure")
+		}
+	}
+	server.Close()
+	if _, err := client.Check(t.Context(), "go-network", moderation.Options{}); !errors.As(err, &serviceErr) ||
+		serviceErr.Status != http.StatusBadGateway || serviceErr.ErrorKey != "" {
+		t.Fatal("a transport failure did not return a safe gateway status")
 	}
 }
 
