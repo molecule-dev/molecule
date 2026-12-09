@@ -286,6 +286,12 @@ pub async fn run_in_place(options: InPlace<'_>) -> Result<InPlaceOutcome, Error>
     }
     validated_ids(&machines)?;
     let policy = resolve_policy(options.policy, machines.len());
+    if (machines.len() > 1 || !policy.soak.is_zero()) && !host.supports_probe() {
+        return Err(Error::MissingProbe);
+    }
+    if policy.rollback == Rollback::Reverse && !host.supports_restore() {
+        return Err(Error::MissingRestore);
+    }
     let default_clock = TokioClock(Instant::now());
     let clock = options.clock.unwrap_or(&default_clock);
     let mut touched = Vec::new();

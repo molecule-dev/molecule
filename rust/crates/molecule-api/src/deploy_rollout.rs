@@ -3,6 +3,7 @@
 use std::{fmt, num::NonZeroUsize, sync::Arc, time::Duration};
 
 use async_trait::async_trait;
+use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 
 use crate::bond::{Category, MissingBond, Registry};
@@ -80,10 +81,81 @@ pub trait InPlaceInstanceProvider: Send + Sync {
         None
     }
 
+    fn supports_probe(&self) -> bool {
+        true
+    }
+
+    fn supports_restore(&self) -> bool {
+        true
+    }
+
     async fn list(&self) -> Result<Vec<Instance>, Fault>;
     async fn is_serving(&self, instance: &Instance) -> Result<bool, Fault>;
     async fn replace(&self, instance: &Instance) -> Result<(), Fault>;
     async fn restore(&self, instance: &Instance) -> Result<(), Fault>;
+}
+
+pub type InstanceOperation =
+    dyn for<'a> Fn(&'a Instance) -> BoxFuture<'a, Result<(), Fault>> + Send + Sync;
+pub type ServingProbe = dyn for<'a> Fn(&'a str) -> BoxFuture<'a, Result<bool, Fault>> + Send + Sync;
+
+/// In-place operation callbacks can be used directly or override a host's methods.
+pub struct InPlaceCallbacks<'a> {
+    pub host: Option<&'a dyn InPlaceInstanceProvider>,
+    pub apply: &'a InstanceOperation,
+    pub rollback: Option<&'a InstanceOperation>,
+    pub probe_serving: Option<&'a ServingProbe>,
+}
+
+#[async_trait]
+impl InPlaceInstanceProvider for InPlaceCallbacks<'_> {
+    fn name(&self) -> Option<&str> {
+        self.host.and_then(InPlaceInstanceProvider::name)
+    }
+
+    fn supports_probe(&self) -> bool {
+        self.probe_serving.is_some()
+            || self
+                .host
+                .is_some_and(InPlaceInstanceProvider::supports_probe)
+    }
+
+    fn supports_restore(&self) -> bool {
+        self.rollback.is_some()
+            || self
+                .host
+                .is_some_and(InPlaceInstanceProvider::supports_restore)
+    }
+
+    async fn list(&self) -> Result<Vec<Instance>, Fault> {
+        match self.host {
+            Some(host) => host.list().await,
+            None => Ok(Vec::new()),
+        }
+    }
+
+    async fn is_serving(&self, instance: &Instance) -> Result<bool, Fault> {
+        match self.probe_serving {
+            Some(probe) => probe(&instance.id).await,
+            None => {
+                self.host
+                    .ok_or(Fault::Unsupported)?
+                    .is_serving(instance)
+                    .await
+            }
+        }
+    }
+
+    async fn replace(&self, instance: &Instance) -> Result<(), Fault> {
+        (self.apply)(instance).await
+    }
+
+    async fn restore(&self, instance: &Instance) -> Result<(), Fault> {
+        match self.rollback {
+            Some(rollback) => rollback(instance).await,
+            None => self.host.ok_or(Fault::Unsupported)?.restore(instance).await,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -170,6 +242,8 @@ pub struct Abort {
 pub enum Error {
     Missing(MissingBond),
     InvalidInstances,
+    MissingProbe,
+    MissingRestore,
     Host(Fault),
     Aborted(Box<Abort>),
 }
@@ -178,7 +252,9 @@ impl Error {
     pub fn error_key(&self) -> &'static str {
         match self {
             Self::Aborted(_) => ABORTED_ERROR_KEY,
-            Self::InvalidInstances => "deploy-rollout.error.invalidInstances",
+            Self::InvalidInstances | Self::MissingProbe | Self::MissingRestore => {
+                "deploy-rollout.error.invalidInstances"
+            }
             Self::Host(_) => "deploy-rollout.error.provider",
             Self::Missing(_) => "deploy-rollout.error.notConfigured",
         }
@@ -188,15 +264,25 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Missing(error) => error.fmt(formatter),
+            Self::Missing(_) => formatter.write_str("No deploy-rollout provider set. Bond one (e.g. @molecule/api-deploy-rollout-default) at startup."),
             Self::Host(error) => error.fmt(formatter),
             Self::InvalidInstances => formatter.write_str("invalid rollout instance list"),
+            Self::MissingProbe => formatter.write_str("runInPlace: pass probeServing or a provider that can probe serving instances"),
+            Self::MissingRestore => formatter.write_str("runInPlace: nothing to roll back with — pass rollback or a provider"),
             Self::Aborted(abort) => write!(formatter, "rollout aborted during {:?}", abort.step),
         }
     }
 }
 
-impl std::error::Error for Error {}
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Missing(source) => Some(source),
+            Self::Host(source) => Some(source),
+            _ => None,
+        }
+    }
+}
 
 #[async_trait]
 pub trait Observer: Send + Sync {

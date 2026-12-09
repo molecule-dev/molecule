@@ -1,6 +1,8 @@
 use std::{
     collections::VecDeque,
+    future::Future,
     num::NonZeroUsize,
+    pin::Pin,
     sync::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
@@ -12,9 +14,9 @@ use async_trait::async_trait;
 use molecule_api::{
     bond::Registry,
     deploy_rollout::{
-        ABORTED_ERROR_KEY, Clock, Error, Fault, InPlace, InPlaceInstanceProvider, Instance,
-        InstanceProvider, Policy, Rollback, Rollout, Status, Step, get_provider, has_provider,
-        run_in_place_rollout, run_rollout, set_provider,
+        ABORTED_ERROR_KEY, Clock, Error, Fault, InPlace, InPlaceCallbacks, InPlaceInstanceProvider,
+        Instance, InstanceProvider, Policy, Rollback, Rollout, Status, Step, get_provider,
+        has_provider, run_in_place_rollout, run_rollout, set_provider,
     },
 };
 use molecule_api_deploy_rollout_default::{DefaultRollout, resolve_policy};
@@ -156,10 +158,14 @@ async fn deploy_rollout_bond_runs_both_topologies_and_is_application_scoped() {
     assert!(!has_provider(&registry));
     assert!(get_provider(&registry).is_err());
     let host = Host::default();
-    assert!(matches!(
-        run_rollout(&registry, rollout(&host, &[])).await,
-        Err(Error::Missing(_))
-    ));
+    let missing = run_rollout(&registry, rollout(&host, &[]))
+        .await
+        .unwrap_err();
+    assert!(matches!(missing, Error::Missing(_)));
+    assert_eq!(
+        missing.to_string(),
+        "No deploy-rollout provider set. Bond one (e.g. @molecule/api-deploy-rollout-default) at startup."
+    );
     set_provider(&registry, Arc::new(DefaultRollout));
     assert!(has_provider(&registry));
     assert!(!has_provider(&independent));
@@ -183,6 +189,79 @@ async fn deploy_rollout_bond_runs_both_topologies_and_is_application_scoped() {
     .await
     .unwrap();
     assert_eq!(in_place.applied, ["rust-old-1", "rust-old-2"]);
+}
+
+fn apply_callback(
+    instance: &Instance,
+) -> Pin<Box<dyn Future<Output = Result<(), Fault>> + Send + '_>> {
+    Box::pin(async move {
+        if instance.id == "rust-callback-failure" {
+            return Err(Fault::Rejected(409));
+        }
+        Ok(())
+    })
+}
+
+fn restore_callback(_: &Instance) -> Pin<Box<dyn Future<Output = Result<(), Fault>> + Send + '_>> {
+    Box::pin(async { Ok(()) })
+}
+
+fn probe_callback(id: &str) -> Pin<Box<dyn Future<Output = Result<bool, Fault>> + Send + '_>> {
+    Box::pin(async move { Ok(id.starts_with("rust-callback-")) })
+}
+
+#[tokio::test]
+async fn in_place_callback_rollouts_require_probes_and_restore_before_any_replacement() {
+    let registry = Registry::default();
+    set_provider(&registry, Arc::new(DefaultRollout));
+    let machines = [
+        instance("rust-callback-first"),
+        instance("rust-callback-failure"),
+    ];
+    let options = |host, policy| InPlace {
+        host,
+        machines: Some(&machines),
+        policy,
+        observer: None,
+        clock: None,
+        between_ms: 0,
+    };
+    let callbacks = InPlaceCallbacks {
+        host: None,
+        apply: &apply_callback,
+        rollback: None,
+        probe_serving: None,
+    };
+    assert!(matches!(
+        run_in_place_rollout(&registry, options(&callbacks, Policy::default())).await,
+        Err(Error::MissingProbe)
+    ));
+    let with_probe = InPlaceCallbacks {
+        probe_serving: Some(&probe_callback),
+        ..callbacks
+    };
+    assert!(matches!(
+        run_in_place_rollout(&registry, options(&with_probe, Policy::default())).await,
+        Err(Error::MissingRestore)
+    ));
+
+    let reversible = InPlaceCallbacks {
+        rollback: Some(&restore_callback),
+        ..with_probe
+    };
+    let failure = run_in_place_rollout(&registry, options(&reversible, Policy::default()))
+        .await
+        .unwrap_err();
+    let Error::Aborted(failure) = failure else {
+        panic!("expected an in-place abort");
+    };
+    assert_eq!(failure.step, Step::Replace);
+    assert_eq!(failure.fault, Some(Fault::Rejected(409)));
+    assert_eq!(
+        failure.rolled_back,
+        ["rust-callback-failure", "rust-callback-first"]
+    );
+    assert!(failure.rollback_failures.is_empty());
 }
 
 #[tokio::test]
