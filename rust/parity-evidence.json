@@ -4874,6 +4874,11 @@
         "case": "formula_text_slices_and_ordering_count_utf16_units",
         "mode": "contract",
         "path": "rust/crates/formula-engine/tests/formula_contract.rs"
+      },
+      {
+        "case": "formula_matches_rounding_and_calendar_boundaries",
+        "mode": "contract",
+        "path": "rust/crates/formula-engine/tests/formula_contract.rs"
       }
     ],
     "implementation": [

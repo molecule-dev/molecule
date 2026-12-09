@@ -131,6 +131,41 @@ fn formula_evaluates_ranges_wildcards_text_and_deterministic_dates() {
 }
 
 #[test]
+fn formula_matches_rounding_and_calendar_boundaries() {
+    let sheet = Sheet::default();
+    let calculate = |formula| sheet.evaluate_formula(formula, EvaluateOptions::default());
+    for (formula, expected) in [
+        ("=ROUND(0.49999999999999994)", 0.0),
+        ("=ROUND(4503599627370497)", 4503599627370497.0),
+        ("=ROUND(-0.5)", -0.0),
+        ("=ROUND(-1.5)", -1.0),
+        ("=YEAR(DATE(-1900.5,1,1))", 1900.0),
+        ("=MONTH(DATE(2026,0,0))", 11.0),
+        (r#"=DATEDIFF(2,1.9,"D")"#, -0.0),
+        (r#"=DATEDIFF(2,1.9,"H")"#, -2.0),
+        (r#"=DATEDIFF(DATE(2024,2,29),DATE(2025,2,28),"M")"#, 11.0),
+        (r#"=DATEDIFF(DATE(2024,2,29),DATE(2025,2,28),"Y")"#, 0.0),
+        (r#"=DATEDIFF(DATE(2025,4,30),DATE(2024,5,1),"Y")"#, -1.0),
+    ] {
+        let Value::Number(actual) = calculate(formula) else {
+            panic!("{formula} did not return a number")
+        };
+        assert_eq!(actual.to_bits(), f64::to_bits(expected), "{formula}");
+    }
+    for formula in ["=POWER(1/0)", "=MOD(1/0,2,3)"] {
+        assert_eq!(calculate(formula), Value::Error(Error::Value), "{formula}");
+    }
+    assert_eq!(
+        calculate(r#"=DATEDIFF(1,2,"W")"#),
+        Value::Error(Error::Number)
+    );
+    assert_eq!(
+        calculate(r#"=DATEDIFF("rust",1,1/0)"#),
+        Value::Error(Error::DivisionByZero)
+    );
+}
+
+#[test]
 fn formula_text_slices_and_ordering_count_utf16_units() {
     let calculate = |formula: &str| {
         evaluate(

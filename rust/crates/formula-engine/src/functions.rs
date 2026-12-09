@@ -310,6 +310,9 @@ fn utf16_slice(value: &str, start: usize, length: usize) -> String {
 }
 
 fn math(name: &str, args: &[Argument]) -> Result<Value, Error> {
+    if matches!(name, "POWER" | "MOD") && args.len() != 2 {
+        return Err(Error::Value);
+    }
     let x = first(args, 0).number()?;
     let n = |fallback| {
         if args.len() > 1 {
@@ -321,14 +324,25 @@ fn math(name: &str, args: &[Argument]) -> Result<Value, Error> {
     let result = match name {
         "ROUND" => {
             let scale = 10f64.powf(n(0.0)?.floor());
-            (x * scale + 0.5).floor() / scale
+            let scaled = x * scale;
+            let lower = scaled.floor();
+            let rounded = if scaled - lower >= 0.5 {
+                lower + 1.0
+            } else {
+                lower
+            };
+            if rounded == 0.0 {
+                0.0_f64.copysign(scaled) / scale
+            } else {
+                rounded / scale
+            }
         }
         "ABS" => x.abs(),
         "INT" => x.floor(),
         "SQRT" if x >= 0.0 => x.sqrt(),
         "SQRT" => return Err(Error::Number),
-        "POWER" if args.len() == 2 => x.powf(n(0.0)?),
-        "MOD" if args.len() == 2 => {
+        "POWER" => x.powf(n(0.0)?),
+        "MOD" => {
             let v = n(0.0)?;
             if v == 0.0 {
                 return Err(Error::DivisionByZero);
@@ -372,25 +386,29 @@ fn dates(name: &str, args: &[Argument], now: DateTime<Utc>) -> Result<Value, Err
         "MONTH" => finite(f64::from(as_date(0)?.month())),
         "DAY" => finite(f64::from(as_date(0)?.day())),
         "DATE" if args.len() == 3 => {
-            let integer = |index| {
-                let number = first(args, index).number()?.floor();
+            let integer = |number: f64| {
                 if !(-1_000_000.0..=1_000_000.0).contains(&number) {
                     return Err(Error::Number);
                 }
                 Ok(number as i32)
             };
-            let mut year = integer(0)?;
-            if year < 100 {
+            let year = first(args, 0).number()?;
+            let month = first(args, 1).number()?;
+            let day = first(args, 2).number()?;
+            let adjusted = if year < 100.0 { year + 1900.0 } else { year };
+            let mut year = integer(adjusted.trunc())?;
+            // Date.UTC applies its own two-digit-year offset after conversion.
+            if (0..100).contains(&year) {
                 year += 1900;
             }
-            let months = integer(1)? - 1;
+            let months = integer(month.floor())? - 1;
             let start = NaiveDate::from_ymd_opt(
                 year + months.div_euclid(12),
                 months.rem_euclid(12) as u32 + 1,
                 1,
             )
             .ok_or(Error::Number)?;
-            let days = integer(2)? - 1;
+            let days = integer(day.floor())? - 1;
             let days_abs = Days::new(u64::from(days.unsigned_abs()));
             date(
                 if days < 0 {
@@ -402,23 +420,35 @@ fn dates(name: &str, args: &[Argument], now: DateTime<Utc>) -> Result<Value, Err
             )
         }
         "DATEDIFF" | "DATEDIF" if args.len() == 3 => {
+            for index in 0..args.len() {
+                if let Value::Error(error) = first(args, index) {
+                    return Err(*error);
+                }
+            }
             let start = as_date(0)?;
             let end = as_date(1)?;
-            let secs = end.signed_duration_since(start).num_seconds();
-            let months = (end.year() - start.year()) * 12 + end.month() as i32
-                - start.month() as i32
-                - i32::from(end.day() < start.day());
+            let millis = end.timestamp_millis() - start.timestamp_millis();
+            let years = i64::from(end.year() - start.year());
+            let months = i64::from(end.month()) - i64::from(start.month());
             let unit = first(args, 2).text()?.to_ascii_uppercase();
-            let amount = match unit.as_str() {
-                "S" => secs,
-                "MIN" => secs.div_euclid(60),
-                "H" => secs.div_euclid(3600),
-                "D" => secs.div_euclid(86400),
-                "M" => i64::from(months),
-                "Y" => i64::from(months.div_euclid(12)),
-                _ => return Err(Error::Value),
+            let interval = match unit.as_str() {
+                "S" => 1_000.0,
+                "MIN" => 60_000.0,
+                "H" => 3_600_000.0,
+                "D" => 86_400_000.0,
+                "M" => {
+                    return finite(
+                        (years * 12 + months - i64::from(end.day() < start.day())) as f64,
+                    );
+                }
+                "Y" => {
+                    let before_anniversary =
+                        (end.month(), end.day()) < (start.month(), start.day());
+                    return finite((years - i64::from(before_anniversary)) as f64);
+                }
+                _ => return Err(Error::Number),
             };
-            finite(amount as f64)
+            finite((millis as f64 / interval).trunc())
         }
         _ => Err(Error::Value),
     }
