@@ -35,6 +35,72 @@ func TestStandardProcessServesLiveReadinessAndDrains(t *testing.T) {
 	t.Run("https", func(t *testing.T) { standardProcess(t, true) })
 }
 
+func TestStandardProcessCanLeaveLifecycleWithCaller(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	options := defaulthttp.Options{
+		DisableLifecycle: true,
+		Setup: func(_ context.Context, registry *bond.Registry) error {
+			if _, err := processlifecycle.GetProvider(registry); !errors.Is(err, processlifecycle.ErrUnbonded) {
+				return errors.New("a disabled server unexpectedly bonded the lifecycle provider")
+			}
+			cors, err := httpmiddleware.NewHonoCORS(httpmiddleware.HonoCORSDefaults(nil))
+			if err != nil {
+				return err
+			}
+			return errors.Join(
+				bond.Register(registry, httpmiddleware.BodyParserCategory, httpmiddleware.HonoBodyParser),
+				bond.Register(registry, httpmiddleware.CookieParserCategory, httpmiddleware.HonoCookieParser),
+				bond.Register(registry, httpmiddleware.CORSCategory, cors),
+			)
+		},
+		Mount: func(_ context.Context, router chi.Router) error {
+			router.Get("/go-legacy", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+			return nil
+		},
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := defaulthttp.Serve(ctx, listener, options, nethttp.ServeOptions{DrainTimeout: time.Second})
+		done <- err
+	}()
+	client := &http.Client{Timeout: 3 * time.Second}
+	defer client.CloseIdleConnections()
+	base := "http://" + listener.Addr().String()
+	for _, route := range []struct {
+		path   string
+		status int
+	}{
+		{"/api/go-legacy", http.StatusNoContent},
+		{"/health", http.StatusOK},
+		{"/health/ready", http.StatusNotFound},
+		{"/health/live", http.StatusNotFound},
+	} {
+		response, err := client.Get(base + route.path)
+		if err != nil {
+			t.Fatal("the server did not serve the configured routes")
+		}
+		response.Body.Close()
+		if response.StatusCode != route.status {
+			t.Fatalf("%s returned %d with lifecycle disabled", route.path, response.StatusCode)
+		}
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("caller-canceled server did not shut down: %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("caller cancellation left the HTTP server running")
+	}
+}
+
 func standardProcess(t *testing.T, useTLS bool) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()

@@ -41,12 +41,14 @@ type Options struct {
 	BeforeAPI        Middleware
 	// Lifecycle is bonded before migrations and application setup so dependencies
 	// can register their health checks and shutdown hooks at startup.
-	Lifecycle     processlifecycle.Provider
-	Configuration *secrets.Service // Optional startup diagnostics for declared secrets.
-	TLS           *tls.Config
-	ClientAddress func(*http.Request) netip.Addr
-	Production    bool
-	Clock         func() time.Time
+	Lifecycle processlifecycle.Provider
+	// DisableLifecycle leaves probe and process-signal ownership with the caller.
+	DisableLifecycle bool
+	Configuration    *secrets.Service // Optional startup diagnostics for declared secrets.
+	TLS              *tls.Config
+	ClientAddress    func(*http.Request) netip.Addr
+	Production       bool
+	Clock            func() time.Time
 }
 
 func New(ctx context.Context, options Options) (http.Handler, error) {
@@ -104,6 +106,9 @@ func handler(ctx context.Context, options Options, registry *bond.Registry) (htt
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if options.DisableLifecycle && options.Lifecycle != nil {
+		return nil, errors.New("server: an explicit lifecycle provider needs lifecycle wiring")
 	}
 	if options.Lifecycle != nil {
 		if err := processlifecycle.SetProvider(registry, options.Lifecycle); err != nil {

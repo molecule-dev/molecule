@@ -21,7 +21,7 @@ func Serve(ctx context.Context, listener net.Listener, options Options, lifecycl
 	}
 	defer listener.Close()
 	options.Registry = serverRegistry(options.Registry)
-	if options.Lifecycle == nil {
+	if options.Lifecycle == nil && !options.DisableLifecycle {
 		provider, err := processlifecycle.GetProvider(options.Registry)
 		if errors.Is(err, processlifecycle.ErrUnbonded) {
 			provider, err = nethttp.New(nethttp.Config{})
@@ -35,6 +35,16 @@ func Serve(ctx context.Context, listener net.Listener, options Options, lifecycl
 	if err != nil {
 		return processlifecycle.ShutdownReport{}, err
 	}
+	if options.Configuration != nil {
+		go logStartupReport(ctx, options.Configuration)
+	}
+	if server.TLSConfig != nil {
+		listener = tls.NewListener(listener, server.TLSConfig)
+	}
+	lifecycle.Production = options.Production
+	if options.DisableLifecycle {
+		return processlifecycle.ShutdownReport{}, serveUnmanaged(ctx, server, listener, nethttp.ResolveShutdownTimings(lifecycle).DrainTimeout)
+	}
 	provider, err := processlifecycle.GetProvider(options.Registry)
 	if err != nil {
 		return processlifecycle.ShutdownReport{}, err
@@ -46,14 +56,30 @@ func Serve(ctx context.Context, listener net.Listener, options Options, lifecycl
 			beforeProbe(w, r)
 		}
 	}
-	lifecycle.Production = options.Production
-	if options.Configuration != nil {
-		go logStartupReport(ctx, options.Configuration)
-	}
-	if server.TLSConfig != nil {
-		listener = tls.NewListener(listener, server.TLSConfig)
-	}
 	return nethttp.ServeSignals(ctx, server, listener, provider, lifecycle)
+}
+
+func serveUnmanaged(ctx context.Context, server *http.Server, listener net.Listener, timeout time.Duration) error {
+	served := make(chan error, 1)
+	go func() { served <- server.Serve(listener) }()
+	var err error
+	select {
+	case err = <-served:
+	case <-ctx.Done():
+		shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+		defer cancel()
+		if err = server.Shutdown(shutdown); err != nil {
+			err = errors.Join(err, server.Close())
+		}
+		serveErr := <-served
+		if !errors.Is(serveErr, http.ErrServerClosed) {
+			err = errors.Join(err, serveErr)
+		}
+	}
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
 }
 
 func logStartupReport(ctx context.Context, service *secrets.Service) {
