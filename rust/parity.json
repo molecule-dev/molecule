@@ -6632,6 +6632,18 @@
           "mode": "vendor-live",
           "path": "rust/crates/equity-prices/tests/equity_contract.rs",
           "receipt": "rust/evidence/polygon-aggregates-exchanges-live.json"
+        },
+        {
+          "case": "polygon_maps_trade_timestamp_aggregates_fundamentals_and_exchange_discovery",
+          "mode": "contract",
+          "path": "rust/crates/equity-prices/tests/equity_contract.rs",
+          "receipt": "rust/evidence/polygon-published-typescript-contract.json"
+        },
+        {
+          "case": "polygon_live_reads_equity_aggregates_and_lists_exchanges",
+          "mode": "vendor-live",
+          "path": "rust/crates/equity-prices/tests/equity_contract.rs",
+          "receipt": "rust/evidence/polygon-live-credential-recheck.json"
         }
       ],
       "implementation": [
