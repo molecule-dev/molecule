@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "framework": "react",
+  "appServer": "vite",
+  "apiServer": "axum",
+  "playwrightVersion": "1.64.1",
+  "meilisearchHealth": "passed",
+  "cases": [
+    {
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    },
+    {
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    }
+  ],
+  "scope": {
+    "browser": "The generated React app\u2019s own Playwright suite used Chromium through Vite and Axum on both live database types with Docker Redis.",
+    "scaffold": "Both scaffold shapes passed repeated injection, native app startup, mlcl check, SQLite to PostgreSQL replacement, and the unchanged published Molecule client.",
+    "search": "The generated Rust test resolved the application search bond and verified index creation, write, read and cleanup against Docker Meilisearch and Typesense before and after swapping the provider. The index checks ran in Cargo outside Chromium."
+  },
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL, Redis, Meilisearch, and Typesense",
+  "isolationPrefix": "rust-",
+  "result": "passed",
+  "runtimeCommit": "328fedecc8aba474aab98f36d66d9b475d66b5a5",
+  "runtimeSourceTree": "fef3a3825e7bc0a0e29b1b61a86d1ab26b202b5e",
+  "cliCommit": "9d2aa4d43426d2bae33bb7110e3147b00915073f",
+  "cliSourceTree": "634317f3aca4826ad24b5c85f2c66a93999e0ae8",
+  "verifiedAt": "2026-12-09T10:45:31Z",
+  "cloudReportSha256": "753a16ce6bc8d702fe69b694b1342f91d952cb2ca4195d509311c163a9c44c9f"
+}
