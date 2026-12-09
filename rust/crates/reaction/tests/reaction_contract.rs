@@ -124,9 +124,59 @@ async fn reaction_contract(database: Arc<dyn Database>) {
         request(&app, "POST", &public, None, like.clone()).await.0,
         StatusCode::UNAUTHORIZED
     );
-    let validation = request(&app, "POST", &public, token, json!({"type":""})).await;
-    assert_eq!(validation.0, StatusCode::BAD_REQUEST);
-    assert_eq!(validation.1["errorKey"], "reaction.error.validationFailed");
+    for (body, message) in [
+        (
+            Value::Null,
+            ": Invalid input: expected object, received null",
+        ),
+        (
+            json!([]),
+            ": Invalid input: expected object, received array",
+        ),
+        (
+            json!({}),
+            "type: Invalid input: expected string, received undefined",
+        ),
+        (
+            json!({"type":null}),
+            "type: Invalid input: expected string, received null",
+        ),
+        (
+            json!({"type":123}),
+            "type: Invalid input: expected string, received number",
+        ),
+        (
+            json!({"type":""}),
+            "type: Too small: expected string to have >=1 characters",
+        ),
+        (
+            json!({"type":"💚".repeat(51)}),
+            "type: Too big: expected string to have <=50 characters",
+        ),
+    ] {
+        let validation = request(&app, "POST", &public, token, body).await;
+        assert_eq!(validation.0, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            validation.1,
+            json!({"error":message,"errorKey":"reaction.error.validationFailed"})
+        );
+    }
+    let unicode = "💚".repeat(50);
+    let (status, reaction) = request(
+        &app,
+        "POST",
+        &public,
+        token,
+        json!({"type":unicode, "unrecognized":"stripped"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(reaction["type"], unicode);
+    assert!(reaction.get("unrecognized").is_none());
+    assert_eq!(
+        request(&app, "DELETE", &public, token, Value::Null).await.0,
+        StatusCode::NO_CONTENT,
+    );
     let (first, duplicate) = tokio::join!(
         request(&app, "POST", &public, token, like.clone()),
         request(&app, "POST", &public, token, like.clone()),

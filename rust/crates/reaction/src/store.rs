@@ -280,7 +280,7 @@ impl Reactions {
         user: Uuid,
         kind: &str,
     ) -> Result<Reaction, DatabaseError> {
-        if !(1..=50).contains(&kind.encode_utf16().count()) {
+        if !(1..=50).contains(&kind.chars().count()) {
             return Err(DatabaseError::new(ErrorKind::InvalidParameters, None, None));
         }
         let now = Utc::now();

@@ -8,9 +8,11 @@ use axum::{Extension, Json, Router};
 use molecule_api::bond::Registry;
 use molecule_api::database::{Database, DatabaseError};
 use molecule_api::middleware::body::{BodyRejection, JsonBody};
+use molecule_api::middleware::validation::ValidationIssue;
 use molecule_api::resource::Error;
 use molecule_api_auth::{Auth, AuthenticationError, ResourceUser, authenticate_resource};
 use serde::Deserialize;
+use serde_json::Value;
 
 use crate::{Reaction, ReactionError, ReactionSummary, Reactions};
 
@@ -76,18 +78,12 @@ impl Target {
 }
 
 #[derive(Deserialize)]
-struct Create {
-    #[serde(rename = "type")]
-    kind: Option<String>,
-}
-
-#[derive(Deserialize)]
 struct Remove {
     #[serde(rename = "type")]
     kind: Option<String>,
 }
 
-fn validate_body(body: Result<JsonBody<Create>, BodyRejection>) -> Result<String, Error> {
+fn validate_body(body: Result<JsonBody<Value>, BodyRejection>) -> Result<String, Error> {
     let invalid = |message| {
         Error::new(
             StatusCode::BAD_REQUEST,
@@ -102,19 +98,24 @@ fn validate_body(body: Result<JsonBody<Create>, BodyRejection>) -> Result<String
                 "middleware.error.payloadTooLarge",
                 "The request is too large.",
             ),
-            _ => invalid("type: Invalid input: expected string"),
+            _ => invalid(": Invalid input: expected object, received undefined".to_owned()),
         })?
         .value;
-    let kind = body
-        .kind
-        .ok_or_else(|| invalid("type: Invalid input: expected string, received undefined"))?;
-    match kind.encode_utf16().count() {
+    let issue = |issue: ValidationIssue| invalid(format!("{}: {}", issue.field, issue.message));
+    let body = body
+        .as_object()
+        .ok_or_else(|| issue(ValidationIssue::expected("", "object", Some(&body))))?;
+    let value = body.get("type");
+    let kind = value
+        .and_then(Value::as_str)
+        .ok_or_else(|| issue(ValidationIssue::expected("type", "string", value)))?;
+    match kind.chars().count() {
         0 => Err(invalid(
-            "type: Too small: expected string to have >=1 characters",
+            "type: Too small: expected string to have >=1 characters".to_owned(),
         )),
-        1..=50 => Ok(kind),
+        1..=50 => Ok(kind.to_owned()),
         _ => Err(invalid(
-            "type: Too big: expected string to have <=50 characters",
+            "type: Too big: expected string to have <=50 characters".to_owned(),
         )),
     }
 }
@@ -130,7 +131,7 @@ async fn create(
     State(resource): State<ReactionResource>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     Path(target): Path<Target>,
-    body: Result<JsonBody<Create>, BodyRejection>,
+    body: Result<JsonBody<Value>, BodyRejection>,
 ) -> Result<(StatusCode, Json<Reaction>), Error> {
     target.validate()?;
     let kind = validate_body(body)?;
