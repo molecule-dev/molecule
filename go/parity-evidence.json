@@ -14356,7 +14356,7 @@
     ]
   },
   "@molecule/api-resource-product": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/resources/product/product.go",
       "go/app/products.go",
@@ -14395,6 +14395,18 @@
         "path": "go/app/products_test.go",
         "case": "TestPostgreSQLProductsHTTP",
         "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/products_test.go",
+        "case": "TestSQLiteProductsHTTP",
+        "receipt": "go/evidence/local-live-product-http-0315a86ae9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/products_test.go",
+        "case": "TestPostgreSQLProductsHTTP",
+        "receipt": "go/evidence/local-live-product-http-0315a86ae9.json"
       }
     ]
   },

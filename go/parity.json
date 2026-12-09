@@ -20156,7 +20156,7 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -20190,6 +20190,18 @@
           "path": "go/app/products_test.go",
           "case": "TestPostgreSQLProductsHTTP",
           "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/products_test.go",
+          "case": "TestSQLiteProductsHTTP",
+          "receipt": "go/evidence/local-live-product-http-0315a86ae9.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/products_test.go",
+          "case": "TestPostgreSQLProductsHTTP",
+          "receipt": "go/evidence/local-live-product-http-0315a86ae9.json"
         }
       ],
       "implementation": [
