@@ -138,3 +138,20 @@ async fn slack_live_auth_test_accepts_configured_bot_credential() {
         "Slack did not accept the configured bot credential"
     );
 }
+
+#[test]
+#[ignore = "requires the configured Slack webhook signing key, with no network requests"]
+fn slack_configured_signing_key_verifies_one_synthetic_webhook() {
+    let signing_key = std::env::var("SLACK_SIGNING_SECRET")
+        .ok()
+        .filter(|key| !key.is_empty())
+        .expect("configure the Slack webhook signing credential");
+    let provider =
+        Slack::from_env().unwrap_or_else(|_| panic!("Slack provider configuration unavailable"));
+    let payload = br#"{"type":"event_callback","event":{"user":"rust-slack-signer","text":"rust-signature-fixture"}}"#;
+    let now = Utc::now().timestamp();
+    let headers = signed(payload, now, &signing_key);
+    assert!(provider.verify_webhook_signature(&headers, payload));
+    assert!(!provider.verify_webhook_signature(&headers, b"rust-tampered"));
+    assert!(!provider.verify_webhook_signature(&signed(payload, now - 301, &signing_key), payload));
+}
