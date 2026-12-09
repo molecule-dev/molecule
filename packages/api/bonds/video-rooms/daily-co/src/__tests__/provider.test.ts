@@ -164,16 +164,15 @@ describe('@molecule/api-video-rooms-daily-co', () => {
       expect(result).toEqual({ name: 'auto', url: 'https://example.daily.co/auto' })
     })
 
-    it('maps recording=false to enable_recording=off and reflects it as recording=false', async () => {
+    it('sends null to disable recording and preserves recording=false when Daily omits it', async () => {
       queueResponse({
         name: 'no-rec',
         url: 'https://example.daily.co/no-rec',
-        config: { enable_recording: 'off' },
       })
 
       const result = await provider.createRoom({ name: 'no-rec', recording: false })
       const body = JSON.parse(calls[0]!.init!.body as string)
-      expect(body.properties).toEqual({ enable_recording: 'off' })
+      expect(body.properties).toEqual({ enable_recording: null })
       expect(result.recording).toBe(false)
     })
 

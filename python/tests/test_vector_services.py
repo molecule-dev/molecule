@@ -23,7 +23,7 @@ async def test_live_chroma_collections_ranking_and_filters(metric, expected):
     base = os.getenv("MOLECULE_TEST_CHROMA_URL")
     if not base:
         pytest.skip("MOLECULE_TEST_CHROMA_URL is required for live Chroma tests")
-    prefix = f"parity_{uuid4().hex}_"
+    prefix = f"py-{uuid4().hex}_"
     store = ChromaVectorStore(base_url=base, api_key="", collection_prefix=prefix)
     collection = {"name": "docs", "dimension": 2, "metric": metric}
     try:
@@ -106,7 +106,7 @@ async def test_live_chroma_shares_collection_with_original_sdk(run_original_prov
     node_fixture = os.getenv("MOLECULE_TEST_VECTOR_JS_DIR")
     if not base or not node_fixture:
         pytest.skip("Live Chroma and the pinned Node SDK are required")
-    prefix = f"parity_{uuid4().hex}_"
+    prefix = f"py-{uuid4().hex}_"
     args = {"base": base, "prefix": prefix}
     store = ChromaVectorStore(base_url=base, api_key="", collection_prefix=prefix)
     original_script = """
@@ -435,8 +435,8 @@ async def test_vector_authentication_failures_are_redacted(vector_receiver, capl
 async def test_pinecone_vendor_round_trip():
     if not os.getenv("PINECONE_API_KEY"):
         pytest.skip("PINECONE_API_KEY is unavailable")
-    name = f"test-{uuid4().hex[:12]}"
-    store = PineconeVectorStore(index_prefix="molecule-parity-")
+    name = f"py-{uuid4().hex[:12]}"
+    store = PineconeVectorStore(index_prefix="py-parity-")
     try:
         await store.create_collection({"name": name, "dimension": 2})
         try:

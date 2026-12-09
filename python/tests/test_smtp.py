@@ -8,8 +8,10 @@ from base64 import b64decode
 from email import policy
 from email.parser import BytesParser
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import uuid4
 
+import httpx
 import pytest
 from molecule_api.smtp import (
     SmtpAttachment,
@@ -308,3 +310,55 @@ async def test_smtp_preserves_greeting_status_and_distinguishes_timeouts(greet):
             await client.verify()
         expected = ("connection-failed", 421) if greet else ("timeout", None)
         assert (error.value.code, error.value.response_code) == expected
+
+
+async def test_smtp_mailpit_round_trip():
+    """Submit and inspect a MIME message on a dedicated local Mailpit instance."""
+    api = os.getenv("MAILPIT_HTTP_URL")
+    host = os.getenv("MAILPIT_SMTP_HOST")
+    port = os.getenv("MAILPIT_SMTP_PORT")
+    if not (api and host and port):
+        pytest.skip("A local Mailpit SMTP and HTTP endpoint is required")
+    assert host in {"127.0.0.1", "::1", "localhost"}
+    assert urlsplit(api).hostname in {"127.0.0.1", "::1", "localhost"}
+
+    label = f"py-{uuid4().hex}"
+    recipient = f"{label}@example.test"
+    smtp = await connect_smtp(SmtpConfig(host=host, port=int(port)))
+    async with httpx.AsyncClient(base_url=api, timeout=10, trust_env=False) as mailpit:
+        captured = None
+        try:
+            await smtp.verify()
+            result = await smtp.send_mail(
+                SmtpMessage(
+                    sender="python@example.test",
+                    to=recipient,
+                    subject=label,
+                    text="Python SMTP integration fixture",
+                    attachments=(SmtpAttachment(filename="fixture.txt", content=b"py-mail"),),
+                )
+            )
+            assert result.accepted == (recipient,)
+            assert result.rejected == ()
+            response = await mailpit.get("/api/v1/messages")
+            assert response.status_code == 200
+            captured = next(
+                item["ID"] for item in response.json()["messages"] if item["Subject"] == label
+            )
+            source = await mailpit.get(f"/api/v1/message/{captured}/raw")
+            assert source.status_code == 200
+            parsed = BytesParser(policy=policy.default).parsebytes(source.content)
+            assert parsed["To"] == recipient
+            assert parsed["Subject"] == label
+            assert parsed.get_body().get_content().strip() == "Python SMTP integration fixture"
+            attachment, = parsed.iter_attachments()
+            assert attachment.get_filename() == "fixture.txt"
+            assert attachment.get_payload(decode=True) == b"py-mail"
+        finally:
+            await smtp.disconnect()
+            if captured is not None:
+                deleted = await mailpit.request(
+                    "DELETE", "/api/v1/messages", json={"ids": [captured]}
+                )
+                assert deleted.status_code in {200, 204}
+                assert (await mailpit.get(f"/api/v1/message/{captured}")).status_code == 404

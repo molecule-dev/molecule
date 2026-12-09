@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from molecule_api.bond import BondRegistry
@@ -292,7 +293,8 @@ async def test_project_archive_in_live_s3_storage():
         S3UploadsConfig(
             bucket=os.environ["MOLECULE_TEST_S3_BUCKET"],
             endpoint=endpoint,
-            region="garage",
+            region=os.getenv("MOLECULE_TEST_S3_REGION", "garage"),
+            key_prefix=f"py-archive-{uuid4().hex}/",
             force_path_style=True,
             credentials={
                 "accessKeyId": os.environ["MOLECULE_TEST_S3_ACCESS_KEY"],
@@ -338,7 +340,8 @@ async def test_original_and_python_archives_share_live_s3(run_original_provider)
         S3UploadsConfig(
             bucket=bucket,
             endpoint=endpoint,
-            region="garage",
+            region=os.getenv("MOLECULE_TEST_S3_REGION", "garage"),
+            key_prefix=f"py-archive-{uuid4().hex}/",
             force_path_style=True,
             credentials=credentials,
             checksum_algorithm="none",
@@ -387,7 +390,8 @@ async def test_original_and_python_archives_share_live_s3(run_original_provider)
                 "config": {
                     "bucket": bucket,
                     "endpoint": endpoint,
-                    "region": "garage",
+                    "region": os.getenv("MOLECULE_TEST_S3_REGION", "garage"),
+                    "keyPrefix": store.config.key_prefix,
                     "forcePathStyle": True,
                     "credentials": credentials,
                 },

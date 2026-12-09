@@ -582,7 +582,12 @@ class MySqlPool(SqlPool):
                 if not adopting:
                     _LOG.warning("Skipping an already existing object during migration %s", path.name)
                     continue
-            await connection.query(f'INSERT INTO {ledger} ("file") VALUES ($1)', (key,))
+            # The TypeScript ledger uses VARCHAR with no default. Writing the timestamp
+            # here also works with the native TIMESTAMP column in existing Python ledgers.
+            await connection.query(
+                f'INSERT INTO {ledger} ("file", "applied_at") VALUES ($1, UTC_TIMESTAMP())',
+                (key,),
+            )
             applied.add(key)
         if failures:
             raise ExceptionGroup("MySQL migration files failed", failures)

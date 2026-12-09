@@ -191,7 +191,8 @@ async def test_s3_deploy_target_live():
         S3DeployTargetConfig(
             bucket=os.environ["MOLECULE_TEST_S3_BUCKET"],
             endpoint=endpoint,
-            region="garage",
+            region=os.getenv("MOLECULE_TEST_S3_REGION", "garage"),
+            key_prefix="py-sites/",
             public_base_url="https://fixtures.example.test",
             force_path_style=True,
             credentials={
@@ -207,10 +208,10 @@ async def test_s3_deploy_target_live():
         with pytest.raises(DeployTargetError) as duplicate:
             await target.deploy(request(site, "second"))
         assert duplicate.value.code == "release-exists"
-        keys = await target._list_keys(f"sites/{site}/")
-        assert len(keys) == 8 and f"sites/{site}/second/manifest.json" in keys
+        keys = await target._list_keys(f"py-sites/{site}/")
+        assert len(keys) == 8 and f"py-sites/{site}/second/manifest.json" in keys
         await target.remove(site, {"keepReleaseIds": ["second"]})
-        assert len(await target._list_keys(f"sites/{site}/")) == 4
+        assert len(await target._list_keys(f"py-sites/{site}/")) == 4
     finally:
         await target.remove(site)
         await target.close()
@@ -231,7 +232,8 @@ async def test_s3_deploy_targets_share_one_live_release_store(run_original_provi
         S3DeployTargetConfig(
             bucket=bucket,
             endpoint=endpoint,
-            region="garage",
+            region=os.getenv("MOLECULE_TEST_S3_REGION", "garage"),
+            key_prefix="py-sites/",
             public_base_url=public_url,
             force_path_style=True,
             credentials=credentials,
@@ -254,7 +256,7 @@ async def test_s3_deploy_targets_share_one_live_release_store(run_original_provi
             const request = {...data.request,files:data.request.files.map(
               file => ({...file,body:Buffer.from(file.body,'base64')}))};
             const read = async release => JSON.parse(await (await storage.send(new GetObjectCommand({
-              Bucket:data.config.bucket,Key:`sites/${request.siteId}/${release}/manifest.json`,
+              Bucket:data.config.bucket,Key:`${data.config.keyPrefix}${request.siteId}/${release}/manifest.json`,
             }))).Body.transformToString());
             try {
               const origin = await read('python');
@@ -270,7 +272,8 @@ async def test_s3_deploy_targets_share_one_live_release_store(run_original_provi
                 "config": {
                     "bucket": bucket,
                     "endpoint": endpoint,
-                    "region": "garage",
+                    "region": os.getenv("MOLECULE_TEST_S3_REGION", "garage"),
+                    "keyPrefix": "py-sites/",
                     "publicBaseUrl": public_url,
                     "forcePathStyle": True,
                 },
@@ -294,14 +297,14 @@ async def test_s3_deploy_targets_share_one_live_release_store(run_original_provi
             "publishedAt"
         ).endswith("Z")
         assert {**second, "releaseId": "python"} == first
-        assert len(await target._list_keys(f"sites/{site}/")) == 8
+        assert len(await target._list_keys(f"py-sites/{site}/")) == 8
         with pytest.raises(DeployTargetError) as duplicate:
             await target.deploy(request(site, "node"))
         assert duplicate.value.code == "release-exists"
         await target.remove(site, {"keepReleaseIds": ["node"]})
-        keys = await target._list_keys(f"sites/{site}/")
+        keys = await target._list_keys(f"py-sites/{site}/")
         assert len(keys) == 4 and all(
-            key.startswith(f"sites/{site}/node/") for key in keys
+            key.startswith(f"py-sites/{site}/node/") for key in keys
         )
     finally:
         await target.remove(site)

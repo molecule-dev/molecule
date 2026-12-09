@@ -76,6 +76,8 @@ def _room(data: Mapping[str, object]) -> RoomCreated:
         result["maxParticipants"] = maximum
     if isinstance(recording := config.get("enable_recording"), str):
         result["recording"] = recording != "off"
+    elif recording is None and "enable_recording" in config:
+        result["recording"] = False
     return result
 
 
@@ -140,14 +142,18 @@ class DailyVideoRooms:
         if "maxParticipants" in options:
             properties["max_participants"] = options["maxParticipants"]
         if "recording" in options:
-            properties["enable_recording"] = "cloud" if options["recording"] else "off"
+            properties["enable_recording"] = "cloud" if options["recording"] else None
         if properties:
             body["properties"] = properties
-        return _room(
+        room = _room(
             await self._api.json(
                 "POST", "/rooms", self._headers(json=True), encode_payload(body)
             )
         )
+        if options.get("recording") is False:
+            # Daily can omit enable_recording from the response after disabling it.
+            room.setdefault("recording", False)
+        return room
 
     async def delete_room(self, name: str) -> None:
         try:

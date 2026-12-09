@@ -185,8 +185,9 @@ class PgvectorProvider implements AIVectorStoreProvider {
 
     const client = await this.pool.connect()
     try {
-      await registerTypes(client)
+      // The driver looks up the extension's type OIDs on this connection.
       await client.query('CREATE EXTENSION IF NOT EXISTS vector')
+      await registerTypes(client)
       await client.query(`
         CREATE TABLE IF NOT EXISTS ${this.registryTable} (
           name TEXT PRIMARY KEY,

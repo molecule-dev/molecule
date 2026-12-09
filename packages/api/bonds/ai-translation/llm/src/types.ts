@@ -21,7 +21,7 @@ export interface LlmTranslationConfig {
   model?: string
   /** Texts per model request. Defaults to 40 — larger batches are cheaper but fail more often. */
   batchSize?: number
-  /** Sampling temperature. Defaults to 0 (translation should be deterministic). */
+  /** Optional sampling temperature. Omit to use the model's default. */
   temperature?: number
   /**
    * Extra instructions appended to the system prompt — a style guide, a glossary

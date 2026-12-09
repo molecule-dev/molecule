@@ -218,7 +218,7 @@ def validate_browser_receipt(relative: str) -> None:
         or receipt.get("schemaVersion") != 1
         or receipt.get("mode") != "browser-e2e"
         or any(not re.fullmatch(r"[0-9a-f]{40}", version) for version in versions)
-        or set(receipt.get("checks", [])) != BROWSER_CHECKS
+        or set(receipt.get("checks", [])) not in (BROWSER_CHECKS, BROWSER_CHECKS | {"task-crud"})
     ):
         raise ValueError(f"Incomplete browser verification receipt: {relative}")
 

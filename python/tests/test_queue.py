@@ -343,7 +343,7 @@ async def test_sqs_local_broker_contract_for_batch_visibility_fifo_and_redrive(
     monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
     monkeypatch.setenv("SQS_ENDPOINT", endpoint)
     provider = SQSQueues.from_environment()
-    name = f"molecule-sqs-{uuid4().hex}"
+    name = f"codex-test-py-{uuid4().hex}"
     source = f"{name}-standard"
     dead = f"{name}-dead"
     fifo = f"{name}-fifo"
@@ -731,7 +731,7 @@ async def test_original_sqs_bond_delivers_across_runtimes(monkeypatch):
     monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
     monkeypatch.setenv("SQS_ENDPOINT", endpoint)
     provider = SQSQueues.from_environment()
-    name = f"queue-parity-{uuid4().hex}"
+    name = f"codex-test-py-{uuid4().hex}"
     fifo = f"{name}-group.fifo"
     queue = await provider.create_queue(name, {"visibilityTimeout": 0})
     script = """

@@ -74,8 +74,16 @@ describe('LlmTranslationProvider', () => {
 
     expect(calls).toHaveLength(1)
     expect(calls[0].model).toBe('m')
-    expect(calls[0].temperature).toBe(0)
+    expect(calls[0]).not.toHaveProperty('temperature')
     expect(result.translations.map((t) => t.text)).toEqual(['DE:{{count}} items', 'DE:Checkout'])
+  })
+
+  it('passes an explicitly configured temperature of zero', async () => {
+    const { ai, calls } = fakeAi((strings) => JSON.stringify({ translations: strings }))
+
+    await createProvider({ ai, temperature: 0 }).translate({ text: 'Checkout', targetLang: 'de' })
+
+    expect(calls[0].temperature).toBe(0)
   })
 
   it('splits by batchSize', async () => {

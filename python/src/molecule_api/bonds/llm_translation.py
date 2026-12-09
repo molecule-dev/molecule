@@ -80,7 +80,7 @@ class LlmTranslation:
         bonds: BondRegistry | None = None,
         model: str | None = None,
         batch_size: int = 40,
-        temperature: float = 0,
+        temperature: float | None = None,
         instructions: str = "",
     ) -> None:
         self._provider = ai
@@ -117,9 +117,10 @@ class LlmTranslation:
                     ),
                 }
             ],
-            "temperature": self._temperature,
             "maxTokens": max(1024, sum(map(char_count, strings)) * 4),
         }
+        if self._temperature is not None:
+            request["temperature"] = self._temperature
         if self._model:
             request["model"] = self._model
         answer = []

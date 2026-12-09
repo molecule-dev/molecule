@@ -673,10 +673,10 @@ async def test_s3_live_streams_to_a_local_compatible_service():
 
     config = S3UploadsConfig(
         os.environ["MOLECULE_TEST_S3_BUCKET"],
-        region="garage",
+        region=os.getenv("MOLECULE_TEST_S3_REGION", "garage"),
         endpoint=endpoint,
         force_path_style=True,
-        key_prefix=f"test/{uuid4().hex}/",
+        key_prefix=f"py-test/{uuid4().hex}/",
         checksum_algorithm="none",
         credentials={
             "accessKeyId": os.environ["MOLECULE_TEST_S3_ACCESS_KEY"],
@@ -793,11 +793,11 @@ async def test_s3_sdk_interoperates_with_original_provider_on_garage():
         "accessKeyId": os.environ["MOLECULE_TEST_S3_ACCESS_KEY"],
         "secretAccessKey": os.environ["MOLECULE_TEST_S3_SECRET_KEY"],
     }
-    prefix = f"cross-language/{uuid4().hex}/"
+    prefix = f"py-cross-language/{uuid4().hex}/"
     provider = S3Uploads(
         S3UploadsConfig(
             bucket,
-            region="garage",
+            region=os.getenv("MOLECULE_TEST_S3_REGION", "garage"),
             endpoint=endpoint,
             force_path_style=True,
             key_prefix=prefix,
@@ -884,7 +884,7 @@ async def test_s3_sdk_interoperates_with_original_provider_on_garage():
                         "pythonId": first.id,
                         "config": {
                             "bucket": bucket,
-                            "region": "garage",
+                            "region": os.getenv("MOLECULE_TEST_S3_REGION", "garage"),
                             "endpoint": endpoint,
                             "forcePathStyle": True,
                             "credentials": credentials,

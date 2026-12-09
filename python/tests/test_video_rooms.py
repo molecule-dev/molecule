@@ -123,7 +123,11 @@ def room_server():
                         "name": data.get("name", "server-name"),
                         "url": "https://example.org/room",
                         "privacy": data.get("privacy", "public"),
-                        "config": data.get("properties", {}),
+                        "config": {
+                            key: value
+                            for key, value in data.get("properties", {}).items()
+                            if value is not None
+                        },
                     },
                 )
             elif path == "/v1/rooms/Fixture%20room" and self.command == "GET":
@@ -209,6 +213,12 @@ async def test_daily_via_bond_with_room_tokens_and_recordings(room_server):
                 "max_participants": 4,
                 "enable_recording": "cloud",
             },
+        }
+        disabled = await rooms.create_room({"name": "unrecorded", "recording": False})
+        assert disabled["recording"] is False
+        assert observed[-1][3] == {
+            "name": "unrecorded",
+            "properties": {"enable_recording": None},
         }
         assert (await rooms.get_room("Fixture room"))["name"] == "Fixture room"
         assert await rooms.get_room("missing") is None

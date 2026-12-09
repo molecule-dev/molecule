@@ -148,8 +148,8 @@ async def test_live_meilisearch_contract():
     host = os.getenv("MOLECULE_TEST_MEILISEARCH_URL")
     if not host:
         pytest.skip("MOLECULE_TEST_MEILISEARCH_URL is required for live search checks")
-    bond = Meilisearch(host)
-    name = f"test_{uuid4().hex}"
+    bond = Meilisearch(host, os.getenv("MEILISEARCH_API_KEY", ""))
+    name = f"py-{uuid4().hex}"
     schema = {
         "fields": {"title": "text", "kind": "keyword", "price": "number"},
         "searchableFields": ["title"],
@@ -215,8 +215,9 @@ async def test_original_meilisearch_interoperates_on_live_index():
     dependencies = os.getenv("MOLECULE_TEST_MEILISEARCH_JS_DIR")
     if not host or not dependencies:
         pytest.skip("Live Meilisearch and the pinned Node client are required")
-    name = f"parity_{uuid4().hex}"
-    client = Meilisearch(host)
+    name = f"py-{uuid4().hex}"
+    api_key = os.getenv("MEILISEARCH_API_KEY", "")
+    client = Meilisearch(host, api_key)
     schema = {
         "fields": {"title": "text", "category": "keyword", "price": "number"},
         "searchableFields": ["title"],
@@ -265,6 +266,7 @@ async def test_original_meilisearch_interoperates_on_live_index():
         reference = _run_original_meilisearch(
             {
                 "host": host,
+                "apiKey": api_key,
                 "dependencies": dependencies,
                 "name": name,
                 "schema": schema,

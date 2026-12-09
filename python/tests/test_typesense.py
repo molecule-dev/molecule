@@ -126,7 +126,7 @@ def _live_bond() -> Typesense:
 
 async def test_live_typesense_contract():
     bond = _live_bond()
-    name = f"test_{uuid4().hex}"
+    name = f"py-{uuid4().hex}"
     schema = {
         "fields": {"title": "text", "kind": "keyword", "price": "number"},
         "filterableFields": ["kind", "price"],
@@ -255,7 +255,7 @@ async def test_original_typesense_provider_shares_live_collection():
     native = _live_bond()
     host = os.environ["MOLECULE_TEST_TYPESENSE_URL"]
     credential = os.environ["MOLECULE_TEST_TYPESENSE_KEY"]
-    name = f"parity_{uuid4().hex}"
+    name = f"py-{uuid4().hex}"
     schema = {
         "fields": {"title": "text", "tags": "text", "kind": "keyword", "price": "number"},
         "filterableFields": ["kind", "price"],

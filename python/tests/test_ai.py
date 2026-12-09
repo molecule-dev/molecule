@@ -125,13 +125,20 @@ async def test_llm_translation_splits_batches_and_reports_the_last_attempt():
     ]
     assert all(
         request["model"] == "translator"
-        and request["temperature"] == 0
+        and "temperature" not in request
         and request["maxTokens"] == 1024
         for request in model.requests
     )
     assert "English into German" in model.requests[0]["system"]
     assert "Menu labels" in model.requests[0]["system"]
     assert "Keep product names." in model.requests[0]["system"]
+
+
+async def test_llm_translation_keeps_explicit_zero_temperature():
+    model = ModelFixture("fixture", [["Hallo"]])
+    translation = LlmTranslation(ai=model, temperature=0)
+    await translation.translate({"text": "Hello", "targetLang": "de"})
+    assert model.requests[0]["temperature"] == 0
 
 
 @pytest.fixture

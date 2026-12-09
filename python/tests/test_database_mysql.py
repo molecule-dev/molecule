@@ -278,6 +278,52 @@ async def test_live_mysql_migration_ledger_keeps_completed_files_and_retries(tmp
 
 
 @pytest.mark.skipif(not _ADMIN_DSN, reason="MySQL database provisioning requires an isolated administrator")
+async def test_live_mysql_migrates_an_existing_typescript_ledger(tmp_path):
+    address = urlsplit(_ADMIN_DSN)
+    if address.hostname not in {"localhost", "127.0.0.1", "::1"}:
+        pytest.skip("Database provisioning requires the disposable loopback fixture")
+    schema = f"py-typescript-ledger-{uuid4().hex}"
+    isolated = urlunsplit(address._replace(path=f"/{schema}"))
+    pool = MySqlPool(isolated, min_size=0)
+    admin = MySqlPool(_ADMIN_DSN)
+    (tmp_path / "py-001.sql").write_text('INSERT INTO "py-rows" VALUES (1);')
+    (tmp_path / "py-002.sql").write_text('INSERT INTO "py-rows" VALUES (2);')
+    migrate = create_migrator(pool, tmp_path)
+    try:
+        await pool.open_for_migrations()
+        await pool.query(
+            f'CREATE TABLE "{MIGRATION_LEDGER}" '
+            '("file" VARCHAR(255) PRIMARY KEY, "applied_at" VARCHAR(40) NOT NULL)'
+        )
+        await pool.query('CREATE TABLE "py-rows" (id INT PRIMARY KEY)')
+        await pool.query('INSERT INTO "py-rows" VALUES (1)')
+        await pool.query(
+            f'INSERT INTO "{MIGRATION_LEDGER}" ("file", "applied_at") VALUES ($1, $2)',
+            ("py-001.sql", "2026-01-01T12:00:00.000Z"),
+        )
+        started = datetime.now(UTC).replace(microsecond=0)
+        await migrate()
+        await migrate()
+        rows = (await pool.query('SELECT id FROM "py-rows" ORDER BY id')).rows
+        assert rows == [{"id": 1}, {"id": 2}]
+        history = (
+            await pool.query(
+                f'SELECT "file", "applied_at" FROM "{MIGRATION_LEDGER}" ORDER BY "file"'
+            )
+        ).rows
+        assert history[0] == {"file": "py-001.sql", "applied_at": "2026-01-01T12:00:00.000Z"}
+        assert history[1]["file"] == "py-002.sql"
+        completed = datetime.fromisoformat(history[1]["applied_at"]).replace(tzinfo=UTC)
+        assert started <= completed <= datetime.now(UTC)
+    finally:
+        await pool.close()
+        try:
+            await admin.query(f'DROP DATABASE IF EXISTS "{schema}"')
+        finally:
+            await admin.close()
+
+
+@pytest.mark.skipif(not _ADMIN_DSN, reason="MySQL database provisioning requires an isolated administrator")
 async def test_live_mysql_migration_can_provision_an_empty_database(tmp_path):
     address = urlsplit(_ADMIN_DSN)
     if address.hostname not in {"localhost", "127.0.0.1", "::1"}:
