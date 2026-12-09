@@ -1,8 +1,10 @@
 package memcached
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"strings"
 	"sync"
@@ -14,6 +16,77 @@ import (
 	"github.com/molecule-dev/molecule/go/core/cache"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
+
+func TestTypeScriptMemcachedBatchReadsOneGeneration(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	const prefix = "go-bulk-fixture:"
+	commands := make(chan string, 8)
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer conn.Close()
+				_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+				scanner := bufio.NewScanner(conn)
+				for scanner.Scan() {
+					count := len(commands)
+					command := scanner.Text()
+					parts := strings.Fields(command)
+					if len(parts) < 2 {
+						return
+					}
+					select {
+					case commands <- command:
+					default:
+						return
+					}
+					for _, key := range parts[1:] {
+						value := ""
+						switch key {
+						case prefix + "__version__":
+							value = "8"
+							if count == 0 {
+								value = "7"
+							}
+						case prefix + "v7:go-one":
+							value = "go-first"
+						case prefix + "v7:go-two":
+							value = "go-second"
+						}
+						if value != "" {
+							_, _ = fmt.Fprintf(conn, "VALUE %s 0 %d 1\r\n%s\r\n", key, len(value), value)
+						}
+					}
+					_, _ = fmt.Fprint(conn, "END\r\n")
+				}
+			}()
+		}
+	}()
+	provider, err := New(Config{Servers: []string{listener.Addr().String()}, TypeScriptPrefix: prefix, Timeout: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = provider.Close() })
+	values, err := provider.GetMany(t.Context(), []string{"go-one", "go-two", "go-missing"})
+	if err != nil || len(values) != 2 || string(values["go-one"]) != "go-first" || string(values["go-two"]) != "go-second" {
+		t.Fatalf("batch mixed namespace versions or included a missing key: %v", err)
+	}
+	if len(commands) != 2 {
+		t.Fatalf("expected a version lookup and a single grouped fetch, received %d commands", len(commands))
+	}
+	version, batch := <-commands, <-commands
+	if !strings.HasSuffix(version, prefix+"__version__") ||
+		!strings.HasSuffix(batch, prefix+"v7:go-one "+prefix+"v7:go-two "+prefix+"v7:go-missing") {
+		t.Fatal("batch did not reuse its resolved generation and group the keys")
+	}
+}
 
 func TestTypeScriptMemcachedSharedLayoutLive(t *testing.T) {
 	address := os.Getenv("MEMCACHED_SERVERS")
@@ -223,8 +296,10 @@ func TestTypeScriptMemcachedMultipleServersLive(t *testing.T) {
 	}
 	defer store.Close()
 	locations := make(map[int]bool)
+	keys := make([]string, 0, 25)
 	for i := range 24 {
 		key := fmt.Sprintf("go-cluster-%d", i)
+		keys = append(keys, key)
 		owned = append(owned, physical+key, physical+"_tags:"+key)
 		if err := store.Set(ctx, key, []byte(key), cache.Options{Tags: []string{tag}}); err != nil {
 			t.Fatal("could not store the tagged value")
@@ -247,6 +322,15 @@ func TestTypeScriptMemcachedMultipleServersLive(t *testing.T) {
 	}
 	if len(locations) != 2 {
 		t.Fatal("the isolated cache fixture did not write to both Memcached servers")
+	}
+	bulk, err := store.GetMany(ctx, append(keys, "go-missing"))
+	if err != nil || len(bulk) != len(keys) {
+		t.Fatalf("multi-get did not combine hits from both servers: %v", err)
+	}
+	for _, key := range keys {
+		if string(bulk[key]) != key {
+			t.Fatal("multi-get returned an incorrect result")
+		}
 	}
 	if err := store.InvalidateTag(ctx, tag); err != nil {
 		t.Fatal("cross-server tag invalidation failed")

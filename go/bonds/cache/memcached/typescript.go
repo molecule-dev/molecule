@@ -114,6 +114,50 @@ func (s *typeScriptStore) Get(ctx context.Context, key string) ([]byte, bool, er
 	return data, found, nil
 }
 
+// GetMany reads one version of the namespace and groups its cache lookups by server.
+func (s *typeScriptStore) GetMany(ctx context.Context, keys []string) (map[string][]byte, error) {
+	result := make(map[string][]byte)
+	if len(keys) == 0 {
+		return result, nil
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.closed {
+		return nil, errSharedClosed
+	}
+	prefix, err := s.effectivePrefix(ctx)
+	if err != nil {
+		return result, ctx.Err()
+	}
+	fullKeys := make([]string, len(keys))
+	for index, key := range keys {
+		if !sharedDataKey(prefix, key) {
+			return nil, errSharedKey
+		}
+		fullKeys[index] = prefix + key
+	}
+	const batchSize = 128
+	for batch := range slices.Chunk(fullKeys, batchSize) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		items, err := s.backend.client.GetMulti(batch)
+		if err != nil {
+			clear(result)
+			return result, ctx.Err()
+		}
+		for key, item := range items {
+			if logical, matched := strings.CutPrefix(key, prefix); matched {
+				result[logical] = item.Value
+			}
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
 func (s *typeScriptStore) Set(ctx context.Context, key string, data []byte, options cache.Options) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
