@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "a2b9743785de80acd527a8f237bf100b1307a657",
+  "sourceTree": "8864ff6b3805b8e0fd59b861054a969bef84cc6f",
+  "verifiedAt": "2026-12-09T06:31:25Z",
+  "environment": "molecule native SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "A real signed-in user went through the normal bearer-auth middleware before the Axum tier gate. Both databases denied access on the default tier, granted it after a scoped billing-state change and invalidation, and denied access again when the paid plan expired. UTC date-only and SQL timestamp values were read from the actual user table.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_plan_reader_refreshes_real_billing_fields",
+          "path": "rust/crates/entitlements/tests/entitlement_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_plan_reader_refreshes_real_billing_fields",
+          "path": "rust/crates/entitlements/tests/entitlement_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
