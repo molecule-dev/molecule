@@ -311,7 +311,8 @@ syncBuiltinESMExports()
     await waitFor(importComplete)
     expect(output(run).result).toBe(1)
     expect(counts()).toEqual({ messages: 0, deliveries: 0, receipts: 0 })
-  })
+    // Spawns a delayed child process plus synchronous = FULL SQLite writes.
+  }, 15_000)
 
   it('cannot commit a stalled import after takeover and purge', async () => {
     for (let index = 0; index < 70; index += 1) {
@@ -470,7 +471,9 @@ syncBuiltinESMExports()
       'legacy-five-3',
       'legacy-five-4',
     ])
-  })
+    // Thirteen sequential SQLite open/claim/ack/close cycles with PRAGMA synchronous = FULL
+    // routinely exceed 5 s on contended CI runner disks.
+  }, 30_000)
 
   it('waits for a 1,150 ms content read before the first claim', async () => {
     await legacyMessage(message('legacy-slow'))

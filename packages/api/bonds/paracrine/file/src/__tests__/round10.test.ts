@@ -287,7 +287,8 @@ syncBuiltinESMExports()
     expect(await store.pending('b')).toEqual(['legacy-crash-healthy.json'])
     expect((await store.status()).unreadableLegacyFiles).toEqual([quarantined])
     store.close()
-  })
+    // Spawns a child process killed mid-import plus synchronous = FULL SQLite recovery.
+  }, 15_000)
 
   it('imports 20,000 legacy notes and reports one aged malformed file', async () => {
     const mailbox = join(root, 'messages', 'b')
