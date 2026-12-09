@@ -1,5 +1,4 @@
 use std::error::Error;
-use std::num::NonZeroU32;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -20,6 +19,18 @@ use url::Url;
 use uuid::Uuid;
 
 struct Scratch(PathBuf);
+
+struct FixtureConfig(Values);
+
+impl ConfigProvider for FixtureConfig {
+    fn get(&self, key: &str) -> Option<SecretValue> {
+        self.0.get(key).cloned()
+    }
+
+    fn get_all(&self) -> Values {
+        self.0.clone()
+    }
+}
 
 impl Scratch {
     fn new() -> Self {
@@ -94,23 +105,14 @@ async fn transactions(database: &dyn Database, table: &str, returning: bool) {
 
 #[tokio::test]
 async fn sqlite_configured_default_is_lazy_shared_and_reopened_after_close() {
-    struct PathConfig(String);
-
-    impl ConfigProvider for PathConfig {
-        fn get(&self, key: &str) -> Option<SecretValue> {
-            (key == "SQLITE_PATH").then(|| SecretValue::new(self.0.clone()))
-        }
-
-        fn get_all(&self) -> Values {
-            Values::from([("SQLITE_PATH".to_owned(), SecretValue::new(self.0.clone()))])
-        }
-    }
-
     let scratch = Scratch::new();
     let path = scratch.0.join("rust-app").join("rust-configured.sqlite3");
     let reporter = FailureReporter::default();
     let configured = Arc::new(ConfiguredSqlitePool::new(
-        Arc::new(PathConfig(path.to_str().unwrap().to_owned())),
+        Arc::new(FixtureConfig(Values::from([(
+            "SQLITE_PATH".to_owned(),
+            SecretValue::new(path.to_str().unwrap()),
+        )]))),
         SqliteSettings::default(),
         reporter,
     ));
@@ -365,12 +367,15 @@ async fn sqlite_bindings_pragmas_returning_and_rollback() {
 async fn postgres_applies_session_timeouts_to_every_configured_pool_connection() {
     let url = disposable_postgres_url();
     let (events, reporter) = failures();
+    let config = FixtureConfig(Values::from([(
+        "DATABASE_POOL_MAX".into(),
+        SecretValue::new("2"),
+    )]));
     let database = Postgres::open_with_settings(
         &url,
         PostgresSettings {
-            max_connections: NonZeroU32::new(2).unwrap(),
             acquire_timeout: Duration::from_secs(2),
-            ..PostgresSettings::default()
+            ..PostgresSettings::from_config(&config).unwrap()
         },
         reporter,
     )
@@ -402,6 +407,30 @@ async fn postgres_applies_session_timeouts_to_every_configured_pool_connection()
     assert!(events.lock().unwrap().iter().any(|event| {
         event.operation == Operation::Connect && event.kind == ErrorKind::Connection
     }));
+}
+
+#[test]
+fn postgres_config_accepts_only_positive_connection_limits_and_hides_bad_values() {
+    assert_eq!(
+        PostgresSettings::from_config(&FixtureConfig(Values::new())).unwrap(),
+        PostgresSettings::default()
+    );
+    let settings = |limit: &str| {
+        PostgresSettings::from_config(&FixtureConfig(Values::from([(
+            "DATABASE_POOL_MAX".into(),
+            SecretValue::new(limit),
+        )])))
+    };
+    assert_eq!(settings("  ").unwrap(), PostgresSettings::default());
+    assert_eq!(settings(" 12 ").unwrap().max_connections.get(), 12);
+    for value in ["0", "-1", "2.5", "4294967296", "rust-invalid-limit"] {
+        let error = settings(value).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Connection);
+        assert_eq!(
+            error.source().unwrap().to_string(),
+            "DATABASE_POOL_MAX must be a positive integer"
+        );
+    }
 }
 
 fn disposable_postgres_url() -> String {

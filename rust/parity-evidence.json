@@ -3596,6 +3596,11 @@
         "runtimeCommit": "8ffe53c58d73abc1c092f6c2b611b4a470f94467",
         "url": "https://github.com/molecule-dev/mlcl/blob/115ae1ce1f08ce6e2151182f858f9a363818fe8d/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-scaffold-isolated-frontend-hosted.json"
+      },
+      {
+        "case": "postgres_config_accepts_only_positive_connection_limits_and_hides_bad_values",
+        "mode": "contract",
+        "path": "rust/crates/sqlx/tests/database_contract.rs"
       }
     ],
     "implementation": [

@@ -9,8 +9,9 @@ use std::time::Duration;
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, SecondsFormat, Utc};
 use futures_util::TryStreamExt;
+use molecule_api::config::ConfigProvider;
 use molecule_api::database::{
-    Cell, DatabaseError, Field, Parameter, ParameterType, QueryResult, Row,
+    Cell, DatabaseError, ErrorKind, Field, Parameter, ParameterType, QueryResult, Row,
     sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature},
 };
 use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode};
@@ -41,6 +42,29 @@ impl Default for PostgresSettings {
             acquire_timeout: Duration::from_secs(10),
             idle_timeout: Some(Duration::from_secs(30)),
         }
+    }
+}
+
+impl PostgresSettings {
+    /// Read the application's optional positive PostgreSQL connection limit.
+    pub fn from_config(config: &dyn ConfigProvider) -> Result<Self, DatabaseError> {
+        let mut settings = Self::default();
+        let Some(limit) = config.get("DATABASE_POOL_MAX") else {
+            return Ok(settings);
+        };
+        let value = limit.expose().trim();
+        if !value.is_empty() {
+            settings.max_connections = value.parse().map_err(|_| {
+                DatabaseError::new(
+                    ErrorKind::Connection,
+                    None,
+                    Some(Box::new(std::io::Error::other(
+                        "DATABASE_POOL_MAX must be a positive integer",
+                    ))),
+                )
+            })?;
+        }
+        Ok(settings)
     }
 }
 
@@ -95,10 +119,18 @@ impl Postgres {
         url: &str,
         reporter: FailureReporter,
     ) -> Result<Self, DatabaseError> {
+        Self::open_for_migrations_with_settings(url, PostgresSettings::default(), reporter).await
+    }
+
+    /// Provision a missing database and apply explicit connection limits to the application pool.
+    pub async fn open_for_migrations_with_settings(
+        url: &str,
+        settings: PostgresSettings,
+        reporter: FailureReporter,
+    ) -> Result<Self, DatabaseError> {
         let options = connection_options(url)
             .map_err(|error| reporter.driver(Operation::Open, error))?
             .disable_statement_logging();
-        let settings = PostgresSettings::default();
         let initial = match standard_pool(settings).connect_with(options.clone()).await {
             Ok(pool) => return Ok(Self { pool, reporter }),
             Err(error) => error,
