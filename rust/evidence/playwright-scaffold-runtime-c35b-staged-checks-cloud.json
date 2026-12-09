@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "framework": "react",
+  "appServer": "vite",
+  "apiServer": "axum",
+  "playwrightVersion": "1.64.1",
+  "meilisearchHealth": "passed",
+  "cases": [
+    {
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    },
+    {
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    }
+  ],
+  "scope": {
+    "browser": "The generated React application ran its own Chromium Playwright suite through Vite and Axum against live SQLite and PostgreSQL with Docker Redis.",
+    "scaffold": "Both scaffold shapes passed repeated injection, startup, provisioning, mlcl check, database swap, and the unchanged published client. The React unit test ran in a separate check phase after the build.",
+    "search": "Separate generated Cargo tests exercised Docker Meilisearch and Typesense before and after swapping the provider."
+  },
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL, Redis, Meilisearch, and Typesense",
+  "isolationPrefix": "rust-",
+  "result": "passed",
+  "runtimeCommit": "c35b6c39b0f195a53653de5164c60a7e38813cac",
+  "runtimeSourceTree": "4586c3ae2174978cfc74de5ea5ac516b24c515a5",
+  "cliCommit": "2a862359c8f6e9ecaef8be9ad3b56f46de8a6077",
+  "cliSourceTree": "23f1cf2057012b14093e0b82112ffde7f07cf039",
+  "verifiedAt": "2026-12-09T12:03:13Z",
+  "cloudReportSha256": "753a16ce6bc8d702fe69b694b1342f91d952cb2ca4195d509311c163a9c44c9f"
+}
