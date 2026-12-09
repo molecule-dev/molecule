@@ -5597,7 +5597,7 @@
         "@molecule/api-content-moderation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -5613,6 +5613,11 @@
           "mode": "stub-server",
           "path": "go/internal/hostedwire/client_test.go",
           "case": "TestHostedProvidersKeepProjectCredentialsAtTheirConfiguredEndpoint/moderation"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/moderation/molecule/molecule_test.go",
+          "case": "TestMoleculeModerationFailureStatusAndRetryHint"
         }
       ],
       "implementation": [

@@ -3653,7 +3653,7 @@
     ]
   },
   "@molecule/api-content-moderation-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/moderation/molecule/molecule.go",
       "go/internal/hostedwire/hostedwire.go",
@@ -3675,6 +3675,11 @@
         "mode": "stub-server",
         "path": "go/internal/hostedwire/client_test.go",
         "case": "TestHostedProvidersKeepProjectCredentialsAtTheirConfiguredEndpoint/moderation"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/moderation/molecule/molecule_test.go",
+        "case": "TestMoleculeModerationFailureStatusAndRetryHint"
       }
     ]
   },
