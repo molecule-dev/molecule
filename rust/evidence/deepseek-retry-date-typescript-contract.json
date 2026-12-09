@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "326bfd63ceb3656c685d833baabf424e212f51bd",
+  "sourceTree": "c4e3942be5b20bb34ffa29fe1cafff394e063562",
+  "cases": [
+    "deepseek_uses_exponential_backoff_for_retry_dates_and_allows_callback_cancellation"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-deepseek@1.2.6",
+    "path": "packages/api/bonds/ai/deepseek/src/provider.ts",
+    "gitBlob": "ba5fcde7db5c44e170d2ff6e06802e1eb9835a9b"
+  },
+  "scope": "Against an HTTP 429 with a future Retry-After date, the published provider and Rust scheduled the first exponential delay, omitted the numeric header diagnostic, and stopped after one request when the callback cancelled the call.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

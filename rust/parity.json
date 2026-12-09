@@ -1150,6 +1150,12 @@
           "mode": "stub-server",
           "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
           "receipt": "rust/evidence/deepseek-json-and-path-typescript-contract.json"
+        },
+        {
+          "case": "deepseek_uses_exponential_backoff_for_retry_dates_and_allows_callback_cancellation",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
+          "receipt": "rust/evidence/deepseek-retry-date-typescript-contract.json"
         }
       ],
       "implementation": [
@@ -14229,12 +14235,13 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_follow_idempotence_pagination_and_viewer_scope",
           "mode": "contract",
-          "path": "rust/crates/follow/tests/follow_contract.rs"
+          "path": "rust/crates/follow/tests/follow_contract.rs",
+          "receipt": "rust/evidence/follow-typescript-contract.json"
         },
         {
           "case": "postgres_follow_idempotence_pagination_and_viewer_scope",
