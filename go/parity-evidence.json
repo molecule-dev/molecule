@@ -16842,7 +16842,8 @@
     "status": "partial",
     "implementation": [
       "go/bonds/server/chi/chi.go",
-      "go/app/app.go"
+      "go/app/app.go",
+      "go/infrastructure/defaulthttp/server.go"
     ],
     "checks": [
       {
@@ -16860,6 +16861,23 @@
         "mode": "client-e2e",
         "url": "https://github.com/molecule-dev/mlcl/blob/13176ac56092e4790ecd4217d3e7b9651f8f4ea8/scripts/verify-go-backend.mjs",
         "case": "Standalone HTTP and React Vite proxy against the Go server"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/standard_test.go",
+        "case": "TestStandardBondsRespondToTaggedAndAuthorizationErrors",
+        "receipt": "go/evidence/local-live-standard-errors-3d2c1ca3a6.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaulthttp/server_test.go",
+        "case": "TestPreparedServerRunsStartupAndAttachmentBeforeLiveHTTP",
+        "receipt": "go/evidence/local-live-prepared-server-fda75d36d6.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/infrastructure/defaulthttp/server_test.go",
+        "case": "TestPreparedServerStopsStartupAtMigrationOrHookFailure"
       }
     ]
   },
@@ -21424,7 +21442,8 @@
   "@molecule/api-bonds-default-express": {
     "status": "partial",
     "implementation": [
-      "go/infrastructure/defaultbonds/standard.go"
+      "go/infrastructure/defaultbonds/standard.go",
+      "go/infrastructure/defaulthttp/server.go"
     ],
     "checks": [
       {
@@ -21442,6 +21461,12 @@
         "path": "go/infrastructure/defaultbonds/standard_test.go",
         "case": "TestStandardBondsServeSQLiteAndExpressCompatibleMiddleware",
         "receipt": "go/evidence/local-live-express-middleware-26f467fc32.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/standard_test.go",
+        "case": "TestStandardBondsRespondToTaggedAndAuthorizationErrors",
+        "receipt": "go/evidence/local-live-standard-errors-3d2c1ca3a6.json"
       }
     ]
   },
