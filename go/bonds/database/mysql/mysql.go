@@ -1,3 +1,5 @@
+//go:build !js
+
 // Package mysql implements the database pool contract using MySQL prepared statements.
 package mysql
 
@@ -15,15 +17,20 @@ import (
 
 	native "github.com/go-sql-driver/mysql"
 
+	"github.com/molecule-dev/molecule/go/bonds/database/internal/lifecycle"
 	"github.com/molecule-dev/molecule/go/bonds/database/internal/transaction"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/processlifecycle"
 )
 
 // Config configures a MySQL pool and optional sanitized failure observer.
 type Config struct {
-	URL            string
-	ObserveFailure database.Observer
+	URL            string            `json:"-"`
+	ObserveFailure database.Observer `json:"-"`
 }
+
+func (Config) String() string     { return "MySQL pool configuration" }
+func (c Config) GoString() string { return c.String() }
 
 // Pool owns MySQL database connections.
 type Pool struct {
@@ -108,6 +115,11 @@ func versionNumber(raw string) int {
 
 // Close releases this pool.
 func (p *Pool) Close() error { return p.db.Close() }
+
+// RegisterLifecycle attaches an app-scoped readiness check and ordered shutdown hook for this pool.
+func (p *Pool) RegisterLifecycle(bindings *processlifecycle.Bindings) (func(), error) {
+	return lifecycle.Register(bindings, p, "MySQL accepts a query")
+}
 
 // Ping queries server availability.
 func (p *Pool) Ping(ctx context.Context) error {

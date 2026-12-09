@@ -1,9 +1,13 @@
+//go:build !js
+
 package mysql
 
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"strings"
@@ -12,8 +16,54 @@ import (
 
 	native "github.com/go-sql-driver/mysql"
 
+	lifecyclehttp "github.com/molecule-dev/molecule/go/bonds/processlifecycle/nethttp"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/processlifecycle"
 )
+
+func TestMySQLConfigurationDoesNotExposeCredentials(t *testing.T) {
+	const credential = "go-private-config-fixture"
+	config := Config{URL: "mysql://go-test:" + credential + "@127.0.0.1/go-fixture"}
+	encoded, err := json.Marshal(config)
+	if err != nil || strings.Contains(string(encoded), credential) || strings.Contains(fmt.Sprintf("%v %+v %#v", config, config, config), credential) {
+		t.Fatal("formatting a MySQL configuration exposed its credentials")
+	}
+}
+
+func TestMySQLApplicationLifecycleLive(t *testing.T) {
+	address := os.Getenv("MOLECULE_TEST_MYSQL_URL")
+	if address == "" {
+		t.Skip("set MOLECULE_TEST_MYSQL_URL for a live MySQL contract test")
+	}
+	ctx := t.Context()
+	pool, err := OpenConfig(ctx, Config{URL: address})
+	if err != nil {
+		t.Fatal("could not create the app-owned MySQL readiness pool")
+	}
+	t.Cleanup(func() { _ = pool.Close() })
+	bindings := processlifecycle.NewBindings(nil)
+	detach, err := pool.RegisterLifecycle(bindings)
+	if err != nil {
+		t.Fatal("could not register MySQL readiness and shutdown")
+	}
+	t.Cleanup(detach)
+	provider, err := lifecyclehttp.New(lifecyclehttp.Config{ConsecutiveProbes: 1})
+	if err != nil || bindings.SetProvider(provider) != nil {
+		t.Fatal("could not attach the MySQL checks to the application")
+	}
+	provider.MarkReady()
+	if _, err = provider.RunWarmup(ctx); err != nil {
+		t.Fatal("the lifecycle warmup did not complete")
+	}
+	ready := provider.IsReady(ctx)
+	if !ready.Ready || len(ready.Checks) != 1 || ready.Checks[0].Name != "database" || !ready.Checks[0].OK || !ready.Checks[0].Critical {
+		t.Fatal("application readiness did not query the live MySQL pool")
+	}
+	shutdown, err := provider.RunShutdownHooks(ctx, "go-test-shutdown")
+	if err != nil || len(shutdown.Hooks) != 1 || shutdown.Hooks[0].Name != "database-pool" || !shutdown.Hooks[0].OK || pool.Ping(ctx) == nil {
+		t.Fatal("application shutdown did not close the app-owned MySQL pool")
+	}
+}
 
 func TestMySQLConformance(t *testing.T) {
 	raw := os.Getenv("MOLECULE_TEST_MYSQL_URL")
