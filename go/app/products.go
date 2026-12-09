@@ -33,7 +33,7 @@ type productEditor func(http.ResponseWriter, *http.Request, *product.Editor)
 
 func (h handlers) productAdmin(next productEditor) http.HandlerFunc {
 	return h.auth.require(func(w http.ResponseWriter, r *http.Request, viewer identity) {
-		editor, err := h.products.Editor(r.Context(), viewer.UserID)
+		editor, err := h.products.SessionEditor(r.Context(), viewer.Claims)
 		if err != nil {
 			productResponse(w, 403, nil, err, "", "")
 			return

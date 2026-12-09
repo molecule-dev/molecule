@@ -6,11 +6,13 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/bonds/permissions/custom"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/core/permissions"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
@@ -80,6 +82,34 @@ func productsHTTP(t *testing.T, pool database.Pool) {
 	}
 	path := entries + "/" + first.ID
 	f.call(403, "PATCH", path, outsider, `{"price":0}`)
+	f.call(403, "PATCH", path, outsider, `{"isAdmin":true,"permissions":["product:manage"],"price":0}`)
+	tokens, err := jwt.GetProvider(f.runtime.Registry())
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor, err := tokens.Verify(outsider, time.Now())
+	if err != nil {
+		t.Fatal("could not verify the signed fixture session")
+	}
+	signed := func(claims jwt.AuthorizationClaims) string {
+		t.Helper()
+		actor.Authorization = &claims
+		value, err := tokens.Sign(actor)
+		if err != nil {
+			t.Fatal("could not sign a fixture session with known authorization")
+		}
+		return value
+	}
+	f.call(403, "PATCH", path, signed(jwt.AuthorizationClaims{Permissions: []string{"other:manage"}}), `{"price":0}`)
+	for _, claims := range []jwt.AuthorizationClaims{
+		{IsAdmin: true}, {Role: "admin"}, {Roles: []string{"member", "admin"}},
+		{Permissions: []string{"admin"}}, {Permissions: []string{product.AdminPermission}},
+	} {
+		response := item(f.call(200, "PATCH", path, signed(claims), `{"description":"Go verified catalog admin"}`).Body.Bytes())
+		if response.Description == nil || *response.Description != "Go verified catalog admin" || response.Price != first.Price {
+			t.Fatal("a verified catalog administrator could not update the authorized fields")
+		}
+	}
 	f.call(403, "DELETE", path, outsider, "")
 	f.call(403, "POST", path+"/variants", outsider, `{"name":"Go unsafe","price":0}`)
 	f.call(400, "PATCH", path, admin, `{"price":9007199254740992}`)

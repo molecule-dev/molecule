@@ -10,6 +10,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/core/permissions"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
@@ -18,6 +19,12 @@ import (
 
 const products = "products"
 const variants = "product_variants"
+
+const (
+	PermissionAction   = "manage"
+	PermissionResource = "product"
+	AdminPermission    = PermissionResource + ":" + PermissionAction
+)
 
 type Status string
 
@@ -107,7 +114,13 @@ func New(store database.TransactionalDataStore, access permissions.Provider, clo
 type Editor struct{ catalog *Catalog }
 
 func (c *Catalog) Editor(ctx context.Context, userID string) (*Editor, error) {
-	if !permissions.UserAllowed(ctx, c.access, userID, "manage", "product") {
+	return c.SessionEditor(ctx, jwt.Claims{UserID: userID})
+}
+
+// SessionEditor accepts verified session claims or the catalog's permission provider.
+func (c *Catalog) SessionEditor(ctx context.Context, session jwt.Claims) (*Editor, error) {
+	if session.UserID == "" || !session.Authorization.AllowsAdministration(AdminPermission) &&
+		!permissions.UserAllowed(ctx, c.access, session.UserID, PermissionAction, PermissionResource) {
 		return nil, ErrForbidden
 	}
 	return &Editor{catalog: c}, nil
