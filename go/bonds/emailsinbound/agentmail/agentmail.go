@@ -23,6 +23,7 @@ import (
 
 const (
 	DefaultBaseURL      = "https://api.agentmail.to"
+	RegionalBaseURL     = "https://api.agentmail.eu"
 	DefaultReplayWindow = 5 * time.Minute
 	APIRequestTimeout   = 15 * time.Second
 	DownloadTimeout     = time.Minute
@@ -32,14 +33,28 @@ const (
 )
 
 type Config struct {
-	APIKey       string
-	SigningKey   string
-	InboxID      string
-	BaseURL      string
+	APIKey       string `json:"-"`
+	SigningKey   string `json:"-"`
+	InboxID      string `json:"-"`
+	BaseURL      string `json:"-"`
 	ReplayWindow time.Duration
-	Client       httpclient.Client
-	Downloads    *http.Client
-	Now          func() time.Time
+	Client       httpclient.Client `json:"-"`
+	Downloads    *http.Client      `json:"-"`
+	Now          func() time.Time  `json:"-"`
+}
+
+func (Config) String() string     { return "AgentMail inbound email configuration" }
+func (c Config) GoString() string { return c.String() }
+
+// SecretDefinitions describes AgentMail credentials and optional inbox settings.
+func SecretDefinitions() []secrets.Definition {
+	return []secrets.Definition{
+		{Key: "AGENTMAIL_API_KEY", Description: "AgentMail API key for message hydration and replies", HelpURL: "https://console.agentmail.to"},
+		{Key: "AGENTMAIL_WEBHOOK_SECRET", Description: "Signing secret of the AgentMail inbound webhook", HelpURL: "https://docs.agentmail.to/webhook-verification"},
+		{Key: "AGENTMAIL_INBOX_ID", Description: "Inbox authorized for inbound webhooks and replies", Required: new(false)},
+		{Key: "AGENTMAIL_BASE_URL", Description: "AgentMail API endpoint for the inbox region", Required: new(false), Default: new(DefaultBaseURL)},
+		{Key: "AGENTMAIL_INBOUND_REPLAY_WINDOW_SECONDS", Description: "Maximum accepted age in seconds of a signed webhook", Required: new(false), Example: "300"},
+	}
 }
 
 type Provider struct {
@@ -68,19 +83,22 @@ var (
 )
 
 func New(config Config) (*Provider, error) {
-	if config.APIKey == "" {
-		config.APIKey = os.Getenv("AGENTMAIL_API_KEY")
-	}
-	if config.SigningKey == "" {
-		config.SigningKey = os.Getenv("AGENTMAIL_WEBHOOK_SECRET")
-	}
-	if config.InboxID == "" {
-		config.InboxID = os.Getenv("AGENTMAIL_INBOX_ID")
-	}
 	if config.BaseURL == "" {
 		config.BaseURL = os.Getenv("AGENTMAIL_BASE_URL")
 		if config.BaseURL == "" {
 			config.BaseURL = DefaultBaseURL
+		}
+	}
+	config.BaseURL = strings.TrimRight(config.BaseURL, "/")
+	if config.Client == nil && (config.BaseURL == DefaultBaseURL || config.BaseURL == RegionalBaseURL) {
+		if config.APIKey == "" {
+			config.APIKey = os.Getenv("AGENTMAIL_API_KEY")
+		}
+		if config.SigningKey == "" {
+			config.SigningKey = os.Getenv("AGENTMAIL_WEBHOOK_SECRET")
+		}
+		if config.InboxID == "" {
+			config.InboxID = os.Getenv("AGENTMAIL_INBOX_ID")
 		}
 	}
 	if config.ReplayWindow <= 0 {
@@ -92,7 +110,7 @@ func New(config Config) (*Provider, error) {
 	if config.Now == nil {
 		config.Now = time.Now
 	}
-	wire, err := vendorwire.New(config.BaseURL, APIRequestTimeout, config.Client)
+	wire, err := vendorwire.NewWithoutRedirects(config.BaseURL, APIRequestTimeout, config.Client)
 	if err != nil {
 		return nil, err
 	}

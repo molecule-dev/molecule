@@ -23,6 +23,57 @@ const (
 	emailID = "<go-message+first@example.test>"
 )
 
+func TestAgentMailCredentialsAreScopedToVendorEndpoints(t *testing.T) {
+	const synthetic = "go-dedicated-agentmail-fixture"
+	t.Setenv("AGENTMAIL_API_KEY", synthetic)
+	t.Setenv("AGENTMAIL_WEBHOOK_SECRET", "whsec_"+base64.RawStdEncoding.EncodeToString([]byte(synthetic)))
+	t.Setenv("AGENTMAIL_INBOX_ID", inboxID)
+	t.Setenv("AGENTMAIL_BASE_URL", RegionalBaseURL+"/")
+	var first, redirected atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		redirected.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		first.Add(1)
+		http.Redirect(w, r, target.URL, http.StatusTemporaryRedirect)
+	}))
+	defer redirect.Close()
+	managed, err := New(Config{})
+	if err != nil || managed.apiKey != synthetic || !managed.hasSecret || managed.inboxID != inboxID {
+		t.Fatal("regional AgentMail did not use its own environment configuration")
+	}
+	other, err := New(Config{BaseURL: redirect.URL, InboxID: inboxID})
+	if err != nil || other.apiKey != "" || other.hasSecret {
+		t.Fatal("an alternate endpoint inherited the AgentMail vendor secrets")
+	}
+	message := emailsinbound.Message{ID: emailID}
+	reply := emailsinbound.Reply{TextBody: "go-scoped-reply"}
+	if _, err := other.ReplyTo(t.Context(), message, reply); err == nil || first.Load() != 0 {
+		t.Fatal("an endpoint without an explicitly configured key received a request")
+	}
+	config := Config{BaseURL: redirect.URL, InboxID: inboxID, APIKey: synthetic, SigningKey: synthetic}
+	explicit, err := New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = explicit.ReplyTo(t.Context(), message, reply)
+	var failed *APIError
+	if !errors.As(err, &failed) || failed.Status != http.StatusTemporaryRedirect || first.Load() != 1 || redirected.Load() != 0 {
+		t.Fatal("the explicit API transport did not keep the reply at its configured origin")
+	}
+	raw, err := json.Marshal(config)
+	if err != nil || strings.Contains(string(raw), synthetic) ||
+		strings.Contains(fmt.Sprintf("%v %#v %v %#v", config, config, explicit, explicit), synthetic) {
+		t.Fatal("AgentMail configuration diagnostics exposed secrets")
+	}
+	definitions := SecretDefinitions()
+	if len(definitions) != 5 || definitions[0].Key != "AGENTMAIL_API_KEY" || definitions[1].Key != "AGENTMAIL_WEBHOOK_SECRET" {
+		t.Fatal("AgentMail ingress and API credential definitions are incomplete")
+	}
+}
+
 func TestAgentMailSignedWebhookContract(t *testing.T) {
 	ctx := t.Context()
 	t.Setenv("AGENTMAIL_WEBHOOK_SECRET", "")
