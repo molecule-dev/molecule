@@ -45,9 +45,9 @@
     "checks": [{"path": "python/tests/test_ai_agents.py", "case": "named provider selection, application scoping, automatic default with one provider, ambiguity, and explicit default precedence", "mode": "contract"}]
   },
   "@molecule/api-ai-agents-llm": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/llm_agents.py"],
-    "checks": [{"path": "python/tests/test_ai_agents.py", "case": "named model, explicitly supplied tool callbacks, reasoning replay, per-tool result bounds, partial token metering, cancellation, and a final tool-free synthesis turn", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_ai_agents.py", "case": "named model, explicitly supplied tool callbacks, reasoning replay, per-tool result bounds, partial token metering, cancellation, and a final tool-free synthesis turn", "mode": "contract"}, {"path": "python/tests/test_ai_agents.py", "case": "Original and Python agents match serialized requests, tool selection, UTF-16 result bounds, event order, responses, and accumulated usage on nine scripted runs, including thrown provider streams and synthesis failures.", "mode": "contract"}]
   },
   "@molecule/api-git-workspace": {
     "status": "verified",

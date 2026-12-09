@@ -24,7 +24,7 @@ class AgentRunInput(TypedDict, total=False):
     messages: Sequence[ChatMessage]
     system: str
     tools: Sequence[AITool]
-    maxSteps: int
+    maxSteps: float
     model: str
     maxTokens: int
     provider: str

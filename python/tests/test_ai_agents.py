@@ -1,10 +1,10 @@
 """Verify both agent registries and conversational tool execution."""
 
 import asyncio
+import os
 from copy import deepcopy
 
 import pytest
-
 from molecule_api.agent_run import AgentRun
 from molecule_api.ai import AI
 from molecule_api.ai_agents import AIAgents
@@ -122,7 +122,7 @@ async def test_llm_agents_retains_metering_tools_reasoning_and_tool_free_synthes
     assert "tools" in seen[0] and "tools" not in seen[1]
     assert seen[1]["messages"][1]["reasoning"] == "Retained reasoning"
     assert seen[1]["messages"][2]["content"][0]["content"].startswith(
-        "A\n[Tool result truncated."
+        "A\n\n[Truncated: 1 of "
     )
     assert result["steps"][0]["toolCalls"][0]["result"] == "A😀C detail for the report"
     assert result["steps"][0]["toolCalls"][1]["isError"] is True
@@ -164,8 +164,219 @@ async def test_llm_agents_errors_and_explicit_cancellation_preserve_partial_cost
     task = asyncio.create_task(agents.run({"task": "Fixture", "signal": signal}))
     await asyncio.wait_for(began.wait(), 2)
     signal.set()
-    with pytest.raises(AgentRunError, match="cancelled") as cancelled:
+    with pytest.raises(AgentRunError, match="aborted") as cancelled:
         await asyncio.wait_for(task, 2)
     assert cancelled.value.usage == {"inputTokens": 1, "outputTokens": 0}
-    with pytest.raises(ValueError, match="exactly one"):
+    with pytest.raises(ValueError, match="accepts either"):
         await agents.run({"task": "A", "messages": [{"role": "user", "content": "B"}]})
+
+
+async def test_llm_agent_contract_matches_original_chat_and_metering(
+    run_original_provider,
+):
+    fixture = os.getenv("MOLECULE_TEST_RESOURCE_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned Molecule AI dependency fixture is required")
+    tool_turn = [
+        {"type": "thinking", "content": "Retained reasoning"},
+        {"type": "text", "content": "Gathering facts"},
+        {
+            "type": "tool_use",
+            "name": "lookup",
+            "id": "one",
+            "input": {"label": "alpha"},
+        },
+        {
+            "type": "tool_use",
+            "name": "lookup",
+            "id": "two",
+            "input": {"label": "missing"},
+        },
+        {"type": "tool_use", "name": "unregistered", "id": "three", "input": {}},
+        {"type": "usage", "usage": {"inputTokens": 2, "outputTokens": 0}},
+        {
+            "type": "done",
+            "usage": {"inputTokens": 4, "outputTokens": 2, "cacheReadInputTokens": 3},
+        },
+    ]
+    failure = [
+        {"type": "usage", "usage": {"inputTokens": 2, "outputTokens": 1}},
+        {"type": "usage", "usage": {"inputTokens": 5, "outputTokens": 2}},
+        {"type": "error", "message": "Fixture unavailable"},
+        {"type": "error", "message": "Second error should not win"},
+    ]
+    final = [
+        {"type": "usage", "usage": {"inputTokens": 8, "outputTokens": 1}},
+        {"type": "text", "content": "Fixture answer"},
+    ]
+    cases = [
+        {
+            "input": {
+                "task": "Report fixture facts",
+                "provider": "scripted",
+                "maxSteps": 1,
+                "maxToolResultChars": 2.5,
+                "finalSynthesisOnBudgetExhaustion": True,
+                "system": "Summarize supplied facts",
+                "maxTokens": 100,
+                "temperature": 0.2,
+                "model": "fixture-small",
+                "stream": False,
+                "cacheControl": {"system": True},
+            },
+            "turns": [tool_turn, final],
+        },
+        {"input": {"task": "Summarize", "messages": []}, "turns": [final]},
+        {
+            "input": {"messages": [{"role": "user", "content": "History"}]},
+            "turns": [failure],
+        },
+        {
+            "input": {"task": "Measure interrupted chat"},
+            "turns": [failure[:2]],
+            "throwAtEnd": True,
+        },
+        {
+            "input": {
+                "task": "No more tools",
+                "maxSteps": 1,
+                "finalSynthesisOnBudgetExhaustion": True,
+            },
+            "turns": [tool_turn, tool_turn],
+        },
+        {
+            "input": {
+                "task": "No answer",
+                "maxSteps": 0,
+                "finalSynthesisOnBudgetExhaustion": True,
+            },
+            "turns": [[{"type": "thinking", "content": "Only reasoning"}]],
+        },
+        {"input": {"task": "Reject limit", "maxToolResultChars": 0}, "turns": []},
+        {
+            "input": {
+                "task": "Reject ambiguous input",
+                "messages": [{"role": "user", "content": "More"}],
+            },
+            "turns": [],
+        },
+        {
+            "input": {"task": "Reject missing provider", "provider": "missing"},
+            "turns": [],
+        },
+    ]
+
+    native = await run_original_provider(
+        "bonds/ai-agents/llm",
+        """
+        const {setProvider} = await import('@molecule/api-ai');
+        const results = [];
+        for (const current of data.cases) {
+          const requests = [], events = [], executions = [];
+          const ai = {
+            name: 'scripted',
+            async *chat(request) {
+              const turn = current.turns[requests.length];
+              requests.push(JSON.parse(JSON.stringify(request)));
+              for (const event of turn) yield event;
+              if (current.throwAtEnd) throw Error('Fixture stream disconnected');
+            }
+          };
+          setProvider(ai);
+          setProvider('scripted', ai);
+          const lookup = async input => {
+            executions.push(input);
+            if (input.label === 'missing') throw Error('Missing fixture fact');
+            return 'A😀C detail';
+          };
+          const fn = (name, execute) => ({
+            name, execute, description:'Read a supplied fixture fact',
+            parameters:{type:'object',properties:{}},
+          });
+          let output;
+          try {
+            output = await provider.provider.run({...current.input,
+              onEvent:event=>events.push(event.type),
+              tools:[fn('lookup',lookup),fn('lookup',()=>'unused duplicate')],
+            });
+          } catch (error) {
+            output = {message:error.message,usage:error.usage??null,steps:error.steps??null};
+          }
+          results.push({requests,events,executions,output});
+        }
+        console.log(JSON.stringify(results));
+        """,
+        {"cases": cases},
+        fixtures=(fixture,),
+    )
+
+    async def run_case(case):
+        requests, events, executions = [], [], []
+
+        class Scripted:
+            name = "scripted"
+
+            async def chat(self, request):
+                turn = case["turns"][len(requests)]
+                snapshot = {
+                    name: value for name, value in request.items() if name != "tools"
+                }
+                if "tools" in request:
+                    snapshot["tools"] = [
+                        {
+                            name: value
+                            for name, value in tool.items()
+                            if name != "execute"
+                        }
+                        for tool in request["tools"]
+                    ]
+                requests.append(deepcopy(snapshot))
+                for event in turn:
+                    yield event
+                if case.get("throwAtEnd"):
+                    raise RuntimeError("Fixture stream disconnected")
+
+        async def lookup(value):
+            executions.append(value)
+            if value["label"] == "missing":
+                raise LookupError("Missing fixture fact")
+            return "A😀C detail"
+
+        async def unused(_value):
+            return "unused duplicate"
+
+        registry = BondRegistry()
+        model = Scripted()
+        AI(registry).set_provider(model)
+        AI(registry).set_provider("scripted", model)
+        tools = [
+            {
+                "name": "lookup",
+                "execute": execute,
+                "description": "Read a supplied fixture fact",
+                "parameters": {"type": "object", "properties": {}},
+            }
+            for execute in (lookup, unused)
+        ]
+        try:
+            output = await LlmAgents(registry).run(
+                {
+                    **case["input"],
+                    "tools": tools,
+                    "onEvent": lambda event: events.append(event["type"]),
+                }
+            )
+        except (AgentRunError, ValueError, LookupError) as error:
+            output = {
+                "message": str(error),
+                "usage": getattr(error, "usage", None),
+                "steps": getattr(error, "steps", None),
+            }
+        return {
+            "requests": requests,
+            "events": events,
+            "executions": executions,
+            "output": output,
+        }
+
+    assert [await run_case(case) for case in cases] == native

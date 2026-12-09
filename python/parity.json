@@ -475,11 +475,16 @@
         "@molecule/api-ai-agents",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_ai_agents.py",
           "case": "named model, explicitly supplied tool callbacks, reasoning replay, per-tool result bounds, partial token metering, cancellation, and a final tool-free synthesis turn",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_ai_agents.py",
+          "case": "Original and Python agents match serialized requests, tool selection, UTF-16 result bounds, event order, responses, and accumulated usage on nine scripted runs, including thrown provider streams and synthesis failures.",
           "mode": "contract"
         }
       ],
