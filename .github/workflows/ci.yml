@@ -909,7 +909,7 @@ jobs:
         env:
           MOLECULE_TEST_STAGING_DOCKER: '1'
           MOLECULE_TEST_STAGING_UP: '1'
-        run: go test -race -count=1 -v -run '^TestLiveDockerCompose(UpAndDown|APIOnlyUpAndDown|Config)$' ./staging/dockercompose
+        run: go test -race -count=1 -v -run '^TestLive(DockerCompose(UpAndDown|APIOnlyUpAndDown|Config)|APIDeploymentArtifact)$' ./staging/dockercompose
       - name: Wait for vector, search and mail fixtures
         run: |
           for health in \
