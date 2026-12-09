@@ -190,7 +190,9 @@
       "go/core/aitools/project.go",
       "go/core/aitools/normalize.go",
       "go/core/aitools/playwright_timings.go",
-      "go/core/aitools/failure.go"
+      "go/core/aitools/failure.go",
+      "go/core/aitools/line_diff.go",
+      "go/core/aitools/browser_js.go"
     ],
     "checks": [
       {
@@ -227,6 +229,16 @@
         "mode": "contract",
         "path": "go/core/aitools/failure_test.go",
         "case": "TestBoundedFailureTextPrioritizesDiagnostics"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/aitools/line_diff_test.go",
+        "case": "TestCountLineChanges"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ai-tools"
       }
     ]
   },
@@ -13020,6 +13032,18 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/resource-message"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/direct_messages_realtime_test.go",
+        "case": "TestDirectMessagesRealtimeDelivery/sqlite",
+        "receipt": "go/evidence/local-live-message-delivery-workflow-template-search-4cb20e66e9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/direct_messages_realtime_test.go",
+        "case": "TestDirectMessagesRealtimeDelivery/postgresql",
+        "receipt": "go/evidence/local-live-message-delivery-workflow-template-search-4cb20e66e9.json"
       }
     ]
   },
@@ -13767,7 +13791,8 @@
       "go/resources/template/substitute.go",
       "go/resources/template/templates.go",
       "go/resources/template/update.go",
-      "go/app/templates.go"
+      "go/app/templates.go",
+      "go/resources/template/browser_js.go"
     ],
     "checks": [
       {
@@ -13796,6 +13821,28 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-template"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/templates_test.go",
+        "case": "TestSQLiteTemplateHTTP",
+        "receipt": "go/evidence/local-live-message-delivery-workflow-template-search-4cb20e66e9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/templates_test.go",
+        "case": "TestPostgreSQLTemplateHTTP",
+        "receipt": "go/evidence/local-live-message-delivery-workflow-template-search-4cb20e66e9.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/resources/template/substitute_test.go",
+        "case": "TestTemplateVariableSubstitution"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/resource-template"
       }
     ]
   },
@@ -17896,7 +17943,8 @@
     "implementation": [
       "go/bonds/workflow/database/provider.go",
       "go/bonds/workflow/database/handlers.go",
-      "go/bonds/workflow/database/transition.go"
+      "go/bonds/workflow/database/transition.go",
+      "go/bonds/workflow/database/browser_js.go"
     ],
     "checks": [
       {
@@ -17922,6 +17970,28 @@
         "path": "go/bonds/workflow/database/workflow_test.go",
         "case": "TestPostgreSQLWorkflow",
         "receipt": "go/evidence/local-live-workflow-870dd56dba.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/workflow/database/workflow_test.go",
+        "case": "TestSQLiteWorkflow",
+        "receipt": "go/evidence/local-live-message-delivery-workflow-template-search-4cb20e66e9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/workflow/database/workflow_test.go",
+        "case": "TestPostgreSQLWorkflow",
+        "receipt": "go/evidence/local-live-message-delivery-workflow-template-search-4cb20e66e9.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/workflow/database/workflow_test.go",
+        "case": "TestWorkflowHandlerRegistration"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/workflow-database"
       }
     ]
   },
@@ -17961,6 +18031,18 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/search-sqlite"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/sqlite/sqlite_test.go",
+        "case": "TestSQLiteFTS5SearchAndPersistence",
+        "receipt": "go/evidence/local-live-message-delivery-workflow-template-search-4cb20e66e9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/sqlite/sqlite_test.go",
+        "case": "TestSQLiteFTS5SharedStorageAndNumericFilters",
+        "receipt": "go/evidence/local-live-message-delivery-workflow-template-search-4cb20e66e9.json"
       }
     ]
   },

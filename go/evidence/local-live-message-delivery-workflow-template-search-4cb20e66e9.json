@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4cb20e66e99d3a860953e0a1b83262b62d5e17c6",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T11:26:52+00:00",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/direct_messages_realtime_test.go",
+      "case": "TestDirectMessagesRealtimeDelivery/sqlite",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/direct_messages_realtime_test.go",
+      "case": "TestDirectMessagesRealtimeDelivery/postgresql",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/workflow/database/workflow_test.go",
+      "case": "TestSQLiteWorkflow",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/workflow/database/workflow_test.go",
+      "case": "TestPostgreSQLWorkflow",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/templates_test.go",
+      "case": "TestSQLiteTemplateHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/templates_test.go",
+      "case": "TestPostgreSQLTemplateHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/sqlite/sqlite_test.go",
+      "case": "TestSQLiteFTS5SearchAndPersistence",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/sqlite/sqlite_test.go",
+      "case": "TestSQLiteFTS5SharedStorageAndNumericFilters",
+      "status": "passed"
+    }
+  ],
+  "logs": {
+    "billing-monitoring": "21ffb7a64e74fd93735fb42986a43df83154b7f981144bf29fd7f62eecd61dc9",
+    "database": "ea9d1cb68575290e5fda1d75142e6c7ec78a0ac248f4f1d9e632fe6fa6189699",
+    "ai-tools": "5d317a9b9161eed82b741f3a55e44974dc6c91ef59b3f75683e36fe1a718954a",
+    "search": "6f3dd7be5c6cb387eb7b1c6f5ffefa3da85573084e80e533bf5481bd8a203602",
+    "import": "4cf7f23f5725b6e7c16ddeafbc76dbb4f1afc295132e3f0d280bc5ae1f3900bb"
+  }
+}
