@@ -2943,6 +2943,21 @@
           "mode": "contract",
           "path": "go/core/aitools/playwright_last_run_test.go",
           "case": "TestPlaywrightLastRunFallsBackForUnknownSelection"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/aitools/project_write_test.go",
+          "case": "TestProjectOptInWritesAndSafeExcerpts"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/aitools/project_write_test.go",
+          "case": "TestProjectEditIsAtomicBoundedAndSyntaxChecked"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/aitools/project_write_test.go",
+          "case": "TestEditExcerptUsesUTF16AndNamesOmittedRanges"
         }
       ],
       "implementation": [
@@ -2954,7 +2969,10 @@
         "go/core/aitools/line_diff.go",
         "go/core/aitools/browser_js.go",
         "go/core/aitools/playwright_report.go",
-        "go/core/aitools/playwright_last_run.go"
+        "go/core/aitools/playwright_last_run.go",
+        "go/core/aitools/edit_excerpt.go",
+        "go/core/aitools/edit_text.go",
+        "go/core/aitools/project_write.go"
       ]
     },
     "@molecule/api-ai-translation": {
@@ -23442,6 +23460,34 @@
           "path": "go/staging/dockercompose/offline_embeddings_test.go",
           "case": "TestLiveDockerComposeOfflineEmbeddingsConfig",
           "receipt": "go/evidence/local-live-mysql-mock-staging-abdeaa073f.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/staging/dockercompose/deployment_test.go",
+          "case": "TestAPIDeploymentArtifacts"
+        },
+        {
+          "mode": "contract",
+          "path": "go/staging/dockercompose/deployment_test.go",
+          "case": "TestAPIDeploymentArtifactsRejectUnsafeInputs"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/deployment_test.go",
+          "case": "TestAPIDeploymentBuildScriptCompilesStandalone",
+          "receipt": "go/evidence/local-live-go-build-and-compose-config-f7ddf422e2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/driver_test.go",
+          "case": "TestLiveDockerComposeConfig",
+          "receipt": "go/evidence/local-live-go-build-and-compose-config-f7ddf422e2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/offline_embeddings_test.go",
+          "case": "TestLiveDockerComposeOfflineEmbeddingsConfig",
+          "receipt": "go/evidence/local-live-go-build-and-compose-config-f7ddf422e2.json"
         }
       ],
       "implementation": [
@@ -23450,7 +23496,8 @@
         "go/staging/dockercompose/lifecycle.go",
         "go/staging/dockercompose/inspect.go",
         "go/staging/dockercompose/browser_js.go",
-        "go/staging/dockercompose/offline_embeddings.go"
+        "go/staging/dockercompose/offline_embeddings.go",
+        "go/staging/dockercompose/deployment.go"
       ]
     },
     "@molecule/api-staging-state": {
