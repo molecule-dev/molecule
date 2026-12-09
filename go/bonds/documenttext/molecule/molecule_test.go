@@ -37,7 +37,7 @@ func TestHostedPDFTextContractAndRefusals(t *testing.T) {
 			if payload.Options != nil {
 				t.Error("absent options should be omitted")
 			}
-			_, _ = w.Write([]byte(`{"text":"Go page 1","pages":[{"pageNumber":1,"text":"Go page 1"}],"pageCount":2,"pagesOmitted":1,"truncated":false}`))
+			_, _ = w.Write([]byte(`{"text":"Go page 1","pages":[{"pageNumber":1,"text":"Go page 1"}],"pageCount":2,"pagesOmitted":1,"truncated":false,"info":{"title":"Go fixture"}}`))
 		case 2, 3:
 			if payload.Options == nil || payload.Options.Password == nil || *payload.Options.Password != "go-fixture-password" ||
 				payload.Options.MaxPages != 1 || payload.Options.IncludePages == nil || *payload.Options.IncludePages {
@@ -54,6 +54,8 @@ func TestHostedPDFTextContractAndRefusals(t *testing.T) {
 			_, _ = w.Write([]byte(`{"text":"go-page","pageCount":2,"pages":[{"pageNumber":2,"text":"go-page"}],"pagesOmitted":1}`))
 		case 5:
 			_, _ = w.Write([]byte(`{"pageCount":2,"pages":[{"pageNumber":1,"text":"go-page"}],"pagesOmitted":1}`))
+		case 6:
+			_, _ = w.Write([]byte(`[]`))
 		default:
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte(`{"errorKey":"broker.error.unrecognizedProviderDetails","code":{"reason":"go-private-provider-body"}}`))
@@ -65,7 +67,8 @@ func TestHostedPDFTextContractAndRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, err := client.Extract(t.Context(), fixture, documenttext.Options{})
-	if err != nil || out.PageCount != 2 || out.PagesOmitted != 1 || len(out.Pages) != 1 || out.Text != "Go page 1" {
+	if err != nil || out.PageCount != 2 || out.PagesOmitted != 1 || len(out.Pages) != 1 || out.Text != "Go page 1" ||
+		out.Info == nil || out.Info.Title != "Go fixture" {
 		t.Fatal("typed hosted PDF extraction lost result metadata")
 	}
 	hidden, fixturePassword := false, "go-fixture-password"
@@ -92,11 +95,15 @@ func TestHostedPDFTextContractAndRefusals(t *testing.T) {
 		t.Fatal("a hosted extraction without the text field was accepted")
 	}
 	_, err = client.Extract(t.Context(), fixture, documenttext.Options{})
+	if !errors.As(err, &refused) || refused.Status != http.StatusBadGateway || refused.Key != "hostedServices.error.upstreamFailed" {
+		t.Fatal("a hosted extraction with a non-object response was accepted")
+	}
+	_, err = client.Extract(t.Context(), fixture, documenttext.Options{})
 	if !errors.As(err, &refused) || refused.Status != http.StatusForbidden || refused.Key != "" || strings.Contains(err.Error(), "go-private-provider-body") {
 		t.Fatal("an unrecognized upstream error was exposed")
 	}
 	_, err = client.Extract(t.Context(), documenttext.Input{Data: make([]byte, MaxPDFBytes+1)}, documenttext.Options{})
-	if !errors.As(err, &refused) || refused.Status != http.StatusRequestEntityTooLarge || calls.Load() != 6 {
+	if !errors.As(err, &refused) || refused.Status != http.StatusRequestEntityTooLarge || calls.Load() != 7 {
 		t.Fatal("oversized document was sent to hosted services")
 	}
 	empty, long := "", strings.Repeat("🧪", documenttext.MaxPasswordChars/2+1)
@@ -115,7 +122,7 @@ func TestHostedPDFTextContractAndRefusals(t *testing.T) {
 			t.Fatal("hosted PDF extraction accepted invalid local input")
 		}
 	}
-	if calls.Load() != 6 {
+	if calls.Load() != 7 {
 		t.Fatal("invalid PDF extraction input contacted the hosted service")
 	}
 }

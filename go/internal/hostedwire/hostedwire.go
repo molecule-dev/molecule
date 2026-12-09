@@ -49,12 +49,20 @@ func ErrorKey(body []byte) string {
 	return key
 }
 
-func selectErrorKey(body []byte, allowed []string) string {
-	if len(allowed) == 0 {
-		return ErrorKey(body)
-	}
+func knownErrorKey(body []byte) string {
 	if len(body) > 8192 {
 		return ""
+	}
+	allowed := [...]string{
+		"hostedServices.error.invalidInput",
+		"hostedServices.error.inputTooLarge",
+		"hostedServices.error.tokenInvalid",
+		"hostedServices.error.invalidResponse",
+		"broker.error.capacityPaused",
+		"broker.error.budgetExceeded",
+		"broker.error.rateLimited",
+		"broker.error.disabled",
+		"broker.error.scopeInsufficient",
 	}
 	var payload struct {
 		Key  json.RawMessage `json:"errorKey"`
@@ -65,7 +73,7 @@ func selectErrorKey(body []byte, allowed []string) string {
 	}
 	for _, value := range []json.RawMessage{payload.Key, payload.Code} {
 		var key string
-		if json.Unmarshal(value, &key) == nil && slices.Contains(allowed, key) {
+		if json.Unmarshal(value, &key) == nil && slices.Contains(allowed[:], key) {
 			return key
 		}
 	}

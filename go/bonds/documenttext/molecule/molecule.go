@@ -4,6 +4,7 @@ package molecule
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -13,18 +14,6 @@ import (
 )
 
 const MaxPDFBytes = 8 << 20
-
-var serviceErrorKeys = []string{
-	"hostedServices.error.invalidInput",
-	"hostedServices.error.inputTooLarge",
-	"hostedServices.error.tokenInvalid",
-	"hostedServices.error.invalidResponse",
-	"broker.error.capacityPaused",
-	"broker.error.budgetExceeded",
-	"broker.error.rateLimited",
-	"broker.error.disabled",
-	"broker.error.scopeInsufficient",
-}
 
 // Config configures the endpoint and its project credential.
 type Config hostedwire.Config
@@ -76,10 +65,10 @@ func (p *Provider) Extract(ctx context.Context, input documenttext.Input, option
 	if input.Password != nil || options.MaxPages > 0 || options.IncludePages != nil {
 		opt = &fields{Password: input.Password, MaxPages: options.MaxPages, IncludePages: options.IncludePages}
 	}
-	wire, err := hostedwire.Post[extractionResponse](ctx, p.client, "/pdf/to-text", struct {
+	raw, err := hostedwire.PostWithKnownErrors[json.RawMessage](ctx, p.client, "/pdf/to-text", struct {
 		PDF     string  `json:"pdf"`
 		Options *fields `json:"options,omitempty"`
-	}{base64.StdEncoding.EncodeToString(input.Data), opt}, serviceErrorKeys...)
+	}{base64.StdEncoding.EncodeToString(input.Data), opt})
 	if err != nil {
 		var refusal *ServiceError
 		if errors.As(err, &refusal) {
@@ -87,10 +76,11 @@ func (p *Provider) Extract(ctx context.Context, input documenttext.Input, option
 		}
 		return documenttext.Result{}, err
 	}
-	value := wire.Result
-	if wire.Text == nil {
+	var wire extractionResponse
+	if json.Unmarshal(raw, &wire) != nil || wire.Text == nil {
 		return rejectedResponse()
 	}
+	value := wire.Result
 	value.Text = *wire.Text
 	if value.PageCount < 1 || value.PagesOmitted < 0 || len(value.Pages) > documenttext.MaxPages ||
 		value.PageCount-value.PagesOmitted != len(value.Pages) {
