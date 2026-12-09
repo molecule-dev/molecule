@@ -13502,9 +13502,10 @@
     ]
   },
   "@molecule/api-secrets-doppler": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/secrets/doppler/doppler.go"
+      "go/bonds/secrets/doppler/doppler.go",
+      "go/bonds/secrets/doppler/browser_js.go"
     ],
     "checks": [
       {
@@ -13527,6 +13528,22 @@
         "path": "go/bonds/secrets/doppler/doppler_test.go",
         "case": "TestDopplerCredentialLive",
         "receipt": "go/evidence/vendor-live-doppler-762df799f7.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/secrets/doppler/doppler_test.go",
+        "case": "TestDopplerNamesOnlyAvailabilityAndCredentialScope"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/secrets-doppler"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/secrets/doppler/doppler_test.go",
+        "case": "TestDopplerCredentialLive",
+        "receipt": "go/evidence/vendor-live-doppler-68d0519eca.json"
       }
     ]
   },
@@ -14543,11 +14560,12 @@
     ]
   },
   "@molecule/api-wallet-pass": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/utilities/walletpass/wallet.go",
       "go/utilities/walletpass/google.go",
-      "go/utilities/walletpass/http.go"
+      "go/utilities/walletpass/http.go",
+      "go/utilities/walletpass/browser_js.go"
     ],
     "checks": [
       {
@@ -14559,6 +14577,21 @@
         "mode": "contract",
         "path": "go/utilities/walletpass/wallet_test.go",
         "case": "TestGoogleWalletRS256TypesAndHandlers"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/walletpass/wallet_test.go",
+        "case": "TestWalletPassRoutesDecodeTheIdentityOnce"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/walletpass/wallet_test.go",
+        "case": "TestWalletSigningConfigDoesNotSerializeSecrets"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/wallet-pass"
       }
     ]
   },
