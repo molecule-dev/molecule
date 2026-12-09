@@ -17429,6 +17429,18 @@
           "path": "go/app/activity_feed_test.go",
           "case": "TestPostgreSQLActivityFeedHTTP",
           "receipt": "go/evidence/local-live-meeting-activity-delivery-14c95a00bd.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/activity_feed_test.go",
+          "case": "TestSQLiteActivityFeedHTTP",
+          "receipt": "go/evidence/local-live-thread-validation-67704c5c86.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/activity_feed_test.go",
+          "case": "TestPostgreSQLActivityFeedHTTP",
+          "receipt": "go/evidence/local-live-thread-validation-67704c5c86.json"
         }
       ],
       "implementation": [
@@ -20269,12 +20281,31 @@
           "mode": "contract",
           "path": "go/app/resource_routes_test.go",
           "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-thread"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/resource-thread"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/threads_test.go",
+          "case": "TestSQLiteThreadsHTTP",
+          "receipt": "go/evidence/local-live-thread-validation-67704c5c86.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/threads_test.go",
+          "case": "TestPostgreSQLThreadsHTTP",
+          "receipt": "go/evidence/local-live-thread-validation-67704c5c86.json"
         }
       ],
       "implementation": [
         "go/resources/thread/types.go",
         "go/resources/thread/thread.go",
-        "go/app/threads.go"
+        "go/app/threads.go",
+        "go/resources/thread/validation.go",
+        "go/resources/thread/browser_js.go"
       ]
     },
     "@molecule/api-resource-user": {
