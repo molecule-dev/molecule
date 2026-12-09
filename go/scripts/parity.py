@@ -11,6 +11,7 @@ from browser_evidence import verify_receipt as verify_browser_receipt
 ROOT = Path(__file__).resolve().parents[2]
 GO = ROOT / "go"
 MODES = {"contract", "local-live", "vendor-live", "stub-server", "client-e2e", "browser-e2e"}
+RECEIPT_MODES = {"local-live", "vendor-live", "browser-e2e"}
 
 
 def read_json(path):
@@ -34,7 +35,7 @@ def live_receipt(path):
     data = read_json(target)
     if not isinstance(data, dict) or data.get("schemaVersion") != 1:
         raise ValueError(f"{path}: invalid receipt schema")
-    if data.get("mode") not in {"local-live", "vendor-live", "browser-e2e"}:
+    if data.get("mode") not in RECEIPT_MODES:
         raise ValueError(f"{path}: invalid receipt verification mode")
     if not isinstance(data.get("revision"), str) or not re.fullmatch(r"[a-f0-9]{40}", data["revision"]):
         raise ValueError(f"{path}: receipt requires an immutable Git revision")
@@ -83,7 +84,11 @@ def package_evidence(name, record):
             or not check["case"].strip()
         ):
             raise ValueError(f"{name}: invalid test case or verification mode")
-        receipt = verify_receipt(name, check) if "receipt" in check else None
+        receipt = (
+            verify_receipt(name, check)
+            if check["mode"] in RECEIPT_MODES or "receipt" in check
+            else None
+        )
         if "url" in check:
             url = check["url"]
             if check["mode"] not in {"client-e2e", "browser-e2e"} or "path" in check or not isinstance(url, str) or not re.fullmatch(

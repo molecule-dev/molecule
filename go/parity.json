@@ -2145,7 +2145,8 @@
         {
           "mode": "vendor-live",
           "path": "go/bonds/airag/llm/llm_test.go",
-          "case": "TestOpenAIPGVectorRAGLive"
+          "case": "TestOpenAIPGVectorRAGLive",
+          "receipt": "go/evidence/vendor-live-openai-rag-535b9390a3.json"
         },
         {
           "mode": "vendor-live",
@@ -2178,7 +2179,8 @@
         {
           "mode": "vendor-live",
           "path": "go/bonds/airag/llm/llm_test.go",
-          "case": "TestOpenAIPGVectorRAGLive"
+          "case": "TestOpenAIPGVectorRAGLive",
+          "receipt": "go/evidence/vendor-live-openai-rag-535b9390a3.json"
         },
         {
           "mode": "vendor-live",
@@ -12119,7 +12121,8 @@
         {
           "mode": "vendor-live",
           "path": "go/bonds/oauth/apple/jwks_test.go",
-          "case": "TestAppleSigningKeysLive"
+          "case": "TestAppleSigningKeysLive",
+          "receipt": "go/evidence/vendor-live-apple-public-jwks-5794668408.json"
         },
         {
           "mode": "contract",
@@ -12165,7 +12168,8 @@
         {
           "mode": "vendor-live",
           "path": "go/bonds/oauth/apple/jwks_test.go",
-          "case": "TestAppleSigningKeysLive"
+          "case": "TestAppleSigningKeysLive",
+          "receipt": "go/evidence/vendor-live-apple-public-jwks-5794668408.json"
         },
         {
           "mode": "vendor-live",
@@ -15171,12 +15175,14 @@
         {
           "mode": "local-live",
           "path": "go/bonds/reporting/database/reporting_test.go",
-          "case": "TestSQLiteReporting"
+          "case": "TestSQLiteReporting",
+          "receipt": "go/evidence/local-live-reporting-c7ac0bd34d.json"
         },
         {
           "mode": "local-live",
           "path": "go/bonds/reporting/database/reporting_test.go",
-          "case": "TestPostgreSQLReporting"
+          "case": "TestPostgreSQLReporting",
+          "receipt": "go/evidence/local-live-reporting-c7ac0bd34d.json"
         },
         {
           "mode": "local-live",
@@ -15208,12 +15214,14 @@
         {
           "mode": "local-live",
           "path": "go/bonds/reporting/database/reporting_test.go",
-          "case": "TestSQLiteReporting"
+          "case": "TestSQLiteReporting",
+          "receipt": "go/evidence/local-live-reporting-c7ac0bd34d.json"
         },
         {
           "mode": "local-live",
           "path": "go/bonds/reporting/database/reporting_test.go",
-          "case": "TestPostgreSQLReporting"
+          "case": "TestPostgreSQLReporting",
+          "receipt": "go/evidence/local-live-reporting-c7ac0bd34d.json"
         },
         {
           "mode": "contract",
@@ -18724,7 +18732,8 @@
         {
           "mode": "local-live",
           "path": "go/bonds/search/postgres/postgres_test.go",
-          "case": "TestPostgreSQLRankedSearchAndLegacyIndex"
+          "case": "TestPostgreSQLRankedSearchAndLegacyIndex",
+          "receipt": "go/evidence/local-live-postgres-search-0f6fd38757.json"
         },
         {
           "mode": "local-live",
@@ -18752,7 +18761,8 @@
         {
           "mode": "local-live",
           "path": "go/bonds/search/sqlite/sqlite_test.go",
-          "case": "TestSQLiteFTS5SearchAndPersistence"
+          "case": "TestSQLiteFTS5SearchAndPersistence",
+          "receipt": "go/evidence/local-live-sqlite-search-7635bff808.json"
         },
         {
           "mode": "local-live",
@@ -18943,12 +18953,14 @@
         {
           "mode": "local-live",
           "path": "go/bonds/airag/llm/llm_test.go",
-          "case": "TestPGVectorSemanticSearchLive"
+          "case": "TestPGVectorSemanticSearchLive",
+          "receipt": "go/evidence/local-live-semantic-search-535b9390a3.json"
         },
         {
           "mode": "vendor-live",
           "path": "go/bonds/airag/llm/llm_test.go",
-          "case": "TestOpenAIPGVectorRAGLive"
+          "case": "TestOpenAIPGVectorRAGLive",
+          "receipt": "go/evidence/vendor-live-openai-rag-535b9390a3.json"
         },
         {
           "mode": "local-live",
@@ -20029,7 +20041,8 @@
         {
           "mode": "local-live",
           "path": "go/bonds/uploads/encrypted/encrypted_test.go",
-          "case": "TestEncryptedMinIOLive"
+          "case": "TestEncryptedMinIOLive",
+          "receipt": "go/evidence/local-live-minio-recovered-9eecceb04c.json"
         },
         {
           "mode": "local-live",
@@ -20130,7 +20143,8 @@
         {
           "mode": "local-live",
           "path": "go/bonds/uploads/mirror/mirror_test.go",
-          "case": "TestMirrorMinIOAndFilesystemLive"
+          "case": "TestMirrorMinIOAndFilesystemLive",
+          "receipt": "go/evidence/local-live-minio-recovered-9eecceb04c.json"
         },
         {
           "mode": "local-live",
@@ -21204,12 +21218,14 @@
         {
           "mode": "local-live",
           "path": "go/bonds/workflow/database/workflow_test.go",
-          "case": "TestSQLiteWorkflow"
+          "case": "TestSQLiteWorkflow",
+          "receipt": "go/evidence/local-live-workflow-870dd56dba.json"
         },
         {
           "mode": "local-live",
           "path": "go/bonds/workflow/database/workflow_test.go",
-          "case": "TestPostgreSQLWorkflow"
+          "case": "TestPostgreSQLWorkflow",
+          "receipt": "go/evidence/local-live-workflow-870dd56dba.json"
         },
         {
           "mode": "local-live",
@@ -21242,12 +21258,14 @@
         {
           "mode": "local-live",
           "path": "go/bonds/workflow/database/workflow_test.go",
-          "case": "TestSQLiteWorkflow"
+          "case": "TestSQLiteWorkflow",
+          "receipt": "go/evidence/local-live-workflow-870dd56dba.json"
         },
         {
           "mode": "local-live",
           "path": "go/bonds/workflow/database/workflow_test.go",
-          "case": "TestPostgreSQLWorkflow"
+          "case": "TestPostgreSQLWorkflow",
+          "receipt": "go/evidence/local-live-workflow-870dd56dba.json"
         },
         {
           "mode": "local-live",
