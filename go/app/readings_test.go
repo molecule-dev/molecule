@@ -38,7 +38,13 @@ func readingsHTTP(t *testing.T, pool database.Pool) {
 	owner, ownerID := f.signup("go-readings-owner")
 	alien, otherID := f.signup("go-readings-foreign")
 	f.call(401, "GET", root, "", "")
-	f.call(401, "POST", root+"/bulk", "", `{"readings":[]}`)
+	f.call(401, "POST", root+"/bulk", "", `{"readings":[{"sensor_id":"go-temp","metric":"go-check","value":1}]}`)
+	if rejected := f.call(400, "POST", root+"/bulk", "", `{"readings":[]}`); !strings.Contains(rejected.Body.String(), `"field":"readings"`) {
+		t.Fatal("invalid readings body did not return its validation error before authorization")
+	}
+	if rejected := f.call(400, "GET", root+"?granularity=go-invalid", "", ""); !strings.Contains(rejected.Body.String(), `"field":"granularity"`) {
+		t.Fatal("invalid readings query did not return its validation error before authorization")
+	}
 	if response := f.call(400, "POST", root, owner, `{"sensor_id":"go-temp","metric":"go-value"}`); !strings.Contains(response.Body.String(), `"field":"value"`) {
 		t.Fatal("missing reading value did not identify its validation field")
 	}

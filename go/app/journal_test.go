@@ -49,6 +49,10 @@ func journalHTTP(t *testing.T, pool database.Pool) {
 	foreign, otherID := f.signup("go-journal-foreign")
 	f.call(401, "GET", entries, "", "")
 	f.call(401, "GET", root+"/export/json", "", "")
+	f.call(401, "POST", entries, "", `{"body":"go-valid"}`)
+	if rejected := f.call(400, "POST", entries, "", `{"body":""}`); !strings.Contains(rejected.Body.String(), `"field":"body"`) {
+		t.Fatal("invalid journal body did not return its validation error before authorization")
+	}
 	if response := f.call(400, "POST", entries, owner, `{"body":"","tags":[]}`); !strings.Contains(response.Body.String(), `"field":"body"`) {
 		t.Fatal("invalid journal body did not identify its field")
 	}
@@ -86,6 +90,16 @@ func journalHTTP(t *testing.T, pool database.Pool) {
 		`"written_at":"2026-12-06T09:00:00+02:00","mood":"radiant","tags":["go-study","go-review"],"user_id":"`+otherID+`"}`))
 	second := read(f.call(201, "POST", entries, owner, `{"body":"Go second entry","written_at":"2026-12-05"}`))
 	other := read(f.call(201, "POST", entries, foreign, `{"body":"go-foreign-only-opaque-content","mood":"low"}`))
+	for _, check := range []struct {
+		query string
+		count int
+	}{{"limit=0x1", 1}, {"limit=1&limit=2", 2}} {
+		var entriesList []journal.Entry
+		body := f.call(200, "GET", entries+"?"+check.query, owner, "").Body.Bytes()
+		if json.Unmarshal(body, &entriesList) != nil || len(entriesList) != check.count {
+			t.Fatalf("journal limit %s did not follow the public numeric coercion", check.query)
+		}
+	}
 	if first.Date != "2026-12-06T07:00:00.000Z" || first.Mood != journal.Radiant || first.Preview != "Go first private line" ||
 		first.WordCount != 4 || first.Body != "Go first\n\nprivate line" || first.Prompt != nil || first.AIThemes == nil ||
 		second.Mood != journal.Neutral || second.Tags == nil {

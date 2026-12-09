@@ -49,34 +49,16 @@ func (h handlers) mountEventTypes(r chi.Router) {
 	r.Get("/event-types/by-slug/{slug}", h.publicEventType)
 	r.Get("/event-types/by-slug/{slug}/availability", h.publicEventAvailability)
 	r.Get("/event-types/availability/rules", require(h.listEventTypeRules))
-	r.Put("/event-types/availability/rules", eventTypeBody(require, eventtype.DecodeRules, h.setEventTypeRules))
+	r.Put("/event-types/availability/rules", validatedResourceBody(require, eventtype.DecodeRules, h.setEventTypeRules))
 	r.Get("/event-types", require(h.listEventTypes))
-	r.Post("/event-types", eventTypeBody(require, func(raw json.RawMessage) (eventtype.Input, []validation.Issue) {
+	r.Post("/event-types", validatedResourceBody(require, func(raw json.RawMessage) (eventtype.Input, []validation.Issue) {
 		return eventtype.DecodeInput(raw, true)
 	}, h.createEventType))
 	r.Get("/event-types/{id}", require(h.readEventType))
-	r.Put("/event-types/{id}", eventTypeBody(require, func(raw json.RawMessage) (eventtype.Input, []validation.Issue) {
+	r.Put("/event-types/{id}", validatedResourceBody(require, func(raw json.RawMessage) (eventtype.Input, []validation.Issue) {
 		return eventtype.DecodeInput(raw, false)
 	}, h.updateEventType))
 	r.Delete("/event-types/{id}", require(h.deleteEventType))
-}
-
-func eventTypeBody[T any](authenticate func(authenticatedHandler) http.HandlerFunc, decode func(json.RawMessage) (T, []validation.Issue),
-	handle func(http.ResponseWriter, *http.Request, identity, T)) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var raw json.RawMessage
-		if !httpmiddleware.ParseJSONValue(r, w, &raw) {
-			return
-		}
-		value, issues := decode(raw)
-		if len(issues) != 0 {
-			validationmiddleware.WriteFailure(w, validationmiddleware.Options{}, issues)
-			return
-		}
-		authenticate(func(w http.ResponseWriter, r *http.Request, viewer identity) {
-			handle(w, r, viewer, value)
-		})(w, r)
-	}
 }
 
 func (h handlers) publicEventType(w http.ResponseWriter, r *http.Request) {

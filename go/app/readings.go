@@ -1,13 +1,13 @@
 package app
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	validationmiddleware "github.com/molecule-dev/molecule/go/middleware/validation"
 	"github.com/molecule-dev/molecule/go/resources/readings"
 	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
@@ -29,45 +29,31 @@ func (h handlers) mountReadings(r chi.Router) {
 			readingsResponse(w, http.StatusUnauthorized, nil, readings.ErrOwner)
 		})
 	}
-	r.Post("/readings", require(h.ingestReading))
-	r.Post("/readings/bulk", require(h.ingestReadings))
-	r.Get("/readings", require(h.listReadings))
+	r.Post("/readings", validatedResourceBody(require, readings.DecodeInput, h.ingestReading))
+	r.Post("/readings/bulk", validatedResourceBody(require, readings.DecodeBulk, h.ingestReadings))
+	r.Get("/readings", func(w http.ResponseWriter, r *http.Request) {
+		query, issues := readings.DecodeQuery(r.URL.Query())
+		if len(issues) != 0 {
+			validationmiddleware.WriteFailure(w, validationmiddleware.Options{}, issues)
+			return
+		}
+		require(func(w http.ResponseWriter, r *http.Request, viewer identity) {
+			h.listReadings(w, r, viewer, query)
+		})(w, r)
+	})
 }
 
-func (h handlers) ingestReading(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var raw json.RawMessage
-	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
-		return
-	}
-	input, issues := readings.DecodeInput(raw)
-	if len(issues) != 0 {
-		readingsValidation(w, issues)
-		return
-	}
+func (h handlers) ingestReading(w http.ResponseWriter, r *http.Request, viewer identity, input readings.Input) {
 	result, err := h.readings.Ingest(r.Context(), viewer.UserID, input)
 	readingsResponse(w, http.StatusCreated, result, err)
 }
 
-func (h handlers) ingestReadings(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var raw json.RawMessage
-	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
-		return
-	}
-	input, issues := readings.DecodeBulk(raw)
-	if len(issues) != 0 {
-		readingsValidation(w, issues)
-		return
-	}
+func (h handlers) ingestReadings(w http.ResponseWriter, r *http.Request, viewer identity, input []readings.Input) {
 	result, err := h.readings.IngestBulk(r.Context(), viewer.UserID, input)
 	readingsResponse(w, http.StatusCreated, object{"inserted": result}, err)
 }
 
-func (h handlers) listReadings(w http.ResponseWriter, r *http.Request, viewer identity) {
-	query, issues := readings.DecodeQuery(r.URL.Query())
-	if len(issues) != 0 {
-		readingsValidation(w, issues)
-		return
-	}
+func (h handlers) listReadings(w http.ResponseWriter, r *http.Request, viewer identity, query readings.Query) {
 	if query.Granularity == "" || query.Granularity == readings.Raw {
 		result, err := h.readings.ListRaw(r.Context(), viewer.UserID, query)
 		readingsResponse(w, http.StatusOK, result, err)
@@ -75,10 +61,6 @@ func (h handlers) listReadings(w http.ResponseWriter, r *http.Request, viewer id
 	}
 	result, err := h.readings.ListAggregated(r.Context(), viewer.UserID, query)
 	readingsResponse(w, http.StatusOK, result, err)
-}
-
-func readingsValidation(w http.ResponseWriter, issues []validation.Issue) {
-	httpmiddleware.WriteJSON(w, http.StatusBadRequest, object{"error": httpmiddleware.ErrorMessage(w, "validation.failed", "Validation failed"), "errors": issues})
 }
 
 func readingsResponse(w http.ResponseWriter, status int, value any, err error) {
@@ -89,7 +71,7 @@ func readingsResponse(w http.ResponseWriter, status int, value any, err error) {
 	case errors.Is(err, readings.ErrOwner):
 		httpmiddleware.WriteJSON(w, http.StatusUnauthorized, object{"error": httpmiddleware.ErrorMessage(w, "resource.error.unauthorized", "Unauthorized.")})
 	case errors.As(err, &invalid):
-		readingsValidation(w, []validation.Issue{{Field: invalid.Field, Message: "Invalid input", Code: "custom"}})
+		validationmiddleware.WriteFailure(w, validationmiddleware.Options{}, []validation.Issue{{Field: invalid.Field, Message: "Invalid input", Code: "custom"}})
 	default:
 		httpmiddleware.WriteError(w, http.StatusInternalServerError, "server.error.internal", "Internal server error.")
 	}

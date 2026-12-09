@@ -35,6 +35,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"resource-medication", "resources/medication"},
 		{"resource-article", "resources/article"},
 		{"resource-inventory", "resources/inventory"},
+		{"resource-readings", "resources/readings"},
 		{"resource-journal-entry", "resources/journal"},
 		{"event-type", "resources/eventtype"},
 		{"status-page", "resources/statuspage"},

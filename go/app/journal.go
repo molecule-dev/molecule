@@ -5,14 +5,13 @@ import (
 	"errors"
 	"math"
 	"net/http"
-	"strconv"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
-	"github.com/molecule-dev/molecule/go/middleware/validation"
+	validationmiddleware "github.com/molecule-dev/molecule/go/middleware/validation"
 	"github.com/molecule-dev/molecule/go/resources/journal"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var journalSchema = []string{
@@ -42,19 +41,25 @@ func (h handlers) mountJournal(r chi.Router) {
 	}
 	r.Get("/journal/entries", require(h.listJournalEntries))
 	r.Get("/journal/entries/{id}", require(h.readJournalEntry))
-	r.Post("/journal/entries", require(h.createJournalEntry))
-	r.Put("/journal/entries/{id}", require(h.updateJournalEntry))
+	r.Post("/journal/entries", validatedResourceBody(require, func(raw json.RawMessage) (journal.Input, []validation.Issue) {
+		return journal.DecodeInput(raw, true)
+	}, h.createJournalEntry))
+	r.Put("/journal/entries/{id}", validatedResourceBody(require, func(raw json.RawMessage) (journal.Input, []validation.Issue) {
+		return journal.DecodeInput(raw, false)
+	}, h.updateJournalEntry))
 	r.Delete("/journal/entries/{id}", require(h.deleteJournalEntry))
 	r.Get("/journal/streak", require(h.journalStreak))
 	r.Get("/journal/export/{format}", require(h.exportJournal))
 }
 
 func (h handlers) listJournalEntries(w http.ResponseWriter, r *http.Request, viewer identity) {
-	limit, _ := strconv.ParseFloat(strings.TrimSpace(r.URL.Query().Get("limit")), 64)
-	if math.IsNaN(limit) || limit == 0 {
-		limit = 100
+	limit := 100
+	if values := r.URL.Query()["limit"]; len(values) == 1 {
+		if requested := validation.QueryNumber(values[0]); !math.IsNaN(requested) && requested != 0 {
+			limit = int(min(200, max(1, requested)))
+		}
 	}
-	result, err := h.journal.List(r.Context(), viewer.UserID, int(min(200, max(1, limit))))
+	result, err := h.journal.List(r.Context(), viewer.UserID, limit)
 	journalResponse(w, http.StatusOK, result, err)
 }
 
@@ -63,35 +68,14 @@ func (h handlers) readJournalEntry(w http.ResponseWriter, r *http.Request, viewe
 	journalResponse(w, http.StatusOK, result, err)
 }
 
-func (h handlers) createJournalEntry(w http.ResponseWriter, r *http.Request, viewer identity) {
-	input, ok := journalInput(w, r, true)
-	if !ok {
-		return
-	}
+func (h handlers) createJournalEntry(w http.ResponseWriter, r *http.Request, viewer identity, input journal.Input) {
 	result, err := h.journal.Create(r.Context(), viewer.UserID, input)
 	journalResponse(w, http.StatusCreated, result, err)
 }
 
-func (h handlers) updateJournalEntry(w http.ResponseWriter, r *http.Request, viewer identity) {
-	input, ok := journalInput(w, r, false)
-	if !ok {
-		return
-	}
+func (h handlers) updateJournalEntry(w http.ResponseWriter, r *http.Request, viewer identity, input journal.Input) {
 	result, err := h.journal.Update(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input)
 	journalResponse(w, http.StatusOK, result, err)
-}
-
-func journalInput(w http.ResponseWriter, r *http.Request, create bool) (journal.Input, bool) {
-	var raw json.RawMessage
-	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
-		return journal.Input{}, false
-	}
-	input, issues := journal.DecodeInput(raw, create)
-	if len(issues) != 0 {
-		validation.WriteFailure(w, validation.Options{}, issues)
-		return journal.Input{}, false
-	}
-	return input, true
 }
 
 func (h handlers) deleteJournalEntry(w http.ResponseWriter, r *http.Request, viewer identity) {
@@ -121,15 +105,14 @@ func journalError(w http.ResponseWriter, status int, key, fallback string) {
 }
 
 func journalResponse(w http.ResponseWriter, status int, value any, err error) {
-	var validation *journal.InputError
+	var invalid *journal.InputError
 	switch {
 	case err == nil && status == http.StatusNoContent:
 		w.WriteHeader(status)
 	case err == nil:
 		httpmiddleware.WriteJSON(w, status, value)
-	case errors.As(err, &validation):
-		httpmiddleware.WriteJSON(w, http.StatusBadRequest, object{"error": httpmiddleware.ErrorMessage(w, "validation.failed", "Validation failed"),
-			"errors": []object{{"field": validation.Field, "message": "Invalid input", "code": "custom"}}})
+	case errors.As(err, &invalid):
+		validationmiddleware.WriteFailure(w, validationmiddleware.Options{}, []validation.Issue{{Field: invalid.Field, Message: "Invalid input", Code: "custom"}})
 	case errors.Is(err, journal.ErrFormat):
 		journalError(w, http.StatusBadRequest, "journal.invalidExportFormat", "Unsupported export format.")
 	case errors.Is(err, journal.ErrExportSize):
