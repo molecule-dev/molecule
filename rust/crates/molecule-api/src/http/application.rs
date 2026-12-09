@@ -28,6 +28,16 @@ pub struct RequestOptions {
     pub query: Vec<(String, String)>,
     pub timeout: Option<Duration>,
     pub cancel: CancellationToken,
+    pub redirect: RedirectMode,
+}
+
+/// How an outbound HTTP client handles redirect status codes.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum RedirectMode {
+    #[default]
+    Follow,
+    Manual,
+    Error,
 }
 
 #[derive(Default)]
@@ -156,6 +166,7 @@ impl<'a> ApplicationClient<'a> {
         let mut request = Request::builder()
             .method(method)
             .uri(wire_url.as_str())
+            .extension(options.redirect)
             .body(data)
             .map_err(|_| HttpError::InvalidRequest)?;
         *request.headers_mut() = options.headers;

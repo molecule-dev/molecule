@@ -14,7 +14,7 @@ use bytes::Bytes;
 use http::{Request, Response, StatusCode, header};
 use molecule_api::{
     bond::Registry,
-    http::{ApplicationClient, HttpClient, HttpError},
+    http::{ApplicationClient, HttpClient, HttpError, RedirectMode},
 };
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use reqwest::{Client, Method, RequestBuilder, Url};
@@ -66,6 +66,11 @@ impl Fetch {
         timeout: Option<Duration>,
     ) -> Result<Incoming> {
         let (parts, data) = request.into_parts();
+        let redirect = parts
+            .extensions
+            .get::<RedirectMode>()
+            .copied()
+            .unwrap_or_default();
         let mut url = Url::parse(&parts.uri.to_string()).map_err(|_| HttpError::InvalidRequest)?;
         check_url(&url).map_err(|_| HttpError::InvalidRequest)?;
         let deadline = Instant::now()
@@ -89,7 +94,13 @@ impl Fetch {
             }
             let response = send(request).await?;
             let status = response.status();
-            if self.redirects == 0 || !redirects_on(status) {
+            if !redirects_on(status) || redirect == RedirectMode::Manual {
+                return Ok(response);
+            }
+            if redirect == RedirectMode::Error {
+                return Err(HttpError::Unavailable);
+            }
+            if self.redirects == 0 {
                 return Ok(response);
             }
             let Some(location) = response.headers().get(header::LOCATION) else {

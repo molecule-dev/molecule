@@ -8,8 +8,8 @@ use axum::routing::{any, get, post};
 use axum::{Json, Router};
 use molecule_api::bond::{Configure, Registry};
 use molecule_api::http::{
-    HTTP, HttpClient, HttpError, RequestBody, RequestError, RequestOptions, request_url,
-    response_json, response_text,
+    HTTP, HttpClient, HttpError, RedirectMode, RequestBody, RequestError, RequestOptions,
+    request_url, response_json, response_text,
 };
 use molecule_api_http::{Fetch, ServiceClient, accepted, application_client, send};
 use serde_json::{Value, json};
@@ -133,6 +133,60 @@ async fn application_redirects_preserve_methods_and_do_not_forward_credentials_a
     ));
     local_server.abort();
     foreign_server.abort();
+}
+
+#[tokio::test]
+async fn application_redirect_modes_preserve_manual_responses_and_refuse_error_mode() {
+    let app = Router::new()
+        .route(
+            "/rust-redirect",
+            get(|| async {
+                (
+                    StatusCode::FOUND,
+                    [("location", "/rust-destination")],
+                    Json(json!({"reason": "rust-redirect"})),
+                )
+            }),
+        )
+        .route("/rust-destination", get(|| async { "rust-destination" }))
+        .route("/rust-locationless", get(|| async { StatusCode::FOUND }));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let registry = Registry::default();
+    let client = application_client(&registry).unwrap();
+    let options = |redirect| RequestOptions {
+        base_url: Some(origin.clone()),
+        redirect,
+        ..RequestOptions::default()
+    };
+
+    let followed = client
+        .get("/rust-redirect", options(RedirectMode::Follow))
+        .await
+        .unwrap();
+    assert_eq!(response_text(&followed), "rust-destination");
+
+    let manual = client
+        .get("/rust-redirect", options(RedirectMode::Manual))
+        .await
+        .unwrap_err();
+    let response = manual.response().unwrap();
+    assert_eq!(response.status(), StatusCode::FOUND);
+    assert_eq!(response.headers()["location"], "/rust-destination");
+    assert_eq!(request_url(response).unwrap().path(), "/rust-redirect");
+    assert_eq!(
+        response_json::<Value>(response).unwrap(),
+        json!({"reason": "rust-redirect"})
+    );
+
+    for path in ["/rust-redirect", "/rust-locationless"] {
+        assert!(matches!(
+            client.get(path, options(RedirectMode::Error)).await,
+            Err(RequestError::Transport(HttpError::Unavailable))
+        ));
+    }
+    server.abort();
 }
 
 struct RefusingClient;

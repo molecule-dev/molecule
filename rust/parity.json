@@ -7050,6 +7050,11 @@
           "case": "application_http_preserves_intercepted_rejection_body_until_a_hook_remaps_it",
           "mode": "contract",
           "path": "rust/crates/http/tests/interceptors_contract.rs"
+        },
+        {
+          "case": "application_redirect_modes_preserve_manual_responses_and_refuse_error_mode",
+          "mode": "contract",
+          "path": "rust/crates/http/tests/http_contract.rs"
         }
       ],
       "implementation": [
