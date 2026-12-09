@@ -34,6 +34,11 @@ func round(n float64) float64 {
 	return float64(cents) / 100
 }
 
+func amountOverflow(field string) error {
+	const message = "Invoice amount exceeds the supported range"
+	return &rejectedInput{"invoice.invalidAmount", message, &InvalidInput{field, "too_big", message}}
+}
+
 // ComputeTotals uses decimal arithmetic until the subtotal and tax are rounded
 // to cents, matching the rounding boundaries of the published invoice service.
 func ComputeTotals(items []LineItem, taxRate float64) (Totals, error) {
@@ -49,20 +54,26 @@ func ComputeTotals(items []LineItem, taxRate float64) (Totals, error) {
 		if !nonnegative(item.Quantity) || item.Quantity == 0 {
 			return Totals{}, &InvalidInput{field + "quantity", "too_small", "Expected a positive quantity"}
 		}
+		if item.Quantity > maxAmount {
+			return Totals{}, &InvalidInput{field + "quantity", "too_big", "Quantity exceeds the supported range"}
+		}
 		if !nonnegative(item.UnitPrice) {
 			return Totals{}, &InvalidInput{field + "unit_price", "too_small", "Expected a nonnegative unit price"}
+		}
+		if item.UnitPrice > maxAmount {
+			return Totals{}, &InvalidInput{field + "unit_price", "too_big", "Unit price exceeds the supported range"}
 		}
 		product := new(big.Rat).Mul(decimalAmount(item.Quantity), decimalAmount(item.UnitPrice))
 		sum.Add(sum, product)
 	}
 	subtotal, valid := roundedCents(sum)
 	if !valid {
-		return Totals{}, &InvalidInput{"items", "too_big", "Invoice total exceeds the supported precision"}
+		return Totals{}, amountOverflow("items")
 	}
 	taxValue := new(big.Rat).Mul(big.NewRat(subtotal, 10_000), decimalAmount(taxRate))
 	tax, valid := roundedCents(taxValue)
 	if !valid || subtotal+tax > maxCents {
-		return Totals{}, &InvalidInput{"items", "too_big", "Invoice total exceeds the supported precision"}
+		return Totals{}, amountOverflow("items")
 	}
 	return Totals{Subtotal: float64(subtotal) / 100, TaxAmount: float64(tax) / 100, Total: float64(subtotal+tax) / 100}, nil
 }

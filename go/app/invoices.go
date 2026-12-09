@@ -137,11 +137,14 @@ func parseInvoice(w http.ResponseWriter, r *http.Request, target any, nonNull ..
 
 func invoiceResponse(w http.ResponseWriter, status int, value any, err error) {
 	var invalid *invoice.InvalidInput
+	tagged, public := httpmiddleware.ClassifyTaggedError(err)
 	switch {
 	case err == nil && status == http.StatusNoContent:
 		w.WriteHeader(status)
 	case err == nil:
 		httpmiddleware.WriteJSON(w, status, value)
+	case public:
+		httpmiddleware.WriteJSON(w, tagged.Status, tagged.Body)
 	case errors.As(err, &invalid):
 		httpmiddleware.WriteJSON(w, 400, object{"error": httpmiddleware.ErrorMessage(w, "validation.failed", "Validation failed"),
 			"errors": []object{{"field": invalid.Field, "message": invalid.Message, "code": invalid.Code}}})

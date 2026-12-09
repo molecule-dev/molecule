@@ -189,7 +189,7 @@ func (s *Service) Create(ctx context.Context, userID string, input CreateInput) 
 	if len(input.Items) == 0 {
 		return Invoice{}, &InvalidInput{"items", "too_small", "Expected at least one line item"}
 	}
-	if err := validateOptions(input.DueDate, input.Notes, input.Currency); err != nil {
+	if err := validateOptions(input.Notes, input.Currency); err != nil {
 		return Invoice{}, err
 	}
 	var tax float64
@@ -197,6 +197,10 @@ func (s *Service) Create(ctx context.Context, userID string, input CreateInput) 
 		tax = *input.TaxRate
 	}
 	totals, err := ComputeTotals(input.Items, tax)
+	if err != nil {
+		return Invoice{}, err
+	}
+	due, err := dueDate(input.DueDate)
 	if err != nil {
 		return Invoice{}, err
 	}
@@ -224,7 +228,7 @@ func (s *Service) Create(ctx context.Context, userID string, input CreateInput) 
 		}
 		_, err = tx.Create(ctx, table, database.Record{"id": id, "user_id": userID, "client_id": input.ClientID, "number": number,
 			"status": Draft, "items": string(items), "subtotal": totals.Subtotal, "tax_rate": round(tax), "tax_amount": totals.TaxAmount,
-			"total": totals.Total, "amount_paid": 0, "currency": currency, "issue_date": now.Format(time.DateOnly), "due_date": input.DueDate,
+			"total": totals.Total, "amount_paid": 0, "currency": currency, "issue_date": now.Format(time.DateOnly), "due_date": due,
 			"notes": input.Notes, "created_at": now, "updated_at": now})
 		if err != nil {
 			return err

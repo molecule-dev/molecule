@@ -98,13 +98,29 @@ type InvalidInput struct{ Field, Code, Message string }
 
 func (e *InvalidInput) Error() string { return e.Field + ": " + e.Message }
 
-func validateOptions(due, notes, currency *string) error {
-	if due != nil {
-		parsed, err := time.Parse(time.DateOnly, *due)
-		if err != nil || parsed.Year() == 0 {
-			return &InvalidInput{"due_date", "invalid_format", "Expected a date in YYYY-MM-DD format"}
-		}
+type rejectedInput struct {
+	key, message string
+	cause        *InvalidInput
+}
+
+func (e *rejectedInput) Error() string    { return e.message }
+func (e *rejectedInput) StatusCode() int  { return 400 }
+func (e *rejectedInput) ErrorKey() string { return e.key }
+func (e *rejectedInput) Unwrap() error    { return e.cause }
+
+func dueDate(value *string) (*string, error) {
+	if value == nil {
+		return nil, nil
 	}
+	day := (*value)[:min(10, len(*value))]
+	if parsed, err := time.Parse(time.DateOnly, day); err != nil || parsed.Year() == 0 || parsed.Format(time.DateOnly) != day {
+		return nil, &rejectedInput{"invoice.invalidDueDate", "Invoice due date is invalid",
+			&InvalidInput{"due_date", "invalid_format", "Expected a valid calendar date"}}
+	}
+	return &day, nil
+}
+
+func validateOptions(notes, currency *string) error {
 	if notes != nil && strings.ContainsRune(*notes, 0) {
 		return &InvalidInput{"notes", "invalid_format", "Notes include an invalid character"}
 	}

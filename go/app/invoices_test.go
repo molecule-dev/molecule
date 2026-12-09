@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -39,7 +40,12 @@ func invoiceHTTP(t *testing.T, pool database.Pool) {
 	const request = `{"client_id":"go-client","items":[{"description":"go-line","quantity":3.5,"unit_price":10.11}],"due_date":"2027-01-03","tax_rate":10,"user_id":"untrusted","amount_paid":9000}`
 	f.call(401, "POST", endpoint, "", request)
 	f.call(400, "POST", endpoint, owner, `{"client_id":"go-client","items":[{"description":"go-line","quantity":1}]}`)
-	f.call(400, "POST", endpoint, owner, `{"client_id":"go-client","items":[{"description":"go-line","quantity":1,"unit_price":0}],"due_date":"2027-02-30"}`)
+	if failure := f.call(400, "POST", endpoint, owner, `{"client_id":"go-client","items":[{"description":"go-line","quantity":1,"unit_price":0}],"due_date":"2027-02-30"}`); !strings.Contains(failure.Body.String(), `"errorKey":"invoice.invalidDueDate"`) {
+		t.Fatal("the invalid due date did not use its public error key")
+	}
+	if failure := f.call(400, "POST", endpoint, owner, `{"client_id":"go-client","items":[{"description":"go-line","quantity":1,"unit_price":9999999999.99}],"tax_rate":1}`); !strings.Contains(failure.Body.String(), `"errorKey":"invoice.invalidAmount"`) {
+		t.Fatal("the overflow did not use its public error key")
+	}
 	var value invoice.Invoice
 	read := func(wire []byte) invoice.Invoice {
 		t.Helper()
@@ -125,11 +131,16 @@ func invoiceHTTP(t *testing.T, pool database.Pool) {
 	}
 
 	decimal := read(f.call(201, "POST", endpoint, owner,
-		`{"client_id":"go-decimal","items":[{"description":"go-half-cent","quantity":1,"unit_price":1.005}],"tax_rate":0.5}`).Body.Bytes())
-	if decimal.Subtotal != 1.01 || decimal.TaxAmount != 0.01 || decimal.Total != 1.02 {
+		`{"client_id":"go-decimal","items":[{"description":"go-half-cent","quantity":1,"unit_price":1.005}],"tax_rate":0.5,"due_date":"2027-03-21T09:30:00+02:00"}`).Body.Bytes())
+	if decimal.Subtotal != 1.01 || decimal.TaxAmount != 0.01 || decimal.Total != 1.02 ||
+		decimal.DueDate == nil || *decimal.DueDate != "2027-03-21" {
 		t.Fatal("invoice lost an exact half-cent during subtotal or tax rounding")
 	}
 	decimalPath := endpoint + "/" + decimal.ID
+	decimal = read(f.call(200, "PUT", decimalPath, owner, `{"due_date":"2027-03-22T23:00:00-04:00"}`).Body.Bytes())
+	if decimal.DueDate == nil || *decimal.DueDate != "2027-03-22" {
+		t.Fatal("invoice update did not retain the written calendar day")
+	}
 	decimal = read(f.call(200, "POST", decimalPath+"/payment", owner, `{"amount":1.005}`).Body.Bytes())
 	if decimal.AmountPaid != 1.01 || decimal.Status != invoice.Partial || decimal.PaidAt != nil {
 		t.Fatal("half-cent payment lost precision or changed settlement state prematurely")

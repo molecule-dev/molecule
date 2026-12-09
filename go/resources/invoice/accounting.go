@@ -30,7 +30,7 @@ func (s *Service) edit(ctx context.Context, userID, id string, fn func(context.C
 }
 
 func (s *Service) Update(ctx context.Context, userID, id string, patch UpdateInput) (Invoice, error) {
-	if err := validateOptions(patch.DueDate, patch.Notes, patch.Currency); err != nil {
+	if err := validateOptions(patch.Notes, patch.Currency); err != nil {
 		return Invoice{}, err
 	}
 	if patch.Status != nil && !patch.Status.valid() {
@@ -93,7 +93,11 @@ func patchValues(existing Invoice, patch UpdateInput) (database.Record, error) {
 		values["tax_rate"] = round(tax)
 	}
 	if patch.DueDate != nil {
-		values["due_date"] = *patch.DueDate
+		due, err := dueDate(patch.DueDate)
+		if err != nil {
+			return nil, err
+		}
+		values["due_date"] = *due
 	}
 	if patch.Notes != nil {
 		values["notes"] = *patch.Notes
@@ -117,7 +121,7 @@ func (s *Service) RecordPayment(ctx context.Context, userID, id string, amount f
 		payment.Add(payment, decimalAmount(amount))
 		cents, valid := roundedCents(payment)
 		if !valid {
-			return &InvalidInput{"amount", "too_big", "Payment total exceeds the supported precision"}
+			return amountOverflow("amount")
 		}
 		paid := float64(cents) / 100
 		now := s.clock().UTC()
