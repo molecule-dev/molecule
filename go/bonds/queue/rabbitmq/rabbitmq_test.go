@@ -194,7 +194,7 @@ func TestRabbitMQDelayedLive(t *testing.T) {
 		t.Fatal("could not connect to RabbitMQ test service")
 	}
 	defer p.Close()
-	defer removeQueues(t, p, name, name+".delay.1000", name+".delay.250")
+	defer removeQueues(t, p, name, name+".go-delay.1000", name+".go-delay.250")
 	q, err := p.Create(ctx, name, queue.Options{})
 	if err != nil {
 		t.Fatal("could not create isolated delayed delivery queue")
@@ -215,6 +215,64 @@ func TestRabbitMQDelayedLive(t *testing.T) {
 		if err != nil || len(items) != 1 || items[0].Message().ID != want || items[0].Ack(ctx) != nil {
 			t.Fatal("delayed deliveries did not arrive in expiry order")
 		}
+	}
+}
+
+func TestRabbitMQDelayedInteropLive(t *testing.T) {
+	address := os.Getenv("RABBITMQ_URL")
+	if address == "" {
+		t.Skip("set RABBITMQ_URL for live RabbitMQ conformance")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	const prefix = "go-queue-"
+	name := prefix + strings.ToLower(rand.Text())
+	typescriptWaitQueue := name + ".delay.250"
+	provider, err := rabbitmq.Open(ctx, rabbitmq.Config{URL: address, Prefix: prefix})
+	if err != nil {
+		t.Fatal("could not connect to RabbitMQ test service")
+	}
+	defer provider.Close()
+	defer removeQueues(t, provider, name, typescriptWaitQueue, name+".go-delay.250")
+	target, err := provider.Create(ctx, name, queue.Options{})
+	if err != nil {
+		t.Fatal("could not create isolated interop queue")
+	}
+	connection, err := amqp.DialConfig(address, amqp.Config{Dial: amqp.DefaultDial(3 * time.Second)})
+	if err != nil {
+		t.Fatal("could not connect second publisher")
+	}
+	defer connection.Close()
+	channel, err := connection.Channel()
+	if err != nil {
+		t.Fatal("could not open second publisher channel")
+	}
+	defer channel.Close()
+	// The TypeScript bond declares this wire name and arguments when parking a message.
+	if _, err := channel.QueueDeclare(typescriptWaitQueue, true, false, false, false, amqp.Table{
+		"x-message-ttl": int32(250), "x-dead-letter-exchange": "", "x-dead-letter-routing-key": name,
+	}); err != nil {
+		t.Fatal("could not declare the TypeScript delay queue")
+	}
+	if err := channel.PublishWithContext(ctx, "", typescriptWaitQueue, false, false, amqp.Publishing{
+		MessageId: "go-interop-typescript", Body: []byte(`{"source":"typescript"}`), DeliveryMode: amqp.Persistent,
+	}); err != nil {
+		t.Fatal("could not publish the TypeScript delay fixture")
+	}
+	if _, err := target.Send(ctx, queue.Message{ID: "go-interop-native", Body: json.RawMessage(`{"source":"go"}`), Delay: 250 * time.Millisecond}); err != nil {
+		t.Fatal("Go delayed send could not coexist with the TypeScript queue declaration")
+	}
+	want := map[string]string{"go-interop-typescript": `{"source":"typescript"}`, "go-interop-native": `{"source":"go"}`}
+	for range 2 {
+		items, err := target.Receive(ctx, queue.ReceiveOptions{Wait: 2 * time.Second})
+		if err != nil || len(items) != 1 {
+			t.Fatal("both parked messages did not reach the shared destination")
+		}
+		message := items[0].Message()
+		if string(message.Body) != want[message.ID] || items[0].Ack(ctx) != nil {
+			t.Fatal("parked message did not preserve payload, ID, or acknowledgement")
+		}
+		delete(want, message.ID)
 	}
 }
 

@@ -317,7 +317,9 @@ func (h *handle) Send(ctx context.Context, message queue.Message) (string, error
 		}
 		delay := message.Delay.Round(time.Millisecond)
 		delay = max(delay, time.Millisecond)
-		destination = fmt.Sprintf("%s.delay.%d", h.name, delay.Milliseconds())
+		// Go's parking queue expires when idle. Keep its declaration separate
+		// from the TypeScript parking queue so both can route to the same target.
+		destination = fmt.Sprintf("%s.go-delay.%d", h.name, delay.Milliseconds())
 		args := amqp.Table{
 			"x-message-ttl":             delay.Milliseconds(),
 			"x-expires":                 (delay + time.Minute).Milliseconds(),
