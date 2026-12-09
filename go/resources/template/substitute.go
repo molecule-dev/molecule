@@ -38,23 +38,32 @@ func substituteString(input string, values map[string]string, missing *[]string)
 	})
 }
 
-// Instantiate resolves string leaves only. A null value supplies an empty
-// substitution and still appears as missing for a required declaration.
-func Instantiate(snapshot json.RawMessage, declared []Variable, supplied Values) (Instance, error) {
-	result := Instance{ResolvedVariables: make(Values, len(declared)+len(supplied)), MissingVariables: []string{}}
+// MergeVariableValues returns a copy of the defaults overlaid with supplied values.
+// A nil value is omitted and an explicit JSON null is an override.
+func MergeVariableValues(declared []Variable, supplied Values) Values {
+	result := make(Values, len(declared)+len(supplied))
 	for _, variable := range declared {
 		if variable.DefaultValue != nil {
-			result.ResolvedVariables[variable.Name] = slices.Clone(variable.DefaultValue)
+			result[variable.Name] = slices.Clone(variable.DefaultValue)
 		}
 	}
 	for name, value := range supplied {
-		result.ResolvedVariables[name] = slices.Clone(value)
+		if value != nil {
+			result[name] = slices.Clone(value)
+		}
 	}
-	text := make(map[string]string, len(result.ResolvedVariables))
-	for name, raw := range result.ResolvedVariables {
+	return result
+}
+
+func substitutionValues(values Values) (map[string]string, error) {
+	text := make(map[string]string, len(values))
+	for name, raw := range values {
+		if raw == nil {
+			continue
+		}
 		value, err := scalar(raw)
 		if err != nil {
-			return Instance{}, &InvalidInput{"variables." + name}
+			return nil, &InvalidInput{"variables." + name}
 		}
 		switch value := value.(type) {
 		case nil:
@@ -67,22 +76,52 @@ func Instantiate(snapshot json.RawMessage, declared []Variable, supplied Values)
 			} else {
 				encoded, err := json.Marshal(value)
 				if err != nil {
-					return Instance{}, &InvalidInput{"variables." + name}
+					return nil, &InvalidInput{"variables." + name}
 				}
 				text[name] = string(encoded)
 			}
 		}
 	}
+	return text, nil
+}
+
+// SubstituteString resolves placeholders in one string, returning missing names
+// in the order they appear. Values must be JSON primitives.
+func SubstituteString(input string, values Values) (string, []string, error) {
+	text, err := substitutionValues(values)
+	if err != nil {
+		return "", nil, err
+	}
+	missing := []string{}
+	result := substituteString(input, text, &missing)
+	return result, missing, nil
+}
+
+// Substitute resolves placeholders in the string leaves of a JSON snapshot.
+func Substitute(snapshot json.RawMessage, values Values) (any, []string, error) {
+	text, err := substitutionValues(values)
+	if err != nil {
+		return nil, nil, err
+	}
 	if !json.Valid(snapshot) {
-		return Instance{}, &InvalidInput{"snapshot"}
+		return nil, nil, &InvalidInput{"snapshot"}
 	}
 	decoder := json.NewDecoder(bytes.NewReader(snapshot))
 	decoder.UseNumber()
-	var err error
-	result.Payload, err = substituteValue(decoder, text, &result.MissingVariables)
+	missing := []string{}
+	result, err := substituteValue(decoder, text, &missing)
+	return result, missing, err
+}
+
+// Instantiate resolves string leaves only. A null value supplies an empty
+// substitution and still appears as missing for a required declaration.
+func Instantiate(snapshot json.RawMessage, declared []Variable, supplied Values) (Instance, error) {
+	resolved := MergeVariableValues(declared, supplied)
+	payload, missing, err := Substitute(snapshot, resolved)
 	if err != nil {
 		return Instance{}, err
 	}
+	result := Instance{ResolvedVariables: resolved, MissingVariables: missing, Payload: payload}
 	for _, variable := range declared {
 		raw := strings.TrimSpace(string(result.ResolvedVariables[variable.Name]))
 		if variable.Required != nil && *variable.Required && (raw == "" || raw == "null") && !slices.Contains(result.MissingVariables, variable.Name) {
