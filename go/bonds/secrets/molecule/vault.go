@@ -21,6 +21,7 @@ import (
 )
 
 const cacheLimit = 1024
+const defaultVaultURL = "https://api.molecule.dev/v1/vault"
 
 var (
 	ErrToken    = errors.New("molecule vault: token is required")
@@ -29,14 +30,29 @@ var (
 )
 
 type Config struct {
-	Token, AppID, BaseURL      string
+	Token                      string `json:"-"`
+	AppID                      string `json:"-"`
+	BaseURL                    string `json:"-"`
 	TTL, Timeout               time.Duration
 	DisableStale               bool
 	DisableEnvironmentFallback bool
 	// ObserveFallback receives only the type of fallback used.
-	ObserveFallback func(string)
-	HTTP            httpclient.Client
-	Clock           func() time.Time
+	ObserveFallback func(string)      `json:"-"`
+	HTTP            httpclient.Client `json:"-"`
+	Clock           func() time.Time  `json:"-"`
+}
+
+func (Config) String() string     { return "Molecule vault configuration" }
+func (c Config) GoString() string { return c.String() }
+
+// SecretDefinitions describes the app-scoped vault credentials.
+func SecretDefinitions() []secrets.Definition {
+	optional, endpoint := false, defaultVaultURL
+	return []secrets.Definition{
+		{Key: "MOLECULE_VAULT_TOKEN", Description: "molecule.dev vault token provisioned in the application sandbox."},
+		{Key: "MOLECULE_APP_ID", Description: "molecule.dev app ID provisioned in the application sandbox."},
+		{Key: "MOLECULE_VAULT_URL", Description: "molecule.dev vault endpoint for the application sandbox.", Required: &optional, Default: &endpoint},
+	}
 }
 
 type entry struct {
@@ -66,20 +82,24 @@ var _ secrets.Mutable = (*Provider)(nil)
 var _ secrets.Synchronizer = (*Provider)(nil)
 
 func New(cfg Config) (*Provider, error) {
-	if cfg.Token == "" {
-		cfg.Token = os.Getenv("MOLECULE_VAULT_TOKEN")
+	configuredURL := strings.TrimRight(os.Getenv("MOLECULE_VAULT_URL"), "/")
+	if configuredURL == "" {
+		configuredURL = defaultVaultURL
 	}
-	if cfg.AppID == "" {
-		cfg.AppID = os.Getenv("MOLECULE_APP_ID")
+	if cfg.BaseURL == "" {
+		cfg.BaseURL = configuredURL
+	}
+	if cfg.HTTP == nil && strings.TrimRight(cfg.BaseURL, "/") == configuredURL {
+		appID := os.Getenv("MOLECULE_APP_ID")
+		if cfg.AppID == "" {
+			cfg.AppID = appID
+		}
+		if cfg.Token == "" && cfg.AppID == appID {
+			cfg.Token = os.Getenv("MOLECULE_VAULT_TOKEN")
+		}
 	}
 	if strings.ContainsAny(cfg.Token+cfg.AppID, "\x00\r\n") || cfg.TTL < 0 {
 		return nil, errors.New("molecule vault: invalid configuration")
-	}
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = os.Getenv("MOLECULE_VAULT_URL")
-	}
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = "https://api.molecule.dev/v1/vault"
 	}
 	if cfg.HTTP == nil {
 		var err error

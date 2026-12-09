@@ -3,6 +3,7 @@ package molecule_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +15,55 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/secrets/molecule"
 	"github.com/molecule-dev/molecule/go/core/secrets"
 )
+
+func TestMoleculeVaultBindsAmbientCredentialToAppAndEndpoint(t *testing.T) {
+	const token = "go-synthetic-vault-token"
+	const appID = "go-fixture-app"
+	const key = "GO_VAULT_SCOPED_FIXTURE"
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/vault/secrets" || r.URL.Query().Get("keys") != key ||
+			r.Header.Get("Authorization") != "Bearer "+token || r.Header.Get("X-Molecule-App-Id") != appID {
+			t.Error("scoped vault received an unexpected request")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]string{key: "go-synthetic-value"})
+	}))
+	defer server.Close()
+	t.Setenv("MOLECULE_VAULT_TOKEN", token)
+	t.Setenv("MOLECULE_APP_ID", appID)
+	t.Setenv("MOLECULE_VAULT_URL", server.URL+"/v1/vault")
+	configured, err := molecule.New(molecule.Config{DisableEnvironmentFallback: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, found, err := configured.Get(t.Context(), key); err != nil || !found || value != "go-synthetic-value" {
+		t.Fatal("environment bindings did not authorize their own app and vault")
+	}
+	for _, config := range []molecule.Config{
+		{BaseURL: server.URL + "/go-alternate-vault", DisableEnvironmentFallback: true},
+		{AppID: "go-other-app", DisableEnvironmentFallback: true},
+	} {
+		provider, err := molecule.New(config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, found, err := provider.Get(t.Context(), key); found || !errors.Is(err, molecule.ErrToken) || calls.Load() != 1 {
+			t.Fatal("the ambient vault credential escaped its app or endpoint")
+		}
+	}
+	config := molecule.Config{Token: token, AppID: appID}
+	data, err := json.Marshal(config)
+	if err != nil || strings.Contains(string(data), token) || strings.Contains(string(data), appID) ||
+		strings.Contains(fmt.Sprintf("%+v %#v %+v %#v", config, config, configured, configured), token) {
+		t.Fatal("vault diagnostics exposed an app credential")
+	}
+	if len(molecule.SecretDefinitions()) != 3 {
+		t.Fatal("vault secret declarations are incomplete")
+	}
+}
 
 func TestMoleculeVaultProtocol(t *testing.T) {
 	t.Setenv("GO_VAULT_UNCACHED_FIXTURE", "go-environment-fallback")
