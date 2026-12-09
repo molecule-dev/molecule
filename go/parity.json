@@ -23670,7 +23670,7 @@
       "dependencies": [
         "@molecule/api-staging"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -23873,6 +23873,42 @@
           "path": "go/staging/dockercompose/driver_test.go",
           "case": "TestLiveDockerComposeConfig",
           "receipt": "go/evidence/local-live-staging-official-804580d154.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/deployment_test.go",
+          "case": "TestLiveAPIDeploymentArtifact",
+          "receipt": "go/evidence/local-live-staging-official-3db47e78a0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/up_test.go",
+          "case": "TestLiveDockerComposeAPIOnlyUpAndDown",
+          "receipt": "go/evidence/local-live-staging-official-3db47e78a0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/up_test.go",
+          "case": "TestLiveDockerComposeUpAndDown",
+          "receipt": "go/evidence/local-live-staging-official-3db47e78a0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/driver_test.go",
+          "case": "TestLiveDockerComposeConfig",
+          "receipt": "go/evidence/local-live-staging-official-3db47e78a0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/offline_embeddings_test.go",
+          "case": "TestLiveDockerComposeOfflineEmbeddingsConfig",
+          "receipt": "go/evidence/local-live-staging-official-3db47e78a0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/nginx_test.go",
+          "case": "TestLiveStagingFrontendRoutingAndCache",
+          "receipt": "go/evidence/local-live-staging-official-3db47e78a0.json"
         }
       ],
       "implementation": [
@@ -25810,7 +25846,7 @@
         "@molecule/api-i18n",
         "@molecule/api-workflow"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -25857,6 +25893,24 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/workflow-database"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/workflow/database/published_typescript_test.go",
+          "case": "TestPublishedTypeScriptWorkflowBidirectionalLive",
+          "receipt": "go/evidence/local-live-workflow-reference-f4f9f2f594.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/workflow/database/workflow_test.go",
+          "case": "TestSQLiteWorkflow",
+          "receipt": "go/evidence/local-live-workflow-reference-f4f9f2f594.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/workflow/database/workflow_test.go",
+          "case": "TestPostgreSQLWorkflow",
+          "receipt": "go/evidence/local-live-workflow-reference-f4f9f2f594.json"
         }
       ],
       "implementation": [

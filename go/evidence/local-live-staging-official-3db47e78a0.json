@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "mode": "local-live",
+  "revision": "3db47e78a06db8b41c85211b17bb7bbad7ea03ce",
+  "run": 48369034604,
+  "job": 148535826804,
+  "attempt": 1,
+  "jobLogSHA256": "26e751ae5a2ad48307365da6aa6163f84afe6d8514ff4bc53d28036a94f8292a",
+  "checks": [
+    {
+      "path": "go/staging/dockercompose/deployment_test.go",
+      "case": "TestLiveAPIDeploymentArtifact",
+      "status": "passed"
+    },
+    {
+      "path": "go/staging/dockercompose/up_test.go",
+      "case": "TestLiveDockerComposeAPIOnlyUpAndDown",
+      "status": "passed"
+    },
+    {
+      "path": "go/staging/dockercompose/up_test.go",
+      "case": "TestLiveDockerComposeUpAndDown",
+      "status": "passed"
+    },
+    {
+      "path": "go/staging/dockercompose/driver_test.go",
+      "case": "TestLiveDockerComposeConfig",
+      "status": "passed"
+    },
+    {
+      "path": "go/staging/dockercompose/offline_embeddings_test.go",
+      "case": "TestLiveDockerComposeOfflineEmbeddingsConfig",
+      "status": "passed"
+    },
+    {
+      "path": "go/staging/dockercompose/nginx_test.go",
+      "case": "TestLiveStagingFrontendRoutingAndCache",
+      "status": "passed"
+    }
+  ]
+}
