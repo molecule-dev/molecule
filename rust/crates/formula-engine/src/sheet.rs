@@ -68,14 +68,10 @@ impl Sheet {
         options: EvaluateOptions,
     ) -> Result<(), Error> {
         let coordinate = self.coordinate(reference)?;
-        let formula = if formula.trim_start().starts_with('=') {
-            formula.to_owned()
-        } else {
-            format!("={formula}")
-        };
-        let prepared = parse_formula(&formula)
+        let prepared = parse_formula(formula)
             .map_err(|_| Error::Value)
             .and_then(|ast| precedents(&ast).map(|references| (ast, references)));
+        let formula = formula.to_owned();
         let record = match prepared {
             Ok((ast, precedents)) => Record {
                 formula: Some(formula),
@@ -166,20 +162,8 @@ impl Sheet {
 
     fn recompute(&mut self, affected: &BTreeSet<Cell>, mut options: EvaluateOptions) {
         options.now.get_or_insert_with(Utc::now);
-        let mut indegree = BTreeMap::new();
-        let mut pending = VecDeque::new();
-        for cell in affected {
-            let count = self
-                .cells
-                .get(cell)
-                .map_or(0, |record| record.precedents.intersection(affected).count());
-            if count == 0 {
-                pending.push_back(*cell);
-            }
-            indegree.insert(*cell, count);
-        }
-        while let Some(cell) = pending.pop_front() {
-            indegree.remove(&cell);
+        let graph = topological_sort(&self.dependents, affected.iter().copied());
+        for cell in graph.order {
             let evaluated = self
                 .cells
                 .get(&cell)
@@ -188,18 +172,8 @@ impl Sheet {
             if let (Some(value), Some(record)) = (evaluated, self.cells.get_mut(&cell)) {
                 record.value = value;
             }
-            if let Some(dependents) = self.dependents.get(&cell) {
-                for dependent in dependents {
-                    if let Some(remaining) = indegree.get_mut(dependent) {
-                        *remaining = remaining.saturating_sub(1);
-                        if *remaining == 0 {
-                            pending.push_back(*dependent);
-                        }
-                    }
-                }
-            }
         }
-        for cell in indegree.into_keys() {
+        for cell in graph.cycle {
             if let Some(record) = self.cells.get_mut(&cell) {
                 record.value = Value::Error(Error::Circular);
             }
@@ -213,9 +187,6 @@ impl Sheet {
     }
 
     fn resolve(&self, coordinate: Cell) -> Value {
-        if !self.within(coordinate) {
-            return Value::Error(Error::Reference);
-        }
         self.cells
             .get(&coordinate)
             .map_or(Value::Empty, |record| record.value.clone())
@@ -228,21 +199,91 @@ impl Sheet {
 
 pub fn precedents(ast: &Ast) -> Result<BTreeSet<Cell>, Error> {
     let mut references = BTreeSet::new();
+    walk_references(ast, |cell| {
+        references.insert(cell);
+        (references.len() <= 65_536)
+            .then_some(())
+            .ok_or(Error::Reference)
+    })?;
+    Ok(references)
+}
+
+/// List referenced cells in expression order, including duplicates.
+pub fn collect_references(ast: &Ast) -> Result<Vec<Cell>, Error> {
+    let mut references = Vec::new();
+    walk_references(ast, |cell| {
+        if references.len() == 131_072 {
+            return Err(Error::Reference);
+        }
+        references.push(cell);
+        Ok(())
+    })?;
+    Ok(references)
+}
+
+fn walk_references(
+    ast: &Ast,
+    mut visit: impl FnMut(Cell) -> Result<(), Error>,
+) -> Result<(), Error> {
     let mut pending = vec![ast];
     while let Some(node) = pending.pop() {
         match node {
             Ast::Literal(_) => {}
-            Ast::Reference(cell) => {
-                references.insert(*cell);
-            }
-            Ast::Range(range) => references.extend(range.cells()?),
+            Ast::Reference(cell) => visit(*cell)?,
+            Ast::Range(range) => range.cells()?.try_for_each(&mut visit)?,
             Ast::Unary(_, value) => pending.push(value),
-            Ast::Binary(_, left, right) => pending.extend([left.as_ref(), right.as_ref()]),
-            Ast::Call(_, arguments) => pending.extend(arguments),
-        }
-        if references.len() > 65_536 {
-            return Err(Error::Reference);
+            Ast::Binary(_, left, right) => pending.extend([right.as_ref(), left.as_ref()]),
+            Ast::Call(_, arguments) => pending.extend(arguments.iter().rev()),
         }
     }
-    Ok(references)
+    Ok(())
+}
+
+/// A dependency order and the cells participating in or downstream of cycles.
+#[derive(Debug, Eq, PartialEq)]
+pub struct GraphOrder {
+    pub order: Vec<Cell>,
+    pub cycle: BTreeSet<Cell>,
+}
+
+/// Topologically sort the selected cells by forward edges to dependents.
+pub fn topological_sort(
+    dependents: &BTreeMap<Cell, BTreeSet<Cell>>,
+    keys: impl IntoIterator<Item = Cell>,
+) -> GraphOrder {
+    let mut indegree = BTreeMap::new();
+    let mut selected = Vec::new();
+    for cell in keys {
+        if indegree.insert(cell, 0usize).is_none() {
+            selected.push(cell);
+        }
+    }
+    for cell in &selected {
+        for dependent in dependents.get(cell).into_iter().flatten() {
+            if let Some(count) = indegree.get_mut(dependent) {
+                *count += 1;
+            }
+        }
+    }
+    let mut ready = selected
+        .into_iter()
+        .filter(|cell| indegree[cell] == 0)
+        .collect::<VecDeque<_>>();
+    let mut order = Vec::with_capacity(indegree.len());
+    while let Some(cell) = ready.pop_front() {
+        indegree.remove(&cell);
+        order.push(cell);
+        for dependent in dependents.get(&cell).into_iter().flatten() {
+            if let Some(count) = indegree.get_mut(dependent) {
+                *count -= 1;
+                if *count == 0 {
+                    ready.push_back(*dependent);
+                }
+            }
+        }
+    }
+    GraphOrder {
+        order,
+        cycle: indegree.into_keys().collect(),
+    }
 }

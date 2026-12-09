@@ -11,7 +11,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 
 pub use evaluator::{EvaluateOptions, evaluate};
 pub use parser::{Ast, Binary, ParseError, Unary, parse_formula};
-pub use sheet::{Config, Sheet, precedents};
+pub use sheet::{Config, GraphOrder, Sheet, collect_references, precedents, topological_sort};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
@@ -153,38 +153,54 @@ impl Cell {
         if end == 0 {
             return None;
         }
-        let col = input[..end]
-            .bytes()
-            .try_fold(0u32, |index, byte| {
-                index
-                    .checked_mul(26)?
-                    .checked_add(u32::from(byte.to_ascii_uppercase() - b'A' + 1))
-            })?
-            .checked_sub(1)?;
+        let col = Self::column_index(&input[..end])?;
         let row = input[end..].strip_prefix('$').unwrap_or(&input[end..]);
         if row.is_empty() || !row.bytes().all(|byte| byte.is_ascii_digit()) {
             return None;
         }
         Some(Self {
             col,
-            row: row.parse::<u32>().ok()?.checked_sub(1)?,
+            row: u32::try_from(row.parse::<u64>().ok()?.checked_sub(1)?).ok()?,
         })
     }
-}
 
-impl fmt::Display for Cell {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut number = u64::from(self.col) + 1;
+    /// Convert ASCII column letters to a zero-based column index.
+    pub fn column_index(letters: &str) -> Option<u32> {
+        let number = letters.bytes().try_fold(0u64, |index, byte| {
+            byte.is_ascii_alphabetic().then_some(())?;
+            index
+                .checked_mul(26)?
+                .checked_add(u64::from(byte.to_ascii_uppercase() - b'A' + 1))
+        })?;
+        u32::try_from(number.checked_sub(1)?).ok()
+    }
+
+    /// Format a zero-based column index using uppercase A1 column letters.
+    pub fn column_letters(index: u32) -> String {
+        let mut number = u64::from(index) + 1;
         let mut letters = Vec::new();
         while number > 0 {
             number -= 1;
             letters.push(char::from(b'A' + (number % 26) as u8));
             number /= 26;
         }
-        for letter in letters.into_iter().rev() {
-            write!(formatter, "{letter}")?;
-        }
-        write!(formatter, "{}", u64::from(self.row) + 1)
+        letters.into_iter().rev().collect()
+    }
+
+    /// Format a stable zero-based coordinate key.
+    pub fn key(self) -> String {
+        format!("{},{}", self.col, self.row)
+    }
+}
+
+impl fmt::Display for Cell {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "{}{}",
+            Self::column_letters(self.col),
+            u64::from(self.row) + 1
+        )
     }
 }
 
@@ -195,6 +211,12 @@ pub struct Range {
 }
 
 impl Range {
+    /// Parse and normalize an inclusive A1 range.
+    pub fn parse(reference: &str) -> Option<Self> {
+        let (start, end) = reference.split_once(':')?;
+        Some(Self::new(Cell::parse(start)?, Cell::parse(end)?))
+    }
+
     pub fn new(a: Cell, b: Cell) -> Self {
         Self {
             start: Cell {

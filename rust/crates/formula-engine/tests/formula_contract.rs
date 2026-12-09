@@ -1,6 +1,9 @@
+use std::collections::{BTreeMap, BTreeSet};
+
 use chrono::{TimeZone, Utc};
 use molecule_api_formula_engine::{
-    Cell, Config, Error, EvaluateOptions, Sheet, Value, evaluate, parse_formula, precedents,
+    Cell, Config, Error, EvaluateOptions, GraphOrder, Range, Sheet, Value, collect_references,
+    evaluate, parse_formula, precedents, topological_sort,
 };
 
 #[test]
@@ -54,7 +57,7 @@ fn formula_sheet_recomputes_transitive_values_and_clears_cyclic_dependencies() {
     sheet.set_value("A1", Value::Number(10.0), options).unwrap();
     sheet.set_value("A2", Value::Number(20.0), options).unwrap();
     sheet.set_formula("B1", "SUM(A1:A2)", options).unwrap();
-    assert_eq!(sheet.get_formula("B1").unwrap(), Some("=SUM(A1:A2)"));
+    assert_eq!(sheet.get_formula("B1").unwrap(), Some("SUM(A1:A2)"));
     sheet.set_formula("B2", "=B1*2", options).unwrap();
     assert_eq!(sheet.get_value("B2").unwrap(), Value::Number(60.0));
     sheet.set_value("A1", Value::Number(50.0), options).unwrap();
@@ -68,10 +71,8 @@ fn formula_sheet_recomputes_transitive_values_and_clears_cyclic_dependencies() {
     }
     sheet.clear("A1", options).unwrap();
     assert_eq!(sheet.get_value("B2").unwrap(), Value::Number(40.0));
-    assert_eq!(
-        sheet.evaluate_formula("=A9+1", options),
-        Value::Error(Error::Reference)
-    );
+    assert_eq!(sheet.evaluate_formula("=A9+1", options), Value::Number(1.0));
+    assert_eq!(sheet.get_value("A9"), Err(Error::Reference));
     assert_eq!(
         sheet.set_value("A9", Value::Empty, options),
         Err(Error::Reference)
@@ -79,6 +80,48 @@ fn formula_sheet_recomputes_transitive_values_and_clears_cyclic_dependencies() {
     assert_eq!(
         sheet.evaluate_formula("=SUM(A1:XFD1048576)", options),
         Value::Error(Error::Reference)
+    );
+}
+
+#[test]
+fn formula_reference_helpers_preserve_range_order_duplicates_and_dependency_cycles() {
+    let cell = |reference| Cell::parse(reference).unwrap();
+    assert_eq!(Cell::column_index("xfd"), Some(16_383));
+    assert_eq!(Cell::column_index("1"), None);
+    assert_eq!(Cell::column_letters(26), "AA");
+    assert_eq!(cell("$a$001").key(), "0,0");
+    let maximum = Cell {
+        col: u32::MAX,
+        row: u32::MAX,
+    };
+    assert_eq!(Cell::parse(&maximum.to_string()), Some(maximum));
+    assert!(Range::parse("A1:B2:C3").is_none());
+    let range = Range::parse("$B$2:$A$1").unwrap();
+    let expected = ["A1", "B1", "A2", "B2"].map(cell);
+    assert_eq!(range.cells().unwrap().collect::<Vec<_>>(), expected);
+
+    let ast = parse_formula("=SUM(B2:A1,A1)+C3+B1").unwrap();
+    assert_eq!(
+        collect_references(&ast).unwrap(),
+        ["A1", "B1", "A2", "B2", "A1", "C3", "B1"].map(cell)
+    );
+    assert_eq!(
+        precedents(&ast).unwrap(),
+        BTreeSet::from([cell("A1"), cell("B1"), cell("A2"), cell("B2"), cell("C3")])
+    );
+
+    let [a, b, c, d, e, outside] = ["A1", "B1", "C1", "D1", "E1", "F1"].map(cell);
+    let dependents = BTreeMap::from([
+        (a, BTreeSet::from([b, outside])),
+        (c, BTreeSet::from([d])),
+        (d, BTreeSet::from([c, e])),
+    ]);
+    assert_eq!(
+        topological_sort(&dependents, [b, d, e, c, a, a]),
+        GraphOrder {
+            order: vec![a, b],
+            cycle: BTreeSet::from([c, d, e]),
+        }
     );
 }
 
