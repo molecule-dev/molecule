@@ -4926,6 +4926,14 @@
           "runtimeCommit": "c02980a765809874ad1dd1e6b37906cb474e0df4",
           "url": "https://github.com/molecule-dev/mlcl/blob/de67d1f9d90ab26492b4556eab5348222d77303d/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-mlcl-lazy-redis-ci-live.json"
+        },
+        {
+          "case": "The exact hosted Chromium scaffold matrix passed on PostgreSQL after swapping from SQLite",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48371337219/job/148544095677",
+          "runtimeCommit": "515aa6bd4db9231846c3641c279e8cb0c3c57c39",
+          "url": "https://github.com/molecule-dev/mlcl/blob/dfbcc3f14b9c65078552b7aae039cd06133ed83f/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-mlcl-locales-ci-live.json"
         }
       ],
       "implementation": [
@@ -5209,6 +5217,14 @@
           "runtimeCommit": "8ffe53c58d73abc1c092f6c2b611b4a470f94467",
           "url": "https://github.com/molecule-dev/mlcl/blob/6e7099deddec2cfcd9955720c937559a703fbd64/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-scaffold-unit-before-services-hosted.json"
+        },
+        {
+          "case": "The exact hosted Chromium journey passed on live SQLite with signup and session persistence",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48371337219/job/148544095677",
+          "runtimeCommit": "515aa6bd4db9231846c3641c279e8cb0c3c57c39",
+          "url": "https://github.com/molecule-dev/mlcl/blob/dfbcc3f14b9c65078552b7aae039cd06133ed83f/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-mlcl-locales-ci-live.json"
         }
       ],
       "implementation": [
@@ -15379,6 +15395,14 @@
           "runtimeCommit": "c02980a765809874ad1dd1e6b37906cb474e0df4",
           "url": "https://github.com/molecule-dev/mlcl/blob/de67d1f9d90ab26492b4556eab5348222d77303d/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-mlcl-lazy-redis-ci-live.json"
+        },
+        {
+          "case": "The exact hosted Chromium journeys exercised sign-up, sign-in, profile and sign-out on both live databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48371337219/job/148544095677",
+          "runtimeCommit": "515aa6bd4db9231846c3641c279e8cb0c3c57c39",
+          "url": "https://github.com/molecule-dev/mlcl/blob/dfbcc3f14b9c65078552b7aae039cd06133ed83f/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-mlcl-locales-ci-live.json"
         }
       ],
       "implementation": [
