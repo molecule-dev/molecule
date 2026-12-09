@@ -4,10 +4,12 @@ use std::fmt;
 use std::sync::LazyLock;
 use std::time::Duration;
 
+use http::HeaderValue;
 use molecule_api::ai::{
     AiProvider, Chat, ChatStream, ImageInputSize, ImageInputTokenEstimate, RateLimitCallback,
     StreamStallCallback,
 };
+use molecule_api::data_store::query_integer;
 use molecule_api::http::HttpError;
 use molecule_api::middleware::validation::coerce_numeric_text;
 use molecule_api::secrets::{
@@ -100,6 +102,11 @@ pub(crate) fn rejection_message(status: u16, detail: Option<&str>) -> Option<&'s
         500 | 502 | 503 | 504 | 529 => OVERLOADED,
         _ => return None,
     })
+}
+
+pub(crate) fn retry_after_seconds(value: Option<&HeaderValue>) -> Option<u64> {
+    let value = value?.to_str().ok()?;
+    u64::try_from(query_integer(Some(value))?).ok()
 }
 
 /// Include the credential's public setup information in an app's configuration report.

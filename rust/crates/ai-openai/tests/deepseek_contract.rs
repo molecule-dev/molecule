@@ -191,6 +191,11 @@ async fn reply(
             Json(json!({"error":{"message":"rate limit"}})),
         )
             .into_response(),
+        "rust-rate-date" => (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, "Tue, 01 Jan 2030 00:00:00 GMT")],
+            Json(json!({"error":{"type":"rate_limited"}})),
+        ).into_response(),
         "rust-provider-rejection" => (
             StatusCode::UNPROCESSABLE_ENTITY,
             Json(json!({"error":{"message":format!("rust-wire-private-fixture {}", "x".repeat(700))}})),
@@ -345,6 +350,43 @@ async fn deepseek_reports_the_scheduled_retry_without_provider_response_text() {
             .unwrap()
             .contains("rust-wire-private-fixture")
     );
+    server.abort();
+}
+
+#[tokio::test]
+async fn deepseek_uses_exponential_backoff_for_retry_dates_and_allows_callback_cancellation() {
+    let (url, mut requests, server) = serve().await;
+    let provider = provider(url);
+    let mut chat = input("rust-rate-date");
+    let cancel = chat.cancellation.clone();
+    let (observe, mut observed) = mpsc::unbounded_channel();
+    chat.on_provider_wait = Some(Arc::new(move |event| {
+        observe.send(event.clone()).unwrap();
+        cancel.cancel();
+    }));
+    let events = tokio::time::timeout(
+        Duration::from_millis(800),
+        provider.chat(chat).collect::<Vec<_>>(),
+    )
+    .await
+    .expect("callback cancellation must interrupt the backoff");
+    assert!(matches!(
+        events.as_slice(),
+        [Err(molecule_api::ai::ChatError::Cancelled)]
+    ));
+    let event = observed.try_recv().unwrap();
+    assert_eq!(
+        (
+            event.attempt,
+            event.status,
+            event.will_retry,
+            event.retry_after_seconds
+        ),
+        (1, 429, true, None)
+    );
+    assert!((1_000..1_500).contains(&event.retry_in_ms));
+    assert_eq!(requests.try_recv().unwrap()["model"], "rust-rate-date");
+    assert!(requests.try_recv().is_err());
     server.abort();
 }
 

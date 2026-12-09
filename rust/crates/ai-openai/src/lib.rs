@@ -500,7 +500,12 @@ impl OpenAi {
             if response.status().is_success() {
                 return Ok((response, started));
             }
-            let retry_after = retry_after_seconds(response.headers().get(header::RETRY_AFTER));
+            let header = response.headers().get(header::RETRY_AFTER);
+            let retry_after = if self.vendor == Vendor::DeepSeek {
+                deepseek::retry_after_seconds(header)
+            } else {
+                retry_after_seconds(header)
+            };
             let rejected = response_body(response).await.unwrap_or_default();
             let parsed = serde_json::from_slice::<Value>(&rejected).ok();
             let detail = parsed.as_ref().unwrap_or(&Value::Null);
