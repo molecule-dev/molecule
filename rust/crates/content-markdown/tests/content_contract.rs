@@ -1,6 +1,6 @@
 use std::{fs, path::PathBuf, sync::Arc};
 
-use chrono::{Local, SecondsFormat, TimeZone};
+use chrono::{Local, SecondsFormat, TimeDelta, TimeZone};
 use molecule_api::bond::Registry;
 use molecule_api::content::{
     CONTENT, CONTENT_VALIDATION, ContentProvider, ContentReadOptions, ContentSource,
@@ -218,6 +218,22 @@ fn front_matter_dates_follow_iso_precision_and_local_timestamp_rules() {
             .to_rfc3339_opts(SecondsFormat::Millis, true);
         assert_eq!(parse(value).unwrap().date, Some(expected));
     }
+    let spring_forward = Local
+        .with_ymd_and_hms(2026, 3, 29, 3, 30, 0)
+        .earliest()
+        .map(|timestamp| timestamp.to_utc())
+        .unwrap_or_else(|| {
+            Local
+                .with_ymd_and_hms(2026, 3, 28, 3, 30, 0)
+                .earliest()
+                .unwrap()
+                .to_utc()
+                + TimeDelta::days(1)
+        });
+    assert_eq!(
+        parse("'2026-03-29T03:30'").unwrap().date,
+        Some(spring_forward.to_rfc3339_opts(SecondsFormat::Millis, true))
+    );
     assert!(
         parse("'2026-13'")
             .unwrap_err()

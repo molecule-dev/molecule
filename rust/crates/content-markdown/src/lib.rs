@@ -9,7 +9,7 @@ use std::{
 };
 
 use async_trait::async_trait;
-use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, SecondsFormat, TimeZone, Utc};
+use chrono::{DateTime, Days, Local, NaiveDate, NaiveDateTime, SecondsFormat, TimeZone, Utc};
 use molecule_api::content::{
     ContentProvider, ContentReadOptions, ContentRecord, ContentSource, ContentValidationError,
 };
@@ -357,10 +357,7 @@ fn parse_date(value: &str) -> Option<DateTime<Utc>> {
         "%Y-%m-%dT%H:%M",
     ] {
         if let Ok(timestamp) = NaiveDateTime::parse_from_str(value, format) {
-            return Local
-                .from_local_datetime(&timestamp)
-                .earliest()
-                .map(|timestamp| timestamp.to_utc());
+            return local_date(timestamp);
         }
     }
     let trimmed = value.trim();
@@ -375,11 +372,23 @@ fn parse_date(value: &str) -> Option<DateTime<Utc>> {
     if trimmed.len() == value.len() {
         Some(midnight.and_utc())
     } else {
-        Local
-            .from_local_datetime(&midnight)
-            .earliest()
-            .map(|timestamp| timestamp.to_utc())
+        local_date(midnight)
     }
+}
+
+fn local_date(timestamp: NaiveDateTime) -> Option<DateTime<Utc>> {
+    if let Some(earliest) = Local.from_local_datetime(&timestamp).earliest() {
+        return Some(earliest.to_utc());
+    }
+    // A clock jump can skip the requested wall time. Use the preceding offset
+    // so the result advances by the gap, as it does when JavaScript reads it.
+    let previous = timestamp.checked_sub_days(Days::new(1))?;
+    let before_gap = Local.from_local_datetime(&previous).earliest()?;
+    before_gap
+        .offset()
+        .from_local_datetime(&timestamp)
+        .single()
+        .map(|timestamp| timestamp.to_utc())
 }
 
 fn directory_error(path: &Path, error: std::io::Error) -> ContentValidationError {
