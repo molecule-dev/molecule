@@ -6230,6 +6230,12 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/17a0f377d1594302246917f64ed9775cf8533d29/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-17a0f377d1.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/fad90c42856158489c479c80b4b8d7dec2171c45/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on PostgreSQL",
+          "receipt": "go/evidence/browser-e2e-fad90c4285.json"
         }
       ],
       "implementation": [
@@ -6663,6 +6669,12 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/17a0f377d1594302246917f64ed9775cf8533d29/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on SQLite",
           "receipt": "go/evidence/browser-e2e-17a0f377d1.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/fad90c42856158489c479c80b4b8d7dec2171c45/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on SQLite",
+          "receipt": "go/evidence/browser-e2e-fad90c4285.json"
         }
       ],
       "implementation": [
@@ -11688,6 +11700,12 @@
         },
         {
           "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/fad90c42856158489c479c80b4b8d7dec2171c45/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on SQLite",
+          "receipt": "go/evidence/browser-e2e-fad90c4285.json"
+        },
+        {
+          "mode": "browser-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/37c2c0e414af72b15cd280286ae56ecf6c3fff03/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-37c2c0e414.json"
@@ -11697,6 +11715,12 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/17a0f377d1594302246917f64ed9775cf8533d29/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-17a0f377d1.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/fad90c42856158489c479c80b4b8d7dec2171c45/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on PostgreSQL",
+          "receipt": "go/evidence/browser-e2e-fad90c4285.json"
         }
       ],
       "implementation": [
@@ -15505,6 +15529,12 @@
         },
         {
           "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/fad90c42856158489c479c80b4b8d7dec2171c45/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on SQLite",
+          "receipt": "go/evidence/browser-e2e-fad90c4285.json"
+        },
+        {
+          "mode": "browser-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/37c2c0e414af72b15cd280286ae56ecf6c3fff03/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-37c2c0e414.json"
@@ -15514,6 +15544,12 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/17a0f377d1594302246917f64ed9775cf8533d29/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-17a0f377d1.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/fad90c42856158489c479c80b4b8d7dec2171c45/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on PostgreSQL",
+          "receipt": "go/evidence/browser-e2e-fad90c4285.json"
         }
       ],
       "implementation": [
@@ -19135,6 +19171,12 @@
         },
         {
           "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/fad90c42856158489c479c80b4b8d7dec2171c45/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on SQLite",
+          "receipt": "go/evidence/browser-e2e-fad90c4285.json"
+        },
+        {
+          "mode": "browser-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/37c2c0e414af72b15cd280286ae56ecf6c3fff03/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-37c2c0e414.json"
@@ -19144,6 +19186,12 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/17a0f377d1594302246917f64ed9775cf8533d29/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-17a0f377d1.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/fad90c42856158489c479c80b4b8d7dec2171c45/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on PostgreSQL",
+          "receipt": "go/evidence/browser-e2e-fad90c4285.json"
         }
       ],
       "implementation": [
@@ -20432,6 +20480,24 @@
           "mode": "contract",
           "path": "go/staging/dockercompose/driver_test.go",
           "case": "TestStagingComposeLifecycleContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/up_test.go",
+          "case": "TestLiveDockerComposeUpAndDown",
+          "receipt": "go/evidence/local-live-staging-compose-62b2604c7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/up_test.go",
+          "case": "TestLiveDockerComposeAPIOnlyUpAndDown",
+          "receipt": "go/evidence/local-live-staging-compose-62b2604c7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/driver_test.go",
+          "case": "TestLiveDockerComposeConfig",
+          "receipt": "go/evidence/local-live-staging-compose-62b2604c7.json"
         },
         {
           "mode": "local-live",
