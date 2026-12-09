@@ -3141,10 +3141,38 @@
           "path": "go/bonds/translation/conformance/translation_test.go",
           "case": "TestDeepLUsageLive",
           "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/translation/conformance/translation_test.go",
+          "case": "TestDeepLOrderedBatchesAndDefaults"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/translation/conformance/translation_test.go",
+          "case": "TestTranslationTransportStatusAndCredentialRedaction/deepl"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/ai-translation-deepl"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/translation/conformance/translation_test.go",
+          "case": "TestDeepLUsageLive",
+          "receipt": "go/evidence/vendor-live-cloud-translation-6ebdcf3681.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/translation/conformance/translation_test.go",
+          "case": "TestTranslationLanguagesLive/deepl",
+          "receipt": "go/evidence/vendor-live-cloud-translation-6ebdcf3681.json"
         }
       ],
       "implementation": [
-        "go/bonds/translation/deepl/deepl.go"
+        "go/bonds/translation/deepl/deepl.go",
+        "go/bonds/translation/deepl/browser_js.go"
       ]
     },
     "@molecule/api-ai-translation-google": {
@@ -3155,7 +3183,7 @@
         "@molecule/api-ai-translation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -3167,10 +3195,38 @@
           "path": "go/bonds/translation/conformance/translation_test.go",
           "case": "TestTranslationVendorsLive/google",
           "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/translation/conformance/translation_test.go",
+          "case": "TestGoogleTranslationUTF16UsageAndNullishValues"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/translation/conformance/translation_test.go",
+          "case": "TestTranslationTransportStatusAndCredentialRedaction/google"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/ai-translation-google"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/translation/conformance/translation_test.go",
+          "case": "TestTranslationVendorsLive/google",
+          "receipt": "go/evidence/vendor-live-cloud-translation-6ebdcf3681.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/translation/conformance/translation_test.go",
+          "case": "TestTranslationLanguagesLive/google",
+          "receipt": "go/evidence/vendor-live-cloud-translation-6ebdcf3681.json"
         }
       ],
       "implementation": [
-        "go/bonds/translation/google/google.go"
+        "go/bonds/translation/google/google.go",
+        "go/bonds/translation/google/browser_js.go"
       ]
     },
     "@molecule/api-ai-translation-llm": {
