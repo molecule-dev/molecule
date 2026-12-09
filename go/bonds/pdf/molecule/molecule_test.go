@@ -10,6 +10,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
+
+	"github.com/go-pdf/fpdf"
 
 	"github.com/molecule-dev/molecule/go/bonds/pdf/molecule"
 	"github.com/molecule-dev/molecule/go/bonds/pdf/pdfkit"
@@ -78,13 +81,15 @@ func TestHostedPDFWireContractAndRefusals(t *testing.T) {
 	}
 	var failure *molecule.ServiceError
 	if _, err := provider.AddWatermark(ctx, document, "PRIVATE", nil); !errors.As(err, &failure) || failure.Status != 402 ||
-		failure.Key != "broker.error.budgetExceeded" || strings.Contains(err.Error(), "go-private-error-details") {
+		failure.Key != "broker.error.budgetExceeded" || !strings.Contains(failure.Hint, "usage billing") ||
+		strings.Contains(err.Error(), "go-private-error-details") {
 		t.Fatalf("hosted watermark refusal = %v", err)
 	}
 	if _, err := provider.FromHTML(ctx, "invalid receipt", nil); !errors.As(err, &failure) || failure.Status != http.StatusBadGateway {
 		t.Fatalf("invalid hosted receipt error = %v", err)
 	}
-	if _, err := provider.FromTemplate(ctx, "{{ title }}", nil, nil); !errors.As(err, &failure) || failure.Status != http.StatusBadRequest {
+	if _, err := provider.FromTemplate(ctx, "{{ title }}", nil, nil); !errors.As(err, &failure) ||
+		failure.Status != http.StatusBadRequest || !strings.Contains(failure.Hint, "FromHTML") {
 		t.Fatalf("template refusal = %v", err)
 	}
 	if _, err := provider.Render(ctx, strings.Repeat("😃", 1_000_001), nil); !errors.As(err, &failure) || failure.Status != http.StatusRequestEntityTooLarge {
@@ -92,5 +97,103 @@ func TestHostedPDFWireContractAndRefusals(t *testing.T) {
 	}
 	if n, err := provider.PageCount(ctx, document); err != nil || n != 1 || calls.Load() != 4 {
 		t.Fatalf("local page count = %d, %v, hosted requests = %d", n, err, calls.Load())
+	}
+}
+
+func TestHostedPDFAmbientScopeMetadataAndWatermarkSuccess(t *testing.T) {
+	const key = "go-pdf-env-fixture"
+	const title = "Go two-page PDF"
+	created := time.Date(2026, 12, 9, 10, 30, 15, 0, time.UTC)
+	modified := created.Add(3 * time.Hour)
+	generated := fpdf.New("P", "mm", "A4", "")
+	generated.SetTitle(title, true)
+	generated.SetAuthor("Go Author", true)
+	generated.SetSubject("Go Subject", true)
+	generated.SetCreator("Go Creator", true)
+	generated.SetCreationDate(created)
+	generated.SetModificationDate(modified)
+	generated.AddPage()
+	generated.AddPage()
+	var document bytes.Buffer
+	if err := generated.Output(&document); err != nil {
+		t.Fatal("could not encode the metadata fixture")
+	}
+	encoded := base64.StdEncoding.EncodeToString(document.Bytes())
+	var calls atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer "+key ||
+			r.Header.Get("Content-Type") != "application/json" {
+			t.Error("the hosted PDF request did not honor its authenticated scope")
+		}
+		switch r.URL.Path {
+		case "/pdf/from-html":
+			var request struct {
+				HTML    string      `json:"html"`
+				Options pdf.Options `json:"options"`
+			}
+			if json.NewDecoder(r.Body).Decode(&request) != nil || request.HTML != "<h1>Go fixture</h1>" ||
+				!request.Options.Landscape || request.Options.Scale != 1.5 || request.Options.PageRanges != "1-2" ||
+				request.Options.Margin == nil || request.Options.Margin.Top != "10mm" {
+				t.Error("hosted PDF render options did not round trip")
+			}
+		case "/pdf/watermark":
+			var request struct {
+				PDF     string               `json:"pdf"`
+				Text    string               `json:"text"`
+				Options pdf.WatermarkOptions `json:"options"`
+			}
+			if json.NewDecoder(r.Body).Decode(&request) != nil || request.PDF != encoded || request.Text != "Go approval" ||
+				request.Options.Color != "blue" || request.Options.FontSize == nil || *request.Options.FontSize != 24 ||
+				request.Options.Opacity == nil || *request.Options.Opacity != 0 ||
+				request.Options.Rotation == nil || *request.Options.Rotation != 0 {
+				t.Error("hosted PDF watermark lost styling or explicit zero values")
+			}
+		default:
+			t.Error("unexpected hosted PDF endpoint")
+		}
+		_ = json.NewEncoder(w).Encode(molecule.Result{Data: encoded, MIMEType: "application/pdf", Bytes: document.Len(), PageCount: 2})
+	}))
+	t.Cleanup(upstream.Close)
+	t.Setenv("MOLECULE_SERVICES_URL", upstream.URL+"/")
+	t.Setenv("MOLECULE_API_KEY", key)
+	provider, err := molecule.New(molecule.Config{})
+	if err != nil || provider.Name() != "molecule" {
+		t.Fatal("could not configure the named hosted PDF provider")
+	}
+	options := &pdf.Options{Landscape: true, Scale: 1.5, PageRanges: "1-2", Margin: &pdf.Margin{Top: "10mm"}}
+	ctx := t.Context()
+	if got, err := provider.FromHTML(ctx, "<h1>Go fixture</h1>", options); err != nil || !bytes.Equal(got, document.Bytes()) {
+		t.Fatal("hosted PDF rendering did not return the document bytes")
+	}
+	size, zero := 24.0, 0.0
+	watermark := &pdf.WatermarkOptions{Color: "blue", FontSize: &size, Rotation: &zero, Opacity: &zero}
+	if got, err := provider.AddWatermark(ctx, document.Bytes(), "Go approval", watermark); err != nil || !bytes.Equal(got, document.Bytes()) {
+		t.Fatal("hosted watermarking did not return the document bytes")
+	}
+	metadata, err := provider.GetMetadata(ctx, document.Bytes())
+	if err != nil || metadata.PageCount != 2 || metadata.Title != title || metadata.Author != "Go Author" ||
+		metadata.Subject != "Go Subject" || metadata.Creator != "Go Creator" || metadata.CreationDate == nil ||
+		!metadata.CreationDate.Equal(created) || metadata.ModificationDate == nil || !metadata.ModificationDate.Equal(modified) {
+		t.Fatal("local metadata reading lost fields from the two-page document")
+	}
+	if _, err := provider.GetMetadata(ctx, []byte("go-invalid-pdf")); !errors.Is(err, pdf.ErrDocument) {
+		t.Fatal("local metadata reading accepted malformed PDF bytes")
+	}
+	override, err := molecule.New(molecule.Config{ServicesURL: upstream.URL + "/go-other-service"})
+	if err != nil {
+		t.Fatal("could not configure the separate loopback scope")
+	}
+	var missing *molecule.ServiceError
+	if _, err := override.Render(ctx, "<h1>Go fixture</h1>", nil); !errors.As(err, &missing) ||
+		missing.Status != http.StatusUnauthorized || !strings.Contains(missing.Hint, "broker:pdf") || calls.Load() != 2 {
+		t.Fatal("a separate endpoint inherited an ambient credential or lost its configuration guidance")
+	}
+	if _, err := molecule.New(molecule.Config{ServicesURL: "http://example.test", APIKey: key}); err == nil {
+		t.Fatal("hosted PDF accepted a public plaintext endpoint")
+	}
+	secrets := molecule.SecretDefinitions()
+	if len(secrets) != 1 || secrets[0].Key != "MOLECULE_API_KEY" || secrets[0].Required == nil || !*secrets[0].Required {
+		t.Fatal("hosted PDF did not advertise its required project credential")
 	}
 }

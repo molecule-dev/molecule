@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -78,7 +79,8 @@ func (p *Provider) FromHTML(ctx context.Context, html string, options *pdf.Optio
 }
 
 func (*Provider) FromTemplate(context.Context, string, map[string]any, *pdf.Options) ([]byte, error) {
-	return nil, invalidInput()
+	return nil, &ServiceError{Status: http.StatusBadRequest, Key: "hostedServices.error.invalidInput",
+		Hint: "HTML-escape template values, render the template locally, and pass the HTML to FromHTML."}
 }
 
 func (p *Provider) Merge(ctx context.Context, documents [][]byte) ([]byte, error) {
@@ -135,6 +137,10 @@ func (*Provider) GetMetadata(ctx context.Context, document []byte) (pdf.Metadata
 func (p *Provider) post(ctx context.Context, path string, input any) (Result, error) {
 	result, err := hostedwire.Post[Result](ctx, p.client, path, input)
 	if err != nil {
+		var refusal *ServiceError
+		if errors.As(err, &refusal) {
+			refusal.Hint = refusalHint(refusal.Status)
+		}
 		return Result{}, err
 	}
 	if result.MIMEType != "application/pdf" || result.PageCount < 1 || result.Bytes < 1 || result.Bytes > 30<<20 ||
@@ -146,6 +152,23 @@ func (p *Provider) post(ctx context.Context, path string, input any) (Result, er
 		return Result{}, &ServiceError{Status: http.StatusBadGateway}
 	}
 	return result, nil
+}
+
+func refusalHint(status int) string {
+	switch status {
+	case http.StatusUnauthorized:
+		return "Set MOLECULE_API_KEY to an active project API key with broker or broker:pdf scope."
+	case http.StatusPaymentRequired:
+		return "Enable usage billing on molecule.dev or configure a local PDF provider."
+	case http.StatusRequestEntityTooLarge:
+		return "Use at most 2,000,000 HTML characters, 8 MiB per document, or 20 merge inputs totaling 24 MiB."
+	case http.StatusTooManyRequests:
+		return "Slow down and retry after the indicated delay."
+	case http.StatusServiceUnavailable:
+		return "Retry after the indicated service pause."
+	default:
+		return ""
+	}
 }
 
 func tooLong(text string, limit int) bool {
@@ -176,5 +199,6 @@ func invalidInput() error {
 }
 
 func inputTooLarge() error {
-	return &ServiceError{Status: http.StatusRequestEntityTooLarge, Key: "hostedServices.error.inputTooLarge"}
+	return &ServiceError{Status: http.StatusRequestEntityTooLarge, Key: "hostedServices.error.inputTooLarge",
+		Hint: refusalHint(http.StatusRequestEntityTooLarge)}
 }

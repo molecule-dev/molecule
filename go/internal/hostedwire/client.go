@@ -60,13 +60,18 @@ type ServiceError struct {
 	Status     int
 	Key        string
 	RetryAfter *time.Duration
+	Hint       string
 }
 
 func (e *ServiceError) Error() string {
-	if e.Key == "" {
-		return fmt.Sprintf("Molecule hosted service: HTTP %d", e.Status)
+	message := fmt.Sprintf("Molecule hosted service: HTTP %d", e.Status)
+	if e.Key != "" {
+		message = fmt.Sprintf("Molecule hosted service: %s (HTTP %d)", e.Key, e.Status)
 	}
-	return fmt.Sprintf("Molecule hosted service: %s (HTTP %d)", e.Key, e.Status)
+	if e.Hint != "" {
+		message += ". " + e.Hint
+	}
+	return message
 }
 
 func NewClient(cfg Config, maxResponseBytes int64) (Client, error) {
