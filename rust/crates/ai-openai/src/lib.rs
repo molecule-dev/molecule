@@ -161,6 +161,13 @@ impl Completions {
 }
 
 impl OpenAi {
+    fn upstream_model<'a>(&'a self, model: &'a str) -> &'a str {
+        self.completions
+            .as_ref()
+            .and_then(|settings| settings.model_map.get(model))
+            .map_or(model, String::as_str)
+    }
+
     /// Bond an explicit key. A local or compatible service may accept keyless requests.
     pub fn new(key: Option<&str>, options: Options) -> Result<Self, HttpError> {
         Self::for_vendor(key, options, Vendor::OpenAi)
@@ -278,11 +285,7 @@ impl OpenAi {
             },
             |settings| settings.path.iter().map(String::as_str).collect(),
         );
-        let remote_model = self
-            .completions
-            .as_ref()
-            .and_then(|settings| settings.model_map.get(&model))
-            .unwrap_or(&model);
+        let remote_model = self.upstream_model(&model);
         let mut body = request::body(&mut params, remote_model, max_tokens, api, self.vendor);
         if self.vendor == Vendor::Zhipu {
             // Zhipu allocates an upstream request ID unless the body supplies the caller ID.
@@ -314,7 +317,7 @@ impl OpenAi {
                 }
             };
             let mut state = wire::State::new(
-                remote_model.clone(),
+                remote_model.to_owned(),
                 request_id.clone(),
                 params.end_user_id.clone(),
                 endpoint.clone(),

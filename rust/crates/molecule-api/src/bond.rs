@@ -70,6 +70,14 @@ type ErasedProvider = Box<dyn Any + Send + Sync>;
 struct Providers {
     singleton: Option<ErasedProvider>,
     named: IndexMap<String, ErasedProvider>,
+    singleton_auto_promoted: bool,
+}
+
+#[derive(Clone, Copy)]
+enum NamedDefault {
+    None,
+    First,
+    Unambiguous,
 }
 
 pub(crate) enum DefaultProvider<T: ?Sized> {
@@ -212,14 +220,15 @@ impl Registry {
     ) -> Result<Option<Arc<T>>, AlreadyBonded> {
         let mut state = self.state.write().expect("bond registry lock poisoned");
         let strict = state.config.strict;
-        let singleton = &mut state.providers.entry(category.key()).or_default().singleton;
-        if strict && singleton.is_some() {
+        let providers = state.providers.entry(category.key()).or_default();
+        if strict && providers.singleton.is_some() {
             return Err(AlreadyBonded {
                 category: category.name,
                 name: None,
             });
         }
-        let previous = singleton.replace(Box::new(provider));
+        providers.singleton_auto_promoted = false;
+        let previous = providers.singleton.replace(Box::new(provider));
         drop(state);
         Ok(previous.and_then(owned_provider))
     }
@@ -231,7 +240,7 @@ impl Registry {
         name: impl Into<String>,
         provider: Arc<T>,
     ) -> Result<Option<Arc<T>>, AlreadyBonded> {
-        self.register_named_inner(category, name.into(), provider, false)
+        self.register_named_inner(category, name.into(), provider, NamedDefault::None)
     }
 
     /// Register a named provider and use it as the default if none is set.
@@ -241,7 +250,18 @@ impl Registry {
         name: impl Into<String>,
         provider: Arc<T>,
     ) -> Result<Option<Arc<T>>, AlreadyBonded> {
-        self.register_named_inner(category, name.into(), provider, true)
+        self.register_named_inner(category, name.into(), provider, NamedDefault::First)
+    }
+
+    /// Promote a named provider for startup validation, with default resolution
+    /// declining once more than one name is registered.
+    pub(crate) fn register_named_and_promote<T: ?Sized + Send + Sync + 'static>(
+        &self,
+        category: Category<T>,
+        name: impl Into<String>,
+        provider: Arc<T>,
+    ) -> Result<Option<Arc<T>>, AlreadyBonded> {
+        self.register_named_inner(category, name.into(), provider, NamedDefault::Unambiguous)
     }
 
     fn register_named_inner<T: ?Sized + Send + Sync + 'static>(
@@ -249,7 +269,7 @@ impl Registry {
         category: Category<T>,
         name: String,
         provider: Arc<T>,
-        set_default: bool,
+        default: NamedDefault,
     ) -> Result<Option<Arc<T>>, AlreadyBonded> {
         let mut state = self.state.write().expect("bond registry lock poisoned");
         let strict = state.config.strict;
@@ -260,8 +280,9 @@ impl Registry {
                 name: Some(name),
             });
         }
-        if set_default && providers.singleton.is_none() {
+        if !matches!(default, NamedDefault::None) && providers.singleton.is_none() {
             providers.singleton = Some(Box::new(Arc::clone(&provider)));
+            providers.singleton_auto_promoted = matches!(default, NamedDefault::Unambiguous);
         }
         let previous = providers.named.insert(name, Box::new(provider));
         drop(state);
@@ -327,15 +348,12 @@ impl Registry {
         category: Category<T>,
         provider: Arc<T>,
     ) -> Option<Arc<T>> {
-        let previous = self
-            .state
-            .write()
-            .expect("bond registry lock poisoned")
-            .providers
-            .entry(category.key())
-            .or_default()
-            .singleton
-            .replace(Box::new(provider));
+        let previous = {
+            let mut state = self.state.write().expect("bond registry lock poisoned");
+            let providers = state.providers.entry(category.key()).or_default();
+            providers.singleton_auto_promoted = false;
+            providers.singleton.replace(Box::new(provider))
+        };
         previous.and_then(owned_provider)
     }
 
@@ -403,6 +421,9 @@ impl Registry {
             .as_ref()
             .and_then(|provider| provider.downcast_ref::<Arc<T>>())
         {
+            if category.singleton_auto_promoted && category.named.len() > 1 {
+                return DefaultProvider::Ambiguous;
+            }
             return DefaultProvider::Selected(provider.clone());
         }
         if category.named.len() > 1 {
@@ -503,14 +524,12 @@ impl Registry {
         &self,
         category: Category<T>,
     ) -> Option<Arc<T>> {
-        let previous = self
-            .state
-            .write()
-            .expect("bond registry lock poisoned")
-            .providers
-            .get_mut(&category.key())?
-            .singleton
-            .take();
+        let previous = {
+            let mut state = self.state.write().expect("bond registry lock poisoned");
+            let providers = state.providers.get_mut(&category.key())?;
+            providers.singleton_auto_promoted = false;
+            providers.singleton.take()
+        };
         previous.and_then(owned_provider)
     }
 

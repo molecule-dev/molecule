@@ -3,12 +3,14 @@
 use std::{fmt, pin::Pin, sync::Arc};
 
 use futures_util::Stream;
-use serde::{Deserialize, Serialize};
+use indexmap::IndexMap;
+use serde::{Deserialize, Serialize, ser::SerializeStruct};
 use serde_json::{Map, Value};
 use tokio_util::sync::CancellationToken;
 
-use crate::bond::{Category, DefaultProvider, Registry};
+use crate::bond::{AlreadyBonded, Category, DefaultProvider, Registry};
 use crate::http::HttpError;
+use crate::i18n::{TranslateOptions, translate};
 
 /// Application category for named AI providers.
 pub const AI: Category<dyn AiProvider> = Category::new("ai");
@@ -22,6 +24,137 @@ pub fn provider(registry: &Registry, name: Option<&str>) -> Option<Arc<dyn AiPro
         DefaultProvider::Selected(provider) => Some(provider),
         DefaultProvider::Missing | DefaultProvider::Ambiguous => None,
     }
+}
+
+/// Access to the default and named AI providers in one application.
+pub struct AiClient<'a>(&'a Registry);
+
+impl<'a> AiClient<'a> {
+    pub fn new(registry: &'a Registry) -> Self {
+        registry.expect_bond(AI);
+        Self(registry)
+    }
+
+    pub fn set_provider(&self, provider: Arc<dyn AiProvider>) -> Result<(), AlreadyBonded> {
+        self.0.register(AI, provider).map(|_| ())
+    }
+
+    pub fn set_named_provider(
+        &self,
+        name: &str,
+        provider: Arc<dyn AiProvider>,
+    ) -> Result<(), AlreadyBonded> {
+        self.0
+            .register_named_and_promote(AI, name, provider)
+            .map(|_| ())
+    }
+
+    pub fn provider(&self) -> Option<Arc<dyn AiProvider>> {
+        provider(self.0, None)
+    }
+
+    pub fn provider_by_name(&self, name: &str) -> Option<Arc<dyn AiProvider>> {
+        provider(self.0, Some(name))
+    }
+
+    /// Named providers in registration order.
+    pub fn named_providers(&self) -> IndexMap<String, Arc<dyn AiProvider>> {
+        self.0.named_in_order(AI).into_iter().collect()
+    }
+
+    pub fn has_provider(&self, name: Option<&str>) -> bool {
+        provider(self.0, name.filter(|name| !name.is_empty())).is_some()
+    }
+
+    pub fn require_provider(&self) -> Result<Arc<dyn AiProvider>, ProviderError> {
+        let message = |key, default_value| {
+            translate(
+                self.0,
+                key,
+                None,
+                TranslateOptions {
+                    default_value: Some(default_value),
+                    ..TranslateOptions::default()
+                },
+            )
+        };
+        match self.0.default_or_only_named(AI) {
+            DefaultProvider::Selected(provider) => Ok(provider),
+            DefaultProvider::Missing => Err(ProviderError::Missing(message(
+                "ai.error.noProvider",
+                "AI provider not configured. Bond an AI provider first.",
+            ))),
+            DefaultProvider::Ambiguous => Err(ProviderError::Ambiguous(message(
+                "ai.error.ambiguousProvider",
+                "Multiple named AI providers are bonded and no default was set. Use getProviderByName(name) to select one.",
+            ))),
+        }
+    }
+}
+
+/// A required default could not be resolved. The message uses the app's translator.
+#[derive(Debug, Eq, PartialEq)]
+pub enum ProviderError {
+    Missing(String),
+    Ambiguous(String),
+}
+
+impl fmt::Display for ProviderError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Missing(message) | Self::Ambiguous(message) => formatter.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for ProviderError {}
+
+/// Catalog model and media type of one encoded image.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageInputSize<'a> {
+    pub model: &'a str,
+    pub media_type: &'a str,
+}
+
+/// A documented upper bound on image input tokens, if the provider can price it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ImageInputTokenEstimate(Option<f64>);
+
+impl ImageInputTokenEstimate {
+    pub const UNKNOWN: Self = Self(None);
+
+    /// Non-finite and negative values do not represent a usable ceiling.
+    pub fn upper_bound(tokens: f64) -> Self {
+        Self((tokens.is_finite() && tokens >= 0.0).then_some(tokens))
+    }
+
+    pub fn upper_bound_tokens(self) -> Option<f64> {
+        self.0
+    }
+}
+
+impl Serialize for ImageInputTokenEstimate {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let known = self.0.is_some();
+        let mut estimate =
+            serializer.serialize_struct("ImageInputTokenEstimate", 1 + usize::from(known))?;
+        estimate.serialize_field("known", &known)?;
+        if let Some(tokens) = self.0 {
+            estimate.serialize_field("upperBoundTokens", &tokens)?;
+        }
+        estimate.end()
+    }
+}
+
+/// Ask the selected provider for its documented image input ceiling.
+pub fn estimate_image_input_tokens(
+    provider: Option<&dyn AiProvider>,
+    image: ImageInputSize<'_>,
+) -> ImageInputTokenEstimate {
+    provider.map_or(ImageInputTokenEstimate::UNKNOWN, |provider| {
+        provider.estimate_image_input_tokens(image)
+    })
 }
 
 /// Chat message role.
@@ -306,4 +439,8 @@ impl std::error::Error for ChatError {}
 pub trait AiProvider: Send + Sync {
     fn name(&self) -> &str;
     fn chat(&self, params: Chat) -> ChatStream<'_>;
+
+    fn estimate_image_input_tokens(&self, _image: ImageInputSize<'_>) -> ImageInputTokenEstimate {
+        ImageInputTokenEstimate::UNKNOWN
+    }
 }

@@ -11,7 +11,8 @@ use axum::response::{IntoResponse, Response};
 use axum::{Json, Router, routing::post};
 use futures_util::{StreamExt, stream};
 use molecule_api::ai::{
-    AiProvider, Chat, Content, Event, Message, Role, Thinking, Tool, ToolChoice,
+    AiProvider, Chat, Content, Event, ImageInputSize, Message, Role, Thinking, Tool, ToolChoice,
+    estimate_image_input_tokens,
 };
 use molecule_api_ai_openai::{DeepSeek, DeepSeekOptions};
 use serde_json::{Value, json};
@@ -19,6 +20,69 @@ use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
+
+#[test]
+fn deepseek_prices_supported_images_only_on_native_endpoints_after_alias_resolution() {
+    let make = |base: &str, path: &str| {
+        DeepSeek::new(
+            Some("rust-deepseek-fixture"),
+            DeepSeekOptions {
+                base_url: base.to_owned(),
+                completions_path: path.to_owned(),
+                model_map: BTreeMap::from([
+                    (
+                        "rust-vision".to_owned(),
+                        "deepseek-v4-flash-vision-exp".to_owned(),
+                    ),
+                    ("deepseek-flash".to_owned(), "rust-nonvision".to_owned()),
+                ]),
+                ..DeepSeekOptions::default()
+            },
+        )
+        .unwrap()
+    };
+    let estimate = |provider: &DeepSeek, model: &str, media_type: &str| {
+        estimate_image_input_tokens(Some(provider), ImageInputSize { model, media_type })
+            .upper_bound_tokens()
+    };
+    for (base, path) in [
+        ("https://api.deepseek.com", "/v1/chat/completions"),
+        ("https://api.deepseek.com:443", "/chat/completions"),
+        ("https://api.deepseek.com/v1", "/chat/completions"),
+        ("https://api.deepseek.com/v1/", "chat/completions"),
+    ] {
+        let provider = make(base, path);
+        for media_type in ["image/JPEG", "image/PNG", "image/GIF", "image/WEBP"] {
+            assert_eq!(estimate(&provider, "rust-vision", media_type), Some(1024.0));
+        }
+        assert_eq!(
+            estimate(&provider, "deepseek-v4-flash-vision-exp", "image/png"),
+            Some(1024.0)
+        );
+        assert_eq!(estimate(&provider, "deepseek-flash", "image/png"), None);
+        assert_eq!(estimate(&provider, "rust-vision", "image/bmp"), None);
+        assert_eq!(
+            estimate(&provider, "rust-vision", "image/png; charset=utf-8"),
+            None
+        );
+    }
+    for (base, path) in [
+        ("https://api.deepseek.com/", "/v1/chat/completions"),
+        ("https://api.deepseek.com.", "/v1/chat/completions"),
+        ("https://api.deepseek.com:444", "/v1/chat/completions"),
+        ("https://api.deepseek.com", "/special/chat/completions"),
+        (
+            "https://api.deepseek.com.example.org",
+            "/v1/chat/completions",
+        ),
+        ("http://127.0.0.1:40127", "/v1/chat/completions"),
+    ] {
+        assert_eq!(
+            estimate(&make(base, path), "rust-vision", "image/png"),
+            None
+        );
+    }
+}
 
 #[derive(Clone)]
 struct Fixture {

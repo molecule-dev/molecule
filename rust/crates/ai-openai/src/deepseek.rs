@@ -1,8 +1,10 @@
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use molecule_api::ai::{AiProvider, Chat, ChatStream};
+use molecule_api::ai::{AiProvider, Chat, ChatStream, ImageInputSize, ImageInputTokenEstimate};
 use molecule_api::http::HttpError;
+use url::Url;
 
 use crate::{Api, Completions, OpenAi, Options, Vendor};
 
@@ -39,14 +41,34 @@ pub(crate) struct Transport {
 }
 
 /// DeepSeek Chat Completions with native reasoning and usage projection.
-pub struct DeepSeek(OpenAi);
+pub struct DeepSeek {
+    provider: OpenAi,
+    native_vision_accounting: bool,
+}
 
 impl DeepSeek {
     pub fn new(key: Option<&str>, options: DeepSeekOptions) -> Result<Self, HttpError> {
-        let completions = Completions::new(&options.completions_path, options.model_map)?;
+        let path = if options.base_url.ends_with('/') && !options.completions_path.starts_with('/')
+        {
+            Cow::Owned(format!("/{}", options.completions_path))
+        } else {
+            Cow::Borrowed(options.completions_path.as_str())
+        };
+        let completions = Completions::new(&path, options.model_map)?;
         if options.first_token_timeout.is_zero() || options.stream_silence_timeout.is_zero() {
             return Err(HttpError::InvalidConfiguration);
         }
+        let endpoint = format!("{}{}", options.base_url, options.completions_path);
+        let native_vision_accounting = Url::parse(&endpoint).is_ok_and(|url| {
+            url.scheme() == "https"
+                && url.host_str() == Some("api.deepseek.com")
+                && url.port().is_none()
+                && url.username().is_empty()
+                && url.password().is_none()
+                && url.query().is_none()
+                && url.fragment().is_none()
+                && matches!(url.path(), "/v1/chat/completions" | "/chat/completions")
+        });
         let config = Options {
             base_url: options.base_url,
             model: options.model,
@@ -61,7 +83,10 @@ impl DeepSeek {
             first_token_timeout: options.first_token_timeout,
             stream_silence_timeout: options.stream_silence_timeout,
         });
-        Ok(Self(provider))
+        Ok(Self {
+            provider,
+            native_vision_accounting,
+        })
     }
 
     /// Resolve the configured DeepSeek key, endpoint, and optional completions path.
@@ -84,6 +109,22 @@ impl AiProvider for DeepSeek {
     }
 
     fn chat(&self, params: Chat) -> ChatStream<'_> {
-        self.0.chat(params)
+        self.provider.chat(params)
+    }
+
+    fn estimate_image_input_tokens(&self, image: ImageInputSize<'_>) -> ImageInputTokenEstimate {
+        let upstream = self.provider.upstream_model(image.model);
+        let supported_media = ["image/jpeg", "image/png", "image/gif", "image/webp"]
+            .iter()
+            .any(|media_type| image.media_type.eq_ignore_ascii_case(media_type));
+        if self.native_vision_accounting
+            && matches!(upstream, "deepseek-flash" | "deepseek-v4-flash-vision-exp")
+            && supported_media
+        {
+            // DeepSeek documents a 1,024-token upper bound per supported image.
+            ImageInputTokenEstimate::upper_bound(1024.0)
+        } else {
+            ImageInputTokenEstimate::UNKNOWN
+        }
     }
 }
