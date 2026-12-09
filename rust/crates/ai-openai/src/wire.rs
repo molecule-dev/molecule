@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use molecule_api::ai::{Event, ResponseMeta, Usage};
 use molecule_api::http::HttpError;
 use molecule_api_http::ai_transport::{GENERAL_ERROR, api_error};
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
 
 use crate::request::{replayable, signature};
@@ -114,7 +114,7 @@ struct DeepSeekToolUsage {
 }
 
 impl ChatUsage {
-    fn update(&mut self, usage: Self) {
+    fn update(&mut self, usage: Self, vendor: Vendor) {
         self.prompt_tokens = usage.prompt_tokens.or(self.prompt_tokens);
         self.completion_tokens = usage.completion_tokens.or(self.completion_tokens);
         self.prompt_cache_hit_tokens = usage
@@ -123,11 +123,23 @@ impl ChatUsage {
         self.prompt_cache_miss_tokens = usage
             .prompt_cache_miss_tokens
             .or(self.prompt_cache_miss_tokens);
-        if usage.prompt_tokens_details.is_some() {
-            self.prompt_tokens_details = usage.prompt_tokens_details;
+        if let Some(mut details) = usage.prompt_tokens_details {
+            if vendor == Vendor::DeepSeek && details.cached_tokens.is_none() {
+                details.cached_tokens = self
+                    .prompt_tokens_details
+                    .as_ref()
+                    .and_then(|prior| prior.cached_tokens);
+            }
+            self.prompt_tokens_details = Some(details);
         }
-        if usage.completion_tokens_details.is_some() {
-            self.completion_tokens_details = usage.completion_tokens_details;
+        if let Some(mut details) = usage.completion_tokens_details {
+            if vendor == Vendor::DeepSeek && details.reasoning_tokens.is_none() {
+                details.reasoning_tokens = self
+                    .completion_tokens_details
+                    .as_ref()
+                    .and_then(|prior| prior.reasoning_tokens);
+            }
+            self.completion_tokens_details = Some(details);
         }
         self.tool_search = usage.tool_search.or(self.tool_search);
         if usage.server_tool_use.is_some() {
@@ -154,24 +166,34 @@ struct ToolUsage {
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct InputDetails {
-    cached_tokens: u64,
+    #[serde(deserialize_with = "present_count")]
+    cached_tokens: Option<Option<u64>>,
     cache_write_tokens: u64,
 }
 
 #[derive(Deserialize)]
 struct OutputDetails {
-    reasoning_tokens: Option<u64>,
+    #[serde(default, deserialize_with = "present_count")]
+    reasoning_tokens: Option<Option<u64>>,
+}
+
+// An omitted count retains the earlier frame, while an explicit null clears it.
+fn present_count<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Option<u64>>, D::Error> {
+    Option::deserialize(deserializer).map(Some)
 }
 
 fn chat_usage(usage: &ChatUsage, vendor: Vendor) -> Usage {
     let cached = usage
         .prompt_tokens_details
         .as_ref()
-        .map_or(0, |details| details.cached_tokens);
+        .and_then(|details| details.cached_tokens.flatten())
+        .unwrap_or_default();
     let reasoning = usage
         .completion_tokens_details
         .as_ref()
-        .and_then(|details| details.reasoning_tokens);
+        .and_then(|details| details.reasoning_tokens.flatten());
     let reasoning_extra = if vendor == Vendor::Xai {
         reasoning.unwrap_or_default()
     } else {
@@ -225,6 +247,7 @@ fn response_usage(response: &Value, searches: u64, vendor: Vendor) -> Result<Usa
         cached_tokens,
         mut cache_write_tokens,
     } = usage.input_tokens_details.unwrap_or_default();
+    let cached_tokens = cached_tokens.flatten().unwrap_or_default();
     let searches = match vendor {
         Vendor::Xai => {
             cache_write_tokens = 0;
@@ -251,7 +274,7 @@ fn response_usage(response: &Value, searches: u64, vendor: Vendor) -> Result<Usa
         output_tokens: usage.output_tokens,
         reasoning_output_tokens: usage
             .output_tokens_details
-            .and_then(|detail| detail.reasoning_tokens),
+            .and_then(|detail| detail.reasoning_tokens.flatten()),
         cache_read_input_tokens: Some(cached_tokens),
         cache_creation_input_tokens: (cache_write_tokens > 0 && vendor != Vendor::Alibaba)
             .then_some(cache_write_tokens),
@@ -344,7 +367,7 @@ impl State {
                 self.observe_zhipu_search(&event);
                 let reply: ChatReply = parse(event)?;
                 if let Some(usage) = reply.usage {
-                    self.chat_usage.update(usage);
+                    self.chat_usage.update(usage, self.vendor);
                     self.usage = Some(chat_usage(&self.chat_usage, self.vendor));
                 }
                 for choice in reply.choices {

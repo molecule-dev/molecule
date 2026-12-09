@@ -167,6 +167,27 @@ async fn reply(
             false,
         );
     }
+    if let Some(kind) = model.strip_prefix("rust-usage-snapshot-") {
+        let initial = json!({"choices":[{"delta":{"content":"rust partial"}}],"usage":{
+            "prompt_tokens":10,"prompt_tokens_details":{"cached_tokens":4},
+            "completion_tokens_details":{"reasoning_tokens":9}
+        }});
+        let (cache, reasoning) = match kind {
+            "reset" => (
+                json!({"cached_tokens":null}),
+                json!({"reasoning_tokens":null}),
+            ),
+            "zero" => (json!({"cached_tokens":0}), json!({"reasoning_tokens":0})),
+            _ => (json!({}), json!({})),
+        };
+        let finish = json!({"choices":[{"finish_reason":"stop"}],"usage":{
+            "completion_tokens":7,"prompt_tokens_details":cache,"completion_tokens_details":reasoning
+        }});
+        return sse(
+            format!("data: {initial}\n\ndata: {finish}\n\ndata: [DONE]\n\n"),
+            false,
+        );
+    }
     match model.as_str() {
         "rust-provider-wait" if fixture.attempts.fetch_add(1, Ordering::Relaxed) == 0 => (
             StatusCode::TOO_MANY_REQUESTS,
@@ -598,6 +619,26 @@ async fn deepseek_observes_retry_exhaustion_and_waits_for_credit_only_when_enabl
         }
         assert!(rates.try_recv().is_err() && waits.try_recv().is_err());
     }
+    server.abort();
+}
+
+#[tokio::test]
+async fn deepseek_usage_snapshots_distinguish_omitted_null_and_zero_counters() {
+    let (url, mut requests, server) = serve().await;
+    let provider = provider(url);
+    for (kind, cached, reasoning) in [
+        ("retain", 4, Some(9)),
+        ("reset", 0, None),
+        ("zero", 0, Some(0)),
+    ] {
+        let model = format!("rust-usage-snapshot-{kind}");
+        let events = provider.chat(input(&model)).collect::<Vec<_>>().await;
+        assert!(matches!(events.last(), Some(Ok(Event::Done{usage,..}))
+            if usage.input_tokens == 10-cached && usage.cache_read_input_tokens == Some(cached)
+                && usage.reasoning_output_tokens == reasoning && usage.output_tokens == 7));
+        assert_eq!(requests.try_recv().unwrap()["model"], model);
+    }
+    assert!(requests.try_recv().is_err());
     server.abort();
 }
 
