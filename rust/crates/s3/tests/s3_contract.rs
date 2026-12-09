@@ -641,6 +641,59 @@ async fn minio_live_static_release_contract() {
 }
 
 #[tokio::test]
+#[ignore = "requires the configured S3 uploads sandbox and writes one rust-* object"]
+async fn s3_vendor_live_uploads_reads_and_removes_one_scoped_object() {
+    for binding in [
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_S3_BUCKET",
+    ] {
+        assert!(
+            std::env::var(binding).is_ok_and(|value| !value.is_empty()),
+            "configured uploads sandbox is missing a required binding"
+        );
+    }
+    for binding in ["AWS_S3_ENDPOINT", "AWS_ENDPOINT_URL_S3"] {
+        if let Ok(endpoint) = std::env::var(binding) {
+            let endpoint = Url::parse(&endpoint).unwrap_or_else(|_| panic!("invalid S3 endpoint"));
+            assert_eq!(endpoint.scheme(), "https");
+            assert!(
+                !matches!(
+                    endpoint.host_str(),
+                    Some("127.0.0.1" | "localhost" | "[::1]")
+                ),
+                "use the MinIO contracts for a loopback endpoint"
+            );
+        }
+    }
+    let prefix = format!("rust-uploads-{}/", Uuid::new_v4().simple());
+    let store = Uploads::from_environment(prefix.clone(), NonZeroUsize::new(64 * 1024).unwrap())
+        .expect("configured uploads sandbox is unavailable");
+    let body = b"rust-cloud-uploads-conformance";
+    let saved = store.upload(upload(body, "text/plain")).await.unwrap();
+    assert!(
+        saved.id.starts_with(&prefix),
+        "unexpected S3 upload namespace"
+    );
+    let verification = AssertUnwindSafe(async {
+        assert_eq!(saved.size, body.len() as u64);
+        let head = store.head_file(&saved.id).await.unwrap().unwrap();
+        assert_eq!(head.bytes, saved.size);
+        let mut stream = store.get_file(&saved.id).await.unwrap().unwrap();
+        let mut read = Vec::new();
+        stream.read_to_end(&mut read).await.unwrap();
+        assert_eq!(read, body);
+    })
+    .catch_unwind()
+    .await;
+    store.delete_file(&saved.id).await.unwrap();
+    assert!(store.get_file(&saved.id).await.unwrap().is_none());
+    if let Err(failure) = verification {
+        resume_unwind(failure);
+    }
+}
+
+#[tokio::test]
 #[ignore = "requires the configured S3-compatible deployment sandbox"]
 async fn s3_vendor_live_scoped_static_release() {
     if let Ok(endpoint) = std::env::var("DEPLOY_TARGET_S3_ENDPOINT") {
