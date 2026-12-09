@@ -6,8 +6,9 @@ use std::net::SocketAddr;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use axum::body::Body;
 use axum::extract::{Extension, State};
-use axum::http::{HeaderName, HeaderValue, StatusCode};
+use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router, middleware};
@@ -55,11 +56,17 @@ pub fn portable_router(
     let parser = bonds.require(BODY_PARSER)?;
     bonds.require(COOKIE_PARSER)?;
     let cors = bonds.require(CORS)?;
-    let root = Router::new().fallback(|| async { (StatusCode::NOT_FOUND, "404 Not Found") });
-    let api = parser.mount(api).merge(before_body_parser);
-    Ok(compose(root, api, bonds, readiness, (*cors).clone()).layer(
-        middleware::map_response_with_state(production, security_headers),
-    ))
+    let root = Router::new().fallback(portable_not_found);
+    let api = parser
+        .mount(api)
+        .merge(before_body_parser)
+        .method_not_allowed_fallback(portable_not_found);
+    Ok(compose(root, api, bonds, readiness, (*cors).clone())
+        .method_not_allowed_fallback(portable_not_found)
+        .layer(middleware::map_response_with_state(
+            production,
+            portable_response,
+        )))
 }
 
 fn compose(
@@ -81,7 +88,31 @@ fn compose(
         .layer(middleware::from_fn_with_state(cors, apply))
 }
 
-async fn security_headers(State(production): State<bool>, mut response: Response) -> Response {
+async fn portable_not_found() -> impl IntoResponse {
+    (
+        StatusCode::NOT_FOUND,
+        [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+        "404 Not Found",
+    )
+}
+
+async fn portable_response(State(production): State<bool>, mut response: Response) -> Response {
+    let status = response.status();
+    if matches!(
+        status,
+        StatusCode::NO_CONTENT | StatusCode::RESET_CONTENT | StatusCode::NOT_MODIFIED
+    ) {
+        *response.body_mut() = Body::empty();
+        let headers = response.headers_mut();
+        headers.remove(header::CONTENT_TYPE);
+        if status != StatusCode::NO_CONTENT
+            || headers
+                .get(header::CONTENT_LENGTH)
+                .is_none_or(|length| length != "0")
+        {
+            headers.remove(header::CONTENT_LENGTH);
+        }
+    }
     let headers = response.headers_mut();
     for (name, value) in [
         ("x-content-type-options", "nosniff"),

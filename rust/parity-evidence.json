@@ -11483,6 +11483,11 @@
         "mode": "local-live",
         "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
         "receipt": "rust/evidence/postgres-resource-and-mysql-config-hosted-live.json"
+      },
+      {
+        "case": "portable_server_preserves_hono_fallbacks_and_empty_response_semantics",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/server_contract.rs"
       }
     ],
     "implementation": [

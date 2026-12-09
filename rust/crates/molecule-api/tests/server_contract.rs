@@ -4,12 +4,12 @@ use std::sync::Arc;
 
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use molecule_api::bond::Registry;
-use molecule_api::middleware::body::{JsonBody, MAX_JSON_BYTES};
-use molecule_api::middleware::cookies::Cookies;
-use molecule_api::middleware::cors::Cors;
+use molecule_api::middleware::body::{BODY_PARSER, BodyParser, JsonBody, MAX_JSON_BYTES};
+use molecule_api::middleware::cookies::{COOKIE_PARSER, CookieParser, Cookies};
+use molecule_api::middleware::cors::{CORS, Cors};
 use molecule_api::server::{self, Readiness};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -46,6 +46,91 @@ fn app(ready: bool) -> Router {
 async fn payload(body: Body) -> Value {
     let bytes = to_bytes(body, MAX_JSON_BYTES).await.unwrap();
     serde_json::from_slice(&bytes).unwrap()
+}
+
+#[tokio::test]
+async fn portable_server_preserves_hono_fallbacks_and_empty_response_semantics() {
+    let registry = Arc::new(Registry::default());
+    registry.bond(BODY_PARSER, Arc::new(BodyParser::hono()));
+    registry.bond(COOKIE_PARSER, Arc::new(CookieParser::default()));
+    registry.bond(CORS, Arc::new(Cors::new(["https://client.example"], false)));
+    let mut api = Router::new().route("/rust-json", get(|| async { Json(json!({"ok":true})) }));
+    for (path, status) in [
+        ("/rust-204", StatusCode::NO_CONTENT),
+        ("/rust-205", StatusCode::RESET_CONTENT),
+        ("/rust-304", StatusCode::NOT_MODIFIED),
+    ] {
+        api = api.route(
+            path,
+            get(move || async move {
+                (
+                    status,
+                    [
+                        (header::CONTENT_TYPE, "application/json"),
+                        (header::CONTENT_LENGTH, "8"),
+                        (header::ETAG, "\"rust-fixture\""),
+                    ],
+                    "rustbody",
+                )
+            }),
+        );
+    }
+    let app =
+        server::portable_router(api, Router::new(), registry, Arc::new(Ready(true)), true).unwrap();
+    for (method, path) in [
+        ("GET", "/rust-nothing"),
+        ("GET", "/api/rust-missing"),
+        ("POST", "/api/rust-json"),
+        ("POST", "/health"),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(path)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND, "{method} {path}");
+        assert_eq!(
+            response.headers()[header::CONTENT_TYPE],
+            "text/html; charset=utf-8"
+        );
+        assert_eq!(
+            to_bytes(response.into_body(), 100).await.unwrap(),
+            "404 Not Found"
+        );
+    }
+    for path in ["/api/rust-204", "/api/rust-205", "/api/rust-304"] {
+        let response = app
+            .clone()
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert!(!response.headers().contains_key(header::CONTENT_TYPE));
+        assert!(
+            response
+                .headers()
+                .get(header::CONTENT_LENGTH)
+                .is_none_or(|length| length == "0")
+        );
+        assert_eq!(response.headers()[header::ETAG], "\"rust-fixture\"");
+        assert!(
+            to_bytes(response.into_body(), 100)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+    }
+    let head = app
+        .oneshot(Request::head("/api/rust-json").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(head.status(), StatusCode::OK);
+    assert!(to_bytes(head.into_body(), 100).await.unwrap().is_empty());
 }
 
 #[tokio::test]
