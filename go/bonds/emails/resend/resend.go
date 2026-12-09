@@ -30,12 +30,15 @@ const (
 )
 
 type Config struct {
-	APIKey  string
+	APIKey  string `json:"-"`
 	BaseURL string
 	From    string
-	HTTP    httpclient.Client
+	HTTP    httpclient.Client `json:"-"`
 	Timeout time.Duration
 }
+
+func (Config) String() string     { return "Resend email configuration" }
+func (c Config) GoString() string { return c.String() }
 
 type Provider struct {
 	config  Config
@@ -160,19 +163,27 @@ func configured(explicit, key, fallback string) string {
 	return fallback
 }
 
-func (p *Provider) key() (string, error) {
-	key := configured(p.config.APIKey, KeyName, "")
+func (p *Provider) configuration() (string, string, error) {
+	deployment := strings.TrimRight(configured("", BaseURLName, DefaultBaseURL), "/")
+	base := strings.TrimRight(p.config.BaseURL, "/")
+	if base == "" {
+		base = deployment
+	}
+	key := p.config.APIKey
+	if key == "" && p.config.HTTP == nil && base == deployment {
+		key = os.Getenv(KeyName)
+	}
 	if key == "" {
-		return "", p.secrets.NotConfigured(KeyName, "email sending")
+		return "", "", p.secrets.NotConfigured(KeyName, "email sending")
 	}
 	if !emailwire.OneLine(key) {
-		return "", errors.New("resend: invalid API key configuration")
+		return "", "", errors.New("resend: invalid API key configuration")
 	}
-	return key, nil
+	return base, key, nil
 }
 
 func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails.Result, error) {
-	key, err := p.key()
+	base, key, err := p.configuration()
 	if err != nil {
 		return emails.Result{}, err
 	}
@@ -205,7 +216,7 @@ func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails
 			Content: content, Filename: attachment.Filename, ContentType: attachment.MIMEType, ContentID: attachment.ContentID,
 		})
 	}
-	response, err := p.send(ctx, input, key)
+	response, err := p.send(ctx, input, base, key)
 	if err != nil {
 		return emails.Result{}, err
 	}
@@ -215,7 +226,7 @@ func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails
 
 // Send delivers a request in the native Resend wire format.
 func (p *Provider) Send(ctx context.Context, input Request) (Response, error) {
-	key, err := p.key()
+	base, key, err := p.configuration()
 	if err != nil {
 		return Response{}, err
 	}
@@ -226,11 +237,10 @@ func (p *Provider) Send(ctx context.Context, input Request) (Response, error) {
 			}
 		}
 	}
-	return p.send(ctx, input, key)
+	return p.send(ctx, input, base, key)
 }
 
-func (p *Provider) send(ctx context.Context, input Request, key string) (Response, error) {
-	base := configured(p.config.BaseURL, BaseURLName, DefaultBaseURL)
+func (p *Provider) send(ctx context.Context, input Request, base, key string) (Response, error) {
 	client := p.config.HTTP
 	if client == nil {
 		var err error

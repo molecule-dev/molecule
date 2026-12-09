@@ -61,6 +61,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"rate-limit-memory", "bonds/ratelimit/memory"},
 		{"emails-capture", "bonds/emails/capture"},
 		{"emails-sendmail", "bonds/emails/sendmail"},
+		{"emails-resend", "bonds/emails/resend"},
 		{"emails-inbound-ses", "bonds/emailsinbound/ses"},
 		{"emails-inbound-mailgun", "bonds/emailsinbound/mailgun"},
 		{"emails-inbound-agentmail", "bonds/emailsinbound/agentmail"},

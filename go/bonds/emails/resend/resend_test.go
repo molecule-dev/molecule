@@ -3,6 +3,7 @@ package resend
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/mail"
@@ -10,6 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/emails"
 )
 
@@ -92,5 +94,64 @@ func TestResendNoRetryAndSanitizedVendorError(t *testing.T) {
 	}
 	if _, err := provider.Send(t.Context(), Request{From: "go-sender\r\nfoo@example.invalid"}); err == nil || requests.Load() != 1 {
 		t.Fatal("raw request bypassed the header guard")
+	}
+}
+
+func TestResendScopesCredentialsToTheConfiguredEndpoint(t *testing.T) {
+	var followed, delivered atomic.Int32
+	const ambientKey = "go-configured-resend"
+	const explicitKey = "go-other-resend-fixture"
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") == "Bearer "+explicitKey {
+			delivered.Add(1)
+		} else {
+			followed.Add(1)
+		}
+		_, _ = w.Write([]byte(`{"id":"go-explicit-delivery"}`))
+	}))
+	defer other.Close()
+	configured := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+ambientKey {
+			t.Error("deployment endpoint did not receive its configured credential")
+		}
+		http.Redirect(w, r, other.URL+"/emails", http.StatusTemporaryRedirect)
+	}))
+	defer configured.Close()
+	t.Setenv(KeyName, ambientKey)
+	t.Setenv(BaseURLName, configured.URL+"/")
+	input := Request{From: "go-sender@example.invalid", To: []string{"go-recipient@example.invalid"}, Subject: "go-scope-fixture", Text: "Go local fixture"}
+	provider, err := New(Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var redirected *APIError
+	if _, err := provider.Send(t.Context(), input); !errors.As(err, &redirected) || redirected.Status != http.StatusTemporaryRedirect || followed.Load() != 0 {
+		t.Fatal("the configured provider followed an authenticated redirect")
+	}
+	client, err := nethttp.New(nethttp.Config{BaseURL: configured.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, options := range []Config{{BaseURL: other.URL}, {HTTP: client}} {
+		provider, err := New(options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := provider.Send(t.Context(), input); err == nil || !strings.Contains(err.Error(), KeyName) || followed.Load() != 0 {
+			t.Fatal("ambient authority reached a caller-supplied endpoint or transport")
+		}
+	}
+	options := Config{BaseURL: other.URL, APIKey: explicitKey}
+	serialized, err := json.Marshal(options)
+	if err != nil || strings.Contains(string(serialized), explicitKey) || strings.Contains(fmt.Sprintf("%v %#v", options, options), explicitKey) {
+		t.Fatal("provider diagnostics exposed the API key")
+	}
+	provider, err = New(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := provider.Send(t.Context(), input)
+	if err != nil || result.ID != "go-explicit-delivery" || delivered.Load() != 1 || followed.Load() != 0 {
+		t.Fatal("an explicit endpoint could not use its own credential")
 	}
 }
