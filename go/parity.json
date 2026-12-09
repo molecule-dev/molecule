@@ -9056,11 +9056,22 @@
           "mode": "contract",
           "path": "go/bonds/image/jimp/jimp_test.go",
           "case": "TestNativeImageTransformContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/image-jimp"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/image/jimp/jimp_test.go",
+          "case": "TestJimpTransformsPreserveBMPInputFormat"
         }
       ],
       "implementation": [
         "go/bonds/image/jimp/jimp.go",
-        "go/bonds/image/jimp/geometry.go"
+        "go/bonds/image/jimp/geometry.go",
+        "go/bonds/image/jimp/browser_js.go"
       ]
     },
     "@molecule/api-image-molecule": {
@@ -9104,12 +9115,24 @@
           "path": "go/utilities/imagecompositor/composite_test.go",
           "case": "TestCompositeLiveBondedFormats",
           "receipt": "go/evidence/local-live-compositor-6ea2224281.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/image-sharp"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/image/sharp/sharp_test.go",
+          "case": "TestNativeImageMagickAndAVIFLive",
+          "receipt": "go/evidence/local-live-image-guards-c253bfeb94.json"
         }
       ],
       "implementation": [
         "go/bonds/image/sharp/sharp.go",
         "go/bonds/image/sharp/codec.go",
-        "go/bonds/image/sharp/raster.go"
+        "go/bonds/image/sharp/raster.go",
+        "go/bonds/image/sharp/browser_js.go"
       ]
     },
     "@molecule/api-imap": {
