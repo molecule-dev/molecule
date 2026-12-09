@@ -52,6 +52,13 @@ func medicationHTTP(t *testing.T, pool database.Pool) {
 		}
 	}
 	failure("POST", root, `[]`, validation.Issue{Code: "invalid_type", Message: "Invalid input: expected object, received array"})
+	failure("POST", root, `{"name":[],"dosage":[],"unit":[`+strings.Repeat(`"go-unit",`, 40)+`"go-unit"]}`,
+		validation.Issue{Field: "name", Code: "invalid_type", Message: "Invalid input: expected string, received array"},
+		validation.Issue{Field: "name", Code: "too_small", Message: "Too small: expected array to have >=1 items"},
+		validation.Issue{Field: "dosage", Code: "invalid_type", Message: "Invalid input: expected string, received array"},
+		validation.Issue{Field: "dosage", Code: "too_small", Message: "Too small: expected array to have >=1 items"},
+		validation.Issue{Field: "unit", Code: "invalid_type", Message: "Invalid input: expected string, received array"},
+		validation.Issue{Field: "unit", Code: "too_big", Message: "Too big: expected array to have <=40 items"})
 	failure("POST", root, `{"unit":5,"times_of_day":[false,"go-invalid","07:30"],"NAME":"go-ignore","dosage":""}`,
 		validation.Issue{Field: "name", Code: "invalid_type", Message: "Invalid input: expected string, received undefined"},
 		validation.Issue{Field: "dosage", Code: "too_small", Message: "Too small: expected string to have >=1 characters"},
@@ -76,6 +83,9 @@ func medicationHTTP(t *testing.T, pool database.Pool) {
 	}
 	ownPath := root + "/" + first.ID
 	otherPath := root + "/" + other.ID
+	failure("PUT", ownPath, `{"name":[]}`,
+		validation.Issue{Field: "name", Code: "invalid_type", Message: "Invalid input: expected string, received array"},
+		validation.Issue{Field: "name", Code: "too_small", Message: "Too small: expected array to have >=1 items"})
 	failure("PUT", ownPath, `{"is_active":null,"name":null,"dosage":null,"notes":null}`,
 		validation.Issue{Field: "name", Code: "invalid_type", Message: "Invalid input: expected string, received null"},
 		validation.Issue{Field: "dosage", Code: "invalid_type", Message: "Invalid input: expected string, received null"},
@@ -84,6 +94,9 @@ func medicationHTTP(t *testing.T, pool database.Pool) {
 		validation.Issue{Field: "taken_at", Code: "invalid_type", Message: "Invalid input: expected string, received null"},
 		validation.Issue{Field: "status", Code: "invalid_value", Message: `Invalid option: expected one of "taken"|"skipped"|"late"|"missed"`},
 		validation.Issue{Field: "notes", Code: "invalid_type", Message: "Invalid input: expected string, received object"})
+	failure("POST", ownPath+"/logs", `{"notes":[`+strings.Repeat(`"go-note",`, 2000)+`"go-note"]}`,
+		validation.Issue{Field: "notes", Code: "invalid_type", Message: "Invalid input: expected string, received array"},
+		validation.Issue{Field: "notes", Code: "too_big", Message: "Too big: expected array to have <=2000 items"})
 	f.call(404, "GET", ownPath, foreign, "")
 	f.call(404, "PUT", ownPath, foreign, `{"is_active":false}`)
 	f.call(404, "DELETE", ownPath, foreign, "")

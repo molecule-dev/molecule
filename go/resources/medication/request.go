@@ -81,29 +81,39 @@ func decodeValidFields(fields requestFields, keys []string, input any, issues []
 	return nil
 }
 
-func stringField(fields requestFields, name string, maxRunes int, required, nullable, nonempty bool) []validation.Issue {
+func stringField(fields requestFields, name string, maximum int, required, nullable, nonempty bool) []validation.Issue {
 	value := fields[name]
 	kind := validation.JSONType(value)
 	if kind == "undefined" && !required || kind == "null" && nullable {
 		return nil
 	}
-	if kind != "string" {
+	var issues []validation.Issue
+	var size int
+	unit := "characters"
+	switch kind {
+	case "string":
+		var text string
+		if json.Unmarshal(value, &text) != nil {
+			return []validation.Issue{typeIssue(name, "string", value)}
+		}
+		size = utf8.RuneCountInString(text)
+	case "array":
+		issues = append(issues, typeIssue(name, "string", value))
+		var items []json.RawMessage
+		if json.Unmarshal(value, &items) != nil {
+			return issues
+		}
+		size, unit = len(items), "items"
+	default:
 		return []validation.Issue{typeIssue(name, "string", value)}
 	}
-	if maxRunes < 0 {
-		return nil
+	if nonempty && size == 0 {
+		issues = append(issues, validation.Issue{Field: name, Code: "too_small", Message: fmt.Sprintf("Too small: expected %s to have >=1 %s", kind, unit)})
 	}
-	var text string
-	if json.Unmarshal(value, &text) != nil {
-		return []validation.Issue{typeIssue(name, "string", value)}
+	if maximum >= 0 && size > maximum {
+		issues = append(issues, validation.Issue{Field: name, Code: "too_big", Message: fmt.Sprintf("Too big: expected %s to have <=%d %s", kind, maximum, unit)})
 	}
-	if nonempty && text == "" {
-		return []validation.Issue{{Field: name, Code: "too_small", Message: "Too small: expected string to have >=1 characters"}}
-	}
-	if utf8.RuneCountInString(text) > maxRunes {
-		return []validation.Issue{{Field: name, Code: "too_big", Message: fmt.Sprintf("Too big: expected string to have <=%d characters", maxRunes)}}
-	}
-	return nil
+	return issues
 }
 
 func enumField(fields requestFields, name string, options []string) []validation.Issue {
