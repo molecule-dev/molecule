@@ -231,6 +231,34 @@ def validate_service_receipt(name: str, check: dict) -> None:
         )
     ):
         raise ValueError(f"Invalid service receipt for {name}")
+    for relative in receipt.get("localRechecks", []):
+        validate_local_recheck(name, relative)
+
+
+def validate_local_recheck(name: str, relative: str) -> None:
+    """Check supplementary local Docker runs without replacing the hosted evidence."""
+    path = evidence_path(name, relative)
+    receipt = load_json(path)
+    cases = [
+        case
+        for service in receipt.get("services", {}).values()
+        for case in service.get("cases", [])
+    ]
+    if (
+        not path.is_relative_to(RUST / "evidence")
+        or receipt.get("schemaVersion") != 1
+        or receipt.get("mode") != "local-live"
+        or receipt.get("result") != "passed"
+        or not re.fullmatch(r"[a-f0-9]{40}", receipt.get("runtimeCommit", ""))
+        or not cases
+        or receipt.get("tests") != {"passed": len(cases), "failed": 0, "ignored": 0}
+    ):
+        raise ValueError(f"Invalid local service recheck for {name}")
+    for case in cases:
+        source = evidence_path(name, case["path"])
+        if source.suffix != ".rs" or case.get("result") != "passed":
+            raise ValueError(f"Invalid local service case for {name}")
+        validate_rust_test(name, source, case["case"])
 
 
 def scorecard(packages: dict) -> str:
