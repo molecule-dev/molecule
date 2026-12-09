@@ -3,6 +3,7 @@ package workflow
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -30,6 +31,16 @@ type StateDefinition struct {
 	OnEnter     string                          `json:"onEnter,omitempty"`
 	OnExit      string                          `json:"onExit,omitempty"`
 	Final       bool                            `json:"final,omitempty"`
+}
+
+// MarshalJSON emits an empty transition object for terminal states and drafts
+// defined without actions. Other runtimes enumerate that object directly.
+func (state StateDefinition) MarshalJSON() ([]byte, error) {
+	type fields StateDefinition
+	if state.Transitions == nil {
+		state.Transitions = map[string]TransitionDefinition{}
+	}
+	return json.Marshal(fields(state))
 }
 
 type TransitionDefinition struct {
