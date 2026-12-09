@@ -73,6 +73,16 @@ func (p *Pool) DataStore() database.DataStore {
 	return struct{ database.DataStore }{DataStore: sqlstore.New(p, " LIMIT -1")}
 }
 
+// SQLCapabilities describes D1 schema features for migration preflight. Apply
+// D1 migrations out of band through Wrangler or the Cloudflare deployment flow.
+func (*Pool) SQLCapabilities() database.SQLCapabilities {
+	return database.SQLCapabilities{
+		database.ForeignKeyAction:   {Support: database.SQLNative, Note: "D1 enforces SQLite foreign-key actions without a provider pragma."},
+		database.PartialIndex:       {Support: database.SQLNative, Note: "D1 supports SQLite partial indexes."},
+		database.UniquePartialIndex: {Support: database.SQLNative, Note: "D1 enforces uniqueness only on rows matching the index predicate."},
+	}
+}
+
 func (*Pool) TimestampExpression(column string) string { return "julianday(" + column + ")" }
 
 func (p *Pool) TableColumns(ctx context.Context, table string) ([]string, error) {

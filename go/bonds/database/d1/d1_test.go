@@ -105,6 +105,45 @@ func TestD1BindingAgainstNativeSQLite(t *testing.T) {
 	}
 }
 
+func TestD1SchemaCapabilitiesOnNativeSQLite(t *testing.T) {
+	ctx := t.Context()
+	native, err := sqlite.OpenConfig(ctx, sqlite.Config{Path: filepath.Join(t.TempDir(), "go-d1-schema.sqlite")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = native.Close() })
+	p, err := New(Config{Binding: sqliteBinding{native}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for feature, reference := range native.SQLCapabilities() {
+		if actual := p.SQLCapabilities()[feature]; actual.Support != reference.Support || actual.Note == "" {
+			t.Errorf("D1 capability %s does not match native SQLite support", feature)
+		}
+	}
+	for _, statement := range []string{
+		`CREATE TABLE go_parent (id TEXT PRIMARY KEY)`,
+		`CREATE TABLE go_child (parent TEXT REFERENCES go_parent(id) ON DELETE CASCADE, label TEXT, active INTEGER NOT NULL)`,
+		`CREATE INDEX go_child_inactive ON go_child (label) WHERE active = 0`,
+		`CREATE UNIQUE INDEX go_child_active ON go_child (label) WHERE active = 1`,
+		`INSERT INTO go_parent VALUES ('go-parent')`,
+		`INSERT INTO go_child VALUES ('go-parent', 'go-label', 0), ('go-parent', 'go-label', 0), ('go-parent', 'go-label', 1)`,
+	} {
+		if _, err := p.Exec(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := p.Exec(ctx, `INSERT INTO go_child VALUES ('go-parent', 'go-label', 1)`); !errors.Is(err, ErrRemote) {
+		t.Fatalf("D1 unique partial index failed to enforce matching rows: %v", err)
+	}
+	if _, err := p.Exec(ctx, `DELETE FROM go_parent WHERE id = $1`, "go-parent"); err != nil {
+		t.Fatal(err)
+	}
+	if rows, err := p.Query(ctx, `SELECT label FROM go_child`); err != nil || len(rows.Values) != 0 {
+		t.Fatalf("D1 binding did not cascade the parent deletion: %+v %v", rows, err)
+	}
+}
+
 func TestD1CloudflareRESTProtocol(t *testing.T) {
 	const account = "00001111222233330000111122223333"
 	const db = "12345678-1234-1234-1234-123456789012"
