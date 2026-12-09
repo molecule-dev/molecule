@@ -66,13 +66,15 @@ pub struct Answer {
     pub usage: Option<Usage>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Error {
     MissingProvider,
     MissingChat,
+    ChatConfiguration(String),
     MissingRetrieval,
     RetrievalFailed,
     GenerationFailed,
+    GenerationRejected(GenerationRejection),
     InvalidInput,
     SizeLimit,
     Cancelled,
@@ -83,9 +85,12 @@ impl fmt::Display for Error {
         out.write_str(match self {
             Self::MissingProvider => "RAG provider is not bonded",
             Self::MissingChat => "RAG chat provider is not bonded",
+            Self::ChatConfiguration(message) => message,
             Self::MissingRetrieval => "RAG retrieval providers are not bonded",
             Self::RetrievalFailed => "RAG retrieval operation failed",
-            Self::GenerationFailed => "RAG answer generation failed",
+            Self::GenerationFailed | Self::GenerationRejected(_) => {
+                "AI generation failed while producing a grounded answer"
+            }
             Self::InvalidInput => "invalid RAG request",
             Self::SizeLimit => "RAG request or answer exceeded its size limit",
             Self::Cancelled => "RAG request was cancelled",
@@ -94,6 +99,27 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+/// The provider's structured error key. Raw provider messages are discarded.
+#[derive(Clone, Eq, PartialEq)]
+pub struct GenerationRejection(Option<String>);
+
+impl GenerationRejection {
+    pub fn new(error_key: Option<String>) -> Self {
+        Self(error_key)
+    }
+
+    /// Return the opaque and untrusted key for explicit handling by the caller.
+    pub fn error_key(&self) -> Option<&str> {
+        self.0.as_deref()
+    }
+}
+
+impl fmt::Debug for GenerationRejection {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.write_str("GenerationRejection")
+    }
+}
 
 #[async_trait]
 pub trait RagProvider: Send + Sync {

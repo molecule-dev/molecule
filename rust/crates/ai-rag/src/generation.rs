@@ -1,20 +1,12 @@
-use std::{fmt::Write, sync::Arc};
+use std::fmt::Write;
 
 use futures_util::StreamExt;
 use molecule_api::{
-    ai::{self, AiProvider, Chat, ChatError, Content, Event, Message, Role, Usage},
-    bond::Registry,
-    rag::Error,
+    ai::{AiProvider, Chat, ChatError, Content, Event, Message, Role, Usage},
+    rag::{Error, GenerationRejection},
 };
 
 const MAX_TEXT_BYTES: usize = 1024 * 1024;
-
-pub(crate) fn provider(
-    registry: &Registry,
-    name: Option<&str>,
-) -> Result<Arc<dyn AiProvider>, Error> {
-    ai::provider(registry, name.filter(|name| !name.is_empty())).ok_or(Error::MissingChat)
-}
 
 pub(crate) fn numbered_context<'a>(texts: impl Iterator<Item = &'a str>) -> Result<String, Error> {
     let mut context = String::new();
@@ -75,8 +67,10 @@ pub(crate) async fn complete(
                 usage = Some(counts)
             }
             Err(ChatError::Cancelled) => return Err(Error::Cancelled),
-            Ok(Event::Error { .. }) if matches!(in_band_errors, InBandErrors::Fail) => {
-                return Err(Error::GenerationFailed);
+            Ok(Event::Error { error_key, .. }) if matches!(in_band_errors, InBandErrors::Fail) => {
+                return Err(Error::GenerationRejected(GenerationRejection::new(
+                    error_key,
+                )));
             }
             Err(_) => return Err(Error::GenerationFailed),
             Ok(_) => {}

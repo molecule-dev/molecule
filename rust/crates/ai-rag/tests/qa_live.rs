@@ -5,10 +5,14 @@ use molecule_api::{
     bond::Registry,
     database::Database,
     embeddings::EMBEDDINGS,
+    rag::{self, Question, RAG},
     vector::{Collection, Condition, Filter, Scalar, VECTOR_STORE, VectorStore},
 };
 use molecule_api_ai_openai::{Api, OpenAi, Options};
-use molecule_api_ai_rag_llm::qa::{self, Ask, ChunkOptions, IndexDocument, Retrieve};
+use molecule_api_ai_rag_llm::{
+    Llm,
+    qa::{self, Ask, ChunkOptions, IndexDocument, Retrieve},
+};
 use molecule_api_embeddings::{OpenAi as OpenAiEmbeddings, OpenAiOptions};
 use molecule_api_sqlx::{FailureReporter, Postgres};
 use molecule_api_vector::{Pgvector, PgvectorOptions};
@@ -52,7 +56,7 @@ async fn rag_qa_live_openai_embeddings_chat_and_pgvector() {
         .await
         .unwrap();
 
-    let registry = Registry::default();
+    let registry = Arc::new(Registry::default());
     let key = std::env::var("OPENAI_API_KEY").expect("set the configured OpenAI key");
     registry.bond(VECTOR_STORE, store.clone());
     registry.bond(
@@ -116,16 +120,18 @@ async fn rag_qa_live_openai_embeddings_chat_and_pgvector() {
             [format!("{id}::0")]
         );
     }
+    let question = "Which color is the fictional Rust Harbor lamp? Cite [1].";
+    let filter = vec![Filter {
+        field: "scope".into(),
+        condition: Condition::Eq(Scalar::Text("rust-public".into())),
+    }];
     let answer = qa::answer_question(
         &registry,
         Ask {
             retrieval: Retrieve {
                 collection: collection.into(),
-                query: "Which color is the fictional Rust Harbor lamp? Cite [1].".into(),
-                filter: vec![Filter {
-                    field: "scope".into(),
-                    condition: Condition::Eq(Scalar::Text("rust-public".into())),
-                }],
+                query: question.into(),
+                filter: filter.clone(),
                 ..Retrieve::default()
             },
             temperature: Some(0.0),
@@ -139,6 +145,24 @@ async fn rag_qa_live_openai_embeddings_chat_and_pgvector() {
     assert!(answer.context_tokens.is_some_and(|tokens| tokens > 0));
     assert!(answer.answer.to_ascii_lowercase().contains("blue"));
     assert!(answer.answer.contains("[1]"));
+
+    registry.bond_named(RAG, "rust-llm", Arc::new(Llm::new(&registry)));
+    let bonded = rag::provider(&registry, Some("rust-llm"))
+        .unwrap()
+        .query(Question {
+            collection: collection.into(),
+            query: question.into(),
+            filter,
+            provider: Some("rust-openai".into()),
+            ..Question::default()
+        })
+        .await
+        .expect("complete a grounded answer through the named RAG bond");
+    assert_eq!(bonded.sources.len(), 1);
+    assert_eq!(bonded.sources[0].id, "rust-lamp::0");
+    assert!(bonded.answer.to_ascii_lowercase().contains("blue"));
+    assert!(bonded.answer.contains("[1]"));
+    assert!(bonded.usage.is_some_and(|usage| usage.input_tokens > 0));
 
     qa::delete_document(&registry, collection, "rust-lamp", Some(1))
         .await

@@ -3,7 +3,7 @@
 use std::num::NonZeroUsize;
 
 use molecule_api::{
-    ai::Chat,
+    ai::{self, Chat},
     bond::Registry,
     embeddings::EMBEDDINGS,
     middleware::validation::trim_coercion_whitespace,
@@ -297,7 +297,7 @@ pub async fn answer_question(registry: &Registry, input: Ask) -> Result<Grounded
     let template = input.prompt_template.as_deref().unwrap_or(DEFAULT_PROMPT);
     let prompt = replace_prompt_slot(template, "{{CONTEXT}}", &context)?;
     let prompt = replace_prompt_slot(&prompt, "{{QUESTION}}", &question)?;
-    let chat = generation::provider(registry, None)?;
+    let chat = ai::provider(registry, None).ok_or(Error::MissingChat)?;
     let (answer, _) = generation::complete(
         chat.as_ref(),
         Chat {

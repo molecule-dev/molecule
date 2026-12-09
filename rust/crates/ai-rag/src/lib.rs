@@ -10,8 +10,9 @@ use std::{
 
 use async_trait::async_trait;
 use molecule_api::{
-    ai::Chat,
+    ai::{self, Chat},
     bond::Registry,
+    i18n::{Interpolation, TranslateOptions, Values, translate},
     rag::{Answer, Error, Indexed, Ingest, Question, RagProvider},
 };
 use molecule_api_utilities::semantic_search::{
@@ -60,7 +61,6 @@ impl RagProvider for Llm {
 
     async fn query(&self, input: Question) -> Result<Answer, Error> {
         let registry = self.registry()?;
-        let chat = generation::provider(&registry, input.provider.as_deref())?;
         let sources = tokio::select! {
             biased;
             () = input.cancellation.cancelled() => return Err(Error::Cancelled),
@@ -72,6 +72,27 @@ impl RagProvider for Llm {
                 min_score: input.min_score,
                 model: None,
             }) => result.map_err(retrieval)?,
+        };
+        let chat = if let Some(name) = input.provider.as_deref().filter(|name| !name.is_empty()) {
+            ai::provider(&registry, Some(name)).ok_or_else(|| {
+                Error::ChatConfiguration(translate(
+                    &registry,
+                    "ai-rag.error.aiProviderNotBonded",
+                    Some(&Values::from([(
+                        "name".to_owned(),
+                        Interpolation::Text(name.to_owned()),
+                    )])),
+                    TranslateOptions {
+                        default_value: Some(
+                            "AI provider \"{{name}}\" is not bonded. Bond it before querying.",
+                        ),
+                        ..TranslateOptions::default()
+                    },
+                ))
+            })?
+        } else {
+            ai::require_provider(&registry)
+                .map_err(|error| Error::ChatConfiguration(error.to_string()))?
         };
         let mut system = GROUNDING.to_owned();
         let context = if sources.is_empty() {

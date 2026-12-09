@@ -145,14 +145,72 @@ async fn rag_named_registry_and_grounded_generation_use_only_ranked_documents() 
     assert_eq!(
         selected
             .query(Question {
+                collection: collection.into(),
+                query: "alpha".into(),
                 provider: Some("rust-missing".into()),
                 ..Question::default()
             })
             .await
             .err(),
-        Some(Error::MissingChat)
+        Some(Error::ChatConfiguration(
+            "AI provider \"rust-missing\" is not bonded. Bond it before querying.".into()
+        ))
     );
     assert_eq!(chat.0.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn rag_llm_preserves_only_the_structured_generation_error_key() {
+    let (registry, _) = fixture();
+    let chat = Arc::new(TestChat(Mutex::default(), true));
+    registry.bond_named(AI, "rust-capacity-fixture", chat.clone());
+    let llm = Llm::new(&registry);
+    let collection = "rust-rag-error";
+    llm.ingest(Ingest {
+        collection: collection.into(),
+        documents: vec![document(
+            "rust-alpha",
+            "The alpha lamp is blue.",
+            "rust-visible",
+        )],
+        model: None,
+    })
+    .await
+    .unwrap();
+    let error = llm
+        .query(Question {
+            collection: collection.into(),
+            query: "alpha".into(),
+            provider: Some("rust-capacity-fixture".into()),
+            ..Question::default()
+        })
+        .await
+        .unwrap_err();
+    let Error::GenerationRejected(ref rejection) = error else {
+        panic!("expected a structured generation rejection");
+    };
+    assert_eq!(rejection.error_key(), Some("ai.error.rustCapacity"));
+    assert_eq!(
+        error.to_string(),
+        "AI generation failed while producing a grounded answer"
+    );
+    assert!(!format!("{error:?}").contains("rustCapacity"));
+    assert!(!format!("{error:?}").contains("rust-private-provider-text"));
+    assert_eq!(chat.0.lock().unwrap().len(), 1);
+
+    let rejected_default = llm
+        .query(Question {
+            collection: collection.into(),
+            query: "alpha".into(),
+            ..Question::default()
+        })
+        .await
+        .unwrap_err();
+    assert!(
+        rejected_default
+            .to_string()
+            .contains("Multiple named AI providers")
+    );
 }
 
 #[test]
@@ -441,8 +499,8 @@ impl AiProvider for TestChat {
             events.insert(
                 1,
                 Ok(Event::Error {
-                    message: "rust-provider-in-band".into(),
-                    error_key: None,
+                    message: "rust-private-provider-text".into(),
+                    error_key: Some("ai.error.rustCapacity".into()),
                 }),
             );
         }
