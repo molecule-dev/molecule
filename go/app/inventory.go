@@ -5,11 +5,13 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/inventory"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var inventorySchema = []string{
@@ -142,9 +144,9 @@ func (h handlers) confirmStock(w http.ResponseWriter, r *http.Request, viewer id
 
 func (h handlers) inventoryAlerts(w http.ResponseWriter, r *http.Request, _ identity) {
 	var override *int64
-	if raw := r.URL.Query().Get("threshold"); raw != "" {
-		value, valid := queryNumber(raw)
-		if !valid {
+	if values := r.URL.Query()["threshold"]; len(values) > 1 || len(values) == 1 && values[0] != "" {
+		value := validation.QueryNumber(strings.Join(values, ","))
+		if math.IsNaN(value) {
 			inventoryResponse(w, 200, []inventory.Alert{}, nil, "", "")
 			return
 		}
@@ -157,9 +159,12 @@ func (h handlers) inventoryAlerts(w http.ResponseWriter, r *http.Request, _ iden
 
 func (h handlers) stockMovements(w http.ResponseWriter, r *http.Request, _ identity) {
 	query := r.URL.Query()
-	page, _ := queryNumber(query.Get("page"))
-	limit, _ := queryNumber(query.Get("limit"))
-	if limit == 0 {
+	page := validation.QueryNumber(strings.Join(query["page"], ","))
+	limit := validation.QueryNumber(strings.Join(query["limit"], ","))
+	if math.IsNaN(page) {
+		page = 1
+	}
+	if math.IsNaN(limit) || limit == 0 {
 		limit = 20
 	}
 	result, err := h.inventory.Movements(r.Context(), chi.URLParam(r, "productId"),

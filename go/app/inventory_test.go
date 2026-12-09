@@ -94,6 +94,21 @@ func inventoryHTTP(t *testing.T, pool database.Pool) {
 	if body := f.call(200, "GET", api+"/alerts?threshold=4", owner, "").Body.String(); !strings.Contains(body, `"variantId":"go-large"`) || !strings.Contains(body, `"threshold":10`) {
 		t.Fatal("alert filtering or stored threshold differs from the original response")
 	}
+	for _, fixture := range []struct {
+		threshold string
+		count     int
+	}{{"0x4", 1}, {"Infinity", 2}, {"4&threshold=12", 0}} {
+		var alerts []inventory.Alert
+		body := f.call(200, "GET", api+"/alerts?threshold="+fixture.threshold, owner, "").Body.Bytes()
+		if json.Unmarshal(body, &alerts) != nil || len(alerts) != fixture.count {
+			t.Fatalf("inventory threshold %s lost the public numeric coercion", fixture.threshold)
+		}
+	}
+	var movementPage inventory.MovementPage
+	page := f.call(200, "GET", base+"/movements?page=0x2&limit=0x1", owner, "").Body.Bytes()
+	if json.Unmarshal(page, &movementPage) != nil || movementPage.Page != 2 || movementPage.Limit != 1 || movementPage.Total != 2 || len(movementPage.Data) != 1 {
+		t.Fatal("inventory movement pagination did not retain its numeric options")
+	}
 
 	f.call(400, "POST", base+"/reserve", owner, `{"quantity":1}`)
 	f.call(400, "POST", base+"/reserve", owner, `{"orderId":"go-order","quantity":0}`)
