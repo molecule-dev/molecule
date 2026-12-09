@@ -1,14 +1,24 @@
-use std::sync::Mutex;
+mod settings;
+
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use memcache::{Client, CommandError, MemcacheError};
-use molecule_api::cache::{Cache, CacheError, CacheFuture, Options};
+use molecule_api::{
+    bond::Registry,
+    cache::{Cache, CacheError, CacheFuture, Options},
+    process_lifecycle::Unregister,
+    secrets::{SecretValue, environment},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+use tokio::sync::Mutex;
 use uuid::Uuid;
 
 use crate::namespace;
+pub use settings::MemcachedOptions;
+use settings::Settings;
 
 #[derive(Serialize, Deserialize)]
 struct Entry {
@@ -19,44 +29,66 @@ struct Entry {
 /// A Memcached cache whose clear and tag operations change namespace generations.
 /// Old values remain subject to normal expiry and server eviction.
 pub struct Memcached {
-    client: Mutex<Option<Client>>,
+    client: Mutex<Connection>,
     namespace: String,
+}
+
+enum Connection {
+    Pending(Settings),
+    Ready(Client),
+    Closed,
 }
 
 impl Memcached {
     /// Connect to the given Memcached servers with bounded socket timeouts.
     pub async fn open(servers: Vec<String>, prefix: &str) -> Result<Self, CacheError> {
-        let namespace = namespace(prefix)?;
-        let client = tokio::task::spawn_blocking(move || {
-            let mut builder = Client::builder()
-                .with_connection_timeout(Duration::from_secs(3))
-                .with_read_timeout(Duration::from_secs(2))
-                .with_write_timeout(Duration::from_secs(2));
-            for server in servers {
-                builder = builder
-                    .add_server(server.as_str())
-                    .map_err(|_| CacheError::Unavailable)?;
-            }
-            builder.build().map_err(|_| CacheError::Unavailable)
-        })
+        Self::connect(
+            MemcachedOptions {
+                servers: Some(servers.into_iter().map(SecretValue::new).collect()),
+                ..MemcachedOptions::default()
+            },
+            prefix,
+        )
         .await
-        .map_err(|_| CacheError::Unavailable)??;
+    }
+
+    pub async fn connect(options: MemcachedOptions, prefix: &str) -> Result<Self, CacheError> {
+        let provider = Self::lazy(options, prefix)?;
+        provider.client().await?;
+        Ok(provider)
+    }
+
+    /// Resolve the cache settings and wait for the first operation to connect.
+    pub fn lazy(options: MemcachedOptions, prefix: &str) -> Result<Self, CacheError> {
         Ok(Self {
-            client: Mutex::new(Some(client)),
-            namespace,
+            namespace: namespace(prefix)?,
+            client: Mutex::new(Connection::Pending(options.resolve(environment)?)),
         })
+    }
+
+    pub fn register_lifecycle(self: &Arc<Self>, registry: &Registry) -> Option<[Unregister; 2]> {
+        crate::lifecycle::register_cache(self, registry)
+    }
+
+    async fn client(&self) -> Result<Client, CacheError> {
+        let mut state = self.client.lock().await;
+        let settings = match &*state {
+            Connection::Ready(client) => return Ok(client.clone()),
+            Connection::Closed => return Err(CacheError::Unavailable),
+            Connection::Pending(settings) => settings.clone(),
+        };
+        let ready = tokio::task::spawn_blocking(move || settings.connect())
+            .await
+            .map_err(|_| CacheError::Unavailable)??;
+        *state = Connection::Ready(ready.clone());
+        Ok(ready)
     }
 
     async fn run<T: Send + 'static>(
         &self,
         operation: impl FnOnce(Client, String) -> Result<T, CacheError> + Send + 'static,
     ) -> Result<T, CacheError> {
-        let client = self
-            .client
-            .lock()
-            .expect("Memcached connection lock poisoned")
-            .clone()
-            .ok_or(CacheError::Unavailable)?;
+        let client = self.client().await?;
         let namespace = self.namespace.clone();
         tokio::task::spawn_blocking(move || operation(client, namespace))
             .await
@@ -203,12 +235,7 @@ impl Cache for Memcached {
 
     fn close(&self) -> CacheFuture<'_, ()> {
         Box::pin(async {
-            let client = self
-                .client
-                .lock()
-                .expect("Memcached connection lock poisoned")
-                .take();
-            drop(client);
+            *self.client.lock().await = Connection::Closed;
             Ok(())
         })
     }

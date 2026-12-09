@@ -1,13 +1,16 @@
-mod lifecycle;
 mod settings;
 
 pub use settings::RedisOptions;
 
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
-use molecule_api::cache::{Cache, CacheError, CacheFuture, Options};
-use molecule_api::secrets::SecretValue;
+use molecule_api::{
+    bond::Registry,
+    cache::{Cache, CacheError, CacheFuture, Options},
+    process_lifecycle::Unregister,
+    secrets::SecretValue,
+};
 use redis::aio::ConnectionManager;
 use redis::{AsyncCommands, Script};
 use serde_json::Value;
@@ -65,6 +68,11 @@ impl Redis {
             connection: Mutex::new(Some(connection)),
             namespace,
         })
+    }
+
+    /// Register an optional readiness probe and close this cache during application shutdown.
+    pub fn register_lifecycle(self: &Arc<Self>, registry: &Registry) -> Option<[Unregister; 2]> {
+        crate::lifecycle::register_cache(self, registry)
     }
 
     fn connection(&self) -> Result<ConnectionManager, CacheError> {

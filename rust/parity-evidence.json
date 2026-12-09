@@ -2277,10 +2277,22 @@
         "mode": "local-live",
         "path": "rust/crates/cache/tests/cache_contract.rs",
         "receipt": "rust/evidence/docker-live.json"
+      },
+      {
+        "case": "memcached_resolves_explicit_and_ambient_server_options_in_order",
+        "mode": "contract",
+        "path": "rust/crates/cache/src/memcached/settings.rs"
+      },
+      {
+        "case": "memcached_live_ambient_settings_and_lifecycle_stay_application_scoped",
+        "mode": "local-live",
+        "path": "rust/crates/cache/tests/cache_contract.rs"
       }
     ],
     "implementation": [
-      "rust/crates/cache/src/memcached.rs"
+      "rust/crates/cache/src/memcached.rs",
+      "rust/crates/cache/src/memcached/settings.rs",
+      "rust/crates/cache/src/lifecycle.rs"
     ],
     "status": "partial"
   },

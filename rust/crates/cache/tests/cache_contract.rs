@@ -13,7 +13,7 @@ use molecule_api::{
     process_lifecycle::{PROCESS_LIFECYCLE, ProcessLifecycle},
     secrets::SecretValue,
 };
-use molecule_api_cache::{Memcached, Memory, Redis, RedisOptions};
+use molecule_api_cache::{Memcached, MemcachedOptions, Memory, Redis, RedisOptions};
 use molecule_api_process_lifecycle_axum::Lifecycle;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -383,4 +383,51 @@ async fn memcached_live_contract() {
     assert!(!second.has("shared").await.unwrap());
     second.close().await.unwrap();
     cache_contract(&cache, &sibling, Duration::from_secs(2)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires the isolated Memcached backing service in MEMCACHED_SERVERS"]
+async fn memcached_live_ambient_settings_and_lifecycle_stay_application_scoped() {
+    assert!(std::env::var_os("MEMCACHED_SERVERS").is_some());
+    let prefix = format!("rust-{}", Uuid::new_v4());
+    let cache = Arc::new(Memcached::lazy(MemcachedOptions::default(), &prefix).unwrap());
+    let unrelated = Memcached::connect(MemcachedOptions::default(), &format!("{prefix}-peer"))
+        .await
+        .unwrap();
+    unrelated
+        .set("rust-scope", json!("peer"), Options::default())
+        .await
+        .unwrap();
+    let bonds = Registry::default();
+    assert!(cache.register_lifecycle(&bonds).is_none());
+    let lifecycle = Arc::new(Lifecycle::default());
+    bonds.bond(PROCESS_LIFECYCLE, lifecycle.clone());
+    let _registrations = cache.register_lifecycle(&bonds).unwrap();
+    assert!(lifecycle.run_warmup().await.ok);
+    lifecycle.mark_ready();
+    let _first = lifecycle.readiness().await;
+    let readiness = lifecycle.readiness().await;
+    assert!(readiness.ready);
+    assert_eq!(readiness.checks.len(), 1);
+    assert_eq!(readiness.checks[0].name, "cache");
+    assert!(!readiness.checks[0].critical);
+    assert!(readiness.checks[0].ok);
+    assert!(!cache.has("rust-scope").await.unwrap());
+    cache
+        .set("rust-scope", json!("local"), Options::default())
+        .await
+        .unwrap();
+    cache.delete("rust-scope").await.unwrap();
+    let shutdown = lifecycle
+        .run_shutdown_hooks(Some("rust-memcached-contract".into()))
+        .await;
+    assert_eq!(shutdown.hooks.len(), 1);
+    assert!(shutdown.hooks[0].ok);
+    assert_eq!(cache.ping().await, Err(CacheError::Unavailable));
+    assert_eq!(
+        unrelated.get("rust-scope").await.unwrap(),
+        Some(json!("peer"))
+    );
+    unrelated.delete("rust-scope").await.unwrap();
+    unrelated.close().await.unwrap();
 }

@@ -1,9 +1,10 @@
 //! In-memory and local-service-backed Molecule cache providers.
 
+mod lifecycle;
 mod memcached;
 mod memory;
 
-pub use memcached::Memcached;
+pub use memcached::{Memcached, MemcachedOptions};
 pub use memory::Memory;
 
 mod redis;
