@@ -2253,6 +2253,24 @@
         "mode": "vendor-live",
         "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
         "receipt": "rust/evidence/axiom-live.json"
+      },
+      {
+        "case": "axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest",
+        "mode": "contract",
+        "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
+        "receipt": "rust/evidence/axiom-published-typescript-contract.json"
+      },
+      {
+        "case": "axiom_without_credentials_does_not_create_a_worker",
+        "mode": "contract",
+        "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
+        "receipt": "rust/evidence/axiom-published-typescript-contract.json"
+      },
+      {
+        "case": "axiom_live_rust_sandbox_event",
+        "mode": "vendor-live",
+        "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
+        "receipt": "rust/evidence/axiom-delivery-counters-live.json"
       }
     ],
     "implementation": [
@@ -7446,6 +7464,12 @@
         "case": "axiom_logger_splits_words_fields_errors_and_extra_values",
         "mode": "contract",
         "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs"
+      },
+      {
+        "case": "axiom_log_live_rust_sandbox_record",
+        "mode": "vendor-live",
+        "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
+        "receipt": "rust/evidence/axiom-log-delivery-counters-live.json"
       }
     ],
     "implementation": [

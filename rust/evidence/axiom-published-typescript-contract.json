@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "5e12a2b054e17ab5563c6710ac5efe5d9fdcd88e",
+  "sourceTree": "e46d859cecf4ceba731a37a89b89db44915e1c1d",
+  "cases": [
+    "axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest",
+    "axiom_without_credentials_does_not_create_a_worker"
+  ],
+  "reference": {
+    "npm": "@molecule/api-analytics-axiom@1.0.4"
+  },
+  "scope": "The published analytics provider and Rust matched the four NDJSON records, offset-to-UTC timestamps, dataset state, accepted and rejected counts, 503 retry, shutdown drain and disabled ingestion. The native queue counted an in-flight cancellation and a later event as dropped. This receipt covers the published analytics provider, with additional native logger tests. JavaScript warning callbacks and serialization of non-JSON objects are outside the comparison.",
+  "tests": {
+    "passed": 7,
+    "failed": 0,
+    "ignored": 2
+  }
+}
