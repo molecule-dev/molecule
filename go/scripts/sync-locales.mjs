@@ -5,6 +5,7 @@ import { syncData } from './sync-data.mjs'
 
 const source = new URL('../../packages/api/locales/', import.meta.url)
 const target = new URL('../locales/data/', import.meta.url)
+const resources = new URL('../../packages/api/resources/', import.meta.url)
 const directories = (await readdir(source, { withFileTypes: true }))
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)
@@ -12,7 +13,10 @@ const directories = (await readdir(source, { withFileTypes: true }))
 
 let bundles = 0
 let messages = 0
+const packageCatalogs = new Map()
 for (const name of directories) {
+  const manifest = JSON.parse(await readFile(new URL(`${name}/package.json`, source), 'utf8'))
+  packageCatalogs.set(manifest.name, name)
   const index = await readFile(new URL(`${name}/src/index.ts`, source), 'utf8')
   const languages = [...index.matchAll(/^export \* from '\.\/([\w-]+)\.js'$/gm)]
     .map((entry) => entry[1])
@@ -51,6 +55,30 @@ const obsolete = (await readdir(target)).filter(
 if (obsolete.length > 0) {
   throw new Error(`Obsolete Go locale catalogs: ${obsolete.join(', ')}`)
 }
+
+const resourceDirectories = (await readdir(resources, { withFileTypes: true }))
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort()
+const assignments = {}
+for (const directory of resourceDirectories) {
+  const manifest = JSON.parse(await readFile(new URL(`${directory}/package.json`, resources), 'utf8'))
+  const packages = new Set(
+    ['dependencies', 'peerDependencies', 'optionalDependencies'].flatMap((field) =>
+      Object.keys(manifest[field] ?? {}).filter((name) => name.startsWith('@molecule/api-locales-')),
+    ),
+  )
+  const names = [...packages].map((name) => {
+    const catalog = packageCatalogs.get(name)
+    if (!catalog) throw new Error(`${manifest.name} references an unknown locale package ${name}`)
+    return catalog
+  })
+  if (names.length > 0) assignments[manifest.name] = names.sort()
+}
+await syncData(
+  new URL('../locales/resource-catalogs.json', import.meta.url),
+  `${JSON.stringify(assignments, null, 2)}\n`,
+)
 console.log(
   `Checked ${directories.length} locale packages, ${bundles} dictionaries, and ${messages} messages.`,
 )

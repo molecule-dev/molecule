@@ -1,11 +1,22 @@
 package locales_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/molecule-dev/molecule/go/locales"
 )
+
+func TestResourceCatalogSelectionFollowsPublishedMetadata(t *testing.T) {
+	names, err := locales.CatalogsForResources(
+		"@molecule/api-resource-property", "@molecule/api-resource-user", "@molecule/api-trash",
+		"@molecule/api-resource-property", "@molecule/api-resource-unknown",
+	)
+	if err != nil || !slices.Equal(names, []string{"property", "trash", "user", "user-payments"}) {
+		t.Fatalf("resource catalog selection got %v: %v", names, err)
+	}
+}
 
 func TestEmbeddedLocaleCatalog(t *testing.T) {
 	names, err := locales.Names()

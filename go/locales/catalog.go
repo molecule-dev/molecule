@@ -5,6 +5,8 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/molecule-dev/molecule/go/core/i18n"
@@ -12,6 +14,24 @@ import (
 
 //go:embed data/*.json
 var catalogs embed.FS
+
+//go:embed resource-catalogs.json
+var resourceCatalogs []byte
+
+// CatalogsForResources returns the catalogs declared by the selected API packages.
+func CatalogsForResources(names ...string) ([]string, error) {
+	var assignments map[string][]string
+	if err := json.Unmarshal(resourceCatalogs, &assignments); err != nil {
+		return nil, fmt.Errorf("locales: decode resource catalog bindings: %w", err)
+	}
+	selected := make(map[string]struct{})
+	for _, name := range names {
+		for _, catalog := range assignments[name] {
+			selected[catalog] = struct{}{}
+		}
+	}
+	return slices.Sorted(maps.Keys(selected)), nil
+}
 
 // Bundle is a single language's exported translation dictionary.
 type Bundle struct {

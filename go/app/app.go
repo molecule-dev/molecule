@@ -668,13 +668,19 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	translator := cfg.I18n
 	if translator == nil {
 		modules := []string{"resource", "user", "device", "resource-api-key", "body-parser"}
-		for _, localized := range []struct {
-			resource Resource
-			catalog  string
-		}{{ResourceProduct, "product"}, {ResourceProject, "project"}, {ResourceStatusPage, "status-page"}, {ResourceTag, "tag"},
-			{ResourceTrash, "trash"}, {ResourceVersionHistory, "resource-version-history"}} {
-			if resources[localized.resource] {
-				modules = append(modules, localized.catalog)
+		resourceNames := make([]string, 0, len(resources))
+		for resource, enabled := range resources {
+			if enabled {
+				resourceNames = append(resourceNames, string(resource))
+			}
+		}
+		catalogs, err := locales.CatalogsForResources(resourceNames...)
+		if err != nil {
+			return nil, err
+		}
+		for _, catalog := range catalogs {
+			if !slices.Contains(modules, catalog) {
+				modules = append(modules, catalog)
 			}
 		}
 		translator, err = locales.NewTranslator(modules...)
