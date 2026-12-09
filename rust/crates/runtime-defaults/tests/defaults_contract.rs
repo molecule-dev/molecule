@@ -177,6 +177,32 @@ async fn sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks() {
     exercise(Arc::new(sqlite)).await;
 }
 
+#[test]
+fn runtime_profiles_use_scoped_hmac_expiry() {
+    for profile in [Profile::Standard, Profile::Portable] {
+        let mut settings = options(profile, None);
+        let mut values = settings.config.get_all();
+        values.insert("JWT_EXPIRES_TIME".to_owned(), SecretValue::new("1200"));
+        settings.config = Arc::new(Settings(values.clone()));
+        let app = App::new(settings).unwrap();
+        let jwt = app.bonds().require(JWT).unwrap();
+        let token = jwt.sign(Claims::new(), SignOptions::default()).unwrap();
+        let verified = jwt.verify(&token, VerifyOptions::default()).unwrap();
+        assert_eq!(
+            verified.claims["exp"].as_u64().unwrap() - verified.claims["iat"].as_u64().unwrap(),
+            1200
+        );
+
+        let mut invalid = options(profile, None);
+        values.insert("JWT_EXPIRES_TIME".to_owned(), SecretValue::new("-1"));
+        invalid.config = Arc::new(Settings(values));
+        assert!(matches!(
+            App::new(invalid),
+            Err(Error::InvalidSessionLifetime)
+        ));
+    }
+}
+
 #[tokio::test]
 async fn configured_rsa_keys_sign_and_restore_native_sqlite_sessions() {
     let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
@@ -209,6 +235,7 @@ async fn configured_rsa_session(database: Arc<dyn Database>) {
             SecretValue::new(keys.private_pem().replace('\n', "\\n")),
         ),
         ("JWT_ALGORITHM".to_owned(), SecretValue::new("RS384")),
+        ("JWT_EXPIRES_TIME".to_owned(), SecretValue::new("3600")),
     ])));
     let options = || Options {
         config: config.clone(),
@@ -231,17 +258,22 @@ async fn configured_rsa_session(database: Arc<dyn Database>) {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::CREATED);
+    let cookies = response.headers().get_all(header::SET_COOKIE);
+    assert_eq!(cookies.iter().count(), 3);
+    assert!(cookies.iter().all(|cookie| {
+        cookie
+            .to_str()
+            .is_ok_and(|value| value.contains("; Max-Age=3600;"))
+    }));
     let body: Value =
         serde_json::from_slice(&to_bytes(response.into_body(), 16 * 1024).await.unwrap()).unwrap();
     let token = body["accessToken"].as_str().unwrap();
     let verifier = JsonWebToken::rsa(Algorithm::RS384, None, Some(keys.public_pem())).unwrap();
+    let verified = verifier.verify(token, VerifyOptions::default()).unwrap();
+    assert_eq!(verified.header.algorithm, Algorithm::RS384);
     assert_eq!(
-        verifier
-            .verify(token, VerifyOptions::default())
-            .unwrap()
-            .header
-            .algorithm,
-        Algorithm::RS384
+        verified.claims["exp"].as_u64().unwrap() - verified.claims["iat"].as_u64().unwrap(),
+        3600
     );
 
     let reopened = App::new(options())

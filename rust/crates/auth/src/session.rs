@@ -9,8 +9,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
-const LIFETIME: i64 = 7 * 24 * 60 * 60;
-
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Claims {
@@ -30,6 +28,7 @@ pub(crate) struct Sessions {
     registry: Arc<Registry>,
     secure_cookies: bool,
     trusted_origins: Vec<HeaderValue>,
+    lifetime: i64,
 }
 
 impl Sessions {
@@ -37,11 +36,13 @@ impl Sessions {
         registry: Arc<Registry>,
         secure_cookies: bool,
         trusted_origins: Vec<HeaderValue>,
+        lifetime: i64,
     ) -> Self {
         Self {
             registry,
             secure_cookies,
             trusted_origins,
+            lifetime,
         }
     }
 
@@ -56,7 +57,9 @@ impl Sessions {
             user_id,
             device_id,
             iat,
-            exp: iat + LIFETIME,
+            exp: iat
+                .checked_add(self.lifetime)
+                .ok_or(JwtError::InvalidClaims)?,
         };
         let Value::Object(payload) =
             serde_json::to_value(&claims).map_err(|_| JwtError::InvalidClaims)?
@@ -113,15 +116,15 @@ impl Sessions {
             .expect("JWT forms a valid header value");
         credential.set_sensitive(true);
         headers.insert(header::AUTHORIZATION, credential);
-        self.cookie(headers, self.name("token"), token, true, LIFETIME);
+        self.cookie(headers, self.name("token"), token, true, self.lifetime);
         self.cookie(
             headers,
             self.name("sessionId"),
             &claims.id.to_string(),
             true,
-            LIFETIME,
+            self.lifetime,
         );
-        self.cookie(headers, "mol_auth", "1", false, LIFETIME);
+        self.cookie(headers, "mol_auth", "1", false, self.lifetime);
     }
 
     pub(crate) fn clear(&self, headers: &mut HeaderMap) {

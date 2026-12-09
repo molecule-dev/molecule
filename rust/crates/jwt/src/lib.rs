@@ -16,7 +16,7 @@ use molecule_api::{
     config::ConfigProvider,
     jwt::{
         Algorithm, Claims, DEFAULT_EXPIRES_IN, Header, JwtError, JwtProvider, SignOptions,
-        UnverifiedToken, VerifiedToken, VerifyOptions,
+        UnverifiedToken, VerifiedToken, VerifyOptions, configured_expiry,
     },
     secrets::SecretValue,
 };
@@ -144,9 +144,12 @@ impl JsonWebToken {
             .map(|value| value.expose().parse())
             .transpose()?
             .unwrap_or(Algorithm::RS256);
+        let expiry = configured_expiry(config)?;
         let public = public.as_ref().map(SecretValue::expose);
         if let Some(private) = private {
-            return Self::rsa(algorithm, Some(private.expose()), public).map(Some);
+            return Self::rsa(algorithm, Some(private.expose()), public)?
+                .with_expiry(expiry)
+                .map(Some);
         }
         let directory = directory.ok_or(JwtError::InvalidKey)?;
         let profile = config.get("NODE_ENV");
@@ -155,7 +158,9 @@ impl JsonWebToken {
             .map(SecretValue::expose)
             .filter(|name| !name.is_empty())
             .unwrap_or("development");
-        keys::configured_signer(Path::new(directory.expose()), profile, algorithm, public).map(Some)
+        keys::configured_signer(Path::new(directory.expose()), profile, algorithm, public)?
+            .with_expiry(expiry)
+            .map(Some)
     }
 
     /// Build an in-memory RSA signer for an explicitly requested local fixture.

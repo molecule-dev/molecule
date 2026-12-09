@@ -13,7 +13,7 @@ use molecule_api::{
     config::{CONFIG, ConfigProvider},
     database::{DATABASE, Database},
     email::{EMAILS, EmailTransport},
-    jwt::{Algorithm, JWT, JwtProvider},
+    jwt::{Algorithm, JWT, JwtError, JwtProvider, configured_expiry},
     middleware::{
         body::{
             AxumBodyParser, BODY_PARSER, BodyParser, JSON_PARSER_FACTORY, JsonOptions,
@@ -77,6 +77,7 @@ impl Default for Options {
 pub enum Error {
     InvalidSessionKey,
     InvalidRsaSessionKey,
+    InvalidSessionLifetime,
     InvalidCookieKey,
     EnvironmentSecrets,
     MissingBond(MissingBond),
@@ -92,6 +93,9 @@ impl fmt::Display for Error {
             }
             Self::InvalidRsaSessionKey => formatter
                 .write_str("Set valid RSA session keys through JWT_PRIVATE_KEY or JWT_KEYS_DIR"),
+            Self::InvalidSessionLifetime => {
+                formatter.write_str("JWT_EXPIRES_TIME must be a whole number of seconds")
+            }
             Self::InvalidCookieKey => {
                 formatter.write_str("SESSION_SECRET is not a valid cookie signing key")
             }
@@ -257,19 +261,25 @@ fn configured_jwt(
     profile: Profile,
     config: &dyn ConfigProvider,
 ) -> Result<Arc<dyn JwtProvider>, Error> {
-    if let Some(provider) =
-        JsonWebToken::configured_rsa(config).map_err(|_| Error::InvalidRsaSessionKey)?
-    {
+    let rsa = JsonWebToken::configured_rsa(config).map_err(|error| match error {
+        JwtError::InvalidClaims => Error::InvalidSessionLifetime,
+        _ => Error::InvalidRsaSessionKey,
+    })?;
+    if let Some(provider) = rsa {
         return Ok(Arc::new(provider));
     }
+    let expiry = configured_expiry(config).map_err(|_| Error::InvalidSessionLifetime)?;
     let signing_key = config.get(SESSION_KEY).ok_or(Error::InvalidSessionKey)?;
     match profile {
         Profile::Standard => Ok(Arc::new(
             JsonWebToken::hmac(Algorithm::HS256, signing_key.expose().as_bytes())
-                .map_err(|_| Error::InvalidSessionKey)?,
+                .map_err(|_| Error::InvalidSessionKey)?
+                .with_expiry(expiry)
+                .map_err(|_| Error::InvalidSessionLifetime)?,
         )),
         Profile::Portable => Ok(Arc::new(
-            WebCryptoJwt::new(&signing_key, None).map_err(|_| Error::InvalidSessionKey)?,
+            WebCryptoJwt::new(&signing_key, Some(expiry.as_secs()))
+                .map_err(|_| Error::InvalidSessionKey)?,
         )),
     }
 }

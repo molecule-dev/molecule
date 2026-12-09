@@ -11,10 +11,27 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::bond::{AlreadyBonded, Category, Registry};
+use crate::config::ConfigProvider;
 
 pub const JWT: Category<dyn JwtProvider> = Category::new("jwt");
 pub const DEFAULT_EXPIRES_IN: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 pub const DEFAULT_REFRESH_WINDOW: Duration = Duration::from_secs(60 * 60);
+
+/// Read the default JWT lifetime in whole seconds, with the seven-day fallback.
+pub fn configured_expiry(config: &dyn ConfigProvider) -> Result<Duration, JwtError> {
+    let Some(value) = config.get("JWT_EXPIRES_TIME") else {
+        return Ok(DEFAULT_EXPIRES_IN);
+    };
+    let seconds = value.expose().trim();
+    if seconds.is_empty() {
+        return Ok(DEFAULT_EXPIRES_IN);
+    }
+    match seconds.parse::<u32>() {
+        Ok(0) => Ok(DEFAULT_EXPIRES_IN),
+        Ok(seconds) => Ok(Duration::from_secs(u64::from(seconds))),
+        Err(_) => Err(JwtError::InvalidClaims),
+    }
+}
 
 pub type Claims = Map<String, Value>;
 

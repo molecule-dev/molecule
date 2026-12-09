@@ -22,8 +22,9 @@ use axum::{Extension, Json, Router};
 use chrono::DateTime;
 use molecule_api::analytics::Event;
 use molecule_api::bond::Registry;
+use molecule_api::config::CONFIG;
 use molecule_api::database::{Database, DatabaseError, ErrorKind};
-use molecule_api::jwt::{Algorithm, JWT};
+use molecule_api::jwt::{Algorithm, DEFAULT_EXPIRES_IN, JWT, configured_expiry};
 use molecule_api::middleware::body::JsonBody;
 use molecule_api::password::PasswordProvider;
 use molecule_api::secrets::SecretValue;
@@ -64,6 +65,7 @@ impl Default for AuthConfig {
 #[derive(Debug)]
 pub enum StartupError {
     InvalidSigningKey,
+    InvalidSessionLifetime,
     MissingJwtProvider,
     InvalidApplicationName,
     InvalidOAuthOrigin,
@@ -77,6 +79,9 @@ impl fmt::Display for StartupError {
         match self {
             Self::InvalidSigningKey => {
                 formatter.write_str("the session signing key is invalid for HS256")
+            }
+            Self::InvalidSessionLifetime => {
+                formatter.write_str("JWT_EXPIRES_TIME must be a whole number of seconds")
             }
             Self::MissingJwtProvider => {
                 formatter.write_str("session JWT provider is not configured")
@@ -189,6 +194,14 @@ impl Auth {
         if config.application_name.contains(':') {
             return Err(StartupError::InvalidApplicationName);
         }
+        let lifetime = registry
+            .get(CONFIG)
+            .map_or(Ok(DEFAULT_EXPIRES_IN), |config| {
+                configured_expiry(config.as_ref())
+            })
+            .map_err(|_| StartupError::InvalidSessionLifetime)?;
+        let lifetime =
+            i64::try_from(lifetime.as_secs()).map_err(|_| StartupError::InvalidSessionLifetime)?;
         let passwords = Passwords::new(password_provider)
             .await
             .map_err(|_| StartupError::PasswordProvider)?;
@@ -198,7 +211,12 @@ impl Auth {
         let api_keys = ApiKeys::open_for_columns(database, store.columns())
             .await
             .map_err(StartupError::Database)?;
-        let sessions = Sessions::new(registry, config.secure_cookies, config.trusted_origins);
+        let sessions = Sessions::new(
+            registry,
+            config.secure_cookies,
+            config.trusted_origins,
+            lifetime,
+        );
         Ok(Self(
             Arc::new(Inner {
                 store,
