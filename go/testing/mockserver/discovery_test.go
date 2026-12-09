@@ -80,3 +80,22 @@ func TestFixtureDiscoveryRejectsUnrepresentablePaths(t *testing.T) {
 		t.Fatal("discovery silently broadened a constrained route")
 	}
 }
+
+func TestResolveFixturesPathInMoleculeWorkspace(t *testing.T) {
+	workspace := t.TempDir()
+	start := filepath.Join(workspace, "molecule", "go", "testing", "mockserver")
+	expected := filepath.Join(workspace, "mlcl", "templates", "apps", "go-articles", "api", "fixtures")
+	for _, directory := range []string{start, expected} {
+		if err := os.MkdirAll(directory, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if actual, err := ResolveFixturesPath("go-articles", start); err != nil || actual != expected {
+		t.Fatalf("could not locate the canonical app fixtures: %v", err)
+	}
+	for _, name := range []string{"", "../go-articles", "go-absent"} {
+		if path, err := ResolveFixturesPath(name, start); err == nil || path != "" {
+			t.Fatalf("the resolver incorrectly accepted %q", name)
+		}
+	}
+}
