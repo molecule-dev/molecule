@@ -184,6 +184,7 @@ def validate_browser_receipt(name: str, check: dict, source_path: str) -> None:
     ):
         raise ValueError(f"Invalid browser receipt for {name}")
     reported_oauth = any("oauthFixture" in case for case in cases)
+    reported_realtime = any("realtimePresence" in case for case in cases)
     for case in cases:
         required = {
             "browser": "chromium",
@@ -195,6 +196,8 @@ def validate_browser_receipt(name: str, check: dict, source_path: str) -> None:
         }
         if reported_oauth:
             required["oauthFixture"] = "passed"
+        if reported_realtime:
+            required["realtimePresence"] = "passed"
         if (
             case.keys() != required.keys() | {"database", "browserVersion", "passed"}
             or any(case[key] != value for key, value in required.items())
