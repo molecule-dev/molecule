@@ -95,6 +95,54 @@ fn env_config_keeps_overrides_scoped_and_provides_exact_typed_casts() {
 }
 
 #[test]
+fn env_config_scopes_explicit_bindings_to_the_application_and_its_children() {
+    let name = "RUST_CONFIG_ONLY";
+    let empty = "RUST_CONFIG_EMPTY";
+    let environment = [
+        (name.to_owned(), SecretValue::new("rust-original")),
+        (empty.to_owned(), SecretValue::new("")),
+    ]
+    .into_iter()
+    .collect();
+    let provider = Env::from_values(environment).unwrap();
+    let inherited = Env::default().has(name);
+    assert!(provider.get("PATH").is_none());
+    assert_eq!(provider.get_all().len(), 2);
+    assert!(provider.has(empty));
+    provider.set(name, &json!(["rust-updated", 7])).unwrap();
+    assert!(
+        provider
+            .get(name)
+            .is_some_and(|value| value.expose() == "rust-updated,7")
+    );
+    assert_eq!(Env::default().has(name), inherited);
+    assert!(matches!(
+        Env::from_values(
+            [("rust=invalid".to_owned(), SecretValue::new("rust-fixture"))]
+                .into_iter()
+                .collect()
+        ),
+        Err(ConfigError::InvalidOverride)
+    ));
+
+    #[cfg(unix)]
+    {
+        let mut child = Command::new("/usr/bin/env");
+        provider.apply_to(&mut child);
+        let result = child.output().unwrap();
+        assert!(result.status.success());
+        let stdout = String::from_utf8(result.stdout).unwrap();
+        assert_eq!(stdout.lines().count(), 2);
+        assert!(
+            stdout
+                .lines()
+                .any(|line| line == "RUST_CONFIG_ONLY=rust-updated,7")
+        );
+        assert!(stdout.lines().any(|line| line == "RUST_CONFIG_EMPTY="));
+    }
+}
+
+#[test]
 fn core_config_resolves_bonds_and_keeps_required_provider_behavior() {
     struct ReadOnly;
     impl ConfigProvider for ReadOnly {

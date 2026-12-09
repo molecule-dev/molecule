@@ -14,19 +14,42 @@ use serde_json::Value;
 
 #[derive(Default)]
 pub struct Env {
+    environment: Option<Values>,
     overrides: RwLock<Values>,
 }
 
 impl Env {
-    /// Apply explicitly configured overrides when starting a child process.
-    /// Thread-safe reads of the current application never mutate the OS environment.
+    /// Use only the variables supplied by an application.
+    pub fn from_values(environment: Values) -> Result<Self, ConfigError> {
+        if !environment
+            .iter()
+            .all(|(key, value)| valid_entry(key, value.expose()))
+        {
+            return Err(ConfigError::InvalidOverride);
+        }
+        Ok(Self {
+            environment: Some(environment),
+            ..Self::default()
+        })
+    }
+
+    /// Apply application variables to a child process. An explicit environment replaces inheritance.
     pub fn apply_to(&self, command: &mut Command) {
+        if let Some(environment) = &self.environment {
+            command
+                .env_clear()
+                .envs(environment.iter().map(|(key, value)| (key, value.expose())));
+        }
         let overrides = self
             .overrides
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         command.envs(overrides.iter().map(|(key, value)| (key, value.expose())));
     }
+}
+
+fn valid_entry(key: &str, value: &str) -> bool {
+    !key.is_empty() && !key.contains(['=', '\0']) && !value.contains('\0')
 }
 
 fn string(value: &Value) -> String {
@@ -55,18 +78,23 @@ impl ConfigProvider for Env {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(key)
             .cloned()
-            .or_else(|| std::env::var(key).ok().map(SecretValue::new))
+            .or_else(|| match &self.environment {
+                Some(environment) => environment.get(key).cloned(),
+                None => std::env::var(key).ok().map(SecretValue::new),
+            })
     }
 
     fn get_all(&self) -> Values {
-        let mut values: BTreeMap<_, _> = std::env::vars_os()
-            .filter_map(|(key, value)| {
-                Some((
-                    key.into_string().ok()?,
-                    SecretValue::new(value.into_string().ok()?),
-                ))
-            })
-            .collect();
+        let mut values = self.environment.clone().unwrap_or_else(|| {
+            std::env::vars_os()
+                .filter_map(|(key, value)| {
+                    Some((
+                        key.into_string().ok()?,
+                        SecretValue::new(value.into_string().ok()?),
+                    ))
+                })
+                .collect::<BTreeMap<_, _>>()
+        });
         values.extend(
             self.overrides
                 .read()
@@ -78,7 +106,7 @@ impl ConfigProvider for Env {
 
     fn set(&self, key: &str, value: &Value) -> Result<(), ConfigError> {
         let value = string(value);
-        if key.is_empty() || key.contains(['=', '\0']) || value.contains('\0') {
+        if !valid_entry(key, &value) {
             return Err(ConfigError::InvalidOverride);
         }
         self.overrides

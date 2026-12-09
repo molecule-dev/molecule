@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "70cab8428c3ef2f9c80e64223477954701344e8b",
+  "sourceTree": "e746fee845b186ad89fe11fc217c8c6484d1337f",
+  "verifiedAt": "2026-12-09T11:48:44Z",
+  "environment": "molecule saved Cloud with isolated Docker Redis",
+  "isolationPrefix": "rust-",
+  "scope": "The Redis sliding-window contract connected to the same isolated bucket via application-supplied URL settings and explicit host and port. The configured fail-open mode, explicit fail-closed mode, scoped keys, typed overrides, refunds, and atomic limits all passed against the live service.",
+  "services": {
+    "Redis": {
+      "cases": [
+        {
+          "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs",
+          "case": "redis_live_sliding_window_is_atomic_and_honors_failure_policy",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
