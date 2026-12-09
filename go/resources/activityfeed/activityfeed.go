@@ -3,7 +3,6 @@ package activityfeed
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"time"
@@ -190,7 +189,7 @@ func (s *Service) MarkSeen(ctx context.Context, viewer, id string) error {
 	if !uuid.Valid(viewer) {
 		return ErrActor
 	}
-	if !validActivityID(id) {
+	if !uuid.ValidStored(id) {
 		return ErrCursor
 	}
 	return s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
@@ -227,16 +226,6 @@ func (s *Service) MarkSeen(ctx context.Context, viewer, id string) error {
 		_, err = tx.UpdateMany(ctx, cursors, []database.Condition{equal("userId", viewer)}, database.Record{"lastSeenActivityId": position, "updatedAt": s.clock().UTC()})
 		return err
 	})
-}
-
-// Existing TypeScript SQLite migrations generate activity IDs as 32 hex digits.
-func validActivityID(id string) bool {
-	if len(id) == 32 {
-		var raw [16]byte
-		_, err := hex.Decode(raw[:], []byte(id))
-		return err == nil
-	}
-	return uuid.Valid(id)
 }
 
 func (s *Service) Unseen(ctx context.Context, viewer string) (int64, error) {

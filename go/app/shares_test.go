@@ -19,6 +19,7 @@ import (
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
+	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/resources/share"
 )
 
@@ -216,6 +217,36 @@ func shareHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("could not establish expired link fixture")
 	}
 	f.call(404, "GET", "/api/resource-share-links/resolve/"+expiredLink.Slug, "", "")
+	store := pool.(database.Stores).DataStore()
+	legacyGrant := strings.ReplaceAll(uuid.New(), "-", "")
+	if _, err := store.Create(ctx, "resource-shares", database.Record{
+		"id": legacyGrant, "resourceType": parentKind, "resourceId": parentID, "principalType": share.Team,
+		"principalId": "go-legacy-team", "role": share.Viewer, "grantedBy": ownerID, "createdAt": now, "updatedAt": now,
+	}); err != nil {
+		t.Fatal("could not seed a compact grant from the SQLite migration format")
+	}
+	if grant, err := editor.UpdateGrant(ctx, legacyGrant, share.UpdateGrant{Role: &newRole}); err != nil || grant.Role != newRole {
+		t.Fatal("the editor could not update an existing compact grant")
+	}
+	if err := editor.RevokeGrant(ctx, legacyGrant); err != nil {
+		t.Fatal("the editor could not revoke an existing compact grant")
+	}
+	if _, err := editor.ReadGrant(ctx, legacyGrant); !errors.Is(err, share.ErrNotFound) {
+		t.Fatal("the revoked compact grant remained reachable")
+	}
+	legacyLink, legacySlug := strings.ReplaceAll(uuid.New(), "-", ""), share.GenerateSlug()
+	if _, err := store.Create(ctx, "resource-share-links", database.Record{
+		"id": legacyLink, "resourceType": parentKind, "resourceId": parentID, "slug": legacySlug, "role": share.Viewer,
+		"createdBy": ownerID, "createdAt": now, "updatedAt": now,
+	}); err != nil {
+		t.Fatal("could not seed a compact link from the SQLite migration format")
+	}
+	legacyURL := "/api/resource-share-links/resolve/" + legacySlug
+	f.call(200, "GET", legacyURL, "", "")
+	if link, err := editor.RevokeLink(ctx, legacyLink); err != nil || link.RevokedAt == nil {
+		t.Fatal("the editor could not revoke an existing compact link")
+	}
+	f.call(404, "GET", legacyURL, "", "")
 	revoked.Store(true)
 	if _, err := editor.CreateLink(ctx, share.Viewer, nil); !errors.Is(err, share.ErrForbidden) {
 		t.Fatal("previously issued editor bypassed resource policy revocation")

@@ -125,7 +125,7 @@ func (e *Editor) Grant(ctx context.Context, input GrantInput) (Grant, error) {
 }
 
 func (e *Editor) read(ctx context.Context, store database.DataStore, id string) (Grant, error) {
-	if !uuid.Valid(id) {
+	if !uuid.ValidStored(id) {
 		return Grant{}, ErrNotFound
 	}
 	row, err := store.FindOne(ctx, grants, append(e.ref.scope(), eq("id", id)))
@@ -177,7 +177,7 @@ func (e *Editor) UpdateGrant(ctx context.Context, id string, input UpdateGrant) 
 }
 
 func (e *Editor) RevokeGrant(ctx context.Context, id string) error {
-	if !uuid.Valid(id) {
+	if !uuid.ValidStored(id) {
 		return ErrNotFound
 	}
 	return e.revoke(ctx, eq("id", id))

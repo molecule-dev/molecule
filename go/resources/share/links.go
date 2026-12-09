@@ -43,7 +43,7 @@ func (e *Editor) CreateLink(ctx context.Context, role Role, expires *time.Time) 
 }
 
 func (e *Editor) readLink(ctx context.Context, store database.DataStore, id string) (Link, error) {
-	if !uuid.Valid(id) {
+	if !uuid.ValidStored(id) {
 		return Link{}, ErrLinkNotFound
 	}
 	row, err := store.FindOne(ctx, links, append(e.ref.scope(), eq("id", id)))
