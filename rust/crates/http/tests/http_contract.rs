@@ -23,6 +23,118 @@ async fn redirect() -> Response<Body> {
         .unwrap()
 }
 
+async fn redirected_request(request: Request<Body>) -> Json<Value> {
+    let (head, body) = request.into_parts();
+    Json(json!({
+        "method": head.method.as_str(),
+        "hasAuthorization": head.headers.contains_key("authorization"),
+        "hasCookie": head.headers.contains_key("cookie"),
+        "hasProviderKey": head.headers.contains_key("x-api-key"),
+        "hasContentType": head.headers.contains_key("content-type"),
+        "bodyLength": to_bytes(body, 1024).await.unwrap().len(),
+    }))
+}
+
+#[tokio::test]
+async fn application_redirects_preserve_methods_and_do_not_forward_credentials_across_origins() {
+    let foreign = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let foreign_url = format!("http://{}/rust-destination", foreign.local_addr().unwrap());
+    let foreign_app = Router::new().route("/rust-destination", any(redirected_request));
+    let foreign_server =
+        tokio::spawn(async move { axum::serve(foreign, foreign_app).await.unwrap() });
+    let local_app =
+        Router::new()
+            .route("/rust-destination", any(redirected_request))
+            .route(
+                "/rust-keep",
+                post(|| async {
+                    (
+                        StatusCode::TEMPORARY_REDIRECT,
+                        [("location", "./rust-destination#client-only")],
+                    )
+                }),
+            )
+            .route(
+                "/rust-rewrite",
+                post(|| async { (StatusCode::FOUND, [("location", "/rust-destination")]) }),
+            )
+            .route(
+                "/rust-cross",
+                get(move || async move {
+                    (StatusCode::PERMANENT_REDIRECT, [("location", foreign_url)])
+                }),
+            )
+            .route(
+                "/rust-loop",
+                get(|| async { (StatusCode::FOUND, [("location", "/rust-loop")]) }),
+            );
+    let local = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let local_url = format!("http://{}", local.local_addr().unwrap());
+    let local_server = tokio::spawn(async move { axum::serve(local, local_app).await.unwrap() });
+    let registry = Registry::default();
+    let client = application_client(&registry).unwrap();
+    let options = || {
+        let mut headers = HeaderMap::new();
+        for (name, value) in [
+            ("authorization", "Bearer rust-fixture"),
+            ("cookie", "rust-fixture=1"),
+            ("x-api-key", "rust-fixture-key"),
+        ] {
+            headers.insert(name, value.parse().unwrap());
+        }
+        RequestOptions {
+            base_url: Some(local_url.clone()),
+            headers,
+            ..RequestOptions::default()
+        }
+    };
+    let kept = client
+        .post(
+            "/rust-keep",
+            RequestBody::Text("rust-data".into()),
+            options(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        response_json::<Value>(&kept).unwrap(),
+        json!({
+            "method":"POST", "hasAuthorization":true, "hasCookie":true,
+            "hasProviderKey":true, "hasContentType":true, "bodyLength":9,
+        })
+    );
+    assert_eq!(request_url(&kept).unwrap().path(), "/rust-keep");
+    let rewritten = client
+        .post(
+            "/rust-rewrite",
+            RequestBody::Text("rust-data".into()),
+            options(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        response_json::<Value>(&rewritten).unwrap(),
+        json!({
+            "method":"GET", "hasAuthorization":true, "hasCookie":true,
+            "hasProviderKey":true, "hasContentType":false, "bodyLength":0,
+        })
+    );
+    let crossed = client.get("/rust-cross", options()).await.unwrap();
+    assert_eq!(
+        response_json::<Value>(&crossed).unwrap(),
+        json!({
+            "method":"GET", "hasAuthorization":false, "hasCookie":false,
+            "hasProviderKey":false, "hasContentType":false, "bodyLength":0,
+        })
+    );
+    assert!(matches!(
+        client.get("/rust-loop", options()).await,
+        Err(RequestError::Transport(HttpError::Unavailable))
+    ));
+    local_server.abort();
+    foreign_server.abort();
+}
+
 struct RefusingClient;
 
 #[async_trait]

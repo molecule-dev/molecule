@@ -10,7 +10,8 @@ pub mod sse;
 use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
-use http::{Request, Response};
+use bytes::Bytes;
+use http::{Request, Response, StatusCode, header};
 use molecule_api::{
     bond::Registry,
     http::{ApplicationClient, HttpClient, HttpError},
@@ -18,27 +19,45 @@ use molecule_api::{
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use reqwest::{Client, Method, RequestBuilder, Url};
 use serde::de::DeserializeOwned;
+use tokio::time::Instant;
 
 pub use reqwest::Response as Incoming;
 
 const MAX_RESPONSE: usize = 16 * 1024 * 1024;
+const MAX_FETCH_REDIRECTS: usize = 20;
 type Result<T> = std::result::Result<T, HttpError>;
 
 /// Use the application's HTTP bond with a bounded fetch client as the default.
 pub fn application_client(registry: &Registry) -> Result<ApplicationClient<'_>> {
     Ok(ApplicationClient::new(
         registry,
-        Arc::new(Fetch::new(Duration::from_secs(30))?),
+        Arc::new(Fetch::following_redirects(Duration::from_secs(30))?),
     ))
 }
 
 /// A fetch-style HTTP bond that accepts absolute HTTP or HTTPS addresses.
-pub struct Fetch(Client);
+pub struct Fetch {
+    client: Client,
+    timeout: Duration,
+    redirects: usize,
+}
 
 impl Fetch {
     /// Create a client with a default deadline and bounded response bodies.
     pub fn new(timeout: Duration) -> Result<Self> {
-        Ok(Self(client(HeaderMap::new(), timeout)?))
+        Ok(Self {
+            client: client(HeaderMap::new(), timeout)?,
+            timeout,
+            redirects: 0,
+        })
+    }
+
+    /// Use Fetch redirect semantics with one deadline and origin-scoped request headers.
+    pub fn following_redirects(timeout: Duration) -> Result<Self> {
+        Ok(Self {
+            redirects: MAX_FETCH_REDIRECTS,
+            ..Self::new(timeout)?
+        })
     }
 
     async fn send_request(
@@ -46,18 +65,91 @@ impl Fetch {
         request: Request<Vec<u8>>,
         timeout: Option<Duration>,
     ) -> Result<Incoming> {
-        let (parts, bytes) = request.into_parts();
-        let url = Url::parse(&parts.uri.to_string()).map_err(|_| HttpError::InvalidRequest)?;
+        let (parts, data) = request.into_parts();
+        let mut url = Url::parse(&parts.uri.to_string()).map_err(|_| HttpError::InvalidRequest)?;
         check_url(&url).map_err(|_| HttpError::InvalidRequest)?;
-        let mut request = self.0.request(parts.method, url).headers(parts.headers);
-        if !bytes.is_empty() {
-            request = request.body(bytes);
+        let deadline = Instant::now()
+            .checked_add(timeout.unwrap_or(self.timeout))
+            .ok_or(HttpError::InvalidRequest)?;
+        let mut method = parts.method;
+        let mut headers = parts.headers;
+        let mut data = Bytes::from(data);
+        for redirects in 0..=self.redirects {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(HttpError::TimedOut);
+            }
+            let mut request = self
+                .client
+                .request(method.clone(), url.clone())
+                .headers(headers.clone())
+                .timeout(remaining);
+            if !data.is_empty() {
+                request = request.body(data.clone());
+            }
+            let response = send(request).await?;
+            let status = response.status();
+            if self.redirects == 0 || !redirects_on(status) {
+                return Ok(response);
+            }
+            let Some(location) = response.headers().get(header::LOCATION) else {
+                return Ok(response);
+            };
+            if redirects == self.redirects {
+                return Err(HttpError::Unavailable);
+            }
+            let mut destination = url
+                .join(location.to_str().map_err(|_| HttpError::InvalidResponse)?)
+                .map_err(|_| HttpError::InvalidResponse)?;
+            destination.set_fragment(None);
+            check_url(&destination).map_err(|_| HttpError::InvalidResponse)?;
+            if redirect_uses_get(status, &method) {
+                method = Method::GET;
+                data = Bytes::new();
+                for name in [
+                    header::CONTENT_TYPE,
+                    header::CONTENT_LENGTH,
+                    header::CONTENT_ENCODING,
+                    header::CONTENT_LANGUAGE,
+                    header::CONTENT_LOCATION,
+                    header::TRANSFER_ENCODING,
+                ] {
+                    headers.remove(name);
+                }
+            }
+            if destination.origin() != url.origin() {
+                headers.retain(|name, value| {
+                    !value.is_sensitive()
+                        && matches!(
+                            *name,
+                            header::ACCEPT
+                                | header::ACCEPT_LANGUAGE
+                                | header::CONTENT_TYPE
+                                | header::CONTENT_ENCODING
+                                | header::CONTENT_LANGUAGE
+                        )
+                });
+            }
+            url = destination;
         }
-        if let Some(timeout) = timeout {
-            request = request.timeout(timeout);
-        }
-        send(request).await
+        Err(HttpError::Unavailable)
     }
+}
+
+fn redirects_on(status: StatusCode) -> bool {
+    matches!(
+        status,
+        StatusCode::MOVED_PERMANENTLY
+            | StatusCode::FOUND
+            | StatusCode::SEE_OTHER
+            | StatusCode::TEMPORARY_REDIRECT
+            | StatusCode::PERMANENT_REDIRECT
+    )
+}
+
+fn redirect_uses_get(status: StatusCode, method: &Method) -> bool {
+    matches!(status, StatusCode::MOVED_PERMANENTLY | StatusCode::FOUND) && *method == Method::POST
+        || status == StatusCode::SEE_OTHER && !matches!(*method, Method::GET | Method::HEAD)
 }
 
 #[async_trait]

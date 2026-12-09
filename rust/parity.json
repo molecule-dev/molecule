@@ -6727,6 +6727,11 @@
           "case": "application_http_dispatches_all_verbs_with_scoped_fallback_and_cancellation",
           "mode": "stub-server",
           "path": "rust/crates/http/tests/http_contract.rs"
+        },
+        {
+          "case": "application_redirects_preserve_methods_and_do_not_forward_credentials_across_origins",
+          "mode": "contract",
+          "path": "rust/crates/http/tests/http_contract.rs"
         }
       ],
       "implementation": [
@@ -6775,6 +6780,11 @@
         {
           "case": "application_http_dispatches_all_verbs_with_scoped_fallback_and_cancellation",
           "mode": "stub-server",
+          "path": "rust/crates/http/tests/http_contract.rs"
+        },
+        {
+          "case": "application_redirects_preserve_methods_and_do_not_forward_credentials_across_origins",
+          "mode": "contract",
           "path": "rust/crates/http/tests/http_contract.rs"
         }
       ],

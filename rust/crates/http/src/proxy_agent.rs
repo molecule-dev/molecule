@@ -176,11 +176,13 @@ impl Agents {
         if !keep_alive {
             builder = builder.pool_max_idle_per_host(0);
         }
-        let fetch = Arc::new(Fetch(
-            builder
+        let fetch = Arc::new(Fetch {
+            client: builder
                 .build()
                 .map_err(|_| HttpError::InvalidConfiguration)?,
-        ));
+            timeout: self.timeout,
+            redirects: 0,
+        });
         cache.insert(key, fetch.clone());
         Ok(Some(fetch))
     }
