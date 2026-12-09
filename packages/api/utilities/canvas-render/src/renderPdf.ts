@@ -57,7 +57,7 @@ export function renderPdf(doc: CanvasDocument, options: RenderOptions): Buffer {
     width: targetWidth,
     height: targetHeight,
     contentStream,
-    embeddedSvg: svgBuffer.toString('utf8'),
+    embeddedSvg: svgBuffer,
   })
 
   return Buffer.from(pdf, 'binary')
@@ -67,7 +67,7 @@ interface BuildPdfArgs {
   width: number
   height: number
   contentStream: string
-  embeddedSvg: string
+  embeddedSvg: Buffer
 }
 
 /**
@@ -115,10 +115,7 @@ function buildPdf(args: BuildPdfArgs): string {
   // Embedded SVG metadata stream — readers ignore unknown streams; tools
   // that understand `/Subtype /image+svg+xml` can pull vector data back.
   pushObject(
-    `<< /Type /EmbeddedFile /Subtype /image#2Bsvg+xml /Length ${Buffer.byteLength(
-      embeddedSvg,
-      'utf8',
-    )} >>\nstream\n${embeddedSvg}\nendstream`,
+    `<< /Type /EmbeddedFile /Subtype /image#2Bsvg+xml /Length ${embeddedSvg.byteLength} >>\nstream\n${embeddedSvg.toString('latin1')}\nendstream`,
   )
 
   // xref
@@ -142,7 +139,7 @@ function buildPdf(args: BuildPdfArgs): string {
  * @param color - CSS color string (`#rgb`, `#rrggbb`, or `rgb(...)`).
  */
 function parseColor(color: string): [number, number, number] {
-  if (color.startsWith('#')) {
+  if (/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(color)) {
     const hex = color.slice(1)
     if (hex.length === 3) {
       const r = parseInt(hex[0]! + hex[0]!, 16)

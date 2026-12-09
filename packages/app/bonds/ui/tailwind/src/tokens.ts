@@ -1,7 +1,7 @@
 /**
- * The colour tokens of `base.css`, resolved in plain JavaScript.
+ * The colour tokens of `theme.css`, resolved in plain JavaScript.
  *
- * On the web the browser evaluates `base.css`'s `@theme`: a core token reads the
+ * On the web the browser evaluates `theme.css`'s `@theme`: a core token reads the
  * theme bond's `--mol-color-*`, and every derived token is a `color-mix()`. React
  * Native has no CSS engine and no `color-mix()`, so a native theme bond resolves
  * the same table here and hands the values to its styling runtime. The results
@@ -87,17 +87,17 @@ export function mixSrgb(a: RGBA, percent: number, b: RGBA): RGBA {
 
 /**
  * The palette a theme passes in: any of the `ThemeColors` keys a core token
- * reads. A molecule `Theme['colors']` fits; a missing key takes `base.css`'s
+ * reads. A molecule `Theme['colors']` fits; a missing key takes `theme.css`'s
  * default.
  */
 export type ThemeColorInput = Partial<Record<ThemeColorTokenKey, string>>
 
 /**
- * Every colour token of `base.css`, resolved for one palette.
+ * Every colour token of `theme.css`, resolved for one palette.
  *
  * @param colors - The theme's colours (`Theme['colors']`); a missing key takes
- *   `base.css`'s default.
- * @param tokens - The token table (default: this package's `base.css`).
+ *   `theme.css`'s default.
+ * @param tokens - The token table (default: this package's `theme.css`).
  * @returns Each token's colour, by token name (`primary`, `surface-container`, …).
  */
 export function resolveColorTokens(

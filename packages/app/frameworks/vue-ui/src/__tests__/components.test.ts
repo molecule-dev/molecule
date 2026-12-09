@@ -204,6 +204,10 @@ vi.mock('@molecule/app-overlay-dom', async (importOriginal) => ({
 // Mock @molecule/app-ui with getClassMap
 // ============================================================================
 
+// Every member echoes its own token back, so assertions can name the member a
+// class came from. Echoes whose plain shape is also a styling library's class
+// carry the `cm-` prefix (`cm-size-md`, `cm-justify-center`, `cm-sp-mb-4`), so
+// the stub hands out no class the Tailwind build would turn into CSS.
 const classMapTokens = {
   cn: vi.fn((...args: unknown[]) => args.filter(Boolean).join(' ')),
   stack: vi.fn((n: string | number) => `stack-${n}`),
@@ -211,28 +215,28 @@ const classMapTokens = {
   fontWeight: vi.fn((w: unknown) => `font-weight-${w}`),
   button: vi.fn(
     (opts?: Record<string, unknown>) =>
-      `button-classes variant-${opts?.variant || 'solid'} color-${opts?.color || 'primary'} size-${opts?.size || 'md'}${opts?.fullWidth ? ' full-width' : ''}`,
+      `button-classes variant-${opts?.variant || 'solid'} color-${opts?.color || 'primary'} cm-size-${opts?.size || 'md'}${opts?.fullWidth ? ' full-width' : ''}`,
   ),
   input: vi.fn(
     (opts?: Record<string, unknown>) =>
-      `input-classes error-${opts?.error || false} size-${opts?.size || 'md'}`,
+      `input-classes error-${opts?.error || false} cm-size-${opts?.size || 'md'}`,
   ),
   textarea: vi.fn(
     (opts?: Record<string, unknown>) => `textarea-classes error-${opts?.error || false}`,
   ),
   select: vi.fn(
     (opts?: Record<string, unknown>) =>
-      `select-classes error-${opts?.error || false} size-${opts?.size || 'md'}`,
+      `select-classes error-${opts?.error || false} cm-size-${opts?.size || 'md'}`,
   ),
   checkbox: vi.fn(
     (opts?: Record<string, unknown>) => `checkbox-classes error-${opts?.error || false}`,
   ),
   radio: vi.fn((opts?: Record<string, unknown>) => `radio-classes error-${opts?.error || false}`),
   switchBase: vi.fn(
-    (opts?: Record<string, unknown>) => `switch-base-classes size-${opts?.size || 'md'}`,
+    (opts?: Record<string, unknown>) => `switch-base-classes cm-size-${opts?.size || 'md'}`,
   ),
   switchThumb: vi.fn(
-    (opts?: Record<string, unknown>) => `switch-thumb-classes size-${opts?.size || 'md'}`,
+    (opts?: Record<string, unknown>) => `switch-thumb-classes cm-size-${opts?.size || 'md'}`,
   ),
   label: vi.fn(
     (opts?: Record<string, unknown>) => `label-classes required-${opts?.required || false}`,
@@ -249,24 +253,26 @@ const classMapTokens = {
   cardFooter: 'card-footer-classes',
   badge: vi.fn(
     (opts?: Record<string, unknown>) =>
-      `badge-classes variant-${opts?.variant || 'default'} size-${opts?.size || 'md'}`,
+      `badge-classes variant-${opts?.variant || 'default'} cm-size-${opts?.size || 'md'}`,
   ),
   alert: vi.fn(
     (opts?: Record<string, unknown>) => `alert-classes variant-${opts?.variant || 'default'}`,
   ),
   alertTitle: 'alert-title-classes',
   alertDescription: 'alert-description-classes',
-  avatar: vi.fn((opts?: Record<string, unknown>) => `avatar-classes size-${opts?.size || 'md'}`),
+  avatar: vi.fn((opts?: Record<string, unknown>) => `avatar-classes cm-size-${opts?.size || 'md'}`),
   avatarImage: 'avatar-image-classes',
   avatarFallback: 'avatar-fallback-classes',
-  modal: vi.fn((opts?: Record<string, unknown>) => `modal-classes size-${opts?.size || 'md'}`),
+  modal: vi.fn((opts?: Record<string, unknown>) => `modal-classes cm-size-${opts?.size || 'md'}`),
   dialogOverlay: 'dialog-overlay-classes',
   dialogHeader: 'dialog-header-classes',
   dialogFooter: 'dialog-footer-classes',
   dialogTitle: 'dialog-title-classes',
   dialogDescription: 'dialog-description-classes',
   dialogClose: 'dialog-close-classes',
-  spinner: vi.fn((opts?: Record<string, unknown>) => `spinner-classes size-${opts?.size || 'md'}`),
+  spinner: vi.fn(
+    (opts?: Record<string, unknown>) => `spinner-classes cm-size-${opts?.size || 'md'}`,
+  ),
   separator: vi.fn(
     (opts?: Record<string, unknown>) =>
       `separator-classes orientation-${opts?.orientation || 'horizontal'}`,
@@ -291,7 +297,7 @@ const classMapTokens = {
   accordionContentInner: 'accordion-content-inner-classes',
   pagination: vi.fn(
     (opts?: Record<string, unknown>) =>
-      `pagination-classes active-${opts?.active || false} size-${opts?.size || 'md'}`,
+      `pagination-classes active-${opts?.active || false} cm-size-${opts?.size || 'md'}`,
   ),
   paginationRoot: 'pagination-root-classes',
   paginationContent: 'pagination-content-classes',
@@ -313,32 +319,32 @@ const classMapTokens = {
   tableCaption: 'table-caption-classes',
   tabsList: vi.fn(
     (opts?: Record<string, unknown>) =>
-      `tabs-list-classes variant-${opts?.variant || 'enclosed'} size-${opts?.size || 'md'}`,
+      `tabs-list-classes variant-${opts?.variant || 'enclosed'} cm-size-${opts?.size || 'md'}`,
   ),
   tabsTrigger: vi.fn(
     (opts?: Record<string, unknown>) =>
-      `tabs-trigger-classes variant-${opts?.variant || 'enclosed'} size-${opts?.size || 'md'}`,
+      `tabs-trigger-classes variant-${opts?.variant || 'enclosed'} cm-size-${opts?.size || 'md'}`,
   ),
   tabsContent: vi.fn(
     (opts?: Record<string, unknown>) =>
       `tabs-content-classes variant-${opts?.variant || 'enclosed'}`,
   ),
   container: vi.fn(
-    (opts?: Record<string, unknown>) => `container-centered size-${opts?.size || 'lg'}`,
+    (opts?: Record<string, unknown>) => `container-centered cm-size-${opts?.size || 'lg'}`,
   ),
   flex: vi.fn((opts?: Record<string, unknown>) => {
     const parts = ['flex-layout']
     if (opts?.direction) parts.push(`dir-${opts.direction}`)
-    if (opts?.justify) parts.push(`justify-${opts.justify}`)
-    if (opts?.align) parts.push(`align-${opts.align}`)
+    if (opts?.justify) parts.push(`cm-justify-${opts.justify}`)
+    if (opts?.align) parts.push(`cm-align-${opts.align}`)
     if (opts?.wrap) parts.push(`wrap-${opts.wrap}`)
-    if (opts?.gap) parts.push(`gap-${opts.gap}`)
+    if (opts?.gap) parts.push(`cm-gap-${opts.gap}`)
     return parts.join(' ')
   }),
   grid: vi.fn((opts?: Record<string, unknown>) => {
     const parts = ['grid-layout']
     if (opts?.cols) parts.push(`cols-${opts.cols}`)
-    if (opts?.gap) parts.push(`gap-${opts.gap}`)
+    if (opts?.gap) parts.push(`cm-gap-${opts.gap}`)
     return parts.join(' ')
   }),
   gridRows: vi.fn((n: number) => `rows-${n}`),
@@ -428,7 +434,7 @@ const classMapTokens = {
   textRight: 'mock-text-right',
   dialogWrapper: 'dialog-wrapper-classes',
   dialogBody: 'dialog-body-classes',
-  pageHeaderBreadcrumbItem: 'pageHeaderBreadcrumbItem',
+  pageHeaderBreadcrumbItem: 'cm-pageHeaderBreadcrumbItem',
 }
 
 /**
@@ -1314,7 +1320,7 @@ describe('Checkbox component', () => {
   beforeEach(() => {
     Object.assign(mockClassMap, {
       formFieldWrapper: 'form-field-wrapper-classes',
-      sp: vi.fn((prop: string, n: number) => `${prop}-${n}`),
+      sp: vi.fn((prop: string, n: number) => `cm-sp-${prop}-${n}`),
     })
   })
 
@@ -1411,7 +1417,7 @@ describe('RadioGroup component', () => {
   // The shared mock ClassMap has no `sp` token; the React port lays out the
   // label and the error line with `cm.sp('mb', 2)` / `cm.sp('mt', 1)`.
   beforeEach(() => {
-    mockClassMap.sp = vi.fn((prop: string, n: number) => `${prop}-${n}`)
+    mockClassMap.sp = vi.fn((prop: string, n: number) => `cm-sp-${prop}-${n}`)
   })
 
   const baseProps = {
@@ -2666,13 +2672,13 @@ describe('Skeleton components', () => {
 
     const renderFn = (
       SkeletonCircle.setup as (...args: unknown[]) => (...args: unknown[]) => unknown
-    )({ size: 24, className: 'avatar' }, { attrs: {} })
+    )({ size: 24, className: 'caller-avatar' }, { attrs: {} })
 
     renderFn()
     const circleCall = mockH.mock.calls[mockH.mock.calls.length - 1]
     expect(circleCall[0]).toBe(Skeleton)
     expect(circleCall[1]).toEqual(
-      expect.objectContaining({ circle: true, width: 24, height: 24, className: 'avatar' }),
+      expect.objectContaining({ circle: true, width: 24, height: 24, className: 'caller-avatar' }),
     )
   })
 })
@@ -2968,7 +2974,7 @@ describe('Form components', () => {
   // Members this block's renders touch that the shared mock omits.
   beforeEach(() => {
     Object.assign(mockClassMap, {
-      sp: vi.fn((prop: string, n: number) => `${prop}-${n}`),
+      sp: vi.fn((prop: string, n: number) => `cm-sp-${prop}-${n}`),
       formFieldsetContents: 'form-fieldset-contents',
       floatingInputWrapper: 'floating-input-wrapper-classes',
       floatingInput: 'floating-input-classes',
@@ -3184,7 +3190,7 @@ describe('Form components', () => {
     const render = await setupFormField({ label: 'Email address', name: 'email', hint: 'Help.' })
     render()
     const divCall = mockH.mock.calls.find((call) => call[0] === 'div')
-    expect(divCall![1].class).toBe('input-wrapper mb-4')
+    expect(divCall![1].class).toBe('input-wrapper cm-sp-mb-4')
     const labelCall = mockH.mock.calls.find((call) => call[0] === 'label')
     expect(labelCall![1].for).toBe('email')
     expect(labelCall![1].class).toBe('label-classes required-false label-block')
@@ -3234,7 +3240,7 @@ describe('Form components', () => {
     })
     render()
     const divCall = mockH.mock.calls.find((call) => call[0] === 'div')
-    expect(divCall![1].class).toBe('input-wrapper mb-4 parity-token')
+    expect(divCall![1].class).toBe('input-wrapper cm-sp-mb-4 parity-token')
     expect(divCall![1].style).toEqual({ marginTop: '4px' })
     expect(divCall![1]['data-testid']).toBe('field')
   })
@@ -4528,7 +4534,7 @@ describe('Layout components', () => {
       renderFn()
       const divCall = mockH.mock.calls[mockH.mock.calls.length - 1]
       expect(divCall[1].class).toContain('container-centered')
-      expect(divCall[1].class).toContain('size-lg')
+      expect(divCall[1].class).toContain('cm-size-lg')
       expect(divCall[1].class).toContain('center-horizontal')
     })
 
@@ -4550,7 +4556,7 @@ describe('Layout components', () => {
 
       renderFn()
       const divCall = mockH.mock.calls[mockH.mock.calls.length - 1]
-      expect(divCall[1].class).toContain('size-lg')
+      expect(divCall[1].class).toContain('cm-size-lg')
       expect(divCall[1].style).toEqual([{ maxWidth: '800px' }, undefined])
     })
 
@@ -4563,7 +4569,7 @@ describe('Layout components', () => {
           maxWidth: 'lg',
           centered: false,
           paddingX: undefined,
-          className: 'page',
+          className: 'parity-token',
           style: undefined,
           testId: 'page-container',
         },
@@ -4572,7 +4578,7 @@ describe('Layout components', () => {
 
       renderFn()
       const divCall = mockH.mock.calls[mockH.mock.calls.length - 1]
-      expect(divCall[1].class).toContain('page')
+      expect(divCall[1].class).toContain('parity-token')
       expect(divCall[1].class).not.toContain('center-horizontal')
       expect(divCall[1]['data-testid']).toBe('page-container')
       expect(divCall[1].id).toBe('container')
@@ -4654,8 +4660,8 @@ describe('Layout components', () => {
 
       renderFn()
       const divCall = mockH.mock.calls[mockH.mock.calls.length - 1]
-      expect(divCall[1].class).toContain('justify-center')
-      expect(divCall[1].class).toContain('align-center')
+      expect(divCall[1].class).toContain('cm-justify-center')
+      expect(divCall[1].class).toContain('cm-align-center')
     })
 
     it('should apply gap from Size enum', async () => {
@@ -4677,7 +4683,7 @@ describe('Layout components', () => {
 
       renderFn()
       const divCall = mockH.mock.calls[mockH.mock.calls.length - 1]
-      expect(divCall[1].class).toContain('gap-md')
+      expect(divCall[1].class).toContain('cm-gap-md')
     })
 
     it('should apply numeric gap as arbitrary value', async () => {
@@ -4886,10 +4892,10 @@ describe('PageHeader component', () => {
       (call) =>
         call[0] === 'div' &&
         call[1]?.class !== undefined &&
-        String(call[1].class).includes('justify-between'),
+        String(call[1].class).includes('cm-justify-between'),
     )
     expect(rowCall).toBeDefined()
-    expect(String(rowCall![1].class)).toContain('align-center')
+    expect(String(rowCall![1].class)).toContain('cm-align-center')
   })
 
   it('should render the description under the title', async () => {
@@ -4976,8 +4982,8 @@ describe('PageHeader component', () => {
     // The mocked h() records the Link vnode. The mounted breadcrumb suite checks the real anchor.
     const links = mockH.mock.calls.filter((call) => call[0] === Link)
     expect(links).toHaveLength(2)
-    expect(links[0]?.[1]).toMatchObject({ to: '/', class: 'pageHeaderBreadcrumbItem' })
-    expect(links[1]?.[1]).toMatchObject({ to: '/reports', class: 'pageHeaderBreadcrumbItem' })
+    expect(links[0]?.[1]).toMatchObject({ to: '/', class: 'cm-pageHeaderBreadcrumbItem' })
+    expect(links[1]?.[1]).toMatchObject({ to: '/reports', class: 'cm-pageHeaderBreadcrumbItem' })
     const plain = mockH.mock.calls.filter((call) => call[0] === 'span' && call[2] === 'Q3 revenue')
     expect(plain).toHaveLength(1)
   })
@@ -6039,7 +6045,7 @@ describe('SidebarUserCard component', () => {
     renderFn()
     const trigger = mockH.mock.calls.find((call) => call[0] === 'button')!
     expect((trigger[1] as Record<string, unknown>).class).toBe(
-      'flex-layout align-center gap-sm spacing-px-3 spacing-py-3 sidebar-user-card-trigger-classes parity-token',
+      'flex-layout cm-align-center cm-gap-sm spacing-px-3 spacing-py-3 sidebar-user-card-trigger-classes parity-token',
     )
   })
 
@@ -6635,7 +6641,7 @@ describe('UserMenuPopoverTrigger component', () => {
     expect(button.props['aria-label']).toBe('Open account')
     expect(button.props['data-mol-id']).toBe('account-trigger')
     expect(button.props.class).toBe(
-      'flex-layout align-center gap-sm spacing-px-3 spacing-py-3 user-menu-popover-trigger-classes parity-token',
+      'flex-layout cm-align-center cm-gap-sm spacing-px-3 spacing-py-3 user-menu-popover-trigger-classes parity-token',
     )
   })
 })
@@ -7072,7 +7078,9 @@ describe('ResponsiveAppShell components', () => {
     mockClassMap.page = 'page-classes'
     mockClassMap.minH = vi.fn((value: string | number) => `min-height-${value}`)
     mockClassMap.h = vi.fn((value: string | number) => `height-${value}`)
-    mockClassMap.sp = vi.fn((property: string, scale: string | number) => `${property}-${scale}`)
+    mockClassMap.sp = vi.fn(
+      (property: string, scale: string | number) => `cm-sp-${property}-${scale}`,
+    )
     mockClassMap.stack = vi.fn((scale: string | number) => `stack-${scale}`)
     mockClassMap.position = vi.fn((value: string) => `position-${value}`)
     mockClassMap.surface = 'surface-classes'
@@ -7344,8 +7352,8 @@ describe('ResponsiveAppShell components', () => {
       })
       const headerCall = mockH.mock.calls.find((call) => call[0] === 'header')
       expect(headerCall).toBeDefined()
-      expect(headerCall![1].class).toContain('justify-between')
-      expect(headerCall![1].class).toContain('px-4')
+      expect(headerCall![1].class).toContain('cm-justify-between')
+      expect(headerCall![1].class).toContain('cm-sp-px-4')
       expect(headerCall![1].class).toContain('height-14')
       expect(headerCall![1].class).toContain('position-sticky')
       expect(headerCall![1].style).toEqual({ top: 0, zIndex: 20 })
@@ -7501,7 +7509,7 @@ describe('ResponsiveAppShell components', () => {
       const footerRow = mockH.mock.calls.find((call) => call[0] === 'div' && call[2] === footerNode)
       expect(footerRow).toBeDefined()
       expect(footerRow![1].class).toContain('border-t-classes')
-      expect(footerRow![1].class).toContain('p-3')
+      expect(footerRow![1].class).toContain('cm-sp-p-3')
     })
 
     it('applies className, dataMolId and testId overrides', async () => {

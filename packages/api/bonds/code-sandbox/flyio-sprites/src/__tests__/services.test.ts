@@ -20,18 +20,31 @@ describe('ensureService', () => {
     expect(sprite.serviceCreates[0].config).toMatchObject({
       cmd: 'npx',
       dir: '/workspace/my-app/app',
-      http_port: 5173,
+      httpPort: 5173,
     })
   })
 
   it('is a no-op when the definition already matches', async () => {
     const sprite = fakeSprite({
-      services: { vite: { cmd: VITE.cmd, args: VITE.args, dir: VITE.dir } },
+      services: { vite: VITE },
     })
     await ensureService(sprite, VITE)
     expect(sprite.serviceCreates).toHaveLength(0)
     expect(sprite.serviceStops).toHaveLength(0)
   })
+
+  it.each([{ httpPort: 5174 }, { env: { BROWSER: 'legacy' } }])(
+    'reconciles a changed routing port or environment',
+    async (stale) => {
+      const sprite = fakeSprite({ services: { vite: { ...VITE, ...stale } } })
+      await ensureService(sprite, VITE)
+      expect(sprite.serviceStops).toEqual(['vite'])
+      expect(await sprite.getService('vite')).toMatchObject({
+        env: VITE.env,
+        httpPort: VITE.httpPort,
+      })
+    },
+  )
 
   it('stops + deletes + recreates when the definition differs (the running-PUT trap)', async () => {
     const sprite = fakeSprite({

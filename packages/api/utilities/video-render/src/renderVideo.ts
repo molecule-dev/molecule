@@ -18,6 +18,7 @@ import {
   assertSafePath,
   assertValidTimeline,
 } from './buildFfmpegArgs.js'
+import { isTerminal, withJobStatus } from './jobStatus.js'
 import { getJobStore } from './jobStore.js'
 import type {
   RenderJob,
@@ -86,6 +87,9 @@ export async function renderVideo(
   assertAllowedCodec(codec)
   const queueName = options.queueName ?? DEFAULT_QUEUE_NAME
   const jobId = options.jobId ?? generateJobId()
+  if (typeof jobId !== 'string' || jobId.length === 0) {
+    throw new TypeError('jobId must be a non-empty string')
+  }
 
   const message: RenderJobMessage = {
     jobId,
@@ -101,9 +105,17 @@ export async function renderVideo(
 
   // Record initial status BEFORE enqueueing so a worker that picks the job
   // up immediately can patch it without racing the producer.
-  await getJobStore().set(jobId, { status: 'queued' })
-
-  await queueSend(queueName, { id: jobId, body: message })
+  const store = getJobStore()
+  await withJobStatus(store, jobId, async () => {
+    if (await store.get(jobId)) throw new Error('Video render job id is already in use')
+    await store.set(jobId, { status: 'queued' })
+  })
+  try {
+    await queueSend(queueName, { id: jobId, body: message })
+  } catch (error) {
+    await store.delete(jobId)
+    throw error
+  }
 
   return { jobId, status: 'queued', queueName }
 }
@@ -140,5 +152,11 @@ export async function cancelRender(jobId: string): Promise<RenderJobStatus> {
   if (typeof jobId !== 'string' || jobId.length === 0) {
     throw new TypeError('jobId must be a non-empty string')
   }
-  return getJobStore().patch(jobId, { status: 'cancelled', finishedAt: new Date() })
+  const store = getJobStore()
+  return withJobStatus(store, jobId, async () => {
+    const current = await store.get(jobId)
+    if (!current) return { status: 'failed', error: 'Unknown jobId' }
+    if (isTerminal(current)) return current
+    return store.patch(jobId, { status: 'cancelled', finishedAt: new Date() })
+  })
 }

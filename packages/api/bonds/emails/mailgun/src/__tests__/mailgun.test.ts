@@ -315,7 +315,7 @@ describe('Mailgun Email Provider', () => {
   })
 
   describe('MAILGUN_API_HOST override', () => {
-    it('should pass host to the transport when MAILGUN_API_HOST is set', async () => {
+    it('passes a normalized HTTPS URL for a regional hostname', async () => {
       process.env.MAILGUN_API_HOST = 'api.eu.mailgun.net'
       mockSendMail.mockResolvedValue({ accepted: [], rejected: [] })
 
@@ -332,12 +332,12 @@ describe('Mailgun Email Provider', () => {
       expect(mailgun).toHaveBeenCalledWith(
         expect.objectContaining({
           auth: { api_key: 'test-mailgun-api-key', domain: 'test.mailgun.org' },
-          host: 'api.eu.mailgun.net',
+          url: 'https://api.eu.mailgun.net/',
         }),
       )
     })
 
-    it('should not set host when MAILGUN_API_HOST is unset', async () => {
+    it('uses the SDK endpoint default when MAILGUN_API_HOST is unset', async () => {
       delete process.env.MAILGUN_API_HOST
       mockSendMail.mockResolvedValue({ accepted: [], rejected: [] })
 
@@ -352,7 +352,6 @@ describe('Mailgun Email Provider', () => {
       })
 
       const opts = mailgun.mock.calls[0][0]
-      expect(opts).not.toHaveProperty('host')
       expect(opts).toEqual({
         auth: { api_key: 'test-mailgun-api-key', domain: 'test.mailgun.org' },
         timeout: 10_000,

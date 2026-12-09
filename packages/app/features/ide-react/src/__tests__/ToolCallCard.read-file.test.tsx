@@ -134,19 +134,69 @@ describe('ToolCallCard — read_file', () => {
     expect(opened).toEqual(['my-app/app/src/App.tsx'])
   })
 
-  it('keeps the row free of nested controls — the open control is its sibling', () => {
-    // axe `nested-interactive`: the row is itself a role="button" control, so
-    // the file open button (and the undo affordance) cannot sit inside it.
+  it('keeps filenames inline at 13px inside the label row and free of nested controls', () => {
     const container = renderRead({ onFileOpen: () => {} })
 
-    const row = container.querySelector('[role="button"]') as HTMLElement
-    expect(row).not.toBeNull()
-    expect(row.querySelector('button, [role="button"], [tabindex]')).toBeNull()
+    // No interactive element may nest another interactive element (axe `nested-interactive`).
+    for (const control of container.querySelectorAll('button, [role="button"]')) {
+      expect(control.querySelector('button, [role="button"], [tabindex]')).toBeNull()
+    }
 
-    const open = Array.from(container.querySelectorAll('code button')).find(
-      (el) => el.textContent === 'App.tsx',
+    // Both filenames stay inline in the 13px label span with the comma intact.
+    const openButtons = Array.from(container.querySelectorAll('code button')) as HTMLElement[]
+    expect(openButtons.map((el) => el.textContent)).toEqual(['App.tsx', 'Home.tsx'])
+    const labelSpan = openButtons[0].closest(
+      'span[style*="text-overflow: ellipsis"]',
     ) as HTMLElement
-    expect(open).not.toBeUndefined()
-    expect(row.contains(open)).toBe(false)
+    expect(labelSpan).not.toBeNull()
+    expect(labelSpan.textContent).toBe('Read App.tsx, Home.tsx')
+    expect((labelSpan.parentElement as HTMLElement).style.fontSize).toBe('13px')
+  })
+
+  it('keeps an edit_file filename inline at 13px before diff stats and chevron', () => {
+    const onFileOpen = [] as string[]
+    const onFileDiff = [] as string[]
+    const { container } = render(
+      wrap(
+        <ToolCallCard
+          id="tc-edit-inline"
+          name="edit_file"
+          input={{
+            path: 'src/App.tsx',
+            replacements: [{ old_string: 'a', new_string: 'b\nc' }],
+          }}
+          output={{ replacementsApplied: 1 }}
+          status="done"
+          fileDiff={{ original: 'a\n', modified: 'b\nc\n' }}
+          onFileOpen={(p) => onFileOpen.push(p)}
+          onFileDiff={(p) => onFileDiff.push(p)}
+          onFileRevert={async () => {}}
+        />,
+      ),
+    )
+
+    for (const control of container.querySelectorAll('button, [role="button"]')) {
+      expect(control.querySelector('button, [role="button"], [tabindex]')).toBeNull()
+    }
+
+    const fileBtn = container.querySelector('code button') as HTMLElement
+    expect(fileBtn).not.toBeNull()
+    expect(fileBtn.textContent).toBe('App.tsx')
+    const labelSpan = fileBtn.closest('span[style*="text-overflow: ellipsis"]') as HTMLElement
+    expect(labelSpan).not.toBeNull()
+    expect(labelSpan.textContent).toBe('Edit App.tsx')
+    expect((labelSpan.parentElement as HTMLElement).style.fontSize).toBe('13px')
+
+    // Filename sits BEFORE diff stats and the disclosure chevron in document order.
+    const row = container.querySelector('[data-mol-id="tool-call-row"]') as HTMLElement
+    const toggle = container.querySelector('[data-mol-id="tool-call-toggle"]') as HTMLElement
+    expect(fileBtn.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+
+    // Clicking the filename opens the file without triggering onFileDiff; clicking the row opens diff.
+    fireEvent.click(fileBtn)
+    expect(onFileOpen).toEqual(['src/App.tsx'])
+    expect(onFileDiff).toEqual([])
+    fireEvent.click(row)
+    expect(onFileDiff).toEqual(['src/App.tsx'])
   })
 })

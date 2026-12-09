@@ -118,31 +118,43 @@ export function ChatTestsStrip(props: ChatTestsStripProps): JSX.Element {
     )
 
   /**
-   * A changed-file row's inline style. Read through a call (not an inline
-   * object literal) so every property is applied through the CSSOM at runtime,
-   * the way React's `style` prop is — a static literal is hoisted into the
-   * template attribute, where a shorthand like `background` round-trips
-   * differently under jsdom.
+   * A changed-file row wrapper's inline style.
    *
-   * @param file - The row's pending file (its counts place the revert control).
-   * @param hasDiff - Whether clicking the row opens a diff (so it is clickable).
-   * @returns The row button's inline style fields.
+   * @returns The row container's inline style fields.
    */
-  const rowButtonStyle = (file: PendingFileEntry, hasDiff: boolean): Record<string, string> => ({
+  const rowContainerStyle = (): Record<string, string> => ({
     display: 'flex',
     'align-items': 'center',
     gap: '6px',
+    'font-family': "'SF Mono', 'Fira Code', monospace",
+    'font-size': '11px',
+    width: '100%',
+    'min-width': '0',
+  })
+
+  /**
+   * A changed-file row's button inline style. Read through a call (not an
+   * inline object literal) so every property is applied through the CSSOM at
+   * runtime, the way React's `style` prop is.
+   *
+   * @param hasDiff - Whether clicking the row opens a diff (so it is clickable).
+   * @returns The row button's inline style fields.
+   */
+  const rowButtonStyle = (hasDiff: boolean): Record<string, string> => ({
+    display: 'flex',
+    'align-items': 'center',
+    gap: '6px',
+    flex: '1',
+    'min-width': '0',
     background: 'none',
     border: 'none',
     padding: '1px 0',
     ...(ctx.env.isCoarse() ? { 'min-height': '32px' } : {}),
     cursor: hasDiff ? 'pointer' : 'default',
-    'font-family': "'SF Mono', 'Fira Code', monospace",
-    'font-size': '11px',
+    font: 'inherit',
     color: 'inherit',
     opacity: '0.7',
     'text-align': 'left',
-    width: '100%',
     overflow: 'hidden',
     'white-space': 'nowrap',
   })
@@ -151,60 +163,63 @@ export function ChatTestsStrip(props: ChatTestsStripProps): JSX.Element {
    * The per-file revert control's inline style. Called, not an inline literal,
    * for the same CSSOM round-trip reason as {@link rowButtonStyle}.
    *
-   * @param file - The row's pending file (a row with counts leaves the control
-   *   after them; one without pushes it to the row's end).
    * @returns The revert control's inline style fields.
    */
-  const revertControlStyle = (file: PendingFileEntry): Record<string, string> => ({
+  const revertControlStyle = (): Record<string, string> => ({
     display: 'inline-flex',
     'align-items': 'center',
     'justify-content': 'center',
     // Touch: 32px hit box (dense-row floor); glyph unchanged.
     width: ctx.env.isCoarse() ? '32px' : '18px',
     height: ctx.env.isCoarse() ? '32px' : '18px',
+    padding: '0',
+    border: 'none',
+    background: 'transparent',
+    color: 'inherit',
     'border-radius': '3px',
     'flex-shrink': '0',
     cursor: 'pointer',
     opacity: '0.5',
     transition: 'opacity 100ms, background 100ms',
-    ...(!(file.additions || file.deletions) ? { 'margin-left': 'auto' } : {}),
   })
 
   /** The open strip's changed-file rows. */
   const renderFileList = (files: () => PendingFileEntry[]): JSX.Element => (
     <div style={{ 'max-height': '200px', 'overflow-y': 'auto' }}>
       {files().map((f) => (
-        <button
-          type="button"
-          onClick={() => ctx.props.onFileDiff?.(f.path)}
-          onMouseEnter={(event) => {
-            event.currentTarget.style.color = 'var(--mol-color-primary, #4070e0)'
-          }}
-          onMouseLeave={(event) => {
-            event.currentTarget.style.color = ''
-          }}
-          style={rowButtonStyle(f, Boolean(ctx.props.onFileDiff))}
-          class={cm.textMuted}
-        >
-          <span style={{ overflow: 'hidden', 'text-overflow': 'ellipsis' }}>{f.path}</span>
-          {!!(f.additions || f.deletions) && (
-            <span
-              style={{
-                'margin-left': 'auto',
-                'flex-shrink': '0',
-                'font-size': '10px',
-                opacity: '0.8',
-              }}
-            >
-              {!!f.additions && <span style={{ color: '#3fb950' }}>+{f.additions}</span>}
-              {!!f.additions && !!f.deletions && ' '}
-              {!!f.deletions && <span style={{ color: '#f85149' }}>-{f.deletions}</span>}
-            </span>
-          )}
+        <div style={rowContainerStyle()} class={cm.textMuted}>
+          <button
+            /* mol-bespoke-button: pending file row — dense monospace row that opens a diff, one of a list */
+            type="button"
+            onClick={() => ctx.props.onFileDiff?.(f.path)}
+            onMouseEnter={(event) => {
+              event.currentTarget.style.color = 'var(--mol-color-primary, #4070e0)'
+            }}
+            onMouseLeave={(event) => {
+              event.currentTarget.style.color = ''
+            }}
+            style={rowButtonStyle(Boolean(ctx.props.onFileDiff))}
+          >
+            <span style={{ overflow: 'hidden', 'text-overflow': 'ellipsis' }}>{f.path}</span>
+            {!!(f.additions || f.deletions) && (
+              <span
+                style={{
+                  'margin-left': 'auto',
+                  'flex-shrink': '0',
+                  'font-size': '10px',
+                  opacity: '0.8',
+                }}
+              >
+                {!!f.additions && <span style={{ color: '#3fb950' }}>+{f.additions}</span>}
+                {!!f.additions && !!f.deletions && ' '}
+                {!!f.deletions && <span style={{ color: '#f85149' }}>-{f.deletions}</span>}
+              </span>
+            )}
+          </button>
           {ctx.props.onFileRevert && (
-            <span
-              role="button"
-              tabIndex={0}
+            <button
+              /* mol-bespoke-button: icon-only per-file revert affordance — 18px (32px coarse) hit box beside a dense file row */
+              type="button"
               title={t('ide.chat.revertFile', undefined, {
                 defaultValue: 'Revert to last commit',
               })}
@@ -241,9 +256,6 @@ export function ChatTestsStrip(props: ChatTestsStripProps): JSX.Element {
                     )
                   })
               }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') event.currentTarget.click()
-              }}
               onMouseEnter={(event) => {
                 event.currentTarget.style.background = 'rgba(128,128,128,0.2)'
                 event.currentTarget.style.opacity = '1'
@@ -252,7 +264,7 @@ export function ChatTestsStrip(props: ChatTestsStripProps): JSX.Element {
                 event.currentTarget.style.background = 'transparent'
                 event.currentTarget.style.opacity = '0.5'
               }}
-              style={revertControlStyle(f)}
+              style={revertControlStyle()}
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -263,9 +275,9 @@ export function ChatTestsStrip(props: ChatTestsStripProps): JSX.Element {
               >
                 <path d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z" />
               </svg>
-            </span>
+            </button>
           )}
-        </button>
+        </div>
       ))}
     </div>
   )

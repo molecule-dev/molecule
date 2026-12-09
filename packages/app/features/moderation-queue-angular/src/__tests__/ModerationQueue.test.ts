@@ -25,11 +25,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { provideDomPlacement } from '@molecule/app-angular'
 
-// ClassMap stub echoing each accessed member back as its token (e.g.
-// `flex-center-center`), so tests can assert which cm.* class was applied
-// without a real bond — the same mock the React tests use. (Members are
-// explicit because a Proxy's function-for-every-token shape breaks Angular's
-// classMap binding, which rejects function values.)
+// ClassMap stub giving each member `cm-` and its own name, with a call's
+// arguments appended (e.g. `cm-flex-start-center`), so tests can assert which
+// cm.* class was applied without a real bond — the same mock the React tests
+// use. (Members are explicit because a Proxy's function-for-every-token shape
+// breaks Angular's classMap binding, which rejects function values.)
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => ({
@@ -39,19 +39,20 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
         .filter((c) => typeof c === 'string' && c.length > 0)
         .join(' '),
     flex: (args: Record<string, unknown>) =>
-      `flex-${args.align ?? ''}-${args.justify ?? ''}-${args.gap ?? ''}`,
-    sp: (side: string, n: number) => `sp-${side}${n}`,
-    stack: (n: number) => `stack-${n}`,
-    textSize: (size: string) => `text-${size}`,
-    fontWeight: (weight: string) => `fw-${weight}`,
-    button: (args: Record<string, unknown>) => `btn-${args.variant}-${args.color}-${args.size}`,
+      `cm-flex-${args.align ?? ''}-${args.justify ?? ''}-${args.gap ?? ''}`,
+    sp: (side: string, n: number) => `cm-sp-${side}${n}`,
+    stack: (n: number) => `cm-stack-${n}`,
+    textSize: (size: string) => `cm-textSize-${size}`,
+    fontWeight: (weight: string) => `cm-fontWeight-${weight}`,
+    button: (args: Record<string, unknown>) =>
+      `cm-button-${args.variant}-${args.color}-${args.size}`,
     buttonIconLeft: 'cm-buttonIconLeft',
     buttonIconRight: 'cm-buttonIconRight',
-    flex1: 'flex1',
-    textPrimary: 'text-primary',
-    textSuccess: 'text-success',
-    textWarning: 'text-warning',
-    textError: 'text-error',
+    flex1: 'cm-flex1',
+    textPrimary: 'cm-textPrimary',
+    textSuccess: 'cm-textSuccess',
+    textWarning: 'cm-textWarning',
+    textError: 'cm-textError',
   }),
 }))
 

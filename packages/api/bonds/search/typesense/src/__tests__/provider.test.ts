@@ -132,7 +132,7 @@ describe('typesense search provider', () => {
 
       expect(result.indexed).toBe(1)
       expect(result.failed).toBe(1)
-      expect(result.errors['2']).toBe('Bad data')
+      expect(result.errors['2']).toBe('Typesense rejected the document.')
     })
   })
 

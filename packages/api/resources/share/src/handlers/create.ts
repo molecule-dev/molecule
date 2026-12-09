@@ -54,6 +54,7 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
       ...parsed.data,
       grantedBy: userId,
     })
+    res.setHeader('Cache-Control', 'no-store')
     res.status(201).json(share)
   } catch (error) {
     logger.error('Failed to grant share', { userId, error })

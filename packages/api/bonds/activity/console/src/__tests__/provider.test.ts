@@ -35,17 +35,35 @@ describe('console activity sink', () => {
     expect(typeof provider.record).toBe('function')
   })
 
-  it('logs the event via the logger', async () => {
+  it('logs safe metadata via the logger', async () => {
     const sink = createConsoleSink()
     await sink.record(sampleEvent)
 
     expect(info).toHaveBeenCalledTimes(1)
     const [message, event] = info.mock.calls[0]
-    expect(message).toContain('email')
-    expect(message).toContain('captured')
-    expect(message).toContain('user@example.com')
-    expect(message).toContain('Welcome email')
-    expect(event).toBe(sampleEvent)
+    expect(message).toBe('[activity] email captured')
+    expect(event).toEqual({
+      id: sampleEvent.id,
+      type: sampleEvent.type,
+      status: sampleEvent.status,
+      timestamp: sampleEvent.timestamp,
+    })
+  })
+
+  it('continues after a logger failure without exposing the exception', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const fallback = vi.spyOn(console, 'info').mockImplementation(() => {})
+    info.mockImplementationOnce(() => {
+      throw new Error('private logger details')
+    })
+    try {
+      await expect(createConsoleSink().record(sampleEvent)).resolves.toBeUndefined()
+      expect(warn).toHaveBeenCalledWith('Activity logger failed.')
+      expect(fallback).toHaveBeenCalledWith('[activity] email captured')
+    } finally {
+      warn.mockRestore()
+      fallback.mockRestore()
+    }
   })
 
   it('handles events without recipient or summary', async () => {

@@ -36,6 +36,25 @@ const AUDIT_TABLE = 'moderation_audit_log'
  */
 const DEFAULT_ON_ERROR: ModerationErrorAction = 'flag'
 
+const CATEGORIES = new Set<ModerationCategory>([
+  'hate',
+  'harassment',
+  'sexual',
+  'self_harm',
+  'violence',
+  'illegal',
+  'spam',
+  'misinformation',
+  'pii',
+  'safe',
+])
+
+/** Wrap a classification failure with a credential-safe public message. */
+function classificationFailure(reasoning: string): ClassificationResult {
+  // Provider messages and JSON parser errors may contain request credentials or input.
+  return { scores: [], reasoning, error: new Error(reasoning) }
+}
+
 const CLASSIFY_PROMPT = `You are a content moderation classifier.
 
 Score the following content from 0.0 (none) to 1.0 (extreme) for each category:
@@ -110,33 +129,18 @@ function resolveErrorAction(policy?: ModerationPolicy): ModerationErrorAction {
 export async function classify(content: string): Promise<ClassificationResult> {
   const ai = requireAI()
   let raw = ''
-  let streamError: Error | null = null
   try {
     for await (const event of ai.chat({
-      messages: [{ role: 'user', content: CLASSIFY_PROMPT.replace('{{CONTENT}}', content) }],
+      messages: [{ role: 'user', content: CLASSIFY_PROMPT.replace('{{CONTENT}}', () => content) }],
       temperature: 0,
     })) {
-      // A ChatEvent's text payload is `content` (NOT `text`, which is the
-      // ContentBlock shape) — reading `event.text` accumulated nothing.
       if (event.type === 'text') raw += event.content
       else if (event.type === 'error') {
-        // In-band provider error — the classifier did not produce a usable
-        // signal. Capture it so the caller fails per policy, never silently.
-        streamError = new Error(event.message ?? 'AI provider returned an error event')
+        return classificationFailure('classifier failed to return a usable signal')
       }
     }
-  } catch (error) {
-    // The chat call/stream threw (connection error, timeout, aborted). Same as
-    // an in-band error: no usable signal — surface it, don't swallow it.
-    streamError = error instanceof Error ? error : new Error(String(error))
-  }
-
-  if (streamError) {
-    return {
-      scores: [],
-      reasoning: `classifier failed: ${streamError.message}`,
-      error: streamError,
-    }
+  } catch (_error) {
+    return classificationFailure('classifier failed to return a usable signal')
   }
 
   try {
@@ -154,24 +158,21 @@ export async function classify(content: string): Promise<ClassificationResult> {
     const valEnd = jsonBody.lastIndexOf(useArray ? ']' : '}')
     const json =
       valStart >= 0 && valEnd > valStart ? jsonBody.slice(valStart, valEnd + 1) : jsonBody
-    const parsed = JSON.parse(json) as {
-      scores: Record<string, number>
-      reasoning: string
+    const parsed = JSON.parse(json) as { scores?: unknown; reasoning?: unknown } | null
+    if (!parsed?.scores || typeof parsed.scores !== 'object' || Array.isArray(parsed.scores)) {
+      return classificationFailure('classifier returned malformed JSON')
     }
-    const scores: ModerationScore[] = Object.entries(parsed.scores).map(([category, score]) => ({
-      category: category as ModerationCategory,
-      score: Math.max(0, Math.min(1, Number(score) || 0)),
-    }))
-    return { scores, reasoning: parsed.reasoning ?? '' }
-  } catch (error) {
-    // The model returned non-JSON or structurally invalid output — there is no
-    // usable moderation signal. Return empty scores WITH `error` set so the
-    // pipeline routes per policy.onError instead of treating this as an allow.
-    return {
-      scores: [],
-      reasoning: 'classifier returned malformed JSON',
-      error: error instanceof Error ? error : new Error('classifier returned malformed JSON'),
+
+    const scores: ModerationScore[] = []
+    for (const [category, score] of Object.entries(parsed.scores)) {
+      const known = category as ModerationCategory
+      if (!CATEGORIES.has(known))
+        return classificationFailure('classifier returned invalid category scores')
+      scores.push({ category: known, score: Math.max(0, Math.min(1, Number(score) || 0)) })
     }
+    return { scores, reasoning: typeof parsed.reasoning === 'string' ? parsed.reasoning : '' }
+  } catch (_error) {
+    return classificationFailure('classifier returned malformed JSON')
   }
 }
 
@@ -243,7 +244,7 @@ export async function moderate(opts: {
     try {
       await create<AuditLogRow>(AUDIT_TABLE, {
         owner_id: opts.ownerId ?? null,
-        content_excerpt: opts.content.slice(0, 500),
+        content_excerpt: opts.content.slice(0, 500).replace(/[\uD800-\uDFFF]/gu, ''),
         decision: decision.action,
         matched_category: decision.matched_category,
         scores: decision.scores,
@@ -251,15 +252,14 @@ export async function moderate(opts: {
         resource_type: opts.resource?.type ?? null,
         resource_id: opts.resource?.id ?? null,
       } as Partial<AuditLogRow>)
-    } catch (error) {
+    } catch (_error) {
       // Audit is best-effort — a DB write failure must not block the moderation
       // decision returned to the caller — but it must NEVER be silently dropped:
       // an unwritten audit row is a lost compliance/security record, so warn
-      // with the error (the decision itself still stands).
+      // without including database diagnostics or the private audit data.
       logger.warn(
         `[api-ai-moderation-pipeline] audit-log write to '${AUDIT_TABLE}' failed; ` +
           'the moderation decision still stands but no audit row was recorded.',
-        { error },
       )
     }
   }

@@ -2,6 +2,13 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
+// A Proxy ClassMap that echoes each accessed member name back as its token, so
+// tests can assert *which* cm.* member a class came from (e.g. `cm-stack`,
+// `cm-grid`) without naming the class of any styling library: the prefix keeps
+// a member whose name is also a class (`cm-flex`) apart from it. It also records
+// every token it handed out: a class in the markup that is not one of them was
+// written by the component itself.
+const given = vi.hoisted(() => new Set<string>())
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -15,13 +22,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        // Echo the resolved column count so the emitted grid class is
-        // observable in the rendered markup (mirrors the Tailwind bond, whose
-        // `grid` CVA turns `cols: N` into `grid-cols-N`).
+        // Echo the resolved column count (`cm-grid-cols-N`) so the tests can
+        // tell grid calls apart, the way the real bond's `grid` resolver reads
+        // `cols`.
         if (prop === 'grid') {
-          return (opts?: { cols?: number }) => `grid grid-cols-${opts?.cols ?? 1}`
+          return (opts?: { cols?: number }) => `cm-grid-cols-${opts?.cols ?? 1}`
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
+        given.add(token)
         return (..._args: unknown[]) => token
       },
     }
@@ -65,28 +73,28 @@ describe('ImageGallery', () => {
     // broke the grid past 4. All six thumbnails must still render as buttons.
     const markup = html(createElement(ImageGallery, { images, maxThumbnails: 6 }))
     expect(markup.match(/<button/g) ?? []).toHaveLength(6)
-    expect(markup).toContain('grid-cols-6')
+    expect(markup).toContain('cm-grid-cols-6')
   })
 
-  it('emits a real 4-column grid class for the default maxThumbnails', () => {
+  it('emits the 4-column grid token for the default maxThumbnails', () => {
     const markup = html(createElement(ImageGallery, { images: images.slice(0, 4) }))
-    expect(markup).toContain('grid-cols-4')
+    expect(markup).toContain('cm-grid-cols-4')
   })
 
-  it('clamps an unsupported column count to a real grid class (never grid-cols-8)', () => {
+  it('clamps an unsupported column count to a supported one (never 8 columns)', () => {
     const many = Array.from({ length: 8 }, (_v, i) => `/img-${i}.jpg`)
     const markup = html(createElement(ImageGallery, { images: many, maxThumbnails: 8 }))
     // 8 is not a ClassMap grid column count → snapped down to the supported 6.
-    expect(markup).toContain('grid-cols-6')
-    expect(markup).not.toContain('grid-cols-8')
+    expect(markup).toContain('cm-grid-cols-6')
+    expect(markup).not.toContain('cm-grid-cols-8')
     // All eight thumbnails still render (they wrap onto a second row).
     expect(markup.match(/<button/g) ?? []).toHaveLength(8)
   })
 
-  it('snaps a very large column count to the top supported value (grid-cols-12)', () => {
+  it('snaps a very large column count to the top supported value (12 columns)', () => {
     const many = Array.from({ length: 20 }, (_v, i) => `/img-${i}.jpg`)
     const markup = html(createElement(ImageGallery, { images: many, maxThumbnails: 20 }))
-    expect(markup).toContain('grid-cols-12')
+    expect(markup).toContain('cm-grid-cols-12')
     expect(markup.match(/<button/g) ?? []).toHaveLength(20)
   })
 

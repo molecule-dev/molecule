@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "28fff305650322e0779864127143f91e00c3e2fc",
+  "test": "python/tests/test_database_mysql.py::test_live_mysql_shares_typed_rows_and_transactions_with_original",
+  "result": "passed",
+  "service": "mysql",
+  "serviceVersion": "8.4.13",
+  "operations": [
+    "node-python-read-write",
+    "parameter-binding",
+    "rollback",
+    "typed-column-metadata"
+  ]
+}

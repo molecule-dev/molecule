@@ -103,9 +103,8 @@ function Wrap({ children, currentUrl }: { children: ReactNode; currentUrl: strin
 }
 
 beforeEach(() => {
-  // The REAL themed ClassMap, so the resolved classes are the actual theme
-  // tokens (`bg-surface`, `text-muted-foreground`, …) — what the "distinct,
-  // token-driven, no hardcoded hex" assertions need.
+  // The REAL themed ClassMap, so the resolved classes are actual theme tokens —
+  // what the "distinct, token-driven, no hardcoded hex" assertions need.
   setClassMap(classMap)
   // Tag every glyph with its requested name in a path `d`, so the test can prove
   // the site-info glyph resolves to `lock` vs `globe` — and every glyph still
@@ -210,12 +209,12 @@ describe('PreviewPanel URL bar (PV5 — browser-style omnibox)', () => {
     // Normal font: the monospace family is gone; the input inherits the UI font.
     expect(input.style.fontFamily).toBe('inherit')
     expect(input.style.fontFamily).not.toContain('monospace')
-    // 14px via the ClassMap text scale (`text-sm` = 14px), not the old `text-xs` (12px).
-    expect(input.className).toContain('text-sm')
-    expect(input.className).not.toContain('text-xs')
+    // 14px via the ClassMap's small text size — not the old extra-small (12px) size.
+    expect(input.className).toContain(classMap.textSize('sm'))
+    expect(input.className).not.toContain(classMap.textSize('xs'))
     // Vertically centered by the field's align-center row.
     const field = container.querySelector('[data-mol-id="preview-url-field"]') as HTMLElement
-    expect(field.className).toContain('items-center')
+    expect(field.className).toContain(classMap.alignItems('center'))
   })
 
   it('stretches the address field to the full toolbar row height (P4-12)', () => {

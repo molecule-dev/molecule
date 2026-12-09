@@ -33,7 +33,7 @@ async function bulkIndex(name: string, documents: IndexDocument[]): Promise<Bulk
       } catch (error) {
         trackBondFailure({ bond: 'search-sqlite', operation: 'bulkIndex', error })
         result.failed++
-        result.errors[id] = error instanceof Error ? error.message : String(error)
+        result.errors[id] = 'SQLite rejected the document.'
       }
     }
     return result

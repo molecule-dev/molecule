@@ -445,10 +445,16 @@ const STRUT = '\u200B'
  * @param text - The text classes the container hands down.
  * @returns The children of the line's row.
  */
-function lineItems(run: readonly ReactNode[], text: string): ReactNode[] {
+function lineItems(run: readonly ReactNode[], text: string, textStyle?: TextStyle): ReactNode[] {
   const className = text || undefined
   const out: ReactNode[] = [
-    <InheritedTextRun key="strut" className={className} aria-hidden accessible={false}>
+    <InheritedTextRun
+      key="strut"
+      className={className}
+      style={textStyle}
+      aria-hidden
+      accessible={false}
+    >
       {STRUT}
     </InheritedTextRun>,
   ]
@@ -461,7 +467,7 @@ function lineItems(run: readonly ReactNode[], text: string): ReactNode[] {
     words = []
     if (value === '') return
     out.push(
-      <InheritedTextRun key={`text-${out.length}`} className={className}>
+      <InheritedTextRun key={`text-${out.length}`} className={className} style={textStyle}>
         {value}
       </InheritedTextRun>,
     )
@@ -490,6 +496,7 @@ export function groupInline(
   children: ReactNode,
   text: string,
   lines: number | null = null,
+  textStyle?: TextStyle,
 ): ReactNode {
   const items = flatten(children)
   const kinds = items.map(inlineKind)
@@ -510,12 +517,13 @@ export function groupInline(
               : LINE
           }
         >
-          {lineItems(run, text)}
+          {lineItems(run, text, textStyle)}
         </View>
       ) : (
         <InheritedTextRun
           key={key}
           className={text || undefined}
+          style={textStyle}
           numberOfLines={lines ?? undefined}
           ellipsizeMode={lines === null ? undefined : 'tail'}
         >
@@ -579,7 +587,7 @@ function flexItemText(value: string, text: string): string {
  * @param text - The text classes.
  * @returns The native children.
  */
-export function wrapStrings(children: ReactNode, text: string): ReactNode {
+export function wrapStrings(children: ReactNode, text: string, textStyle?: TextStyle): ReactNode {
   const out: ReactNode[] = []
   let run: string[] = []
   const flush = (): void => {
@@ -588,7 +596,7 @@ export function wrapStrings(children: ReactNode, text: string): ReactNode {
     run = []
     if (value === '') return
     out.push(
-      <InheritedTextRun key={`text-${out.length}`} className={text || undefined}>
+      <InheritedTextRun key={`text-${out.length}`} className={text || undefined} style={textStyle}>
         {value}
       </InheritedTextRun>,
     )
@@ -608,14 +616,17 @@ export function wrapStrings(children: ReactNode, text: string): ReactNode {
  * A container's children laid out as the web lays them out: flex items (bare text in an
  * anonymous `Text`) in a flex container, lines and blocks in any other.
  *
- * @param children - The children.
+ * @param children - The container's children.
  * @param split - The container's split classes.
  * @returns The native children.
  */
 export function layoutChildren(children: ReactNode, split: NativeClassSplit): ReactNode {
+  const textStyle = split.textStyle as TextStyle | undefined
   return isFlex(split) ? (
-    <BlockSlot.Provider value={false}>{wrapStrings(children, split.text)}</BlockSlot.Provider>
+    <BlockSlot.Provider value={false}>
+      {wrapStrings(children, split.text, textStyle)}
+    </BlockSlot.Provider>
   ) : (
-    groupInline(children, split.text, split.lines)
+    groupInline(children, split.text, split.lines, textStyle)
   )
 }

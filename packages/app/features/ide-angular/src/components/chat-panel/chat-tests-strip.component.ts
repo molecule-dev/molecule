@@ -59,6 +59,16 @@ const logger = getLogger('chat-panel')
 const s = {
   /** The scrolling list of changed files. */
   list: styleText({ maxHeight: 200, overflowY: 'auto' }),
+  /** One changed-file row container. */
+  rowWrap: styleText({
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+    fontFamily: "'SF Mono', 'Fira Code', monospace",
+    fontSize: 11,
+    width: '100%',
+    minWidth: 0,
+  }),
   /** A changed file's path cell, truncating with an ellipsis. */
   path: styleText({ overflow: 'hidden', textOverflow: 'ellipsis' }),
   /** The right-hand line counts. */
@@ -107,21 +117,23 @@ const s = {
       <div mol-dock-strip [molId]="'chat-commit-bar'" [toggleMolId]="'chat-commit-toggle'" [expanded]="commitBarExpanded()" [onToggle]="toggleCommitBar" [hideLabel]="true" [label]="showChangedFilesLabel()" [actions]="commitActionsTpl">
         <div [attr.style]="s.list">
           @for (file of files; track file.path) {
-            <button type="button" [class]="cm.textMuted" [attr.style]="rowStyle()" (click)="openDiff(file.path)" (mouseenter)="rowEnter($event)" (mouseleave)="rowLeave($event)">
-              <span [attr.style]="s.path">{{ file.path }}</span>
-              @if (file.additions || file.deletions) {
-                <span [attr.style]="s.counts">
-                  @if (file.additions) {<span [attr.style]="s.added">+{{ file.additions }}</span>}
-                  @if (file.additions && file.deletions) {{{ ' ' }}}
-                  @if (file.deletions) {<span [attr.style]="s.deleted">-{{ file.deletions }}</span>}
-                </span>
-              }
+            <div [class]="cm.textMuted" [attr.style]="s.rowWrap">
+              <button type="button" [attr.style]="rowStyle()" (click)="openDiff(file.path)" (mouseenter)="rowEnter($event)" (mouseleave)="rowLeave($event)">
+                <span [attr.style]="s.path">{{ file.path }}</span>
+                @if (file.additions || file.deletions) {
+                  <span [attr.style]="s.counts">
+                    @if (file.additions) {<span [attr.style]="s.added">+{{ file.additions }}</span>}
+                    @if (file.additions && file.deletions) {{{ ' ' }}}
+                    @if (file.deletions) {<span [attr.style]="s.deleted">-{{ file.deletions }}</span>}
+                  </span>
+                }
+              </button>
               @if (hasFileRevert()) {
-                <span role="button" tabindex="0" [attr.title]="revertFileLabel()" (click)="revertFile($event, file)" (keydown)="revertKeydown($event, file)" (mouseenter)="revertEnter($event)" (mouseleave)="revertLeave($event)" [attr.style]="revertStyle(file)">
+                <button type="button" [attr.title]="revertFileLabel()" (click)="revertFile($event, file)" (mouseenter)="revertEnter($event)" (mouseleave)="revertLeave($event)" [attr.style]="revertStyle()">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><path d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z"></path></svg>
-                </span>
+                </button>
               }
-            </button>
+            </div>
           }
         </div>
       </div>
@@ -377,7 +389,7 @@ export class ChatTestsStrip {
     })
   }
 
-  /** A changed-file row's inline style (the row layout React writes). */
+  /** A changed-file row button's inline style (the row layout React writes). */
   protected rowStyle(): string | null {
     const coarse = this.state.env.isCoarse()
     const canDiff = this.state.props().onFileDiff != null
@@ -385,24 +397,24 @@ export class ChatTestsStrip {
       display: 'flex',
       alignItems: 'center',
       gap: 6,
+      flex: 1,
+      minWidth: 0,
       background: 'none',
       border: 'none',
       padding: '1px 0',
       ...(coarse ? { minHeight: 32 } : {}),
       cursor: canDiff ? 'pointer' : 'default',
-      fontFamily: "'SF Mono', 'Fira Code', monospace",
-      fontSize: 11,
+      font: 'inherit',
       color: 'inherit',
       opacity: 0.7,
       textAlign: 'left',
-      width: '100%',
       overflow: 'hidden',
       whiteSpace: 'nowrap',
     })
   }
 
   /** A changed-file row's per-file revert control's inline style. */
-  protected revertStyle(file: PendingFile): string | null {
+  protected revertStyle(): string | null {
     const coarse = this.state.env.isCoarse()
     return styleText({
       display: 'inline-flex',
@@ -410,12 +422,15 @@ export class ChatTestsStrip {
       justifyContent: 'center',
       width: coarse ? 32 : 18,
       height: coarse ? 32 : 18,
+      padding: 0,
+      border: 'none',
+      background: 'transparent',
+      color: 'inherit',
       borderRadius: 3,
       flexShrink: 0,
       cursor: 'pointer',
       opacity: 0.5,
       transition: 'opacity 100ms, background 100ms',
-      ...(!(file.additions || file.deletions) ? { marginLeft: 'auto' } : {}),
     })
   }
 
@@ -466,17 +481,6 @@ export class ChatTestsStrip {
     const element = event.currentTarget as HTMLElement
     element.style.background = 'transparent'
     element.style.opacity = '0.5'
-  }
-
-  /**
-   * Turns Enter or Space on the revert control into its click.
-   *
-   * @param event - The keydown.
-   * @param file - The row's changed file.
-   */
-  protected revertKeydown(event: KeyboardEvent, file: PendingFile): void {
-    if (event.key !== 'Enter' && event.key !== ' ') return
-    this.revertFile(event, file)
   }
 
   /**

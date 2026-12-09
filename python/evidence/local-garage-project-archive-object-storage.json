@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "5ec4901ef96f48ecb5a23d8423a45e4076dcfd60",
+  "test": "python/tests/test_object_storage_archive.py::test_project_archive_in_live_s3_storage",
+  "result": "passed",
+  "operations": [
+    "archive-publication",
+    "manifest-validation",
+    "archive-restore",
+    "archive-removal"
+  ],
+  "service": "garage-s3",
+  "serviceVersion": "2.1.0",
+  "image": "dxflrs/garage@sha256:4c9b34c113e61358466e83fd6e7d66e6d18657ede14b776eb78a93ee8da7cf6a"
+}

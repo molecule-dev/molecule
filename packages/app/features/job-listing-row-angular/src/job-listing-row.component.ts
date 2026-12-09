@@ -109,7 +109,7 @@ import { getClassMap } from '@molecule/app-ui'
           <ng-content select="[slot=postedAt]"></ng-content>
         </span>
       </div>
-      <div #tagsWrap [class]="tagsClasses()">
+      <div #tagsWrap [class]="tagsClasses()" [style.align-self]="'flex-start'">
         {{ tagsText() }}
         <ng-content select="[slot=tags]"></ng-content>
       </div>
@@ -300,21 +300,21 @@ export class JobListingRow {
   tagsClasses(): string {
     return this.cm().cn(
       this.cm().flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
-      this.cm().position('relative'),
+      this.hasOnClick() ? this.cm().position('relative') : undefined,
     )
   }
 
   /**
    * Computes the actions row's class
-   * (`cm.flex({ align: 'center', gap: 'sm' })` + `cm.shrink0` +
-   * `cm.position('relative')`, raised above the open button).
+   * (`cm.flex({ align: 'center', gap: 'sm' })` + `cm.shrink0`, plus
+   * `cm.position('relative')` when clickable).
    * @returns The class string.
    */
   actionsClasses(): string {
     return this.cm().cn(
       this.cm().flex({ align: 'center', gap: 'sm' }),
       this.cm().shrink0,
-      this.cm().position('relative'),
+      this.hasOnClick() ? this.cm().position('relative') : undefined,
     )
   }
 

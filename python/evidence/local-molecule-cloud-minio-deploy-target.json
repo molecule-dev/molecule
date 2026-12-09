@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_deploy_target.py::test_s3_deploy_targets_share_one_live_release_store",
+  "result": "passed",
+  "operations": [
+    "node-python-release-interop",
+    "duplicate-release-refusal",
+    "manifest-readback",
+    "selective-release-removal"
+  ],
+  "service": "minio",
+  "serviceVersion": "RELEASE.2025-09-07T16-13-09Z"
+}

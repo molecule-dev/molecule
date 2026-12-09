@@ -12,6 +12,8 @@ import '@molecule/app-framework-conformance/ui/setup'
 import { flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { getClassMap } from '@molecule/app-ui'
+
 import {
   beatsToPixels,
   isBlackKey,
@@ -28,6 +30,9 @@ import type { MidiNote, PianoRollProps } from '../types.js'
 
 /** The instances mounted during one test, unmounted in `afterEach`. */
 const mounted: ReturnType<typeof mount>[] = []
+
+/** The bonded ClassMap, so assertions name what it gives, never a class of a styling library. */
+const classMap = getClassMap()
 
 /**
  * Mounts a `PianoRoll` with the given props.
@@ -547,8 +552,8 @@ describe('<PianoRoll>', () => {
     expect(describedBy).toBeTruthy()
     const help = document.getElementById(describedBy as string)
     expect(help).not.toBeNull()
-    // This suite mounts with the bonded ClassMap, whose `srOnly` is `sr-only`.
-    expect(help?.getAttribute('class')).toContain('sr-only')
+    // The help element is visually hidden: it carries the ClassMap's screen-reader-only token.
+    expect(help?.getAttribute('class')).toContain(classMap.srOnly)
     // The description names exactly the keys the grid's keydown handler
     // handles — the arrow keys move the cell cursor, Enter or Space paints.
     expect(help?.textContent).toContain('arrow keys')

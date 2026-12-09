@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "68af532f4f6290b86224d0613794144abb6002a6",
+  "service": "docker-engine",
+  "engineApiVersion": "1.56",
+  "image": "dxflrs/garage@sha256:4c9b34c113e61358466e83fd6e7d66e6d18657ede14b776eb78a93ee8da7cf6a",
+  "test": "python/tests/test_deploy_target.py::test_s3_deploy_targets_share_one_live_release_store",
+  "operations": [
+    "cross-runtime-release-publication",
+    "manifest-interoperability",
+    "duplicate-release-refusal",
+    "selective-release-removal"
+  ],
+  "result": "passed"
+}

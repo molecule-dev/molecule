@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_configured_ai_vendors.py::test_live_inline_image_generation",
+  "result": "passed",
+  "operations": [
+    {
+      "test": "python/tests/test_configured_ai_vendors.py::test_live_inline_image_generation[minimax]",
+      "operation": "MiniMax inline image generation returned decodable bytes",
+      "httpStatuses": [
+        200
+      ],
+      "result": "passed"
+    }
+  ],
+  "package": "@molecule/api-ai-image-generation-minimax",
+  "checkedAt": "2026-12-09T08:28:09.520196+00:00"
+}

@@ -146,7 +146,8 @@ export const verify: OAuthVerifier = async (
       return null
     }
 
-    if (typeof token !== 'string') throw new Error('Invalid OAuth access token')
+    if (typeof token !== 'string' || !/^[\x21-\x7e]+$/u.test(token))
+      throw new Error('Invalid OAuth access token')
     validateHeaderValue('authorization', `Bearer ${token}`)
     operation = 'getUserInfo'
     failureName = 'OAuthTransportError'
@@ -172,6 +173,7 @@ export const verify: OAuthVerifier = async (
         accept: `application/json`,
         authorization: `Bearer ${token}`,
       },
+      redirect: 'error',
       timeout: 15_000,
     })
 
@@ -183,17 +185,23 @@ export const verify: OAuthVerifier = async (
     }
 
     return {
-      username: `${oauthData.username}@twitter`,
+      username: `${typeof oauthData.username === 'string' && oauthData.username ? oauthData.username : id}@twitter`,
       // X's profile carries the display name as `name`, the bio as
       // `description`, and the avatar as `profile_image_url` (the latter two
       // requested via `user.fields` above). X serves the 48x48 `_normal`
       // variant by default; `_400x400` is the documented larger variant —
       // preferred over stripping the suffix (the full-size original is
       // unbounded, and consumers inline the image under a size cap).
-      name: (oauthData.name as string) || undefined,
-      bio: (oauthData.description as string) || undefined,
-      avatar: (oauthData.profile_image_url as string)?.replace('_normal', '_400x400') || undefined,
-      email: (oauthData.email as string) || undefined,
+      name: typeof oauthData.name === 'string' && oauthData.name ? oauthData.name : undefined,
+      bio:
+        typeof oauthData.description === 'string' && oauthData.description
+          ? oauthData.description
+          : undefined,
+      avatar:
+        typeof oauthData.profile_image_url === 'string'
+          ? oauthData.profile_image_url.replace('_normal', '_400x400') || undefined
+          : undefined,
+      email: typeof oauthData.email === 'string' && oauthData.email ? oauthData.email : undefined,
       // Twitter's OAuth2 `/users/me` does not return an email-verification
       // signal (and typically no email at all without the legacy elevated
       // access). We cannot affirm mailbox ownership, so report unverified —

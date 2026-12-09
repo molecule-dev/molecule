@@ -244,8 +244,17 @@ describe('AutoCommitBadge — green commit button while enabled', () => {
       expect(badge.disabled).toBe(true)
       // The muted + inert look comes from the CVA's own disabled states, driven by
       // the real `disabled` attribute — not from an inline opacity/cursor pair.
-      expect(badge.className).toContain('disabled:opacity-50')
-      expect(badge.className).toContain('disabled:pointer-events-none')
+      // Assert the disabled-state classes the design-system button call emits,
+      // never those classes written as text.
+      const cm = getClassMap()
+      const disabledStates = cm
+        .button({ variant: 'solid', color: 'success', size: 'xs' })
+        .split(/\s+/)
+        .filter((cls) => cls.includes('disabled'))
+      expect(disabledStates.length, 'the CVA owns the disabled look').toBeGreaterThan(0)
+      for (const cls of disabledStates) {
+        expect(badge.classList.contains(cls), `missing design-system class ${cls}`).toBe(true)
+      }
       expect(badge.style.opacity).toBe('')
       expect(badge.style.cursor).toBe('')
       fireEvent.click(badge)

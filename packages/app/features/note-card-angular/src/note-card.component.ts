@@ -8,7 +8,6 @@ import { Component, type ElementRef, signal, ViewChild } from '@angular/core'
 
 import {
   MolPlacement,
-  placeContent,
   setElementPresent,
   type SlotReader,
   usePlacement,
@@ -111,7 +110,7 @@ const tintTone = (color: string | undefined): ColorVariant | undefined =>
       <span
         role="img"
         [attr.aria-label]="pinnedLabel()"
-        style="position: absolute; top: 6px; right: 6px"
+        style="position: absolute; top: 6px; right: 6px; pointer-events: none"
         >📌</span
       >
     }
@@ -134,7 +133,9 @@ const tintTone = (color: string | undefined): ColorVariant | undefined =>
         }
         <ng-content select="[slot=modifiedAt]"></ng-content
       ></span>
-      <span #actionsWrap><ng-content select="[slot=actions]"></ng-content></span>
+      <div #actionsWrap [class]="actionsClasses()">
+        <ng-content select="[slot=actions]"></ng-content>
+      </div>
     </footer>`,
 })
 export class NoteCard {
@@ -253,10 +254,16 @@ export class NoteCard {
    * @returns The class string.
    */
   footerClasses(): string {
-    return this.cm().cn(
-      this.cm().flex({ align: 'center', justify: 'between', gap: 'sm' }),
-      this.onClick ? this.cm().position('relative') : undefined,
-    )
+    return this.cm().flex({ align: 'center', justify: 'between', gap: 'sm' })
+  }
+
+  /**
+   * Computes the actions wrapper's class (`cm.position('relative')` when
+   * clickable so action controls paint above the card's open button).
+   * @returns The class string.
+   */
+  actionsClasses(): string {
+    return this.onClick ? this.cm().position('relative') : ''
   }
 
   /**
@@ -386,14 +393,11 @@ export class NoteCard {
     const titleShown = this.titleText() !== '' || hasContent(title)
     this.titlePresent.set(titleShown)
     const modifiedShown = this.modifiedText() !== '' || hasContent(modified)
-    const footerShown = modifiedShown || hasContent(actions)
+    const actionsShown = hasContent(actions)
+    const footerShown = modifiedShown || actionsShown
     setElementPresent(title, titleShown)
     setElementPresent(modified, modifiedShown)
+    setElementPresent(actions, actionsShown)
     setElementPresent(footer, footerShown)
-    if (!footerShown) return
-    // React renders the actions bare inside the footer: the projected nodes
-    // render at the capture wrapper's place, and the wrapper leaves the DOM.
-    placeContent(actions, footer, actions)
-    setElementPresent(actions, false)
   }
 }

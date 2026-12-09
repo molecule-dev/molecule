@@ -8,6 +8,7 @@
 import tseslint from 'typescript-eslint'
 
 import noClassCode from './rules/no-class-code.mjs'
+import { noClassMapAtModuleLoad } from './rules/no-class-map-at-module-load.mjs'
 import noDroppedAction from './rules/no-dropped-action.mjs'
 import noDuplicateListWrapper from './rules/no-duplicate-list-wrapper.mjs'
 import {
@@ -34,6 +35,7 @@ import { scaffoldRules } from './rules/scaffold/index.mjs'
 export const moleculeLocalPlugin = {
   rules: {
     'no-class-code': noClassCode,
+    'no-class-map-at-module-load': noClassMapAtModuleLoad,
     'no-empty-interactive-target': noEmptyInteractiveTarget,
     'require-icon-font-setup': requireIconFontSetup,
     'no-dropped-action': noDroppedAction,

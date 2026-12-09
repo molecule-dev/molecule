@@ -8,5 +8,7 @@ export const ha: ResourceTranslations = {
   'resource.error.unableToDelete': 'Ba a iya share {{name}} ba.',
   'resource.error.notFound': 'Ba a samu ba.',
   'resource.error.badRequest': 'Buƙatar da ba ta dace ba.',
+  'resource.error.invalidPageParent': 'Shafin iyaye na wiki bai dace ba',
+  'resource.error.pageSlugConflict': 'Wani shafi ya riga ya yi amfani da wannan mai gano URL',
   'resource.error.unauthorized': 'Ba a ba da izini ba.',
 }

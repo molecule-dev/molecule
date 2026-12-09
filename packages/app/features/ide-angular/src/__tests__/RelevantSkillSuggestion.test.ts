@@ -188,7 +188,7 @@ describe('RelevantSkillSuggestion (SYN4 — proactive one-click skill load)', ()
 
     // Themed via ClassMap tokens, never a hardcoded hex color.
     const className = (tooltip as HTMLElement).className
-    expect(className, 'tooltip surface must be a theme token').toContain('bg-surface')
+    expect(className, 'tooltip surface must be a theme token').toContain(classMap.surface)
     expect(className).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
     icon.parentElement?.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }))
   })

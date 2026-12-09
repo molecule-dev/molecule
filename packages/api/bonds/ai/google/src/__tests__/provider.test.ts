@@ -323,23 +323,24 @@ describe('GoogleAIProvider — streaming + request mapping', () => {
     expect(events[events.length - 1].type).toBe('error')
   })
 
-  it('targets the streaming endpoint with alt=sse and the key in the query', async () => {
+  it('targets the streaming endpoint with alt=sse and authenticates through headers', async () => {
     mockFetch.mockResolvedValue(emptyStream())
     await collectEvents(provider.chat(minimalParams))
-    expect(urlOf()).toBe(
-      'https://test.api/models/gemini-4-hydrogen:streamGenerateContent?alt=sse&key=test-key',
-    )
+    expect(urlOf()).toBe('https://test.api/models/gemini-4-hydrogen:streamGenerateContent?alt=sse')
+    expect(mockFetch.mock.calls[0][1]).toMatchObject({
+      headers: { 'X-Goog-Api-Key': 'test-key' },
+      redirect: 'error',
+    })
   })
 
-  it('allows a keyless custom endpoint and omits the key query param', async () => {
-    // No apiKey, but a custom baseUrl (a self-hosted / local server) — the
-    // constructor must not throw, and the URL must carry no key= param.
+  it('allows a keyless custom endpoint and omits the authentication header', async () => {
     const keyless = createProvider({ baseUrl: 'https://gemini.local-proxy.test' })
     mockFetch.mockResolvedValue(emptyStream())
     await collectEvents(keyless.chat(minimalParams))
     expect(urlOf()).toBe(
       'https://gemini.local-proxy.test/models/gemini-4-hydrogen:streamGenerateContent?alt=sse',
     )
+    expect(mockFetch.mock.calls[0][1]?.headers).not.toHaveProperty('X-Goog-Api-Key')
   })
 
   it('maps system→systemInstruction, roles, tools, toolChoice, and generationConfig', async () => {
@@ -682,7 +683,7 @@ describe('GoogleAIProvider — streaming + request mapping', () => {
 
     const events = await collectEvents(provider.chat({ ...minimalParams, stream: false }))
 
-    expect(urlOf()).toBe('https://test.api/models/gemini-4-hydrogen:generateContent?key=test-key')
+    expect(urlOf()).toBe('https://test.api/models/gemini-4-hydrogen:generateContent')
     expect(events.find((e) => e.type === 'text')).toMatchObject({ content: 'Done' })
     expect(events.find((e) => e.type === 'tool_use')).toMatchObject({
       name: 'f',
@@ -702,7 +703,7 @@ describe('GoogleAIProvider — streaming + request mapping', () => {
       const p = createProvider({ apiKey: 'test-key' })
       await collectEvents(p.chat(minimalParams))
       expect(urlOf()).toBe(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:streamGenerateContent?alt=sse&key=test-key',
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:streamGenerateContent?alt=sse',
       )
     } finally {
       if (prev === undefined) delete process.env.GOOGLE_AI_BASE_URL

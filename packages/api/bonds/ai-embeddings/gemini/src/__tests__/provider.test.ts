@@ -11,21 +11,16 @@ import { aiEmbeddingsGeminiSecretDefinitions } from '../secrets.js'
 const mockFetch = vi.fn()
 
 /** A successful batchEmbedContents response with one vector per request. */
-function okResponse(vectors: number[][], promptTokenCount = 7): Record<string, unknown> {
-  return {
-    ok: true,
-    status: 200,
-    headers: new Headers(),
-    json: vi.fn().mockResolvedValue({
-      embeddings: vectors.map((values) => ({ values })),
-      usageMetadata: { promptTokenCount },
-    }),
-  }
+function okResponse(vectors: number[][], promptTokenCount = 7): Response {
+  return Response.json({
+    embeddings: vectors.map((values) => ({ values })),
+    usageMetadata: { promptTokenCount },
+  })
 }
 
 /** An error response. */
-function errorResponse(status: number, body: string): Record<string, unknown> {
-  return { ok: false, status, headers: new Headers(), text: vi.fn().mockResolvedValue(body) }
+function errorResponse(status: number, body: string): Response {
+  return new Response(body, { status })
 }
 
 /** Echo one vector per request in the body. */
@@ -213,7 +208,7 @@ describe('@molecule/api-ai-embeddings-gemini', () => {
   })
 
   it('throws GeminiEmbeddingsError with Google’s status and code', async () => {
-    mockFetch.mockResolvedValue(
+    mockFetch.mockImplementation(() =>
       errorResponse(
         400,
         JSON.stringify({ error: { code: 400, message: 'bad part', status: 'INVALID_ARGUMENT' } }),
@@ -225,7 +220,9 @@ describe('@molecule/api-ai-embeddings-gemini', () => {
     expect(error).toBeInstanceOf(GeminiEmbeddingsError)
     expect(error).toMatchObject({ status: 400, code: 'INVALID_ARGUMENT' })
     expect(error).not.toHaveProperty('statusCode')
-    expect((error as Error).message).toMatch(/bad part/)
+    expect((error as Error).message).toBe(
+      'Gemini Embeddings API error (HTTP 400 INVALID_ARGUMENT): Gemini request failed.',
+    )
   })
 
   it('retries 429 then succeeds; gives up after 3 retries', async () => {
@@ -238,7 +235,7 @@ describe('@molecule/api-ai-embeddings-gemini', () => {
     expect(mockFetch).toHaveBeenCalledTimes(2)
 
     mockFetch.mockReset()
-    mockFetch.mockResolvedValue(errorResponse(503, '<html>unavailable</html>'))
+    mockFetch.mockImplementation(() => errorResponse(503, '<html>unavailable</html>'))
     const failing = createProvider({ apiKey: 'k' })
       .embedQuery('x')
       .catch((caught: unknown) => caught)

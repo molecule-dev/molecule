@@ -15,11 +15,14 @@
 
 import type { ChildProcess, SpawnOptions } from 'node:child_process'
 import { spawn as nodeSpawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { renameSync, rmSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 
 import type { ReceivedMessage } from '@molecule/api-queue'
 import { subscribe } from '@molecule/api-queue'
 
-import { buildFfmpegArgs } from './ffmpegCommand.js'
+import { buildFfmpegArgs, sanitizeAudioPath } from './ffmpegCommand.js'
 import { getJob, updateJob } from './jobStore.js'
 import { DEFAULT_AUDIO_RENDER_QUEUE } from './renderAudio.js'
 import type {
@@ -129,6 +132,8 @@ export interface ProcessAudioRenderJobResult {
   ffmpegArgs: string[]
 }
 
+const runningAudioJobs = new Set<string>()
+
 /**
  * Process a single render-job payload: build the ffmpeg argv, spawn
  * ffmpeg, await exit, and update the job-store entry to match.
@@ -149,117 +154,80 @@ export const processAudioRenderJob = async (
   const spawn = processOptions.spawn ?? nodeSpawn
   const timeoutMs = processOptions.timeoutMs ?? 600_000
 
-  const merged = resolveWorkerOptions(payload.options)
-  const command = buildFfmpegArgs(payload.session, merged, payload.outputPath)
+  const output = sanitizeAudioPath(payload.outputPath, 'outputPath')
+  const staged = join(dirname(output), `.${basename(output)}.${randomUUID()}.part`)
+  const merged = resolveWorkerOptions({ ...payload.options, format: payload.format })
+  const command = buildFfmpegArgs(payload.session, merged, staged)
+  const jobId = payload.jobId
 
-  // If the job has already been cancelled while waiting in the queue, bail.
-  const pre = getJob(payload.jobId)
-  if (pre && pre.status === 'cancelled') {
-    return {
-      jobId: payload.jobId,
-      status: 'cancelled',
-      ffmpegArgs: command.args,
-    }
+  const current = getJob(jobId)
+  if (current && ['cancelled', 'completed', 'failed'].includes(current.status)) {
+    return { jobId, status: current.status, ffmpegArgs: command.args }
+  }
+  if (runningAudioJobs.has(jobId)) {
+    return { jobId, status: 'processing', ffmpegArgs: command.args }
   }
 
-  const startedAt = new Date()
-  updateJob(payload.jobId, { status: 'processing', startedAt })
+  runningAudioJobs.add(jobId)
+  try {
+    updateJob(jobId, { status: 'processing', startedAt: new Date() })
+    const result = await new Promise<{ exitCode?: number | null; error?: string }>((resolve) => {
+      let child: ChildProcess
+      try {
+        child = spawn(ffmpegPath, command.args, { stdio: 'ignore' })
+      } catch (error) {
+        resolve({ error: describeSpawnFailure(error, ffmpegPath) })
+        return
+      }
 
-  let timeoutHandle: NodeJS.Timeout | undefined
-  let timedOut = false
+      let timedOut = false
+      const timeoutHandle = setTimeout(() => {
+        timedOut = true
+        child.kill('SIGKILL')
+      }, timeoutMs)
 
-  return await new Promise<ProcessAudioRenderJobResult>((resolve) => {
-    let child: ChildProcess
-    try {
-      child = spawn(ffmpegPath, command.args, { stdio: ['ignore', 'ignore', 'pipe'] })
-    } catch (err) {
-      const message = describeSpawnFailure(err, ffmpegPath)
-      updateJob(payload.jobId, { status: 'failed', error: message, finishedAt: new Date() })
-      resolve({
-        jobId: payload.jobId,
-        status: 'failed',
-        error: message,
-        ffmpegArgs: command.args,
+      child.once('error', (error: Error) => {
+        clearTimeout(timeoutHandle)
+        resolve({ error: describeSpawnFailure(error, ffmpegPath) })
       })
-      return
+      child.once('close', (exitCode: number | null) => {
+        clearTimeout(timeoutHandle)
+        if (timedOut) {
+          resolve({ exitCode, error: `ffmpeg timed out after ${timeoutMs}ms` })
+        } else if (exitCode !== 0) {
+          resolve({ exitCode, error: `ffmpeg exited with code ${exitCode}` })
+        } else {
+          resolve({ exitCode })
+        }
+      })
+    })
+
+    const { exitCode } = result
+    if (getJob(jobId)?.status === 'cancelled') {
+      return { jobId, status: 'cancelled', exitCode, ffmpegArgs: command.args }
+    }
+    let error = result.error
+    if (!error) {
+      try {
+        // Move the staged file and commit the terminal state in one event-loop turn.
+        renameSync(staged, output)
+      } catch (_error) {
+        // File system details can reveal a private path.
+        error = 'Unable to publish the rendered audio file.'
+      }
     }
 
-    let stderr = ''
-    child.stderr?.on('data', (chunk: Buffer) => {
-      stderr += chunk.toString('utf8')
-      // Cap to keep failure messages bounded.
-      if (stderr.length > 8 * 1024) stderr = stderr.slice(-8 * 1024)
-    })
-
-    timeoutHandle = setTimeout(() => {
-      timedOut = true
-      child.kill('SIGKILL')
-    }, timeoutMs)
-
-    child.on('error', (err: Error) => {
-      if (timeoutHandle) clearTimeout(timeoutHandle)
-      const message = describeSpawnFailure(err, ffmpegPath)
-      updateJob(payload.jobId, { status: 'failed', error: message, finishedAt: new Date() })
-      resolve({
-        jobId: payload.jobId,
-        status: 'failed',
-        error: message,
-        ffmpegArgs: command.args,
-      })
-    })
-
-    child.on('close', (code: number | null) => {
-      if (timeoutHandle) clearTimeout(timeoutHandle)
-      const finishedAt = new Date()
-
-      // Cancellation requested mid-flight.
-      const current = getJob(payload.jobId)
-      if (current && current.status === 'cancelled') {
-        resolve({
-          jobId: payload.jobId,
-          status: 'cancelled',
-          exitCode: code,
-          ffmpegArgs: command.args,
-        })
-        return
-      }
-
-      if (timedOut) {
-        const message = `ffmpeg timed out after ${timeoutMs}ms`
-        updateJob(payload.jobId, { status: 'failed', error: message, finishedAt })
-        resolve({
-          jobId: payload.jobId,
-          status: 'failed',
-          error: message,
-          exitCode: code,
-          ffmpegArgs: command.args,
-        })
-        return
-      }
-
-      if (code === 0) {
-        updateJob(payload.jobId, { status: 'completed', finishedAt })
-        resolve({
-          jobId: payload.jobId,
-          status: 'completed',
-          outputPath: payload.outputPath,
-          exitCode: code,
-          ffmpegArgs: command.args,
-        })
-        return
-      }
-
-      const message = stderr.trim() || `ffmpeg exited with code ${code}`
-      updateJob(payload.jobId, { status: 'failed', error: message, finishedAt })
-      resolve({
-        jobId: payload.jobId,
-        status: 'failed',
-        error: message,
-        exitCode: code,
-        ffmpegArgs: command.args,
-      })
-    })
-  })
+    const finishedAt = new Date()
+    if (error) {
+      updateJob(jobId, { status: 'failed', error, finishedAt })
+      return { jobId, status: 'failed', exitCode, error, ffmpegArgs: command.args }
+    }
+    updateJob(jobId, { status: 'completed', finishedAt })
+    return { jobId, status: 'completed', outputPath: output, exitCode, ffmpegArgs: command.args }
+  } finally {
+    runningAudioJobs.delete(jobId)
+    rmSync(staged, { force: true })
+  }
 }
 
 /**
@@ -283,6 +251,7 @@ export const startAudioRenderWorker = (
   options: StartAudioRenderWorkerOptions = {},
 ): (() => void) => {
   const queueName = options.queueName ?? DEFAULT_AUDIO_RENDER_QUEUE
+  const timeoutMs = options.timeoutMs ?? 600_000
 
   return subscribe<AudioRenderJobPayload>(
     queueName,
@@ -295,7 +264,7 @@ export const startAudioRenderWorker = (
         const result = await processAudioRenderJob(payload, {
           ffmpegPath: options.ffmpegPath,
           spawn: options.spawn,
-          timeoutMs: options.timeoutMs,
+          timeoutMs,
         })
         await message.ack()
         options.onJobComplete?.(result)
@@ -314,5 +283,6 @@ export const startAudioRenderWorker = (
         })
       }
     },
+    { visibilityTimeout: timeoutMs / 1000 + 10 },
   )
 }

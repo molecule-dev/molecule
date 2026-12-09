@@ -26,7 +26,7 @@ export interface LlmOcrConfig {
    * Appended to the system prompt.
    */
   instructions?: string
-  /** Sampling temperature. Defaults to 0 — transcription is not a creative task. */
+  /** Optional sampling temperature. Omit to use the model's default. */
   temperature?: number
   /** Output token ceiling. Defaults to a length derived from the image size. */
   maxOutputTokens?: number

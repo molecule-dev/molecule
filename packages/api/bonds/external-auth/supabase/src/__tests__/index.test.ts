@@ -338,6 +338,16 @@ describe('provider (ExternalAuthProvider conformance)', () => {
     expect(user).toEqual({ userId: 'user-123', email: undefined })
   })
 
+  it('rejects a successful response without an account identifier', async () => {
+    const client = configureAnon()
+    client.auth.getUser.mockResolvedValue({
+      data: { user: { email: 'user@example.com' } },
+      error: null,
+    })
+
+    await expect(provider.verifyUserToken('partial-jwt')).resolves.toBeNull()
+  })
+
   it('returns null (never throws) for an invalid/expired token', async () => {
     const client = configureAnon()
     client.auth.getUser.mockResolvedValue({

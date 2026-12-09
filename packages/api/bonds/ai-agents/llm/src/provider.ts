@@ -37,7 +37,6 @@ interface DrainedStream {
   text: string
   reasoning?: string
   toolUses: Array<{ id: string; name: string; input: unknown }>
-  usage: TokenUsage
   /**
    * The message of the FIRST `error` ChatEvent, if the provider emitted one.
    * Provider bonds surface API failures (401/429/529, network errors) as an
@@ -150,59 +149,58 @@ function finalSynthesisInstruction(): string {
  * every event to `onEvent`, and summing `done.usage`.
  *
  * @param stream - The async iterable of chat events from `ai.chat()`.
+ * @param usage - The running token total, including incomplete turns.
  * @param onEvent - Optional hook invoked for every event.
- * @returns The accumulated text, tool calls, and usage for this turn.
+ * @returns The accumulated text and tool calls for this turn.
  */
 async function drainStream(
   stream: AsyncIterable<ChatEvent>,
+  usage: TokenUsage,
   onEvent?: (event: ChatEvent) => void,
 ): Promise<DrainedStream> {
   let text = ''
   let reasoning: string | undefined
   const toolUses: Array<{ id: string; name: string; input: unknown }> = []
-  const usage: TokenUsage = { inputTokens: 0, outputTokens: 0 }
   let errorMessage: string | undefined
   let sawDone = false
   let lastSnapshot: TokenUsage | undefined
 
-  for await (const event of stream) {
-    onEvent?.(event)
-    switch (event.type) {
-      case 'text':
-        text += event.content
-        break
-      case 'thinking':
-        reasoning = (reasoning ?? '') + event.content
-        break
-      case 'tool_use':
-        toolUses.push({ id: event.id, name: event.name, input: event.input })
-        break
-      case 'usage':
-        // Incremental snapshot (latest wins) — booked below if the stream ends
-        // without a `done` (metering contract in @molecule/api-ai ChatEvent).
-        lastSnapshot = event.usage
-        break
-      case 'error':
-        // Keep the FIRST error; providers emit one sanitized error then return.
-        errorMessage ??= event.message
-        break
-      case 'done':
-        sawDone = true
-        addUsage(usage, event.usage)
-        break
-      default:
-        break
+  try {
+    for await (const event of stream) {
+      switch (event.type) {
+        case 'text':
+          text += event.content
+          break
+        case 'thinking':
+          reasoning = (reasoning ?? '') + event.content
+          break
+        case 'tool_use':
+          toolUses.push({ id: event.id, name: event.name, input: event.input })
+          break
+        case 'usage':
+          // Incremental snapshot (latest wins) — booked below if the stream ends
+          // without a `done` (metering contract in @molecule/api-ai ChatEvent).
+          lastSnapshot = event.usage
+          break
+        case 'error':
+          // Keep the FIRST error; providers emit one sanitized error then return.
+          errorMessage ??= event.message
+          break
+        case 'done':
+          sawDone = true
+          addUsage(usage, event.usage)
+          break
+        default:
+          break
+      }
+      onEvent?.(event)
     }
+  } finally {
+    // A cut or a thrown stream still billed the tokens it reported so far.
+    if (!sawDone && lastSnapshot) addUsage(usage, lastSnapshot)
   }
 
-  // METERING CONTRACT: a stream cut without a `done` (provider error event,
-  // upstream disconnect) still billed the tokens reported so far — book the
-  // latest snapshot instead of silently dropping the turn's spend.
-  if (!sawDone && lastSnapshot) {
-    addUsage(usage, lastSnapshot)
-  }
-
-  return { text, reasoning, toolUses, usage, errorMessage }
+  return { text, reasoning, toolUses, errorMessage }
 }
 
 /**
@@ -256,6 +254,8 @@ export const provider: AIAgentsProvider = {
       )
     }
 
+    const maxSteps = input.maxSteps ?? 10
+    if (!Number.isFinite(maxSteps)) throw new TypeError('maxSteps must be finite')
     const ai = input.provider ? getAiProviderByName(input.provider) : requireAiProvider()
     if (!ai) {
       throw new Error(
@@ -267,11 +267,10 @@ export const provider: AIAgentsProvider = {
       )
     }
 
-    const messages = input.messages
+    const messages = input.messages?.length
       ? [...input.messages]
       : [{ role: 'user' as const, content: input.task! }]
 
-    const maxSteps = input.maxSteps ?? 10
     const steps: AgentStep[] = []
     const usage: TokenUsage = { inputTokens: 0, outputTokens: 0 }
     let lastText = ''
@@ -319,9 +318,9 @@ export const provider: AIAgentsProvider = {
           cacheControl: input.cacheControl,
           signal: input.signal,
         }),
+        usage,
         input.onEvent,
       )
-      addUsage(usage, turn.usage)
 
       // A provider API failure (rate limit, auth, overload, network) arrives
       // as an in-band `error` ChatEvent — the stream ends without text or

@@ -120,8 +120,8 @@ export interface CartRow {
   id: string
   /** Owner of this cart. */
   userId: string
-  /** JSON-serialized coupon data, or null. */
-  coupon: string | null
+  /** Coupon data as returned by the SQL bond. */
+  coupon: string | AppliedCoupon | null
   /** Creation timestamp. */
   createdAt: string
   /** Last modification timestamp. */
@@ -143,13 +143,13 @@ export interface CartItemRow {
   /** Display name. */
   name: string
   /** Unit price. */
-  price: number
+  price: number | string
   /** Quantity. */
   quantity: number
   /** Optional product image URL. */
   image: string | null
-  /** JSON-serialized metadata. */
-  metadata: string | null
+  /** Metadata as returned by the SQL bond. */
+  metadata: string | Record<string, unknown> | null
   /** Creation timestamp. */
   createdAt: string
 }

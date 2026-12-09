@@ -8,5 +8,7 @@ export const vi: ResourceTranslations = {
   'resource.error.unableToDelete': 'Không thể xóa {{name}}.',
   'resource.error.notFound': 'Không tìm thấy.',
   'resource.error.badRequest': 'Yêu cầu không hợp lệ.',
+  'resource.error.invalidPageParent': 'Trang cha của wiki không hợp lệ',
+  'resource.error.pageSlugConflict': 'Một trang đã sử dụng mã định danh URL này',
   'resource.error.unauthorized': 'Không được phép.',
 }

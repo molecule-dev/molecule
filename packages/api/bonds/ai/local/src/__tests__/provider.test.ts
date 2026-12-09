@@ -308,17 +308,32 @@ describe('chat() — non-streaming response parsing', () => {
   it('yields text + done(usage) from a {choices:[{message:{content}}]} response', async () => {
     fetchMock().mockResolvedValue(
       jsonResponse(200, {
+        id: 'response-1',
+        model: 'fixture-model',
         choices: [{ message: { content: 'Hello!' } }],
         usage: { prompt_tokens: 5, completion_tokens: 2 },
       }),
     )
     const { events, thrown } = await collect(
-      createProvider().chat({ messages: [{ role: 'user', content: 'x' }], stream: false }),
+      createProvider().chat({
+        messages: [{ role: 'user', content: 'x' }],
+        stream: false,
+        requestId: 'fixture-request',
+      }),
     )
     expect(thrown).toBeUndefined()
     expect(events).toEqual([
       { type: 'text', content: 'Hello!' },
-      { type: 'done', usage: { inputTokens: 5, outputTokens: 2, cacheReadInputTokens: 0 } },
+      {
+        type: 'done',
+        usage: { inputTokens: 5, outputTokens: 2, cacheReadInputTokens: 0 },
+        provider: {
+          requestId: 'fixture-request',
+          endpoint: 'http://localhost:11434/v1',
+          responseId: 'response-1',
+          model: 'fixture-model',
+        },
+      },
     ])
   })
 

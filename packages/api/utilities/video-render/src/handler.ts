@@ -160,7 +160,7 @@ export function createCancelRenderHandler(): (
       return
     }
     const status = await cancelRender(id)
-    res.setStatus(200)
+    res.setStatus(status.status === 'failed' && status.error === 'Unknown jobId' ? 404 : 200)
     res.sendJson(status)
   }
 }

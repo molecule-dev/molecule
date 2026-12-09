@@ -10,6 +10,7 @@
   import { type CSSStyle, reactStyle } from '@molecule/app-ui-svelte'
 
   import type { NotificationDotProps } from './types.js'
+  import { variantBackground } from './variantBackground.js'
 
   let {
     visible = true,
@@ -19,20 +20,8 @@
     className,
   }: NotificationDotProps = $props()
 
-  // Each variant maps to the background class emitted by a real ClassMap theme
-  // token. `neutral` uses the `surface-secondary` surface token (what
-  // `cm.surfaceSecondary` resolves to) — a visible neutral fill in both light
-  // and dark themes.
-  const VARIANT_BG: Record<NonNullable<NotificationDotProps['variant']>, string> = {
-    error: 'bg-error',
-    warning: 'bg-warning',
-    info: 'bg-info',
-    success: 'bg-success',
-    neutral: 'bg-surface-secondary',
-  }
-
   const cm = $derived(getClassMap())
-  const classes = $derived(cm.cn(cm.roundedFull, VARIANT_BG[variant], className))
+  const classes = $derived(cm.cn(cm.roundedFull, variantBackground(cm, variant), className))
   const style = $derived.by((): CSSStyle =>
     position === 'corner'
       ? { position: 'absolute', top: '2px', right: '2px', width: `${size}px`, height: `${size}px` }

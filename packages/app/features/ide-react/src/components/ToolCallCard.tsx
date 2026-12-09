@@ -1002,34 +1002,25 @@ const CODE_STYLE: React.CSSProperties = {
 }
 
 /**
- * One openable file segment of a tool label: the name it renders as and the
- * path it opens.
- */
-interface LabelFileTarget {
-  name: string
-  path: string
-}
-
-/**
- * The open-control for a tool label's file segment — a sibling of the row, not
- * a child of it (a control cannot sit inside the row's `role="button"`).
+ * Clickable filename code — single click opens preview, double click pins tab.
  * @param props - Component props.
  * @returns The rendered clickable code element.
  */
-function FileOpenControl({
-  target,
+function FileCodeLink({
+  filePath,
   onFileOpen,
   onFileDoubleClick,
-  t,
+  children,
 }: {
-  target: LabelFileTarget
+  filePath: string
   onFileOpen: (path: string) => void
   onFileDoubleClick?: (path: string) => void
-  t: UseTranslationResult['t']
+  children: ReactNode
 }): JSX.Element {
+  const { t } = useTranslation()
   return (
     <code
-      style={{ ...CODE_STYLE, opacity: 0.75, transition: 'opacity 100ms', flexShrink: 0 }}
+      style={{ ...CODE_STYLE, opacity: 0.75, transition: 'opacity 100ms' }}
       onMouseEnter={(e) => {
         e.currentTarget.style.opacity = '1'
       }}
@@ -1043,18 +1034,20 @@ function FileOpenControl({
         type="button"
         aria-label={t(
           'ide.chat.tool.openFile',
-          { path: target.path },
+          { path: filePath },
           { defaultValue: 'Open {{path}}' },
         )}
-        onClick={() => {
-          onFileOpen(target.path)
+        onClick={(e) => {
+          e.stopPropagation()
+          onFileOpen(filePath)
         }}
-        onDoubleClick={() => {
-          onFileDoubleClick?.(target.path)
+        onDoubleClick={(e) => {
+          e.stopPropagation()
+          onFileDoubleClick?.(filePath)
         }}
-        /* mol-bespoke-button: the filename of a tool-call label opens the
-           file — inline code text, not a CTA; the inline reset keeps it
-           looking exactly like the code text it wraps. */
+        /* mol-bespoke-button: the filename inside the tool-call label opens the
+           file — inline code text, not a CTA; the inline reset keeps it looking
+           exactly like the code text it wraps. */
         style={{
           background: 'transparent',
           border: 'none',
@@ -1064,68 +1057,62 @@ function FileOpenControl({
           cursor: 'pointer',
         }}
       >
-        {target.name}
+        {children}
       </button>
     </code>
   )
 }
 
 /**
- * Splits a tool label into its plain text and its openable file segments.
- *
- * The backtick segments of a label are markup (see `toolLabel`): the ones with
- * a resolvable target and an `onFileOpen` become the row's sibling open
- * controls (a control cannot sit inside the row's `role="button"` — axe
- * `nested-interactive`), so they are LEFT OUT of the text; the rest stay as
- * plain code spans inline.
+ * Renders a tool label with backtick segments converted to inline code spans
+ * (clickable when a file path and `onFileOpen` are present).
  *
  * @param t - The translation function from `useTranslation()`.
  * @param name - The tool name.
  * @param input - The raw tool input payload.
  * @param filePath - The primary file path for openable segments, or null.
  * @param onFileOpen - Callback to preview a file; without it nothing is openable.
- * @returns The label text (without the openable segments) and those segments.
+ * @param onFileDoubleClick - Callback to pin a file tab on double click.
+ * @returns The rendered inline label nodes.
  */
-function labelSegments(
+function renderLabel(
   t: UseTranslationResult['t'],
   name: string,
   input: unknown,
   filePath: string | null,
   onFileOpen?: (path: string) => void,
-): { text: ReactNode; files: LabelFileTarget[] } {
+  onFileDoubleClick?: (path: string) => void,
+): ReactNode {
   const text = toolLabel(t, name, input)
   const parts = text.split(new RegExp('`([^`]+)`'))
-  if (parts.length === 1) return { text, files: [] }
+  if (parts.length === 1) return text
   // A batch read names several files: each one opens ITS file, not the first.
   // The entries come from the same list `toolLabel` spelled the names from —
   // indexing the raw path list instead shifted every target after a nameless
   // path (`src/`), so the name rendered opened the wrong file.
   const readEntries = name === 'read_file' ? readFileLabelEntries(input) : null
-  const targetOf = (i: number): string | null =>
-    readEntries ? (readEntries[(i - 1) / 2]?.path ?? null) : filePath
-  const files: LabelFileTarget[] = []
-  const openable: boolean[] = parts.map((_part, i) => {
-    if (i % 2 === 0) return false
-    const target = targetOf(i)
-    if (target && onFileOpen) {
-      files.push({ name: parts[i], path: target })
-      return true
-    }
-    return false
-  })
-  const textNodes = parts.map((part, i) => {
-    if (i % 2 === 1)
-      return openable[i] ? null : (
-        <code key={i} style={{ ...CODE_STYLE, opacity: 0.75 }}>
-          {part}
-        </code>
-      )
-    // A separator between two segments that both moved out of the text (the
-    // ", " between a batch read's names) would dangle between nothing.
-    if (openable[i - 1] && openable[i + 1] && /^[\s,]*$/.test(part)) return null
-    return part
-  })
-  return { text: <>{textNodes}</>, files }
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (i % 2 === 0) return part
+        const target = readEntries ? (readEntries[(i - 1) / 2]?.path ?? null) : filePath
+        return target && onFileOpen ? (
+          <FileCodeLink
+            key={i}
+            filePath={target}
+            onFileOpen={onFileOpen}
+            onFileDoubleClick={onFileDoubleClick}
+          >
+            {part}
+          </FileCodeLink>
+        ) : (
+          <code key={i} style={{ ...CODE_STYLE, opacity: 0.75 }}>
+            {part}
+          </code>
+        )
+      })}
+    </>
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -1685,10 +1672,6 @@ export const ToolCallCard = memo(function ToolCallCard({
   const [isUndoneLocal, setIsUndoneLocal] = useState(false)
   const isUndone = isUndoneProp ?? isUndoneLocal
   const [isReverting, setIsReverting] = useState(false)
-  // The undo control is a SIBLING of the row, so the row's hover no longer
-  // covers the last pixel of travel to it — its own hover keeps it revealed
-  // (without this, leaving the row would hide it under the pointer).
-  const [isUndoHovered, setIsUndoHovered] = useState(false)
   const [skipRequested, setSkipRequested] = useState(false)
   const backgroundCommands = useContext(BackgroundTaskCommandsContext)
 
@@ -1915,7 +1898,7 @@ export const ToolCallCard = memo(function ToolCallCard({
                   whiteSpace: 'nowrap',
                 }}
               >
-                {labelSegments(t, name, input, null).text}
+                {renderLabel(t, name, input, null)}
               </span>
             </span>
           </span>
@@ -1966,27 +1949,20 @@ export const ToolCallCard = memo(function ToolCallCard({
     )
   }
 
-  // The label's openable file segments render as the row's SIBLING controls
-  // (see the comment below the row): without `onFileOpen` they stay plain text.
-  const { text: labelText, files: labelFiles } = labelSegments(
-    t,
-    name,
-    labelInput,
-    filePath,
-    onFileOpen,
-  )
+  const labelPlainText = toolLabel(t, name, labelInput).replace(/`/g, '')
 
   return (
     <div className={className} style={{ marginBottom: '4px' }}>
-      {/* The row, its file open controls, its undo control and its Skip are SIBLINGS: the row
-          itself is a role="button" div (a real <button> cannot have its text selected), and a
-          control cannot sit inside a button (axe `nested-interactive`) — the file names that
-          open their file and the undo control are siblings laid out on the same line. Skip is an
-          action the person clicks, so it gets to be a genuine button. */}
+      {/* The row is a plain presentation container (not `role="button"`), so inline
+          filename buttons, the undo control, and the disclosure/open chevron button
+          are sibling controls rather than nested inside an interactive element (axe
+          `nested-interactive`). Pointer clicks on the row still run `handleClick`
+          while keeping text drag-selectable, and keyboard users activate the
+          accessible chevron button (which renders whenever `handleClick` exists). */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
         <div
-          role="button"
-          tabIndex={handleClick ? 0 : undefined}
+          role="presentation"
+          data-mol-id="tool-call-row"
           onClick={
             handleClick
               ? () => {
@@ -1994,16 +1970,6 @@ export const ToolCallCard = memo(function ToolCallCard({
                   // selection, not a request to expand or open the card.
                   if (window.getSelection()?.toString()) return
                   handleClick()
-                }
-              : undefined
-          }
-          onKeyDown={
-            handleClick
-              ? (e) => {
-                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-                    e.preventDefault()
-                    handleClick()
-                  }
                 }
               : undefined
           }
@@ -2016,10 +1982,6 @@ export const ToolCallCard = memo(function ToolCallCard({
           }
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
-          /* mol-bespoke-button: the tool-call ROW itself — status dot, label,
-             diff stats, expand chevron — one line of the chat timeline, not a
-             CTA. Reset to inherit the timeline's ink and background; the
-             actions that ride on it (Skip) ARE design-system buttons. */
           style={{
             display: 'flex',
             // Coarse: the undo icon's 32px touch box inflates the label row, so
@@ -2061,7 +2023,7 @@ export const ToolCallCard = memo(function ToolCallCard({
                   whiteSpace: 'nowrap',
                 }}
               >
-                {labelText}
+                {renderLabel(t, name, labelInput, filePath, onFileOpen, onFileDoubleClick)}
               </span>
               {/* One-line status ("Running…"/"Done"/error count), on the SAME row as the
                 label and pushed to the right edge by the label's flex:1. */}
@@ -2072,6 +2034,67 @@ export const ToolCallCard = memo(function ToolCallCard({
                 >
                   {summary}
                 </span>
+              )}
+              {canRevert && status !== 'running' && (
+                <button
+                  type="button"
+                  title={
+                    isUndone
+                      ? t('ide.chat.redoChange', undefined, {
+                          defaultValue: 'Re-apply this change',
+                        })
+                      : t('ide.chat.undoChange', undefined, { defaultValue: 'Undo this change' })
+                  }
+                  onClick={handleRevert}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = 'rgba(128,128,128,0.2)'
+                    e.currentTarget.style.opacity = '1'
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = 'transparent'
+                    e.currentTarget.style.opacity = ''
+                  }}
+                  /* mol-bespoke-button: icon-only undo/redo affordance inside
+                     the tool-call row — hover-revealed chrome (20px box, neutral
+                     scrim), not a CTA. Its 32px coarse box is asserted by the
+                     mobile-touch tests. */
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    // Touch: hover can't reveal it, so it rests visible at 0.6 and
+                    // gets a 32px hit box (the floor for these dense inline rows).
+                    width: isCoarse ? 32 : 20,
+                    height: isCoarse ? 32 : 20,
+                    padding: 0,
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'inherit',
+                    borderRadius: 4,
+                    flexShrink: 0,
+                    // Nudge up 1px: the 13px glyph sat slightly below the text's
+                    // optical center of the compact 20px box (moot at 32px).
+                    position: 'relative',
+                    top: isCoarse ? 0 : '-1px',
+                    cursor: isReverting ? 'wait' : 'pointer',
+                    opacity: isReverting ? 0.3 : isHovered || isCoarse ? 0.6 : 0,
+                    transition: 'opacity 100ms, background 100ms',
+                  }}
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 16 16"
+                    width="13"
+                    height="13"
+                    fill="currentColor"
+                  >
+                    {isUndone ? (
+                      <path d="M14.78 6.28a.749.749 0 0 0 0-1.06l-3.5-3.5a.749.749 0 1 0-1.06 1.06L12.439 5H5.251l-.001.007L5.251 5a.8.8 0 0 0-.171.019A4.501 4.501 0 0 0 5.5 14h1.704a.75.75 0 0 0 0-1.5H5.5a3 3 0 1 1 0-6h6.939L10.22 8.72a.749.749 0 1 0 1.06 1.06l3.5-3.5Z" />
+                    ) : (
+                      <path d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z" />
+                    )}
+                  </svg>
+                </button>
               )}
             </span>
           </span>
@@ -2125,109 +2148,58 @@ export const ToolCallCard = memo(function ToolCallCard({
             </span>
           )}
 
-          {/* Expand / open chevron */}
+          {/* Expand / open chevron — the row's keyboard-accessible control */}
           {(hasDetails || isFileDiff || isDocOpen || (isNewFile && filePath && onFileOpen)) && (
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 16 16"
-              width="14"
-              height="14"
+            <button
+              type="button"
+              data-mol-id="tool-call-toggle"
+              aria-label={labelPlainText}
+              aria-expanded={hasDetails ? expanded : undefined}
+              onClick={(e) => {
+                e.stopPropagation()
+                handleClick?.()
+              }}
+              /* mol-bespoke-button: icon-only disclosure/open chevron on a
+                 tool-call row — keyboard path for the row action, visually
+                 identical to the bare chevron glyph. */
               style={{
-                display: 'block',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
                 flexShrink: 0,
                 marginTop: isCoarse ? 0 : '3px',
-                transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)',
-                transition: 'transform 150ms, opacity 100ms',
-                opacity: isHovered ? 0.85 : 0.35,
+                padding: 0,
+                border: 'none',
+                background: 'transparent',
+                color: 'inherit',
+                cursor: 'pointer',
               }}
             >
-              <polyline
-                points="6,4 10,8 6,12"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 16 16"
+                width="14"
+                height="14"
+                aria-hidden="true"
+                style={{
+                  display: 'block',
+                  transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)',
+                  transition: 'transform 150ms, opacity 100ms',
+                  opacity: isHovered ? 0.85 : 0.35,
+                }}
+              >
+                <polyline
+                  points="6,4 10,8 6,12"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
           )}
         </div>
-        {labelFiles.map((target) => (
-          <FileOpenControl
-            key={target.path}
-            target={target}
-            onFileOpen={onFileOpen!}
-            onFileDoubleClick={onFileDoubleClick}
-            t={t}
-          />
-        ))}
-        {canRevert && status !== 'running' && (
-          <span
-            role="button"
-            tabIndex={0}
-            title={
-              isUndone
-                ? t('ide.chat.redoChange', undefined, {
-                    defaultValue: 'Re-apply this change',
-                  })
-                : t('ide.chat.undoChange', undefined, { defaultValue: 'Undo this change' })
-            }
-            onClick={handleRevert}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                handleRevert(e)
-              }
-            }}
-            onMouseEnter={(e) => {
-              setIsUndoHovered(true)
-              e.currentTarget.style.background = 'rgba(128,128,128,0.2)'
-              e.currentTarget.style.opacity = '1'
-            }}
-            onMouseLeave={(e) => {
-              setIsUndoHovered(false)
-              e.currentTarget.style.background = 'transparent'
-              e.currentTarget.style.opacity = ''
-            }}
-            /* mol-bespoke-button: icon-only undo/redo affordance BESIDE
-                     the row — it has to be a role="button" span because
-                     a real button cannot nest in the row button, and it is
-                     hover-revealed chrome (20px box, neutral scrim), not a CTA.
-                     Its 32px coarse box is asserted by the mobile-touch tests. */
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              // Touch: hover can't reveal it, so it rests visible at 0.6 and
-              // gets a 32px hit box (the floor for these dense inline rows).
-              width: isCoarse ? 32 : 20,
-              height: isCoarse ? 32 : 20,
-              borderRadius: 4,
-              flexShrink: 0,
-              // Nudge up 1px: the 13px glyph sat slightly below the text's
-              // optical center of the compact 20px box (moot at 32px).
-              position: 'relative',
-              top: isCoarse ? 0 : '-1px',
-              cursor: isReverting ? 'wait' : 'pointer',
-              opacity: isReverting ? 0.3 : isHovered || isCoarse || isUndoHovered ? 0.6 : 0,
-              transition: 'opacity 100ms, background 100ms',
-            }}
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 16 16"
-              width="13"
-              height="13"
-              fill="currentColor"
-            >
-              {isUndone ? (
-                <path d="M14.78 6.28a.749.749 0 0 0 0-1.06l-3.5-3.5a.749.749 0 1 0-1.06 1.06L12.439 5H5.251l-.001.007L5.251 5a.8.8 0 0 0-.171.019A4.501 4.501 0 0 0 5.5 14h1.704a.75.75 0 0 0 0-1.5H5.5a3 3 0 1 1 0-6h6.939L10.22 8.72a.749.749 0 1 0 1.06 1.06l3.5-3.5Z" />
-              ) : (
-                <path d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z" />
-              )}
-            </svg>
-          </span>
-        )}
         {canSkip && (
           <button
             type="button"

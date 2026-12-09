@@ -488,7 +488,7 @@ export const PricingPage = defineComponent({
         )
       }
 
-      if (error.value || !data.value) {
+      if (error.value || !data.value || !Array.isArray(data.value.data)) {
         return h(
           'section',
           {

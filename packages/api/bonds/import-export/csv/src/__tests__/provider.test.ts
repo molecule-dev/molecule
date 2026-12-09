@@ -336,6 +336,12 @@ describe('csv import/export provider', () => {
       )
     })
 
+    it('keeps explicit limits within the configured maximum', async () => {
+      const provider = createProvider({ maxExportRows: 2 })
+      await provider.exportJSON('users', { limit: 5 })
+      expect(mockFindMany).toHaveBeenCalledWith('users', expect.objectContaining({ limit: 2 }))
+    })
+
     it('should return empty buffer for empty results', async () => {
       mockFindMany.mockResolvedValueOnce([])
 

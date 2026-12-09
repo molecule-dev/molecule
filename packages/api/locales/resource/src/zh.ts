@@ -8,5 +8,7 @@ export const zh: ResourceTranslations = {
   'resource.error.unableToDelete': '无法删除 {{name}}。',
   'resource.error.notFound': '未找到。',
   'resource.error.badRequest': '错误的请求。',
+  'resource.error.invalidPageParent': 'Wiki 的父页面无效',
+  'resource.error.pageSlugConflict': '已有页面使用此网址标识符',
   'resource.error.unauthorized': '未授权。',
 }

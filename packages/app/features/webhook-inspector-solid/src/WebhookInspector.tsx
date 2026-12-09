@@ -120,7 +120,7 @@ export const WebhookInspector: Component<WebhookInspectorProps> = (props) => {
     return (
       <div class={cm.flex({ align: 'start', gap: 'sm' })}>
         <details
-          class={cm.cn(cm.flex1)}
+          class={cm.cn(cm.flex1, cm.minW(0))}
           open={delivery().id === props.selectedId}
           onToggle={(): void => props.onSelect?.(delivery())}
         >
@@ -186,7 +186,9 @@ export const WebhookInspector: Component<WebhookInspectorProps> = (props) => {
           </div>
         </details>
         <Show when={retryable()}>
-          <span class={cm.sp('py', 1)}>
+          <span
+            class={cm.cn(cm.flex({ align: 'center' }), cm.shrink0, cm.sp('py', 1), cm.sp('pr', 2))}
+          >
             <button
               type="button"
               data-mol-id="webhook-inspector-retry"

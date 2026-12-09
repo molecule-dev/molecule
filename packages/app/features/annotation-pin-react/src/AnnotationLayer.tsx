@@ -147,7 +147,6 @@ export function AnnotationLayer(props: AnnotationLayerProps): JSX.Element {
       // The caller's inline style comes last, so it overrides the layer's own sizing.
       webStyle={style}
     >
-      {children}
       {onSurfaceClick && (
         <Pressable
           as="button"
@@ -159,6 +158,7 @@ export function AnnotationLayer(props: AnnotationLayerProps): JSX.Element {
           webStyle={addPinStyle}
         />
       )}
+      {children}
       {pins.map((pin) => (
         <AnnotationPin
           key={pin.id}

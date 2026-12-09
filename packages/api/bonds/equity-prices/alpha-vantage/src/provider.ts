@@ -238,7 +238,7 @@ const detectRateLimit = (body: { Note?: string; Information?: string }): void =>
 const detectUpstreamError = (body: { 'Error Message'?: string }): void => {
   const message = body['Error Message']
   if (typeof message === 'string' && message.length > 0) {
-    throw new Error(`Alpha Vantage rejected the request: ${message}`, {
+    throw new Error('Alpha Vantage rejected the request.', {
       cause: { code: UPSTREAM_ERROR },
     })
   }
@@ -291,13 +291,25 @@ const fetchJson = async <
     const response = await fetch(url, {
       signal: controller.signal,
       headers: { Accept: 'application/json' },
+      redirect: 'manual',
+    }).catch((_error) => {
+      // Network errors can expose the credential-bearing request URL.
+      throw new Error('Alpha Vantage request failed.', { cause: { code: UPSTREAM_ERROR } })
     })
     if (!response.ok) {
-      throw new Error(
-        `Alpha Vantage request to ${sanitizeUrl(url)} failed with status ${String(response.status)}`,
-      )
+      throw new Error(`Alpha Vantage request failed with status ${String(response.status)}`, {
+        cause: { code: response.status === 429 ? RATE_LIMITED : UPSTREAM_ERROR },
+      })
     }
-    const body = (await response.json()) as T
+    const body = (await response.json().catch((_error) => {
+      // The parser can quote private values supplied by the vendor.
+      return null
+    })) as T | null
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw new Error('Alpha Vantage returned an invalid response.', {
+        cause: { code: UPSTREAM_ERROR },
+      })
+    }
     detectRateLimit(body)
     detectUpstreamError(body)
     return body
@@ -347,6 +359,11 @@ const mapQuote = (
   const ts = block['07. latest trading day']
     ? new Date(`${block['07. latest trading day']}T00:00:00Z`)
     : new Date()
+  if (!Number.isFinite(ts.getTime())) {
+    throw new Error('Alpha Vantage returned an invalid quote timestamp.', {
+      cause: { code: UPSTREAM_ERROR },
+    })
+  }
   return {
     symbol: block['01. symbol'] || symbol,
     price,
@@ -394,15 +411,16 @@ const mapTimeSeries = (
   const sliced = entries.length > maxBars ? entries.slice(entries.length - maxBars) : entries
   const bars: EquityHistoricalBar[] = []
   for (const [tsString, ohlc] of sliced) {
-    const close = parseOptionalNumber(ohlc['4. close'])
+    const close = parseOptionalNumber(ohlc?.['4. close'])
     if (close == null) {
       continue
     }
     // Alpha Vantage daily timestamps are `YYYY-MM-DD`; intraday is
     // `YYYY-MM-DD HH:MM:SS`. Both parse cleanly via `Date`.
     const ts = new Date(
-      tsString.includes(' ') ? tsString.replace(' ', 'T') : `${tsString}T00:00:00Z`,
+      tsString.includes(' ') ? `${tsString.replace(' ', 'T')}Z` : `${tsString}T00:00:00Z`,
     )
+    if (!Number.isFinite(ts.getTime())) continue
     bars.push({ ts, close })
   }
   return bars
@@ -453,22 +471,24 @@ const mapFundamentals = (
  * @returns Array of symbol matches, possibly empty.
  */
 const mapMatches = (body: AlphaVantageSymbolSearchResponse): EquitySymbolMatch[] => {
-  if (!body.bestMatches || body.bestMatches.length === 0) {
+  if (!Array.isArray(body.bestMatches)) {
     return []
   }
-  return body.bestMatches.map((row) => {
-    const match: EquitySymbolMatch = {
-      symbol: row['1. symbol'],
-      name: row['2. name'],
-    }
-    if (row['4. region']) {
-      match.exchange = row['4. region']
-    }
-    if (row['8. currency']) {
-      match.currency = row['8. currency']
-    }
-    return match
-  })
+  return body.bestMatches
+    .filter((row) => row?.['1. symbol'] && row?.['2. name'])
+    .map((row) => {
+      const match: EquitySymbolMatch = {
+        symbol: row['1. symbol'],
+        name: row['2. name'],
+      }
+      if (row['4. region']) {
+        match.exchange = row['4. region']
+      }
+      if (row['8. currency']) {
+        match.currency = row['8. currency']
+      }
+      return match
+    })
 }
 
 /**
@@ -481,7 +501,7 @@ const mapMatches = (body: AlphaVantageSymbolSearchResponse): EquitySymbolMatch[]
 export const createProvider = (
   config: AlphaVantageEquityPricesConfig = {},
 ): EquityPricesProvider => {
-  const baseUrl = config.baseUrl ?? DEFAULT_BASE_URL
+  const baseUrl = (config.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/u, '')
   const timeout = config.timeout ?? DEFAULT_TIMEOUT
 
   return {

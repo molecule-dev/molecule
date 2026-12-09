@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_configured_database_interop.py::test_configured_pgvector_interop",
+  "result": "passed",
+  "operations": [
+    "shared-registry-table",
+    "typed-vector-records-and-metadata",
+    "filter-and-ranking",
+    "cross-runtime-delete"
+  ],
+  "service": "pgvector-docker",
+  "bindings": [
+    "MOLECULE_TEST_PGVECTOR_URL"
+  ],
+  "serviceVersion": "1.0.0",
+  "cleanup": "database-dropped"
+}

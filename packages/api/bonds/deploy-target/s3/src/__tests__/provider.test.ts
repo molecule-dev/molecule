@@ -20,9 +20,18 @@ class FakeS3 implements S3SendClient {
     const name = (command as { constructor: { name: string } }).constructor.name
     const input = (command as { input: Record<string, unknown> }).input
     this.sent.push(name)
+    if (name === 'HeadObjectCommand') {
+      if (!this.objects.has(input.Key as string)) {
+        throw Object.assign(new Error('not found'), { $metadata: { httpStatusCode: 404 } })
+      }
+      return {}
+    }
     if (name === 'PutObjectCommand') {
       const key = input.Key as string
       if (this.failPutOn && key.endsWith(this.failPutOn)) throw new Error('put failed')
+      if (input.IfNoneMatch === '*' && this.objects.has(key)) {
+        throw Object.assign(new Error('already exists'), { $metadata: { httpStatusCode: 412 } })
+      }
       this.objects.set(key, {
         body: input.Body as Uint8Array | string,
         contentType: input.ContentType as string,
@@ -179,6 +188,22 @@ describe('createS3DeployTarget', () => {
       .catch((e: unknown) => e)
     expect((error as { code?: string }).code).toBe('cancelled')
     expect(s3.objects.size).toBe(0)
+  })
+
+  it('refuses to overwrite a completed release', async () => {
+    await target().deploy(request())
+    const before = new Map(s3.objects)
+
+    await expect(target().deploy(request())).rejects.toMatchObject({ code: 'release-exists' })
+    expect(s3.objects).toEqual(before)
+  })
+
+  it('cleans up its own files after colliding with another release attempt', async () => {
+    const root = 'sites/proj-1/r1/files/'
+    s3.objects.set(root + 'index.html', { body: 'another upload' })
+
+    await expect(target().deploy(request())).rejects.toMatchObject({ code: 'release-exists' })
+    expect([...s3.objects]).toEqual([[root + 'index.html', { body: 'another upload' }]])
   })
 
   it('remove() deletes the whole site, or keeps the named releases', async () => {

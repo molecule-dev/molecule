@@ -32,6 +32,32 @@ const mailer = nodemailer.createTransport({
 })
 
 const send = mailer.sendMail.bind(mailer)
+
+/**
+ * Preserve diagnostics from known sendmail failures without exposing data from the message or path.
+ * @param error - Error reported by the mail compiler or the sendmail process.
+ * @returns A public delivery error.
+ */
+function publicSendmailError(error: unknown): Error {
+  const failure = error as { code?: string; message?: string } | null
+  const message = failure?.message ?? ''
+  const code = failure?.code
+  if (code && ['EACCES', 'ENOENT', 'ENOEXEC', 'EPERM', 'ENOTDIR'].includes(code)) {
+    return Object.assign(new Error(`Sendmail could not be started (${code}).`), { code })
+  }
+  const exit =
+    /^(?:Sendmail exited with code|Sendmail command not found, process exited with code) (\d{1,3})$/.exec(
+      message,
+    )
+  if (exit) return new Error(`Sendmail exited with status ${exit[1]}.`)
+  if (/^Sendmail was terminated by SIG[A-Z0-9]+$/.test(message)) return new Error(`${message}.`)
+  if (message === 'Sendmail exited before the message was written') return new Error(`${message}.`)
+  if (message === 'Can not send mail. Invalid envelope addresses.') {
+    return new Error('Sendmail requires valid envelope addresses.')
+  }
+  return new Error('Sendmail could not queue the message.')
+}
+
 /** Observe Nodemailer's complete send, including compilation before the local binary starts. */
 async function deliver(message: SendMailOptions): Promise<SendmailSentMessageInfo> {
   try {
@@ -42,7 +68,7 @@ async function deliver(message: SendMailOptions): Promise<SendmailSentMessageInf
       operation: 'send',
       error: { name: 'SendmailError' },
     })
-    throw error
+    throw publicSendmailError(error)
   }
 }
 

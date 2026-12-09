@@ -1,5 +1,11 @@
 # @molecule/app-search-autocomplete-react
 
+## 4.2.2
+
+### Patch Changes
+
+- Fix layout, alignment, hit-target, and click-handling regressions across interactive feature rows, headers, overlays, and autocomplete options without introducing nested interactive controls.
+
 ## 4.2.1
 
 ### Patch Changes

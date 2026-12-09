@@ -1,5 +1,11 @@
 # @molecule/app-inbox-row-react
 
+## 4.1.2
+
+### Patch Changes
+
+- Fix layout, alignment, hit-target, and click-handling regressions across interactive feature rows, headers, overlays, and autocomplete options without introducing nested interactive controls.
+
 ## 4.1.1
 
 ### Patch Changes

@@ -7,7 +7,7 @@
 import {
   Component,
   Directive,
-  ElementRef,
+  type ElementRef,
   type EmbeddedViewRef,
   inject,
   Input,
@@ -18,7 +18,6 @@ import {
 
 import {
   MolPlacement,
-  placeContent,
   setElementPresent,
   type SlotReader,
   usePlacement,
@@ -124,8 +123,8 @@ class ContactNodeOutlet {
     <div [class]="detailWrapClass()">
       <div [class]="nameRowClass()"><span [attr.id]="hasOnClick() ? nameId : null" [class]="nameClass()">{{ contactName() }}</span>@if (hasRole()) {<span [class]="roleClass()">{{ roleText }}<ng-container [molContactNode]="roleTemplate()"></ng-container></span>}</div>
       @if (hasCompany()) {<div [class]="companyClass()">{{ companyText }}<ng-container [molContactNode]="companyTemplate()"></ng-container></div>}
-      @if (showEmail()) {<div [class]="hasOnClick() ? raisedDetailRowClass() : detailRowClass()"><span aria-hidden="true">✉</span><a [attr.href]="'mailto:' + contactEmail()" [class]="linkClass()">{{ contactEmail() }}</a></div>}
-      @if (showPhone()) {<div [class]="hasOnClick() ? raisedDetailRowClass() : detailRowClass()"><span aria-hidden="true">☎</span><a [attr.href]="'tel:' + contactPhone()" [class]="linkClass()">{{ contactPhone() }}</a></div>}
+      @if (showEmail()) {<div [class]="detailRowClass()"><span aria-hidden="true">✉</span><a [attr.href]="'mailto:' + contactEmail()" [class]="linkClass()">{{ contactEmail() }}</a></div>}
+      @if (showPhone()) {<div [class]="detailRowClass()"><span aria-hidden="true">☎</span><a [attr.href]="'tel:' + contactPhone()" [class]="linkClass()">{{ contactPhone() }}</a></div>}
       @if (showAddress()) {<div [class]="detailRowClass()"><span aria-hidden="true">⌂</span><span>{{ addressText }}<ng-container [molContactNode]="addressTemplate()"></ng-container></span></div>}
     </div><div #actionsWrap [class]="actionsWrapClass()"><ng-content select="[slot=actions]"></ng-content></div>`,
 })
@@ -147,9 +146,6 @@ export class ContactDisplay {
 
   /** The actions slot's always-mounted wrapper (projection needs the capture point). */
   @ViewChild('actionsWrap') private actionsWrapRef?: ElementRef<HTMLDivElement>
-
-  /** The host element (the root `<div>`), the actions' bare parent. */
-  private readonly host = inject(ElementRef)
 
   /**
    * The contact-name span's id, which the open button's `aria-labelledby`
@@ -400,21 +396,15 @@ export class ContactDisplay {
   }
 
   /**
-   * A control detail line's class (the detail line's class plus
-   * `cm.position('relative')`, so the mail/tel link paints above the open
-   * button and keeps its own clicks).
-   * @returns The class string.
-   */
-  raisedDetailRowClass(): string {
-    return this.cm().cn(this.detailRowClass(), this.cm().position('relative'))
-  }
-
-  /**
-   * The mailto/tel link's class (`cm.link`).
+   * The mailto/tel link's class (`cm.link`, plus `cm.position('relative')`
+   * when clickable so only the link itself paints above the open button).
    * @returns The class string.
    */
   linkClass(): string {
-    return this.cm().cn(this.cm().link)
+    return this.cm().cn(
+      this.cm().link,
+      this.hasOnClick() ? this.cm().position('relative') : undefined,
+    )
   }
 
   /**
@@ -437,25 +427,14 @@ export class ContactDisplay {
   }
 
   /**
-   * Applies the actions wrapper decision, idempotently: React renders
-   * `onClick && actions` inside the `position: relative` wrapper and the
-   * actions bare otherwise (or not at all, when there is nothing projected).
+   * Keeps the actions wrapper in the DOM whenever projected content is present.
    *
    * @param hasContent - Reads whether a slot has content.
    */
   private syncActionsSlot(hasContent: SlotReader): void {
     const wrapper = this.actionsWrapRef?.nativeElement
     if (!wrapper) return
-    if (this.hasOnClick() && hasContent(wrapper)) {
-      setElementPresent(wrapper, true)
-      placeContent(wrapper, null)
-      return
-    }
-    // No wrapper for React's render (no `onClick`, or nothing projected): the
-    // projected nodes render bare at the wrapper's place, and the empty
-    // wrapper leaves the DOM.
-    placeContent(wrapper, this.host.nativeElement, wrapper)
-    setElementPresent(wrapper, false)
+    setElementPresent(wrapper, hasContent(wrapper))
   }
 
   /**

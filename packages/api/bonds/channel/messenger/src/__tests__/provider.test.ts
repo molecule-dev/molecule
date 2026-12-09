@@ -260,7 +260,7 @@ describe('@molecule/api-channel-messenger', () => {
     it('throws on a Send API error envelope without leaking the token', async () => {
       mockFetch.mockResolvedValue(
         jsonResponse(
-          { error: { message: 'Invalid OAuth access token (EAAFAKE_TOKEN_abc123).', code: 190 } },
+          { error: { message: `Invalid OAuth access token (${SAMPLE_TOKEN}).`, code: 190 } },
           { status: 400 },
         ),
       )
@@ -271,14 +271,16 @@ describe('@molecule/api-channel-messenger', () => {
         throw new Error('expected sendMessage to throw')
       } catch (error) {
         const msg = (error as Error).message
-        expect(msg).toMatch(/Invalid OAuth access token/)
-        expect(msg).toContain('<redacted>')
+        expect(msg).toMatch(/returned HTTP 400/)
+        expect(msg).not.toContain('Invalid OAuth access token')
         expect(msg).not.toContain(SAMPLE_TOKEN)
       }
     })
 
     it('throws on network error without leaking the token', async () => {
-      mockFetch.mockRejectedValue(new Error('ENOTFOUND graph.facebook.com'))
+      mockFetch.mockRejectedValue(
+        new Error(`ENOTFOUND graph.facebook.com?access_token=${SAMPLE_TOKEN}`),
+      )
       const p = createProvider({ pageAccessToken: SAMPLE_TOKEN })
 
       try {
@@ -286,8 +288,8 @@ describe('@molecule/api-channel-messenger', () => {
         throw new Error('expected sendMessage to throw')
       } catch (error) {
         const msg = (error as Error).message
-        expect(msg).toMatch(/ENOTFOUND/)
-        expect(msg).toContain('<redacted>')
+        expect(msg).toMatch(/channel request failed \(Error\)/)
+        expect(msg).not.toContain('ENOTFOUND')
         expect(msg).not.toContain(SAMPLE_TOKEN)
       }
     })

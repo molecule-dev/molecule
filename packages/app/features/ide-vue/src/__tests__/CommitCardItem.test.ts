@@ -98,7 +98,7 @@ function doneCard(): CommitCard {
  * @returns The row button.
  */
 function rowButton(host: HTMLElement): HTMLElement {
-  return host.lastElementChild?.firstElementChild?.firstElementChild as HTMLElement
+  return host.querySelector('button') as HTMLElement
 }
 
 /**
@@ -180,6 +180,11 @@ describe('CommitCardItem — expandable commit card', () => {
     expect(rowButton(host).textContent).not.toContain('files')
     const list = host.querySelector(`.${cm.surfaceSecondary.split(/\s+/)[0]}`) as HTMLElement
     expect(list).not.toBeNull()
+    // The expanded file list renders below the flex header row, not beside it.
+    expect(list.parentElement).not.toBeNull()
+    expect(list.parentElement!.style.display).not.toBe('flex')
+    expect(rowButton(host).parentElement?.style.display).toBe('flex')
+    expect(list.parentElement).toBe(rowButton(host).parentElement?.parentElement)
     expect(list.style.marginLeft).toBe('14px')
     expect(list.style.padding).toBe('6px 10px')
     expect(list.style.overflowX).toBe('auto')

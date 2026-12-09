@@ -108,7 +108,9 @@ describe('ReportModal works standalone, with no ChatPanel in the tree', () => {
       </Wrap>,
     )
 
-    expect(container.querySelector('[data-mol-id="report-modal"]')).not.toBeNull()
+    const dialog = container.querySelector('[data-mol-id="report-modal"]')
+    expect(dialog).not.toBeNull()
+    expect(dialog?.className).toContain(classMap.textSize('sm'))
 
     fireEvent.change(container.querySelector('[data-mol-id="report-title"]') as HTMLInputElement, {
       target: { value: 'Preview stays blank' },
@@ -166,7 +168,9 @@ describe('ShareModal works standalone, with no ChatPanel in the tree', () => {
       </Wrap>,
     )
 
-    expect(container.querySelector('[data-mol-id="share-modal"]')).not.toBeNull()
+    const dialog = container.querySelector('[data-mol-id="share-modal"]')
+    expect(dialog).not.toBeNull()
+    expect(dialog?.className).toContain(classMap.textSize('sm'))
 
     // The create control appears once the (empty) link list has loaded.
     const create = await waitFor(() => {

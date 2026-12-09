@@ -55,6 +55,7 @@ export async function listLinks(req: MoleculeRequest, res: MoleculeResponse): Pr
 
   try {
     const links = await listShareLinks(resourceType, resourceId)
+    res.setHeader('Cache-Control', 'no-store')
     res.json({ data: links })
   } catch (error) {
     logger.error('Failed to list share links', { userId, resourceType, resourceId, error })

@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, python-backend]
   # Daily full-fleet backstop. Push/PR runs are scoped to affected packages
   # (scripts/affected-projects.mjs), so this guarantees every package's tests
   # still run regularly even when nothing touches them — the scoping never
@@ -24,7 +24,7 @@ on:
 # cancel the in-flight push run of the same commit (2026-11-06: the release's
 # version commit lost its 11-minute-old push run and waited on a full-suite run).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'schedule' && 'daily' || 'change' }}
+  group: ${{ github.workflow }}-${{ (github.ref == 'refs/heads/python-backend' || (github.head_ref == 'python-backend' && github.event.pull_request.head.repo.full_name == github.repository)) && 'python-backend' || github.ref }}-${{ github.event_name == 'schedule' && 'daily' || 'change' }}
   cancel-in-progress: true
 
 # onnxruntime-node (a transitive dependency of @huggingface/transformers, used
@@ -42,6 +42,352 @@ env:
   ONNXRUNTIME_NODE_INSTALL: skip
 
 jobs:
+  python-parity:
+    runs-on: ubuntu-latest
+    services:
+      rabbitmq:
+        image: rabbitmq:4.2-alpine
+        ports:
+          - 5672/tcp
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      sqs:
+        image: softwaremill/elasticmq-native:1.6.15
+        ports:
+          - 9324/tcp
+      meilisearch:
+        image: getmeili/meilisearch:v1.15.2
+        ports:
+          - 7700/tcp
+        options: >-
+          --health-cmd "curl --fail --silent http://127.0.0.1:7700/health"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211/tcp
+      memcached-secondary:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211/tcp
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: molecule_parity
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_ROOT_HOST: '%'
+          MYSQL_DATABASE: molecule_parity
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      pgvector:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: molecule_parity
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      chroma:
+        image: chromadb/chroma:1.5.9
+        ports:
+          - 8000/tcp
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 python/scripts/parity.py --check
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - run: node python/scripts/sync-locales.mjs --check
+      - run: node python/scripts/sync-email-templates.mjs --check
+      - run: node python/scripts/sync-ai-models.mjs --check
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-python-test" --package-lock=false --ignore-scripts --no-audit --no-fund socket.io-client@4.8.4 socket.io@4.8.4 engine.io@6.6.13 socket.io-adapter@2.5.8 @molecule/api-bond@1.0.5 yjs@13.6.33 y-protocols@1.0.7 unpdf@2.2.2 pdfjs-dist@6.5.438 fast-xml-parser@5.12.1 mixpanel@0.23.0 posthog-node@5.57.1 @posthog/core@1.60.1 @molecule/api-qr-code@1.0.4 @molecule/api-staging-state@1.0.3 node-cron@4.6.0 pg@8.23.1 bullmq@5.81.3 ws@8.23.1 casbin@5.51.1 @supabase/supabase-js@2.118.0 livekit-server-sdk@2.19.2
+      - run: >-
+          npm install --prefix "$RUNNER_TEMP/molecule-notification-test" --package-lock=false --ignore-scripts --no-audit --no-fund
+          @molecule/api-database@1.4.0 @molecule/api-database-sqlite@1.5.0 @molecule/api-database-postgresql@1.4.5
+          @molecule/api-bond@1.0.5 @molecule/api-i18n@1.0.6 @molecule/api-secrets@1.0.2 @molecule/api-resource@1.6.0
+          @molecule/api-logger@1.0.3 @molecule/api-middleware-validation@1.2.0 @molecule/api-utilities-validation@1.0.4 @molecule/api-slug@1.0.4
+          @molecule/api-locales-property@1.0.3 @molecule/api-locales-resource-course@1.0.3 @molecule/api-locales-resource-grade@1.0.4
+          @molecule/api-locales-product@1.0.4 @molecule/api-locales-resource-message@1.0.3 @molecule/api-resource-reaction@1.1.2
+          @molecule/api-search@1.0.5 @molecule/api-search-sqlite@1.0.1 @molecule/api-ai@1.6.3 @molecule/api-ai-agents@1.0.4
+          @molecule/api-locales-ai-conversation@1.0.4
+          @molecule/api-realtime@1.0.4 @molecule/api-entitlements@1.1.5 @molecule/api-resource-payment@1.0.9
+          @molecule/api-locales-payment@1.0.3 @molecule/api-payments@1.2.3 @molecule/api-rate-limit@1.1.0
+          @molecule/api-password@1.0.5 @molecule/api-locales-user@1.2.2 @molecule/api-config@1.0.4 @molecule/api-jwt@1.1.0
+          express@5.3.0 zod@4.6.7 decimal.js@10.6.0 @fly/sprites@0.2.4
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-pglite-test" --package-lock=false --ignore-scripts --no-audit --no-fund --legacy-peer-deps @electric-sql/pglite@0.5.11 @electric-sql/pglite-socket@0.2.14
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-native-tools-test" --package-lock=false --ignore-scripts --no-audit --no-fund @molecule/api-code-sandbox-flyio@1.5.6 @molecule/api-code-sandbox@1.10.0 @molecule/api-bond@1.0.5 @molecule/api-i18n@1.0.6 @molecule/api-ai-tools@2.2.4 @molecule/api-ai@1.6.3
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-database-test" --package-lock=false --no-audit --no-fund @duckdb/node-api@2.0.0-r.1 mysql2@3.24.6 pg@8.23.1 better-sqlite3@13.0.3 @molecule/api-analytics@1.1.2 @molecule/api-uptime@1.1.0
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-vector-test" --package-lock=false --ignore-scripts --no-audit --no-fund chromadb@3.5.0 pg@8.23.1 pgvector@0.3.0 @pinecone-database/pinecone@8.1.0
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-hono-server-test" --package-lock=false --ignore-scripts --no-audit --no-fund hono@4.13.23 cookie@2.0.2 @molecule/api-error-tracking@1.0.4 @molecule/api-logger@1.0.3 @molecule/api-secrets@1.0.2 @molecule/api-middleware-body-parser@1.2.0 @molecule/api-middleware-cookie-parser@1.0.3 @molecule/api-middleware-cors@1.1.0 @molecule/api-middleware-body-parser-hono@1.0.0 @molecule/api-middleware-cookie-parser-hono@1.0.0 @molecule/api-middleware-cors-hono@1.0.0
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-express-server-test" --package-lock=false --ignore-scripts --no-audit --no-fund express@5.3.0 @molecule/api-process-lifecycle@1.2.1 @molecule/api-process-lifecycle-express@1.3.5 @molecule/api-error-tracking@1.0.4 @molecule/api-logger@1.0.3 @molecule/api-secrets@1.0.2 @molecule/api-middleware-body-parser@1.2.0 @molecule/api-middleware-cors@1.1.0 @molecule/api-middleware-cookie-parser@1.0.3 @molecule/api-middleware-body-parser-express@2.1.2 @molecule/api-middleware-cookie-parser-express@1.0.5 @molecule/api-middleware-cors-express@1.0.6 pem@1.14.8 undici@7.30.1
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-logger-test" --package-lock=false --ignore-scripts --no-audit --no-fund pino@10.4.0 pino-pretty@13.2.0 winston@3.19.0
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-sentry-test" --package-lock=false --ignore-scripts --no-audit --no-fund @sentry/node@10.69.0 @molecule/api-bond@1.0.5 @molecule/api-secrets@1.0.2 @molecule/api-error-tracking@1.0.4
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-mail-transport-test" --package-lock=false --ignore-scripts --no-audit --no-fund @sendgrid/mail@8.1.6 nodemailer@10.2.1 nodemailer-mailgun-transport@2.1.5 handlebars@4.7.10 mailparser@3.12.4 @molecule/api-analytics@1.1.2 @molecule/api-bond@1.0.5 @molecule/api-secrets@1.0.2 @molecule/api-emails@1.0.4 @molecule/api-proxy-agent@1.1.2 @aws-sdk/client-sesv2@3.1156.0 @aws-sdk/credential-provider-node@3.972.88
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-image-test" --package-lock=false --ignore-scripts --no-audit --no-fund --legacy-peer-deps @molecule/api-image-sharp@1.0.5 @molecule/api-image-jimp@1.0.4 @molecule/api-image-compositor@1.0.5 @molecule/api-bond@1.0.5 @molecule/api-i18n@1.0.6 sharp@0.35.5 jimp@1.6.1
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-browser-test" --package-lock=false --ignore-scripts --no-audit --no-fund puppeteer@25.16.0 pdf-lib@1.17.1 pdfkit@0.19.1 pdfjs-dist@6.5.438 @napi-rs/canvas@1.0.13 @molecule/api-uptime@1.1.0 @molecule/api-secrets@1.0.2
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-readability-test" --package-lock=false --ignore-scripts --no-audit --no-fund @molecule/api-web-content@1.1.1 @molecule/api-uptime@1.1.0 @mozilla/readability@0.6.0 jsdom@31.0.1 turndown@7.2.4 turndown-plugin-gfm@1.0.2 undici@7.30.1
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-ocr-test" --package-lock=false --ignore-scripts --no-audit --no-fund tesseract.js@7.0.0 tesseract.js-core@7.0.0 @aws-sdk/client-textract@3.1156.0 @aws-sdk/credential-provider-node@3.972.88 @molecule/api-ai@1.6.3 @molecule/api-analytics@1.1.2 @molecule/api-proxy-agent@1.1.2 @molecule/api-bond@1.0.5 @molecule/api-secrets@1.0.2
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-vonage-test" --package-lock=false --ignore-scripts --no-audit --no-fund @vonage/server-sdk@3.30.1 @molecule/api-secrets@1.0.2
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-template-test" --package-lock=false --ignore-scripts --no-audit --no-fund --legacy-peer-deps @molecule/api-templating-handlebars@1.0.5 @molecule/api-templating-mjml@1.0.5 handlebars@4.7.10 mjml@5.4.1
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-canvas-test" --package-lock=false --ignore-scripts --no-audit --no-fund @molecule/api-canvas-render@1.0.5 @napi-rs/canvas@1.0.13
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-utility-test" --package-lock=false --ignore-scripts --no-audit --no-fund --legacy-peer-deps @molecule/api-payroll-tax-us@1.0.4 @molecule/api-ci-github-actions@1.0.3 @molecule/api-formula-engine@1.0.4 @molecule/api-bond@1.0.5 @molecule/api-paracrine@1.1.0 @molecule/api-paracrine-file@1.3.3 @molecule/api-leaderboard@1.0.5 @molecule/api-cache-memory@1.0.5 @molecule/api-cache-redis@1.1.3 @molecule/api-cache-memcached@1.1.3 @molecule/api-ai-translation-deepl@1.1.2 @molecule/api-ai-translation-google@1.0.3 @molecule/api-ai-translation-amazon@1.1.1 @molecule/api-ai-translation-molecule@1.1.3 @molecule/api-ai-translation-llm@1.1.2 @molecule/api-ai-translation-madlad@1.1.2 @molecule/api-ai-translation-bergamot@1.1.3 @molecule/api-ai@1.6.3 @molecule/api-email-templates@1.0.5 @molecule/api-emails@1.0.4 @molecule/api-emails-resend@1.0.6 @molecule/api-calendar-google@1.0.5 @molecule/api-calendar-microsoft@1.0.5 @molecule/api-http@1.0.5 @molecule/api-i18n@1.0.6 @molecule/api-secrets@1.0.2 @molecule/api-analytics@1.1.2 @molecule/api-model-hosting@1.0.3 @molecule/api-wearable@1.0.4 @molecule/api-payments@1.2.3 @molecule/api-config@1.0.4 @molecule/api-config-env@1.1.0 @molecule/api-proxy-agent@1.1.2 stripe@22.4.0 @slack/web-api@8.2.0 bcryptjs@3.0.3 @noble/hashes@2.5.0 jose@6.3.0 cookie@2.0.2 jsonwebtoken@9.0.3 cors@2.8.6 otplib@13.5.0 zod@4.6.7 loglevel@1.9.2 nodemailer@10.2.1 twilio@6.2.0 web-push@3.6.7 @googleapis/androidpublisher@42.3.1 @molecule/api-queue@1.1.2 @molecule/api-queue-memory@1.0.6
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-archive-test" --package-lock=false --ignore-scripts --no-audit --no-fund @molecule/api-project-archive-object-storage@1.0.3 @molecule/api-project-archive@1.0.3 @molecule/api-uploads@1.4.1 @molecule/api-logger@1.0.3
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-pptx-test" --package-lock=false --ignore-scripts --no-audit --no-fund pptxgenjs@4.0.1
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-d1-test" --package-lock=false --ignore-scripts --no-audit --no-fund wrangler@4.171.1
+      - name: Prepare the pinned offline BGE model and CPU runtime
+        timeout-minutes: 5
+        run: |
+          directory="$RUNNER_TEMP/molecule-models/Xenova/bge-small-en-v1.5"
+          base=https://huggingface.co/Xenova/bge-small-en-v1.5/resolve/ea104dacec62c0de699686887e3f920caeb4f3e3
+          mkdir -p "$directory/onnx"
+          while read -r checksum file; do
+            curl --fail --silent --show-error --location --retry 2 --max-time 90 \
+              "$base/$file" -o "$directory/$file"
+            printf '%s  %s\n' "$checksum" "$directory/$file" | sha256sum --check --status
+          done <<'MODEL_FILES'
+          fa73f90bf92c8cace1fbcb709626306f2bdbc9ea3e5b5f94b440df9b6aa56350 config.json
+          d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66 tokenizer.json
+          9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3 tokenizer_config.json
+          828e1496d7fabb79cfa4dcd84fa38625c0d3d21da474a00f08db0f559940cf35 onnx/model.onnx
+          MODEL_FILES
+          npm install --prefix "$RUNNER_TEMP/molecule-embeddings-test" --package-lock=false \
+            --ignore-scripts --no-audit --no-fund \
+            @huggingface/transformers@4.3.1 @huggingface/tokenizers@0.2.0 sharp@0.35.5
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/molecule-models/onnx-community/embeddinggemma-2-ONNX
+          key: molecule-embeddinggemma-q8-daa72c51243991dfcaf9f9137d2c573d8f7790c0
+      - name: Verify the pinned offline EmbeddingGemma CPU model
+        timeout-minutes: 10
+        run: |
+          directory="$RUNNER_TEMP/molecule-models/onnx-community/embeddinggemma-2-ONNX"
+          base=https://huggingface.co/onnx-community/embeddinggemma-2-ONNX/resolve/daa72c51243991dfcaf9f9137d2c573d8f7790c0
+          mkdir -p "$directory/onnx"
+          while read -r checksum file; do
+            if ! test -f "$directory/$file" ||
+              ! printf '%s  %s\n' "$checksum" "$directory/$file" | sha256sum --check --status; then
+              curl --fail --silent --show-error --location --retry 2 --max-time 120 \
+                "$base/$file" -o "$directory/$file"
+              printf '%s  %s\n' "$checksum" "$directory/$file" | sha256sum --check --status
+            fi
+          done <<'MODEL_FILES'
+          8d011bfe08b5e345bbe0b81e5c6fd02c381920b345b986047bc2a33ce7b90d1d config.json
+          17bd5d6e9364ca49a534e1502076593317c298d4a663623091ed45388f004874 tokenizer_config.json
+          168f6a08522f3ce5dea596d94d003af2fd691742d4f41fe1f9d8cce76bfbf69c processor_config.json
+          9344893f8d0573a46ebb2ca54c03f56d044cea194c8dcfb1f4d652240ac21daa preprocessor_config.json
+          4d777ef5bdc1aa36227abdfb77c3e49e7b9c892d16e1b6bda41c393504828be4 tokenizer.json
+          d06edd601f851c633a2519304cbeb8dc6170d7ceb61b436625c17fb9b6e74953 onnx/model_quantized.onnx
+          278a7ff1248c3618e4bd11a607fc54f7bdc7778854230f3956d3f86bd9db4f3b onnx/model_quantized.onnx_data
+          04a9a9094ba76fb169e4c69be45a4b621580188654d6be59eab860eadcd42d3c onnx/audio_encoder_quantized.onnx
+          aa6361d898e1f1d6303f8dd2b5fabf4fd3629e15fd709e9cb06ac5cb9416a030 onnx/audio_encoder_quantized.onnx_data
+          bb0de2df53a2448a32dc7908a187c168c8afd514d4d6f674f7f46024875fa4e3 onnx/vision_encoder_quantized.onnx
+          3dabd69c0a36e9a8771ad82030dde74daa5a0e02b7047a5d3f3382b1137bab89 onnx/vision_encoder_quantized.onnx_data
+          MODEL_FILES
+      - name: Install Tesseract OCR and English traineddata
+        run: |
+          if ! command -v tesseract >/dev/null || ! tesseract --list-langs | rg -qx eng; then
+            sudo apt-get update
+            sudo apt-get install -y tesseract-ocr tesseract-ocr-eng
+          fi
+      - name: Prepare FFmpeg for media streaming tests
+        timeout-minutes: 5
+        run: |
+          ffmpeg_dir="$RUNNER_TEMP/molecule-ffmpeg"
+          archive="$ffmpeg_dir/ffmpeg.tar.xz"
+          mkdir -p "$ffmpeg_dir"
+          curl --fail --silent --show-error --location --connect-timeout 15 --max-time 90 \
+            --retry 2 --retry-max-time 135 --output "$archive" \
+            https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/v8.1.3-2/jellyfin-ffmpeg_8.1.3-2_portable_linux64-gpl.tar.xz
+          printf '%s  %s\n' 1df84d04c4322902dba81c290508cdf3d89524d210b9fe03154bea6c4e3bfbb6 "$archive" | sha256sum --check --status
+          tar -xJf "$archive" -C "$ffmpeg_dir" ffmpeg ffprobe
+          printf '%s\n' "$ffmpeg_dir" >> "$GITHUB_PATH"
+          export PATH="$ffmpeg_dir:$PATH"
+          ffmpeg -version | sed -n '1p'
+          ffprobe -version | sed -n '1p'
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          version: '0.13.9'
+      - name: Prepare Chromium for PDF and screenshot tests
+        working-directory: python
+        run: |
+          uv run --python 3.12 --locked --all-extras playwright install --with-deps chromium
+          chromium=$(uv run --python 3.12 --locked --all-extras python -c 'from playwright.sync_api import sync_playwright; playwright = sync_playwright().start(); print(playwright.chromium.executable_path); playwright.stop()')
+          test -x "$chromium"
+          echo "MOLECULE_TEST_CHROMIUM_PATH=$chromium" >> "$GITHUB_ENV"
+      - run: curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:${{ job.services.chroma.ports[8000] }}/api/v2/heartbeat
+      - name: Verify Docker sandbox lifecycle and templates
+        working-directory: python
+        env:
+          MOLECULE_TEST_DOCKER_SANDBOX: '1'
+          MOLECULE_TEST_RESOURCE_JS_DIR: ${{ runner.temp }}/molecule-notification-test
+        run: |
+          docker pull busybox@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          uv run --python 3.12 --locked --all-extras pytest -q --tb=short tests/test_docker_sandbox.py
+      - name: Verify the Python deployment image and Compose staging
+        working-directory: python
+        env:
+          MOLECULE_TEST_DOCKER_COMPOSE: '1'
+          MOLECULE_TEST_BUILD_PYTHON_ARTIFACT: '1'
+        run: |
+          uv run --python 3.12 --locked --all-extras pytest -q --tb=no \
+            --junitxml="$RUNNER_TEMP/molecule-compose-junit.xml" \
+            tests/test_docker_compose_staging.py::test_live_generated_python_api_image \
+            tests/test_docker_compose_staging.py::test_live_docker_compose_lifecycle
+          python - <<'PYTHON'
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          directory = Path(os.environ["RUNNER_TEMP"])
+          results = ElementTree.parse(directory / "molecule-compose-junit.xml")
+          cases = {case.attrib["name"]: case for case in results.iter("testcase")}
+          expected = {
+              "test_live_docker_compose_lifecycle": (
+                  "molecule-compose-receipt.json", ["docker-compose", "postgresql"]
+              ),
+              "test_live_generated_python_api_image": (
+                  "molecule-deployment-receipt.json", ["docker-buildkit", "fastapi"]
+              ),
+          }
+          assert cases.keys() == expected.keys() and not any(
+              child.tag in {"error", "failure", "skipped"}
+              for case in cases.values() for child in case
+          )
+          revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          for case, (filename, services) in expected.items():
+              receipt = {
+                  "schemaVersion": 1,
+                  "mode": "local-live",
+                  "backendRevision": revision,
+                  "environment": "github-actions",
+                  "case": case,
+                  "services": services,
+                  "passed": 1,
+              }
+              (directory / filename).write_text(json.dumps(receipt, indent=2) + "\n")
+          PYTHON
+      - uses: actions/upload-artifact@v7
+        with:
+          name: molecule-python-compose-receipt
+          path: |
+            ${{ runner.temp }}/molecule-compose-receipt.json
+            ${{ runner.temp }}/molecule-deployment-receipt.json
+          if-no-files-found: error
+      - run: uv run --python 3.12 --locked --all-extras pytest -q --tb=short
+        working-directory: python
+        env:
+          MOLECULE_TEST_CHROMA_URL: http://127.0.0.1:${{ job.services.chroma.ports[8000] }}
+          MOLECULE_TEST_MEILISEARCH_URL: http://127.0.0.1:${{ job.services.meilisearch.ports[7700] }}
+          MOLECULE_TEST_MEMCACHED_SERVERS: 127.0.0.1:${{ job.services.memcached.ports[11211] }}
+          MOLECULE_TEST_MEMCACHED_SECONDARY: 127.0.0.1:${{ job.services.memcached-secondary.ports[11211] }}
+          MOLECULE_TEST_MYSQL_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/molecule_parity
+          MOLECULE_TEST_MYSQL_ADMIN_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/mysql
+          MOLECULE_TEST_MYSQL_JS_DIR: ${{ runner.temp }}/molecule-database-test
+          MOLECULE_TEST_DUCKDB_JS_DIR: ${{ runner.temp }}/molecule-database-test
+          MOLECULE_TEST_REMOTE_DATABASE_JS_DIR: ${{ runner.temp }}/molecule-database-test
+          MOLECULE_TEST_VECTOR_JS_DIR: ${{ runner.temp }}/molecule-vector-test
+          MOLECULE_TEST_HONO_SERVER_JS_DIR: ${{ runner.temp }}/molecule-hono-server-test
+          MOLECULE_TEST_EXPRESS_SERVER_JS_DIR: ${{ runner.temp }}/molecule-express-server-test
+          MOLECULE_TEST_LOGGER_JS_DIR: ${{ runner.temp }}/molecule-logger-test
+          MOLECULE_TEST_SENTRY_JS_DIR: ${{ runner.temp }}/molecule-sentry-test
+          MOLECULE_TEST_MAIL_JS_DIR: ${{ runner.temp }}/molecule-mail-transport-test
+          MOLECULE_TEST_PGVECTOR_URL: postgresql://postgres@127.0.0.1:${{ job.services.pgvector.ports[5432] }}/molecule_parity
+          MOLECULE_TEST_POSTGRESQL_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/molecule_parity
+          MOLECULE_TEST_RABBITMQ_URL: amqp://127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}
+          MOLECULE_TEST_REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}/0
+          MOLECULE_TEST_SQS_ENDPOINT: http://127.0.0.1:${{ job.services.sqs.ports[9324] }}
+          MOLECULE_TEST_SOCKETIO_JS_PATH: ${{ runner.temp }}/molecule-python-test/node_modules/socket.io-client/build/esm-debug/index.js
+          MOLECULE_TEST_SOCKETIO_SERVER_JS_DIR: ${{ runner.temp }}/molecule-python-test
+          MOLECULE_TEST_ECB_JS_DIR: ${{ runner.temp }}/molecule-python-test
+          MOLECULE_TEST_CRON_NODE_DIR: ${{ runner.temp }}/molecule-python-test
+          MOLECULE_TEST_WS_JS_DIR: ${{ runner.temp }}/molecule-python-test
+          MOLECULE_TEST_CASBIN_JS_DIR: ${{ runner.temp }}/molecule-python-test
+          MOLECULE_TEST_NOTIFICATION_JS_DIR: ${{ runner.temp }}/molecule-notification-test
+          MOLECULE_TEST_RESOURCE_JS_DIR: ${{ runner.temp }}/molecule-notification-test
+          MOLECULE_TEST_FLY_NODE_PACKAGES: ${{ runner.temp }}/molecule-native-tools-test
+          MOLECULE_TEST_AI_TOOLS_NODE_PACKAGES: ${{ runner.temp }}/molecule-native-tools-test
+          MOLECULE_TEST_SUPABASE_JS_DIR: ${{ runner.temp }}/molecule-python-test
+          MOLECULE_TEST_LIVEKIT_JS_DIR: ${{ runner.temp }}/molecule-python-test
+          MOLECULE_TEST_POSTGRES_SCHEDULER_JS_DIR: ${{ runner.temp }}/molecule-python-test
+          MOLECULE_TEST_MIXPANEL_JS_DIR: ${{ runner.temp }}/molecule-python-test
+          MOLECULE_TEST_POSTHOG_JS_DIR: ${{ runner.temp }}/molecule-python-test
+          MOLECULE_TEST_YJS_JS_DIR: ${{ runner.temp }}/molecule-python-test
+          MOLECULE_TEST_PDFJS_JS_DIR: ${{ runner.temp }}/molecule-python-test
+          MOLECULE_TEST_QR_JS_DIR: ${{ runner.temp }}/molecule-python-test
+          MOLECULE_TEST_IMAGE_JS_DIR: ${{ runner.temp }}/molecule-image-test
+          MOLECULE_TEST_COMPOSITOR_JS_DIR: ${{ runner.temp }}/molecule-image-test
+          MOLECULE_TEST_BROWSER_JS_DIR: ${{ runner.temp }}/molecule-browser-test
+          MOLECULE_TEST_PPTX_JS_DIR: ${{ runner.temp }}/molecule-pptx-test
+          MOLECULE_TEST_READABILITY_JS_DIR: ${{ runner.temp }}/molecule-readability-test
+          MOLECULE_TEST_OCR_JS_DIR: ${{ runner.temp }}/molecule-ocr-test
+          MOLECULE_TEST_HOSTED_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_STAGING_JS_DIR: ${{ runner.temp }}/molecule-python-test
+          MOLECULE_TEST_TEMPLATE_JS_DIR: ${{ runner.temp }}/molecule-template-test
+          MOLECULE_TEST_CANVAS_JS_DIR: ${{ runner.temp }}/molecule-canvas-test
+          MOLECULE_TEST_PAYROLL_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_CI_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_FORMULA_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_PARACRINE_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_BCRYPT_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_JSONWEBTOKEN_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_CORS_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_OTPLIB_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_ZOD_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_WEB_PUSH_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_LOGLEVEL_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_AUDIO_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_BGE_MODEL_PATH: ${{ runner.temp }}/molecule-models
+          MOLECULE_TEST_EMBEDDINGGEMMA_MODEL_PATH: ${{ runner.temp }}/molecule-models/onnx-community/embeddinggemma-2-ONNX
+          MOLECULE_TEST_EMBEDDINGS_JS_DIR: ${{ runner.temp }}/molecule-embeddings-test
+          MOLECULE_TEST_GOOGLE_PLAY_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_TWILIO_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_VONAGE_JS_DIR: ${{ runner.temp }}/molecule-vonage-test
+          MOLECULE_TEST_LEADERBOARD_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_MEMORY_CACHE_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_REDIS_CACHE_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_MEMCACHED_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_CHANNEL_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_DEEPL_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_GOOGLE_TRANSLATION_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_AMAZON_TRANSLATION_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_MOLECULE_TRANSLATION_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_LLM_TRANSLATION_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_MADLAD_TRANSLATION_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          BERGAMOT_NODE_PACKAGES: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_EMAIL_TEMPLATES_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_EMAIL_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_RESEND_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_SCRYPT_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_ALIBABA_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_CALENDAR_JS_DIR: ${{ runner.temp }}/molecule-utility-test
+          MOLECULE_TEST_ARCHIVE_JS_DIR: ${{ runner.temp }}/molecule-archive-test
+          MOLECULE_TEST_ARCHIVE_D1_WRANGLER: ${{ runner.temp }}/molecule-d1-test/node_modules/.bin/wrangler
+          PGLITE_NODE_PACKAGES: ${{ runner.temp }}/molecule-pglite-test
+
   build:
     runs-on: ubuntu-latest
     outputs:

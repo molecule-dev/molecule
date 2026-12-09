@@ -109,9 +109,8 @@ describe('package-doc cards open the file on click', () => {
       },
       onFileOpen,
     })
-    // Result rows live in the expandable body — open the card first (the row is
-    // itself the role="button" whose click toggles expansion).
-    const row = container.querySelector('[role="button"]')
+    // Result rows live in the expandable body — open the card first.
+    const row = container.querySelector('[data-mol-id="tool-call-row"]')
     expect(row).not.toBeNull()
     ;(row as HTMLElement).click()
     await flush()

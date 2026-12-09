@@ -5,6 +5,7 @@ import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import { isProductAdmin } from '../authorizers/index.js'
 import type { Product, UpdateProductInput } from '../types.js'
+import { normalizePrice } from './price.js'
 
 /**
  * Updates a product by ID. Only provided fields are modified.
@@ -62,7 +63,7 @@ export async function update(req: MoleculeRequest, res: MoleculeResponse): Promi
   try {
     const result = await updateById<Product>('products', id, data)
     logger.debug('Product updated', { id })
-    res.json(result.data)
+    res.json(normalizePrice(result.data))
   } catch (error) {
     logger.error('Failed to update product', { id, error })
     res.status(500).json({

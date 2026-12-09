@@ -1,5 +1,12 @@
 # @molecule/app-styling-tailwind
 
+## 1.1.1
+
+### Patch Changes
+
+- The styling takes a mode marker: `setModeMarker` registers how an element is marked light or dark and `applyMode` applies it, so a styling bond owns that class and a theme bond names none.
+  `MarkdownContent` takes its default class list from the class map's `prose`, so long-form text follows the app's theme in light and dark; with no class map bonded the container takes no class.
+
 ## 1.1.0
 
 ### Minor Changes

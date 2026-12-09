@@ -180,13 +180,16 @@ describe('MessageItem — tool calls', () => {
     const host = renderReply({
       msg: reply({ blocks: [{ type: 'tool_call', id: 'tc1' }], toolCalls: [call] }),
     })
-    expect(host.querySelector('[role="button"]'), 'the card row should render').not.toBeNull()
+    expect(
+      host.querySelector('[data-mol-id="tool-call-row"]'),
+      'the card row should render',
+    ).not.toBeNull()
     expect(host.textContent).toContain('app.ts')
   })
 
   it('renders on its own row when the message carries no blocks', () => {
     const host = renderReply({ msg: reply({ toolCalls: [call] }) })
-    expect(host.querySelector('[role="button"]')).not.toBeNull()
+    expect(host.querySelector('[data-mol-id="tool-call-row"]')).not.toBeNull()
     expect(host.textContent).toContain('app.ts')
   })
 

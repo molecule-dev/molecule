@@ -8,5 +8,7 @@ export const ro: ResourceTranslations = {
   'resource.error.unableToDelete': 'Nu s-a putut șterge {{name}}.',
   'resource.error.notFound': 'Nu a fost găsit.',
   'resource.error.badRequest': 'Cerere invalidă.',
+  'resource.error.invalidPageParent': 'Pagina părinte din wiki nu este validă',
+  'resource.error.pageSlugConflict': 'O pagină utilizează deja acest identificator URL',
   'resource.error.unauthorized': 'Neautorizat.',
 }

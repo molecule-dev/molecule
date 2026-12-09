@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-webhook-inspector-vue",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Webhook delivery log row with request/response JSON panels, status, and retry",
   "homepage": "https://www.molecule.dev/packages/app-webhook-inspector-vue",
   "type": "module",
@@ -51,8 +51,8 @@
   "devDependencies": {
     "@molecule/app-framework-conformance": "0.0.0",
     "@molecule/app-i18n": "1.4.0",
-    "@molecule/app-icons": "1.0.4",
-    "@molecule/app-ui": "1.18.1",
+    "@molecule/app-icons": "1.0.5",
+    "@molecule/app-ui": "1.19.0",
     "@molecule/app-ui-vue": "1.11.6",
     "@molecule/app-vue": "4.0.2",
     "@types/node": "26.6.5",

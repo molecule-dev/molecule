@@ -5,7 +5,7 @@
  */
 
 import { getAnalytics, getLogger } from '@molecule/api-bond'
-import { create } from '@molecule/api-database'
+import { create, findById } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
@@ -53,6 +53,16 @@ export const createIncident = ({ tableName: _tableName }: { tableName: string })
           body: {
             error: t('status.error.validationFailed', { errors }),
             errorKey: 'status.error.validationFailed',
+          },
+        }
+      }
+
+      if (!(await findById<types.ServiceProps>('services', parsed.data.serviceId))) {
+        return {
+          statusCode: 404,
+          body: {
+            error: t('status.error.serviceNotFound'),
+            errorKey: 'status.error.serviceNotFound',
           },
         }
       }

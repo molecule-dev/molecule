@@ -8,5 +8,7 @@ export const bg: ResourceTranslations = {
   'resource.error.unableToDelete': 'Не може да се изтрие {{name}}.',
   'resource.error.notFound': 'Не е намерено.',
   'resource.error.badRequest': 'Невалидна заявка.',
+  'resource.error.invalidPageParent': 'Невалидна родителска страница в уикито',
+  'resource.error.pageSlugConflict': 'Страница вече използва този идентификатор за URL адрес',
   'resource.error.unauthorized': 'Неоторизиран.',
 }

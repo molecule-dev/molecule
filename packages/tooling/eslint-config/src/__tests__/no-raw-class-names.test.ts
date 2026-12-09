@@ -63,8 +63,59 @@ ruleTester.run('no-raw-class-names', noRawClassNames, {
       options: [{ allow: ['parity-token'] }],
     },
     { name: 'toggle force argument', code: `root.classList.toggle(cm.dark, mode === 'dark')` },
+    // Where class text only may sit, the default does not guess: `classes: 'tailwind'` reads these
+    // positions with Tailwind's answer (no-raw-class-names-tailwind.test.ts).
+    {
+      name: 'a free string, an option value and a selector, which only may be class text',
+      code: `const TONES = { error: 'min-w-0' }; const label = 'text-sm'; document.querySelector('.min-w-0')`,
+    },
+    {
+      name: 'a colour prop, which only may be class text',
+      code: `const El = () => <Badge accentColor="min-w-0" />`,
+    },
+    // A name means "class list" only for what it holds as it stands (found across the framework
+    // UI kits on 2026-12-07: a size option inside a function named sizeClass, a direction option
+    // of getRadioGroupClasses, a rename table, a matcher factory).
+    {
+      name: 'a size option inside a function named for classes, and a list it looks a value up in',
+      code: `const sizeClass = (): TextScale => SIZE_CLASS[props.size ?? 'md']; const known = ['xs', 'md'].includes(gap)`,
+      languageOptions: { parser: await import('typescript-eslint').then((m) => m.parser) },
+    },
+    {
+      name: 'a constant table of prop names',
+      code: `RENAMES.className = 'class'`,
+    },
+    {
+      name: "a class-named function's options, and the strings it computes with",
+      code: `function getRadioGroupClasses(direction = 'vertical') { const label = 'auto'; return cm.cn(cm.flex(), label) }`,
+    },
+    {
+      name: 'a matcher factory whose property is named toHaveClass',
+      code: `const matchers = { toHaveClass: (expected) => run('toHaveClass', { expected }, \`class \${text(expected)}\`) }`,
+    },
   ],
   invalid: [
+    {
+      name: 'a string returned from a class-named arrow function',
+      code: `const rowClass = () => { return 'w-4' }`,
+      errors: [raw('w-4')],
+    },
+    {
+      name: "a test's assertion on a class name",
+      code: `expect(el.className).toContain('min-w-0')`,
+      filename: 'src/__tests__/a.test.tsx',
+      errors: [raw('min-w-0')],
+    },
+    {
+      name: 'a string bound to a class-named variable, parameter and class field',
+      code: `const iconClass = 'w-4'; function Badge({ dotClass = 'h-1' }) {}; class Dot { baseClass = 'rounded' }`,
+      errors: [raw('w-4'), raw('h-1'), raw('rounded')],
+    },
+    {
+      name: 'a string returned from a class-named function, and a className assignment',
+      code: `function rowClass() { return 'w-4' }; el.className = 'h-1'`,
+      errors: [raw('w-4'), raw('h-1')],
+    },
     {
       name: 'a cm.cn string argument',
       code: `cm.cn(cm.flex1, 'min-w-0')`,

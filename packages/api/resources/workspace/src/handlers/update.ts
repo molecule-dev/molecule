@@ -9,6 +9,7 @@ import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import { assertMember, updateWorkspace } from '../service.js'
+import { withWorkspaceWrite } from '../storage.js'
 import { updateWorkspaceSchema } from '../validation.js'
 
 /**
@@ -44,11 +45,17 @@ export async function update(req: MoleculeRequest, res: MoleculeResponse): Promi
   }
 
   try {
-    await assertMember(id, userId, 'admin')
-    const workspace = await updateWorkspace(id, parsed.data)
+    const workspace = await withWorkspaceWrite(id, async () => {
+      await assertMember(id, userId, 'admin')
+      return updateWorkspace(id, parsed.data)
+    })
     res.json(workspace)
   } catch (error) {
     const code = (error as { code?: string }).code
+    if (code === 'workspace.error.slugTaken') {
+      res.status(409).json({ error: 'Workspace slug already in use', errorKey: code })
+      return
+    }
     if (code === 'workspace.error.notAMember' || code === 'workspace.error.insufficientRole') {
       res.status(403).json({
         error: t(code, undefined, { defaultValue: 'Insufficient role for this workspace' }),

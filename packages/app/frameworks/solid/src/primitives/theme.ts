@@ -7,6 +7,7 @@
 import { type Accessor, createEffect, createSignal, onCleanup, useContext } from 'solid-js'
 
 import { t } from '@molecule/app-i18n'
+import { applyMode } from '@molecule/app-styling'
 import type { Theme, ThemeColors, ThemeProvider } from '@molecule/app-theme'
 
 import { getThemeProvider, ThemeContext } from '../context.js'
@@ -365,8 +366,7 @@ export function applyThemeToDocument(): void {
       })
     }
 
-    // Set mode class
-    root.classList.remove('light', 'dark')
-    root.classList.add(currentTheme.mode)
+    // Tell the styling the mode: the class it reads the mode from is the styling's to add.
+    applyMode(root, currentTheme.mode)
   })
 }

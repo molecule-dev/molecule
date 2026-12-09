@@ -9,6 +9,8 @@
  *   (optional env; defaults to Mailgun's US endpoint). Without it every send
  *   fails upstream with 401 even though the key is valid — wrong region, not
  *   wrong key.
+ * - `MAILGUN_API_HOST` also accepts a full HTTP(S) URL for a credential broker or
+ *   compatible test endpoint, including an explicit port.
  * - **Sandbox domains auto-enable Mailgun test mode**: when `MAILGUN_DOMAIN`
  *   matches `sandbox*.mailgun.org` (or `MAILGUN_TEST_MODE=true`), sends carry
  *   `o:testmode=yes` — Mailgun accepts, validates, and assigns a message id

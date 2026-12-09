@@ -21,7 +21,6 @@
  */
 
 import { getLogger } from '@molecule/api-bond'
-import { get as getConfig } from '@molecule/api-config'
 import { post } from '@molecule/api-http'
 const logger = getLogger()
 // Side-effect import: registers this bond's secret definitions so the
@@ -32,6 +31,7 @@ import './secrets.js'
 import type { NormalizedSubscription } from '@molecule/api-payments'
 import { configNotConfiguredError } from '@molecule/api-secrets'
 
+import { appleSetting } from './settings.js'
 import type { InAppPurchase, PendingRenewal, VerifyReceiptResponse } from './types.js'
 
 /** Apple's production and sandbox receipt verification endpoint URLs. */
@@ -64,6 +64,8 @@ export const verifyReceipt = async (
     throw configNotConfiguredError('APPLE_SHARED_SECRET', 'payments')
   }
 
+  const allowSandbox = appleSetting('APPLE_ALLOW_SANDBOX_RECEIPTS', 'false') === 'true'
+  if (useSandbox && !allowSandbox) throw new Error('Sandbox receipts are not accepted.')
   const endpoint = useSandbox ? VERIFY_RECEIPT_URL.sandbox : VERIFY_RECEIPT_URL.production
 
   try {
@@ -83,17 +85,23 @@ export const verifyReceipt = async (
     // sandbox receipt. Mirrors PAYMENT_NOTIFICATION_REQUIRE_SECRET's secure-ON
     // default.
     if (response.data.status === 21007 && !useSandbox) {
-      const allowSandbox = getConfig<string>('APPLE_ALLOW_SANDBOX_RECEIPTS', 'false') === 'true'
       if (!allowSandbox) {
         logger.warn('Rejecting Apple sandbox receipt (APPLE_ALLOW_SANDBOX_RECEIPTS is not enabled)')
         throw new Error('Sandbox receipts are not accepted.')
       }
       return verifyReceipt(receiptData, true)
     }
+    if (response.data.environment === 'Sandbox' && !allowSandbox) {
+      throw new Error('Sandbox receipts are not accepted.')
+    }
+    const bundleId = appleSetting('APPLE_IAP_BUNDLE_ID', '')
+    if (response.data.status === 0 && bundleId && response.data.receipt?.bundle_id !== bundleId) {
+      throw new Error('Receipt belongs to another App Store bundle.')
+    }
 
     return response.data
   } catch (error) {
-    logger.error(`Error verifying Apple receipt:`, error)
+    logger.error('Apple receipt verification request failed')
     throw error
   }
 }
@@ -140,14 +148,22 @@ export const getLatestSubscription = (response: VerifyReceiptResponse): InAppPur
 
   // Find the subscription with the latest expiration date
   return subscriptions.reduce<InAppPurchase | null>((latest, current) => {
-    if (!current.expires_date_ms) return latest
+    const currentExpires = parseAppleTimestamp(current.expires_date_ms)
+    if (!Number.isFinite(currentExpires)) return latest
     if (!latest) return current
 
-    const currentExpires = parseInt(current.expires_date_ms, 10)
-    const latestExpires = parseInt(latest.expires_date_ms || '0', 10)
+    const latestExpires = parseAppleTimestamp(latest.expires_date_ms)
 
     return currentExpires > latestExpires ? current : latest
   }, null)
+}
+
+/**
+ * Read a receipt timestamp expressed as milliseconds since the Unix epoch.
+ * @param value - The App Store timestamp field.
+ */
+function parseAppleTimestamp(value: string | undefined): number {
+  return value && /^\d{1,16}$/.test(value) ? Number(value) : NaN
 }
 
 /**
@@ -157,9 +173,9 @@ export const getLatestSubscription = (response: VerifyReceiptResponse): InAppPur
  */
 export const isSubscriptionActive = (subscription: InAppPurchase | null): boolean => {
   if (!subscription || !subscription.expires_date_ms) return false
-  if (subscription.cancellation_date) return false
+  if (subscription.cancellation_date || subscription.cancellation_date_ms) return false
 
-  const expiresAt = parseInt(subscription.expires_date_ms, 10)
+  const expiresAt = parseAppleTimestamp(subscription.expires_date_ms)
   return expiresAt > Date.now()
 }
 
@@ -180,9 +196,10 @@ export const getAutoRenewStatus = (
     (r: PendingRenewal) => r.original_transaction_id === originalTransactionId,
   )
 
-  if (!renewal) return undefined
+  if (renewal?.auto_renew_status === '1') return true
+  if (renewal?.auto_renew_status === '0') return false
 
-  return renewal.auto_renew_status === '1'
+  return undefined
 }
 
 /**
@@ -202,8 +219,11 @@ export const normalizeSubscription = (
   subscription: InAppPurchase,
   renewalResponse?: VerifyReceiptResponse,
 ): NormalizedSubscription => {
-  const expiresAt = subscription.expires_date_ms ? parseInt(subscription.expires_date_ms, 10) : 0
-  const isActive = expiresAt > Date.now() && !subscription.cancellation_date
+  const expiresAt = parseAppleTimestamp(subscription.expires_date_ms) || 0
+  const purchasedAt = parseAppleTimestamp(subscription.purchase_date_ms)
+  const canceledAt = parseAppleTimestamp(subscription.cancellation_date_ms)
+  const isActive = isSubscriptionActive(subscription)
+  const canceled = !!(subscription.cancellation_date || subscription.cancellation_date_ms)
   const isTrial = subscription.is_trial_period === 'true'
 
   // Prefer the actual auto-renew flag when a renewal response was given; fall
@@ -212,27 +232,18 @@ export const normalizeSubscription = (
   const willRenew =
     (renewalResponse
       ? getAutoRenewStatus(renewalResponse, subscription.original_transaction_id)
-      : undefined) ??
-    (isActive && !subscription.cancellation_date)
+      : undefined) ?? isActive
 
   return {
     provider: 'apple',
     subscriptionId: subscription.original_transaction_id,
     productId: subscription.product_id,
-    status: subscription.cancellation_date
-      ? 'canceled'
-      : isActive
-        ? isTrial
-          ? 'trialing'
-          : 'active'
-        : 'expired',
+    status: canceled ? 'canceled' : isActive ? (isTrial ? 'trialing' : 'active') : 'expired',
     isActive,
-    currentPeriodStart: parseInt(subscription.purchase_date_ms, 10),
+    currentPeriodStart: Number.isFinite(purchasedAt) ? purchasedAt : undefined,
     currentPeriodEnd: expiresAt,
     willRenew,
-    canceledAt: subscription.cancellation_date_ms
-      ? parseInt(subscription.cancellation_date_ms, 10)
-      : undefined,
+    canceledAt: Number.isFinite(canceledAt) ? canceledAt : undefined,
     rawData: subscription,
   }
 }

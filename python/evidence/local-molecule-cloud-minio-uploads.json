@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_upload_bonds.py::test_s3_live_streams_to_a_local_compatible_service",
+  "result": "passed",
+  "operations": [
+    "authenticated-multipart-upload",
+    "metadata-lookup",
+    "byte-exact-readback",
+    "object-deletion"
+  ],
+  "service": "minio",
+  "serviceVersion": "RELEASE.2025-09-07T16-13-09Z"
+}

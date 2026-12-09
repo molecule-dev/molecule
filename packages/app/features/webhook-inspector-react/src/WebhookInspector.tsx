@@ -99,7 +99,7 @@ export function WebhookInspector({
           <Box as="div" key={d.id} className={cm.flex({ align: 'start', gap: 'sm' })}>
             <Disclosure
               as="details"
-              className={cm.cn(cm.flex1)}
+              className={cm.cn(cm.flex1, cm.minW(0))}
               open={selected}
               onToggle={() => onSelect?.(d)}
               summaryProps={{
@@ -169,7 +169,15 @@ export function WebhookInspector({
               // `<summary>` is nested-interactive — its own controls are the
               // disclosure toggle's children, so assistive technology cannot
               // reach it (and clicks needed preventDefault/stopPropagation).
-              <Box as="span" className={cm.sp('py', 1)}>
+              <Box
+                as="span"
+                className={cm.cn(
+                  cm.flex({ align: 'center' }),
+                  cm.shrink0,
+                  cm.sp('py', 1),
+                  cm.sp('pr', 2),
+                )}
+              >
                 <Pressable
                   as="button"
                   type="button"

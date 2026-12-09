@@ -18,12 +18,12 @@
 import type { FeatureComponentCases } from '../../spec.js'
 
 /**
- * The row an expanded card click reaches: the row itself is the first
- * role="button". The file-name open controls (`code button`) and the undo
- * affordance are the row's SIBLINGS, not its children — a control cannot sit
- * inside the row (axe `nested-interactive`).
+ * The clickable tool-call row container: pointer clicks on the row run its
+ * action while keeping text drag-selectable, and inner controls (`code button`,
+ * undo button, chevron disclosure button) stop propagation and never nest
+ * inside another interactive role (axe `nested-interactive`).
  */
-const ROW = '[role="button"]'
+const ROW = '[data-mol-id="tool-call-row"]'
 
 /** `ToolCallCard`. */
 export const toolCallCardCases: FeatureComponentCases = {

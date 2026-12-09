@@ -151,7 +151,7 @@ describe('@molecule/api-channel-slack', () => {
       const provider = createProvider({ botToken: BOT_TOKEN, webClient: client })
 
       await expect(provider.sendMessage('C123', { kind: 'text', text: 'hi' })).rejects.toThrowError(
-        /Slack chat\.postMessage failed/,
+        /Slack channel request failed/,
       )
 
       const err = await provider
@@ -166,7 +166,7 @@ describe('@molecule/api-channel-slack', () => {
       const provider = createProvider({ botToken: BOT_TOKEN, webClient: client })
 
       await expect(provider.sendMessage('C123', { kind: 'text', text: 'hi' })).rejects.toThrowError(
-        /channel_not_found/,
+        /Slack rejected chat\.postMessage/,
       )
     })
 

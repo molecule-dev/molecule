@@ -15,14 +15,15 @@
   import type { PhotoLightboxProps } from './types.js'
 
   /** React's figure style. */
-  const FIGURE_STYLE = 'margin: 0 auto; max-width: 90vw; max-height: 90vh; text-align: center'
+  const FIGURE_STYLE =
+    'margin: 0 auto; padding: 0 48px; max-width: 90vw; max-height: 90vh; text-align: center'
   /** React's image style. */
-  const IMG_STYLE = 'max-width: 100%; max-height: 80vh; object-fit: contain'
+  const IMG_STYLE =
+    'display: block; margin: 0 auto; max-width: 100%; max-height: 75vh; object-fit: contain'
   /** React's caption style (the caption colour is `cm.textMuted`'s class). */
   const CAPTION_STYLE = 'padding: 12px; font-size: 14px'
   /** React's "N / total" counter style (the counter colour is `cm.textMuted`'s class). */
-  const COUNTER_STYLE =
-    'position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; font-size: 12px'
+  const COUNTER_STYLE = 'margin-top: 8px; text-align: center; font-size: 12px'
   /** React's previous-arrow style. */
   const PREVIOUS_STYLE = {
     position: 'absolute',

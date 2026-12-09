@@ -13,7 +13,7 @@ import { type Component, createRawSnippet, flushSync, mount, type Snippet, unmou
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
-import { setClassMap } from '@molecule/app-ui'
+import { getClassMap, setClassMap } from '@molecule/app-ui'
 import { classMap } from '@molecule/app-ui-tailwind'
 
 import HeroMetricCard from '../HeroMetricCard.svelte'
@@ -24,6 +24,9 @@ import type { HeroMetricAccent, HeroMetricTrend } from '../types.js'
 // inside the components under test resolves to the Tailwind bond — the same
 // bond the React suite's setup wires.
 setClassMap(classMap)
+
+/** The bonded ClassMap: what it gives for an accent's color variant is what the bar must carry. */
+const cm = getClassMap()
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
 const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
@@ -135,13 +138,15 @@ describe('<HeroMetricCard>', () => {
     // Each semantic accent must resolve to a REAL, theme-aware ClassMap color
     // token — `danger → error`, `neutral → secondary` (the theme has no
     // `danger`/`neutral` token) — and NEVER a nonexistent `--mol-color-*` var.
+    // The expected value is what `cm.progressColor()` gives for the variant the
+    // component routes the accent through, never a class written as text.
     const cases: Array<[HeroMetricAccent, string]> = [
-      ['primary', 'bg-primary'],
-      ['success', 'bg-success'],
-      ['warning', 'bg-warning'],
-      ['danger', 'bg-error'],
-      ['info', 'bg-info'],
-      ['neutral', 'bg-secondary'],
+      ['primary', cm.progressColor('primary')],
+      ['success', cm.progressColor('success')],
+      ['warning', cm.progressColor('warning')],
+      ['danger', cm.progressColor('error')],
+      ['info', cm.progressColor('info')],
+      ['neutral', cm.progressColor('secondary')],
     ]
     for (const [accent, expectedClass] of cases) {
       const host = render(HeroMetricCard, { title: 'X', value: '1', accent })
@@ -166,16 +171,14 @@ describe('<HeroMetricCard>', () => {
     expect(bar!.style.backgroundColor).not.toBe('')
   })
 
-  it('styles muted text with a real theme token, not the phantom on-surface-variant class', () => {
+  it('styles muted text with the real theme token (cm.textMuted)', () => {
     const host = render(HeroMetricCard, {
       title: 'Calories',
       value: '1,820',
       unit: 'kcal',
       subtitle: 'today',
     })
-    const html = host.innerHTML
-    expect(html).not.toContain('text-on-surface-variant')
-    expect(html).toContain('text-foreground-secondary')
+    expect(host.innerHTML).toContain(cm.textMuted)
   })
 
   it('accepts a dataMolId prop without crashing (forwarded if Card supports it)', () => {

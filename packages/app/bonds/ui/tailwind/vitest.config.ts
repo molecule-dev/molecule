@@ -5,7 +5,7 @@ export default defineConfig({
     typecheck: {
       enabled: true,
       tsconfig: './tsconfig.tests.json',
-      include: ['src/__tests__/index.test.ts'],
+      include: ['src/__tests__/index.test.ts', 'src/__tests__/primitives.test.ts'],
     },
     environment: 'node',
     include: ['src/__tests__/**/*.test.ts'],

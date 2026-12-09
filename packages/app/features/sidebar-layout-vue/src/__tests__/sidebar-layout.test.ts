@@ -14,9 +14,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // active path before it renders.
 const locationState = vi.hoisted(() => ({ pathname: '/dashboard' }))
 
-// A ClassMap proxy echoing each accessed member back as its token (e.g.
-// `pageShell`), so tests can assert which cm.* class was applied without a real
-// bond — the same mock the React tests use.
+// A Proxy ClassMap that echoes each accessed member name back as its token, so
+// tests can assert *which* cm.* member a class came from (e.g. `cm-pageShell`,
+// `cm-surface`, `cm-textMuted`) without naming the class of any styling library:
+// the prefix keeps a member whose name is also a class (`cm-uppercase`) apart from
+// it. It also records every token it handed out: a class in the markup that is not
+// one of them was written by the component itself, which `ownClasses` finds.
+const given = vi.hoisted(() => new Set<string>())
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -30,7 +34,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
+        given.add(token)
         return (..._args: unknown[]) => token
       },
     }
@@ -78,6 +83,22 @@ const navItems = [
   { to: '/dashboard', key: 'dashboard', label: 'Dashboard' },
   { to: '/settings', key: 'settings', label: 'Settings' },
 ]
+
+/** Collects every class token the markup's `class="…"` attributes carry. */
+function classTokens(markup: string): string[] {
+  return Array.from(markup.matchAll(/\sclass="([^"]*)"/g)).flatMap(([, value]) =>
+    value.split(/\s+/),
+  )
+}
+
+/**
+ * The distinct class tokens the markup carries that the ClassMap never gave, in order: with the
+ * echoing ClassMap every `cm.*` call comes back as a member's name, so each of these the component
+ * wrote itself.
+ */
+function ownClasses(markup: string): string[] {
+  return Array.from(new Set(classTokens(markup).filter((token) => token && !given.has(token))))
+}
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -153,50 +174,31 @@ describe('SidebarLayout', () => {
   describe('ClassMap tokens (styling-agnostic)', () => {
     it('routes the shell / surfaces / borders through cm.* tokens', () => {
       const markup = render({ appName: 'Acme', navItems })
-      expect(markup).toContain('pageShell page')
-      expect(markup).toContain('surface borderR')
+      expect(markup).toContain('cm-pageShell cm-page')
+      expect(markup).toContain('cm-surface cm-borderR')
       const withSlot = render({
         appName: 'Acme',
         navItems,
         userMenu: h('div', { 'data-user-menu': '' }),
       })
-      expect(withSlot).toContain('borderT')
-      expect(markup).toContain('pageShellContent')
+      expect(classTokens(withSlot)).toContain('cm-borderT')
+      expect(markup).toContain('cm-pageShellContent')
     })
 
     it('styles the active vs inactive nav item with real theme tokens', () => {
       const markup = render({ appName: 'Acme', navItems })
-      expect(markup).toContain('bgPrimaryContainer textOnPrimaryContainer')
-      expect(markup).toContain('textMuted link')
-      expect(markup).toContain('roundedFull')
+      expect(markup).toContain('cm-bgPrimaryContainer cm-textOnPrimaryContainer')
+      expect(markup).toContain('cm-textMuted cm-link')
+      expect(classTokens(markup)).toContain('cm-roundedFull')
     })
 
-    it('does NOT hardcode any raw Tailwind / Material-3 utility class', () => {
+    it('writes no class outside the ClassMap on any element', () => {
       const markup = render({
         appName: 'Acme',
         navItems,
         userMenu: h('div', { 'data-user-menu': '' }),
       })
-      for (const raw of [
-        'bg-primary-container',
-        'text-on-primary-container',
-        'bg-surface-container',
-        'hover:bg-surface-container',
-        'hover:text-on-surface',
-        'border-outline-variant',
-        'bg-background',
-        'text-on-surface',
-        'w-60',
-        'w-64',
-        'rounded-md',
-        'space-y-1',
-        'antialiased',
-        'min-w-0',
-        'overflow-hidden',
-        'overflow-y-auto',
-      ]) {
-        expect(markup).not.toContain(raw)
-      }
+      expect(ownClasses(markup)).toEqual([])
     })
 
     it('keeps the documented Material Symbols icon-font exception for nav icons', () => {
@@ -204,7 +206,7 @@ describe('SidebarLayout', () => {
         appName: 'Acme',
         navItems: [{ to: '/dashboard', key: 'dashboard', icon: 'dashboard', label: 'Dashboard' }],
       })
-      expect(markup).toContain('iconGlyphFont')
+      expect(markup).toContain('cm-iconGlyphFont')
       expect(markup).toContain('>dashboard<')
     })
   })

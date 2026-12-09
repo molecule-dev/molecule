@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_typesense.py::test_live_typesense_contract",
+  "result": "passed",
+  "operations": [
+    "authenticated-index-lifecycle",
+    "document-retrieval",
+    "bulk-index-with-partial-failure",
+    "filters-facets-and-sorting",
+    "highlighting-and-pagination",
+    "document-deletion"
+  ],
+  "service": "typesense",
+  "serviceVersion": "29.0"
+}

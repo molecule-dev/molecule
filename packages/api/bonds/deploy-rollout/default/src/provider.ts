@@ -276,8 +276,13 @@ export const runGrowThenShrink = async <I extends RolloutInstance>(
 
   const created: I[] = []
   const joined: I[] = []
+  const possiblyJoined = new Set<string>()
   const retired: I[] = []
   const failures: RolloutFailure<I>[] = []
+
+  if (policy.soakMs > 0 && !provider.isServing) {
+    throw new Error('soakMs requires provider.isServing')
+  }
 
   const outcome = (status: RolloutOutcome<I>['status']): RolloutOutcome<I> => ({
     status,
@@ -291,34 +296,28 @@ export const runGrowThenShrink = async <I extends RolloutInstance>(
 
   const abort = async (role: RolloutStep, message: string, cause?: unknown): Promise<never> => {
     const rolledBack: string[] = []
-    // Leave the set FIRST, so the edge stops balancing to an instance that is about
-    // to disappear; then destroy. A leave that fails does not stop the destroy —
-    // the set entry is the routing, the instance is the bill.
-    for (const instance of [...joined].reverse()) {
-      try {
-        await provider.leave(instance)
-      } catch (error) {
-        await log(`Could not remove a new copy from the edge: ${messageOf(error)}.`)
+    const rollbackFailures: RolloutFailure<I>[] = []
+    for (const instance of [...created].reverse()) {
+      // A failed join can have changed routing before it reported its failure.
+      if (possiblyJoined.has(instance.id)) {
+        try {
+          await provider.leave(instance)
+        } catch (error) {
+          rollbackFailures.push({ instance, step: 'leave', error })
+          await log(`Could not remove a new copy from the edge: ${messageOf(error)}.`)
+        }
       }
       try {
         await provider.destroy(instance)
+        rolledBack.push(instance.id)
       } catch (error) {
+        rollbackFailures.push({ instance, step: 'destroy', error })
         await log(`Could not destroy a new copy: ${messageOf(error)}.`)
       }
-      rolledBack.push(instance.id)
-    }
-    // A created-but-never-joined instance was never routable; destroy it.
-    for (const instance of created.filter((i) => !joined.includes(i)).reverse()) {
-      try {
-        await provider.destroy(instance)
-      } catch (error) {
-        await log(`Could not destroy a new copy: ${messageOf(error)}.`)
-      }
-      rolledBack.push(instance.id)
     }
     throw new RolloutAbortedError(
       message,
-      { role, rolledBack, rollbackFailures: [], outcome: outcome('aborted') },
+      { role, rolledBack, rollbackFailures, outcome: outcome('aborted') },
       cause,
     )
   }
@@ -330,7 +329,8 @@ export const runGrowThenShrink = async <I extends RolloutInstance>(
   if (policy.resume && provider.list) {
     try {
       const listed = await provider.list()
-      if (listed.length === policy.replicas && listed.every((instance) => instance.id.length > 0)) {
+      const ids = new Set(listed.map((instance) => instance.id).filter(Boolean))
+      if (listed.length === policy.replicas && ids.size === listed.length) {
         let allServing = true
         if (provider.isServing) {
           for (const instance of listed) {
@@ -381,23 +381,16 @@ export const runGrowThenShrink = async <I extends RolloutInstance>(
     if (!ready) {
       return abort('ready', `Copy ${index + 2} did not become ready in time.`)
     }
+    possiblyJoined.add(instance.id)
     try {
       await provider.join(instance)
     } catch (error) {
       return abort('join', `Copy ${index + 2} could not join the edge: ${messageOf(error)}`, error)
     }
     joined.push(instance)
-    if (policy.soakMs > 0) {
+    if (policy.soakMs > 0 && provider.isServing) {
       const soaked = await soakServing(instance, {
-        isServing: (candidate) => {
-          if (!provider.isServing) {
-            throw new Error(
-              'soakMs requires provider.isServing — a blocking readiness wait cannot tell a ' +
-                'warm instance from a recovering one',
-            )
-          }
-          return provider.isServing(candidate)
-        },
+        isServing: provider.isServing.bind(provider),
         policy,
         now,
         sleep,
@@ -414,23 +407,19 @@ export const runGrowThenShrink = async <I extends RolloutInstance>(
   }
 
   // --- Phase 2: retire the old set, one at a time --------------------------
-  // Not one old instance is touched until every new one is created, gated and
-  // joined, so the edge has the whole new set before the first one leaves.
+  if (await cancelled(options.isCancelled)) {
+    return abort('cancelled', 'The deploy was cancelled before retiring the old instances.')
+  }
+  if (joined.length === 0) return outcome('completed')
+  // Prove the entire cutover can keep the capacity floor before changing any old copy.
+  const capacity = joined.length + (options.primaryServing ? 1 : 0)
+  if (current.length > 0 && capacity < policy.minHealthy) {
+    return abort(
+      'capacity',
+      `Retiring the old set would leave ${capacity} healthy instances, below the floor of ${policy.minHealthy}.`,
+    )
+  }
   for (const old of current) {
-    // Never blank the deployment: with nothing new serving (a first deploy with
-    // replicas = 1 has no phase 1 at all) retiring the only serving instance is
-    // the caller's decision, not a roll's.
-    if (joined.length === 0) break
-    const healthyBefore =
-      joined.length + (options.primaryServing ? 1 : 0) + (current.length - retired.length)
-    if (healthyBefore - 1 < policy.minHealthy) {
-      return abort(
-        'capacity',
-        `Retiring an old copy would leave ${healthyBefore - 1} healthy ` +
-          `${healthyBefore - 1 === 1 ? 'instance' : 'instances'}, below the floor of ` +
-          `${policy.minHealthy}.`,
-      )
-    }
     try {
       await provider.leave(old)
     } catch (error) {
@@ -445,11 +434,11 @@ export const runGrowThenShrink = async <I extends RolloutInstance>(
     }
     try {
       await provider.destroy(old)
+      retired.push(old)
     } catch (error) {
       failures.push({ instance: old, step: 'destroy', error })
       await log(`Could not destroy an old copy: ${messageOf(error)}.`)
     }
-    retired.push(old)
   }
 
   return outcome('completed')
@@ -473,7 +462,10 @@ export const runInPlace = async <I extends RolloutInstance>(
 ): Promise<InPlaceRolloutOutcome<I>> => {
   const provider = options.provider
   const apply = options.apply ?? provider?.replace?.bind(provider)
-  const restore = options.rollback ?? provider?.restore?.bind(provider)
+  const restore =
+    options.policy?.rollback === 'none'
+      ? undefined
+      : (options.rollback ?? provider?.restore?.bind(provider))
   const probe = options.probeServing
   const sleep =
     options.sleep ??
@@ -487,8 +479,8 @@ export const runInPlace = async <I extends RolloutInstance>(
   if (machines.length === 0 && provider) machines = await provider.list()
   if (machines.length === 0) throw new Error('runInPlace: no instances to roll')
   const ids = new Set(machines.map((machine) => machine.id))
-  if (ids.size !== machines.length) {
-    throw new Error('runInPlace: duplicate instance id in the target list')
+  if (ids.size !== machines.length || ids.has('')) {
+    throw new Error('runInPlace: missing or duplicate instance id in the target list')
   }
 
   const probeServing = async (id: string): Promise<boolean> => {
@@ -525,11 +517,14 @@ export const runInPlace = async <I extends RolloutInstance>(
 
   for (const [index, machine] of machines.entries()) {
     if (await cancelled(options.isCancelled)) {
-      throw new RolloutAbortedError('The rollout was cancelled before the next instance.', {
-        role: 'cancelled',
-        rolledBack: [],
-        rollbackFailures: [],
-      })
+      return abortInPlace(
+        new RolloutAbortedError('The rollout was cancelled before the next instance.', {
+          role: 'cancelled',
+        }),
+        touched,
+        restore,
+        log,
+      )
     }
     if (machines.length > 1) {
       // The invariant: enough OTHER instances must be answering before this one is
@@ -688,7 +683,7 @@ export const describeRolloutResult = <I extends RolloutInstance>(
   return (
     `Running ${replicas} ${copies} of this app. ` +
     `Replaced ${outcome.retired.length} old ${outcome.retired.length === 1 ? 'copy' : 'copies'} ` +
-    'one at a time; each was told to finish its requests first.'
+    'one at a time. Each was told to finish its requests first.'
   )
 }
 

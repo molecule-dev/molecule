@@ -10,6 +10,8 @@ export function slugify(input: string): string {
   return slugifyText(input, { maxLength: 120 })
 }
 
+const positionSchema = z.int32().optional()
+
 /** Zod schema for validating wiki-page creation payloads. */
 export const wikiPageCreateSchema = z.object({
   space_id: z.string().uuid(),
@@ -17,7 +19,7 @@ export const wikiPageCreateSchema = z.object({
   slug: z.string().min(1).max(120).regex(slugRegex).optional(),
   title: z.string().min(1).max(255),
   body: z.string().max(500_000).optional(),
-  position: z.number().int().optional(),
+  position: positionSchema,
   is_published: z.boolean().optional(),
 })
 
@@ -27,7 +29,7 @@ export const wikiPageUpdateSchema = z.object({
   slug: z.string().min(1).max(120).regex(slugRegex).optional(),
   title: z.string().min(1).max(255).optional(),
   body: z.string().max(500_000).optional(),
-  position: z.number().int().optional(),
+  position: positionSchema,
   is_published: z.boolean().optional(),
 })
 

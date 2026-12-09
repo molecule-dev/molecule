@@ -13,7 +13,10 @@ import { mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // The limits the tier carries; each test sets its own before mounting.
-const state = vi.hoisted(() => ({ limits: {} as Record<string, unknown> }))
+const state = vi.hoisted(() => ({
+  limits: {} as Record<string, unknown>,
+  rawResponse: undefined as unknown,
+}))
 
 // A minimal readable store, so `$store` auto-subscription works in the page.
 function store<T>(value: T): { subscribe(fn: (v: T) => void): () => void } {
@@ -57,16 +60,20 @@ vi.mock('@molecule/app-svelte', async (importOriginal) => ({
 // The tiers endpoint's answer, so the page renders its default limit rows.
 vi.mock('../hooks.js', () => ({
   usePricingTiers: () => ({
-    data: store({
-      data: [
-        {
-          key: 'pro',
-          name: 'Pro',
-          prices: [{ period: 'month', price: '$19/mo', stripePriceId: 'price_pro_m' }],
-          limits: state.limits,
-        },
-      ],
-    }),
+    data: store(
+      state.rawResponse !== undefined
+        ? state.rawResponse
+        : {
+            data: [
+              {
+                key: 'pro',
+                name: 'Pro',
+                prices: [{ period: 'month', price: '$19/mo', stripePriceId: 'price_pro_m' }],
+                limits: state.limits,
+              },
+            ],
+          },
+    ),
     loading: store(false),
     error: store(null),
   }),
@@ -83,6 +90,7 @@ const { default: PricingPage } = await import('../PricingPage.svelte')
 const apps: Array<ReturnType<typeof mount>> = []
 
 afterEach(() => {
+  state.rawResponse = undefined
   for (const app of apps.splice(0)) unmount(app)
   document.body.innerHTML = ''
   vi.restoreAllMocks()
@@ -119,5 +127,11 @@ describe('PricingPage default limits text', () => {
     // A number below the sentinel stays a number.
     expect(text).toContain('500')
     expect(text).not.toContain('Unlimited')
+  })
+
+  it('renders the error fallback when tiers payload is not an array', async () => {
+    state.rawResponse = '<!doctype html><html></html>'
+    await mountPage()
+    expect(document.body.textContent).toContain('«billing.pricing.error»')
   })
 })

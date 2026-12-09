@@ -71,6 +71,9 @@ function holdWindowMs(intervalMs: number): number {
  */
 export const createProvider = (options?: PostgresSchedulerOptions): SchedulerProvider => {
   const staggerMs = options?.staggerMs ?? 2000
+  if (!Number.isFinite(staggerMs) || staggerMs < 0) {
+    throw new RangeError('The scheduler stagger must be nonnegative and finite')
+  }
   /** Build the run lock; `stop()` releases it and `start()` may need a fresh one. */
   const buildLock = (): SchedulerTaskRunLock =>
     options?.lock ??
@@ -82,22 +85,27 @@ export const createProvider = (options?: PostgresSchedulerOptions): SchedulerPro
     })
   let lock: SchedulerTaskRunLock = buildLock()
   const tasks = new Map<string, TaskEntry>()
+  const active = new Set<string>()
+  const pending = new Set<Promise<void>>()
   const logger = getLogger()
   let started = false
   let taskIndex = 0
 
-  const runTask = async (entry: TaskEntry): Promise<void> => {
-    if (entry.isRunning) {
+  const runTask = async (entry: TaskEntry, runLock: SchedulerTaskRunLock): Promise<void> => {
+    const name = entry.task.name
+    if (active.has(name)) {
       logger.warn(`Scheduler task '${entry.task.name}' skipped: previous execution still running`)
       return
     }
+    active.add(name)
     entry.isRunning = true
     const startTime = Date.now()
     let ran = false
     try {
-      ran = await lock.runExclusive(
+      await runLock.runExclusive(
         entry.task.name,
         async () => {
+          ran = true
           await entry.task.handler()
           entry.lastError = null
           entry.lastSuccessAt = new Date().toISOString()
@@ -109,10 +117,12 @@ export const createProvider = (options?: PostgresSchedulerOptions): SchedulerPro
       )
     } catch (error) {
       entry.lastError = error instanceof Error ? error.message : String(error)
-      logger.error(`Scheduler task '${entry.task.name}' failed: ${entry.lastError}`)
+      const errorType = error instanceof Error ? error.constructor.name : typeof error
+      logger.error(`Scheduler task '${entry.task.name}' failed: ${errorType}`)
       entry.totalFailures++
     } finally {
       entry.isRunning = false
+      active.delete(name)
       // A tick this instance did NOT win is not a run: leave lastRunAt and the
       // counters alone so the status keeps meaning "this task ran", not "we
       // happened to tick".
@@ -121,13 +131,23 @@ export const createProvider = (options?: PostgresSchedulerOptions): SchedulerPro
         entry.totalRuns++
         entry.lastRunAt = new Date().toISOString()
       }
-      entry.nextRunAt = new Date(Date.now() + entry.task.intervalMs).toISOString()
     }
   }
 
   const startTask = (entry: TaskEntry, staggerIndex: number): void => {
     if (entry.timer || entry.staggerTimer) return
     const delay = staggerIndex * staggerMs
+    const tick = (): void => {
+      entry.nextRunAt = new Date(Date.now() + entry.task.intervalMs).toISOString()
+      const runLock = lock
+      const run = Promise.resolve().then(async () => {
+        if (started && lock === runLock && tasks.get(entry.task.name) === entry) {
+          await runTask(entry, runLock)
+        }
+      })
+      pending.add(run)
+      void run.finally(() => pending.delete(run))
+    }
 
     // The stagger timeout MUST be tracked on the entry: unschedule()/stop()/a
     // schedule() replacement during the stagger window would otherwise leave an
@@ -135,11 +155,8 @@ export const createProvider = (options?: PostgresSchedulerOptions): SchedulerPro
     entry.staggerTimer = setTimeout(() => {
       entry.staggerTimer = null
       if (!started) return
-      void runTask(entry)
-      // The handler may have unscheduled or replaced this task, or stopped the
-      // scheduler, before arming the interval — re-check before arming.
-      if (tasks.get(entry.task.name) !== entry || !started) return
-      entry.timer = setInterval(() => void runTask(entry), entry.task.intervalMs)
+      tick()
+      entry.timer = setInterval(tick, entry.task.intervalMs)
       entry.timer?.unref?.()
     }, delay)
     // unref like the interval below so pending staggers never hold the process open.
@@ -162,6 +179,9 @@ export const createProvider = (options?: PostgresSchedulerOptions): SchedulerPro
 
   return {
     schedule(task: ScheduledTask): void {
+      if (!Number.isFinite(task.intervalMs) || task.intervalMs <= 0) {
+        throw new RangeError('A scheduled task interval must be positive and finite')
+      }
       const existing = tasks.get(task.name)
       if (existing) {
         stopTask(existing)
@@ -230,14 +250,25 @@ export const createProvider = (options?: PostgresSchedulerOptions): SchedulerPro
     },
 
     stop(): void {
+      if (!started) return
       started = false
       for (const entry of tasks.values()) {
         stopTask(entry)
       }
-      // Release the dedicated lock connection: with the timers stopped no run
-      // can need it, and the next start() opens a fresh one lazily.
-      if (lock.close) void lock.close()
+      // An active handler keeps the original session until it finishes.
+      // The next start creates a session that contends with that handler.
+      const previous = lock
       lock = buildLock()
+      const release = async (): Promise<void> => {
+        try {
+          if (pending.size) await Promise.allSettled([...pending])
+          await previous.close?.()
+        } catch (error) {
+          const errorType = error instanceof Error ? error.constructor.name : typeof error
+          logger.error(`Scheduler lock cleanup failed: ${errorType}`)
+        }
+      }
+      void release()
       logger.debug('Scheduler stopped')
     },
   }

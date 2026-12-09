@@ -57,8 +57,17 @@ export async function search(name: string, request: SearchQuery): Promise<Search
     params.push(matchExpression(request.text))
   }
   for (const [field, value] of Object.entries(request.filters ?? {})) {
-    predicates.push('(d.document -> ?) = ?')
-    params.push(path(field), JSON.stringify(value))
+    const fieldPath = path(field)
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      // Older rows can store equivalent numbers with different JSON spellings.
+      predicates.push(
+        "(json_type(d.document, ?) IN ('integer', 'real') AND json_extract(d.document, ?) = json_extract(?, '$'))",
+      )
+      params.push(fieldPath, fieldPath, JSON.stringify(value))
+    } else {
+      predicates.push('(d.document -> ?) = ?')
+      params.push(fieldPath, JSON.stringify(value))
+    }
   }
   if (predicates.length) from += ' WHERE ' + predicates.join(' AND ')
 

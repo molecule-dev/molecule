@@ -16,7 +16,7 @@ import { join } from 'node:path'
 import { send } from '@molecule/api-queue'
 
 import { assertSafeChannelId, sanitizeAudioPath } from './ffmpegCommand.js'
-import { getJob, registerJob, updateJob } from './jobStore.js'
+import { getAudioJobStore, getJob, updateJob } from './jobStore.js'
 import type {
   AudioRenderFormat,
   AudioRenderJobPayload,
@@ -146,19 +146,17 @@ export const renderAudio = async (
   const resolved = resolveOptions(options)
 
   const enqueuedAt = new Date()
+  const jobId = randomUUID()
   const payload: AudioRenderJobPayload = {
-    jobId: '', // filled in once the queue assigns the message id
+    jobId,
     session,
     options,
     outputPath: resolved.outputPath,
     format: resolved.format,
   }
 
-  const messageId = await send<AudioRenderJobPayload>(resolved.queueName, { body: payload })
-  payload.jobId = messageId
-
   const job: RenderJob = {
-    id: messageId,
+    id: jobId,
     status: 'queued',
     queueName: resolved.queueName,
     outputPath: resolved.outputPath,
@@ -173,7 +171,20 @@ export const renderAudio = async (
     enqueuedAt,
   }
 
-  registerJob(job)
+  const store = getAudioJobStore()
+  store.register({ ...job })
+  try {
+    await send<AudioRenderJobPayload>(resolved.queueName, { id: jobId, body: payload })
+  } catch (error) {
+    if (store.remove) store.remove(jobId)
+    else
+      store.update(jobId, {
+        status: 'failed',
+        error: 'Unable to queue audio render.',
+        finishedAt: new Date(),
+      })
+    throw error
+  }
   return job
 }
 

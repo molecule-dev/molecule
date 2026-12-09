@@ -24,18 +24,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { provideDomPlacement } from '@molecule/app-angular'
 import { createSimpleI18nProvider, setProvider as setI18nProvider } from '@molecule/app-i18n'
 
-// ClassMap stub echoing each accessed member back as its token (e.g.
-// `stack-1`), so tests can assert which cm.* class was applied without a
-// real bond — the same mock the React tests use, extended so `cm.button(…)`
-// echoes its variant/color/size arguments. (Members are explicit because a
-// Proxy's function-for-every-token shape breaks Angular's classMap binding,
-// which rejects function values.)
+// ClassMap stub giving each member `cm-` and its own name, with a call's
+// arguments appended (e.g. `cm-stack-1`), so tests can assert which cm.* class
+// was applied without a real bond — the same mock the React tests use,
+// extended so `cm.button(…)` echoes its variant/color/size arguments. (Members
+// are explicit because a Proxy's function-for-every-token shape breaks
+// Angular's classMap binding, which rejects function values.)
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => ({
-    flex: (args: Record<string, unknown>) => `flex-${args.align ?? ''}-${args.gap ?? ''}`,
-    stack: (n: number) => `stack-${n}`,
-    button: (args: Record<string, unknown>) => `btn-${args.variant}-${args.color}-${args.size}`,
+    flex: (args: Record<string, unknown>) => `cm-flex-${args.align ?? ''}-${args.gap ?? ''}`,
+    stack: (n: number) => `cm-stack-${n}`,
+    button: (args: Record<string, unknown>) =>
+      `cm-button-${args.variant}-${args.color}-${args.size}`,
     buttonIconLeft: 'cm-buttonIconLeft',
     buttonIconRight: 'cm-buttonIconRight',
     cn: (...cls: unknown[]) =>

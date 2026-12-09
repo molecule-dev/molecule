@@ -244,7 +244,7 @@ export const LayerPanel: Component<LayerPanelProps> = (props) => {
               onPointerMove={(event: PointerEvent) => onRowPointerMove(event)}
               onPointerUp={endDrag}
               onPointerCancel={endDrag}
-              class={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), cm.cursorPointer)}
+              class={cm.flex({ align: 'center', gap: 'sm' })}
               style={rowStyle(layer, index())}
             >
               <button

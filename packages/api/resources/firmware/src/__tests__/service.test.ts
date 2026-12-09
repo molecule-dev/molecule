@@ -1,19 +1,29 @@
-const { mockCreate, mockFindById, mockFindMany, mockUpdateById, mockBroadcast } = vi.hoisted(
-  () => ({
-    mockCreate: vi.fn(),
-    mockFindById: vi.fn(),
-    mockFindMany: vi.fn(),
-    mockUpdateById: vi.fn(),
-    mockBroadcast: vi.fn(),
-  }),
-)
+const {
+  mockCount,
+  mockCreate,
+  mockFindById,
+  mockFindMany,
+  mockUpdateById,
+  mockUpdateMany,
+  mockBroadcast,
+} = vi.hoisted(() => ({
+  mockCount: vi.fn(),
+  mockCreate: vi.fn(),
+  mockFindById: vi.fn(),
+  mockFindMany: vi.fn(),
+  mockUpdateById: vi.fn(),
+  mockUpdateMany: vi.fn(),
+  mockBroadcast: vi.fn(),
+}))
 
 vi.mock('@molecule/api-database', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
+  count: mockCount,
   create: mockCreate,
   findById: mockFindById,
   findMany: mockFindMany,
   updateById: mockUpdateById,
+  updateMany: mockUpdateMany,
 }))
 
 vi.mock('@molecule/api-realtime', async (importOriginal) => ({
@@ -357,119 +367,111 @@ describe('listRolloutsForOwner', () => {
 })
 
 describe('recordRolloutDeviceStatus', () => {
-  it('returns task_not_found when no matching task', async () => {
+  const rolloutId = '22222222-2222-2222-2222-222222222222'
+  const deviceId = '33333333-3333-3333-3333-333333333333'
+  const ownerId = 'user-1'
+
+  /** Seed service reads for a device and its rollout. */
+  function ownedRollout(overrides: Partial<FirmwareRolloutRow> = {}) {
+    mockFindById.mockImplementation(async (table: string) => {
+      if (table === 'firmware_rollouts')
+        return makeRollout({ id: rolloutId, target_count: 1, ...overrides })
+      if (table === 'iot_devices') return { id: deviceId, owner_id: ownerId }
+      if (table === 'firmware_versions') return makeFirmware({ version: '2.5.0' })
+      return null
+    })
+    mockFindMany.mockResolvedValue([makeTask({ rollout_id: rolloutId, device_id: deviceId })])
+    mockCount.mockResolvedValue(0)
+  }
+
+  it('returns task_not_found when the device has no matching task', async () => {
+    ownedRollout()
     mockFindMany.mockResolvedValue([])
-    const out = await recordRolloutDeviceStatus({
-      rolloutId: 'ro-1',
-      deviceId: 'd-1',
-      ownerId: 'user-1',
+    const result = await recordRolloutDeviceStatus({
+      rolloutId,
+      deviceId,
+      ownerId,
       status: 'completed',
     })
-    expect(out).toEqual({ ok: false, reason: 'task_not_found' })
+    expect(result).toEqual({ ok: false, reason: 'task_not_found' })
     expect(mockUpdateById).not.toHaveBeenCalled()
   })
 
-  it('stamps completed_at on completed/failed but not in_progress', async () => {
-    mockFindMany.mockResolvedValueOnce([makeTask()]) // task lookup
-    mockFindById.mockResolvedValueOnce(makeRollout({ target_count: 1 })) // rollout
-    mockFindById.mockResolvedValueOnce(makeFirmware()) // firmware for device update
-    await recordRolloutDeviceStatus({
-      rolloutId: 'ro-1',
-      deviceId: 'd-1',
-      ownerId: 'user-1',
-      status: 'in_progress',
-    })
-    // First updateById call is the task patch
-    const taskPatch = mockUpdateById.mock.calls[0][2]
-    expect(taskPatch.status).toBe('in_progress')
-    expect(taskPatch.completed_at).toBeUndefined()
-  })
-
-  it('on completed: increments completed_count and flips rollout to completed when done=target', async () => {
-    mockFindMany.mockResolvedValueOnce([makeTask()])
-    mockFindById
-      .mockResolvedValueOnce(makeRollout({ completed_count: 0, failed_count: 0, target_count: 1 }))
-      .mockResolvedValueOnce(makeFirmware()) // device firmware bump lookup
-    await recordRolloutDeviceStatus({
-      rolloutId: 'ro-1',
-      deviceId: 'd-1',
-      ownerId: 'user-1',
+  it('rejects a report outside the rollout owner scope before writing', async () => {
+    ownedRollout({ owner_id: 'other' })
+    const result = await recordRolloutDeviceStatus({
+      rolloutId,
+      deviceId,
+      ownerId,
       status: 'completed',
     })
-    // 3 updates: task, rollout, device
-    expect(mockUpdateById).toHaveBeenCalledTimes(3)
-    const rolloutPatch = mockUpdateById.mock.calls[1][2]
-    expect(rolloutPatch.completed_count).toBe(1)
-    expect(rolloutPatch.failed_count).toBe(0)
-    expect(rolloutPatch.progress_percent).toBe(100)
-    expect(rolloutPatch.status).toBe('completed')
+    expect(result).toEqual({ ok: false, reason: 'task_not_found' })
+    expect(mockUpdateById).not.toHaveBeenCalled()
+    expect(mockUpdateMany).not.toHaveBeenCalled()
   })
 
-  it('on failed: increments failed_count and flips rollout to failed when done=target', async () => {
-    mockFindMany.mockResolvedValueOnce([makeTask()])
-    mockFindById.mockResolvedValueOnce(
-      makeRollout({ completed_count: 0, failed_count: 0, target_count: 1 }),
+  it('counts completed tasks and preserves the original completion timestamp on a repeated report', async () => {
+    ownedRollout()
+    const completedAt = '2026-05-13T09:00:00.000Z'
+    mockFindMany.mockResolvedValue([makeTask({ status: 'completed', completed_at: completedAt })])
+    mockCount.mockResolvedValueOnce(1)
+    await recordRolloutDeviceStatus({ rolloutId, deviceId, ownerId, status: 'completed' })
+    expect(mockUpdateById.mock.calls[0][2]).toMatchObject({
+      status: 'completed',
+      completed_at: completedAt,
+    })
+    expect(mockUpdateById.mock.calls[1][2]).toMatchObject({
+      completed_count: 1,
+      failed_count: 0,
+      progress_percent: 100,
+      status: 'completed',
+    })
+    expect(mockUpdateMany).toHaveBeenCalledWith(
+      'iot_devices',
+      [
+        { field: 'id', operator: '=', value: deviceId },
+        { field: 'owner_id', operator: '=', value: ownerId },
+      ],
+      expect.objectContaining({ firmware_version: '2.5.0' }),
     )
+  })
+
+  it('sets a failed status when one of the completed rollout tasks failed', async () => {
+    ownedRollout()
+    mockCount.mockResolvedValueOnce(0).mockResolvedValueOnce(1)
     await recordRolloutDeviceStatus({
-      rolloutId: 'ro-1',
-      deviceId: 'd-1',
-      ownerId: 'user-1',
+      rolloutId,
+      deviceId,
+      ownerId,
       status: 'failed',
-      errorMessage: 'flash erase failed',
+      errorMessage: 'fixture failed',
     })
-    const rolloutPatch = mockUpdateById.mock.calls[1][2]
-    expect(rolloutPatch.failed_count).toBe(1)
-    expect(rolloutPatch.status).toBe('failed')
+    expect(mockUpdateById.mock.calls[1][2]).toMatchObject({
+      completed_count: 0,
+      failed_count: 1,
+      status: 'failed',
+    })
+    expect(mockUpdateMany).not.toHaveBeenCalled()
   })
 
-  it('intermediate progress: 1 of 4 → 25%, no terminal status', async () => {
-    mockFindMany.mockResolvedValueOnce([makeTask()])
-    mockFindById
-      .mockResolvedValueOnce(makeRollout({ completed_count: 0, failed_count: 0, target_count: 4 }))
-      .mockResolvedValueOnce(makeFirmware())
-    await recordRolloutDeviceStatus({
-      rolloutId: 'ro-1',
-      deviceId: 'd-1',
-      ownerId: 'user-1',
-      status: 'completed',
+  it('keeps intermediate rollouts active and clears the completion timestamp on an ongoing task', async () => {
+    ownedRollout({ target_count: 4 })
+    mockCount.mockResolvedValueOnce(1)
+    await recordRolloutDeviceStatus({ rolloutId, deviceId, ownerId, status: 'in_progress' })
+    expect(mockUpdateById.mock.calls[0][2]).toMatchObject({
+      status: 'in_progress',
+      completed_at: null,
     })
-    const rolloutPatch = mockUpdateById.mock.calls[1][2]
-    expect(rolloutPatch.progress_percent).toBe(25)
-    expect(rolloutPatch.status).toBeUndefined() // not yet terminal
+    expect(mockUpdateById.mock.calls[1][2]).toMatchObject({
+      progress_percent: 25,
+      status: 'active',
+    })
   })
 
-  it('does not write rollout patch when caller is not its owner', async () => {
-    mockFindMany.mockResolvedValueOnce([makeTask()])
-    mockFindById
-      .mockResolvedValueOnce(makeRollout({ owner_id: 'other' })) // cross-owner
-      .mockResolvedValueOnce(makeFirmware())
-    await recordRolloutDeviceStatus({
-      rolloutId: 'ro-1',
-      deviceId: 'd-1',
-      ownerId: 'user-1',
-      status: 'completed',
-    })
-    // Only the task patch + device firmware bump (still happens on success).
-    // No rollout updateById call.
-    const updatedTables = mockUpdateById.mock.calls.map((c) => c[0])
-    expect(updatedTables).toContain('firmware_update_tasks')
-    expect(updatedTables).toContain('iot_devices')
-    expect(updatedTables).not.toContain('firmware_rollouts')
-  })
-
-  it('bumps device.firmware_version to the released version on completed', async () => {
-    mockFindMany.mockResolvedValueOnce([makeTask()])
-    mockFindById
-      .mockResolvedValueOnce(makeRollout({ target_count: 1 }))
-      .mockResolvedValueOnce(makeFirmware({ version: '2.5.0' }))
-    await recordRolloutDeviceStatus({
-      rolloutId: 'ro-1',
-      deviceId: 'd-1',
-      ownerId: 'user-1',
-      status: 'completed',
-    })
-    // Last updateById is the device bump
-    const deviceCall = mockUpdateById.mock.calls.find((c) => c[0] === 'iot_devices')!
-    expect(deviceCall[2].firmware_version).toBe('2.5.0')
+  it('preserves a canceled rollout status', async () => {
+    ownedRollout({ status: 'canceled' })
+    mockCount.mockResolvedValueOnce(1)
+    await recordRolloutDeviceStatus({ rolloutId, deviceId, ownerId, status: 'completed' })
+    expect(mockUpdateById.mock.calls[1][2].status).toBe('canceled')
   })
 })

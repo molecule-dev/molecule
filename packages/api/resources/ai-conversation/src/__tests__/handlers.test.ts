@@ -175,7 +175,7 @@ describe('@molecule/api-resource-ai-conversation handlers', () => {
 
       await read(req, res)
 
-      expect(res.json).toHaveBeenCalledWith(conversation)
+      expect(res.json).toHaveBeenCalledWith({ ...conversation, aiContext: {} })
     })
 
     it('should return 404 when not found', async () => {

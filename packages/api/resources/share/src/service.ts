@@ -18,6 +18,7 @@ import {
   findMany,
   findOne,
   updateById,
+  updateMany,
 } from '@molecule/api-database'
 
 import type {
@@ -43,6 +44,17 @@ const ROLE_RANK: Record<ShareRole, number> = SHARE_ROLES.reduce(
   {} as Record<ShareRole, number>,
 )
 
+/** Recognize uniqueness conflicts reported by the SQL database bonds. */
+function isDuplicateGrant(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code
+  return (
+    code === '23505' ||
+    code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+    code === 'ER_DUP_ENTRY' ||
+    (error instanceof Error && /unique constraint|duplicate key/i.test(error.message))
+  )
+}
+
 /**
  * Compares two roles. Returns 0 when equal, negative when `a < b`, positive
  * when `a > b`.
@@ -67,17 +79,16 @@ export function roleSatisfies(role: ShareRole, required: ShareRole): boolean {
 }
 
 /**
- * Returns `true` when an ISO 8601 timestamp is in the past.
+ * Returns `true` when a specified expiration is elapsed or invalid.
  *
  * @param timestamp - ISO 8601 string or `null`.
  * @param now - Current time (defaults to `Date.now()`).
- * @returns `true` when `timestamp` is non-null and already elapsed.
+ * @returns `true` when `timestamp` cannot authorize continued access.
  */
 export function isExpired(timestamp: string | null | undefined, now: number = Date.now()): boolean {
   if (!timestamp) return false
   const t = Date.parse(timestamp)
-  if (Number.isNaN(t)) return false
-  return t <= now
+  return Number.isNaN(t) || t <= now
 }
 
 /**
@@ -88,31 +99,40 @@ export function isExpired(timestamp: string | null | undefined, now: number = Da
  * @returns The persisted share.
  */
 export async function grantShare(input: GrantShareInput): Promise<Share> {
-  const existing = await findOne<Share>(SHARES_TABLE, [
-    { field: 'resourceType', operator: '=', value: input.resourceType },
-    { field: 'resourceId', operator: '=', value: input.resourceId },
-    { field: 'principalType', operator: '=', value: input.principalType },
-    { field: 'principalId', operator: '=', value: input.principalId },
-  ])
+  const identity = [
+    { field: 'resourceType', operator: '=' as const, value: input.resourceType },
+    { field: 'resourceId', operator: '=' as const, value: input.resourceId },
+    { field: 'principalType', operator: '=' as const, value: input.principalType },
+    { field: 'principalId', operator: '=' as const, value: input.principalId },
+  ]
+  const changes = { role: input.role, expiresAt: input.expiresAt ?? null }
+  const existing = await findOne<Share>(SHARES_TABLE, identity)
 
   if (existing) {
-    const updated = await updateById<Share>(SHARES_TABLE, existing.id, {
-      role: input.role,
-      expiresAt: input.expiresAt ?? null,
-    })
-    return updated.data!
+    const updated = await updateById<Share>(SHARES_TABLE, existing.id, changes)
+    if (updated.data) return updated.data
   }
 
-  const result = await dbCreate<Share>(SHARES_TABLE, {
-    resourceType: input.resourceType,
-    resourceId: input.resourceId,
-    principalType: input.principalType,
-    principalId: input.principalId,
-    role: input.role,
-    grantedBy: input.grantedBy ?? null,
-    expiresAt: input.expiresAt ?? null,
-  })
-  return result.data!
+  try {
+    const result = await dbCreate<Share>(SHARES_TABLE, {
+      resourceType: input.resourceType,
+      resourceId: input.resourceId,
+      principalType: input.principalType,
+      principalId: input.principalId,
+      grantedBy: input.grantedBy ?? null,
+      ...changes,
+    })
+    return result.data!
+  } catch (error) {
+    // Another writer may have claimed this tuple while we were inserting.
+    // The unique constraint preserves the original id and grantor.
+    if (!isDuplicateGrant(error)) throw error
+    const concurrent = await findOne<Share>(SHARES_TABLE, identity)
+    if (!concurrent) throw error
+    const updated = await updateById<Share>(SHARES_TABLE, concurrent.id, changes)
+    if (!updated.data) throw error
+    return updated.data
+  }
 }
 
 /**
@@ -368,15 +388,15 @@ export async function getShareLinkById(id: string): Promise<ShareLink | null> {
  * @returns The updated link, or `null` if not found.
  */
 export async function revokeShareLink(id: string): Promise<ShareLink | null> {
-  const existing = await findOne<ShareLink>(LINKS_TABLE, [
-    { field: 'id', operator: '=', value: id },
-  ])
-  if (!existing) return null
-  if (existing.revokedAt) return existing
-  const updated = await updateById<ShareLink>(LINKS_TABLE, id, {
-    revokedAt: new Date().toISOString(),
-  })
-  return updated.data ?? null
+  await updateMany(
+    LINKS_TABLE,
+    [
+      { field: 'id', operator: '=', value: id },
+      { field: 'revokedAt', operator: 'is_null' },
+    ],
+    { revokedAt: new Date().toISOString() },
+  )
+  return getShareLinkById(id)
 }
 
 /**

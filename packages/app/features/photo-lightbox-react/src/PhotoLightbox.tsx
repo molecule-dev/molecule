@@ -102,7 +102,13 @@ export function PhotoLightbox({
       )}
       <Box
         as="figure"
-        webStyle={{ margin: '0 auto', maxWidth: '90vw', maxHeight: '90vh', textAlign: 'center' }}
+        webStyle={{
+          margin: '0 auto',
+          padding: '0 48px',
+          maxWidth: '90vw',
+          maxHeight: '90vh',
+          textAlign: 'center',
+        }}
       >
         <Image
           src={photo.src}
@@ -110,7 +116,13 @@ export function PhotoLightbox({
             photo.alt ??
             t('lightbox.image', { index: index + 1 }, { defaultValue: 'Image {{index}}' })
           }
-          webStyle={{ maxWidth: '100%', maxHeight: '80vh', objectFit: 'contain' }}
+          webStyle={{
+            display: 'block',
+            margin: '0 auto',
+            maxWidth: '100%',
+            maxHeight: '75vh',
+            objectFit: 'contain',
+          }}
         />
         {photo.caption && (
           <Text as="figcaption" className={cm.textMuted} webStyle={{ padding: 12, fontSize: 14 }}>
@@ -134,10 +146,7 @@ export function PhotoLightbox({
         as="div"
         className={cm.textMuted}
         webStyle={{
-          position: 'absolute',
-          bottom: 16,
-          left: 0,
-          right: 0,
+          marginTop: 8,
           textAlign: 'center',
           fontSize: 12,
         }}

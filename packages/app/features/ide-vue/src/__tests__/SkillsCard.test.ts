@@ -242,7 +242,9 @@ describe('SkillsCard — Load action is a real solid-blue button with no hover t
     // It reads as a real SOLID BLUE button: the `solid`/`primary` variant resolves
     // to a filled primary background — NOT the transparent `ghost`/`outline` it
     // used to be (which read as faded text).
-    expect(load.className, 'Load must be the solid primary (blue) button').toContain('bg-primary')
+    expect(load.className, 'Load must be the solid primary (blue) button').toContain(
+      classMap.bgPrimary,
+    )
 
     // No styled Tooltip mounts on hover anymore.
     await hover(load.parentElement as HTMLElement)

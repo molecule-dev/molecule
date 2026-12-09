@@ -439,6 +439,7 @@ describe('Microsoft OAuth provider', () => {
           accept: 'application/json',
           authorization: 'Bearer access-token-xyz',
         },
+        redirect: 'error',
         timeout: 15_000,
       })
       expect(info).toEqual({

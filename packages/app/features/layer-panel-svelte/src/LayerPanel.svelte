@@ -228,7 +228,7 @@
       onpointermove={onRowPointerMove}
       onpointerup={endDrag}
       onpointercancel={endDrag}
-      class={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), cm.cursorPointer)}
+      class={cm.flex({ align: 'center', gap: 'sm' })}
       use:reactStyle={rowStyle(layer, index)}
     >
       <button

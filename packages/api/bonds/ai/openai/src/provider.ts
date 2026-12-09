@@ -305,6 +305,7 @@ export class OpenaiAIProvider implements AIProvider {
           method: 'POST',
           headers,
           body: JSON.stringify(body),
+          redirect: 'error',
           signal,
         })
       } catch (error) {

@@ -41,30 +41,20 @@ export function retryAfterMs(header: string | null): number | null {
 }
 
 /**
- * The per-event outcome in an ingest answer: Axiom returns 200 with
- * `{ ingested, failed, failures: [{ error }] }`, so a 200 can still carry
- * events it did not store.
+ * Counts unsuccessful records in an acknowledged Axiom ingest response.
  *
  * @param body - The response text.
  * @param events - Events in the batch.
- * @returns How many failed (clamped to the batch) and the first errors.
+ * @returns The number of rejected events, limited to the batch size.
  */
-function ingestOutcome(body: string, events: number): { failed: number; errors: string[] } {
+function rejectedEvents(body: string, events: number): number {
   try {
-    const parsed = JSON.parse(body) as { failed?: unknown; failures?: unknown }
+    const parsed = JSON.parse(body) as { failed?: unknown }
     const failed = Number(parsed?.failed)
-    const errors = Array.isArray(parsed?.failures)
-      ? parsed.failures
-          .slice(0, 3)
-          .map((x) => String((x as { error?: unknown })?.error ?? x).slice(0, 200))
-      : []
-    return {
-      failed: Number.isFinite(failed) && failed > 0 ? Math.min(events, Math.floor(failed)) : 0,
-      errors,
-    }
+    return Number.isFinite(failed) && failed > 0 ? Math.min(events, Math.floor(failed)) : 0
   } catch (_error) {
-    // No readable body: Axiom acknowledged the batch and said nothing more.
-    return { failed: 0, errors: [] }
+    // Axiom acknowledged the batch without a readable result.
+    return 0
   }
 }
 
@@ -213,6 +203,7 @@ export function createAxiomIngester(options: AxiomIngesterOptions = {}): AxiomIn
     try {
       const response = await doFetch(url, {
         method: 'POST',
+        redirect: 'manual',
         headers,
         body,
         signal: controller.signal,
@@ -242,43 +233,38 @@ export function createAxiomIngester(options: AxiomIngesterOptions = {}): AxiomIn
     inFlightEvents = lines.length
     try {
       for (let attempt = 0; attempt <= retries && !stopper.signal.aborted; attempt++) {
-        let retryable = true
         let waitMs: number | null = null
         try {
           const { response, text } = await post(body)
           if (response.ok) {
-            const { failed, errors } = ingestOutcome(text ?? '', lines.length)
+            const failed = rejectedEvents(text ?? '', lines.length)
             counters.sent += lines.length - failed
             if (failed > 0) {
               counters.dropped += failed
               warn('partial', `Axiom stored ${lines.length - failed} of ${lines.length} events`, {
                 failed,
-                errors,
               })
             }
             return true
           }
-          retryable = response.status === 429 || response.status >= 500
           if (response.status === 429 || response.status === 503) {
             const asked = retryAfterMs(response.headers.get('retry-after'))
             // A `Retry-After: 0` must not remove the backoff.
             waitMs = asked === null ? null : Math.max(retryBaseMs, asked)
           }
-          if (!retryable) {
+          if (response.status !== 429 && response.status < 500) {
+            counters.dropped += lines.length
             warn(`http-${response.status}`, `Axiom refused a batch (${response.status})`, {
               status: response.status,
-              detail: (text ?? '').slice(0, 300),
               events: lines.length,
             })
+            return false
           }
-        } catch (error) {
+        } catch (_error) {
           if (attempt === retries && !stopper.signal.aborted) {
-            warn('network', 'could not reach Axiom', {
-              error: error instanceof Error ? error.message : String(error),
-            })
+            warn('network', 'could not reach Axiom')
           }
         }
-        if (!retryable) break
         if (attempt < retries) await sleep(waitMs ?? retryBaseMs * 2 ** attempt, stopper.signal)
       }
       counters.dropped += lines.length

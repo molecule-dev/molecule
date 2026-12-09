@@ -216,6 +216,10 @@ export function mountFirmwareRoutes(
 
   router.post(
     '/rollouts/:rolloutId/devices/:deviceId/status',
+    (_req, res, next) => {
+      res.setHeader('Cache-Control', 'no-store')
+      next()
+    },
     rateLimitResourceRoute('firmware:device-status'),
     opts.requireDeviceToken,
     validateBody(rolloutDeviceStatusSchema),

@@ -23,8 +23,9 @@ export const provider: ExternalAuthProvider = {
     const client = getAnonClient()
     try {
       const { data, error } = await client.auth.getUser(token)
-      if (error || !data.user) return null
-      return { userId: data.user.id, email: data.user.email ?? undefined }
+      const user = data.user
+      if (error || !user || typeof user.id !== 'string' || user.id.length === 0) return null
+      return { userId: user.id, email: typeof user.email === 'string' ? user.email : undefined }
     } catch (_error) {
       // Intentionally ignored: supabase-js reports auth/transport failures via
       // the returned `error` (handled above); a throw here is a defensive

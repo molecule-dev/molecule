@@ -145,15 +145,26 @@ describe('status-page admin gate', () => {
     it('calls next(Unauthorized) when there is no session', async () => {
       const next = vi.fn()
       await requireAdmin()(mockReq(), mockRes({}), next)
-      // First positional arg is the forwarded error string.
-      expect(next).toHaveBeenCalledWith('Unauthorized.')
+      expect(next).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'Unauthorized.',
+          statusCode: 401,
+          errorKey: 'resource.error.unauthorized',
+        }),
+      )
     })
 
     it('calls next(Forbidden) for an authenticated non-admin', async () => {
       const next = vi.fn()
       const res = mockRes({ session: { userId: 'u1' } })
       await requireAdmin()(mockReq(), res, next)
-      expect(next).toHaveBeenCalledWith('Permission required to manage the status page')
+      expect(next).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'Permission required to manage the status page',
+          statusCode: 403,
+          errorKey: 'status.error.forbidden',
+        }),
+      )
     })
 
     it('calls next() with no error for an admin', async () => {

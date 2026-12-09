@@ -57,14 +57,12 @@ export const InboxRow: Component<InboxRowProps> = (props) => {
   })
 
   /**
-   * The star toggle. It paints above the open button in its positioned
-   * wrapper (see `starControl`) and keeps its own clicks.
+   * The star toggle. Paints above the open button when the row is clickable
+   * and keeps its own clicks.
    */
-  const starButton = (): JSX.Element => (
+  const starControl = (): JSX.Element => (
     <button
       type="button"
-      // Raised above the open button in its positioned wrapper (see the
-      // selection slot), so its click cannot reach the row's open action.
       onClick={() => props.onToggleStar?.()}
       aria-pressed={props.starred}
       data-mol-id="inbox-row-star"
@@ -77,24 +75,13 @@ export const InboxRow: Component<InboxRowProps> = (props) => {
         cm.cursorPointer,
         cm.touchTarget,
         props.starred ? cm.textTone('warning') : cm.textMuted,
+        props.onClick ? cm.position('relative') : undefined,
       )}
       style={starStyle()}
     >
       ★
     </button>
   )
-
-  /**
-   * The star toggle as React renders it: inside a positioned wrapper while
-   * the open button exists (the wrapper paints above it, so a click lands on
-   * the toggle and never reaches the open button), bare otherwise.
-   */
-  const starControl = (): JSX.Element =>
-    props.onClick ? (
-      <span class={cm.cn(cm.position('relative'))}>{starButton()}</span>
-    ) : (
-      starButton()
-    )
 
   /**
    * The open button's native resets. Read through a call so the DOM style
@@ -177,19 +164,9 @@ export const InboxRow: Component<InboxRowProps> = (props) => {
       style={props.unread ? { 'font-weight': '600' } : undefined}
     >
       {props.onClick ? openButton() : undefined}
-      {/* The selection slot: inside a positioned wrapper while the open button exists (the
-          wrapper paints above it, so a click lands on the slot and never reaches the open
-          button), bare otherwise. Read inside JSX, so the wrapper follows `onClick` and the slot
-          follows what it renders. */}
       <PresentWhileNode node={props.selectionSlot}>
         {(selection) => (
-          <>
-            {props.onClick ? (
-              <span class={cm.cn(cm.position('relative'))}>{selection()}</span>
-            ) : (
-              selection()
-            )}
-          </>
+          <span class={props.onClick ? cm.position('relative') : undefined}>{selection()}</span>
         )}
       </PresentWhileNode>
       {props.onToggleStar !== undefined ? starControl() : undefined}

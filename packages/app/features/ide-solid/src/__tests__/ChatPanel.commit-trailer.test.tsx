@@ -46,14 +46,18 @@ afterEach(() => {
  * Renders one commit card.
  *
  * @param card - The commit card to render.
+ * @param onRevert - Optional revert handler.
  * @returns The container the card mounted into.
  */
-function renderCard(card: CommitCard): HTMLElement {
+function renderCard(
+  card: CommitCard,
+  onRevert?: (hash: string) => Promise<string | undefined>,
+): HTMLElement {
   mounted.dispose?.()
   document.body.innerHTML = ''
   const container = document.createElement('div')
   document.body.appendChild(container)
-  mounted.dispose = render(() => <CommitCardItem card={card} />, container)
+  mounted.dispose = render(() => <CommitCardItem card={card} onRevert={onRevert} />, container)
   return container
 }
 
@@ -89,5 +93,37 @@ describe('CommitCardItem — co-author trailer is stripped from the label (SYN2)
     expect(text).toContain(SUBJECT)
     expect(text).toContain('Wires the OAuth callback.')
     expect(text).not.toContain('Co-authored-by')
+  })
+
+  it('renders the expanded file list below the header row rather than as a flex sibling beside it', () => {
+    const container = renderCard(
+      {
+        id: 'commit-3',
+        message: SUBJECT,
+        files: ['src/Login.tsx', 'src/Footer.tsx'],
+        timestamp: 1_700_000_000_000,
+        status: 'done',
+        hash: 'abc1234',
+      },
+      async () => undefined,
+    )
+    const toggle = container.querySelector('button') as HTMLElement | null
+    const revert = container.querySelector('[role="button"]') as HTMLElement | null
+    expect(toggle).not.toBeNull()
+    expect(revert).not.toBeNull()
+    expect(toggle!.contains(revert)).toBe(false)
+    expect(toggle!.parentElement).toBe(revert!.parentElement)
+    expect(toggle!.parentElement!.style.display).toBe('flex')
+
+    toggle!.click()
+
+    // Expanded files live in a block sibling BELOW the flex header row, never inside it.
+    const headerRow = toggle!.parentElement as HTMLElement
+    const expanded = headerRow.nextElementSibling as HTMLElement | null
+    expect(expanded).not.toBeNull()
+    expect(expanded!.textContent).toContain('src/Login.tsx')
+    expect(expanded!.textContent).toContain('src/Footer.tsx')
+    expect(headerRow.parentElement).not.toBeNull()
+    expect(headerRow.parentElement!.style.display).not.toBe('flex')
   })
 })

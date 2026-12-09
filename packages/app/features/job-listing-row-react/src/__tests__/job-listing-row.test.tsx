@@ -139,9 +139,26 @@ describe('JobListingRow', () => {
       actions: createElement('button', { type: 'button', 'data-actions': '' }, 'Apply'),
       onClick,
     })
-    host.querySelector<HTMLElement>('[data-actions]')!.click()
-    host.querySelector<HTMLElement>('[data-tag]')!.click()
+    const actionsEl = host.querySelector<HTMLElement>('[data-actions]')!
+    const tagEl = host.querySelector<HTMLElement>('[data-tag]')!
+    actionsEl.click()
+    tagEl.click()
     expect(onClick).not.toHaveBeenCalled()
+    // Tags wrapper sizes to its chips (align-self: flex-start) so empty space
+    // to the right stays clickable through the row overlay.
+    expect(tagEl.parentElement?.style.alignSelf).toBe('flex-start')
+    expect(tagEl.parentElement?.className).toContain('position')
+    expect(actionsEl.parentElement?.className).toContain('position')
+  })
+
+  it('does not raise tags or actions wrappers when onClick is absent', () => {
+    const host = mount({
+      title: 'T',
+      tags: createElement('span', { 'data-tag': '' }, 'Remote'),
+      actions: createElement('button', { type: 'button', 'data-actions': '' }, 'Apply'),
+    })
+    expect(host.querySelector('[data-tag]')?.parentElement?.className).not.toContain('position')
+    expect(host.querySelector('[data-actions]')?.parentElement?.className).not.toContain('position')
   })
 
   it('the open button is named by the label', () => {

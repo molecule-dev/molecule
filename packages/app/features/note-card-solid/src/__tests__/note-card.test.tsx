@@ -95,6 +95,25 @@ describe('NoteCard', () => {
     expect(mount(() => <NoteCard body="b" />)).not.toContain('aria-label="Pinned"')
   })
 
+  it('raises only the actions wrapper above the open button, leaving footer space clickable', () => {
+    const host = mountEl(() => (
+      <NoteCard
+        body="b"
+        modifiedAt="edited 2h ago"
+        actions={<button data-actions="" />}
+        onClick={() => {}}
+      />
+    ))
+    const footer = host.querySelector('footer')
+    const actionsBtn = host.querySelector<HTMLElement>('[data-actions]')
+    expect(footer).not.toBeNull()
+    expect(actionsBtn).not.toBeNull()
+    expect(footer!.className).not.toContain('position')
+    expect(actionsBtn!.parentElement).not.toBeNull()
+    expect(actionsBtn!.parentElement!.tagName).toBe('DIV')
+    expect(actionsBtn!.parentElement!.className).toContain('position')
+  })
+
   it('renders the footer with modifiedAt and actions when present', () => {
     const markup = mount(() => (
       <NoteCard body="b" modifiedAt="edited 2h ago" actions={<button data-actions="" />} />

@@ -58,7 +58,7 @@ describe('FormField and SkeletonText React parity', () => {
     host.remove()
   })
 
-  it('FormField uses inputWrapper + mb-4 with no extra formFieldWrapper div', async () => {
+  it('FormField wraps a control in inputWrapper with a bottom margin and no extra div', async () => {
     const root = createRoot(host)
     await act(async () => {
       root.render(
@@ -66,8 +66,8 @@ describe('FormField and SkeletonText React parity', () => {
       )
     })
     const wrapper = host.firstElementChild as HTMLElement
-    expect(wrapper.className).toContain('w-full')
-    expect(wrapper.className).toContain('mb-4')
+    expect(wrapper.className).toContain(classMap.inputWrapper)
+    expect(wrapper.className).toContain(classMap.sp('mb', 4))
     expect(wrapper.querySelector('div')).toBeNull()
     expect(wrapper.textContent).toContain('Email')
     expect(wrapper.textContent).toContain('Control')
@@ -81,8 +81,7 @@ describe('FormField and SkeletonText React parity', () => {
       root.render(createElement(SkeletonText, { lines: 3, testId: 'sk-text' }))
     })
     const container = host.querySelector('[data-testid="sk-text"]') as HTMLElement
-    expect(container.className).toContain('flex-col')
-    expect(container.className).toContain('gap-2')
+    expect(container.className).toContain(classMap.flex({ direction: 'col', gap: 'sm' }))
     const lines = Array.from(container.children) as HTMLElement[]
     expect(lines).toHaveLength(3)
     expect(lines[0].style.height).toBe('16px')

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_configured_ai_vendors.py::test_live_llm_translation_uses_provider_temperature_default",
+  "result": "passed",
+  "operations": [
+    {
+      "test": "python/tests/test_configured_ai_vendors.py::test_live_llm_translation_uses_provider_temperature_default[google]",
+      "operation": "English to German via Google AI with no temperature override",
+      "httpStatuses": [
+        200
+      ],
+      "result": "passed"
+    },
+    {
+      "test": "python/tests/test_configured_ai_vendors.py::test_live_llm_translation_uses_provider_temperature_default[openai]",
+      "operation": "English to German via OpenAI GPT-6 Luna with no temperature override",
+      "httpStatuses": [
+        200
+      ],
+      "result": "passed"
+    }
+  ],
+  "package": "@molecule/api-ai-translation-llm",
+  "checkedAt": "2026-12-09T08:28:09.520196+00:00",
+  "otherObservations": [
+    {
+      "operation": "OpenAI GPT-6 Luna rejected the former implicit temperature under HTTP 400 unsupported_parameter before the compatibility fix",
+      "httpStatuses": [
+        400
+      ],
+      "result": "fixed"
+    }
+  ]
+}

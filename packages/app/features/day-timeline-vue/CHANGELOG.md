@@ -1,5 +1,11 @@
 # @molecule/app-day-timeline-vue
 
+## 1.1.2
+
+### Patch Changes
+
+- Fix layout, alignment, hit-target, and click-handling regressions across interactive feature rows, headers, overlays, and autocomplete options without introducing nested interactive controls.
+
 ## 1.1.1
 
 ### Patch Changes

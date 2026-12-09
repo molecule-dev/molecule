@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_configured_ai_vendors.py::test_live_openai_moderation",
+  "result": "passed",
+  "operations": [
+    {
+      "test": "python/tests/test_configured_ai_vendors.py::test_live_openai_moderation",
+      "operation": "normalized moderation verdict for benign content",
+      "httpStatuses": [
+        200
+      ],
+      "result": "passed"
+    }
+  ],
+  "package": "@molecule/api-content-moderation-openai",
+  "checkedAt": "2026-12-09T08:28:09.520196+00:00"
+}

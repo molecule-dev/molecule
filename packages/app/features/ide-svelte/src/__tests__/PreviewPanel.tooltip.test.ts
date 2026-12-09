@@ -172,8 +172,10 @@ describe('PreviewPanel tooltips (IDE1 — real styled Tooltip, not native title)
     expect(shown).not.toBeNull()
     const className = shown?.className ?? ''
     // Surface + foreground come from theme tokens (light/dark aware), not hex.
-    expect(className, 'tooltip surface must be a theme token').toContain('bg-surface')
-    expect(className, 'tooltip text must be a theme token').toContain('text-foreground')
+    expect(className, 'tooltip surface must be a theme token').toContain(classMap.surface)
+    expect(className, 'tooltip text must be a theme token').toContain(
+      classMap.textColor('foreground'),
+    )
     // No raw hex literal anywhere in the resolved class string.
     expect(className).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
   })

@@ -8,7 +8,7 @@
  * @module
  */
 
-import type { Component } from 'solid-js'
+import type { Component, JSX } from 'solid-js'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { Dynamic } from 'solid-js/web'
 
@@ -16,6 +16,16 @@ import { PresentWhileNode, ResolveNode, useTranslation } from '@molecule/app-sol
 import { getClassMap } from '@molecule/app-ui'
 
 import type { CollapsibleSectionProps, ShowMoreProps } from './types.js'
+
+/**
+ * The toggle button's native resets, kept outside JSX so Solid applies them
+ * through the CSSOM like React.
+ */
+const toggleButtonStyle: JSX.CSSProperties = {
+  'text-align': 'left',
+  background: 'transparent',
+  border: 'none',
+}
 
 /**
  * Expandable section with a clickable heading. Lighter-weight than
@@ -57,7 +67,6 @@ export const CollapsibleSection: Component<CollapsibleSectionProps> = (props) =>
           class={cm.cn(
             cm.flex({ align: 'center', justify: 'between', gap: 'sm' }),
             cm.w('full'),
-            cm.sp('py', 2),
             cm.textSize('sm'),
             cm.fontWeight('semibold'),
           )}
@@ -66,14 +75,20 @@ export const CollapsibleSection: Component<CollapsibleSectionProps> = (props) =>
             type="button"
             onClick={toggle}
             aria-expanded={isOpen() ? 'true' : 'false'}
-            class={cm.flex({ align: 'center', gap: 'sm' })}
+            class={cm.cn(
+              cm.flex({ align: 'center', gap: 'sm' }),
+              cm.flex1,
+              cm.sp('py', 2),
+              cm.cursorPointer,
+            )}
+            style={toggleButtonStyle}
           >
             <span aria-hidden="true">{isOpen() ? '▾' : '▸'}</span>
             <span>{props.title}</span>
             {props.badge}
           </button>
           <PresentWhileNode node={props.actions}>
-            {(actions) => <span>{actions()}</span>}
+            {(actions) => <span class={cm.shrink0}>{actions()}</span>}
           </PresentWhileNode>
         </span>
       </Dynamic>

@@ -396,6 +396,7 @@ export const retrievePaymentMethod = async (
   paymentMethodId: string,
 ): Promise<{
   id: string
+  customerId?: string
   brand: string
   last4: string
   expMonth: number
@@ -406,6 +407,9 @@ export const retrievePaymentMethod = async (
     if (!pm.card) return null
     return {
       id: pm.id,
+      ...(pm.customer
+        ? { customerId: typeof pm.customer === 'string' ? pm.customer : pm.customer.id }
+        : {}),
       brand: pm.card.brand,
       last4: pm.card.last4,
       expMonth: pm.card.exp_month,

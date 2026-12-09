@@ -138,11 +138,12 @@ describe('renderIcon', () => {
 
   it('forwards className to the svg', () => {
     getIconMock.mockReturnValue(minimalIcon)
-    const svg = mountIcon('home', 'w-5 h-5')
+    // A caller's own token, not one any styling library owns.
+    const svg = mountIcon('home', 'caller-size')
     // Angular's class binding stores a class SET and serializes it sorted;
     // class order carries no meaning, so the assertion is the same set of
     // tokens React writes verbatim.
-    expect(svg.getAttribute('class')?.split(/\s+/).sort()).toEqual(['h-5', 'w-5'])
+    expect(svg.getAttribute('class')?.split(/\s+/).sort()).toEqual(['caller-size'])
   })
 
   it('honours icon-supplied viewBox, fill, stroke, and stroke options', () => {

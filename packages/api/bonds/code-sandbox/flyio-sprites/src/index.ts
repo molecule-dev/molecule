@@ -67,8 +67,8 @@
  *   "exists and is empty".
  * - **WORKAROUND (remove when Fly fixes cold-restore):** every sprite gets a
  *   preload at `/etc/mol/sprites-access-shim.cjs`, wired via `NODE_OPTIONS`
- *   in `/etc/mol/env`, that falls back to `stat(2)` when `access(2)` answers
- *   EACCES. A Sprites platform bug (see
+ *   in `/etc/mol/env`, that falls back to `stat(2)` for existence checks when
+ *   `access(2)` answers EACCES. A Sprites platform bug (see
  *   `docs/sprites-cold-restore-bug-report.md` in the molecule workspace)
  *   makes `access(2)` return EACCES on paths written before a COLD
  *   sleep/restore cycle while stat/read/readdir still work — which breaks

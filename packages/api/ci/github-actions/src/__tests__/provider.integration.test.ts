@@ -67,6 +67,22 @@ describe('@molecule/api-ci-github-actions × REAL yaml parser', () => {
     }
   })
 
+  it('preserves large sequence entries and punctuation in compact string arrays', () => {
+    const versions = ['20', '22', '24', '26']
+    const branches = ['build,verify', 'release[1]', 'team{blue}']
+    for (const parser of [parse12, parse11]) {
+      const document = parser(toYAML(workflows.ciMatrix(versions))) as {
+        jobs: { test: { strategy: { matrix: { 'node-version': string[] } } } }
+      }
+      expect(document.jobs.test.strategy.matrix['node-version']).toEqual(versions)
+      const sample = workflows.ci()
+      sample.on.push = { branches }
+      const roundTrip = parser(toYAML(sample)) as Record<string, unknown>
+      const trigger = (roundTrip.on ?? roundTrip.true) as { push: { branches: string[] } }
+      expect(trigger.push.branches).toEqual(branches)
+    }
+  })
+
   it('CONSUMER PROPERTY: YAML-1.1 boolean words and numeric-ish env values stay strings', () => {
     // GitHub's parser follows YAML 1.1, where unquoted `on`/`yes`/`off` are
     // booleans and `0o17`/`012` are octal integers. Every one of these must

@@ -74,7 +74,7 @@ describe('SQLite FTS5 search through the bonded pool', () => {
       { id: 'a', document: { title: 'last' } },
     ])
     expect(result).toMatchObject({ indexed: 3, failed: 1 })
-    expect(result.errors['__proto__']).toMatch(/BigInt/i)
+    expect(result.errors['__proto__']).toBe('SQLite rejected the document.')
     expect(await core.getDocument(indexName, '__proto__')).toEqual({ title: 'original' })
     expect(await core.search(indexName, { text: 'first' })).toMatchObject({ total: 0 })
     expect(await core.getDocument(indexName, 'a')).toEqual({ title: 'last' })

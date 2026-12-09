@@ -1,5 +1,11 @@
 # @molecule/app-ide-react
 
+## 4.4.4
+
+### Patch Changes
+
+- Restore inline file links and row typography in `ToolCallCard`, stack expanded `CommitCardItem` file lists below the header row, prevent region-pill overlap in the `ChatPanel` model picker, remove nested interactive controls in pending-file rows, and restore small text sizing in `ReportModal` and `ShareModal`.
+
 ## 4.4.3
 
 ### Patch Changes

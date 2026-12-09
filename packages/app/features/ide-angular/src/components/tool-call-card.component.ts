@@ -79,14 +79,6 @@ interface LabelSegment {
   target: string | null
 }
 
-/** One openable file segment of a tool label: the name it renders as and the path it opens. */
-interface LabelFileTarget {
-  /** The name the segment renders as. */
-  name: string
-  /** The file it opens. */
-  path: string
-}
-
 /** One line of an `edit_file` input: a removed line, an added line, or a newline run. */
 interface DetailLine {
   /** `del` (red), `add` (green) or `text` (bare newlines). */
@@ -253,18 +245,8 @@ const STYLES = {
   summary: styleText({ flexShrink: 0, marginLeft: '8px', whiteSpace: 'nowrap' }),
   /** A plain (non-clickable) code segment. */
   codePlain: styleText({ ...CODE_STYLE, opacity: 0.75 }),
-  /** A clickable code segment (its opacity reacts to hover). */
+  /** A clickable inline code segment (its opacity reacts to hover). */
   codeLink: styleText({ ...CODE_STYLE, opacity: 0.75, transition: 'opacity 100ms' }),
-  /**
-   * A file open control beside the row: it never shrinks away, and its opacity
-   * reacts to hover.
-   */
-  fileOpenCode: styleText({
-    ...CODE_STYLE,
-    opacity: 0.75,
-    transition: 'opacity 100ms',
-    flexShrink: 0,
-  }),
   /** The native button inside a code segment. */
   codeButton: styleText({
     background: 'transparent',
@@ -539,17 +521,16 @@ const STYLES = {
       @if (askHint()) {<div [attr.style]="hintStyle()">{{ askHint() }}</div>}
     } @else {
       <div [attr.style]="s.rowLine">
-        <div role="button" [attr.tabindex]="rowClickKind() ? 0 : null" (click)="onRowClick($event)" (keydown)="onRowKeydown($event)" (dblclick)="onRowDblclick()" (mouseenter)="hovered.set(true)" (mouseleave)="hovered.set(false)" [attr.style]="rowStyle()">
+        <div role="presentation" data-mol-id="tool-call-row" (click)="onRowClick($event)" (dblclick)="onRowDblclick()" (mouseenter)="hovered.set(true)" (mouseleave)="hovered.set(false)" [attr.style]="rowStyle()">
           <span [attr.style]="s.labelWrap"><span [attr.style]="s.labelLine">
             <svg width="10" height="10" viewBox="0 0 10 10" [attr.style]="s.dotSvg"><circle cx="5" cy="5" r="3" [attr.fill]="dotColor()" opacity="0.35"></circle><circle cx="5" cy="5" r="3" fill="none" [attr.stroke]="dotColor()" stroke-width="2"></circle></svg>
-            <span [attr.style]="s.labelText">@for (seg of labelSegments(currentFilePath(), true); track $index) {@if (!seg.code) {{{ seg.text }}} @else {<code [attr.style]="s.codePlain">{{ seg.text }}</code>}}</span>
+            <span [attr.style]="s.labelText">@for (seg of labelSegments(currentFilePath(), true); track $index) {@if (!seg.code) {{{ seg.text }}} @else if (seg.target) {<code [attr.style]="s.codeLink" (mouseenter)="codeEnter($event)" (mouseleave)="codeLeave($event)"><button type="button" [attr.aria-label]="openFileLabel(seg.target)" (click)="fileOpenClick($event, seg.target)" (dblclick)="fileOpenDblClick($event, seg.target)" [attr.style]="s.codeButton">{{ seg.text }}</button></code>} @else {<code [attr.style]="s.codePlain">{{ seg.text }}</code>}}</span>
             @if (summary()) {<span [class]="summaryClass()" [attr.style]="s.summary">{{ summary() }}</span>}
+            @if (canRevert() && status !== 'running') {<button type="button" [attr.title]="undoTitle()" (click)="handleRevert($event)" (mouseenter)="undoEnter($event)" (mouseleave)="undoLeave($event)" [attr.style]="undoStyle()"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="13" height="13" fill="currentColor"><path [attr.d]="undoPath()"></path></svg></button>}
           </span></span>
           @if (diffStats(); as stats) {<span [attr.style]="diffStatsStyle()">@if (stats.added > 0) {<span [attr.style]="addedStyle()">{{ '+' + stats.added }}</span>}@if (stats.removed > 0) {<span [attr.style]="removedStyle()">{{ '-' + stats.removed }}</span>}</span>}
-          @if (chevronVisible()) {<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" [attr.style]="chevronStyle()"><polyline points="6,4 10,8 6,12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></polyline></svg>}
+          @if (chevronVisible()) {<button type="button" data-mol-id="tool-call-toggle" [attr.aria-label]="labelPlainText()" [attr.aria-expanded]="hasDetails() ? expanded() : null" (click)="onToggleClick($event)" [attr.style]="chevronButtonStyle()"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" [attr.style]="chevronStyle()"><polyline points="6,4 10,8 6,12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></polyline></svg></button>}
         </div>
-        @for (target of labelFiles(currentFilePath(), true); track target.path) {<code [attr.style]="s.fileOpenCode" (mouseenter)="codeEnter($event)" (mouseleave)="codeLeave($event)"><button type="button" [attr.aria-label]="openFileLabel(target.path)" (click)="fileOpenClick(target.path)" (dblclick)="fileOpenDblClick(target.path)" [attr.style]="s.codeButton">{{ target.name }}</button></code>}
-        @if (canRevert() && status !== 'running') {<span role="button" tabindex="0" [attr.title]="undoTitle()" (click)="handleRevert($event)" (keydown)="onUndoKeydown($event)" (mouseenter)="undoEnter($event)" (mouseleave)="undoLeave($event)" [attr.style]="undoStyle()"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="13" height="13" fill="currentColor"><path [attr.d]="undoPath()"></path></svg></span>}
         @if (canSkip()) {<button type="button" [attr.data-mol-id]="'tool-call-skip-' + id" (click)="onSkipClick()" [disabled]="skipRequested() || skipDisabledReason != null" [attr.title]="skipDisabledReason ?? null" [class]="skipClass()">{{ skipText() }}</button>}
       </div>
       @if (expanded() && hasDetails()) {
@@ -658,12 +639,6 @@ export class ToolCallCard {
 
   /** Whether the pointer is over the row (hover-revealed controls). */
   protected readonly hovered = signal(false)
-
-  /**
-   * Whether the pointer is over the undo control itself: it sits BESIDE the row,
-   * so leaving the row would hide it out from under the pointer.
-   */
-  protected readonly undoHovered = signal(false)
 
   /** The card's own undo state, used when the host does not control it. */
   private readonly undoneLocal = signal(false)
@@ -962,7 +937,7 @@ export class ToolCallCard {
   }
 
   /**
-   * The undo/redo span's inline style.
+   * The undo/redo button's inline style.
    * @returns The style attribute text.
    */
   protected undoStyle(): string | null {
@@ -974,12 +949,16 @@ export class ToolCallCard {
       justifyContent: 'center',
       width: coarse ? '32px' : '20px',
       height: coarse ? '32px' : '20px',
+      padding: 0,
+      border: 'none',
+      background: 'transparent',
+      color: 'inherit',
       borderRadius: '4px',
       flexShrink: 0,
       position: 'relative',
       top: coarse ? 0 : '-1px',
       cursor: reverting ? 'wait' : 'pointer',
-      opacity: reverting ? 0.3 : this.hovered() || coarse || this.undoHovered() ? 0.6 : 0,
+      opacity: reverting ? 0.3 : this.hovered() || coarse ? 0.6 : 0,
       transition: 'opacity 100ms, background 100ms',
     })
   }
@@ -1088,14 +1067,31 @@ export class ToolCallCard {
   }
 
   /**
-   * The chevron's inline style.
+   * The chevron button's inline style.
+   * @returns The style attribute text.
+   */
+  protected chevronButtonStyle(): string | null {
+    return styleText({
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+      marginTop: this.isCoarse() ? 0 : '3px',
+      padding: 0,
+      border: 'none',
+      background: 'transparent',
+      color: 'inherit',
+      cursor: 'pointer',
+    })
+  }
+
+  /**
+   * The chevron glyph's inline style.
    * @returns The style attribute text.
    */
   protected chevronStyle(): string | null {
     return styleText({
       display: 'block',
-      flexShrink: 0,
-      marginTop: this.isCoarse() ? 0 : '3px',
       transform: this.expanded() ? 'rotate(90deg)' : 'rotate(0deg)',
       transition: 'transform 150ms, opacity 100ms',
       opacity: this.hovered() ? 0.85 : 0.35,
@@ -1103,13 +1099,19 @@ export class ToolCallCard {
   }
 
   /**
-   * The label's pieces: plain text with the `` `path` `` segments split out, and
-   * (when `openable`) the clickable ones LEFT OUT — they render as the row's
-   * SIBLING controls (a control cannot sit inside the row's `role="button"` —
-   * axe `nested-interactive`), see {@link labelFiles}.
+   * Plain text of the label for the chevron button's accessible name.
+   * @returns The label text without backtick markup.
+   */
+  protected labelPlainText(): string {
+    return toolLabel(this.t, this.name, this.labelInput()).replace(/`/g, '')
+  }
+
+  /**
+   * The label's pieces: plain text and inline `` `code` `` segments (clickable
+   * when `openable` and a target path + `onFileOpen` are present).
    * @param filePath - The primary file path for clickable code segments, or null.
    * @param waitAware - Whether the label may name a waited-on command (`wait_for_task`).
-   * @param openable - Whether a resolvable code segment moves out to a sibling control.
+   * @param openable - Whether a resolvable code segment renders as a clickable button.
    * @returns The label's inline segments.
    */
   protected labelSegments(
@@ -1117,63 +1119,25 @@ export class ToolCallCard {
     waitAware: boolean,
     openable = true,
   ): LabelSegment[] {
-    return this.labelParts(filePath, waitAware, openable).segments
-  }
-
-  /**
-   * The label's openable file segments, rendered as controls BESIDE the row.
-   * @param filePath - The primary file path for clickable code segments, or null.
-   * @param waitAware - Whether the label may name a waited-on command (`wait_for_task`).
-   * @returns The file targets, in label order.
-   */
-  protected labelFiles(filePath: string | null, waitAware: boolean): LabelFileTarget[] {
-    return this.labelParts(filePath, waitAware, true).files
-  }
-
-  /**
-   * Splits the label into its inline segments and its openable file targets.
-   * @param filePath - The primary file path for clickable code segments, or null.
-   * @param waitAware - Whether the label may name a waited-on command (`wait_for_task`).
-   * @param openable - Whether a resolvable code segment moves out to a sibling control.
-   * @returns The inline segments and the file targets they left behind.
-   */
-  private labelParts(
-    filePath: string | null,
-    waitAware: boolean,
-    openable: boolean,
-  ): { segments: LabelSegment[]; files: LabelFileTarget[] } {
     const input = waitAware ? this.labelInput() : this.input
     const text = toolLabel(this.t, this.name, input)
     const parts = text.split(new RegExp('`([^`]+)`'))
     if (parts.length === 1) {
-      return { segments: [{ code: false, text, target: null }], files: [] }
+      return [{ code: false, text, target: null }]
     }
     // A batch read names several files: each one opens ITS file, not the first.
     const entries = this.name === 'read_file' ? readFileLabelEntries(input) : null
     const targetOf = (i: number): string | null =>
       entries ? (entries[(i - 1) / 2]?.path ?? null) : filePath
-    const files: LabelFileTarget[] = []
-    const openableAt: boolean[] = parts.map((part, i) => {
-      if (i % 2 === 0) return false
+    return parts.map((part, i) => {
+      if (i % 2 === 0) return { code: false, text: part, target: null }
       const target = targetOf(i)
-      if (openable && target && this.onFileOpen) {
-        files.push({ name: part, path: target })
-        return true
+      return {
+        code: true,
+        text: part,
+        target: openable && target && this.onFileOpen ? target : null,
       }
-      return false
     })
-    const segments: LabelSegment[] = []
-    for (const [i, part] of parts.entries()) {
-      if (i % 2 === 1) {
-        if (!openableAt[i]) segments.push({ code: true, text: part, target: null })
-        continue
-      }
-      // A separator between two segments that both moved out of the text (the
-      // ", " between a batch read's names) would dangle between nothing.
-      if (openableAt[i - 1] && openableAt[i + 1] && /^[\s,]*$/.test(part)) continue
-      segments.push({ code: false, text: part, target: null })
-    }
-    return { segments, files }
   }
 
   /**
@@ -1187,27 +1151,28 @@ export class ToolCallCard {
 
   /**
    * A file open control's single click: preview the file.
+   * @param event - The click event.
    * @param path - The file the control names.
    */
-  protected fileOpenClick(path: string): void {
+  protected fileOpenClick(event: Event, path: string): void {
+    event.stopPropagation()
     this.onFileOpen?.(path)
   }
 
   /**
    * A file open control's double click: pin the file's tab.
+   * @param event - The double-click event.
    * @param path - The file the control names.
    */
-  protected fileOpenDblClick(path: string): void {
+  protected fileOpenDblClick(event: Event, path: string): void {
+    event.stopPropagation()
     this.onFileDoubleClick?.(path)
   }
 
-  /** The row's click: opens a file/diff, or toggles the detail pane. */
-  protected onRowClick(_event: Event): void {
+  /** Runs the row's action (opening a file/diff or toggling the detail pane). */
+  private runRowAction(): void {
     const kind = this.rowClickKind()
     if (!kind) return
-    // Dragging across the label to copy it ends in a click: that is a selection,
-    // not a request to expand or open the card.
-    if (window.getSelection()?.toString()) return
     if (kind === 'open') {
       const path = this.currentFilePath()
       if (path) this.onFileOpen?.(path)
@@ -1221,16 +1186,22 @@ export class ToolCallCard {
     this.expanded.update((open) => !open)
   }
 
-  /**
-   * The row's Enter/Space activation.
-   * @param event - The native key event.
-   */
-  protected onRowKeydown(event: KeyboardEvent): void {
+  /** The row's click: opens a file/diff, or toggles the detail pane. */
+  protected onRowClick(_event: Event): void {
     if (!this.rowClickKind()) return
-    if (event.target !== event.currentTarget) return
-    if (event.key !== 'Enter' && event.key !== ' ') return
-    event.preventDefault()
-    this.onRowClick(event)
+    // Dragging across the label to copy it ends in a click: that is a selection,
+    // not a request to expand or open the card.
+    if (window.getSelection()?.toString()) return
+    this.runRowAction()
+  }
+
+  /**
+   * The chevron button's click: runs the row's action without bubbling back to the row.
+   * @param event - The click event.
+   */
+  protected onToggleClick(event: Event): void {
+    event.stopPropagation()
+    this.runRowAction()
   }
 
   /** The row's double click: pins a NEW file's tab. */
@@ -1258,7 +1229,6 @@ export class ToolCallCard {
 
   /** The undo control's hover scrim. */
   protected undoEnter(event: MouseEvent): void {
-    this.undoHovered.set(true)
     const el = event.currentTarget as HTMLElement
     el.style.background = 'rgba(128,128,128,0.2)'
     el.style.opacity = '1'
@@ -1266,20 +1236,9 @@ export class ToolCallCard {
 
   /** Removes the undo control's hover scrim. */
   protected undoLeave(event: MouseEvent): void {
-    this.undoHovered.set(false)
     const el = event.currentTarget as HTMLElement
     el.style.background = 'transparent'
     el.style.opacity = ''
-  }
-
-  /**
-   * The undo control's Enter/Space activation.
-   * @param event - The native key event.
-   */
-  protected onUndoKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Enter' && event.key !== ' ') return
-    event.preventDefault()
-    void this.handleRevert(event)
   }
 
   /**

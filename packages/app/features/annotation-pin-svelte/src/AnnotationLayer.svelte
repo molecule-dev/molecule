@@ -81,7 +81,6 @@
   class={cm.cn(className)}
   style={rootStyle}
 >
-  {#if children}{@render children?.()}{/if}
   {#if onSurfaceClick}
     <button
       type="button"
@@ -92,6 +91,7 @@
       style={addPinStyle}
     ></button>
   {/if}
+  {#if children}{@render children?.()}{/if}
   {#each pins as pin (pin.id)}
     <AnnotationPin
       position={pin.position}

@@ -24,22 +24,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { provideDomPlacement } from '@molecule/app-angular'
 import { createSimpleI18nProvider, setProvider as setI18nProvider } from '@molecule/app-i18n'
 
-// ClassMap stub echoing each accessed member back as its token (e.g.
-// `cm-flex`), so tests can assert which cm.* class was applied without a
-// real bond — the same mock the React tests use, extended so `cm.button(…)`
-// echoes its variant/color/size arguments. (Members are explicit because a
-// Proxy's function-for-every-token shape breaks Angular's classMap binding,
-// which rejects function values.)
+// ClassMap stub giving each member `cm-` and its own name, with a call's
+// arguments appended (e.g. `cm-flex-start-center-md`, `cm-button-solid-error-sm`),
+// so tests can assert which cm.* class was applied without a real bond — the
+// same mock the React tests use. (Members are explicit because a Proxy's
+// function-for-every-token shape breaks Angular's classMap binding, which
+// rejects function values.)
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => ({
     flex: (args: Record<string, unknown>) =>
-      `flex-${args.align ?? ''}-${args.justify ?? ''}-${args.gap ?? ''}${args.wrap ? `-wrap` : ''}`,
-    sp: (side: string, n: number) => `sp-${side}${n}`,
-    textSize: (size: string) => `text-${size}`,
-    fontWeight: (weight: string) => `fw-${weight}`,
+      `cm-flex-${args.align ?? ''}-${args.justify ?? ''}-${args.gap ?? ''}${args.wrap ? '-wrap' : ''}`,
+    sp: (side: string, n: number) => `cm-sp-${side}${n}`,
+    textSize: (size: string) => `cm-textSize-${size}`,
+    fontWeight: (weight: string) => `cm-fontWeight-${weight}`,
     button: (args: Record<string, unknown>) =>
-      `btn-${args.variant}-${args.color}-${args.size}${args.fullWidth ? '-full' : ''}`,
+      `cm-button-${args.variant}-${args.color}-${args.size}${args.fullWidth ? '-full' : ''}`,
     buttonIconLeft: 'cm-buttonIconLeft',
     buttonIconRight: 'cm-buttonIconRight',
     cn: (...cls: unknown[]) =>
@@ -174,8 +174,8 @@ describe('BulkActionToolbar', () => {
   it('colors destructive actions with the error variant', async () => {
     const host = await render({ count: 1, actions })
     const markup = host.innerHTML
-    expect(markup).toContain('btn-solid-error-sm')
-    expect(markup).toContain('btn-ghost-primary-sm')
+    expect(markup).toContain('cm-button-solid-error-sm')
+    expect(markup).toContain('cm-button-ghost-primary-sm')
   })
 
   it('disables an action flagged disabled', async () => {

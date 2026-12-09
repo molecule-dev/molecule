@@ -75,6 +75,7 @@ export async function update(req: MoleculeRequest, res: MoleculeResponse): Promi
       })
       return
     }
+    res.setHeader('Cache-Control', 'no-store')
     res.json(share)
   } catch (error) {
     logger.error('Failed to update share', { userId, id, error })

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "aa5738becbe8fe5d36827600e26ba54d903a1f69",
+  "service": "docker-engine",
+  "engineApiVersion": "1.56",
+  "image": "dxflrs/garage@sha256:4c9b34c113e61358466e83fd6e7d66e6d18657ede14b776eb78a93ee8da7cf6a",
+  "test": "python/tests/test_object_storage_archive.py::test_original_and_python_archives_share_live_s3",
+  "operations": [
+    "cross-runtime-archive-publication",
+    "manifest-interoperability",
+    "binary-part-and-metadata-restore",
+    "cross-runtime-archive-removal"
+  ],
+  "result": "passed"
+}

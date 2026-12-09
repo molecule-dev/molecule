@@ -10,6 +10,7 @@ import { defineComponent, h, type PropType, useId, type VNode, type VNodeChild }
 
 import { getClassMap } from '@molecule/app-ui'
 import { Avatar } from '@molecule/app-ui-vue'
+import { toChildArray } from '@molecule/app-vue'
 
 import type { ContactFields } from './types.js'
 
@@ -58,27 +59,22 @@ export const ContactDisplay = defineComponent({
       const { name, email, phone, role, avatarSrc, address, company } = props.contact
       const isCompact = props.layout === 'compact'
       const direction = props.layout === 'card' ? 'col' : 'row'
-      const actions = slots.actions ? slots.actions() : nodeValue(props.actions)
+      const actions = toChildArray(slots.actions ? slots.actions() : nodeValue(props.actions))
       const nameClass = cm.cn(cm.textSize(isCompact ? 'sm' : 'base'), cm.fontWeight('semibold'))
+      const linkClass = cm.cn(cm.link, props.onClick ? cm.position('relative') : undefined)
 
       /**
        * One detail line: the leading glyph plus its content.
        *
        * @param glyph - The marker glyph React renders.
        * @param content - The line's nodes.
-       * @param raised - Whether the line is a control's (mailto/tel) line,
-       *   which paints above the open button when one covers the row.
        * @returns The detail row.
        */
-      const detailRow = (glyph: string, content: VNodeChild[], raised: boolean): VNode =>
+      const detailRow = (glyph: string, content: VNodeChild[]): VNode =>
         h(
           'div',
           {
-            class: cm.cn(
-              cm.flex({ align: 'center', gap: 'xs' }),
-              cm.textSize('sm'),
-              raised && props.onClick ? cm.position('relative') : undefined,
-            ),
+            class: cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.textSize('sm')),
           },
           [h('span', { 'aria-hidden': true }, glyph), ...content],
         )
@@ -126,18 +122,18 @@ export const ContactDisplay = defineComponent({
             ]),
             ...(company ? [h('div', { class: cm.textSize('sm') }, nodeValue(company))] : []),
             ...(!isCompact && email
-              ? [detailRow('✉', [h('a', { href: `mailto:${email}`, class: cm.link }, email)], true)]
+              ? [detailRow('✉', [h('a', { href: `mailto:${email}`, class: linkClass }, email)])]
               : []),
             ...(!isCompact && phone
-              ? [detailRow('☎', [h('a', { href: `tel:${phone}`, class: cm.link }, phone)], true)]
+              ? [detailRow('☎', [h('a', { href: `tel:${phone}`, class: linkClass }, phone)])]
               : []),
             ...(!isCompact && address
-              ? [detailRow('⌂', [h('span', undefined, nodeValue(address))], false)]
+              ? [detailRow('⌂', [h('span', undefined, nodeValue(address))])]
               : []),
           ]),
-          ...(props.onClick && actions.length
-            ? [h('div', { class: cm.position('relative') }, actions)]
-            : actions),
+          ...(actions.length
+            ? [h('div', { class: props.onClick ? cm.position('relative') : undefined }, actions)]
+            : []),
         ],
       )
     }

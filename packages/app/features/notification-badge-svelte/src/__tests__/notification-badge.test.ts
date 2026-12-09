@@ -13,9 +13,14 @@ import '@molecule/app-framework-conformance/ui/setup'
 import { type Component, createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { getClassMap } from '@molecule/app-ui'
+
 import NotificationBadge from '../NotificationBadge.svelte'
 import NotificationDot from '../NotificationDot.svelte'
 import NotificationWrapper from '../NotificationWrapper.svelte'
+
+/** The bonded ClassMap: what it gives for a variant tone is what the badge must carry. */
+const classMap = getClassMap()
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
 const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
@@ -84,28 +89,28 @@ describe('NotificationBadge', () => {
 
   it('maps each variant to its background token', () => {
     for (const [variant, bg] of [
-      ['error', 'bg-error'],
-      ['warning', 'bg-warning'],
-      ['info', 'bg-info'],
-      ['success', 'bg-success'],
-      ['neutral', 'bg-surface-secondary'],
+      ['error', classMap.bgTone('error')],
+      ['warning', classMap.bgTone('warning')],
+      ['info', classMap.bgTone('info')],
+      ['success', classMap.bgTone('success')],
+      ['neutral', classMap.surfaceSecondary],
     ] as const) {
       expect(render(NotificationBadge, { count: 1, variant })).toContain(bg)
     }
   })
 
-  it('gives the neutral variant a visible surface (never the phantom bg-outline)', () => {
+  it('gives the neutral variant a visible surface', () => {
     const markup = render(NotificationBadge, { count: 1, variant: 'neutral' })
     // A real, theme-defined surface token — visible in light and dark themes.
-    expect(markup).toContain('bg-surface-secondary')
-    // The old phantom class no theme defines must not resurface.
-    expect(markup).not.toContain('bg-outline')
-    // Sanity: the emitted class list is non-empty.
-    expect(markup).toMatch(/class="[^"]*bg-surface-secondary[^"]*"/)
+    // Asserting the bond's value pins the token: a class no theme defines (the
+    // old neutral background) fails here.
+    expect(markup).toContain(classMap.surfaceSecondary)
+    // Sanity: the token rides in a class attribute, so the pill is painted.
+    expect(markup).toMatch(new RegExp(`class="[^"]*${classMap.surfaceSecondary}`))
   })
 
   it('defaults to the error variant', () => {
-    expect(render(NotificationBadge, { count: 1 })).toContain('bg-error')
+    expect(render(NotificationBadge, { count: 1 })).toContain(classMap.bgTone('error'))
   })
 
   it('forwards className', () => {
@@ -129,14 +134,14 @@ describe('NotificationDot', () => {
   })
 
   it('maps each variant to its background token', () => {
-    expect(render(NotificationDot, { variant: 'success' })).toContain('bg-success')
-    expect(render(NotificationDot, { variant: 'neutral' })).toContain('bg-surface-secondary')
+    expect(render(NotificationDot, { variant: 'success' })).toContain(classMap.bgTone('success'))
+    expect(render(NotificationDot, { variant: 'neutral' })).toContain(classMap.surfaceSecondary)
   })
 
-  it('gives the neutral dot a visible surface (never the phantom bg-outline)', () => {
+  it('gives the neutral dot a visible surface', () => {
     const markup = render(NotificationDot, { variant: 'neutral' })
-    expect(markup).toContain('bg-surface-secondary')
-    expect(markup).not.toContain('bg-outline')
+    // The bond's real surface token: a class no theme defines fails here.
+    expect(markup).toContain(classMap.surfaceSecondary)
   })
 
   it('defaults to an 8px inline dot', () => {
@@ -200,7 +205,7 @@ describe('NotificationWrapper', () => {
 
   it('forwards the variant down to the badge', () => {
     const markup = render(NotificationWrapper, { count: 1, variant: 'info', children: raw('x') })
-    expect(markup).toContain('bg-info')
+    expect(markup).toContain(classMap.bgTone('info'))
   })
 
   it('forwards className onto the relative wrapper', () => {

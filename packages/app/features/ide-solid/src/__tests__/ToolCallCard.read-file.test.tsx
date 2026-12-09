@@ -143,19 +143,66 @@ describe('ToolCallCard — read_file', () => {
     expect(opened).toEqual(['my-app/app/src/App.tsx'])
   })
 
-  it('keeps the row free of nested controls — the open control is its sibling', () => {
-    // axe `nested-interactive`: the row is itself a role="button" control, so
-    // the file open button (and the undo affordance) cannot sit inside it.
+  it('keeps filenames inline at 13px inside the label row and free of nested controls', () => {
+    // axe `nested-interactive`: the row itself is presentation-only, while the
+    // inline filename buttons and chevron button are independent controls.
     const container = renderRead({ onFileOpen: () => {} })
 
-    const row = container.querySelector('[role="button"]') as HTMLElement
+    const row = container.querySelector('[data-mol-id="tool-call-row"]') as HTMLElement
     expect(row).not.toBeNull()
-    expect(row.querySelector('button, [role="button"], [tabindex]')).toBeNull()
+    expect(row.getAttribute('role')).toBe('presentation')
+    expect(
+      container.querySelector(
+        'button button, button [role="button"], [role="button"] button, [role="button"] [role="button"]',
+      ),
+    ).toBeNull()
 
     const open = Array.from(container.querySelectorAll('code button')).find(
       (el) => el.textContent === 'App.tsx',
     ) as HTMLElement
     expect(open).not.toBeUndefined()
-    expect(row.contains(open)).toBe(false)
+    expect(row.contains(open)).toBe(true)
+    const labelSpan = open.closest('span')?.parentElement as HTMLElement | null
+    expect(labelSpan?.style.fontSize).toBe('13px')
+    expect(row.textContent).toContain('Read App.tsx, Home.tsx')
+  })
+
+  it('keeps an edit_file filename inline at 13px before diff stats and chevron', () => {
+    const opened: string[] = []
+    const diffed: string[] = []
+    const container = renderRead({
+      name: 'edit_file',
+      input: {
+        path: 'src/App.tsx',
+        replacements: [{ old_string: 'a', new_string: 'b\nc' }],
+      },
+      output: { replacementsApplied: 1 },
+      onFileOpen: (p) => opened.push(p),
+      onFileDiff: (p) => diffed.push(p),
+    })
+
+    const row = container.querySelector('[data-mol-id="tool-call-row"]') as HTMLElement
+    const fileBtn = container.querySelector('code button') as HTMLButtonElement
+    const toggleBtn = container.querySelector(
+      '[data-mol-id="tool-call-toggle"]',
+    ) as HTMLButtonElement
+    expect(row).not.toBeNull()
+    expect(fileBtn.textContent).toBe('App.tsx')
+    expect(row.contains(fileBtn)).toBe(true)
+    expect(toggleBtn).not.toBeNull()
+    expect(
+      fileBtn.compareDocumentPosition(toggleBtn) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect((fileBtn.closest('span')?.parentElement as HTMLElement | null)?.style.fontSize).toBe(
+      '13px',
+    )
+    expect(fileBtn.closest('code')?.style.flexShrink).toBe('')
+
+    fileBtn.click()
+    expect(opened).toEqual(['src/App.tsx'])
+    expect(diffed).toEqual([])
+
+    toggleBtn.click()
+    expect(diffed).toEqual(['src/App.tsx'])
   })
 })

@@ -8,5 +8,7 @@ export const fa: ResourceTranslations = {
   'resource.error.unableToDelete': 'حذف {{name}} امکان‌پذیر نبود.',
   'resource.error.notFound': 'یافت نشد.',
   'resource.error.badRequest': 'درخواست نامعتبر.',
+  'resource.error.invalidPageParent': 'صفحهٔ والد ویکی نامعتبر است',
+  'resource.error.pageSlugConflict': 'صفحه‌ای از قبل از این شناسهٔ نشانی استفاده می‌کند',
   'resource.error.unauthorized': 'غیرمجاز.',
 }

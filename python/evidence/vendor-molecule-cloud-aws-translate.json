@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "f2c3cb030c60b30f9a16c9f6496415ec09fa2460",
+  "vendor": "aws-translate",
+  "test": "python/tests/test_configured_cloud_vendors.py::test_live_aws_translate",
+  "operations": [
+    {
+      "operation": "TranslateText",
+      "httpStatus": 200
+    },
+    {
+      "operation": "authenticated-translation-normalization"
+    },
+    {
+      "operation": "ListLanguages",
+      "httpStatus": 200
+    },
+    {
+      "operation": "language-catalog-normalization"
+    }
+  ],
+  "result": "passed"
+}

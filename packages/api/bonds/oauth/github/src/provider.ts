@@ -138,6 +138,8 @@ export const getAuthorizeUrl: OAuthAuthorizeUrlBuilder = ({
   const url = new URL(process.env.OAUTH_GITHUB_AUTHORIZE_URL || DEFAULT_AUTHORIZE_URL)
   if (url.protocol !== 'https:' && url.protocol !== 'http:')
     throw new Error('OAuth authorize endpoint requires HTTP or HTTPS')
+  if (url.username || url.password)
+    throw new Error('OAuth authorize endpoint cannot include credentials')
   url.searchParams.set(`client_id`, clientId)
   if (redirectUri) {
     url.searchParams.set(`redirect_uri`, redirectUri)
@@ -176,12 +178,18 @@ export const verify: OAuthVerifier = async (
   let failureName = 'OAuthTransportError'
   let token: string | undefined
   try {
+    const clientId = process.env.OAUTH_GITHUB_CLIENT_ID
+    const clientSecret = process.env.OAUTH_GITHUB_CLIENT_SECRET
+    if (!clientId || !clientSecret) {
+      failureName = 'OAuthConfigurationError'
+      throw new Error('The OAuth client ID and secret are required')
+    }
     const tokenUrl = process.env.OAUTH_GITHUB_TOKEN_URL || DEFAULT_TOKEN_URL
     const userUrl = process.env.OAUTH_GITHUB_USER_URL || DEFAULT_USER_URL
 
     const body = formEncode({
-      client_id: process.env.OAUTH_GITHUB_CLIENT_ID,
-      client_secret: process.env.OAUTH_GITHUB_CLIENT_SECRET,
+      client_id: clientId,
+      client_secret: clientSecret,
       code,
       code_verifier: codeVerifier,
       grant_type: `authorization_code`,
@@ -221,7 +229,9 @@ export const verify: OAuthVerifier = async (
       return null
     }
 
-    if (typeof token !== 'string') throw new Error('Invalid OAuth access token')
+    if (typeof token !== 'string' || /[^\x21-\x7e]/.test(token)) {
+      throw new Error('Invalid OAuth access token')
+    }
     validateHeaderValue('authorization', `Bearer ${token}`)
     operation = 'getUserInfo'
     failureName = 'OAuthTransportError'
@@ -231,6 +241,7 @@ export const verify: OAuthVerifier = async (
         accept: `application/json`,
         authorization: `Bearer ${token}`,
       },
+      redirect: 'error',
       timeout: 15_000,
     })
 
@@ -246,7 +257,8 @@ export const verify: OAuthVerifier = async (
     // The public-profile email: verified by construction when present (GitHub
     // only allows a VERIFIED address to be set as the public email). Null for
     // most users, who never publish one.
-    const publicEmail = (oauthData.email as string) || undefined
+    const publicEmail =
+      typeof oauthData.email === 'string' ? oauthData.email || undefined : undefined
 
     // The `user:email` scope this bond requests unlocks GET /user/emails —
     // ALL the user's addresses, including the private primary, each with
@@ -268,15 +280,17 @@ export const verify: OAuthVerifier = async (
           accept: `application/json`,
           authorization: `Bearer ${token}`,
         },
+        redirect: 'error',
         timeout: 15_000,
       })
       if (!Array.isArray(emailsResponse)) throw new Error('Invalid email list')
-      const emails = emailsResponse
+      const emails = emailsResponse.filter(
+        (entry) =>
+          entry && entry.verified === true && typeof entry.email === 'string' && entry.email,
+      )
       // Verified addresses only — an unverified list adds nothing over no
       // email. Prefer the primary.
-      const chosen =
-        emails.find((entry) => entry.primary === true && entry.verified === true) ??
-        emails.find((entry) => entry.verified === true)
+      const chosen = emails.find((entry) => entry.primary === true) ?? emails[0]
       if (typeof chosen?.email === 'string' && chosen.email) {
         email = chosen.email
         emailVerified = true
@@ -293,13 +307,15 @@ export const verify: OAuthVerifier = async (
       })
     }
 
+    const login = typeof oauthData.login === 'string' && oauthData.login ? oauthData.login : id
     return {
-      username: `${oauthData.login}@github`,
+      username: `${login}@github`,
       // GitHub's `/user` profile carries the display name, bio, and avatar
       // URL directly — capture them so account creation persists a real profile.
-      name: (oauthData.name as string) || undefined,
-      bio: (oauthData.bio as string) || undefined,
-      avatar: (oauthData.avatar_url as string) || undefined,
+      name: typeof oauthData.name === 'string' ? oauthData.name || undefined : undefined,
+      bio: typeof oauthData.bio === 'string' ? oauthData.bio || undefined : undefined,
+      avatar:
+        typeof oauthData.avatar_url === 'string' ? oauthData.avatar_url || undefined : undefined,
       email,
       emailVerified,
       oauthServer: serverName,

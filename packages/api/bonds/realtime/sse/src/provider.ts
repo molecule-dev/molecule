@@ -75,7 +75,7 @@
  *   when neither is configured — see {@link SseRealtimeConfig.corsOrigin}.
  */
 
-import { randomUUID } from 'node:crypto'
+import { randomUUID, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, Server as HttpServer, ServerResponse } from 'node:http'
 import { createServer } from 'node:http'
 
@@ -95,6 +95,8 @@ import type {
 import type { SseRealtimeConfig } from './types.js'
 
 const logger = getLogger()
+const MAX_BODY_BYTES = 1_048_576
+const MAX_STREAM_BUFFER_BYTES = 1_048_576
 
 /**
  * Internal room state.
@@ -240,54 +242,101 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
    * @param data - Serializable payload written to the `data:` field.
    */
   function writeSSE(res: ServerResponse, event: string, data: unknown): void {
-    if (res.writableEnded) {
-      return
-    }
-    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+    if (!event || /[\r\n]/.test(event)) throw new Error('Invalid SSE event name')
+    writeFrame(res, `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
   }
 
   /**
-   * Reads the full request body as a string.
-   *
-   * @param req - Incoming HTTP message whose body should be buffered.
-   * @returns The concatenated UTF-8 body text.
+   * Write a framed event without retaining an unlimited backlog.
+   * @param res - Client response stream.
+   * @param frame - Preformatted frame.
    */
-  function readBody(req: IncomingMessage): Promise<string> {
+  function writeFrame(res: ServerResponse, frame: string): void {
+    if (res.writableEnded || res.destroyed) return
+    if ((res.writableLength ?? 0) + Buffer.byteLength(frame) > MAX_STREAM_BUFFER_BYTES) {
+      res.end()
+      return
+    }
+    res.write(frame)
+  }
+
+  /**
+   * Read a request body up to the configured byte limit.
+   * @param req - Incoming HTTP message.
+   * @returns The body text or null if the limit was exceeded.
+   */
+  function readBody(req: IncomingMessage): Promise<string | null> {
     return new Promise((resolve, reject) => {
       const chunks: Buffer[] = []
-      req.on('data', (chunk: Buffer) => chunks.push(chunk))
+      let size = 0
+      req.on('data', (chunk: Buffer) => {
+        if (size > MAX_BODY_BYTES) return
+        size += chunk.length
+        if (size > MAX_BODY_BYTES) {
+          chunks.length = 0
+          resolve(null)
+          return
+        }
+        chunks.push(chunk)
+      })
       req.on('end', () => resolve(Buffer.concat(chunks).toString()))
       req.on('error', reject)
     })
   }
 
   /**
-   * Builds common SSE response headers.
-   *
-   * @returns Header map suitable for `writeHead` on SSE responses.
+   * Return the same CORS policy for stream, JSON, and preflight responses.
+   * @returns The response headers.
    */
-  function sseHeaders(): Record<string, string> {
+  function corsHeaders(): Record<string, string> {
     return {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      Connection: 'keep-alive',
       'Access-Control-Allow-Origin': corsOrigin,
-      ...customHeaders,
+      ...(corsOrigin === '*' ? {} : { 'Access-Control-Allow-Credentials': 'true' }),
     }
   }
 
   /**
+   * Compare a request credential with its original subscribe credential.
+   * @param expected - The subscribe credential.
+   * @param actual - The matching field on the POST.
+   * @returns Whether the fields match.
+   */
+  function sameCredential(expected: string, actual: string): boolean {
+    const before = Buffer.from(expected)
+    const after = Buffer.from(actual)
+    return before.length === after.length && timingSafeEqual(before, after)
+  }
+
+  /**
+   * Check that a POST belongs to the client that established the stream.
+   * @param client - Active subscription.
+   * @param req - Incoming POST.
+   * @param url - Parsed URL for the POST.
+   * @returns Whether the credentials match.
+   */
+  function sameHandshake(client: ClientState, req: IncomingMessage, url: URL): boolean {
+    for (const key of ['authorization', 'cookie'] as const) {
+      const expected = client.headers[key]
+      if (typeof expected === 'string' && !sameCredential(expected, req.headers[key] ?? '')) {
+        return false
+      }
+    }
+    const expected = client.auth.token
+    if (typeof expected !== 'string') return true
+    const actual =
+      url.searchParams.get('token') || (req.headers.authorization ?? '').replace(/^Bearer /, '')
+    return sameCredential(expected, actual)
+  }
+
+  /**
    * Writes a JSON response with CORS headers.
-   *
    * @param res - The HTTP response.
    * @param status - HTTP status code.
    * @param body - Serializable response body.
    */
   function respondJson(res: ServerResponse, status: number, body: unknown): void {
-    res.writeHead(status, {
-      'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': corsOrigin,
-    })
+    if (res.writableEnded || res.destroyed) return
+    res.writeHead(status, { 'Content-Type': 'application/json', ...corsHeaders() })
     res.end(JSON.stringify(body))
   }
 
@@ -558,7 +607,7 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
       // answer 404 instead of leaving the request hanging until the client
       // times out.
       if (ownServer) {
-        res.writeHead(404, { 'Access-Control-Allow-Origin': corsOrigin })
+        res.writeHead(404, corsHeaders())
         res.end()
       }
       return
@@ -567,9 +616,9 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
     /* ----- CORS preflight ----- */
     if (req.method === 'OPTIONS') {
       res.writeHead(204, {
-        'Access-Control-Allow-Origin': corsOrigin,
+        ...corsHeaders(),
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
       })
       res.end()
       return
@@ -579,7 +628,14 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
     if (req.method === 'GET') {
       const clientId = randomUUID()
 
-      res.writeHead(200, sseHeaders())
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+        ...corsHeaders(),
+        ...customHeaders,
+      })
 
       // Handshake auth: every query param except the room list, plus the
       // Authorization header when present (EventSource can't set headers,
@@ -606,9 +662,7 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
 
       // Keep-alive heartbeat
       const timer = setInterval(() => {
-        if (!res.writableEnded) {
-          res.write(': keepalive\n\n')
-        }
+        writeFrame(res, ': keepalive\n\n')
       }, keepAliveInterval)
       keepAliveTimers.set(clientId, timer)
 
@@ -641,6 +695,10 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
     if (req.method === 'POST') {
       readBody(req)
         .then((body) => {
+          if (body === null) {
+            respondJson(res, 413, { error: 'Message is too large' })
+            return
+          }
           let parsed: {
             clientId?: string
             event?: string
@@ -657,18 +715,22 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
             return
           }
 
-          if (!parsed.clientId) {
+          if (!parsed || typeof parsed.clientId !== 'string' || !parsed.clientId) {
             respondJson(res, 400, { error: 'Missing clientId' })
             return
           }
 
           const client = clients.get(parsed.clientId)
-          if (!client) {
+          if (!client || !sameHandshake(client, req, url)) {
             respondJson(res, 404, { error: 'Unknown clientId' })
             return
           }
 
-          const event = parsed.event ?? 'message'
+          const event = parsed.event === undefined ? 'message' : parsed.event
+          if (typeof event !== 'string' || !event || /[\r\n]/.test(event)) {
+            respondJson(res, 400, { error: 'Invalid event' })
+            return
+          }
           const data = parsed.data
 
           // Reserved protocol events are handled by the protocol dispatcher —
@@ -704,7 +766,8 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
         .catch((error: unknown) => {
           // Reading the body failed (aborted/errored request) — the 500
           // response conveys it to the client; log for the server side.
-          logger.debug('Realtime SSE POST body read failed', { error })
+          const errorType = error instanceof Error ? error.constructor.name : typeof error
+          logger.debug('Realtime SSE POST failed', { errorType })
           respondJson(res, 500, { error: 'Internal error' })
         })
 
@@ -712,7 +775,7 @@ export function createProvider(config: SseRealtimeConfig = {}): RealtimeProvider
     }
 
     /* ----- Unsupported method ----- */
-    res.writeHead(405, { 'Access-Control-Allow-Origin': corsOrigin })
+    res.writeHead(405, corsHeaders())
     res.end()
   }
 

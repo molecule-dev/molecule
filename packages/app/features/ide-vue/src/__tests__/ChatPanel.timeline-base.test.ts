@@ -101,7 +101,7 @@ describe('ChatPanel timeline base — the messages port and the activity slot', 
     expect(port.getAttribute('aria-live')).toBe('polite')
     expect(port.getAttribute('aria-relevant')).toBe('additions')
     expect(port.getAttribute('aria-label')).toBe('Conversation messages')
-    expect(port.classList.contains('p-3')).toBe(true)
+    expect(port.classList.contains(classMap.sp('p', 3))).toBe(true)
     expect(port.style.flex).toBe('1 1 0%')
     expect(port.style.overflowY).toBe('auto')
     expect(port.style.scrollbarWidth).toBe('thin')

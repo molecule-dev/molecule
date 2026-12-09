@@ -5,8 +5,13 @@ import { describe, expect, it, vi } from 'vitest'
 
 // --- bond mocks --------------------------------------------------------------
 // `getClassMap()` → a Proxy where `cn(...)` joins truthy strings and every other
-// access (method or token) yields a string token, so emitted classNames are
-// inspectable without a wired ClassMap bond.
+// access (method or token) yields a `cm-` prefixed token (e.g. `cm-kpiCardAccentLeft`),
+// so emitted classNames are inspectable without a wired ClassMap bond: the prefix
+// keeps a member whose name is also a class (`cm-uppercase`) apart from it, and the
+// set records every token handed out. `fontWeight` names its argument
+// (`cm-fontWeight-extrabold`), so the emphasis assertion can only match when the
+// code calls `cm.fontWeight('extrabold')`.
+const given = vi.hoisted(() => new Set<string>())
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -20,9 +25,16 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        const token = String(prop)
-        // A method call carries its arguments (`fontWeight:extrabold`), so variants are assertable.
-        return (...args: unknown[]) => (args.length > 0 ? `${token}:${args.join(',')}` : token)
+        if (prop === 'fontWeight') {
+          return (w: string) => {
+            const token = `cm-fontWeight-${w}`
+            given.add(token)
+            return token
+          }
+        }
+        const token = `cm-${String(prop)}`
+        given.add(token)
+        return (..._args: unknown[]) => token
       },
     }
     return new Proxy({}, handler)
@@ -154,41 +166,43 @@ describe('KpiCard', () => {
 
   it('emits a left-edge accent class when accentSide="left"', () => {
     const markup = html(createElement(KpiCard, { title: 'T', value: 'V', accentSide: 'left' }))
-    expect(markup).toContain('kpiCardAccentLeft')
-    expect(markup).toContain('kpiCardAccentColor')
+    expect(markup).toContain('cm-kpiCardAccentLeft')
+    expect(markup).toContain('cm-kpiCardAccentColor')
   })
 
   it('emits a top-edge accent class when accentSide="top"', () => {
     const markup = html(createElement(KpiCard, { title: 'T', value: 'V', accentSide: 'top' }))
-    expect(markup).toContain('kpiCardAccentTop')
+    expect(markup).toContain('cm-kpiCardAccentTop')
   })
 
   it('emits no accent class by default (accentSide="none")', () => {
     const markup = html(createElement(KpiCard, { title: 'T', value: 'V' }))
-    expect(markup).not.toContain('kpiCardAccentLeft')
-    expect(markup).not.toContain('kpiCardAccentTop')
+    expect(markup).not.toContain('cm-kpiCardAccentLeft')
+    expect(markup).not.toContain('cm-kpiCardAccentTop')
   })
 
   it('honours a custom accentColor', () => {
+    // A caller-supplied accent class, under an invented token so the test never
+    // writes a styling library's class: the card must forward it verbatim.
     const markup = html(
       createElement(KpiCard, {
         title: 'T',
         value: 'V',
         accentSide: 'left',
-        accentColor: 'border-success',
+        accentColor: 'kpi-accent-tone',
       }),
     )
-    expect(markup).toContain('border-success')
+    expect(markup).toContain('kpi-accent-tone')
   })
 
   it('applies the hover-lift class when hoverLift is true', () => {
     const markup = html(createElement(KpiCard, { title: 'T', value: 'V', hoverLift: true }))
-    expect(markup).toContain('kpiCardHoverLift')
+    expect(markup).toContain('cm-kpiCardHoverLift')
   })
 
   it('omits the hover-lift class by default', () => {
     expect(html(createElement(KpiCard, { title: 'T', value: 'V' }))).not.toContain(
-      'kpiCardHoverLift',
+      'cm-kpiCardHoverLift',
     )
   })
 
@@ -207,11 +221,11 @@ describe('KpiCard', () => {
 
   it('emits the uppercase-label styling when upperLabel is true', () => {
     const markup = html(createElement(KpiCard, { title: 'T', value: 'V', upperLabel: true }))
-    expect(markup).toContain('kpiCardTitleUppercase')
+    expect(markup).toContain('cm-kpiCardTitleUppercase')
   })
 
   it('emits the extrabold weight for the value when emphasizeValue is true', () => {
     const markup = html(createElement(KpiCard, { title: 'T', value: 'V', emphasizeValue: true }))
-    expect(markup).toContain('fontWeight:extrabold')
+    expect(markup).toContain('cm-fontWeight-extrabold')
   })
 })

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "vendor": "aws-s3-multipart",
+  "backendRevision": "f2c3cb030c60b30f9a16c9f6496415ec09fa2460",
+  "test": "python/tests/test_configured_cloud_vendors.py::test_live_aws_s3_multipart_abort",
+  "operations": [
+    {
+      "operation": "AbortMultipartUpload",
+      "httpStatus": 404,
+      "errorCode": "NoSuchUpload"
+    },
+    {
+      "operation": "CreateMultipartUpload",
+      "httpStatus": 200
+    },
+    {
+      "operation": "UploadPart",
+      "httpStatus": 200
+    },
+    {
+      "operation": "AbortMultipartUpload",
+      "httpStatus": 204
+    },
+    {
+      "operation": "ListParts",
+      "httpStatus": 404,
+      "errorCode": "NoSuchUpload"
+    },
+    {
+      "operation": "HeadObject",
+      "httpStatus": 404,
+      "errorCode": "404"
+    },
+    {
+      "operation": "HeadBucket",
+      "httpStatus": 200
+    },
+    {
+      "operation": "multipart-source-failure-and-confirmed-own-upload-cleanup"
+    }
+  ],
+  "result": "passed"
+}

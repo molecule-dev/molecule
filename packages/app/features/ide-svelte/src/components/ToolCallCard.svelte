@@ -71,10 +71,9 @@
   const CODE_PLAIN_STYLE = `${CODE_STYLE}; opacity: 0.75`
 
   /**
-   * A clickable code segment (the row's sibling): hover brightens it to full
-   * opacity, and it never shrinks to make room for the row's label.
+   * A clickable inline code segment: hover brightens it to full opacity.
    */
-  const CODE_LINK_STYLE = `${CODE_PLAIN_STYLE}; transition: opacity 100ms; flex-shrink: 0`
+  const CODE_LINK_STYLE = `${CODE_PLAIN_STYLE}; transition: opacity 100ms`
 
   /** The button reset inside a clickable code segment (inline text, not a CTA). */
   const CODE_BUTTON_STYLE =
@@ -162,23 +161,16 @@
   }
 
   /**
-   * One openable file segment of a tool label: the name it renders as and the
-   * path it opens (React's `LabelFileTarget`).
+   * One piece of the rendered label: a plain run, a plain backtick code span,
+   * or an openable filename code span (when `target` is non-null).
    */
-  interface LabelFileTarget {
-    name: string
-    path: string
-  }
-
-  /**
-   * One piece of the label text that stays IN the row: a plain run, or a
-   * backtick segment that has no openable target (rendered as plain code).
-   */
-  interface LabelTextPart {
+  interface LabelPart {
     /** Whether the part is a backtick code segment. */
     code: boolean
     /** The run's text. */
     value: string
+    /** The file path the segment opens when clicked, or null. */
+    target: string | null
   }
 
   /** Tools that expand to show details inline. */
@@ -290,10 +282,6 @@
   let isHovered = $state(false)
   let isUndoneLocal = $state(false)
   let isReverting = $state(false)
-  // The undo control is a SIBLING of the row, so the row's hover no longer
-  // covers the last pixel of travel to it — its own hover keeps it revealed
-  // (without this, leaving the row would hide it under the pointer).
-  let isUndoHovered = $state(false)
   let skipRequested = $state(false)
 
   // The subagent card keeps its own disclosure, as React's branch does.
@@ -365,57 +353,34 @@
   )
 
   /**
-   * Splits a tool label into the text that stays in the row and its openable
-   * file segments (React's `labelSegments`).
-   *
-   * The backtick segments of a label are markup: the ones with a resolvable
-   * target and an `onFileOpen` become the row's SIBLING open controls (a
-   * control cannot sit inside the row's `role="button"` — axe
-   * `nested-interactive`), so they are LEFT OUT of the text; the rest stay as
-   * plain code runs inline.
+   * Splits a tool label into inline plain runs, plain code spans, and
+   * clickable filename code spans (React's `renderLabel`).
    *
    * @param labelInputValue - The raw tool input the label spells out.
    * @param labelFilePath - The primary file path for openable segments, or null.
-   * @returns The label parts (without the openable segments) and those segments.
+   * @returns The inline label parts.
    */
-  function splitLabel(
-    labelInputValue: unknown,
-    labelFilePath: string | null,
-  ): { parts: LabelTextPart[]; files: LabelFileTarget[] } {
+  function buildLabelParts(labelInputValue: unknown, labelFilePath: string | null): LabelPart[] {
     const text = toolLabel(t, name, labelInputValue)
     const parts = text.split(new RegExp('`([^`]+)`'))
-    if (parts.length === 1) return { parts: [{ code: false, value: text }], files: [] }
+    if (parts.length === 1) return [{ code: false, value: text, target: null }]
     // A batch read names several files: each one opens ITS file, not the first.
     // The entries come from the same list `toolLabel` spelled the names from —
     // indexing the raw path list instead shifted every target after a nameless
     // path (`src/`), so the name rendered opened the wrong file.
     const readEntries = name === 'read_file' ? readFileLabelEntries(labelInputValue) : null
-    const files: LabelFileTarget[] = []
-    const openable: boolean[] = parts.map((_part, index) => {
-      if (index % 2 === 0) return false
+    return parts.map((part, index) => {
+      if (index % 2 === 0) return { code: false, value: part, target: null }
       const target = labelTarget(readEntries, index, labelFilePath)
-      if (target && onFileOpen) {
-        files.push({ name: parts[index], path: target })
-        return true
-      }
-      return false
+      return { code: true, value: part, target: target && onFileOpen ? target : null }
     })
-    const textParts: LabelTextPart[] = []
-    parts.forEach((part, index) => {
-      if (index % 2 === 1) {
-        if (!openable[index]) textParts.push({ code: true, value: part })
-        return
-      }
-      // A separator between two segments that both moved out of the text (the
-      // ", " between a batch read's names) would dangle between nothing.
-      if (openable[index - 1] && openable[index + 1] && /^[\s,]*$/.test(part)) return
-      textParts.push({ code: false, value: part })
-    })
-    return { parts: textParts, files }
   }
 
-  /** The row's own label: its plain text, with the openable segments left out. */
-  const label = $derived(splitLabel(labelInput, filePath))
+  /** The row's inline label parts. */
+  const label = $derived(buildLabelParts(labelInput, filePath))
+
+  /** Plain text of the label for the chevron button's accessible name. */
+  const labelPlainText = $derived(toolLabel(t, name, labelInput).replace(/`/g, ''))
 
   /** New files open directly (no diff to show); edits open the diff viewer. */
   const isNewFile = $derived(
@@ -521,25 +486,17 @@
     }
   }
 
-  /** Runs the row's click action (dragging to select text is not a click). */
-  function handleRowClick(): void {
-    if (window.getSelection()?.toString()) return
+  /** Runs the row's action (opening, diffing, or toggling details). */
+  function runRowAction(): void {
     if (rowAction === 'open') onFileOpen!(filePath!)
     else if (rowAction === 'diff') onFileDiff!(filePath!, fileDiff)
     else if (rowAction === 'expand') expanded = !expanded
   }
 
-  /**
-   * The row's keyboard activation (Enter/Space on the row itself).
-   *
-   * @param event - The key event.
-   */
-  function handleRowKeydown(event: KeyboardEvent): void {
-    if (event.target !== event.currentTarget) return
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      handleRowClick()
-    }
+  /** Runs the row's click action (dragging to select text is not a click). */
+  function handleRowClick(): void {
+    if (window.getSelection()?.toString()) return
+    runRowAction()
   }
 
   /**
@@ -606,35 +563,32 @@
   }
 
   /**
-   * Highlights the undo mark, shows it at full strength and keeps it revealed
-   * while the pointer is over it (the row's hover ended at the row's edge).
+   * Highlights the undo mark and shows it at full strength.
    *
    * @param event - The pointer event.
    */
   function enterUndo(event: MouseEvent): void {
-    isUndoHovered = true
     const el = event.currentTarget as HTMLElement
     el.style.background = 'rgba(128,128,128,0.2)'
     el.style.opacity = '1'
   }
 
   /**
-   * Restores the undo mark's resting scrim, opacity and reveal.
+   * Restores the undo mark's resting scrim and opacity.
    *
    * @param event - The pointer event.
    */
   function leaveUndo(event: MouseEvent): void {
-    isUndoHovered = false
     const el = event.currentTarget as HTMLElement
     el.style.background = 'transparent'
     el.style.opacity = ''
   }
 
-  const undoOpacity = $derived(isReverting ? 0.3 : isHovered || coarse || isUndoHovered ? 0.6 : 0)
+  const undoOpacity = $derived(isReverting ? 0.3 : isHovered || coarse ? 0.6 : 0)
   const undoStyle = $derived(
     `display: inline-flex; align-items: center; justify-content: center; width: ${
       coarse ? 32 : 20
-    }px; height: ${coarse ? 32 : 20}px; border-radius: 4px; flex-shrink: 0; position: relative; top: ${
+    }px; height: ${coarse ? 32 : 20}px; padding: 0; border: none; background: transparent; color: inherit; border-radius: 4px; flex-shrink: 0; position: relative; top: ${
       coarse ? 0 : '-1px'
     }; cursor: ${isReverting ? 'wait' : 'pointer'}; opacity: ${undoOpacity}; transition: opacity 100ms, background 100ms`,
   )
@@ -836,38 +790,34 @@
   }
 </script>
 
-<!-- ── Label renderer: the text that stays IN the row — plain runs, and
-     `backtick` segments that have no openable target as plain code spans (the
-     openable ones render as the row's siblings, below). ───────────────────── -->
-{#snippet labelParts(parts: LabelTextPart[])}
+<!-- ── Label renderer: plain runs, plain code spans, and inline clickable
+     filename buttons (when a file path and `onFileOpen` are present). ─────── -->
+{#snippet labelParts(parts: LabelPart[])}
   {#each parts as part, index (index)}
-    {#if part.code}<code use:styleText={CODE_PLAIN_STYLE}>{part.value}</code
+    {#if part.target}<code
+        use:styleText={CODE_LINK_STYLE}
+        onmouseenter={brightenCode}
+        onmouseleave={dimCode}
+        ><button
+          type="button"
+          aria-label={t(
+            'ide.chat.tool.openFile',
+            { path: part.target },
+            { defaultValue: 'Open {{path}}' },
+          )}
+          onclick={(event) => {
+            event.stopPropagation()
+            onFileOpen?.(part.target!)
+          }}
+          ondblclick={(event) => {
+            event.stopPropagation()
+            onFileDoubleClick?.(part.target!)
+          }}
+          use:styleText={CODE_BUTTON_STYLE}>{part.value}</button
+        ></code
+      >{:else if part.code}<code use:styleText={CODE_PLAIN_STYLE}>{part.value}</code
       >{:else}{part.value}{/if}
   {/each}
-{/snippet}
-
-<!-- ── The open-control for one openable file segment — a sibling of the row,
-     not a child of it (a control cannot sit inside the row's
-     role="button"). `code` is a semantic element and cannot be a button, so
-     the action lives on a native button inside it. ───────────────────────── -->
-{#snippet fileOpenControl(target: LabelFileTarget)}
-  <code use:styleText={CODE_LINK_STYLE} onmouseenter={brightenCode} onmouseleave={dimCode}>
-    <button
-      type="button"
-      aria-label={t(
-        'ide.chat.tool.openFile',
-        { path: target.path },
-        { defaultValue: 'Open {{path}}' },
-      )}
-      onclick={() => {
-        onFileOpen?.(target.path)
-      }}
-      ondblclick={() => {
-        onFileDoubleClick?.(target.path)
-      }}
-      use:styleText={CODE_BUTTON_STYLE}>{target.name}</button
-    >
-  </code>
 {/snippet}
 
 <!-- ── IN pane: what the call asked for. ─────────────────────────────────── -->
@@ -1251,7 +1201,7 @@
           >
             <!-- The row button already opens the plan, so its label carries no
                  openable targets — plain code only. -->
-            {@render labelParts(splitLabel(input, null).parts)}
+            {@render labelParts(buildLabelParts(input, null))}
           </span>
         </span>
       </span>
@@ -1640,18 +1590,18 @@
   {/if}
 {:else}
   <div class={className} use:styleText={'margin-bottom: 4px'}>
-    <!-- The row, its file open controls, its undo control and its Skip are
-         SIBLINGS: the row itself is a role="button" div (a real <button>
-         cannot have its text selected), and a control cannot sit inside a
-         button (axe `nested-interactive`) — the file names that open their
-         file and the undo control are siblings laid out on the same line. Skip
-         is an action the person clicks, so it gets to be a genuine button. -->
+    <!-- The row is a plain presentation container (not `role="button"`), so
+         inline filename buttons, the undo control, and the disclosure/open
+         chevron button are sibling controls rather than nested inside an
+         interactive element (axe `nested-interactive`). Pointer clicks on the
+         row still run `handleRowClick` while keeping text drag-selectable, and
+         keyboard users activate the accessible chevron button (which renders
+         whenever `rowAction` exists). -->
     <div use:styleText={'display: flex; align-items: center; gap: 6px; min-width: 0'}>
       <div
-        role="button"
-        tabindex={rowAction ? 0 : undefined}
+        role="presentation"
+        data-mol-id="tool-call-row"
         onclick={rowAction ? handleRowClick : undefined}
-        onkeydown={rowAction ? handleRowKeydown : undefined}
         ondblclick={isNewFile && filePath && onFileDoubleClick
           ? () => onFileDoubleClick?.(filePath)
           : undefined}
@@ -1670,7 +1620,7 @@
             <span
               use:styleText={'flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap'}
             >
-              {@render labelParts(label.parts)}
+              {@render labelParts(label)}
             </span>
             <!-- One-line status, on the SAME row as the label. -->
             {#if summary}
@@ -1680,6 +1630,38 @@
               >
                 {summary}
               </span>
+            {/if}
+            {#if canRevert && status !== 'running'}
+              <button
+                type="button"
+                title={isUndone
+                  ? t('ide.chat.redoChange', undefined, {
+                      defaultValue: 'Re-apply this change',
+                    })
+                  : t('ide.chat.undoChange', undefined, { defaultValue: 'Undo this change' })}
+                onclick={handleRevert}
+                onmouseenter={enterUndo}
+                onmouseleave={leaveUndo}
+                use:styleText={undoStyle}
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 16 16"
+                  width="13"
+                  height="13"
+                  fill="currentColor"
+                >
+                  {#if isUndone}
+                    <path
+                      d="M14.78 6.28a.749.749 0 0 0 0-1.06l-3.5-3.5a.749.749 0 1 0-1.06 1.06L12.439 5H5.251l-.001.007L5.251 5a.8.8 0 0 0-.171.019A4.501 4.501 0 0 0 5.5 14h1.704a.75.75 0 0 0 0-1.5H5.5a3 3 0 1 1 0-6h6.939L10.22 8.72a.749.749 0 1 0 1.06 1.06l3.5-3.5Z"
+                    ></path>
+                  {:else}
+                    <path
+                      d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z"
+                    ></path>
+                  {/if}
+                </svg>
+              </button>
             {/if}
           </span>
         </span>
@@ -1710,77 +1692,43 @@
           </span>
         {/if}
 
-        <!-- Expand / open chevron -->
+        <!-- Expand / open chevron — the row's keyboard-accessible control -->
         {#if hasChevron}
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 16 16"
-            width="14"
-            height="14"
-            use:styleText={`display: block; flex-shrink: 0; margin-top: ${
+          <button
+            type="button"
+            data-mol-id="tool-call-toggle"
+            aria-label={labelPlainText}
+            aria-expanded={hasDetails ? expanded : undefined}
+            onclick={(event) => {
+              event.stopPropagation()
+              runRowAction()
+            }}
+            use:styleText={`display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: ${
               coarse ? '0px' : '3px'
-            }; transform: ${
-              expanded ? 'rotate(90deg)' : 'rotate(0deg)'
-            }; transition: transform 150ms, opacity 100ms; opacity: ${isHovered ? 0.85 : 0.35}`}
+            }; padding: 0; border: none; background: transparent; color: inherit; cursor: pointer`}
           >
-            <polyline
-              points="6,4 10,8 6,12"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            ></polyline>
-          </svg>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 16 16"
+              width="14"
+              height="14"
+              aria-hidden="true"
+              use:styleText={`display: block; transform: ${
+                expanded ? 'rotate(90deg)' : 'rotate(0deg)'
+              }; transition: transform 150ms, opacity 100ms; opacity: ${isHovered ? 0.85 : 0.35}`}
+            >
+              <polyline
+                points="6,4 10,8 6,12"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              ></polyline>
+            </svg>
+          </button>
         {/if}
       </div>
-      {#each label.files as target (target.path)}
-        {@render fileOpenControl(target)}
-      {/each}
-      {#if canRevert && status !== 'running'}
-        <!-- The undo/redo control — a sibling laid out on the row's line: a
-             role="button" span (a real button cannot nest in the row button's
-             line semantics), hover-revealed chrome (20px box, neutral scrim),
-             not a CTA. Its 32px coarse box is asserted by the mobile-touch
-             tests. -->
-        <span
-          role="button"
-          tabindex="0"
-          title={isUndone
-            ? t('ide.chat.redoChange', undefined, {
-                defaultValue: 'Re-apply this change',
-              })
-            : t('ide.chat.undoChange', undefined, { defaultValue: 'Undo this change' })}
-          onclick={handleRevert}
-          onkeydown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault()
-              void handleRevert(event)
-            }
-          }}
-          onmouseenter={enterUndo}
-          onmouseleave={leaveUndo}
-          use:styleText={undoStyle}
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 16 16"
-            width="13"
-            height="13"
-            fill="currentColor"
-          >
-            {#if isUndone}
-              <path
-                d="M14.78 6.28a.749.749 0 0 0 0-1.06l-3.5-3.5a.749.749 0 1 0-1.06 1.06L12.439 5H5.251l-.001.007L5.251 5a.8.8 0 0 0-.171.019A4.501 4.501 0 0 0 5.5 14h1.704a.75.75 0 0 0 0-1.5H5.5a3 3 0 1 1 0-6h6.939L10.22 8.72a.749.749 0 1 0 1.06 1.06l3.5-3.5Z"
-              ></path>
-            {:else}
-              <path
-                d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z"
-              ></path>
-            {/if}
-          </svg>
-        </span>
-      {/if}
       {#if canSkip}
         <button
           type="button"

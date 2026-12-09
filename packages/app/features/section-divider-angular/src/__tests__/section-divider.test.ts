@@ -25,9 +25,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { provideDomPlacement } from '@molecule/app-angular'
 
-// Proxy ClassMap echoing each accessed member back as its token (e.g.
-// `flex`), so tests can assert which cm.* class was applied without a real
-// bond — the same mock the React tests use.
+// Proxy ClassMap echoing each accessed member back as its `cm-` token (e.g.
+// `cm-flex`), so tests can assert which cm.* class was applied without a real
+// bond — the same mock the React tests use. The prefix keeps a member whose name
+// is also a class (`cm-flex`) apart from it.
+/** The ClassMap members the component reads as a class, without a call. */
+const CLASS_MEMBERS = vi.hoisted(() => new Set(['flex1']))
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -41,8 +44,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        const token = String(prop)
-        return (..._args: unknown[]) => token
+        const token = `cm-${String(prop)}`
+        return CLASS_MEMBERS.has(String(prop)) ? token : (..._args: unknown[]) => token
       },
     }
     return new Proxy({}, handler)
@@ -181,7 +184,7 @@ describe('SectionDivider', () => {
 
   it('forwards className', async () => {
     const m = await render({ className: 'sd-cls' })
-    expect(dividerEl(m.host).getAttribute('class')).toBe('flex sd-cls')
+    expect(dividerEl(m.host).getAttribute('class')).toBe('cm-flex sd-cls')
   })
 
   /** The component's markup without Angular's comments, classes and styles. */

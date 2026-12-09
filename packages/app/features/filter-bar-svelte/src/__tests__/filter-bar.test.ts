@@ -13,11 +13,15 @@ import '@molecule/app-framework-conformance/ui/setup'
 import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// A ClassMap proxy echoing each accessed member back as its token (e.g.
-// `uppercase`), so tests can assert which cm.* class was applied without a
-// real bond — the same mock the React tests use.
+// A ClassMap proxy giving each accessed member a `cm-` prefixed token (e.g.
+// `cm-trackingWide`), so tests can assert which cm.* class was applied without
+// a real bond — the same mock the React tests use. The prefix keeps a member
+// whose name is also a class apart from it, and the set records every token it
+// handed out: a class in the markup that is not one of them was written by the
+// component or the caller, which `ownClasses` finds.
 // The kit's Input, Select and Textarea read `fieldLayout` from this module, so the actual module
 // stays and only the ClassMap is replaced.
+const given = vi.hoisted(() => new Set<string>())
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -31,7 +35,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
+        given.add(token)
         return (..._args: unknown[]) => token
       },
     }
@@ -96,6 +101,22 @@ const render = (props: FilterBarProps): HTMLElement => {
  */
 const html = (props: FilterBarProps): string => render(props).innerHTML
 
+/** The class tokens the markup carries, from every `class="…"` attribute. */
+function classTokens(markup: string): string[] {
+  return Array.from(markup.matchAll(/\sclass="([^"]*)"/g)).flatMap(([, value]) =>
+    value.split(/\s+/),
+  )
+}
+
+/**
+ * The distinct class tokens the markup carries that the ClassMap never gave: with the
+ * echoing ClassMap every `cm.*` call comes back as a recorded `cm-` token, so each of
+ * these was written by the component or the caller.
+ */
+function ownClasses(markup: string): string[] {
+  return Array.from(new Set(classTokens(markup).filter((token) => token && !given.has(token))))
+}
+
 describe('FilterBar', () => {
   beforeEach(() => {
     tSpy.mockClear()
@@ -149,15 +170,15 @@ describe('FilterBar', () => {
     )
   })
 
-  it('styles the showLabels eyebrow from cm.* tokens, not a raw Tailwind literal', () => {
+  it('styles the showLabels eyebrow from cm.* tokens', () => {
     const fields: FilterField[] = [{ id: 'q', type: 'text', label: 'Search' }]
     const labeled = html({ fields, values: {}, onChange: () => {}, showLabels: true })
     // Eyebrow styling comes from cm.uppercase / cm.trackingWide / cm.textMuted.
-    expect(labeled).toContain('trackingWide')
-    expect(labeled).toContain('textMuted')
-    // The old raw Tailwind literal must be gone.
-    expect(labeled).not.toContain('tracking-widest')
-    expect(labeled).not.toContain('text-on-surface-variant')
+    expect(labeled).toContain('cm-trackingWide')
+    expect(labeled).toContain('cm-textMuted')
+    // Every class in the markup came from the ClassMap: no raw styling-library
+    // literal on any element (the old eyebrow literals included).
+    expect(ownClasses(labeled)).toEqual([])
   })
 
   it('renders a clear button only when onClear is supplied', () => {

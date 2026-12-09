@@ -10,7 +10,7 @@
 import { randomUUID } from 'node:crypto'
 
 import type { FindManyOptions, WhereCondition } from '@molecule/api-database'
-import { getStore } from '@molecule/api-database'
+import { getPool, getStore, hasPool, withTransaction } from '@molecule/api-database'
 import type {
   BulkNotification,
   CreateNotification,
@@ -42,11 +42,12 @@ const DEFAULT_PREFERENCES: NotificationPreferences = {
  */
 function parseJsonColumn(value: unknown): Record<string, unknown> | undefined {
   if (value == null) return undefined
+  if (Array.isArray(value)) return undefined
   if (typeof value === 'object') return value as Record<string, unknown>
   if (typeof value === 'string') {
     try {
       const parsed: unknown = JSON.parse(value)
-      return typeof parsed === 'object' && parsed !== null
+      return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
         ? (parsed as Record<string, unknown>)
         : undefined
     } catch (_error) {
@@ -128,14 +129,19 @@ export function createProvider(
     },
 
     async sendBulk(notifications: BulkNotification[]): Promise<Notification[]> {
-      const results: Notification[] = []
-
-      for (const entry of notifications) {
-        const result = await provider.send(entry.userId, entry.notification)
-        results.push(result)
+      if (notifications.length === 0) return []
+      const sendAll = async (): Promise<Notification[]> => {
+        const results: Notification[] = []
+        for (const entry of notifications) {
+          results.push(await provider.send(entry.userId, entry.notification))
+        }
+        return results
       }
-
-      return results
+      // A bonded store can also run without a pool or on a bond such as D1
+      // that has no interactive transaction. Preserve sequential delivery there.
+      return hasPool() && typeof getPool().transaction === 'function'
+        ? withTransaction(sendAll)
+        : sendAll()
     },
 
     async getAll(
@@ -158,7 +164,10 @@ export function createProvider(
 
       const findOptions: FindManyOptions = {
         where,
-        orderBy: [{ field: 'created_at', direction: 'desc' }],
+        orderBy: [
+          { field: 'created_at', direction: 'desc' },
+          { field: 'id', direction: 'desc' },
+        ],
         limit,
         offset,
       }
@@ -249,27 +258,33 @@ export function createProvider(
       preferences: Partial<NotificationPreferences>,
     ): Promise<void> {
       const store = getStore()
-      const existing = await store.findOne<Record<string, unknown>>(preferencesTableName, [
-        { field: 'user_id', operator: '=', value: userId },
-      ])
+      const where: WhereCondition[] = [{ field: 'user_id', operator: '=', value: userId }]
+      const fields: Record<string, unknown> = {}
+      if (preferences.email !== undefined) fields.email = preferences.email
+      if (preferences.push !== undefined) fields.push = preferences.push
+      if (preferences.sms !== undefined) fields.sms = preferences.sms
+      if (preferences.channels !== undefined) fields.channels = JSON.stringify(preferences.channels)
 
-      const data: Record<string, unknown> = {}
-      if (preferences.email !== undefined) data.email = preferences.email
-      if (preferences.push !== undefined) data.push = preferences.push
-      if (preferences.sms !== undefined) data.sms = preferences.sms
-      if (preferences.channels !== undefined) data.channels = JSON.stringify(preferences.channels)
-
-      if (existing) {
-        await store.updateById(preferencesTableName, existing.id as string, data)
-      } else {
+      const hasPatch = Object.keys(fields).length > 0
+      if (await store.findOne(preferencesTableName, where)) {
+        if (hasPatch) await store.updateMany(preferencesTableName, where, fields)
+        return
+      }
+      try {
         await store.create(preferencesTableName, {
           id: randomUUID(),
           user_id: userId,
-          email: preferences.email ?? DEFAULT_PREFERENCES.email,
-          push: preferences.push ?? DEFAULT_PREFERENCES.push,
-          sms: preferences.sms ?? DEFAULT_PREFERENCES.sms,
-          channels: JSON.stringify(preferences.channels ?? DEFAULT_PREFERENCES.channels),
+          email: DEFAULT_PREFERENCES.email,
+          push: DEFAULT_PREFERENCES.push,
+          sms: DEFAULT_PREFERENCES.sms,
+          channels: JSON.stringify(DEFAULT_PREFERENCES.channels),
+          ...fields,
         })
+      } catch (error) {
+        // Another request can create the unique owner row between the read
+        // and insert. Apply only this caller's patch to that row.
+        if (!(await store.findOne(preferencesTableName, where))) throw error
+        if (hasPatch) await store.updateMany(preferencesTableName, where, fields)
       }
     },
   }

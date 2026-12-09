@@ -49,11 +49,10 @@ export const resourceTables = [
   { package: '@molecule/api-resource-api-key', tables: ['api_keys'], services: {} },
   {
     package: '@molecule/api-resource-article',
-    tables: ['articles', 'article_tags', 'follows', 'reactions'],
+    tables: ['articles', 'article_tags'],
     services: {
       articles: ['createArticle', 'updateArticle', 'deleteArticle'],
       article_tags: ['createArticle', 'updateArticle', 'deleteArticle'],
-      reactions: ['setFavorite'],
     },
   },
   { package: '@molecule/api-resource-booking', tables: ['bookings'], services: {} },

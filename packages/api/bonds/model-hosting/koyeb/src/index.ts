@@ -46,7 +46,7 @@
  *   s; the upper end depends on your plan) and wakes in 1–5 s plus the model
  *   load. `'us'` → `was`, `'eu'` → `fra`.
  * - **GPU instances need a paid plan** and a card on file (Koyeb holds a
- *   pre-authorization); the deploy fails with Koyeb's message otherwise.
+ *   pre-authorization). API failures report the HTTP status and a validated error code.
  * - `remove()` deletes the whole app. `list()` returns services whose app has
  *   the same name — the shape this bond creates.
  * - API errors throw `KoyebApiError` with the HTTP `status` and Koyeb's `code`.

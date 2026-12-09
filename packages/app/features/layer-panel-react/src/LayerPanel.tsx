@@ -25,7 +25,7 @@ export interface LayerPanelProps {
   onVisibilityToggle: (id: string) => void
   /** Called when the lock icon is clicked. */
   onLockToggle: (id: string) => void
-  /** Called when a row is clicked (single click, anywhere in the row body). */
+  /** Called when a layer's select (name) button is clicked. */
   onSelect: (id: string) => void
   /** Called when an inline rename commits with a non-empty trimmed value. */
   onRename: (id: string, name: string) => void
@@ -212,7 +212,7 @@ export function LayerPanel(props: LayerPanelProps): JSX.Element {
                   {...host}
                   data-mol-id={`layer-panel-row-${layer.id}`}
                   data-layer-index={index}
-                  className={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), cm.cursorPointer)}
+                  className={cm.flex({ align: 'center', gap: 'sm' })}
                   webStyle={{
                     opacity: isDragging ? 0.4 : layer.visible ? 1 : 0.55,
                     borderTop: isOver ? '2px solid currentColor' : undefined,

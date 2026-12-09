@@ -405,6 +405,7 @@ describe('@molecule/api-video-rooms-livekit', () => {
         expect(msg).toContain('LiveKit createRoom failed')
         expect(msg).not.toContain('super-test-secret-12345')
         expect(msg).toContain('[redacted]')
+        expect((error as Error).stack).not.toContain('super-test-secret-12345')
         return
       }
       throw new Error('expected createRoom to throw')
@@ -660,13 +661,13 @@ describe('@molecule/api-video-rooms-livekit', () => {
       throw new Error('expected listRecordings to throw')
     })
 
-    it('coerces bigint timestamps and durations correctly', async () => {
+    it('converts nanosecond bigint timestamps and durations', async () => {
       egressStub.queue([
         {
           egressId: 'eg-bigint',
           roomName: 'class-101',
           status: 3,
-          startedAt: 1_700_000_000n,
+          startedAt: 1_700_000_000_000_000_000n,
           fileResults: [
             { location: 'https://recordings.example/x.mp4', duration: 600_000_000_000n },
           ],

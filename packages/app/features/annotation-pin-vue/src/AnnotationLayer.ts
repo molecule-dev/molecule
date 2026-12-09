@@ -107,7 +107,7 @@ export const AnnotationLayer = defineComponent({
     }
 
     return (): VNodeChild => {
-      const content: VNodeChild[] = slots.default ? slots.default() : []
+      const content: VNodeChild[] = []
       if (props.onSurfaceClick)
         content.push(
           h('button', {
@@ -125,6 +125,7 @@ export const AnnotationLayer = defineComponent({
             style: { border: 'none', padding: '0px', background: 'transparent' },
           }),
         )
+      if (slots.default) content.push(...slots.default())
       for (const pin of props.pins)
         content.push(
           h(AnnotationPin, {

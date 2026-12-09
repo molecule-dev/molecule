@@ -1772,11 +1772,13 @@
       },
       "evidence": {
         "nodeImports": [
+          "fs",
           "fs/promises",
           "path"
         ],
         "globals": [
-          "Buffer"
+          "Buffer",
+          "process"
         ]
       }
     },
@@ -2977,6 +2979,7 @@
           "crypto"
         ],
         "globals": [
+          "Buffer",
           "process"
         ],
         "moleculeImports": [
@@ -5809,6 +5812,9 @@
         "nodeImports": [
           "crypto"
         ],
+        "nodeTypes": [
+          "crypto"
+        ],
         "globals": [
           "Buffer",
           "process"
@@ -5851,6 +5857,9 @@
         "deno": "needs-validation"
       },
       "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
         "globals": [
           "Buffer",
           "process"
@@ -6013,6 +6022,9 @@
         "deno": "needs-validation"
       },
       "evidence": {
+        "nodeImports": [
+          "url"
+        ],
         "globals": [
           "Buffer"
         ],
@@ -6020,7 +6032,9 @@
           "@molecule/api-uptime"
         ],
         "externalImports": [
+          "@napi-rs/canvas",
           "pdf-lib",
+          "pdfjs-dist",
           "puppeteer"
         ]
       }
@@ -6127,12 +6141,8 @@
       "evidence": {
         "nodeImports": [
           "child_process",
-          "fs",
           "fs/promises",
           "path"
-        ],
-        "globals": [
-          "process"
         ]
       }
     },
@@ -6668,6 +6678,7 @@
           "http"
         ],
         "globals": [
+          "Buffer",
           "process"
         ],
         "moleculeImports": [
@@ -6954,6 +6965,9 @@
           "@molecule/api-i18n",
           "@molecule/api-logger",
           "@molecule/api-resource"
+        ],
+        "externalImports": [
+          "decimal.js"
         ]
       }
     },
@@ -7291,6 +7305,9 @@
         "deno": "needs-validation"
       },
       "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
         "moleculeImports": [
           "@molecule/api-database",
           "@molecule/api-i18n",
@@ -7371,6 +7388,9 @@
         "deno": "needs-validation"
       },
       "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
         "moleculeImports": [
           "@molecule/api-bond",
           "@molecule/api-database",

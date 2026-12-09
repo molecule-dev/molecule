@@ -77,12 +77,23 @@ const DOT_SEGMENT = /^(?:\.|%2e){1,2}$/i
  * @param jobId - The job id to check.
  * @returns `true` when the id can be used as a path tail.
  */
-function isPollableJobId(jobId: string): boolean {
+function isPollableJobId(jobId: unknown): jobId is string {
   return (
+    typeof jobId === 'string' &&
     !jobId.includes('?') &&
     !jobId.includes('#') &&
     !jobId.split('/').some((segment) => segment === '' || DOT_SEGMENT.test(segment))
   )
+}
+
+/** Reduces provider errors to a short code and excludes the active credential. */
+function safeCode(value: unknown, key?: string): string | undefined {
+  const code = typeof value === 'string' || typeof value === 'number' ? String(value) : ''
+  return code === code.trim() &&
+    /^[a-zA-Z0-9_.:-]{1,50}$/.test(code) &&
+    (!key || !code.includes(key))
+    ? code
+    : undefined
 }
 
 /** Shape of a vLLM-Omni `POST /v1/videos` response (only `id` is load-bearing). */
@@ -177,9 +188,7 @@ function mapStatus(raw: string): VideoJobState {
     case 'failed':
       return 'failed'
     default:
-      throw new Error(
-        `Kandinsky server reported an unrecognized job status "${raw}" — your vLLM-Omni version may be newer than this bond supports.`,
-      )
+      throw new KandinskyVideoError('Kandinsky returned an unrecognized job status.', 502)
   }
 }
 
@@ -243,7 +252,7 @@ class KandinskyVideoGenerationProvider implements AIVideoGenerationProvider {
   readonly name = 'kandinsky'
   private readonly config: KandinskyVideoGenerationConfig
   /**
-   * Finished jobs' downloaded MP4s, keyed by job id. Insertion-ordered and
+   * Finished jobs' downloaded MP4s, scoped to endpoint and credentials. Insertion-ordered and
    * bounded ({@link CONTENT_CACHE_MAX}) — see {@link downloadContentOnce}.
    */
   private readonly contentCache = new Map<string, Promise<Buffer>>()
@@ -294,10 +303,7 @@ class KandinskyVideoGenerationProvider implements AIVideoGenerationProvider {
     }
     const distilled = isKandinskyDistilled(model)
     if (distilled && params.guidanceScale !== undefined && params.guidanceScale !== 1) {
-      throw new Error(
-        `Kandinsky distilled checkpoints (like ${model}) must run with guidanceScale 1 — ` +
-          `${params.guidanceScale} gives silently wrong results (the base checkpoints' 5.0 setting does not apply; the model card calls this out).`,
-      )
+      throw new KandinskyVideoError('Kandinsky distilled models require guidanceScale 1.', 400)
     }
 
     const fps = params.fps ?? KANDINSKY_6_FPS
@@ -339,7 +345,7 @@ class KandinskyVideoGenerationProvider implements AIVideoGenerationProvider {
       // job whose error blames the caller for passing exactly what
       // generate() returned.
       throw new KandinskyVideoError(
-        `Kandinsky server returned a job id from POST /v1/videos that this bond cannot poll back ("${data.id}") — job ids must not contain dot segments (including "%2e" spellings), empty segments, "?" or "#".`,
+        'Kandinsky server returned an invalid job id from POST /v1/videos.',
         502,
       )
     }
@@ -365,10 +371,7 @@ class KandinskyVideoGenerationProvider implements AIVideoGenerationProvider {
    */
   async getStatus(jobId: string): Promise<VideoJobStatus> {
     if (!isPollableJobId(jobId)) {
-      throw new KandinskyVideoError(
-        `"${jobId}" is not a valid Kandinsky job id — the id must not contain dot segments (including "%2e" spellings), empty segments, "?" or "#".`,
-        400,
-      )
+      throw new KandinskyVideoError('Invalid Kandinsky job id.', 400)
     }
     const cfg = this.resolveConfig()
     const data = (await this.call(
@@ -403,11 +406,10 @@ class KandinskyVideoGenerationProvider implements AIVideoGenerationProvider {
       }
     }
     if (status === 'failed') {
+      const code = safeCode(data.error?.code, cfg.apiKey)
       result.error = {
-        ...(data.error?.code !== undefined && data.error?.code !== null
-          ? { type: String(data.error.code) }
-          : {}),
-        message: data.error?.message ?? 'Kandinsky video generation failed.',
+        ...(code ? { type: code } : {}),
+        message: 'Kandinsky video generation failed.',
       }
     }
     return result
@@ -489,16 +491,12 @@ class KandinskyVideoGenerationProvider implements AIVideoGenerationProvider {
         method,
         headers: allHeaders,
         ...(body !== undefined ? { body } : {}),
+        redirect: 'manual',
         signal: AbortSignal.timeout(cfg.timeoutMs),
       })
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error)
-      throw new KandinskyVideoError(
-        `Kandinsky request to ${url} failed: ${reason}`,
-        0,
-        undefined,
-        error,
-      )
+    } catch (_error) {
+      // Request diagnostics can contain the configured endpoint or credentials.
+      throw new KandinskyVideoError('Kandinsky request failed.', 0)
     }
 
     if (!response.ok) {
@@ -507,27 +505,17 @@ class KandinskyVideoGenerationProvider implements AIVideoGenerationProvider {
       // error to a raw `TypeError: terminated` — the status is what callers
       // key on; an unreadable body only degrades the detail message.
       const text = await response.text().catch((_error: unknown) => '')
-      let detail = `HTTP ${response.status}`
       let code: string | undefined
       try {
         const parsed = JSON.parse(text) as {
-          error?: { message?: string; code?: string | number; type?: string }
-          message?: string
-          detail?: unknown
+          error?: { code?: string | number; type?: string }
         }
-        const message =
-          parsed.error?.message ??
-          parsed.message ??
-          (typeof parsed.detail === 'string' ? parsed.detail : undefined)
-        if (message) detail = message
-        const rawCode = parsed.error?.code ?? parsed.error?.type
-        if (rawCode !== undefined) code = String(rawCode)
+        code = safeCode(parsed?.error?.code ?? parsed?.error?.type, cfg.apiKey)
       } catch (_error) {
-        // Not JSON — keep the raw body as the detail when it is short enough to read.
-        if (text.length > 0 && text.length < 300) detail = text
+        // Plain response bodies can contain credentials or server configuration.
       }
       throw new KandinskyVideoError(
-        `Kandinsky Videos API error (${response.status}): ${detail}`,
+        `Kandinsky returned HTTP ${response.status}.`,
         response.status,
         code,
       )
@@ -557,20 +545,22 @@ class KandinskyVideoGenerationProvider implements AIVideoGenerationProvider {
   ): Promise<KandinskySubmitResponse | KandinskyVideoResponse> {
     const response = await this.send(cfg, path, method, body, headers)
     try {
-      return (await response.json()) as KandinskySubmitResponse | KandinskyVideoResponse
-    } catch (error) {
+      const data: unknown = await response.json()
+      if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+        throw new TypeError('Expected a JSON object')
+      }
+      return data as KandinskySubmitResponse | KandinskyVideoResponse
+    } catch (_error) {
       // A 2xx with a non-JSON body (a proxy interstitial, an empty 204) must
       // still surface as the typed error the contract promises — a raw
       // SyntaxError carries no `status`, so caller logic keyed on it (401 →
       // reauth, 429 → backoff) never fires. 502 = "the upstream's answer is
       // unusable", matching the no-job-id handling; the real upstream status
       // rides in the message.
-      const reason = error instanceof Error ? error.message : String(error)
+      // Parsing diagnostics can quote the upstream body.
       throw new KandinskyVideoError(
-        `Kandinsky Videos API error (502): 2xx response with a non-JSON body (HTTP ${response.status}): ${reason}`,
+        `Kandinsky returned an invalid response body (HTTP ${response.status}).`,
         502,
-        undefined,
-        error,
       )
     }
   }
@@ -597,18 +587,13 @@ class KandinskyVideoGenerationProvider implements AIVideoGenerationProvider {
     )
     try {
       return Buffer.from(await response.arrayBuffer())
-    } catch (error) {
+    } catch (_error) {
       // send() already handed back the 2xx — the MP4 transfer itself can
       // still die mid-stream (connection reset), and that raw
       // `TypeError: terminated` must surface as the typed error carrying
       // status 0, like every other transfer failure.
-      const reason = error instanceof Error ? error.message : String(error)
-      throw new KandinskyVideoError(
-        `Kandinsky video download for job ${jobId} failed: ${reason}`,
-        0,
-        undefined,
-        error,
-      )
+      // Transfer diagnostics can identify private job data.
+      throw new KandinskyVideoError('Kandinsky request failed.', 0)
     }
   }
 
@@ -630,21 +615,25 @@ class KandinskyVideoGenerationProvider implements AIVideoGenerationProvider {
    * @throws {KandinskyVideoError} On a network failure, timeout or non-2xx
    *   status — including when the server already evicted the output.
    */
-  private downloadContentOnce(cfg: ResolvedConfig, jobId: string): Promise<Buffer> {
-    const cached = this.contentCache.get(jobId)
+  private async downloadContentOnce(cfg: ResolvedConfig, jobId: string): Promise<Buffer> {
+    const tokenHash = Buffer.from(
+      await crypto.subtle.digest('SHA-256', new TextEncoder().encode(cfg.apiKey ?? '')),
+    ).toString('hex')
+    const cacheKey = JSON.stringify([cfg.baseUrl, jobId, tokenHash])
+    const cached = this.contentCache.get(cacheKey)
     if (cached) return cached
     const download = this.downloadContent(cfg, jobId)
     if (this.contentCache.size >= CONTENT_CACHE_MAX) {
       const oldest = this.contentCache.keys().next().value
       if (oldest !== undefined) this.contentCache.delete(oldest)
     }
-    this.contentCache.set(jobId, download)
+    this.contentCache.set(cacheKey, download)
     // A rejected download must not poison the entry. The rejection still
     // reaches the caller through `download` itself; this handler only evicts
     // so a retried poll can succeed.
     download.catch((_error: unknown) => {
       // Evict only OUR entry — a later retry may already have replaced it.
-      if (this.contentCache.get(jobId) === download) this.contentCache.delete(jobId)
+      if (this.contentCache.get(cacheKey) === download) this.contentCache.delete(cacheKey)
     })
     return download
   }

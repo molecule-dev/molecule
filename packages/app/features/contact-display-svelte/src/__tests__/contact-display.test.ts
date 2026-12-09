@@ -18,11 +18,11 @@ import {
 } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// A ClassMap proxy echoing each accessed member back as its token (e.g.
-// `flex`), so tests can assert which cm.* class was applied without a real
-// bond — the same mock the React tests use. `flex` encodes its direction so
-// the tests can distinguish the card (column) layout from the row/compact
-// (row) layouts.
+// A ClassMap proxy giving each accessed member a `cm-` token (e.g.
+// `cm-flex`, `cm-position`), so tests can assert which cm.* class was applied
+// without a real bond — the same mock the React tests use. `flex` names its
+// direction argument (`cm-flex-col` / `cm-flex-row`) so the tests can
+// distinguish the card (column) layout from the row/compact (row) layouts.
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -38,9 +38,9 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
         }
         if (prop === 'flex') {
           return (opts?: { direction?: string }) =>
-            `flex${opts?.direction ? ` flex-${opts.direction}` : ''}`
+            opts?.direction ? `cm-flex-${opts.direction}` : 'cm-flex'
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
         return (..._args: unknown[]) => token
       },
     }
@@ -123,25 +123,25 @@ describe('ContactDisplay', () => {
 
   it('marks the row clickable only when onClick is supplied', () => {
     const clickable = html({ contact, onClick: () => {} })
-    expect(clickable).toContain('position')
+    expect(clickable).toContain('cm-position')
     const plain = html({ contact })
-    expect(plain).not.toContain('position')
+    expect(plain).not.toContain('cm-position')
   })
 
   it('lays the card layout out as a column and row/compact as a row', () => {
     // Regression: the outer flex direction used to be `col ? 'row' : 'row'`
     // (both branches 'row'), so the card layout never became a column.
     const card = html({ contact, layout: 'card' })
-    expect(card).toContain('flex-col')
-    expect(card).not.toContain('flex-row')
+    expect(card).toContain('cm-flex-col')
+    expect(card).not.toContain('cm-flex-row')
 
     const row = html({ contact, layout: 'row' })
-    expect(row).toContain('flex-row')
-    expect(row).not.toContain('flex-col')
+    expect(row).toContain('cm-flex-row')
+    expect(row).not.toContain('cm-flex-col')
 
     const compact = html({ contact, layout: 'compact' })
-    expect(compact).toContain('flex-row')
-    expect(compact).not.toContain('flex-col')
+    expect(compact).toContain('cm-flex-row')
+    expect(compact).not.toContain('cm-flex-col')
   })
 
   it('renders the actions slot and forwards className', () => {

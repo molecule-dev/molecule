@@ -208,6 +208,8 @@
       style="position: absolute; top: 100%; left: 0px; right: 0px; z-index: 50; background: var(--color-surface, #fff); border: 1px solid rgba(0, 0, 0, 0.1); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); max-height: 320px; overflow-y: auto"
     >
       {#each list as suggestion, index (suggestion.id)}
+        <!-- Keyboard selection lives on the combobox input via aria-activedescendant. -->
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
         <li
           id={optionId(index)}
           role="option"
@@ -216,11 +218,12 @@
           data-mol-id="search-autocomplete-option"
           onmouseenter={() => (activeIndex = index)}
           onmousedown={(event) => {
-            // Pointer selection happens on press: preventDefault keeps DOM
-            // focus on the input, which owns the combobox.
+            // Prevent focus leaving the combobox input on pointer-down, and
+            // commit selection on click so drag-off cancels and assistive-tech
+            // synthetic clicks still select.
             event.preventDefault()
-            select(suggestion)
           }}
+          onclick={() => select(suggestion)}
           class={cm.cn(
             cm.sp('px', 2),
             cm.sp('py', 2),

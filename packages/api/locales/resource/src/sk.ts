@@ -8,5 +8,7 @@ export const sk: ResourceTranslations = {
   'resource.error.unableToDelete': 'Nepodarilo sa odstrániť {{name}}.',
   'resource.error.notFound': 'Nenájdené.',
   'resource.error.badRequest': 'Chybná požiadavka.',
+  'resource.error.invalidPageParent': 'Neplatná nadradená stránka wiki',
+  'resource.error.pageSlugConflict': 'Tento identifikátor URL už používa iná stránka',
   'resource.error.unauthorized': 'Neautorizované.',
 }

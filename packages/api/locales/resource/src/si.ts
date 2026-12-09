@@ -8,5 +8,7 @@ export const si: ResourceTranslations = {
   'resource.error.unableToDelete': '{{name}} මකා දැමීමට නොහැක.',
   'resource.error.notFound': 'හමු නොවීය.',
   'resource.error.badRequest': 'නරක ඉල්ලීමක්.',
+  'resource.error.invalidPageParent': 'විකියේ මව් පිටුව වලංගු නොවේ',
+  'resource.error.pageSlugConflict': 'පිටුවක් දැනටමත් මෙම URL හඳුනාගැනීම භාවිත කරයි',
   'resource.error.unauthorized': 'අනවසර.',
 }

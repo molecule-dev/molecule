@@ -53,6 +53,7 @@ export const createClient = (options?: AxiosClientOptions): HttpClient => {
       }
 
       try {
+        const redirect = requestOptions.redirect
         const response = await instance.request<T>({
           url: requestOptions.url,
           method: requestOptions.method ?? 'GET',
@@ -65,6 +66,9 @@ export const createClient = (options?: AxiosClientOptions): HttpClient => {
           responseType: requestOptions.responseType as
             'json' | 'text' | 'blob' | 'arraybuffer' | undefined,
           withCredentials: requestOptions.credentials === 'include',
+          ...(redirect === 'manual' || redirect === 'error'
+            ? { maxRedirects: 0, fetchOptions: { redirect } }
+            : {}),
         })
 
         let httpResponse = toHttpResponse<T>(response, requestOptions)

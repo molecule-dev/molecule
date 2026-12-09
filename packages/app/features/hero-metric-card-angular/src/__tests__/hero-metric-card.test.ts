@@ -24,7 +24,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { provideDomPlacement } from '@molecule/app-angular'
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
-import { setClassMap } from '@molecule/app-ui'
+import { getClassMap, setClassMap } from '@molecule/app-ui'
 import { classMap } from '@molecule/app-ui-tailwind'
 
 import { HeroMetricCard } from '../hero-metric-card.component.js'
@@ -35,6 +35,9 @@ import type { HeroMetricAccent } from '../types.js'
 // inside the components under test resolves to the Tailwind bond — the same
 // bond the React suite's setup wires.
 setClassMap(classMap)
+
+/** The bonded ClassMap: what it gives for an accent's color variant is what the bar must carry. */
+const cm = getClassMap()
 
 /** A projected progress ring, the way a caller fills the `progressRing` slot. */
 const RING_SLOT =
@@ -233,13 +236,15 @@ describe('<HeroMetricCard>', () => {
     // Each semantic accent must resolve to a REAL, theme-aware ClassMap color
     // token — `danger → error`, `neutral → secondary` (the theme has no
     // `danger`/`neutral` token) — and NEVER a nonexistent `--mol-color-*` var.
+    // The expected value is what `cm.progressColor()` gives for the variant the
+    // component routes the accent through, never a class written as text.
     const cases: Array<[HeroMetricAccent, string]> = [
-      ['primary', 'bg-primary'],
-      ['success', 'bg-success'],
-      ['warning', 'bg-warning'],
-      ['danger', 'bg-error'],
-      ['info', 'bg-info'],
-      ['neutral', 'bg-secondary'],
+      ['primary', cm.progressColor('primary')],
+      ['success', cm.progressColor('success')],
+      ['warning', cm.progressColor('warning')],
+      ['danger', cm.progressColor('error')],
+      ['info', cm.progressColor('info')],
+      ['neutral', cm.progressColor('secondary')],
     ]
     for (const [accent, expectedClass] of cases) {
       const m = await render({ title: 'X', value: '1', accent })
@@ -264,11 +269,9 @@ describe('<HeroMetricCard>', () => {
     expect(bar!.style.backgroundColor).not.toBe('')
   })
 
-  it('styles muted text with a real theme token, not the phantom on-surface-variant class', async () => {
+  it('styles muted text with the real theme token (cm.textMuted)', async () => {
     const m = await render({ title: 'Calories', value: '1,820', unit: 'kcal', subtitle: 'today' })
-    const html = cardEl(m.host).innerHTML
-    expect(html).not.toContain('text-on-surface-variant')
-    expect(html).toContain('text-foreground-secondary')
+    expect(cardEl(m.host).innerHTML).toContain(cm.textMuted)
   })
 
   it('accepts a dataMolId prop without crashing (forwarded if Card supports it)', async () => {

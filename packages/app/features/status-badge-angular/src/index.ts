@@ -49,8 +49,8 @@
  *   visibly colored in every theme.
  * - `<StatusPill>` has no background surface of its own — only the dot is
  *   colored; add a surface via `className` if you need a filled pill. Its
- *   `neutral` dot uses `bg-outline`, which also needs a theme `outline` color
- *   token to be visible.
+ *   `neutral` dot takes the theme's outline colour, so it is visible where
+ *   the theme defines that colour.
  * - Labels are the projected children — pass already-translated strings
  *   (`t('...')`); the components render no text of their own.
  *

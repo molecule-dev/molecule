@@ -83,14 +83,32 @@ describe('InboxRow open button', () => {
     fireEvent.click(star)
     expect(onToggleStar).toHaveBeenCalledTimes(1)
     expect(onClick).not.toHaveBeenCalled()
+    // Star button raises itself directly (no extra wrapper span) so flex structure
+    // stays stable whether or not onClick is provided.
+    expect(star.className).toContain('position')
+    expect(star.parentElement).toBe(container.firstElementChild)
     const select = container.querySelector('input[data-select]')
     if (!select) throw new Error('the selection slot did not render')
+    expect(select.parentElement?.tagName).toBe('SPAN')
     fireEvent.click(select)
     expect(onClick).not.toHaveBeenCalled()
     const label = container.querySelector('span[data-label]')
     if (!label) throw new Error('the labels slot did not render')
     fireEvent.click(label)
     expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it('keeps the selectionSlot wrapper consistent without onClick', () => {
+    const { container } = render(
+      createElement(InboxRow, {
+        sender: 'A',
+        subject: 'S',
+        selectionSlot: createElement('input', { 'data-select': '', type: 'checkbox' }),
+      }),
+    )
+    const select = container.querySelector('input[data-select]')
+    expect(select?.parentElement?.tagName).toBe('SPAN')
+    expect(select?.parentElement?.className).not.toContain('position')
   })
 
   it('the open button is named by the label', () => {

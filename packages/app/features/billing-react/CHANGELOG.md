@@ -1,5 +1,11 @@
 # @molecule/app-billing-react
 
+## 4.2.2
+
+### Patch Changes
+
+- Handle non-array tier responses in `PricingPage` without throwing.
+
 ## 4.2.1
 
 ### Patch Changes

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ModelEndpointSpec } from '@molecule/api-model-hosting'
 
-import { signServiceAccountJwt } from '../client.js'
+import { GoogleTokenSource, signServiceAccountJwt } from '../client.js'
 import { createProvider, fromRunService, toRunService } from '../provider.js'
 import type { RunService } from '../types.js'
 
@@ -108,7 +108,10 @@ describe('model-hosting-cloud-run', () => {
       ...READY,
       terminalCondition: { type: 'Ready', state: 'CONDITION_FAILED', message: 'image not found' },
     })
-    expect(failed).toMatchObject({ status: 'failed', error: 'image not found' })
+    expect(failed).toMatchObject({
+      status: 'failed',
+      error: 'Cloud Run reported a failed deployment.',
+    })
   })
 
   it('deploys: token, GET 404, POST ?serviceId, then polls until Ready', async () => {
@@ -163,6 +166,14 @@ describe('model-hosting-cloud-run', () => {
     const claims = JSON.parse(Buffer.from(assertion.split('.')[1]!, 'base64url').toString())
     expect(claims.target_audience).toBe(READY.uri)
     expect(mockFetch).toHaveBeenCalledTimes(4) // no second token exchange
+  })
+
+  it('shares an exchange across concurrent requests for the same audience', async () => {
+    mockFetch.mockResolvedValueOnce(json(200, { id_token: 'fixture', expires_in: 3600 }))
+    const tokens = new GoogleTokenSource(() => JSON.parse(KEY), 'https://fixture.test/token')
+    const results = await Promise.all([tokens.idToken(READY.uri!), tokens.idToken(READY.uri!)])
+    expect(results).toEqual(['fixture', 'fixture'])
+    expect(mockFetch).toHaveBeenCalledOnce()
   })
 
   it('throws a config error naming the missing secret', async () => {

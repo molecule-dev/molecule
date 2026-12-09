@@ -15,7 +15,12 @@ const dump = vi.hoisted(() => ({
   dumpToFile: vi.fn<typeof dumpToFile>(async () => 128),
   restoreFromFile: vi.fn<typeof restoreFromFile>(async () => undefined),
 }))
-const fsp = vi.hoisted(() => ({ readFile: vi.fn(async () => Buffer.alloc(128)) }))
+const fsp = vi.hoisted(() => ({
+  lstat: vi.fn(async () => ({ isFile: () => true })),
+  mkdtemp: vi.fn(async () => '/tmp/work/d1-fixture'),
+  readFile: vi.fn(async () => Buffer.alloc(128)),
+  rm: vi.fn(async () => undefined),
+}))
 
 vi.mock('../dump.js', () => dump)
 vi.mock('node:fs/promises', () => fsp)
@@ -56,7 +61,7 @@ describe('capture', () => {
     expect(args.slice(0, 3)).toEqual(['d1', 'export', 'mol_a'])
   })
 
-  it('omits --remote only when explicitly opted out', async () => {
+  it('uses --local when explicitly opted out', async () => {
     const provider = createD1ExternalStateProvider({
       databaseNames: () => ['mol_a'],
       remote: false,
@@ -65,6 +70,7 @@ describe('capture', () => {
     await provider.capture(captureInput() as never)
 
     expect(dump.dumpToFile.mock.calls[0][1]).not.toContain('--remote')
+    expect(dump.dumpToFile.mock.calls[0][1]).toContain('--local')
   })
 
   it('treats a zero-byte export as a FAILURE, not an empty database', async () => {
@@ -127,12 +133,18 @@ describe('restore', () => {
       restoreInput([{ kind: KIND, id: 'mol_a', part: 'database/d1/mol_a.sql' }]) as never,
     )
 
-    const [, args, srcPath] = dump.restoreFromFile.mock.calls[0]
+    const [, args] = dump.restoreFromFile.mock.calls[0]
     expect(args).toContain('--file')
     expect(args).toContain('/archive/database/d1/mol_a.sql')
-    // wrangler never reads stdin; streaming to it would apply nothing while
-    // still exiting 0.
-    expect(srcPath).toBe('')
+  })
+
+  it('validates every destination before invoking Wrangler', async () => {
+    const provider = createD1ExternalStateProvider({ databaseNames: () => ['mol_a'] })
+    const record = { kind: KIND, id: 'mol_a', part: 'database/d1/mol_a.sql' }
+    await expect(provider.restore(restoreInput([record, record]) as never)).rejects.toThrow(
+      /duplicate/,
+    )
+    expect(dump.restoreFromFile).not.toHaveBeenCalled()
   })
 
   it('refuses to restore a database the config does not name', async () => {

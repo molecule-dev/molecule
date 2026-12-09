@@ -14,10 +14,12 @@ import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // A Proxy ClassMap that echoes each accessed member name back as its token, so
-// tests can assert *which* cm.* member a class came from (e.g. `card`,
-// `bgBorder`, `textMuted`) without depending on the Tailwind bond's concrete
-// strings. Any raw literal a component still hardcodes would pass straight
-// through `cn` unchanged and show up verbatim — which the negative sweeps catch.
+// tests can assert *which* cm.* member a class came from (e.g. `cm-card`,
+// `cm-bgBorder`, `cm-textMuted`) without naming the class of any styling library:
+// the prefix keeps a member whose name is also a class (`cm-uppercase`) apart from
+// it. It also records every token it handed out: a class in the markup that is not
+// one of them was written by the component itself, which `ownClasses` finds.
+const given = vi.hoisted(() => new Set<string>())
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -31,7 +33,8 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
+        given.add(token)
         return (..._args: unknown[]) => token
       },
     }
@@ -53,11 +56,26 @@ const events = [
   { id: '2', kind: 'email', title: 'Emailed Bob' },
 ]
 
-/** Concatenate every element's `class` attribute so raw-Tailwind sweeps ignore inline styles. */
+/** Concatenate every element's `class` attribute, so a sweep reads classes and never inline styles. */
 function allClasses(container: HTMLElement): string {
   return Array.from(container.querySelectorAll<HTMLElement>('*'))
     .map((el) => el.getAttribute('class') ?? '')
     .join(' ')
+}
+
+/**
+ * The distinct class tokens the markup carries that the ClassMap never gave, in order: with the
+ * echoing ClassMap every `cm.*` call comes back as a member's name, so each of these the component
+ * wrote itself.
+ */
+function ownClasses(container: HTMLElement): string[] {
+  return Array.from(
+    new Set(
+      allClasses(container)
+        .split(/\s+/)
+        .filter((token) => token && !given.has(token)),
+    ),
+  )
 }
 
 /** Renders one view with Solid's browser renderer and disposes it after the test. */
@@ -68,43 +86,18 @@ function mount(view: () => JSX.Element): HTMLElement {
   return container
 }
 
-// Raw Tailwind / light-only literals this migration removed. `material-symbols-outlined`
-// is intentionally excluded — it is a required icon-font class, not a styling utility.
-const RAW_TAILWIND = [
-  'bg-white',
-  'bg-surface-container',
-  'rounded-3xl',
-  'rounded-xl',
-  'shadow-sm',
-  'text-on-surface',
-  'text-on-primary',
-  'bg-primary',
-  'text-[10px]',
-  'before:',
-  'slate',
-  'text-gray',
-  'whitespace-nowrap',
-]
-
 describe('ActivityTimeline (theme-aware surface)', () => {
-  it('renders the panel from the cm.card() surface token, not a light-only literal', () => {
+  it('renders the panel from the cm.card() surface token', () => {
     const container = mount(() => <ActivityTimeline events={events} />)
-    const root = container.firstElementChild
-    const cls = root?.getAttribute('class') ?? ''
-    expect(cls).toContain('card')
-    expect(cls).not.toContain('bg-white')
-    expect(cls).not.toContain('bg-surface-container')
-    expect(cls).not.toContain('rounded-3xl')
+    const cls = container.firstElementChild?.getAttribute('class') ?? ''
+    expect(cls).toContain('cm-card')
   })
 
-  it('draws the connector rail from the cm.bgBorder theme token (no before: pseudo class)', () => {
+  it('draws the connector rail from the cm.bgBorder theme token', () => {
     const container = mount(() => <ActivityTimeline events={events} />)
     const rail = container.querySelector('[aria-hidden]')
     expect(rail).not.toBeNull()
-    expect(rail?.getAttribute('class')).toContain('bgBorder')
-    // Geometry is inline; only the color comes from a class — and no pseudo-element rail survives.
-    expect(allClasses(container)).not.toContain('before:')
-    expect(allClasses(container)).not.toContain('surface-container-high')
+    expect(rail?.getAttribute('class')).toContain('cm-bgBorder')
   })
 
   it('forwards a caller className onto the panel', () => {
@@ -112,36 +105,36 @@ describe('ActivityTimeline (theme-aware surface)', () => {
     expect(container.querySelector('.tl-x')).not.toBeNull()
   })
 
-  it('emits no raw Tailwind / light-only class on any element', () => {
+  it('writes no class outside the ClassMap on any element', () => {
     const container = mount(() => <ActivityTimeline events={events} />)
-    const classes = allClasses(container)
-    for (const raw of RAW_TAILWIND) expect(classes).not.toContain(raw)
+    expect(ownClasses(container)).toEqual([])
   })
 })
 
 describe('ActivityTimelineRow text tokens', () => {
-  it('titles inherit foreground (no explicit on-surface color) and meta/description use cm.textMuted', () => {
+  it('titles inherit foreground (no explicit color) and meta/description use cm.textMuted', () => {
     const container = mount(() => <ActivityTimeline events={events} />)
     const heading = container.querySelector('h3')
-    expect(heading?.getAttribute('class')).not.toContain('text-on-surface')
+    expect(heading?.getAttribute('class') ?? '').not.toContain('cm-textOnSurface')
     // meta span + description paragraph resolve to the muted theme token.
     const classes = allClasses(container)
-    expect(classes).toContain('textMuted')
-    expect(classes).toContain('uppercase')
+    expect(classes).toContain('cm-textMuted')
+    expect(classes).toContain('cm-uppercase')
   })
 })
 
 describe('ActivityTimelineDot default tone', () => {
-  it('defaults to theme tokens (bgPrimarySubtle + textPrimary), never bg-primary / text-on-primary', () => {
+  it('defaults to theme tokens (bgPrimarySubtle + textPrimary)', () => {
     const container = mount(() => <ActivityTimelineDot tone={{ icon: 'event' }} />)
-    const dot = container.firstElementChild
-    const cls = dot?.getAttribute('class') ?? ''
-    expect(cls).toContain('bgPrimarySubtle')
-    expect(cls).toContain('textPrimary')
-    expect(cls).toContain('roundedFull')
-    expect(cls).toContain('position') // cm.position('absolute')
-    expect(cls).not.toContain('bg-primary')
-    expect(cls).not.toContain('text-on-primary')
+    // Whole tokens: `cm-bgPrimary` is the start of `cm-bgPrimarySubtle`.
+    const tokens = (container.firstElementChild?.getAttribute('class') ?? '').split(/\s+/)
+    expect(tokens).toContain('cm-bgPrimarySubtle')
+    expect(tokens).toContain('cm-textPrimary')
+    expect(tokens).toContain('cm-roundedFull')
+    expect(tokens).toContain('cm-position') // cm.position('absolute')
+    expect(tokens).not.toContain('cm-bgPrimary')
+    expect(tokens).not.toContain('cm-textOnPrimary')
+    expect(ownClasses(container)).toEqual([])
   })
 
   it('honours a consumer-supplied dotClass/iconClass override', () => {
@@ -153,6 +146,6 @@ describe('ActivityTimelineDot default tone', () => {
     const cls = container.firstElementChild?.getAttribute('class') ?? ''
     expect(cls).toContain('custom-dot')
     expect(cls).toContain('custom-icon')
-    expect(cls).not.toContain('bgPrimarySubtle')
+    expect(cls).not.toContain('cm-bgPrimarySubtle')
   })
 })

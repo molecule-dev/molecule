@@ -1,5 +1,11 @@
 # @molecule/app-leaderboard-list-solid
 
+## 1.1.4
+
+### Patch Changes
+
+- Use `getClassMap()` in `@example` JSDoc snippets instead of raw class strings.
+
 ## 1.1.3
 
 ### Patch Changes

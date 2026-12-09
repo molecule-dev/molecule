@@ -63,10 +63,25 @@ interface GeminiBatchResponse {
   usageMetadata?: { promptTokenCount?: number }
 }
 
-/** Gemini API error body. */
-interface GeminiErrorBody {
-  error?: { code?: number; message?: string; status?: string }
-}
+/** Gemini status strings exposed by the hosted API. */
+const ERROR_CODES = new Set([
+  'INVALID_ARGUMENT',
+  'FAILED_PRECONDITION',
+  'RESOURCE_EXHAUSTED',
+  'PERMISSION_DENIED',
+  'UNAUTHENTICATED',
+  'NOT_FOUND',
+  'INTERNAL',
+  'UNAVAILABLE',
+  'DEADLINE_EXCEEDED',
+  'CANCELLED',
+  'DATA_LOSS',
+  'UNIMPLEMENTED',
+  'OUT_OF_RANGE',
+  'ALREADY_EXISTS',
+  'ABORTED',
+  'UNKNOWN',
+])
 
 /**
  * A Gemini API request failed. Carries the vendor's HTTP `status` and its error
@@ -83,7 +98,7 @@ export class GeminiEmbeddingsError extends Error {
   /**
    * Creates the error.
    *
-   * @param message - Human-readable detail from Google.
+   * @param message - Safe description of the failure.
    * @param status - HTTP status.
    * @param code - Google's error status string.
    */
@@ -258,17 +273,32 @@ class GeminiEmbeddingsProvider implements AIEmbeddingsProvider {
       )
     }
 
-    const customBaseUrl = this.config.baseUrl ?? process.env.GOOGLE_AI_BASE_URL
-    const baseUrl = (customBaseUrl ?? GEMINI_EMBEDDINGS_DEFAULT_BASE_URL).replace(/\/+$/, '')
+    const baseUrl = (
+      this.config.baseUrl ||
+      process.env.GOOGLE_AI_BASE_URL ||
+      GEMINI_EMBEDDINGS_DEFAULT_BASE_URL
+    ).replace(/\/+$/, '')
+    const endpoint = URL.parse(baseUrl)
+    if (
+      !endpoint ||
+      !['http:', 'https:'].includes(endpoint.protocol) ||
+      endpoint.username ||
+      endpoint.password ||
+      endpoint.search ||
+      endpoint.hash
+    ) {
+      throw new Error('An HTTP(S) base URL without credentials or a query is required')
+    }
     const apiKey =
-      this.config.apiKey ?? process.env.GOOGLE_AI_API_KEY ?? process.env.GEMINI_API_KEY ?? ''
+      this.config.apiKey ?? (process.env.GOOGLE_AI_API_KEY || process.env.GEMINI_API_KEY || '')
     // A key is required for Google's endpoint; a custom base URL may be a keyless gateway.
-    if (!apiKey && !customBaseUrl) {
+    if (!apiKey && endpoint.hostname === 'generativelanguage.googleapis.com') {
       throw configNotConfiguredError('GOOGLE_AI_API_KEY', 'Gemini embeddings')
     }
 
     const configuredBatch = this.config.maxBatchSize ?? 100
-    const batchSize = configuredBatch >= 1 ? Math.floor(configuredBatch) : 100
+    const batchSize =
+      Number.isFinite(configuredBatch) && configuredBatch >= 1 ? Math.floor(configuredBatch) : 100
     const embeddings: number[][] = []
     let promptTokens = 0
     for (let start = 0; start < contents.length; start += batchSize) {
@@ -280,15 +310,27 @@ class GeminiEmbeddingsProvider implements AIEmbeddingsProvider {
           ...(dimensions !== undefined ? { output_dimensionality: dimensions } : {}),
         }))
       const data = await this.post(baseUrl, apiKey, model, requests)
-      const vectors = (data.embeddings ?? []).map((embedding) => embedding.values ?? [])
+      const vectors = Array.isArray(data.embeddings)
+        ? data.embeddings.map((embedding) => embedding?.values)
+        : []
       if (vectors.length !== requests.length) {
-        throw new GeminiEmbeddingsError(
-          `expected ${requests.length} embeddings, got ${vectors.length}`,
-          200,
-        )
+        throw new GeminiEmbeddingsError('Embedding response count did not match the request.', 200)
       }
-      embeddings.push(...vectors)
-      promptTokens += data.usageMetadata?.promptTokenCount ?? 0
+      for (const vector of vectors) {
+        if (
+          !Array.isArray(vector) ||
+          vector.length === 0 ||
+          vector.some((value) => !Number.isFinite(value))
+        ) {
+          throw new GeminiEmbeddingsError(
+            'Embedding response contained an invalid dense vector.',
+            200,
+          )
+        }
+        embeddings.push(vector)
+      }
+      const usage = data.usageMetadata?.promptTokenCount
+      if (typeof usage === 'number' && Number.isInteger(usage) && usage >= 0) promptTokens += usage
     }
     return { embeddings, model, usage: { promptTokens, totalTokens: promptTokens } }
   }
@@ -317,11 +359,27 @@ class GeminiEmbeddingsProvider implements AIEmbeddingsProvider {
     const MAX_RETRIES = 3
     let response: Response | null = null
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-      response = await fetch(url, { method: 'POST', headers, body })
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          headers,
+          body,
+          redirect: 'manual',
+          signal: AbortSignal.timeout(60_000),
+        })
+      } catch (_error) {
+        // Network failures may contain the private endpoint or headers.
+        throw new GeminiEmbeddingsError('Gemini request failed.', 502)
+      }
       const retryable =
         response.status === 429 || response.status === 500 || response.status === 503
       if (!retryable || attempt === MAX_RETRIES) break
-      const retryAfter = Number.parseInt(response.headers.get('retry-after') ?? '', 10)
+      await response.body?.cancel()
+      const header = response.headers.get('retry-after')?.trim()
+      const retryAfter =
+        header && Number.isNaN(Number(header))
+          ? Math.max(0, Math.ceil((Date.parse(header) - Date.now()) / 1000))
+          : Math.floor(Number(header || NaN))
       const delayMs =
         Number.isFinite(retryAfter) && retryAfter >= 0
           ? Math.min(retryAfter * 1000, 60_000)
@@ -329,20 +387,33 @@ class GeminiEmbeddingsProvider implements AIEmbeddingsProvider {
       await new Promise<void>((resolve) => setTimeout(resolve, delayMs))
     }
 
-    if (!response!.ok) {
-      const text = await response!.text()
-      let message = text.length > 0 && text.length < 300 ? text : `HTTP ${response!.status}`
-      let code: string | undefined
-      try {
-        const parsed = JSON.parse(text) as GeminiErrorBody
-        if (parsed.error?.message) message = parsed.error.message
-        code = parsed.error?.status
-      } catch (_error) {
-        // Not JSON (e.g. an HTML gateway page) — keep the raw-text message set above.
-      }
-      throw new GeminiEmbeddingsError(message, response!.status, code)
+    const limit = response!.ok ? 8_388_608 : 8192
+    let bytes = 0
+    let data: unknown
+    try {
+      const bounded = response!.body?.pipeThrough(
+        new TransformStream<Uint8Array, Uint8Array>({
+          transform(chunk, controller) {
+            bytes += chunk.byteLength
+            if (bytes > limit)
+              controller.error(new Error('Gemini response exceeded the size limit.'))
+            else controller.enqueue(chunk)
+          },
+        }),
+      )
+      data = await new Response(bounded).json()
+    } catch (_error) {
+      // Only a safe status is needed when Gemini sends invalid JSON.
     }
-    return (await response!.json()) as GeminiBatchResponse
+    if (!response!.ok) {
+      const status = (data as { error?: { status?: unknown } } | null)?.error?.status
+      const code = typeof status === 'string' && ERROR_CODES.has(status) ? status : undefined
+      throw new GeminiEmbeddingsError('Gemini request failed.', response!.status, code)
+    }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new GeminiEmbeddingsError('Gemini request failed.', 502)
+    }
+    return data as GeminiBatchResponse
   }
 }
 

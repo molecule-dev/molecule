@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "c3fb49cf9a930b578fcb6619d1987b7bb855a56d",
+  "environment": "github-actions",
+  "case": "test_live_generated_python_api_image",
+  "services": [
+    "docker-buildkit",
+    "fastapi"
+  ],
+  "passed": 1,
+  "githubActions": {
+    "runId": 48175905314,
+    "jobId": 147865838211,
+    "artifactId": 16226490192,
+    "sha256": "4ed7f2c6c0b349eecd2c9153c844754a9f620f44c4a92740f5a17263d4a0454b"
+  }
+}

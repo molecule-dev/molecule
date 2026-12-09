@@ -86,7 +86,10 @@ const buildQueryOptions = (
 
   const options: FindManyOptions = {
     where,
-    orderBy: [{ field: 'timestamp', direction: 'desc' }],
+    orderBy: [
+      { field: 'timestamp', direction: 'desc' },
+      { field: 'id', direction: 'desc' },
+    ],
     limit: perPage,
     offset,
   }
@@ -101,7 +104,7 @@ const buildQueryOptions = (
  * @returns The escaped CSV field string.
  */
 const escapeCsv = (value: string): string => {
-  if (value.includes('"') || value.includes(',') || value.includes('\n')) {
+  if (/[",\r\n]/.test(value)) {
     return `"${value.replace(/"/g, '""')}"`
   }
   return value
@@ -178,7 +181,10 @@ export const createProvider = (config?: DatabaseAuditConfig): AuditProvider => {
 
       const rows = await findMany<AuditRow>(tableName, {
         where,
-        orderBy: [{ field: 'timestamp', direction: 'desc' }],
+        orderBy: [
+          { field: 'timestamp', direction: 'desc' },
+          { field: 'id', direction: 'desc' },
+        ],
       })
       const records = rows.map(rowToRecord)
 

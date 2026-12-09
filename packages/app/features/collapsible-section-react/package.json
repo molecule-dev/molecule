@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-collapsible-section-react",
-  "version": "4.1.1",
+  "version": "4.1.2",
   "description": "Expandable section with optional \"show more / show less\" and count",
   "homepage": "https://www.molecule.dev/packages/app-collapsible-section-react",
   "type": "module",
@@ -40,7 +40,7 @@
   },
   "devDependencies": {
     "@molecule/app-react": "5.0.3",
-    "@molecule/app-ui": "1.18.1",
+    "@molecule/app-ui": "1.19.0",
     "@molecule/app-ui-react": "4.15.4",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",

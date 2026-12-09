@@ -7,6 +7,8 @@
  * @module
  */
 
+import { createHash } from 'node:crypto'
+
 import { getLogger } from '@molecule/api-bond'
 const logger = getLogger()
 import {
@@ -31,7 +33,7 @@ import {
 const notificationTypeMap: Record<number, string> = {
   1: 'renewed', // SUBSCRIPTION_RECOVERED
   2: 'renewed', // SUBSCRIPTION_RENEWED
-  3: 'canceled', // SUBSCRIPTION_CANCELED
+  3: 'unsubscribed', // SUBSCRIPTION_CANCELED (access lasts through the paid period)
   4: 'renewed', // SUBSCRIPTION_PURCHASED
   5: 'on_hold', // SUBSCRIPTION_ON_HOLD
   6: 'grace_period', // SUBSCRIPTION_IN_GRACE_PERIOD
@@ -159,6 +161,30 @@ function isRTDNData(value: unknown): value is RTDNData {
   )
 }
 
+/** States that grant access until the verified expiration date. */
+const entitledStates = new Set([
+  'SUBSCRIPTION_STATE_ACTIVE',
+  'SUBSCRIPTION_STATE_IN_GRACE_PERIOD',
+  'SUBSCRIPTION_STATE_CANCELED',
+])
+
+/** Converts a verified Publisher timestamp to epoch milliseconds. */
+function expiryTime(value: string | null | undefined): number {
+  return value && /(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? Date.parse(value) : NaN
+}
+
+/** Resolves the order identifier for a verified product, including older Publisher responses. */
+function subscriptionOrderId(
+  subscription: object,
+  latestOrder?: string | null,
+): string | undefined {
+  if (latestOrder) return latestOrder
+  if ('latestOrderId' in subscription && typeof subscription.latestOrderId === 'string') {
+    return subscription.latestOrderId || undefined
+  }
+  return undefined
+}
+
 /**
  * PaymentProvider-compatible object for Google Play purchases.
  */
@@ -182,69 +208,39 @@ export const paymentProvider: PaymentProvider = {
         return null
       }
 
-      const lineItem = subscription.lineItems?.[0]
-
-      // SECURITY [M3-1]: trust the product from the VERIFIED subscription, never the
-      // caller-supplied productId — otherwise a user buys the cheap tier and passes a
-      // premium productId to be granted premium. Mirror Apple's product-match (and the
-      // sibling notification path below, which already derives productId from lineItem).
-      const verifiedProductId = lineItem?.productId
-      if (verifiedProductId && verifiedProductId !== productId) {
-        logger.warn('Google Play: product mismatch — rejecting', {
-          expected: productId,
-          got: verifiedProductId,
-        })
+      const lineItem = subscription.lineItems?.find((item) => item.productId === productId)
+      const state = subscription.subscriptionState
+      const expiresAt = expiryTime(lineItem?.expiryTime)
+      const transactionId = subscriptionOrderId(subscription, lineItem?.latestSuccessfulOrderId)
+      if (
+        !lineItem ||
+        !state ||
+        !entitledStates.has(state) ||
+        !transactionId ||
+        !Number.isFinite(expiresAt) ||
+        expiresAt <= Date.now()
+      ) {
         return null
-      }
-
-      // [M3-1] Reject non-entitled subscription states (sibling of the Apple gate). The
-      // verify path previously gated only on product match + expiry, so a PENDING (deferred
-      // payment not yet cleared), ON_HOLD/PAUSED (payment failed/suspended), or REVOKED/EXPIRED
-      // token could still be verified into a grant — entitlement without a confirmed payment.
-      // Unlike Apple, Google's CANCELED merely turns off auto-renew and the user stays entitled
-      // until expiryTime, so deny only the never-paid / no-longer-entitled states and let the
-      // expiry check below bound CANCELED/ACTIVE.
-      const NON_ENTITLED_STATES = new Set([
-        'SUBSCRIPTION_STATE_PENDING',
-        'SUBSCRIPTION_STATE_ON_HOLD',
-        'SUBSCRIPTION_STATE_PAUSED',
-        'SUBSCRIPTION_STATE_REVOKED',
-        'SUBSCRIPTION_STATE_EXPIRED',
-      ])
-      if (NON_ENTITLED_STATES.has(subscription.subscriptionState || '')) {
-        logger.warn('Google Play: subscription not entitled (payment not confirmed) — rejecting', {
-          productId,
-          subscriptionState: subscription.subscriptionState,
-        })
-        return null
-      }
-
-      // Reject expired subscriptions — prevent replay of old purchase tokens
-      if (lineItem?.expiryTime) {
-        const expiresMs = new Date(lineItem.expiryTime).getTime()
-        if (Number.isFinite(expiresMs) && expiresMs < Date.now()) {
-          logger.warn('Google Play: rejecting expired subscription', {
-            productId,
-            expiresAt: lineItem.expiryTime,
-          })
-          return null
-        }
       }
 
       const verified: VerifiedSubscription = {
-        productId: verifiedProductId ?? productId,
-        transactionId: lineItem?.latestSuccessfulOrderId ?? undefined,
-        expiresAt: lineItem?.expiryTime ?? undefined,
-        autoRenews: lineItem?.autoRenewingPlan?.autoRenewEnabled ?? undefined,
-        data: subscription,
+        productId,
+        transactionId,
+        expiresAt: new Date(expiresAt).toISOString(),
+        autoRenews: lineItem.autoRenewingPlan?.autoRenewEnabled === true,
+        data: {
+          customerId: createHash('sha256').update(receipt).digest('hex'),
+          subscriptionState: state,
+        },
       }
 
-      // Acknowledge the subscription so Google knows it was delivered.
-      try {
-        await acknowledgeSubscription(productId, receipt)
-      } catch (ackError) {
-        // Acknowledgement failure is non-fatal; the subscription is still verified.
-        logger.error('Google Play: failed to acknowledge subscription:', ackError)
+      if (subscription.acknowledgementState !== 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED') {
+        try {
+          await acknowledgeSubscription(productId, receipt)
+        } catch (_error) {
+          // Publisher errors can contain purchase tokens and auth headers.
+          logger.error('Google Play: failed to acknowledge subscription.')
+        }
       }
 
       return verified
@@ -256,7 +252,7 @@ export const paymentProvider: PaymentProvider = {
       if (isConfigNotConfiguredError(error)) {
         throw error
       }
-      logger.error('Google Play: verifyPurchase error:', error)
+      logger.error('Google Play: purchase verification failed.')
       return null
     }
   },
@@ -298,12 +294,19 @@ export const paymentProvider: PaymentProvider = {
         return null
       }
 
-      if (data.oneTimeProductNotification) {
-        return await parseOneTimeProductNotification(data.oneTimeProductNotification)
+      if (
+        data.packageName !== undefined &&
+        data.packageName !== process.env.GOOGLE_PLAY_PACKAGE_NAME
+      ) {
+        return null
       }
 
       if (data.voidedPurchaseNotification) {
         return parseVoidedPurchaseNotification(data.voidedPurchaseNotification)
+      }
+
+      if (data.oneTimeProductNotification) {
+        return await parseOneTimeProductNotification(data.oneTimeProductNotification)
       }
 
       const notification = data.subscriptionNotification
@@ -318,7 +321,7 @@ export const paymentProvider: PaymentProvider = {
 
       const notificationType = notification.notificationType
       const type =
-        notificationType != null ? (notificationTypeMap[notificationType] ?? 'unknown') : 'unknown'
+        notificationType === undefined ? undefined : notificationTypeMap[notificationType]
 
       // AUTHENTICITY: the RTDN body is attacker-forgeable (Pub/Sub push to a
       // public endpoint), so NOTHING in it is trusted as proof of entitlement.
@@ -327,7 +330,7 @@ export const paymentProvider: PaymentProvider = {
       // subscription. A forged notification cannot supply a token that verifies.
       // Reject (return null) when the token is missing or verification fails —
       // never copy the attacker-supplied subscriptionId into productId.
-      if (!notification.purchaseToken || !notification.subscriptionId) {
+      if (!type || !notification.purchaseToken || !notification.subscriptionId) {
         logger.warn(
           'Google Play: parseNotification missing purchaseToken/subscriptionId — cannot verify, rejecting',
         )
@@ -340,8 +343,9 @@ export const paymentProvider: PaymentProvider = {
           notification.subscriptionId,
           notification.purchaseToken,
         )
-      } catch (verifyError) {
-        logger.error('Google Play: parseNotification verify error:', verifyError)
+      } catch (_error) {
+        // Publisher errors can contain purchase tokens and auth headers.
+        logger.error('Google Play: parseNotification verify error.')
         return null
       }
 
@@ -350,19 +354,31 @@ export const paymentProvider: PaymentProvider = {
         return null
       }
 
-      const lineItem = subscription.lineItems?.[0]
+      const lineItem = subscription.lineItems?.find(
+        (item) => item.productId === notification.subscriptionId,
+      )
+      const transactionId = subscriptionOrderId(subscription, lineItem?.latestSuccessfulOrderId)
+      if (!lineItem || !transactionId) return null
 
-      const parsed: ParsedNotification = {
-        transactionId: lineItem?.latestSuccessfulOrderId ?? notification.subscriptionId,
-        productId: lineItem?.productId ?? notification.subscriptionId,
+      const expiresAt = expiryTime(lineItem.expiryTime)
+      const entitled =
+        entitledStates.has(subscription.subscriptionState ?? '') && expiresAt > Date.now()
+      const terminal = type === 'revoked' || type === 'expired'
+      if (terminal === entitled) return null
+
+      const parsed = {
+        transactionId,
+        productId: notification.subscriptionId,
+        customerId: createHash('sha256').update(notification.purchaseToken).digest('hex'),
         type,
-        expiresAt: lineItem?.expiryTime ?? undefined,
-        autoRenews: lineItem?.autoRenewingPlan?.autoRenewEnabled ?? undefined,
+        expiresAt: Number.isFinite(expiresAt) ? new Date(expiresAt).toISOString() : undefined,
+        autoRenews: lineItem.autoRenewingPlan?.autoRenewEnabled === true,
       }
 
       return parsed
-    } catch (error) {
-      logger.error('Google Play: parseNotification error:', error)
+    } catch (_error) {
+      // A decode error can contain the original notification payload.
+      logger.error('Google Play: parseNotification error.')
       return null
     }
   },
@@ -389,11 +405,9 @@ const parseOneTimeProductNotification = async (
 ): Promise<ParsedNotification | null> => {
   const notificationType = notification.notificationType
   const type =
-    notificationType != null
-      ? (ONE_TIME_PRODUCT_TYPE_MAP[notificationType] ?? 'unknown')
-      : 'unknown'
+    notificationType === undefined ? undefined : ONE_TIME_PRODUCT_TYPE_MAP[notificationType]
 
-  if (!notification.purchaseToken || !notification.sku) {
+  if (!type || !notification.purchaseToken || !notification.sku) {
     logger.warn(
       'Google Play: parseNotification (one-time product) missing purchaseToken/sku — cannot verify, rejecting',
     )
@@ -403,28 +417,30 @@ const parseOneTimeProductNotification = async (
   let purchase: Awaited<ReturnType<typeof verifyProduct>>
   try {
     purchase = await verifyProduct(notification.sku, notification.purchaseToken)
-  } catch (verifyError) {
-    logger.error('Google Play: parseNotification (one-time product) verify error:', verifyError)
+  } catch (_error) {
+    // Publisher errors can contain purchase tokens and auth headers.
+    logger.error('Google Play: parseNotification (one-time product) verify error.')
     return null
   }
 
-  if (!purchase) {
+  if (!purchase?.orderId || purchase.purchaseState !== (type === 'purchased' ? 0 : 1)) {
     logger.warn('Google Play: parseNotification (one-time product) verification failed — rejecting')
     return null
   }
 
   // Acknowledge a fresh purchase so Google knows it was delivered (unacknowledged
   // purchases are refunded after 3 days) — non-fatal, mirrors verifyPurchase.
-  if (type === 'purchased') {
+  if (type === 'purchased' && purchase.acknowledgementState !== 1) {
     try {
       await acknowledgeProduct(notification.sku, notification.purchaseToken)
-    } catch (ackError) {
-      logger.error('Google Play: failed to acknowledge one-time product:', ackError)
+    } catch (_error) {
+      // Publisher errors can contain purchase tokens and auth headers.
+      logger.error('Google Play: failed to acknowledge one-time product.')
     }
   }
 
   return {
-    transactionId: purchase.orderId ?? undefined,
+    transactionId: purchase.orderId,
     productId: notification.sku,
     type,
   }

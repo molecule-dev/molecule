@@ -320,7 +320,7 @@ describe('SearchAutocomplete option rows', () => {
     }
   })
 
-  it('pressing a suggestion selects it, keeps focus on the input and closes the popover', async () => {
+  it('clicking a suggestion keeps focus on the input, allows drag-off cancel, and selects on click', async () => {
     const onSelect = vi.fn()
     const { m, input } = await renderOpen(onSelect)
     const option = m.host.querySelectorAll('[role="option"]')[1] as HTMLElement
@@ -328,6 +328,10 @@ describe('SearchAutocomplete option rows', () => {
     option.dispatchEvent(press)
     await m.flush()
     expect(press.defaultPrevented).toBe(true)
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(m.host.querySelector('[role="listbox"]')).not.toBeNull()
+    option.click()
+    await m.flush()
     expect(onSelect).toHaveBeenCalledTimes(1)
     expect(onSelect).toHaveBeenCalledWith(suggestions[1])
     expect(m.host.querySelector('[role="listbox"]')).toBeNull()

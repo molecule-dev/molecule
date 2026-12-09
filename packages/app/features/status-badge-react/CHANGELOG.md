@@ -1,5 +1,11 @@
 # @molecule/app-status-badge-react
 
+## 4.1.2
+
+### Patch Changes
+
+- The class map gains `statusDotNeutral`, the fill of a neutral status dot, so the notification badge and the status badge take every colour they draw from the class map and render as before.
+
 ## 4.1.1
 
 ### Patch Changes

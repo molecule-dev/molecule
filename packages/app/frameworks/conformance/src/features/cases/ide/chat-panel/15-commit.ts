@@ -12,12 +12,9 @@
  * (an editor's and a viewer's), and the co-author trailer the card's label strips while
  * keeping the subject and body.
  *
- * The card's own revert control and the strip's per-file revert control are not covered
- * here: rendering either nests a `role="button"` span inside a real `<button>`
- * (`CommitCardItem`'s header and the pending-file row), which fails the kit's
- * `nested-interactive` rule; recording them would commit goldens the kit's own axe run
- * rejects. The fix is React markup (a row that is not a `<button>`, or the affordance as
- * a sibling of it); these cases record it once that fix lands.
+ * The card's own revert control and the strip's per-file revert control render as sibling
+ * controls beside their row buttons (never nested inside `<button>`), so expanding either
+ * clears the kit's `nested-interactive` rule.
  *
  * @module
  */

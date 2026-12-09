@@ -32,58 +32,84 @@ const encodeForm = (params: Record<string, string>): string => {
 }
 
 /**
+ * Validate an OAuth endpoint before sending credentials or redirecting a browser.
+ * @param endpoint - The configured OAuth endpoint.
+ * @returns A permitted HTTP or HTTPS URL.
+ */
+const oauthUrl = (endpoint: string): URL => {
+  let url: URL
+  try {
+    url = new URL(endpoint)
+  } catch (_error) {
+    // eslint-disable-next-line preserve-caught-error -- Invalid URLs can include private configuration.
+    throw new Error('The configured OAuth URL is invalid.')
+  }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+    throw new Error('The configured OAuth URL must use HTTP or HTTPS without user info.')
+  }
+  return url
+}
+
+/**
+ * Decode JSON without forwarding private response data into diagnostics.
+ * @param response - The upstream HTTP response.
+ * @param operation - The name of the OAuth operation.
+ * @returns The parsed value.
+ */
+const readJson = async (response: Response, operation: string): Promise<unknown> => {
+  try {
+    return await response.json()
+  } catch (_error) {
+    // eslint-disable-next-line preserve-caught-error -- The parser error may include private response text.
+    throw new Error(`OAuth ${operation} returned invalid JSON.`)
+  }
+}
+
+/**
  * Parses a token response, handling both JSON and form-encoded responses.
- *
  * @param response - The HTTP response.
  * @returns Parsed OAuth tokens.
  */
 const parseTokenResponse = async (response: Response): Promise<OAuthTokens> => {
-  const contentType = response.headers.get('content-type') ?? ''
-  let data: Record<string, unknown>
-
-  if (contentType.includes('application/json')) {
-    data = (await response.json()) as Record<string, unknown>
-  } else {
-    // Some providers (e.g. GitHub) return form-encoded
-    const text = await response.text()
-    data = Object.fromEntries(new URLSearchParams(text))
+  const contentType = response.headers.get('content-type')?.toLowerCase() ?? ''
+  const value = contentType.includes('application/json')
+    ? await readJson(response, 'token exchange')
+    : Object.fromEntries(new URLSearchParams(await response.text()))
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('OAuth token response reported an error.')
   }
-
-  if (data.error) {
-    const errorDesc = data.error_description ?? data.error
-    throw new Error(`OAuth token error: ${String(errorDesc)}`)
-  }
-
-  // A 2xx response with no `access_token` (and no `error` field) means the
-  // exchange did NOT succeed — e.g. a misconfigured token URL returning an
-  // unrelated JSON page, or a provider 200-encoding failure in a shape we
-  // don't recognize. Silently returning `accessToken: ''` here would defer
-  // the failure to the FIRST authenticated `request()`, which then fails
-  // with the resource server's confusing 401 — far from the actual cause.
-  if (!data.access_token) {
-    throw new Error(
-      `OAuth token response missing access_token (keys: ${Object.keys(data).join(', ') || 'none'}) — check the tokenUrl and client credentials.`,
-    )
+  const data = value as Record<string, unknown>
+  if (data.error) throw new Error('OAuth token response reported an error.')
+  if (typeof data.access_token !== 'string' || !data.access_token) {
+    throw new Error('OAuth token response is missing access_token.')
   }
 
   const tokens: OAuthTokens = {
-    accessToken: String(data.access_token),
-    tokenType: String(data.token_type ?? 'Bearer'),
+    accessToken: data.access_token,
+    tokenType: typeof data.token_type === 'string' && data.token_type ? data.token_type : 'Bearer',
   }
-
-  if (data.refresh_token) {
-    tokens.refreshToken = String(data.refresh_token)
+  if (typeof data.refresh_token === 'string' && data.refresh_token) {
+    tokens.refreshToken = data.refresh_token
   }
-
-  if (data.expires_in) {
-    tokens.expiresIn = Number(data.expires_in)
-    tokens.expiresAt = new Date(Date.now() + tokens.expiresIn * 1000).toISOString()
+  if (
+    (typeof data.expires_in === 'number' || typeof data.expires_in === 'string') &&
+    data.expires_in !== ''
+  ) {
+    const input = data.expires_in
+    const seconds = typeof input === 'number' ? input : parseFloat(input)
+    const expiry = new Date(Date.now() + seconds * 1000)
+    if (
+      !Number.isFinite(seconds) ||
+      seconds < 0 ||
+      !Number.isFinite(expiry.getTime()) ||
+      Number(input) !== seconds
+    ) {
+      throw new Error('OAuth token response has invalid expiration.')
+    }
+    tokens.expiresIn = seconds
+    tokens.expiresAt = expiry.toISOString()
   }
-
-  if (data.scope) {
-    tokens.scope = String(data.scope)
-  }
-
+  if (typeof data.scope === 'string' && data.scope) tokens.scope = data.scope
   return tokens
 }
 
@@ -97,6 +123,43 @@ export const createProvider = (config: GenericOAuthConfig = {}): OAuthClientProv
   const timeout = config.timeout ?? 10_000
   const userAgent = config.userAgent ?? 'molecule-oauth-client/1.0'
   const clientAuthMethod = config.clientAuthMethod ?? 'body'
+  if (!Number.isFinite(timeout) || timeout <= 0) {
+    throw new RangeError('OAuth timeout must be positive and finite')
+  }
+  if (clientAuthMethod !== 'body' && clientAuthMethod !== 'header') {
+    throw new TypeError('OAuth client authentication must use body or header')
+  }
+
+  const request = async (
+    operation: string,
+    endpoint: string,
+    options: RequestInit,
+  ): Promise<Response> => {
+    oauthUrl(endpoint)
+    let response: Response
+    try {
+      response = await fetch(endpoint, {
+        ...options,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(Math.ceil(timeout)),
+      })
+    } catch (error) {
+      const errorType =
+        error instanceof DOMException && ['TimeoutError', 'AbortError'].includes(error.name)
+          ? error.name
+          : error instanceof Error
+            ? error.constructor.name
+            : typeof error
+      // eslint-disable-next-line preserve-caught-error -- Transport failures can carry credential-bearing URLs or headers.
+      throw new Error(`OAuth ${operation} failed (${errorType}).`)
+    }
+    if (!response.ok) {
+      // Releasing the upstream response must not surface its credentials or body.
+      void response.body?.cancel().catch((_error) => undefined)
+      throw new Error(`OAuth ${operation} failed (${response.status}).`)
+    }
+    return response
+  }
 
   /**
    * Builds common headers for token requests.
@@ -123,7 +186,7 @@ export const createProvider = (config: GenericOAuthConfig = {}): OAuthClientProv
 
   return {
     getAuthorizationUrl(oauthConfig: OAuthConfig, options?: AuthorizationUrlOptions): string {
-      const url = new URL(oauthConfig.authorizationUrl)
+      const url = oauthUrl(oauthConfig.authorizationUrl)
       url.searchParams.set('client_id', oauthConfig.clientId)
       url.searchParams.set('redirect_uri', oauthConfig.redirectUri)
       url.searchParams.set('response_type', 'code')
@@ -175,18 +238,11 @@ export const createProvider = (config: GenericOAuthConfig = {}): OAuthClientProv
         Object.assign(params, options.additionalParams)
       }
 
-      const response = await fetch(oauthConfig.tokenUrl, {
+      const response = await request('token request', oauthConfig.tokenUrl, {
         method: 'POST',
         headers: buildTokenHeaders(oauthConfig),
         body: encodeForm(params),
-        signal: AbortSignal.timeout(timeout),
       })
-
-      if (!response.ok) {
-        const body = await response.text()
-        throw new Error(`OAuth token request failed (${response.status}): ${body}`)
-      }
-
       return parseTokenResponse(response)
     },
 
@@ -201,18 +257,11 @@ export const createProvider = (config: GenericOAuthConfig = {}): OAuthClientProv
         params.client_secret = oauthConfig.clientSecret
       }
 
-      const response = await fetch(oauthConfig.tokenUrl, {
+      const response = await request('refresh request', oauthConfig.tokenUrl, {
         method: 'POST',
         headers: buildTokenHeaders(oauthConfig),
         body: encodeForm(params),
-        signal: AbortSignal.timeout(timeout),
       })
-
-      if (!response.ok) {
-        const body = await response.text()
-        throw new Error(`OAuth refresh request failed (${response.status}): ${body}`)
-      }
-
       return parseTokenResponse(response)
     },
 
@@ -232,21 +281,9 @@ export const createProvider = (config: GenericOAuthConfig = {}): OAuthClientProv
         body = typeof options.body === 'string' ? options.body : JSON.stringify(options.body)
       }
 
-      const response = await fetch(url, {
-        method,
-        headers,
-        body,
-        signal: AbortSignal.timeout(timeout),
-      })
-
-      if (!response.ok) {
-        const text = await response.text()
-        throw new Error(`OAuth request failed (${response.status}): ${text}`)
-      }
-
-      const responseContentType = response.headers.get('content-type') ?? ''
-      if (responseContentType.includes('application/json')) {
-        return response.json()
+      const response = await request('request', url, { method, headers, body })
+      if (response.headers.get('content-type')?.toLowerCase().includes('application/json')) {
+        return readJson(response, 'resource request')
       }
 
       return response.text()
@@ -264,17 +301,13 @@ export const createProvider = (config: GenericOAuthConfig = {}): OAuthClientProv
         params.client_secret = oauthConfig.clientSecret
       }
 
-      const response = await fetch(oauthConfig.revocationUrl, {
+      const response = await request('revocation', oauthConfig.revocationUrl, {
         method: 'POST',
         headers: buildTokenHeaders(oauthConfig),
         body: encodeForm(params),
-        signal: AbortSignal.timeout(timeout),
       })
-
-      if (!response.ok) {
-        const body = await response.text()
-        throw new Error(`OAuth revocation failed (${response.status}): ${body}`)
-      }
+      // Revocation depends on status. Omit any private response content.
+      await response.body?.cancel().catch((_error) => undefined)
     },
   }
 }

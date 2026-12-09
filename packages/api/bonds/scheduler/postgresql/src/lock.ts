@@ -72,6 +72,7 @@ export function createPostgresTaskRunLock(options: {
   const logger = getLogger()
   const lockClassId = options.lockClassId ?? 8675311
   let client: pg.Client | null = null
+  let opening: Promise<pg.Client> | null = null
   let closed = false
 
   /**
@@ -79,8 +80,7 @@ export function createPostgresTaskRunLock(options: {
    *
    * @returns A connected client.
    */
-  const getClient = async (): Promise<pg.Client> => {
-    if (client) return client
+  const openClient = async (): Promise<pg.Client> => {
     const connectionString = options.connectionString ?? process.env.DATABASE_URL
     if (!connectionString) {
       throw new Error(
@@ -95,26 +95,30 @@ export function createPostgresTaskRunLock(options: {
     next.on('error', (error) => {
       // The lock is gone with the session; the next run opens a fresh
       // connection. The in-flight run cannot be stopped, so log it loudly.
-      logger.warn('Scheduler lock connection error', { error })
+      logger.warn('Scheduler lock connection error', diagnostic(error))
       if (client === next) client = null
     })
     next.on('end', () => {
       if (client === next) client = null
     })
-    await next.connect()
     client = next
     return next
   }
 
-  /**
-   * Tasks whose lock this instance is STILL holding for the rest of their
-   * interval (a pending unlock). Local only: it stops this instance racing its
-   * own hold; siblings rely on the advisory lock itself.
-   */
-  const heldUnlocks = new Map<string, ReturnType<typeof setTimeout>>()
+  const getClient = (): Promise<pg.Client> => {
+    if (client) return Promise.resolve(client)
+    opening ??= openClient().finally(() => {
+      opening = null
+    })
+    return opening
+  }
+
+  // PostgreSQL advisory locks are reentrant within a session. Reserve the key
+  // locally before awaiting PostgreSQL and keep it reserved until unlock.
+  const leases = new Map<number, ReturnType<typeof setTimeout> | null>()
 
   /**
-   * Release one task's advisory lock and stop tracking the hold.
+   * Release one task's advisory lock.
    *
    * @param connection - The connection that holds it.
    * @param key - The task's lock key.
@@ -125,12 +129,13 @@ export function createPostgresTaskRunLock(options: {
     key: number,
     taskName: string,
   ): Promise<void> => {
-    heldUnlocks.delete(taskName)
     try {
       await connection.query('SELECT pg_advisory_unlock($1, $2)', [lockClassId, key])
     } catch (error) {
-      // The session ends either way and PostgreSQL releases its locks.
-      logger.debug(`Scheduler task '${taskName}' lock release failed`, { error })
+      if (client === connection) client = null
+      // The unlock query explains why this session is discarded.
+      void connection.end().catch((_error) => undefined)
+      logger.debug(`Scheduler task '${taskName}' lock release failed`, diagnostic(error))
     }
   }
 
@@ -140,93 +145,81 @@ export function createPostgresTaskRunLock(options: {
       run: () => Promise<void>,
       runOptions?: { holdMs?: number },
     ): Promise<boolean> {
-      if (closed) return false
-      // This instance already ran the current window and is holding the lock
-      // for the rest of it — do not race itself.
-      if (heldUnlocks.has(taskName)) return false
       const key = advisoryKeyForTask(taskName)
-      let connection: pg.Client
+      if (closed || leases.has(key)) return false
+      leases.set(key, null)
+
+      let connection: pg.Client | undefined
       try {
-        connection = await getClient()
-      } catch (error) {
-        if (options.runUncoordinatedOnLockError) {
-          logger.warn(`Scheduler task '${taskName}' ran without a lock (lock store unreachable)`, {
-            error,
-          })
-          await run()
-          return true
+        try {
+          connection = await getClient()
+          if (closed) return false
+          const { rows } = await connection.query<{ locked: boolean }>(
+            'SELECT pg_try_advisory_lock($1, $2) AS locked',
+            [lockClassId, key],
+          )
+          if (closed || rows[0]?.locked !== true) return false
+        } catch (error) {
+          if (connection) {
+            if (client === connection) client = null
+            // The failed lock query is reported below.
+            void connection.end().catch((_error) => undefined)
+          }
+          if (closed) return false
+          if (options.runUncoordinatedOnLockError) {
+            logger.warn(`Scheduler task '${taskName}' ran without a lock`, diagnostic(error))
+            await run()
+            return true
+          }
+          logger.warn(`Scheduler task '${taskName}' skipped: lock unavailable`, diagnostic(error))
+          return false
         }
-        logger.warn(`Scheduler task '${taskName}' skipped: lock store unreachable`, { error })
-        return false
-      }
 
-      let locked: boolean
-      try {
-        const { rows } = await connection.query<{ locked: boolean }>(
-          'SELECT pg_try_advisory_lock($1, $2) AS locked',
-          [lockClassId, key],
-        )
-        locked = rows[0]?.locked === true
-      } catch (error) {
-        if (client === connection) client = null
-        // The connection is being closed BECAUSE its lock query failed; an
-        // end() that also fails changes nothing — the lock failure itself is
-        // warned or rethrown below.
-        void connection.end().catch((_error) => undefined)
-        if (options.runUncoordinatedOnLockError) {
-          logger.warn(`Scheduler task '${taskName}' ran without a lock (lock query failed)`, {
-            error,
-          })
+        try {
           await run()
-          return true
+        } catch (error) {
+          await releaseTaskLock(connection, key, taskName)
+          throw error
         }
-        logger.warn(`Scheduler task '${taskName}' skipped: lock query failed`, { error })
-        return false
-      }
 
-      if (!locked) {
-        logger.debug(`Scheduler task '${taskName}' skipped: another instance holds the run lock`)
-        return false
+        const holdMs = Math.max(0, runOptions?.holdMs ?? 0)
+        if (closed || !Number.isFinite(holdMs) || holdMs === 0) {
+          if (!closed) await releaseTaskLock(connection, key, taskName)
+        } else {
+          const heldConnection = connection
+          const timer = setTimeout(() => {
+            void releaseTaskLock(heldConnection, key, taskName).finally(() => leases.delete(key))
+          }, holdMs)
+          timer.unref?.()
+          leases.set(key, timer)
+        }
+        return true
+      } finally {
+        if (leases.get(key) === null) leases.delete(key)
       }
-
-      try {
-        await run()
-      } catch (error) {
-        // A failed run releases immediately: the next tick may retry it.
-        await releaseTaskLock(connection, key, taskName)
-        throw error
-      }
-
-      // Hold the lock for the rest of the interval. Two instances tick a few
-      // milliseconds apart; without the hold the second would re-run the SAME
-      // window the instant the first released. The unlock is scheduled, not
-      // awaited, so this connection stays free for every other task.
-      const holdMs = Math.max(0, runOptions?.holdMs ?? 0)
-      if (holdMs === 0) {
-        await releaseTaskLock(connection, key, taskName)
-      } else {
-        const timer = setTimeout(() => {
-          void releaseTaskLock(connection, key, taskName)
-        }, holdMs)
-        timer.unref?.()
-        heldUnlocks.set(taskName, timer)
-      }
-      return true
     },
 
     async close(): Promise<void> {
       closed = true
-      for (const timer of heldUnlocks.values()) clearTimeout(timer)
-      heldUnlocks.clear()
+      for (const timer of leases.values()) if (timer) clearTimeout(timer)
+      leases.clear()
+      await opening?.catch((error) => {
+        logger.debug('Scheduler lock connection ended before startup', diagnostic(error))
+      })
       const current = client
       client = null
       if (current) {
         try {
           await current.end()
         } catch (error) {
-          logger.debug('Scheduler lock connection close failed', { error })
+          logger.debug('Scheduler lock connection close failed', diagnostic(error))
         }
       }
     },
   }
+}
+
+/** Return a diagnostic that omits connection and handler data. */
+function diagnostic(error: unknown): { errorType: string } {
+  return { errorType: error instanceof Error ? error.constructor.name : typeof error }
 }

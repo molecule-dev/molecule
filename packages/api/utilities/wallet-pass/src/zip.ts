@@ -41,13 +41,14 @@ export function buildZipBuffer(entries: ZipFileEntry[]): Buffer {
 
   for (const entry of entries) {
     const nameBuf = Buffer.from(entry.name, 'utf8')
+    const flags = nameBuf.byteLength === entry.name.length ? 0 : 0x0800 // UTF-8 path
     const crc = crc32(entry.data)
     const size = entry.data.byteLength
 
     const localHeader = Buffer.alloc(30)
     localHeader.writeUInt32LE(SIG_LOCAL_FILE, 0)
     localHeader.writeUInt16LE(VERSION_NEEDED, 4)
-    localHeader.writeUInt16LE(0, 6) // general purpose flags
+    localHeader.writeUInt16LE(flags, 6)
     localHeader.writeUInt16LE(COMPRESSION_STORE, 8)
     localHeader.writeUInt16LE(0, 10) // last-mod time
     localHeader.writeUInt16LE(0, 12) // last-mod date
@@ -63,7 +64,7 @@ export function buildZipBuffer(entries: ZipFileEntry[]): Buffer {
     centralHeader.writeUInt32LE(SIG_CENTRAL_DIR, 0)
     centralHeader.writeUInt16LE(VERSION_MADE_BY, 4)
     centralHeader.writeUInt16LE(VERSION_NEEDED, 6)
-    centralHeader.writeUInt16LE(0, 8)
+    centralHeader.writeUInt16LE(flags, 8)
     centralHeader.writeUInt16LE(COMPRESSION_STORE, 10)
     centralHeader.writeUInt16LE(0, 12)
     centralHeader.writeUInt16LE(0, 14)

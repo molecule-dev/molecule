@@ -244,7 +244,8 @@ class LlmTranslationProvider implements AITranslationProvider {
       ),
       messages: [{ role: 'user', content: JSON.stringify({ strings }) }],
       model: this.config.model,
-      temperature: this.config.temperature ?? 0,
+      // Some models reject the temperature parameter, including a value of zero.
+      ...(this.config.temperature !== undefined ? { temperature: this.config.temperature } : {}),
       maxTokens: Math.max(1024, strings.join('').length * 4),
     })) {
       if (event.type === 'text') answer += event.content

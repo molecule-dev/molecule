@@ -16,6 +16,11 @@
 
 import { verify as cryptoVerify, X509Certificate } from 'node:crypto'
 
+import { requireSigningUsage } from './certificateExtensions.js'
+
+const APPLE_LEAF_PURPOSE = '2a864886f76364060b01'
+const APPLE_ISSUER_PURPOSE = '2a864886f76364060201'
+
 /**
  * Decodes and cryptographically verifies a compact-serialization JWS whose
  * header carries an `x5c` certificate chain, per RFC 7515 + RFC 7517 §4.7.
@@ -63,51 +68,55 @@ export const decodeAndVerifyJWS = (
     throw new Error(`Unsupported JWS alg "${String(header.alg)}" — only ES256 is trusted.`)
   }
 
-  if (!Array.isArray(header.x5c) || header.x5c.length === 0) {
+  if (!Array.isArray(header.x5c) || ![2, 3].includes(header.x5c.length)) {
     throw new Error('JWS header is missing an x5c certificate chain.')
   }
 
   const chain = header.x5c.map((certB64, i) => {
     try {
+      if (typeof certB64 !== 'string' || certB64.length > 16_384) {
+        throw new Error('Invalid certificate representation.')
+      }
       return new X509Certificate(Buffer.from(certB64, 'base64'))
     } catch (error) {
       throw new Error(`JWS x5c[${i}] is not a valid X.509 certificate.`, { cause: error })
     }
   })
 
+  const trustedRoot = new X509Certificate(trustedRootDER)
   const now = new Date()
-  chain.forEach((cert, i) => {
+  const [leaf, intermediate, suppliedRoot] = chain
+  if (!leaf || !intermediate) throw new Error('Missing App Store signing chain.')
+  const certificates = [leaf, intermediate, trustedRoot]
+  certificates.forEach((cert, i) => {
     if (now < new Date(cert.validFrom) || now > new Date(cert.validTo)) {
       throw new Error(`JWS x5c[${i}] (${cert.subject}) is expired or not yet valid.`)
     }
   })
 
-  // Each certificate (except the last) must be signed by the NEXT one in the
-  // chain — leaf issued by intermediate, intermediate issued by (the next
-  // intermediate or) the root. `.verify(publicKey)` is an actual cryptographic
-  // signature check, not a name-based `checkIssued` match.
-  for (let i = 0; i < chain.length - 1; i++) {
-    const cert = chain[i]!
-    const issuer = chain[i + 1]!
-    if (!cert.verify(issuer.publicKey)) {
-      throw new Error(`JWS certificate chain is broken between x5c[${i}] and x5c[${i + 1}].`)
-    }
+  if (!leaf.checkIssued(intermediate) || !leaf.verify(intermediate.publicKey)) {
+    throw new Error('JWS certificate chain is broken between x5c[0] and x5c[1].')
   }
 
-  // The chain must terminate at the trusted root — either the last x5c entry
-  // IS the trusted root (Apple typically includes it), or it was ISSUED BY
-  // the trusted root (tolerates a root omitted from x5c).
-  const last = chain[chain.length - 1]!
-  const trustedRoot = new X509Certificate(trustedRootDER)
-  const lastIsTrustedRoot = last.raw.equals(trustedRoot.raw)
-  const lastIssuedByTrustedRoot = !lastIsTrustedRoot && last.verify(trustedRoot.publicKey)
-  if (!lastIsTrustedRoot && !lastIssuedByTrustedRoot) {
+  if (
+    (suppliedRoot && !suppliedRoot.raw.equals(trustedRoot.raw)) ||
+    !intermediate.checkIssued(trustedRoot) ||
+    !intermediate.verify(trustedRoot.publicKey)
+  ) {
     throw new Error(
       'JWS certificate chain does not terminate at the trusted root CA — refusing to trust the payload.',
     )
   }
 
-  const leaf = chain[0]!
+  requireSigningUsage(leaf, false, APPLE_LEAF_PURPOSE)
+  requireSigningUsage(intermediate, true, APPLE_ISSUER_PURPOSE)
+  requireSigningUsage(trustedRoot, true)
+  if (
+    leaf.publicKey.asymmetricKeyType !== 'ec' ||
+    leaf.publicKey.asymmetricKeyDetails?.namedCurve !== 'prime256v1'
+  ) {
+    throw new Error('The App Store signing certificate must use the P-256 curve.')
+  }
   const signingInput = Buffer.from(`${headerB64}.${payloadB64}`)
   const signature = Buffer.from(signatureB64, 'base64url')
   const verified = cryptoVerify(

@@ -79,6 +79,13 @@ async function flush(): Promise<void> {
 }
 
 /**
+ * Invented caller classes (never asserted on, owned by no styling library): the
+ * re-render passes a changing `className` so Solid re-renders the way React's
+ * `rerender` with new props does.
+ */
+const RERENDER_CLASSES = ['rerender-a', 'rerender-b'] as const
+
+/**
  * Mounts a `MapDrawing` under signals, so a test can change its props the way
  * React's `rerender` does.
  *
@@ -97,7 +104,7 @@ function mountView(initialTool: ActiveTool | undefined): View {
         <MapDrawing
           onChange={() => {}}
           activeTool={activeTool()}
-          className={`rerender-${nonce()}`}
+          className={RERENDER_CLASSES[nonce() % RERENDER_CLASSES.length]}
         />
       ),
       container,

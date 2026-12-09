@@ -6478,6 +6478,46 @@ function ChatInner({
                       modelRegion: effectiveModelRegion(model),
                       t,
                     })
+                    const selectModelRow = (): void => {
+                      if (row.lockReason === 'paid') {
+                        setModelPicker(null)
+                        stableSetInputValue('')
+                        stableAddSystemCard(
+                          t(
+                            'ide.chat.modelUpgradeRequired',
+                            { model: model.label },
+                            {
+                              defaultValue:
+                                '{{model}} is available on Pro. Upgrade to access all models.',
+                            },
+                          ),
+                          // Host owns the upgrade/sign-in button(s) (its routes/copy).
+                          { action: buildUpgradeCta?.({}) ?? undefined },
+                        )
+                      } else if (row.lockReason === 'mode') {
+                        // Free-usable in a DIFFERENT mode — a plain
+                        // one-liner, never the paid-upgrade pitch.
+                        setModelPicker(null)
+                        stableSetInputValue('')
+                        stableAddSystemCard(
+                          row.usableMode === 'plan'
+                            ? t('ide.chat.modeOnlyPlan', undefined, {
+                                defaultValue: 'On the free plan, this model is used in plan mode.',
+                              })
+                            : row.usableMode === 'execute'
+                              ? t('ide.chat.modeOnlyExecute', undefined, {
+                                  defaultValue:
+                                    'On the free plan, this model is used in execute mode.',
+                                })
+                              : t('ide.chat.modeOnlyCommit', undefined, {
+                                  defaultValue:
+                                    'On the free plan, this model is used for commit messages and compaction.',
+                                }),
+                        )
+                      } else {
+                        void stableSelectModel(model.id, model.label, modelPicker.mode)
+                      }
+                    }
                     return (
                       <Fragment key={model.id}>
                         {dividerBefore && (
@@ -6503,87 +6543,54 @@ function ChatInner({
                           </button>
                         )}
                         <div
-                          /* The row and its region control are SIBLINGS: the pill is a control, and a
-                             control cannot sit inside the row button (axe nested-interactive), so it
-                             overlays the row bottom-right from this positioning wrapper instead. */
-                          style={{ position: 'relative' }}
+                          /* The row button and the bottom badges+region bar are SIBLINGS so the
+                             region control is never nested inside `<button>` (axe
+                             `nested-interactive`), while staying in normal flex flow so it never
+                             overlaps metrics or capability badges on narrow panes. */
+                          onMouseEnter={(e) => {
+                            if (!row.locked)
+                              e.currentTarget.style.background = 'rgba(128,128,128,0.15)'
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.background =
+                              idx === modelPicker.selectedIdx && !row.locked
+                                ? 'rgba(128,128,128,0.1)'
+                                : 'transparent'
+                          }}
+                          // The provider color is the row's accent: an inset bar
+                          // (DESIGN.md → "Accent bars"); the provider label below
+                          // already carries the same color.
+                          className={cm.cn(cm.w('full'), cm.accentCard({ tone: 'custom' }))}
+                          style={{
+                            position: 'relative',
+                            ['--mol-accent' as string]: row.accent,
+                            borderTop: '1px solid rgba(128,128,128,0.12)',
+                            opacity: row.locked ? 0.45 : isDeprecatedRow ? 0.7 : 1,
+                            background:
+                              idx === modelPicker.selectedIdx && !row.locked
+                                ? 'rgba(128,128,128,0.1)'
+                                : 'transparent',
+                          }}
                         >
                           <button
                             /* mol-bespoke-button: model row — full-width list item in the model picker */
                             type="button"
-                            onClick={() => {
-                              if (row.lockReason === 'paid') {
-                                setModelPicker(null)
-                                stableSetInputValue('')
-                                stableAddSystemCard(
-                                  t(
-                                    'ide.chat.modelUpgradeRequired',
-                                    { model: model.label },
-                                    {
-                                      defaultValue:
-                                        '{{model}} is available on Pro. Upgrade to access all models.',
-                                    },
-                                  ),
-                                  // Host owns the upgrade/sign-in button(s) (its routes/copy).
-                                  { action: buildUpgradeCta?.({}) ?? undefined },
-                                )
-                              } else if (row.lockReason === 'mode') {
-                                // Free-usable in a DIFFERENT mode — a plain
-                                // one-liner, never the paid-upgrade pitch.
-                                setModelPicker(null)
-                                stableSetInputValue('')
-                                stableAddSystemCard(
-                                  row.usableMode === 'plan'
-                                    ? t('ide.chat.modeOnlyPlan', undefined, {
-                                        defaultValue:
-                                          'On the free plan, this model is used in plan mode.',
-                                      })
-                                    : row.usableMode === 'execute'
-                                      ? t('ide.chat.modeOnlyExecute', undefined, {
-                                          defaultValue:
-                                            'On the free plan, this model is used in execute mode.',
-                                        })
-                                      : t('ide.chat.modeOnlyCommit', undefined, {
-                                          defaultValue:
-                                            'On the free plan, this model is used for commit messages and compaction.',
-                                        }),
-                                )
-                              } else {
-                                void stableSelectModel(model.id, model.label, modelPicker.mode)
-                              }
-                            }}
-                            onMouseEnter={(e) => {
-                              if (!row.locked)
-                                e.currentTarget.style.background = 'rgba(128,128,128,0.15)'
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.background =
-                                idx === modelPicker.selectedIdx && !row.locked
-                                  ? 'rgba(128,128,128,0.1)'
-                                  : 'transparent'
-                            }}
-                            // The provider color is the row's accent: an inset bar
-                            // (DESIGN.md → "Accent bars"); the provider label below
-                            // already carries the same color.
-                            className={cm.cn(cm.w('full'), cm.accentCard({ tone: 'custom' }))}
+                            onClick={selectModelRow}
+                            className={cm.w('full')}
                             style={{
-                              ['--mol-accent' as string]: row.accent,
                               display: 'flex',
                               flexDirection: 'column',
                               alignItems: 'flex-start',
                               gap: '2px',
-                              padding: '8px 12px 8px 30px',
+                              padding: row.regionPill.show
+                                ? '8px 12px 3px 30px'
+                                : '8px 12px 8px 30px',
                               border: 'none',
-                              borderTop: '1px solid rgba(128,128,128,0.12)',
+                              background: 'transparent',
                               cursor: row.locked ? 'default' : 'pointer',
                               color: 'inherit',
                               textAlign: 'left',
                               fontSize: '13px',
-                              opacity: row.locked ? 0.45 : isDeprecatedRow ? 0.7 : 1,
-                              background:
-                                idx === modelPicker.selectedIdx && !row.locked
-                                  ? 'rgba(128,128,128,0.1)'
-                                  : 'transparent',
                             }}
                           >
                             <div
@@ -6751,7 +6758,7 @@ function ChatInner({
                               {/* Custom models synthesize an empty cutoff — skip the segment. */}
                               {model.knowledgeCutoff ? <> · {model.knowledgeCutoff}</> : null}
                             </span>
-                            {row.badges.length > 0 && (
+                            {!row.regionPill.show && row.badges.length > 0 && (
                               <span
                                 style={{
                                   display: 'flex',
@@ -6759,11 +6766,6 @@ function ChatInner({
                                   flexWrap: 'wrap',
                                   alignItems: 'center',
                                   marginTop: '1px',
-                                  // Full row width — the button column is
-                                  // alignItems:flex-start, so without this the
-                                  // line shrinks to content and the region
-                                  // control's marginLeft:auto has no space to
-                                  // push it to the right edge.
                                   width: '100%',
                                 }}
                               >
@@ -6784,23 +6786,13 @@ function ChatInner({
                               </span>
                             )}
                           </button>
-                          {/* Processing-region dropdown, anchored to the
-                                  BOTTOM-RIGHT of the row (absolutely
-                                  positioned against the row wrapper, out of the
-                                  row button itself). Reads
-                                  right-to-left: bare flag (pill-height, no
-                                  chrome) on the far right, region name to its
-                                  left, and a chevron-down to the left of THAT
-                                  only when the region is changeable — click
-                                  opens a menu of the model's available regions
-                                  (arbitrary count — today US/China, but nothing
-                                  here assumes two). Single-region models (e.g.
-                                  kimi-k3, China-only) show name + flag only,
-                                  non-interactive. Rendered as role=button/menu
-                                  spans, not <button>, because the whole model
-                                  row is itself a <button> and nesting buttons
-                                  is invalid; stopPropagation keeps clicks from
-                                  selecting the row. */}
+                          {/* Bottom badges + processing-region bar in normal flex
+                              flow below the row button (so the region control is
+                              never nested in `<button>` and never overlaps metrics
+                              or capability badges). Reads right-to-left: bare flag
+                              (pill-height, no chrome) on the far right, region name
+                              to its left, and a chevron-down to the left of THAT
+                              only when the region is changeable. */}
                           {row.regionPill.show &&
                             (() => {
                               const {
@@ -6885,124 +6877,147 @@ function ChatInner({
                                 </span>
                               )
                               return (
-                                <span
+                                <div
+                                  role="presentation"
+                                  onClick={selectModelRow}
                                   style={{
-                                    position: 'absolute',
-                                    right: 12,
-                                    bottom: 8,
-                                    zIndex: 1,
+                                    display: 'flex',
+                                    gap: '4px',
+                                    flexWrap: 'wrap',
+                                    alignItems: 'center',
+                                    padding: '0 12px 8px 30px',
+                                    cursor: row.locked ? 'default' : 'pointer',
                                   }}
                                 >
-                                  {menuOpen ? (
-                                    trigger
-                                  ) : (
-                                    <Tooltip content={hint} placement="top">
-                                      {trigger}
-                                    </Tooltip>
-                                  )}
-                                  {/* The menu opens BELOW the trigger at
+                                  {row.badges.map((b) => (
+                                    <span
+                                      key={b.label}
+                                      style={{
+                                        fontSize: '10px',
+                                        color: b.fg,
+                                        background: b.bg,
+                                        padding: '1px 5px',
+                                        borderRadius: '3px',
+                                      }}
+                                    >
+                                      {b.label}
+                                    </span>
+                                  ))}
+                                  <span style={{ marginLeft: 'auto' }}>
+                                    {menuOpen ? (
+                                      trigger
+                                    ) : (
+                                      <Tooltip content={hint} placement="top">
+                                        {trigger}
+                                      </Tooltip>
+                                    )}
+                                    {/* The menu opens BELOW the trigger at
                                           fixed viewport coords (right edges
                                           aligned) so the picker's scroll
                                           container can't clip it; scroll/
                                           resize close it (see the effect). */}
-                                  {menuOpen && regionMenu && (
-                                    <span
-                                      role="menu"
-                                      aria-label={t('ide.chat.model.regionMenuLabel', undefined, {
-                                        defaultValue: 'Processing region',
-                                      })}
-                                      className={cm.cn(cm.surface, cm.borderAll)}
-                                      style={{
-                                        position: 'fixed',
-                                        top: regionMenu.top,
-                                        right: regionMenu.right,
-                                        borderRadius: 6,
-                                        boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-                                        zIndex: 130,
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        minWidth: 112,
-                                        padding: 2,
-                                      }}
-                                    >
-                                      {modelRegionOptions.map((r) => {
-                                        const rLabel = modelRegionLabel(t, r)
-                                        // Each option carries ITS region's
-                                        // usage multiplier so the cost of a
-                                        // switch is visible before making it.
-                                        const rRate = modelUsageRate(model, AVAILABLE_MODELS, r)
-                                        const active = r === modelRegion
-                                        return (
-                                          <span
-                                            key={r}
-                                            role="menuitemradio"
-                                            aria-checked={active}
-                                            tabIndex={0}
-                                            data-mol-id={`model-region-${model.id}-${r}`}
-                                            onClick={(e) => {
-                                              e.stopPropagation()
-                                              setRegionMenu(null)
-                                              if (!active) void stableSetModelRegion(model.id, r)
-                                            }}
-                                            onKeyDown={(e) => {
-                                              if (e.key === 'Enter' || e.key === ' ') {
+                                    {menuOpen && regionMenu && (
+                                      <span
+                                        role="menu"
+                                        aria-label={t('ide.chat.model.regionMenuLabel', undefined, {
+                                          defaultValue: 'Processing region',
+                                        })}
+                                        className={cm.cn(cm.surface, cm.borderAll)}
+                                        style={{
+                                          position: 'fixed',
+                                          top: regionMenu.top,
+                                          right: regionMenu.right,
+                                          borderRadius: 6,
+                                          boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+                                          zIndex: 130,
+                                          display: 'flex',
+                                          flexDirection: 'column',
+                                          minWidth: 112,
+                                          padding: 2,
+                                        }}
+                                      >
+                                        {modelRegionOptions.map((r) => {
+                                          const rLabel = modelRegionLabel(t, r)
+                                          // Each option carries ITS region's
+                                          // usage multiplier so the cost of a
+                                          // switch is visible before making it.
+                                          const rRate = modelUsageRate(model, AVAILABLE_MODELS, r)
+                                          const active = r === modelRegion
+                                          return (
+                                            <span
+                                              key={r}
+                                              role="menuitemradio"
+                                              aria-checked={active}
+                                              tabIndex={0}
+                                              data-mol-id={`model-region-${model.id}-${r}`}
+                                              onClick={(e) => {
                                                 e.stopPropagation()
-                                                e.preventDefault()
                                                 setRegionMenu(null)
                                                 if (!active) void stableSetModelRegion(model.id, r)
+                                              }}
+                                              onKeyDown={(e) => {
+                                                if (e.key === 'Enter' || e.key === ' ') {
+                                                  e.stopPropagation()
+                                                  e.preventDefault()
+                                                  setRegionMenu(null)
+                                                  if (!active)
+                                                    void stableSetModelRegion(model.id, r)
+                                                }
+                                              }}
+                                              onMouseEnter={(e) => {
+                                                if (!active)
+                                                  e.currentTarget.style.background =
+                                                    'rgba(128,128,128,0.15)'
+                                              }}
+                                              onMouseLeave={(e) => {
+                                                e.currentTarget.style.background = active
+                                                  ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 16%, transparent)'
+                                                  : 'transparent'
+                                              }}
+                                              className={
+                                                active ? cm.fontWeight('medium') : undefined
                                               }
-                                            }}
-                                            onMouseEnter={(e) => {
-                                              if (!active)
-                                                e.currentTarget.style.background =
-                                                  'rgba(128,128,128,0.15)'
-                                            }}
-                                            onMouseLeave={(e) => {
-                                              e.currentTarget.style.background = active
-                                                ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 16%, transparent)'
-                                                : 'transparent'
-                                            }}
-                                            className={active ? cm.fontWeight('medium') : undefined}
-                                            style={{
-                                              display: 'flex',
-                                              alignItems: 'center',
-                                              gap: 6,
-                                              padding: '4px 8px',
-                                              borderRadius: 4,
-                                              cursor: active ? 'default' : 'pointer',
-                                              fontSize: '11px',
-                                              whiteSpace: 'nowrap',
-                                              background: active
-                                                ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 16%, transparent)'
-                                                : 'transparent',
-                                              color: active
-                                                ? 'var(--mol-color-primary, #6366f1)'
-                                                : 'inherit',
-                                            }}
-                                          >
-                                            <RegionFlag
-                                              code={MODEL_REGION_FLAGS[r] ?? r}
-                                              height={12}
-                                            />
-                                            <span>{rLabel}</span>
-                                            <span
-                                              className={active ? undefined : cm.textMuted}
-                                              style={{ fontSize: '10px' }}
+                                              style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: 6,
+                                                padding: '4px 8px',
+                                                borderRadius: 4,
+                                                cursor: active ? 'default' : 'pointer',
+                                                fontSize: '11px',
+                                                whiteSpace: 'nowrap',
+                                                background: active
+                                                  ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 16%, transparent)'
+                                                  : 'transparent',
+                                                color: active
+                                                  ? 'var(--mol-color-primary, #6366f1)'
+                                                  : 'inherit',
+                                              }}
                                             >
-                                              (
-                                              {t(
-                                                'ide.chat.models.usageRateMultiplier',
-                                                { rate: rRate },
-                                                { defaultValue: '×{{rate}}' },
-                                              )}
-                                              )
+                                              <RegionFlag
+                                                code={MODEL_REGION_FLAGS[r] ?? r}
+                                                height={12}
+                                              />
+                                              <span>{rLabel}</span>
+                                              <span
+                                                className={active ? undefined : cm.textMuted}
+                                                style={{ fontSize: '10px' }}
+                                              >
+                                                (
+                                                {t(
+                                                  'ide.chat.models.usageRateMultiplier',
+                                                  { rate: rRate },
+                                                  { defaultValue: '×{{rate}}' },
+                                                )}
+                                                )
+                                              </span>
                                             </span>
-                                          </span>
-                                        )
-                                      })}
-                                    </span>
-                                  )}
-                                </span>
+                                          )
+                                        })}
+                                      </span>
+                                    )}
+                                  </span>
+                                </div>
                               )
                             })()}
                         </div>
@@ -8104,60 +8119,78 @@ function ChatInner({
               >
                 <div style={{ maxHeight: 200, overflowY: 'auto' }}>
                   {pendingFiles.map((f) => (
-                    <button
-                      /* mol-bespoke-button: pending file row — dense monospace row that opens a diff, one of a list */
+                    <div
                       key={f.path}
-                      type="button"
-                      onClick={() => onFileDiff?.(f.path)}
-                      onMouseEnter={(e) => {
-                        // Theme PRIMARY token, not a literal blue — the row sits in
-                        // the same bar as the commit button, which is now primary.
-                        e.currentTarget.style.color = 'var(--mol-color-primary, #4070e0)'
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.color = ''
-                      }}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
                         gap: 6,
-                        background: 'none',
-                        border: 'none',
-                        padding: '1px 0',
-                        // Touch: ~15px rows are untappable — 32px is the floor for
-                        // these dense file rows.
-                        ...(isCoarse ? { minHeight: 32 } : {}),
-                        cursor: onFileDiff ? 'pointer' : 'default',
                         fontFamily: "'SF Mono', 'Fira Code', monospace",
                         fontSize: 11,
-                        color: 'inherit',
-                        opacity: 0.7,
-                        textAlign: 'left',
                         width: '100%',
-                        overflow: 'hidden',
-                        whiteSpace: 'nowrap',
+                        minWidth: 0,
                       }}
                       className={cm.textMuted}
                     >
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.path}</span>
-                      {(!!f.additions || !!f.deletions) && (
-                        <span
-                          style={{ marginLeft: 'auto', flexShrink: 0, fontSize: 10, opacity: 0.8 }}
-                        >
-                          {!!f.additions && (
-                            <span style={{ color: '#3fb950' }}>+{f.additions}</span>
-                          )}
-                          {!!f.additions && !!f.deletions && ' '}
-                          {!!f.deletions && (
-                            <span style={{ color: '#f85149' }}>-{f.deletions}</span>
-                          )}
+                      <button
+                        /* mol-bespoke-button: pending file row — dense monospace row that opens a diff, one of a list */
+                        type="button"
+                        onClick={() => onFileDiff?.(f.path)}
+                        onMouseEnter={(e) => {
+                          // Theme PRIMARY token, not a literal blue — the row sits in
+                          // the same bar as the commit button, which is now primary.
+                          e.currentTarget.style.color = 'var(--mol-color-primary, #4070e0)'
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.color = ''
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          flex: 1,
+                          minWidth: 0,
+                          background: 'none',
+                          border: 'none',
+                          padding: '1px 0',
+                          // Touch: ~15px rows are untappable — 32px is the floor for
+                          // these dense file rows.
+                          ...(isCoarse ? { minHeight: 32 } : {}),
+                          cursor: onFileDiff ? 'pointer' : 'default',
+                          font: 'inherit',
+                          color: 'inherit',
+                          opacity: 0.7,
+                          textAlign: 'left',
+                          overflow: 'hidden',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {f.path}
                         </span>
-                      )}
+                        {(!!f.additions || !!f.deletions) && (
+                          <span
+                            style={{
+                              marginLeft: 'auto',
+                              flexShrink: 0,
+                              fontSize: 10,
+                              opacity: 0.8,
+                            }}
+                          >
+                            {!!f.additions && (
+                              <span style={{ color: '#3fb950' }}>+{f.additions}</span>
+                            )}
+                            {!!f.additions && !!f.deletions && ' '}
+                            {!!f.deletions && (
+                              <span style={{ color: '#f85149' }}>-{f.deletions}</span>
+                            )}
+                          </span>
+                        )}
+                      </button>
                       {onFileRevert && (
-                        <span
-                          /* mol-bespoke-button: icon-only per-file revert affordance — 18px (32px coarse) hit box on a dense file row */
-                          role="button"
-                          tabIndex={0}
+                        <button
+                          /* mol-bespoke-button: icon-only per-file revert affordance — 18px (32px coarse) hit box beside a dense file row */
+                          type="button"
                           title={t('ide.chat.revertFile', undefined, {
                             defaultValue: 'Revert to last commit',
                           })}
@@ -8194,9 +8227,6 @@ function ChatInner({
                                 )
                               })
                           }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') e.currentTarget.click()
-                          }}
                           onMouseEnter={(e) => {
                             e.currentTarget.style.background = 'rgba(128,128,128,0.2)'
                             e.currentTarget.style.opacity = '1'
@@ -8212,12 +8242,15 @@ function ChatInner({
                             // Touch: 32px hit box (dense-row floor); glyph unchanged.
                             width: isCoarse ? 32 : 18,
                             height: isCoarse ? 32 : 18,
+                            padding: 0,
+                            border: 'none',
+                            background: 'transparent',
+                            color: 'inherit',
                             borderRadius: 3,
                             flexShrink: 0,
                             cursor: 'pointer',
                             opacity: 0.5,
                             transition: 'opacity 100ms, background 100ms',
-                            ...(!(f.additions || f.deletions) ? { marginLeft: 'auto' } : {}),
                           }}
                         >
                           <svg
@@ -8229,9 +8262,9 @@ function ChatInner({
                           >
                             <path d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z" />
                           </svg>
-                        </span>
+                        </button>
                       )}
-                    </button>
+                    </div>
                   ))}
                 </div>
               </DockStrip>

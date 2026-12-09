@@ -11,6 +11,13 @@ import type { AddressInfo } from 'node:net'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type * as Uptime from '@molecule/api-uptime'
+
+vi.mock('@molecule/api-uptime', async (importOriginal) => {
+  const actual = await importOriginal<typeof Uptime>()
+  return { ...actual, resolvePublicAddress: vi.fn(actual.resolvePublicAddress) }
+})
+
 vi.mock('puppeteer', () => {
   const page = {
     setDefaultTimeout: vi.fn(),
@@ -125,6 +132,8 @@ describe('api-pdf-puppeteer egress', () => {
   })
 
   it('EXPLOIT BLOCKED: does not load a name that does not resolve', async () => {
+    const { resolvePublicAddress } = await import('@molecule/api-uptime')
+    vi.mocked(resolvePublicAddress).mockResolvedValueOnce(null)
     const { createProvider } = await import('../provider.js')
     await createProvider().fromHTML('<h1>Invoice</h1>')
     const request = await pageRequests(await fakePage(), 'https://nx.invalid./app.js')

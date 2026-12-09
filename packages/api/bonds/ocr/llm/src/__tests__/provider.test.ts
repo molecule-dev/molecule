@@ -75,7 +75,7 @@ describe('api-ocr-llm', () => {
       { type: 'error', message: 'image too large', errorKey: 'imageTooLarge' },
     ])
     await expect(createProvider({ ai }).recognize(IMAGE)).rejects.toMatchObject({
-      message: 'OCR model error: image too large',
+      message: 'The OCR model returned an error',
       errorKey: 'imageTooLarge',
     })
   })

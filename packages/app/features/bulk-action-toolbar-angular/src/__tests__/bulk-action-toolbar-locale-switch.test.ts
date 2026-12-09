@@ -28,20 +28,21 @@ import { provideDomPlacement } from '@molecule/app-angular'
 import type { I18nProvider } from '@molecule/app-i18n'
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 
-// ClassMap stub echoing each accessed member back as its token (e.g.
-// `flex-center-between-md`) — the same explicit-members mock the Angular unit
-// tests use (a Proxy's function-for-every-token shape breaks Angular's
-// classMap binding, which rejects function values).
+// ClassMap stub giving each member `cm-` and its own name, with a call's
+// arguments appended (e.g. `cm-flex-start-center-md`) — the same
+// explicit-members mock the Angular unit tests use (a Proxy's
+// function-for-every-token shape breaks Angular's classMap binding, which
+// rejects function values).
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => ({
     flex: (args: Record<string, unknown>) =>
-      `flex-${args.align ?? ''}-${args.justify ?? ''}-${args.gap ?? ''}${args.wrap ? `-wrap` : ''}`,
-    sp: (side: string, n: number) => `sp-${side}${n}`,
-    textSize: (size: string) => `text-${size}`,
-    fontWeight: (weight: string) => `fw-${weight}`,
+      `cm-flex-${args.align ?? ''}-${args.justify ?? ''}-${args.gap ?? ''}${args.wrap ? '-wrap' : ''}`,
+    sp: (side: string, n: number) => `cm-sp-${side}${n}`,
+    textSize: (size: string) => `cm-textSize-${size}`,
+    fontWeight: (weight: string) => `cm-fontWeight-${weight}`,
     button: (args: Record<string, unknown>) =>
-      `btn-${args.variant}-${args.color}-${args.size}${args.fullWidth ? '-full' : ''}`,
+      `cm-button-${args.variant}-${args.color}-${args.size}${args.fullWidth ? '-full' : ''}`,
     buttonIconLeft: 'cm-buttonIconLeft',
     buttonIconRight: 'cm-buttonIconRight',
     cn: (...cls: unknown[]) =>

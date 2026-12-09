@@ -6,6 +6,15 @@
 
 import { z } from 'zod'
 
+const messageBody = z
+  .string()
+  .min(1)
+  .max(10_000)
+  .refine(
+    (value) => value.length === 0 || value.trim().length > 0,
+    'Message body must be non-empty',
+  )
+
 /**
  * Schema for an individual message attachment.
  */
@@ -29,7 +38,7 @@ export const getOrCreateThreadSchema = z.object({
  */
 export const sendMessageSchema = z.object({
   /** Message body. Must be non-empty and at most 10,000 characters. */
-  body: z.string().min(1).max(10_000),
+  body: messageBody,
   /** Optional attachments. */
   attachments: z.array(messageAttachmentSchema).max(20).optional(),
 })
@@ -39,5 +48,5 @@ export const sendMessageSchema = z.object({
  */
 export const editMessageSchema = z.object({
   /** Updated message body. Must be non-empty and at most 10,000 characters. */
-  body: z.string().min(1).max(10_000),
+  body: messageBody,
 })

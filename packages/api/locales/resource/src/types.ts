@@ -6,6 +6,8 @@ export type ResourceTranslationKey =
   | 'resource.error.unableToDelete'
   | 'resource.error.notFound'
   | 'resource.error.badRequest'
+  | 'resource.error.invalidPageParent'
+  | 'resource.error.pageSlugConflict'
   | 'resource.error.unauthorized'
 
 /** Translation record mapping resource keys to translated strings. */

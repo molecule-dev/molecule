@@ -3,8 +3,8 @@
  * Unit tests for the Svelte `StatusSummary` — a port of
  * `@molecule/app-status-summary-react/src/__tests__/status-summary.test.tsx`:
  * the same behavioral assertions, rendered with a real mount (jsdom) and the
- * bonded ClassMap / i18n providers. Status colours are ClassMap classes
- * (`bg-warning`, …), asserted through the class attribute.
+ * bonded ClassMap / i18n providers. Status colours are the ClassMap tokens the
+ * component's tone calls give, asserted through the class attribute.
  *
  * @module
  */
@@ -15,10 +15,14 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createSimpleI18nProvider, type I18nProvider } from '@molecule/app-i18n'
 import type { MoleculeConfig } from '@molecule/app-svelte'
+import { getClassMap } from '@molecule/app-ui'
 
 import StatusSummary from '../StatusSummary.svelte'
 import type { StatusGroup, StatusSummaryProps } from '../types.js'
 import Host from './Host.svelte'
+
+/** The bonded ClassMap, so assertions name what it gives, never a class of a styling library. */
+const classMap = getClassMap()
 
 /** A snippet rendering the given markup, the way a caller fills a slot. */
 const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
@@ -96,15 +100,15 @@ describe('StatusSummary', () => {
     const { instance, markup } = await render({ groups })
     // worst of operational + degraded => degraded
     expect(markup).toContain('Degraded performance')
-    expect(markup).toContain('bg-warning')
-    expect(markup).toContain('text-foreground-inverse')
+    expect(markup).toContain(classMap.bgTone('warning'))
+    expect(markup).toContain(classMap.textOnTone)
     await unmount(instance)
   })
 
   it('honours an explicit overallStatus override', async () => {
     const { instance, markup } = await render({ groups, overallStatus: 'major-outage' })
     expect(markup).toContain('Major outage')
-    expect(markup).toContain('bg-error')
+    expect(markup).toContain(classMap.bgTone('error'))
     await unmount(instance)
   })
 

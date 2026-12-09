@@ -38,6 +38,12 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
     const workspace = await createWorkspace(userId, parsed.data)
     res.status(201).json(workspace)
   } catch (error) {
+    if ((error as { code?: string }).code === 'workspace.error.slugTaken') {
+      res
+        .status(409)
+        .json({ error: 'Workspace slug already in use', errorKey: 'workspace.error.slugTaken' })
+      return
+    }
     logger.error('Failed to create workspace', { userId, error })
     res.status(500).json({
       error: t('workspace.error.createFailed', undefined, {

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "d51a720ba66073a725d4a5f0ac8ddf03e3c298c1",
+  "suite": "python/tests",
+  "tests": {
+    "passed": 1269,
+    "skipped": 62,
+    "failed": 0
+  },
+  "services": [
+    "sqlite",
+    "postgresql",
+    "pgvector",
+    "redis",
+    "memcached",
+    "meilisearch",
+    "typesense",
+    "elasticsearch",
+    "chroma",
+    "rabbitmq",
+    "sqs-emulator",
+    "docker",
+    "garage-s3",
+    "mysql",
+    "pglite",
+    "wrangler-d1"
+  ],
+  "excluded": [
+    {
+      "case": "tests.test_geolocation.test_openstreetmap_live[Photon]",
+      "reason": "The public keyless Photon demo endpoint timed out in two exact full suites and isolated replays. The loopback Photon transport contract stayed enabled."
+    }
+  ]
+}

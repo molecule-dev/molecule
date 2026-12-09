@@ -90,7 +90,13 @@ export const commonSteps = {
    */
   stageUp: (driver?: string): WorkflowStep => ({
     name: 'Deploy staging environment',
-    run: `npx mlcl stage up --branch \${{ github.ref_name }}${driver ? ` --driver ${driver}` : ''}`,
+    run:
+      'npx mlcl stage up --branch "$MOLECULE_STAGE_BRANCH"' +
+      (driver ? ' --driver "$MOLECULE_STAGE_DRIVER"' : ''),
+    env: {
+      MOLECULE_STAGE_BRANCH: '${{ github.ref_name }}',
+      ...(driver ? { MOLECULE_STAGE_DRIVER: driver } : {}),
+    },
   }),
 
   /**
@@ -100,7 +106,8 @@ export const commonSteps = {
    */
   stageDown: (): WorkflowStep => ({
     name: 'Tear down staging environment',
-    run: 'npx mlcl stage down --branch ${{ github.head_ref || github.event.ref }} --force',
+    run: 'npx mlcl stage down --branch "$MOLECULE_STAGE_BRANCH" --force',
+    env: { MOLECULE_STAGE_BRANCH: '${{ github.head_ref || github.event.ref }}' },
     'continue-on-error': true,
   }),
 }

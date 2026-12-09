@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "14f00202bec821e7913ac8475d4f9dcd1fc59410",
+  "vendor": "public-metadata",
+  "test": "python/tests/test_site_metadata.py::test_live_public_metadata",
+  "result": "passed",
+  "operations": [
+    {
+      "operation": "link-preview",
+      "host": "www.iana.org"
+    },
+    {
+      "operation": "oembed-video",
+      "host": "vimeo.com"
+    },
+    {
+      "operation": "oembed-rich",
+      "host": "open.spotify.com"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_configured_ai_vendors.py::test_live_elevenlabs_lists_voices",
+  "result": "passed",
+  "operations": [
+    {
+      "test": "python/tests/test_configured_ai_vendors.py::test_live_elevenlabs_lists_voices",
+      "operation": "normalized voice catalog",
+      "httpStatuses": [
+        200
+      ],
+      "result": "passed"
+    },
+    {
+      "test": "python/tests/test_configured_ai_vendors.py::test_live_elevenlabs_synthesizes_and_removes_history",
+      "operation": "generated MP3 audio and removed the run-owned speech history item",
+      "httpStatuses": [
+        200,
+        200
+      ],
+      "result": "passed"
+    }
+  ],
+  "package": "@molecule/api-ai-speech-elevenlabs",
+  "checkedAt": "2026-12-09T08:28:09.520196+00:00"
+}

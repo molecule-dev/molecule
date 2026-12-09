@@ -37,23 +37,18 @@ export const DEFAULT_SERVICES_URL = 'https://api.molecule.dev/api/v1/services'
  */
 function resolveServicesUrl(raw: string): string {
   const trimmed = raw.replace(/\/+$/, '')
-  let parsed: URL
-  try {
-    parsed = new URL(trimmed)
-  } catch (_error) {
-    throw new Error(
-      `Invalid MOLECULE_SERVICES_URL "${raw}" — it must be an absolute https URL (default ${DEFAULT_SERVICES_URL}).`,
-      { cause: _error },
-    )
+  if (!URL.canParse(trimmed)) {
+    throw new Error('MOLECULE_SERVICES_URL must be an absolute HTTPS URL.')
   }
+  const parsed = new URL(trimmed)
   const host = parsed.hostname.toLowerCase()
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error('An HTTP(S) base URL without credentials or a query is required')
+  }
   if (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && isPrivateHttpHost(host))) {
     return trimmed
   }
-  throw new Error(
-    `MOLECULE_SERVICES_URL "${raw}" must use https: the project API key is sent as a Bearer token on every request and must not cross the public internet in cleartext. ` +
-      `Point it at ${DEFAULT_SERVICES_URL} or a private https endpoint; only loopback and private-network (RFC 1918 / *.docker.internal) http is allowed, for a local services instance or an in-sandbox app reaching its own platform.`,
-  )
+  throw new Error('MOLECULE_SERVICES_URL requires HTTPS or a private HTTP endpoint.')
 }
 
 /**
@@ -63,7 +58,7 @@ function resolveServicesUrl(raw: string): string {
  * @returns True when plain http to this host is a private-network hop.
  */
 function isPrivateHttpHost(host: string): boolean {
-  if (host === 'localhost' || host === '[::1]' || host === '::1' || host.startsWith('127.')) {
+  if (host === 'localhost' || host === '[::1]' || host === '::1') {
     return true
   }
   if (host === 'host.docker.internal' || host.endsWith('.docker.internal')) return true
@@ -71,7 +66,7 @@ function isPrivateHttpHost(host: string): boolean {
   if (!octets) return false
   const [a, b, c, d] = octets.slice(1).map(Number)
   if ([a, b, c, d].some((n) => n > 255)) return false
-  if (a === 10) return true
+  if (a === 10 || a === 127) return true
   if (a === 172) return b >= 16 && b <= 31
   if (a === 192) return b === 168
   return false
@@ -93,6 +88,7 @@ export class MoleculeServiceError extends Error {
   readonly status: number
   /** Stable error key from molecule.dev. */
   readonly errorKey: string | undefined
+  readonly retryAfterSeconds: number | undefined
 
   /**
    * Create the error.
@@ -101,22 +97,56 @@ export class MoleculeServiceError extends Error {
    * @param status - HTTP status.
    * @param errorKey - Stable error key, when the service sent one.
    * @param cause - The underlying error, if any.
+   * @param retryAfterSeconds - Retry delay reported by the service.
    */
-  constructor(message: string, status: number, errorKey?: string, cause?: unknown) {
+  constructor(
+    message: string,
+    status: number,
+    errorKey?: string,
+    cause?: unknown,
+    retryAfterSeconds?: number,
+  ) {
     super(message, cause === undefined ? undefined : { cause })
     this.name = 'MoleculeServiceError'
     this.status = status
     this.errorKey = errorKey
+    this.retryAfterSeconds = retryAfterSeconds
   }
 }
 
 /** What to tell the developer for each refusal the service can return. */
 const HINTS: Record<number, string> = {
-  401: 'Check MOLECULE_API_KEY: it must be a molecule project API key with the "broker" or "broker:ai-summarization" scope, and not revoked.',
-  402: "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another AI summarization provider.",
-  413: 'The text exceeds the service limit (100k characters).',
-  429: 'Too many requests for this project right now. Slow down and retry.',
-  503: 'molecule.dev has paused this service briefly. Retry after the Retry-After delay.',
+  401: 'Check MOLECULE_API_KEY and its broker or broker:ai-summarization scope.',
+  402: "The project's included summarization allowance is exhausted.",
+  413: 'Summarization input exceeds the 100,000 character limit.',
+  429: 'The project is making too many requests. Retry after the rate limit.',
+  503: 'The summarization service is temporarily unavailable.',
+}
+
+const SERVICE_ERROR_KEYS = new Set([
+  'hostedServices.error.invalidInput',
+  'hostedServices.error.inputTooLarge',
+  'hostedServices.error.tokenInvalid',
+  'hostedServices.error.invalidResponse',
+  'hostedServices.error.allowance',
+  'broker.error.budgetExceeded',
+  'broker.error.rateLimited',
+  'broker.error.disabled',
+  'broker.error.scopeInsufficient',
+])
+
+/**
+ * Resolve the service's optional retry hint.
+ * @param value - Retry-After in seconds or as an HTTP date.
+ * @returns The nonnegative retry delay, if valid.
+ */
+function retryAfter(value: string | null): number | undefined {
+  if (!value?.trim()) return undefined
+  const number = Number(value)
+  const seconds = Number.isNaN(number)
+    ? Math.max(0, (Date.parse(value) - Date.now()) / 1000)
+    : number
+  return Number.isFinite(seconds) && seconds >= 0 ? Math.ceil(seconds) : undefined
 }
 
 /** Formats for the summary. */
@@ -223,61 +253,85 @@ export class MoleculeSummarizationProvider implements AISummarizationProvider {
     const signal = input.signal
       ? AbortSignal.any([input.signal, AbortSignal.timeout(this.timeoutMs)])
       : AbortSignal.timeout(this.timeoutMs)
-    return this.request(body, signal)
+    return this.request(body, signal, input.signal)
   }
 
   /** One POST to the hosted service. */
   private async request(
     body: Record<string, unknown>,
     signal: AbortSignal,
+    callerSignal?: AbortSignal,
   ): Promise<SummarizeResult> {
     if (!this.apiKey) {
       throw new MoleculeServiceError(
-        'MOLECULE_API_KEY is not set. Create a project API key on molecule.dev (or with `mlcl apikey create`) and put it in the API .env.',
+        'Set MOLECULE_API_KEY to use hosted summarization.',
         401,
         'hostedServices.error.tokenInvalid',
       )
     }
-    const response = await fetch(`${this.servicesUrl}/summarization/summarize`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      signal,
-    })
-    const text = await response.text()
+    let response: Response
+    try {
+      response = await fetch(`${this.servicesUrl}/summarization/summarize`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        redirect: 'manual',
+        signal,
+      })
+    } catch (error) {
+      if (callerSignal?.aborted) throw error
+      throw new MoleculeServiceError('The hosted summarization service returned HTTP 502.', 502)
+    }
     let data: unknown
     try {
-      data = text ? JSON.parse(text) : {}
-    } catch (error) {
-      // A proxy/gateway error page, not the service: report the status only.
-      throw new MoleculeServiceError(
-        `molecule.dev returned ${response.status} with a non-JSON body.`,
-        response.status,
-        undefined,
-        error,
+      const limit = response.ok ? 8_388_608 : 8192
+      let bytes = 0
+      const bounded = response.body?.pipeThrough(
+        new TransformStream<Uint8Array, Uint8Array>({
+          transform(chunk, controller) {
+            bytes += chunk.byteLength
+            if (bytes > limit)
+              controller.error(new Error('Hosted response exceeded the size limit.'))
+            else controller.enqueue(chunk)
+          },
+        }),
       )
+      data = await new Response(bounded).json()
+    } catch (error) {
+      if (callerSignal?.aborted) throw error
+      if (response.ok) {
+        throw new MoleculeServiceError('The hosted summarization service returned HTTP 502.', 502)
+      }
+      // The status and retry hint are sufficient for a non-JSON upstream failure.
     }
     if (!response.ok) {
       const err = (typeof data === 'object' && data !== null ? data : {}) as {
-        error?: unknown
         errorKey?: unknown
+        code?: unknown
       }
-      const hint = HINTS[response.status]
-      const message = typeof err.error === 'string' ? err.error : 'error'
+      const key = [err.errorKey, err.code].find(
+        (value): value is string => typeof value === 'string' && SERVICE_ERROR_KEYS.has(value),
+      )
       throw new MoleculeServiceError(
-        `molecule.dev summarization/summarize failed (${response.status}): ${message}${hint ? ` ${hint}` : ''}`,
+        HINTS[response.status] ??
+          `The hosted summarization service returned HTTP ${response.status}.`,
         response.status,
-        typeof err.errorKey === 'string' ? err.errorKey : undefined,
+        key,
+        undefined,
+        retryAfter(response.headers.get('retry-after')),
       )
     }
-    if (
-      typeof data !== 'object' ||
-      data === null ||
-      typeof (data as { summary?: unknown }).summary !== 'string'
-    ) {
+    if (typeof data !== 'object' || data === null || Array.isArray(data)) {
       throw new MoleculeServiceError(
-        'molecule.dev returned a summarization response without a summary string.',
-        response.status,
+        'The hosted summarization response must be an object.',
+        502,
+        'hostedServices.error.upstreamFailed',
+      )
+    }
+    if (typeof (data as { summary?: unknown }).summary !== 'string') {
+      throw new MoleculeServiceError(
+        'The service returned no summary text.',
+        502,
         'hostedServices.error.invalidResponse',
       )
     }

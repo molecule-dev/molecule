@@ -1,7 +1,7 @@
 /**
  * Workspace business logic service.
  *
- * Pure DataStore-backed — no raw SQL. Handlers (and consumer code) call
+ * DataStore-backed workspace operations. Handlers and consumer code call
  * these helpers; the underlying database is whatever provider is bonded
  * to `@molecule/api-database`.
  *
@@ -20,12 +20,14 @@ import {
   getActiveTransaction,
   getPool,
   hasPool,
+  query,
   updateById,
   updateMany,
   withTransaction,
 } from '@molecule/api-database'
-import { slugify as slugifyText, uniqueSlugInTable } from '@molecule/api-slug'
+import { slugify as slugifyText, uniqueSlug } from '@molecule/api-slug'
 
+import { withWorkspaceSlug, withWorkspaceWrite } from './storage.js'
 import type {
   CreateWorkspaceInput,
   PaginatedResult,
@@ -77,25 +79,42 @@ export async function createWorkspace(
   ownerId: string,
   input: CreateWorkspaceInput,
 ): Promise<Workspace> {
-  // workspaces.slug is UNIQUE: a second workspace with the same name used to
-  // fail on the constraint; it now gets the next free slug.
-  const slug =
-    input.slug ?? (await uniqueSlugInTable(WORKSPACES, 'slug', input.name, { maxLength: 255 }))
-  const result = await dbCreate<Workspace>(WORKSPACES, {
-    ownerId,
-    name: input.name,
-    slug,
-    deletedAt: null,
-  })
-  const workspace = result.data!
+  return withWorkspaceSlug(async () => {
+    const slug =
+      input.slug ??
+      (await uniqueSlug(
+        input.name,
+        async (candidate) =>
+          Boolean(await findOne(WORKSPACES, [{ field: 'slug', operator: '=', value: candidate }])),
+        { maxLength: 255 },
+      ))
+    if (input.slug) await requireAvailableSlug(slug)
+    const result = await dbCreate<Workspace>(WORKSPACES, {
+      ownerId,
+      name: input.name,
+      slug,
+      deletedAt: null,
+    })
+    const workspace = result.data!
 
-  await dbCreate<WorkspaceMember>(MEMBERS, {
-    workspaceId: workspace.id,
-    userId: ownerId,
-    role: 'owner',
+    await dbCreate<WorkspaceMember>(MEMBERS, {
+      workspaceId: workspace.id,
+      userId: ownerId,
+      role: 'owner',
+    })
+    return workspace
   })
+}
 
-  return workspace
+/** Check explicit slugs against the same unique index used for generated slugs. */
+async function requireAvailableSlug(slug: string, exceptId?: string): Promise<void> {
+  const existing = await findOne<Workspace>(WORKSPACES, [
+    { field: 'slug', operator: '=', value: slug },
+  ])
+  if (existing && existing.id !== exceptId) {
+    const code = 'workspace.error.slugTaken'
+    throw Object.assign(new Error(code), { code })
+  }
 }
 
 /**
@@ -118,8 +137,12 @@ export async function getWorkspace(id: string): Promise<Workspace | null> {
  * @returns The updated workspace.
  */
 export async function updateWorkspace(id: string, input: UpdateWorkspaceInput): Promise<Workspace> {
-  const result = await updateById<Workspace>(WORKSPACES, id, input as Record<string, unknown>)
-  return result.data!
+  const save = async (): Promise<Workspace> => {
+    if (input.slug) await requireAvailableSlug(input.slug, id)
+    const result = await updateById<Workspace>(WORKSPACES, id, input as Record<string, unknown>)
+    return result.data!
+  }
+  return input.slug ? withWorkspaceSlug(save) : save()
 }
 
 /**
@@ -128,9 +151,11 @@ export async function updateWorkspace(id: string, input: UpdateWorkspaceInput): 
  * @param id - Workspace id.
  */
 export async function deleteWorkspace(id: string): Promise<void> {
-  await updateById(WORKSPACES, id, { deletedAt: new Date().toISOString() })
-  await deleteMany(MEMBERS, [{ field: 'workspaceId', operator: '=', value: id }])
-  await deleteMany(INVITES, [{ field: 'workspaceId', operator: '=', value: id }])
+  await withWorkspaceWrite(id, async () => {
+    await updateById(WORKSPACES, id, { deletedAt: new Date().toISOString() })
+    await deleteMany(MEMBERS, [{ field: 'workspaceId', operator: '=', value: id }])
+    await deleteMany(INVITES, [{ field: 'workspaceId', operator: '=', value: id }])
+  })
 }
 
 /**
@@ -165,7 +190,10 @@ export async function listWorkspacesForUser(
   const [data, total] = await Promise.all([
     findMany<Workspace>(WORKSPACES, {
       where,
-      orderBy: [{ field: 'createdAt', direction: 'desc' }],
+      orderBy: [
+        { field: 'createdAt', direction: 'desc' },
+        { field: 'id', direction: 'asc' },
+      ],
       limit,
       offset,
     }),
@@ -201,7 +229,10 @@ export async function getMembership(
 export async function listMembers(workspaceId: string): Promise<WorkspaceMember[]> {
   return findMany<WorkspaceMember>(MEMBERS, {
     where: [{ field: 'workspaceId', operator: '=', value: workspaceId }],
-    orderBy: [{ field: 'joinedAt', direction: 'asc' }],
+    orderBy: [
+      { field: 'joinedAt', direction: 'asc' },
+      { field: 'userId', direction: 'asc' },
+    ],
   })
 }
 
@@ -270,41 +301,48 @@ export async function updateMemberRole(
   role: WorkspaceRole,
   callerRole: WorkspaceRole,
 ): Promise<WorkspaceMember> {
-  assertCanGrantRole(callerRole, role)
+  return withWorkspaceWrite(workspaceId, async () => {
+    assertCanGrantRole(callerRole, role)
 
-  const membership = await getMembership(workspaceId, userId)
-  if (!membership) {
-    const err = new Error('workspace.error.notAMember')
-    ;(err as Error & { code?: string }).code = 'workspace.error.notAMember'
-    throw err
-  }
-
-  if (membership.role === 'owner' && role !== 'owner') {
-    const owners = await findMany<WorkspaceMember>(MEMBERS, {
-      where: [
-        { field: 'workspaceId', operator: '=', value: workspaceId },
-        { field: 'role', operator: '=', value: 'owner' },
-      ],
-    })
-    if (owners.length <= 1) {
-      const err = new Error('workspace.error.lastOwner')
-      ;(err as Error & { code?: string }).code = 'workspace.error.lastOwner'
+    const membership = await getMembership(workspaceId, userId)
+    if (!membership) {
+      const err = new Error('workspace.error.notAMember')
+      ;(err as Error & { code?: string }).code = 'workspace.error.notAMember'
       throw err
     }
-  }
+    assertCanGrantRole(callerRole, membership.role)
+    await retainWorkspaceOwner(workspaceId, membership.role, role)
 
-  // updateById uses a single PK; the membership PK is composite, so emulate
-  // via deleteMany + recreate (same DataStore primitives, no raw SQL).
-  await deleteMany(MEMBERS, [
-    { field: 'workspaceId', operator: '=', value: workspaceId },
-    { field: 'userId', operator: '=', value: userId },
-  ])
-  const result = await dbCreate<WorkspaceMember>(MEMBERS, {
-    workspaceId,
-    userId,
-    role,
+    await updateMany(
+      MEMBERS,
+      [
+        { field: 'workspaceId', operator: '=', value: workspaceId },
+        { field: 'userId', operator: '=', value: userId },
+      ],
+      { role },
+    )
+    return { ...membership, role }
   })
-  return result.data!
+}
+
+/** Enforce the last-owner invariant while the workspace write lock is held. */
+async function retainWorkspaceOwner(
+  workspaceId: string,
+  existing: WorkspaceRole,
+  role?: WorkspaceRole,
+): Promise<void> {
+  if (existing !== 'owner' || role === 'owner') return
+  const owners = await findMany<WorkspaceMember>(MEMBERS, {
+    where: [
+      { field: 'workspaceId', operator: '=', value: workspaceId },
+      { field: 'role', operator: '=', value: 'owner' },
+    ],
+    limit: 2,
+  })
+  if (owners.length <= 1) {
+    const code = 'workspace.error.lastOwner'
+    throw Object.assign(new Error(code), { code })
+  }
 }
 
 /**
@@ -312,29 +350,23 @@ export async function updateMemberRole(
  *
  * @param workspaceId - Workspace.
  * @param userId - Member to remove.
+ * @param callerRole - The acting caller's role when invoked by a route.
  */
-export async function removeMember(workspaceId: string, userId: string): Promise<void> {
-  const membership = await getMembership(workspaceId, userId)
-  if (!membership) return
-
-  if (membership.role === 'owner') {
-    const owners = await findMany<WorkspaceMember>(MEMBERS, {
-      where: [
-        { field: 'workspaceId', operator: '=', value: workspaceId },
-        { field: 'role', operator: '=', value: 'owner' },
-      ],
-    })
-    if (owners.length <= 1) {
-      const err = new Error('workspace.error.lastOwner')
-      ;(err as Error & { code?: string }).code = 'workspace.error.lastOwner'
-      throw err
-    }
-  }
-
-  await deleteMany(MEMBERS, [
-    { field: 'workspaceId', operator: '=', value: workspaceId },
-    { field: 'userId', operator: '=', value: userId },
-  ])
+export async function removeMember(
+  workspaceId: string,
+  userId: string,
+  callerRole?: WorkspaceRole,
+): Promise<void> {
+  await withWorkspaceWrite(workspaceId, async () => {
+    const membership = await getMembership(workspaceId, userId)
+    if (!membership) return
+    if (callerRole) assertCanGrantRole(callerRole, membership.role)
+    await retainWorkspaceOwner(workspaceId, membership.role)
+    await deleteMany(MEMBERS, [
+      { field: 'workspaceId', operator: '=', value: workspaceId },
+      { field: 'userId', operator: '=', value: userId },
+    ])
+  })
 }
 
 /**
@@ -364,29 +396,36 @@ export async function inviteMember(
   role: WorkspaceRole = 'member',
   ttlMs: number = DEFAULT_INVITE_TTL_MS,
 ): Promise<WorkspaceInvite> {
-  assertCanGrantRole(callerRole, role)
+  return withWorkspaceWrite(workspaceId, async () => {
+    assertCanGrantRole(callerRole, role)
+    const now = Date.now()
+    const existing = hasPool()
+      ? (
+          await query<WorkspaceInvite>(
+            'SELECT * FROM "workspace_invites" WHERE "workspaceId" = $1 AND LOWER("email") = $2 AND "acceptedAt" IS NULL AND "expiresAt" > $3 ORDER BY "createdAt" DESC, "id" LIMIT 1',
+            [workspaceId, email.toLowerCase(), new Date(now).toISOString()],
+          )
+        ).rows[0]
+      : await findOne<WorkspaceInvite>(INVITES, [
+          { field: 'workspaceId', operator: '=', value: workspaceId },
+          { field: 'email', operator: '=', value: email },
+          { field: 'acceptedAt', operator: 'is_null' },
+        ])
+    if (existing && new Date(existing.expiresAt).getTime() > now) {
+      assertCanGrantRole(callerRole, existing.role)
+      return existing
+    }
 
-  const existing = await findOne<WorkspaceInvite>(INVITES, [
-    { field: 'workspaceId', operator: '=', value: workspaceId },
-    { field: 'email', operator: '=', value: email },
-    { field: 'acceptedAt', operator: 'is_null' },
-  ])
-  if (existing && new Date(existing.expiresAt).getTime() > Date.now()) {
-    return existing
-  }
-
-  const expiresAt = new Date(Date.now() + ttlMs).toISOString()
-  const token = generateInviteToken()
-
-  const result = await dbCreate<WorkspaceInvite>(INVITES, {
-    workspaceId,
-    email,
-    role,
-    token,
-    expiresAt,
-    acceptedAt: null,
+    const result = await dbCreate<WorkspaceInvite>(INVITES, {
+      workspaceId,
+      email,
+      role,
+      token: generateInviteToken(),
+      expiresAt: new Date(now + ttlMs).toISOString(),
+      acceptedAt: null,
+    })
+    return result.data!
   })
-  return result.data!
 }
 
 /**
@@ -401,7 +440,7 @@ export async function getPendingInvite(token: string): Promise<WorkspaceInvite |
   ])
   if (!invite) return null
   if (invite.acceptedAt) return null
-  if (new Date(invite.expiresAt).getTime() <= Date.now()) return null
+  if (!(new Date(invite.expiresAt).getTime() > Date.now())) return null
   return invite
 }
 
@@ -527,7 +566,10 @@ export async function listPendingInvites(workspaceId: string): Promise<Workspace
       { field: 'workspaceId', operator: '=', value: workspaceId },
       { field: 'acceptedAt', operator: 'is_null' },
     ],
-    orderBy: [{ field: 'createdAt', direction: 'desc' }],
+    orderBy: [
+      { field: 'createdAt', direction: 'desc' },
+      { field: 'id', direction: 'asc' },
+    ],
   })
   const now = Date.now()
   return invites.filter((i) => new Date(i.expiresAt).getTime() > now)
@@ -538,10 +580,23 @@ export async function listPendingInvites(workspaceId: string): Promise<Workspace
  *
  * @param workspaceId - The workspace.
  * @param inviteId - The invite to revoke.
+ * @param callerRole - The acting caller's role when invoked by a route.
  */
-export async function revokeInvite(workspaceId: string, inviteId: string): Promise<void> {
-  await deleteMany(INVITES, [
-    { field: 'id', operator: '=', value: inviteId },
-    { field: 'workspaceId', operator: '=', value: workspaceId },
-  ])
+export async function revokeInvite(
+  workspaceId: string,
+  inviteId: string,
+  callerRole?: WorkspaceRole,
+): Promise<void> {
+  await withWorkspaceWrite(workspaceId, async () => {
+    const where = [
+      { field: 'id', operator: '=' as const, value: inviteId },
+      { field: 'workspaceId', operator: '=' as const, value: workspaceId },
+    ]
+    if (callerRole) {
+      const invite = await findOne<WorkspaceInvite>(INVITES, where)
+      if (!invite) return
+      assertCanGrantRole(callerRole, invite.role)
+    }
+    await deleteMany(INVITES, where)
+  })
 }
