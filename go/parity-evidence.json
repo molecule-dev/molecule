@@ -17097,7 +17097,8 @@
     "implementation": [
       "go/internal/amadeuswire/client.go",
       "go/bonds/flights/amadeus/amadeus.go",
-      "go/bonds/flights/amadeus/normalize.go"
+      "go/bonds/flights/amadeus/normalize.go",
+      "go/internal/amadeuswire/browser_js.go"
     ],
     "checks": [
       {
@@ -17109,6 +17110,21 @@
         "mode": "stub-server",
         "path": "go/bonds/flights/amadeus/amadeus_test.go",
         "case": "TestAmadeusOAuthCoalescesConcurrentSearch"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/amadeuswire/client_test.go",
+        "case": "TestAmadeusCredentialsStayOnConfiguredVendor"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/internal/amadeuswire/client_test.go",
+        "case": "TestAmadeusCancelledWaiterDoesNotCancelSharedRefresh"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/flights-amadeus"
       }
     ]
   },
@@ -17130,13 +17146,29 @@
     "implementation": [
       "go/internal/amadeuswire/client.go",
       "go/bonds/hotels/amadeus/amadeus.go",
-      "go/bonds/hotels/amadeus/normalize.go"
+      "go/bonds/hotels/amadeus/normalize.go",
+      "go/internal/amadeuswire/browser_js.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/hotels/amadeus/amadeus_test.go",
         "case": "TestAmadeusHotelBatchesOffersAndBookingRefusal"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/amadeuswire/client_test.go",
+        "case": "TestAmadeusCredentialsStayOnConfiguredVendor"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/internal/amadeuswire/client_test.go",
+        "case": "TestAmadeusCancelledWaiterDoesNotCancelSharedRefresh"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/hotels-amadeus"
       }
     ]
   },
@@ -17159,13 +17191,29 @@
       "go/bonds/travel/amadeus/amadeus.go",
       "go/bonds/hotels/amadeus/inventory.go",
       "go/bonds/flights/amadeus/amadeus.go",
-      "go/internal/amadeuswire/client.go"
+      "go/internal/amadeuswire/client.go",
+      "go/internal/amadeuswire/browser_js.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/travel/amadeus/amadeus_test.go",
         "case": "TestAmadeusTripAggregationAndGeographicActivities"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/amadeuswire/client_test.go",
+        "case": "TestAmadeusCredentialsStayOnConfiguredVendor"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/internal/amadeuswire/client_test.go",
+        "case": "TestAmadeusCancelledWaiterDoesNotCancelSharedRefresh"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/travel-amadeus"
       }
     ]
   },
