@@ -6,6 +6,7 @@ import { slugify, uniqueSlugInTable } from '@molecule/api-slug'
 
 import { isProductAdmin } from '../authorizers/index.js'
 import type { CreateProductInput, Product } from '../types.js'
+import { normalizePrice } from './price.js'
 
 /**
  * Creates a new product with a unique slug derived from the name.
@@ -86,7 +87,7 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
     })
 
     logger.debug('Product created', { productId: result.data?.id, slug })
-    res.status(201).json(result.data)
+    res.status(201).json(normalizePrice(result.data))
   } catch (error) {
     logger.error('Failed to create product', { slug, error })
     res.status(500).json({

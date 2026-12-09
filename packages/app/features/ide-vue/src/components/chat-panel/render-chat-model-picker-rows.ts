@@ -105,241 +105,246 @@ export function renderChatModelPickerRows(ctx: ChatCtx): VNodeChild {
       )
     }
 
+    const selectModelRow = (): void => {
+      if (row.lockReason === 'paid') {
+        ctx.composer.setModelPicker(null)
+        ctx.composer.setInputValue('')
+        ctx.systemCards.addSystemCard(
+          t(
+            'ide.chat.modelUpgradeRequired',
+            { model: model.label },
+            {
+              defaultValue: '{{model}} is available on Pro. Upgrade to access all models.',
+            },
+          ),
+          // Host owns the upgrade/sign-in button(s) (its routes/copy).
+          { action: ctx.props.buildUpgradeCta?.({}) ?? undefined },
+        )
+      } else if (row.lockReason === 'mode') {
+        // Free-usable in a DIFFERENT mode — a plain one-liner, never
+        // the paid-upgrade pitch.
+        ctx.composer.setModelPicker(null)
+        ctx.composer.setInputValue('')
+        ctx.systemCards.addSystemCard(
+          row.usableMode === 'plan'
+            ? t('ide.chat.modeOnlyPlan', undefined, {
+                defaultValue: 'On the free plan, this model is used in plan mode.',
+              })
+            : row.usableMode === 'execute'
+              ? t('ide.chat.modeOnlyExecute', undefined, {
+                  defaultValue: 'On the free plan, this model is used in execute mode.',
+                })
+              : t('ide.chat.modeOnlyCommit', undefined, {
+                  defaultValue:
+                    'On the free plan, this model is used for commit messages and compaction.',
+                }),
+        )
+      } else {
+        void ctx.modelActions.selectModel(model.id, model.label, modelPicker.mode)
+      }
+    }
+
     rows.push(
-      h('div', { key: model.id, style: { position: 'relative' } }, [
-        h(
-          'button',
-          {
-            key: 'row',
-            type: 'button',
-            onClick: () => {
-              if (row.lockReason === 'paid') {
-                ctx.composer.setModelPicker(null)
-                ctx.composer.setInputValue('')
-                ctx.systemCards.addSystemCard(
-                  t(
-                    'ide.chat.modelUpgradeRequired',
-                    { model: model.label },
-                    {
-                      defaultValue: '{{model}} is available on Pro. Upgrade to access all models.',
-                    },
-                  ),
-                  // Host owns the upgrade/sign-in button(s) (its routes/copy).
-                  { action: ctx.props.buildUpgradeCta?.({}) ?? undefined },
-                )
-              } else if (row.lockReason === 'mode') {
-                // Free-usable in a DIFFERENT mode — a plain one-liner, never
-                // the paid-upgrade pitch.
-                ctx.composer.setModelPicker(null)
-                ctx.composer.setInputValue('')
-                ctx.systemCards.addSystemCard(
-                  row.usableMode === 'plan'
-                    ? t('ide.chat.modeOnlyPlan', undefined, {
-                        defaultValue: 'On the free plan, this model is used in plan mode.',
-                      })
-                    : row.usableMode === 'execute'
-                      ? t('ide.chat.modeOnlyExecute', undefined, {
-                          defaultValue: 'On the free plan, this model is used in execute mode.',
-                        })
-                      : t('ide.chat.modeOnlyCommit', undefined, {
-                          defaultValue:
-                            'On the free plan, this model is used for commit messages and compaction.',
-                        }),
-                )
-              } else {
-                void ctx.modelActions.selectModel(model.id, model.label, modelPicker.mode)
-              }
-            },
-            onMouseenter: (event: MouseEvent) => {
-              const target = event.currentTarget as HTMLElement | null
-              if (target && !row.locked) target.style.background = 'rgba(128,128,128,0.15)'
-            },
-            onMouseleave: (event: MouseEvent) => {
-              const target = event.currentTarget as HTMLElement | null
-              if (!target) return
-              target.style.background =
-                idx === modelPicker.selectedIdx && !row.locked
-                  ? 'rgba(128,128,128,0.1)'
-                  : 'transparent'
-            },
-            // The provider color is the row's accent: an inset bar
-            // (DESIGN.md → "Accent bars"); the provider label below already
-            // carries the same color.
-            class: cm.cn(cm.w('full'), cm.accentCard({ tone: 'custom' })),
-            style: {
-              '--mol-accent': row.accent,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'flex-start',
-              gap: '2px',
-              padding: '8px 12px 8px 30px',
-              border: 'none',
-              borderTop: '1px solid rgba(128,128,128,0.12)',
-              cursor: row.locked ? 'default' : 'pointer',
-              color: 'inherit',
-              textAlign: 'left',
-              fontSize: '13px',
-              opacity: row.locked ? '0.45' : isDeprecatedRow ? '0.7' : '1',
-              background:
-                idx === modelPicker.selectedIdx && !row.locked
-                  ? 'rgba(128,128,128,0.1)'
-                  : 'transparent',
-            },
+      h(
+        'div',
+        {
+          key: model.id,
+          onMouseenter: (event: MouseEvent) => {
+            const target = event.currentTarget as HTMLElement | null
+            if (target && !row.locked) target.style.background = 'rgba(128,128,128,0.15)'
           },
-          [
-            h(
-              'div',
-              { style: { display: 'flex', alignItems: 'center', gap: '6px', width: '100%' } },
-              [
-                // minWidth:0 + ellipsis so a long label yields to the
-                // right-aligned current/lock pill instead of pushing it past
-                // a narrow (390px) pane's edge.
-                h(
-                  'span',
-                  {
-                    key: 'label',
-                    class: cm.fontWeight('medium'),
-                    style: {
-                      minWidth: '0',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
+          onMouseleave: (event: MouseEvent) => {
+            const target = event.currentTarget as HTMLElement | null
+            if (!target) return
+            target.style.background =
+              idx === modelPicker.selectedIdx && !row.locked
+                ? 'rgba(128,128,128,0.1)'
+                : 'transparent'
+          },
+          // The provider color is the row's accent: an inset bar
+          // (DESIGN.md → "Accent bars"); the provider label below already
+          // carries the same color.
+          class: cm.cn(cm.w('full'), cm.accentCard({ tone: 'custom' })),
+          style: {
+            position: 'relative',
+            '--mol-accent': row.accent,
+            borderTop: '1px solid rgba(128,128,128,0.12)',
+            opacity: row.locked ? '0.45' : isDeprecatedRow ? '0.7' : '1',
+            background:
+              idx === modelPicker.selectedIdx && !row.locked
+                ? 'rgba(128,128,128,0.1)'
+                : 'transparent',
+          },
+        },
+        [
+          h(
+            'button',
+            {
+              key: 'row',
+              type: 'button',
+              onClick: selectModelRow,
+              class: cm.w('full'),
+              style: {
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: '2px',
+                padding: row.regionPill.show ? '8px 12px 3px 30px' : '8px 12px 8px 30px',
+                border: 'none',
+                background: 'transparent',
+                cursor: row.locked ? 'default' : 'pointer',
+                color: 'inherit',
+                textAlign: 'left',
+                fontSize: '13px',
+              },
+            },
+            [
+              h(
+                'div',
+                { style: { display: 'flex', alignItems: 'center', gap: '6px', width: '100%' } },
+                [
+                  // minWidth:0 + ellipsis so a long label yields to the
+                  // right-aligned current/lock pill instead of pushing it past
+                  // a narrow (390px) pane's edge.
+                  h(
+                    'span',
+                    {
+                      key: 'label',
+                      class: cm.fontWeight('medium'),
+                      style: {
+                        minWidth: '0',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      },
                     },
-                  },
-                  [model.label],
-                ),
-                h(
-                  'span',
-                  {
-                    key: 'provider',
-                    style: {
-                      fontSize: '10px',
-                      color: row.accent,
-                      opacity: '0.85',
-                      flexShrink: '0',
-                    },
-                  },
-                  [model.provider],
-                ),
-                model.id === currentPickerModelId
-                  ? h(
-                      'span',
-                      {
-                        key: 'current',
-                        'data-mol-id': `model-current-${model.id}`,
-                        class: cm.fontWeight('medium'),
-                        style: {
-                          // Right-aligned + primary-tinted so the active
-                          // model stands out more than the old flat grey.
-                          // The hex is only the var() fallback (theme token
-                          // wins); same color-mix idiom as TipCard/UserAvatar.
-                          marginLeft: 'auto',
-                          fontSize: '10px',
-                          color: 'var(--mol-color-primary, #6366f1)',
-                          background:
-                            'color-mix(in srgb, var(--mol-color-primary, #6366f1) 16%, transparent)',
-                          border:
-                            '1px solid color-mix(in srgb, var(--mol-color-primary, #6366f1) 42%, transparent)',
-                          padding: '1px 7px',
-                          borderRadius: '999px',
-                        },
-                      },
-                      [t('ide.chat.currentBadge', undefined, { defaultValue: 'current' })],
-                    )
-                  : null,
-                row.lockReason === 'paid'
-                  ? h(
-                      'span',
-                      {
-                        key: 'paid',
-                        style: {
-                          fontSize: '10px',
-                          marginLeft: 'auto',
-                          background: 'rgba(128,128,128,0.2)',
-                          padding: '1px 5px',
-                          borderRadius: '3px',
-                        },
-                      },
-                      [t('ide.chat.proRequired', undefined, { defaultValue: 'Pro' })],
-                    )
-                  : null,
-                // Free-tier model locked here only because it belongs to a
-                // DIFFERENT mode — a muted "free in <mode>" pill, never the
-                // paid "Pro" claim.
-                row.lockReason === 'mode'
-                  ? h(
-                      'span',
-                      {
-                        key: 'mode',
-                        class: cm.textMuted,
-                        style: {
-                          fontSize: '10px',
-                          marginLeft: 'auto',
-                          background: 'rgba(128,128,128,0.2)',
-                          padding: '1px 5px',
-                          borderRadius: '3px',
-                        },
-                      },
-                      [row.freeInLabel],
-                    )
-                  : null,
-              ],
-            ),
-            h('span', { key: 'description', style: { fontSize: '12px', opacity: '0.7' } }, [
-              model.description,
-            ]),
-            h(
-              'span',
-              { key: 'meta', style: { fontSize: '11px', opacity: '0.65' } },
-              buildMetaLine(ctx, model, row),
-            ),
-            row.badges.length > 0
-              ? h(
-                  'span',
-                  {
-                    key: 'badges',
-                    style: {
-                      display: 'flex',
-                      gap: '4px',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      marginTop: '1px',
-                      // Full row width — the button column is
-                      // alignItems:flex-start, so without this the line
-                      // shrinks to content and the region control's
-                      // marginLeft:auto has no space to push it to the
-                      // right edge.
-                      width: '100%',
-                    },
-                  },
-                  row.badges.map((b) =>
-                    h(
-                      'span',
-                      {
-                        key: b.label,
-                        style: {
-                          fontSize: '10px',
-                          color: b.fg,
-                          background: b.bg,
-                          padding: '1px 5px',
-                          borderRadius: '3px',
-                        },
-                      },
-                      [b.label],
-                    ),
+                    [model.label],
                   ),
-                )
-              : null,
-          ],
-        ),
-        // Processing-region dropdown, anchored to the BOTTOM-RIGHT of the row
-        // (absolutely positioned against the row wrapper, out of the row
-        // button itself). Rendered as role=button/menu spans, not
-        // <button>, because the whole model row is itself a <button> and
-        // nesting buttons is invalid; stopPropagation keeps clicks from
-        // selecting the row.
-        renderRegionPill(ctx, model, row, regionMenu),
-      ]),
+                  h(
+                    'span',
+                    {
+                      key: 'provider',
+                      style: {
+                        fontSize: '10px',
+                        color: row.accent,
+                        opacity: '0.85',
+                        flexShrink: '0',
+                      },
+                    },
+                    [model.provider],
+                  ),
+                  model.id === currentPickerModelId
+                    ? h(
+                        'span',
+                        {
+                          key: 'current',
+                          'data-mol-id': `model-current-${model.id}`,
+                          class: cm.fontWeight('medium'),
+                          style: {
+                            // Right-aligned + primary-tinted so the active
+                            // model stands out more than the old flat grey.
+                            // The hex is only the var() fallback (theme token
+                            // wins); same color-mix idiom as TipCard/UserAvatar.
+                            marginLeft: 'auto',
+                            fontSize: '10px',
+                            color: 'var(--mol-color-primary, #6366f1)',
+                            background:
+                              'color-mix(in srgb, var(--mol-color-primary, #6366f1) 16%, transparent)',
+                            border:
+                              '1px solid color-mix(in srgb, var(--mol-color-primary, #6366f1) 42%, transparent)',
+                            padding: '1px 7px',
+                            borderRadius: '999px',
+                          },
+                        },
+                        [t('ide.chat.currentBadge', undefined, { defaultValue: 'current' })],
+                      )
+                    : null,
+                  row.lockReason === 'paid'
+                    ? h(
+                        'span',
+                        {
+                          key: 'paid',
+                          style: {
+                            fontSize: '10px',
+                            marginLeft: 'auto',
+                            background: 'rgba(128,128,128,0.2)',
+                            padding: '1px 5px',
+                            borderRadius: '3px',
+                          },
+                        },
+                        [t('ide.chat.proRequired', undefined, { defaultValue: 'Pro' })],
+                      )
+                    : null,
+                  // Free-tier model locked here only because it belongs to a
+                  // DIFFERENT mode — a muted "free in <mode>" pill, never the
+                  // paid "Pro" claim.
+                  row.lockReason === 'mode'
+                    ? h(
+                        'span',
+                        {
+                          key: 'mode',
+                          class: cm.textMuted,
+                          style: {
+                            fontSize: '10px',
+                            marginLeft: 'auto',
+                            background: 'rgba(128,128,128,0.2)',
+                            padding: '1px 5px',
+                            borderRadius: '3px',
+                          },
+                        },
+                        [row.freeInLabel],
+                      )
+                    : null,
+                ],
+              ),
+              h('span', { key: 'description', style: { fontSize: '12px', opacity: '0.7' } }, [
+                model.description,
+              ]),
+              h(
+                'span',
+                { key: 'meta', style: { fontSize: '11px', opacity: '0.65' } },
+                buildMetaLine(ctx, model, row),
+              ),
+              !row.regionPill.show && row.badges.length > 0
+                ? h(
+                    'span',
+                    {
+                      key: 'badges',
+                      style: {
+                        display: 'flex',
+                        gap: '4px',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        marginTop: '1px',
+                        width: '100%',
+                      },
+                    },
+                    row.badges.map((b) =>
+                      h(
+                        'span',
+                        {
+                          key: b.label,
+                          style: {
+                            fontSize: '10px',
+                            color: b.fg,
+                            background: b.bg,
+                            padding: '1px 5px',
+                            borderRadius: '3px',
+                          },
+                        },
+                        [b.label],
+                      ),
+                    ),
+                  )
+                : null,
+            ],
+          ),
+          // Bottom badges + processing-region bar in normal flex flow below the
+          // row button (so the region control is never nested inside `<button>`
+          // and never overlaps metrics or capability badges).
+          renderRegionBar(ctx, model, row, regionMenu, selectModelRow),
+        ],
+      ),
     )
   })
 
@@ -471,20 +476,22 @@ function buildMetaLine(
 }
 
 /**
- * Renders a row's processing-region control and, while it is open, its menu.
+ * Renders a row's bottom badges + processing-region bar (in normal flow below
+ * the row button) and, while open, the region menu.
  *
  * @param ctx - The panel context (the translator, ClassMap and region state).
  * @param model - The catalog model the row renders.
  * @param regionRow - That model's pre-computed row view.
  * @param regionMenu - The open region menu, or `null`.
- * @returns The absolutely positioned region control, or `null` when the row
- *   shows no region pill.
+ * @param selectModelRow - Click handler selecting the model row.
+ * @returns The bottom bar, or `null` when the row shows no region pill.
  */
-function renderRegionPill(
+function renderRegionBar(
   ctx: ChatCtx,
   model: AppModelDefinition,
   regionRow: ModelPickerRowView,
   regionMenu: RegionMenuState | null,
+  selectModelRow: () => void,
 ): VNodeChild {
   const pill = regionRow.regionPill
   if (!pill.show) return null
@@ -563,114 +570,144 @@ function renderRegionPill(
   )
 
   return h(
-    'span',
-    { key: 'region', style: { position: 'absolute', right: '12px', bottom: '8px', zIndex: '1' } },
+    'div',
+    {
+      key: 'region-bar',
+      role: 'presentation',
+      onClick: selectModelRow,
+      style: {
+        display: 'flex',
+        gap: '4px',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        padding: '0 12px 8px 30px',
+        cursor: regionRow.locked ? 'default' : 'pointer',
+      },
+    },
     [
-      menuOpen ? trigger : h(Tooltip, { content: pill.hint, placement: 'top' }, () => trigger),
-      // The menu opens BELOW the trigger at fixed viewport coords (right edges
-      // aligned) so the picker's scroll container can't clip it; scroll/resize
-      // close it (see the effect).
-      menuOpen && regionMenu
-        ? h(
-            'span',
-            {
-              role: 'menu',
-              'aria-label': t('ide.chat.model.regionMenuLabel', undefined, {
-                defaultValue: 'Processing region',
-              }),
-              class: cm.cn(cm.surface, cm.borderAll),
-              style: {
-                position: 'fixed',
-                top: `${regionMenu.top}px`,
-                right: `${regionMenu.right}px`,
-                borderRadius: '6px',
-                boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-                zIndex: '130',
-                display: 'flex',
-                flexDirection: 'column',
-                minWidth: '112px',
-                padding: '2px',
-              },
+      ...regionRow.badges.map((b) =>
+        h(
+          'span',
+          {
+            key: b.label,
+            style: {
+              fontSize: '10px',
+              color: b.fg,
+              background: b.bg,
+              padding: '1px 5px',
+              borderRadius: '3px',
             },
-            pill.options.map((r) => {
-              const rLabel = modelRegionLabel(t, r)
-              // Each option carries ITS region's usage multiplier so the cost
-              // of a switch is visible before making it.
-              const rRate = modelUsageRate(model, ctx.models.AVAILABLE_MODELS.value, r)
-              const active = r === pill.region
-              return h(
-                'span',
-                {
-                  key: r,
-                  role: 'menuitemradio',
-                  'aria-checked': active,
-                  tabIndex: 0,
-                  'data-mol-id': `model-region-${model.id}-${r}`,
-                  onClick: (event: MouseEvent) => {
-                    event.stopPropagation()
-                    ctx.pickers.setRegionMenu(null)
-                    if (!active) void ctx.modelActions.setModelRegion(model.id, r)
-                  },
-                  onKeydown: (event: KeyboardEvent) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
+          },
+          [b.label],
+        ),
+      ),
+      h('span', { key: 'region', style: { marginLeft: 'auto' } }, [
+        menuOpen ? trigger : h(Tooltip, { content: pill.hint, placement: 'top' }, () => trigger),
+        // The menu opens BELOW the trigger at fixed viewport coords (right edges
+        // aligned) so the picker's scroll container can't clip it; scroll/resize
+        // close it (see the effect).
+        menuOpen && regionMenu
+          ? h(
+              'span',
+              {
+                role: 'menu',
+                'aria-label': t('ide.chat.model.regionMenuLabel', undefined, {
+                  defaultValue: 'Processing region',
+                }),
+                class: cm.cn(cm.surface, cm.borderAll),
+                style: {
+                  position: 'fixed',
+                  top: `${regionMenu.top}px`,
+                  right: `${regionMenu.right}px`,
+                  borderRadius: '6px',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+                  zIndex: '130',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  minWidth: '112px',
+                  padding: '2px',
+                },
+              },
+              pill.options.map((r) => {
+                const rLabel = modelRegionLabel(t, r)
+                // Each option carries ITS region's usage multiplier so the cost
+                // of a switch is visible before making it.
+                const rRate = modelUsageRate(model, ctx.models.AVAILABLE_MODELS.value, r)
+                const active = r === pill.region
+                return h(
+                  'span',
+                  {
+                    key: r,
+                    role: 'menuitemradio',
+                    'aria-checked': active,
+                    tabIndex: 0,
+                    'data-mol-id': `model-region-${model.id}-${r}`,
+                    onClick: (event: MouseEvent) => {
                       event.stopPropagation()
-                      event.preventDefault()
                       ctx.pickers.setRegionMenu(null)
                       if (!active) void ctx.modelActions.setModelRegion(model.id, r)
-                    }
-                  },
-                  onMouseenter: (event: MouseEvent) => {
-                    if (!active) {
-                      const target = event.currentTarget as HTMLElement
-                      target.style.background = 'rgba(128,128,128,0.15)'
-                    }
-                  },
-                  onMouseleave: (event: MouseEvent) => {
-                    const target = event.currentTarget as HTMLElement
-                    target.style.background = active
-                      ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 16%, transparent)'
-                      : 'transparent'
-                  },
-                  class: active ? cm.fontWeight('medium') : undefined,
-                  style: {
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '4px 8px',
-                    borderRadius: '4px',
-                    cursor: active ? 'default' : 'pointer',
-                    fontSize: '11px',
-                    whiteSpace: 'nowrap',
-                    background: active
-                      ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 16%, transparent)'
-                      : 'transparent',
-                    color: active ? 'var(--mol-color-primary, #6366f1)' : 'inherit',
-                  },
-                },
-                [
-                  renderRegionFlag(MODEL_REGION_FLAGS[r] ?? r, 12),
-                  h('span', {}, [rLabel]),
-                  h(
-                    'span',
-                    {
-                      class: active ? undefined : cm.textMuted,
-                      style: { fontSize: '10px' },
                     },
-                    [
-                      '(',
-                      t(
-                        'ide.chat.models.usageRateMultiplier',
-                        { rate: rRate },
-                        { defaultValue: '×{{rate}}' },
-                      ),
-                      ')',
-                    ],
-                  ),
-                ],
-              )
-            }),
-          )
-        : null,
+                    onKeydown: (event: KeyboardEvent) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.stopPropagation()
+                        event.preventDefault()
+                        ctx.pickers.setRegionMenu(null)
+                        if (!active) void ctx.modelActions.setModelRegion(model.id, r)
+                      }
+                    },
+                    onMouseenter: (event: MouseEvent) => {
+                      if (!active) {
+                        const target = event.currentTarget as HTMLElement
+                        target.style.background = 'rgba(128,128,128,0.15)'
+                      }
+                    },
+                    onMouseleave: (event: MouseEvent) => {
+                      const target = event.currentTarget as HTMLElement
+                      target.style.background = active
+                        ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 16%, transparent)'
+                        : 'transparent'
+                    },
+                    class: active ? cm.fontWeight('medium') : undefined,
+                    style: {
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '4px 8px',
+                      borderRadius: '4px',
+                      cursor: active ? 'default' : 'pointer',
+                      fontSize: '11px',
+                      whiteSpace: 'nowrap',
+                      background: active
+                        ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 16%, transparent)'
+                        : 'transparent',
+                      color: active ? 'var(--mol-color-primary, #6366f1)' : 'inherit',
+                    },
+                  },
+                  [
+                    renderRegionFlag(MODEL_REGION_FLAGS[r] ?? r, 12),
+                    h('span', {}, [rLabel]),
+                    h(
+                      'span',
+                      {
+                        class: active ? undefined : cm.textMuted,
+                        style: { fontSize: '10px' },
+                      },
+                      [
+                        '(',
+                        t(
+                          'ide.chat.models.usageRateMultiplier',
+                          { rate: rRate },
+                          { defaultValue: '×{{rate}}' },
+                        ),
+                        ')',
+                      ],
+                    ),
+                  ],
+                )
+              }),
+            )
+          : null,
+      ]),
     ],
   )
 }

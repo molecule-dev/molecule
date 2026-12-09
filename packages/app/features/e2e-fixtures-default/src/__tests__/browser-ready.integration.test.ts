@@ -87,6 +87,8 @@ interface RunOptions {
   cliInProject?: boolean
   /** Make the cache read-only, holding a complete browser or one without its marker. */
   readOnlyCache?: 'complete' | 'incomplete'
+  /** Pre-populate a writable cache with playwright-core browsers.json and completion markers. */
+  preInstalledCache?: boolean
   /** Call the bond directly with arguments outside the fixture's browser selection. */
   installArgs?: string[]
 }
@@ -103,6 +105,7 @@ function run(
     externalConfig = false,
     cliInProject = false,
     readOnlyCache,
+    preInstalledCache = false,
     installArgs,
   }: RunOptions = {},
 ) {
@@ -121,10 +124,21 @@ function run(
   mkdirSync(invocation, { recursive: true })
   mkdirSync(dir, { recursive: true })
   mkdirSync(playable, { recursive: true })
-  if (env?.PLAYWRIGHT_BROWSERS_PATH === '0') {
+  if (env?.PLAYWRIGHT_BROWSERS_PATH === '0' || preInstalledCache) {
     mkdirSync(localCore, { recursive: true })
     writeFileSync(join(localPlaywright, 'package.json'), '{}')
     writeFileSync(join(localCore, 'package.json'), '{}')
+    if (preInstalledCache) {
+      writeFileSync(
+        join(localCore, 'browsers.json'),
+        JSON.stringify({
+          browsers: [
+            { name: 'chromium', revision: '1248' },
+            { name: 'chromium-headless-shell', revision: '1248' },
+          ],
+        }),
+      )
+    }
   }
   writeFileSync(
     join(playable, 'package.json'),
@@ -188,6 +202,13 @@ function run(
     writeFileSync(join(dir, `${index}.spec.mjs`), `${SPEC_HEADER}\n${spec}`),
   )
   const location = join(cache, 'chromium_headless_shell-1248')
+  if (preInstalledCache) {
+    mkdirSync(location, { recursive: true })
+    writeFileSync(join(location, 'INSTALLATION_COMPLETE'), '')
+    const siblingChromium = join(cache, 'chromium-1248')
+    mkdirSync(siblingChromium, { recursive: true })
+    writeFileSync(join(siblingChromium, 'chrome'), 'sentinel')
+  }
   if (readOnlyCache) {
     mkdirSync(location, { recursive: true })
     if (readOnlyCache === 'complete') {
@@ -519,3 +540,21 @@ it('shares one failed install across workers and retries and reports it before a
     expect(error).toContain(cache)
   }
 }, 30_000)
+
+it('skips spawning playwright install on a writable cache when browsers.json matches INSTALLATION_COMPLETE', () => {
+  const { status, events, output, cache } = run([PAGE], { preInstalledCache: true })
+  expect(status, output).toBe(0)
+  // Fast-path returns directly without invoking the Playwright installer CLI or removing sibling dirs.
+  expect(events.map(({ kind }) => kind)).toEqual(['launch', 'page'])
+  expect(existsSync(join(cache, 'chromium-1248', 'chrome'))).toBe(true)
+})
+
+it('still runs playwright install when --force is passed on a pre-installed writable cache', () => {
+  const { status, events, output } = run([], {
+    preInstalledCache: true,
+    installArgs: ['--force', ...SHELL],
+  })
+  expect(status, output).toBe(0)
+  expect(events.map(({ kind }) => kind)).toEqual(['install'])
+  expect(events[0]?.args).toEqual(['install', '--force', ...SHELL])
+})

@@ -8,5 +8,7 @@ export const ms: ResourceTranslations = {
   'resource.error.unableToDelete': 'Tidak dapat memadamkan {{name}}.',
   'resource.error.notFound': 'Tidak dijumpai.',
   'resource.error.badRequest': 'Permintaan tidak sah.',
+  'resource.error.invalidPageParent': 'Halaman induk wiki tidak sah',
+  'resource.error.pageSlugConflict': 'Satu halaman sudah menggunakan pengecam URL ini',
   'resource.error.unauthorized': 'Tidak dibenarkan.',
 }

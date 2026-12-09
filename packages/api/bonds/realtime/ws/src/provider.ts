@@ -73,6 +73,7 @@ import type {
 import type { WsRealtimeConfig } from './types.js'
 
 const logger = getLogger()
+const DEFAULT_MAX_FRAME_BYTES = 1_048_576
 
 /**
  * Internal room state managed alongside raw WebSocket connections.
@@ -360,9 +361,10 @@ export function createProvider(config: WsRealtimeConfig = {}): RealtimeProvider 
 
   const initWss = (server?: Server): void => {
     if (wss) return
+    const options = { maxPayload: DEFAULT_MAX_FRAME_BYTES, ...serverOptions }
     wss = server
-      ? new WebSocketServer({ ...serverOptions, server })
-      : new WebSocketServer({ ...serverOptions, port })
+      ? new WebSocketServer({ ...options, server })
+      : new WebSocketServer({ ...options, port })
 
     // A standalone `wss` forwards 'error' events from its internally-created
     // http.Server (e.g. EADDRINUSE when the resolved port is already taken).
@@ -382,6 +384,9 @@ export function createProvider(config: WsRealtimeConfig = {}): RealtimeProvider 
 
     wss.on('connection', (socket: WebSocket, request) => {
       const clientId = randomUUID()
+      socket.on('error', (error: Error) => {
+        logger.debug('Realtime ws client socket error', { errorType: error.constructor.name })
+      })
 
       // Handshake auth: `ws` has no first-class auth payload, so parse the
       // upgrade request's query params (e.g. `ws://host/?token=abc` → { token }).
@@ -394,7 +399,8 @@ export function createProvider(config: WsRealtimeConfig = {}): RealtimeProvider 
       } catch (error) {
         // Malformed upgrade URL — connect with empty auth; guards will see {}
         // and can deny. Debug: best-effort parse of untrusted client input.
-        logger.debug('Realtime ws upgrade URL could not be parsed for auth', { error })
+        const errorType = error instanceof Error ? error.constructor.name : typeof error
+        logger.debug('Realtime ws upgrade URL could not be parsed for auth', { errorType })
       }
 
       const client: ClientState = {
@@ -412,7 +418,15 @@ export function createProvider(config: WsRealtimeConfig = {}): RealtimeProvider 
       }
 
       socket.on('message', (raw: Buffer | ArrayBuffer | Buffer[]) => {
-        const text = typeof raw === 'string' ? raw : raw.toString()
+        const text =
+          typeof raw === 'string'
+            ? raw
+            : (Buffer.isBuffer(raw)
+                ? raw
+                : Array.isArray(raw)
+                  ? Buffer.concat(raw)
+                  : Buffer.from(raw)
+              ).toString('utf8')
 
         let parsed: { event?: string; data?: unknown; room?: string }
         try {
@@ -422,7 +436,10 @@ export function createProvider(config: WsRealtimeConfig = {}): RealtimeProvider 
           return
         }
 
-        const event = parsed.event ?? 'message'
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return
+        const event = parsed.event === undefined ? 'message' : parsed.event
+        if (typeof event !== 'string' || !event) return
+        if (parsed.room != null && typeof parsed.room !== 'string') return
         const data = parsed.data
 
         // Reserved protocol events are handled by the protocol dispatcher —

@@ -68,6 +68,14 @@ export function endpointUrl(
   label: string,
 ): string {
   if (!cfg.workspace) return ''
+  const labelPattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i
+  if (
+    ![cfg.workspace, cfg.environmentSuffix || 'default', label].every((value) =>
+      labelPattern.test(value),
+    )
+  ) {
+    throw new Error('model-hosting (modal): endpoint URL components must be DNS labels')
+  }
   const source = cfg.environmentSuffix ? `${cfg.workspace}-${cfg.environmentSuffix}` : cfg.workspace
   return `https://${source}--${label}.modal.run`
 }
@@ -93,7 +101,7 @@ export class ModalClient {
       (async (bin, args, opts) => {
         const { execFile } = await import('node:child_process')
         const result = await new Promise<{ code: number | null; stdout: string; stderr: string }>(
-          (resolve, reject) => {
+          (resolve) => {
             execFile(
               bin,
               args,
@@ -104,9 +112,12 @@ export class ModalClient {
                 timeout: 15 * 60_000,
               },
               (error, stdout, stderr) => {
-                const code = error ? ((error as { code?: number }).code ?? 1) : 0
-                if (error && code === 0) reject(error)
-                else resolve({ code, stdout: String(stdout), stderr: String(stderr) })
+                const code = error
+                  ? typeof error.code === 'number' && error.code
+                    ? error.code
+                    : 1
+                  : 0
+                resolve({ code, stdout: String(stdout), stderr: String(stderr) })
               },
             )
           },
@@ -132,16 +143,15 @@ export class ModalClient {
    *
    * @param dir - Directory holding `app.py`.
    * @param app - The app name, for the error message.
+   * @param secrets - Environment variables restricted to this command.
    */
-  async deploy(dir: string, app: string): Promise<void> {
+  async deploy(dir: string, app: string, secrets: Record<string, string> = {}): Promise<void> {
     const r = await this.run(this.cfg.modalBin, ['deploy', 'app.py'], {
-      env: this.commandEnv(),
+      env: { ...this.commandEnv(), ...secrets },
       cwd: dir,
     })
     if (r.code !== 0) {
-      throw new Error(
-        `model-hosting (modal): deploy of "${app}" failed (exit ${r.code})\n${r.stderr.trim() || r.stdout.trim()}`,
-      )
+      throw new Error(`model-hosting (modal): deploy of "${app}" failed (exit ${r.code})`)
     }
   }
 
@@ -155,10 +165,21 @@ export class ModalClient {
       env: this.commandEnv(),
     })
     if (r.code !== 0) {
-      throw new Error(`model-hosting (modal): app list failed (exit ${r.code})\n${r.stderr.trim()}`)
+      throw new Error(`model-hosting (modal): app list failed (exit ${r.code})`)
     }
-    const parsed: unknown = JSON.parse(r.stdout)
-    return Array.isArray(parsed) ? (parsed as ModalAppRow[]) : []
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(r.stdout)
+    } catch (_error) {
+      // The CLI response may contain credentials or app internals.
+      // eslint-disable-next-line preserve-caught-error -- JSON errors can quote the private response.
+      throw new Error('model-hosting (modal): invalid app list')
+    }
+    return Array.isArray(parsed)
+      ? parsed.filter(
+          (row): row is ModalAppRow => !!row && typeof row === 'object' && !Array.isArray(row),
+        )
+      : []
   }
 
   /**
@@ -168,11 +189,11 @@ export class ModalClient {
    * @param app - The app name.
    */
   async stopApp(app: string): Promise<void> {
-    const r = await this.run(this.cfg.modalBin, ['app', 'stop', app], { env: this.commandEnv() })
-    if (r.code !== 0 && !/not found|already|no app/i.test(r.stderr + r.stdout)) {
-      throw new Error(
-        `model-hosting (modal): stopping "${app}" failed (exit ${r.code})\n${r.stderr.trim()}`,
-      )
+    const r = await this.run(this.cfg.modalBin, ['app', 'stop', '--yes', '--', app], {
+      env: this.commandEnv(),
+    })
+    if (r.code !== 0 && !/not found|already stopped|no app/i.test(r.stderr + r.stdout)) {
+      throw new Error(`model-hosting (modal): stopping "${app}" failed (exit ${r.code})`)
     }
   }
 
@@ -195,9 +216,7 @@ export class ModalClient {
       `f.update_autoscaler(min_containers=${scaling.minInstances}, max_containers=${scaling.maxInstances}, scaledown_window=${scaling.idleTimeoutSeconds})`
     const r = await this.run(this.cfg.pythonBin, ['-c', expr], { env: this.commandEnv() })
     if (r.code !== 0) {
-      throw new Error(
-        `model-hosting (modal): scaling "${app}" failed (exit ${r.code})\n${r.stderr.trim() || r.stdout.trim()}`,
-      )
+      throw new Error(`model-hosting (modal): scaling "${app}" failed (exit ${r.code})`)
     }
   }
 }

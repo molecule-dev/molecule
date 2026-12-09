@@ -93,12 +93,13 @@ describe('createFrameworkViteConfig', () => {
     expect(config.optimizeDeps?.include).toContain('@molecule/example > owner-vendor')
   })
 
-  it("puts the app's framework plugins first and adds the Molecule plugins after them", () => {
+  it("puts the class-map plugin before the app's framework plugins and the Molecule plugins after them", () => {
     const config = createFrameworkViteConfig(branding, {
       plugins: [{ name: 'vite:vue' }, { name: 'styling' }],
     })
     const list = names(config.plugins)
-    expect(list.slice(0, 2)).toEqual(['vite:vue', 'styling'])
+    // The classes of the app's class-map calls reach the stylesheet before the framework compiles it.
+    expect(list.slice(0, 3)).toEqual(['molecule:class-map-candidates', 'vite:vue', 'styling'])
     expect(list).toEqual(
       expect.arrayContaining([
         'vite-plugin-pwa',

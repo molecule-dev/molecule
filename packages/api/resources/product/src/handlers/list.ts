@@ -5,6 +5,7 @@ import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import type { Product } from '../types.js'
+import { normalizePrice } from './price.js'
 
 /**
  * Lists products with pagination and optional status filter. Excludes soft-deleted products.
@@ -30,7 +31,7 @@ export async function list(req: MoleculeRequest, res: MoleculeResponse): Promise
       offset: (page - 1) * perPage,
     })
 
-    res.json({ data: products, page, perPage })
+    res.json({ data: products.map(normalizePrice), page, perPage })
   } catch (error) {
     logger.error('Failed to list products', { error })
     res.status(500).json({

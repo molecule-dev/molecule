@@ -304,12 +304,13 @@ export const SearchAutocomplete = defineComponent({
                       onMouseenter: () => {
                         activeIndex.value = index
                       },
-                      // Pointer selection happens on press: preventDefault keeps
-                      // DOM focus on the input, which owns the combobox.
+                      // Prevent focus leaving the combobox input on pointer-down,
+                      // and commit selection on click so drag-off cancels and
+                      // assistive-tech synthetic clicks still select.
                       onMousedown: (event: MouseEvent) => {
                         event.preventDefault()
-                        select(suggestion)
                       },
+                      onClick: () => select(suggestion),
                       class: cm.cn(
                         cm.sp('px', 2),
                         cm.sp('py', 2),

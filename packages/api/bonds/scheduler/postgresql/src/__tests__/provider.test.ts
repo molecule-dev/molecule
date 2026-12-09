@@ -161,12 +161,12 @@ describe('@molecule/api-scheduler-postgresql', () => {
     const status = provider.getStatus('cleanup')!
     expect(status.lastError).toBe('boom')
     expect(status.totalFailures).toBe(1)
-    expect(status.totalRuns).toBe(0)
+    expect(status.totalRuns).toBe(1)
     expect(lock.held.has('cleanup')).toBe(false)
 
     await vi.advanceTimersByTimeAsync(100)
     expect(handler).toHaveBeenCalledTimes(2)
-    expect(provider.getStatus('cleanup')!.totalRuns).toBe(1)
+    expect(provider.getStatus('cleanup')!.totalRuns).toBe(2)
 
     provider.stop()
   })

@@ -1,8 +1,8 @@
 /**
  * The package's light entries load only Vite and Node. A config that builds its own plugin list
  * (the static-site template's, with no `vite-plugin-pwa` installed) imports a plugin from
- * `/assets` or `/dist-sourcemap`; through the package root it would load the PWA, React and
- * Tailwind plugins, and fail on the first one the app does not install.
+ * `/assets`, `/dist-sourcemap` or `/class-map`; through the package root it would load the PWA,
+ * React and Tailwind plugins, and fail on the first one the app does not install.
  *
  * @module
  */
@@ -99,7 +99,7 @@ const sourceOf = (entry: string): string =>
   join(PACKAGE, entry.replace(/^\.\/dist\//, 'src/').replace(/\.js$/, '.ts'))
 
 describe('package entries', () => {
-  it.each(['./assets', './dist-sourcemap'])(
+  it.each(['./assets', './dist-sourcemap', './class-map'])(
     '%s loads none of the PWA, React or Tailwind plugins',
     (entry) => {
       const source = sourceOf(exportsMap[entry].import)
@@ -108,6 +108,15 @@ describe('package entries', () => {
       expect(loaded.filter((spec) => HEAVY.includes(spec))).toEqual([])
     },
   )
+
+  it('/class-map exports classMapCandidatesPlugin', async () => {
+    const mod = (await import(sourceOf(exportsMap['./class-map'].import))) as Record<
+      string,
+      unknown
+    >
+    expect(typeof mod.classMapCandidatesPlugin).toBe('function')
+    expect(exportsMap['./class-map'].types).toBe('./dist/class-map-candidates.d.ts')
+  })
 
   it('/dist-sourcemap exports moleculeDistWithoutSourcemap', async () => {
     const mod = (await import(sourceOf(exportsMap['./dist-sourcemap'].import))) as Record<

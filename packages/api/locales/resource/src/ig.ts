@@ -8,5 +8,7 @@ export const ig: ResourceTranslations = {
   'resource.error.unableToDelete': 'Enweghị ike ihichapụ {{name}}.',
   'resource.error.notFound': 'Ahụghị ya.',
   'resource.error.badRequest': 'Arịrịọ ọjọọ.',
+  'resource.error.invalidPageParent': 'Nne peeji wiki ezighị ezi',
+  'resource.error.pageSlugConflict': 'Otu peeji ejirila njirimara URL a',
   'resource.error.unauthorized': 'Enweghị ikike.',
 }

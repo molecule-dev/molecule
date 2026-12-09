@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "mode": "browser-e2e",
+  "backendRevision": "f104ac533c517423fb8d7ec1b1d1786e30e4f196",
+  "cliRevision": "9055e1a240770b23bc3280e80fcb5d5010a5c0ba",
+  "checks": [
+    "signup",
+    "database-backed-session-reload",
+    "profile-update",
+    "signout",
+    "private-route-redirect",
+    "invalid-login",
+    "valid-login",
+    "mlcl-check",
+    "database-swap"
+  ],
+  "runs": [
+    {
+      "database": "sqlite",
+      "services": [],
+      "chromium": "156.0.8078.4",
+      "pageErrors": 0,
+      "api5xx": 0,
+      "scaffoldPlaywrightPassed": 2
+    },
+    {
+      "database": "postgresql",
+      "services": [
+        "redis",
+        "meilisearch",
+        "chroma",
+        "rabbitmq"
+      ],
+      "chromium": "156.0.8078.4",
+      "pageErrors": 0,
+      "api5xx": 0,
+      "scaffoldPlaywrightPassed": 2
+    },
+    {
+      "database": "postgresql",
+      "services": [
+        "redis",
+        "meilisearch",
+        "chroma",
+        "sqs-emulator"
+      ],
+      "chromium": "156.0.8078.4",
+      "pageErrors": 0,
+      "api5xx": 0,
+      "scaffoldPlaywrightPassed": 2
+    }
+  ]
+}

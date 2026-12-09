@@ -131,7 +131,10 @@ const stringify = (value: unknown, indent: number): string => {
     const hasMultiline = value.some((v) => typeof v === 'string' && v.includes('\n'))
 
     if (isSimple && value.length <= 3 && !hasMultiline) {
-      return `[${value.map((v) => stringify(v, 0)).join(', ')}]`
+      const entries = value.map((v) =>
+        typeof v === 'string' && /[[\]{},]/.test(v) && !needsQuote(v) ? `'${v}'` : stringify(v, 0),
+      )
+      return `[${entries.join(', ')}]`
     }
 
     // Items are rendered at indent + 1; when re-anchoring an object item's
@@ -184,7 +187,7 @@ const stringify = (value: unknown, indent: number): string => {
           }
           return `${spaces}${safeKey}:\n${valStr}`
         }
-        if (Array.isArray(val) && val.length > 0 && typeof val[0] === 'object') {
+        if (Array.isArray(val) && !valStr.startsWith('[')) {
           return `${spaces}${safeKey}:\n${valStr}`
         }
 

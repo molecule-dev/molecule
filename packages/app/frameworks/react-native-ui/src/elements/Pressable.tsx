@@ -115,7 +115,12 @@ export function Pressable(props: PressableProps<ElementNode> & ElementRefProps):
     accessibilityHint: description ?? accessibility.accessibilityHint,
     'aria-disabled': disabled || accessibility['aria-disabled'],
     className: split.view || undefined,
-    style: [nativeStyle(style, webStyle), useLineStart(pressableFlow(props)), useGridCell()],
+    style: [
+      split.viewStyle as Record<string, unknown> | undefined,
+      nativeStyle(style, webStyle),
+      useLineStart(pressableFlow(props)),
+      useGridCell(),
+    ],
   }
   const content = layoutChildren(children, split)
   return (

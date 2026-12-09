@@ -1,10 +1,8 @@
-import { create as dbCreate, findMany, findOne } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
-import type { CartItemRow, CartRow } from '../types.js'
-import { assembleCart } from '../utilities.js'
+import { readCart, requireCart, withCartOwner } from '../cart-store.js'
 
 /**
  * Returns the authenticated user's cart. Creates an empty cart if none exists.
@@ -22,21 +20,8 @@ export async function getCart(_req: MoleculeRequest, res: MoleculeResponse): Pro
   }
 
   try {
-    let cartRow = await findOne<CartRow>('carts', [
-      { field: 'userId', operator: '=', value: userId },
-    ])
-
-    if (!cartRow) {
-      const result = await dbCreate<CartRow>('carts', { userId })
-      cartRow = result.data!
-    }
-
-    const itemRows = await findMany<CartItemRow>('cart_items', {
-      where: [{ field: 'cartId', operator: '=', value: cartRow.id }],
-      orderBy: [{ field: 'createdAt', direction: 'asc' }],
-    })
-
-    res.json(assembleCart(cartRow, itemRows))
+    const cart = await withCartOwner(userId, async () => readCart(await requireCart(userId)))
+    res.json(cart)
   } catch (error) {
     logger.error('Failed to get cart', { userId, error })
     res.status(500).json({

@@ -21,12 +21,9 @@ import type {
   ColorVariant,
   ContainerClassOptions,
   FlexClassOptions,
-  FontWeightScale,
   GridClassOptions,
-  HeightValue,
   InputClassOptions,
   LabelClassOptions,
-  MaxWidthScale,
   ModalClassOptions,
   ModalSize,
   PaginationClassOptions,
@@ -35,18 +32,14 @@ import type {
   SelectClassOptions,
   SeparatorClassOptions,
   Size,
-  SpacingOverrides,
-  SpacingProperty,
   SpacingScale,
   SpinnerClassOptions,
   SwitchClassOptions,
   TabsClassOptions,
   TextareaClassOptions,
-  TextScale,
   ToastClassOptions,
   ToastPosition,
   UIClassMap,
-  WidthValue,
 } from '@molecule/app-ui'
 
 import {
@@ -116,7 +109,6 @@ import {
   controlDisabled,
   controlLabel,
   controlText,
-  cursorPointer,
   dialogBody,
   dialogClose,
   dialogCloseFloating,
@@ -127,9 +119,6 @@ import {
   dialogOverlay,
   dialogTitle,
   dialogWrapper,
-  displayBlock,
-  displayContents,
-  displayInlineBlock,
   dropdownContent,
   dropdownItem,
   dropdownItemDisabled,
@@ -183,7 +172,6 @@ import {
   languagePickerTrigger,
   logoIcon,
   logoText,
-  mxAuto,
   oauthButton,
   oauthButtonGroup,
   oauthButtonIcon,
@@ -231,7 +219,6 @@ import {
   resultMeta,
   resultTitle,
   resultTitleMono,
-  roundedFull,
   searchField,
   searchFieldActions,
   searchFieldClear,
@@ -303,6 +290,7 @@ import {
   srOnly,
   stack as stackLayout,
 } from './layout.js'
+import { createPrimitives } from './primitiveMembers.js'
 import { checkMarkPaths } from './tokens.generated.js'
 import { cn } from './utilities.js'
 
@@ -437,128 +425,34 @@ const borderToneMap: Record<ColorVariant, string> = {
  * ```
  */
 
-/**
- * Resolves spacing utilities from the UIClassMap.
- *
- * **Two-argument form** — returns a Tailwind class string:
- * ```ts
- * cm.sp('p', 3)   // → 'p-3'
- * cm.sp('pr', 2)  // → 'pr-2'
- * ```
- * Use this in `className` for a single spacing rule. The resulting class must
- * exist somewhere as a literal string for Tailwind's scanner to include it;
- * all valid combinations are safelisted in `index.css` via `@source inline(...)`.
- *
- * **Object (compound) form** — returns a `Record<string, string>` style object:
- * ```ts
- * // BAD — className="p-3 pr-2" doesn't work reliably:
- * //   cn() is not tailwind-merge, CSS file order determines winner
- * <div className={cn(cm.sp('p', 3), cm.sp('pr', 2))}>
- *
- * // GOOD — spread into style prop, inline styles always win:
- * <div className={cm.sp('p', 3)} style={{ ...cm.sp({ pr: 2 }) }}>
- * ```
- * The compound form converts each side to a camelCase CSS property name +
- * a rem/px value, so it bypasses Tailwind's class scanner entirely and is
- * immune to class-ordering conflicts.
- *
- * Standalone function so TypeScript can verify each overload independently
- * — object method shorthand doesn't support overload declarations.
- */
-const SPACING_SCALE: Record<SpacingScale, string> = {
-  0: '0px',
-  0.5: '0.125rem',
-  1: '0.25rem',
-  1.5: '0.375rem',
-  2: '0.5rem',
-  2.5: '0.625rem',
-  3: '0.75rem',
-  4: '1rem',
-  5: '1.25rem',
-  6: '1.5rem',
-  8: '2rem',
-  10: '2.5rem',
-  12: '3rem',
-  16: '4rem',
-  20: '5rem',
-  24: '6rem',
+/** A column whose children stack with one step of room between them. */
+function stack(scale: SpacingScale): string {
+  return cn(stripGapUtilities(stackLayout({})), `gap-${scale}`)
 }
-const SPACING_CSS_PROP: Partial<Record<string, string>> = {
-  pt: 'paddingTop',
-  pb: 'paddingBottom',
-  pl: 'paddingLeft',
-  pr: 'paddingRight',
-  mt: 'marginTop',
-  mb: 'marginBottom',
-  ml: 'marginLeft',
-  mr: 'marginRight',
-}
-function sp(property: SpacingProperty, scale: SpacingScale): string
-function sp(overrides: SpacingOverrides): Record<string, string>
+
 /**
- * Resolves spacing utilities — returns a Tailwind class string or a CSS style object.
- * @param propertyOrOverrides - A spacing property name or a compound overrides object.
- * @param scale - The spacing scale value (only for the two-argument form).
- * @returns A Tailwind class string or a CSS style record depending on the call form.
+ * Hidden on screens narrower than the breakpoint. Literal strings per breakpoint, so the
+ * scanner that collects classes sees every one.
+ *
+ * @param breakpoint - The width the element appears from.
+ * @returns The class.
  */
-function sp(
-  propertyOrOverrides: SpacingProperty | SpacingOverrides,
-  scale?: SpacingScale,
-): string | Record<string, string> {
-  if (typeof propertyOrOverrides === 'string') {
-    if (scale === 0) return `${propertyOrOverrides}-0`
-    return `${propertyOrOverrides}-${scale}`
-  }
-  const o = propertyOrOverrides
-  const sides: Partial<Record<string, SpacingScale>> = {}
-  if (o.p !== undefined) {
-    sides.pt = sides.pb = sides.pl = sides.pr = o.p
-  }
-  if (o.px !== undefined) {
-    sides.pl = sides.pr = o.px
-  }
-  if (o.py !== undefined) {
-    sides.pt = sides.pb = o.py
-  }
-  if (o.pt !== undefined) {
-    sides.pt = o.pt
-  }
-  if (o.pb !== undefined) {
-    sides.pb = o.pb
-  }
-  if (o.pl !== undefined) {
-    sides.pl = o.pl
-  }
-  if (o.pr !== undefined) {
-    sides.pr = o.pr
-  }
-  if (o.m !== undefined) {
-    sides.mt = sides.mb = sides.ml = sides.mr = o.m
-  }
-  if (o.mx !== undefined) {
-    sides.ml = sides.mr = o.mx
-  }
-  if (o.my !== undefined) {
-    sides.mt = sides.mb = o.my
-  }
-  if (o.mt !== undefined) {
-    sides.mt = o.mt
-  }
-  if (o.mb !== undefined) {
-    sides.mb = o.mb
-  }
-  if (o.ml !== undefined) {
-    sides.ml = o.ml
-  }
-  if (o.mr !== undefined) {
-    sides.mr = o.mr
-  }
-  const result: Record<string, string> = {}
-  for (const [side, s] of Object.entries(sides)) {
-    const cssProp = SPACING_CSS_PROP[side]
-    if (cssProp && s !== undefined) result[cssProp] = SPACING_SCALE[s as SpacingScale]
-  }
-  return result
+function hiddenBelow(breakpoint: ResponsiveBreakpoint): string {
+  return {
+    sm: 'max-sm:hidden',
+    md: 'max-md:hidden',
+    lg: 'max-lg:hidden',
+    xl: 'max-xl:hidden',
+  }[breakpoint]
+}
+/**
+ * Hidden on screens at or wider than the breakpoint.
+ *
+ * @param breakpoint - The width the element disappears from.
+ * @returns The class.
+ */
+function hiddenFrom(breakpoint: ResponsiveBreakpoint): string {
+  return { sm: 'sm:hidden', md: 'md:hidden', lg: 'lg:hidden', xl: 'xl:hidden' }[breakpoint]
 }
 
 /**
@@ -1208,6 +1102,10 @@ export const classMap: UIClassMap = {
   spreadsheetGridCellEditor: 'px-1 outline-none bg-surface',
   spreadsheetGridCellContent: 'px-1 truncate text-on-surface',
 
+  // -- status-badge --
+
+  statusDotNeutral: 'bg-outline',
+
   // -- status-timeline --
 
   statusTimelineList: 'space-y-2',
@@ -1290,24 +1188,6 @@ export const classMap: UIClassMap = {
   weatherCardGlowLarge: 'absolute -right-24 -bottom-24 w-72 h-72 rounded-full bg-white/10 blur-3xl',
   weatherCardGlowSmall:
     'absolute right-12 top-12 w-20 h-20 rounded-full bg-tertiary-fixed/30 blur-2xl',
-
-  // ---- Display utilities ----
-
-  displayBlock,
-  displayInlineBlock,
-  displayContents,
-
-  // ---- Layout utilities ----
-
-  mxAuto,
-  cursorPointer,
-  roundedFull,
-
-  // ---- Grid utilities ----
-
-  gridRows(rows: number): string {
-    return `grid-rows-${rows}`
-  },
 
   // ---- Theme surface tokens ----
 
@@ -1419,66 +1299,6 @@ export const classMap: UIClassMap = {
   languageActive,
   languagePickerTrigger,
 
-  // ---- Spacing utilities ----
-
-  sp,
-
-  stack(scale: SpacingScale): string {
-    return cn(stripGapUtilities(stackLayout({})), `gap-${scale}`)
-  },
-
-  // ---- Typography utilities ----
-
-  textSize(size: TextScale): string {
-    return `text-${size}`
-  },
-
-  fontWeight(weight: FontWeightScale): string {
-    return `font-${weight}`
-  },
-
-  textCenter: 'text-center',
-
-  // ---- Sizing utilities ----
-
-  w(value: WidthValue | number): string {
-    if (typeof value === 'number') return `w-${value}`
-    if (value === 'fit') return 'w-fit'
-    if (value === '1/2') return 'w-1/2'
-    if (value === '1/3') return 'w-1/3'
-    if (value === '2/3') return 'w-2/3'
-    if (value === '1/4') return 'w-1/4'
-    if (value === '3/4') return 'w-3/4'
-    return `w-${value}`
-  },
-
-  h(value: HeightValue | number): string {
-    if (typeof value === 'number') return `h-${value}`
-    if (value === '1/2') return 'h-1/2'
-    if (value === '1/3') return 'h-1/3'
-    if (value === '2/3') return 'h-2/3'
-    if (value === '1/4') return 'h-1/4'
-    if (value === '3/4') return 'h-3/4'
-    return `h-${value}`
-  },
-
-  minH(value: HeightValue | number): string {
-    return `min-h-${value}`
-  },
-
-  minW(value: WidthValue | number): string {
-    return `min-w-${value}`
-  },
-
-  maxW(value: MaxWidthScale): string {
-    return `max-w-${value}`
-  },
-
-  shrink0: 'shrink-0',
-  objectCover: 'object-cover',
-  textTruncate: 'truncate',
-  pointerEventsAuto: 'pointer-events-auto',
-
   // Touch target (WCAG 2.5.5): grow small controls to >=44x44px ONLY on
   // coarse-pointer (touch) devices — iPhone/iPad/touch laptops — via the
   // `pointer-coarse` variant. Fine-pointer (mouse) layouts are untouched, so
@@ -1490,24 +1310,11 @@ export const classMap: UIClassMap = {
   // overwhelms the dense strips/cards that host them; 36 stays tappable.
   touchTargetCompact: 'pointer-coarse:min-h-[36px] pointer-coarse:min-w-[36px]',
 
-  // ---- Position utilities ----
+  textCenter: 'text-center',
 
-  position(value: 'relative' | 'absolute' | 'fixed' | 'sticky'): string {
-    return value
-  },
+  // ---- Style primitives ----
 
-  // Literal strings per breakpoint so Tailwind's source scan sees every class.
-  hiddenBelow(breakpoint: ResponsiveBreakpoint): string {
-    return {
-      sm: 'max-sm:hidden',
-      md: 'max-md:hidden',
-      lg: 'max-lg:hidden',
-      xl: 'max-xl:hidden',
-    }[breakpoint]
-  },
-  hiddenFrom(breakpoint: ResponsiveBreakpoint): string {
-    return { sm: 'sm:hidden', md: 'md:hidden', lg: 'lg:hidden', xl: 'xl:hidden' }[breakpoint]
-  },
-
-  inset0: 'inset-0',
+  // Spacing, size, colour, type, surfaces and motion come from one table
+  // (`primitiveSpecs.ts`), and `when(…)` gives the same primitives under a condition.
+  ...createPrimitives({ stack, hiddenBelow, hiddenFrom }),
 }

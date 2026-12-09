@@ -1,4 +1,4 @@
-import { create as dbCreate } from '@molecule/api-database'
+import { create as dbCreate, findOne } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
@@ -6,6 +6,18 @@ import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 import { isGradeAdmin } from '../authorizers/index.js'
 import { resolveLetter, toPercent } from '../scale.js'
 import type { Grade, PostGradeInput } from '../types.js'
+import { withGradeWrite } from '../write-lock.js'
+
+/**
+ * Canonicalize UUID input so storage and the enrollment lock use the same key.
+ * @param value - An identifier from the request body.
+ * @returns The normalized identifier, or an empty string for a non-string value.
+ */
+function gradeIdentifier(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  const id = value.trim()
+  return /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id) ? id.toLowerCase() : id
+}
 
 /**
  * Posts a new grade for an assignment.
@@ -44,14 +56,15 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
     return
   }
 
-  const input = req.body as PostGradeInput
+  const input = (req.body ?? {}) as PostGradeInput
+  const [enrollmentId, assignmentId, studentId, courseId] = [
+    input.enrollmentId,
+    input.assignmentId,
+    input.userId,
+    input.courseId,
+  ].map(gradeIdentifier)
 
-  if (
-    !input.enrollmentId?.trim() ||
-    !input.assignmentId?.trim() ||
-    !input.userId?.trim() ||
-    !input.courseId?.trim()
-  ) {
+  if (!enrollmentId || !assignmentId || !studentId || !courseId) {
     res.status(400).json({
       error: t('grade.error.foreignKeysRequired', undefined, {
         defaultValue: 'enrollmentId, assignmentId, userId, and courseId are required',
@@ -61,12 +74,7 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
     return
   }
 
-  if (
-    typeof input.scorePoints !== 'number' ||
-    typeof input.maxPoints !== 'number' ||
-    Number.isNaN(input.scorePoints) ||
-    Number.isNaN(input.maxPoints)
-  ) {
+  if (!Number.isFinite(input.scorePoints) || !Number.isFinite(input.maxPoints)) {
     res.status(400).json({
       error: t('grade.error.scoreNumeric', undefined, {
         defaultValue: 'scorePoints and maxPoints must be numbers',
@@ -102,22 +110,55 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
   const now = new Date().toISOString()
 
   try {
-    const result = await dbCreate<Grade>('grades', {
-      enrollmentId: input.enrollmentId,
-      assignmentId: input.assignmentId,
-      userId: input.userId,
-      courseId: input.courseId,
-      scorePoints: input.scorePoints,
-      maxPoints: input.maxPoints,
-      letter,
-      comment: input.comment ?? null,
-      postedAt: now,
+    const result = await withGradeWrite({ enrollmentId }, async () => {
+      const enrollment = { field: 'enrollmentId', operator: '=' as const, value: enrollmentId }
+      const existing = await findOne<Grade>('grades', [enrollment])
+      if (existing && (existing.userId !== studentId || existing.courseId !== courseId)) {
+        return { status: 400 as const, key: 'grade.error.invalidEnrollment' }
+      }
+      const duplicate = await findOne<Grade>('grades', [
+        enrollment,
+        { field: 'assignmentId', operator: '=', value: assignmentId },
+      ])
+      if (duplicate) {
+        return { status: 409 as const, key: 'grade.error.duplicate' }
+      }
+      const mutation = await dbCreate<Grade>('grades', {
+        enrollmentId,
+        assignmentId,
+        userId: studentId,
+        courseId,
+        scorePoints: input.scorePoints,
+        maxPoints: input.maxPoints,
+        letter,
+        comment: input.comment ?? null,
+        postedAt: now,
+      })
+      return { status: 201 as const, data: mutation.data }
     })
 
+    if (result.status === 400) {
+      res.status(400).json({
+        error: t(result.key, undefined, {
+          defaultValue: 'Enrollment is already associated with a different student or course',
+        }),
+        errorKey: result.key,
+      })
+      return
+    }
+    if (result.status === 409) {
+      res.status(409).json({
+        error: t(result.key, undefined, {
+          defaultValue: 'This assignment already has a grade for the enrollment',
+        }),
+        errorKey: result.key,
+      })
+      return
+    }
     logger.debug('Grade posted', {
       gradeId: result.data?.id,
-      enrollmentId: input.enrollmentId,
-      assignmentId: input.assignmentId,
+      enrollmentId,
+      assignmentId,
     })
     res.status(201).json(result.data)
   } catch (error) {

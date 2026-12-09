@@ -103,7 +103,7 @@
   const { start, loading: starting, error: startError } = useStartCheckout()
 
   /** The tiers as the API returned them. */
-  const rawTiers = $derived($data?.data ?? [])
+  const rawTiers = $derived(Array.isArray($data?.data) ? $data.data : [])
 
   // Default-pick the popular tier: highest-priced paid tier that has a real
   // Stripe price id for the active period. Honors `popularTierKey` override
@@ -226,7 +226,7 @@
       {t('billing.pricing.loading', undefined, { defaultValue: 'Loading plans…' })}
     </p>
   </section>
-{:else if $error || !$data}
+{:else if $error || !$data || !Array.isArray($data.data)}
   <section
     class={cm.cn(cm.maxW('xl'), cm.mxAuto, cm.textCenter, cm.sp('py', 16), className)}
     data-mol-id="pricing-page"

@@ -99,10 +99,12 @@ export class LocalAIProvider implements AIProvider {
   async *chat(params: ChatParams): AsyncIterable<ChatEvent> {
     const model = params.model ?? this.defaultModel
     const maxTokens = params.maxTokens ?? this.maxTokens
+    const useStream = params.stream !== false
 
     const messages = this.formatMessages(params.messages, params.system)
 
     const body: Record<string, unknown> = {
+      ...params.extraBody,
       // Abuse attribution (see ChatParams.endUserId): OpenAI-compatible APIs
       // scope enforcement by `user`, so an abusive tenant can be actioned
       // individually instead of the org key that serves everyone. The value is
@@ -111,8 +113,13 @@ export class LocalAIProvider implements AIProvider {
       model,
       messages,
       max_tokens: maxTokens,
+      stream: useStream,
+    }
+    for (const key of ['tools', 'tool_choice', 'stream_options', 'max_completion_tokens']) {
+      delete body[key]
     }
     if (params.temperature !== undefined) body.temperature = params.temperature
+    if (params.stop?.length) body.stop = params.stop.slice(0, 4)
 
     // Reasoning depth: the caller resolves the model's native reasoning_effort
     // value from the model catalog and passes it as `thinking.effort`. Local
@@ -131,9 +138,7 @@ export class LocalAIProvider implements AIProvider {
       }
     }
 
-    const useStream = params.stream !== false
     if (useStream) {
-      body.stream = true
       body.stream_options = { include_usage: true }
     }
 
@@ -259,16 +264,16 @@ export class LocalAIProvider implements AIProvider {
         return
       }
 
-      if (!useStream) {
-        const data = (await response!.json()) as Record<string, unknown>
-        yield* this.parseNonStreamingResponse(data)
-        return
-      }
-
       // Whatever the transport exposes about this call.
       const traceId =
         response!.headers.get('x-request-id') ?? response!.headers.get('request-id') ?? undefined
       if (traceId) call.meta.traceId = traceId
+
+      if (!useStream) {
+        const data = (await response!.json()) as Record<string, unknown>
+        yield* this.parseNonStreamingResponse(data, call.meta)
+        return
+      }
 
       yield* this.parseStreamingResponse(response!, call)
     } catch (error) {
@@ -417,11 +422,21 @@ export class LocalAIProvider implements AIProvider {
    * Parse a non-streaming `/chat/completions` response.
    *
    * @param data - The parsed JSON response body.
+   * @param provider - Correlation metadata for this request.
    * @yields {ChatEvent} Text, tool-use, and done events extracted from the response.
    */
-  private *parseNonStreamingResponse(data: Record<string, unknown>): Iterable<ChatEvent> {
+  private *parseNonStreamingResponse(
+    data: Record<string, unknown>,
+    provider: ProviderResponseMeta,
+  ): Iterable<ChatEvent> {
+    if (typeof data.id === 'string' && data.id) provider.responseId = data.id
+    if (typeof data.model === 'string' && data.model) provider.model = data.model
     const choices = data.choices as Array<Record<string, unknown>> | undefined
     const message = choices?.[0]?.message as Record<string, unknown> | undefined
+    const thinking = message?.reasoning_content ?? message?.reasoning
+    if (typeof thinking === 'string' && thinking) {
+      yield { type: 'thinking', content: thinking }
+    }
     const content = message?.content
     if (typeof content === 'string' && content.length > 0) {
       yield { type: 'text', content }
@@ -465,6 +480,7 @@ export class LocalAIProvider implements AIProvider {
         ...(typeof reasoning === 'number' ? { reasoningOutputTokens: reasoning } : {}),
         cacheReadInputTokens: cached,
       },
+      provider,
     }
   }
 
@@ -633,6 +649,10 @@ export class LocalAIProvider implements AIProvider {
         if (choices) {
           for (const choice of choices) {
             const delta = choice.delta as Record<string, unknown> | undefined
+            const thinking = delta?.reasoning_content ?? delta?.reasoning
+            if (typeof thinking === 'string' && thinking) {
+              yield { type: 'thinking', content: thinking }
+            }
             if (typeof delta?.content === 'string' && delta.content.length > 0) {
               yield { type: 'text', content: delta.content }
             }

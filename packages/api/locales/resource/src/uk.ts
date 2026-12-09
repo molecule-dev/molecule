@@ -8,5 +8,7 @@ export const uk: ResourceTranslations = {
   'resource.error.unableToDelete': 'Не вдалося видалити {{name}}.',
   'resource.error.notFound': 'Не знайдено.',
   'resource.error.badRequest': 'Некоректний запит.',
+  'resource.error.invalidPageParent': 'Неприпустима батьківська сторінка вікі',
+  'resource.error.pageSlugConflict': 'Одна зі сторінок уже використовує цей ідентифікатор URL',
   'resource.error.unauthorized': 'Не авторизовано.',
 }

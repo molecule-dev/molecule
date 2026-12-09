@@ -160,6 +160,12 @@ describe('cart utilities', () => {
       expect(cart.tax).toBe(0)
       expect(cart.total).toBe(36)
       expect(cart.coupon).toEqual({ code: 'SAVE10', type: 'percentage', value: 10 })
+      const legacy = assembleCart(
+        { ...cartRow, coupon: JSON.stringify({ code: 'SAVE10', type: 'percentage', value: '10' }) },
+        [{ ...itemRows[0]!, price: '20.00', metadata: { gift: true } }],
+      )
+      expect(legacy.items[0]).toMatchObject({ price: 20, metadata: { gift: true } })
+      expect(legacy.total).toBe(36)
     })
 
     it('should assemble cart without coupon', () => {

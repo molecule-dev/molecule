@@ -10,14 +10,17 @@ import type { PhotoLightboxProps } from './types.js'
 /** React's figure style. */
 const FIGURE_STYLE: JSX.CSSProperties = {
   margin: '0 auto',
+  padding: '0 48px',
   'max-width': '90vw',
   'max-height': '90vh',
   'text-align': 'center',
 }
 /** React's image style. */
 const IMG_STYLE: JSX.CSSProperties = {
+  display: 'block',
+  margin: '0 auto',
   'max-width': '100%',
-  'max-height': '80vh',
+  'max-height': '75vh',
   'object-fit': 'contain',
 }
 /** React's caption style (the caption colour is `cm.textMuted`'s class). */
@@ -27,10 +30,7 @@ const CAPTION_STYLE: JSX.CSSProperties = {
 }
 /** React's "N / total" counter style (the counter colour is `cm.textMuted`'s class). */
 const COUNTER_STYLE: JSX.CSSProperties = {
-  position: 'absolute',
-  bottom: '16px',
-  left: '0',
-  right: '0',
+  'margin-top': '8px',
   'text-align': 'center',
   'font-size': '12px',
 }

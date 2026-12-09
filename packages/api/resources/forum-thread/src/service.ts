@@ -142,6 +142,10 @@ export async function createReply(
 ): Promise<ForumReplyRow | null> {
   const thread = await findById<ForumThreadRow>(THREADS_TABLE, threadId)
   if (!thread || thread.status === 'locked' || thread.status === 'archived') return null
+  if (data.parent_reply_id) {
+    const parent = await findById<ForumReplyRow>(REPLIES_TABLE, data.parent_reply_id)
+    if (parent?.thread_id !== threadId) return null
+  }
 
   const result = await create<ForumReplyRow>(REPLIES_TABLE, {
     thread_id: threadId,

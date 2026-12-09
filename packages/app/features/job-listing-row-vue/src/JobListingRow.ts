@@ -133,8 +133,9 @@ export const JobListingRow = defineComponent({
                   {
                     class: cm.cn(
                       cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
-                      cm.position('relative'),
+                      props.onClick ? cm.position('relative') : undefined,
                     ),
+                    style: { alignSelf: 'flex-start' },
                   },
                   tags,
                 )
@@ -147,7 +148,7 @@ export const JobListingRow = defineComponent({
                   class: cm.cn(
                     cm.flex({ align: 'center', gap: 'sm' }),
                     cm.shrink0,
-                    cm.position('relative'),
+                    props.onClick ? cm.position('relative') : undefined,
                   ),
                 },
                 actions,

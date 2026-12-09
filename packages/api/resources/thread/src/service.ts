@@ -1,8 +1,8 @@
 /**
  * Thread business logic service.
  *
- * Uses the abstract DataStore from `@molecule/api-database` for all
- * persistence — never raw SQL.
+ * Uses the bonded database for persistence and coordinates writes that bind
+ * messages and read markers to their owning thread.
  *
  * @module
  */
@@ -10,12 +10,17 @@
 import {
   count,
   create as dbCreate,
+  type DatabasePool,
   deleteById,
   findById,
   findMany,
   findOne,
+  getPool,
+  hasPool,
+  query,
   updateById,
   updateMany,
+  withTransaction,
 } from '@molecule/api-database'
 
 import type {
@@ -34,6 +39,45 @@ import type {
 const THREADS_TABLE = 'threads'
 const MESSAGES_TABLE = 'thread_messages'
 const READ_STATUS_TABLE = 'thread_read_status'
+const rowLockSupport = new WeakMap<DatabasePool, Promise<boolean>>()
+
+/** Detect the SQL locking syntax once per pool. */
+function supportsRowLocks(pool: DatabasePool): Promise<boolean> {
+  const prior = rowLockSupport.get(pool)
+  if (prior) return prior
+  const detected = pool.query('SELECT version()').then(
+    () => true,
+    (error: unknown) => {
+      if (error instanceof Error && /no such function: version/i.test(error.message)) return false
+      rowLockSupport.delete(pool)
+      throw error
+    },
+  )
+  rowLockSupport.set(pool, detected)
+  return detected
+}
+
+/** Run a write while holding the owner row lock through commit. */
+async function writeWithThread<T>(
+  threadId: string,
+  userId: string,
+  write: (lockedRows: boolean) => Promise<T>,
+): Promise<T> {
+  if (!hasPool() || !getPool().transaction) return write(false)
+  const rowLocks = await supportsRowLocks(getPool())
+  return withTransaction(async () => {
+    if (rowLocks) {
+      await query('SELECT "id" FROM "threads" WHERE "id" = $1 AND "creatorId" = $2 FOR UPDATE', [
+        threadId,
+        userId,
+      ])
+    } else {
+      // A zero-row write obtains SQLite's writer lock without changing a row.
+      await query('UPDATE "threads" SET "updatedAt" = "updatedAt" WHERE 1 = 0')
+    }
+    return write(rowLocks)
+  })
+}
 
 /**
  * Creates a new thread.
@@ -93,7 +137,10 @@ export async function getThreads(
   const [data, total] = await Promise.all([
     findMany<Thread>(THREADS_TABLE, {
       where,
-      orderBy: [{ field: 'updatedAt', direction: 'desc' }],
+      orderBy: [
+        { field: 'updatedAt', direction: 'desc' },
+        { field: 'id', direction: 'asc' },
+      ],
       limit,
       offset,
     }),
@@ -155,21 +202,21 @@ export async function addMessage(
   userId: string,
   data: CreateMessageInput,
 ): Promise<ThreadMessage | null> {
-  const thread = await findById<Thread>(THREADS_TABLE, threadId)
-  // [M6-1] Only the thread owner may post — without this any authenticated user could inject
-  // messages into another tenant's thread. (404/null is surfaced as not-found by the handler.)
-  if (!thread || thread.closed || thread.creatorId !== userId) return null
+  return writeWithThread(threadId, userId, async () => {
+    const thread = await findById<Thread>(THREADS_TABLE, threadId)
+    if (!thread || thread.closed || thread.creatorId !== userId) return null
 
-  const result = await dbCreate<ThreadMessage>(MESSAGES_TABLE, {
-    threadId,
-    userId,
-    body: data.body,
-    editedAt: null,
+    const result = await dbCreate<ThreadMessage>(MESSAGES_TABLE, {
+      threadId,
+      userId,
+      body: data.body,
+      editedAt: null,
+    })
+
+    await updateById(THREADS_TABLE, threadId, { updatedAt: new Date().toISOString() })
+
+    return result.data!
   })
-
-  await updateById(THREADS_TABLE, threadId, { updatedAt: new Date().toISOString() })
-
-  return result.data!
 }
 
 /**
@@ -191,7 +238,10 @@ export async function getMessages(
   const [data, total] = await Promise.all([
     findMany<ThreadMessage>(MESSAGES_TABLE, {
       where,
-      orderBy: [{ field: 'createdAt', direction: 'asc' }],
+      orderBy: [
+        { field: 'createdAt', direction: 'asc' },
+        { field: 'id', direction: 'asc' },
+      ],
       limit,
       offset,
     }),
@@ -253,29 +303,37 @@ export async function markRead(
   userId: string,
   lastReadMessageId: string,
 ): Promise<boolean> {
-  const where = [
-    { field: 'threadId', operator: '=' as const, value: threadId },
-    { field: 'userId', operator: '=' as const, value: userId },
-  ]
+  return writeWithThread(threadId, userId, async (lockRows) => {
+    const thread = await findOne<Thread>(THREADS_TABLE, [
+      { field: 'id', operator: '=', value: threadId },
+      { field: 'creatorId', operator: '=', value: userId },
+    ])
+    if (!thread) return false
 
-  const thread = await findOne<Thread>(THREADS_TABLE, [
-    { field: 'id', operator: '=', value: threadId },
-    { field: 'creatorId', operator: '=', value: userId },
-  ])
-  if (!thread) return false
+    const message = lockRows
+      ? (
+          await query(
+            'SELECT "id" FROM "thread_messages" WHERE "id" = $1 AND "threadId" = $2 FOR UPDATE',
+            [lastReadMessageId, threadId],
+          )
+        ).rows[0]
+      : await findOne<ThreadMessage>(MESSAGES_TABLE, [
+          { field: 'id', operator: '=', value: lastReadMessageId },
+          { field: 'threadId', operator: '=', value: threadId },
+        ])
+    if (!message) return false
 
-  const message = await findOne<ThreadMessage>(MESSAGES_TABLE, [
-    { field: 'id', operator: '=', value: lastReadMessageId },
-    { field: 'threadId', operator: '=', value: threadId },
-  ])
-  if (!message) return false
-
-  const update = { lastReadMessageId, updatedAt: new Date().toISOString() }
-  const { affected } = await updateMany(READ_STATUS_TABLE, where, update)
-  if (affected === 0) {
-    await dbCreate(READ_STATUS_TABLE, { threadId, userId, ...update })
-  }
-  return true
+    const where = [
+      { field: 'threadId', operator: '=' as const, value: threadId },
+      { field: 'userId', operator: '=' as const, value: userId },
+    ]
+    const update = { lastReadMessageId, updatedAt: new Date().toISOString() }
+    const { affected } = await updateMany(READ_STATUS_TABLE, where, update)
+    if (affected === 0) {
+      await dbCreate(READ_STATUS_TABLE, { threadId, userId, ...update })
+    }
+    return true
+  })
 }
 
 /**
@@ -287,6 +345,20 @@ export async function markRead(
  * @returns The count of threads with unread messages.
  */
 export async function getUnreadCount(userId: string): Promise<number> {
+  if (hasPool()) {
+    // Comparing in SQL keeps PostgreSQL's sub-millisecond timestamp precision.
+    const result = await query<{ count: number | string }>(
+      `SELECT COUNT(*) AS count FROM "threads" thread
+       LEFT JOIN "thread_read_status" status ON status."threadId" = thread."id" AND status."userId" = $1
+       LEFT JOIN "thread_messages" last_read ON last_read."threadId" = thread."id" AND last_read."id" = status."lastReadMessageId"
+       WHERE thread."creatorId" = $1 AND EXISTS (
+         SELECT 1 FROM "thread_messages" message WHERE message."threadId" = thread."id"
+         AND (last_read."id" IS NULL OR message."createdAt" > last_read."createdAt")
+       )`,
+      [userId],
+    )
+    return Number(result.rows[0]?.count ?? 0)
+  }
   const readStatuses = await findMany<ThreadReadStatus>(READ_STATUS_TABLE, {
     where: [{ field: 'userId', operator: '=', value: userId }],
     limit: 1000,

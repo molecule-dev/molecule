@@ -122,6 +122,7 @@ describe('GitHub OAuth Provider', () => {
           accept: 'application/json',
           authorization: 'Bearer test-access-token',
         },
+        redirect: 'error',
         timeout: 15000,
       })
       // The user:email scope unlocks the PRIVATE primary address — the public
@@ -131,6 +132,7 @@ describe('GitHub OAuth Provider', () => {
           accept: 'application/json',
           authorization: 'Bearer test-access-token',
         },
+        redirect: 'error',
         timeout: 15000,
       })
 

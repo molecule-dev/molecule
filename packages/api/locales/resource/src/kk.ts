@@ -8,5 +8,7 @@ export const kk: ResourceTranslations = {
   'resource.error.unableToDelete': '{{name}} жою мүмкін болмады.',
   'resource.error.notFound': 'Табылмады.',
   'resource.error.badRequest': 'Жарамсыз сұраныс.',
+  'resource.error.invalidPageParent': 'Викидің жоғарғы беті жарамсыз',
+  'resource.error.pageSlugConflict': 'Бір бет бұл URL идентификаторын пайдаланып жатыр',
   'resource.error.unauthorized': 'Рұқсат етілмеген.',
 }

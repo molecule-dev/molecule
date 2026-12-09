@@ -1,10 +1,9 @@
-import { findOne } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import { ensureProjectAccess } from '../authorizers/authUser.js'
-import type { Conversation } from '../types.js'
+import { findConversation } from '../storage.js'
 
 /**
  * Returns the full message history for a project's conversation.
@@ -21,9 +20,7 @@ export async function history(req: MoleculeRequest, res: MoleculeResponse): Prom
   const projectId = req.params.projectId as string
 
   try {
-    const conversation = await findOne<Conversation>('conversations', [
-      { field: 'projectId', operator: '=', value: projectId },
-    ])
+    const conversation = await findConversation(projectId)
 
     if (!conversation) {
       res.json({ messages: [] })

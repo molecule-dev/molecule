@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_configured_ai_vendors.py::test_live_openai_speech_synthesis",
+  "result": "passed",
+  "operations": [
+    {
+      "test": "python/tests/test_configured_ai_vendors.py::test_live_openai_speech_synthesis",
+      "operation": "gpt-4o-mini-tts synthetic text-to-speech returned WAV audio",
+      "httpStatuses": [
+        200
+      ],
+      "result": "passed"
+    },
+    {
+      "test": "python/tests/test_configured_ai_vendors.py::test_live_openai_speech_transcription_and_translation",
+      "operation": "Whisper transcribed two distinct synthetic WAV files and translated audio",
+      "httpStatuses": [
+        200,
+        200,
+        200
+      ],
+      "result": "passed"
+    }
+  ],
+  "package": "@molecule/api-ai-speech-openai",
+  "checkedAt": "2026-12-09T08:28:09.520196+00:00"
+}

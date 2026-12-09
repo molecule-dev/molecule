@@ -30,7 +30,7 @@ const DEFAULT_BASE_URL = 'https://api.daily.co/v1'
 interface DailyCoRoomConfig {
   exp?: number
   max_participants?: number
-  enable_recording?: string
+  enable_recording?: string | null
 }
 
 interface DailyCoRoomResponse {
@@ -83,8 +83,9 @@ function mapRoom(data: DailyCoRoomResponse): Room {
     room.maxParticipants = data.config.max_participants
   }
 
-  if (data.config?.enable_recording !== undefined) {
-    room.recording = data.config.enable_recording !== 'off'
+  const recording = data.config?.enable_recording
+  if (recording !== undefined) {
+    room.recording = recording !== null && recording !== 'off'
   }
 
   return room
@@ -236,7 +237,7 @@ export function createProvider(config: DailyCoVideoRoomsConfig = {}): VideoRooms
         properties.max_participants = options.maxParticipants
       }
       if (options.recording !== undefined) {
-        properties.enable_recording = options.recording ? 'cloud' : 'off'
+        properties.enable_recording = options.recording ? 'cloud' : null
       }
 
       const body: Record<string, unknown> = {}
@@ -255,7 +256,12 @@ export function createProvider(config: DailyCoVideoRoomsConfig = {}): VideoRooms
         body: JSON.stringify(body),
       })
 
-      return mapRoom(data)
+      const room = mapRoom(data)
+      if (options.recording === false && room.recording === undefined) {
+        // Daily can omit enable_recording from the response after disabling it.
+        room.recording = false
+      }
+      return room
     },
 
     async deleteRoom(name: string): Promise<void> {

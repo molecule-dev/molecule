@@ -43,6 +43,9 @@ export interface HttpRequestOptions {
    */
   credentials?: 'omit' | 'same-origin' | 'include'
 
+  /** Controls whether the HTTP client follows redirects. Defaults to `follow`. */
+  redirect?: 'follow' | 'manual' | 'error'
+
   /**
    * Response type.
    */

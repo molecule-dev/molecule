@@ -35,7 +35,7 @@ registerArticleResourceAccess()
 
 // Edit paths, request fields and JSON here. Article services own slugs, authorship,
 // tags, and pagination. The app's auth middleware supplies the session.
-const router = Router()
+const router: Router = Router()
 const rateLimitArticleWrite = rateLimitResourceRoute('article:write', getUserId)
 // Omit unconstrained client metadata at the public HTTP boundary by default;
 // extend these schemas with an explicit key allowlist before accepting client metadata.
@@ -175,7 +175,7 @@ router.delete('/articles/:slug', rateLimitArticleWrite, async (req, res): Promis
 })
 
 /** Followed-authors feed route, mounted when `@molecule/api-resource-follow` is installed. */
-export const followsRouter = Router()
+export const followsRouter: Router = Router()
 followsRouter.get('/articles/feed', async (req, res): Promise<void> => {
   const userId = getUserId(res)
   if (!userId) return sendUnauthorized(res)
@@ -191,7 +191,7 @@ followsRouter.get('/articles/feed', async (req, res): Promise<void> => {
 })
 
 /** Favorite routes, mounted when `@molecule/api-resource-reaction` is installed. */
-export const reactionsRouter = Router()
+export const reactionsRouter: Router = Router()
 const changeFavorite = async (slug: string, res: Response, on: boolean): Promise<void> => {
   const userId = getUserId(res)
   if (!userId) return sendUnauthorized(res)

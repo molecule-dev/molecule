@@ -68,7 +68,7 @@ describe('InboxRow', () => {
     expect(host.innerHTML).toContain('font-weight: 600')
     const dot = host.querySelector('span[aria-hidden="true"]')
     // The dot's colour is the ClassMap's info tone (theme-owned), not a hex literal.
-    expect(dot?.getAttribute('class')).toContain('bg-info')
+    expect(dot?.getAttribute('class')).toContain(cm.bgTone('info'))
     const read = html({ sender: 'A', subject: 'S' })
     expect(read).not.toContain('font-weight')
   })

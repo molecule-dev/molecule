@@ -215,7 +215,7 @@ export function PricingPage<TLimits = unknown>(
     )
   }
 
-  if (error || !data) {
+  if (error || !data || !Array.isArray(data.data)) {
     return (
       <Box
         as="section"

@@ -11,39 +11,16 @@ const logger = getLogger()
 
 import { APPLE_ROOT_CA_G3_DER } from './appleRootCertificate.js'
 import { decodeAndVerifyJWS } from './jws.js'
-
-/**
- * Maps a v2 `notificationType` to the SAME simplified event vocabulary the
- * legacy v1 path uses (`renewed`/`canceled`/`expired`/`refund`), so
- * `handlePaymentNotification` (in `@molecule/api-resource-user`) doesn't need
- * to know which Apple notification version produced the event. Types with no
- * entitlement effect (metadata/informational) fall through to the raw
- * lower-cased type, matching the v1 map's own fallback for unrecognized types.
- *
- * @see https://developer.apple.com/documentation/appstoreservernotifications/notificationtype
- */
-const V2_TYPE_MAP: Record<string, string> = {
-  SUBSCRIBED: 'renewed',
-  DID_RENEW: 'renewed',
-  DID_CHANGE_RENEWAL_STATUS: 'renewed',
-  DID_CHANGE_RENEWAL_PREF: 'renewed',
-  OFFER_REDEEMED: 'renewed',
-  PRICE_INCREASE: 'renewed',
-  RENEWAL_EXTENDED: 'renewed',
-  REFUND_REVERSED: 'renewed',
-  DID_FAIL_TO_RENEW: 'expired',
-  EXPIRED: 'expired',
-  GRACE_PERIOD_EXPIRED: 'expired',
-  REFUND: 'refund',
-  CONSUMPTION_REQUEST: 'refund',
-  REVOKE: 'canceled',
-}
+import { appleSetting } from './settings.js'
+import { subscriptionEvent } from './subscriptionEvent.js'
 
 /** Shape of the decoded outer `signedPayload` JWS payload. */
 interface DecodedNotificationPayload {
   notificationType?: string
   subtype?: string
   data?: {
+    bundleId?: string
+    environment?: string
     signedTransactionInfo?: string
     signedRenewalInfo?: string
   }
@@ -55,11 +32,16 @@ interface DecodedTransactionInfo {
   originalTransactionId?: string
   productId?: string
   expiresDate?: number
+  revocationDate?: number
+  bundleId?: string
+  environment?: string
 }
 
 /** Shape of the decoded `signedRenewalInfo` nested JWS payload (the fields this bond uses). */
 interface DecodedRenewalInfo {
   autoRenewStatus?: number
+  originalTransactionId?: string
+  environment?: string
 }
 
 /**
@@ -82,12 +64,16 @@ interface DecodedRenewalInfo {
  * v2 (the signature chain IS the proof), not a shortcut.
  *
  * @param signedPayload - The raw `signedPayload` JWS string from the notification body.
+ * @param trustedRoot - Trust anchor for this call. Defaults to Apple Root CA G3.
  * @returns The parsed notification, or `null` if it cannot be authenticated or carries no actionable entitlement change (e.g. a `TEST` notification).
  */
-export const parseV2Notification = (signedPayload: string): ParsedNotification | null => {
+export const parseV2Notification = (
+  signedPayload: string,
+  trustedRoot = APPLE_ROOT_CA_G3_DER,
+): ParsedNotification | null => {
   let payload: DecodedNotificationPayload
   try {
-    payload = decodeAndVerifyJWS(signedPayload, APPLE_ROOT_CA_G3_DER) as DecodedNotificationPayload
+    payload = decodeAndVerifyJWS(signedPayload, trustedRoot) as DecodedNotificationPayload
   } catch (error) {
     logger.warn('Apple parseNotification (v2): signedPayload failed authentication — rejecting', {
       error,
@@ -110,6 +96,7 @@ export const parseV2Notification = (signedPayload: string): ParsedNotification |
     logger.info('Apple parseNotification (v2): received TEST notification — wiring is working.')
     return null
   }
+  if (notificationType === 'CONSUMPTION_REQUEST') return null
 
   const signedTransactionInfo = payload.data?.signedTransactionInfo
   if (!signedTransactionInfo) {
@@ -118,12 +105,21 @@ export const parseV2Notification = (signedPayload: string): ParsedNotification |
     )
     return null
   }
+  const bundle = appleSetting('APPLE_IAP_BUNDLE_ID', '')
+  const environment = payload.data?.environment
+  if (!bundle || payload.data?.bundleId !== bundle) return null
+  if (
+    environment !== 'Production' &&
+    (environment !== 'Sandbox' || appleSetting('APPLE_ALLOW_SANDBOX_RECEIPTS', 'false') !== 'true')
+  ) {
+    return null
+  }
 
   let transactionInfo: DecodedTransactionInfo
   try {
     transactionInfo = decodeAndVerifyJWS(
       signedTransactionInfo,
-      APPLE_ROOT_CA_G3_DER,
+      trustedRoot,
     ) as DecodedTransactionInfo
   } catch (error) {
     logger.warn(
@@ -132,15 +128,35 @@ export const parseV2Notification = (signedPayload: string): ParsedNotification |
     )
     return null
   }
+  if (transactionInfo.bundleId !== bundle || transactionInfo.environment !== environment)
+    return null
+  const transactionId = transactionInfo.originalTransactionId || transactionInfo.transactionId
+  if (!transactionId || !transactionInfo.productId) return null
+  const type = subscriptionEvent(notificationType)
+  const expires = transactionInfo.expiresDate
+  const hasExpiry =
+    typeof expires === 'number' && Number.isFinite(expires) && Math.abs(expires) <= 8.64e15
+  const now = Date.now()
+  if (
+    (type === 'renewed' && (!hasExpiry || expires <= now || transactionInfo.revocationDate)) ||
+    (type === 'expired' && hasExpiry && expires > now)
+  )
+    return null
 
   let autoRenews: boolean | undefined
   if (payload.data?.signedRenewalInfo) {
     try {
       const renewalInfo = decodeAndVerifyJWS(
         payload.data.signedRenewalInfo,
-        APPLE_ROOT_CA_G3_DER,
+        trustedRoot,
       ) as DecodedRenewalInfo
-      autoRenews = renewalInfo.autoRenewStatus === 1
+      if (
+        (renewalInfo.originalTransactionId === undefined ||
+          renewalInfo.originalTransactionId === transactionId) &&
+        (renewalInfo.environment === undefined || renewalInfo.environment === environment) &&
+        (renewalInfo.autoRenewStatus === 0 || renewalInfo.autoRenewStatus === 1)
+      )
+        autoRenews = renewalInfo.autoRenewStatus === 1
     } catch (error) {
       // Renewal info is supplementary (auto-renew flag only) — a failure here
       // doesn't invalidate the already-authenticated transaction, so degrade
@@ -152,15 +168,11 @@ export const parseV2Notification = (signedPayload: string): ParsedNotification |
     }
   }
 
-  const type = V2_TYPE_MAP[notificationType] ?? notificationType.toLowerCase()
-
   return {
-    transactionId: transactionInfo.originalTransactionId ?? transactionInfo.transactionId,
+    transactionId,
     productId: transactionInfo.productId,
     type,
-    expiresAt: transactionInfo.expiresDate
-      ? new Date(transactionInfo.expiresDate).toISOString()
-      : undefined,
+    expiresAt: hasExpiry ? new Date(expires).toISOString() : undefined,
     autoRenews,
   }
 }

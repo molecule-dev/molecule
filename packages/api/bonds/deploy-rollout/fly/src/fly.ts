@@ -71,7 +71,7 @@ export const flyctlRunner = (options: { cwd?: string } = {}): FlyCommandRunner =
         { cwd: options.cwd, maxBuffer: 32 * 1024 * 1024, timeout: 300_000 },
         (error, stdout, stderr) => {
           resolve({
-            status: error ? ((error as { code?: number }).code ?? null) : 0,
+            status: error ? (typeof error.code === 'number' ? error.code : null) : 0,
             stdout: String(stdout ?? ''),
             stderr: String(stderr ?? ''),
           })
@@ -88,15 +88,18 @@ export const flyctlRunner = (options: { cwd?: string } = {}): FlyCommandRunner =
  * @returns Milliseconds; 0 when absent or not a duration.
  */
 export function parseFlyDurationMs(value: unknown): number {
-  if (typeof value !== 'string') return 0
+  if (
+    typeof value !== 'string' ||
+    value !== value.trim() ||
+    !/^(?:[0-9]+(?:ms|s|m|h))+$/.test(value)
+  )
+    return 0
   let total = 0
-  let matched = false
   for (const match of value.matchAll(/(\d+)(ms|s|m|h)/g)) {
-    matched = true
     const scale = { ms: 1, s: 1_000, m: 60_000, h: 3_600_000 }[match[2] ?? ''] ?? 0
     total += Number(match[1] ?? 0) * scale
   }
-  return matched ? total : 0
+  return total
 }
 
 /**
@@ -107,9 +110,11 @@ export function parseFlyDurationMs(value: unknown): number {
  */
 export function serviceCheckGraceMs(machine: unknown): number {
   let longest = 0
-  const services = (machine as { config?: { services?: unknown[] } })?.config?.services ?? []
+  const services = (machine as { config?: { services?: unknown } })?.config?.services
+  if (!Array.isArray(services)) return 0
   for (const service of services) {
-    const checks = (service as { checks?: unknown[] })?.checks ?? []
+    const checks = (service as { checks?: unknown })?.checks
+    if (!Array.isArray(checks)) continue
     for (const check of checks) {
       longest = Math.max(
         longest,
@@ -160,10 +165,9 @@ export const parseFlyMachineList = (json: string): FlyMachine[] => {
   let parsed: unknown
   try {
     parsed = JSON.parse(json)
-  } catch (error) {
-    throw new Error(`could not parse 'flyctl machine list --json': ${(error as Error).message}`, {
-      cause: error,
-    })
+  } catch (_error) {
+    // eslint-disable-next-line preserve-caught-error -- Parser diagnostics can quote the Machine configuration.
+    throw new Error('could not parse the flyctl Machine list')
   }
   if (!Array.isArray(parsed)) throw new Error('flyctl machine list did not return an array')
   return parsed.map((machine: Record<string, unknown>) => {
@@ -173,9 +177,9 @@ export const parseFlyMachineList = (json: string): FlyMachine[] => {
     const imageRef = readImageRef(config?.image) ?? readImageRef(machine?.image_ref)
     const id = typeof machine?.id === 'string' ? machine.id : ''
     const version =
-      typeof (machine?.instance_id ?? machine?.version) === 'string'
-        ? ((machine.instance_id ?? machine.version) as string)
-        : null
+      (typeof machine?.instance_id === 'string' && machine.instance_id) ||
+      (typeof machine?.version === 'string' && machine.version) ||
+      null
     return {
       id,
       upstreamUrl: undefined,
@@ -213,10 +217,11 @@ export const assertHomogeneousFlyMachines = (
         'started — start them before rolling so every Machine gets the change',
     )
   }
+  const seen = new Set<string>()
   for (const machine of machines) {
-    if (!/^[0-9a-f]{14}$/.test(machine.id)) {
-      throw new Error(`unexpected machine id from flyctl: ${JSON.stringify(machine.id)}`)
-    }
+    requireMachineId(machine.id)
+    if (seen.has(machine.id)) throw new Error(`Duplicate machine ${machine.id} in ${app}`)
+    seen.add(machine.id)
     if (!machine.imageRef) {
       throw new Error(
         `machine ${machine.id} has no readable image ref — a change that cannot name its image ` +
@@ -255,6 +260,28 @@ export interface FlyMachinesOptions {
   run?: FlyCommandRunner
 }
 
+/** Validates the Fly app name before passing it to the CLI. */
+function requireAppName(app: string): void {
+  if (app !== app.trim() || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(app)) {
+    throw new Error('A valid Fly app name is required')
+  }
+}
+
+/** Keeps malformed Machine identifiers out of Fly CLI arguments. */
+function requireMachineId(id: string): void {
+  if (id.length !== 14 || !/^[0-9a-f]{14}$/.test(id))
+    throw new Error('unexpected machine id from flyctl')
+}
+
+/** Executes one Machine operation with a diagnostic that excludes CLI output. */
+async function machineCommand(run: FlyCommandRunner, args: string[]): Promise<string> {
+  const result = await run(args)
+  if (result.status !== 0) {
+    throw new Error(`flyctl ${args[0]} ${args[1]} failed (exit ${result.status ?? 'unknown'})`)
+  }
+  return result.stdout
+}
+
 /**
  * List one Fly app's Machines.
  *
@@ -263,14 +290,11 @@ export interface FlyMachinesOptions {
  * @throws {Error} When flyctl refuses or its output is unreadable.
  */
 export const listFlyMachines = async (options: FlyMachinesOptions): Promise<FlyMachine[]> => {
+  requireAppName(options.app)
   const run = options.run ?? flyctlRunner()
-  const result = await run(['machine', 'list', '--app', options.app, '--json'])
-  if (result.status !== 0) {
-    throw new Error(
-      `flyctl machine list failed for ${options.app}: ${(result.stderr ?? '').trim().slice(0, 300)}`,
-    )
-  }
-  return parseFlyMachineList(result.stdout)
+  return parseFlyMachineList(
+    await machineCommand(run, ['machine', 'list', '--app', options.app, '--json']),
+  )
 }
 
 /**
@@ -311,23 +335,29 @@ export const restartFlyMachine = async (
   options: FlyMachinesOptions & { restartBudgetMs?: number; pollMs?: number },
   machineId: string,
 ): Promise<boolean> => {
+  requireAppName(options.app)
+  requireMachineId(machineId)
   const run = options.run ?? flyctlRunner()
   const budgetMs = Math.max(0, options.restartBudgetMs ?? 6 * 60_000)
   const pollMs = Math.max(1, options.pollMs ?? 5_000)
-  await run(['machine', 'restart', machineId, '--app', options.app])
-  for (let waited = 0; waited <= budgetMs; waited += pollMs) {
+  await machineCommand(run, ['machine', 'restart', machineId, '--app', options.app])
+  const deadline = performance.now() + budgetMs
+  let started = false
+  for (;;) {
     const state = (await listFlyMachines({ app: options.app, run })).find(
       (machine) => machine.id === machineId,
     )?.state
     if (state === 'started') return true
-    if (state === 'stopped' || state === 'suspended') {
-      await run(['machine', 'start', machineId, '--app', options.app])
+    if (!started && (state === 'stopped' || state === 'suspended')) {
+      await machineCommand(run, ['machine', 'start', machineId, '--app', options.app])
+      started = true
     }
+    const remaining = deadline - performance.now()
+    if (remaining <= 0) return false
     await new Promise<void>((resolve) => {
-      setTimeout(resolve, pollMs)
+      setTimeout(resolve, Math.min(pollMs, remaining))
     })
   }
-  return false
 }
 
 /**
@@ -339,6 +369,7 @@ export const restartFlyMachine = async (
 export const createFlyInPlaceProvider = (
   options: FlyInPlaceOptions,
 ): InPlaceInstanceProvider<FlyMachine> => {
+  requireAppName(options.app)
   const run = options.run ?? flyctlRunner()
   return {
     name: `fly:${options.app}`,
@@ -393,33 +424,56 @@ export interface FlyInstanceOptions extends FlyMachinesOptions {
 export const createFlyInstanceProvider = (
   options: FlyInstanceOptions,
 ): InstanceProvider<FlyMachine> => {
+  requireAppName(options.app)
   const run = options.run ?? flyctlRunner()
   return {
     name: `fly:${options.app}`,
     list: (): Promise<FlyMachine[]> => listFlyMachines({ app: options.app, run }),
-    create: (index): Promise<FlyMachine> => options.launch(index),
-    waitReady: async (machine): Promise<boolean> => options.isServing(machine),
+    create: async (index): Promise<FlyMachine> => {
+      const machine = await options.launch(index)
+      requireMachineId(machine.id)
+      return machine
+    },
+    waitReady: async (machine, timeoutMs): Promise<boolean> => {
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try {
+        return await Promise.race([
+          options.isServing(machine),
+          new Promise<boolean>((resolve) => {
+            timer = setTimeout(() => resolve(false), timeoutMs)
+          }),
+        ])
+      } finally {
+        clearTimeout(timer)
+      }
+    },
     isServing: (machine): Promise<boolean> => options.isServing(machine),
     join: async (machine): Promise<void> => options.join?.(machine),
     leave: async (machine): Promise<void> => options.leave?.(machine),
     drain: async (machine, drainMs): Promise<void> => {
-      await run(['machine', 'stop', machine.id, '--app', options.app])
       const budget = Math.min(drainMs, options.stopBudgetMs ?? 60_000)
+      if (budget <= 0) return
+      requireMachineId(machine.id)
+      await machineCommand(run, ['machine', 'stop', machine.id, '--app', options.app])
       const pollMs = 2_000
-      for (let waited = 0; waited <= budget; waited += pollMs) {
+      const deadline = performance.now() + budget
+      for (;;) {
         const state = (await listFlyMachines({ app: options.app, run })).find(
           (candidate) => candidate.id === machine.id,
         )?.state
         if (state === 'stopped' || state === 'destroyed' || state === undefined) return
+        const remaining = deadline - performance.now()
+        if (remaining <= 0) return
         await new Promise<void>((resolve) => {
-          setTimeout(resolve, pollMs)
+          setTimeout(resolve, Math.min(pollMs, remaining))
         })
       }
       // The stop is best-effort by design: a Machine that will not stop is still
       // destroyed next, and the rollout must not hang on it.
     },
     destroy: async (machine): Promise<void> => {
-      await run(['machine', 'destroy', machine.id, '--app', options.app, '--force'])
+      requireMachineId(machine.id)
+      await machineCommand(run, ['machine', 'destroy', machine.id, '--app', options.app, '--force'])
     },
   }
 }

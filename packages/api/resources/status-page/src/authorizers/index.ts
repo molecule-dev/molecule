@@ -182,14 +182,20 @@ export const requireAdmin =
   async (_req, res, next): Promise<void> => {
     const session = res.locals.session as StatusSession | undefined
     if (!session?.userId) {
-      return next(t('resource.error.unauthorized', undefined, { defaultValue: 'Unauthorized.' }))
+      const errorKey = 'resource.error.unauthorized'
+      return next(
+        Object.assign(new Error(t(errorKey, undefined, { defaultValue: 'Unauthorized.' })), {
+          statusCode: 401,
+          errorKey,
+        }),
+      )
     }
     if (await isStatusAdmin(res)) {
       return next()
     }
-    return next(
-      t('status.error.forbidden', undefined, {
-        defaultValue: 'Permission required to manage the status page',
-      }),
-    )
+    const errorKey = 'status.error.forbidden'
+    const message = t(errorKey, undefined, {
+      defaultValue: 'Permission required to manage the status page',
+    })
+    return next(Object.assign(new Error(message), { statusCode: 403, errorKey }))
   }

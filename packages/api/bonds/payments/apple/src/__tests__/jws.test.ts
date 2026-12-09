@@ -88,6 +88,8 @@ beforeAll(() => {
       '3650',
       '-subj',
       `/CN=${cn}/O=Test/C=US`,
+      '-addext',
+      'keyUsage=critical,keyCertSign',
       '-out',
       out,
     )
@@ -107,7 +109,7 @@ beforeAll(() => {
   )
   writeFileSync(
     join(dir, 'ca-ext.cnf'),
-    'basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign\n',
+    'basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign\n1.2.840.113635.100.6.2.1=ASN1:NULL\n',
   )
   ossl(
     'x509',
@@ -130,6 +132,10 @@ beforeAll(() => {
 
   // Valid leaf: CSR signed by the intermediate.
   ossl('req', '-new', '-key', 'leaf.key', '-subj', '/CN=Test Leaf/O=Test/C=US', '-out', 'leaf.csr')
+  writeFileSync(
+    join(dir, 'leaf-ext.cnf'),
+    'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\n1.2.840.113635.100.6.11.1=ASN1:NULL\n',
+  )
   ossl(
     'x509',
     '-req',
@@ -143,6 +149,8 @@ beforeAll(() => {
     '-sha256',
     '-days',
     '3650',
+    '-extfile',
+    'leaf-ext.cnf',
     '-out',
     'leaf.pem',
   )

@@ -16,6 +16,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSimpleI18nProvider, setProvider } from '@molecule/app-i18n'
 import type * as AppLogger from '@molecule/app-logger'
 
+// A ClassMap proxy echoing each accessed member back as its `cm-` token (e.g.
+// `cm-flex`), so tests can assert which cm.* class was applied without a real
+// bond — the same mock the React tests use. The prefix keeps a member whose name
+// is also a class (`cm-flex`) apart from it.
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -29,7 +33,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
         return (..._args: unknown[]) => token
       },
     }
@@ -117,7 +121,7 @@ describe('RootErrorBoundary', () => {
     const alert = document.querySelector('[role="alert"]')
     expect(alert).not.toBeNull()
     expect(alert?.textContent).toBe('An unexpected error occurred.')
-    expect(alert?.className).toBe('flex sp')
-    expect(alert?.querySelector('p')?.className).toBe('textSize fontWeight')
+    expect(alert?.className).toBe('cm-flex cm-sp')
+    expect(alert?.querySelector('p')?.className).toBe('cm-textSize cm-fontWeight')
   })
 })

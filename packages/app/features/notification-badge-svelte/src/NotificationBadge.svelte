@@ -10,6 +10,7 @@
   import { type CSSStyle, reactStyle } from '@molecule/app-ui-svelte'
 
   import type { NotificationBadgeProps } from './types.js'
+  import { variantBackground } from './variantBackground.js'
 
   let {
     count,
@@ -18,18 +19,6 @@
     variant = 'error',
     className,
   }: NotificationBadgeProps = $props()
-
-  // Each variant maps to the background class emitted by a real ClassMap theme
-  // token. `neutral` uses the `surface-secondary` surface token (what
-  // `cm.surfaceSecondary` resolves to) — a visible neutral fill in both light
-  // and dark themes.
-  const VARIANT_BG: Record<NonNullable<NotificationBadgeProps['variant']>, string> = {
-    error: 'bg-error',
-    warning: 'bg-warning',
-    info: 'bg-info',
-    success: 'bg-success',
-    neutral: 'bg-surface-secondary',
-  }
 
   const cm = $derived(getClassMap())
   const shown = $derived(!(hideOnZero && count <= 0))
@@ -41,7 +30,7 @@
       cm.roundedFull,
       cm.textSize('xs'),
       cm.fontWeight('bold'),
-      VARIANT_BG[variant],
+      variantBackground(cm, variant),
       className,
     ),
   )

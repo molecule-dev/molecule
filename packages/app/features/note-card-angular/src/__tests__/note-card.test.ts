@@ -175,6 +175,23 @@ describe('NoteCard', () => {
     expect(plain.host.innerHTML).not.toContain('aria-label="Pinned"')
   })
 
+  it('raises only the actions wrapper above the open button, leaving footer space clickable', async () => {
+    const m = await mount(
+      `<article mol-note-card [body]="p['body']" [modifiedAt]="p['modifiedAt']" [onClick]="p['onClick']"><button slot="actions" data-actions>Edit</button></article>`,
+      NoteCard as Type<unknown>,
+      { body: 'b', modifiedAt: 'edited 2h ago', onClick: () => {} },
+    )
+    mounted.push(m)
+    const footer = m.host.querySelector('footer')
+    const actionsBtn = m.host.querySelector<HTMLElement>('[data-actions]')
+    expect(footer).not.toBeNull()
+    expect(actionsBtn).not.toBeNull()
+    expect(footer!.className).not.toContain('position')
+    expect(actionsBtn!.parentElement).not.toBeNull()
+    expect(actionsBtn!.parentElement!.tagName).toBe('DIV')
+    expect(actionsBtn!.parentElement!.className).toContain('position')
+  })
+
   it('renders the footer with modifiedAt and actions when present', async () => {
     const m = await mount(
       `<article mol-note-card [body]="p['body']" [modifiedAt]="p['modifiedAt']"><button slot="actions" data-actions>Edit</button></article>`,

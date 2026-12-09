@@ -11,14 +11,6 @@ import { getClassMap } from '@molecule/app-ui'
 
 import type { StatusKind } from './types.js'
 
-const DOT_COLOR: Record<StatusKind, string> = {
-  success: 'bg-success',
-  warning: 'bg-warning',
-  error: 'bg-error',
-  info: 'bg-info',
-  neutral: 'bg-outline',
-}
-
 /**
  * Rounded status pill with an optional leading colored dot.
  *
@@ -89,11 +81,18 @@ export class StatusPill {
 
   /**
    * Computes the dot span's class list (`cm.w(2)` + `cm.h(2)` + `cm.roundedFull`
-   * + the kind's color token).
+   * + the kind's colour as the ClassMap gives it: a tone's solid colour or
+   * the outline colour).
    * @returns The class string.
    */
   dotClass(): string {
     const cm = this.cm()
-    return cm.cn(cm.w(2), cm.h(2), cm.roundedFull, DOT_COLOR[this.kindValue()])
+    const kind = this.kindValue()
+    return cm.cn(
+      cm.w(2),
+      cm.h(2),
+      cm.roundedFull,
+      kind === 'neutral' ? cm.statusDotNeutral : cm.bgTone(kind),
+    )
   }
 }

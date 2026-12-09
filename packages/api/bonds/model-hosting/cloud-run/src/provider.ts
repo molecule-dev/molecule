@@ -160,7 +160,9 @@ export function fromRunService(service: RunService): ModelEndpoint {
         : {}),
     },
     ...(service.createTime ? { createdAt: service.createTime } : {}),
-    ...(status === 'failed' && cond?.message ? { error: cond.message } : {}),
+    ...(status === 'failed' && cond?.message
+      ? { error: 'Cloud Run reported a failed deployment.' }
+      : {}),
   }
 }
 
@@ -242,18 +244,20 @@ class CloudRunModelHosting implements ModelHostingProvider {
     opts: DeployOptions,
   ): Promise<ModelEndpoint> {
     const deadline = Date.now() + (opts.timeoutMs ?? DEFAULT_TIMEOUT_MS)
-    const interval = this.config.pollIntervalMs ?? 5000
+    const interval = Math.max(0, this.config.pollIntervalMs ?? 5000)
     let last: ModelEndpoint | null = null
     while (Date.now() < deadline) {
       const service = await this.api.getService(name)
       if (service) {
         last = { ...fromRunService(service), accelerator: spec.accelerator }
         if (last.status !== 'deploying') {
-          opts.log?.(`cloud-run: ${last.status}${last.error ? ` — ${last.error}` : ''}`)
+          opts.log?.(`cloud-run: ${last.status}`)
           return last
         }
       }
-      await new Promise((r) => setTimeout(r, interval))
+      await new Promise((r) =>
+        setTimeout(r, Math.max(0, Math.min(interval, deadline - Date.now()))),
+      )
     }
     return {
       ...(last ?? fromRunService({ name })),

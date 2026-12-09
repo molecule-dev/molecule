@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "37231c71038ad0b9f82aadb1a046037fc4a4cdc0",
+  "vendor": "nominatim",
+  "test": "python/tests/test_geolocation.py::test_openstreetmap_live",
+  "result": "passed",
+  "operations": [
+    "forward-geocoding",
+    "reverse-geocoding"
+  ]
+}

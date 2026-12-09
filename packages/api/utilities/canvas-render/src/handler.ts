@@ -78,6 +78,9 @@ export function createCanvasRenderHandler(
   handlerOptions: CreateCanvasRenderHandlerOptions = {},
 ): (req: CanvasRenderRequest, res: CanvasRenderResponse) => Promise<void> {
   const baseFilename = handlerOptions.filename ?? 'canvas'
+  if (!/^[a-zA-Z0-9_.-]+$/.test(baseFilename)) {
+    throw new TypeError('The canvas response filename contains invalid characters')
+  }
 
   return async function handle(req: CanvasRenderRequest, res: CanvasRenderResponse): Promise<void> {
     const parsed = parseRequestBody(req.body)
@@ -125,12 +128,12 @@ interface ParsedBody {
  * @param body - Parsed JSON body.
  */
 function parseRequestBody(body: unknown): ParsedBody | { error: string } {
-  if (body === null || typeof body !== 'object') {
+  if (!isRecord(body)) {
     return { error: 'Request body must be a JSON object' }
   }
   const obj = body as Record<string, unknown>
   const docRaw = obj['doc'] ?? obj['document']
-  if (!docRaw || typeof docRaw !== 'object') {
+  if (!isRecord(docRaw)) {
     return { error: 'Request body must contain `doc` (the canvas document)' }
   }
   const doc = docRaw as Record<string, unknown>
@@ -153,7 +156,7 @@ function parseRequestBody(body: unknown): ParsedBody | { error: string } {
   if (!isNumber(width) || !isNumber(height) || !isOptionalString(background)) {
     return { error: 'doc dimensions and background must be valid' }
   }
-  if (!Array.isArray(layers) || !layers.every(isLayer)) {
+  if (!Array.isArray(layers) || !layers.every((layer) => isLayer(layer))) {
     return { error: 'doc.layers contains a malformed layer' }
   }
   const { width: outputWidth, height: outputHeight, dpi } = optionsRaw
@@ -187,19 +190,25 @@ function isOptionalString(value: unknown): value is string | undefined {
 }
 
 /** Check one canvas layer, including the contents of nested groups. */
-function isLayer(value: unknown): value is Layer {
+function isLayer(value: unknown, depth = 0): value is Layer {
   if (
+    depth >= 32 ||
     !isRecord(value) ||
     ![value.x, value.y, value.rotation, value.scaleX, value.scaleY, value.opacity].every(
       isOptionalNumber,
     )
   )
     return false
-  if (value.kind === 'group') return Array.isArray(value.children) && value.children.every(isLayer)
+  if (value.kind === 'group') {
+    return (
+      Array.isArray(value.children) && value.children.every((child) => isLayer(child, depth + 1))
+    )
+  }
   if (value.kind === 'image') {
     return (
       [value.x, value.y, value.width, value.height].every(isNumber) &&
       [value.src, value.data, value.mimeType].every(isOptionalString) &&
+      [value.src, value.data, value.buffer].filter((source) => source !== undefined).length === 1 &&
       (value.buffer === undefined || Buffer.isBuffer(value.buffer))
     )
   }

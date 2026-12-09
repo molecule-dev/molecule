@@ -22,6 +22,7 @@ const mockQuery = vi
 vi.mock('@molecule/api-database', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   query: (text: string, values: unknown[]) => mockQuery(text, values),
+  withTransaction: (fn: () => Promise<void>) => fn(),
 }))
 
 let createProvider: (options?: PostgresSearchOptions) => SearchProvider
@@ -57,8 +58,8 @@ describe('postgres search provider', () => {
       await p.createIndex('products')
 
       expect(mockQuery).toHaveBeenCalled()
-      const sql = mockQuery.mock.calls[0][0]
-      expect(sql).toContain('CREATE TABLE IF NOT EXISTS search_products')
+      const sql = mockQuery.mock.calls.map(([statement]) => statement).join('\n')
+      expect(sql).toContain('CREATE TABLE IF NOT EXISTS "search_products"')
     })
 
     it('should create GIN indexes by default', async () => {
@@ -88,7 +89,7 @@ describe('postgres search provider', () => {
 
       const createTableCall = mockQuery.mock.calls
         .map((c: unknown[]) => c[0] as string)
-        .find((sql) => sql.includes('CREATE TABLE IF NOT EXISTS search_products'))
+        .find((sql) => sql.includes('CREATE TABLE IF NOT EXISTS "search_products"'))
 
       expect(createTableCall).toBeDefined()
       expect(createTableCall).not.toContain('DOUBLE PRECISION')
@@ -133,11 +134,15 @@ describe('postgres search provider', () => {
       const p = createProvider()
       await p.deleteIndex('products')
 
-      const sql = mockQuery.mock.calls[0][0]
-      expect(sql).toContain('DROP TABLE IF EXISTS search_products')
+      const sql = mockQuery.mock.calls.map(([statement]) => statement).join('\n')
+      expect(sql).toContain('DROP TABLE IF EXISTS "search_products"')
     })
 
     it('also removes any recorded schema metadata for the index', async () => {
+      mockQuery
+        .mockResolvedValueOnce({ rows: [] }) // advisory lock
+        .mockResolvedValueOnce({ rows: [] }) // DROP TABLE
+        .mockResolvedValueOnce({ rows: [{ present: true }] })
       const p = createProvider()
       await p.deleteIndex('products')
 
@@ -149,17 +154,15 @@ describe('postgres search provider', () => {
       expect(metaDelete?.[1]).toEqual(['search_products'])
     })
 
-    it('does not fail deleteIndex when the schema metadata table does not exist yet', async () => {
+    it('removes a legacy index without requiring a metadata table', async () => {
       mockQuery
+        .mockResolvedValueOnce({ rows: [] }) // advisory lock
         .mockResolvedValueOnce({ rows: [] }) // DROP TABLE
-        .mockRejectedValueOnce(
-          Object.assign(new Error('relation "search_schema_meta" does not exist'), {
-            code: '42P01',
-          }),
-        )
+        .mockResolvedValueOnce({ rows: [{ present: false }] })
 
       const p = createProvider()
       await expect(p.deleteIndex('products')).resolves.toBeUndefined()
+      expect(mockQuery.mock.calls.some(([sql]) => sql.includes('DELETE FROM'))).toBe(false)
     })
   })
 
@@ -170,7 +173,7 @@ describe('postgres search provider', () => {
 
       expect(mockQuery).toHaveBeenCalled()
       const [sql, params] = mockQuery.mock.calls[0]
-      expect(sql).toContain('INSERT INTO search_products')
+      expect(sql).toContain('INSERT INTO "search_products"')
       expect(sql).toContain('ON CONFLICT (id)')
       expect(params[0]).toBe('1')
     })
@@ -190,7 +193,7 @@ describe('postgres search provider', () => {
       expect(mockQuery).toHaveBeenCalledTimes(1)
 
       const [sql, params] = mockQuery.mock.calls[0]
-      expect(sql).toContain('INSERT INTO search_products')
+      expect(sql).toContain('INSERT INTO "search_products"')
       expect((sql as string).match(/\(\$\d+, \$\d+, to_tsvector/g)).toHaveLength(3)
       expect(params).toHaveLength(12) // 4 params (id, document, config, content) × 3 docs
     })
@@ -382,15 +385,20 @@ describe('postgres search provider', () => {
 
     it('runs ts_headline over the dedicated content column, not the raw JSON document', async () => {
       mockQuery
-        .mockResolvedValueOnce({
-          rows: [
-            {
-              id: '1',
-              document: '{"name":"Widget"}',
-              score: 0.5,
-              headline: 'a <em>Widget</em>',
-            },
-          ],
+        .mockImplementationOnce(async (_sql, values) => {
+          const [start, stop] = String(values[2])
+            .split(', ')
+            .map((option) => option.split('=')[1])
+          return {
+            rows: [
+              {
+                id: '1',
+                document: '{"name":"Widget"}',
+                score: 0.5,
+                headline: `a & ${start}Widget${stop}`,
+              },
+            ],
+          }
         })
         .mockResolvedValueOnce({ rows: [{ total: '1' }] })
 
@@ -401,7 +409,7 @@ describe('postgres search provider', () => {
       expect(dataSql).toContain('ts_headline')
       expect(dataSql).toContain(', content,')
       expect(dataSql).not.toContain('document::text')
-      expect(result.hits[0].highlights).toEqual({ _content: ['a <em>Widget</em>'] })
+      expect(result.hits[0].highlights).toEqual({ _content: ['a &amp; <em>Widget</em>'] })
     })
   })
 
@@ -411,7 +419,7 @@ describe('postgres search provider', () => {
       await p.delete('products', '1')
 
       const [sql, params] = mockQuery.mock.calls[0]
-      expect(sql).toContain('DELETE FROM search_products')
+      expect(sql).toContain('DELETE FROM "search_products"')
       expect(params[0]).toBe('1')
     })
   })

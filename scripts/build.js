@@ -62,7 +62,12 @@ function scan(dir, depth) {
           (d) =>
             d.startsWith('@molecule/') && (pkg.dependencies?.[d] !== undefined || !optional(d)),
         )
-        packages.set(pkg.name, { path: dir, deps: molDeps, hardDeps })
+        packages.set(pkg.name, {
+          path: dir,
+          deps: molDeps,
+          hardDeps,
+          buildScript: pkg.scripts.build,
+        })
       }
     } catch (_error) {
       // A package.json that is absent or unparseable is simply not a buildable
@@ -125,13 +130,34 @@ function recordBuildOutcome(pkgDir, ok) {
   else if (existsSync(join(pkgDir, 'dist'))) writeFileSync(marker, '')
 }
 
+/** The tools whose build reads nothing outside the package's own source. */
+const OWN_SOURCE_TOOLS = new Set(['tsc', 'ngc', 'tsdown', 'svelte-check', 'svelte-package'])
+
 /**
- * Check whether a package's dist/ is up-to-date relative to its src/.
+ * Whether a package's build runs nothing but its own compiler and packager, so its output
+ * depends on its source alone. Any other build may read what a dependency's build wrote.
+ *
+ * @param buildScript - The package's `build` script.
+ * @returns True when every command of the script is one of those tools.
+ */
+function readsOnlyOwnSource(buildScript) {
+  return (
+    typeof buildScript === 'string' &&
+    buildScript.split('&&').every((command) => OWN_SOURCE_TOOLS.has(command.trim().split(/\s+/)[0]))
+  )
+}
+
+/**
+ * Check whether a package's dist/ is up-to-date relative to its src/ and, for a build that runs
+ * more than the compiler, to what its dependencies' builds wrote.
  *
  * @param pkgDir - Package root directory.
- * @returns True if dist is newer than src (can skip build).
+ * @param readsDependencyOutput - Whether the build may read a dependency's output.
+ * @param dependencyDirs - Root directories of the workspace packages it depends on.
+ * @returns True if dist is newer than src (and than every dependency's dist), so the build can
+ *   be skipped.
  */
-function isUpToDate(pkgDir) {
+function isUpToDate(pkgDir, readsDependencyOutput, dependencyDirs) {
   const distDir = join(pkgDir, 'dist')
   const srcDir = join(pkgDir, 'src')
   const tsconfigFile = join(pkgDir, 'tsconfig.json')
@@ -141,7 +167,16 @@ function isUpToDate(pkgDir) {
   if (distTime === 0) return false
   const srcTime = newestMtime(srcDir)
   const tsconfigTime = existsSync(tsconfigFile) ? statSync(tsconfigFile).mtimeMs : 0
-  return distTime > Math.max(srcTime, tsconfigTime)
+  if (distTime <= Math.max(srcTime, tsconfigTime)) return false
+  // The React Native UI bond's build lists the classes the Tailwind bond's built stylesheet asks
+  // for. On 2026-12-07 that list was hours stale while the bond's own source had not changed: the
+  // bond's test caught it, and no build reported it.
+  if (readsDependencyOutput) {
+    for (const dependencyDir of dependencyDirs) {
+      if (newestMtime(join(dependencyDir, 'dist')) > distTime) return false
+    }
+  }
+  return true
 }
 
 /**
@@ -532,7 +567,10 @@ for (const depth of sortedDepths) {
 
   for (const name of names) {
     const info = packages.get(name)
-    if (isUpToDate(info.path)) {
+    const dependencyDirs = info.deps
+      .map((dependency) => packages.get(dependency)?.path)
+      .filter(Boolean)
+    if (isUpToDate(info.path, !readsOnlyOwnSource(info.buildScript), dependencyDirs)) {
       toSkip.push(name)
     } else {
       toBuild.push(name)

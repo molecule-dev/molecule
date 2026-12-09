@@ -97,6 +97,9 @@ export class RenderQueue {
    */
   constructor(options: RenderQueueOptions) {
     this.concurrency = options.concurrency ?? 1
+    if (!Number.isInteger(this.concurrency) || this.concurrency < 1) {
+      throw new TypeError('Animation renderer concurrency must be positive')
+    }
     this.runner = options.runner
   }
 
@@ -110,6 +113,7 @@ export class RenderQueue {
    * @returns The enqueued job handle.
    */
   submit(doc: AnimationDocument, options: ResolvedRenderOptions, id: string): RenderJob {
+    if (this.jobs.has(id)) throw new Error('An animation job already uses that id')
     const controller = new AbortController()
     let resolve!: (r: RenderResult) => void
     let reject!: (e: unknown) => void
@@ -156,6 +160,11 @@ export class RenderQueue {
         : {}),
       ...(job.error ? { error: job.error } : {}),
     }
+  }
+
+  /** Access a completed render buffer without including it in a status response. */
+  result(id: string): RenderResult | undefined {
+    return this.jobs.get(id)?.job.result
   }
 
   /**

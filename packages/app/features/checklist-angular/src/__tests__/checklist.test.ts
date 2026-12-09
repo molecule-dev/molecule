@@ -23,11 +23,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { provideDomPlacement } from '@molecule/app-angular'
 
-// A ClassMap mock echoing each accessed member back as its token (e.g.
-// `stack`), so tests can assert which cm.* class was applied without a real
-// bond — the same tokens the React tests' proxy produces. Angular binds
-// static tokens and method results to `[class]`, so the tokens are strings
-// here (Angular's class binding rejects a function).
+// A ClassMap mock that gives each member a `cm-` token (e.g. `cm-stack`), so
+// tests can assert which cm.* member a class came from without naming the
+// class of any styling library — the same tokens the React tests' proxy
+// produces. Angular binds static tokens and method results to `[class]`, so
+// the tokens are strings here (Angular's class binding rejects a function).
 vi.mock('@molecule/app-ui', async (importOriginal) => {
   const cn = (...cls: unknown[]): string =>
     cls
@@ -39,16 +39,16 @@ vi.mock('@molecule/app-ui', async (importOriginal) => {
     ...(await importOriginal<Record<string, unknown>>()),
     getClassMap: () => ({
       cn,
-      stack: () => 'stack',
-      flex: () => 'flex',
-      textSize: () => 'textSize',
-      fontWeight: () => 'fontWeight',
-      progress: () => 'progress',
-      progressHeight: () => 'progressHeight',
-      progressBar: () => 'progressBar',
-      progressColor: () => 'progressColor',
-      shrink0: 'shrink0',
-      flex1: 'flex1',
+      stack: () => 'cm-stack',
+      flex: () => 'cm-flex',
+      textSize: () => 'cm-textSize',
+      fontWeight: () => 'cm-fontWeight',
+      progress: () => 'cm-progress',
+      progressHeight: () => 'cm-progressHeight',
+      progressBar: () => 'cm-progressBar',
+      progressColor: () => 'cm-progressColor',
+      shrink0: 'cm-shrink0',
+      flex1: 'cm-flex1',
     }),
   }
 })
@@ -196,7 +196,8 @@ describe('Checklist', () => {
 
   it('strikes through completed items', async () => {
     const m = await render({ items, onToggle: () => {} })
-    expect(m.host.innerHTML).toContain('line-through')
+    // The strikethrough is an inline style, so the assertion reads the style text.
+    expect(m.host.innerHTML).toContain('text-decoration: line-through')
   })
 
   it('forwards className', async () => {

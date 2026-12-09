@@ -115,7 +115,7 @@ let nextNameId = 0
           <span [class]="countClasses()">· {{ viewsText() }}</span>
         }
       </div>
-      <div #tagsWrap [class]="tagsClasses()">
+      <div #tagsWrap [class]="tagsClasses()" [style.align-self]="'flex-start'">
         {{ tagsText() }}
         <ng-content select="[slot=tags]"></ng-content>
       </div>

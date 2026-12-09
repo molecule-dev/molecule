@@ -15,9 +15,13 @@ import type { JSX } from 'solid-js'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// Proxy ClassMap echoing each accessed member back as its token (e.g.
-// `stack`) — the same mock the Solid suite uses. `grid` resolves `cols` to its
-// `grid-cols-N` class, mirroring the Tailwind bond's CVA.
+// A Proxy ClassMap that echoes each accessed member name back as its token, so
+// tests can assert *which* cm.* member a class came from (e.g. `cm-stack`,
+// `cm-grid`) without naming the class of any styling library: the prefix keeps
+// a member whose name is also a class (`cm-flex`) apart from it — the same mock
+// the Solid suite uses. `grid` echoes the resolved column count
+// (`cm-grid-cols-N`), the way the real bond's `grid` resolver reads `cols`.
+const given = vi.hoisted(() => new Set<string>())
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -32,9 +36,10 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .join(' ')
         }
         if (prop === 'grid') {
-          return (opts?: { cols?: number }) => `grid grid-cols-${opts?.cols ?? 1}`
+          return (opts?: { cols?: number }) => `cm-grid-cols-${opts?.cols ?? 1}`
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
+        given.add(token)
         return (..._args: unknown[]) => token
       },
     }

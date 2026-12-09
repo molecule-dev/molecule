@@ -99,7 +99,6 @@ export const CollapsibleSection = defineComponent({
               class: cm.cn(
                 cm.flex({ align: 'center', justify: 'between', gap: 'sm' }),
                 cm.w('full'),
-                cm.sp('py', 2),
                 cm.textSize('sm'),
                 cm.fontWeight('semibold'),
               ),
@@ -111,7 +110,13 @@ export const CollapsibleSection = defineComponent({
                   type: 'button',
                   onClick: toggle,
                   'aria-expanded': isOpen.value ? 'true' : 'false',
-                  class: cm.flex({ align: 'center', gap: 'sm' }),
+                  class: cm.cn(
+                    cm.flex({ align: 'center', gap: 'sm' }),
+                    cm.flex1,
+                    cm.sp('py', 2),
+                    cm.cursorPointer,
+                  ),
+                  style: { textAlign: 'left', background: 'transparent', border: 'none' },
                 },
                 [
                   h('span', { 'aria-hidden': 'true' }, isOpen.value ? '▾' : '▸'),
@@ -120,7 +125,7 @@ export const CollapsibleSection = defineComponent({
                 ],
               ),
               shows(nodeValue(props.actions, slots.actions))
-                ? h('span', nodeValue(props.actions, slots.actions))
+                ? h('span', { class: cm.shrink0 }, nodeValue(props.actions, slots.actions))
                 : null,
             ],
           ),

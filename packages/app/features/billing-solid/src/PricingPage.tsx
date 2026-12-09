@@ -361,14 +361,19 @@ export const PricingPage: Component<PricingPageProps> = (props) => {
   // Default-pick the popular tier: highest-priced paid tier that has a real
   // Stripe price id for the active period. Honors `popularTierKey` override
   // when set (string = use that key; null = disable highlight).
+  const rawTiers = createMemo(() => {
+    const payload = data()?.data
+    return Array.isArray(payload) ? payload : []
+  })
+
   const resolvedPopularKey = createMemo((): string | null =>
     props.popularTierKey === null
       ? null
-      : (props.popularTierKey ?? autoSelectPopular(data()?.data ?? [], period())),
+      : (props.popularTierKey ?? autoSelectPopular(rawTiers(), period())),
   )
 
   /** The tiers in presentation order, the popular one centred. */
-  const tiers = createMemo(() => centerPopularTier(data()?.data ?? [], resolvedPopularKey()))
+  const tiers = createMemo(() => centerPopularTier(rawTiers(), resolvedPopularKey()))
 
   /**
    * Posts one price to the checkout endpoint and follows its handoff: the
@@ -415,7 +420,7 @@ export const PricingPage: Component<PricingPageProps> = (props) => {
       }
     >
       <Show
-        when={!error() && data()}
+        when={!error() && data() && Array.isArray(data()?.data)}
         fallback={
           <section class={stateClass()} data-mol-id="pricing-page">
             <p class={cm.formError}>

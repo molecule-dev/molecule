@@ -211,13 +211,19 @@ describe('<AnnotationLayer>', () => {
     expect(onSurfaceClick).not.toHaveBeenCalled()
   })
 
-  it('renders the add-pin surface button when onSurfaceClick is set', () => {
-    const container = renderLayer({ pins: [], onSurfaceClick: vi.fn() })
+  it('renders the add-pin surface button before children when onSurfaceClick is set', () => {
+    const container = renderLayer({ pins: [], onSurfaceClick: vi.fn() }, [
+      h('img', { src: '/x.png', alt: '', 'data-mol-id': 'surface-img' }),
+    ])
     const addPin = container.querySelector(
       '[data-mol-id="annotation-layer-add-pin"]',
     ) as HTMLButtonElement | null
-    expect(addPin?.getAttribute('aria-label')).toBe('Add annotation pin')
-    expect(addPin?.getAttribute('role')).toBeNull() // a native button — keyboard reachable by default
+    const surface = container.querySelector('[data-mol-id="surface-img"]')
+    expect(addPin).not.toBeNull()
+    expect(surface).not.toBeNull()
+    expect(addPin!.getAttribute('aria-label')).toBe('Add annotation pin')
+    expect(addPin!.getAttribute('role')).toBeNull() // a native button — keyboard reachable by default
+    expect(addPin!.compareDocumentPosition(surface!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
   it('does not render the add-pin button (a dead tab stop) without onSurfaceClick', () => {

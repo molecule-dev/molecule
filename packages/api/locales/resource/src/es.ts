@@ -8,5 +8,7 @@ export const es: ResourceTranslations = {
   'resource.error.unableToDelete': 'No se pudo eliminar {{name}}.',
   'resource.error.notFound': 'No encontrado.',
   'resource.error.badRequest': 'Solicitud incorrecta.',
+  'resource.error.invalidPageParent': 'Página superior del wiki no válida',
+  'resource.error.pageSlugConflict': 'Una página ya usa este identificador de URL',
   'resource.error.unauthorized': 'No autorizado.',
 }

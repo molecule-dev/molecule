@@ -107,6 +107,7 @@ describe('GitLab OAuth Provider', () => {
           accept: 'application/json',
           authorization: 'Bearer test-access-token',
         },
+        redirect: 'error',
         timeout: 15000,
       })
 
@@ -634,12 +635,22 @@ describe('GitLab OAuth Provider', () => {
 })
 
 it('requires a confirmation timestamp before marking an email verified', async () => {
-  mockPost.mockResolvedValueOnce({ data: { access_token: 'access' } })
-  mockGet.mockResolvedValueOnce({
-    data: { id: 7, email: 'user@example.com', confirmed_at: 'false' },
-  })
-  const { verify } = await import('../provider.js')
-  expect((await verify('auth-code'))?.emailVerified).toBe(false)
+  vi.stubEnv('OAUTH_GITLAB_CLIENT_ID', 'test-client')
+  vi.stubEnv('OAUTH_GITLAB_CLIENT_SECRET', 'test-client-secret')
+  try {
+    const { verify } = await import('../provider.js')
+    for (const confirmedAt of ['false', '2020-01-01', '2026-02-30T01:00:00Z']) {
+      mockPost.mockResolvedValueOnce({ data: { access_token: 'access' } })
+      mockGet.mockResolvedValueOnce({
+        data: { id: 7, email: 'user@example.com', confirmed_at: confirmedAt },
+      })
+      const result = await verify('auth-code')
+      expect(result?.emailVerified).toBe(false)
+      expect(result?.username).toBe('7@gitlab')
+    }
+  } finally {
+    vi.unstubAllEnvs()
+  }
 })
 
 describe('secret definitions', () => {

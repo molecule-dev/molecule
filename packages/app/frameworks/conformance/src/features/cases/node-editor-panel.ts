@@ -13,6 +13,8 @@
  * @module
  */
 
+import { classMap } from '@molecule/app-ui-tailwind'
+
 import type { CaseA11y } from '../../ui/spec.js'
 import type { FeatureCases } from '../spec.js'
 
@@ -82,7 +84,7 @@ export const nodeEditorPanelFeature: FeatureCases = {
         {
           name: 'width class override',
           slots: { title },
-          props: { widthClass: 'w-96' },
+          props: { widthClass: classMap.w(96) },
         },
         { name: 'default width', slots: { title } },
         {
@@ -130,8 +132,8 @@ export const nodeEditorPanelFeature: FeatureCases = {
         {
           name: 'the width class changes',
           slots: { title },
-          props: { widthClass: 'w-96' },
-          interactions: [{ type: 'props', props: { widthClass: 'w-64' } }],
+          props: { widthClass: classMap.w(96) },
+          interactions: [{ type: 'props', props: { widthClass: classMap.w(64) } }],
         },
       ],
     },

@@ -184,6 +184,7 @@ class RunPodModelHosting implements ModelHostingProvider {
    */
   async deploy(spec: ModelEndpointSpec, opts: DeployOptions = {}): Promise<ModelEndpoint> {
     assertDeployable(spec, this.capabilities, this.name)
+    const gpuIds = gpuIdsFor(spec)
     const template = toTemplate(spec, this.config.containerDiskGb ?? 20)
     const existingTemplate = (await this.api.listTemplates()).find((t) => t.name === template.name)
     const templateId = existingTemplate
@@ -209,7 +210,7 @@ class RunPodModelHosting implements ModelHostingProvider {
         await this.api.createLoadBalancingEndpoint({
           name: spec.name,
           templateId,
-          gpuIds: gpuIdsFor(spec),
+          gpuIds,
           locations: this.locations(spec.region),
           workersMin: spec.scaling.minInstances,
           workersMax: spec.scaling.maxInstances,
@@ -222,22 +223,31 @@ class RunPodModelHosting implements ModelHostingProvider {
     }
     const url = this.urlOf(id)
     const deadline = Date.now() + (opts.timeoutMs ?? DEFAULT_TIMEOUT_MS)
-    const interval = this.config.pollIntervalMs ?? 5000
-    let lastError = ''
+    const interval = Math.max(0, this.config.pollIntervalMs ?? 5000)
+    let lastError = 'no health response'
     while (Date.now() < deadline) {
       try {
         const res = await fetch(`${url}${spec.healthPath}`, {
           headers: { authorization: `Bearer ${this.key()}` },
+          redirect: 'manual',
+          signal: AbortSignal.timeout(
+            Math.max(1, Math.min(10_000, Math.ceil(deadline - Date.now()))),
+          ),
+        })
+        void res.body?.cancel().catch((_error) => {
+          // The response status is sufficient when a stream has already closed.
         })
         if (res.ok) {
           opts.log?.('runpod: ready')
           return { ...this.toEndpoint({ id, name: spec.name }, spec), status: 'ready' }
         }
         lastError = `health ${res.status}`
-      } catch (error) {
-        lastError = error instanceof Error ? error.message : String(error)
+      } catch (_error) {
+        lastError = 'health request failed'
       }
-      await new Promise((r) => setTimeout(r, interval))
+      await new Promise((r) =>
+        setTimeout(r, Math.max(0, Math.min(interval, deadline - Date.now()))),
+      )
     }
     return {
       ...this.toEndpoint({ id, name: spec.name }, spec),

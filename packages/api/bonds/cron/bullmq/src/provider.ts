@@ -51,8 +51,8 @@ interface HandlerRecord {
    * distributed worker processes — see this module's remarks in index.ts.
    */
   noOverlap: boolean
-  /** `true` while a run of this job is in flight on this worker process. */
-  running: boolean
+  /** Executions of this job in flight on this worker process. */
+  running: number
 }
 
 /**
@@ -70,11 +70,13 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
     db: config.connection.db,
   }
 
-  // A full connection URL (e.g. a managed Redis' `rediss://…` string) wins over
-  // host/port — ioredis parses it first, so the defaults above only fill gaps
-  // the URL leaves.
-  if (config.connection.url) {
-    connection.url = config.connection.url
+  const url = config.connection.url ? redisEndpoint(config.connection.url) : undefined
+  if (url) {
+    connection.host = url.hostname.replace(/^\[|\]$/g, '')
+    if (url.port) connection.port = Number(url.port)
+    if (url.username) connection.username = decodeURIComponent(url.username)
+    if (url.password) connection.password = decodeURIComponent(url.password)
+    if (url.pathname.length > 1) connection.db = Number(url.pathname.slice(1))
   }
 
   // Thread TLS through to the ioredis connection BullMQ actually builds. The
@@ -89,7 +91,7 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
     connection.tls = {}
   } else if (tls && typeof tls === 'object') {
     connection.tls = tls
-  } else if (tls === undefined && config.connection.url?.startsWith('rediss://')) {
+  } else if (tls === undefined && url?.protocol === 'rediss:') {
     connection.tls = {}
   }
 
@@ -102,15 +104,19 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
   // to. Log loudly and by name (host:port) so a stuck `schedule()` await
   // (ioredis retries connection commands indefinitely by default) reads as
   // "Redis unreachable" instead of a silent, indistinguishable hang.
-  const redisTarget = config.connection.url ?? `${connection.host}:${connection.port}`
+  const redisTarget = `${connection.host}:${connection.port}`
   const handleConnectionError =
     (source: 'worker' | 'queue') =>
     (error: Error): void => {
       logger.error(
         `BullMQ cron ${source} error — Redis unreachable at ${redisTarget}? Cron jobs will not run until Redis is reachable.`,
-        { error },
+        { errorType: diagnostic(error) },
       )
-      config.onError?.(error)
+      try {
+        config.onError?.(error)
+      } catch (failure) {
+        logger.error('BullMQ cron error callback failed', { errorType: diagnostic(failure) })
+      }
     }
 
   const worker = new Worker(
@@ -141,9 +147,7 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
         record.status = 'paused'
         return
       }
-      if (record.status !== 'active') {
-        return
-      }
+      record.status = 'active'
 
       if (record.noOverlap && record.running) {
         logger.warn(
@@ -152,7 +156,7 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
         return
       }
 
-      record.running = true
+      record.running += 1
       record.runCount += 1
       record.lastRun = new Date()
 
@@ -164,12 +168,13 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
         // scheduler still produces the next occurrence, same keep-running
         // semantics as the node-cron bond and real crontab.
         logger.error(`Cron job handler threw for '${jobName}' — job marked failed`, {
-          error,
+          errorType: diagnostic(error),
           jobId: jobName,
         })
-        throw error
+        // eslint-disable-next-line preserve-caught-error -- BullMQ persists failures, so omit private handler messages and causes.
+        throw new Error('The scheduled cron handler failed.')
       } finally {
-        record.running = false
+        record.running -= 1
       }
     },
     { connection },
@@ -194,7 +199,7 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
         status: 'active',
         runCount: 0,
         noOverlap: options?.noOverlap ?? false,
-        running: false,
+        running: 0,
       }
 
       const repeatOpts: Record<string, unknown> = {
@@ -226,17 +231,17 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
       if (options?.runOnInit) {
         record.runCount += 1
         record.lastRun = new Date()
-        record.running = true
+        record.running += 1
         try {
           await handler()
         } catch (error) {
           logger.error(`Cron job handler threw for '${name}' during runOnInit`, {
-            error,
+            errorType: diagnostic(error),
             jobId: name,
           })
           throw error
         } finally {
-          record.running = false
+          record.running -= 1
         }
       }
 
@@ -265,15 +270,25 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
     },
 
     async list(): Promise<CronJob[]> {
-      return Array.from(handlers.entries()).map(([id, record]) => ({
-        id,
-        name: record.name,
-        cron: record.cron,
-        status: record.status,
-        lastRun: record.lastRun,
-        nextRun: undefined,
-        runCount: record.runCount,
-      }))
+      return Promise.all(
+        Array.from(handlers, async ([id, record]) => {
+          const client = await queue.client
+          const [paused, scheduler] = await Promise.all([
+            client.get(pauseKey(queueName, id)),
+            queue.getJobScheduler(id),
+          ])
+          record.status = paused ? 'paused' : 'active'
+          return {
+            id,
+            name: record.name,
+            cron: record.cron,
+            status: record.status,
+            lastRun: record.lastRun,
+            nextRun: paused || scheduler?.next === undefined ? undefined : new Date(scheduler.next),
+            runCount: record.runCount,
+          }
+        }),
+      )
     },
 
     async pause(jobId: string): Promise<void> {
@@ -281,11 +296,11 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
       if (!record) {
         throw new Error(`Cron job not found: ${jobId}`)
       }
-      record.status = 'paused'
       // Written to Redis (not just the local record) so every worker
       // process sharing this queue skips the job's ticks, not only this one.
       const client = await queue.client
       await client.set(pauseKey(queueName, jobId), '1')
+      record.status = 'paused'
     },
 
     async resume(jobId: string): Promise<void> {
@@ -293,9 +308,9 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
       if (!record) {
         throw new Error(`Cron job not found: ${jobId}`)
       }
-      record.status = 'active'
       const client = await queue.client
       await client.del(pauseKey(queueName, jobId))
+      record.status = 'active'
     },
 
     async runNow(jobId: string): Promise<void> {
@@ -305,22 +320,52 @@ export const createProvider = (config: BullMQCronConfig): CronProvider => {
       }
       record.runCount += 1
       record.lastRun = new Date()
+      record.running += 1
       try {
         await record.handler()
       } catch (error) {
         logger.error(`Cron job handler threw for '${jobId}' during runNow`, {
-          error,
+          errorType: diagnostic(error),
           jobId,
         })
         throw error
+      } finally {
+        record.running -= 1
       }
     },
 
     async close(): Promise<void> {
       // Close the worker first so no job starts mid-shutdown, then the queue —
       // both hold Redis connections that otherwise keep the process alive.
-      await worker.close()
-      await queue.close()
+      try {
+        await worker.close()
+      } finally {
+        await queue.close()
+      }
     },
   }
+}
+
+/**
+ * Parse a Redis connection URL without disclosing it in configuration errors.
+ * @param value - Redis connection URL.
+ * @returns The validated endpoint.
+ */
+function redisEndpoint(value: string): URL {
+  try {
+    const url = new URL(value)
+    if (url.protocol === 'redis:' || url.protocol === 'rediss:') return url
+  } catch (_error) {
+    // URL errors may include the full connection credentials.
+  }
+  throw new Error('BullMQ cron requires a redis or rediss connection URL.')
+}
+
+/**
+ * Restrict logged diagnostic data to the runtime error type.
+ * @param error - Connection or handler error.
+ * @returns The error type.
+ */
+function diagnostic(error: unknown): string {
+  return error instanceof Error ? error.constructor.name : typeof error
 }

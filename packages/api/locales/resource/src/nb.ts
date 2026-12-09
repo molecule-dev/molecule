@@ -8,5 +8,7 @@ export const nb: ResourceTranslations = {
   'resource.error.unableToDelete': 'Kan ikke slette {{name}}.',
   'resource.error.notFound': 'Ikke funnet.',
   'resource.error.badRequest': 'Ugyldig forespørsel.',
+  'resource.error.invalidPageParent': 'Ugyldig overordnet wikiside',
+  'resource.error.pageSlugConflict': 'En side bruker allerede denne URL-identifikatoren',
   'resource.error.unauthorized': 'Uautorisert.',
 }

@@ -85,7 +85,6 @@ export function TickerRow({
         cm.flex({ align: 'center', gap: 'sm' }),
         cm.sp('py', 2),
         onClick ? cm.position('relative') : undefined,
-        onClick ? cm.cursorPointer : undefined,
         className,
       )}
     >

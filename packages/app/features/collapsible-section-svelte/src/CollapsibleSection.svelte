@@ -47,7 +47,6 @@
       class={cm.cn(
         cm.flex({ align: 'center', justify: 'between', gap: 'sm' }),
         cm.w('full'),
-        cm.sp('py', 2),
         cm.textSize('sm'),
         cm.fontWeight('semibold'),
       )}
@@ -55,11 +54,17 @@
         type="button"
         onclick={toggle}
         aria-expanded={isOpen ? 'true' : 'false'}
-        class={cm.flex({ align: 'center', gap: 'sm' })}
+        class={cm.cn(
+          cm.flex({ align: 'center', gap: 'sm' }),
+          cm.flex1,
+          cm.sp('py', 2),
+          cm.cursorPointer,
+        )}
+        style="text-align: left; background: transparent; border: none"
         ><span aria-hidden="true">{isOpen ? '▾' : '▸'}</span><span
           >{#if typeof title === 'function'}{@render title?.()}{:else if title !== undefined}{title}{/if}</span
         >{#if badge}{#if typeof badge === 'function'}{@render badge?.()}{:else}{badge}{/if}{/if}</button
-      >{#if actions}<PresentWhileContent tag="span"
+      >{#if actions}<PresentWhileContent tag="span" class={cm.shrink0}
           >{#if typeof actions === 'function'}{@render actions?.()}{:else}{actions}{/if}</PresentWhileContent
         >{/if}</span
     ></svelte:element

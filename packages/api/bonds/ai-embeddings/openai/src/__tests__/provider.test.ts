@@ -14,12 +14,9 @@ function mockEmbeddingsResponse(
   model = 'text-embedding-3-small',
   promptTokens = 10,
   totalTokens = 10,
-): Record<string, unknown> {
-  return {
-    ok: true,
-    status: 200,
-    headers: new Headers(),
-    json: vi.fn().mockResolvedValue({
+): Response {
+  return new Response(
+    JSON.stringify({
       object: 'list',
       data: embeddings.map((embedding, index) => ({
         object: 'embedding',
@@ -29,7 +26,7 @@ function mockEmbeddingsResponse(
       model,
       usage: { prompt_tokens: promptTokens, total_tokens: totalTokens },
     }),
-  }
+  )
 }
 
 /** Creates a mock error response. */
@@ -163,20 +160,19 @@ describe('OpenaiEmbeddingsProvider', () => {
 
     it('sorts response embeddings by index', async () => {
       // Simulate out-of-order response
-      mockFetch.mockResolvedValue({
-        ok: true,
-        status: 200,
-        headers: new Headers(),
-        json: vi.fn().mockResolvedValue({
-          object: 'list',
-          data: [
-            { object: 'embedding', index: 1, embedding: [0.4, 0.5] },
-            { object: 'embedding', index: 0, embedding: [0.1, 0.2] },
-          ],
-          model: 'text-embedding-3-small',
-          usage: { prompt_tokens: 10, total_tokens: 10 },
-        }),
-      })
+      mockFetch.mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            object: 'list',
+            data: [
+              { object: 'embedding', index: 1, embedding: [0.4, 0.5] },
+              { object: 'embedding', index: 0, embedding: [0.1, 0.2] },
+            ],
+            model: 'text-embedding-3-small',
+            usage: { prompt_tokens: 10, total_tokens: 10 },
+          }),
+        ),
+      )
 
       const result = await provider.embed({ input: ['first', 'second'] })
 
@@ -263,7 +259,7 @@ describe('OpenaiEmbeddingsProvider', () => {
   // =========================================================================
 
   describe('error handling', () => {
-    it('throws on 401 unauthorized with API error message', async () => {
+    it('reports the HTTP status without exposing the vendor message', async () => {
       mockFetch.mockResolvedValue(
         mockErrorResponse(
           401,
@@ -272,7 +268,7 @@ describe('OpenaiEmbeddingsProvider', () => {
       )
 
       await expect(provider.embed({ input: 'test' })).rejects.toThrow(
-        'OpenAI Embeddings API error: Incorrect API key provided',
+        'Vendor request failed (HTTP 401).',
       )
     })
 
@@ -285,7 +281,7 @@ describe('OpenaiEmbeddingsProvider', () => {
       )
 
       await expect(provider.embed({ input: 'test' })).rejects.toThrow(
-        'OpenAI Embeddings API error: Invalid input: too many tokens',
+        'Vendor request failed (HTTP 400).',
       )
     })
 
@@ -293,7 +289,7 @@ describe('OpenaiEmbeddingsProvider', () => {
       mockFetch.mockResolvedValue(mockErrorResponse(500, 'Internal Server Error'))
 
       await expect(provider.embed({ input: 'test' })).rejects.toThrow(
-        'OpenAI Embeddings API error: Internal Server Error',
+        'Vendor request failed (HTTP 500).',
       )
     })
 
@@ -372,9 +368,7 @@ describe('OpenaiEmbeddingsProvider', () => {
 
       const promise = provider.embed({ input: 'test' })
       // Attach rejection handler before advancing timers to avoid unhandled rejection
-      const assertion = expect(promise).rejects.toThrow(
-        'OpenAI Embeddings API error: Rate limit exceeded',
-      )
+      const assertion = expect(promise).rejects.toThrow('Vendor rate limit (HTTP 429).')
       // Advance enough to unblock all retry delays (1s + 2s + 4s)
       await vi.advanceTimersByTimeAsync(60_000)
       await assertion

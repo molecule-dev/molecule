@@ -104,10 +104,24 @@ describe('NoteCard', () => {
   })
 
   it('renders the pinned indicator only when pinned', () => {
-    expect(html(createElement(NoteCard, { body: 'b', pinned: true }))).toContain(
-      'aria-label="Pinned"',
-    )
+    const pinnedMarkup = html(createElement(NoteCard, { body: 'b', pinned: true }))
+    expect(pinnedMarkup).toContain('aria-label="Pinned"')
+    expect(pinnedMarkup).toContain('pointer-events:none')
     expect(html(createElement(NoteCard, { body: 'b' }))).not.toContain('aria-label="Pinned"')
+  })
+
+  it('raises only the actions wrapper above the open button, leaving footer space clickable', () => {
+    const host = mount({
+      body: 'b',
+      modifiedAt: 'edited 2h ago',
+      actions: createElement('button', { 'data-actions': '' }),
+      onClick: () => {},
+    })
+    const footer = host.querySelector('footer') as HTMLElement
+    const actionsBtn = host.querySelector('[data-actions]') as HTMLElement
+    expect(footer.className).not.toContain('position')
+    expect(actionsBtn.parentElement?.tagName).toBe('DIV')
+    expect(actionsBtn.parentElement?.className).toContain('position')
   })
 
   it('renders the footer with modifiedAt and actions when present', () => {

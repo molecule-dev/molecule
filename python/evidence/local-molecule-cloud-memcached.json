@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_cache.py::test_memcached_interoperates_with_the_node_provider_on_two_servers",
+  "result": "passed",
+  "operations": [
+    "cross-runtime-values",
+    "tag-invalidation",
+    "two-server-routing"
+  ],
+  "service": "memcached",
+  "image": "memcached@sha256:9924dbe5afe16c70bec5e61ff080891a2d7717c4b8ff0326982d0c3639dfd673"
+}

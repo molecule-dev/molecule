@@ -7,8 +7,8 @@
  *
  * @remarks
  * **`parseNotification` handles all three RTDN kinds** — `subscriptionNotification`
- * (the primary flow: verified via `purchases.subscriptionsv2.get`, mapped to
- * `renewed`/`canceled`/`expired`/etc.), `oneTimeProductNotification` (verified via
+ * (verified via `purchases.subscriptionsv2.get` for the matching product and order.
+ * A paid-through cancellation reports `unsubscribed` with the verified end date.), `oneTimeProductNotification` (verified via
  * `purchases.products.get`, mapped to `purchased`/`canceled` — no `expiresAt` is
  * ever set, since a one-time purchase doesn't expire; a generic subscription-plan
  * handler correctly no-ops on `'purchased'`, so apps selling one-time products

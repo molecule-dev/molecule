@@ -1,3 +1,4 @@
+import { registerTypes } from 'pgvector/pg'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // ---------------------------------------------------------------------------
@@ -45,6 +46,7 @@ import { clampTopK, createProvider, provider as lazyProvider } from '../provider
 // ---------------------------------------------------------------------------
 
 function resetMocks(): void {
+  vi.mocked(registerTypes).mockClear()
   mockClient.query.mockReset()
   mockClient.release.mockReset()
   mockPool.connect.mockReset().mockResolvedValue(mockClient)
@@ -112,7 +114,8 @@ describe('PgvectorProvider', () => {
         (c: unknown[]) => (c[0] as string).trim().split('\n')[0],
       )
 
-      expect(calls).toContain('CREATE EXTENSION IF NOT EXISTS vector')
+      expect(calls[0]).toBe('CREATE EXTENSION IF NOT EXISTS vector')
+      expect(mockClient.query).toHaveBeenCalledBefore(registerTypes)
 
       const registryCreate = mockClient.query.mock.calls.find(
         (c: unknown[]) =>

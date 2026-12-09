@@ -98,6 +98,7 @@
   title={t('ide.chat.share.heading', undefined, { defaultValue: 'Share project' })}
   showCloseButton={false}
   initialFocus={doneTarget}
+  className={cm.textSize('sm')}
   data-mol-id="share-modal"
 >
   {#if linksShown}

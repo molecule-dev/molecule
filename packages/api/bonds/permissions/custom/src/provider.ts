@@ -113,7 +113,7 @@ export const createProvider = (options?: CustomPermissionsOptions): PermissionsP
     if (!context) return false
 
     for (const [key, value] of Object.entries(conditions)) {
-      if (context[key] !== value) return false
+      if (!Object.hasOwn(context, key) || context[key] !== value) return false
     }
     return true
   }
@@ -128,6 +128,7 @@ export const createProvider = (options?: CustomPermissionsOptions): PermissionsP
       const subjectAssignments = assignments.get(subject) ?? []
 
       for (const assignment of subjectAssignments) {
+        if (assignment.scope !== undefined && context?.scope !== assignment.scope) continue
         const roleRecord = findRoleByName(assignment.role)
         if (!roleRecord) continue
 
@@ -178,7 +179,7 @@ export const createProvider = (options?: CustomPermissionsOptions): PermissionsP
             id: record.id,
             name: record.name,
             description: record.description,
-            permissions: [...record.permissions],
+            permissions: record.permissions.map(copyPermission),
             scope: assignment.scope,
           }
         }
@@ -196,7 +197,7 @@ export const createProvider = (options?: CustomPermissionsOptions): PermissionsP
       const id = generateRoleId()
 
       const permissions = role.permissions.map((p) => ({
-        ...p,
+        ...copyPermission(p),
         id: p.id || generatePermissionId(),
       }))
 
@@ -212,7 +213,7 @@ export const createProvider = (options?: CustomPermissionsOptions): PermissionsP
         id,
         name: role.name,
         description: role.description,
-        permissions: [...permissions],
+        permissions: permissions.map(copyPermission),
       }
     },
 
@@ -235,7 +236,7 @@ export const createProvider = (options?: CustomPermissionsOptions): PermissionsP
 
     async getPermissions(role: string): Promise<Permission[]> {
       const record = findRoleByName(role)
-      if (record) return [...record.permissions]
+      if (record) return record.permissions.map(copyPermission)
       return []
     },
 
@@ -244,7 +245,7 @@ export const createProvider = (options?: CustomPermissionsOptions): PermissionsP
       if (!record) return
 
       record.permissions.push({
-        ...permission,
+        ...copyPermission(permission),
         id: permission.id || generatePermissionId(),
       })
     },
@@ -256,6 +257,17 @@ export const createProvider = (options?: CustomPermissionsOptions): PermissionsP
       record.permissions = record.permissions.filter((p) => p.id !== permissionId)
     },
   }
+}
+
+/**
+ * Return permission metadata detached from the provider's stored rule.
+ * @param permission - The source rule.
+ * @returns A copy that preserves the values used for strict condition matching.
+ */
+function copyPermission<T extends CreateRole['permissions'][number]>(permission: T): T {
+  return permission.conditions
+    ? { ...permission, conditions: { ...permission.conditions } }
+    : { ...permission }
 }
 
 /** Lazily-initialized default provider instance. */

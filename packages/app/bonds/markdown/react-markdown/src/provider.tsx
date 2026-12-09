@@ -24,6 +24,7 @@ import type {
   TocEntry,
 } from '@molecule/app-markdown'
 import { checkElementAttributes, createHeadingSlugger } from '@molecule/app-markdown'
+import { getClassMap, hasClassMap } from '@molecule/app-ui'
 
 import { buildRemarkRehypeOptions, footnoteSectionLabel } from './footnotes.js'
 import {
@@ -308,7 +309,11 @@ export const provider: MarkdownProvider = createProvider()
 export interface MarkdownContentProps {
   /** Raw Markdown source to render safely as React elements. */
   markdown: string
-  /** Optional container class name. */
+  /**
+   * The container's class list, usually one taken from `getClassMap()`. When left out, the
+   * container takes the ClassMap's `prose`, so the styling decides what long-form text looks like;
+   * with no ClassMap bonded it takes none.
+   */
   className?: string
   /** Enable GitHub Flavored Markdown (tables, task lists, strikethrough). Defaults to `true`. */
   gfm?: boolean
@@ -342,12 +347,9 @@ export function MarkdownContent({
     remarkPlugins.push(remarkHardBreaks)
   }
   const components = buildComponents(linkTarget, undefined, undefined)
-  const resolvedClassName =
-    className === undefined
-      ? 'prose dark:prose-invert max-w-none'
-      : /\bprose\b/.test(className) && !/\bdark:prose-invert\b/.test(className)
-        ? `${className} dark:prose-invert`
-        : className
+  // Long-form text looks the way the styling renders `prose`; a caller's class list replaces it,
+  // and with no ClassMap bonded there is no styling to ask.
+  const resolvedClassName = className ?? (hasClassMap() ? getClassMap().prose : undefined)
   return (
     <div className={resolvedClassName}>
       <Markdown

@@ -1,9 +1,18 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { I18nError } from '@molecule/app-i18n'
 import type { MarkdownProvider } from '@molecule/app-markdown'
 
 import { createProvider, provider } from '../index.js'
+
+// The ClassMap the component reads `prose` from: one stub token, so the test names no class. A
+// test sets `bonded` to false to render with no ClassMap at all.
+const classMapState = vi.hoisted(() => ({ bonded: true }))
+vi.mock('@molecule/app-ui', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  getClassMap: () => ({ prose: 'prose-stub' }),
+  hasClassMap: () => classMapState.bonded,
+}))
 
 describe('@molecule/app-markdown-react-markdown', () => {
   describe('provider', () => {
@@ -475,19 +484,38 @@ describe('@molecule/app-markdown-react-markdown', () => {
         createElement(MarkdownContent, {
           markdown:
             'Hello **world** <script>alert(1)</script> [bad](javascript:alert(1)) [ok](https://example.com)',
-          className: 'prose',
+          className: 'caller-classes',
           linkTarget: '_blank',
         }),
       )
-      expect(html).toContain('class="prose dark:prose-invert"')
+      // The container carries the caller's class list, and nothing added to it.
+      expect(html).toContain('class="caller-classes"')
       expect(html).toContain('<strong>world</strong>')
       expect(html).not.toContain('<script>')
       expect(html).not.toContain('javascript:')
       expect(html).toContain('href="https://example.com"')
       expect(html).toContain('rel="noopener noreferrer"')
+    })
 
-      const defaultHtml = renderToStaticMarkup(createElement(MarkdownContent, { markdown: 'Hi' }))
-      expect(defaultHtml).toContain('class="prose dark:prose-invert max-w-none"')
+    it("gives the container the ClassMap's prose when the caller names no class list", async () => {
+      const { createElement } = await import('react')
+      const { renderToStaticMarkup } = await import('react-dom/server')
+      const { MarkdownContent } = await import('../index.js')
+      const html = renderToStaticMarkup(createElement(MarkdownContent, { markdown: 'Hi' }))
+      expect(html).toContain('class="prose-stub"')
+    })
+
+    it('renders with no ClassMap bonded, and takes no class of its own', async () => {
+      classMapState.bonded = false
+      try {
+        const { createElement } = await import('react')
+        const { renderToStaticMarkup } = await import('react-dom/server')
+        const { MarkdownContent } = await import('../index.js')
+        const html = renderToStaticMarkup(createElement(MarkdownContent, { markdown: 'Hi' }))
+        expect(html).toContain('<div><p>Hi</p></div>')
+      } finally {
+        classMapState.bonded = true
+      }
     })
   })
 })

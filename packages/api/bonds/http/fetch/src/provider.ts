@@ -48,6 +48,10 @@ export const fetchClient: HttpClient = {
       headers: requestHeaders,
       signal: options.signal,
     }
+    const redirect = options.redirect
+    if (redirect === 'follow' || redirect === 'manual' || redirect === 'error') {
+      fetchOptions.redirect = redirect
+    }
 
     if (body !== undefined) {
       fetchOptions.body = typeof body === 'string' ? body : JSON.stringify(body)

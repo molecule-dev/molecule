@@ -1,9 +1,10 @@
-import { deleteById, findMany, findOne, updateById } from '@molecule/api-database'
+import { deleteById, findMany, updateById } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
-import type { CartItemRow, CartRow } from '../types.js'
+import { findCart, withCartOwner } from '../cart-store.js'
+import type { CartItemRow } from '../types.js'
 
 /**
  * Removes all items and the applied coupon from the user's cart.
@@ -21,28 +22,19 @@ export async function clearCart(_req: MoleculeRequest, res: MoleculeResponse): P
   }
 
   try {
-    const cartRow = await findOne<CartRow>('carts', [
-      { field: 'userId', operator: '=', value: userId },
-    ])
-    if (!cartRow) {
-      res.status(204).end()
-      return
-    }
-
-    const items = await findMany<CartItemRow>('cart_items', {
-      where: [{ field: 'cartId', operator: '=', value: cartRow.id }],
+    const cartId = await withCartOwner(userId, async () => {
+      const cart = await findCart(userId)
+      if (!cart) return null
+      const items = await findMany<CartItemRow>('cart_items', {
+        where: [{ field: 'cartId', operator: '=', value: cart.id }],
+      })
+      for (const item of items) {
+        await deleteById('cart_items', item.id)
+      }
+      await updateById('carts', cart.id, { coupon: null, updatedAt: new Date().toISOString() })
+      return cart.id
     })
-
-    for (const item of items) {
-      await deleteById('cart_items', item.id)
-    }
-
-    await updateById('carts', cartRow.id, {
-      coupon: null,
-      updatedAt: new Date().toISOString(),
-    })
-
-    logger.debug('Cart cleared', { userId, cartId: cartRow.id })
+    if (cartId) logger.debug('Cart cleared', { userId, cartId })
     res.status(204).end()
   } catch (error) {
     logger.error('Failed to clear cart', { userId, error })

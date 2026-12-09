@@ -89,7 +89,7 @@ Implements `@molecule/api-notification-center` interface.
 
 Peer dependencies:
 
-- `@molecule/api-database` ^1.0.1
+- `@molecule/api-database` ^1.1.0
 - `@molecule/api-notification-center` ^1.0.1
 
 ### Runtime Dependencies

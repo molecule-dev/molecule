@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_configured_ai_vendors.py::test_live_deepl_catalog_and_usage",
+  "result": "passed",
+  "operations": [
+    {
+      "test": "python/tests/test_configured_ai_vendors.py::test_live_deepl_catalog_and_usage",
+      "operation": "normalized supported-language catalog and account usage",
+      "httpStatuses": [
+        200,
+        200
+      ],
+      "result": "passed",
+      "previousAttempt": {
+        "status": "failed",
+        "httpStatuses": [
+          200,
+          200
+        ]
+      }
+    }
+  ],
+  "package": "@molecule/api-ai-translation-deepl",
+  "checkedAt": "2026-12-09T08:28:09.520196+00:00",
+  "otherObservations": [
+    {
+      "test": "python/tests/test_configured_ai_vendors.py::test_live_configured_translation[deepl]",
+      "operation": "translation refused at confirmed account quota",
+      "httpStatuses": [
+        200,
+        456,
+        200
+      ],
+      "result": "account-quota"
+    }
+  ]
+}

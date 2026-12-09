@@ -67,6 +67,7 @@ export const defaultClient: HttpClient = {
         headers,
         body,
         credentials: options?.credentials,
+        ...(options?.redirect && { redirect: options.redirect }),
         signal,
       })
     } catch (err) {

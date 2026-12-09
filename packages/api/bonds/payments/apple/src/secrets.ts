@@ -23,6 +23,12 @@ export const paymentsAppleSecretDefinitions: SecretDefinition[] = [
     helpUrl: 'https://appstoreconnect.apple.com/',
     required: true,
   },
+  {
+    key: 'APPLE_IAP_BUNDLE_ID',
+    description:
+      'App Store bundle ID — Required to accept signed App Store Server Notifications V2.',
+    required: false,
+  },
 ]
 
 registerSecrets(paymentsAppleSecretDefinitions)

@@ -1,12 +1,20 @@
-const { mockCount, mockCreate, mockDeleteMany, mockFindMany, mockFindOne, mockUpdateById } =
-  vi.hoisted(() => ({
-    mockCount: vi.fn(),
-    mockCreate: vi.fn(),
-    mockDeleteMany: vi.fn(),
-    mockFindMany: vi.fn(),
-    mockFindOne: vi.fn(),
-    mockUpdateById: vi.fn(),
-  }))
+const {
+  mockCount,
+  mockCreate,
+  mockDeleteMany,
+  mockFindMany,
+  mockFindOne,
+  mockUpdateById,
+  mockUpdateMany,
+} = vi.hoisted(() => ({
+  mockCount: vi.fn(),
+  mockCreate: vi.fn(),
+  mockDeleteMany: vi.fn(),
+  mockFindMany: vi.fn(),
+  mockFindOne: vi.fn(),
+  mockUpdateById: vi.fn(),
+  mockUpdateMany: vi.fn(),
+}))
 
 vi.mock('@molecule/api-database', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -16,6 +24,7 @@ vi.mock('@molecule/api-database', async (importOriginal) => ({
   findMany: mockFindMany,
   findOne: mockFindOne,
   updateById: mockUpdateById,
+  updateMany: mockUpdateMany,
 }))
 
 vi.mock('@molecule/api-i18n', async (importOriginal) => ({
@@ -568,16 +577,14 @@ describe('@molecule/api-resource-share — handlers', () => {
 
     it('revokes a link when the authorizer allows', async () => {
       setShareAdminAuthorizer(() => true)
-      mockFindOne.mockResolvedValue({
+      mockFindOne.mockResolvedValueOnce({
         id: 'l1',
         resourceType: 'doc',
         resourceId: 'd1',
         revokedAt: null,
       })
-      mockUpdateById.mockResolvedValue({
-        data: { id: 'l1', revokedAt: '2026-05-01T00:00:00.000Z' },
-        affected: 1,
-      })
+      mockUpdateMany.mockResolvedValue({ data: null, affected: 1 })
+      mockFindOne.mockResolvedValueOnce({ id: 'l1', revokedAt: '2026-05-01T00:00:00.000Z' })
       const req = mockReq({ params: { id: 'l1' } })
       const res = mockRes()
       await revokeLink(req, res)

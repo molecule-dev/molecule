@@ -1,12 +1,20 @@
-const { mockCount, mockCreate, mockDeleteMany, mockFindMany, mockFindOne, mockUpdateById } =
-  vi.hoisted(() => ({
-    mockCount: vi.fn(),
-    mockCreate: vi.fn(),
-    mockDeleteMany: vi.fn(),
-    mockFindMany: vi.fn(),
-    mockFindOne: vi.fn(),
-    mockUpdateById: vi.fn(),
-  }))
+const {
+  mockCount,
+  mockCreate,
+  mockDeleteMany,
+  mockFindMany,
+  mockFindOne,
+  mockUpdateById,
+  mockUpdateMany,
+} = vi.hoisted(() => ({
+  mockCount: vi.fn(),
+  mockCreate: vi.fn(),
+  mockDeleteMany: vi.fn(),
+  mockFindMany: vi.fn(),
+  mockFindOne: vi.fn(),
+  mockUpdateById: vi.fn(),
+  mockUpdateMany: vi.fn(),
+}))
 
 vi.mock('@molecule/api-database', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -16,6 +24,7 @@ vi.mock('@molecule/api-database', async (importOriginal) => ({
   findMany: mockFindMany,
   findOne: mockFindOne,
   updateById: mockUpdateById,
+  updateMany: mockUpdateMany,
 }))
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -72,8 +81,8 @@ describe('@molecule/api-resource-share — service', () => {
       expect(isExpired(past)).toBe(true)
     })
 
-    it('isExpired returns false for unparseable timestamps', () => {
-      expect(isExpired('not-a-date')).toBe(false)
+    it('isExpired rejects an unparseable expiration', () => {
+      expect(isExpired('not-a-date')).toBe(true)
     })
   })
 
@@ -350,12 +359,15 @@ describe('@molecule/api-resource-share — service', () => {
     })
 
     it('revokeShareLink sets revokedAt on active link', async () => {
-      mockFindOne.mockResolvedValue({ id: 'l1', revokedAt: null })
-      mockUpdateById.mockResolvedValue({ data: { id: 'l1', revokedAt: 'now' }, affected: 1 })
+      mockUpdateMany.mockResolvedValue({ data: null, affected: 1 })
+      mockFindOne.mockResolvedValue({ id: 'l1', revokedAt: 'now' })
       const result = await revokeShareLink('l1')
-      expect(mockUpdateById).toHaveBeenCalledWith(
+      expect(mockUpdateMany).toHaveBeenCalledWith(
         'resource-share-links',
-        'l1',
+        [
+          { field: 'id', operator: '=', value: 'l1' },
+          { field: 'revokedAt', operator: 'is_null' },
+        ],
         expect.objectContaining({ revokedAt: expect.any(String) }),
       )
       expect(result).toEqual({ id: 'l1', revokedAt: 'now' })

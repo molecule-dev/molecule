@@ -19,13 +19,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        // `flex` encodes its direction so tests can distinguish the card
-        // (column) layout from the row/compact (row) layouts.
+        // `flex` names its direction argument (`cm-flex-col` / `cm-flex-row`)
+        // so tests can distinguish the card (column) layout from the
+        // row/compact (row) layouts.
         if (prop === 'flex') {
           return (opts?: { direction?: string }) =>
-            `flex${opts?.direction ? ` flex-${opts.direction}` : ''}`
+            opts?.direction ? `cm-flex-${opts.direction}` : 'cm-flex'
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
         return (..._args: unknown[]) => token
       },
     }
@@ -116,25 +117,25 @@ describe('ContactDisplay', () => {
 
   it('marks the row clickable only when onClick is supplied', () => {
     const clickable = html(createElement(ContactDisplay, { contact, onClick: () => {} }))
-    expect(clickable).toContain('position')
+    expect(clickable).toContain('cm-position')
     const plain = html(createElement(ContactDisplay, { contact }))
-    expect(plain).not.toContain('position')
+    expect(plain).not.toContain('cm-position')
   })
 
   it('lays the card layout out as a column and row/compact as a row', () => {
     // Regression: the outer flex direction used to be `col ? 'row' : 'row'`
     // (both branches 'row'), so the card layout never became a column.
     const card = html(createElement(ContactDisplay, { contact, layout: 'card' }))
-    expect(card).toContain('flex-col')
-    expect(card).not.toContain('flex-row')
+    expect(card).toContain('cm-flex-col')
+    expect(card).not.toContain('cm-flex-row')
 
     const row = html(createElement(ContactDisplay, { contact, layout: 'row' }))
-    expect(row).toContain('flex-row')
-    expect(row).not.toContain('flex-col')
+    expect(row).toContain('cm-flex-row')
+    expect(row).not.toContain('cm-flex-col')
 
     const compact = html(createElement(ContactDisplay, { contact, layout: 'compact' }))
-    expect(compact).toContain('flex-row')
-    expect(compact).not.toContain('flex-col')
+    expect(compact).toContain('cm-flex-row')
+    expect(compact).not.toContain('cm-flex-col')
   })
 
   it('renders the actions slot and forwards className', () => {
@@ -174,6 +175,11 @@ describe('ContactDisplay', () => {
       .querySelector('[data-actions]')!
       .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
     expect(onClick).not.toHaveBeenCalled()
+    // Only the mailto/tel links themselves are raised above the open button,
+    // not their full-width line wrappers.
+    const mailLink = host.querySelector('a[href^="mailto:"]') as HTMLElement
+    expect(mailLink.className).toContain('cm-position')
+    expect(mailLink.parentElement?.className).not.toContain('cm-position')
   })
 
   it('the open button is named by the label', () => {

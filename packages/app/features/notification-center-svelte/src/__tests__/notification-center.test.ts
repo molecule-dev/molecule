@@ -9,8 +9,13 @@ import '@molecule/app-framework-conformance/ui/setup'
 import { createRawSnippet, flushSync, mount, type Snippet, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { getClassMap } from '@molecule/app-ui'
+
 import NotificationCenter from '../NotificationCenter.svelte'
 import type { NotificationCenterProps } from '../types.js'
+
+/** The bonded ClassMap, so assertions name what it gives, never a class of a styling library. */
+const cm = getClassMap()
 
 /** A snippet rendering the given markup, the way a caller fills a node prop. */
 const raw = (html: string): Snippet => createRawSnippet(() => ({ render: () => html }))
@@ -56,29 +61,29 @@ describe('NotificationCenter', () => {
   it('renders the unread dot + tint only on unread items', () => {
     const markup = render({ items })
     // one unread item → one tinted row and one dot (the bonded classes)
-    expect(markup.split('bg-primary/10').length - 1).toBe(1)
-    expect(markup.split('rounded-full').length - 1).toBe(1)
+    expect(markup.split(cm.bgPrimarySubtle).length - 1).toBe(1)
+    expect(markup.split(cm.roundedFull).length - 1).toBe(1)
     expect(markup).not.toContain('rgba(96')
   })
 
   it("an unread row is tinted with the theme's primary, not a fixed colour", () => {
     const markup = render({ items })
     // the theme token, not an inline background
-    expect(markup).toContain('bg-primary/10')
+    expect(markup).toContain(cm.bgPrimarySubtle)
     expect(markup).not.toContain('background:')
     // a read row is unchanged: no tint
     const read = render({ items: [{ id: '2', title: 'Build passed', read: true }] })
-    expect(read).not.toContain('bg-primary/10')
+    expect(read).not.toContain(cm.bgPrimarySubtle)
   })
 
   it('an unread row announces Unread to screen readers', () => {
     const markup = render({ items })
     // the sr-only label through t(), announced before the title
-    expect(markup).toContain('sr-only')
+    expect(markup).toContain(cm.srOnly)
     expect(markup).toContain('Unread')
     // absent on a read row
     const read = render({ items: [{ id: '2', title: 'Build passed', read: true }] })
-    expect(read).not.toContain('sr-only')
+    expect(read).not.toContain(cm.srOnly)
     expect(read).not.toContain('Unread')
   })
 

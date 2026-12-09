@@ -19,7 +19,7 @@
  * @module
  */
 
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, fireEvent, render } from '@testing-library/react'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
@@ -97,5 +97,41 @@ describe('CommitCardItem — co-author trailer is stripped from the label (SYN2)
     expect(text).toContain(SUBJECT)
     expect(text).toContain('Wires the OAuth callback.')
     expect(text).not.toContain('Co-authored-by')
+  })
+
+  it('renders the expanded file list below the header row rather than as a flex sibling beside it', () => {
+    const { container } = render(
+      <Wrap>
+        <CommitCardItem
+          card={{
+            id: 'commit-3',
+            message: SUBJECT,
+            files: ['src/Login.tsx', 'src/Footer.tsx'],
+            timestamp: 1_700_000_000_000,
+            status: 'done',
+            hash: 'abc1234',
+          }}
+          onRevert={async () => 'rev9999'}
+        />
+      </Wrap>,
+    )
+    const toggle = container.querySelector('button') as HTMLButtonElement
+    const revert = container.querySelector('[role="button"]') as HTMLElement
+    expect(toggle).not.toBeNull()
+    expect(revert).not.toBeNull()
+    expect(toggle.contains(revert)).toBe(false)
+    expect(toggle.parentElement).toBe(revert.parentElement)
+    expect(toggle.parentElement?.style.display).toBe('flex')
+
+    fireEvent.click(toggle)
+
+    // Expanded files live in a block sibling BELOW the flex header row, never inside it.
+    const headerRow = toggle.parentElement as HTMLElement
+    const expanded = headerRow.nextElementSibling as HTMLElement | null
+    expect(expanded).not.toBeNull()
+    expect(expanded?.textContent).toContain('src/Login.tsx')
+    expect(expanded?.textContent).toContain('src/Footer.tsx')
+    expect(headerRow.parentElement).not.toBeNull()
+    expect(headerRow.parentElement!.style.display).not.toBe('flex')
   })
 })

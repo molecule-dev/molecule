@@ -117,21 +117,23 @@
     ></button>
   {/if}
   {#if pinned}
-    <span role="img" aria-label={pinnedLabel} style="position: absolute; top: 6px; right: 6px"
-      >📌</span
+    <span
+      role="img"
+      aria-label={pinnedLabel}
+      style="position: absolute; top: 6px; right: 6px; pointer-events: none">📌</span
     >
   {/if}
   {@render content()}
   {#if modifiedAt || actions}
     <PresentWhileContent
       tag="footer"
-      class={cm.cn(
-        cm.flex({ align: 'center', justify: 'between', gap: 'sm' }),
-        onClick ? cm.position('relative') : undefined,
-      )}
+      class={cm.flex({ align: 'center', justify: 'between', gap: 'sm' })}
       >{#if modifiedAt}<span class={cm.textSize('xs')}
           >{#if typeof modifiedAt === 'function'}{@render modifiedAt?.()}{:else}{modifiedAt}{/if}</span
-        >{/if}{#if typeof actions === 'function'}{@render actions?.()}{:else}{actions}{/if}</PresentWhileContent
+        >{/if}{#if actions}<PresentWhileContent
+          class={onClick ? cm.position('relative') : undefined}
+          >{#if typeof actions === 'function'}{@render actions?.()}{:else}{actions}{/if}</PresentWhileContent
+        >{/if}</PresentWhileContent
     >
   {/if}
 </article>

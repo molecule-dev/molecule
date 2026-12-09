@@ -68,6 +68,17 @@ describe('file audit provider', () => {
       expect(lines).toHaveLength(2)
     })
 
+    it('keeps every concurrently appended record across size rotations', async () => {
+      const provider = createProvider({ directory: tempDir, maxFileSize: 512 })
+      const entries = Array.from({ length: 24 }, (_, index) => `case-${index}`)
+      await Promise.all(
+        entries.map((action) => provider.log({ actor: 'user:1', action, resource: 'item' })),
+      )
+      expect(
+        (await provider.query({ perPage: 24 })).data.map((record) => record.action).sort(),
+      ).toEqual(entries.sort())
+    })
+
     it('should not include optional fields when not provided', async () => {
       const provider = createProvider({ directory: tempDir })
 

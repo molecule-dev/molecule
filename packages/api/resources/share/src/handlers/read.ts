@@ -36,6 +36,7 @@ export async function read(req: MoleculeRequest, res: MoleculeResponse): Promise
 
   try {
     const role = await getEffectiveRole(resourceType, resourceId, userId, teamIds)
+    res.setHeader('Cache-Control', 'no-store')
     res.json({ role })
   } catch (error) {
     logger.error('Failed to read effective role', { userId, resourceType, resourceId, error })

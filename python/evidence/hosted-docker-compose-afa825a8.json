@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "aadbcdf89f7b74d4d07bd5d36646755bf43b112a",
+  "environment": "github-actions",
+  "case": "test_live_docker_compose_lifecycle",
+  "services": [
+    "docker-compose",
+    "postgresql"
+  ],
+  "passed": 1,
+  "githubActions": {
+    "runId": 48215358580,
+    "jobId": 148001772820,
+    "artifactId": 16243252245,
+    "sha256": "d10491da0f602d7c11feeba9dea7dbb53995af0c10628d3ccae8a9daeb6e484d"
+  }
+}

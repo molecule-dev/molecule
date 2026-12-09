@@ -182,7 +182,10 @@ describe('elasticsearch search provider', () => {
 
   describe('bulkIndex', () => {
     it('should bulk index documents', async () => {
-      mockBulk.mockResolvedValueOnce({ errors: false, items: [] })
+      mockBulk.mockResolvedValueOnce({
+        errors: false,
+        items: [{ index: { _id: '1', status: 201 } }, { index: { _id: '2', status: 201 } }],
+      })
       const p = createProvider()
       const result = await p.bulkIndex('products', [
         { id: '1', document: { name: 'Widget' } },
@@ -210,7 +213,7 @@ describe('elasticsearch search provider', () => {
 
       expect(result.indexed).toBe(1)
       expect(result.failed).toBe(1)
-      expect(result.errors).toEqual({ '2': 'Parse error' })
+      expect(result.errors).toEqual({ '2': 'Elasticsearch rejected the document.' })
     })
   })
 

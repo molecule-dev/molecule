@@ -8,5 +8,7 @@ export const en: ResourceTranslations = {
   'resource.error.unableToDelete': 'Unable to delete {{name}}.',
   'resource.error.notFound': 'Not found.',
   'resource.error.badRequest': 'Bad request.',
+  'resource.error.invalidPageParent': 'Invalid wiki page parent',
+  'resource.error.pageSlugConflict': 'A page already uses this slug',
   'resource.error.unauthorized': 'Unauthorized.',
 }

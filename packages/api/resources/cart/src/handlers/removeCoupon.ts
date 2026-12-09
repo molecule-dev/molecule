@@ -1,10 +1,8 @@
-import { findMany, findOne, updateById } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
-import type { CartItemRow, CartRow } from '../types.js'
-import { assembleCart } from '../utilities.js'
+import { findCart, updateCart, withCartOwner } from '../cart-store.js'
 
 /**
  * Removes the currently applied coupon from the user's cart.
@@ -22,10 +20,11 @@ export async function removeCoupon(_req: MoleculeRequest, res: MoleculeResponse)
   }
 
   try {
-    const cartRow = await findOne<CartRow>('carts', [
-      { field: 'userId', operator: '=', value: userId },
-    ])
-    if (!cartRow) {
+    const cart = await withCartOwner(userId, async () => {
+      const existing = await findCart(userId)
+      return existing ? updateCart(existing, { coupon: null }) : null
+    })
+    if (!cart) {
       res.status(404).json({
         error: t('cart.error.notFound', undefined, { defaultValue: 'Cart not found' }),
         errorKey: 'cart.error.notFound',
@@ -33,22 +32,8 @@ export async function removeCoupon(_req: MoleculeRequest, res: MoleculeResponse)
       return
     }
 
-    await updateById('carts', cartRow.id, {
-      coupon: null,
-      updatedAt: new Date().toISOString(),
-    })
-
-    const itemRows = await findMany<CartItemRow>('cart_items', {
-      where: [{ field: 'cartId', operator: '=', value: cartRow.id }],
-      orderBy: [{ field: 'createdAt', direction: 'asc' }],
-    })
-
-    const updatedCartRow = (await findOne<CartRow>('carts', [
-      { field: 'id', operator: '=', value: cartRow.id },
-    ]))!
-
-    logger.debug('Coupon removed', { userId, cartId: cartRow.id })
-    res.json(assembleCart(updatedCartRow, itemRows))
+    logger.debug('Coupon removed', { userId, cartId: cart.id })
+    res.json(cart)
   } catch (error) {
     logger.error('Failed to remove coupon', { userId, error })
     res.status(500).json({

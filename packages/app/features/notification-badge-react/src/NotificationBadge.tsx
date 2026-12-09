@@ -3,6 +3,8 @@ import type { ReactElement } from 'react'
 import { getClassMap } from '@molecule/app-ui'
 import { Text } from '@molecule/app-ui-react/elements'
 
+import { variantBackground } from './variantBackground.js'
+
 /** Props for {@link NotificationBadge}. */
 export interface NotificationBadgeProps {
   /** Numeric count — renders as a pill. When 0 and `hideOnZero` is true, the badge isn't rendered. */
@@ -15,19 +17,6 @@ export interface NotificationBadgeProps {
   variant?: 'error' | 'warning' | 'info' | 'success' | 'neutral'
   /** Extra classes. */
   className?: string
-}
-
-// Each variant maps to the background class emitted by a real ClassMap theme
-// token. `neutral` uses the `surface-secondary` surface token (what
-// `cm.surfaceSecondary` resolves to) — a visible neutral fill in both light and
-// dark themes. It previously used `bg-outline`, which no theme defines, so the
-// neutral pill rendered transparent.
-const VARIANT_BG: Record<NonNullable<NotificationBadgeProps['variant']>, string> = {
-  error: 'bg-error',
-  warning: 'bg-warning',
-  info: 'bg-info',
-  success: 'bg-success',
-  neutral: 'bg-surface-secondary',
 }
 
 /**
@@ -56,7 +45,7 @@ export function NotificationBadge({
         cm.roundedFull,
         cm.textSize('xs'),
         cm.fontWeight('bold'),
-        VARIANT_BG[variant],
+        variantBackground(cm, variant),
         className,
       )}
       webStyle={{ minWidth: 20, height: 20 }}

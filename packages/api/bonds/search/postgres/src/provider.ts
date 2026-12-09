@@ -7,7 +7,7 @@
  * @module
  */
 
-import { query } from '@molecule/api-database'
+import { query, withTransaction } from '@molecule/api-database'
 import type {
   BulkIndexResult,
   FieldType,
@@ -37,6 +37,9 @@ import type { PostgresSearchOptions } from './types.js'
 const sanitizeIdentifier = (name: string): string => {
   return name.replace(/[^a-zA-Z0-9_]/g, '_')
 }
+
+/** Quotes a sanitized name so its case and leading digits survive in PostgreSQL. */
+const quoteIdentifier = (name: string): string => `"${name}"`
 
 /**
  * Builds a prefix-matching `tsquery` expression from raw user search text.
@@ -88,6 +91,18 @@ export const createProvider = (options?: PostgresSearchOptions): SearchProvider 
   const metaTable = sanitizeIdentifier(`${tablePrefix}schema_meta`)
 
   /**
+   * Serialize schema changes across connections sharing the metadata table.
+   * @param change - The migration and metadata statements to run together.
+   */
+  const updateSchema = (change: () => Promise<void>): Promise<void> =>
+    withTransaction(async () => {
+      await query('SELECT pg_advisory_xact_lock(hashtext(current_schema()), hashtext($1))', [
+        metaTable,
+      ])
+      await change()
+    })
+
+  /**
    * Looks up the declared field types for an index from the schema metadata
    * table written by `createIndex()`. Used to cast JSONB values before
    * sorting so `number`/`date`/`boolean` fields order correctly instead of
@@ -101,7 +116,7 @@ export const createProvider = (options?: PostgresSearchOptions): SearchProvider 
   const getFieldTypes = async (table: string): Promise<Record<string, FieldType>> => {
     try {
       const result = await query<{ fields: unknown }>(
-        `SELECT fields FROM ${metaTable} WHERE table_name = $1`,
+        `SELECT fields FROM ${quoteIdentifier(metaTable)} WHERE table_name = $1`,
         [table],
       )
       const raw = result.rows[0]?.fields
@@ -126,49 +141,52 @@ export const createProvider = (options?: PostgresSearchOptions): SearchProvider 
     async createIndex(name: string, schema?: IndexSchema): Promise<void> {
       const table = tableName(name)
 
-      await query(
-        `CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY, document JSONB NOT NULL, search_vector TSVECTOR, content TEXT NOT NULL DEFAULT '')`,
-      )
-      // Backfills `content` on tables created before this column existed.
-      // No-op on a table that already has it (including one just created
-      // above) — safe and cheap to run unconditionally.
-      await query(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS content TEXT NOT NULL DEFAULT ''`)
-
-      if (useGinIndex) {
+      await updateSchema(async () => {
         await query(
-          `CREATE INDEX IF NOT EXISTS idx_${table}_search ON ${table} USING GIN(search_vector)`,
+          `CREATE TABLE IF NOT EXISTS ${quoteIdentifier(table)} (id TEXT PRIMARY KEY, document JSONB NOT NULL, search_vector TSVECTOR, content TEXT NOT NULL DEFAULT '')`,
         )
-      }
-
-      await query(
-        `CREATE INDEX IF NOT EXISTS idx_${table}_document ON ${table} USING GIN(document)`,
-      )
-
-      if (schema && Object.keys(schema.fields).length > 0) {
+        // Backfills `content` on tables created before this column existed.
+        // No-op on a table that already has it (including one just created
+        // above) — safe and cheap to run unconditionally.
         await query(
-          `CREATE TABLE IF NOT EXISTS ${metaTable} (table_name TEXT PRIMARY KEY, fields JSONB NOT NULL)`,
+          `ALTER TABLE ${quoteIdentifier(table)} ADD COLUMN IF NOT EXISTS content TEXT NOT NULL DEFAULT ''`,
         )
+
+        if (useGinIndex) {
+          await query(
+            `CREATE INDEX IF NOT EXISTS ${quoteIdentifier(`idx_${table}_search`)} ON ${quoteIdentifier(table)} USING GIN(search_vector)`,
+          )
+        }
+
         await query(
-          `INSERT INTO ${metaTable} (table_name, fields) VALUES ($1, $2)
-           ON CONFLICT (table_name) DO UPDATE SET fields = $2`,
-          [table, JSON.stringify(schema.fields)],
+          `CREATE INDEX IF NOT EXISTS ${quoteIdentifier(`idx_${table}_document`)} ON ${quoteIdentifier(table)} USING GIN(document)`,
         )
-      }
+
+        if (schema && Object.keys(schema.fields).length > 0) {
+          await query(
+            `CREATE TABLE IF NOT EXISTS ${quoteIdentifier(metaTable)} (table_name TEXT PRIMARY KEY, fields JSONB NOT NULL)`,
+          )
+          await query(
+            `INSERT INTO ${quoteIdentifier(metaTable)} (table_name, fields) VALUES ($1, $2)
+             ON CONFLICT (table_name) DO UPDATE SET fields = $2`,
+            [table, JSON.stringify(schema.fields)],
+          )
+        }
+      })
     },
 
     async deleteIndex(name: string): Promise<void> {
       const table = tableName(name)
-      await query(`DROP TABLE IF EXISTS ${table} CASCADE`)
-
-      try {
-        await query(`DELETE FROM ${metaTable} WHERE table_name = $1`, [table])
-      } catch (error) {
-        // Same 42P01 rationale as getFieldTypes: no metadata table means no
-        // metadata to clean up.
-        if ((error as { code?: string } | undefined)?.code !== '42P01') {
-          throw error
+      await updateSchema(async () => {
+        await query(`DROP TABLE IF EXISTS ${quoteIdentifier(table)} CASCADE`)
+        const metadata = await query<{ present: boolean }>(
+          'SELECT to_regclass($1) IS NOT NULL AS present',
+          [quoteIdentifier(metaTable)],
+        )
+        if (metadata.rows[0]?.present) {
+          await query(`DELETE FROM ${quoteIdentifier(metaTable)} WHERE table_name = $1`, [table])
         }
-      }
+      })
     },
 
     async index(indexName: string, id: string, document: Record<string, unknown>): Promise<void> {
@@ -176,7 +194,7 @@ export const createProvider = (options?: PostgresSearchOptions): SearchProvider 
       const textContent = extractTextContent(document)
 
       await query(
-        `INSERT INTO ${table} (id, document, search_vector, content)
+        `INSERT INTO ${quoteIdentifier(table)} (id, document, search_vector, content)
          VALUES ($1, $2, to_tsvector($3, $4), $4)
          ON CONFLICT (id)
          DO UPDATE SET document = $2, search_vector = to_tsvector($3, $4), content = $4`,
@@ -202,7 +220,7 @@ export const createProvider = (options?: PostgresSearchOptions): SearchProvider 
         params.push(doc.id, JSON.stringify(doc.document), searchConfig, textContent)
       }
 
-      const batchSql = `INSERT INTO ${table} (id, document, search_vector, content)
+      const batchSql = `INSERT INTO ${quoteIdentifier(table)} (id, document, search_vector, content)
         VALUES ${rows.join(', ')}
         ON CONFLICT (id) DO UPDATE SET
           document = EXCLUDED.document,
@@ -228,6 +246,9 @@ export const createProvider = (options?: PostgresSearchOptions): SearchProvider 
       const table = tableName(indexName)
       const page = searchQuery.page ?? 1
       const perPage = searchQuery.perPage ?? 20
+      if (!Number.isInteger(page) || !Number.isInteger(perPage) || page < 1 || perPage < 0) {
+        throw new RangeError('Invalid search page or perPage')
+      }
       const offset = (page - 1) * perPage
       const startTime = Date.now()
 
@@ -276,35 +297,41 @@ export const createProvider = (options?: PostgresSearchOptions): SearchProvider 
           ? `ts_rank(search_vector, to_tsquery($${configParamIdx}, $${queryParamIdx}))`
           : '0'
 
-      let orderClause = queryParamIdx !== undefined ? `${rankExpr} DESC` : 'id ASC'
+      let orderClause = queryParamIdx !== undefined ? `${rankExpr} DESC, id ASC` : 'id ASC'
       if (searchQuery.sort?.length) {
         const fieldTypes = await getFieldTypes(table)
-        orderClause = searchQuery.sort
-          .map((s) => {
-            params.push(s.field)
-            const p = paramIndex++
-            const cast = CAST_FOR_SORT[fieldTypes[s.field]] ?? ''
-            return `(document->>$${p}::text)${cast} ${s.direction === 'asc' ? 'ASC' : 'DESC'}`
-          })
-          .join(', ')
+        orderClause =
+          searchQuery.sort
+            .map((s) => {
+              params.push(s.field)
+              const p = paramIndex++
+              const cast = CAST_FOR_SORT[fieldTypes[s.field]] ?? ''
+              return `(document->>$${p}::text)${cast} ${s.direction === 'asc' ? 'ASC' : 'DESC'}`
+            })
+            .join(', ') + ', id ASC'
       }
 
       // Highlighting needs an actual tsquery to highlight terms against —
       // there is nothing to highlight in browse mode (empty search text).
-      const highlightSelect =
+      const marker =
         searchQuery.highlight && queryParamIdx !== undefined
-          ? `, ts_headline($${configParamIdx}, content, to_tsquery($${configParamIdx}, $${queryParamIdx}), 'StartSel=<em>, StopSel=</em>') AS headline`
-          : ''
+          ? crypto.randomUUID().replaceAll('-', '')
+          : undefined
+      let highlightSelect = ''
+      if (marker) {
+        params.push(`StartSel=${marker}[, StopSel=${marker}]`)
+        highlightSelect = `, ts_headline($${configParamIdx}, content, to_tsquery($${configParamIdx}, $${queryParamIdx}), $${paramIndex++}) AS headline`
+      }
 
       const sql = `SELECT id, document, ${rankExpr} AS score${highlightSelect}
-        FROM ${table}
+        FROM ${quoteIdentifier(table)}
         WHERE ${whereClause}
         ORDER BY ${orderClause}
         LIMIT $${paramIndex++} OFFSET $${paramIndex++}`
 
       params.push(perPage, offset)
 
-      const countSql = `SELECT COUNT(*) AS total FROM ${table} WHERE ${whereClause}`
+      const countSql = `SELECT COUNT(*) AS total FROM ${quoteIdentifier(table)} WHERE ${whereClause}`
 
       const [dataResult, countResult] = await Promise.all([
         query<{ id: string; document: string; score: number; headline?: string }>(sql, params),
@@ -327,8 +354,17 @@ export const createProvider = (options?: PostgresSearchOptions): SearchProvider 
           document: doc,
         }
 
-        if (searchQuery.highlight && row.headline) {
-          result.highlights = { _content: [row.headline] }
+        if (marker && row.headline) {
+          result.highlights = {
+            _content: [
+              row.headline
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll(`${marker}[`, '<em>')
+                .replaceAll(`${marker}]`, '</em>'),
+            ],
+          }
         }
 
         return result
@@ -341,10 +377,10 @@ export const createProvider = (options?: PostgresSearchOptions): SearchProvider 
             const facetParams = [...whereParams, field]
             const fieldParamIdx = facetParams.length
             const facetSql = `SELECT document->>$${fieldParamIdx}::text AS value, COUNT(*) AS count
-              FROM ${table}
+              FROM ${quoteIdentifier(table)}
               WHERE ${whereClause}
               GROUP BY 1
-              ORDER BY 2 DESC
+              ORDER BY 2 DESC, 1 ASC
               LIMIT 100`
             const result = await query<{ value: string | null; count: string }>(
               facetSql,
@@ -375,7 +411,7 @@ export const createProvider = (options?: PostgresSearchOptions): SearchProvider 
 
     async delete(indexName: string, id: string): Promise<void> {
       const table = tableName(indexName)
-      await query(`DELETE FROM ${table} WHERE id = $1`, [id])
+      await query(`DELETE FROM ${quoteIdentifier(table)} WHERE id = $1`, [id])
     },
 
     async suggest(
@@ -397,9 +433,9 @@ export const createProvider = (options?: PostgresSearchOptions): SearchProvider 
       }
 
       const sql = `SELECT id, document, ts_rank(search_vector, to_tsquery($1, $2)) AS score
-        FROM ${table}
+        FROM ${quoteIdentifier(table)}
         WHERE search_vector @@ to_tsquery($1, $2)
-        ORDER BY score DESC
+        ORDER BY score DESC, id ASC
         LIMIT $3`
 
       const result = await query<{ id: string; document: string; score: number }>(sql, [
@@ -420,7 +456,7 @@ export const createProvider = (options?: PostgresSearchOptions): SearchProvider 
     async getDocument(indexName: string, id: string): Promise<Record<string, unknown> | null> {
       const table = tableName(indexName)
       const result = await query<{ document: string }>(
-        `SELECT document FROM ${table} WHERE id = $1`,
+        `SELECT document FROM ${quoteIdentifier(table)} WHERE id = $1`,
         [id],
       )
 
@@ -474,7 +510,7 @@ const bulkIndexSequential = async (
     try {
       const textContent = extractTextContent(doc.document)
       await query(
-        `INSERT INTO ${table} (id, document, search_vector, content)
+        `INSERT INTO ${quoteIdentifier(table)} (id, document, search_vector, content)
          VALUES ($1, $2, to_tsvector($3, $4), $4)
          ON CONFLICT (id)
          DO UPDATE SET document = $2, search_vector = to_tsvector($3, $4), content = $4`,

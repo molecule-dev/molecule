@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_meilisearch.py::test_original_meilisearch_interoperates_on_live_index",
+  "result": "passed",
+  "operations": [
+    "authenticated-index",
+    "node-python-read-write",
+    "pagination",
+    "facets",
+    "highlighting",
+    "index-cleanup"
+  ],
+  "service": "meilisearch",
+  "image": "getmeili/meilisearch@sha256:fe500cf9cca05cb9f027981583f28eccf17d35d94499c1f8b7b844e7418152fc"
+}

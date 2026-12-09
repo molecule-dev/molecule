@@ -205,7 +205,7 @@ describe('generic OAuth client provider', () => {
 
       const p = createProvider()
       await expect(p.getToken(mockConfig, 'expired-code')).rejects.toThrow(
-        'OAuth token error: The authorization code has expired.',
+        'OAuth token response reported an error.',
       )
     })
 

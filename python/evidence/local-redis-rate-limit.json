@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "67c5bcbb44acc9512ec711844afb36e962143813",
+  "test": "python/tests/test_rate_limit.py::test_redis_environment_and_connections_share_namespaced_budget",
+  "result": "passed",
+  "operations": [
+    "connection-url",
+    "connection-host-and-port",
+    "shared-namespace",
+    "admission-and-refusal",
+    "refund",
+    "reset"
+  ],
+  "service": "redis",
+  "serviceVersion": "7.4.12"
+}

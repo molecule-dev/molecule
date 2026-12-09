@@ -28,6 +28,7 @@ import {
   InvalidWikiParentError,
   listPagesInSpace,
   updatePage,
+  WikiSlugConflictError,
 } from './service.js'
 import type { WikiPageRow } from './types.js'
 import {
@@ -38,16 +39,26 @@ import {
 } from './validation.js'
 
 /**
- * Translates a rejected parent change into a client error.
+ * Translates expected wiki mutation errors into an HTTP response.
  * @param error - Error thrown by the page service.
  * @param res - MoleculeResponse for this request.
  */
-function rejectInvalidParent(error: unknown, res: MoleculeResponse): void {
+function rejectMutation(error: unknown, res: MoleculeResponse): void {
+  if (error instanceof WikiSlugConflictError) {
+    res.status(409).json({
+      error: t('resource.error.pageSlugConflict', undefined, {
+        defaultValue: 'A page already uses this slug',
+      }),
+      errorKey: 'resource.error.pageSlugConflict',
+    })
+    return
+  }
   if (!(error instanceof InvalidWikiParentError)) throw error
   res.status(400).json({
-    error: t('resource.error.badRequest', undefined, {
-      defaultValue: 'Bad request.',
+    error: t('resource.error.invalidPageParent', undefined, {
+      defaultValue: 'Invalid wiki page parent',
     }),
+    errorKey: 'resource.error.invalidPageParent',
   })
 }
 
@@ -164,7 +175,7 @@ export function mountWikiPageRoutes(router: MoleculeRouter): void {
       try {
         res.status(201).json(await createPage({ ...body, slug }))
       } catch (error) {
-        rejectInvalidParent(error, res)
+        rejectMutation(error, res)
       }
     },
   )
@@ -193,7 +204,7 @@ export function mountWikiPageRoutes(router: MoleculeRouter): void {
         const updated = await updatePage(page.id, req.body as Partial<WikiPageRow>)
         res.json(updated)
       } catch (error) {
-        rejectInvalidParent(error, res)
+        rejectMutation(error, res)
       }
     },
   )

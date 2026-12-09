@@ -1,5 +1,6 @@
 import { type JSX, type ReactNode, useId } from 'react'
 
+import { slot } from '@molecule/app-react/render'
 import { getClassMap } from '@molecule/app-ui'
 import { Avatar } from '@molecule/app-ui-react'
 import { Anchor, Box, Pressable, Text } from '@molecule/app-ui-react/elements'
@@ -43,10 +44,11 @@ export interface ContactDisplayProps {
 export function ContactDisplay({
   contact,
   layout = 'card',
-  actions,
+  actions: actionsProp,
   onClick,
   className,
 }: ContactDisplayProps): JSX.Element {
+  const actions = slot(actionsProp)
   const cm = getClassMap()
   const nameId = useId()
   const { name, email, phone, role, avatarSrc, address, company } = contact
@@ -72,11 +74,10 @@ export function ContactDisplay({
       webStyle={{ background: 'transparent', border: 'none', padding: '0' }}
     />
   ) : null
-  // The mail/tel links are controls: when the open button covers the row,
-  // their line paints above it so a click on the link keeps its own action.
-  const raisedControlLineClass = onClick
-    ? cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.textSize('sm'), cm.position('relative'))
-    : cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.textSize('sm'))
+  const detailLineClass = cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.textSize('sm'))
+  // Only the mail/tel links themselves paint above the open button (not their
+  // full-width wrapper line), so clicks on icons or whitespace still open the row.
+  const linkClass = cm.cn(cm.link, onClick ? cm.position('relative') : undefined)
   return (
     <Box
       as="div"
@@ -111,30 +112,27 @@ export function ContactDisplay({
           </Box>
         )}
         {!isCompact && email && (
-          <Box as="div" className={raisedControlLineClass}>
+          <Box as="div" className={detailLineClass}>
             <Text as="span" aria-hidden>
               ✉
             </Text>
-            <Anchor href={`mailto:${email}`} className={cm.link}>
+            <Anchor href={`mailto:${email}`} className={linkClass}>
               {email}
             </Anchor>
           </Box>
         )}
         {!isCompact && phone && (
-          <Box as="div" className={raisedControlLineClass}>
+          <Box as="div" className={detailLineClass}>
             <Text as="span" aria-hidden>
               ☎
             </Text>
-            <Anchor href={`tel:${phone}`} className={cm.link}>
+            <Anchor href={`tel:${phone}`} className={linkClass}>
               {phone}
             </Anchor>
           </Box>
         )}
         {!isCompact && address && (
-          <Box
-            as="div"
-            className={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.textSize('sm'))}
-          >
+          <Box as="div" className={detailLineClass}>
             <Text as="span" aria-hidden>
               ⌂
             </Text>
@@ -142,12 +140,10 @@ export function ContactDisplay({
           </Box>
         )}
       </Box>
-      {onClick && actions ? (
-        <Box as="div" className={cm.position('relative')}>
+      {actions && (
+        <Box as="div" className={onClick ? cm.position('relative') : undefined}>
           {actions}
         </Box>
-      ) : (
-        (actions ?? null)
       )}
     </Box>
   )

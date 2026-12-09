@@ -33,10 +33,9 @@
  *   models (except non-commercial ones); PRC law and CIETAC arbitration apply.
  *   Check the automated-decision-making clause before offering it as a
  *   hosted service.
- * - **The "secret key" is not auth.** `ws_server.py` checks `secret_key`
- *   against a hardcoded `["test0102"]` (a mismatch closes with code 4401), so
- *   anyone who can reach port 8272 uses your GPU. Keep it on a private network
- *   or behind an authenticating reverse proxy; never expose it publicly.
+ * - **Use an authenticating reverse proxy or a private network.** Configure
+ *   `CONFUCIUS4_SECRET_KEY` to match the speech server. A key mismatch closes
+ *   the connection with code 4401.
  * - **You run the server, on a CUDA GPU** (vLLM with strict CUDA/PyTorch
  *   versions, single process, one GPU): `./run_start_server.sh start
  *   --model_path <ckpt> --vad_model_path <Stream-VAD dir> --port 8272 --gpu 0`.

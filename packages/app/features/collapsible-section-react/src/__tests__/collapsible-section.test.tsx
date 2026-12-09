@@ -82,6 +82,11 @@ describe('CollapsibleSection', () => {
     )
     expect(markup).toContain('data-badge=""')
     expect(markup).toContain('data-actions=""')
+    // Toggle button fills the header up to actions; actions refuse to shrink.
+    expect(markup).toContain('flex1')
+    expect(markup).toContain('cursorPointer')
+    expect(markup).toContain('text-align:left')
+    expect(markup).toContain('shrink0')
   })
 
   it('renders the heading at the requested level', () => {

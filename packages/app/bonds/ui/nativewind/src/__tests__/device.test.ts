@@ -32,6 +32,7 @@ describe('forDevice', () => {
     expect(forDevice('leading-[1.25] font-inherit text-foreground')).toBe(
       'leading-[1.25] text-foreground',
     )
+    expect(forDevice('relative transform-3d sm:transform-3d')).toBe('relative')
     expect(
       forDevice('animate-in fade-in-0 zoom-in-95 data-[state=closed]:slide-out-to-right-full'),
     ).toBe('animate-in')

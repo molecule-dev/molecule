@@ -79,5 +79,9 @@ describe('WebhookInspector retry button', () => {
     expect(button?.closest('details')).toBeNull()
     expect(button?.parentElement?.nextElementSibling).toBeNull()
     expect(button?.parentElement?.previousElementSibling?.tagName).toBe('DETAILS')
+    // Details allows shrinking inside the flex row so wide <pre> bodies cannot blow out the row,
+    // and the retry wrapper refuses to shrink.
+    expect(button?.parentElement?.previousElementSibling?.className).toContain('minW')
+    expect(button?.parentElement?.className).toContain('shrink0')
   })
 })

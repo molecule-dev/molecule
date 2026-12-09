@@ -195,6 +195,8 @@ export interface WebhookEvent {
   type: string
   subscription?: {
     customerId?: string
+    /** The provider transaction or subscription identifier carried by the event. */
+    transactionId?: string
     productId?: string
     /**
      * The provider's PRICE identifier for the subscribed plan (e.g. a Stripe
@@ -228,6 +230,8 @@ export interface WebhookEvent {
  * Parsed server-to-server notification from a payment provider.
  */
 export interface ParsedNotification {
+  /** Provider customer or receipt identity used to associate successive orders. */
+  customerId?: string
   transactionId?: string
   productId?: string
   type: string
@@ -294,6 +298,8 @@ export interface SetupIntentResult {
 export interface ProviderPaymentMethod {
   /** Provider payment-method ID (e.g. Stripe `pm_...`). */
   id: string
+  /** Provider customer currently holding this saved instrument. */
+  customerId?: string
   /** Card brand (e.g. `visa`, `mastercard`, `amex`). */
   brand: string
   /** Last four digits of the card. */

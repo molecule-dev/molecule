@@ -51,6 +51,7 @@ export async function createLink(req: MoleculeRequest, res: MoleculeResponse): P
 
   try {
     const link = await createShareLink({ ...parsed.data, createdBy: userId })
+    res.setHeader('Cache-Control', 'no-store')
     res.status(201).json(link)
   } catch (error) {
     logger.error('Failed to create share link', { userId, error })

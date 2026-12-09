@@ -21,6 +21,12 @@
 export const routes = [
   {
     method: 'get',
+    path: '/inventory/alerts',
+    handler: 'getAlerts',
+    middlewares: ['authenticate'],
+  },
+  {
+    method: 'get',
     path: '/inventory/:productId',
     handler: 'getStock',
     middlewares: ['authenticate'],
@@ -47,12 +53,6 @@ export const routes = [
     method: 'post',
     path: '/inventory/reservations/:reservationId/confirm',
     handler: 'confirm',
-    middlewares: ['authenticate'],
-  },
-  {
-    method: 'get',
-    path: '/inventory/alerts',
-    handler: 'getAlerts',
     middlewares: ['authenticate'],
   },
   {

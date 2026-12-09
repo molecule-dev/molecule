@@ -127,7 +127,7 @@ const RESERVATION_ROW = {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks()
+  vi.resetAllMocks()
 })
 
 // ── getStock ───────────────────────────────────────────────────────────
@@ -143,7 +143,7 @@ describe('getStock', () => {
 
     expect(mockFindOne).toHaveBeenCalledWith('inventory_stock', [
       { field: 'productId', operator: '=', value: 'prod-1' },
-      { field: 'variantId', operator: '=', value: null },
+      { field: 'variantId', operator: 'is_null', value: null },
     ])
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({

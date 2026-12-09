@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_configured_database_interop.py::test_configured_postgresql_search_interop",
+  "result": "passed",
+  "operations": [
+    "cross-runtime-full-text-results",
+    "faceting-and-highlights",
+    "cross-runtime-index-and-delete"
+  ],
+  "service": "postgresql-search-docker",
+  "bindings": [
+    "MOLECULE_TEST_POSTGRESQL_URL"
+  ],
+  "serviceVersion": "16.16",
+  "cleanup": "database-dropped"
+}

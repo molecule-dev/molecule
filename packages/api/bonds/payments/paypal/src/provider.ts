@@ -339,6 +339,7 @@ export const createSubscription = async (options: {
   returnUrl: string
   cancelUrl: string
   customId?: string
+  quantity?: number
   idempotencyKey?: string
 }): Promise<CheckoutSessionResult> => {
   try {
@@ -347,6 +348,9 @@ export const createSubscription = async (options: {
       body: {
         plan_id: options.planId,
         ...(options.customId ? { custom_id: options.customId } : {}),
+        ...(options.quantity !== undefined && options.quantity > 1
+          ? { quantity: String(options.quantity) }
+          : {}),
         application_context: {
           return_url: options.returnUrl,
           cancel_url: options.cancelUrl,

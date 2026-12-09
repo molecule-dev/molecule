@@ -53,7 +53,7 @@
     "@molecule/app-ai-models": "1.4.4",
     "@molecule/app-code-editor": "1.0.3",
     "@molecule/app-i18n": "1.4.0",
-    "@molecule/app-icons": "1.0.4",
+    "@molecule/app-icons": "1.0.5",
     "@molecule/app-ide": "1.1.0",
     "@molecule/app-live-preview": "1.0.3",
     "@molecule/app-locales-ide": "1.13.0",

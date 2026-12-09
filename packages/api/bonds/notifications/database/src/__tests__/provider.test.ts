@@ -148,7 +148,10 @@ describe('@molecule/api-notification-center-database', () => {
         'notifications',
         expect.objectContaining({
           where: [{ field: 'user_id', operator: '=', value: 'user-1' }],
-          orderBy: [{ field: 'created_at', direction: 'desc' }],
+          orderBy: [
+            { field: 'created_at', direction: 'desc' },
+            { field: 'id', direction: 'desc' },
+          ],
         }),
       )
     })
@@ -301,13 +304,13 @@ describe('@molecule/api-notification-center-database', () => {
   describe('setPreferences', () => {
     it('updates existing preferences', async () => {
       mockStore.findOne.mockResolvedValueOnce({ id: 'pref-1', user_id: 'user-1' })
-      mockStore.updateById.mockResolvedValueOnce({ data: null, affected: 1 })
+      mockStore.updateMany.mockResolvedValueOnce({ data: null, affected: 1 })
 
       await provider.setPreferences('user-1', { email: false })
 
-      expect(mockStore.updateById).toHaveBeenCalledWith(
+      expect(mockStore.updateMany).toHaveBeenCalledWith(
         'notification_preferences',
-        'pref-1',
+        [{ field: 'user_id', operator: '=', value: 'user-1' }],
         expect.objectContaining({ email: false }),
       )
     })

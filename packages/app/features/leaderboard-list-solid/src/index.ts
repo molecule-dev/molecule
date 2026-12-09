@@ -12,6 +12,7 @@
  * @example
  * ```tsx
  * import { LeaderboardList } from '@molecule/app-leaderboard-list-solid'
+ * import { getClassMap } from '@molecule/app-ui'
  *
  * const entries = [
  *   { id: 'u1', rank: 1, name: 'Alice Chen', score: 4820 },
@@ -19,10 +20,11 @@
  * ]
  *
  * export function TopContributors() {
+ *   const cm = getClassMap()
  *   return (
  *     <LeaderboardList title="Top Contributors">
  *       {entries.map((e) => (
- *         <div class="flex justify-between">
+ *         <div class={cm.flex({ justify: 'between' })}>
  *           <span>{`${e.rank}. ${e.name}`}</span>
  *           <strong>{e.score}</strong>
  *         </div>

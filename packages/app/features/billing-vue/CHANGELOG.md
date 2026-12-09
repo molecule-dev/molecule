@@ -1,5 +1,11 @@
 # @molecule/app-billing-vue
 
+## 1.1.2
+
+### Patch Changes
+
+- Handle non-array tier responses in `PricingPage` without throwing.
+
 ## 1.1.1
 
 ### Patch Changes

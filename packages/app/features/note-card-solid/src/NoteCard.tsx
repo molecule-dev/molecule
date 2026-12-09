@@ -129,7 +129,7 @@ export const NoteCard: Component<NoteCardProps> = (props) => {
         <span
           role="img"
           aria-label={t('noteCard.aria.pinned', undefined, { defaultValue: 'Pinned' })}
-          style={{ position: 'absolute', top: '6px', right: '6px' }}
+          style={{ position: 'absolute', top: '6px', right: '6px', 'pointer-events': 'none' }}
         >
           📌
         </span>
@@ -138,14 +138,11 @@ export const NoteCard: Component<NoteCardProps> = (props) => {
       <ResolveNode node={props.actions}>
         {(actions, hasActions) => (
           <Show when={props.modifiedAt || hasActions()}>
-            <footer
-              class={cm.cn(
-                cm.flex({ align: 'center', justify: 'between', gap: 'sm' }),
-                props.onClick ? cm.position('relative') : undefined,
-              )}
-            >
+            <footer class={cm.flex({ align: 'center', justify: 'between', gap: 'sm' })}>
               {props.modifiedAt ? <span class={cm.textSize('xs')}>{props.modifiedAt}</span> : null}
-              {hasActions() ? actions() : null}
+              {hasActions() ? (
+                <div class={props.onClick ? cm.position('relative') : undefined}>{actions()}</div>
+              ) : null}
             </footer>
           </Show>
         )}

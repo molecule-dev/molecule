@@ -100,6 +100,7 @@ export function ShareModal({
       title={t('ide.chat.share.heading', undefined, { defaultValue: 'Share project' })}
       showCloseButton={false}
       initialFocus={done}
+      className={cm.textSize('sm')}
       data-mol-id="share-modal"
     >
       {showLinks && (

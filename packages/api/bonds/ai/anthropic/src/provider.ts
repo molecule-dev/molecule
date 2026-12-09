@@ -243,7 +243,7 @@ class AnthropicAIProvider implements AIProvider {
         body.tool_choice = { type: 'tool', name: params.toolChoice.name }
       }
     }
-    if (params.stream !== false) body.stream = true
+    body.stream = params.stream !== false
 
     // Abuse attribution (see ChatParams.endUserId). Anthropic scopes enforcement
     // by `metadata.user_id`, so sending it means an abusive tenant can be actioned
@@ -333,6 +333,7 @@ class AnthropicAIProvider implements AIProvider {
           method: 'POST',
           headers,
           body: JSON.stringify(body),
+          redirect: 'error',
           signal,
         })
       } catch (error) {
@@ -994,8 +995,11 @@ class AnthropicAIProvider implements AIProvider {
                 output_tokens?: number
                 output_tokens_details?: { thinking_tokens?: number | null } | null
                 server_tool_use?: ServerToolUse | null
+                speed?: string
+                service_tier?: string
               }
             | undefined
+          state.speed = parseSpeed(usage) ?? state.speed
           const reasoning = usage?.output_tokens_details?.thinking_tokens
           if (typeof reasoning === 'number') state.reasoningOutputTokens = reasoning
           const reportedSearches = usage?.server_tool_use?.web_search_requests

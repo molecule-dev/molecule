@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "26cd94915110285983ebe5f85b380b166cd3e345",
+  "suite": "python/tests",
+  "tests": {
+    "passed": 1112,
+    "skipped": 72,
+    "failed": 0
+  },
+  "services": [
+    "sqlite",
+    "postgresql",
+    "pgvector",
+    "redis",
+    "memcached",
+    "meilisearch",
+    "typesense",
+    "elasticsearch",
+    "chroma",
+    "rabbitmq",
+    "sqs-emulator",
+    "docker"
+  ]
+}

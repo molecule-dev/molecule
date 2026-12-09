@@ -270,8 +270,10 @@ describe('CommitCardItem', () => {
       css('margin-bottom', `${TIMELINE_ITEM_GAP}px`),
     )
     expect(styleOf(row(container), 'margin-bottom')).toBe(css('margin-bottom', '4px'))
-    expect(styleOf(row(container), 'display')).toBe('flex')
-    expect(styleOf(row(container), 'align-items')).toBe('flex-start')
+    expect(styleOf(row(container), 'display')).not.toBe('flex')
+    const headerRow = row(container).children[0] as HTMLElement
+    expect(styleOf(headerRow, 'display')).toBe('flex')
+    expect(styleOf(headerRow, 'align-items')).toBe('flex-start')
 
     const button = headerButton(container)
     expect(button.getAttribute('type')).toBe('button')
@@ -281,7 +283,8 @@ describe('CommitCardItem', () => {
     expect(styleOf(button, 'border')).toBe(css('border', 'none'))
     expect(styleOf(button, 'cursor')).toBe('pointer')
     expect(styleOf(button, 'padding')).toBe(css('padding', '2px 0px'))
-    expect(styleOf(button, 'width')).toBe('100%')
+    expect(styleOf(button, 'flex-grow')).toBe('1')
+    expect(styleOf(button, 'min-width')).toBe('0px')
   })
 
   it('draws the status dot in its state colour', async () => {
@@ -521,8 +524,8 @@ describe('CommitCardItem', () => {
     expect(onRevert).toHaveBeenCalledTimes(1)
     expect(onRevert).toHaveBeenCalledWith('abc1234')
     expect(revertControl(container)?.getAttribute('title')).toBe('Re-apply this commit')
-    // Clicking the control must not also toggle the row (stopPropagation).
-    expect(row(container).children).toHaveLength(2)
+    // Clicking the control must not also toggle the row (only the header row is rendered).
+    expect(row(container).children).toHaveLength(1)
 
     revertControl(container)?.click()
     await flush()

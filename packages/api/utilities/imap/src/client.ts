@@ -185,8 +185,8 @@ class ImapClientImpl implements ImapClient {
     if (this.currentFolder !== options.folder) {
       await this.selectFolder(options.folder)
     }
-    const limit = options.limit ?? 50
-    const offset = options.offset ?? 0
+    const limit = Math.max(0, options.limit ?? 50)
+    const offset = Math.max(0, options.offset ?? 0)
 
     let uids: number[]
     try {
@@ -205,7 +205,8 @@ class ImapClientImpl implements ImapClient {
     // increasing per-folder, so highest UID = newest. Take the most-recent
     // window applying offset+limit from the tail.
     uids.sort((a, b) => a - b)
-    const tail = uids.slice(Math.max(0, uids.length - offset - limit), uids.length - offset)
+    const end = Math.max(0, uids.length - offset)
+    const tail = uids.slice(Math.max(0, end - limit), end)
     if (tail.length === 0) return []
 
     let messages: ImapFetchMessage[]

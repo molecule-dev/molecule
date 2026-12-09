@@ -110,6 +110,7 @@ async function fetchKeys(url: string): Promise<JsonWebKey[]> {
   try {
     const { data } = await get<JwksResponse>(url, {
       headers: { accept: 'application/json' },
+      redirect: 'error',
       timeout: 15_000,
     })
     if (!Array.isArray(data?.keys) || data.keys.length === 0) {

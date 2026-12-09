@@ -116,10 +116,25 @@ export async function listActionItems(
 ): Promise<ActionItemRow[] | null> {
   const meeting = await getMeetingForOwner(meetingId, ownerId)
   if (!meeting) return null
-  return findMany<ActionItemRow>(ACTION_ITEMS_TABLE, {
+  const rows = await findMany<ActionItemRow>(ACTION_ITEMS_TABLE, {
     where: [{ field: 'meeting_id', operator: '=', value: meetingId }],
     orderBy: [{ field: 'created_at', direction: 'asc' }],
   })
+  return rows.map(normalizeActionItem)
+}
+
+/**
+ * Serializes a database driver's date-only value as a calendar date.
+ * @param row - The stored action item.
+ * @returns The action item with its date-only field normalized.
+ */
+function normalizeActionItem(row: ActionItemRow): ActionItemRow {
+  const dueDate: unknown = row.due_date
+  if (!(dueDate instanceof Date)) return row
+  const year = String(dueDate.getFullYear()).padStart(4, '0')
+  const month = String(dueDate.getMonth() + 1).padStart(2, '0')
+  const day = String(dueDate.getDate()).padStart(2, '0')
+  return { ...row, due_date: `${year}-${month}-${day}` }
 }
 
 /** Creates a new action item under a meeting owned by the given owner; returns the inserted row or null if the meeting is not found/owned. */
@@ -143,7 +158,7 @@ export async function createActionItem(
     is_completed: false,
     source_excerpt: data.source_excerpt ?? null,
   } as Partial<ActionItemRow>)
-  return result.data!
+  return result.data ? normalizeActionItem(result.data) : null
 }
 
 /** Applies a partial patch to an action item; returns the updated row or null if the meeting or item is not found/owned. */
@@ -158,7 +173,8 @@ export async function updateActionItem(
   const existing = await findById<ActionItemRow>(ACTION_ITEMS_TABLE, itemId)
   if (!existing || existing.meeting_id !== meetingId) return null
   await updateById(ACTION_ITEMS_TABLE, itemId, patch)
-  return findById<ActionItemRow>(ACTION_ITEMS_TABLE, itemId)
+  const updated = await findById<ActionItemRow>(ACTION_ITEMS_TABLE, itemId)
+  return updated ? normalizeActionItem(updated) : null
 }
 
 /** Deletes an action item by ID if its parent meeting belongs to the given owner; returns true on success, false if not found or not owned. */

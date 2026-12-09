@@ -79,6 +79,7 @@ export const getAppleJwks = async (refreshOnMiss = false): Promise<Map<string, A
 async function fetchKeys(now: number): Promise<Map<string, AppleJwk>> {
   const { data } = await get<{ keys: AppleJwk[] }>(APPLE_JWKS_URL, {
     headers: { accept: `application/json` },
+    redirect: 'error',
     timeout: 15_000,
   })
 

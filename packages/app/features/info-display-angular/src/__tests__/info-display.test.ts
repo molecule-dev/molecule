@@ -22,9 +22,10 @@ import {
 import { createApplication } from '@angular/platform-browser'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// A ClassMap proxy echoing each accessed member back as its token (e.g.
-// `stack`), so tests can assert which cm.* class was applied without a real
-// bond — the same mock the React package's own tests use.
+// A ClassMap proxy echoing each accessed member back as its `cm-` token (e.g.
+// `cm-stack`), so tests can assert which cm.* class was applied without a real
+// bond — the same mock the React package's own tests use. The prefix keeps a
+// member whose name is also a class (`cm-grid`) apart from it.
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -38,7 +39,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
         return (..._args: unknown[]) => token
       },
     }
@@ -164,9 +165,9 @@ describe('DefinitionList', () => {
 
   it('uses a stacked layout at columns=1 and a grid layout at columns>1', async () => {
     const one = await renderList(listTemplate, { fields, columns: 1 })
-    expect(hostOf(one.host, 'mol-definition-list').getAttribute('class')).toContain('stack')
+    expect(hostOf(one.host, 'mol-definition-list').getAttribute('class')).toContain('cm-stack')
     const two = await renderList(listTemplate, { fields, columns: 2 })
-    expect(hostOf(two.host, 'mol-definition-list').getAttribute('class')).toContain('grid')
+    expect(hostOf(two.host, 'mol-definition-list').getAttribute('class')).toContain('cm-grid')
   })
 
   it('renders a <dl> with <dt>/<dd> pairs', async () => {

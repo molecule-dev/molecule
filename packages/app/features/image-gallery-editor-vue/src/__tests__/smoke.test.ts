@@ -9,9 +9,14 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// cm mock: every token resolves to its OWN NAME, so the rendered markup lets us
-// assert both (a) real `cm.*` tokens are used and (b) NO raw Tailwind / M3
-// literal survived — the same mock the React tests use.
+// A Proxy ClassMap that echoes each accessed member name back as its token, so
+// tests can assert *which* cm.* member a class came from (e.g. `cm-grid`,
+// `cm-trackingWide`) without naming the class of any styling library: the
+// prefix keeps a member whose name is also a class (`cm-flex`) apart from it.
+// It also records every token it handed out: a class in the markup that is not
+// one of them was written by the component itself, which `ownClasses` finds —
+// the same mock the React tests use.
+const given = vi.hoisted(() => new Set<string>())
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -25,7 +30,9 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        return (..._args: unknown[]) => String(prop)
+        const token = `cm-${String(prop)}`
+        given.add(token)
+        return (..._args: unknown[]) => token
       },
     }
     return new Proxy({}, handler)
@@ -94,6 +101,22 @@ const html = (component: Component, props: Record<string, unknown>): string => {
   return markup
 }
 
+/** Every class token carried by a `class="…"` attribute in the markup. */
+function classTokens(markup: string): string[] {
+  return Array.from(markup.matchAll(/\sclass="([^"]*)"/g)).flatMap(([, value]) =>
+    value.split(/\s+/),
+  )
+}
+
+/**
+ * The distinct class tokens the markup carries that the ClassMap never gave, in order: with the
+ * echoing ClassMap every `cm.*` call comes back as a member's name, so each of these the component
+ * wrote itself.
+ */
+function ownClasses(markup: string): string[] {
+  return Array.from(new Set(classTokens(markup).filter((token) => token && !given.has(token))))
+}
+
 describe('ImageGalleryEditor', () => {
   const baseSlots: (string | null)[] = [null, 'https://img/1.png', null]
 
@@ -103,47 +126,32 @@ describe('ImageGalleryEditor', () => {
     expect(typeof mod.ImageGalleryEditor).toBe('object')
   })
 
-  it('hides the file input via a real display:none style, not a raw `hidden` class', () => {
+  it('hides the file input via a real display:none style, with no class of its own', () => {
     const markup = html(ImageGalleryEditor, { slots: baseSlots, onChange: () => {} })
     const input = markup.match(/<input[^>]*type="file"[^>]*>/)?.[0] ?? ''
     expect(input).not.toBe('')
     // Inline display:none actually hides it out of the box (generates nothing).
     expect(input).toMatch(/style="[^"]*display:\s*none/)
-    // ...and NOT the raw `hidden` utility that never generated in a scaffold.
-    expect(input).not.toMatch(/class="[^"]*\bhidden\b/)
+    // ...and nothing the ClassMap never gave: any class the editor wrote itself
+    // would show up here.
+    expect(ownClasses(input)).toEqual([])
   })
 
-  it('styles every element through cm.* tokens — no raw Tailwind/M3 literals', () => {
+  it('styles every element through cm.* tokens — no class outside the ClassMap', () => {
     const markup = html(ImageGalleryEditor, {
       slots: baseSlots,
       onChange: () => {},
       counter: '1 / 3',
       statusMessage: 'Uploading',
     })
-    // Real cm tokens present (the mock echoes each token name into className).
-    expect(markup).toContain('surfaceSecondary')
-    expect(markup).toContain('grid')
-    expect(markup).toContain('flex')
-    expect(markup).toContain('trackingWide') // cm.trackingWide, not raw `tracking-widest`
-    // None of the raw M3 / Tailwind literals a plain scaffold never @source-scans.
-    for (const raw of [
-      'bg-surface-container',
-      'col-span-',
-      'aspect-[',
-      'rounded-xl',
-      'border-outline-variant',
-      'border-dashed',
-      'text-on-surface',
-      'text-stone-',
-      'text-secondary',
-      'font-headline',
-      'material-symbols',
-      'group-hover',
-      'tracking-widest',
-      'object-cover',
-    ]) {
-      expect(markup).not.toContain(raw)
-    }
+    // Real cm tokens present (the mock echoes each member into `cm-<member>`).
+    expect(markup).toContain('cm-surfaceSecondary')
+    expect(markup).toContain('cm-grid')
+    expect(markup).toContain('cm-flex')
+    expect(markup).toContain('cm-trackingWide') // cm.trackingWide
+    // Nothing outside the ClassMap: any class the editor (or an element it
+    // renders) wrote itself would be listed here.
+    expect(ownClasses(markup)).toEqual([])
   })
 
   it('renders real SVG Icon glyphs (upload / trash / image), not font ligatures', () => {

@@ -10,6 +10,7 @@ import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import { getInventorySession } from '../authorizers/index.js'
+import { stockWhere } from '../transactions.js'
 import type { StockRow } from '../types.js'
 import { toStockInfo } from '../utilities.js'
 
@@ -31,17 +32,7 @@ export async function getStock(req: MoleculeRequest, res: MoleculeResponse): Pro
   const variantId = req.query.variantId as string | undefined
 
   try {
-    const where: { field: string; operator: '='; value: unknown }[] = [
-      { field: 'productId', operator: '=' as const, value: productId },
-    ]
-
-    if (variantId) {
-      where.push({ field: 'variantId', operator: '=' as const, value: variantId })
-    } else {
-      where.push({ field: 'variantId', operator: '=' as const, value: null })
-    }
-
-    const row = await findOne<StockRow>('inventory_stock', where)
+    const row = await findOne<StockRow>('inventory_stock', stockWhere(productId, variantId ?? null))
 
     if (!row) {
       res.status(404).json({

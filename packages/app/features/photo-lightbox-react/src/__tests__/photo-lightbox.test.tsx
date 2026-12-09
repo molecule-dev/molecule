@@ -94,6 +94,10 @@ describe('PhotoLightbox', () => {
     expect(markup).toContain('aria-label="Previous"')
     expect(markup).toContain('aria-label="Next"')
     expect(markup).toContain('1 / 3')
+    // Figure clears the prev/next arrows, img is centered, and counter stays in normal flow.
+    expect(markup).toContain('padding:0 48px')
+    expect(markup).toContain('display:block;margin:0 auto;max-width:100%;max-height:75vh')
+    expect(markup).toContain('margin-top:8px;text-align:center;font-size:12px')
   })
 
   it('omits the arrows for a single-photo gallery', () => {

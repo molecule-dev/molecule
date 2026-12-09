@@ -76,6 +76,7 @@ export const createQueue = (
       await channel.prefetch(options.maxMessages)
     }
 
+    if (!subscriptions.has(subscriberId)) return
     const { consumerTag } = await channel.consume(
       queueName,
       async (msg) => {
@@ -90,8 +91,9 @@ export const createQueue = (
           // forever — delivery stalls once prefetch is exhausted. A no-op
           // when the handler already acked/nacked.
           wrapped.settleOnce(() => channel.ack(msg))
-        } catch (error) {
-          logger.error('RabbitMQ message handler error:', error)
+        } catch (_error) {
+          // A subscriber exception may include private message content or credentials.
+          logger.error('RabbitMQ message handler error')
           // A throw = retry (core contract): requeue a first failure once;
           // a redelivered message that fails again goes to the queue's
           // dead-letter exchange (configure via createQueue) or is
@@ -104,6 +106,10 @@ export const createQueue = (
       { noAck: false },
     )
 
+    if (!subscriptions.has(subscriberId)) {
+      await channel.cancel(consumerTag)
+      return
+    }
     consumerTags.set(subscriberId, consumerTag)
   }
 

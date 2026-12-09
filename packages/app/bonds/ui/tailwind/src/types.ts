@@ -11,7 +11,7 @@ export type { ClassValue, CVAConfig } from '@molecule/app-styling'
 export type ColorOperand = { ref: string; fallback?: string } | { literal: string }
 
 /**
- * One colour token of `base.css`'s `@theme`, as data: `core` reads the theme
+ * One colour token of `theme.css`'s `@theme`, as data: `core` reads the theme
  * bond's `--mol-color-<themeKey>` with a default, `mix` is
  * `color-mix(in srgb, a percent%, b)`, `alias` is another token.
  */

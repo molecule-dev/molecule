@@ -445,7 +445,7 @@ describe('ToolCallCard renders hostile tool input without throwing', () => {
         // (a real button cannot hold selectable text). Clicking it is the whole
         // point — expansion is where the second set of model-authored fields
         // reaches JSX.
-        const toggle = container.querySelector('[role="button"]')
+        const toggle = container.querySelector('[data-mol-id="tool-call-row"]')
         if (toggle) {
           expect(() => (toggle as HTMLElement).click()).not.toThrow()
         }
@@ -461,7 +461,7 @@ describe('ToolCallCard renders hostile tool input without throwing', () => {
       output: { error: { label: 'boom', code: 1 } },
       status: 'error',
     })
-    const toggle = container.querySelector('[role="button"]')
+    const toggle = container.querySelector('[data-mol-id="tool-call-row"]')
     if (toggle) (toggle as HTMLElement).click()
     expect(container.textContent).not.toContain('[object Object]')
   })

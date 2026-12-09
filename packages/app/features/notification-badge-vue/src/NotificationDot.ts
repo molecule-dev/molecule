@@ -13,18 +13,7 @@ import { defineComponent, h, type PropType, type VNode } from 'vue'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { NotificationDotProps } from './types.js'
-
-// Each variant maps to the background class emitted by a real ClassMap theme
-// token. `neutral` uses the `surface-secondary` surface token (what
-// `cm.surfaceSecondary` resolves to) — a visible neutral fill in both light and
-// dark themes.
-const VARIANT_BG: Record<NonNullable<NotificationDotProps['variant']>, string> = {
-  error: 'bg-error',
-  warning: 'bg-warning',
-  info: 'bg-info',
-  success: 'bg-success',
-  neutral: 'bg-surface-secondary',
-}
+import { variantBackground } from './variantBackground.js'
 
 /**
  * Tiny unread / presence indicator. For counted badges use
@@ -65,7 +54,7 @@ export const NotificationDot = defineComponent({
           : { display: 'inline-block', width: `${props.size}px`, height: `${props.size}px` }
       return h('span', {
         'aria-hidden': 'true',
-        class: cm.cn(cm.roundedFull, VARIANT_BG[props.variant], props.className),
+        class: cm.cn(cm.roundedFull, variantBackground(cm, props.variant), props.className),
         style,
       })
     }

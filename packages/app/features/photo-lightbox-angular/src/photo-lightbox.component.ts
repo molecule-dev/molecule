@@ -80,6 +80,7 @@ const isTemplate = (value: unknown): value is TemplateRef<unknown> =>
       }
       <figure
         [style.margin]="'0 auto'"
+        [style.padding]="'0 48px'"
         [style.max-width]="'90vw'"
         [style.max-height]="'90vh'"
         [style.text-align]="'center'"
@@ -87,8 +88,10 @@ const isTemplate = (value: unknown): value is TemplateRef<unknown> =>
         <img
           [attr.src]="photo().src"
           [attr.alt]="imageAlt()"
+          [style.display]="'block'"
+          [style.margin]="'0 auto'"
           [style.max-width]="'100%'"
-          [style.max-height]="'80vh'"
+          [style.max-height]="'75vh'"
           [style.object-fit]="'contain'"
         />
         @if (captionTemplate(); as caption) {
@@ -124,10 +127,7 @@ const isTemplate = (value: unknown): value is TemplateRef<unknown> =>
       }
       <div
         [class]="captionClasses()"
-        [style.position]="'absolute'"
-        [style.bottom]="'16px'"
-        [style.left]="'0'"
-        [style.right]="'0'"
+        [style.margin-top]="'8px'"
         [style.text-align]="'center'"
         [style.font-size]="'12px'"
       >

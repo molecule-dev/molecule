@@ -31,6 +31,7 @@ export async function createSetupIntent(
 
   try {
     const intent = await createSetupIntentService(userId)
+    res.setHeader('Cache-Control', 'no-store')
     res.status(201).json(intent)
   } catch (error) {
     // A tagged provider error (e.g. missing STRIPE_SECRET_KEY → 503 + 'config.notConfigured')

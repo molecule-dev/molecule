@@ -209,6 +209,17 @@ describe('createReply', () => {
     expect(await createReply('th-1', 'user-1', { body: 'too late' })).toBeNull()
   })
 
+  it('refuses a parent reply from another thread', async () => {
+    mockFindById
+      .mockResolvedValueOnce(makeThread())
+      .mockResolvedValueOnce(makeReply({ thread_id: 'other-thread' }))
+
+    expect(
+      await createReply('th-1', 'user-1', { body: 'Reply', parent_reply_id: 'rp-1' }),
+    ).toBeNull()
+    expect(mockCreate).not.toHaveBeenCalled()
+  })
+
   it('bumps reply_count + last_activity_at on the thread', async () => {
     mockFindById.mockResolvedValue(makeThread({ reply_count: 5 }))
     mockCreate.mockResolvedValue({ data: makeReply() })

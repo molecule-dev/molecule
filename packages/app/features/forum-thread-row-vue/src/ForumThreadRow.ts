@@ -203,6 +203,7 @@ export const ForumThreadRow = defineComponent({
                       cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
                       props.onClick ? cm.position('relative') : undefined,
                     ),
+                    style: { alignSelf: 'flex-start' },
                   },
                   tags,
                 )

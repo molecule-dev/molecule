@@ -1,5 +1,6 @@
 import type * as FS from 'node:fs'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import type * as OS from 'node:os'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -14,8 +15,13 @@ vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof FS>()
   return { ...actual, existsSync: vi.fn(actual.existsSync) }
 })
+vi.mock('node:os', async (importOriginal) => {
+  const actual = await importOriginal<typeof OS>()
+  return { ...actual, cpus: vi.fn(actual.cpus) }
+})
 
 const { existsSync } = await import('node:fs')
+const { cpus } = await import('node:os')
 
 const pretendSandbox = (inside: boolean): void => {
   vi.mocked(existsSync).mockImplementation((path) =>
@@ -42,9 +48,23 @@ describe('e2eRunnerDefaults', () => {
 
   it('in a sandbox with a browser: two workers, fully parallel, no retries, capped, 30 s', () => {
     pretendSandbox(true)
+    vi.mocked(cpus).mockReturnValue([{} as OS.CpuInfo, {} as OS.CpuInfo])
     mkdirSync(join(browsers, 'chromium_headless_shell-1200'))
     expect(e2eRunnerDefaults()).toEqual({
       workers: 2,
+      fullyParallel: true,
+      retries: 0,
+      maxFailures: 8,
+      timeout: 30_000,
+    })
+  })
+
+  it('in a 1-vCPU sandbox with a browser: caps workers to 1 so Chromium does not thrash', () => {
+    pretendSandbox(true)
+    vi.mocked(cpus).mockReturnValue([{} as OS.CpuInfo])
+    mkdirSync(join(browsers, 'chromium_headless_shell-1200'))
+    expect(e2eRunnerDefaults()).toEqual({
+      workers: 1,
       fullyParallel: true,
       retries: 0,
       maxFailures: 8,

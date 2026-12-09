@@ -8,5 +8,7 @@ export const te: ResourceTranslations = {
   'resource.error.unableToDelete': '{{name}} తొలగించలేకపోయింది.',
   'resource.error.notFound': 'కనుగొనబడలేదు.',
   'resource.error.badRequest': 'చెడ్డ అభ్యర్థన.',
+  'resource.error.invalidPageParent': 'వికీ మాతృ పేజీ చెల్లదు',
+  'resource.error.pageSlugConflict': 'ఒక పేజీ ఇప్పటికే ఈ URL గుర్తింపును వాడుతోంది',
   'resource.error.unauthorized': 'అనధికారం.',
 }

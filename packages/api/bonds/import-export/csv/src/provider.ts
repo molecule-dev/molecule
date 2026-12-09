@@ -81,7 +81,7 @@ const buildFindOptions = (query: ExportQuery | undefined, maxRows: number): Find
     options.orderBy = query.orderBy
   }
 
-  options.limit = query?.limit ?? maxRows
+  options.limit = Math.min(query?.limit ?? maxRows, maxRows)
 
   return options
 }
@@ -209,7 +209,7 @@ const tooLarge = (maxBytes: number): Error =>
  */
 const streamToString = async (stream: ReadableStream, maxBytes: number): Promise<string> => {
   const reader = stream.getReader()
-  const decoder = new TextDecoder()
+  const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
   let result = ''
   let bytes = 0
 

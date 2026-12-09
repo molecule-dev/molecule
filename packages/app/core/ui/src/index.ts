@@ -19,6 +19,30 @@
  * governs molecule's own utilities, not a supplied stylesheet's contract; never wrap,
  * re-generate or rename its classes.
  *
+ * **The style primitives are members of the same map, and each returns one class.** They take
+ * values, never class text:
+ *
+ * - Spacing: `cm.sp('px', 4)`, `cm.sp('mt', -2)`, `cm.gap(2)`, `cm.rowGap(1)`. A bare number is
+ *   a step of the spacing scale.
+ * - Layout: `cm.flexDirection('col')`, `cm.alignItems('center')`, `cm.gridColumns(3)`,
+ *   `cm.displayBlock`, `cm.hiddenBelow('md')`.
+ * - Size and position: `cm.w('full')`, `cm.w({ px: 320 })`, `cm.offset('top', 0)`,
+ *   `cm.position('absolute')`. A length off the scale is an object with its unit.
+ * - Type: `cm.textSize('lg')`, `cm.fontWeight('semibold')`, `cm.lineHeight('tight')`,
+ *   `cm.textAlign('center')`.
+ * - Colour, by the theme's roles: `cm.textColor('on-surface')`, `cm.bgColor('primary')`,
+ *   `cm.borderColor('outline')`. A theme changes what a role resolves to, never its name.
+ * - Surfaces, effects and motion: `cm.cornerRadius('lg')`, `cm.shadow()`, `cm.transition('colors')`.
+ *
+ * The full list is {@link UIClassMapPrimitives}, with what each member takes. Compose with
+ * `cm.cn(...)`.
+ *
+ * **A style that applies in one situation goes through `cm.when(...)`**, which returns the same
+ * members under a condition: `cm.when({ on: 'hover' }).textColor('primary')`,
+ * `cm.when({ from: 'md' }).gridColumns(2)`, `cm.when({ dark: true }).bgColor('surface')`,
+ * `cm.when({ on: 'disabled' }).opacity(50)`. A member that relies on something the web has and a
+ * native platform may lack says so in its documentation, and what that platform does instead.
+ *
  * - **Read a field's text with `onChange={(e) => setVal(e.target.value)}`.** Input, Textarea
  *   and Select expose a string value. Use `onValueChange={setVal}` to receive the value directly.
  *   To annotate a shared handler, import `KitFieldChangeEvent` from `@molecule/app-ui`.
@@ -27,10 +51,12 @@
  *   miss it (X1 RealWorld runs failed 15 browser tests on one Settings button).
  * - **Inline styles must not fight ClassMap.** An inline `style` has higher specificity and
  *   SILENTLY overrides the class controlling the same property (e.g. `style={{ background }}`
- *   kills `cm.surface`). Use inline only for what ClassMap can't express (a specific pixel
- *   width, an SVG attribute, a one-off accent color).
- * - **Check what a class resolves to before using it** — read the bond definition, don't guess
- *   a helper name or option value; an invalid `cm.*` value is a type error or a silent no-op.
+ *   kills `cm.surface`). Use inline only for what no member expresses: an SVG attribute, or a
+ *   value measured at run time.
+ * - **A value a member does not take is a type error.** Do not guess a member name or an
+ *   option: the editor's error lists what the member takes. In a development build the call
+ *   also throws and names the value and what it takes, instead of rendering an element with
+ *   no style.
  * - **Every interactive element needs a stable `data-mol-id`** — spread {@link molIdProps} (or
  *   set {@link MOL_ID_ATTR} via {@link molId}) so AI agents and tests can target it.
  * - **`tabsList`/`tabsTrigger`/`tabsContent` are resolver functions**, not static strings —
@@ -45,9 +71,14 @@
  * const cm = getClassMap()
  *
  * <button
- *   className={cm.cn(cm.surface, cm.textSize('sm'))} // resolved classes — never a raw "px-3 text-sm"
- *   {...molIdProps('save-button')} // data-mol-id for agents/tests
+ *   className={cm.cn(cm.button({ color: 'primary' }), cm.hiddenBelow('md'))}
+ *   {...molIdProps('save-button')} // data-mol-id for agents and tests
  * >…</button>
+ *
+ * <aside className={cm.cn(cm.surface, cm.sp('p', 4), cm.cornerRadius('lg'), cm.gap(2))}>
+ *   <h2 className={cm.cn(cm.textSize('lg'), cm.fontWeight('semibold'))}>…</h2>
+ *   <a className={cm.when({ on: 'hover' }).textColor('primary')}>…</a>
+ * </aside>
  * ```
  *
  * @module
@@ -60,6 +91,7 @@ export * from './field-change.js'
 export * from './field-layout.js'
 export type * from './overlay.js'
 export * from './overlay-position.js'
+export type * from './primitives.js'
 export * from './provider.js'
 export * from './spinner.js'
 export * from './toast-countdown.js'

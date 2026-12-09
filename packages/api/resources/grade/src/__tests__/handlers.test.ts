@@ -1,6 +1,7 @@
 const {
   mockCreate,
   mockFindMany,
+  mockFindOne,
   mockFindById,
   mockUpdateById,
   mockDeleteById,
@@ -9,6 +10,7 @@ const {
 } = vi.hoisted(() => ({
   mockCreate: vi.fn(),
   mockFindMany: vi.fn(),
+  mockFindOne: vi.fn(),
   mockFindById: vi.fn(),
   mockUpdateById: vi.fn(),
   mockDeleteById: vi.fn(),
@@ -20,6 +22,7 @@ vi.mock('@molecule/api-database', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   create: mockCreate,
   findMany: mockFindMany,
+  findOne: mockFindOne,
   findById: mockFindById,
   updateById: mockUpdateById,
   deleteById: mockDeleteById,
@@ -107,6 +110,7 @@ describe('@molecule/api-resource-grade handlers', () => {
     // Fail-closed defaults: no permissions provider, deny.
     mockHasProvider.mockReturnValue(false)
     mockCan.mockResolvedValue(false)
+    mockFindOne.mockReset().mockResolvedValue(null)
   })
 
   describe('create', () => {

@@ -1,0 +1,156 @@
+[project]
+name = "molecule-api"
+version = "0.1.0"
+description = "Composable Molecule backend packages for Python"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = [
+  "aiosqlite==0.22.1",
+  "Babel==2.19.0",
+  "bcrypt==5.1.0",
+  "cryptography==51.0.1",
+  "fastapi==0.165.2",
+  "httpx==0.29.0",
+  "pyjwt==2.15.1",
+  "quickjs-ng==0.18.0.2",
+  "uvicorn==0.55.0",
+]
+
+[project.scripts]
+molecule-mock-server = "molecule_api.mock_server_cli:main"
+paracrine = "molecule_api.bonds.paracrine_cli:main"
+
+[project.optional-dependencies]
+analytics-mixpanel = ["mixpanel==5.6.0"]
+analytics-posthog = ["posthog==8.15.1"]
+code-sandbox-e2b = ["e2b==2.67.1"]
+code-sandbox-flyio-sprites = ["websockets==16.0"]
+postgresql = ["asyncpg==0.32.0"]
+redis = ["redis==8.2.0"]
+redis-queue = ["bullmq==3.5.0", "redis==8.2.0"]
+cron = ["croniter==2.0.7"]
+rabbitmq = ["aio-pika==10.2.3"]
+aws = ["boto3==1.44.19"]
+webhooks = ["httpcore==1.0.9"]
+web-push = ["http-ece==1.2.1", "httpcore==1.0.9"]
+two-factor = ["pyotp==2.9.0", "qrcode==8.2"]
+i18n = []
+memcached = [
+    "aiomcache==0.8.2",
+]
+kandinsky = [
+    "httpx==0.29.0",
+]
+model-hosting-modal = ["modal==1.7.0"]
+uploads = ["python-multipart==0.0.34"]
+markdown = ["ruamel.yaml==0.19.1"]
+web-content = ["beautifulsoup4==4.15.0", "markdownify==1.2.4", "readability-lxml==0.9"]
+local-embeddings = [
+    "huggingface-hub==2.6.0",
+    "numpy==2.5.5",
+    "onnxruntime==1.32.0",
+    "pillow==13.0.0",
+    "pyvips==3.2.0",
+    "pyvips-binary==8.18.8",
+    "tokenizers==0.23.3",
+]
+casbin = ["casbin==1.43.0"]
+realtime-ws = [
+    "websockets==16.0",
+]
+realtime-socketio = [
+    "python-socketio==5.19.0",
+    "websockets==16.0",
+]
+realtime-yjs = [
+    "pycrdt==0.14.13",
+]
+document-pdf = [
+    "pypdf==7.3.0",
+]
+speech-whistle = [
+    "cactus-compute==4.3.1",
+]
+imap = [
+    "imapclient==4.3.0",
+]
+qr-code = [
+    "qrcode==8.2",
+]
+duckdb = [
+    "duckdb==2.0.0",
+    "pytz==2026.6",
+]
+mysql = [
+    "aiomysql==0.3.2",
+    "pymysql==1.2.4",
+]
+database-remote = [
+    "aiomysql==0.3.2",
+    "psycopg-pool==3.3.0",
+    "psycopg[binary]==3.3.2",
+    "pymysql==1.2.4",
+]
+pglite = [
+    "psycopg[binary]==3.3.2",
+]
+image-sharp = [
+    "pillow==13.0.0",
+    "pyvips==3.2.0",
+    "pyvips-binary==8.18.8",
+]
+image-jimp = [
+    "numpy==2.5.5",
+    "pillow==13.0.0",
+]
+templating-handlebars = [
+    "pybars3==0.9.7",
+]
+templating-mjml = [
+    "beautifulsoup4==4.15.0",
+    "mjml-python==1.5.0",
+    "pybars3==0.9.7",
+]
+image-compositor = [
+    "pillow==13.0.0",
+]
+canvas-render = [
+    "pyvips==3.2.0",
+    "pyvips-binary==8.18.8",
+]
+export-pptx = [
+    "pillow==13.0.0",
+    "python-pptx==1.0.2",
+    "pyvips==3.2.0",
+    "pyvips-binary==8.18.8",
+]
+pdf-local = [
+    "pypdf==7.3.0",
+    "reportlab==5.1.3",
+]
+pdf-browser = [
+    "httpcore==1.0.9",
+    "playwright==1.65.3",
+    "pypdf==7.3.0",
+    "pypdfium2==5.15.2",
+    "reportlab==5.1.3",
+]
+screenshots-browser = [
+    "httpcore==1.0.9",
+    "playwright==1.65.3",
+]
+
+[dependency-groups]
+dev = ["httpx==0.29.0", "pytest==9.2.0", "pytest-asyncio==1.5.0"]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/molecule_api"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

@@ -9,6 +9,13 @@
  * migrations it has. Every rule's plugin is this package's own dependency, so the workspace
  * declares one lint package and `eslint`.
  *
+ * `molecule-local/no-raw-class-names` is decided by what the workspace builds: the config reads
+ * the workspace's own Tailwind build once (the stylesheet that imports Tailwind, so about 60 ms
+ * for an app) and the rule reports the class names that build turns into CSS, leaving the app's
+ * own class names alone. A workspace with no Tailwind has nothing to couple to and gets the rule
+ * off; one on Tailwind 3 or NativeWind, which cannot be read, gets it reporting every class name.
+ * A stylesheet Tailwind cannot build fails the config, so a lint never passes blind.
+ *
  * @example
  * ```js
  * // eslint.config.js

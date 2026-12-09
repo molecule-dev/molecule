@@ -120,8 +120,9 @@ const subscriptionFieldsFromResource = async (
       ? payer.payer_id
       : undefined
   const rawStatus = typeof subscription.status === 'string' ? subscription.status : undefined
-  return {
+  const fields = {
     customerId: payerId,
+    transactionId: typeof subscription.id === 'string' ? subscription.id : undefined,
     productId: plan?.product_id ?? undefined,
     priceId: planId || undefined,
     expiresAt: Number.isFinite(nextBillingTime)
@@ -131,6 +132,7 @@ const subscriptionFieldsFromResource = async (
     status: normalizeSubscriptionStatus(rawStatus),
     isActive: rawStatus === 'ACTIVE',
   }
+  return fields
 }
 
 /**
@@ -208,6 +210,8 @@ export const paymentProvider: PaymentProvider = {
           data: {
             customerId: subscription.subscriber?.payer_id ?? undefined,
             planId: subscription.plan_id,
+            subscriptionId: normalized.subscriptionId,
+            ...(subscription.custom_id ? { userId: subscription.custom_id } : {}),
             viaCheckoutSession: true,
           },
         }
@@ -238,6 +242,7 @@ export const paymentProvider: PaymentProvider = {
         data: {
           customerId: order.payer?.payer_id ?? undefined,
           orderId: order.id,
+          ...(unit?.custom_id ? { userId: unit.custom_id } : {}),
           viaCheckoutSession: true,
         },
       }
@@ -388,6 +393,7 @@ export const paymentProvider: PaymentProvider = {
     userId: string
     newProductId: string
     previousProductId?: string
+    quantity?: number
   }): Promise<SubscriptionUpdateResult> {
     try {
       const records = get<PaymentRecordService>('paymentRecords')
@@ -442,19 +448,22 @@ export const paymentProvider: PaymentProvider = {
         )
       }
 
-      // Generate idempotency key from userId + planId + timestamp window (5-min buckets)
+      // Generate the idempotency key from the user, plan, quantity and 5-min window
       // so a double-click or retry collapses to one subscription (PayPal-Request-Id).
       const timeWindow = Math.floor(Date.now() / (5 * 60 * 1000))
+      const quantity = params.quantity ?? 1
       const idempotencyKey = crypto
         .createHash('sha256')
-        .update(`checkout:${params.userId}:${params.newProductId}:${timeWindow}`)
+        .update(`checkout:${params.userId}:${params.newProductId}:${quantity}:${timeWindow}`)
         .digest('hex')
+        .slice(0, 36)
 
       const session = await createSubscription({
         planId: params.newProductId,
         returnUrl: redirects.successUrl,
         cancelUrl: redirects.cancelUrl,
         customId: params.userId,
+        quantity,
         idempotencyKey,
       })
 

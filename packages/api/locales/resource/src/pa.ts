@@ -8,5 +8,7 @@ export const pa: ResourceTranslations = {
   'resource.error.unableToDelete': '{{name}} ਮਿਟਾਉਣ ਵਿੱਚ ਅਸਮਰੱਥ।',
   'resource.error.notFound': 'ਨਹੀਂ ਮਿਲਿਆ।',
   'resource.error.badRequest': 'ਖ਼ਰਾਬ ਬੇਨਤੀ।',
+  'resource.error.invalidPageParent': 'ਵਿਕੀ ਦਾ ਮੂਲ ਪੰਨਾ ਅਵੈਧ ਹੈ',
+  'resource.error.pageSlugConflict': 'ਇੱਕ ਪੰਨਾ ਪਹਿਲਾਂ ਹੀ ਇਸ URL ਪਛਾਣਕਰਤਾ ਦੀ ਵਰਤੋਂ ਕਰ ਰਿਹਾ ਹੈ',
   'resource.error.unauthorized': 'ਅਣਅਧਿਕਾਰਤ।',
 }

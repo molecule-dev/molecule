@@ -13,7 +13,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, ref } from 'vue'
 
 // The limits the tier carries; each test sets its own before mounting.
-const state = vi.hoisted(() => ({ limits: {} as Record<string, unknown> }))
+const state = vi.hoisted(() => ({
+  limits: {} as Record<string, unknown>,
+  rawResponse: undefined as unknown,
+}))
 
 // A ClassMap proxy echoing each accessed member back as its token — the same
 // mock the React tests use.
@@ -58,16 +61,19 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => ({
 vi.mock('../hooks.js', () => ({
   usePricingTiers: () => ({
     data: {
-      value: {
-        data: [
-          {
-            key: 'pro',
-            name: 'Pro',
-            prices: [{ period: 'month', price: '$19/mo', stripePriceId: 'price_pro_m' }],
-            limits: state.limits,
-          },
-        ],
-      },
+      value:
+        state.rawResponse !== undefined
+          ? state.rawResponse
+          : {
+              data: [
+                {
+                  key: 'pro',
+                  name: 'Pro',
+                  prices: [{ period: 'month', price: '$19/mo', stripePriceId: 'price_pro_m' }],
+                  limits: state.limits,
+                },
+              ],
+            },
     },
     loading: { value: false },
     error: { value: null },
@@ -85,6 +91,7 @@ const { PricingPage } = await import('../PricingPage.js')
 const mounted: Array<() => void> = []
 
 afterEach(() => {
+  state.rawResponse = undefined
   for (const unmount of mounted.splice(0)) unmount()
   document.body.innerHTML = ''
   vi.restoreAllMocks()
@@ -126,5 +133,11 @@ describe('PricingPage default limits text', () => {
     // A number below the sentinel stays a number.
     expect(text).toContain('500')
     expect(text).not.toContain('Unlimited')
+  })
+
+  it('renders the error fallback when tiers payload is not an array', async () => {
+    state.rawResponse = '<!doctype html><html></html>'
+    await mountPage()
+    expect(document.body.textContent).toContain('«billing.pricing.error»')
   })
 })

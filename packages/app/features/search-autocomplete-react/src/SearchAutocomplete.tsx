@@ -228,13 +228,13 @@ export function SearchAutocomplete<T = unknown>({
               tabIndex={-1}
               data-mol-id="search-autocomplete-option"
               onMouseEnter={() => setActiveIndex(index)}
-              // Pointer selection happens on press: preventDefault keeps DOM focus on
-              // the input, which owns the combobox (options are its
-              // aria-activedescendant targets; the keyboard selects with Enter there).
+              // Prevent focus leaving the combobox input on pointer-down, and
+              // commit selection on click so drag-off cancels and assistive-tech
+              // synthetic clicks still select.
               onMouseDown={(e) => {
                 e.preventDefault()
-                select(s)
               }}
+              onClick={() => select(s)}
               className={cm.cn(
                 cm.sp('px', 2),
                 cm.sp('py', 2),

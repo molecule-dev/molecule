@@ -152,18 +152,6 @@ function safeStringEqual(a: string, b: string): boolean {
 }
 
 /**
- * Coerces a raw body of either string or `Uint8Array` shape into the
- * UTF-8 string Slack signs against.
- *
- * @param body - Raw request body.
- * @returns The string representation of the body.
- */
-function bodyToString(body: string | Uint8Array): string {
-  if (typeof body === 'string') return body
-  return Buffer.from(body).toString('utf8')
-}
-
-/**
  * Lower-cases every header key so callers don't have to worry about
  * casing differences across HTTP frameworks.
  *
@@ -251,22 +239,33 @@ export function createProvider(config: SlackChannelConfig = {}): ChannelProvider
       try {
         response = await client.chat.postMessage(args)
       } catch (error) {
-        // Re-wrap with a sanitised message so the bot token cannot leak
-        // verbatim through `Error.message`. The original error is still
-        // attached as `cause` for traceability — callers MUST avoid
-        // surfacing `cause.message` to end users without further
-        // sanitisation.
-        const reason =
-          error instanceof Error && error.message ? sanitizeError(error.message) : 'unknown error'
-        throw new Error(`Slack chat.postMessage failed: ${reason}`, { cause: error })
+        const metadata = error as { code?: unknown; statusCode?: unknown } | null
+        if (metadata?.code === 'slack_webapi_platform_error') {
+          // eslint-disable-next-line preserve-caught-error -- SDK causes can include raw vendor responses and credentials.
+          throw new Error('Slack rejected chat.postMessage.')
+        }
+        const status =
+          metadata?.code === 'slack_webapi_rate_limited_error' ? 429 : metadata?.statusCode
+        if (
+          typeof status === 'number' &&
+          Number.isInteger(status) &&
+          status >= 400 &&
+          status < 600
+        ) {
+          // eslint-disable-next-line preserve-caught-error -- The status is safe; the response attached to the SDK error is private.
+          throw new Error(`Slack channel request returned HTTP ${status}.`)
+        }
+        const errorType = error instanceof Error ? error.constructor.name : typeof error
+        // eslint-disable-next-line preserve-caught-error -- Transport causes can contain credential-bearing request details.
+        throw new Error(`Slack channel request failed (${errorType}).`)
       }
 
       if (!response.ok) {
-        throw new Error(`Slack chat.postMessage failed: ${response.error ?? 'unknown error'}`)
+        throw new Error('Slack rejected chat.postMessage.')
       }
 
       const ts = response.ts
-      if (!ts) {
+      if (typeof ts !== 'string' || !ts) {
         throw new Error('Slack chat.postMessage response missing ts')
       }
 
@@ -287,7 +286,7 @@ export function createProvider(config: SlackChannelConfig = {}): ChannelProvider
       const lower = normaliseHeaders(headers)
       const signature = lower['x-slack-signature']
       const timestamp = lower['x-slack-request-timestamp']
-      if (!signature || !timestamp) return false
+      if (!signature || !timestamp || !/^\d{1,20}$/.test(timestamp)) return false
 
       // Replay protection: reject anything outside the tolerance window.
       const ts = Number.parseInt(timestamp, 10)
@@ -295,8 +294,8 @@ export function createProvider(config: SlackChannelConfig = {}): ChannelProvider
       const nowSeconds = Math.floor(Date.now() / 1000)
       if (Math.abs(nowSeconds - ts) > tolerance) return false
 
-      const basestring = `v0:${timestamp}:${bodyToString(body)}`
-      const computed = `v0=${createHmac('sha256', signingSecret).update(basestring).digest('hex')}`
+      const hmac = createHmac('sha256', signingSecret).update(`v0:${timestamp}:`).update(body)
+      const computed = `v0=${hmac.digest('hex')}`
 
       return safeStringEqual(computed, signature)
     },
@@ -351,18 +350,6 @@ export function createProvider(config: SlackChannelConfig = {}): ChannelProvider
   }
 
   return provider
-}
-
-/**
- * Strips occurrences of any "xox*" Slack token from an error message so
- * tokens that leaked into a third-party stack trace cannot be re-emitted
- * by this provider.
- *
- * @param message - The original error message.
- * @returns A token-free copy of the message.
- */
-function sanitizeError(message: string): string {
-  return message.replace(/xox[abprs]-[A-Za-z0-9-]+/g, '[redacted]')
 }
 
 /**

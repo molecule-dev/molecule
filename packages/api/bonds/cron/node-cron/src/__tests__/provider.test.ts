@@ -139,6 +139,17 @@ describe('node-cron provider', () => {
   })
 
   describe('runNow', () => {
+    it('enforces the execution limit when the final manual handler rejects', async () => {
+      const p = tracked()
+      const handler = vi.fn().mockRejectedValue(new Error('fixture failure'))
+      const id = await p.schedule('limited', '0 3 * * *', handler, { maxRuns: 1 })
+      await expect(p.runNow(id)).rejects.toThrow('fixture failure')
+      await expect(p.runNow(id)).rejects.toThrow('execution limit')
+      await p.resume(id)
+      expect(await p.list()).toMatchObject([{ id, status: 'completed', runCount: 1 }])
+      expect(handler).toHaveBeenCalledTimes(1)
+    })
+
     it('should execute the handler immediately', async () => {
       const p = tracked()
       const handler = vi.fn().mockResolvedValue(undefined)

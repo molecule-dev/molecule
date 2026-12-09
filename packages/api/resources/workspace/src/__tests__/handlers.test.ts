@@ -68,6 +68,7 @@ function mockRes(overrides: Record<string, unknown> = {}): any {
     status: vi.fn().mockReturnThis(),
     json: vi.fn().mockReturnThis(),
     end: vi.fn(),
+    setHeader: vi.fn(),
     locals: { session: { userId: 'u1' } },
     ...overrides,
   }

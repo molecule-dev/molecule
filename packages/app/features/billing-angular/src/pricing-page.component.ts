@@ -49,7 +49,7 @@ import type { PricingPageProps, PricingTierEntry, PricingTierPrice } from './typ
   // prettier-ignore
   template: `@if (tiersState.loading()) {
       <p [class]="cm.textMuted">{{ t('billing.pricing.loading', undefined, { defaultValue: 'Loading plans…' }) }}</p>
-    } @else if (tiersState.error() || !tiersState.data()) {
+    } @else if (tiersState.error() || !hasTiers()) {
       <p [class]="cm.formError">{{ t('billing.pricing.error', undefined, { defaultValue: 'Could not load pricing. Try again later.' }) }}</p>
     } @else {
       <!-- A \`<section>\`, not \`<header>\`: the app's own top bar is the page's
@@ -182,7 +182,7 @@ export class PricingPage implements PricingPageProps {
         this.cm.sp('py', 16),
         this.className,
       )
-    if (this.tiersState.error() || !this.tiersState.data())
+    if (this.tiersState.error() || !this.hasTiers())
       return this.cm.cn(
         this.cm.maxW('xl'),
         this.cm.mxAuto,
@@ -210,13 +210,24 @@ export class PricingPage implements PricingPageProps {
     return `font-family: ${font ?? 'var(--font-headline, inherit)'}`
   }
 
+  /** Whether the tiers response carries an array of tiers. */
+  hasTiers(): boolean {
+    return Array.isArray(this.tiersState.data()?.data)
+  }
+
+  /** The tiers array from the API, or empty when absent or malformed. */
+  private rawTiers(): PricingTierEntry<unknown>[] {
+    const payload = this.tiersState.data()?.data
+    return Array.isArray(payload) ? payload : []
+  }
+
   /**
    * The tiers in presentation order, the popular one centred.
    *
    * @returns The tiers as the page renders them.
    */
   tiers(): PricingTierEntry<unknown>[] {
-    return centerPopularTier(this.tiersState.data()?.data ?? [], this.resolvedPopularKey())
+    return centerPopularTier(this.rawTiers(), this.resolvedPopularKey())
   }
 
   /**
@@ -227,10 +238,7 @@ export class PricingPage implements PricingPageProps {
    */
   resolvedPopularKey(): string | null {
     if (this.popularTierKey === null) return null
-    return (
-      this.popularTierKey ??
-      autoSelectPopular(this.tiersState.data()?.data ?? [], this.periodValue())
-    )
+    return this.popularTierKey ?? autoSelectPopular(this.rawTiers(), this.periodValue())
   }
 
   /**

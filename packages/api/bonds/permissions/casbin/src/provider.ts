@@ -16,7 +16,7 @@
  */
 
 import type { Enforcer } from 'casbin'
-import { newEnforcer, newModel } from 'casbin'
+import { FileAdapter, newEnforcer, newModel } from 'casbin'
 
 import type { CreateRole, Permission, PermissionsProvider, Role } from '@molecule/api-permissions'
 
@@ -84,7 +84,7 @@ interface RoleRecord {
  * @returns A `PermissionsProvider` backed by Casbin.
  */
 export const createProvider = (options?: CasbinPermissionsOptions): PermissionsProvider => {
-  let enforcer: Enforcer | null = null
+  let enforcer: Promise<Enforcer> | undefined
 
   /** Auto-incrementing counter for role IDs, scoped per provider instance. */
   let roleIdCounter = 0
@@ -92,28 +92,34 @@ export const createProvider = (options?: CasbinPermissionsOptions): PermissionsP
   /** In-memory role metadata store (Casbin only stores policies, not role metadata). */
   const roles = new Map<string, RoleRecord>()
 
-  /**
-   * Lazily initialises the Casbin enforcer.
-   *
-   * @returns The Casbin enforcer instance.
-   */
-  const getEnforcer = async (): Promise<Enforcer> => {
-    if (enforcer) return enforcer
-
-    if (options?.modelPath) {
-      enforcer = options.adapter
-        ? await newEnforcer(options.modelPath, options.adapter)
-        : options.policyPath
-          ? await newEnforcer(options.modelPath, options.policyPath)
-          : await newEnforcer(options.modelPath)
+  const initialise = async (): Promise<Enforcer> => {
+    const policyPath = options?.policyPath
+    const configuredPath = options?.modelPath
+    let instance: Enforcer
+    if (options?.modelText === undefined && configuredPath) {
+      const adapter = options?.adapter ?? policyPath
+      instance = adapter
+        ? await newEnforcer(configuredPath, adapter)
+        : await newEnforcer(configuredPath)
     } else {
       const model = newModel()
       model.loadModelFromText(options?.modelText ?? DEFAULT_MODEL)
-      enforcer = options?.adapter
-        ? await newEnforcer(model, options.adapter)
-        : await newEnforcer(model)
+      const adapter = options?.adapter ?? (policyPath ? new FileAdapter(policyPath) : undefined)
+      instance = adapter ? await newEnforcer(model, adapter) : await newEnforcer(model)
     }
+    if (policyPath && !options?.adapter) instance.enableAutoSave(false)
+    return instance
+  }
 
+  /**
+   * Share a single enforcer initialization across concurrent callers.
+   * @returns The Casbin enforcer.
+   */
+  const getEnforcer = (): Promise<Enforcer> => {
+    enforcer ??= initialise().catch((error: unknown) => {
+      enforcer = undefined
+      throw error
+    })
     return enforcer
   }
 
@@ -160,12 +166,14 @@ export const createProvider = (options?: CasbinPermissionsOptions): PermissionsP
       return e.enforce(subject, action, resource)
     },
 
-    async assign(subject: string, role: string, _scope?: string): Promise<void> {
+    async assign(subject: string, role: string, scope?: string): Promise<void> {
+      assertNoScope(scope)
       const e = await getEnforcer()
       await e.addGroupingPolicy(subject, role)
     },
 
-    async revoke(subject: string, role: string, _scope?: string): Promise<void> {
+    async revoke(subject: string, role: string, scope?: string): Promise<void> {
+      assertNoScope(scope)
       const e = await getEnforcer()
       await e.removeGroupingPolicy(subject, role)
     },
@@ -180,7 +188,7 @@ export const createProvider = (options?: CasbinPermissionsOptions): PermissionsP
             id: record.id,
             name: record.name,
             description: record.description,
-            permissions: record.permissions,
+            permissions: record.permissions.map(copyPermission),
             scope: record.scope,
           }
         }
@@ -194,20 +202,27 @@ export const createProvider = (options?: CasbinPermissionsOptions): PermissionsP
     },
 
     async createRole(role: CreateRole): Promise<Role> {
+      const permissions = role.permissions.map((permission) =>
+        copyPermission({ ...permission, id: permission.id || generatePermissionId() }),
+      )
+      // Validate every rule before a call can persist any unconditional grant.
+      permissions.forEach(assertNoAbacConditions)
+
       const e = await getEnforcer()
-      const id = generateRoleId()
-
-      const permissions = role.permissions.map((p) => ({
-        ...p,
-        id: p.id || generatePermissionId(),
-      }))
-
-      // Add policies for each permission ([M5-1] reject ABAC conditions this bond can't enforce).
-      for (const perm of permissions) {
-        assertNoAbacConditions(perm)
-        await e.addPolicy(role.name, perm.action, perm.resource)
+      const keys = new Set<string>()
+      const missing: string[][] = []
+      for (const permission of permissions) {
+        const rule = [role.name, permission.action, permission.resource]
+        const key = JSON.stringify(rule)
+        if (keys.has(key)) continue
+        keys.add(key)
+        if (!(await e.hasPolicy(...rule))) missing.push(rule)
       }
+      const [first] = missing
+      if (missing.length > 1) await e.addPolicies(missing)
+      else if (first) await e.addPolicy(...first)
 
+      const id = generateRoleId()
       const record: RoleRecord = {
         id,
         name: role.name,
@@ -220,7 +235,7 @@ export const createProvider = (options?: CasbinPermissionsOptions): PermissionsP
         id,
         name: role.name,
         description: role.description,
-        permissions,
+        permissions: permissions.map(copyPermission),
       }
     },
 
@@ -239,7 +254,7 @@ export const createProvider = (options?: CasbinPermissionsOptions): PermissionsP
 
     async getPermissions(role: string): Promise<Permission[]> {
       const record = findRoleByName(role)
-      if (record) return record.permissions
+      if (record) return record.permissions.map(copyPermission)
 
       // Fall back to reading from Casbin policies
       const e = await getEnforcer()
@@ -259,7 +274,7 @@ export const createProvider = (options?: CasbinPermissionsOptions): PermissionsP
       const record = findRoleByName(role)
       if (record) {
         record.permissions.push({
-          ...permission,
+          ...copyPermission(permission),
           id: permission.id || generatePermissionId(),
         })
       }
@@ -277,6 +292,29 @@ export const createProvider = (options?: CasbinPermissionsOptions): PermissionsP
       }
     },
   }
+}
+
+/**
+ * Reject assignments that the configured RBAC contract cannot scope.
+ * @param scope - An optional scope from the permissions API.
+ */
+function assertNoScope(scope: string | undefined): void {
+  if (scope !== undefined) {
+    throw new Error(
+      'Casbin cannot enforce assignment scopes with this model. Use the custom permissions provider.',
+    )
+  }
+}
+
+/**
+ * Return permission metadata detached from the stored rule.
+ * @param permission - The source rule.
+ * @returns The detached metadata.
+ */
+function copyPermission(permission: Permission): Permission {
+  return permission.conditions
+    ? { ...permission, conditions: { ...permission.conditions } }
+    : { ...permission }
 }
 
 /** Lazily-initialized default provider instance. */

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_object_storage_archive.py::test_original_and_python_archives_share_live_s3",
+  "result": "passed",
+  "operations": [
+    "node-python-archive-interop",
+    "manifest-validation",
+    "archive-restore",
+    "archive-removal"
+  ],
+  "service": "minio",
+  "serviceVersion": "RELEASE.2025-09-07T16-13-09Z"
+}

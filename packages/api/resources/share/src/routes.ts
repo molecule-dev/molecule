@@ -47,17 +47,18 @@ export const routes = [
   // handlers are exported for explicit, ownership-gated mounting (minting a link
   // for an arbitrary resource is the same privilege as a direct grant); never
   // auto-mount them.
-  {
-    method: 'get',
-    path: '/resource-share-links/:resourceType/:resourceId',
-    handler: 'listLinks',
-    middlewares: ['authenticate'],
-  },
-  // Public — slug is the credential.
+  // Match the public static prefix before the two-parameter management route.
+  // The slug is the credential.
   {
     method: 'get',
     path: '/resource-share-links/resolve/:slug',
     handler: 'resolveLink',
     middlewares: ['rateLimitResolveLink'],
+  },
+  {
+    method: 'get',
+    path: '/resource-share-links/:resourceType/:resourceId',
+    handler: 'listLinks',
+    middlewares: ['authenticate'],
   },
 ] as const

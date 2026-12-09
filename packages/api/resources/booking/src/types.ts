@@ -161,8 +161,8 @@ export interface BookingRow {
   duration: number
   /** Optional notes. */
   notes: string | null
-  /** JSON-serialized metadata. */
-  metadata: string | null
+  /** Metadata decoded by the database adapter or returned as serialized JSON. */
+  metadata: Record<string, unknown> | string | null
   /** Creation timestamp. */
   createdAt: string
   /** Last modification timestamp. */

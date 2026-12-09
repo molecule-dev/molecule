@@ -40,7 +40,7 @@ let cachedServiceKey: { raw: string; parsed: Record<string, unknown> } | null = 
  * @throws {Error} A tagged config-not-configured error (`statusCode: 503`,
  *   `errorKey: 'config.notConfigured'`) when the env var is missing — see
  *   `isConfigNotConfiguredError` in `@molecule/api-payments`. A different,
- *   untagged `Error` (with `cause`) when it's set but not valid JSON —
+ *   untagged `Error` when it's set but not valid JSON —
  *   that's an operator paste error, not a "not configured" state.
  */
 const getServiceKeyObject = (): Record<string, unknown> => {
@@ -58,12 +58,12 @@ const getServiceKeyObject = (): Record<string, unknown> => {
     const parsed = JSON.parse(raw) as Record<string, unknown>
     cachedServiceKey = { raw, parsed }
     return parsed
-  } catch (error) {
+  } catch (_error) {
+    // eslint-disable-next-line preserve-caught-error -- The parser can quote credential material in its message.
     throw new Error(
       `${t('payments.google.error.parseServiceKey', undefined, {
         defaultValue: 'Error parsing Google API service key object:',
       })} GOOGLE_API_SERVICE_KEY_OBJECT is set but is not valid JSON.`,
-      { cause: error },
     )
   }
 }

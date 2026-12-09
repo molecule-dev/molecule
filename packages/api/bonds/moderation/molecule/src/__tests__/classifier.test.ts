@@ -68,12 +68,14 @@ describe('MoleculeContentClassifier', () => {
     [402, 'usage billing'],
     [503, 'Retry'],
   ])('maps %i to MoleculeServiceError with a hint', async (status, hint) => {
-    mockFetch.mockResolvedValueOnce(json(status, { error: 'no', errorKey: 'k' }))
+    mockFetch.mockResolvedValueOnce(
+      json(status, { error: 'no', errorKey: 'broker.error.rateLimited' }),
+    )
     const e = await createClassifier({ apiKey: 'mk_t' })
       .check('x')
       .catch((error: unknown) => error)
     expect(e).toBeInstanceOf(MoleculeServiceError)
-    expect(e).toMatchObject({ status, errorKey: 'k' })
+    expect(e).toMatchObject({ status, errorKey: 'broker.error.rateLimited' })
     expect((e as Error).message).toContain(hint)
   })
 })

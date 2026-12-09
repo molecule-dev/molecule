@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "0c2a33658723f189433fe50361006f356770b87b",
+  "test": "python/tests/test_vector_store.py::test_pgvector_shares_live_tables_with_original_provider",
+  "result": "passed",
+  "service": "pgvector",
+  "serviceVersion": "1.0.0",
+  "image": "pgvector/pgvector@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061",
+  "operations": [
+    "node-create-and-insert",
+    "python-fetch-and-insert",
+    "node-filtered-query-fetch-and-delete",
+    "python-verifies-delete"
+  ]
+}

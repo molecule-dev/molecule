@@ -161,7 +161,7 @@ describe('@molecule/api-realtime-sse × REAL HTTP server + fetch streams', () =>
     // Client-to-server room send dispatches to onMessage.
     const sendRes = await fetch(`${base}/sse`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer good' },
       body: JSON.stringify({
         clientId: sub.clientId,
         event: 'molecule:room-send',
@@ -174,7 +174,7 @@ describe('@molecule/api-realtime-sse × REAL HTTP server + fetch streams', () =>
     // Leave acks on the stream.
     const leaveRes = await fetch(`${base}/sse`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer good' },
       body: JSON.stringify({
         clientId: sub.clientId,
         event: 'molecule:leave',

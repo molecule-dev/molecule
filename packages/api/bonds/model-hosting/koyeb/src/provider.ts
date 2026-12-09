@@ -21,7 +21,7 @@ import { assertDeployable } from '@molecule/api-model-hosting'
 import { configNotConfiguredError } from '@molecule/api-secrets'
 
 import { KOYEB_API, KoyebClient } from './client.js'
-import type { KoyebConfig, KoyebDefinition, KoyebService } from './types.js'
+import type { KoyebApp, KoyebConfig, KoyebDefinition, KoyebService } from './types.js'
 
 /** GPU instance ids by memory, smallest first (koyeb.com/docs/reference/instances, 2026-09-30). */
 export const KOYEB_GPUS: ReadonlyArray<{ id: string; vramGb: number }> = [
@@ -163,14 +163,16 @@ class KoyebModelHosting implements ModelHostingProvider {
    * @param service - The service.
    * @param region - Region to report (from the spec or definition).
    * @param spec - The spec, when known (for accelerator and scaling).
+   * @param knownApp - App already read by the listing operation, when available.
    * @returns The endpoint.
    */
   private async toEndpoint(
     service: KoyebService,
     region: string,
     spec?: Pick<ModelEndpointSpec, 'accelerator' | 'scaling'>,
+    knownApp?: KoyebApp,
   ): Promise<ModelEndpoint> {
-    const app = await this.api.getApp(service.app_id)
+    const app = knownApp ?? (await this.api.getApp(service.app_id))
     const domain = app?.domains?.find((d) => d.name)?.name
     let accelerator = spec?.accelerator
     let scaling = spec?.scaling
@@ -202,7 +204,7 @@ class KoyebModelHosting implements ModelHostingProvider {
       scaling,
       ...(service.created_at ? { createdAt: service.created_at } : {}),
       ...(status === 'failed' && service.messages?.length
-        ? { error: service.messages.join('; ') }
+        ? { error: 'Koyeb reported an unhealthy model service.' }
         : {}),
     }
   }
@@ -263,7 +265,7 @@ class KoyebModelHosting implements ModelHostingProvider {
     const out: ModelEndpoint[] = []
     for (const s of services) {
       const app = await this.api.getApp(s.app_id)
-      if (app?.name === s.name) out.push(await this.toEndpoint(s, ''))
+      if (app?.name === s.name) out.push(await this.toEndpoint(s, '', undefined, app))
     }
     return out
   }

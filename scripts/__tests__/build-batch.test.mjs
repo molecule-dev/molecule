@@ -243,6 +243,40 @@ it('runs a compound build script the way the package runs it itself', () => {
     'checked --strict\npackaged --output dist\n',
   )
 }, 30_000)
+it('builds again a build that reads what a dependency built, once that dependency is newer', () => {
+  const root = fixture()
+  // b's build copies what a's build wrote, the way a bond's build lists a dependency's classes.
+  const manifest = {
+    name: '@molecule/b',
+    version: '1.0.0',
+    type: 'module',
+    types: 'dist/index.d.ts',
+    scripts: { build: 'tsc && node scripts/collect.mjs' },
+    dependencies: { '@molecule/a': '1.0.0' },
+  }
+  write(root + '/packages/b/package.json', manifest)
+  const lock = JSON.parse(fs.readFileSync(root + '/package-lock.json'))
+  lock.packages['packages/b'] = manifest
+  write(root + '/package-lock.json', lock)
+  write(
+    root + '/packages/b/scripts/collect.mjs',
+    "import { copyFileSync, mkdirSync } from 'node:fs'\n" +
+      "mkdirSync('dist', { recursive: true })\n" +
+      "copyFileSync('../a/dist/index.js', 'dist/from-a.js')\n",
+  )
+  const first = run(root)
+  expect(first.status, first.stdout + first.stderr).toBe(0)
+  expect(fs.readFileSync(root + '/packages/b/dist/from-a.js', 'utf8')).toContain('value = 2')
+  // a changes. b's own source did not.
+  write(root + '/packages/a/src/index.ts', 'export const value = 3\n')
+  const second = run(root)
+  expect(second.status, second.stdout + second.stderr).toBe(0)
+  expect(fs.readFileSync(root + '/packages/b/dist/from-a.js', 'utf8')).toContain('value = 3')
+  // a and c share a level: a was built again, and c, whose build is the compiler alone and reads
+  // nothing of a, was not. b was built again on its own level.
+  expect(second.stdout).toContain('Level 0: 1 to build, 2 total (1 up-to-date)')
+  expect(second.stdout).toContain('Level 1: 1 to build, 1 total')
+}, 60_000)
 it('does not change local compiler selection or delete preexisting build state', () => {
   const root = fixture()
   fs.mkdirSync(root + '/packages/a/node_modules/.bin', { recursive: true })

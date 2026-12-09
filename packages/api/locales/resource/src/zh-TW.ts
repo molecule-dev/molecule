@@ -8,5 +8,7 @@ export const zhTW: ResourceTranslations = {
   'resource.error.unableToDelete': '無法刪除 {{name}}。',
   'resource.error.notFound': '找不到。',
   'resource.error.badRequest': '錯誤的請求。',
+  'resource.error.invalidPageParent': '無效的 Wiki 上層頁面',
+  'resource.error.pageSlugConflict': '已有頁面使用這個網址識別碼',
   'resource.error.unauthorized': '未授權。',
 }

@@ -120,6 +120,7 @@ describe('ForumThreadRow', () => {
       }),
     )
     expect(markup).toContain('data-tags=""')
+    expect(markup).toContain('align-self:flex-start')
   })
 
   it('marks the row clickable only when onClick is supplied and forwards className', () => {

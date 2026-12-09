@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-search-autocomplete-react",
-  "version": "4.2.1",
+  "version": "4.2.2",
   "description": "Search input with typeahead suggestion popover",
   "homepage": "https://www.molecule.dev/packages/app-search-autocomplete-react",
   "type": "module",
@@ -40,7 +40,7 @@
   },
   "devDependencies": {
     "@molecule/app-react": "5.0.3",
-    "@molecule/app-ui": "1.18.1",
+    "@molecule/app-ui": "1.19.0",
     "@molecule/app-ui-react": "4.15.4",
     "@testing-library/react": "16.3.3",
     "@types/node": "26.6.5",

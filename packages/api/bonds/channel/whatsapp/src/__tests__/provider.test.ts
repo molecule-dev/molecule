@@ -300,7 +300,7 @@ describe('@molecule/api-channel-whatsapp', () => {
         throw new Error('expected sendMessage to throw')
       } catch (error) {
         const msg = (error as Error).message
-        expect(msg).toMatch(/Bad token \[redacted\] not allowed/)
+        expect(msg).toMatch(/returned HTTP 401/)
         expect(msg).not.toContain(SAMPLE_TOKEN)
       }
     })
@@ -316,10 +316,10 @@ describe('@molecule/api-channel-whatsapp', () => {
         throw new Error('expected sendMessage to throw')
       } catch (error) {
         const msg = (error as Error).message
-        expect(msg).toMatch(/fetch failed/)
-        expect(msg).toContain('[redacted]')
+        expect(msg).toMatch(/channel request failed \(Error\)/)
+        expect(msg).not.toContain('graph.facebook.com')
         expect(msg).not.toContain(SAMPLE_TOKEN)
-        expect((error as Error).cause).toBeInstanceOf(Error)
+        expect((error as Error).cause).toBeUndefined()
       }
     })
 

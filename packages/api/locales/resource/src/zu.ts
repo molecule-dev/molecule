@@ -8,5 +8,7 @@ export const zu: ResourceTranslations = {
   'resource.error.unableToDelete': 'Ayikwazi ukususa i-{{name}}.',
   'resource.error.notFound': 'Ayitholakali.',
   'resource.error.badRequest': 'Isicelo esingalungile.',
+  'resource.error.invalidPageParent': 'Ikhasi elingumzali le-wiki alivumelekile',
+  'resource.error.pageSlugConflict': 'Ikhasi selivele lisebenzisa lesi sikhombi se-URL',
   'resource.error.unauthorized': 'Akuvunyelwe.',
 }

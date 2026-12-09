@@ -42,7 +42,7 @@ export function toOrderItem(row: OrderItemRow): OrderItem {
     id: row.id,
     productId: row.productId,
     name: row.name,
-    price: row.price,
+    price: Number(row.price),
     quantity: row.quantity,
   }
   if (row.variantId) item.variantId = row.variantId
@@ -62,29 +62,26 @@ export function toOrderEvent(row: OrderEventRow): OrderEvent {
     status: row.status,
     createdAt: row.createdAt,
   }
-  if (row.metadata) {
-    try {
-      event.metadata = JSON.parse(row.metadata) as Record<string, unknown>
-    } catch (_error) {
-      /* safe to ignore — metadata is optional; malformed JSON means we simply omit it */
-    }
-  }
+  const metadata = parseOrderObject(row.metadata)
+  if (metadata) event.metadata = metadata
   return event
 }
 
 /**
- * Parses a JSON-serialized address, returning undefined if null or malformed.
- * @param json - The JSON string or null.
- * @returns The parsed address or undefined.
+ * Decode optional JSON from a SQLite text or PostgreSQL JSONB column.
+ * @param raw - The value read from storage.
+ * @returns The stored object, when valid.
  */
-function parseAddress(json: string | null): Address | undefined {
-  if (!json) return undefined
+function parseOrderObject<T extends object = Record<string, unknown>>(raw: unknown): T | undefined {
+  let value: unknown = raw
   try {
-    return JSON.parse(json) as Address
+    if (typeof raw === 'string') value = JSON.parse(raw)
   } catch (_error) {
-    /* safe to ignore — address field is optional; malformed JSON means we return undefined */
     return undefined
   }
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as T)
+    : undefined
 }
 
 /**
@@ -106,19 +103,19 @@ export function assembleOrder(orderRow: OrderRow, itemRows: OrderItemRow[]): Ord
     userId: orderRow.userId,
     status: orderRow.status,
     items,
-    subtotal: orderRow.subtotal,
-    tax: orderRow.tax,
-    shipping: orderRow.shipping,
-    discount: orderRow.discount,
-    total: orderRow.total,
+    subtotal: Number(orderRow.subtotal),
+    tax: Number(orderRow.tax),
+    shipping: Number(orderRow.shipping),
+    discount: Number(orderRow.discount),
+    total: Number(orderRow.total),
     createdAt: orderRow.createdAt,
     updatedAt: orderRow.updatedAt,
   }
 
-  const shippingAddress = parseAddress(orderRow.shippingAddress)
+  const shippingAddress = parseOrderObject<Address>(orderRow.shippingAddress)
   if (shippingAddress) order.shippingAddress = shippingAddress
 
-  const billingAddress = parseAddress(orderRow.billingAddress)
+  const billingAddress = parseOrderObject<Address>(orderRow.billingAddress)
   if (billingAddress) order.billingAddress = billingAddress
 
   if (orderRow.paymentId) order.paymentId = orderRow.paymentId

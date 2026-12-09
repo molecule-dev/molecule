@@ -2,11 +2,26 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import * as ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 import type { UIClassMap } from '@molecule/app-ui'
 
 import { classMap } from '../classMap.js'
+import { classesUsedIn } from '../usage.js'
+
+/** The class names one `@source inline(…)` list line stands for: `{a,b}` is a choice and `{1..96}` a range. */
+const expand = (text: string): string[] => {
+  const group = /\{([^{}]+)\}/.exec(text)
+  if (!group) return text.split(' ')
+  const range = /^(\d+)\.\.(\d+)$/.exec(group[1])
+  const options = range
+    ? Array.from({ length: Number(range[2]) - Number(range[1]) + 1 }, (_, i) =>
+        String(Number(range[1]) + i),
+      )
+    : group[1].split(',')
+  return options.flatMap((option) => expand(text.replace(group[0], option)))
+}
 
 describe('classMap', () => {
   it('should implement UIClassMap interface', () => {
@@ -28,6 +43,20 @@ describe('classMap', () => {
         expect(source).toContain(`'max-${bp}:hidden'`)
         expect(source).toContain(`'${bp}:hidden'`)
       }
+    })
+  })
+
+  describe('statusDotNeutral', () => {
+    it('is the background of a colour the theme defines, so a neutral status dot is visible', () => {
+      // A neutral kind has no tone of its own, and a background of a colour the theme does not
+      // define renders nothing.
+      const theme = readFileSync(
+        join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'theme.css'),
+        'utf8',
+      )
+      const colour = /^bg-(.+)$/.exec(classMap.statusDotNeutral)?.[1]
+      expect(colour).toBeDefined()
+      expect(theme).toContain(`--color-${colour}:`)
     })
   })
 
@@ -601,15 +630,15 @@ describe('classMap', () => {
       expect(classMap.bgScrim).toBe('bg-overlay')
     })
 
-    it('every tone class resolves to a --color-* token defined in the base.css @theme', () => {
+    it('every tone class resolves to a --color-* token defined in the theme.css @theme', () => {
       // A tone class renders only if its colour token exists in the bond's
       // @theme block — bg-overlay shipped nothing before --color-overlay was
       // added there. Strip the utility prefix and require the token defined.
-      const baseCss = readFileSync(
-        join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'base.css'),
+      const themeCss = readFileSync(
+        join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'theme.css'),
         'utf8',
       )
-      const defined = new Set([...baseCss.matchAll(/--color-([a-z0-9-]+):/g)].map((m) => m[1]))
+      const defined = new Set([...themeCss.matchAll(/--color-([a-z0-9-]+):/g)].map((m) => m[1]))
       const classes = [
         ...TONES.flatMap((tone) => [
           classMap.textTone(tone),
@@ -623,7 +652,7 @@ describe('classMap', () => {
       for (const cls of classes) {
         expect(cls, `${cls} must be non-empty`).toBeTruthy()
         const token = cls.replace(/^(text|bg|border)-/, '')
-        expect(defined.has(token), `${cls} needs --color-${token} in base.css @theme`).toBe(true)
+        expect(defined.has(token), `${cls} needs --color-${token} in theme.css @theme`).toBe(true)
       }
     })
   })
@@ -633,15 +662,43 @@ describe('base.css @source inline safelist renders every cm.* dynamic value', ()
   // cm.sp(side, scale) / cm.stack / cm.textSize / cm.fontWeight and the sizing
   // methods cm.w / cm.h / cm.minH / cm.minW / cm.maxW emit their value DIRECTLY (cm.sp('p',
   // 24) -> "p-24"). A dynamically-built class renders ONLY if Tailwind's JIT sees
-  // it — hence the @source inline safelist in base.css. If a value the TYPE admits
-  // is missing from the safelist, the call type-checks but renders NOTHING. This
-  // compiles the REAL safelist with Tailwind and asserts every class the resolvers
-  // can emit actually generates, so the safelist can't silently drift behind the
-  // value ranges again. The value lists mirror the unions in @molecule/app-ui;
-  // if one is wrong tsc fails here (the resolver args are typed).
-  const SPACING = [0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24] as const
-  const TEXT = ['xs', 'sm', 'base', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl'] as const
-  const FONT = ['normal', 'medium', 'semibold', 'bold', 'extrabold'] as const
+  // it. A build that reads the app's calls hands Tailwind these classes; any other build
+  // (PostCSS, the Tailwind CLI) has only the @source inline safelist in base.css, which is
+  // the file such a build loads. If a value the TYPE admits is missing from the safelist,
+  // the call type-checks but renders NOTHING. This compiles the REAL safelist with Tailwind
+  // and asserts every class the resolvers can emit actually generates, so the safelist can't
+  // silently drift behind the value ranges again. The value lists mirror the unions in
+  // @molecule/app-ui; if one is wrong tsc fails here (the resolver args are typed).
+  const SPACING = [
+    0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 20, 24, 28, 32, 36, 40,
+    44, 48, 52, 56, 60, 64, 72, 80, 96,
+  ] as const
+  const TEXT = [
+    'xs',
+    'sm',
+    'base',
+    'lg',
+    'xl',
+    '2xl',
+    '3xl',
+    '4xl',
+    '5xl',
+    '6xl',
+    '7xl',
+    '8xl',
+    '9xl',
+  ] as const
+  const FONT = [
+    'thin',
+    'extralight',
+    'light',
+    'normal',
+    'medium',
+    'semibold',
+    'bold',
+    'extrabold',
+    'black',
+  ] as const
   const WIDTH = ['full', 'auto', 'screen', 'fit', '1/2', '1/3', '2/3', '1/4', '3/4'] as const
   const HEIGHT = ['full', 'screen', 'auto', '1/2', '1/3', '2/3', '1/4', '3/4'] as const
   const NUMERIC = [0, 0.5, 1.5, 2.5, 3.5, ...Array.from({ length: 96 }, (_v, i) => i + 1)]
@@ -664,10 +721,13 @@ describe('base.css @source inline safelist renders every cm.* dynamic value', ()
 
   it('every cm.* dynamic class the resolvers emit is generated by the safelist', async () => {
     const dir = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-    const baseCss = readFileSync(join(dir, 'base.css'), 'utf8')
-    // Only the @source inline safelist — build([]) below passes NO scanned
-    // candidates, so a class that renders came SOLELY from the safelist.
-    const safelist = [...baseCss.matchAll(/@source inline\("[^"]*"\);/g)]
+    // Only the @source inline safelist, of base.css and of the theme it imports —
+    // build([]) below passes NO scanned candidates, so a class that renders came
+    // SOLELY from the safelist.
+    const safelist = ['theme.css', 'base.css']
+      .flatMap((file) => [
+        ...readFileSync(join(dir, file), 'utf8').matchAll(/@source inline\("[^"]*"\);/g),
+      ])
       .map((m) => m[0])
       .join('\n')
     const { compile } = await import('@tailwindcss/node')
@@ -703,6 +763,41 @@ describe('base.css @source inline safelist renders every cm.* dynamic value', ()
       missing,
       `cm.* classes NOT rendered (missing from the safelist): ${missing.join(', ')}`,
     ).toEqual([])
+  })
+
+  it('adds nothing a build that reads the calls does not already have', () => {
+    // @molecule/app-vite-config-default reads the app's calls and gives its stylesheet the
+    // theme without this list. That is safe only while every class the list gives is one the
+    // reading of a call gives too: for a value the file writes out, and for every value a member
+    // takes when the file does not write it out.
+    const dir = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+    const list = [
+      ...readFileSync(join(dir, 'base.css'), 'utf8').matchAll(/@source inline\("([^"]*)"\);/g),
+    ].flatMap((m) => expand(m[1]))
+    const SIDES = ['p', 'px', 'py', 'pt', 'pb', 'pl', 'pr', 'm', 'mx', 'my', 'mt', 'mb', 'ml', 'mr']
+    const word = (values: readonly string[]): string[] => values.map((v) => `'${v}'`)
+    const calls = [
+      ...SIDES.flatMap((side) => SPACING.map((v) => `cm.sp('${side}', ${v})`)),
+      ...SPACING.map((v) => `cm.stack(${v})`),
+      ...word(TEXT).map((v) => `cm.textSize(${v})`),
+      ...word(FONT).map((v) => `cm.fontWeight(${v})`),
+      ...word(WIDTH).map((v) => `cm.w(${v})`),
+      ...word(HEIGHT).map((v) => `cm.h(${v})`),
+      ...word(HEIGHT).map((v) => `cm.minH(${v})`),
+      ...word(WIDTH).map((v) => `cm.minW(${v})`),
+      ...NUMERIC.flatMap((v) => [`cm.w(${v})`, `cm.h(${v})`, `cm.minW(${v})`, `cm.minH(${v})`]),
+      ...word(MAXW).map((v) => `cm.maxW(${v})`),
+      ...[1, 2, 3, 4, 5, 6].map((v) => `cm.gridRows(${v})`),
+    ]
+    const used = classesUsedIn(
+      'a.ts',
+      "import { getClassMap } from '@molecule/app-ui'\nconst cm = getClassMap()\n" +
+        calls.join('\n') +
+        '\n',
+      { typescript: ts, classMap },
+    )
+    expect(used.unseen).toEqual([])
+    expect(list.filter((className) => !used.classes.includes(className))).toEqual([])
   })
 })
 

@@ -82,7 +82,6 @@ const SIGNATURE_HEADER = 'x-hub-signature-256'
  * Pattern matching Facebook page access tokens. Used solely for
  * defensive redaction in error strings — never for validation.
  */
-const PAGE_ACCESS_TOKEN_PATTERN = /EAA[A-Za-z0-9]+/g
 
 /**
  * Static capability matrix for the Messenger channel.
@@ -265,52 +264,48 @@ export class MessengerChannelProvider implements ChannelProvider {
    * @param body - JSON-serializable Send API request payload.
    * @returns The successful Send API response body.
    * @throws {Error} On non-2xx responses, error envelopes, or network
-   *   failures. Errors quote a redacted method URL only.
+   *   failures. Diagnostics omit the request URL and upstream body.
    */
   private async callSendApi(body: unknown): Promise<MessengerSendApiResponse> {
-    const url = `${this.apiBaseUrl}/${this.apiVersion}/me/messages?access_token=${this.pageAccessToken}`
-    const safeUrl = `${this.apiBaseUrl}/${this.apiVersion}/me/messages?access_token=<redacted>`
-
+    const url = `${this.apiBaseUrl}/${this.apiVersion}/me/messages?access_token=${encodeURIComponent(this.pageAccessToken!)}`
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), this.timeoutMs)
 
-    let response: Response
     try {
-      response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      })
-    } catch (error) {
-      const original = error instanceof Error ? error.message : String(error)
-      throw new Error(`Messenger Send API request failed (${safeUrl}): ${redact(original)}`, {
-        cause: error,
-      })
+      let response: Response
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+          redirect: 'manual',
+        })
+      } catch (error) {
+        const errorType = error instanceof Error ? error.constructor.name : typeof error
+        // eslint-disable-next-line preserve-caught-error -- Upstream causes may contain private request or authentication data.
+        throw new Error(`Messenger channel request failed (${errorType}).`)
+      }
+      if (!response.ok) {
+        // Use the status without retaining potentially sensitive vendor diagnostics.
+        void response.body?.cancel().catch((_error) => undefined)
+        throw new Error(`Messenger channel request returned HTTP ${response.status}.`)
+      }
+      let parsed: unknown
+      try {
+        parsed = await response.json()
+      } catch (_error) {
+        // eslint-disable-next-line preserve-caught-error -- A JSON parse cause can contain private response data.
+        throw new Error('Messenger channel returned invalid JSON.')
+      }
+      if (!isPlainObject(parsed)) {
+        throw new TypeError('Messenger channel returned an invalid response.')
+      }
+      if (parsed.error) throw new Error('Messenger rejected the message.')
+      return parsed as MessengerSendApiResponse
     } finally {
       clearTimeout(timer)
     }
-
-    let parsed: {
-      error?: { message?: string; code?: number }
-      message_id?: string
-      recipient_id?: string
-    }
-    try {
-      parsed = (await response.json()) as typeof parsed
-    } catch (error) {
-      throw new Error(
-        `Messenger Send API returned non-JSON response (${safeUrl}, HTTP ${response.status}).`,
-        { cause: error },
-      )
-    }
-
-    if (!response.ok || parsed.error) {
-      const description = parsed.error?.message ?? `HTTP ${response.status}`
-      throw new Error(`Messenger Send API call failed: ${redact(description)}`)
-    }
-
-    return parsed
   }
 }
 
@@ -551,17 +546,6 @@ function constantTimeHexEqual(a: string, b: string): boolean {
   const aBytes = Buffer.from(a, 'utf8')
   const bBytes = Buffer.from(b, 'utf8')
   return timingSafeEqual(aBytes, bBytes)
-}
-
-/**
- * Strips Facebook page access tokens (`EAA…`) from a string so leaked
- * tokens cannot be re-emitted via this provider's error chain.
- *
- * @param message - Original error message.
- * @returns A token-redacted copy of the message.
- */
-function redact(message: string): string {
-  return message.replace(PAGE_ACCESS_TOKEN_PATTERN, '<redacted>')
 }
 
 /**

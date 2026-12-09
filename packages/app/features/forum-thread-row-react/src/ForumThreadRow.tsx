@@ -180,6 +180,7 @@ export function ForumThreadRow({
               cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
               onClick ? cm.position('relative') : undefined,
             )}
+            webStyle={{ alignSelf: 'flex-start' }}
           >
             {tags}
           </Box>
