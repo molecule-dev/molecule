@@ -11606,10 +11606,16 @@
           "case": "qr_handler_validates_route_values_and_keeps_response_formats_and_bounds",
           "mode": "contract",
           "path": "rust/crates/qr-code/tests/qr_contract.rs"
+        },
+        {
+          "case": "ascii_qr_modules_match_the_pinned_browser_encoder_at_every_correction_level",
+          "mode": "contract",
+          "path": "rust/crates/qr-code/tests/qr_contract.rs"
         }
       ],
       "implementation": [
-        "rust/crates/qr-code/src/lib.rs"
+        "rust/crates/qr-code/src/lib.rs",
+        "rust/crates/qr-code/src/mask.rs"
       ]
     },
     "@molecule/api-queue": {
