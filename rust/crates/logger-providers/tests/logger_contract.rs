@@ -368,6 +368,38 @@ fn pino_uses_the_explicit_destination_and_preserves_instance_and_target_levels()
 }
 
 #[test]
+fn pino_pretty_renders_named_color_labels_and_excludes_process_fields() {
+    let destination = Arc::new(Capture::default());
+    let logger = StructuredLogger::new(Options {
+        name: Some("rust-pino".into()),
+        format: Format::PinoPretty,
+        transports: vec![Transport {
+            destination: destination.clone(),
+            minimum: None,
+        }],
+        ..Options::default()
+    });
+    let fields = object(json!({
+        "hostname": "rust-host",
+        "nested": {"count": 2},
+        "phase": "rust-phase",
+        "pid": 42,
+    }));
+    logger.emit(Entry {
+        level: Level::Warn,
+        message: "rust-message",
+        fields: &fields,
+    });
+    let lines = destination.records.lock().unwrap();
+    let (timestamp, rendered) = lines[0].1.split_once("] ").unwrap();
+    assert!(chrono::NaiveTime::parse_from_str(&timestamp[1..], "%H:%M:%S").is_ok());
+    assert_eq!(
+        rendered,
+        "\x1b[33mWARN\x1b[39m (rust-pino): \x1b[36mrust-message\x1b[39m\n    \x1b[35mnested\x1b[39m: {\n      \"count\": 2\n    }\n    \x1b[35mphase\x1b[39m: \"rust-phase\""
+    );
+}
+
+#[test]
 fn console_stream_writes_complete_private_file_records() {
     let path = std::env::temp_dir().join(format!("rust-logger-{}.ndjson", Uuid::new_v4().simple()));
     let destination = Arc::new(Stream::append(&path).unwrap());

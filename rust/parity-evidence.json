@@ -6876,6 +6876,11 @@
         "case": "pino_uses_the_explicit_destination_and_preserves_instance_and_target_levels",
         "mode": "contract",
         "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+      },
+      {
+        "case": "pino_pretty_renders_named_color_labels_and_excludes_process_fields",
+        "mode": "contract",
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs"
       }
     ],
     "implementation": [

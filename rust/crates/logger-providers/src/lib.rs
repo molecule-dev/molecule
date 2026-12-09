@@ -439,12 +439,9 @@ fn format_line(
             fields.insert("message".into(), Value::from(entry.message));
             Value::Object(fields).to_string()
         }
-        Format::PinoPretty | Format::WinstonConsole => {
-            let level = if format == Format::WinstonConsole {
-                winston_level(entry.level)
-            } else {
-                level_name(entry.level)
-            };
+        Format::PinoPretty => pino_pretty(now, name, entry, fields),
+        Format::WinstonConsole => {
+            let level = winston_level(entry.level);
             let mut line = format!(
                 "{} {level}: {}",
                 now.format("%H:%M:%S"),
@@ -459,6 +456,45 @@ fn format_line(
         Format::Console => console_line(entry, fields, false),
         Format::Loglevel => console_line(entry, fields, true),
     }
+}
+
+fn pino_pretty(
+    timestamp: chrono::DateTime<Utc>,
+    configured_name: Option<&str>,
+    entry: Entry<'_>,
+    mut fields: Map<String, Value>,
+) -> String {
+    use std::fmt::Write as _;
+
+    let color = match entry.level {
+        Level::Trace => 90,
+        Level::Debug => 34,
+        Level::Info => 32,
+        Level::Warn => 33,
+        Level::Error => 31,
+        Level::Silent => 39,
+    };
+    let name = fields.remove("name");
+    let name = configured_name.or_else(|| name.as_ref().and_then(Value::as_str));
+    let level = level_name(entry.level).to_ascii_uppercase();
+    let mut output = format!(
+        "[{}] \x1b[{color}m{level}\x1b[39m",
+        timestamp.format("%H:%M:%S")
+    );
+    if let Some(name) = name.filter(|name| !name.is_empty()) {
+        let _ = write!(output, " ({})", one_line(name));
+    }
+    let _ = write!(output, ": \x1b[36m{}\x1b[39m", one_line(entry.message));
+    for (key, value) in fields {
+        if matches!(key.as_str(), "time" | "level" | "pid" | "hostname" | "msg") {
+            continue;
+        }
+        let _ = write!(output, "\n    \x1b[35m{}\x1b[39m: ", one_line(&key));
+        if let Ok(json) = serde_json::to_string_pretty(&value) {
+            output.push_str(&json.replace('\n', "\n    "));
+        }
+    }
+    output
 }
 
 fn console_line(entry: Entry<'_>, fields: Map<String, Value>, trace_stack: bool) -> String {
