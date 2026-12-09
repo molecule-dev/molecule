@@ -934,6 +934,25 @@ jobs:
           MOLECULE_TEST_CHROMIUM_EXECUTABLE="$chromium" MOLECULE_TEST_CHROMIUM_NO_SANDBOX=1 \
             go test -race -count=1 -v -run '^TestChromium(LiveScreenshotPNGJPEGEgress|PopplerPDFLive)$' \
               ./bonds/screenshots/puppeteer ./bonds/pdf/puppeteer
+      - name: Prepare the TypeScript fixture client
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-fixture-fetch"
+          node --input-type=module - "$fixture" <<'JS'
+          import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+          import { stripTypeScriptTypes } from 'node:module'
+          import { dirname, join } from 'node:path'
+
+          const destination = process.argv[2]
+          const source = '../packages/api/testing/mock-server/src'
+          for (const name of ['browser/fixture-fetch', 'router/router', 'states/states']) {
+            const output = join(destination, name + '.js')
+            mkdirSync(dirname(output), { recursive: true })
+            writeFileSync(output, stripTypeScriptTypes(readFileSync(join(source, name + '.ts'), 'utf8')))
+          }
+          writeFileSync(join(destination, 'package.json'), '{"type":"module"}')
+          JS
+          printf 'MOLECULE_TEST_MOCK_FIXTURE_FETCH_TS_ENTRY=%s\n' \
+            "$fixture/browser/fixture-fetch.js" >> "$GITHUB_ENV"
       - name: Verify providers and HTTP contracts
         env:
           MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}
