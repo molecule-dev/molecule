@@ -32,6 +32,7 @@ from molecule_api.bonds.docker_sandbox_engine import (
 )
 from molecule_api.bonds.docker_spawn import DockerSpawn, DockerTerminal
 from molecule_api.bonds.docker_templates import DockerTemplates
+from molecule_api.bonds.sandbox_archive import read_safe_import
 from molecule_api.code_sandbox import (
     CapacityHeadroom,
     CommitTemplateOptions,
@@ -1114,38 +1115,4 @@ class DockerSandbox:
 
     async def import_files(self, path: str, archive: AsyncIterable[bytes]) -> None:
         target = _path(path)
-        data = bytearray()
-        async for chunk in archive:
-            if len(data) + len(chunk) > _LIMIT:
-                raise ValueError("Sandbox archive exceeds the transfer byte limit")
-            data.extend(chunk)
-        clean = io.BytesIO()
-        total = 0
-        with (
-            tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as source,
-            tarfile.open(fileobj=clean, mode="w") as output,
-        ):
-            for member in source:
-                name = PurePosixPath(member.name)
-                if (
-                    name.is_absolute()
-                    or not name.parts
-                    or ".." in name.parts
-                    or not (member.isfile() or member.isdir())
-                ):
-                    raise ValueError(
-                        "Sandbox archive contains an unsupported path or member"
-                    )
-                total += member.size
-                if total > _LIMIT:
-                    raise ValueError(
-                        "Expanded sandbox archive exceeds the transfer byte limit"
-                    )
-                safe = tarfile.TarInfo(str(name))
-                safe.type = tarfile.DIRTYPE if member.isdir() else tarfile.REGTYPE
-                safe.size = member.size
-                safe.mode = member.mode & 0o777
-                output.addfile(
-                    safe, source.extractfile(member) if member.isfile() else None
-                )
-        await self._upload(target, clean.getvalue())
+        await self._upload(target, await read_safe_import(archive, _LIMIT))

@@ -18,11 +18,8 @@ export const SPRITES_ACCESS_SHIM_PATH = '/etc/mol/sprites-access-shim.cjs'
 
 /**
  * CommonJS source of the preload. Rewrites an EACCES answer from the
- * access(2) family into the stat(2) answer: when stat succeeds the path
- * exists, so existence-style checks succeed. For R_OK/W_OK/X_OK requests the
- * real answer is unknowable while the platform bug stands — stat-success is
- * the lesser error, because reads DO work on the affected paths and a false
- * EACCES hard-breaks the sandbox.
+ * access(2) family into the stat(2) answer for existence checks.
+ * Permission checks continue to use the original access(2) decision.
  */
 export const SPRITES_ACCESS_SHIM_SOURCE = `// Sprites access(2) EACCES workaround — REMOVE when Fly fixes cold-restore.
 //
@@ -31,10 +28,8 @@ export const SPRITES_ACCESS_SHIM_SOURCE = `// Sprites access(2) EACCES workaroun
 // paths written before the sleep while stat/read/readdir all succeed. Node's
 // fs.existsSync/fs.accessSync sit on access(2), so Vite's boot check (and any
 // existsSync-gated tool) dies on every rehydrated sandbox. This preload falls
-// back to stat(2) whenever access(2) says EACCES: stat-success means the path
-// exists and is, in practice, readable (read(2) works on the affected paths).
-// For R_OK/W_OK/X_OK the true answer is unknowable while the bug stands —
-// stat-success is the lesser error than a false EACCES.
+// back to stat(2) for existence checks. Permission checks use the original
+// access(2) decision.
 'use strict';
 const fs = require('fs');
 
@@ -44,12 +39,13 @@ const origPromisesAccess = fs.promises.access;
 const origExistsSync = fs.existsSync;
 
 const isBuggedEacces = (err) => !!err && err.code === 'EACCES';
+const isExistenceCheck = (mode) => mode == null || mode === fs.constants.F_OK;
 
 fs.accessSync = function accessSync(path, mode) {
   try {
     return origAccessSync.call(fs, path, mode);
   } catch (err) {
-    if (!isBuggedEacces(err)) throw err;
+    if (!isBuggedEacces(err) || !isExistenceCheck(mode)) throw err;
     fs.statSync(path); // throws (e.g. ENOENT) when the path is genuinely absent
     return undefined;
   }
@@ -61,7 +57,7 @@ fs.access = function access(path, mode, callback) {
     mode = undefined;
   }
   origAccess.call(fs, path, mode, (err) => {
-    if (!isBuggedEacces(err)) return callback(err);
+    if (!isBuggedEacces(err) || !isExistenceCheck(mode)) return callback(err);
     fs.stat(path, (statErr) => callback(statErr ? err : null));
   });
 };
@@ -70,7 +66,7 @@ fs.promises.access = async function access(path, mode) {
   try {
     return await origPromisesAccess.call(fs.promises, path, mode);
   } catch (err) {
-    if (!isBuggedEacces(err)) throw err;
+    if (!isBuggedEacces(err) || !isExistenceCheck(mode)) throw err;
     await fs.promises.stat(path); // rethrows when genuinely absent
     return undefined;
   }

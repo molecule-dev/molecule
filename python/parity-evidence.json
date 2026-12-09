@@ -20,9 +20,9 @@
     "checks": [{"path": "python/tests/test_fly_machines_sandbox.py", "case": "authenticated app-scoped Machines REST protocol for provisioning, ready waits, suspend/resume, command environment and exit codes, binary file chunks, and managed-machine cleanup", "mode": "stub-server"}]
   },
   "@molecule/api-code-sandbox-flyio-sprites": {
-    "status": "partial",
-    "implementation": ["python/src/molecule_api/bonds/sprites_sandbox.py"],
-    "checks": [{"path": "python/tests/test_sprites_sandbox.py", "case": "local Sprites HTTP and native WebSocket protocol fixture for create and adopt, prefix-scoped listing, network policy, binary files, command output frames and lifecycle", "mode": "stub-server"}]
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/sprites_sandbox.py", "python/src/molecule_api/bonds/sprites_access_shim.cjs", "python/src/molecule_api/bonds/sandbox_archive.py"],
+    "checks": [{"path": "python/tests/test_sprites_sandbox.py", "case": "Loopback Sprites control plane and WebSocket cover create and adopt, prefix-scoped listing, private platform environment input, binary files and sanitized archive import, service reconciliation and routing-port wire fields with the pinned vendor SDK, three egress verdicts and probe cleanup.", "mode": "stub-server"}, {"path": "python/tests/test_sprites_sandbox.py", "case": "Original helper output matches platform environment quoting, name and status mapping and bundled shim bytes. A native Node permission fixture confirms the shim repairs existence checks while preserving read, write and execute access failures.", "mode": "contract"}]
   },
   "@molecule/api-code-sandbox-e2b": {
     "status": "partial",

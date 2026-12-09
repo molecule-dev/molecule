@@ -3220,16 +3220,23 @@
         "@molecule/api-code-sandbox",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_sprites_sandbox.py",
-          "case": "local Sprites HTTP and native WebSocket protocol fixture for create and adopt, prefix-scoped listing, network policy, binary files, command output frames and lifecycle",
+          "case": "Loopback Sprites control plane and WebSocket cover create and adopt, prefix-scoped listing, private platform environment input, binary files and sanitized archive import, service reconciliation and routing-port wire fields with the pinned vendor SDK, three egress verdicts and probe cleanup.",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_sprites_sandbox.py",
+          "case": "Original helper output matches platform environment quoting, name and status mapping and bundled shim bytes. A native Node permission fixture confirms the shim repairs existence checks while preserving read, write and execute access failures.",
+          "mode": "contract"
         }
       ],
       "implementation": [
-        "python/src/molecule_api/bonds/sprites_sandbox.py"
+        "python/src/molecule_api/bonds/sprites_sandbox.py",
+        "python/src/molecule_api/bonds/sprites_access_shim.cjs",
+        "python/src/molecule_api/bonds/sandbox_archive.py"
       ]
     },
     "@molecule/api-compliance": {
