@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "8606f633514474f55b7f5fd5d90ed29ced0d1d64",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/infrastructure/defaulthttp/process_test.go",
+      "case": "TestStandardProcessServesLiveReadinessAndDrains",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "d0b7e62c49d20ef0c8b83771e536f0bdb41a78f500bf3db21bd7dd97b7385c85"
+}

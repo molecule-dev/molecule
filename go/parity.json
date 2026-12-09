@@ -13438,6 +13438,12 @@
           "mode": "contract",
           "path": "go/testing/mockserver/discovery_test.go",
           "case": "TestFixtureDiscoveryRejectsUnrepresentablePaths"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/cmd/mock-server/main_test.go",
+          "case": "TestMockCommandServesLiveLoopbackFixtures",
+          "receipt": "go/evidence/local-live-mock-command-8606f63351.json"
         }
       ],
       "implementation": [
@@ -13451,7 +13457,9 @@
         "go/testing/mockserver/semantic_pools.go",
         "go/testing/mockserver/states.go",
         "go/testing/mockserver/serialize.go",
-        "go/testing/mockserver/discovery.go"
+        "go/testing/mockserver/discovery.go",
+        "go/cmd/mock-server/main.go",
+        "go/testing/mockserver/workspace.go"
       ]
     },
     "@molecule/api-model-hosting": {
@@ -15834,6 +15842,12 @@
           "mode": "contract",
           "path": "go/bonds/processlifecycle/nethttp/warmup_test.go",
           "case": "TestWarmupGateResetAndCanceledWaiter"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaulthttp/process_test.go",
+          "case": "TestStandardProcessServesLiveReadinessAndDrains",
+          "receipt": "go/evidence/local-live-standard-process-8606f63351.json"
         }
       ],
       "implementation": [
@@ -19709,6 +19723,12 @@
           "mode": "contract",
           "path": "go/resources/invoice/money_test.go",
           "case": "TestPublishedInvoiceDecimalTotals"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/invoice_typescript_test.go",
+          "case": "TestPublishedInvoiceWritersSharePostgreSQLLocks",
+          "receipt": "go/evidence/local-live-invoice-interoperability-8606f63351.json"
         }
       ],
       "implementation": [
@@ -23380,12 +23400,19 @@
           "path": "go/bonds/realtime/conformance/attachment_test.go",
           "case": "TestBondedRealtimeSharesLiveAPIPort",
           "receipt": "go/evidence/local-live-realtime-api-port-72a2145bfe.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaulthttp/process_test.go",
+          "case": "TestStandardProcessServesLiveReadinessAndDrains",
+          "receipt": "go/evidence/local-live-standard-process-8606f63351.json"
         }
       ],
       "implementation": [
         "go/bonds/server/chi/chi.go",
         "go/app/app.go",
-        "go/infrastructure/defaulthttp/server.go"
+        "go/infrastructure/defaulthttp/server.go",
+        "go/infrastructure/defaulthttp/process.go"
       ]
     },
     "@molecule/api-server-default-hono": {
