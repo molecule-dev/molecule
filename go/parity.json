@@ -19656,6 +19656,23 @@
           "path": "go/app/invoices_test.go",
           "case": "TestPostgreSQLInvoiceHTTP",
           "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/invoices_test.go",
+          "case": "TestSQLiteInvoiceHTTP",
+          "receipt": "go/evidence/local-live-invoice-decimal-d4ba1e416a.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/invoices_test.go",
+          "case": "TestPostgreSQLInvoiceHTTP",
+          "receipt": "go/evidence/local-live-invoice-decimal-d4ba1e416a.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/resources/invoice/money_test.go",
+          "case": "TestPublishedInvoiceDecimalTotals"
         }
       ],
       "implementation": [
@@ -19663,7 +19680,8 @@
         "go/resources/invoice/catalog.go",
         "go/resources/invoice/accounting.go",
         "go/app/invoices.go",
-        "go/resources/invoice/browser_js.go"
+        "go/resources/invoice/browser_js.go",
+        "go/resources/invoice/money.go"
       ]
     },
     "@molecule/api-resource-journal-entry": {
