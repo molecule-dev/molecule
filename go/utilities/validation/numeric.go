@@ -17,6 +17,18 @@ type IntegerBounds struct {
 
 // BoundedInteger applies JavaScript safe integer checks and caller-supplied bounds.
 func BoundedInteger(field string, number float64, bounds IntegerBounds) (int, []Issue) {
+	value, issues := BoundedInt64(field, number, bounds)
+	if len(issues) != 0 {
+		return 0, issues
+	}
+	if value < int64(math.MinInt) || value > int64(math.MaxInt) {
+		return 0, []Issue{{Field: field, Code: "invalid_type", Message: "Number exceeds this platform's integer range"}}
+	}
+	return int(value), nil
+}
+
+// BoundedInt64 checks the same wire integers for fields that use a fixed-width Go type.
+func BoundedInt64(field string, number float64, bounds IntegerBounds) (int64, []Issue) {
 	const largestSafeInteger = 9007199254740991
 	issue := func(code, message string) Issue { return Issue{Field: field, Code: code, Message: message} }
 	switch {
@@ -49,10 +61,7 @@ func BoundedInteger(field string, number float64, bounds IntegerBounds) (int, []
 	if len(issues) != 0 {
 		return 0, issues
 	}
-	if number < float64(math.MinInt) || number > float64(math.MaxInt) {
-		return 0, []Issue{issue("invalid_type", "Number exceeds this platform's integer range")}
-	}
-	return int(number), nil
+	return int64(number), nil
 }
 
 // JavaScriptWhitespace reports whether ECMAScript trims the character.

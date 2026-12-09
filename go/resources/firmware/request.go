@@ -98,9 +98,9 @@ func decodeList(query url.Values, filter string, statuses []string) (ListOptions
 		limit  int
 	}{{"page", &result.Page, 0}, {"limit", &result.Limit, 500}} {
 		if rawValues, ok := query[entry.name]; ok {
-			value, errors := validation.BoundedInteger(entry.name, validation.QueryNumber(strings.Join(rawValues, ",")),
+			value, errors := validation.BoundedInt64(entry.name, validation.QueryNumber(strings.Join(rawValues, ",")),
 				validation.IntegerBounds{ExclusiveMin: true, Max: entry.limit})
-			*entry.target = int64(value)
+			*entry.target = value
 			issues = append(issues, errors...)
 		}
 	}
@@ -140,8 +140,8 @@ func fieldValue(raw json.RawMessage, field firmwareField) (json.RawMessage, []va
 	}
 	switch {
 	case field.name == "file_size":
-		size, issues := validation.BoundedInteger(field.name, sizeNumber(raw), validation.IntegerBounds{})
-		return json.RawMessage(strconv.Itoa(size)), issues
+		size, issues := validation.BoundedInt64(field.name, sizeNumber(raw), validation.IntegerBounds{})
+		return json.RawMessage(strconv.FormatInt(size, 10)), issues
 	case field.name == "device_ids":
 		var devices []json.RawMessage
 		if validation.JSONType(raw) != "array" || json.Unmarshal(raw, &devices) != nil {

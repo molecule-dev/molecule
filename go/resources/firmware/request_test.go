@@ -32,6 +32,7 @@ func TestPublishedFirmwareValidationWire(t *testing.T) {
 		{"create", json.RawMessage(`{"version":"go-v1","device_type":"go-edge","file_size":true,"unknown":"go-ignore"}`)},
 		{"create", json.RawMessage(`{"version":"go-v1","device_type":"go-edge","file_size":["\ufeff0x20"]}`)},
 		{"create", json.RawMessage(`{"version":"go-v1","device_type":"go-edge","file_size":[[null]]}`)},
+		{"create", json.RawMessage(`{"version":"go-v1","device_type":"go-edge","file_size":9007199254740991}`)},
 		{"create", json.RawMessage(`{"version":"","device_type":null,"download_url":"relative","file_size":-1}`)},
 		{"create", json.RawMessage(`{"file_size":9007199254740992,"checksum":123}`)},
 		{"update", json.RawMessage(`{"file_size":null,"checksum":null,"download_url":null}`)},
