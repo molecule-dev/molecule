@@ -64,7 +64,7 @@ func TestPostgreSQLRankedSearchAndLegacyIndex(t *testing.T) {
 		len(result.Facets["category.dot"]) != 2 || len(result.Facets["active"]) != 1 || result.Facets["active"][0].Value != "true" {
 		t.Fatalf("PostgreSQL prefix filtering, numeric sort, facets or total failed: %+v %v", result, err)
 	}
-	count, err := provider.Search(ctx, index, search.Query{Text: "ship", CountOnly: true, Facets: []string{"active"}})
+	count, err := provider.Search(ctx, index, search.Query{Text: "ship", CountOnly: true, Filters: map[string]any{"active": true}, Facets: []string{"active"}})
 	if err != nil || count.Total != 2 || count.PerPage != 0 || len(count.Hits) != 0 || len(count.Facets["active"]) != 1 {
 		t.Fatalf("explicit count-only PostgreSQL search did not retain totals and facets: %v", err)
 	}
