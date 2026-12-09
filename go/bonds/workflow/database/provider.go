@@ -97,8 +97,48 @@ func (p *Provider) migrate(ctx context.Context, historyIndex string) error {
 				return err
 			}
 		}
-		return nil
+		return p.normalizeStoredTransitions(ctx, tx)
 	})
+}
+
+// Earlier Go releases persisted an absent transition map as null. Normalize
+// those rows without replacing other state properties or changing timestamps.
+func (p *Provider) normalizeStoredTransitions(ctx context.Context, tx database.Transaction) error {
+	rows, err := tx.Query(ctx, `SELECT CAST("id" AS TEXT), CAST("states" AS TEXT) FROM `+p.definitions+`
+		WHERE CAST("states" AS TEXT) LIKE '%"transitions":null%' OR CAST("states" AS TEXT) LIKE '%"transitions": null%'`+p.pool.ForUpdateClause())
+	if err != nil {
+		return err
+	}
+	for _, row := range rows.Values {
+		id, idOK := row[0].(string)
+		text, textOK := row[1].(string)
+		if !idOK || !textOK {
+			return errors.New("workflow: invalid stored definition row")
+		}
+		var states map[string]map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(text), &states); err != nil {
+			// Keep malformed definitions untouched for the provider's normal read validation.
+			continue
+		}
+		changed := false
+		for _, state := range states {
+			if string(state["transitions"]) == "null" {
+				state["transitions"] = json.RawMessage(`{}`)
+				changed = true
+			}
+		}
+		if !changed {
+			continue
+		}
+		content, err := json.Marshal(states)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE `+p.definitions+` SET "states"=$1 WHERE "id"=$2`, string(content), id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (p *Provider) Name() string { return "database" }

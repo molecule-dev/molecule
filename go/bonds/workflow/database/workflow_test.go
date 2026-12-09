@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -85,7 +86,7 @@ func verifyWorkflow(t *testing.T, open func(context.Context) (database.Pool, err
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `INSERT INTO "go_workflows" ("id", "name", "initialState", "states") VALUES ($1,$2,$3,$4)`,
-		legacyID, "go-older-workflow", "go-terminal", `{"go-terminal":{"transitions":{},"final":true}}`); err != nil {
+		legacyID, "go-older-workflow", "go-terminal", `{"go-terminal":{"transitions":null,"final":true,"extra":"go-preserved"}}`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `CREATE TABLE "go_handler_effects" ("instance" TEXT NOT NULL, "step" TEXT NOT NULL)`); err != nil {
@@ -108,8 +109,13 @@ func verifyWorkflow(t *testing.T, open func(context.Context) (database.Pool, err
 	if err := workflow.SetProvider(registry, active); err != nil || !workflow.HasProvider(registry) || active.Name() != "database" {
 		t.Fatal("workflow provider did not register")
 	}
-	if legacy, err := workflow.GetWorkflow(ctx, registry, legacyID); err != nil || legacy == nil || !legacy.States["go-terminal"].Final {
-		t.Fatalf("the original SQL definition was not readable: %v", err)
+	if legacy, err := workflow.GetWorkflow(ctx, registry, legacyID); err != nil || legacy == nil || !legacy.States["go-terminal"].Final ||
+		legacy.States["go-terminal"].Transitions == nil {
+		t.Fatalf("the original SQL definition was not readable with a normalized transition map: %v", err)
+	}
+	legacyRow, err := pool.Query(ctx, `SELECT CAST("states" AS TEXT) FROM "go_workflows" WHERE "id"=$1`, legacyID)
+	if err != nil || len(legacyRow.Values) != 1 || !strings.Contains(legacyRow.Values[0][0].(string), `"go-preserved"`) {
+		t.Fatal("workflow migration removed another state property")
 	}
 	definition := workflow.Definition{Name: "go-approval", InitialState: "go-open", States: map[string]workflow.StateDefinition{
 		"go-open": {OnExit: "go-exit-hook", Transitions: map[string]workflow.TransitionDefinition{
