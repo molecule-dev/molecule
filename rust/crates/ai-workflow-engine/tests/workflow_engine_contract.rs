@@ -53,7 +53,7 @@ async fn workflow_runs_trigger_typed_action_allowlisted_http_and_explicit_ai_ste
     let registry = Arc::new(Registry::default());
     registry.bond(HTTP, Arc::new(Fetch::new(Duration::from_secs(2)).unwrap()));
     let chat = Arc::new(ChatFixture::default());
-    registry.bond(AI, chat.clone());
+    registry.bond_named(AI, "rust-workflow-model", chat.clone());
     let origin = service().await;
     let engine = Engine::new(
         registry,
@@ -168,8 +168,21 @@ async fn workflow_traces_skips_out_of_scope_requests_and_missing_providers() {
     assert!(!missing.ok);
     assert_eq!(
         missing.trace[0].error.as_deref(),
-        Some("Workflow provider is not bonded")
+        Some("No AI provider bonded — ai_prompt step requires one")
     );
+    let ambiguous_models = Arc::new(ChatFixture::default());
+    registry.bond_named(AI, "rust-first", ambiguous_models.clone());
+    registry.bond_named(AI, "rust-second", ambiguous_models.clone());
+    let ambiguous = run(
+        &engine,
+        json!([{"type":"ai_prompt","prompt":"Rust fixture","output":"text"}]),
+    )
+    .await;
+    assert_eq!(
+        serde_json::to_value(ambiguous).unwrap(),
+        serde_json::to_value(missing).unwrap()
+    );
+    assert!(ambiguous_models.0.lock().unwrap().is_empty());
     let blocked_path = run(
         &engine,
         json!([{"type":"action","action":"failure","output":"__proto__.x"}]),
@@ -235,8 +248,17 @@ impl AiProvider for ChatFixture {
     }
     fn chat(&self, chat: Chat) -> ChatStream<'_> {
         self.0.lock().unwrap().push(chat);
-        Box::pin(stream::iter([Ok(Event::Text {
-            content: "Rust order summary.".into(),
-        })]))
+        Box::pin(stream::iter([
+            Ok(Event::Text {
+                content: "Rust order ".into(),
+            }),
+            Ok(Event::Error {
+                message: "rust-provider-event".into(),
+                error_key: None,
+            }),
+            Ok(Event::Text {
+                content: "summary.".into(),
+            }),
+        ]))
     }
 }

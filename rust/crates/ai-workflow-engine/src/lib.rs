@@ -16,7 +16,7 @@ use std::{
 
 use futures_util::{StreamExt, future::BoxFuture};
 use molecule_api::{
-    ai::{AI, Chat, Content, Event, Message, Role},
+    ai::{Chat, Content, Event, Message, Role, provider},
     bond::Registry,
 };
 use regex_lite::Regex;
@@ -152,6 +152,7 @@ pub enum Error {
     UnknownAction,
     ActionFailed,
     MissingProvider,
+    MissingAiProvider,
     InvalidInput,
     SizeLimit,
     DestinationDenied,
@@ -166,6 +167,7 @@ impl fmt::Display for Error {
             Self::UnknownAction => "Workflow action is not registered",
             Self::ActionFailed => "Workflow action failed",
             Self::MissingProvider => "Workflow provider is not bonded",
+            Self::MissingAiProvider => "No AI provider bonded — ai_prompt step requires one",
             Self::InvalidInput => "Workflow step has invalid input",
             Self::SizeLimit => "Workflow exceeded its execution or data limit",
             Self::DestinationDenied => "Workflow HTTP destination is outside its configured scope",
@@ -330,10 +332,7 @@ impl Engine {
         if prompt.len() > MAX_VALUE_BYTES {
             return Err(Error::SizeLimit);
         }
-        let ai = self
-            .registry
-            .require(AI)
-            .map_err(|_| Error::MissingProvider)?;
+        let ai = provider(&self.registry, None).ok_or(Error::MissingAiProvider)?;
         let mut response = ai.chat(Chat {
             messages: vec![Message {
                 role: Role::User,
@@ -351,7 +350,7 @@ impl Engine {
                     }
                     answer.push_str(&content);
                 }
-                Err(_) | Ok(Event::Error { .. }) => return Err(Error::RequestFailed),
+                Err(_) => return Err(Error::RequestFailed),
                 _ => {}
             }
         }
