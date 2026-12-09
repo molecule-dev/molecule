@@ -16942,18 +16942,19 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/app/reactions_test.go",
-          "case": "TestSQLiteReactionsHTTP"
+          "case": "TestSQLiteReactionsHTTP",
+          "receipt": "go/evidence/local-live-reactions-0fc943796b.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/reactions_test.go",
           "case": "TestPostgreSQLReactionsHTTP",
-          "receipt": "go/evidence/local-live-369b0b9d75.json"
+          "receipt": "go/evidence/local-live-reactions-0fc943796b.json"
         },
         {
           "mode": "contract",
@@ -16963,7 +16964,8 @@
       ],
       "implementation": [
         "go/resources/reaction/reaction.go",
-        "go/app/reactions.go"
+        "go/app/reactions.go",
+        "go/resources/reaction/browser_js.go"
       ]
     },
     "@molecule/api-resource-readings": {
