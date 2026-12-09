@@ -88,7 +88,7 @@
         "@molecule/api-logger",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "http_activity_uses_only_configured_ingest_and_is_best_effort",

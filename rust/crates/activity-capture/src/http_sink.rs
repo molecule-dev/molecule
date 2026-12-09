@@ -1,11 +1,15 @@
 use std::borrow::Cow;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use http::{HeaderValue, Method, Request, header};
 use molecule_api::activity::{ActivityEvent, ActivityFuture, ActivitySink};
+use molecule_api::bond::Registry;
 use molecule_api::http::{HttpClient, HttpError};
+use molecule_api::logger::{Console, Entry, Level, Logger};
 use molecule_api_http::{Fetch, ai_transport::secure_endpoint};
+use serde_json::{Map, json};
 use url::Url;
 
 /// Explicit options for the configured ingest URL and credentials.
@@ -21,6 +25,7 @@ pub struct HttpSinkOptions {
 pub struct HttpSink {
     http: Fetch,
     options: HttpSinkOptions,
+    application: Weak<Registry>,
     failures: AtomicU64,
 }
 
@@ -29,7 +34,19 @@ impl HttpSink {
         Ok(Self {
             http: Fetch::new(Duration::from_secs(5))?,
             options,
+            application: Weak::new(),
             failures: AtomicU64::default(),
+        })
+    }
+
+    /// Deliver diagnostics through the application's current logger.
+    pub fn for_application(
+        registry: &Arc<Registry>,
+        options: HttpSinkOptions,
+    ) -> Result<Self, HttpError> {
+        Ok(Self {
+            application: Arc::downgrade(registry),
+            ..Self::new(options)?
         })
     }
 
@@ -38,12 +55,8 @@ impl HttpSink {
         self.failures.load(Ordering::Relaxed)
     }
 
-    async fn post(&self, event: ActivityEvent) -> Result<(), HttpError> {
-        let destination = configured(self.options.url.as_deref(), "MOLECULE_ACTIVITY_URL");
-        let Some(destination) = destination else {
-            return Ok(());
-        };
-        let url = Url::parse(&destination).map_err(|_| HttpError::InvalidConfiguration)?;
+    async fn post(&self, destination: &str, event: ActivityEvent) -> Result<(), HttpError> {
+        let url = Url::parse(destination).map_err(|_| HttpError::InvalidConfiguration)?;
         if !secure_endpoint(&url) {
             return Err(HttpError::InvalidConfiguration);
         }
@@ -62,11 +75,21 @@ impl HttpSink {
         }
         let body = serde_json::to_vec(&event).map_err(|_| HttpError::InvalidRequest)?;
         let request = request.body(body).map_err(|_| HttpError::InvalidRequest)?;
-        let result = self.http.request(request, None).await?;
-        if !result.status().is_success() {
-            return Err(HttpError::Rejected(result.status().as_u16()));
-        }
+        self.http.request(request, None).await?;
         Ok(())
+    }
+
+    fn emit(&self, entry: Entry<'_>) {
+        if let Some(registry) = self.application.upgrade() {
+            registry.logger().emit(entry);
+        } else if entry.level
+            >= std::env::var("LOG_LEVEL")
+                .ok()
+                .and_then(|value| value.parse().ok())
+                .unwrap_or_default()
+        {
+            Console.emit(entry);
+        }
     }
 }
 
@@ -80,8 +103,27 @@ fn configured<'a>(value: Option<&'a str>, variable: &str) -> Option<Cow<'a, str>
 impl ActivitySink for HttpSink {
     fn record(&self, event: ActivityEvent) -> ActivityFuture<'_> {
         Box::pin(async move {
-            if self.post(event).await.is_err() {
+            let Some(destination) =
+                configured(self.options.url.as_deref(), "MOLECULE_ACTIVITY_URL")
+            else {
+                self.emit(Entry {
+                    level: Level::Debug,
+                    message: "Activity ingest URL is not configured",
+                    fields: &Map::new(),
+                });
+                return Ok(());
+            };
+            if let Err(error) = self.post(&destination, event).await {
                 self.failures.fetch_add(1, Ordering::Relaxed);
+                let mut fields = Map::new();
+                if let HttpError::Rejected(status) = error {
+                    fields.insert("status".into(), json!(status));
+                }
+                self.emit(Entry {
+                    level: Level::Warn,
+                    message: "Activity event could not be posted",
+                    fields: &fields,
+                });
             }
             Ok(())
         })

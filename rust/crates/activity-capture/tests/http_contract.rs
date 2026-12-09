@@ -4,12 +4,26 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use molecule_api::activity::{ActivityEvent, ActivitySink, ActivityStatus, ActivityType};
+use molecule_api::bond::Registry;
+use molecule_api::logger::{Entry, LOGGER, Logger};
 use molecule_api_activity_capture::{HttpSink, HttpSinkOptions};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 
 type Observed = (String, HeaderMap, Value);
+
+#[derive(Default)]
+struct Diagnostics(Mutex<Vec<Value>>);
+
+impl Logger for Diagnostics {
+    fn emit(&self, entry: Entry<'_>) {
+        self.0
+            .lock()
+            .unwrap()
+            .push(serde_json::to_value(entry).unwrap());
+    }
+}
 
 async fn ingest(
     State(sender): State<mpsc::UnboundedSender<Observed>>,
@@ -49,12 +63,15 @@ async fn http_activity_uses_only_configured_ingest_and_is_best_effort() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let registry = Arc::new(Registry::default());
+    let diagnostics = Arc::new(Diagnostics::default());
+    registry.bond(LOGGER, diagnostics.clone());
     let options = |url: String| HttpSinkOptions {
         url: Some(url),
         token: Some(String::new()),
         app_id: Some(String::new()),
     };
-    let unconfigured = HttpSink::new(options(String::new())).unwrap();
+    let unconfigured = HttpSink::for_application(&registry, options(String::new())).unwrap();
     unconfigured.record(event()).await.unwrap();
     assert_eq!(unconfigured.failed_record_count(), 0);
     assert!(requests.try_recv().is_err());
@@ -82,7 +99,8 @@ async fn http_activity_uses_only_configured_ingest_and_is_best_effort() {
     assert_eq!(sink.failed_record_count(), 0);
 
     for path in ["/rust-rejected", "/rust-redirect"] {
-        let failing = HttpSink::new(options(format!("{base}{path}"))).unwrap();
+        let failing =
+            HttpSink::for_application(&registry, options(format!("{base}{path}"))).unwrap();
         failing.record(event()).await.unwrap();
         assert_eq!(failing.failed_record_count(), 1);
         let (uri, headers, _) = requests.try_recv().unwrap();
@@ -91,8 +109,19 @@ async fn http_activity_uses_only_configured_ingest_and_is_best_effort() {
         assert!(!headers.contains_key("x-molecule-app-id"));
         assert!(requests.try_recv().is_err());
     }
-    let insecure = HttpSink::new(options("http://example.test/".to_owned())).unwrap();
+    let insecure =
+        HttpSink::for_application(&registry, options("http://example.test/".to_owned())).unwrap();
     insecure.record(event()).await.unwrap();
     assert_eq!(insecure.failed_record_count(), 1);
+    assert_eq!(
+        *diagnostics.0.lock().unwrap(),
+        [
+            json!({"level":"debug","message":"Activity ingest URL is not configured","fields":{}}),
+            json!({"level":"warn","message":"Activity event could not be posted","fields":{"status":502}}),
+            json!({"level":"warn","message":"Activity event could not be posted","fields":{"status":307}}),
+            json!({"level":"warn","message":"Activity event could not be posted","fields":{}}),
+        ]
+    );
     server.abort();
 }
+use std::sync::{Arc, Mutex};

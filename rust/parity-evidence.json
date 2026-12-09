@@ -60,7 +60,7 @@
     "implementation": [
       "rust/crates/activity-capture/src/http_sink.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-agent-run": {
     "checks": [

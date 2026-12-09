@@ -38,7 +38,10 @@ pub fn setup_from_environment(registry: &Arc<Registry>) -> Result<bool, HttpErro
     } else {
         Mode::Intercept
     };
-    let sink = Arc::new(HttpSink::new(HttpSinkOptions::default())?);
+    let sink = Arc::new(HttpSink::for_application(
+        registry,
+        HttpSinkOptions::default(),
+    )?);
     Ok(install(registry, sink, mode))
 }
 
