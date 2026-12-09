@@ -13497,6 +13497,12 @@
           "runtimeCommit": "a2e64d74cb1d63e7502b4a5451786c216f1b01fa",
           "url": "https://github.com/molecule-dev/mlcl/blob/fcfb73c772373179ac445239e8c6680497b7edf2/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-api-key-ownership-live.json"
+        },
+        {
+          "case": "api_key_utilities_follow_the_published_token_contract",
+          "mode": "contract",
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "receipt": "rust/evidence/api-key-token-utilities-typescript-contract.json"
         }
       ],
       "implementation": [
