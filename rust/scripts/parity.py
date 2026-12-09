@@ -108,9 +108,7 @@ def validate_evidence(name: str, port: dict) -> None:
         if check["mode"] == "stub-server" and "receipt" in check:
             validate_stub_receipt(name, check)
         if check["mode"] == "contract" and "receipt" in check:
-            receipt = load_json(evidence_path(name, check["receipt"]))
-            if receipt.get("result") != "passed" or check["case"] not in receipt.get("cases", []):
-                raise ValueError(f"Missing passing contract receipt for {name}")
+            validate_contract_receipt(name, check)
 
 
 def evidence_path(name: str, relative: str) -> Path:
@@ -129,6 +127,24 @@ def validate_rust_test(name: str, path: Path, case: str) -> None:
     )
     if not re.search(annotated_test, path.read_text(encoding="utf-8"), re.MULTILINE):
         raise ValueError(f"Missing Rust test {case} in {path.relative_to(ROOT)} for {name}")
+
+
+def validate_contract_receipt(name: str, check: dict) -> None:
+    """Require each attached contract result to name a concrete passing source revision."""
+    path = evidence_path(name, check["receipt"])
+    receipt = load_json(path)
+    cases = receipt.get("cases", [])
+    if (
+        not path.is_relative_to(RUST / "evidence")
+        or receipt.get("schemaVersion") != 1
+        or receipt.get("mode") not in {"contract", "stub-server"}
+        or receipt.get("result") != "passed"
+        or not re.fullmatch(r"[a-f0-9]{40}", str(receipt.get("runtimeCommit", "")))
+        or not re.fullmatch(r"[a-f0-9]{40}", str(receipt.get("sourceTree", "")))
+        or not isinstance(cases, list)
+        or check["case"] not in cases
+    ):
+        raise ValueError(f"Invalid contract receipt for {name}")
 
 
 def validate_credential_receipt(name: str, check: dict) -> None:

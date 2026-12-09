@@ -11474,6 +11474,12 @@
   "@molecule/api-resource-task": {
     "checks": [
       {
+        "case": "postgres_tasks_scope_ordering_filters_completion_and_reorder",
+        "mode": "local-live",
+        "path": "rust/crates/task/tests/task_contract.rs",
+        "receipt": "rust/evidence/task-timestamp-database-live.json"
+      },
+      {
         "case": "sqlite_tasks_scope_ordering_filters_completion_and_reorder",
         "mode": "contract",
         "path": "rust/crates/task/tests/task_contract.rs"
