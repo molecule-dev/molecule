@@ -7237,6 +7237,7 @@ dependencies = [
  "molecule-api",
  "molecule-api-http",
  "molecule-api-sqlx",
+ "regex",
  "reqwest 0.13.5",
  "serde",
  "serde_json",

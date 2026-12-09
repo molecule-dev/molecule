@@ -191,6 +191,42 @@ async fn sqlite_search_can_share_and_roll_back_the_callers_transaction() {
 }
 
 #[tokio::test]
+async fn sqlite_search_keeps_combining_marks_and_private_use_letters_in_prefixes() {
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let provider = DatabaseSearch::sqlite(database);
+    let index = "rust-search-unicode";
+    provider.create_index(index, None).await.unwrap();
+    let document = object(json!({"title":"cafe with \u{e000}marker"}));
+    provider
+        .index(index, "rust-matching", &document)
+        .await
+        .unwrap();
+    provider
+        .index(index, "rust-other", &object(json!({"title":"marker"})))
+        .await
+        .unwrap();
+    for term in ["caf\u{301}e", "\u{e000}mar"] {
+        let query = SearchQuery {
+            text: term.to_owned(),
+            ..SearchQuery::default()
+        };
+        let results = provider.search(index, &query).await.unwrap();
+        assert_eq!(results.total, 1, "search term {term:?}");
+        assert_eq!(results.hits[0].id, "rust-matching");
+        let suggestions = provider
+            .suggest(index, term, &SuggestOptions::default())
+            .await
+            .unwrap();
+        assert_eq!(suggestions.len(), 1, "suggestion term {term:?}");
+        assert_eq!(suggestions[0].text, document["title"].as_str().unwrap());
+    }
+}
+
+#[tokio::test]
 #[ignore = "requires MOLECULE_TEST_POSTGRESQL_URL pointing to a rust-prefixed database"]
 async fn postgres_search_contract() {
     let database = postgres_database().await;

@@ -1,5 +1,6 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
+    sync::LazyLock,
     time::Instant,
 };
 
@@ -10,10 +11,15 @@ use molecule_api::{
         Suggestion,
     },
 };
+use regex::Regex;
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use super::{Backend, DatabaseSearchBinding, SearchFailure, Tables, parse_document, words};
+
+static SQLITE_WORD: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"[\p{L}\p{N}\p{Co}][\p{L}\p{N}\p{M}\p{Co}]*").expect("valid Unicode word pattern")
+});
 
 #[derive(Clone)]
 enum Binding {
@@ -78,7 +84,13 @@ impl MatchSql {
         if text.trim().is_empty() {
             return result;
         }
-        let terms = words(text);
+        let terms: Vec<_> = match backend {
+            Backend::Sqlite => SQLITE_WORD
+                .find_iter(text)
+                .map(|word| word.as_str())
+                .collect(),
+            Backend::Postgres(_) => words(text).into_iter().collect(),
+        };
         if terms.is_empty() {
             result.predicate.push("1=0".into());
             return result;
@@ -285,7 +297,11 @@ impl DatabaseSearchBinding<'_> {
         if input.len() > 4096 || options.fields.len() > 32 {
             return Err(SearchError::InvalidInput.into());
         }
-        if words(input).is_empty() {
+        let matching = match &self.backend {
+            Backend::Sqlite => SQLITE_WORD.is_match(input),
+            Backend::Postgres(_) => !words(input).is_empty(),
+        };
+        if !matching {
             return Ok(Vec::new());
         }
         let mut sql = MatchSql::new(&tables, &self.backend, input);
