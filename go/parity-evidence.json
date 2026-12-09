@@ -12087,6 +12087,18 @@
         "path": "go/app/activity_feed_test.go",
         "case": "TestPostgreSQLActivityFeedHTTP",
         "receipt": "go/evidence/local-live-thread-validation-67704c5c86.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_feed_test.go",
+        "case": "TestSQLiteActivityFeedHTTP",
+        "receipt": "go/evidence/local-live-share-and-legacy-cursor-94f2c1111c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_feed_test.go",
+        "case": "TestPostgreSQLActivityFeedHTTP",
+        "receipt": "go/evidence/local-live-share-and-legacy-cursor-94f2c1111c.json"
       }
     ]
   },
@@ -14125,7 +14137,9 @@
       "go/resources/share/catalog.go",
       "go/resources/share/roles.go",
       "go/resources/share/links.go",
-      "go/app/shares.go"
+      "go/app/shares.go",
+      "go/resources/share/browser_js.go",
+      "go/internal/uuid/uuid.go"
     ],
     "checks": [
       {
@@ -14154,6 +14168,23 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-share"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/shares_test.go",
+        "case": "TestSQLiteShareHTTP",
+        "receipt": "go/evidence/local-live-share-and-legacy-cursor-94f2c1111c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/shares_test.go",
+        "case": "TestPostgreSQLShareHTTP",
+        "receipt": "go/evidence/local-live-share-and-legacy-cursor-94f2c1111c.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/resource-share"
       }
     ]
   },
@@ -19451,12 +19482,13 @@
     ]
   },
   "@molecule/api-pdf-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/pdf/molecule/molecule.go",
       "go/internal/pdfinfo/info.go",
       "go/internal/hostedwire/client.go",
-      "go/bonds/pdf/molecule/browser_js.go"
+      "go/bonds/pdf/molecule/browser_js.go",
+      "go/internal/pdfinfo/info.go"
     ],
     "checks": [
       {
@@ -19478,6 +19510,16 @@
         "mode": "stub-server",
         "path": "go/internal/hostedwire/client_test.go",
         "case": "TestHostedServiceKeepsRetryHintsAndClassifiesTransportFailures"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/pdf/molecule/molecule_test.go",
+        "case": "TestHostedPDFAmbientScopeMetadataAndWatermarkSuccess"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/pdf/molecule/molecule_test.go",
+        "case": "TestHostedPDFRejectsInvalidInputsBeforeNetwork"
       }
     ]
   },
