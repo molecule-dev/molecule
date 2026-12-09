@@ -29,6 +29,7 @@ func TestPlaywrightLastRunFallsBackForUnknownSelection(t *testing.T) {
 		"",
 		`{"failedTests":[`,
 		`{"status":"passed","failedTests":[]}`,
+		`{"FailedTests":["go-wrong-case"]}`,
 		`{"failedTests":"go-test"}`,
 		`{"failedTests":[null,"",123]}`,
 		`{"failedTests":["` + strings.Repeat("🧪", 101) + `"]}`,

@@ -19,14 +19,13 @@ func NormalizePlaywrightLastRun(text string, known, observed [][]string) *Playwr
 	if _, tooLong := wiretext.Prefix(text, 200_000); tooLong {
 		return nil
 	}
-	var record struct {
-		FailedTests []json.RawMessage `json:"failedTests"`
-	}
-	if json.Unmarshal([]byte(text), &record) != nil {
+	var record map[string]json.RawMessage
+	var failedTests []json.RawMessage
+	if json.Unmarshal([]byte(text), &record) != nil || json.Unmarshal(record["failedTests"], &failedTests) != nil {
 		return nil
 	}
-	ids := make([]string, 0, len(record.FailedTests))
-	for _, raw := range record.FailedTests {
+	ids := make([]string, 0, len(failedTests))
+	for _, raw := range failedTests {
 		var id string
 		if json.Unmarshal(raw, &id) == nil && validPlaywrightTestID(id) {
 			ids = append(ids, id)
