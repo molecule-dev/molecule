@@ -4451,6 +4451,29 @@
           "path": "go/bonds/cache/conformance/conformance_test.go",
           "case": "TestRemoteCacheLifecycleLive/memcached",
           "receipt": "go/evidence/local-live-search-readings-offline-stage-b7e961ba46.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cache/memcached/typescript_test.go",
+          "case": "TestTypeScriptMemcachedSharedLayoutLive",
+          "receipt": "go/evidence/local-live-reporting-cache-d1-9df9d62693.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cache/conformance/conformance_test.go",
+          "case": "TestMemcachedLive",
+          "receipt": "go/evidence/local-live-reporting-cache-d1-9df9d62693.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cache/conformance/conformance_test.go",
+          "case": "TestRemoteCacheLifecycleLive/memcached",
+          "receipt": "go/evidence/local-live-reporting-cache-d1-9df9d62693.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/cache/memcached/config_test.go",
+          "case": "TestMemcachedReadinessCancellation"
         }
       ],
       "implementation": [
@@ -5903,6 +5926,12 @@
           "mode": "stub-server",
           "path": "go/bonds/database/d1/d1_test.go",
           "case": "TestD1CloudflareRESTProtocol"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/d1/d1_test.go",
+          "case": "TestD1SchemaCapabilitiesOnNativeSQLite",
+          "receipt": "go/evidence/local-live-reporting-cache-d1-9df9d62693.json"
         }
       ],
       "implementation": [
@@ -16416,6 +16445,18 @@
           "path": "go/bonds/reporting/database/reporting_test.go",
           "case": "TestPostgreSQLReporting",
           "receipt": "go/evidence/local-live-reporting-c7ac0bd34d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/reporting/database/reporting_test.go",
+          "case": "TestSQLiteReporting",
+          "receipt": "go/evidence/local-live-reporting-cache-d1-9df9d62693.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/reporting/database/reporting_test.go",
+          "case": "TestPostgreSQLReporting",
+          "receipt": "go/evidence/local-live-reporting-cache-d1-9df9d62693.json"
         }
       ],
       "implementation": [
