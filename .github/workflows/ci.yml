@@ -236,6 +236,14 @@ jobs:
           test -x "$chromium"
           echo "MOLECULE_TEST_CHROMIUM_PATH=$chromium" >> "$GITHUB_ENV"
       - run: curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:${{ job.services.chroma.ports[8000] }}/api/v2/heartbeat
+      - name: Verify Docker sandbox lifecycle and templates
+        working-directory: python
+        env:
+          MOLECULE_TEST_DOCKER_SANDBOX: '1'
+          MOLECULE_TEST_RESOURCE_JS_DIR: ${{ runner.temp }}/molecule-notification-test
+        run: |
+          docker pull busybox@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          uv run --python 3.12 --locked --all-extras pytest -q --tb=short tests/test_docker_sandbox.py
       - name: Verify the Python deployment image and Compose staging
         working-directory: python
         env:

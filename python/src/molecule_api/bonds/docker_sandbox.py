@@ -4,37 +4,57 @@ from __future__ import annotations
 
 import asyncio
 import io
+import ipaddress
 import json
 import logging
 import math
 import os
 import re
 import tarfile
-from collections.abc import AsyncIterable, AsyncIterator, Callable, Mapping, Sequence
-from pathlib import PurePosixPath
+from collections.abc import (
+    AsyncIterable,
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Mapping,
+    Sequence,
+)
+from contextlib import suppress
+from pathlib import Path, PurePosixPath
 from typing import Any, ClassVar, cast
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlsplit
 from uuid import uuid4
 
+from molecule_api.bonds.docker_egress import verify_docker_egress
 from molecule_api.bonds.docker_sandbox_engine import (
     DockerSandboxError,
     SandboxDockerEngine,
 )
+from molecule_api.bonds.docker_spawn import DockerSpawn, DockerTerminal
+from molecule_api.bonds.docker_templates import DockerTemplates
 from molecule_api.code_sandbox import (
+    CapacityHeadroom,
+    CommitTemplateOptions,
     DirEntry,
+    EgressVerdict,
     ExecOptions,
     ExecResult,
     FileChangeEvent,
     HibernationOutcome,
+    ListTemplatesOptions,
     ListVolumesOptions,
     PortMapping,
     ProductionHostingCapabilities,
     SandboxArchiveReader,
+    SandboxCapacity,
     SandboxConfig,
     SandboxDescriptor,
     SandboxQuery,
     SandboxResourceChange,
     SandboxStatus,
+    SandboxTemplate,
+    SpawnHandle,
+    SpawnOptions,
     VolumeInfo,
 )
 
@@ -42,6 +62,7 @@ _PREFIX = "molecule.sandbox."
 _SCOPE = f"{_PREFIX}scope"
 _PROJECT = f"{_PREFIX}projectId"
 _VOLUME = f"{_PREFIX}volumeName"
+_TEMPLATE = f"{_PREFIX}templateRef"
 _DEFAULT_PORTS = (4000, 5173)
 _TOKEN = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,120}")
 _ID = re.compile(r"[0-9a-f]{12,64}")
@@ -55,6 +76,39 @@ def resolve_publish_ports(ports: Sequence[int] | None = None) -> list[int]:
     if any(type(port) is not int or not 1 <= port <= 65535 for port in chosen):
         raise ValueError("Publish ports must be integers between 1 and 65535")
     return list(dict.fromkeys(chosen))
+
+
+async def with_transient_retry[T](
+    action: Callable[[], Awaitable[T]],
+    *,
+    label: str,
+    attempts: int = 3,
+    on_retry: Callable[[], Awaitable[T | None]] | None = None,
+    delay_ms: Callable[[int], float] | None = None,
+) -> T:
+    """Retry transport failures with an optional check for an already-created object."""
+    if attempts < 1:
+        raise ValueError("A Docker operation requires at least one attempt")
+    for attempt in range(1, attempts + 1):
+        try:
+            return await action()
+        except (DockerSandboxError, TimeoutError, ConnectionError) as error:
+            if attempt >= attempts or (
+                isinstance(error, DockerSandboxError) and not error.transient
+            ):
+                raise
+            if on_retry is not None:
+                with suppress(DockerSandboxError, TimeoutError, ConnectionError):
+                    adopted = await on_retry()
+                    if adopted is not None:
+                        return adopted
+            _LOGGER.info(
+                "Retrying Docker operation %s after a transport failure", label
+            )
+            await asyncio.sleep(
+                (delay_ms(attempt) if delay_ms else 400 * attempt) / 1000
+            )
+    raise AssertionError("Docker retry loop ended without an attempt")
 
 
 def _validate_token(value: str, description: str) -> str:
@@ -150,20 +204,67 @@ class DockerSandboxProvider:
         *,
         socket_path: str | None = None,
         api_version: str = "v1.47",
+        host: str | None = None,
+        port: int | None = None,
         scope: str | None = None,
         network: str | None = None,
         base_image: str | None = None,
         preview_url_template: str = "http://127.0.0.1:{port}",
         default_cpu: float = 1,
         default_memory_mb: int = 1024,
+        template_repository: str | None = None,
+        template_registry: str | None = None,
+        template_registry_auth: str | None = None,
+        publish_host_ip: str | None = None,
     ) -> None:
-        socket = (
-            socket_path
-            or os.getenv("DOCKER_SOCKET_PATH")
-            or os.getenv("DOCKER_SOCKET")
-            or "/var/run/docker.sock"
+        ambient_endpoint = False
+        if (
+            host is None
+            and port is None
+            and socket_path is None
+            and (endpoint := os.getenv("DOCKER_HOST"))
+        ):
+            parsed = urlsplit(endpoint)
+            if parsed.scheme == "unix" and parsed.path:
+                socket_path = unquote(parsed.path)
+            elif (
+                parsed.scheme == "tcp"
+                and parsed.hostname
+                and not (
+                    parsed.username
+                    or parsed.password
+                    or parsed.path
+                    or parsed.query
+                    or parsed.fragment
+                )
+            ):
+                host, port, ambient_endpoint = parsed.hostname, parsed.port, True
+        if host is not None or port is not None:
+            host = host or "127.0.0.1"
+            if any(character in host for character in "/@?#") or any(
+                character.isspace() for character in host
+            ):
+                raise ValueError("Invalid Docker TCP host")
+            port = 2375 if port is None else port
+            if type(port) is not int or not 1 <= port <= 65535:
+                raise ValueError("Invalid Docker TCP port")
+            socket_path = None
+        else:
+            socket_path = (
+                socket_path
+                or os.getenv("DOCKER_SOCKET_PATH")
+                or os.getenv("DOCKER_SOCKET")
+                or "/var/run/docker.sock"
+            )
+        self.engine = SandboxDockerEngine(
+            socket_path,
+            api_version=api_version,
+            host=host,
+            port=port or 2375,
+            ambient_endpoint=ambient_endpoint,
         )
-        self.engine = SandboxDockerEngine(socket, api_version=api_version)
+        self._docker_host = host
+        self._publish_host_ip = publish_host_ip
         self.scope = _validate_token(
             scope or os.getenv("MOLECULE_SANDBOX_SCOPE") or "python", "scope"
         )
@@ -180,6 +281,18 @@ class DockerSandboxProvider:
         self.base_image = (
             base_image or os.getenv("SANDBOX_BASE_IMAGE") or "node:22-slim"
         )
+        self._templates = DockerTemplates(
+            self.engine,
+            base_image=self.base_image,
+            repository=template_repository
+            or os.getenv("SANDBOX_TEMPLATE_REPOSITORY")
+            or "molecule-sandbox-template",
+            registry=template_registry or os.getenv("SANDBOX_TEMPLATE_REGISTRY"),
+            registry_auth=template_registry_auth
+            or os.getenv("SANDBOX_TEMPLATE_REGISTRY_AUTH"),
+            scope_label=_SCOPE,
+            scope=self.scope,
+        )
         self.preview_url_template = preview_url_template
         self._defaults = _resource_limits(
             {"cpu": default_cpu, "memoryMB": default_memory_mb, "pidsLimit": 512},
@@ -190,6 +303,72 @@ class DockerSandboxProvider:
 
     async def aclose(self) -> None:
         await self.engine.aclose()
+
+    async def verify_egress(self) -> EgressVerdict:
+        return await verify_docker_egress(self.engine, self.base_image, self.network)
+
+    async def capacity(self) -> SandboxCapacity:
+        if not self.engine.daemon_is_local:
+            return {
+                "admits": None,
+                "detail": (
+                    "The Docker daemon is reached over a TCP endpoint, so this process cannot measure the "
+                    "storage or memory the daemon actually writes to. No headroom is reported rather than "
+                    "reporting this machine's numbers for a different machine."
+                ),
+                "headroom": {},
+            }
+        notes = []
+        headroom: CapacityHeadroom = {}
+        root = "/var/lib/docker"
+        try:
+            info = await self.engine.json("GET", "/info", "measure sandbox capacity")
+            root = info.get("DockerRootDir") or root
+        except DockerSandboxError:
+            notes.append(f"could not read the daemon's storage root, assumed {root}")
+        try:
+            stat = await asyncio.to_thread(os.statvfs, root)
+            headroom["diskBytes"] = stat.f_bavail * stat.f_frsize
+            if stat.f_ffree > 0:
+                headroom["inodes"] = stat.f_ffree
+        except OSError:
+            notes.append(f"free space on {root} is unmeasurable")
+        try:
+            text = await asyncio.to_thread(Path("/proc/meminfo").read_text)
+            memory = re.search(r"^MemAvailable:\s+(\d+) kB$", text, re.MULTILINE)
+        except OSError:
+            memory = None
+        if memory is None:
+            notes.append("available memory is unreadable on this platform")
+        else:
+            headroom["memoryBytes"] = int(memory[1]) * 1024
+        detail = f"Measured the host backing the local Docker daemon ({root})"
+        if notes:
+            detail += "; " + "; ".join(notes)
+        return {"admits": None, "detail": detail + ".", "headroom": headroom}
+
+    async def commit_template(self, options: CommitTemplateOptions) -> SandboxTemplate:
+        sandbox = await self._inspect(options["sandboxId"])
+        if sandbox is None:
+            raise DockerSandboxError("find the source sandbox", 404)
+        return await self._templates.commit({**options, "sandboxId": sandbox["Id"]})
+
+    async def get_template(self, template_id: str) -> SandboxTemplate | None:
+        return await self._templates.get(template_id)
+
+    async def list_templates(
+        self, options: ListTemplatesOptions | None = None
+    ) -> list[SandboxTemplate]:
+        return await self._templates.list(options)
+
+    async def remove_template(self, template_id: str) -> None:
+        await self._templates.remove(template_id)
+
+    async def publish_template(self, template_id: str) -> None:
+        await self._templates.publish(template_id)
+
+    async def fetch_template(self, template_id: str) -> SandboxTemplate | None:
+        return await self._templates.fetch(template_id)
 
     async def _limits_available(self, limits: Mapping[str, int]) -> bool:
         info = await self.engine.json("GET", "/info", "read resource capabilities")
@@ -250,13 +429,31 @@ class DockerSandboxProvider:
             "idleAction"
         ) not in (None, "off"):
             raise ValueError("The local Docker sandbox has no region or idle proxy")
-        if "templateId" in config:
-            raise ValueError("The Docker sandbox template capability is unavailable")
+        image = config.get("image", self.base_image)
+        template_ref = None
+        if template_id := config.get("templateId"):
+            template = await self.get_template(template_id)
+            if template is None:
+                raise DockerSandboxError("find sandbox template", 404)
+            image = template_ref = template["ref"]
         ports = resolve_publish_ports(config.get("publishPorts"))
+        publish_host = ipaddress.ip_address(
+            self._publish_host_ip or os.getenv("DOCKER_PUBLISH_HOST_IP") or "127.0.0.1"
+        )
+        if publish_host.is_unspecified and os.getenv("NODE_ENV") == "production":
+            if os.getenv("MOL_DOCKER_ALLOW_PUBLIC_BINDS") not in {"1", "true"}:
+                raise ValueError(
+                    "Docker sandbox ports cannot bind every interface in production"
+                )
+            _LOGGER.warning(
+                "Docker sandbox ports bind every interface by explicit configuration"
+            )
         labels = dict(config.get("labels", {}))
         if any(key.startswith(_PREFIX) for key in labels):
             raise ValueError("Docker sandbox control labels are reserved")
         labels.update({_SCOPE: self.scope, _PROJECT: project})
+        if template_ref is not None:
+            labels[_TEMPLATE] = template_ref
         await self._ensure_network()
         host: dict[str, Any] = {
             **self._defaults,
@@ -265,7 +462,7 @@ class DockerSandboxProvider:
             "SecurityOpt": ["no-new-privileges"],
             "CapDrop": ["ALL"],
             "PortBindings": {
-                f"{port}/tcp": [{"HostIp": "127.0.0.1", "HostPort": ""}]
+                f"{port}/tcp": [{"HostIp": str(publish_host), "HostPort": ""}]
                 for port in ports
             },
             "Tmpfs": {"/tmp": "rw,noexec,nosuid,size=64m"},
@@ -296,7 +493,7 @@ class DockerSandboxProvider:
                 {"Type": "volume", "Source": volume, "Target": str(mount)}
             ]
         body = {
-            "Image": config.get("image", self.base_image),
+            "Image": image,
             "Cmd": config.get("command") or ["sleep", "infinity"],
             "Env": _environment(
                 {**config.get("selfDeliveredEnv", {}), **config.get("env", {})}
@@ -306,12 +503,34 @@ class DockerSandboxProvider:
             "HostConfig": host,
             "ExposedPorts": {f"{port}/tcp": {} for port in ports},
         }
-        result = await self.engine.json(
-            "POST",
-            "/containers/create",
-            "create container",
-            body=body,
-            params={"name": f"molecule-sandbox-{uuid4().hex}"},
+        name = f"molecule-sandbox-{uuid4().hex}"
+
+        async def create_container() -> dict[str, Any]:
+            return await self.engine.json(
+                "POST",
+                "/containers/create",
+                "create container",
+                body=body,
+                params={"name": name},
+            )
+
+        async def adopt_container() -> dict[str, Any] | None:
+            observed = await self.engine.json(
+                "GET",
+                f"/containers/{name}/json",
+                "check timed-out container creation",
+                acceptable=(404,),
+            )
+            if (
+                observed
+                and ((observed.get("Config") or {}).get("Labels") or {}).get(_SCOPE)
+                == self.scope
+            ):
+                return observed
+            return None
+
+        result = await with_transient_retry(
+            create_container, label="create sandbox", on_retry=adopt_container
         )
         sandbox = await self.get(result["Id"])
         if sandbox is None:
@@ -353,7 +572,7 @@ class DockerSandboxProvider:
 
     async def describe(self, sandbox_id: str) -> SandboxDescriptor | None:
         info = await self._inspect(sandbox_id)
-        return _descriptor(info) if info else None
+        return _descriptor(info, self._docker_host) if info else None
 
     async def read_only(self, sandbox_id: str) -> SandboxArchiveReader | None:
         item = await self.get(sandbox_id)
@@ -496,7 +715,9 @@ class DockerSandboxProvider:
         return results
 
 
-def _descriptor(info: dict[str, Any]) -> SandboxDescriptor:
+def _descriptor(
+    info: dict[str, Any], daemon_host: str | None = None
+) -> SandboxDescriptor:
     labels = (info.get("Config") or {}).get("Labels") or {}
     state = info.get("State") or {}
     status: SandboxStatus = "stopped"
@@ -515,10 +736,13 @@ def _descriptor(info: dict[str, Any]) -> SandboxDescriptor:
             continue
         for binding in bindings or []:
             if binding["HostPort"].isdigit():
+                host = binding["HostIp"]
+                if daemon_host and host in {"0.0.0.0", "::"}:
+                    host = daemon_host
                 ports.append(
                     {
                         "sandboxPort": int(port),
-                        "host": binding["HostIp"],
+                        "host": host,
                         "port": int(binding["HostPort"]),
                     }
                 )
@@ -530,7 +754,7 @@ def _descriptor(info: dict[str, Any]) -> SandboxDescriptor:
         "labels": dict(labels),
         "createdAt": info.get("Created"),
         "startedAt": started if started and not started.startswith("0001-") else None,
-        "templateRef": None,
+        "templateRef": labels.get(_TEMPLATE),
         "volumeName": labels.get(_VOLUME),
         "ports": ports,
     }
@@ -541,16 +765,23 @@ class _ReadOnlySandbox:
         self._sandbox = sandbox
 
     async def read_file_bytes(self, path: str) -> bytes:
+        await self._check_running()
         return await self._sandbox.read_file_bytes(path)
 
     async def export_files(self, path: str) -> AsyncIterable[bytes]:
+        await self._check_running()
         return await self._sandbox.export_files(path)
+
+    async def _check_running(self) -> None:
+        await self._sandbox._refresh()
+        if self._sandbox.status != "running":
+            raise DockerSandboxError("read inactive sandbox files", None)
 
 
 class DockerSandbox:
     def __init__(self, provider: DockerSandboxProvider, info: dict[str, Any]) -> None:
         self._provider = provider
-        self._descriptor = _descriptor(info)
+        self._descriptor = _descriptor(info, provider._docker_host)
         self.id = self._descriptor["id"]
         self.status = self._descriptor["status"]
         self._listeners: list[Callable[[FileChangeEvent], None]] = []
@@ -563,7 +794,7 @@ class DockerSandbox:
         info = await self._provider._inspect(self.id)
         if info is None:
             raise DockerSandboxError("inspect container", 404)
-        self._descriptor = _descriptor(info)
+        self._descriptor = _descriptor(info, self._provider._docker_host)
         self.status = self._descriptor["status"]
         return info
 
@@ -701,6 +932,76 @@ class DockerSandbox:
         self, command: str, options: ExecOptions | None = None
     ) -> ExecResult:
         return await self._exec(("sh", "-lc", command), options)
+
+    async def spawn(
+        self, command: str, options: SpawnOptions | None = None
+    ) -> SpawnHandle:
+        await self._refresh()
+        if self.status != "running":
+            raise DockerSandboxError("attach exec in inactive container", None)
+        options = options or {}
+        marker = f"/tmp/.molecule-exec-{uuid4().hex}"
+        size = options.get("pty")
+        tty = size is not None
+        body: dict[str, Any] = {
+            "Cmd": [
+                "sh",
+                "-c",
+                'umask 077; printf "%s\\n" "$$" > "$1" || exit 125; exec sh -c "$2"',
+                "molecule-exec",
+                marker,
+                command,
+            ],
+            "AttachStdin": True,
+            "AttachStdout": True,
+            "AttachStderr": True,
+            "Tty": tty,
+            "WorkingDir": str(_path(options.get("cwd", "/workspace"))),
+            "Env": _environment(options.get("env", {})),
+        }
+        if size is not None:
+            if any(
+                type(size[key]) is not int or not 1 <= size[key] <= 65535
+                for key in ("rows", "cols")
+            ):
+                raise ValueError(
+                    "Docker terminal rows and columns must be positive integers"
+                )
+            body["ConsoleSize"] = [size["rows"], size["cols"]]
+        engine = self._provider.engine
+        entry = await engine.json(
+            "POST",
+            f"/containers/{self.id}/exec",
+            "create attached exec session",
+            body=body,
+        )
+        exec_id = entry.get("Id", "")
+        streams = await engine.open_exec_stream(exec_id, tty=tty)
+
+        async def terminate() -> None:
+            result = await self._exec(
+                (
+                    "sh",
+                    "-c",
+                    (
+                        'read -r pid < "$1" || exit 125; '
+                        'case "$pid" in ""|*[!0-9]*) exit 125;; esac; '
+                        '[ "$pid" -gt 1 ] && kill -KILL "$pid"'
+                    ),
+                    "molecule-exec",
+                    marker,
+                )
+            )
+            if result["exitCode"]:
+                raise DockerSandboxError("terminate attached exec", None)
+
+        async def cleanup() -> None:
+            await self._exec(("rm", "-f", "--", marker))
+
+        handle = DockerTerminal if tty else DockerSpawn
+        return handle(
+            engine, exec_id, streams, tty=tty, terminate=terminate, cleanup=cleanup
+        )
 
     async def _archive(self, path: PurePosixPath) -> bytes:
         await self._refresh()
