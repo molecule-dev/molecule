@@ -122,6 +122,11 @@ async fn reply(
             Json(json!({"error":{"type":"rate_limited","message":"rust-wire-private-fixture"}})),
         )
             .into_response(),
+        "rust-provider-rejection" => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({"error":{"message":format!("rust-wire-private-fixture {}", "x".repeat(700))}})),
+        )
+            .into_response(),
         "rust-nonstream-length" => Json(
             json!({"choices":[{"message":{"content":"rust partial"},"finish_reason":"length"}]}),
         )
@@ -196,6 +201,41 @@ async fn deepseek_reports_the_scheduled_retry_without_provider_response_text() {
             .unwrap()
             .contains("rust-wire-private-fixture")
     );
+    server.abort();
+}
+
+#[tokio::test]
+async fn deepseek_retains_only_explicit_access_to_bounded_rejection_details() {
+    let (base_url, mut requests, server) = serve().await;
+    let provider = provider(base_url);
+    let (observed, mut diagnostics) = mpsc::unbounded_channel();
+    let events: Vec<_> = provider
+        .chat(Chat {
+            model: Some("rust-provider-rejection".into()),
+            on_provider_http_error: Some(Arc::new(move |rejection| {
+                observed.send(rejection.clone()).unwrap();
+                panic!("rust-fixture telemetry failure");
+            })),
+            ..Chat::default()
+        })
+        .collect()
+        .await;
+    assert_eq!(
+        requests.try_recv().unwrap()["model"],
+        "rust-provider-rejection"
+    );
+    assert!(requests.try_recv().is_err());
+    let rejection = diagnostics.try_recv().unwrap();
+    assert_eq!(rejection.status, 422);
+    assert!(!format!("{rejection:?}").contains("rust-wire-private-fixture"));
+    let excerpt = rejection.detail.as_ref().expect("bounded diagnostic");
+    assert!(excerpt.expose().starts_with("rust-wire-private-fixture "));
+    assert_eq!(excerpt.expose().chars().count(), 500);
+    assert!(
+        matches!(events.as_slice(), [Ok(Event::Error { message, error_key: Some(key) })]
+        if !message.contains("rust-wire-private-fixture") && key == "ai.error.apiError")
+    );
+    assert!(diagnostics.try_recv().is_err());
     server.abort();
 }
 

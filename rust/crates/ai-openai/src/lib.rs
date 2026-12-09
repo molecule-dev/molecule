@@ -14,14 +14,17 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use http::{HeaderValue, Method, header};
-use molecule_api::ai::{AiProvider, Chat, ChatError, ChatStream, Event, RateLimitEvent};
+use molecule_api::ai::{
+    AiProvider, Chat, ChatError, ChatStream, Event, ProviderHttpRejection, RateLimitEvent,
+};
 use molecule_api::http::HttpError;
+use molecule_api::secrets::SecretValue;
 use molecule_api_http::ai_transport::{
     GENERAL_ERROR, OVERLOADED, RATE_LIMITED, Sender, api_error, chat_stream, emit, forward,
     retry_after_seconds, retry_delay, secure_endpoint,
 };
 use molecule_api_http::sse::{Frame, Reader};
-use molecule_api_http::{Incoming, ServiceClient, json, send};
+use molecule_api_http::{Incoming, ServiceClient, body as response_body, json, send};
 use serde_json::Value;
 use tokio::time::Instant;
 use url::Url;
@@ -420,7 +423,9 @@ impl OpenAi {
                 return Ok((response, started));
             }
             let retry_after = retry_after_seconds(response.headers().get(header::RETRY_AFTER));
-            let detail = json::<Value>(response).await.unwrap_or(Value::Null);
+            let rejected = response_body(response).await.unwrap_or_default();
+            let parsed = serde_json::from_slice::<Value>(&rejected).ok();
+            let detail = parsed.as_ref().unwrap_or(&Value::Null);
             let quota = self.native_quota
                 && status == 429
                 && quota_exhausted(&detail["error"], self.vendor);
@@ -440,6 +445,23 @@ impl OpenAi {
                 }
                 tokio::time::sleep(delay).await;
                 continue;
+            }
+            if params.on_provider_http_error.is_some() {
+                let raw_text = std::str::from_utf8(&rejected).ok().filter(|text| {
+                    parsed.is_none() && (1..200).contains(&text.encode_utf16().count())
+                });
+                let diagnostic = detail["error"]["message"]
+                    .as_str()
+                    .filter(|text| !text.is_empty())
+                    .or(raw_text)
+                    .map_or_else(
+                        || format!("HTTP {status}"),
+                        |text| text.chars().take(500).collect(),
+                    );
+                params.report_provider_http_error(&ProviderHttpRejection {
+                    status,
+                    detail: Some(SecretValue::new(diagnostic)),
+                });
             }
             let message = if status == 402 && self.vendor == Vendor::DeepSeek {
                 "AI service is unavailable — provider credit balance too low."

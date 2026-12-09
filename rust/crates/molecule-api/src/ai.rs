@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 use crate::bond::{AlreadyBonded, Category, DefaultProvider, Registry};
 use crate::http::HttpError;
 use crate::i18n::{TranslateOptions, translate};
+use crate::secrets::SecretValue;
 
 /// Application category for named AI providers.
 pub const AI: Category<dyn AiProvider> = Category::new("ai");
@@ -298,7 +299,18 @@ pub struct RateLimitEvent {
     pub retry_after_seconds: Option<u64>,
 }
 
-pub type RateLimitCallback = Arc<dyn Fn(&RateLimitEvent) + Send + Sync>;
+type Observer<T> = Arc<dyn Fn(&T) + Send + Sync>;
+pub type RateLimitCallback = Observer<RateLimitEvent>;
+
+/// A final upstream rejection. The untrusted response excerpt requires
+/// explicit exposure by the observer and has redacted debug output.
+#[derive(Clone, Debug)]
+pub struct ProviderHttpRejection {
+    pub status: u16,
+    pub detail: Option<SecretValue>,
+}
+
+pub type ProviderHttpErrorCallback = Observer<ProviderHttpRejection>;
 
 /// Parameters of a single provider chat call.
 #[derive(Clone)]
@@ -320,6 +332,7 @@ pub struct Chat {
     pub stop: Vec<String>,
     pub extra_body: Map<String, Value>,
     pub on_provider_wait: Option<RateLimitCallback>,
+    pub on_provider_http_error: Option<ProviderHttpErrorCallback>,
     pub cancellation: CancellationToken,
 }
 
@@ -343,6 +356,7 @@ impl Default for Chat {
             stop: Vec::new(),
             extra_body: Map::new(),
             on_provider_wait: None,
+            on_provider_http_error: None,
             cancellation: CancellationToken::new(),
         }
     }
@@ -351,10 +365,18 @@ impl Default for Chat {
 impl Chat {
     /// Notify the request owner before a planned retry. Observer failure does not interrupt chat.
     pub fn report_provider_wait(&self, event: &RateLimitEvent) {
-        if let Some(callback) = &self.on_provider_wait {
-            let _result =
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| callback(event)));
-        }
+        notify(self.on_provider_wait.as_ref(), event);
+    }
+
+    /// Notify the request owner of a final upstream HTTP response before returning the rejection.
+    pub fn report_provider_http_error(&self, rejection: &ProviderHttpRejection) {
+        notify(self.on_provider_http_error.as_ref(), rejection);
+    }
+}
+
+fn notify<T>(callback: Option<&Observer<T>>, event: &T) {
+    if let Some(callback) = callback {
+        let _result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| callback(event)));
     }
 }
 
