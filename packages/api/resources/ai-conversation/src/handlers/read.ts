@@ -23,14 +23,12 @@ export async function read(req: MoleculeRequest, res: MoleculeResponse): Promise
     const conversation = await findConversation(projectId)
 
     if (!conversation) {
-      res
-        .status(404)
-        .json({
-          error: t('conversation.error.notFound', undefined, {
-            defaultValue: 'No conversation found',
-          }),
-          errorKey: 'conversation.error.notFound',
-        })
+      res.status(404).json({
+        error: t('conversation.error.notFound', undefined, {
+          defaultValue: 'No conversation found',
+        }),
+        errorKey: 'conversation.error.notFound',
+      })
       return
     }
 

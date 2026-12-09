@@ -400,7 +400,7 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
                 const type = response.headers.get('content-type') ?? '';
                 const document = type.includes('application/json') ? await response.json() : null;
                 if (response.status === 201 && (capture || method === 'POST' && path === '')) {
-                  const fields = typeof capture === 'object' ? capture : {[capture ?? 'id']:'id'};
+                  const fields = capture && typeof capture === 'object' ? capture : {[capture ?? 'id']:'id'};
                   for (const [label,field] of Object.entries(fields)) ids[label] = document[field];
                 }
                 result.push([response.status, document]);

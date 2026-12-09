@@ -47,14 +47,12 @@ export async function update(req: MoleculeRequest, res: MoleculeResponse): Promi
     })
 
     if (!conversation) {
-      res
-        .status(404)
-        .json({
-          error: t('conversation.error.notFound', undefined, {
-            defaultValue: 'No conversation found',
-          }),
-          errorKey: 'conversation.error.notFound',
-        })
+      res.status(404).json({
+        error: t('conversation.error.notFound', undefined, {
+          defaultValue: 'No conversation found',
+        }),
+        errorKey: 'conversation.error.notFound',
+      })
       return
     }
 
