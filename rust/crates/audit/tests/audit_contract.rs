@@ -71,6 +71,26 @@ async fn exercise_database(database: Arc<dyn Database>, resource: &str) {
     registry.bond(AUDIT, Arc::new(audit));
     let audit = registry.require(AUDIT).unwrap();
     verify_query_and_export(&*audit, resource).await;
+    database
+        .query(
+            "UPDATE audit_log SET timestamp = $2 WHERE resource = $1",
+            &[
+                Parameter::Text(resource),
+                Parameter::Timestamp(chrono::Utc::now()),
+            ],
+        )
+        .await
+        .unwrap();
+    let equal_time = audit
+        .query(AuditQuery {
+            resource: Some(resource.to_owned()),
+            ..AuditQuery::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(equal_time.data.len(), 2);
+    assert_eq!(equal_time.data[0].timestamp, equal_time.data[1].timestamp);
+    assert!(equal_time.data[0].id > equal_time.data[1].id);
 
     let table_name = format!("rust-audit-{}", Uuid::new_v4().simple());
     let table = Identifier::new(&table_name).unwrap();
@@ -112,7 +132,7 @@ async fn verify_query_and_export(audit: &dyn AuditProvider, resource: &str) {
         Some(serde_json::from_value(json!({"before": [0, 1], "after": "rust-value"})).unwrap());
     first.resource_id = Some("rust-audit-record".to_owned());
     first.ip = Some("192.0.2.1".to_owned());
-    first.user_agent = Some("agent, \"quoted\"\nvalue".to_owned());
+    first.user_agent = Some("agent, \"quoted\"\r\nvalue".to_owned());
     audit.log(first.clone()).await.unwrap();
     audit
         .log(event(resource, "rust-other-actor", "update"))
@@ -198,7 +218,7 @@ async fn verify_query_and_export(audit: &dyn AuditProvider, resource: &str) {
     assert!(
         csv.starts_with("id,actor,action,resource,resourceId,details,ip,userAgent,timestamp\n")
     );
-    assert!(csv.contains("\"agent, \"\"quoted\"\"\nvalue\""));
+    assert!(csv.contains("\"agent, \"\"quoted\"\"\r\nvalue\""));
     let encoded = audit.export(query, ExportFormat::Json).await.unwrap();
     let output: Vec<AuditRecord> = serde_json::from_slice(&encoded).unwrap();
     assert_eq!(output, [recorded]);

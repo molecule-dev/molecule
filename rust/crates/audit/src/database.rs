@@ -160,7 +160,7 @@ fn ordering() -> [Order; 2] {
         },
         Order {
             column: column("id"),
-            descending: false,
+            descending: true,
         },
     ]
 }
