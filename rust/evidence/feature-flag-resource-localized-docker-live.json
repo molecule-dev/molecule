@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "9992d6dc26c13cf453a90e9b73d95b9f794c541b",
+  "sourceTree": "1d5cffabb6035c62ea13d884245464e02156031c",
+  "verifiedAt": "2026-12-09T17:21:00Z",
+  "environment": "molecule saved Cloud, SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "Both databases passed the existing owner, rule, validation, and wire contracts including the public 401 and 404 error bodies, the configured locale, and the default messages. The original TypeScript handlers with the real SQLite bond returned the same JSON bodies and statuses for missing, unauthorized, and foreign records.",
+  "reference": {
+    "path": "packages/api/resources/feature-flag/src/mount.ts",
+    "gitBlob": "8a7efe77a57459669050da490dbf23d2adf469a4"
+  },
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/feature-flag-resource/tests/feature_flag_resource_contract.rs",
+          "case": "sqlite_flag_resource_owner_rules_and_wire_contract",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/feature-flag-resource/tests/feature_flag_resource_contract.rs",
+          "case": "postgres_flag_resource_owner_rules_and_wire_contract",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

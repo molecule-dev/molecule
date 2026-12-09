@@ -13726,6 +13726,12 @@
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/47806841248/job/146586842907",
           "runtimeCommit": "5764d4dd52eb7aed6b69e595ac7f9a207b42c60f",
           "url": "https://github.com/molecule-dev/mlcl/blob/78fdb7447457bd21d8c36bee00f9173aecfa2fdc/scripts/verify-rust-backend.mjs"
+        },
+        {
+          "case": "postgres_flag_resource_owner_rules_and_wire_contract",
+          "mode": "local-live",
+          "path": "rust/crates/feature-flag-resource/tests/feature_flag_resource_contract.rs",
+          "receipt": "rust/evidence/feature-flag-resource-localized-docker-live.json"
         }
       ],
       "implementation": [
