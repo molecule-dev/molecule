@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "58bc94cc944a08a1c48d30a7c1858244d00795fb",
+  "sourceTree": "db59394b09f20d5f817fa2287ee2abcf8ce09c13",
+  "verifiedAt": "2026-12-09T07:02:26Z",
+  "environment": "molecule native SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "The SQLite renewal fixture signed in through the real Axum API, then renewed an aged verified session. Header clients received the refreshed credential in the authorization header, while browser cookie requests received HTTP-only credential cookies. The renewed token retained the device and session identities and was refused after logout revoked the device. General native auth and TypeScript legacy tables passed against PostgreSQL separately.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "current_user_renews_aged_verified_sessions_and_preserves_the_credential_transport",
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_auth_contract",
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_auth_contract",
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_auth_opens_existing_typescript_user_and_device_tables",
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}
