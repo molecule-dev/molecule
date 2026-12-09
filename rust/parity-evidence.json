@@ -3681,9 +3681,16 @@
   "@molecule/api-database-sqlite": {
     "checks": [
       {
+        "case": "sqlite_ends_raw_transactions_before_reusing_a_released_connection",
+        "mode": "contract",
+        "path": "rust/crates/sqlx/tests/database_contract.rs",
+        "receipt": "rust/evidence/sqlite-released-transactions-contract.json"
+      },
+      {
         "case": "sqlite_configured_default_is_lazy_shared_and_reopened_after_close",
         "mode": "contract",
-        "path": "rust/crates/sqlx/tests/database_contract.rs"
+        "path": "rust/crates/sqlx/tests/database_contract.rs",
+        "receipt": "rust/evidence/sqlite-released-transactions-contract.json"
       },
       {
         "case": "sqlite_store_preserves_types_from_existing_declarations_and_uses_current_schema",

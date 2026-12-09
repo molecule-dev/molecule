@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "252bc85d064b43a8764e3570aee664fe96473427",
+  "sourceTree": "20ca60f396b431a29ece702c7bfe50ef4cf98212",
+  "verifiedAt": "2026-12-09T16:37:15Z",
+  "environment": "molecule saved Cloud with native SQLite and original TypeScript better-sqlite3",
+  "isolationPrefix": "rust-",
+  "scope": "Both providers rejected starting a raw transaction on the unleased pool, preserved SQL string literals, rolled back an abandoned explicitly leased transaction including its savepoint, and preserved data after explicit commit and release. The Rust database, migration, store, capability, and authentication suites also passed. The native configuration registry included the SQLite path definition only after that provider registered it. Test database contents and configuration are excluded.",
+  "reference": {
+    "path": "packages/api/bonds/database/sqlite/src/pool.ts",
+    "gitBlob": "361ddacaa718752308ab4baf0f9e840caa0c6a35"
+  },
+  "cases": [
+    "sqlite_ends_raw_transactions_before_reusing_a_released_connection",
+    "sqlite_configured_default_is_lazy_shared_and_reopened_after_close",
+    "sqlite_auth_contract"
+  ],
+  "nativeSqliteTests": { "passed": 16, "failed": 0 },
+  "typescriptDifferential": "passed"
+}
