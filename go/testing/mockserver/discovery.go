@@ -2,6 +2,7 @@ package mockserver
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -26,7 +27,7 @@ func BuildFixtureSet(config Config) ([]Fixture, error) {
 		values = loaded
 	}
 	if config.Router == nil {
-		return values, nil
+		return paginateFixtures(values, config.PaginatedRoutes)
 	}
 	seen := make(map[string]bool, len(values))
 	for _, fixture := range values {
@@ -53,6 +54,42 @@ func BuildFixtureSet(config Config) ([]Fixture, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+	return paginateFixtures(values, config.PaginatedRoutes)
+}
+
+type fixturePage struct {
+	Data  []json.RawMessage `json:"data"`
+	Total int               `json:"total"`
+}
+
+func paginateFixtures(values []Fixture, paths []string) ([]Fixture, error) {
+	for _, path := range paths {
+		shape := fixtureShape(http.MethodGet, path)
+		index := slices.IndexFunc(values, func(fixture Fixture) bool {
+			return fixtureShape(fixture.Method, fixture.Path) == shape
+		})
+		if index == -1 {
+			return nil, fmt.Errorf("mock server: pagination refers to an unknown GET route %s", path)
+		}
+		entry := &values[index]
+		body, err := json.Marshal(entry.Success)
+		if err != nil {
+			return nil, err
+		}
+		var page fixturePage
+		if json.Unmarshal(body, &page) == nil && page.Data != nil && page.Total >= len(page.Data) {
+			if entry.Empty == nil {
+				entry.Empty = fixturePage{Data: []json.RawMessage{}}
+			}
+			continue
+		}
+		var records []json.RawMessage
+		if json.Unmarshal(body, &records) != nil || records == nil {
+			return nil, errors.New("mock server: pagination requires a collection fixture")
+		}
+		entry.Success = fixturePage{Data: records, Total: len(records)}
+		entry.Empty = fixturePage{Data: []json.RawMessage{}}
 	}
 	return values, nil
 }

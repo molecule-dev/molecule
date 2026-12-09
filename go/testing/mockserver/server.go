@@ -39,10 +39,12 @@ type Config struct {
 	Fixtures     []Fixture
 	FixturesPath string
 	// Router optionally contributes the routes registered on an API router.
-	Router  chi.Routes
-	Default State
-	Host    string
-	Port    int
+	Router chi.Routes
+	// PaginatedRoutes identifies GET paths that use the data and total envelope.
+	PaginatedRoutes []string
+	Default         State
+	Host            string
+	Port            int
 }
 
 type Server struct {

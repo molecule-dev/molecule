@@ -1,6 +1,7 @@
 package mockserver
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"os"
@@ -31,7 +32,7 @@ func TestFixtureDiscoveryFromLiveMountedRoutes(t *testing.T) {
 		api.Delete("/go-discovery/{id}", applicationHandler)
 		api.Head("/go-unused", applicationHandler)
 	})
-	server, err := Start(t.Context(), Config{FixturesPath: directory, Router: router})
+	server, err := Start(t.Context(), Config{FixturesPath: directory, Router: router, PaginatedRoutes: []string{"/go-posts"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,6 +43,8 @@ func TestFixtureDiscoveryFromLiveMountedRoutes(t *testing.T) {
 		status             int
 		missing            bool
 	}{
+		{"GET", "/go-posts", `{"data":[{"id":"go-first","name":"Go directory fixture"}],"total":1}`, 200, false},
+		{"GET", "/go-posts?_state=empty", `{"data":[],"total":0}`, 200, false},
 		{"GET", "/go-posts/go-first", `{"id":"go-first","name":"Go directory fixture"}`, 200, false},
 		{"GET", "/go-posts/go-first/go-comments", `{}`, 200, false},
 		{"GET", "/go-projects", `[]`, 200, false},
@@ -69,6 +72,16 @@ func TestFixtureDiscoveryFromLiveMountedRoutes(t *testing.T) {
 	if err != nil || !strings.Contains(string(raw), `"GET /api/go-posts/:slug/go-comments"`) ||
 		strings.Contains(string(raw), `"GET /api/go-posts/:slug"`) || strings.Contains(string(raw), "go-unused") {
 		t.Fatal("the browser fixture snapshot did not preserve the combined route set")
+	}
+}
+
+func TestMockFixturePaginationRequiresAKnownCollection(t *testing.T) {
+	config := Config{Fixtures: []Fixture{{Method: http.MethodGet, Path: "/go-report", Success: json.RawMessage(`{"summary":"go-fixture"}`)}}}
+	for _, path := range []string{"/go-missing", "/go-report"} {
+		config.PaginatedRoutes = []string{path}
+		if entries, err := BuildFixtureSet(config); err == nil || entries != nil {
+			t.Fatalf("pagination accepted a missing or noncollection endpoint %s", path)
+		}
 	}
 }
 
