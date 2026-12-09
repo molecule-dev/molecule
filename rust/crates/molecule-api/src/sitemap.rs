@@ -1,5 +1,9 @@
 //! Sitemap, RSS, and Atom generation through a typed provider bond.
 
+mod client;
+
+pub use client::{MissingSitemapProvider, SitemapClient};
+
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};

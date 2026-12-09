@@ -14694,6 +14694,11 @@
       "status": "verified",
       "evidence": [
         {
+          "case": "sitemap_clients_report_unwired_providers_and_keep_application_state_separate",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/sitemap_xml_contract.rs"
+        },
+        {
           "case": "xml_sitemaps_indexes_rss_and_atom_match_typescript_bytes",
           "mode": "contract",
           "path": "rust/crates/utilities/tests/sitemap_xml_contract.rs"
@@ -14705,7 +14710,8 @@
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/sitemap.rs"
+        "rust/crates/molecule-api/src/sitemap.rs",
+        "rust/crates/molecule-api/src/sitemap/client.rs"
       ]
     },
     "@molecule/api-sitemap-xml": {

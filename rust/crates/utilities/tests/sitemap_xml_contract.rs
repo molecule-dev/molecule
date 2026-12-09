@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use chrono::{TimeZone, Utc};
-use molecule_api::bond::Registry;
+use molecule_api::bond::{Configure, Registry};
 use molecule_api::sitemap::{
-    AtomAuthor, AtomEntry, AtomFeed, ChangeFrequency, FeedDate, RssFeed, RssItem, SITEMAP,
-    SitemapAlternate, SitemapImage, SitemapUrl,
+    AtomAuthor, AtomEntry, AtomFeed, ChangeFrequency, FeedDate, RssFeed, RssItem, SitemapAlternate,
+    SitemapClient, SitemapImage, SitemapProvider, SitemapUrl,
 };
 use molecule_api_utilities::sitemap_xml::{
     XmlSitemap, XmlSitemapConfig, escape_xml, join_lines, to_rfc822, xml_element, xml_self_closing,
@@ -80,19 +80,57 @@ async fn xml_sitemaps_indexes_rss_and_atom_match_typescript_bytes() {
     ];
     for pretty in [false, true] {
         let registry = Registry::default();
-        assert!(registry.get(SITEMAP).is_none());
-        registry.bond(
-            SITEMAP,
-            Arc::new(XmlSitemap::new(XmlSitemapConfig {
+        let client = SitemapClient::new(&registry);
+        client
+            .set_provider(Arc::new(XmlSitemap::new(XmlSitemapConfig {
                 pretty,
                 xsl_url: Some("/sitemap.xsl?a=1&b=2".to_owned()),
-            })),
-        );
-        let provider = registry.require(SITEMAP).expect("sitemap bond");
-        provider.add_url(url.clone());
-        let actual = json!({"sitemap":provider.generate().await,"empty":provider.generate().await,"index":provider.generate_index(&indexes).await,"rss":provider.rss(&rss).await,"atom":provider.atom(&atom).await});
+            })))
+            .unwrap();
+        client.add_url(url.clone()).unwrap();
+        let actual = json!({
+            "sitemap":client.generate().await.unwrap(), "empty":client.generate().await.unwrap(),
+            "index":client.generate_index(&indexes).await.unwrap(),
+            "rss":client.rss(&rss).await.unwrap(), "atom":client.atom(&atom).await.unwrap()
+        });
         assert_eq!(actual, expected[pretty.to_string()]);
     }
+}
+
+#[tokio::test]
+async fn sitemap_clients_report_unwired_providers_and_keep_application_state_separate() {
+    let registry = Registry::default();
+    let client = SitemapClient::new(&registry);
+    let other_registry = Registry::default();
+    let other = SitemapClient::new(&other_registry);
+    assert!(!client.has_provider());
+    assert_eq!(registry.validate_bonds().unwrap_err().missing, ["sitemap"]);
+    let failures = [
+        client.provider().err().unwrap(),
+        client.add_url(SitemapUrl::default()).unwrap_err(),
+        client.generate().await.unwrap_err(),
+        client.generate_index(&[]).await.unwrap_err(),
+        client.rss(&RssFeed::default()).await.unwrap_err(),
+        client.atom(&AtomFeed::default()).await.unwrap_err(),
+    ];
+    for failure in failures {
+        assert_eq!(
+            failure.to_string(),
+            "Sitemap provider not configured. Bond one first using bond('sitemap', provider)."
+        );
+    }
+
+    let provider: Arc<dyn SitemapProvider> = Arc::new(XmlSitemap::new(XmlSitemapConfig::default()));
+    client.set_provider(provider.clone()).unwrap();
+    assert!(Arc::ptr_eq(&client.provider().unwrap(), &provider));
+    assert!(client.has_provider());
+    assert!(!other.has_provider());
+    assert!(registry.validate_bonds().is_ok());
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    assert!(client.set_provider(provider).is_err());
 }
 
 #[test]
