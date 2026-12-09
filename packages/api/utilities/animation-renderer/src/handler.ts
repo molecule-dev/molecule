@@ -13,6 +13,7 @@
  * @module
  */
 
+import { defaultAnimationQueue } from './defaultQueue.js'
 import { cancelRender, getRenderStatus, renderAnimation } from './renderAnimation.js'
 import type { AnimationDocument, AnimationLayer, RenderAnimationOptions } from './types.js'
 
@@ -136,6 +137,16 @@ export function createAnimationStatusHandler(): (
       return
     }
     res.setStatus(200)
+    const result =
+      req.query?.download === '1' ? defaultAnimationQueue.current?.result(id) : undefined
+    if (result) {
+      const name = /^[a-zA-Z0-9_.-]+$/.test(id) ? id : 'animation'
+      res.setHeader('Content-Type', result.contentType)
+      res.setHeader('Content-Length', String(result.buffer.byteLength))
+      res.setHeader('Content-Disposition', `attachment; filename="${name}.${result.extension}"`)
+      res.sendBuffer(result.buffer)
+      return
+    }
     res.sendJson(snapshot)
   }
 }
@@ -227,7 +238,7 @@ function parseRequestBody(body: unknown): ParsedBody | { error: string } {
   ) {
     return { error: 'doc has invalid dimensions, duration, fps or background' }
   }
-  if (!Array.isArray(layers) || !layers.every(isLayer)) {
+  if (!Array.isArray(layers) || !layers.every((layer) => isLayer(layer))) {
     return { error: 'doc.layers contains a malformed animation layer' }
   }
   const { resolution, fps: outputFps, jobId } = optionsRaw
@@ -270,8 +281,10 @@ function isResolution(value: unknown): value is { width: number; height: number 
 }
 
 /** Check the fields read when sampling keyframes and rendering layers. */
-function isLayer(value: unknown): value is AnimationLayer {
-  if (!isRecord(value) || typeof value.id !== 'string' || !isRecord(value.shape)) return false
+function isLayer(value: unknown, depth = 0): value is AnimationLayer {
+  if (depth >= 64 || !isRecord(value) || typeof value.id !== 'string' || !isRecord(value.shape)) {
+    return false
+  }
   if (
     !['rect', 'ellipse', 'line', 'path', 'text', 'image', 'group'].some(
       (kind) => kind === value.kind,
@@ -281,7 +294,8 @@ function isLayer(value: unknown): value is AnimationLayer {
   }
   const { children, transform, tracks } = value
   return (
-    (children === undefined || (Array.isArray(children) && children.every(isLayer))) &&
+    (children === undefined ||
+      (Array.isArray(children) && children.every((child) => isLayer(child, depth + 1)))) &&
     (transform === undefined ||
       (isRecord(transform) &&
         [

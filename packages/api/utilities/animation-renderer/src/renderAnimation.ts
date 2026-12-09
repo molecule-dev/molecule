@@ -12,6 +12,7 @@
  * @module
  */
 
+import { defaultAnimationQueue } from './defaultQueue.js'
 import { toLottie } from './lottie.js'
 import { makeStandardRunner, RenderQueue, type ResolvedRenderOptions } from './queue.js'
 import { snapshotAtTime } from './snapshot.js'
@@ -72,7 +73,12 @@ export interface AnimationRenderer {
  * @returns A bound renderer instance.
  */
 export function createAnimationRenderer(config: RendererConfig = {}): AnimationRenderer {
-  const queue = new RenderQueue({
+  return bindRenderer(createQueue(config))
+}
+
+/** Set up the queue with the selected rendering adapters. */
+function createQueue(config: RendererConfig): RenderQueue {
+  return new RenderQueue({
     concurrency: config.concurrency,
     runner: makeStandardRunner({
       canvas: config.canvas,
@@ -81,7 +87,10 @@ export function createAnimationRenderer(config: RendererConfig = {}): AnimationR
       snapshotAtTime,
     }),
   })
+}
 
+/** Bind the queue to its public renderer operations. */
+function bindRenderer(queue: RenderQueue): AnimationRenderer {
   return {
     renderAnimation(doc, options) {
       return submit(queue, doc, options ?? {})
@@ -109,7 +118,9 @@ let defaultRenderer: AnimationRenderer | undefined
  * @returns The newly created singleton.
  */
 export function configureAnimationRenderer(config: RendererConfig = {}): AnimationRenderer {
-  defaultRenderer = createAnimationRenderer(config)
+  const queue = createQueue(config)
+  defaultAnimationQueue.current = queue
+  defaultRenderer = bindRenderer(queue)
   return defaultRenderer
 }
 
@@ -122,10 +133,7 @@ export function configureAnimationRenderer(config: RendererConfig = {}): Animati
  * @returns Singleton renderer instance.
  */
 function getDefaultRenderer(): AnimationRenderer {
-  if (!defaultRenderer) {
-    defaultRenderer = createAnimationRenderer()
-  }
-  return defaultRenderer
+  return defaultRenderer ?? configureAnimationRenderer()
 }
 
 /**
@@ -214,7 +222,22 @@ function resolveOptions(
   }
   const width = options.resolution?.width ?? doc.width
   const height = options.resolution?.height ?? doc.height
+  if (
+    ![fps, width, height, doc.duration].every((number) => Number.isFinite(number) && number > 0)
+  ) {
+    throw new TypeError('Animation duration, dimensions and fps must be positive finite numbers')
+  }
+  if (format !== 'lottie' && format !== 'mp4' && format !== 'gif') {
+    throw new TypeError('Animation format must be lottie, mp4 or gif')
+  }
   const totalFrames = Math.max(1, Math.floor(doc.duration * fps))
+  if (!Number.isFinite(totalFrames)) throw new TypeError('Animation frame count must be finite')
+  if (
+    format !== 'lottie' &&
+    (!Number.isInteger(width) || !Number.isInteger(height) || totalFrames > 10_000)
+  ) {
+    throw new TypeError('Raster animation requires integral dimensions and at most 10,000 frames')
+  }
   return {
     ...options,
     format,

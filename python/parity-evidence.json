@@ -65,9 +65,9 @@
     "checks": [{"path": "python/tests/test_export_pptx.py", "case": "editable native OOXML presentation with slide sizes, notes, formatted text, shapes, images, chart workbook and metadata, plus real ASGI attachments and explicit image resolution checks", "mode": "contract"}, {"path": "python/tests/test_export_pptx.py", "case": "Original PptxGenJS and Python generate matching editable geometry, typography, metadata, rounded corners, column and pie charts, repeated category labels, and image relationships with byte-preserved raster, SVG, and WebP media.", "mode": "contract"}]
   },
   "@molecule/api-animation-renderer": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/animation_render.py", "python/src/molecule_api/canvas_render.py"],
-    "checks": [{"path": "python/tests/test_animation_render.py", "case": "exact Lottie and keyframe snapshots against public TypeScript, native ffmpeg MP4 and GIF output and frame progress, ASGI status, and cancellation", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_animation_render.py", "case": "exact Lottie and keyframe snapshots against public TypeScript, native ffmpeg MP4 and GIF output and frame progress, ASGI status, and cancellation", "mode": "local-live"}, {"path": "python/tests/test_animation_render.py", "case": "The original TypeScript and Python queues produce byte-identical MP4 and GIF files with the same native Canvas and FFmpeg binaries and agree on Lottie content, HTTP downloads, queue states, duplicate IDs and invalid options.", "mode": "local-live"}]
   },
   "@molecule/api-audio-render": {
     "status": "verified",
