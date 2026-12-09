@@ -12237,7 +12237,7 @@
     ]
   },
   "@molecule/api-resource-inventory": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/resources/inventory/inventory.go",
       "go/app/inventory.go",
@@ -12293,6 +12293,42 @@
         "path": "go/app/inventory_test.go",
         "case": "TestPostgreSQLInventoryHTTP",
         "receipt": "go/evidence/local-live-remote-inventory-fd3d3c41bc.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/inventory_test.go",
+        "case": "TestSQLiteInventoryHTTP",
+        "receipt": "go/evidence/local-live-inventory-claims-f7f8335856.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/inventory_test.go",
+        "case": "TestSQLiteInventoryHTTP/verified_session_claims",
+        "receipt": "go/evidence/local-live-inventory-claims-f7f8335856.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/inventory_test.go",
+        "case": "TestSQLiteInventoryHTTP/concurrent_settlement",
+        "receipt": "go/evidence/local-live-inventory-claims-f7f8335856.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/inventory_test.go",
+        "case": "TestPostgreSQLInventoryHTTP",
+        "receipt": "go/evidence/local-live-inventory-claims-f7f8335856.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/inventory_test.go",
+        "case": "TestPostgreSQLInventoryHTTP/verified_session_claims",
+        "receipt": "go/evidence/local-live-inventory-claims-f7f8335856.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/inventory_test.go",
+        "case": "TestPostgreSQLInventoryHTTP/concurrent_settlement",
+        "receipt": "go/evidence/local-live-inventory-claims-f7f8335856.json"
       }
     ]
   },
@@ -18140,7 +18176,7 @@
     ]
   },
   "@molecule/api-ai-translation-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/translation/molecule/molecule.go",
       "go/internal/translatewire/languages.go",
@@ -18162,6 +18198,11 @@
         "mode": "stub-server",
         "path": "go/internal/hostedwire/client_test.go",
         "case": "TestHostedProvidersKeepProjectCredentialsAtTheirConfiguredEndpoint/translation"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/translation/molecule/molecule_test.go",
+        "case": "TestHostedTranslationLanguages"
       }
     ]
   },
