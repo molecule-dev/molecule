@@ -1,9 +1,10 @@
 use std::time::Duration;
 
+use chrono::{DateTime, Utc};
 use http::{HeaderValue, Method, header};
 use molecule_api::http::HttpError;
-use molecule_api_http::{ServiceClient, json, send};
-use serde::Deserialize;
+use molecule_api_http::{ServiceClient, body, send};
+use serde_json::Value;
 use url::Url;
 
 use crate::Options;
@@ -59,14 +60,16 @@ impl Ingest {
         })
     }
 
-    pub(super) async fn send(&self, batch: &[String]) -> Result<(), HttpError> {
+    pub(super) async fn send(&self, batch: &[String], retry: bool) -> Result<usize, HttpError> {
         let data = batch.join("\n");
         let mut attempt = 0;
+        let retries = if retry { 4 } else { 0 };
         loop {
-            let retry = self.post(batch.len(), data.clone()).await;
-            match retry {
-                Err((error, backoff)) if attempt < 2 && retryable(error) => {
-                    let delay = backoff.unwrap_or(Duration::from_millis(250 << attempt));
+            match self.post(batch.len(), data.clone()).await {
+                Err((error, backoff)) if attempt < retries && retryable(error) => {
+                    let delay = backoff
+                        .map(|delay| delay.max(Duration::from_millis(500)))
+                        .unwrap_or_else(|| Duration::from_millis(500 << attempt));
                     tokio::time::sleep(delay).await;
                     attempt += 1;
                 }
@@ -75,7 +78,11 @@ impl Ingest {
         }
     }
 
-    async fn post(&self, count: usize, data: String) -> Result<(), (HttpError, Option<Duration>)> {
+    async fn post(
+        &self,
+        count: usize,
+        data: String,
+    ) -> Result<usize, (HttpError, Option<Duration>)> {
         let path: &[&str] = if self.edge {
             &["v1", "ingest", &self.dataset]
         } else {
@@ -92,27 +99,49 @@ impl Ingest {
         }
         let response = send(request).await.map_err(|error| (error, None))?;
         if !response.status().is_success() {
-            let delay = response
-                .headers()
-                .get(header::RETRY_AFTER)
-                .and_then(|value| value.to_str().ok())
-                .and_then(|value| value.parse::<u64>().ok())
-                .map(|seconds| Duration::from_secs(seconds.clamp(1, 60)));
-            return Err((HttpError::Rejected(response.status().as_u16()), delay));
+            let status = response.status().as_u16();
+            let delay = if matches!(status, 429 | 503) {
+                response
+                    .headers()
+                    .get(header::RETRY_AFTER)
+                    .and_then(|value| value.to_str().ok())
+                    .and_then(retry_after)
+            } else {
+                None
+            };
+            return Err((HttpError::Rejected(status), delay));
         }
-        let result: IngestAnswer = json(response).await.map_err(|error| (error, None))?;
-        if result.failed == 0 && result.ingested == count {
-            Ok(())
-        } else {
-            Err((HttpError::InvalidResponse, None))
-        }
+        let answer = body(response)
+            .await
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+        let failed = answer
+            .as_ref()
+            .and_then(|answer| match &answer["failed"] {
+                Value::Number(value) => value.as_f64(),
+                Value::String(value) => value.trim().parse().ok(),
+                Value::Bool(true) => Some(1.0),
+                _ => None,
+            })
+            .filter(|count| count.is_finite() && *count > 0.0)
+            .map_or(0, |failed| (failed as usize).min(count));
+        Ok(count - failed)
     }
 }
 
-#[derive(Deserialize)]
-struct IngestAnswer {
-    ingested: usize,
-    failed: usize,
+fn retry_after(header: &str) -> Option<Duration> {
+    let header = header.trim();
+    let delay = match header.parse::<f64>() {
+        Ok(seconds) if seconds.is_finite() && seconds >= 0.0 => {
+            Duration::from_secs_f64(seconds.min(60.0))
+        }
+        _ => DateTime::parse_from_rfc2822(header)
+            .ok()?
+            .signed_duration_since(Utc::now())
+            .to_std()
+            .unwrap_or_default(),
+    };
+    Some(delay.min(Duration::from_secs(60)))
 }
 
 fn retryable(error: HttpError) -> bool {

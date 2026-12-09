@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use chrono::{SecondsFormat, Utc};
+use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, Properties, User};
 use molecule_api::bond::Registry;
 use molecule_api::config::CONFIG;
@@ -21,9 +21,9 @@ use crate::ingest::Ingest;
 
 mod ingest;
 
-const MAX_EVENT_BYTES: usize = 32 * 1024;
-const MAX_QUEUE_EVENTS: usize = 1024;
-const MAX_BATCH_EVENTS: usize = 200;
+const MAX_QUEUE_EVENTS: usize = 10_000;
+const MAX_BATCH_EVENTS: usize = 10_000;
+const DEFAULT_BATCH_EVENTS: usize = 500;
 const DEFAULT_BATCH_BYTES: usize = 1_000_000;
 const DEFAULT_QUEUE_BYTES: usize = 32_000_000;
 
@@ -65,10 +65,11 @@ impl Default for Options {
             organization: None,
             api_endpoint: "https://api.axiom.co".to_owned(),
             edge_endpoint: None,
-            timeout: Duration::from_secs(5),
+            timeout: Duration::from_secs(10),
             flush_interval: Duration::from_secs(2),
             queue_size: NonZeroUsize::new(MAX_QUEUE_EVENTS).expect("fixed capacity is nonzero"),
-            batch_size: NonZeroUsize::new(MAX_BATCH_EVENTS).expect("fixed batch size is nonzero"),
+            batch_size: NonZeroUsize::new(DEFAULT_BATCH_EVENTS)
+                .expect("fixed batch size is nonzero"),
             stamp: Properties::new(),
         }
     }
@@ -111,6 +112,16 @@ pub struct Axiom {
     stamp: Properties,
     lifecycle: Option<IngestLifecycle>,
     bytes: Arc<ByteBudget>,
+    dataset: Option<String>,
+}
+
+/// Cumulative ingestion outcomes and the number of events waiting for delivery.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct IngestStats {
+    pub queued: usize,
+    pub sent: usize,
+    pub dropped: usize,
+    pub pending: usize,
 }
 
 struct IngestLifecycle {
@@ -126,39 +137,65 @@ enum Command {
 
 struct ByteBudget {
     limits: ByteLimits,
-    pending: AtomicUsize,
+    pending_bytes: AtomicUsize,
+    pending_events: AtomicUsize,
+    queued: AtomicUsize,
+    sent: AtomicUsize,
+    dropped: AtomicUsize,
+    max_events: usize,
 }
 
 impl ByteBudget {
     fn reserve(&self, bytes: usize) -> Result<(), AnalyticsError> {
-        let mut pending = self.pending.load(Ordering::Relaxed);
-        loop {
-            let next = pending
-                .checked_add(bytes)
-                .filter(|total| *total <= self.limits.queued.get())
-                .ok_or(AnalyticsError::Transport(HttpError::Unavailable))?;
-            match self.pending.compare_exchange_weak(
-                pending,
-                next,
-                Ordering::Relaxed,
-                Ordering::Relaxed,
-            ) {
-                Ok(_) => return Ok(()),
-                Err(current) => pending = current,
-            }
+        let unavailable = AnalyticsError::Transport(HttpError::Unavailable);
+        if !reserve_counter(&self.pending_events, 1, self.max_events) {
+            return Err(unavailable);
+        }
+        if !reserve_counter(&self.pending_bytes, bytes, self.limits.queued.get()) {
+            self.pending_events.fetch_sub(1, Ordering::Relaxed);
+            return Err(unavailable);
+        }
+        self.queued.fetch_add(1, Ordering::Relaxed);
+        Ok(())
+    }
+}
+
+fn reserve_counter(counter: &AtomicUsize, amount: usize, limit: usize) -> bool {
+    let mut pending = counter.load(Ordering::Relaxed);
+    while let Some(next) = pending.checked_add(amount).filter(|next| *next <= limit) {
+        match counter.compare_exchange_weak(pending, next, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => return true,
+            Err(current) => pending = current,
+        }
+    }
+    false
+}
+
+struct QueuedLine {
+    queued_bytes: usize,
+    text: String,
+    budget: Arc<ByteBudget>,
+    settled: bool,
+}
+
+impl QueuedLine {
+    fn start_delivery(&mut self) {
+        if self.queued_bytes > 0 {
+            self.budget
+                .pending_bytes
+                .fetch_sub(self.queued_bytes, Ordering::Relaxed);
+            self.budget.pending_events.fetch_sub(1, Ordering::Relaxed);
+            self.queued_bytes = 0;
         }
     }
 }
 
-struct QueuedLine {
-    bytes: usize,
-    text: String,
-    budget: Arc<ByteBudget>,
-}
-
 impl Drop for QueuedLine {
     fn drop(&mut self) {
-        self.budget.pending.fetch_sub(self.bytes, Ordering::Relaxed);
+        self.start_delivery();
+        if !self.settled {
+            self.budget.dropped.fetch_add(1, Ordering::Relaxed);
+        }
     }
 }
 
@@ -182,7 +219,12 @@ impl Axiom {
         }
         let bytes = Arc::new(ByteBudget {
             limits,
-            pending: AtomicUsize::new(0),
+            pending_bytes: AtomicUsize::new(0),
+            pending_events: AtomicUsize::new(0),
+            queued: AtomicUsize::new(0),
+            sent: AtomicUsize::new(0),
+            dropped: AtomicUsize::new(0),
+            max_events: options.queue_size.get(),
         });
         if options.token.trim().is_empty() || options.dataset.trim().is_empty() {
             return Ok((
@@ -191,6 +233,7 @@ impl Axiom {
                     stamp: options.stamp,
                     lifecycle: None,
                     bytes,
+                    dataset: None,
                 },
                 None,
             ));
@@ -201,11 +244,17 @@ impl Axiom {
         {
             return Err(HttpError::InvalidConfiguration);
         }
+        let runtime =
+            tokio::runtime::Handle::try_current().map_err(|_| HttpError::InvalidConfiguration)?;
+        let timer_start = tokio::time::Instant::now()
+            .checked_add(options.flush_interval)
+            .ok_or(HttpError::InvalidConfiguration)?;
         let ingest = Ingest::new(&options)?;
+        let dataset = Some(options.dataset.trim().to_owned());
         let (records, receiver) = mpsc::channel(options.queue_size.get());
         let (shutdown, stopping) = watch::channel(false);
         let (report, result) = watch::channel(None);
-        let worker = tokio::spawn(async move {
+        let worker = runtime.spawn(async move {
             let result = run(
                 ingest,
                 receiver,
@@ -213,6 +262,7 @@ impl Axiom {
                 options.batch_size,
                 options.flush_interval,
                 limits.batch.get(),
+                timer_start,
             )
             .await;
             report.send_replace(Some(result));
@@ -229,6 +279,7 @@ impl Axiom {
                 stamp: options.stamp,
                 lifecycle: Some(lifecycle),
                 bytes,
+                dataset,
             },
             Some(worker),
         ))
@@ -237,6 +288,21 @@ impl Axiom {
     /// Return whether this provider is configured to ingest events.
     pub fn is_enabled(&self) -> bool {
         self.records.is_some()
+    }
+
+    /// Dataset receiving events, or `None` when ingestion is disabled.
+    pub fn dataset(&self) -> Option<&str> {
+        self.dataset.as_deref()
+    }
+
+    /// Current queue length and outcomes, including events abandoned at shutdown.
+    pub fn stats(&self) -> IngestStats {
+        IngestStats {
+            queued: self.bytes.queued.load(Ordering::Relaxed),
+            sent: self.bytes.sent.load(Ordering::Relaxed),
+            dropped: self.bytes.dropped.load(Ordering::Relaxed),
+            pending: self.bytes.pending_events.load(Ordering::Relaxed),
+        }
     }
 
     /// Stop accepting remote events and drain the worker within the requested deadline.
@@ -274,6 +340,7 @@ impl Axiom {
             .as_ref()
             .is_some_and(|lifecycle| *lifecycle.shutdown.borrow())
         {
+            self.bytes.dropped.fetch_add(1, Ordering::Relaxed);
             return Ok(());
         }
         let mut record = self.stamp.clone();
@@ -282,20 +349,28 @@ impl Axiom {
                 .into_iter()
                 .filter(|(_, field)| !field.as_str().is_some_and(str::is_empty)),
         );
-        let event = serde_json::to_string(&record)
-            .map_err(|_| AnalyticsError::Transport(HttpError::InvalidRequest))?;
-        let bytes = event.len() + 1;
-        if event.len() > MAX_EVENT_BYTES || bytes > self.bytes.limits.batch.get() {
-            return Err(AnalyticsError::Transport(HttpError::InvalidRequest));
-        }
-        self.bytes.reserve(bytes)?;
-        records
-            .try_send(Command::Event(QueuedLine {
-                bytes,
+        let enqueue = || {
+            let event = serde_json::to_string(&record)
+                .map_err(|_| AnalyticsError::Transport(HttpError::InvalidRequest))?;
+            let bytes = event.len() + 1;
+            if bytes > self.bytes.limits.batch.get() {
+                return Err(AnalyticsError::Transport(HttpError::InvalidRequest));
+            }
+            let permit = records
+                .try_reserve()
+                .map_err(|_| AnalyticsError::Transport(HttpError::Unavailable))?;
+            self.bytes.reserve(bytes)?;
+            permit.send(Command::Event(QueuedLine {
+                queued_bytes: bytes,
                 text: event,
                 budget: self.bytes.clone(),
-            }))
-            .map_err(|_| AnalyticsError::Transport(HttpError::Unavailable))
+                settled: false,
+            }));
+            Ok(())
+        };
+        enqueue().inspect_err(|_| {
+            self.bytes.dropped.fetch_add(1, Ordering::Relaxed);
+        })
     }
 
     fn event(
@@ -305,7 +380,13 @@ impl Axiom {
         timestamp: Option<String>,
         fields: Properties,
     ) -> Result<(), AnalyticsError> {
-        let timestamp = timestamp.unwrap_or_else(now);
+        let timestamp = match timestamp {
+            Some(timestamp) => DateTime::parse_from_rfc3339(&timestamp)
+                .map_err(|_| AnalyticsError::Transport(HttpError::InvalidRequest))?
+                .to_utc()
+                .to_rfc3339_opts(SecondsFormat::Millis, true),
+            None => now(),
+        };
         let mut record = Properties::from_iter([
             ("kind".to_owned(), kind.into()),
             ("event".to_owned(), name.into()),
@@ -323,10 +404,10 @@ async fn run(
     size: NonZeroUsize,
     interval: Duration,
     max_batch_bytes: usize,
+    timer_start: tokio::time::Instant,
 ) -> Result<(), HttpError> {
-    let mut timer = tokio::time::interval(interval);
+    let mut timer = tokio::time::interval_at(timer_start, interval);
     timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    timer.tick().await;
     let mut batch = Vec::with_capacity(size.get());
     let mut batch_bytes = 0;
     let mut failure = None;
@@ -335,45 +416,65 @@ async fn run(
             _ = stopping.changed(), if !commands.is_closed() => commands.close(),
             command = commands.recv() => match command {
                 Some(Command::Event(event)) => {
-                    if batch_bytes + event.bytes > max_batch_bytes {
-                        deliver(&ingest, &mut batch, &mut failure).await;
+                    if batch_bytes + event.queued_bytes > max_batch_bytes {
+                        deliver(&ingest, &mut batch, &mut failure, &stopping).await;
                         batch_bytes = 0;
                     }
-                    batch_bytes += event.bytes;
+                    batch_bytes += event.queued_bytes;
                     batch.push(event);
                     if batch.len() >= size.get() {
-                        deliver(&ingest, &mut batch, &mut failure).await;
+                        deliver(&ingest, &mut batch, &mut failure, &stopping).await;
                         batch_bytes = 0;
                     }
                 }
                 Some(Command::Flush(reply)) => {
-                    deliver(&ingest, &mut batch, &mut failure).await;
+                    deliver(&ingest, &mut batch, &mut failure, &stopping).await;
                     batch_bytes = 0;
                     let _ = reply.send(failure.take().map_or(Ok(()), Err));
                 }
                 None => break,
             },
             _ = timer.tick() => {
-                deliver(&ingest, &mut batch, &mut failure).await;
+                deliver(&ingest, &mut batch, &mut failure, &stopping).await;
                 batch_bytes = 0;
             },
         }
     }
-    deliver(&ingest, &mut batch, &mut failure).await;
+    deliver(&ingest, &mut batch, &mut failure, &stopping).await;
     failure.map_or(Ok(()), Err)
 }
 
-async fn deliver(ingest: &Ingest, batch: &mut Vec<QueuedLine>, failure: &mut Option<HttpError>) {
-    if batch.is_empty() {
+async fn deliver(
+    ingest: &Ingest,
+    batch: &mut Vec<QueuedLine>,
+    failure: &mut Option<HttpError>,
+    stopping: &watch::Receiver<bool>,
+) {
+    let Some(first) = batch.first() else {
         return;
+    };
+    let budget = first.budget.clone();
+    let mut lines = Vec::with_capacity(batch.len());
+    for event in &mut *batch {
+        event.start_delivery();
+        lines.push(std::mem::take(&mut event.text));
     }
-    let lines = batch
-        .drain(..)
-        .map(|mut event| std::mem::take(&mut event.text))
-        .collect::<Vec<_>>();
-    if let Err(error) = ingest.send(&lines).await {
-        *failure = Some(error);
+    let retry = !*stopping.borrow();
+    match ingest.send(&lines, retry).await {
+        Ok(sent) => {
+            budget.sent.fetch_add(sent, Ordering::Relaxed);
+            let rejected = batch.len() - sent;
+            budget.dropped.fetch_add(rejected, Ordering::Relaxed);
+            for event in &mut *batch {
+                event.settled = true;
+            }
+            if rejected > 0 {
+                *failure = Some(HttpError::InvalidResponse);
+            }
+        }
+        Err(error) => *failure = Some(error),
     }
+    batch.clear();
 }
 
 fn now() -> String {

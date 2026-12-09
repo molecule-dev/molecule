@@ -13,8 +13,8 @@ use molecule_api::http::HttpError;
 use molecule_api::logger::{Entry, Level, Logger};
 use molecule_api::secrets::SecretValue;
 use molecule_api_analytics_axiom::{
-    Axiom, AxiomLogger, ByteLimits, LogArgument, LogFieldsMode, LoggerOptions, Options,
-    split_log_args,
+    Axiom, AxiomLogger, ByteLimits, IngestStats, LogArgument, LogFieldsMode, LoggerOptions,
+    Options, split_log_args,
 };
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -180,6 +180,8 @@ async fn axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest() {
     })
     .unwrap();
     assert!(provider.is_enabled());
+    assert_eq!(provider.dataset(), Some("rust-dataset"));
+    assert_eq!(provider.stats(), IngestStats::default());
     let provider = Arc::new(provider);
     let local = Arc::new(LocalLogs::default());
     let logger = AxiomLogger::new(
@@ -202,7 +204,7 @@ async fn axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest() {
         .track(Event {
             name: "rust-signup".to_owned(),
             user_id: Some("rust-user".to_owned()),
-            timestamp: Some("2026-03-20T13:45:00.000Z".to_owned()),
+            timestamp: Some("2026-03-20T15:45:00+02:00".to_owned()),
             ..Event::default()
         })
         .await
@@ -237,7 +239,23 @@ async fn axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest() {
         message: "rust-log-object",
         fields: &fields,
     });
+    assert_eq!(
+        provider.stats(),
+        IngestStats {
+            queued: 6,
+            pending: 6,
+            ..IngestStats::default()
+        }
+    );
     logger.flush().await.unwrap();
+    assert_eq!(
+        provider.stats(),
+        IngestStats {
+            queued: 6,
+            sent: 6,
+            ..IngestStats::default()
+        }
+    );
     let docs = batches.try_recv().unwrap();
     assert_eq!(calls.load(Ordering::Relaxed), 2);
     assert_eq!(docs.len(), 6);
@@ -278,6 +296,15 @@ async fn axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest() {
         Err(AnalyticsError::Transport(HttpError::InvalidResponse))
     );
     assert_eq!(batches.try_recv().unwrap().len(), 1);
+    assert_eq!(
+        provider.stats(),
+        IngestStats {
+            queued: 7,
+            sent: 6,
+            dropped: 1,
+            pending: 0,
+        }
+    );
     provider
         .track(Event {
             name: "rust-drain".to_owned(),
@@ -447,8 +474,9 @@ async fn axiom_logger_shutdown_deadline_aborts_the_live_transport_worker() {
         ..Options::default()
     })
     .unwrap();
+    let provider = Arc::new(provider);
     let logger = AxiomLogger::new(
-        Arc::new(provider),
+        provider.clone(),
         LoggerOptions {
             inner: None,
             ..LoggerOptions::default()
@@ -467,6 +495,15 @@ async fn axiom_logger_shutdown_deadline_aborts_the_live_transport_worker() {
         Err(AnalyticsError::Transport(HttpError::TimedOut))
     );
     assert!(worker.unwrap().await.unwrap_err().is_cancelled());
+    provider.group("rust-after-shutdown", None).await.unwrap();
+    assert_eq!(
+        provider.stats(),
+        IngestStats {
+            queued: 1,
+            dropped: 2,
+            ..IngestStats::default()
+        }
+    );
     server.abort();
 }
 
@@ -501,6 +538,7 @@ async fn ingest(
 async fn axiom_without_credentials_does_not_create_a_worker() {
     let (provider, worker) = Axiom::start(Options::default()).unwrap();
     assert!(!provider.is_enabled());
+    assert_eq!(provider.dataset(), None);
     assert!(worker.is_none());
     provider
         .track(Event {
@@ -510,6 +548,7 @@ async fn axiom_without_credentials_does_not_create_a_worker() {
         .await
         .unwrap();
     provider.flush().await.unwrap();
+    assert_eq!(provider.stats(), IngestStats::default());
 }
 
 #[tokio::test]
@@ -529,6 +568,14 @@ async fn axiom_live_rust_sandbox_event() {
         .await
         .unwrap();
     provider.flush().await.unwrap();
+    assert_eq!(
+        provider.stats(),
+        IngestStats {
+            queued: 1,
+            sent: 1,
+            ..IngestStats::default()
+        }
+    );
     drop(provider);
     worker.unwrap().await.unwrap().unwrap();
 }
