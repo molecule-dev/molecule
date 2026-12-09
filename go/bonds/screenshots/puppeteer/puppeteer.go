@@ -1,3 +1,5 @@
+//go:build !js
+
 // Package puppeteer implements the Chromium screenshot contract directly through DevTools.
 package puppeteer
 

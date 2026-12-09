@@ -1,3 +1,5 @@
+//go:build !js
+
 package puppeteer_test
 
 import (

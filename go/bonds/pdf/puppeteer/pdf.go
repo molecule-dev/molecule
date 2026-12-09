@@ -1,3 +1,5 @@
+//go:build !js
+
 // Package puppeteer prints browser-rendered HTML to PDF and edits the result locally.
 package puppeteer
 
