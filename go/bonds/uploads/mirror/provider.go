@@ -53,6 +53,7 @@ type Provider struct {
 }
 
 var _ uploads.Provider = (*Provider)(nil)
+var _ uploads.Aborter = (*Provider)(nil)
 
 var (
 	ErrUnknownTarget = errors.New("uploads mirror: target is no longer configured")
@@ -213,7 +214,7 @@ func (p *Provider) cleanup(ctx context.Context, writes []writeResult, failed boo
 			continue
 		}
 		target := p.config.Targets[i]
-		if err := target.Storage.Delete(cleanup, write.file.ID); err != nil && !errors.Is(err, uploads.ErrMissing) {
+		if err := uploads.AbortUpload(cleanup, target.Storage, write.file.ID); err != nil && !errors.Is(err, uploads.ErrMissing) {
 			failures = errors.Join(failures, p.report(target.Name, "abort", err))
 		}
 	}
@@ -280,7 +281,12 @@ func (p *Provider) deleteCopies(ctx context.Context, id, operation string) error
 			required = errors.Join(required, p.report(copy.Target, operation, ErrUnknownTarget))
 			continue
 		}
-		if err := target.Storage.Delete(ctx, copy.ID); err != nil && !errors.Is(err, uploads.ErrMissing) {
+		if operation == "abort" {
+			err = uploads.AbortUpload(ctx, target.Storage, copy.ID)
+		} else {
+			err = target.Storage.Delete(ctx, copy.ID)
+		}
+		if err != nil && !errors.Is(err, uploads.ErrMissing) {
 			failure := p.report(copy.Target, operation, err)
 			if !target.Optional {
 				required = errors.Join(required, failure)

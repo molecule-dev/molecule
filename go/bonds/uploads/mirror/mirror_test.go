@@ -25,6 +25,16 @@ func (p overrideUpload) Upload(ctx context.Context, input uploads.Input) (upload
 	return p.write(ctx, input)
 }
 
+type abortTarget struct {
+	uploads.Provider
+	ids []string
+}
+
+func (p *abortTarget) Abort(ctx context.Context, id string) error {
+	p.ids = append(p.ids, id)
+	return p.Provider.Delete(ctx, id)
+}
+
 func localStorage(t *testing.T) (*filesystem.Provider, string) {
 	t.Helper()
 	root := t.TempDir()
@@ -63,6 +73,33 @@ func TestMirrorRequiredRollbackSurvivesObserverPanic(t *testing.T) {
 	for _, directory := range []string{primaryRoot, failingRoot} {
 		if entries, err := os.ReadDir(directory); err != nil || len(entries) != 0 {
 			t.Fatal("rollback did not remove every already-written copy")
+		}
+	}
+}
+
+func TestMirrorAbortsEachScopedCopy(t *testing.T) {
+	local, _ := localStorage(t)
+	remote, _ := localStorage(t)
+	primary, secondary := &abortTarget{Provider: local}, &abortTarget{Provider: remote}
+	provider, err := mirror.New(mirror.Config{Targets: []mirror.Target{{Name: "go-primary", Storage: primary}, {Name: "go-secondary", Storage: secondary}}, TempDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	file, err := provider.Upload(ctx, uploads.Input{Body: strings.NewReader("go-scoped-abort-fixture"), MIMEType: "text/plain"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	copies, ok := mirror.ParseID(file.ID)
+	if !ok || len(copies) != 2 || provider.Abort(ctx, file.ID) != nil {
+		t.Fatal("the mirror could not abort its stored copies")
+	}
+	for i, target := range []*abortTarget{primary, secondary} {
+		if len(target.ids) != 1 || target.ids[0] != copies[i].ID {
+			t.Fatal("the mirror delegated an abort outside its target-specific ID")
+		}
+		if _, err := target.Get(ctx, copies[i].ID); !errors.Is(err, uploads.ErrMissing) {
+			t.Fatal("a mirror copy survived the delegated abort")
 		}
 	}
 }

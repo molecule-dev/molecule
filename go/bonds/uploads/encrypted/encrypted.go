@@ -46,6 +46,7 @@ type Config struct {
 type Provider struct{ config Config }
 
 var _ uploads.Provider = (*Provider)(nil)
+var _ uploads.Aborter = (*Provider)(nil)
 
 func New(config Config) (*Provider, error) {
 	if config.Inner == nil || config.ChunkBytes < 0 || config.MaxPlaintextBytes < 0 || config.MaxPlaintextBytes >= 1<<50 {
@@ -179,7 +180,7 @@ func (p *Provider) cleanup(ctx context.Context, id string) error {
 	}
 	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	return p.config.Inner.Delete(cleanup, id)
+	return uploads.AbortUpload(cleanup, p.config.Inner, id)
 }
 
 type boundedReader struct {
@@ -256,12 +257,30 @@ type plaintext struct {
 func (p *plaintext) Close() error { return errors.Join(p.PipeReader.Close(), p.stop()) }
 
 func (p *Provider) Delete(ctx context.Context, id string) error {
-	if parsed, ok := ParseID(id); ok {
-		id = parsed.InnerID
-	} else if strings.HasPrefix(id, IDPrefix) {
-		return ErrInvalidID
+	inner, err := innerID(id)
+	if err != nil {
+		return err
 	}
-	return p.config.Inner.Delete(ctx, id)
+	return p.config.Inner.Delete(ctx, inner)
+}
+
+// Abort removes ciphertext identified by an encrypted or legacy upload ID.
+func (p *Provider) Abort(ctx context.Context, id string) error {
+	inner, err := innerID(id)
+	if err != nil {
+		return err
+	}
+	return uploads.AbortUpload(ctx, p.config.Inner, inner)
+}
+
+func innerID(id string) (string, error) {
+	if parsed, ok := ParseID(id); ok {
+		return parsed.InnerID, nil
+	}
+	if strings.HasPrefix(id, IDPrefix) {
+		return "", ErrInvalidID
+	}
+	return id, nil
 }
 
 func (p *Provider) Ping(ctx context.Context) error { return p.config.Inner.Ping(ctx) }

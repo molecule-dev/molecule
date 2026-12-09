@@ -76,6 +76,21 @@ type Provider interface {
 	Close() error
 }
 
+// Aborter cleans up an upload after the provider has returned an opaque ID.
+// Cancel the upload context to stop a call that is still in progress.
+type Aborter interface {
+	Abort(context.Context, string) error
+}
+
+// AbortUpload uses an upload provider's cleanup when present, or removes the
+// object identified by the provider's returned ID.
+func AbortUpload(ctx context.Context, provider Provider, id string) error {
+	if aborter, ok := provider.(Aborter); ok {
+		return aborter.Abort(ctx, id)
+	}
+	return provider.Delete(ctx, id)
+}
+
 // Inspector checks whether a stored ID exists without reading its contents.
 type Inspector interface {
 	Exists(context.Context, string) (bool, error)

@@ -22,6 +22,8 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ai", "core/ai"}, {"payments", "core/payments"},
 		{"payments-stripe", "bonds/payments/stripe"},
 		{"deploy-target-s3", "bonds/deploytarget/s3"},
+		{"uploads-encrypted", "bonds/uploads/encrypted"},
+		{"uploads-mirror", "bonds/uploads/mirror"},
 		{"database-sqlite", "bonds/database/sqlite"}, {"database-postgresql", "bonds/database/postgresql"},
 		{"notifications-preferences", "resources/notificationpreferences"}, {"reputation", "resources/reputation"},
 		{"resource", "infrastructure/resource"},

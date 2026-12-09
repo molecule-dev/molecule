@@ -2,6 +2,7 @@ package encrypted_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"os"
@@ -20,6 +21,16 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/uploadtest"
 )
 
+type scopedAbort struct {
+	uploads.Provider
+	aborted []string
+}
+
+func (s *scopedAbort) Abort(ctx context.Context, id string) error {
+	s.aborted = append(s.aborted, id)
+	return s.Provider.Delete(ctx, id)
+}
+
 func TestEncryptedUploadPreservesContextsAndRejectsTampering(t *testing.T) {
 	root, stage := t.TempDir(), t.TempDir()
 	inner, err := filesystem.Open(t.Context(), root, 1<<20)
@@ -28,7 +39,8 @@ func TestEncryptedUploadPreservesContextsAndRejectsTampering(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = inner.Close() })
 	reg := new(bond.Registry)
-	provider, err := encrypted.New(encrypted.Config{Inner: inner, Registry: reg, CiphertextTempDir: stage, MaxPlaintextBytes: 16384, ChunkBytes: 4096})
+	abortable := &scopedAbort{Provider: inner}
+	provider, err := encrypted.New(encrypted.Config{Inner: abortable, Registry: reg, CiphertextTempDir: stage, MaxPlaintextBytes: 16384, ChunkBytes: 4096})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,6 +64,9 @@ func TestEncryptedUploadPreservesContextsAndRejectsTampering(t *testing.T) {
 	for _, invalid := range []string{"enc1.", "enc1.%.go-invalid", "enc1.YQ\n.go-invalid"} {
 		if _, err := provider.Get(t.Context(), invalid); !errors.Is(err, encrypted.ErrInvalidID) {
 			t.Fatal("malformed encrypted ID was treated as a legacy plaintext file")
+		}
+		if err := provider.Abort(t.Context(), invalid); !errors.Is(err, encrypted.ErrInvalidID) {
+			t.Fatal("aborting a malformed encrypted ID reached the inner provider")
 		}
 	}
 	wire[60] ^= 1
@@ -87,8 +102,15 @@ func TestEncryptedUploadPreservesContextsAndRejectsTampering(t *testing.T) {
 	if err != nil || string(got) != "go-legacy-plain" {
 		t.Fatal("the encrypted provider broke existing plaintext uploads")
 	}
-	if err := provider.Delete(t.Context(), legacy.ID); err != nil {
+	if err := provider.Abort(t.Context(), legacy.ID); err != nil {
 		t.Fatal(err)
+	}
+	if len(abortable.aborted) != 1 || abortable.aborted[0] != legacy.ID {
+		t.Fatal("legacy abort did not delegate the original ID to the cleanup provider")
+	}
+	aborted, abortedID, _ := exerciseEncrypted(t, provider, inner, input, plain)
+	if err := provider.Abort(t.Context(), aborted.ID); err != nil || len(abortable.aborted) != 2 || abortable.aborted[1] != abortedID.InnerID {
+		t.Fatal("encrypted abort did not delegate only the decoded ciphertext ID")
 	}
 	for _, sample := range []struct {
 		body string
@@ -130,6 +152,13 @@ func TestEncryptedMinIOLive(t *testing.T) {
 	}
 	if _, err := inner.Get(ctx, parsed.InnerID); !errors.Is(err, uploads.ErrMissing) {
 		t.Fatal("MinIO retained ciphertext after the encrypted file was deleted")
+	}
+	aborted, abortedID, _ := exerciseEncrypted(t, provider, inner, uploads.Input{Field: "go-synthetic-catalog", Filename: "go-aborted.txt", MIMEType: "text/plain"}, strings.Repeat("go-aborted-inventory ", 500))
+	if !strings.HasPrefix(abortedID.InnerID, fixture.Prefix) || provider.Abort(ctx, aborted.ID) != nil {
+		t.Fatal("MinIO encrypted abort escaped the isolated object prefix or failed")
+	}
+	if _, err := inner.Get(ctx, abortedID.InnerID); !errors.Is(err, uploads.ErrMissing) {
+		t.Fatal("MinIO retained ciphertext after the encrypted upload was aborted")
 	}
 }
 
