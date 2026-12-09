@@ -149,18 +149,14 @@ impl TaskStore {
         if fields.is_empty() && patch.is_completed.is_none() {
             return self.get(user, id).await;
         }
-        let now = Utc::now();
-        let mut parameters = vec![
-            Parameter::Uuid(id),
-            Parameter::Uuid(user),
-            Parameter::Timestamp(now),
-        ];
-        let mut assignments = vec!["updated_at = $3".to_owned()];
+        let mut parameters = vec![Parameter::Uuid(id), Parameter::Uuid(user)];
+        let mut assignments = Vec::new();
         if let Some(completed) = patch.is_completed {
             parameters.push(Parameter::Boolean(completed));
-            assignments.push("is_completed = $4".to_owned());
+            parameters.push(Parameter::Timestamp(Utc::now()));
+            assignments.push("is_completed = $3".to_owned());
             assignments.push(
-                "completed_at = CASE WHEN NOT $4 THEN NULL WHEN NOT is_completed THEN $3 ELSE completed_at END".to_owned()
+                "completed_at = CASE WHEN $3 AND NOT is_completed THEN $4 WHEN NOT $3 AND is_completed THEN NULL ELSE completed_at END".to_owned()
             );
         }
         for (column, value) in fields {
@@ -186,12 +182,11 @@ impl TaskStore {
         for position in positions {
             let outcome = tx
                 .query(
-                    "UPDATE tasks SET position=$3, updated_at=$4 WHERE id=$1 AND owner_id=$2",
+                    "UPDATE tasks SET position=$3 WHERE id=$1 AND owner_id=$2",
                     &[
                         Parameter::Uuid(position.id),
                         Parameter::Uuid(user),
                         Parameter::Float(position.position),
-                        Parameter::Timestamp(Utc::now()),
                     ],
                 )
                 .await?;

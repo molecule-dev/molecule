@@ -229,8 +229,10 @@ async fn assert_contract(db: Arc<dyn Database>) {
     );
     assert_eq!(completed["title"], "rust-Completed");
     assert_eq!(completed["recurring"], "yearly");
+    assert_eq!(completed["updated_at"], parent["updated_at"]);
     let (_, repeated) = call(&app, "PUT", &path, as_owner, json!({"is_completed":true})).await;
     assert_eq!(repeated["completed_at"], completed["completed_at"]);
+    assert_eq!(repeated["updated_at"], parent["updated_at"]);
     let (_, completed_list) =
         call(&app, "GET", "/tasks?completed=true", as_owner, Value::Null).await;
     assert_eq!(completed_list.as_array().unwrap().len(), 1);
@@ -262,6 +264,23 @@ async fn assert_contract(db: Arc<dyn Database>) {
     assert!(uncompleted["completed_at"].is_null());
     assert!(uncompleted["due_date"].is_null());
     assert!(uncompleted["recurring"].is_null());
+    let legacy_time = chrono::DateTime::parse_from_rfc3339("2026-01-02T00:00:00.000Z")
+        .unwrap()
+        .to_utc();
+    db.query(
+        "UPDATE tasks SET completed_at=$2 WHERE id=$1",
+        &[
+            Parameter::Uuid(Uuid::parse_str(id).unwrap()),
+            Parameter::Timestamp(legacy_time),
+        ],
+    )
+    .await
+    .unwrap();
+    let (status, unchanged) =
+        call(&app, "PUT", &path, as_owner, json!({"is_completed":false})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(unchanged["completed_at"], "2026-01-02T00:00:00.000Z");
+    assert_eq!(unchanged["updated_at"], parent["updated_at"]);
     let (status, reordered) = call(
         &app,
         "POST",
@@ -276,6 +295,7 @@ async fn assert_contract(db: Arc<dyn Database>) {
     let (_, owned) = call(&app, "GET", "/tasks", as_owner, Value::Null).await;
     assert_eq!(owned[0]["id"], id);
     assert_eq!(owned[0]["position"], -5.5);
+    assert_eq!(owned[0]["updated_at"], parent["updated_at"]);
     assert_eq!(
         call(&app, "GET", &foreign_path, as_other, Value::Null)
             .await
