@@ -131,6 +131,7 @@ impl Follows {
             .map(Parameter::Text)
             .collect::<Vec<_>>();
         let mut result = BTreeSet::new();
+        let columns = [name("targetId")];
         for batch in parameters.chunks(500) {
             let filters = [
                 owner(user),
@@ -140,7 +141,7 @@ impl Follows {
                     comparison: Comparison::In(batch),
                 },
             ];
-            let rows = self.data.find_all(&self.table, &filters, &[]).await?;
+            let rows = self.data.project(&self.table, &columns, &filters).await?;
             for mut row in rows {
                 result.insert(text(&mut row, "targetId")?);
             }

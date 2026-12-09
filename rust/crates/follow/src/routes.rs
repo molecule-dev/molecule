@@ -6,6 +6,7 @@ use axum::http::StatusCode;
 use axum::middleware;
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
+use molecule_api::bond::Registry;
 use molecule_api::data_store::{Page, query_integer};
 use molecule_api::database::{Database, DatabaseError};
 use molecule_api::resource::Error;
@@ -14,6 +15,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{Follow, FollowPage, Follows};
+
+type RequestBonds = Option<Extension<Arc<Registry>>>;
 
 /// Authenticated follow management and the public follower list.
 pub struct FollowResource {
@@ -57,13 +60,14 @@ struct Target {
 }
 
 impl Target {
-    fn validate(&self) -> Result<(), Error> {
+    fn validate(&self, bonds: Option<&Registry>) -> Result<(), Error> {
         if self.kind.is_empty() || self.target.is_empty() {
             return Err(Error::new(
                 StatusCode::BAD_REQUEST,
                 "follow.error.missingTarget",
                 "Target type and ID are required",
-            ));
+            )
+            .localized(bonds));
         }
         Ok(())
     }
@@ -109,59 +113,77 @@ impl Paging {
 
 async fn create(
     State(store): State<Arc<Follows>>,
+    bonds: RequestBonds,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     Path(target): Path<Target>,
 ) -> Result<(StatusCode, Json<Follow>), Error> {
-    target.validate()?;
+    let bonds = bonds.as_deref().map(Arc::as_ref);
+    target.validate(bonds)?;
     let follow = store
         .follow(user, &target.kind, &target.target)
         .await
-        .map_err(|_| Error::failed("follow.error.createFailed", "Failed to follow"))?;
+        .map_err(|_| {
+            Error::failed("follow.error.createFailed", "Failed to follow").localized(bonds)
+        })?;
     Ok((StatusCode::CREATED, Json(follow)))
 }
 
 async fn remove(
     State(store): State<Arc<Follows>>,
+    bonds: RequestBonds,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     Path(target): Path<Target>,
 ) -> Result<StatusCode, Error> {
-    target.validate()?;
+    let bonds = bonds.as_deref().map(Arc::as_ref);
+    target.validate(bonds)?;
     store
         .unfollow(user, &target.kind, &target.target)
         .await
-        .map_err(|_| Error::failed("follow.error.deleteFailed", "Failed to unfollow"))?;
+        .map_err(|_| {
+            Error::failed("follow.error.deleteFailed", "Failed to unfollow").localized(bonds)
+        })?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 async fn check(
     State(store): State<Arc<Follows>>,
+    bonds: RequestBonds,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     Path(target): Path<Target>,
 ) -> Result<Json<Value>, Error> {
-    target.validate()?;
+    let bonds = bonds.as_deref().map(Arc::as_ref);
+    target.validate(bonds)?;
     let following = store
         .is_following(Some(user), &target.kind, &target.target)
         .await
-        .map_err(|_| Error::failed("follow.error.checkFailed", "Failed to check follow status"))?;
+        .map_err(|_| {
+            Error::failed("follow.error.checkFailed", "Failed to check follow status")
+                .localized(bonds)
+        })?;
     Ok(Json(json!({ "following": following })))
 }
 
 async fn followers(
     State(store): State<Arc<Follows>>,
+    bonds: RequestBonds,
     Path(target): Path<Target>,
     RawQuery(query): RawQuery,
 ) -> Result<Json<FollowPage>, Error> {
-    target.validate()?;
+    let bonds = bonds.as_deref().map(Arc::as_ref);
+    target.validate(bonds)?;
     let paging = Paging::parse(query.as_deref());
     store
         .followers(&target.kind, &target.target, paging.page)
         .await
         .map(|page| paging.response(page))
-        .map_err(|_| Error::failed("follow.error.listFailed", "Failed to list followers"))
+        .map_err(|_| {
+            Error::failed("follow.error.listFailed", "Failed to list followers").localized(bonds)
+        })
 }
 
 async fn following(
     State(store): State<Arc<Follows>>,
+    bonds: RequestBonds,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     RawQuery(query): RawQuery,
 ) -> Result<Json<FollowPage>, Error> {
@@ -170,5 +192,8 @@ async fn following(
         .following(user, paging.page)
         .await
         .map(|page| paging.response(page))
-        .map_err(|_| Error::failed("follow.error.followingFailed", "Failed to list following"))
+        .map_err(|_| {
+            Error::failed("follow.error.followingFailed", "Failed to list following")
+                .localized(bonds.as_deref().map(Arc::as_ref))
+        })
 }

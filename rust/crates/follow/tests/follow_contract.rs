@@ -1,10 +1,12 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
+use axum::{Extension, Router};
+use molecule_api::bond::Registry;
 use molecule_api::database::{Database, Parameter};
+use molecule_api::i18n::{TranslateOptions, Translator, Values, set_provider};
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_follow::FollowResource;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
@@ -58,6 +60,17 @@ async fn account(app: &Router) -> (Uuid, String) {
     )
 }
 
+struct FollowTranslations;
+
+impl Translator for FollowTranslations {
+    fn translate(&self, key: &str, _: Option<&Values>, options: TranslateOptions<'_>) -> String {
+        match key {
+            "follow.error.listFailed" => "Impossible de lister les abonnés".to_owned(),
+            _ => options.default_value.unwrap_or(key).to_owned(),
+        }
+    }
+}
+
 async fn follow_contract(database: Arc<dyn Database>) {
     let key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
     let auth = Auth::new(database.clone(), &key, AuthConfig::default())
@@ -67,7 +80,12 @@ async fn follow_contract(database: Arc<dyn Database>) {
         .await
         .unwrap();
     let store = resource.store();
-    let app = auth.router().merge(resource.router());
+    let bonds = Arc::new(Registry::default());
+    set_provider(&bonds, Arc::new(FollowTranslations)).unwrap();
+    let app = auth
+        .router()
+        .merge(resource.router())
+        .layer(Extension(bonds));
     let (owner, token) = account(&app).await;
     let (other, other_token) = account(&app).await;
     let token = Some(token.as_str());
@@ -203,6 +221,15 @@ async fn follow_contract(database: Arc<dyn Database>) {
             .unwrap();
     }
     database.close().await;
+    let (status, localized_failure) = request(&app, "GET", &followers, None, Value::Null).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(
+        localized_failure,
+        json!({
+            "error": "Impossible de lister les abonnés",
+            "errorKey": "follow.error.listFailed"
+        })
+    );
 }
 
 #[tokio::test]

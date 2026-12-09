@@ -13,6 +13,7 @@ use uuid::Uuid;
 use crate::bond::{Category, Registry};
 use crate::data_store::DataStore;
 use crate::database::DatabaseError;
+use crate::i18n::{TranslateOptions, translate};
 
 /// Shared named authorizers for polymorphic resource attachments.
 pub const PARENT_ACCESS: Category<dyn ParentPolicy> = Category::new("resource/access-policies");
@@ -126,6 +127,22 @@ impl Error {
     /// A redacted server failure for a resource operation.
     pub fn failed(key: &'static str, message: &'static str) -> Self {
         Self::new(StatusCode::INTERNAL_SERVER_ERROR, key, message)
+    }
+
+    /// Localize a public error while preserving its status and error key.
+    pub fn localized(mut self, bonds: Option<&Registry>) -> Self {
+        if let Some(bonds) = bonds {
+            self.error = Cow::Owned(translate(
+                bonds,
+                self.error_key,
+                None,
+                TranslateOptions {
+                    default_value: Some(&self.error),
+                    ..TranslateOptions::default()
+                },
+            ));
+        }
+        self
     }
 }
 
