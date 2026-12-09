@@ -5,13 +5,13 @@ import (
 	"errors"
 	"math"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/firmware"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var firmwareSchema = []string{
@@ -74,11 +74,12 @@ func firmwareOptions(r *http.Request) (firmware.ListOptions, error) {
 		name string
 		dest *int64
 	}{{"page", &result.Page}, {"limit", &result.Limit}} {
-		if !query.Has(option.name) {
+		values, present := query[option.name]
+		if !present {
 			continue
 		}
-		value, err := strconv.ParseFloat(strings.TrimSpace(query.Get(option.name)), 64)
-		if err != nil || value < 1 || value > (1<<53)-1 || value != math.Trunc(value) {
+		value := validation.QueryNumber(strings.Join(values, ","))
+		if value < 1 || value > (1<<53)-1 || value != math.Trunc(value) {
 			return firmware.ListOptions{}, &firmware.FieldError{Field: option.name}
 		}
 		*option.dest = int64(value)

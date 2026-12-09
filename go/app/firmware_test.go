@@ -106,6 +106,8 @@ func firmwareHTTP(t *testing.T, pool database.Pool) {
 	}
 	f.call(401, "GET", root, "", "")
 	f.call(400, "GET", root+"?limit=501", owner, "")
+	f.call(400, "GET", root+"?limit=1&limit=2", owner, "")
+	f.call(200, "GET", root+"?page=0b1&limit=%EF%BB%BF0x1", owner, "")
 	f.call(400, "POST", root, owner, `{"version":"go-test","device_type":"go-test","file_size":"-1"}`)
 	var version firmware.Version
 	result := f.call(201, "POST", root, owner, `{"owner_id":"`+otherID+`","version":"go-v2","device_type":"go-probe",`+
