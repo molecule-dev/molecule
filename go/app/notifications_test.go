@@ -81,8 +81,14 @@ func notificationsHTTP(t *testing.T, pool database.Pool) {
 	if !center.HasProvider(registry) || center.HasProvider(new(bond.Registry)) {
 		t.Fatal("application notifications provider was not bonded")
 	}
-	if response := call(401, "GET", notices, "", ""); response.Body.String() != `{"error":"Unauthorized"}` {
-		t.Fatal("notification authentication error shape changed")
+	for _, route := range []struct{ method, path string }{
+		{"GET", notices}, {"GET", notices + "/unread-count"}, {"GET", notices + "/preferences"},
+		{"PUT", notices + "/preferences"}, {"POST", notices + "/read-all"},
+		{"POST", notices + "/go-notice/read"}, {"DELETE", notices + "/go-notice"},
+	} {
+		if response := call(401, route.method, route.path, "", ""); response.Body.String() != `{"error":"Unauthorized"}` {
+			t.Errorf("%s %s authentication error shape changed", route.method, route.path)
+		}
 	}
 	inbox := func(token, query string) center.Page {
 		t.Helper()
@@ -127,6 +133,22 @@ func notificationsHTTP(t *testing.T, pool database.Pool) {
 	if page.Limit != 1 || page.Total != 1 || len(page.Items) != 1 || page.Items[0].Read ||
 		page.Items[0].Data["visible"] != true || page.Items[0].ID != sent[0].ID || page.Items[0].CreatedAt == "" {
 		t.Fatal("filtered notification list differed from sent data")
+	}
+	for _, test := range []struct {
+		query                 string
+		limit, offset, length int
+	}{
+		{"?limit=0x2&offset=0b1", 2, 1, 0},
+		{"?limit=2&limit=4&read=true&read=false", 50, 0, 1},
+		{"?limit=1_0&offset=Infinity", 50, 0, 1},
+		{"?limit=%EF%BB%BF&offset=-2", 1, 0, 1},
+		{"?limit=1e3&offset=1.9", 500, 1, 0},
+		{"?type=go-alert&type=go-other", 50, 0, 0},
+	} {
+		page := inbox(owner, test.query)
+		if page.Limit != test.limit || page.Offset != test.offset || len(page.Items) != test.length {
+			t.Errorf("pagination or filter changed for %s", test.query)
+		}
 	}
 	call(204, "POST", path+"/read", owner, "")
 	if page := inbox(owner, "?read=true"); page.Total != 1 || len(page.Items) != 1 || !page.Items[0].Read {
@@ -176,7 +198,11 @@ func notificationsHTTP(t *testing.T, pool database.Pool) {
 	if err := center.SetPreferences(ctx, registry, ownerID, center.PreferencesPatch{SMS: &enabled}); err != nil {
 		t.Fatal(err)
 	}
-	call(400, "PUT", notices+"/preferences", owner, `{"push":null}`)
+	for _, patch := range []string{`{"push":null}`, `{"channels":{"go-alert":null}}`, `{"email":"false"}`} {
+		if body := call(400, "PUT", notices+"/preferences", owner, patch).Body.String(); body != `{"error":"Invalid notification preferences"}` {
+			t.Fatal("malformed delivery preferences omitted their error message")
+		}
+	}
 	got, err := center.GetPreferences(ctx, registry, ownerID)
 	if err != nil || got.Push || !got.Email || !got.SMS || len(got.Channels) != 1 || got.Channels["go-alert"] {
 		t.Fatal("partial notification center patches erased existing settings")

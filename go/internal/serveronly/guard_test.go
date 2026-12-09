@@ -23,6 +23,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"deploy-target-s3", "bonds/deploytarget/s3"},
 		{"database-sqlite", "bonds/database/sqlite"}, {"database-postgresql", "bonds/database/postgresql"},
 		{"notifications-preferences", "resources/notificationpreferences"}, {"reputation", "resources/reputation"},
+		{"resource-notification", "resources/notification"},
 		{"event-type", "resources/eventtype"},
 		{"status-page", "resources/statuspage"},
 		{"cache-memory", "bonds/cache/memory"},

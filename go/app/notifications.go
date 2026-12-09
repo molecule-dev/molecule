@@ -10,8 +10,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	center "github.com/molecule-dev/molecule/go/core/notificationcenter"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	"github.com/molecule-dev/molecule/go/resources/notification"
 	"github.com/molecule-dev/molecule/go/resources/notificationpreferences"
 )
 
@@ -36,18 +36,7 @@ func (h handlers) mountNotifications(r chi.Router) {
 }
 
 func (h handlers) listNotifications(w http.ResponseWriter, r *http.Request, viewer identity) {
-	params := r.URL.Query()
-	query := center.Query{Type: params.Get("type")}
-	if value, valid := queryNumber(params.Get("limit")); valid {
-		query.Limit = int(min(500, max(1, math.Trunc(value))))
-	}
-	if value, valid := queryNumber(params.Get("offset")); valid {
-		query.Offset = int(min(float64(math.MaxInt/2), max(0, math.Trunc(value))))
-	}
-	if params.Has("read") {
-		value := params.Get("read") == "true"
-		query.Read = &value
-	}
+	query := notification.ListQuery(r.URL.Query())
 	result, err := h.notifications.GetAll(r.Context(), viewer.UserID, query)
 	writeNotificationResult(w, http.StatusOK, result, err)
 }
@@ -93,29 +82,12 @@ func (h handlers) setNotificationPreferences(w http.ResponseWriter, r *http.Requ
 	if !httpmiddleware.ParseJSON(r, w, &body) {
 		return
 	}
-	var patch center.PreferencesPatch
-	for field, target := range map[string]**bool{"email": &patch.Email, "push": &patch.Push, "sms": &patch.SMS} {
-		if value, present := body[field]; present && (json.Unmarshal(value, target) != nil || *target == nil) {
-			writeNotificationResult(w, http.StatusBadRequest, object{"error": "Invalid notification preferences"}, nil)
-			return
-		}
+	patch, err := notification.ParsePreferences(body)
+	if err != nil {
+		writeNotificationResult(w, http.StatusBadRequest, object{"error": err.Error()}, nil)
+		return
 	}
-	if value, present := body["channels"]; present {
-		var channels map[string]*bool
-		if json.Unmarshal(value, &channels) != nil || channels == nil {
-			writeNotificationResult(w, http.StatusBadRequest, object{"error": "Invalid notification preferences"}, nil)
-			return
-		}
-		patch.Channels = make(map[string]bool, len(channels))
-		for channel, enabled := range channels {
-			if enabled == nil {
-				writeNotificationResult(w, http.StatusBadRequest, object{"error": "Invalid notification preferences"}, nil)
-				return
-			}
-			patch.Channels[channel] = *enabled
-		}
-	}
-	err := h.notifications.SetPreferences(r.Context(), viewer.UserID, patch)
+	err = h.notifications.SetPreferences(r.Context(), viewer.UserID, patch)
 	writeNotificationResult(w, http.StatusNoContent, nil, err)
 }
 
