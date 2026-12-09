@@ -17,6 +17,51 @@ import (
 	"golang.org/x/text/encoding/unicode"
 )
 
+func TestExpressBodyParserMediaHelpersAndRequestMatcher(t *testing.T) {
+	if !httpmiddleware.IsURLEncoded("APPLICATION/X-WWW-FORM-URLENCODED ; charset=UTF-8") || httpmiddleware.IsURLEncoded("application/x-www-form-urlencoded-extra") ||
+		!httpmiddleware.IsMultipartBody("Multipart/Mixed; boundary=go-boundary") || httpmiddleware.IsMultipartBody("go-multipart/form-data") {
+		t.Fatal("Express body format detection changed")
+	}
+	if !httpmiddleware.AcceptsType([]string{" image/* "}, " IMAGE/PNG ; charset=utf-8") || httpmiddleware.AcceptsType([]string{"image/png"}, "image/jpeg") ||
+		httpmiddleware.FormatByteLimit(1536) != "1.5 KB" || httpmiddleware.FormatByteLimit(512) != "512 B" {
+		t.Fatal("Express upload media or byte limit formatting changed")
+	}
+	matcher := func(r *http.Request) bool { return r.Header.Get("X-Go-Test-Body") == "json" }
+	if _, err := httpmiddleware.NewExpressJSONParser(httpmiddleware.ExpressJSONOptions{Types: []string{"application/json"}, Match: matcher}); err == nil {
+		t.Fatal("ambiguous Express body matching options were accepted")
+	}
+	parser, err := httpmiddleware.NewExpressJSONParser(httpmiddleware.ExpressJSONOptions{Match: matcher, CaptureRaw: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const payload = `{"fixture":"go-json"}`
+	handler := parser(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !matcher(r) {
+			body, _ := io.ReadAll(r.Body)
+			if string(body) != payload {
+				t.Fatal("the matcher consumed a rejected request body")
+			}
+		} else {
+			parsed := httpmiddleware.ParsedBody(r)
+			object, _ := parsed.Value.(map[string]any)
+			if object["fixture"] != "go-json" || string(parsed.Raw) != payload {
+				t.Fatal("the custom matcher did not select the parsed response and raw body")
+			}
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	for _, selected := range []string{"json", "untouched"} {
+		request := httptest.NewRequest(http.MethodPost, "/go-matcher", strings.NewReader(payload))
+		request.Header.Set("Content-Type", "text/plain; charset=utf-8")
+		request.Header.Set("X-Go-Test-Body", selected)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusNoContent {
+			t.Fatal("the matcher prevented the HTTP handler from running")
+		}
+	}
+}
+
 func TestExpressJSONEncodingAndVerify(t *testing.T) {
 	raw := []byte(`{"name":"go-élan"}`)
 	compress := func(body []byte, create func(io.Writer) io.WriteCloser) []byte {

@@ -19,9 +19,12 @@ const CookieParserCategory = "middleware:cookie-parser"
 const CookieFactoryCategory = "middleware:cookie-parser:factory"
 
 type CookieOptions struct {
-	Secrets []string
-	Decode  func(string) (string, error)
+	Secrets []string                     `json:"-"`
+	Decode  func(string) (string, error) `json:"-"`
 }
+
+func (CookieOptions) String() string     { return "HTTP cookie parser options" }
+func (o CookieOptions) GoString() string { return o.String() }
 
 type CookieValues struct {
 	Unsigned map[string]any
@@ -83,12 +86,21 @@ func jsonCookie(value string) any {
 }
 
 func NewCookieParser(options CookieOptions) (func(http.Handler) http.Handler, error) {
+	return newCookieParser(options, false)
+}
+
+// NewExpressCookieParser applies cookie-parser's first-value precedence.
+func NewExpressCookieParser(options CookieOptions) (func(http.Handler) http.Handler, error) {
+	return newCookieParser(options, true)
+}
+
+func newCookieParser(options CookieOptions, express bool) (func(http.Handler) http.Handler, error) {
 	secrets := slices.Clone(options.Secrets)
 	if options.Secrets != nil && len(secrets) == 0 {
 		return nil, errors.New("cookie parser: configured secrets cannot be empty")
 	}
 	for _, secret := range secrets {
-		if strings.TrimSpace(secret) == "" {
+		if secret == "" || !express && strings.TrimSpace(secret) == "" {
 			return nil, errors.New("cookie parser: configured secrets cannot be empty")
 		}
 	}
@@ -104,11 +116,13 @@ func NewCookieParser(options CookieOptions) (func(http.Handler) http.Handler, er
 			}
 			result := CookieValues{Unsigned: map[string]any{}, Signed: map[string]any{}, Rejected: map[string]bool{}}
 			seen := make(map[string]bool)
-			for name, raw := range cookiePairs(r.Header.Values("Cookie")) {
+			for name, raw := range cookiePairs(r.Header.Values("Cookie"), express) {
 				if seen[name] {
-					delete(result.Unsigned, name)
-					delete(result.Signed, name)
-					result.Rejected[name] = true
+					if !express {
+						delete(result.Unsigned, name)
+						delete(result.Signed, name)
+						result.Rejected[name] = true
+					}
 					continue
 				}
 				seen[name] = true
@@ -139,13 +153,13 @@ func NewCookieParser(options CookieOptions) (func(http.Handler) http.Handler, er
 	}, nil
 }
 
-func cookiePairs(headers []string) func(func(string, string) bool) {
+func cookiePairs(headers []string, allowEmpty bool) func(func(string, string) bool) {
 	return func(yield func(string, string) bool) {
 		for _, line := range headers {
 			for pair := range strings.SplitSeq(line, ";") {
 				name, raw, exists := strings.Cut(pair, "=")
 				name = strings.Trim(name, " \t")
-				if exists && name != "" && !yield(name, strings.Trim(raw, " \t")) {
+				if exists && (name != "" || allowEmpty) && !yield(name, strings.Trim(raw, " \t")) {
 					return
 				}
 			}
@@ -161,5 +175,11 @@ func SignExpressCookie(r *http.Request, value string) (string, error) {
 
 func CookieParser(next http.Handler) http.Handler {
 	parser, _ := NewCookieParser(CookieOptions{})
+	return parser(next)
+}
+
+// ExpressCookieParser parses cookies using Express's default options.
+func ExpressCookieParser(next http.Handler) http.Handler {
+	parser, _ := NewExpressCookieParser(CookieOptions{})
 	return parser(next)
 }

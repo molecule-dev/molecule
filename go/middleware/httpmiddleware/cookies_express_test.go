@@ -1,7 +1,9 @@
 package httpmiddleware_test
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -10,6 +12,34 @@ import (
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
+
+func TestExpressCookieFirstValueCompatibility(t *testing.T) {
+	const secret = "go-cookie-compatibility-test-key-01"
+	options := httpmiddleware.CookieOptions{Secrets: []string{secret}}
+	parser, err := httpmiddleware.NewExpressCookieParser(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := httpmiddleware.SignCookie("go-later", secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodGet, "/go-cookies", nil)
+	request.Header.Add("Cookie", `go-choice="go%20first"; go-signed=s%3Ainvalid.signature; =go-empty-name; go-null=j%3Anull`)
+	request.Header.Add("Cookie", "go-choice=go-second; go-signed="+url.PathEscape(value))
+	response := httptest.NewRecorder()
+	parser(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		values := httpmiddleware.IncomingCookies(r)
+		if values.Unsigned["go-choice"] != "go first" || values.Unsigned[""] != "go-empty-name" || values.Unsigned["go-null"] != "j:null" || values.Signed["go-signed"] != false || values.Rejected["go-choice"] {
+			t.Fatal("the parser did not preserve Express's first value and signed cookie behavior")
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})).ServeHTTP(response, request)
+	data, err := json.Marshal(options)
+	if response.Code != http.StatusNoContent || err != nil || strings.Contains(string(data), secret) || strings.Contains(fmt.Sprintf("%v %#v", options, options), secret) {
+		t.Fatal("Express cookie options exposed the signing value or the parser did not continue")
+	}
+}
 
 func TestExpressCookieWireRotationAndFallbacks(t *testing.T) {
 	current, previous := strings.Repeat("go-current-", 4), strings.Repeat("go-previous-", 4)

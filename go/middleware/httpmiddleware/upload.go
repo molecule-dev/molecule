@@ -173,7 +173,8 @@ func NewUploadParser(options UploadOptions) (func(http.Handler) http.Handler, er
 	}, nil
 }
 
-func humanBytes(size int64) string {
+// FormatByteLimit formats an upload limit in bytes, KiB or MiB for the client.
+func FormatByteLimit(size int64) string {
 	for _, unit := range []struct {
 		bytes int64
 		name  string
@@ -183,6 +184,12 @@ func humanBytes(size int64) string {
 		}
 	}
 	return strconv.FormatInt(size, 10) + " B"
+}
+
+// AcceptsType checks an uploaded file's declared MIME type against an allowlist.
+func AcceptsType(types []string, contentType string) bool {
+	media, _, _ := strings.Cut(contentType, ";")
+	return acceptsMedia(types, strings.ToLower(strings.TrimSpace(media)))
 }
 
 func partError(err error) *uploadError {
@@ -282,7 +289,7 @@ func storePart(ctx context.Context, part *multipart.Part, field string, options 
 		}
 		media = parsed
 	}
-	if !acceptsMedia(options.ContentTypes, media) {
+	if !AcceptsType(options.ContentTypes, media) {
 		allowed := strings.Join(options.ContentTypes, ", ")
 		message := "This file type is not allowed."
 		if allowed != "" {
@@ -305,7 +312,7 @@ func storePart(ctx context.Context, part *multipart.Part, field string, options 
 		state.Add(file)
 	}
 	if limited.over || errors.Is(err, uploads.ErrTooLarge) {
-		size := humanBytes(options.MaxFileBytes)
+		size := FormatByteLimit(options.MaxFileBytes)
 		return &uploadError{413, "fileTooLarge", "The file is larger than " + size + ".", map[string]any{"limit": size}}
 	}
 	var overflow *http.MaxBytesError
@@ -327,7 +334,7 @@ func storePart(ctx context.Context, part *multipart.Part, field string, options 
 	}
 	drained, err := io.Copy(io.Discard, limited)
 	if limited.over {
-		size := humanBytes(options.MaxFileBytes)
+		size := FormatByteLimit(options.MaxFileBytes)
 		return &uploadError{413, "fileTooLarge", "The file is larger than " + size + ".", map[string]any{"limit": size}}
 	}
 	if err != nil {

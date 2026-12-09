@@ -54,7 +54,7 @@ func NewHonoCookieParser(options CookieOptions) (func(http.Handler) http.Handler
 			}
 			result := CookieValues{Unsigned: map[string]any{}, Signed: map[string]any{}, Rejected: map[string]bool{}}
 			seen := map[string]bool{}
-			for name, raw := range cookiePairs(r.Header.Values("Cookie")) {
+			for name, raw := range cookiePairs(r.Header.Values("Cookie"), false) {
 				if seen[name] {
 					continue
 				}

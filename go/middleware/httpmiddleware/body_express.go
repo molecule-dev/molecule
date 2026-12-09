@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/andybalholm/brotli"
 	htmlcharset "golang.org/x/net/html/charset"
@@ -26,6 +27,7 @@ type ExpressJSONOptions struct {
 	Strict     *bool
 	Inflate    *bool
 	Types      []string
+	Match      func(*http.Request) bool
 	CaptureRaw bool
 	Verify     func(*http.Request, []byte, string) error
 }
@@ -38,6 +40,9 @@ func NewExpressJSONParser(options ExpressJSONOptions) (func(http.Handler) http.H
 	}
 	if limit < 0 || limit > 1<<53-1 {
 		return nil, errors.New("express body parser: invalid byte limit")
+	}
+	if options.Match != nil && options.Types != nil {
+		return nil, errors.New("express body parser: select a media list or a request matcher")
 	}
 	strict := options.Strict == nil || *options.Strict
 	inflation := options.Inflate == nil || *options.Inflate
@@ -52,7 +57,15 @@ func NewExpressJSONParser(options ExpressJSONOptions) (func(http.Handler) http.H
 				return
 			}
 			media, params, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-			if !matchesMediaType(mediaTypes, media) || r.Body == nil || r.Body == http.NoBody {
+			if r.Body == nil || r.Body == http.NoBody {
+				next.ServeHTTP(w, r)
+				return
+			}
+			matched := matchesMediaType(mediaTypes, media)
+			if options.Match != nil {
+				matched = options.Match(r)
+			}
+			if !matched {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -141,19 +154,38 @@ func expressTextDecoder(charset string) (func(io.Reader) io.Reader, error) {
 	}
 }
 
+// IsURLEncoded reports whether the content type selects the URL-encoded form parser.
+func IsURLEncoded(contentType string) bool {
+	typeName, _, parameters := strings.Cut(contentType, ";")
+	if parameters {
+		typeName = strings.TrimRightFunc(typeName, unicode.IsSpace)
+	}
+	return strings.EqualFold(typeName, "application/x-www-form-urlencoded")
+}
+
+// IsMultipartBody reports whether a route-specific parser should read the body.
+func IsMultipartBody(contentType string) bool {
+	const prefix = "multipart/"
+	return len(contentType) >= len(prefix) && strings.EqualFold(contentType[:len(prefix)], prefix)
+}
+
 // ExpressBodyParser parses the default JSON and form bodies and leaves uploads available to routes.
 func ExpressBodyParser(next http.Handler) http.Handler {
 	parser, _ := NewExpressJSONParser(ExpressJSONOptions{MaxBytes: 2 << 20, CaptureRaw: true})
-	jsonHandler := parser(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	parsedHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if parsed, exists := r.Context().Value(bodyContextKey{}).(Body); !exists || parsed.Value == nil {
 			r = withBody(r, Body{Value: map[string]any{}, Raw: parsed.Raw})
 		}
 		next.ServeHTTP(w, r)
-	}))
+	})
+	jsonHandler := parser(parsedHandler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		contentType := r.Header.Get("Content-Type")
-		media, _, _ := strings.Cut(contentType, ";")
-		if !strings.EqualFold(strings.TrimSpace(media), "application/x-www-form-urlencoded") {
+		if IsMultipartBody(contentType) {
+			parsedHandler.ServeHTTP(w, r)
+			return
+		}
+		if !IsURLEncoded(contentType) {
 			jsonHandler.ServeHTTP(w, r)
 			return
 		}
