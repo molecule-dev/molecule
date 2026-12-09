@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "ec68732df12e464a1a829216329e04bbfa902777",
+  "sourceTree": "cd9b6bf92b5a6ef0ab0869663cc4e8c51c3d96fb",
+  "verifiedAt": "2026-12-09T06:55:22Z",
+  "environment": "molecule native SQLite, isolated Docker PostgreSQL 16 and MySQL 8.4",
+  "isolationPrefix": "rust-",
+  "scope": "The restored SQLite fixture kept its existing token hash, scopes, timestamp, and device metadata through the known legacy column migration. An ambiguous pair was refused before any column was changed. Reopening kept the same record. Regular issuance, verification, and atomic rotation ran on all three database engines.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_rotation",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_legacy_device_tokens_keep_their_hash_scopes_and_metadata_after_upgrade",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_rotation",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "MySQL": {
+      "cases": [
+        {
+          "case": "mysql_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_rotation",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}
