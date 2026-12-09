@@ -102,7 +102,7 @@ async fn address_contract(database: Arc<dyn Database>) {
         "/addresses",
         Some(&token),
         json!({
-            "label":null,"recipientName":12,"line1":"","city":"x".repeat(256),
+            "label":null,"recipientName":12,"line1":"","city":"💚".repeat(256),
             "countryIso":"1","phone":false,"isDefaultShipping":"yes"
         }),
     )
@@ -132,13 +132,15 @@ async fn address_contract(database: Arc<dyn Database>) {
         ": Invalid input: expected object, received array"
     );
 
+    let city = format!("rust-{}", "💚".repeat(250));
     let body = json!({
         "label": "rust-shipping", "recipientName": "Rust recipient", "line1": "Test address",
-        "city": "Fixture city", "postalCode": "00000", "countryIso": "us", "isDefaultShipping": true,
+        "city": city, "postalCode": "00000", "countryIso": "us", "isDefaultShipping": true,
         "userId": stranger
     });
     let (status, first) = call(&app, "POST", "/addresses", Some(&token), body.clone()).await;
     assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(first["city"], city);
     assert_eq!(first["countryIso"], "US");
     assert_eq!(first["userId"], user.to_string());
     assert_eq!(first["isDefaultShipping"], true);

@@ -132,7 +132,7 @@ impl<'a> Fields<'a> {
                 .push(ValidationIssue::expected(key, "string", value));
             return None;
         };
-        let length = text.encode_utf16().count();
+        let length = text.chars().count();
         if length < min {
             self.issue(
                 key,

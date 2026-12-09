@@ -112,17 +112,19 @@ async fn assert_contract(db: Arc<dyn Database>) {
     assert!(parent.get("owner_id").is_none());
     let id = parent["id"].as_str().unwrap();
     let path = format!("/tasks/{id}");
+    let title = format!("rust-{}", "💚".repeat(995));
     let (status, child) = call(
         &app,
         "POST",
         "/tasks",
         as_owner,
         json!({
-            "title":"rust-Subtask","parent_id":id,"priority":3,"position":1.5
+            "title":title,"parent_id":id,"priority":3,"position":1.5
         }),
     )
     .await;
     assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(child["title"], title);
     assert_eq!(child["parent_id"], id);
     let (status, peer) = call(
         &app,

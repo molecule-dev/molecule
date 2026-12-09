@@ -214,7 +214,8 @@ async fn flag_resource_contract(database: Arc<dyn Database>) {
     let token = Some(token.as_str());
     let stranger_token = Some(stranger_token.as_str());
     let name = format!("rust-{}", Uuid::new_v4());
-    let flag = json!({"key":name,"name":"Rust feature flag","user_id":stranger});
+    let display_name = format!("rust-{}", "💚".repeat(250));
+    let flag = json!({"key":name,"name":display_name,"user_id":stranger});
 
     assert_eq!(
         request(&app, "POST", "/flags", None, flag.clone()).await.0,
@@ -232,6 +233,7 @@ async fn flag_resource_contract(database: Arc<dyn Database>) {
     assert_eq!(invalid["errors"][0]["field"], "key");
     let (status, created) = request(&app, "POST", "/flags", token, flag.clone()).await;
     assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(created["name"], display_name);
     assert_eq!(created["user_id"], owner.to_string());
     assert_eq!(created["project_id"], Value::Null);
     assert_eq!(created["description"], Value::Null);

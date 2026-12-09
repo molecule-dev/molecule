@@ -114,11 +114,13 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     .await;
     assert_eq!(invalid.0, StatusCode::BAD_REQUEST);
     assert_eq!(invalid.1["errors"][0]["field"], "slug");
+    let event_name = format!("rust-{}", "💚".repeat(115));
     let (status, event) = call(&api, "POST", root, as_owner, json!({
-        "name": "Rust event", "slug": slug, "owner_id": other,
+        "name": event_name, "slug": slug, "owner_id": other,
         "location_kind":"in_person", "location_value": { "address": "rust-synthetic" }, "max_per_day": 3
     })).await;
     assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(event["name"], event_name);
     assert_eq!(event["owner_id"], owner.to_string());
     assert_eq!(event["duration_minutes"], 30);
     assert_eq!(event["min_notice_minutes"], 240);

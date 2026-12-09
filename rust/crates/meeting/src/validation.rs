@@ -217,7 +217,7 @@ fn text<'a>(
         return None;
     };
     if let Some((min, max)) = bounds {
-        let length = value.encode_utf16().count();
+        let length = value.chars().count();
         if length < min {
             issues.push(ValidationIssue::new(
                 field,

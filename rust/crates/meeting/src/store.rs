@@ -394,7 +394,7 @@ fn validate_action(details: &ActionDetails) -> Result<()> {
 }
 
 fn validate_length(field: &str, text: &str, min: usize, max: usize) -> Result<()> {
-    let length = text.encode_utf16().count();
+    let length = text.chars().count();
     if length < min {
         return Err(invalid(
             field,

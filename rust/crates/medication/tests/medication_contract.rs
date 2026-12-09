@@ -217,13 +217,14 @@ async fn assert_contract(db: Arc<dyn Database>) {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(invalid["errors"][0]["field"], "name");
     assert_eq!(invalid["errors"][1]["field"], "times_of_day.0");
+    let dosage = format!("rust-{}", "💚".repeat(75));
     let (status, second) = call(
         &app,
         "POST",
         "/medications",
         as_owner,
         json!({
-            "name":"rust-Z Fixture", "dosage":"synthetic dose", "generic_name":"rust-generic",
+            "name":"rust-Z Fixture", "dosage":dosage, "generic_name":"rust-generic",
             "unit":"fixture unit","frequency":"twice_daily","times_of_day":["07:00","18:00"],
             "start_date":"2026-01-04","end_date":"2026-02-01","notes":"rust-private-fixture",
             "owner_id":other,"is_active":false
@@ -234,7 +235,7 @@ async fn assert_contract(db: Arc<dyn Database>) {
     assert_eq!(second["owner_id"], json!(owner));
     assert_eq!(second["name"], "rust-Z Fixture");
     assert_eq!(second["generic_name"], "rust-generic");
-    assert_eq!(second["dosage"], "synthetic dose");
+    assert_eq!(second["dosage"], dosage);
     assert_eq!(second["frequency"], "twice_daily");
     assert_eq!(second["times_of_day"], json!(["07:00", "18:00"]));
     assert_eq!(second["start_date"], "2026-01-04");

@@ -34,7 +34,7 @@ pub(super) fn address(input: Value, create: bool) -> Validated<Patch> {
             issues.push(ValidationIssue::expected(field, "string", raw));
             continue;
         };
-        let length = value.encode_utf16().count();
+        let length = value.chars().count();
         if field == "countryIso" {
             country_issues(value, length, &mut issues);
         } else if length == 0 {

@@ -197,7 +197,7 @@ impl Validation {
     }
 
     fn text(&mut self, field: &str, value: &str, minimum: usize, maximum: usize) {
-        let length = value.encode_utf16().count();
+        let length = value.chars().count();
         if length < minimum {
             self.add(
                 field,

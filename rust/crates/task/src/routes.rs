@@ -125,7 +125,7 @@ impl Validation {
 
     fn text(&mut self, name: &str, value: Option<&str>, minimum: usize, maximum: usize) {
         let Some(value) = value else { return };
-        let length = value.encode_utf16().count();
+        let length = value.chars().count();
         if length < minimum {
             self.add(
                 name,

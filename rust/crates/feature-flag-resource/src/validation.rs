@@ -159,7 +159,7 @@ impl<'a> Fields<'a> {
                 .push(ValidationIssue::expected(key, "string", value));
             return None;
         };
-        let size = text.encode_utf16().count();
+        let size = text.chars().count();
         if size < min {
             self.issue(
                 key,

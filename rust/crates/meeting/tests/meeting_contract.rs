@@ -161,6 +161,7 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
         );
     }
 
+    let description = format!("rust-{}", "💚".repeat(1995));
     let (status, meeting) = call(
         &api,
         "POST",
@@ -168,6 +169,7 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
         owner_token,
         json!({
             "title": "rust-meeting",
+            "description": description,
             "owner_id": other,
             "status": "cancelled",
             "scheduled_at": "2026-06-01T09:30:00+02:00",
@@ -180,6 +182,7 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     assert_eq!(meeting["status"], "scheduled");
     assert_eq!(meeting["scheduled_at"], "2026-06-01T07:30:00.000Z");
     assert_eq!(meeting["duration_seconds"], 0);
+    assert_eq!(meeting["description"], description);
     assert_eq!(meeting["attendees"][0]["email"], "rust-test@example.test");
 
     let (status, past) = call(
