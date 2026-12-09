@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "d66c675c711996d113dadbc7e629de4db4073f21",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T09:10:37Z",
+  "exitCode": 0,
+  "localD1Runtime": {
+    "miniflare": "4.20260730.0",
+    "workerd": "1.20260730.1",
+    "workerBinding": true,
+    "sandbox": "local"
+  },
+  "raceLogSha256": {
+    "focused-small": "e22a97f38ea3200e1be0be67cf2abd507890f74237f0edfcc78cbc21edd290fc",
+    "focused-article-and-search": "fb8149c73ba6f90d49996519c893091591b2ce52f80f64ec156c68dc1357b30d"
+  },
+  "checks": [
+    {
+      "path": "go/app/articles_test.go",
+      "case": "TestSQLiteArticlesHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/articles_test.go",
+      "case": "TestPostgreSQLArticlesHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/articles_test.go",
+      "case": "TestSQLiteArticleSearchHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/articles_test.go",
+      "case": "TestPostgreSQLArticleSearchHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/articles_test.go",
+      "case": "TestSQLiteArticleWireHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/articles_test.go",
+      "case": "TestPostgreSQLArticleWireHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/d1/worker_test.go",
+      "case": "TestD1CloudflareRuntimeLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/reporting/database/reporting_test.go",
+      "case": "TestSQLiteReporting",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/reporting/database/reporting_test.go",
+      "case": "TestPostgreSQLReporting",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestMeilisearchLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestMeilisearchLive/caller-task-budget",
+      "status": "passed"
+    }
+  ]
+}
