@@ -10479,6 +10479,18 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/resource-activity-feed"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_feed_test.go",
+        "case": "TestSQLiteActivityFeedHTTP",
+        "receipt": "go/evidence/local-live-activity-cart-compatibility-7c5431c68f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_feed_test.go",
+        "case": "TestPostgreSQLActivityFeedHTTP",
+        "receipt": "go/evidence/local-live-activity-cart-compatibility-7c5431c68f.json"
       }
     ]
   },
@@ -10845,7 +10857,8 @@
     "status": "partial",
     "implementation": [
       "go/resources/cart/cart.go",
-      "go/app/cart.go"
+      "go/app/cart.go",
+      "go/resources/cart/totals.go"
     ],
     "checks": [
       {
@@ -10863,6 +10876,28 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-cart"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_test.go",
+        "case": "TestSQLiteCartHTTP",
+        "receipt": "go/evidence/local-live-activity-cart-compatibility-7c5431c68f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_test.go",
+        "case": "TestPostgreSQLCartHTTP",
+        "receipt": "go/evidence/local-live-activity-cart-compatibility-7c5431c68f.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/resources/cart/totals_test.go",
+        "case": "TestCartTotalsInCents"
+      },
+      {
+        "mode": "contract",
+        "path": "go/resources/cart/totals_test.go",
+        "case": "TestCartTotalsRejectInvalidInput"
       }
     ]
   },
