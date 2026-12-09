@@ -51,8 +51,26 @@ func reactionHTTP(t *testing.T, pool database.Pool) {
 	// Later changes to the caller's policy map cannot weaken the mounted app.
 	policies["go-post"] = nil
 	f.call(401, "POST", publicParent, "", normal)
-	f.call(400, "POST", publicParent, owner, `{"type":1}`)
-	f.call(400, "POST", publicParent, owner, `{"type":"`+strings.Repeat("🙂", 26)+`"}`)
+	for _, test := range []struct{ body, error string }{
+		{`{}`, "type: Invalid input: expected string, received undefined"},
+		{`{"type":1}`, "type: Invalid input: expected string, received number"},
+		{`{"type":[]}`, "type: Invalid input: expected string, received array, type: Too small: expected array to have >=1 items"},
+		{`{"type":""}`, "type: Too small: expected string to have >=1 characters"},
+		{`{"type":"` + strings.Repeat("🙂", 51) + `"}`, "type: Too big: expected string to have <=50 characters"},
+	} {
+		var issue struct {
+			Error    string `json:"error"`
+			ErrorKey string `json:"errorKey"`
+		}
+		response := f.call(400, "POST", publicParent, owner, test.body)
+		if err := json.Unmarshal(response.Body.Bytes(), &issue); err != nil ||
+			issue.ErrorKey != "reaction.error.validationFailed" || issue.Error != test.error {
+			t.Fatalf("validation issue for %s = %+v, %v", test.body, issue, err)
+		}
+	}
+	f.call(201, "POST", publicParent, owner, `{"type":"`+strings.Repeat("🙂", 50)+`"}`)
+	f.call(204, "DELETE", publicParent+"?type="+strings.Repeat("x", 51), owner, "")
+	f.call(204, "DELETE", publicParent, owner, "")
 	f.call(404, "GET", absentParent, "", "")
 	f.call(404, "POST", absentParent, owner, normal)
 	f.call(404, "GET", freshParent, owner, "")
@@ -133,5 +151,12 @@ func reactionHTTP(t *testing.T, pool database.Pool) {
 		if err != nil || len(got) != 1 || got[0].ID != id {
 			t.Fatal("concurrent reaction adds did not return the same single record")
 		}
+	}
+	counts, err := svc.Counts(t.Context(), resource.AccessRequest{ResourceType: req.ResourceType, ResourceID: req.ResourceID})
+	if err != nil || len(counts) != 1 || counts["love"] != 1 {
+		t.Fatalf("counted reactions = %+v, %v", counts, err)
+	}
+	if _, err := svc.Counts(t.Context(), resource.AccessRequest{ResourceType: "go-unknown", ResourceID: req.ResourceID}); err != reaction.ErrParent {
+		t.Fatalf("unbonded parent count returned %v", err)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -86,17 +87,15 @@ func (h handlers) addReaction(w http.ResponseWriter, r *http.Request, viewer ide
 		return
 	}
 	var raw json.RawMessage
-	if !httpmiddleware.ParseJSON(r, w, &raw) {
+	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
 		return
 	}
-	var body struct {
-		Kind string `json:"type"`
-	}
-	if json.Unmarshal(raw, &body) != nil {
-		reactionResponse(w, 400, nil, reaction.ErrKind, "", "")
+	kind, issues := reaction.ParseAdd(raw)
+	if len(issues) != 0 {
+		httpmiddleware.WriteError(w, 400, "reaction.error.validationFailed", strings.Join(issues, ", "))
 		return
 	}
-	result, err := h.reactions.Add(r.Context(), parent, body.Kind)
+	result, err := h.reactions.Add(r.Context(), parent, kind)
 	reactionResponse(w, 201, result, err, "createFailed", "Failed to add reaction")
 }
 

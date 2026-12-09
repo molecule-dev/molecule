@@ -3,10 +3,11 @@ package reaction
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"time"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
@@ -25,6 +26,22 @@ var (
 var defaults = []string{"like", "love", "laugh", "wow", "sad", "angry"}
 
 func DefaultTypes() []string { return slices.Clone(defaults) }
+
+// ParseAdd validates the creation envelope and discards unknown fields.
+func ParseAdd(body json.RawMessage) (string, []string) {
+	if received := resourcewire.JSONType(body); received != "object" {
+		return "", []string{": Invalid input: expected object, received " + received}
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(body, &fields); err != nil {
+		return "", []string{": Invalid input: expected object"}
+	}
+	value, issues := resourcewire.ReadStringField("type", fields["type"], 1, 50)
+	if len(issues) != 0 {
+		return "", issues
+	}
+	return *value, nil
+}
 
 type Reaction struct {
 	ID           string `json:"id"`
@@ -106,9 +123,6 @@ func (s *Service) Remove(ctx context.Context, parent resource.AccessRequest, kin
 	if !uuid.Valid(parent.ViewerID) {
 		return ErrUnauthorized
 	}
-	if kind != "" && !validKind(kind) {
-		return ErrKind
-	}
 	parent.Action = resource.Read
 	return s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
 		scope, allowed := s.access.Authorize(ctx, tx, parent)
@@ -150,6 +164,12 @@ func (s *Service) Summary(ctx context.Context, parent resource.AccessRequest) (S
 	return result, err
 }
 
+// Counts returns the per-kind counts using the same parent access rules as Summary.
+func (s *Service) Counts(ctx context.Context, parent resource.AccessRequest) (map[string]int, error) {
+	summary, err := s.Summary(ctx, parent)
+	return summary.Counts, err
+}
+
 func (s *Service) ForUser(ctx context.Context, parent resource.AccessRequest) ([]Reaction, error) {
 	if !uuid.Valid(parent.ViewerID) {
 		return nil, ErrUnauthorized
@@ -179,7 +199,9 @@ func conditions(parent resource.AccessRequest) []database.Condition {
 	return []database.Condition{equal("resourceType", parent.ResourceType), equal("resourceId", parent.ResourceID)}
 }
 
-func validKind(kind string) bool { return kind != "" && len(utf16.Encode([]rune(kind))) <= 50 }
+func validKind(kind string) bool {
+	return kind != "" && utf8.ValidString(kind) && utf8.RuneCountInString(kind) <= 50
+}
 
 func fromRecord(row database.Record) Reaction {
 	return Reaction{ID: resourcewire.ID(row["id"]), ResourceType: text(row["resourceType"]), ResourceID: text(row["resourceId"]),
