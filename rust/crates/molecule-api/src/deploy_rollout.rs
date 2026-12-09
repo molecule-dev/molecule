@@ -99,10 +99,28 @@ pub type InstanceOperation =
     dyn for<'a> Fn(&'a Instance) -> BoxFuture<'a, Result<(), Fault>> + Send + Sync;
 pub type ServingProbe = dyn for<'a> Fn(&'a str) -> BoxFuture<'a, Result<bool, Fault>> + Send + Sync;
 
+/// Select a complete host or supply the required replacement operation directly.
+#[derive(Clone, Copy)]
+pub enum InPlaceOperations<'a> {
+    Host {
+        provider: &'a dyn InPlaceInstanceProvider,
+        apply: Option<&'a InstanceOperation>,
+    },
+    Callback(&'a InstanceOperation),
+}
+
+impl<'a> InPlaceOperations<'a> {
+    fn host(self) -> Option<&'a dyn InPlaceInstanceProvider> {
+        match self {
+            Self::Host { provider, .. } => Some(provider),
+            Self::Callback(_) => None,
+        }
+    }
+}
+
 /// In-place operation callbacks can be used directly or override a host's methods.
 pub struct InPlaceCallbacks<'a> {
-    pub host: Option<&'a dyn InPlaceInstanceProvider>,
-    pub apply: &'a InstanceOperation,
+    pub operations: InPlaceOperations<'a>,
     pub rollback: Option<&'a InstanceOperation>,
     pub probe_serving: Option<&'a ServingProbe>,
 }
@@ -110,25 +128,29 @@ pub struct InPlaceCallbacks<'a> {
 #[async_trait]
 impl InPlaceInstanceProvider for InPlaceCallbacks<'_> {
     fn name(&self) -> Option<&str> {
-        self.host.and_then(InPlaceInstanceProvider::name)
+        self.operations
+            .host()
+            .and_then(InPlaceInstanceProvider::name)
     }
 
     fn supports_probe(&self) -> bool {
         self.probe_serving.is_some()
             || self
-                .host
+                .operations
+                .host()
                 .is_some_and(InPlaceInstanceProvider::supports_probe)
     }
 
     fn supports_restore(&self) -> bool {
         self.rollback.is_some()
             || self
-                .host
+                .operations
+                .host()
                 .is_some_and(InPlaceInstanceProvider::supports_restore)
     }
 
     async fn list(&self) -> Result<Vec<Instance>, Fault> {
-        match self.host {
+        match self.operations.host() {
             Some(host) => host.list().await,
             None => Ok(Vec::new()),
         }
@@ -138,7 +160,8 @@ impl InPlaceInstanceProvider for InPlaceCallbacks<'_> {
         match self.probe_serving {
             Some(probe) => probe(&instance.id).await,
             None => {
-                self.host
+                self.operations
+                    .host()
                     .ok_or(Fault::Unsupported)?
                     .is_serving(instance)
                     .await
@@ -147,13 +170,28 @@ impl InPlaceInstanceProvider for InPlaceCallbacks<'_> {
     }
 
     async fn replace(&self, instance: &Instance) -> Result<(), Fault> {
-        (self.apply)(instance).await
+        match self.operations {
+            InPlaceOperations::Host {
+                apply: Some(apply), ..
+            }
+            | InPlaceOperations::Callback(apply) => apply(instance).await,
+            InPlaceOperations::Host {
+                provider,
+                apply: None,
+            } => provider.replace(instance).await,
+        }
     }
 
     async fn restore(&self, instance: &Instance) -> Result<(), Fault> {
         match self.rollback {
             Some(rollback) => rollback(instance).await,
-            None => self.host.ok_or(Fault::Unsupported)?.restore(instance).await,
+            None => {
+                self.operations
+                    .host()
+                    .ok_or(Fault::Unsupported)?
+                    .restore(instance)
+                    .await
+            }
         }
     }
 }
@@ -329,8 +367,8 @@ pub fn set_provider(registry: &Registry, provider: Arc<dyn Provider>) {
     registry.bond(DEPLOY_ROLLOUT, provider);
 }
 
-pub fn get_provider(registry: &Registry) -> Result<Arc<dyn Provider>, MissingBond> {
-    registry.require(DEPLOY_ROLLOUT)
+pub fn get_provider(registry: &Registry) -> Result<Arc<dyn Provider>, Error> {
+    registry.require(DEPLOY_ROLLOUT).map_err(Error::Missing)
 }
 
 pub fn has_provider(registry: &Registry) -> bool {
@@ -338,18 +376,12 @@ pub fn has_provider(registry: &Registry) -> bool {
 }
 
 pub async fn run_rollout(registry: &Registry, options: Rollout<'_>) -> Result<Outcome, Error> {
-    get_provider(registry)
-        .map_err(Error::Missing)?
-        .run(options)
-        .await
+    get_provider(registry)?.run(options).await
 }
 
 pub async fn run_in_place_rollout(
     registry: &Registry,
     options: InPlace<'_>,
 ) -> Result<InPlaceOutcome, Error> {
-    get_provider(registry)
-        .map_err(Error::Missing)?
-        .run_in_place(options)
-        .await
+    get_provider(registry)?.run_in_place(options).await
 }

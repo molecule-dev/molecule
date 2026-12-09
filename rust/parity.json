@@ -4898,7 +4898,7 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "deploy_rollout_bond_runs_both_topologies_and_is_application_scoped",
@@ -4907,6 +4907,11 @@
         },
         {
           "case": "in_place_callback_rollouts_require_probes_and_restore_before_any_replacement",
+          "mode": "contract",
+          "path": "rust/crates/deploy-rollout-default/tests/rollout_contract.rs"
+        },
+        {
+          "case": "in_place_host_callbacks_keep_unoverridden_operations_and_host_inventory",
           "mode": "contract",
           "path": "rust/crates/deploy-rollout-default/tests/rollout_contract.rs"
         }

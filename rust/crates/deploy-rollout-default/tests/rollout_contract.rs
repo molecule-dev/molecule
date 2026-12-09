@@ -15,8 +15,8 @@ use molecule_api::{
     bond::Registry,
     deploy_rollout::{
         ABORTED_ERROR_KEY, Clock, Error, Fault, InPlace, InPlaceCallbacks, InPlaceInstanceProvider,
-        Instance, InstanceProvider, Policy, Rollback, Rollout, Status, Step, get_provider,
-        has_provider, run_in_place_rollout, run_rollout, set_provider,
+        InPlaceOperations, Instance, InstanceProvider, Policy, Rollback, Rollout, Status, Step,
+        get_provider, has_provider, run_in_place_rollout, run_rollout, set_provider,
     },
 };
 use molecule_api_deploy_rollout_default::{DefaultRollout, resolve_policy};
@@ -156,7 +156,7 @@ async fn deploy_rollout_bond_runs_both_topologies_and_is_application_scoped() {
     let registry = Registry::default();
     let independent = Registry::default();
     assert!(!has_provider(&registry));
-    assert!(get_provider(&registry).is_err());
+    assert!(matches!(get_provider(&registry), Err(Error::Missing(_))));
     let host = Host::default();
     let missing = run_rollout(&registry, rollout(&host, &[]))
         .await
@@ -227,8 +227,7 @@ async fn in_place_callback_rollouts_require_probes_and_restore_before_any_replac
         between_ms: 0,
     };
     let callbacks = InPlaceCallbacks {
-        host: None,
-        apply: &apply_callback,
+        operations: InPlaceOperations::Callback(&apply_callback),
         rollback: None,
         probe_serving: None,
     };
@@ -262,6 +261,53 @@ async fn in_place_callback_rollouts_require_probes_and_restore_before_any_replac
         ["rust-callback-failure", "rust-callback-first"]
     );
     assert!(failure.rollback_failures.is_empty());
+}
+
+#[tokio::test]
+async fn in_place_host_callbacks_keep_unoverridden_operations_and_host_inventory() {
+    let registry = Registry::default();
+    set_provider(&registry, Arc::new(DefaultRollout));
+    let machines = [
+        instance("rust-callback-first"),
+        instance("rust-callback-second"),
+    ];
+    let host = Host {
+        state: Mutex::new(State {
+            listed: machines.to_vec(),
+            ..State::default()
+        }),
+    };
+    let options = |host| InPlace {
+        host,
+        machines: None,
+        policy: Policy::default(),
+        observer: None,
+        clock: None,
+        between_ms: 0,
+    };
+    let overrides = InPlaceCallbacks {
+        operations: InPlaceOperations::Host {
+            provider: &host,
+            apply: None,
+        },
+        rollback: Some(&restore_callback),
+        probe_serving: Some(&probe_callback),
+    };
+    let outcome = run_in_place_rollout(&registry, options(&overrides))
+        .await
+        .unwrap();
+    assert_eq!(outcome.instances, machines);
+    assert_eq!(
+        outcome.applied,
+        ["rust-callback-first", "rust-callback-second"]
+    );
+    assert_eq!(
+        host.observations(),
+        [
+            "Replace rust-callback-first",
+            "Replace rust-callback-second"
+        ]
+    );
 }
 
 #[tokio::test]
