@@ -159,13 +159,13 @@ func forumThreadsHTTP(t *testing.T, pool database.Pool) {
 
 	store := pool.(database.Stores).DataStore().(database.TransactionalDataStore)
 	svc := forumthread.New(store, access, nil)
-	if err := svc.IncrementViewCount(t.Context(), second.ID); err != nil {
+	if err := svc.IncrementViewCount(t.Context(), first.ID); err != nil {
 		t.Fatal("the standalone view increment failed")
 	}
 	if err := svc.IncrementViewCount(t.Context(), "00000000-0000-4000-8000-000000000001"); err != nil {
 		t.Fatal("the standalone view increment changed the missing-thread behavior")
 	}
-	if observed, err := svc.Read(t.Context(), second.ID, false); err != nil || observed.ViewCount != 1 {
+	if observed, err := svc.Read(t.Context(), first.ID, false); err != nil || observed.ViewCount != 3 {
 		t.Fatal("the standalone view increment did not persist")
 	}
 	var wg sync.WaitGroup
