@@ -1,7 +1,9 @@
 //! Typed readiness, liveness, boot and graceful-shutdown contracts.
 
+mod client;
 mod web;
 
+pub use client::LifecycleClient;
 pub use web::mount;
 
 use std::{sync::Arc, time::Duration};

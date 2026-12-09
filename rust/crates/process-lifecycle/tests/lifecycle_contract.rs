@@ -16,9 +16,11 @@ use axum::{
 };
 use futures_util::stream;
 use molecule_api::{
-    bond::Registry,
+    bond::{Configure, Registry},
     middleware::cors::Cors,
-    process_lifecycle::{self, Check, Hook, PROCESS_LIFECYCLE, Phase, ProcessLifecycle},
+    process_lifecycle::{
+        self, Check, Hook, LifecycleClient, PROCESS_LIFECYCLE, Phase, ProcessLifecycle,
+    },
     server::{self, Readiness},
 };
 use molecule_api_process_lifecycle_axum::{Lifecycle, serve};
@@ -33,6 +35,70 @@ use tower::ServiceExt;
 
 const SHORT: Duration = Duration::from_millis(15);
 const FIXTURE_DEADLINE: Duration = Duration::from_secs(3);
+
+#[tokio::test]
+async fn scoped_lifecycle_registrations_queue_replay_and_unregister_upon_replacement() {
+    let registry = Registry::default();
+    let client = LifecycleClient::new(&registry);
+    let same_app = LifecycleClient::new(&registry);
+    assert!(!client.has_provider());
+    assert_eq!(
+        client.provider().err().unwrap().category,
+        "process-lifecycle"
+    );
+    assert!(registry.validate_bonds().is_ok());
+    let check = |name: &str| Check {
+        name: name.to_owned(),
+        critical: true,
+        timeout: None,
+        run: Arc::new(|| Box::pin(async { true.into() })),
+    };
+    let hook = |name: &str| Hook {
+        name: name.to_owned(),
+        order: 0,
+        timeout: None,
+        run: Arc::new(|_| Box::pin(async { Ok(()) })),
+    };
+    let cancelled = client.register_readiness_check(check("rust-cancelled"));
+    cancelled();
+    let unregister = client.register_readiness_check(check("rust-readiness"));
+    let _live = same_app.register_liveness_check(check("rust-liveness"));
+    let _warmup = client.register_warmup_step(hook("rust-warmup"));
+    let _drain = client.register_drain_hook(hook("rust-drain"));
+    let _shutdown = client.register_shutdown_hook(hook("rust-shutdown"));
+
+    let original = Arc::new(Lifecycle::default());
+    same_app.set_provider(original.clone()).unwrap();
+    assert!(client.has_provider());
+    assert_eq!(original.readiness().await.checks.len(), 1);
+    assert_eq!(original.readiness().await.checks[0].name, "rust-readiness");
+    assert!(!LifecycleClient::new(&Registry::default()).has_provider());
+
+    let replacement = Arc::new(Lifecycle::default());
+    client.set_provider(replacement.clone()).unwrap();
+    assert!(original.readiness().await.checks.is_empty());
+    assert!(original.liveness().await.checks.is_empty());
+    let provider = same_app.provider().unwrap();
+    assert_eq!(provider.readiness().await.checks[0].name, "rust-readiness");
+    assert_eq!(provider.liveness().await.checks[0].name, "rust-liveness");
+    unregister();
+    assert!(provider.readiness().await.checks.is_empty());
+    assert_eq!(provider.run_warmup().await.steps[0].name, "rust-warmup");
+    assert_eq!(provider.run_drain_hooks(None).await[0].name, "rust-drain");
+    assert_eq!(
+        provider.run_shutdown_hooks(None).await.hooks[0].name,
+        "rust-shutdown"
+    );
+
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    assert!(client.set_provider(Arc::new(Lifecycle::default())).is_err());
+    assert_eq!(client.provider().unwrap().phase(), Phase::Stopped);
+    same_app.clear_registrations();
+    assert!(replacement.liveness().await.checks.is_empty());
+}
 
 #[tokio::test]
 async fn bounded_parallel_warmup_and_readiness_streak() {
