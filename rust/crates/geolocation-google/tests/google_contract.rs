@@ -125,7 +125,7 @@ async fn google_maps_preserves_location_bias_and_normalizes_all_provider_respons
             Some(&AutocompleteOptions {
                 location: Some(BERLIN),
                 radius: Some(500),
-                countries: vec!["de".to_owned(), "at".to_owned()],
+                countries: Some(vec!["de".to_owned(), "at".to_owned()]),
                 language: Some("de".to_owned()),
                 limit: Some(1),
                 session_token: Some("rust-session".to_owned()),
@@ -203,7 +203,7 @@ async fn google_maps_live_autocomplete_produces_public_place_suggestions() {
         .autocomplete(
             "Berlin",
             Some(&AutocompleteOptions {
-                countries: vec!["de".to_owned()],
+                countries: Some(vec!["de".to_owned()]),
                 session_token: Some(Uuid::new_v4().simple().to_string()),
                 limit: Some(3),
                 ..AutocompleteOptions::default()

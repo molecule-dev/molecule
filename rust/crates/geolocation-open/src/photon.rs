@@ -60,6 +60,7 @@ impl Photon {
 
     fn common(&self, language: Option<&str>) -> Vec<(&'static str, String)> {
         language
+            .filter(|value| !value.is_empty())
             .or(self.config.language.as_deref())
             .filter(|value| !value.is_empty())
             .map(|value| vec![("lang", value.to_owned())])
@@ -164,9 +165,9 @@ impl GeolocationProvider for Photon {
                 params.push(("zoom", zoom.to_string()));
             }
         }
-        let countries = options.map_or(self.config.country_codes.as_slice(), |options| {
-            options.countries.as_slice()
-        });
+        let countries = options
+            .and_then(|options| options.countries.as_deref())
+            .unwrap_or(&self.config.country_codes);
         Ok(self
             .search("api", &params, countries)
             .await?
@@ -208,16 +209,13 @@ struct Feature {
 
 #[derive(Deserialize)]
 struct Geometry {
-    coordinates: Vec<Value>,
+    coordinates: Option<Vec<Value>>,
 }
 
 impl Feature {
     fn normalized(self) -> Option<GeoResult> {
-        let geometry = self.geometry?;
-        let location = coordinate(
-            number(geometry.coordinates.get(1)?)?,
-            number(geometry.coordinates.first()?)?,
-        )?;
+        let coordinates = self.geometry?.coordinates?;
+        let location = coordinate(number(coordinates.get(1)?)?, number(coordinates.first()?)?)?;
         let properties = self.properties.unwrap_or(Value::Null);
         let text = |key| text_property(&properties[key]);
         let components = AddressComponents {

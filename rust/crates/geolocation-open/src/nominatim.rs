@@ -178,11 +178,11 @@ impl GeolocationProvider for Nominatim {
         spec.extend([("q", search.to_owned()), ("limit", limit.to_string())]);
         countries(
             &mut spec,
-            if options.countries.is_empty() {
-                &self.config.country_codes
-            } else {
-                &options.countries
-            },
+            options
+                .countries
+                .as_deref()
+                .filter(|countries| !countries.is_empty())
+                .unwrap_or(&self.config.country_codes),
         );
         if let Some(point) = options.location {
             if !point.is_valid() {

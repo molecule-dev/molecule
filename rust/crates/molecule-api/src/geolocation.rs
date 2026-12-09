@@ -221,8 +221,9 @@ pub struct AutocompleteOptions {
     pub location: Option<LatLng>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub radius: Option<u32>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub countries: Vec<String>,
+    /// Omit to inherit the provider's country filter. Photon accepts an empty list to clear it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub countries: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]

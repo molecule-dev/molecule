@@ -145,8 +145,12 @@ impl GeolocationProvider for Mapbox {
         {
             params.push(("language", language.clone()));
         }
-        if !options.countries.is_empty() {
-            params.push(("country", options.countries.join(",")));
+        if let Some(countries) = options
+            .countries
+            .as_deref()
+            .filter(|countries| !countries.is_empty())
+        {
+            params.push(("country", countries.join(",")));
         } else if let Some(country) = self
             .options
             .country

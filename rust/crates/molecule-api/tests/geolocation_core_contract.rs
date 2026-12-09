@@ -53,7 +53,7 @@ impl GeolocationProvider for Geocoder {
         options: Option<&AutocompleteOptions>,
     ) -> Result<Vec<PlaceSuggestion>, HttpError> {
         assert_eq!(query, "Tall");
-        assert_eq!(options.unwrap().countries, ["EE"]);
+        assert_eq!(options.unwrap().countries.as_deref().unwrap(), ["EE"]);
         Ok(vec![PlaceSuggestion {
             place_id: "rust-place".into(),
             main_text: "Tallinn".into(),

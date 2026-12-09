@@ -146,11 +146,14 @@ impl GeolocationProvider for GoogleMaps {
         if let Some(radius) = options.radius {
             params.push(("radius", radius.to_string()));
         }
-        if !options.countries.is_empty() {
+        if let Some(countries) = options
+            .countries
+            .as_deref()
+            .filter(|countries| !countries.is_empty())
+        {
             params.push((
                 "components",
-                options
-                    .countries
+                countries
                     .iter()
                     .map(|country| format!("country:{country}"))
                     .collect::<Vec<_>>()

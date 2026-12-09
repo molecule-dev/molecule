@@ -96,7 +96,7 @@ async fn mapbox_preserves_v6_coordinates_structured_addresses_and_suggestions() 
             "Ru",
             Some(&AutocompleteOptions {
                 location: Some(point),
-                countries: vec!["de".to_owned(), "fr".to_owned()],
+                countries: Some(vec!["de".to_owned(), "fr".to_owned()]),
                 limit: Some(20),
                 session_token: Some("rust-session".to_owned()),
                 ..AutocompleteOptions::default()
@@ -165,7 +165,7 @@ async fn mapbox_live_search_box_returns_public_suggestions() {
             "Berlin",
             Some(&AutocompleteOptions {
                 limit: Some(3),
-                countries: vec!["DE".to_owned()],
+                countries: Some(vec!["DE".to_owned()]),
                 session_token: Some(Uuid::new_v4().to_string()),
                 ..AutocompleteOptions::default()
             }),

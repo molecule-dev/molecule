@@ -8,7 +8,10 @@ use axum::{
 };
 use molecule_api::{
     bond::Registry,
-    geolocation::{AutocompleteOptions, DistanceUnit, GEOLOCATION, GeolocationProvider, LatLng},
+    geolocation::{
+        AutocompleteOptions, DistanceUnit, GEOLOCATION, GeolocationClient, GeolocationProvider,
+        LatLng,
+    },
     http::HttpError,
 };
 use molecule_api_geolocation_open::{Nominatim, NominatimOptions, Photon, PhotonOptions};
@@ -37,6 +40,7 @@ fn photon_features() -> Value {
             "osm_id":"42","osm_type":"W","extent":[24.7,59.5,24.8,59.4]
         }},
         {"geometry":{"coordinates":[13.4,52.52]},"properties":{"name":"Rust Berlin","countrycode":"DE"}},
+        {"geometry":{"type":"Point"},"properties":{"name":"Rust Missing Coords","countrycode":"EE"}},
         {"geometry":{"coordinates":[null,null]},"properties":{"name":"Rust Invalid","countrycode":"EE"}}
     ]})
 }
@@ -151,7 +155,7 @@ async fn nominatim_maps_coordinates_and_address_and_biases_self_hosted_search() 
                 radius: Some(3000),
                 limit: Some(4),
                 language: Some("en".to_owned()),
-                countries: vec!["DE".to_owned()],
+                countries: Some(vec!["DE".to_owned()]),
                 ..AutocompleteOptions::default()
             }),
         )
@@ -218,7 +222,7 @@ async fn photon_maps_geojson_bbox_country_filter_and_location_bias() {
             Some(&AutocompleteOptions {
                 location: Some(TALLINN),
                 radius: Some(4000),
-                countries: vec!["de".to_owned()],
+                countries: Some(vec!["de".to_owned()]),
                 language: Some("en".to_owned()),
                 ..AutocompleteOptions::default()
             }),
@@ -231,6 +235,31 @@ async fn photon_maps_geojson_bbox_country_filter_and_location_bias() {
     let (_, params) = calls.recv().await.unwrap();
     assert_eq!(params["zoom"], "13");
     assert_eq!(params["lang"], "en");
+    let inherited = api
+        .autocomplete(
+            "Rust",
+            Some(&AutocompleteOptions {
+                language: Some(String::new()),
+                location: Some(TALLINN),
+                ..AutocompleteOptions::default()
+            }),
+        )
+        .await
+        .unwrap();
+    assert_eq!(inherited.len(), 1);
+    assert_eq!(inherited[0].location, Some(TALLINN));
+    let (_, params) = calls.recv().await.unwrap();
+    assert_eq!(params["lang"], "et");
+    let unrestricted: AutocompleteOptions =
+        serde_json::from_value(json!({"countries":[]})).unwrap();
+    assert_eq!(
+        api.autocomplete("Rust", Some(&unrestricted))
+            .await
+            .unwrap()
+            .len(),
+        2
+    );
+    calls.recv().await.unwrap();
     assert!(
         api.distance(
             TALLINN,
@@ -271,20 +300,46 @@ async fn nominatim_live_locates_public_city() {
 }
 
 #[tokio::test]
-#[ignore = "one request to the public Photon geocoder for a public place"]
+#[ignore = "reads one public landmark with the Photon search and reverse endpoints"]
 async fn photon_live_locates_public_landmark() {
     let provider = Photon::new(PhotonOptions {
         limit: 3,
         ..PhotonOptions::default()
     })
     .unwrap();
-    let result = provider
+    let registry = Registry::default();
+    let client = GeolocationClient::new(&registry);
+    client.set_provider(Arc::new(provider)).unwrap();
+    let result = client
         .geocode("Tallinn Town Hall, Tallinn, Estonia")
         .await
         .unwrap();
+    let landmark = result
+        .iter()
+        .find(|place| place.components.country_code.as_deref() == Some("EE"))
+        .unwrap();
     assert!(
-        result
+        client
+            .reverse_geocode(landmark.location)
+            .await
+            .unwrap()
             .iter()
             .any(|place| place.components.country_code.as_deref() == Some("EE"))
+    );
+    let suggestions = client
+        .autocomplete(
+            "Tallinn Town Hall",
+            Some(&AutocompleteOptions {
+                countries: Some(vec!["ee".to_owned()]),
+                limit: Some(3),
+                ..AutocompleteOptions::default()
+            }),
+        )
+        .await
+        .unwrap();
+    assert!(
+        suggestions
+            .iter()
+            .any(|suggestion| suggestion.location.is_some())
     );
 }
