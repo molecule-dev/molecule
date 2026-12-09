@@ -15,6 +15,7 @@ serde_json.workspace = true
 yrs = { version = "=0.25.0", features = ["sync"] }
 
 [dev-dependencies]
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 tokio.workspace = true
 
 [lints]

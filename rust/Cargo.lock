@@ -7019,6 +7019,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "indexmap",
+ "molecule-api",
  "molecule-api-realtime",
  "serde",
  "serde_json",

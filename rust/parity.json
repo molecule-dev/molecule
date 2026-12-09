@@ -11884,7 +11884,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "websocket_same_port_enforces_guards_presence_and_room_only_message_dispatch",
@@ -11895,6 +11895,21 @@
           "case": "websocket_defaults_reject_unconfigured_joins_and_managed_rooms_enforce_limits",
           "mode": "contract",
           "path": "rust/crates/realtime/tests/ws_contract.rs"
+        },
+        {
+          "case": "websocket_public_rooms_require_opt_in_and_late_guards_apply",
+          "mode": "contract",
+          "path": "rust/crates/realtime/tests/ws_contract.rs"
+        },
+        {
+          "case": "socketio_live_javascript_client_connects_to_axum_and_receives_guarded_fanout",
+          "mode": "contract",
+          "path": "rust/crates/realtime-socketio/tests/socketio_contract.rs"
+        },
+        {
+          "case": "an_unsupported_realtime_transport_reports_scoped_join_guard_warnings",
+          "mode": "contract",
+          "path": "rust/crates/realtime-yjs/tests/yjs_contract.rs"
         }
       ],
       "implementation": [
@@ -12022,6 +12037,11 @@
           "mode": "contract",
           "path": "rust/crates/realtime-yjs/tests/yjs_contract.rs",
           "case": "yjs_transport_application_events_and_room_lifecycle_use_core_provider"
+        },
+        {
+          "case": "an_unsupported_realtime_transport_reports_scoped_join_guard_warnings",
+          "mode": "contract",
+          "path": "rust/crates/realtime-yjs/tests/yjs_contract.rs"
         }
       ],
       "implementation": [

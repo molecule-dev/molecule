@@ -1,6 +1,10 @@
 use std::sync::{Arc, Mutex};
 
-use molecule_api_realtime::{Provider, RealtimeError, RoomOptions};
+use molecule_api::{
+    bond::Registry,
+    logger::{Entry, LOGGER, Level, Logger},
+};
+use molecule_api_realtime::{Provider, Realtime, RealtimeError, RoomOptions};
 use molecule_api_realtime_yjs::{
     Config, Payload, YJS_AWARENESS_EVENT, YJS_UPDATE_EVENT, Yjs, client_id_to_awareness_id,
 };
@@ -178,6 +182,37 @@ async fn yjs_transport_application_events_and_room_lifecycle_use_core_provider()
     assert_eq!(provider.get_rooms().await.unwrap().len(), 1);
     provider.close().await;
     assert!(provider.get_rooms().await.unwrap().is_empty());
+}
+
+#[derive(Default)]
+struct Warnings(Mutex<Vec<String>>);
+
+impl Logger for Warnings {
+    fn emit(&self, entry: Entry<'_>) {
+        assert_eq!(entry.level, Level::Warn);
+        assert!(entry.fields.is_empty());
+        self.0.lock().unwrap().push(entry.message.to_owned());
+    }
+}
+
+#[tokio::test]
+async fn an_unsupported_realtime_transport_reports_scoped_join_guard_warnings() {
+    let app = Arc::new(Registry::default());
+    let separate = Arc::new(Registry::default());
+    let warnings = Arc::new(Warnings::default());
+    let beside = Arc::new(Warnings::default());
+    app.bond(LOGGER, warnings.clone());
+    separate.bond(LOGGER, beside.clone());
+    let realtime = Realtime::new(app.clone());
+    realtime.on_join_request(Arc::new(|_| Box::pin(async { Ok(false) })));
+    assert!(warnings.0.lock().unwrap().is_empty());
+    Realtime::new(app).set_provider(Arc::new(Yjs::default()));
+    realtime.on_join_request(Arc::new(|_| Box::pin(async { Ok(false) })));
+
+    let expected = "The realtime provider does not advertise support for room join guards.";
+    assert_eq!(*warnings.0.lock().unwrap(), [expected, expected]);
+    assert!(beside.0.lock().unwrap().is_empty());
+    realtime.close().await.unwrap();
 }
 
 fn payload(fixture: &Value, key: &str) -> Payload {

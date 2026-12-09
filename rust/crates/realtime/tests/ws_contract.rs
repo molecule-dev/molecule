@@ -2,7 +2,10 @@ use std::{sync::Arc, time::Duration};
 
 use futures_util::{SinkExt, StreamExt};
 use molecule_api::bond::Registry;
-use molecule_api_realtime::{Provider, Realtime, RealtimeError, RoomOptions, ws::Ws};
+use molecule_api_realtime::{
+    Realtime, RealtimeError, RoomOptions,
+    ws::{Options, Ws},
+};
 use serde_json::{Value, json};
 use tokio::{
     net::{TcpListener, TcpStream},
@@ -20,12 +23,17 @@ type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 #[tokio::test]
 async fn websocket_same_port_enforces_guards_presence_and_room_only_message_dispatch() {
     let (tx, mut messages) = mpsc::unbounded_channel();
-    let shared = Realtime::new(Arc::new(Registry::default()));
+    let registry = Arc::new(Registry::default());
+    let shared = Realtime::new(registry.clone());
     assert!(!shared.has_provider());
     assert!(matches!(
         shared.get_provider(),
         Err(RealtimeError::MissingProvider)
     ));
+    assert_eq!(
+        shared.get_rooms().await,
+        Err(RealtimeError::MissingProvider)
+    );
     shared.on_message(Arc::new(move |room, client, event, data| {
         tx.send((
             room.to_owned(),
@@ -38,6 +46,10 @@ async fn websocket_same_port_enforces_guards_presence_and_room_only_message_disp
     let (tx, mut clients) = mpsc::unbounded_channel();
     shared.on_connection(Arc::new(move |id, _| {
         tx.send(id.to_owned()).unwrap();
+    }));
+    let (tx, mut departures) = mpsc::unbounded_channel();
+    shared.on_disconnection(Arc::new(move |id, _| {
+        let _ = tx.send(id.to_owned());
     }));
     shared.on_join_request(Arc::new(|request| {
         Box::pin(async move {
@@ -56,9 +68,8 @@ async fn websocket_same_port_enforces_guards_presence_and_room_only_message_disp
         Box::pin(async move { Ok(request.room != "rust-guard-denied") })
     }));
     let ws = Arc::new(Ws::default());
-    shared.set_provider(ws.clone());
+    Realtime::new(registry).set_provider(ws.clone());
     assert!(shared.has_provider());
-    let bonded = shared.get_provider().unwrap();
     let (url, server) = serve(ws).await;
     let mut first = client(&url, "allow").await;
     let first_id = receive(&mut clients).await;
@@ -116,20 +127,20 @@ async fn websocket_same_port_enforces_guards_presence_and_room_only_message_disp
     assert_eq!(sender, first_id);
     assert_eq!(event, "rust-message");
     assert_eq!(payload, json!({"body":"example"}));
-    bonded
+    shared
         .broadcast(ROOM, "rust-server", json!({"ok":true}))
         .await
         .unwrap();
     let server_event = json!({"event":"rust-server","data":{"ok":true}});
     assert_eq!(read(&mut first).await, server_event);
     assert_eq!(read(&mut second).await, server_event);
-    assert_eq!(bonded.get_presence(ROOM).await.unwrap().len(), 2);
+    assert_eq!(shared.get_presence(ROOM).await.unwrap().len(), 2);
     assert_eq!(
-        bonded.get_rooms().await.unwrap()[0].clients,
+        shared.get_rooms().await.unwrap()[0].clients,
         [first_id.clone(), second_id.clone()]
     );
 
-    bonded
+    shared
         .send_to(&second_id, "rust-direct", json!(123))
         .await
         .unwrap();
@@ -139,16 +150,19 @@ async fn websocket_same_port_enforces_guards_presence_and_room_only_message_disp
     );
     first.close(None).await.unwrap();
     assert_eq!(read(&mut second).await, presence([&second_id]));
-    bonded.close().await;
-    bonded.close().await;
-    assert!(bonded.get_rooms().await.unwrap().is_empty());
+    assert_eq!(receive(&mut departures).await, first_id);
+    shared.close().await.unwrap();
+    shared.close().await.unwrap();
+    assert!(shared.get_rooms().await.unwrap().is_empty());
     server.abort();
 }
 
 #[tokio::test]
 async fn websocket_defaults_reject_unconfigured_joins_and_managed_rooms_enforce_limits() {
     let ws = Arc::new(Ws::default());
-    let (url, server) = serve(ws.clone()).await;
+    let realtime = Realtime::new(Arc::new(Registry::default()));
+    realtime.set_provider(ws.clone());
+    let (url, server) = serve(ws).await;
     let mut visitor = client(&url, "deny").await;
     write(&mut visitor, "molecule:join", json!({"room":ROOM})).await;
     assert_eq!(
@@ -156,9 +170,9 @@ async fn websocket_defaults_reject_unconfigured_joins_and_managed_rooms_enforce_
         json!({"event":"molecule:join-denied","data":{"room":ROOM,"reason":"denied"}})
     );
 
-    let room = ws
+    let room = realtime
         .create_room(
-            "rust-managed".into(),
+            "rust-managed",
             RoomOptions {
                 max_clients: Some(1),
                 metadata: Some(serde_json::from_value(json!({"scope":"rust-test"})).unwrap()),
@@ -168,24 +182,24 @@ async fn websocket_defaults_reject_unconfigured_joins_and_managed_rooms_enforce_
         .await
         .unwrap();
     assert_eq!(room.id, "room_1");
-    ws.join_room(&room.id, "rust-member").await.unwrap();
-    ws.join_room(&room.id, "rust-member").await.unwrap();
+    realtime.join_room(&room.id, "rust-member").await.unwrap();
+    realtime.join_room(&room.id, "rust-member").await.unwrap();
     assert_eq!(
-        ws.join_room(&room.id, "rust-other").await,
+        realtime.join_room(&room.id, "rust-other").await,
         Err(RealtimeError::RoomFull)
     );
     assert_eq!(
-        ws.get_presence(&room.id).await.unwrap()[0].client_id,
+        realtime.get_presence(&room.id).await.unwrap()[0].client_id,
         "rust-member"
     );
-    ws.leave_room(&room.id, "rust-member").await.unwrap();
+    realtime.leave_room(&room.id, "rust-member").await.unwrap();
     assert!(matches!(
-        ws.get_presence(&room.id).await,
+        realtime.get_presence(&room.id).await,
         Err(RealtimeError::RoomNotFound)
     ));
-    let persistent = ws
+    let persistent = realtime
         .create_room(
-            "rust-persistent".into(),
+            "rust-persistent",
             RoomOptions {
                 persistent: true,
                 ..RoomOptions::default()
@@ -193,15 +207,63 @@ async fn websocket_defaults_reject_unconfigured_joins_and_managed_rooms_enforce_
         )
         .await
         .unwrap();
-    ws.join_room(&persistent.id, "rust-member").await.unwrap();
-    ws.leave_room(&persistent.id, "rust-member").await.unwrap();
-    assert_eq!(ws.get_rooms().await.unwrap(), [persistent]);
-    ws.close().await;
+    realtime
+        .join_room(&persistent.id, "rust-member")
+        .await
+        .unwrap();
+    realtime
+        .leave_room(&persistent.id, "rust-member")
+        .await
+        .unwrap();
+    assert_eq!(realtime.get_rooms().await.unwrap(), [persistent]);
+    realtime.close().await.unwrap();
     assert!(matches!(
-        ws.create_room("rust-closed".into(), RoomOptions::default())
+        realtime
+            .create_room("rust-closed", RoomOptions::default())
             .await,
         Err(RealtimeError::Closed)
     ));
+    server.abort();
+}
+
+#[tokio::test]
+async fn websocket_public_rooms_require_opt_in_and_late_guards_apply() {
+    let ws = Arc::new(Ws::new(Options {
+        allow_public_rooms: true,
+        ..Options::default()
+    }));
+    let realtime = Realtime::new(Arc::new(Registry::default()));
+    realtime.set_provider(ws.clone());
+    let (connected, mut ids) = mpsc::unbounded_channel();
+    realtime.on_connection(Arc::new(move |id, _| {
+        connected.send(id.to_owned()).unwrap();
+    }));
+    let (url, server) = serve(ws).await;
+    let mut visitor = client(&url, "deny").await;
+    let id = receive(&mut ids).await;
+
+    write(&mut visitor, "molecule:join", json!({"room":ROOM})).await;
+    assert_eq!(
+        read(&mut visitor).await,
+        json!({"event":"molecule:joined","data":{"room":ROOM}})
+    );
+    assert_eq!(read(&mut visitor).await, presence([&id]));
+
+    realtime.on_join_request(Arc::new(|request| {
+        Box::pin(async move { Ok(request.room != "rust-private") })
+    }));
+    write(
+        &mut visitor,
+        "molecule:join",
+        json!({"room":"rust-private"}),
+    )
+    .await;
+    assert_eq!(
+        read(&mut visitor).await,
+        json!({"event":"molecule:join-denied","data":{"room":"rust-private","reason":"denied"}})
+    );
+    assert_eq!(realtime.get_presence(ROOM).await.unwrap()[0].client_id, id);
+    realtime.close().await.unwrap();
     server.abort();
 }
 

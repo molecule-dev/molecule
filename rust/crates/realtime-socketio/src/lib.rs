@@ -561,6 +561,10 @@ impl Provider for SocketRealtime {
             .push(guard);
     }
 
+    fn supports_join_guards(&self) -> bool {
+        true
+    }
+
     async fn get_presence(&self, room: &str) -> Result<Vec<Presence>> {
         let state = self.inner.state.lock().expect("Socket.IO state");
         let members = state

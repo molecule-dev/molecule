@@ -13,11 +13,15 @@ use async_trait::async_trait;
 use axum::http::HeaderMap;
 use chrono::{DateTime, Utc};
 use futures_util::future::BoxFuture;
-use molecule_api::bond::{Category, Registry};
+use molecule_api::{
+    bond::{Category, Registry},
+    logger::{Entry, Level, Logger},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 pub const REALTIME: Category<dyn Provider> = Category::new("realtime");
+const STARTUP_HOOKS: Category<Mutex<Vec<Hook>>> = Category::new("realtime-startup-hooks");
 pub type Metadata = Map<String, Value>;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -101,6 +105,9 @@ pub trait Provider: Send + Sync {
     fn on_connection(&self, hook: ConnectionHandler);
     fn on_disconnection(&self, hook: DisconnectionHandler);
     fn on_join_request(&self, _hook: Guard) {}
+    fn supports_join_guards(&self) -> bool {
+        false
+    }
     async fn get_presence(&self, room: &str) -> Result<Vec<Presence>, RealtimeError>;
     async fn get_rooms(&self) -> Result<Vec<Room>, RealtimeError>;
     async fn close(&self);
@@ -114,36 +121,43 @@ enum Hook {
 }
 
 impl Hook {
-    fn attach(self, provider: &dyn Provider) {
+    fn attach(self, provider: &dyn Provider) -> bool {
         match self {
             Self::Message(hook) => provider.on_message(hook),
             Self::Connection(hook) => provider.on_connection(hook),
             Self::Disconnection(hook) => provider.on_disconnection(hook),
-            Self::Join(hook) => provider.on_join_request(hook),
+            Self::Join(hook) => {
+                provider.on_join_request(hook);
+                return !provider.supports_join_guards();
+            }
         }
+        false
     }
 }
 
 /// Application handle for registration before its realtime transport is bonded.
 pub struct Realtime {
     registry: Arc<Registry>,
-    hooks: Mutex<Vec<Hook>>,
+    hooks: Arc<Mutex<Vec<Hook>>>,
 }
 
 impl Realtime {
     pub fn new(registry: Arc<Registry>) -> Self {
-        Self {
-            registry,
-            hooks: Mutex::new(Vec::new()),
-        }
+        let hooks = registry.get_or_bond(STARTUP_HOOKS, Arc::default());
+        Self { registry, hooks }
     }
 
     pub fn set_provider(&self, provider: Arc<dyn Provider>) {
         let mut hooks = self.hooks.lock().expect("realtime hooks lock poisoned");
+        let mut unsupported = false;
         for hook in hooks.drain(..) {
-            hook.attach(provider.as_ref());
+            unsupported |= hook.attach(provider.as_ref());
         }
         self.registry.bond(REALTIME, provider);
+        drop(hooks);
+        if unsupported {
+            self.warn_join_guard();
+        }
     }
 
     pub fn get_provider(&self) -> Result<Arc<dyn Provider>, RealtimeError> {
@@ -154,6 +168,53 @@ impl Realtime {
 
     pub fn has_provider(&self) -> bool {
         self.registry.get(REALTIME).is_some()
+    }
+
+    pub async fn create_room(
+        &self,
+        name: impl Into<String>,
+        options: RoomOptions,
+    ) -> Result<Room, RealtimeError> {
+        self.get_provider()?.create_room(name.into(), options).await
+    }
+
+    pub async fn join_room(&self, room: &str, client: &str) -> Result<(), RealtimeError> {
+        self.get_provider()?.join_room(room, client).await
+    }
+
+    pub async fn leave_room(&self, room: &str, client: &str) -> Result<(), RealtimeError> {
+        self.get_provider()?.leave_room(room, client).await
+    }
+
+    pub async fn broadcast(
+        &self,
+        room: &str,
+        event: &str,
+        data: Value,
+    ) -> Result<(), RealtimeError> {
+        self.get_provider()?.broadcast(room, event, data).await
+    }
+
+    pub async fn send_to(
+        &self,
+        client: &str,
+        event: &str,
+        data: Value,
+    ) -> Result<(), RealtimeError> {
+        self.get_provider()?.send_to(client, event, data).await
+    }
+
+    pub async fn get_presence(&self, room: &str) -> Result<Vec<Presence>, RealtimeError> {
+        self.get_provider()?.get_presence(room).await
+    }
+
+    pub async fn get_rooms(&self) -> Result<Vec<Room>, RealtimeError> {
+        self.get_provider()?.get_rooms().await
+    }
+
+    pub async fn close(&self) -> Result<(), RealtimeError> {
+        self.get_provider()?.close().await;
+        Ok(())
     }
 
     pub fn on_message(&self, hook: MessageHandler) {
@@ -175,10 +236,22 @@ impl Realtime {
     fn register(&self, hook: Hook) {
         let mut hooks = self.hooks.lock().expect("realtime hooks lock poisoned");
         if let Some(provider) = self.registry.get(REALTIME) {
-            hook.attach(provider.as_ref());
+            let unsupported = hook.attach(provider.as_ref());
+            drop(hooks);
+            if unsupported {
+                self.warn_join_guard();
+            }
         } else {
             hooks.push(hook);
         }
+    }
+
+    fn warn_join_guard(&self) {
+        self.registry.logger().emit(Entry {
+            level: Level::Warn,
+            message: "The realtime provider does not advertise support for room join guards.",
+            fields: &Map::new(),
+        });
     }
 }
 

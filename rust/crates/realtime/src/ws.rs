@@ -512,6 +512,10 @@ impl Provider for Ws {
             .push(hook);
     }
 
+    fn supports_join_guards(&self) -> bool {
+        true
+    }
+
     async fn get_presence(&self, room: &str) -> Result<Vec<Presence>, RealtimeError> {
         let state = self.state.lock().expect("realtime state lock poisoned");
         state
