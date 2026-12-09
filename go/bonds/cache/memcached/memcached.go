@@ -42,7 +42,14 @@ func New(cfg Config) (cache.Provider, error) {
 		client.Timeout = 2 * time.Second
 	}
 	client.MaxIdleConns = cfg.MaxIdleConns
-	provider, err := versioned.New(backend{client}, cfg.Namespace, cfg.DefaultTTL)
+	var provider cache.Provider
+	if cfg.TypeScriptPrefix == "" {
+		provider, err = versioned.New(backend{client}, cfg.Namespace, cfg.DefaultTTL)
+	} else if len(addresses) == 1 {
+		provider, err = newTypeScriptStore(backend{client}, cfg.TypeScriptPrefix, cfg.DefaultTTL)
+	} else {
+		err = errors.New("cache memcached: TypeScript namespace sharing requires a single server")
+	}
 	if err != nil {
 		return nil, errors.Join(err, client.Close())
 	}

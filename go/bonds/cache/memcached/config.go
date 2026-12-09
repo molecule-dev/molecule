@@ -13,13 +13,16 @@ import (
 
 // Config selects one or more Memcached servers and an explicit cache namespace.
 type Config struct {
-	Servers      []string
-	Host         string
-	Port         int
-	Namespace    string
-	DefaultTTL   time.Duration
-	Timeout      time.Duration
-	MaxIdleConns int
+	Servers   []string
+	Host      string
+	Port      int
+	Namespace string
+	// TypeScriptPrefix explicitly shares a namespace with a TypeScript cache
+	// on one Memcached server. Include its final colon.
+	TypeScriptPrefix string
+	DefaultTTL       time.Duration
+	Timeout          time.Duration
+	MaxIdleConns     int
 }
 
 // SecretDefinitions describes the optional managed Memcached binding.

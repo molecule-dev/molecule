@@ -1,0 +1,151 @@
+package memcached
+
+import (
+	"errors"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/bradfitz/gomemcache/memcache"
+
+	"github.com/molecule-dev/molecule/go/core/cache"
+	"github.com/molecule-dev/molecule/go/internal/uuid"
+)
+
+func TestTypeScriptMemcachedSharedLayoutLive(t *testing.T) {
+	address := os.Getenv("MEMCACHED_SERVERS")
+	if address == "" || strings.Contains(address, ",") {
+		t.Skip("requires a single scoped Memcached service")
+	}
+	ctx := t.Context()
+	prefix := "go-memcache-ts-" + uuid.New() + ":"
+	physical := prefix + "v7:"
+	foreign := "go-memcache-other-" + uuid.New() + ":example"
+	version := prefix + "__version__"
+	native := memcache.New(address)
+	defer native.Close()
+	defer func() {
+		for _, key := range []string{version, foreign, physical + "article", physical + "other",
+			physical + "first", physical + "second", physical + "_tag:go-previous", physical + "_tag:go-current",
+			physical + "_tag:go-concurrent", physical + "_tags:article", physical + "_tags:first", physical + "_tags:second"} {
+			_ = native.Delete(key)
+		}
+	}()
+	for _, item := range []memcache.Item{
+		{Key: version, Value: []byte("7")},
+		{Key: physical + "article", Value: []byte(`{"title":"go-existing"}`)},
+		{Key: physical + "_tags:article", Value: []byte("go-previous\n")},
+		{Key: physical + "_tag:go-previous", Value: []byte(physical + "article\n")},
+		{Key: foreign, Value: []byte("go-unrelated")},
+	} {
+		if err := native.Set(&item); err != nil {
+			t.Fatal("could not seed the isolated TypeScript cache fixture")
+		}
+	}
+	settings := Config{TypeScriptPrefix: prefix, DefaultTTL: time.Hour}
+	store, err := Open(ctx, settings)
+	if err != nil {
+		t.Fatal("could not open the shared cache fixture")
+	}
+	defer store.Close()
+	if raw, found, err := store.Get(ctx, "article"); err != nil || !found || string(raw) != `{"title":"go-existing"}` {
+		t.Fatal("Go could not read the existing TypeScript data")
+	}
+	if err := store.Set(ctx, "article", []byte(`{"title":"go-updated"}`), cache.Options{
+		NoExpiration: true, Tags: []string{"go-current"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if item, err := native.Get(physical + "article"); err != nil || string(item.Value) != `{"title":"go-updated"}` || item.Flags != 0 {
+		t.Fatal("Go did not preserve the TypeScript string representation")
+	}
+	if err := store.InvalidateTag(ctx, "go-previous"); err != nil {
+		t.Fatal(err)
+	}
+	if exists, err := store.Has(ctx, "article"); err != nil || !exists {
+		t.Fatal("invalidating an old tag removed a retagged entry")
+	}
+	if err := native.Append(&memcache.Item{Key: physical + "_tag:go-current", Value: []byte(foreign + "\n")}); err != nil {
+		t.Fatal("could not seed the stale member")
+	}
+	if err := store.InvalidateTag(ctx, "go-current"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := native.Get(physical + "article"); !errors.Is(err, memcache.ErrCacheMiss) {
+		t.Fatal("invalidating the current tag left its entry")
+	}
+	if item, err := native.Get(foreign); err != nil || string(item.Value) != "go-unrelated" {
+		t.Fatal("an out-of-namespace tag member was touched")
+	}
+
+	reader, err := Open(ctx, settings)
+	if err != nil {
+		t.Fatal("could not open an independent Go process fixture")
+	}
+	defer reader.Close()
+	var wg sync.WaitGroup
+	for i, handle := range []cache.Provider{store, reader} {
+		key := []string{"first", "second"}[i]
+		wg.Go(func() {
+			if err := handle.Set(ctx, key, []byte("go-concurrent"), cache.Options{Tags: []string{"go-concurrent"}}); err != nil {
+				t.Errorf("shared tag write failed: %v", err)
+			}
+		})
+	}
+	wg.Wait()
+	if err := store.InvalidateTag(ctx, "go-concurrent"); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := reader.GetMany(ctx, []string{"first", "second"}); err != nil || len(data) != 0 {
+		t.Fatal("concurrent writers lost a shared tag membership")
+	}
+	if err := store.Set(ctx, "other", []byte("go-before-clear"), cache.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Clear(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if counter, err := native.Get(version); err != nil || string(counter.Value) != "8" {
+		t.Fatal("Go clear did not advance the native TypeScript counter")
+	}
+	if hit, err := reader.Has(ctx, "other"); err != nil || hit {
+		t.Fatal("another Go reader continued serving the cleared generation")
+	}
+	if err := native.Delete(version); err != nil {
+		t.Fatal("could not simulate eviction of the owned version marker")
+	}
+	if hit, err := reader.Has(ctx, "other"); err != nil || hit {
+		t.Fatal("evicting the version marker made old data reachable again")
+	}
+}
+
+func TestTypeScriptMemcachedConfigAndOutageBehavior(t *testing.T) {
+	config := Config{Servers: []string{"127.0.0.1:1"}, TypeScriptPrefix: "go-shared:", Timeout: 100 * time.Millisecond}
+	store, err := New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if _, found, err := store.Get(t.Context(), "go-read"); err != nil || found {
+		t.Fatal("the down cache caused a read failure")
+	}
+	if err := store.Set(t.Context(), "go-write", []byte("go-test"), cache.Options{}); err == nil {
+		t.Fatal("the down cache acknowledged a write")
+	}
+	if err := store.Ping(t.Context()); err == nil {
+		t.Fatal("the down cache claimed readiness")
+	}
+	for _, prefix := range []string{"*:", "can't-scope", "go unsafe:"} {
+		config.TypeScriptPrefix = prefix
+		if _, err := New(config); err == nil {
+			t.Fatal("a malformed shared prefix was accepted")
+		}
+	}
+	config.TypeScriptPrefix = "go-shared:"
+	config.Servers = []string{"127.0.0.1:1", "127.0.0.1:2"}
+	if _, err := New(config); err == nil {
+		t.Fatal("the shared layout accepted incompatible multi-server routing")
+	}
+}
