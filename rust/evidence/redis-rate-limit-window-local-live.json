@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "4362032a136d3198f70e9fff3597f58e374abad5",
+  "sourceTree": "c81ffbb3b485a7578b95f2a0c653b6d3c7cb0121",
+  "verifiedAt": "2026-12-09T11:11:59Z",
+  "environment": "molecule saved Cloud with isolated Docker Redis",
+  "isolationPrefix": "rust-",
+  "scope": "Both read operations removed expired members from their Redis sorted set. The contract also passed atomic admission across two clients, full-width refunds, expiry, reset, and open and closed failure policies. Wrong-type backend responses produced separate error records for check, remaining budget, and consume and a warning for refund, without connection details or keys.",
+  "services": {
+    "Redis": {
+      "cases": [
+        {
+          "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs",
+          "case": "redis_live_sliding_window_is_atomic_and_honors_failure_policy",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

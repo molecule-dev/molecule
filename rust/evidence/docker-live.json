@@ -137,6 +137,7 @@
     "rust/evidence/mysql-configured-database-local.json",
     "rust/evidence/memcached-settings-lifecycle-local-live.json",
     "rust/evidence/memcached-batched-reads-local-live.json",
+    "rust/evidence/redis-rate-limit-window-local-live.json",
     "rust/evidence/minio-upload-download-stream-local.json",
     "rust/evidence/redis-cache-expiry-lifecycle-local.json"
   ]
