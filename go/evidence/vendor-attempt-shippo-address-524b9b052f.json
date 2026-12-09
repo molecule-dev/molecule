@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "524b9b052f112a2ea39a045b814a37fa43bf1456",
+  "mode": "vendor-attempt",
+  "fixture": "isolated Shippo test mode",
+  "outcome": "address refusal",
+  "goReceipt": "vendor-live-shippo-524b9b052f.json",
+  "observations": [
+    {
+      "recordedAt": "2026-12-09T15:19:45Z",
+      "shipment": {
+        "http": 201,
+        "status": "SUCCESS",
+        "uspsRateCount": 3
+      },
+      "label": {
+        "http": 201,
+        "status": "ERROR",
+        "messageCategories": [
+          "address"
+        ]
+      }
+    },
+    {
+      "recordedAt": "2026-12-09T15:22:37Z",
+      "shipment": {
+        "http": 201,
+        "status": "SUCCESS",
+        "uspsRateCount": 3
+      },
+      "label": {
+        "http": 201,
+        "status": "ERROR",
+        "messageCategories": [
+          "address"
+        ]
+      }
+    }
+  ]
+}
