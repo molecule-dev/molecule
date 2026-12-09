@@ -13,9 +13,11 @@ redis.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
+url.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+molecule-api-process-lifecycle-axum = { path = "../process-lifecycle", version = "=0.1.0" }
 tokio = { workspace = true, features = ["test-util"] }
 
 [lints]

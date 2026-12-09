@@ -1,18 +1,28 @@
+mod settings;
+
+pub use settings::RabbitMqOptions;
+use settings::Settings;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use lapin::acker::Acker;
 use lapin::options::{
-    BasicAckOptions, BasicGetOptions, BasicNackOptions, BasicPublishOptions, ConfirmSelectOptions,
-    QueueDeclareOptions, QueueDeleteOptions, QueuePurgeOptions,
+    BasicAckOptions, BasicGetOptions, BasicNackOptions, BasicPublishOptions, BasicQosOptions,
+    ConfirmSelectOptions, QueueDeclareOptions, QueueDeleteOptions, QueuePurgeOptions,
 };
 use lapin::publisher_confirm::Confirmation;
 use lapin::types::{AMQPValue, FieldTable};
 use lapin::{BasicProperties, Channel, Connection, ConnectionProperties};
-use molecule_api::queue::{
-    Attribute, Delivery, Disposition, Message, Queue, QueueError, QueueFuture, QueueName,
-    QueueProvider, Receipt, ReceiveOptions,
+use molecule_api::{
+    bond::Registry,
+    process_lifecycle::{Check, Hook, LifecycleClient, Unregister},
+    queue::{
+        Attribute, Delivery, Disposition, Message, Queue, QueueError, QueueFuture, QueueName,
+        QueueProvider, Receipt, ReceiveOptions,
+    },
+    secrets::SecretValue,
 };
 use serde_json::{Number, Value};
 use tokio::time::{Instant, sleep, timeout};
@@ -20,29 +30,89 @@ use uuid::Uuid;
 
 /// RabbitMQ queues using durable delivery and publisher confirmations.
 pub struct RabbitMq {
+    settings: Settings,
     state: tokio::sync::Mutex<Broker>,
 }
 
+#[derive(Default)]
 struct Broker {
+    closed: bool,
     connection: Option<Connection>,
     queues: BTreeMap<QueueName, Arc<RabbitQueue>>,
 }
 
 impl RabbitMq {
     pub async fn open(url: &str) -> Result<Self, QueueError> {
-        let connection = timeout(
-            Duration::from_secs(8),
-            Connection::connect(url, ConnectionProperties::default()),
-        )
-        .await
-        .map_err(|_| QueueError::Unavailable)?
-        .map_err(|_| QueueError::Unavailable)?;
-        Ok(Self {
-            state: tokio::sync::Mutex::new(Broker {
-                connection: Some(connection),
-                queues: BTreeMap::new(),
+        let settings = Settings::with_url(SecretValue::new(url), None, Duration::from_secs(8))?;
+        let provider = Self::new(settings);
+        provider.ping().await?;
+        Ok(provider)
+    }
+
+    /// Configure a broker without opening a connection at application startup.
+    pub fn lazy(options: RabbitMqOptions, registry: &Registry) -> Result<Self, QueueError> {
+        Ok(Self::new(Settings::from_registry(options, registry)?))
+    }
+
+    fn new(settings: Settings) -> Self {
+        Self {
+            settings,
+            state: tokio::sync::Mutex::new(Broker::default()),
+        }
+    }
+
+    async fn connect<'a>(&self, state: &'a mut Broker) -> Result<&'a Connection, QueueError> {
+        if state.closed {
+            return Err(QueueError::Closed);
+        }
+        if state.connection.is_none() {
+            let connection = timeout(
+                self.settings.connect_timeout,
+                Connection::connect(self.settings.url.expose(), ConnectionProperties::default()),
+            )
+            .await
+            .map_err(|_| QueueError::Unavailable)?
+            .map_err(|_| QueueError::Unavailable)?;
+            state.connection = Some(connection);
+        }
+        state.connection.as_ref().ok_or(QueueError::Unavailable)
+    }
+
+    /// Register the noncritical broker probe and the ordered shutdown with the application's lifecycle.
+    pub fn register_lifecycle(self: &Arc<Self>, registry: &Registry) -> [Unregister; 2] {
+        let lifecycle = LifecycleClient::new(registry);
+        let check_broker = Arc::downgrade(self);
+        let shutdown_broker = check_broker.clone();
+        let check = lifecycle.register_readiness_check(Check {
+            name: "queue".into(),
+            critical: false,
+            timeout: Some(Duration::from_secs(1)),
+            run: Arc::new(move || {
+                let broker = check_broker.upgrade();
+                Box::pin(async move {
+                    match broker {
+                        Some(broker) => broker.ping().await.is_ok(),
+                        None => true,
+                    }
+                    .into()
+                })
             }),
-        })
+        });
+        let shutdown = lifecycle.register_shutdown_hook(Hook {
+            name: "queue".into(),
+            order: 10,
+            timeout: Some(Duration::from_secs(10)),
+            run: Arc::new(move |_| {
+                let broker = shutdown_broker.upgrade();
+                Box::pin(async move {
+                    if let Some(broker) = broker {
+                        broker.close().await.map_err(|error| error.to_string())?;
+                    }
+                    Ok(())
+                })
+            }),
+        });
+        [check, shutdown]
     }
 }
 
@@ -53,11 +123,17 @@ impl QueueProvider for RabbitMq {
             if let Some(queue) = broker.queues.get(&name) {
                 return Ok(queue.clone() as Arc<dyn Queue>);
             }
-            let connection = broker.connection.as_ref().ok_or(QueueError::Closed)?;
+            let connection = self.connect(&mut broker).await?;
             let channel = connection
                 .create_channel()
                 .await
                 .map_err(|_| QueueError::Unavailable)?;
+            if let Some(prefetch) = self.settings.prefetch {
+                channel
+                    .basic_qos(prefetch.get(), BasicQosOptions::default())
+                    .await
+                    .map_err(|_| QueueError::Unavailable)?;
+            }
             channel
                 .confirm_select(ConfirmSelectOptions::default())
                 .await
@@ -111,8 +187,8 @@ impl QueueProvider for RabbitMq {
 
     fn ping(&self) -> QueueFuture<'_, ()> {
         Box::pin(async {
-            let broker = self.state.lock().await;
-            let connection = broker.connection.as_ref().ok_or(QueueError::Closed)?;
+            let mut broker = self.state.lock().await;
+            let connection = self.connect(&mut broker).await?;
             let channel = connection
                 .create_channel()
                 .await
@@ -127,6 +203,7 @@ impl QueueProvider for RabbitMq {
     fn close(&self) -> QueueFuture<'_, ()> {
         Box::pin(async {
             let mut broker = self.state.lock().await;
+            broker.closed = true;
             broker.queues.clear();
             if let Some(connection) = broker.connection.take() {
                 connection

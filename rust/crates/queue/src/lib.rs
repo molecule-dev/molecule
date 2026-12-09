@@ -6,5 +6,5 @@ pub use memory::{Memory, MemoryOptions};
 mod rabbitmq;
 mod redis_queue;
 
-pub use rabbitmq::RabbitMq;
+pub use rabbitmq::{RabbitMq, RabbitMqOptions};
 pub use redis_queue::RedisQueue;

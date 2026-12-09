@@ -2,11 +2,14 @@ use std::{num::NonZeroU32, sync::Arc, time::Duration};
 
 use molecule_api::bond::{Configure, Registry};
 use molecule_api::i18n::{I18N, TranslateOptions, Translator, Values};
+use molecule_api::process_lifecycle::{LifecycleClient, ProcessLifecycle};
 use molecule_api::queue::{
     Attribute, CreateOptions, DeadLetterQueue, Message, QUEUE, QueueClient, QueueClientError,
     QueueError, QueueName, QueueProvider, ReceiveOptions, subscribe,
 };
-use molecule_api_queue::{Memory, MemoryOptions, RabbitMq, RedisQueue};
+use molecule_api::secrets::SecretValue;
+use molecule_api_process_lifecycle_axum::Lifecycle;
+use molecule_api_queue::{Memory, MemoryOptions, RabbitMq, RabbitMqOptions, RedisQueue};
 use serde_json::json;
 use tokio::sync::mpsc;
 use uuid::Uuid;
@@ -680,11 +683,62 @@ async fn memory_subscriber_failures_wait_for_the_configured_retry_and_delivery_c
 }
 
 #[tokio::test]
+async fn rabbitmq_can_close_before_first_broker_connection() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("amqp://{}", listener.local_addr().unwrap());
+    let registry = Registry::default();
+    let provider = RabbitMq::lazy(
+        RabbitMqOptions {
+            url: Some(SecretValue::new(&endpoint)),
+            ..RabbitMqOptions::default()
+        },
+        &registry,
+    )
+    .unwrap();
+    assert!(provider.list_queues().await.unwrap().is_empty());
+    provider.close().await.unwrap();
+    assert_eq!(provider.ping().await, Err(QueueError::Closed));
+    assert!(
+        tokio::time::timeout(Duration::from_millis(40), listener.accept())
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
 #[ignore = "requires isolated RabbitMQ backing service in RABBITMQ_URL"]
 async fn rabbitmq_live_queue_contract() {
     let url = std::env::var("RABBITMQ_URL").expect("set the isolated RabbitMQ URL");
     let provider = RabbitMq::open(&url).await.unwrap();
     queue_lifecycle(&provider).await;
+
+    let registry = Registry::default();
+    let options = RabbitMqOptions {
+        url: Some(SecretValue::new(&url)),
+        ..RabbitMqOptions::default()
+    };
+    let lazy = Arc::new(RabbitMq::lazy(options, &registry).unwrap());
+    let _registration = lazy.register_lifecycle(&registry);
+    let lifecycle = Arc::new(Lifecycle::default());
+    LifecycleClient::new(&registry)
+        .set_provider(lifecycle.clone())
+        .unwrap();
+    assert!(lifecycle.run_warmup().await.ok);
+    lifecycle.mark_ready();
+    if !lifecycle.readiness().await.ready {
+        lazy.ping().await.unwrap();
+    }
+    let ready = lifecycle.readiness().await;
+    assert!(ready.ready);
+    assert_eq!(ready.checks.len(), 1);
+    assert_eq!(ready.checks[0].name, "queue");
+    assert!(!ready.checks[0].critical);
+    assert!(ready.checks[0].ok);
+    let shutdown = lifecycle.run_shutdown_hooks(None).await;
+    assert_eq!(shutdown.hooks.len(), 1);
+    assert_eq!(shutdown.hooks[0].name, "queue");
+    assert!(shutdown.hooks[0].ok);
+    assert_eq!(lazy.ping().await, Err(QueueError::Closed));
 }
 
 #[tokio::test]
