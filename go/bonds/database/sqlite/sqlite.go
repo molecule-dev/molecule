@@ -6,10 +6,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net/url"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ncruces/go-sqlite3"
 	"github.com/ncruces/go-sqlite3/driver"
@@ -19,6 +21,8 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/database/internal/transaction"
 	"github.com/molecule-dev/molecule/go/core/database"
 )
+
+const busyTimeout = 5 * time.Second
 
 // Config configures a file or private in-memory database.
 type Config struct {
@@ -60,6 +64,12 @@ func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
 	pool := &Pool{db: db, disableForeignKeys: cfg.DisableForeignKeys, observe: cfg.ObserveFailure}
+	if cfg.Path != ":memory:" && !cfg.DisableWAL {
+		if err := enableWAL(ctx, db); err != nil {
+			pool.record("journal_mode", err)
+			return nil, errors.Join(err, db.Close())
+		}
+	}
 	if err = pool.Ping(ctx); err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
@@ -72,7 +82,7 @@ func dataSource(cfg Config) (string, error) {
 		return "", fmt.Errorf("sqlite: a database path is required")
 	}
 	args := url.Values{
-		"_pragma": {"busy_timeout(5000)"},
+		"_pragma": {"busy_timeout(" + strconv.FormatInt(busyTimeout.Milliseconds(), 10) + ")"},
 		"_txlock": {"immediate"},
 	}
 	if cfg.DisableForeignKeys {
@@ -87,10 +97,42 @@ func dataSource(cfg Config) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !cfg.DisableWAL {
-		args.Add("_pragma", "journal_mode(WAL)")
-	}
 	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(absolute), RawQuery: args.Encode()}).String(), nil
+}
+
+// The journal mode persists in the database. Set it once at open time so a
+// WAL lock-upgrade conflict can be retried with the caller's context.
+func enableWAL(ctx context.Context, db *sql.DB) error {
+	ctx, cancel := context.WithTimeout(ctx, busyTimeout)
+	defer cancel()
+	delay := 10 * time.Millisecond
+	for {
+		var mode string
+		err := db.QueryRowContext(ctx, "PRAGMA journal_mode").Scan(&mode)
+		if err == nil && !strings.EqualFold(mode, "wal") {
+			err = db.QueryRowContext(ctx, "PRAGMA journal_mode = WAL").Scan(&mode)
+		}
+		if ctx.Err() != nil {
+			return errors.Join(ctx.Err(), err)
+		}
+		if err == nil {
+			if !strings.EqualFold(mode, "wal") {
+				return errors.New("sqlite: could not enable WAL journal mode")
+			}
+			return nil
+		}
+		if !errors.Is(err, sqlite3.BUSY) && !errors.Is(err, sqlite3.LOCKED) {
+			return err
+		}
+		timer := time.NewTimer(delay + rand.N(delay))
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return errors.Join(ctx.Err(), err)
+		case <-timer.C:
+			delay = min(delay*2, 200*time.Millisecond)
+		}
+	}
 }
 
 // DataStore returns a database-agnostic CRUD adapter over this pool.

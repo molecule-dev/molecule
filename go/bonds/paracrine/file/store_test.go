@@ -129,6 +129,37 @@ func TestParacrineRegistryAndMailboxContract(t *testing.T) {
 	}
 }
 
+func TestParacrineConcurrentStartupPreservesFirstMessages(t *testing.T) {
+	root := privateTestDir(t)
+	ctx := t.Context()
+	const workers = 8
+	start := make(chan struct{})
+	var group sync.WaitGroup
+	for range workers {
+		group.Go(func() {
+			<-start
+			store, err := Open(ctx, Config{RootDir: root})
+			if err != nil {
+				t.Errorf("concurrent mailbox startup failed: %v", err)
+				return
+			}
+			if _, err := store.Send(ctx, paracrine.SendInput{From: "go-wal-sender", To: "go-wal-receiver", Body: "go-first-message"}); err != nil {
+				t.Errorf("first send after concurrent startup failed: %v", err)
+			}
+			if err := store.Close(); err != nil {
+				t.Errorf("concurrent test store could not close: %v", err)
+			}
+		})
+	}
+	close(start)
+	group.Wait()
+	reader := openTestStore(t, root, nil)
+	pending, err := reader.Pending(ctx, "go-wal-receiver")
+	if err != nil || len(pending) != workers {
+		t.Fatalf("concurrent startup did not retain every committed delivery: got %d, %v", len(pending), err)
+	}
+}
+
 func TestParacrineConcurrentClaimsAndLeaseOwnership(t *testing.T) {
 	ctx := t.Context()
 	root := privateTestDir(t)
