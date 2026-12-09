@@ -5675,6 +5675,14 @@
         "case": "jwt_lifetime_and_refresh_window_resolve_independently_in_whole_seconds",
         "mode": "contract",
         "path": "rust/crates/jwt/tests/jwt_contract.rs"
+      },
+      {
+        "case": "Hosted Chromium and the independent Cloud run matched, including live HttpOnly session renewal on SQLite and PostgreSQL",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48256453890/job/148139285519",
+        "runtimeCommit": "ad3e1716a08be1473c42cc8285c2bb0fca67ba6a",
+        "url": "https://github.com/molecule-dev/mlcl/blob/f262bb67f1806974be2a55d8eca906e8dd4b0624/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-mlcl-runtime-ad3e171-live.json"
       }
     ],
     "implementation": [
@@ -5721,6 +5729,14 @@
         "case": "configured_rsa_restores_mounted_keys_and_rejects_incomplete_configuration",
         "mode": "contract",
         "path": "rust/crates/jwt/tests/jwt_contract.rs"
+      },
+      {
+        "case": "Hosted Chromium and the independent Cloud run matched, including live HttpOnly session renewal on SQLite and PostgreSQL",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48256453890/job/148139285519",
+        "runtimeCommit": "ad3e1716a08be1473c42cc8285c2bb0fca67ba6a",
+        "url": "https://github.com/molecule-dev/mlcl/blob/f262bb67f1806974be2a55d8eca906e8dd4b0624/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-mlcl-runtime-ad3e171-live.json"
       }
     ],
     "implementation": [

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "30effa606e5f04afab876290d91ff939d9c460b4",
+  "sourceTree": "1df7c3650c8e3f34fe55e1ba3b3e211bcb26beff",
+  "verifiedAt": "2026-12-09T08:13:14Z",
+  "environment": "molecule isolated Docker Meilisearch and native Axum loopback",
+  "isolationPrefix": "rust-",
+  "scope": "The app-selected Meilisearch provider completed indexing, search, filters, facets, sorting, highlighting, suggestions and deletion on the authenticated Docker service. A failed bulk task returned its operation and public error code. A separate Axum loopback run verified scoped settings, zero versus explicit deadlines, ordered suggestions and safe formatting of failed task responses.",
+  "services": {
+    "Meilisearch": {
+      "cases": [
+        {
+          "case": "meilisearch_live_search_contract",
+          "path": "rust/crates/search/tests/search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "HTTP loopback": {
+      "cases": [
+        {
+          "case": "meilisearch_honors_application_options_and_waits_without_a_zero_deadline",
+          "path": "rust/crates/search/tests/meilisearch_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
