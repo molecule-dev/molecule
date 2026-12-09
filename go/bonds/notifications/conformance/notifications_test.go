@@ -248,11 +248,10 @@ func TestNotificationsVendorsLive(t *testing.T) {
 		}
 	})
 	t.Run("slack", func(t *testing.T) {
-		destination := os.Getenv("NOTIFICATIONS_SLACK_WEBHOOK_URL")
-		if destination == "" {
+		if os.Getenv("NOTIFICATIONS_SLACK_WEBHOOK_URL") == "" {
 			t.Skip("configured sandbox Slack webhook is absent")
 		}
-		provider, err := slack.New(slack.Config{WebhookURL: destination})
+		provider, err := slack.New(slack.Config{})
 		if err != nil {
 			t.Fatal(err)
 		}
