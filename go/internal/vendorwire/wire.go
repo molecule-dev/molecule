@@ -158,11 +158,7 @@ func RetryAfter(raw string, now time.Time) *time.Duration {
 // Transport failures return immediately because the remote operation may have run.
 func RequestJSON[T any](ctx context.Context, transport Transport, request httpclient.Request, attempts int, retry func(httpclient.Response) bool) (T, error) {
 	return RequestJSONWithBackoff[T](ctx, transport, request, attempts, retry, func(attempt int, response httpclient.Response) time.Duration {
-		delay := min(time.Second<<attempt, 30*time.Second)
-		if hint := RetryAfter(response.Header.Get("Retry-After"), time.Now()); hint != nil {
-			delay = min(*hint, time.Minute)
-		}
-		return delay
+		return retryDelay(attempt, response.Header)
 	})
 }
 

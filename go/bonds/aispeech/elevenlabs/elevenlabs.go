@@ -16,6 +16,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/aispeech"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
@@ -31,10 +32,24 @@ var (
 )
 
 type Config struct {
-	APIKey, BaseURL, VoiceID, Model, Format string
-	Stability, Similarity                   *float64
-	Timeout                                 time.Duration
-	HTTP                                    httpclient.Client
+	APIKey                 string `json:"-"`
+	BaseURL                string `json:"-"`
+	VoiceID, Model, Format string
+	Stability, Similarity  *float64
+	Timeout                time.Duration
+	HTTP                   httpclient.Client `json:"-"`
+}
+
+func (Config) String() string     { return "ElevenLabs speech configuration" }
+func (c Config) GoString() string { return c.String() }
+
+// SecretDefinitions describes the required ElevenLabs deployment credential.
+func SecretDefinitions() []secrets.Definition {
+	required := true
+	return []secrets.Definition{{
+		Key: "ELEVENLABS_API_KEY", Description: "ElevenLabs API key for speech synthesis and voice discovery.",
+		HelpURL: "https://elevenlabs.io/app/settings/api-keys", Required: &required,
+	}}
 }
 
 type Provider struct {
@@ -86,7 +101,7 @@ func (p *Provider) SynthesizeSpeech(ctx context.Context, input aispeech.Speech) 
 	if err != nil {
 		return aispeech.Synthesized{}, err
 	}
-	response, err := p.wire.Do(ctx, request)
+	response, err := p.wire.DoWithRetry(ctx, request, http.StatusTooManyRequests, http.StatusServiceUnavailable)
 	if err != nil {
 		return aispeech.Synthesized{}, err
 	}
@@ -101,7 +116,7 @@ func (p *Provider) SynthesizeStream(ctx context.Context, input aispeech.Speech) 
 	if err != nil {
 		return nil, err
 	}
-	response, err := p.wire.Open(ctx, request)
+	response, err := p.wire.OpenWithRetry(ctx, request, http.StatusTooManyRequests, http.StatusServiceUnavailable)
 	if err != nil {
 		return nil, err
 	}

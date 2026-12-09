@@ -205,28 +205,7 @@ func (p *Provider) audioToText(ctx context.Context, path string, input aispeech.
 func (p *Provider) call(ctx context.Context, path, content string, body any) (httpclient.Response, error) {
 	request := httpclient.Request{Method: http.MethodPost, URL: path, Body: body,
 		Header: http.Header{"Authorization": {"Bearer " + p.token}, "Content-Type": {content}}}
-	const maxRetries = 3
-	for attempt := 0; ; attempt++ {
-		response, err := p.wire.Do(ctx, request)
-		if err == nil || attempt == maxRetries || !retryable(response.Status) {
-			return response, err
-		}
-		delay := time.Second << attempt
-		if hint := vendorwire.RetryAfter(response.Header.Get("Retry-After"), time.Now()); hint != nil {
-			delay = min(*hint, time.Minute)
-		}
-		timer := time.NewTimer(delay)
-		select {
-		case <-timer.C:
-		case <-ctx.Done():
-			timer.Stop()
-			return httpclient.Response{}, ctx.Err()
-		}
-	}
-}
-
-func retryable(status int) bool {
-	return status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable || status == 529
+	return p.wire.DoWithRetry(ctx, request, http.StatusTooManyRequests, http.StatusServiceUnavailable, 529)
 }
 
 func fallback(value, defaultValue string) string {
