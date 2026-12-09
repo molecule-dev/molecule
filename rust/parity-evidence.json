@@ -3651,6 +3651,14 @@
         "runtimeCommit": "99bf8a62cc98e36c9ded141745eea64fd928bcb4",
         "url": "https://github.com/molecule-dev/mlcl/blob/8b7f714d39a30ef0a1c50b7b2988d75ee15447e5/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-mlcl-comment-cleanup-ci-live.json"
+      },
+      {
+        "case": "Hosted and independent Chromium passed the authenticated PostgreSQL scaffold after the database swap and mounted ES512 setup",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48353524842/job/148480313897",
+        "runtimeCommit": "79c68bb16335e13c7632167e08f6b6035add5bb4",
+        "url": "https://github.com/molecule-dev/mlcl/blob/7dd90d97070761ed4c5717ea4b24b0f58a455f3a/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-mlcl-configured-es512-ci-live.json"
       }
     ],
     "implementation": [
@@ -6036,6 +6044,14 @@
         "case": "configured_ec_signer_loads_matching_pem_keys_from_the_profile_directory",
         "mode": "contract",
         "path": "rust/crates/jwt/tests/jwt_contract.rs"
+      },
+      {
+        "case": "Hosted and independent scaffold runs passed Chromium and published client verification with configured HS256, RS384, and ES512 sessions",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48353524842/job/148480313897",
+        "runtimeCommit": "79c68bb16335e13c7632167e08f6b6035add5bb4",
+        "url": "https://github.com/molecule-dev/mlcl/blob/7dd90d97070761ed4c5717ea4b24b0f58a455f3a/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-mlcl-configured-es512-ci-live.json"
       }
     ],
     "implementation": [
@@ -9731,6 +9747,14 @@
         "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
         "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-oauth-verified-live.json"
+      },
+      {
+        "case": "Hosted and independent Chromium verified Redis comment CRUD with zero unexpected API errors on both scaffold databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48353524842/job/148480313897",
+        "runtimeCommit": "79c68bb16335e13c7632167e08f6b6035add5bb4",
+        "url": "https://github.com/molecule-dev/mlcl/blob/7dd90d97070761ed4c5717ea4b24b0f58a455f3a/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-mlcl-configured-es512-ci-live.json"
       }
     ],
     "implementation": [
@@ -11915,6 +11939,14 @@
         "runtimeCommit": "99bf8a62cc98e36c9ded141745eea64fd928bcb4",
         "url": "https://github.com/molecule-dev/mlcl/blob/8b7f714d39a30ef0a1c50b7b2988d75ee15447e5/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-mlcl-comment-cleanup-ci-live.json"
+      },
+      {
+        "case": "Hosted and independent Chromium passed session renewal and account changes on SQLite and PostgreSQL with the scaffold\u2019s mounted ES512 configuration",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48353524842/job/148480313897",
+        "runtimeCommit": "79c68bb16335e13c7632167e08f6b6035add5bb4",
+        "url": "https://github.com/molecule-dev/mlcl/blob/7dd90d97070761ed4c5717ea4b24b0f58a455f3a/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-mlcl-configured-es512-ci-live.json"
       }
     ],
     "implementation": [
