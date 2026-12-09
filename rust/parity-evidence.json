@@ -846,6 +846,12 @@
         "mode": "stub-server",
         "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
         "receipt": "rust/evidence/deepseek-http-error-classes-typescript-contract.json"
+      },
+      {
+        "case": "deepseek_projects_native_search_tools_and_keeps_the_usage_split",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
+        "receipt": "rust/evidence/deepseek-search-and-observer-typescript-contract.json"
       }
     ],
     "implementation": [
