@@ -13,6 +13,8 @@ import (
 )
 
 // Config configures the endpoint and its project credential.
+const DefaultServicesURL = hostedwire.DefaultServicesURL
+
 type Config hostedwire.Config
 
 func (c Config) String() string   { return hostedwire.Config(c).String() }
@@ -24,6 +26,11 @@ func SecretDefinitions() []secrets.Definition { return hostedwire.ProjectSecretD
 type ServiceError = hostedwire.ServiceError
 
 type Provider struct{ client hostedwire.Client }
+
+type contentResponse struct {
+	webcontent.Result
+	Content *string `json:"content"`
+}
 
 var _ webcontent.Provider = (*Provider)(nil)
 
@@ -49,7 +56,8 @@ func (p *Provider) post(ctx context.Context, endpoint string, source webcontent.
 	plan, err := webcontent.Validate(source, options, fetch)
 	switch {
 	case errors.Is(err, webcontent.ErrTooLarge):
-		return webcontent.Result{}, &ServiceError{Status: http.StatusRequestEntityTooLarge, Key: "hostedServices.error.inputTooLarge"}
+		return webcontent.Result{}, &ServiceError{Status: http.StatusRequestEntityTooLarge, Key: "hostedServices.error.inputTooLarge",
+			Hint: refusalHint(http.StatusRequestEntityTooLarge)}
 	case err != nil:
 		return webcontent.Result{}, &ServiceError{Status: http.StatusBadRequest, Key: "hostedServices.error.invalidInput"}
 	}
@@ -60,27 +68,58 @@ func (p *Provider) post(ctx context.Context, endpoint string, source webcontent.
 	if options != (webcontent.Options{}) {
 		opt = &options
 	}
-	result, err := hostedwire.Post[webcontent.Result](ctx, p.client, endpoint, struct {
+	wire, err := hostedwire.Post[contentResponse](ctx, p.client, endpoint, struct {
 		webcontent.Source
 		Options *webcontent.Options `json:"options,omitempty"`
 	}{plan, opt})
 	if err != nil {
+		var refusal *ServiceError
+		if errors.As(err, &refusal) {
+			refusal.Hint = refusalHint(refusal.Status)
+		}
 		return webcontent.Result{}, err
 	}
+	if wire.Content == nil {
+		return rejectedResponse()
+	}
+	result := wire.Result
+	result.Content = *wire.Content
 	if _, long := wiretext.Prefix(result.Content, webcontent.MaxContentChars); long || result.Bytes < 0 ||
 		result.Format != webcontent.Markdown && result.Format != webcontent.Text ||
+		options.Format != "" && result.Format != options.Format ||
 		result.Links != nil && len(*result.Links) > webcontent.MaxLinks {
-		return webcontent.Result{}, &ServiceError{Status: http.StatusBadGateway}
+		return rejectedResponse()
 	}
 	if result.Links != nil {
 		for _, link := range *result.Links {
 			if _, err := webcontent.Validate(webcontent.Source{URL: link.URL}, webcontent.Options{}, true); err != nil {
-				return webcontent.Result{}, &ServiceError{Status: http.StatusBadGateway}
+				return rejectedResponse()
 			}
 			if _, long := wiretext.Prefix(link.Text, webcontent.MaxLinkTextChars); long {
-				return webcontent.Result{}, &ServiceError{Status: http.StatusBadGateway}
+				return rejectedResponse()
 			}
 		}
 	}
 	return result, nil
+}
+
+func rejectedResponse() (webcontent.Result, error) {
+	return webcontent.Result{}, &ServiceError{Status: http.StatusBadGateway, Key: "hostedServices.error.upstreamFailed"}
+}
+
+func refusalHint(status int) string {
+	switch status {
+	case http.StatusUnauthorized:
+		return "Set MOLECULE_API_KEY to an active project API key with broker or broker:web-content scope."
+	case http.StatusPaymentRequired:
+		return "Enable usage billing on molecule.dev or configure a local content provider."
+	case http.StatusRequestEntityTooLarge:
+		return "Use up to 2,000,000 HTML characters and 2,048 URL characters."
+	case http.StatusTooManyRequests:
+		return "Slow down and retry after the indicated delay."
+	case http.StatusServiceUnavailable:
+		return "Retry after the indicated service pause."
+	default:
+		return ""
+	}
 }
