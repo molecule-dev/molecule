@@ -173,7 +173,37 @@ describe('published 1.1.0 JSON import', () => {
     expect(db.prepare('SELECT COUNT(*) AS count FROM messages').get()).toEqual({ count: 13 })
     expect(db.prepare('PRAGMA journal_mode').get()).toEqual({ journal_mode: 'wal' })
     db.close()
-  })
+    // Spawns two child processes running synchronous = FULL SQLite initialization concurrently.
+  }, 15_000)
+
+  it('retries WAL activation when another process holds an initial write lock', async () => {
+    const blocker = new DatabaseSync(join(root, 'paracrine.sqlite'))
+    blocker.exec('BEGIN IMMEDIATE')
+    let released = false
+    const releaseBlocker = (): void => {
+      if (released) return
+      released = true
+      try {
+        blocker.exec('COMMIT')
+      } finally {
+        blocker.close()
+      }
+    }
+    const timer = setTimeout(releaseBlocker, 150)
+    const output = join(root, 'pending-wal-retry.json')
+    try {
+      const run = await runChild([PENDING_CHILD, root, 'b', output])
+      expect(run, run.stderr).toMatchObject({ code: 0, signal: null })
+      expect(JSON.parse(await readFile(output, 'utf8')) as string[]).toEqual([])
+    } finally {
+      clearTimeout(timer)
+      releaseBlocker()
+    }
+
+    const db = new DatabaseSync(join(root, 'paracrine.sqlite'))
+    expect(db.prepare('PRAGMA journal_mode').get()).toEqual({ journal_mode: 'wal' })
+    db.close()
+  }, 15_000)
 
   it('counterexample: a fresh install without legacy files still delivers only addressed mail', async () => {
     const store = createProvider({ rootDir: root })
