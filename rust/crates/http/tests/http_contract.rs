@@ -8,7 +8,8 @@ use axum::routing::{any, get, post};
 use axum::{Json, Router};
 use molecule_api::bond::{Configure, Registry};
 use molecule_api::http::{
-    HTTP, HttpClient, HttpError, RequestBody, RequestError, RequestOptions, response_json,
+    HTTP, HttpClient, HttpError, RequestBody, RequestError, RequestOptions, request_url,
+    response_json, response_text,
 };
 use molecule_api_http::{Fetch, ServiceClient, accepted, application_client, send};
 use serde_json::{Value, json};
@@ -129,17 +130,17 @@ async fn application_http_dispatches_all_verbs_with_scoped_fallback_and_cancella
     let reply = client.get("/empty", options()).await.unwrap();
     assert!(response_json::<Value>(&reply).is_none());
     let reply = client.get("/text", options()).await.unwrap();
-    assert_eq!(reply.body(), b"rust-text");
+    assert_eq!(response_text(&reply), "rust-text");
+    assert_eq!(request_url(&reply).unwrap().path(), "/rust-api/text");
     assert!(response_json::<Value>(&reply).is_none());
     let refusal = client.get("/refusal", options()).await.unwrap_err();
     assert_eq!(refusal.to_string(), "HTTP 422: Unprocessable Entity");
     assert!(!format!("{refusal:?}").contains("rust-private-fixture"));
-    let RequestError::Rejected(response) = refusal else {
-        panic!("expected the HTTP rejection to carry its raw response");
-    };
+    let response = refusal.response().unwrap();
+    assert_eq!(request_url(response).unwrap().path(), "/rust-api/refusal");
     assert_eq!(response.headers()["x-rust-fixture"], "refusal");
     assert_eq!(
-        response_json::<Value>(&response).unwrap()["error"],
+        response_json::<Value>(response).unwrap()["error"],
         "rust-private-fixture"
     );
 

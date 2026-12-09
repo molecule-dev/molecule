@@ -1,4 +1,4 @@
-use std::{fmt, fmt::Write as _, sync::Arc, time::Duration};
+use std::{borrow::Cow, fmt, fmt::Write as _, sync::Arc, time::Duration};
 
 use http::{HeaderMap, HeaderValue, Method, Request, Response, header};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
@@ -43,6 +43,15 @@ pub enum RequestError {
     Cancelled,
     Transport(HttpError),
     Rejected(Box<Response<Vec<u8>>>),
+}
+
+impl RequestError {
+    pub fn response(&self) -> Option<&Response<Vec<u8>>> {
+        match self {
+            Self::Rejected(response) => Some(response),
+            _ => None,
+        }
+    }
 }
 
 impl fmt::Debug for RequestError {
@@ -123,7 +132,7 @@ impl<'a> ApplicationClient<'a> {
         body: RequestBody,
         mut options: RequestOptions,
     ) -> Result<Response<Vec<u8>>, RequestError> {
-        let url = request_url(options.base_url.as_deref(), url, &options.query)?;
+        let url = build_url(options.base_url.as_deref(), url, &options.query)?;
         let (data, content_type) = match body {
             RequestBody::Empty => (Vec::new(), None),
             RequestBody::Text(value) => (value.into_bytes(), Some("text/plain;charset=UTF-8")),
@@ -147,11 +156,12 @@ impl<'a> ApplicationClient<'a> {
         *request.headers_mut() = options.headers;
         let client = self.client();
         let timeout = options.timeout.filter(|timeout| !timeout.is_zero());
-        let response = tokio::select! {
+        let mut response = tokio::select! {
             biased;
             _ = options.cancel.cancelled() => return Err(RequestError::Cancelled),
             result = client.request_with_status(request, timeout) => result?,
         };
+        response.extensions_mut().insert(RequestedUrl(url));
         if response.status().is_success() {
             Ok(response)
         } else {
@@ -205,11 +215,7 @@ impl<'a> ApplicationClient<'a> {
     }
 }
 
-fn request_url(
-    base: Option<&str>,
-    url: &str,
-    query: &[(String, String)],
-) -> Result<Url, HttpError> {
+fn build_url(base: Option<&str>, url: &str, query: &[(String, String)]) -> Result<Url, HttpError> {
     let mut url = if let Some(base) = base {
         let origin = Url::parse(base).map_err(|_| HttpError::InvalidRequest)?;
         let combined =
@@ -251,10 +257,26 @@ fn request_url(
     Ok(url)
 }
 
+#[derive(Clone)]
+struct RequestedUrl(Url);
+
+/// Recover the original request address from a response produced by the application client.
+pub fn request_url(response: &Response<Vec<u8>>) -> Option<&Url> {
+    response
+        .extensions()
+        .get::<RequestedUrl>()
+        .map(|url| &url.0)
+}
+
 /// Decode the JSON response when the server returned one.
 pub fn response_json<T: DeserializeOwned>(response: &Response<Vec<u8>>) -> Option<T> {
     if response.status() == http::StatusCode::NO_CONTENT {
         return None;
     }
     serde_json::from_slice(response.body()).ok().flatten()
+}
+
+/// Read the response as UTF-8, replacing invalid bytes with the replacement character.
+pub fn response_text(response: &Response<Vec<u8>>) -> Cow<'_, str> {
+    String::from_utf8_lossy(response.body())
 }
