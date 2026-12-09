@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"maps"
 	"mime"
 	"net/http"
@@ -37,6 +38,7 @@ type Config struct {
 	IncludeUsage                 bool
 	UseCompletionTokenLimit      bool
 	ModelAliases                 map[string]string
+	QuotaSemantics               QuotaSemantics
 	Retry                        RetryPolicy
 	OnRateLimit                  func(ai.RateLimitEvent)
 	StreamTimeouts               StreamTimeouts
@@ -67,6 +69,16 @@ func New(cfg Config) (*Provider, error) {
 		cfg.API = ChatCompletions
 	}
 	if cfg.API != ChatCompletions && cfg.API != Responses || cfg.MaxTokens < 0 {
+		return nil, ai.ErrProviderConfig
+	}
+	if cfg.QuotaSemantics == "" {
+		cfg.QuotaSemantics = RetryableQuota
+		host := strings.ToLower(strings.TrimSuffix(address.Hostname(), "."))
+		if cfg.Name == "openai" && (openAIHost(host) || strings.HasSuffix(host, ".openai.azure.com")) {
+			cfg.QuotaSemantics = OpenAIQuota
+		}
+	}
+	if cfg.QuotaSemantics != OpenAIQuota && cfg.QuotaSemantics != RetryableQuota {
 		return nil, ai.ErrProviderConfig
 	}
 	if cfg.API == Responses {
@@ -160,6 +172,9 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 		err := p.retry(ctx, input, model, func() (int, http.Header, func(), error) {
 			value, reply, err := httpclient.JSON[json.RawMessage](ctx, p.client, request)
 			decoded, response = value, reply
+			if p.quotaStatus(reply.Status) && openAIQuotaExhausted(reply.Body) {
+				err = errors.Join(ErrQuotaExhausted, &httpclient.Error{Code: "UPSTREAM_STATUS", Status: reply.Status})
+			}
 			return reply.Status, reply.Header, nil, err
 		})
 		if err != nil {
@@ -180,6 +195,12 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 		attempts++
 		reply, err := p.client.Open(streamContext, request)
 		response = reply
+		if p.quotaStatus(reply.Status) && reply.Body != nil {
+			payload, readErr := io.ReadAll(io.LimitReader(reply.Body, maxQuotaBody+1))
+			if readErr == nil && openAIQuotaExhausted(payload) {
+				err = errors.Join(ErrQuotaExhausted, &httpclient.Error{Code: "UPSTREAM_STATUS", Status: reply.Status})
+			}
+		}
 		return reply.Status, reply.Header, func() {
 			if reply.Body != nil {
 				_ = reply.Body.Close()
@@ -189,6 +210,10 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	if err != nil {
 		if response.Body != nil {
 			_ = response.Body.Close()
+		}
+		var upstream *httpclient.Error
+		if errors.As(err, &upstream) {
+			input.ReportHTTPRejection(upstream.Status)
 		}
 		return errors.Join(ai.ErrProvider, err)
 	}

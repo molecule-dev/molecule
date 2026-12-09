@@ -73,7 +73,7 @@ func Configuration(name string) (Config, error) {
 			if err != nil || address.Hostname() == "" {
 				return Config{}, errors.New("ai: invalid OpenAI endpoint")
 			}
-			if address.Scheme == "https" && strings.EqualFold(address.Hostname(), "api.openai.com") {
+			if address.Scheme == "https" && openAIHost(address.Hostname()) {
 				api, path = Responses, "/v1/responses"
 			}
 		}
@@ -91,6 +91,9 @@ func Configuration(name string) (Config, error) {
 		}
 		configured := Config{Name: name, Endpoint: strings.TrimRight(base, "/") + path, APIKey: key, DefaultModel: model, API: api,
 			AllowAnonymous: profile.Anonymous, IncludeUsage: profile.IncludeUsage, UseCompletionTokenLimit: profile.CompletionTokenLimit}
+		if name == "openai" {
+			configured.Retry.MaxRetries = 3
+		}
 		if name == "deepseek" {
 			configured.Retry.MaxRetries = 3
 			configured.StreamTimeouts = StreamTimeouts{FirstContent: 45 * time.Second, BetweenChunks: 45 * time.Second}

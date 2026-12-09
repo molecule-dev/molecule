@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -98,6 +99,65 @@ func TestCompatibleRetryRespectsLongWaitAndCancellation(t *testing.T) {
 			if !errors.As(err, &status) || status.Status != 429 || recorded.RetryAfterSeconds == nil || *recorded.RetryAfterSeconds != 60 {
 				t.Fatal("terminal overload lost its upstream status and requested delay")
 			}
+		}
+	}
+}
+
+func TestOpenAIQuotaClassification(t *testing.T) {
+	for _, fixture := range []struct {
+		name, code string
+		semantics  opencompat.QuotaSemantics
+		exhausted  bool
+	}{
+		{"account-quota", "insufficient_quota", opencompat.OpenAIQuota, true},
+		{"native-throttle", "rate_limit_exceeded", opencompat.OpenAIQuota, false},
+		{"proxy-throttle", "insufficient_quota", opencompat.RetryableQuota, false},
+	} {
+		for _, nonStreaming := range []bool{false, true} {
+			testName := fixture.name
+			if nonStreaming {
+				testName += "-single"
+			}
+			t.Run(testName, func(t *testing.T) {
+				var attempts atomic.Int32
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					if attempts.Add(1) == 1 {
+						w.WriteHeader(http.StatusTooManyRequests)
+						_, _ = io.WriteString(w, `{"error":{"type":"rate_limit","code":"`+fixture.code+`","message":"go-sensitive-upstream"}}`)
+						return
+					}
+					if nonStreaming {
+						_, _ = io.WriteString(w, `{"id":"go-retry","choices":[{"message":{"content":"go-ok"},"finish_reason":"stop"}]}`)
+						return
+					}
+					w.Header().Set("Content-Type", "text/event-stream")
+					_, _ = io.WriteString(w, "data: {\"id\":\"go-retry\",\"choices\":[{\"delta\":{\"content\":\"go-ok\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+				}))
+				defer srv.Close()
+				var event ai.RateLimitEvent
+				provider, err := opencompat.New(opencompat.Config{Name: "openai", Endpoint: srv.URL, DefaultModel: "go-model",
+					APIKey: "go-fixture", QuotaSemantics: fixture.semantics,
+					Retry:       opencompat.RetryPolicy{MaxRetries: 1, BaseDelay: time.Millisecond},
+					OnRateLimit: func(value ai.RateLimitEvent) { event = value }})
+				if err != nil {
+					t.Fatal("could not configure the quota fixture")
+				}
+				message := "go-quotas"
+				input := ai.Chat{Messages: []ai.Message{{Role: ai.User, Text: &message}}, NonStreaming: nonStreaming}
+				var done bool
+				err = provider.Chat(t.Context(), input, func(value ai.Event) error {
+					done = done || value.Type == "done"
+					return nil
+				})
+				if fixture.exhausted {
+					if !errors.Is(err, opencompat.ErrQuotaExhausted) || strings.Contains(err.Error(), "go-sensitive-upstream") ||
+						attempts.Load() != 1 || event.WillRetry || done {
+						t.Fatal("account quota failure was retried or its private diagnostic escaped")
+					}
+				} else if err != nil || !done || attempts.Load() != 2 || !event.WillRetry {
+					t.Fatal("retryable throttling failed to recover")
+				}
+			})
 		}
 	}
 }

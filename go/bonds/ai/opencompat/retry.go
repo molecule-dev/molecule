@@ -2,12 +2,57 @@ package opencompat
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/ai"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
+
+// QuotaSemantics selects which HTTP 429 responses represent account exhaustion.
+type QuotaSemantics string
+
+const (
+	OpenAIQuota    QuotaSemantics = "openai"
+	RetryableQuota QuotaSemantics = "retryable"
+)
+
+// ErrQuotaExhausted reports a vendor account limit that cannot recover by waiting.
+var ErrQuotaExhausted = errors.New("ai: upstream account quota is exhausted")
+
+const maxQuotaBody = 16 << 10
+
+func openAIHost(host string) bool {
+	return strings.EqualFold(strings.TrimSuffix(host, "."), "api.openai.com")
+}
+
+func (p *Provider) quotaStatus(status int) bool {
+	return status == http.StatusTooManyRequests && p.cfg.QuotaSemantics == OpenAIQuota
+}
+
+func openAIQuotaExhausted(body []byte) bool {
+	if len(body) > maxQuotaBody {
+		return false
+	}
+	var problem struct{ Error struct{ Type, Code string } }
+	if json.Unmarshal(body, &problem) != nil {
+		return false
+	}
+	tag := problem.Error.Code
+	if tag == "" {
+		tag = problem.Error.Type
+	}
+	switch tag {
+	case "insufficient_quota", "credit_balance_exhausted", "organization_spend_limit_exceeded",
+		"project_spend_limit_exceeded", "organization_usage_limit_exceeded":
+		return true
+	default:
+		return false
+	}
+}
 
 // RetryPolicy retries confirmed rate-limit and overload responses at most three times.
 type RetryPolicy struct {
@@ -48,7 +93,7 @@ func (p *Provider) retry(ctx context.Context, input ai.Chat, model string,
 			event.RetryAfterSeconds = &seconds
 			delay = max(delay, *retryAfter)
 		}
-		event.WillRetry = attempt <= policy.MaxRetries && delay <= policy.MaxDelay && ctx.Err() == nil
+		event.WillRetry = !errors.Is(err, ErrQuotaExhausted) && attempt <= policy.MaxRetries && delay <= policy.MaxDelay && ctx.Err() == nil
 		if event.WillRetry {
 			event.RetryInMS = delay.Milliseconds()
 		}
