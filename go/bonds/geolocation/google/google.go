@@ -54,7 +54,7 @@ func New(config Config) (*Provider, error) {
 		config.BaseURL = officialAPI
 	}
 	if config.APIKey == "" && config.Client == nil && (config.BaseURL == deploymentURL || config.BaseURL == officialAPI) {
-		config.APIKey = os.Getenv("GOOGLE_MAPS_API_KEY")
+		config.APIKey = os.Getenv(mapsKey)
 	}
 	if config.Clock == nil {
 		config.Clock = time.Now
@@ -95,7 +95,7 @@ type response struct {
 
 func (p *Provider) fetch(ctx context.Context, endpoint string, parameters url.Values) (response, error) {
 	if p.key == "" {
-		return response{}, geolocation.ErrMissingKey
+		return response{}, missingKey()
 	}
 	parameters.Set("key", p.key)
 	if !parameters.Has("language") && p.language != "" {

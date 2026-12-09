@@ -17,6 +17,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/geolocation/google"
 	"github.com/molecule-dev/molecule/go/bonds/geolocation/mapbox"
 	"github.com/molecule-dev/molecule/go/core/geolocation"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 )
 
 var tallinn = geolocation.Coordinates{Lat: 59.43, Lng: 24.75}
@@ -100,8 +101,13 @@ func TestGoogleCredentialScopeAndRedirects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := other.Geocode(t.Context(), "Tallinn"); !errors.Is(err, geolocation.ErrMissingKey) || outsiderCalls.Load() != 0 {
+	_, unbound := other.Geocode(t.Context(), "Tallinn")
+	if !errors.Is(unbound, geolocation.ErrMissingKey) || outsiderCalls.Load() != 0 {
 		t.Fatal("an unrelated Google Maps origin inherited the deployment key")
+	}
+	var configuration *secrets.ConfigError
+	if !errors.As(unbound, &configuration) || configuration.ErrorKey() != "config.notConfigured" || configuration.StatusCode() != 503 || !strings.Contains(configuration.Error(), "GOOGLE_MAPS_API_KEY") {
+		t.Fatal("Google Maps returned an unactionable missing-key error")
 	}
 	provider, err := google.New(google.Config{})
 	if err != nil {
