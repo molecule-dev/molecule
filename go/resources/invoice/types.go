@@ -3,15 +3,12 @@ package invoice
 
 import (
 	"errors"
-	"fmt"
-	"math"
 	"strings"
 	"time"
 	"unicode/utf16"
 )
 
 const Category = "resource.invoice"
-const maxAmount = 9_999_999_999.99
 
 var ErrNotFound = errors.New("invoice: not found")
 
@@ -100,38 +97,6 @@ type Page struct {
 type InvalidInput struct{ Field, Code, Message string }
 
 func (e *InvalidInput) Error() string { return e.Field + ": " + e.Message }
-
-func round(n float64) float64 { return math.Floor(n*100+0.5) / 100 }
-
-func nonnegative(value float64) bool { return value >= 0 && !math.IsInf(value, 0) }
-
-// ComputeTotals rounds at the same subtotal and tax boundaries as the wire contract.
-func ComputeTotals(items []LineItem, taxRate float64) (Totals, error) {
-	if !nonnegative(taxRate) || taxRate > 100 {
-		return Totals{}, &InvalidInput{"tax_rate", "invalid_type", "Expected a tax rate from 0 to 100"}
-	}
-	var subtotal float64
-	for i, item := range items {
-		field := fmt.Sprintf("items.%d.", i)
-		if item.Description == "" || strings.ContainsRune(item.Description, 0) {
-			return Totals{}, &InvalidInput{field + "description", "too_small", "Expected a nonempty description"}
-		}
-		if !nonnegative(item.Quantity) || item.Quantity == 0 {
-			return Totals{}, &InvalidInput{field + "quantity", "too_small", "Expected a positive quantity"}
-		}
-		if !nonnegative(item.UnitPrice) {
-			return Totals{}, &InvalidInput{field + "unit_price", "too_small", "Expected a nonnegative unit price"}
-		}
-		subtotal += item.Quantity * item.UnitPrice
-	}
-	subtotal = round(subtotal)
-	tax := round(subtotal * (taxRate / 100))
-	total := round(subtotal + tax)
-	if !nonnegative(total) || total > maxAmount {
-		return Totals{}, &InvalidInput{"items", "too_big", "Invoice total exceeds the supported precision"}
-	}
-	return Totals{Subtotal: subtotal, TaxAmount: tax, Total: total}, nil
-}
 
 func validateOptions(due, notes, currency *string) error {
 	if due != nil {

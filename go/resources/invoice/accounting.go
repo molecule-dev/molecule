@@ -81,7 +81,6 @@ func patchValues(existing Invoice, patch UpdateInput) (database.Record, error) {
 	}
 	if patch.TaxRate != nil {
 		tax = *patch.TaxRate
-		values["tax_rate"] = round(tax)
 	}
 	if patch.Items != nil || patch.TaxRate != nil {
 		totals, err := ComputeTotals(items, tax)
@@ -89,6 +88,9 @@ func patchValues(existing Invoice, patch UpdateInput) (database.Record, error) {
 			return nil, err
 		}
 		values["subtotal"], values["tax_amount"], values["total"] = totals.Subtotal, totals.TaxAmount, totals.Total
+	}
+	if patch.TaxRate != nil {
+		values["tax_rate"] = round(tax)
 	}
 	if patch.DueDate != nil {
 		values["due_date"] = *patch.DueDate
@@ -111,10 +113,13 @@ func (s *Service) RecordPayment(ctx context.Context, userID, id string, amount f
 	}
 	var result Invoice
 	err := s.edit(ctx, userID, id, func(ctx context.Context, tx database.DataStore, current Invoice) error {
-		paid := round(current.AmountPaid + amount)
-		if paid > maxAmount {
+		payment := decimalAmount(current.AmountPaid)
+		payment.Add(payment, decimalAmount(amount))
+		cents, valid := roundedCents(payment)
+		if !valid {
 			return &InvalidInput{"amount", "too_big", "Payment total exceeds the supported precision"}
 		}
+		paid := float64(cents) / 100
 		now := s.clock().UTC()
 		values := database.Record{"amount_paid": paid, "status": Partial, "updated_at": now}
 		if paid >= current.Total {

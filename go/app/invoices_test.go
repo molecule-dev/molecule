@@ -123,4 +123,19 @@ func invoiceHTTP(t *testing.T, pool database.Pool) {
 	if firstNumber == secondNumber || firstNumber == second.Number || secondNumber == second.Number {
 		t.Fatal("concurrent invoice issue reused a number")
 	}
+
+	decimal := read(f.call(201, "POST", endpoint, owner,
+		`{"client_id":"go-decimal","items":[{"description":"go-half-cent","quantity":1,"unit_price":1.005}],"tax_rate":0.5}`).Body.Bytes())
+	if decimal.Subtotal != 1.01 || decimal.TaxAmount != 0.01 || decimal.Total != 1.02 {
+		t.Fatal("invoice lost an exact half-cent during subtotal or tax rounding")
+	}
+	decimalPath := endpoint + "/" + decimal.ID
+	decimal = read(f.call(200, "POST", decimalPath+"/payment", owner, `{"amount":1.005}`).Body.Bytes())
+	if decimal.AmountPaid != 1.01 || decimal.Status != invoice.Partial || decimal.PaidAt != nil {
+		t.Fatal("half-cent payment lost precision or changed settlement state prematurely")
+	}
+	decimal = read(f.call(200, "POST", decimalPath+"/payment", owner, `{"amount":0.01}`).Body.Bytes())
+	if decimal.AmountPaid != 1.02 || decimal.Status != invoice.Paid || decimal.PaidAt == nil {
+		t.Fatal("invoice did not settle when exact payments reached its total")
+	}
 }
