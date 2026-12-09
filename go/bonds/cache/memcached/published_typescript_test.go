@@ -1,6 +1,7 @@
 package memcached
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,7 +30,10 @@ func TestPublishedTypeScriptMemcachedBidirectionalLive(t *testing.T) {
 	native := memcache.New(address)
 	t.Cleanup(func() {
 		for _, generation := range []string{"v7:", "v8:"} {
-			for _, suffix := range []string{"go-native", "go-reference", "go-before-clear", "_tag:go-shared", "_tags:go-native", "_tags:go-reference"} {
+			for _, suffix := range []string{
+				"go-native", "go-reference", "go-before-clear", "go-reference-invalidates",
+				"_tag:go-shared", "_tag:go-reference-invalidates", "_tags:go-native", "_tags:go-reference", "_tags:go-reference-invalidates",
+			} {
 				_ = native.Delete(prefix + generation + suffix)
 			}
 		}
@@ -61,6 +65,8 @@ try {
     assert.equal(await store.has('go-reference'), true);
   } else {
     assert.deepEqual(await store.getMany(['go-native','go-reference']), new Map());
+    await store.invalidateTag('go-reference-invalidates');
+    assert.equal(await store.get('go-reference-invalidates'), undefined);
     await store.set('go-before-clear', {owner:'typescript'});
     await store.clear();
     assert.equal(await store.get('go-before-clear'), undefined);
@@ -84,7 +90,15 @@ try {
 	if err := provider.InvalidateTag(ctx, "go-shared"); err != nil {
 		t.Fatal("Go could not invalidate a tag shared with the TypeScript provider")
 	}
+	if err := provider.Set(ctx, "go-reference-invalidates", []byte(`{"owner":"go"}`), cache.Options{
+		Tags: []string{"go-reference-invalidates"},
+	}); err != nil {
+		t.Fatal("could not set a tag for the TypeScript provider to invalidate")
+	}
 	run("clear")
+	if _, err := native.Get(prefix + "v7:go-reference-invalidates"); !errors.Is(err, memcache.ErrCacheMiss) {
+		t.Fatal("TypeScript did not delete the Go value from the previous generation")
+	}
 	if data, found, err := provider.Get(ctx, "go-before-clear"); err != nil || found || len(data) != 0 {
 		t.Fatal("Go did not honor the namespace advanced by the TypeScript provider")
 	}

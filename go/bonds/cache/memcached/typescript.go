@@ -88,7 +88,14 @@ func sharedDataKey(prefix, key string) bool {
 }
 
 func sharedLines(raw []byte) []string {
-	return slices.DeleteFunc(strings.Split(string(raw), "\n"), func(line string) bool { return line == "" })
+	// The npm client prefixes embedded newlines with a backslash on the wire.
+	// Earlier Go versions used bare newlines, which remain valid delimiters.
+	decoded := strings.ReplaceAll(string(raw), "\\\n", "\n")
+	return slices.DeleteFunc(strings.Split(decoded, "\n"), func(line string) bool { return line == "" })
+}
+
+func sharedLineValue(lines ...string) []byte {
+	return []byte(strings.Join(lines, "\\\n") + "\\\n")
 }
 
 var errSharedClosed = errors.New("cache memcached: shared provider closed")
@@ -189,7 +196,7 @@ func (s *typeScriptStore) Set(ctx context.Context, key string, data []byte, opti
 		}
 	}
 	if len(options.Tags) != 0 {
-		if err := s.backend.Write(ctx, prefix+"_tags:"+key, []byte(strings.Join(options.Tags, "\n")+"\n"), ttl); err != nil {
+		if err := s.backend.Write(ctx, prefix+"_tags:"+key, sharedLineValue(options.Tags...), ttl); err != nil {
 			return err
 		}
 	}
@@ -225,7 +232,7 @@ func (s *typeScriptStore) detach(ctx context.Context, prefix, key string) error 
 	if err != nil || !found {
 		return err
 	}
-	for tag := range strings.SplitSeq(string(raw), "\n") {
+	for _, tag := range sharedLines(raw) {
 		if !canShareKey(prefix, tag) {
 			continue
 		}
@@ -247,7 +254,7 @@ func (s *typeScriptStore) changeTag(ctx context.Context, key, member string, inc
 			if !include {
 				return nil
 			}
-			added, err := s.backend.Add(ctx, key, []byte(member+"\n"))
+			added, err := s.backend.Add(ctx, key, sharedLineValue(member))
 			if err != nil || added {
 				return err
 			}
@@ -263,7 +270,7 @@ func (s *typeScriptStore) changeTag(ctx context.Context, key, member string, inc
 		if !include {
 			members = slices.DeleteFunc(members, func(name string) bool { return name == member })
 		}
-		item.Value = []byte(strings.Join(members, "\n") + "\n")
+		item.Value = sharedLineValue(members...)
 		item.Expiration = 0
 		if len(item.Value) > 1<<20 {
 			return errors.New("cache memcached: shared tag membership exceeds the size limit")
@@ -294,7 +301,7 @@ func (s *typeScriptStore) InvalidateTag(ctx context.Context, tag string) error {
 	if err != nil || !found {
 		return err
 	}
-	for member := range strings.SplitSeq(string(raw), "\n") {
+	for _, member := range sharedLines(raw) {
 		key, belongs := strings.CutPrefix(member, prefix)
 		if !belongs || !sharedDataKey(prefix, key) {
 			continue
