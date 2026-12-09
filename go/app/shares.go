@@ -34,7 +34,8 @@ var shareSchema = []string{
 func (h handlers) mountShares(r chi.Router) {
 	require := func(next authenticatedHandler) http.HandlerFunc {
 		return h.auth.requireWithError(next, func(w http.ResponseWriter) {
-			httpmiddleware.WriteError(w, http.StatusUnauthorized, "resource.error.unauthorized", "Unauthorized")
+			w.Header().Set("Cache-Control", "no-store")
+			httpmiddleware.WriteError(w, http.StatusUnauthorized, "resource.error.unauthorized", "Unauthorized.")
 		})
 	}
 	r.Get("/resource-shares/{resourceType}/{resourceId}", require(h.listShares))
@@ -81,13 +82,13 @@ func (h handlers) listShareLinks(w http.ResponseWriter, r *http.Request, viewer 
 }
 
 func (h handlers) resolveShareLink(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	result, err := h.shares.ResolveLink(r.Context(), chi.URLParam(r, "slug"))
 	shareResponse(w, result, err, "linkResolveFailed", "Failed to resolve share link")
 }
 
 func shareResponse(w http.ResponseWriter, value any, err error, key, message string) {
+	w.Header().Set("Cache-Control", "no-store")
 	switch {
 	case err == nil:
 		httpmiddleware.WriteJSON(w, http.StatusOK, value)
@@ -96,7 +97,7 @@ func shareResponse(w http.ResponseWriter, value any, err error, key, message str
 	case errors.Is(err, share.ErrForbidden):
 		httpmiddleware.WriteError(w, http.StatusForbidden, "share.error.forbidden", "You are not allowed to manage shares on this resource")
 	case errors.Is(err, share.ErrLinkNotFound):
-		httpmiddleware.WriteError(w, http.StatusNotFound, "share.error.linkNotFound", "Share link not found or expired")
+		httpmiddleware.WriteError(w, http.StatusNotFound, "share.error.linkNotFound", "Share link not found")
 	default:
 		httpmiddleware.WriteError(w, http.StatusInternalServerError, "share.error."+key, message)
 	}

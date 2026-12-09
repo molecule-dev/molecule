@@ -204,7 +204,7 @@ func (e *Editor) ListGrants(ctx context.Context, query ShareQuery) (Page, error)
 	if query.Limit == 0 {
 		query.Limit = 50
 	}
-	result := Page{Data: []Grant{}, Limit: min(500, max(1, query.Limit)), Offset: min(math.MaxInt, max(0, query.Offset))}
+	result := Page{Data: []Grant{}, Limit: min(500, max(1, query.Limit)), Offset: min(math.MaxInt32, max(0, query.Offset))}
 	where := e.ref.scope()
 	if validPrincipalType(query.PrincipalType) {
 		where = append(where, eq("principalType", query.PrincipalType))

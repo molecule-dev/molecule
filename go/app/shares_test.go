@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -77,12 +78,19 @@ func shareHTTP(t *testing.T, pool database.Pool) {
 	}
 	deny := "/api/resource-shares/" + parentKind + "/" + parentID
 	links := "/api/resource-share-links/" + parentKind + "/" + parentID
-	f.call(401, "GET", deny, "", "")
-	f.call(403, "GET", deny, outsider, "")
-	f.call(403, "GET", links, outsider, "")
+	for _, response := range []*httptest.ResponseRecorder{
+		f.call(401, "GET", deny, "", ""),
+		f.call(403, "GET", deny, outsider, ""),
+		f.call(403, "GET", links, outsider, ""),
+	} {
+		if response.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal("a share authorization response was cacheable")
+		}
+	}
 	f.call(405, "POST", deny, owner, `{}`)
 	f.call(405, "POST", links, owner, `{}`)
-	if result := f.call(200, "GET", deny+"/role", outsider, ""); result.Body.String() != `{"role":null}` {
+	if result := f.call(200, "GET", deny+"/role", outsider, ""); result.Body.String() != `{"role":null}` ||
+		result.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("unknown effective role did not use null")
 	}
 
@@ -120,9 +128,16 @@ func shareHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("direct shares for a user included an unrelated principal")
 	}
 	var page share.Page
-	if json.Unmarshal(f.call(200, "GET", deny+"?principalType=team&limit=1", owner, "").Body.Bytes(), &page) != nil ||
+	list := f.call(200, "GET", deny+"?principalType=team&limit=1", owner, "")
+	if list.Header().Get("Cache-Control") != "no-store" || json.Unmarshal(list.Body.Bytes(), &page) != nil ||
 		len(page.Data) != 1 || page.Total != 1 || page.Limit != 1 || page.Data[0].PrincipalID != staffTeam {
 		t.Fatal("authorized grant list did not preserve scope and filters")
+	}
+	page = share.Page{}
+	clamped := f.call(200, "GET", deny+"?principalType=unknown&limit=999999&offset=92233720368547758079", owner, "")
+	if json.Unmarshal(clamped.Body.Bytes(), &page) != nil || page.Offset != 2147483647 ||
+		page.Limit != 500 || page.Total != 3 || page.Data == nil || len(page.Data) != 0 {
+		t.Fatal("share grant pagination did not retain the bounded TypeScript envelope")
 	}
 	second, err := service.AuthorizeEditor(ctx, ownerID, share.Ref{Type: parentKind, ID: "go-other-doc"})
 	if err != nil {
@@ -174,7 +189,9 @@ func shareHTTP(t *testing.T, pool database.Pool) {
 	}
 	f.call(403, "GET", links, member, "")
 	var owned struct{ Data []share.Link }
-	if json.Unmarshal(f.call(200, "GET", links, owner, "").Body.Bytes(), &owned) != nil || len(owned.Data) != 1 || owned.Data[0].ID != link.ID {
+	listedLinks := f.call(200, "GET", links, owner, "")
+	if listedLinks.Header().Get("Cache-Control") != "no-store" ||
+		json.Unmarshal(listedLinks.Body.Bytes(), &owned) != nil || len(owned.Data) != 1 || owned.Data[0].ID != link.ID {
 		t.Fatal("link enumeration did not return the authorized resource")
 	}
 	if _, err := second.RevokeLink(ctx, link.ID); !errors.Is(err, share.ErrLinkNotFound) {
@@ -188,7 +205,12 @@ func shareHTTP(t *testing.T, pool database.Pool) {
 	if err != nil || secondRevocation.RevokedAt == nil || *secondRevocation.RevokedAt != *firstRevocation.RevokedAt {
 		t.Fatal("link revocation retry changed its original timestamp")
 	}
-	f.call(404, "GET", publicPath, "", "")
+	refusal := f.call(404, "GET", publicPath, "", "")
+	if refusal.Header().Get("Cache-Control") != "no-store" ||
+		!strings.Contains(refusal.Body.String(), `"error":"Share link not found"`) ||
+		!strings.Contains(refusal.Body.String(), `"errorKey":"share.error.linkNotFound"`) {
+		t.Fatal("revoked share response changed its fallback or cache control")
+	}
 	expiredLink, err := editor.CreateLink(ctx, share.Viewer, &expired)
 	if err != nil {
 		t.Fatal("could not establish expired link fixture")

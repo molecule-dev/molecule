@@ -43,6 +43,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"resource-inventory", "resources/inventory"},
 		{"resource-message", "resources/message"},
 		{"resource-thread", "resources/thread"},
+		{"resource-share", "resources/share"},
 		{"resource-template", "resources/template"},
 		{"resource-firmware", "resources/firmware"},
 		{"resource-cart", "resources/cart"},
@@ -240,7 +241,7 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 					// These packages initialize server-only HTTP middleware first.
 					guarded = guarded || strings.Contains(string(output), "molecule http-middleware is server-only")
 				}
-				if name == "resource-article" || name == "resource-review" {
+				if name == "resource-article" || name == "resource-review" || name == "resource-share" {
 					// The resource framework and its HTTP middleware initialize before these resources.
 					guarded = guarded || strings.Contains(string(output), "molecule resource is server-only") ||
 						strings.Contains(string(output), "molecule http-middleware is server-only")
