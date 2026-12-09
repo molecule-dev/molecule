@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "7a03fe65e3d816d45d5a0af035c909c12509105e",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T00:13:40Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/cache/conformance/conformance_test.go",
+      "case": "TestMemcachedLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cache/conformance/conformance_test.go",
+      "case": "TestRedisCacheLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cache/conformance/conformance_test.go",
+      "case": "TestRemoteCacheLifecycleLive/memcached",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cache/conformance/conformance_test.go",
+      "case": "TestRemoteCacheLifecycleLive/redis",
+      "status": "passed"
+    }
+  ]
+}
