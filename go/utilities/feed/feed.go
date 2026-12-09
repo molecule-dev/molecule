@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/molecule-dev/molecule/go/internal/xmlwire"
 )
 
 type Format string
@@ -201,7 +203,7 @@ func validDeclaration(declaration string) bool {
 func asHTML(item Item) bool { return item.ContentIsHTML == nil || *item.ContentIsHTML }
 
 func safeURL(raw string) string {
-	clean := strings.TrimSpace(cleanXML(raw))
+	clean := strings.TrimSpace(xmlwire.Clean(raw))
 	parsed, err := url.Parse(clean)
 	if err != nil {
 		return "about:blank"

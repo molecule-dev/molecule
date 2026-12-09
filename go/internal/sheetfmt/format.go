@@ -14,7 +14,7 @@ import (
 	"unicode"
 
 	"github.com/molecule-dev/molecule/go/core/database"
-	"github.com/molecule-dev/molecule/go/utilities/feed"
+	"github.com/molecule-dev/molecule/go/internal/xmlwire"
 )
 
 var numericText = regexp.MustCompile(`^-?[0-9]+(?:\.[0-9]+)?$`)
@@ -100,7 +100,7 @@ func CSV(rows []database.Record, columns []string, delimiter rune) ([]byte, erro
 const workbookStart = `<?xml version="1.0"?>` + "\n" + `<?mso-application progid="Excel.Sheet"?>` + "\n" + `<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">`
 
 func Excel(rows []database.Record, columns []string, sheet string) []byte {
-	worksheet := `<Worksheet ss:Name="` + feed.EscapeXML(sheet) + `">`
+	worksheet := `<Worksheet ss:Name="` + xmlwire.Escape(sheet) + `">`
 	if len(rows) == 0 {
 		return []byte(workbookStart + worksheet + `<Table></Table></Worksheet></Workbook>`)
 	}
@@ -115,7 +115,7 @@ func Excel(rows []database.Record, columns []string, sheet string) []byte {
 			if number(item) {
 				typeName = "Number"
 			}
-			output.WriteString(`<Cell><Data ss:Type="` + typeName + `">` + feed.EscapeXML(text(item)) + `</Data></Cell>`)
+			output.WriteString(`<Cell><Data ss:Type="` + typeName + `">` + xmlwire.Escape(text(item)) + `</Data></Cell>`)
 		}
 		output.WriteString("</Row>\n")
 	}

@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/molecule-dev/molecule/go/internal/xmlwire"
 )
 
 const (
@@ -13,21 +15,10 @@ const (
 	itunesNS = "http://www.itunes.com/dtds/podcast-1.0.dtd"
 )
 
-var escape = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&apos;")
-
-func cleanXML(value string) string {
-	return strings.Map(func(r rune) rune {
-		if r == '\t' || r == '\n' || r == '\r' || r >= 0x20 && r != 0xfffe && r != 0xffff {
-			return r
-		}
-		return -1
-	}, value)
-}
-
-func EscapeXML(value string) string { return escape.Replace(cleanXML(value)) }
+func EscapeXML(value string) string { return xmlwire.Escape(value) }
 
 func WrapCDATA(value string) string {
-	return "<![CDATA[" + strings.ReplaceAll(cleanXML(value), "]]>", "]]]]><![CDATA[>") + "]]>"
+	return "<![CDATA[" + strings.ReplaceAll(xmlwire.Clean(value), "]]>", "]]]]><![CDATA[>") + "]]>"
 }
 
 type xmlBuilder struct {
