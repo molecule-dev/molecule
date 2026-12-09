@@ -447,6 +447,18 @@
         "mode": "stub-server",
         "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
         "receipt": "rust/evidence/deepseek-terminal-rejection-typescript-contract.json"
+      },
+      {
+        "case": "deepseek_reports_preheader_stalls_with_no_observed_content",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
+        "receipt": "rust/evidence/deepseek-stream-stall-typescript-contract.json"
+      },
+      {
+        "case": "deepseek_retries_prefill_stalls_and_refuses_incomplete_or_invalid_outputs",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
+        "receipt": "rust/evidence/deepseek-stream-stall-typescript-contract.json"
       }
     ],
     "implementation": [
@@ -778,7 +790,8 @@
       {
         "case": "deepseek_retries_prefill_stalls_and_refuses_incomplete_or_invalid_outputs",
         "mode": "stub-server",
-        "path": "rust/crates/ai-openai/tests/deepseek_contract.rs"
+        "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
+        "receipt": "rust/evidence/deepseek-stream-stall-typescript-contract.json"
       },
       {
         "case": "deepseek_live_chat_reports_text_and_native_usage",
@@ -810,6 +823,12 @@
         "mode": "stub-server",
         "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
         "receipt": "rust/evidence/deepseek-terminal-rejection-typescript-contract.json"
+      },
+      {
+        "case": "deepseek_reports_preheader_stalls_with_no_observed_content",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
+        "receipt": "rust/evidence/deepseek-stream-stall-typescript-contract.json"
       }
     ],
     "implementation": [

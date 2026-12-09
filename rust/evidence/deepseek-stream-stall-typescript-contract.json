@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "40622918b6950dbf96c80ebd4d06af247a50266f",
+  "sourceTree": "23603d46d1f4584e63d74dad9c0669208f0ac98e",
+  "cases": [
+    "deepseek_reports_preheader_stalls_with_no_observed_content",
+    "deepseek_retries_prefill_stalls_and_refuses_incomplete_or_invalid_outputs"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-deepseek@1.2.6",
+    "path": "packages/api/bonds/ai/deepseek/src/provider.ts",
+    "gitBlob": "ba5fcde7db5c44e170d2ff6e06802e1eb9835a9b"
+  },
+  "scope": "The published provider and Rust reported loopback stalls before response headers, during keepalive-only prefill, and after visible text. They retried once before content, preserved partial text without retry after content, and reported the phase, attempt, delay, characters and keepalives without including provider content in telemetry.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
