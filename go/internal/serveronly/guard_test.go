@@ -50,6 +50,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"geolocation-mapbox", "bonds/geolocation/mapbox"},
 		{"analytics-mixpanel", "bonds/analytics/mixpanel"},
 		{"ai-vector-store-memory", "bonds/vectorstore/memory"},
+		{"ai-vector-store-pgvector", "bonds/vectorstore/pgvector"},
 		{"ai-image-generation-pipeline", "ai/imagepipeline"},
 		{"ai-image-generation-vllm-omni", "bonds/aiimage/vllmomni"},
 		{"ai-video-generation-kandinsky", "bonds/aivideo/kandinsky"},

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf16"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -24,24 +25,38 @@ import (
 
 // Config selects the PostgreSQL database and collection namespace.
 type Config struct {
-	URL           string
+	URL           string `json:"-"`
 	Schema        string
 	Prefix        string
 	DefaultMetric vectorstore.Metric
 	MaxConns      int32
+	// TypeScriptLayout shares table names with an existing TypeScript vector store.
+	TypeScriptLayout bool
 }
 
 // Provider owns the PostgreSQL connection pool and collection namespace.
 type Provider struct {
-	pool          *pgxpool.Pool
-	schema        string
-	prefix        string
-	defaultMetric vectorstore.Metric
-	initMu        sync.Mutex
-	initialized   bool
+	pool             *pgxpool.Pool
+	schema           string
+	prefix           string
+	defaultMetric    vectorstore.Metric
+	initMu           sync.Mutex
+	initialized      bool
+	discoverLayout   bool
+	typeScriptLayout bool
 }
 
 var _ vectorstore.Provider = (*Provider)(nil)
+
+const (
+	goPrefix         = "mol_vectors_go_"
+	typeScriptPrefix = "mol_vectors_"
+)
+
+func (Config) String() string        { return "PostgreSQL vector store configuration" }
+func (c Config) GoString() string    { return c.String() }
+func (*Provider) String() string     { return "PostgreSQL vector store provider" }
+func (p *Provider) GoString() string { return p.String() }
 
 // Open prepares the provider; the first operation initializes its catalog.
 func Open(ctx context.Context, config Config) (*Provider, error) {
@@ -58,8 +73,12 @@ func Open(ctx context.Context, config Config) (*Provider, error) {
 	if config.Schema == "" {
 		config.Schema = "public"
 	}
+	discoverLayout := config.Prefix == "" && !config.TypeScriptLayout
 	if config.Prefix == "" {
-		config.Prefix = "mol_vectors_go_"
+		config.Prefix = goPrefix
+		if config.TypeScriptLayout {
+			config.Prefix = typeScriptPrefix
+		}
 	}
 	if len(config.Schema) > 63 || len(config.Prefix) > 28 || strings.ContainsRune(config.Schema+config.Prefix, 0) {
 		return nil, errors.New("pgvector: invalid schema or namespace prefix")
@@ -80,7 +99,8 @@ func Open(ctx context.Context, config Config) (*Provider, error) {
 	if err != nil {
 		return nil, errors.New("pgvector: could not initialize PostgreSQL pool")
 	}
-	return &Provider{pool: pool, schema: config.Schema, prefix: config.Prefix, defaultMetric: metric}, nil
+	return &Provider{pool: pool, schema: config.Schema, prefix: config.Prefix, defaultMetric: metric,
+		discoverLayout: discoverLayout, typeScriptLayout: config.TypeScriptLayout || config.Prefix == typeScriptPrefix}, nil
 }
 
 func (*Provider) Name() string { return "pgvector" }
@@ -97,8 +117,23 @@ func (p *Provider) qualify(name string) string {
 }
 
 func (p *Provider) table(name string) string {
+	if p.typeScriptLayout {
+		return p.qualify(typeScriptName(name))
+	}
 	id := sha256.Sum256([]byte(name))
 	return p.qualify("v_" + hex.EncodeToString(id[:16]))
+}
+
+func typeScriptName(name string) string {
+	var safe strings.Builder
+	for _, unit := range utf16.Encode([]rune(name)) {
+		if unit >= 'a' && unit <= 'z' || unit >= 'A' && unit <= 'Z' || unit >= '0' && unit <= '9' || unit == '_' {
+			safe.WriteByte(byte(unit))
+		} else {
+			safe.WriteByte('_')
+		}
+	}
+	return safe.String()
 }
 
 func (p *Provider) scope() string { return p.qualify("collections") }
@@ -129,14 +164,31 @@ func (p *Provider) initialize(ctx context.Context) error {
 	if _, err = tx.Exec(ctx, "CREATE EXTENSION IF NOT EXISTS vector"); err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, "CREATE TABLE IF NOT EXISTS "+p.scope()+` (
-		name TEXT PRIMARY KEY, dimension INTEGER NOT NULL, metric TEXT NOT NULL
+	prefix, layout := p.prefix, p.typeScriptLayout
+	if p.discoverLayout {
+		var native, legacy bool
+		legacyCatalog := pgx.Identifier{p.schema, typeScriptPrefix + "collections"}.Sanitize()
+		const catalogCheck = `(SELECT count(*) = 3 FROM pg_catalog.pg_attribute
+			WHERE attrelid=to_regclass(%s) AND attname IN ('name','dimension','metric') AND NOT attisdropped)`
+		query := "SELECT " + strings.Replace(catalogCheck, "%s", "$1", 1) + ", " + strings.Replace(catalogCheck, "%s", "$2", 1)
+		if err = tx.QueryRow(ctx, query, p.scope(), legacyCatalog).Scan(&native, &legacy); err != nil {
+			return err
+		}
+		if legacy && !native {
+			prefix, layout = typeScriptPrefix, true
+		}
+	}
+	catalog := pgx.Identifier{p.schema, prefix + "collections"}.Sanitize()
+	if _, err = tx.Exec(ctx, "CREATE TABLE IF NOT EXISTS "+catalog+` (
+		name TEXT PRIMARY KEY, dimension INTEGER NOT NULL, metric TEXT NOT NULL DEFAULT 'cosine',
+		created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 	)`); err != nil {
 		return err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return err
 	}
+	p.prefix, p.typeScriptLayout = prefix, layout
 	p.initialized = true
 	return nil
 }
@@ -144,6 +196,12 @@ func (p *Provider) initialize(ctx context.Context) error {
 func (p *Provider) withCollection(ctx context.Context, name string, write bool, change func(pgx.Tx, vectorstore.Collection) error) error {
 	if err := p.initialize(ctx); err != nil {
 		return err
+	}
+	if p.typeScriptLayout {
+		identifier := typeScriptName(name)
+		if identifier == "collections" || len(p.prefix)+len(identifier) > 63 {
+			return errors.New("pgvector: collection name cannot share the TypeScript table namespace")
+		}
 	}
 	tx, err := p.pool.Begin(ctx)
 	if err != nil {
@@ -198,6 +256,11 @@ func (p *Provider) Create(ctx context.Context, config vectorstore.Collection) er
 		if config.Dimension <= 2000 {
 			_, opClass := operators(metric)
 			if _, err := tx.Exec(ctx, "CREATE INDEX ON "+table+" USING hnsw (embedding "+opClass+")"); err != nil {
+				return err
+			}
+		}
+		if p.typeScriptLayout {
+			if _, err := tx.Exec(ctx, "CREATE INDEX ON "+table+" USING gin (metadata jsonb_path_ops)"); err != nil {
 				return err
 			}
 		}

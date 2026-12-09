@@ -49,7 +49,7 @@ func (p *Provider) Query(ctx context.Context, query vectorstore.Query) ([]vector
 				return err
 			}
 			score := distanceScore(value, collection.Metric)
-			if !math.IsNaN(score) && (query.MinScore == nil || score >= *query.MinScore) {
+			if !math.IsNaN(score) && !math.IsInf(score, 0) && (query.MinScore == nil || score >= *query.MinScore) {
 				results = append(results, vectorstore.Result{Record: record, Score: score})
 			}
 		}
