@@ -2663,7 +2663,8 @@
       "go/bonds/cache/memcached/config.go",
       "go/bonds/cache/memcached/browser_js.go",
       "go/bonds/cache/internal/versioned/lifecycle.go",
-      "go/bonds/cache/internal/versioned/versioned.go"
+      "go/bonds/cache/internal/versioned/versioned.go",
+      "go/bonds/cache/memcached/typescript.go"
     ],
     "checks": [
       {
@@ -2693,6 +2694,29 @@
         "path": "go/bonds/cache/conformance/conformance_test.go",
         "case": "TestRemoteCacheLifecycleLive/memcached",
         "receipt": "go/evidence/local-live-cache-lifecycle-7a03fe65e3.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/cache/memcached/typescript_test.go",
+        "case": "TestTypeScriptMemcachedConfigAndOutageBehavior"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/cache/memcached/typescript_test.go",
+        "case": "TestTypeScriptMemcachedSharedLayoutLive",
+        "receipt": "go/evidence/local-live-memcached-layout-b9b5fc1592.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/cache/conformance/conformance_test.go",
+        "case": "TestMemcachedLive",
+        "receipt": "go/evidence/local-live-memcached-layout-b9b5fc1592.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/cache/conformance/conformance_test.go",
+        "case": "TestRemoteCacheLifecycleLive/memcached",
+        "receipt": "go/evidence/local-live-memcached-layout-b9b5fc1592.json"
       }
     ]
   },
