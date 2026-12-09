@@ -4,7 +4,7 @@
   "result": "passed",
   "runtimeCommit": "e328a958413c24be53b1260ac3deae516486389d",
   "sourceTree": "d90adab18b40051c0e503c72a0f44cf87cdf46f4",
-  "verifiedAt": "2026-12-09T06:14:50Z",
+  "verifiedAt": "2026-12-09T06:22:16Z",
   "environment": "molecule native SQLite and isolated Docker PostgreSQL 16",
   "isolationPrefix": "rust-",
   "scope": "PostgreSQL search resolved its database from the application registry. An existing catalogue index retained legacy numeric sort metadata when reopened with an empty schema. The optional full-text GIN index remained disabled. Writing a document updated search content and highlights, and deleting the index removed only its schema metadata.",
