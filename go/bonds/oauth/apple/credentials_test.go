@@ -51,6 +51,9 @@ func TestAppleApplicationCredentialsLive(t *testing.T) {
 	}
 	controlStatus, controlCode := probe("go-" + rand.Text())
 	actualStatus, actualCode := probe(verifiedSecret)
+	if controlStatus == http.StatusOK && actualStatus == http.StatusOK {
+		t.Skip("Apple returned the same success status for both nonexistent tokens; application authentication remains inconclusive")
+	}
 	if controlCode != "invalid_client" || controlStatus != 400 && controlStatus != 401 {
 		t.Fatalf("Apple application credential control was inconclusive: synthetic %d %s, configured %d %s", controlStatus, controlCode, actualStatus, actualCode)
 	}
