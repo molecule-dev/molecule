@@ -11508,7 +11508,7 @@
     ]
   },
   "@molecule/api-resource-status-page": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/resources/statuspage/statuspage.go",
       "go/resources/statuspage/browser_js.go",
@@ -11561,6 +11561,18 @@
         "path": "go/app/status_page_test.go",
         "case": "TestPostgreSQLStatusPageHTTP",
         "receipt": "go/evidence/local-live-status-validation-2ca2c5198f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/status_page_test.go",
+        "case": "TestSQLiteStatusPageHTTP",
+        "receipt": "go/evidence/local-live-status-page-805bb9bb8f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/status_page_test.go",
+        "case": "TestPostgreSQLStatusPageHTTP",
+        "receipt": "go/evidence/local-live-status-page-805bb9bb8f.json"
       }
     ]
   },
