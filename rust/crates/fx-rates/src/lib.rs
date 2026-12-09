@@ -3,19 +3,20 @@
 mod ecb;
 mod openexchange;
 
-pub use ecb::{Ecb, EcbConfig};
+pub use ecb::{Ecb, EcbConfig, parse_ecb_xml};
 pub use openexchange::{OpenExchange, OpenExchangeConfig, register_openexchange_definitions};
 
 use std::{
     collections::BTreeMap,
-    sync::Arc,
+    sync::{Arc, Weak},
     time::{Duration, Instant},
 };
 
 use chrono::{DateTime, NaiveDate, Utc};
 use indexmap::IndexMap;
 use molecule_api::{
-    cache::{self, Cache},
+    bond::Registry,
+    cache::{self, CACHE, Cache},
     fx_rates::{DailyRates, FxError},
 };
 use molecule_api_http::{ServiceClient, ai_transport::secure_endpoint};
@@ -72,9 +73,14 @@ impl From<Option<DateTime<Utc>>> for Day {
 
 type LocalSnapshots = IndexMap<Day, (Instant, DailyRates)>;
 
+enum SharedCache {
+    Explicit(Arc<dyn Cache>),
+    Application(Weak<Registry>),
+}
+
 struct Store {
     cache: Mutex<LocalSnapshots>,
-    shared: Option<Arc<dyn Cache>>,
+    shared: Option<SharedCache>,
     namespace: String,
     ttl: Duration,
 }
@@ -83,9 +89,22 @@ impl Store {
     fn new(namespace: String, ttl: Duration, shared: Option<Arc<dyn Cache>>) -> Self {
         Self {
             cache: Mutex::default(),
-            shared,
+            shared: shared.map(SharedCache::Explicit),
             namespace,
             ttl,
+        }
+    }
+
+    fn use_application_cache(&mut self, registry: &Arc<Registry>) {
+        if self.shared.is_none() {
+            self.shared = Some(SharedCache::Application(Arc::downgrade(registry)));
+        }
+    }
+
+    fn shared(&self) -> Option<Arc<dyn Cache>> {
+        match self.shared.as_ref()? {
+            SharedCache::Explicit(cache) => Some(cache.clone()),
+            SharedCache::Application(registry) => registry.upgrade()?.get(CACHE),
         }
     }
 
@@ -104,8 +123,8 @@ impl Store {
             }
             entries.shift_remove(&day);
         }
-        let shared = self.shared.as_deref()?;
-        let report = cache::read::<DailyRates>(shared, &self.key(day))
+        let shared = self.shared()?;
+        let report = cache::read::<DailyRates>(shared.as_ref(), &self.key(day))
             .await
             .ok()??;
         if report.pivot != pivot
@@ -131,9 +150,9 @@ impl Store {
 
     async fn insert(&self, entries: &mut LocalSnapshots, day: Day, snapshot: &DailyRates) {
         self.remember(entries, day, snapshot);
-        if let Some(shared) = &self.shared {
+        if let Some(shared) = self.shared() {
             let _ = cache::write(
-                &**shared,
+                shared.as_ref(),
                 &self.key(day),
                 snapshot,
                 cache::Options {

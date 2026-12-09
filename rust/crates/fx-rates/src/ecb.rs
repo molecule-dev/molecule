@@ -4,8 +4,9 @@ use async_trait::async_trait;
 use chrono::{DateTime, NaiveDate, Utc};
 use http::{Method, header};
 use molecule_api::{
+    bond::Registry,
     cache::Cache,
-    fx_rates::{DailyRates, FxError, FxRatesProvider, Options},
+    fx_rates::{DailyRates, FX_RATES, FxError, FxRatesProvider, Options},
 };
 use molecule_api_http::{ServiceClient, accepted, body, send};
 use roxmltree::{Document, Node, ParsingOptions};
@@ -33,6 +34,19 @@ impl Default for EcbConfig {
             cache_ttl: TTL,
             shared_cache: None,
         }
+    }
+}
+
+impl EcbConfig {
+    pub fn from_environment() -> Self {
+        let mut config = Self::default();
+        if let Some(endpoint) = std::env::var("ECB_FX_BASE_URL")
+            .ok()
+            .filter(|value| !value.is_empty())
+        {
+            config.endpoint = endpoint;
+        }
+        config
     }
 }
 
@@ -64,14 +78,34 @@ impl Ecb {
         })
     }
 
+    /// Use the app's FX provider or select the keyless ECB feeds using the deployment settings.
+    pub fn application_provider(
+        registry: &Arc<Registry>,
+    ) -> Result<Arc<dyn FxRatesProvider>, FxError> {
+        Self::application_provider_with(registry, EcbConfig::from_environment())
+    }
+
+    /// Select ECB as this app's default with explicit feed options.
+    pub fn application_provider_with(
+        registry: &Arc<Registry>,
+        config: EcbConfig,
+    ) -> Result<Arc<dyn FxRatesProvider>, FxError> {
+        if let Some(provider) = registry.get(FX_RATES) {
+            return Ok(provider);
+        }
+        let mut provider = Self::new(config)?;
+        provider.store.use_application_cache(registry);
+        Ok(registry.get_or_bond(FX_RATES, Arc::new(provider)))
+    }
+
     async fn load(&self, path: &str) -> Result<Vec<DailyRates>, FxError> {
         let segments: Vec<_> = path.split('/').collect();
         let request = self
             .http
             .request(Method::GET, &segments)?
-            .header(header::ACCEPT, "application/xml");
+            .header(header::ACCEPT, "application/xml, text/xml");
         let response = body(accepted(send(request).await?)?).await?;
-        parse(std::str::from_utf8(&response).map_err(|_| FxError::InvalidSnapshot)?)
+        parse_ecb_xml(std::str::from_utf8(&response).map_err(|_| FxError::InvalidSnapshot)?)
     }
 
     async fn latest(&self, entries: &mut LocalSnapshots) -> Result<DailyRates, FxError> {
@@ -111,15 +145,15 @@ impl FxRatesProvider for Ecb {
         let latest_before = history
             .iter()
             .find(|snapshot| snapshot.as_of <= as_of)
-            .cloned();
+            .cloned()
+            .ok_or(FxError::MissingSnapshot)?;
         for snapshot in history {
             self.store
                 .insert(&mut entries, Day::from(Some(snapshot.as_of)), &snapshot)
                 .await;
         }
-        let snapshot = latest_before.ok_or(FxError::MissingSnapshot)?;
-        self.store.remember(&mut entries, requested, &snapshot);
-        Ok(snapshot)
+        self.store.remember(&mut entries, requested, &latest_before);
+        Ok(latest_before)
     }
 
     async fn supported_currencies(&self) -> Result<Vec<String>, FxError> {
@@ -132,7 +166,8 @@ impl FxRatesProvider for Ecb {
     }
 }
 
-fn parse(xml: &str) -> Result<Vec<DailyRates>, FxError> {
+/// Parse keyless ECB reference-rate XML into newest-first EUR-pivot snapshots.
+pub fn parse_ecb_xml(xml: &str) -> Result<Vec<DailyRates>, FxError> {
     let doc = Document::parse_with_options(
         xml,
         ParsingOptions {
@@ -151,7 +186,10 @@ fn parse(xml: &str) -> Result<Vec<DailyRates>, FxError> {
         .filter(cube)
         .map(parse_day)
         .collect::<Result<Vec<_>, _>>()?;
-    snapshots.sort_unstable_by_key(|snapshot| std::cmp::Reverse(snapshot.as_of));
+    if snapshots.is_empty() {
+        return Err(FxError::MissingSnapshot);
+    }
+    snapshots.sort_by_key(|snapshot| std::cmp::Reverse(snapshot.as_of));
     Ok(snapshots)
 }
 

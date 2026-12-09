@@ -6446,7 +6446,7 @@
         "@molecule/api-bond",
         "@molecule/api-fx-rates"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "ecb_http_defaults_and_weekend_history",
@@ -6463,6 +6463,11 @@
           "mode": "vendor-live",
           "path": "rust/crates/fx-rates/tests/fx_contract.rs",
           "receipt": "rust/evidence/ecb-fx-rates-live.json"
+        },
+        {
+          "case": "ecb_lazily_bonds_per_application_and_uses_a_cache_bond_registered_later",
+          "mode": "stub-server",
+          "path": "rust/crates/fx-rates/tests/fx_contract.rs"
         }
       ],
       "implementation": [

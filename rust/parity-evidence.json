@@ -4878,13 +4878,18 @@
         "mode": "vendor-live",
         "path": "rust/crates/fx-rates/tests/fx_contract.rs",
         "receipt": "rust/evidence/ecb-fx-rates-live.json"
+      },
+      {
+        "case": "ecb_lazily_bonds_per_application_and_uses_a_cache_bond_registered_later",
+        "mode": "stub-server",
+        "path": "rust/crates/fx-rates/tests/fx_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/fx-rates/src/lib.rs",
       "rust/crates/fx-rates/src/ecb.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-fx-rates-openexchange": {
     "checks": [

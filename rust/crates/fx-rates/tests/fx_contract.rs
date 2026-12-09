@@ -10,7 +10,7 @@ use std::{
 use axum::{
     Json, Router,
     extract::{Query, State},
-    http::{StatusCode, Uri},
+    http::{HeaderMap, StatusCode, Uri, header},
     response::IntoResponse,
     routing::get,
 };
@@ -24,7 +24,8 @@ use molecule_api::{
 };
 use molecule_api_cache::Memory;
 use molecule_api_fx_rates_providers::{
-    Ecb, EcbConfig, OpenExchange, OpenExchangeConfig, register_openexchange_definitions,
+    Ecb, EcbConfig, OpenExchange, OpenExchangeConfig, parse_ecb_xml,
+    register_openexchange_definitions,
 };
 use serde_json::json;
 use tokio::{net::TcpListener, task::JoinHandle};
@@ -258,6 +259,58 @@ async fn ecb_http_defaults_and_weekend_history() {
                 as_of: Some(at("2020-12-01"))
             })
             .await,
+        Err(FxError::MissingSnapshot)
+    );
+}
+
+#[tokio::test]
+async fn ecb_lazily_bonds_per_application_and_uses_a_cache_bond_registered_later() {
+    let requests = Arc::new(AtomicUsize::new(0));
+    let fixture = server(Router::new().route(
+        "/api/eurofxref-daily.xml",
+        get({
+            let requests = requests.clone();
+            move |headers: HeaderMap| async move {
+                assert_eq!(headers[header::ACCEPT], "application/xml, text/xml");
+                requests.fetch_add(1, Ordering::SeqCst);
+                DAILY
+            }
+        }),
+    ))
+    .await;
+    let create_config = || EcbConfig {
+        endpoint: fixture.endpoint.clone(),
+        ..EcbConfig::default()
+    };
+    let first = Arc::new(Registry::default());
+    let second = Arc::new(Registry::default());
+    let provider = Ecb::application_provider_with(&first, create_config()).unwrap();
+    assert!(Arc::ptr_eq(
+        &provider,
+        &Ecb::application_provider(&first).unwrap()
+    ));
+    assert!(fx_rates::require(&second).is_err());
+    let cache = Arc::new(Memory::default());
+    first.bond(CACHE, cache.clone());
+    let latest = provider.daily_rates(Options::default()).await.unwrap();
+    assert_eq!(latest.rates["EUR"], 1.0);
+    assert_eq!(requests.load(Ordering::SeqCst), 1);
+
+    let other = Ecb::application_provider_with(&second, create_config()).unwrap();
+    assert!(!Arc::ptr_eq(&provider, &other));
+    second.bond(CACHE, cache);
+    assert_eq!(other.daily_rates(Options::default()).await.unwrap(), latest);
+    assert_eq!(requests.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        parse_ecb_xml(HISTORY)
+            .unwrap()
+            .iter()
+            .map(|snapshot| snapshot.as_of)
+            .collect::<Vec<_>>(),
+        [at("2026-12-07"), at("2026-12-04"), at("2026-12-03")]
+    );
+    assert_eq!(
+        parse_ecb_xml("<Envelope><Cube/></Envelope>"),
         Err(FxError::MissingSnapshot)
     );
 }
