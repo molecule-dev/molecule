@@ -6,22 +6,38 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	sdk "github.com/getsentry/sentry-go"
 
 	"github.com/molecule-dev/molecule/go/bonds/errortracking/internal/report"
 	"github.com/molecule-dev/molecule/go/core/errortracking"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 )
 
 type Config struct {
-	DSN              string
+	DSN              string `json:"-"`
 	Environment      string
 	TracesSampleRate float64
-	HTTPClient       *http.Client
+	HTTPClient       *http.Client `json:"-"`
+}
+
+func (Config) String() string     { return "Sentry error tracking configuration" }
+func (c Config) GoString() string { return c.String() }
+
+// SecretDefinitions declares the app's Sentry ingestion and tracing settings.
+func SecretDefinitions() []secrets.Definition {
+	return []secrets.Definition{
+		{Key: "SENTRY_DSN", Description: "Project client key from Sentry settings", HelpURL: "https://sentry.io/settings/projects/"},
+		{Key: "SENTRY_ENVIRONMENT", Description: "Environment attached to Sentry events", Required: new(false), Example: "production"},
+		{Key: "SENTRY_TRACES_SAMPLE_RATE", Description: "Sentry trace sampling fraction between zero and one", Required: new(false), Example: "0.1"},
+	}
 }
 
 func ConfigFromEnv() Config {
@@ -40,6 +56,9 @@ type Provider struct {
 	defaults report.Defaults
 }
 
+func (*Provider) String() string     { return "Sentry error tracking provider" }
+func (p *Provider) GoString() string { return p.String() }
+
 var _ errortracking.Provider = (*Provider)(nil)
 
 func New(config Config) (*Provider, error) {
@@ -49,7 +68,20 @@ func New(config Config) (*Provider, error) {
 	if math.IsNaN(config.TracesSampleRate) || config.TracesSampleRate < 0 || config.TracesSampleRate > 1 {
 		return nil, errors.New("error tracking sentry: sample rate must be between zero and one")
 	}
-	client, err := sdk.NewClient(sdk.ClientOptions{Dsn: config.DSN, Environment: config.Environment, HTTPClient: config.HTTPClient,
+	address, err := url.Parse(config.DSN)
+	if err != nil || address.Hostname() == "" || address.RawQuery != "" || address.ForceQuery || address.Fragment != "" {
+		return nil, errors.New("error tracking sentry: invalid DSN")
+	}
+	host := address.Hostname()
+	if address.Scheme != "https" && !(address.Scheme == "http" && (strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback())) {
+		return nil, errors.New("error tracking sentry: ingestion requires HTTPS outside loopback")
+	}
+	transport := http.Client{Timeout: 15 * time.Second}
+	if config.HTTPClient != nil {
+		transport = *config.HTTPClient
+	}
+	transport.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	client, err := sdk.NewClient(sdk.ClientOptions{Dsn: config.DSN, Environment: config.Environment, HTTPClient: &transport,
 		EnableTracing: config.TracesSampleRate > 0, TracesSampleRate: config.TracesSampleRate})
 	if err != nil {
 		return nil, errors.New("error tracking sentry: invalid client configuration")

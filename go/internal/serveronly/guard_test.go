@@ -46,6 +46,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"logger-axiom", "bonds/logger/axiom"},
 		{"logger-pino", "bonds/logger/pino"},
 		{"logger-winston", "bonds/logger/winston"},
+		{"error-tracking-sentry", "bonds/errortracking/sentry"},
 		{"http-middleware", "middleware/httpmiddleware"},
 		{"ai-document-extraction", "ai/documentextraction"},
 		{"document-text-pdfjs", "bonds/documenttext/pdfjs"},
