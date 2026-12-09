@@ -8,13 +8,13 @@ use molecule_api::activity::{
     ACTIVITY, ActivityEvent, ActivityFuture, ActivitySink, ActivityStatus, ActivityType,
     ActivityUnavailable,
 };
-use molecule_api::bond::Registry;
+use molecule_api::bond::{Configure, Registry};
 use molecule_api::channel::{
     ChannelError, ChannelProvider, Content, Features, OutboundMessage, SendResult,
 };
 use molecule_api::webhook::{
-    Delivery, DeliveryResult, Page, Registration, RegistrationOptions, WebhookError,
-    WebhookProvider,
+    Delivery, DeliveryResult, Page, Registration, RegistrationOptions, WebhookClient,
+    WebhookClientError, WebhookError, WebhookProvider,
 };
 use molecule_api::{push, sms};
 use molecule_api_activity_capture::{
@@ -213,7 +213,23 @@ async fn webhook_capture_preserves_dispatch_and_passes_through_management() {
     assert_eq!(synthetic.len(), 1);
     assert!(synthetic[0].success);
 
-    let tee = WebhookCapture::new(spy, Some(Arc::new(Webhook)));
+    let registry = Registry::default();
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    let tee = WebhookClient::new(&registry);
+    assert!(!tee.has_provider());
+    assert_eq!(
+        tee.list().await.err().unwrap().to_string(),
+        "Webhook provider not configured. Bond one first using bond('webhook', provider)."
+    );
+    let provider = Arc::new(WebhookCapture::new(spy, Some(Arc::new(Webhook))));
+    tee.set_provider(provider.clone()).unwrap();
+    assert!(tee.set_provider(provider).is_err());
+    assert!(tee.has_provider());
+    assert!(registry.validate_bonds().is_ok());
+    assert!(!WebhookClient::new(&Registry::default()).has_provider());
     let registration = tee
         .register(
             "https://example.test/rust-hook",
@@ -222,16 +238,14 @@ async fn webhook_capture_preserves_dispatch_and_passes_through_management() {
         )
         .await
         .unwrap();
-    tee.unregister(&registration.id).await.unwrap();
-    tee.delivery_log(
-        &registration.id,
-        Page {
-            limit: Some(2),
-            offset: None,
-        },
-    )
-    .await
-    .unwrap();
+    assert!(tee.list().await.unwrap().is_empty());
+    assert_eq!(registration.id, "rust-real-webhook");
+    let page = Page {
+        limit: Some(2),
+        offset: None,
+    };
+    assert_eq!(serde_json::to_value(page).unwrap(), json!({"limit":2}));
+    tee.get_delivery_log(&registration.id, page).await.unwrap();
     assert_eq!(tee.retry("rust-retry").await.unwrap().status, 201);
     let real = tee
         .dispatch("rust-webhook-success", &Value::Null)
@@ -240,8 +254,9 @@ async fn webhook_capture_preserves_dispatch_and_passes_through_management() {
     assert_eq!(real[0].delivery_id, "rust-delivered");
     assert!(matches!(
         tee.dispatch("rust-webhook-fails", &Value::Null).await,
-        Err(WebhookError::Unavailable)
+        Err(WebhookClientError::Provider(WebhookError::Unavailable))
     ));
+    tee.unregister(&registration.id).await.unwrap();
     let entries = sink.0.lock().unwrap();
     assert_eq!(entries.len(), 3);
     assert!(matches!(entries[0].category, ActivityType::Webhook));

@@ -12288,9 +12288,10 @@
       }
     ],
     "implementation": [
-      "rust/crates/molecule-api/src/webhook.rs"
+      "rust/crates/molecule-api/src/webhook.rs",
+      "rust/crates/molecule-api/src/webhook/client.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-webhook-capture": {
     "checks": [
@@ -12315,6 +12316,11 @@
       },
       {
         "case": "webhook_transport_refuses_private_destinations_and_never_follows_redirects",
+        "mode": "stub-server",
+        "path": "rust/crates/webhook-dispatch/tests/webhook_dispatch_contract.rs"
+      },
+      {
+        "case": "queued_webhook_acceptance_is_distinct_from_the_final_delivery_and_records_bounded_retries",
         "mode": "stub-server",
         "path": "rust/crates/webhook-dispatch/tests/webhook_dispatch_contract.rs"
       }

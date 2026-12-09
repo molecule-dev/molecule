@@ -16151,7 +16151,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "webhook_capture_preserves_dispatch_and_passes_through_management",
@@ -16160,7 +16160,8 @@
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/webhook.rs"
+        "rust/crates/molecule-api/src/webhook.rs",
+        "rust/crates/molecule-api/src/webhook/client.rs"
       ]
     },
     "@molecule/api-webhook-capture": {
@@ -16201,6 +16202,11 @@
         },
         {
           "case": "webhook_transport_refuses_private_destinations_and_never_follows_redirects",
+          "mode": "stub-server",
+          "path": "rust/crates/webhook-dispatch/tests/webhook_dispatch_contract.rs"
+        },
+        {
+          "case": "queued_webhook_acceptance_is_distinct_from_the_final_delivery_and_records_bounded_retries",
           "mode": "stub-server",
           "path": "rust/crates/webhook-dispatch/tests/webhook_dispatch_contract.rs"
         }

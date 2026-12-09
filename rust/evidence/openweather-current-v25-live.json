@@ -29,5 +29,11 @@
     "passed": 1,
     "failed": 0,
     "ignored": 0
+  },
+  "recheck": {
+    "runtimeCommit": "987918407c8977cb4273c55511312a8cbae2be5f",
+    "verifiedAt": "2026-12-09T00:24:46Z",
+    "credentialNameCount": 1,
+    "result": "passed"
   }
 }

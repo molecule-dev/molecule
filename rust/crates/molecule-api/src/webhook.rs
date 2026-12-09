@@ -1,5 +1,9 @@
 //! Registration and delivery contracts for outbound webhook providers.
 
+mod client;
+
+pub use client::{WebhookClient, WebhookClientError};
+
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -62,7 +66,9 @@ pub struct Delivery {
 
 #[derive(Clone, Copy, Default, Deserialize, Serialize)]
 pub struct Page {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub offset: Option<u32>,
 }
 
