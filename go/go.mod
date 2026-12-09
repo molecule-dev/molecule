@@ -29,6 +29,7 @@ require (
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/ledongthuc/pdf v0.0.0-20261125152515-e8918f005efa
 	github.com/mailgun/raymond/v2 v2.0.48
+	github.com/mixpanel/mixpanel-go v1.2.1
 	github.com/ncruces/go-sqlite3 v0.38.2
 	github.com/pdfcpu/pdfcpu v0.16.4
 	github.com/posthog/posthog-go v1.44.1
