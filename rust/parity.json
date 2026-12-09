@@ -5098,6 +5098,12 @@
           "mode": "vendor-live",
           "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs",
           "receipt": "rust/evidence/rxnorm-public-catalog-live.json"
+        },
+        {
+          "case": "rxnorm_live_reads_a_public_catalog_and_reports_retired_interactions",
+          "mode": "vendor-live",
+          "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs",
+          "receipt": "rust/evidence/rxnorm-nullable-catalog-live.json"
         }
       ],
       "implementation": [
@@ -5123,6 +5129,12 @@
           "mode": "vendor-live",
           "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs",
           "receipt": "rust/evidence/rxnorm-public-catalog-live.json"
+        },
+        {
+          "case": "rxnorm_live_reads_a_public_catalog_and_reports_retired_interactions",
+          "mode": "vendor-live",
+          "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs",
+          "receipt": "rust/evidence/rxnorm-nullable-catalog-live.json"
         }
       ],
       "implementation": [
