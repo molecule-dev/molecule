@@ -286,7 +286,7 @@ pub enum CacheTtl {
 }
 
 /// The wait scheduled after a provider rejected an attempt for rate limiting or overload.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RateLimitEvent {
     pub provider: String,
@@ -297,6 +297,16 @@ pub struct RateLimitEvent {
     pub retry_in_ms: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub retry_after_seconds: Option<u64>,
+    #[serde(skip)]
+    pub upstream_error: Option<RateLimitUpstreamError>,
+}
+
+/// Untrusted provider diagnostics available to a rate-limit observer. Both
+/// fields require explicit access and are absent from serialized events.
+#[derive(Clone, Debug)]
+pub struct RateLimitUpstreamError {
+    pub error_type: Option<SecretValue>,
+    pub message: Option<SecretValue>,
 }
 
 type Observer<T> = Arc<dyn Fn(&T) + Send + Sync>;

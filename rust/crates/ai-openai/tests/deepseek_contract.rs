@@ -11,7 +11,7 @@ use axum::response::{IntoResponse, Response};
 use axum::{Json, Router, routing::post};
 use futures_util::{StreamExt, stream};
 use molecule_api::ai::{
-    AiProvider, Chat, Content, Event, ImageInputSize, Message, RateLimitEvent, Role,
+    AiProvider, Chat, Content, Event, ImageInputSize, Message, Role, ServerTool,
     StreamStallCallback, StreamStallPhase, Thinking, Tool, ToolChoice, estimate_image_input_tokens,
 };
 use molecule_api_ai_openai::{DeepSeek, DeepSeekOptions};
@@ -214,17 +214,24 @@ async fn deepseek_reports_the_scheduled_retry_without_provider_response_text() {
     assert!(wait.retry_in_ms < 256);
     let actual_delay = wait.retry_in_ms;
     assert_eq!(
-        wait,
-        RateLimitEvent {
-            provider: "deepseek".into(),
-            model: "rust-provider-wait".into(),
-            status: 429,
-            attempt: 1,
-            will_retry: true,
-            retry_in_ms: actual_delay,
-            retry_after_seconds: Some(0),
-        }
+        serde_json::to_value(&wait).unwrap(),
+        json!({"provider":"deepseek","model":"rust-provider-wait","status":429,
+               "attempt":1,"willRetry":true,"retryInMs":actual_delay,"retryAfterSeconds":0})
     );
+    let diagnostic = wait.upstream_error.as_ref().unwrap();
+    assert!(
+        diagnostic
+            .error_type
+            .as_ref()
+            .is_some_and(|value| value.expose() == "rate_limited")
+    );
+    assert!(
+        diagnostic
+            .message
+            .as_ref()
+            .is_some_and(|value| value.expose() == "rust-wire-private-fixture")
+    );
+    assert!(!format!("{wait:?}").contains("rust-wire-private-fixture"));
     assert!(waits.try_recv().is_err());
     assert!(
         !serde_json::to_string(&wait)
@@ -412,7 +419,10 @@ async fn deepseek_observes_retry_exhaustion_and_waits_for_credit_only_when_enabl
             assert!(requests.try_recv().is_err());
             let rate = rates.try_recv().unwrap();
             assert_eq!((rate.status, rate.attempt, rate.will_retry), (402, 1, true));
-            assert_eq!(waits.try_recv().unwrap(), rate);
+            assert_eq!(
+                serde_json::to_value(waits.try_recv().unwrap()).unwrap(),
+                serde_json::to_value(rate).unwrap()
+            );
         } else {
             assert!(
                 matches!(events.as_slice(), [Ok(Event::Error { message, .. })] if message.contains("rate limit"))
@@ -427,13 +437,86 @@ async fn deepseek_observes_retry_exhaustion_and_waits_for_credit_only_when_enabl
                     (429, attempt, attempt < 4)
                 );
                 if rate.will_retry {
-                    assert_eq!(waits.try_recv().unwrap(), rate);
+                    assert_eq!(
+                        serde_json::to_value(waits.try_recv().unwrap()).unwrap(),
+                        serde_json::to_value(rate).unwrap()
+                    );
                 } else {
                     assert_eq!(rate.retry_in_ms, 0);
                 }
             }
         }
         assert!(rates.try_recv().is_err() && waits.try_recv().is_err());
+    }
+    server.abort();
+}
+
+#[tokio::test]
+async fn deepseek_projects_native_search_tools_and_keeps_the_usage_split() {
+    let (url, mut requests, server) = serve().await;
+    let provider = provider(url);
+    let search = ServerTool {
+        kind: "web_search".into(),
+        name: "rust-search".into(),
+        options: serde_json::Map::from_iter([("limit".into(), 2.into())]),
+    };
+    let function = Tool {
+        name: "rust_lookup".into(),
+        description: "Read the synthetic fixture".into(),
+        input_schema: json!({"type":"object"}),
+    };
+    for (use_function, use_thinking) in [(false, false), (true, false), (true, true)] {
+        let events: Vec<_> = provider
+            .chat(Chat {
+                tools: use_function.then(|| function.clone()).into_iter().collect(),
+                server_tools: vec![search.clone()],
+                tool_choice: ToolChoice::Required,
+                thinking: use_thinking.then_some(Thinking {
+                    budget_tokens: 12_000,
+                    effort: None,
+                }),
+                temperature: Some(0.3),
+                stop: std::iter::once(String::new())
+                    .chain((0..19).map(|index| format!("rust-stop-{index}")))
+                    .collect(),
+                ..input("rust-native-search")
+            })
+            .collect()
+            .await;
+        let request = requests.try_recv().unwrap();
+        assert_eq!(request["stop"].as_array().unwrap().len(), 16);
+        assert_eq!(request["stop"][0], "rust-stop-0");
+        assert_eq!(request["stop"][15], "rust-stop-15");
+        let tools = request["tools"].as_array().unwrap();
+        assert_eq!(
+            tools.iter().any(|tool| tool["type"] == "function"),
+            use_function
+        );
+        assert_eq!(
+            tools
+                .iter()
+                .find(|tool| tool["type"] == "deepseek_web_search"),
+            (!use_function || use_thinking)
+                .then_some(&json!({"type":"deepseek_web_search","limit":2}))
+        );
+        assert_eq!(
+            request.get("tool_choice"),
+            (use_function && !use_thinking).then_some(&json!("required"))
+        );
+        assert_eq!(
+            request.get("temperature"),
+            (!use_thinking).then_some(&json!(0.3))
+        );
+        assert_eq!(
+            request.get("reasoning_effort"),
+            use_thinking.then_some(&json!("max"))
+        );
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, Ok(Event::Done { usage, .. })
+            if usage.web_search_requests==Some(2) && usage.cache_read_input_tokens==Some(6)))
+        );
     }
     server.abort();
 }

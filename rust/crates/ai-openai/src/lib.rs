@@ -16,9 +16,10 @@ use std::time::Duration;
 use http::{HeaderValue, Method, header};
 use molecule_api::ai::{
     AiProvider, Chat, ChatError, ChatStream, Event, ProviderHttpRejection, RateLimitEvent,
-    StreamStallCallback, StreamStallEvent, StreamStallPhase,
+    RateLimitUpstreamError, StreamStallCallback, StreamStallEvent, StreamStallPhase,
 };
 use molecule_api::http::HttpError;
+use molecule_api::middleware::validation::trim_coercion_whitespace;
 use molecule_api::secrets::SecretValue;
 use molecule_api_http::ai_transport::{
     GENERAL_ERROR, OVERLOADED, RATE_LIMITED, Sender, api_error, chat_stream, emit, forward,
@@ -525,6 +526,7 @@ impl OpenAi {
                     retry_in_ms: u64::try_from(delay.as_millis())
                         .expect("provider backoff fits in milliseconds"),
                     retry_after_seconds: retry_after,
+                    upstream_error: rate_limit_detail(parsed.as_ref(), &rejected),
                 };
                 if let Some(observer) = provider_observer {
                     event.report(observer);
@@ -730,6 +732,35 @@ fn quota_exhausted(error: &Value, vendor: Vendor) -> bool {
                 | "organization_usage_limit_exceeded"
         )
     )
+}
+
+fn rate_limit_detail(parsed: Option<&Value>, raw: &[u8]) -> Option<RateLimitUpstreamError> {
+    let (error_type, message) = if let Some(parsed) = parsed {
+        let error = &parsed["error"];
+        (
+            error["type"].as_str().or_else(|| error["code"].as_str()),
+            error["message"].as_str(),
+        )
+    } else {
+        let message = std::str::from_utf8(raw).ok().map(trim_coercion_whitespace);
+        (
+            None,
+            message.filter(|text| text.encode_utf16().count() <= 500),
+        )
+    };
+    let error_type = error_type
+        .filter(|text| !text.is_empty())
+        .map(|text| SecretValue::new(text.chars().take(128).collect::<String>()));
+    let message = message
+        .filter(|text| !text.is_empty())
+        .map(|text| SecretValue::new(text.chars().take(500).collect::<String>()));
+    if error_type.is_none() && message.is_none() {
+        return None;
+    }
+    Some(RateLimitUpstreamError {
+        error_type,
+        message,
+    })
 }
 
 fn rejection_message(status: u16, quota: bool, error: &Value) -> &'static str {
