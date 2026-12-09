@@ -1794,10 +1794,22 @@
           "mode": "stub-server",
           "path": "go/bonds/aiimage/molecule/molecule_test.go",
           "case": "TestHostedImagesEnforceLimitsAndPreserveApprovedResults"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/ai-image-generation-molecule"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/internal/hostedwire/client_test.go",
+          "case": "TestHostedProvidersKeepProjectCredentialsAtTheirConfiguredEndpoint/image"
         }
       ],
       "implementation": [
-        "go/bonds/aiimage/molecule/molecule.go"
+        "go/bonds/aiimage/molecule/molecule.go",
+        "go/bonds/aiimage/molecule/browser_js.go",
+        "go/internal/hostedwire/client.go"
       ]
     },
     "@molecule/api-ai-image-generation-openai": {
@@ -2703,10 +2715,22 @@
           "mode": "stub-server",
           "path": "go/bonds/aisummary/molecule/molecule_test.go",
           "case": "TestHostedSummaryProtocolAndLimits"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/ai-summarization-molecule"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/internal/hostedwire/client_test.go",
+          "case": "TestHostedProvidersKeepProjectCredentialsAtTheirConfiguredEndpoint/summary"
         }
       ],
       "implementation": [
-        "go/bonds/aisummary/molecule/molecule.go"
+        "go/bonds/aisummary/molecule/molecule.go",
+        "go/bonds/aisummary/molecule/browser_js.go",
+        "go/internal/hostedwire/client.go"
       ]
     },
     "@molecule/api-ai-tools": {
@@ -2989,11 +3013,23 @@
           "mode": "stub-server",
           "path": "go/bonds/translation/molecule/molecule_test.go",
           "case": "TestHostedTranslationContractAndRefusals"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/ai-translation-molecule"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/internal/hostedwire/client_test.go",
+          "case": "TestHostedProvidersKeepProjectCredentialsAtTheirConfiguredEndpoint/translation"
         }
       ],
       "implementation": [
         "go/bonds/translation/molecule/molecule.go",
-        "go/internal/translatewire/languages.go"
+        "go/internal/translatewire/languages.go",
+        "go/bonds/translation/molecule/browser_js.go",
+        "go/internal/hostedwire/client.go"
       ]
     },
     "@molecule/api-ai-vector-store": {
@@ -5424,11 +5460,23 @@
           "mode": "stub-server",
           "path": "go/bonds/moderation/molecule/molecule_test.go",
           "case": "TestMoleculeModerationProtocol"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/content-moderation-molecule"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/internal/hostedwire/client_test.go",
+          "case": "TestHostedProvidersKeepProjectCredentialsAtTheirConfiguredEndpoint/moderation"
         }
       ],
       "implementation": [
         "go/bonds/moderation/molecule/molecule.go",
-        "go/internal/hostedwire/hostedwire.go"
+        "go/internal/hostedwire/hostedwire.go",
+        "go/bonds/moderation/molecule/browser_js.go",
+        "go/internal/hostedwire/client.go"
       ]
     },
     "@molecule/api-content-moderation-openai": {
@@ -6444,6 +6492,24 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/database-remote"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/remote_test.go",
+          "case": "TestRemoteSQLiteContract",
+          "receipt": "go/evidence/local-live-remote-inventory-fd3d3c41bc.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/remote_test.go",
+          "case": "TestRemotePostgreSQLLive",
+          "receipt": "go/evidence/local-live-remote-inventory-fd3d3c41bc.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/remote_test.go",
+          "case": "TestRemoteMySQLLive",
+          "receipt": "go/evidence/local-live-remote-inventory-fd3d3c41bc.json"
         }
       ],
       "implementation": [
@@ -7569,6 +7635,12 @@
           "path": "go/bonds/emails/conformance/http_test.go",
           "case": "TestMailgunCredentialLive",
           "receipt": "go/evidence/vendor-live-mail-ad00d6ada5.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/emails/conformance/http_test.go",
+          "case": "TestMailgunCredentialLive",
+          "receipt": "go/evidence/vendor-live-mail-credentials-fd3d3c41bc.json"
         }
       ],
       "implementation": [
@@ -7625,6 +7697,12 @@
           "path": "go/bonds/emails/conformance/http_test.go",
           "case": "TestSendGridCredentialLive",
           "receipt": "go/evidence/vendor-live-mail-ad00d6ada5.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/emails/conformance/http_test.go",
+          "case": "TestSendGridCredentialLive",
+          "receipt": "go/evidence/vendor-live-mail-credentials-fd3d3c41bc.json"
         }
       ],
       "implementation": [
@@ -12764,7 +12842,7 @@
         "@molecule/api-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -12776,10 +12854,28 @@
           "path": "go/bonds/notifications/conformance/notifications_test.go",
           "case": "TestNotificationsVendorsLive/slack",
           "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/notifications/conformance/notifications_test.go",
+          "case": "TestNotificationsVendorsLive/slack",
+          "receipt": "go/evidence/vendor-live-slack-notifications-f7f8335856.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/notifications/conformance/notifications_test.go",
+          "case": "TestSlackNotificationConfigurationAndRedirectScope"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/notifications-slack"
         }
       ],
       "implementation": [
-        "go/bonds/notifications/slack/slack.go"
+        "go/bonds/notifications/slack/slack.go",
+        "go/bonds/notifications/slack/browser_js.go",
+        "go/internal/vendorwire/endpoint.go"
       ]
     },
     "@molecule/api-notifications-webhook": {
@@ -17608,6 +17704,18 @@
           "mode": "contract",
           "path": "go/resources/inventory/rows_test.go",
           "case": "TestInventoryStoredRowsToPublicContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/inventory_test.go",
+          "case": "TestSQLiteInventoryHTTP",
+          "receipt": "go/evidence/local-live-remote-inventory-fd3d3c41bc.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/inventory_test.go",
+          "case": "TestPostgreSQLInventoryHTTP",
+          "receipt": "go/evidence/local-live-remote-inventory-fd3d3c41bc.json"
         }
       ],
       "implementation": [
@@ -22736,10 +22844,22 @@
           "mode": "contract",
           "path": "go/bonds/websearch/molecule/molecule_test.go",
           "case": "TestMoleculeWebSearchEndpointPolicy"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/web-search-molecule"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/internal/hostedwire/client_test.go",
+          "case": "TestHostedProvidersKeepProjectCredentialsAtTheirConfiguredEndpoint/web-search"
         }
       ],
       "implementation": [
-        "go/bonds/websearch/molecule/molecule.go"
+        "go/bonds/websearch/molecule/molecule.go",
+        "go/bonds/websearch/molecule/browser_js.go",
+        "go/internal/hostedwire/client.go"
       ]
     },
     "@molecule/api-webhook": {
