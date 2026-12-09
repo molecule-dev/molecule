@@ -30,6 +30,40 @@ func TestMySQLConfigurationDoesNotExposeCredentials(t *testing.T) {
 	}
 }
 
+func TestMySQLEnvironmentConfiguration(t *testing.T) {
+	for _, key := range []string{"MYSQL_URL", "MYSQL_DATABASE", "MYSQL_HOST", "MYSQL_PORT", "MYSQL_USER", "MYSQL_PASSWORD"} {
+		t.Setenv(key, "")
+	}
+	if _, err := ConfigFromEnvironment(); err == nil || !strings.Contains(err.Error(), "MYSQL_URL") {
+		t.Fatal("missing configuration did not report the required setting")
+	}
+	t.Setenv("MYSQL_URL", "mysql://go-explicit@127.0.0.1/go-explicit")
+	t.Setenv("MYSQL_PORT", "go-invalid")
+	settings, err := ConfigFromEnvironment()
+	if err != nil || !strings.Contains(settings.URL, "/go-explicit") {
+		t.Fatal("explicit URL did not take precedence over discrete settings")
+	}
+	for key, value := range map[string]string{
+		"MYSQL_URL": "", "MYSQL_DATABASE": "go-discrete", "MYSQL_HOST": "::1",
+		"MYSQL_USER": "go-local@fixture", "MYSQL_PASSWORD": "go-secret:/?%",
+	} {
+		t.Setenv(key, value)
+	}
+	if _, err := ConfigFromEnvironment(); err == nil || !strings.Contains(err.Error(), "MYSQL_PORT") {
+		t.Fatal("invalid discrete port did not fail before connecting")
+	}
+	t.Setenv("MYSQL_PORT", "3307")
+	settings, err = ConfigFromEnvironment()
+	if err != nil {
+		t.Fatal("discrete database settings did not resolve")
+	}
+	native, err := config(settings.URL)
+	if err != nil || native.Addr != "[::1]:3307" || native.User != "go-local@fixture" ||
+		native.Passwd != "go-secret:/?%" || native.DBName != "go-discrete" || native.TLSConfig != "" {
+		t.Fatal("discrete settings did not preserve IPv6 or URL-reserved characters")
+	}
+}
+
 func TestMySQLApplicationLifecycleLive(t *testing.T) {
 	address := os.Getenv("MOLECULE_TEST_MYSQL_URL")
 	if address == "" {
