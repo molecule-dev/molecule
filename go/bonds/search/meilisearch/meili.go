@@ -23,10 +23,14 @@ import (
 
 // Config chooses the Meilisearch endpoint, credentials, and index name scope.
 type Config struct {
-	URL, APIKey, Prefix string
-	TaskTimeout         time.Duration
-	Client              httpclient.Client
+	URL, Prefix string
+	APIKey      string `json:"-"`
+	TaskTimeout time.Duration
+	Client      httpclient.Client `json:"-"`
 }
+
+func (Config) String() string     { return "Meilisearch configuration" }
+func (c Config) GoString() string { return c.String() }
 
 // Provider implements the Meilisearch async task and search protocols.
 type Provider struct {
@@ -39,14 +43,15 @@ var _ search.Provider = (*Provider)(nil)
 
 // New constructs an isolated Meilisearch provider.
 func New(cfg Config) (*Provider, error) {
-	if cfg.URL == "" && cfg.Client == nil {
-		cfg.URL = os.Getenv("MEILISEARCH_URL")
-		if cfg.URL != "" && cfg.APIKey == "" {
-			cfg.APIKey = os.Getenv("MEILISEARCH_API_KEY")
-		}
+	configuredURL := strings.TrimRight(os.Getenv("MEILISEARCH_URL"), "/")
+	if configuredURL == "" {
+		configuredURL = "http://localhost:7700"
 	}
-	if cfg.URL == "" {
-		cfg.URL = "http://localhost:7700"
+	if cfg.URL == "" && cfg.Client == nil {
+		cfg.URL = configuredURL
+	}
+	if cfg.APIKey == "" && strings.TrimRight(cfg.URL, "/") == configuredURL {
+		cfg.APIKey = os.Getenv("MEILISEARCH_API_KEY")
 	}
 	if cfg.TaskTimeout < 0 {
 		return nil, errors.New("meilisearch: invalid task timeout")
@@ -59,7 +64,8 @@ func New(cfg Config) (*Provider, error) {
 		if cfg.APIKey != "" {
 			header.Set("Authorization", "Bearer "+cfg.APIKey)
 		}
-		client, err := nethttp.New(nethttp.Config{BaseURL: cfg.URL, Header: header, MaxResponseBytes: 16 << 20})
+		client, err := nethttp.New(nethttp.Config{BaseURL: cfg.URL, Header: header,
+			MaxResponseBytes: 16 << 20, RejectRedirects: true})
 		if err != nil {
 			return nil, err
 		}

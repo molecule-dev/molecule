@@ -25,9 +25,13 @@ import (
 
 // Config chooses the Typesense endpoint and its index scope.
 type Config struct {
-	URL, APIKey, Prefix string
-	Client              httpclient.Client
+	URL, Prefix string
+	APIKey      string            `json:"-"`
+	Client      httpclient.Client `json:"-"`
 }
+
+func (Config) String() string     { return "Typesense configuration" }
+func (c Config) GoString() string { return c.String() }
 
 // Provider implements Typesense collections and ranking.
 type Provider struct {
@@ -40,29 +44,31 @@ var _ search.Provider = (*Provider)(nil)
 // New creates a scoped Typesense client.
 func New(cfg Config) (*Provider, error) {
 	if cfg.URL == "" && cfg.Client == nil {
-		if host := os.Getenv("TYPESENSE_HOST"); host != "" {
-			port, protocol := os.Getenv("TYPESENSE_PORT"), os.Getenv("TYPESENSE_PROTOCOL")
-			if port == "" {
-				port = "8108"
-			}
-			if protocol == "" {
-				protocol = "http"
-			}
-			cfg.URL = (&url.URL{Scheme: protocol, Host: net.JoinHostPort(host, port)}).String()
-			if cfg.APIKey == "" {
-				cfg.APIKey = os.Getenv("TYPESENSE_API_KEY")
-			}
+		host, port, protocol := os.Getenv("TYPESENSE_HOST"), os.Getenv("TYPESENSE_PORT"), os.Getenv("TYPESENSE_PROTOCOL")
+		if host == "" {
+			host = "localhost"
 		}
-	}
-	if cfg.URL == "" {
-		cfg.URL = "http://localhost:8108"
+		if port == "" {
+			port = "8108"
+		}
+		if protocol == "" {
+			protocol = "http"
+		}
+		if number, err := strconv.ParseUint(port, 10, 16); err != nil || number == 0 {
+			return nil, errors.New("typesense: invalid configured port")
+		}
+		cfg.URL = (&url.URL{Scheme: protocol, Host: net.JoinHostPort(host, port)}).String()
+		if cfg.APIKey == "" {
+			cfg.APIKey = os.Getenv("TYPESENSE_API_KEY")
+		}
 	}
 	if cfg.Client == nil {
 		header := make(http.Header)
 		if cfg.APIKey != "" {
 			header.Set("X-TYPESENSE-API-KEY", cfg.APIKey)
 		}
-		client, err := nethttp.New(nethttp.Config{BaseURL: cfg.URL, Header: header, MaxResponseBytes: 16 << 20})
+		client, err := nethttp.New(nethttp.Config{BaseURL: cfg.URL, Header: header,
+			MaxResponseBytes: 16 << 20, RejectRedirects: true})
 		if err != nil {
 			return nil, err
 		}
@@ -124,7 +130,9 @@ func (p *Provider) CreateIndex(ctx context.Context, name string, schema search.S
 	if len(fields) == 0 {
 		fields = append(fields, field{Name: ".*", Type: "auto"})
 	}
-	_, err = p.client.Do(ctx, httpclient.Request{Method: "POST", URL: "/collections", Body: map[string]any{"name": name, "fields": fields}})
+	_, err = p.client.Do(ctx, httpclient.Request{Method: "POST", URL: "/collections", Body: map[string]any{
+		"name": name, "fields": fields, "enable_nested_fields": true,
+	}})
 	return err
 }
 

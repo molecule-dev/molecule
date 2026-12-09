@@ -3,11 +3,16 @@ package conformance_test
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -75,6 +80,76 @@ func TestMeilisearchLive(t *testing.T) {
 	exercise(t, p)
 }
 
+func TestSearchCredentialScopeAndRedirects(t *testing.T) {
+	type pinger interface{ Ping(context.Context) error }
+	const key = "go-synthetic-search-key"
+	for _, fixture := range []struct {
+		name, header, expected string
+		bind                   func(*testing.T, string)
+		provider               func(address string) (pinger, error)
+		config                 any
+	}{
+		{"meilisearch", "Authorization", "Bearer " + key, func(t *testing.T, address string) {
+			t.Setenv("MEILISEARCH_API_KEY", key)
+			t.Setenv("MEILISEARCH_URL", address)
+		}, func(address string) (pinger, error) {
+			return meilisearch.New(meilisearch.Config{URL: address})
+		}, meilisearch.Config{APIKey: key}},
+		{"typesense", "X-TYPESENSE-API-KEY", key, func(t *testing.T, address string) {
+			t.Setenv("TYPESENSE_API_KEY", key)
+			t.Setenv("TYPESENSE_HOST", "")
+			t.Setenv("TYPESENSE_PROTOCOL", "")
+			port := "8108"
+			if address != "" {
+				var err error
+				_, port, err = net.SplitHostPort(strings.TrimPrefix(address, "http://"))
+				if err != nil {
+					t.Fatal("invalid Typesense fixture endpoint")
+				}
+			}
+			t.Setenv("TYPESENSE_PORT", port)
+		}, func(address string) (pinger, error) {
+			return typesense.New(typesense.Config{URL: address})
+		}, typesense.Config{APIKey: key}},
+	} {
+		t.Run(fixture.name, func(t *testing.T) {
+			var requests atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				count := requests.Add(1)
+				if r.URL.Path != "/health" {
+					t.Error("search probe followed a redirect")
+				}
+				if count == 1 {
+					if r.Header.Get(fixture.header) != "" {
+						t.Error("explicit search endpoint received the ambient credential")
+					}
+					w.WriteHeader(http.StatusOK)
+					return
+				}
+				if r.Header.Get(fixture.header) != fixture.expected {
+					t.Error("configured search endpoint did not receive its credential")
+				}
+				http.Redirect(w, r, "/go-unexpected", http.StatusTemporaryRedirect)
+			}))
+			defer srv.Close()
+			fixture.bind(t, "")
+			p, err := fixture.provider(srv.URL)
+			if err != nil || p.Ping(t.Context()) != nil || requests.Load() != 1 {
+				t.Fatal("explicit search health probe failed")
+			}
+			fixture.bind(t, srv.URL)
+			p, err = fixture.provider("")
+			if err != nil || p.Ping(t.Context()) == nil || requests.Load() != 2 {
+				t.Fatal("configured authenticated search health probe did not reject the redirect")
+			}
+			data, err := json.Marshal(fixture.config)
+			if err != nil || strings.Contains(string(data), key) || strings.Contains(fmt.Sprintf("%#v", fixture.config), key) {
+				t.Fatal("search configuration exposed a credential")
+			}
+		})
+	}
+}
+
 func TestTypesenseLive(t *testing.T) {
 	host, key := os.Getenv("TYPESENSE_HOST"), os.Getenv("TYPESENSE_API_KEY")
 	if host == "" || key == "" {
@@ -96,6 +171,29 @@ func TestTypesenseLive(t *testing.T) {
 		t.Fatal("Typesense is unreachable")
 	}
 	exercise(t, p)
+	t.Run("nested", func(t *testing.T) {
+		name := "nested-" + strings.ToLower(rand.Text())
+		schema := search.Schema{Fields: map[string]search.FieldType{"owner.name": search.Text}, Filterable: []string{"owner.name"}}
+		if err := p.CreateIndex(t.Context(), name, schema); err != nil {
+			t.Fatal("Typesense did not create the nested schema")
+		}
+		t.Cleanup(func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := p.DeleteIndex(ctx, name); err != nil {
+				t.Error("could not remove isolated Typesense nested index")
+			}
+		})
+		doc := search.Document{ID: "go-document", Fields: map[string]any{"owner": map[string]any{"name": "go-editor"}}}
+		if err := p.Index(t.Context(), name, doc); err != nil {
+			t.Fatal("Typesense rejected a nested index document")
+		}
+		result, err := p.Search(t.Context(), name, search.Query{Text: "go-editor", Fields: []string{"owner.name"},
+			Filters: map[string]any{"owner.name": "go-editor"}})
+		if err != nil || len(result.Hits) != 1 || result.Hits[0].ID != doc.ID {
+			t.Fatal("Typesense did not search and filter the nested field")
+		}
+	})
 }
 
 func exercise(t *testing.T, p search.Provider) {
