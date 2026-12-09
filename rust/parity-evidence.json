@@ -3724,6 +3724,18 @@
   "@molecule/api-database-postgresql": {
     "checks": [
       {
+        "case": "postgres_declares_connection_metadata_without_exposing_values_in_debug",
+        "mode": "contract",
+        "path": "rust/crates/sqlx/tests/database_contract.rs",
+        "receipt": "rust/evidence/postgres-connection-metadata-typescript-contract.json"
+      },
+      {
+        "case": "postgres_setup_applies_scoped_files_and_continues_after_a_failed_file",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/database_contract.rs",
+        "receipt": "rust/evidence/postgres-bootstrap-docker-live.json"
+      },
+      {
         "case": "postgres_configured_default_recovers_readiness_and_releases_the_shared_pool",
         "mode": "local-live",
         "path": "rust/crates/sqlx/tests/database_contract.rs",
@@ -4012,7 +4024,8 @@
     ],
     "implementation": [
       "rust/crates/sqlx/src/postgres.rs",
-      "rust/crates/sqlx/src/migrations.rs"
+      "rust/crates/sqlx/src/migrations.rs",
+      "rust/crates/sqlx/src/postgres/setup.rs"
     ],
     "status": "partial"
   },
@@ -11132,7 +11145,8 @@
       {
         "case": "sqlite_event_catalog_and_atomic_availability",
         "mode": "contract",
-        "path": "rust/crates/event-type/tests/event_type_contract.rs"
+        "path": "rust/crates/event-type/tests/event_type_contract.rs",
+        "receipt": "rust/evidence/event-type-published-typescript-contract.json"
       },
       {
         "case": "postgres_event_catalog_and_atomic_availability",

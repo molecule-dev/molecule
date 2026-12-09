@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "3dc3cdaccaab027c3f797b9599d95e9f863d17da",
+  "sourceTree": "8c75397078bc869dfd21b742b251834330a6b57a",
+  "cases": [
+    "sqlite_event_catalog_and_atomic_availability",
+    "postgres_event_catalog_and_atomic_availability"
+  ],
+  "reference": {
+    "npm": "@molecule/api-resource-event-type@1.1.0",
+    "path": "packages/api/resources/event-type/src/mount.ts",
+    "gitBlob": "ed7ed5f8e115c7ec31c6b051e4b0224efdf6438a",
+    "transport": "Published Express package with its PostgreSQL bond on loopback"
+  },
+  "scope": "All nine routes agreed on successful owner CRUD, listing, public slug lookup, visibility, availability, slot buffers, and storage effects. A multi-item rule replacement with a reversed interval reproduced a reference difference. PostgreSQL ran in isolated rust-prefixed databases.",
+  "referenceDifferences": [
+    {
+      "input": "Replace availability with one valid and one reversed interval",
+      "typescriptStatus": 500,
+      "postgresSqlstate": "23514",
+      "typescriptSideEffect": "Deleted the previous rules and retained the first replacement",
+      "rustStatus": 400,
+      "rustSideEffect": "Preserved all original rules"
+    }
+  ],
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

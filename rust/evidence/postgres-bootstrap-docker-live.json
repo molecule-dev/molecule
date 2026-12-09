@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "d85b770ee43785beabf5804d4b0c149422c26459",
+  "sourceTree": "e79232c2261899f09f561bce022ea475ca9e2cd7",
+  "verifiedAt": "2026-12-09T22:56:47Z",
+  "environment": "molecule saved Cloud with Docker PostgreSQL 16 and pgvector",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "npm": "@molecule/api-database-postgresql@1.4.5",
+    "gitBlob": "ec67485f7a03d59ada4b3fe6b21114c5b9bbe19a"
+  },
+  "scope": "Published setup and Rust matched default and custom glob discovery, repeated identifier and literal substitutions, rollback of a failing file, continued application of independent files, and a reported failure. Rust constrained glob results to the given root, used typed replacements in quoted SQL values, and left procedural dollar-quoted bodies as supplied. Native migrations passed three parallel runs on fresh PostgreSQL databases. The legacy adoption case created its actual old-format ledger in a separate rust-prefixed schema.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_setup_applies_scoped_files_and_continues_after_a_failed_file",
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_migrations_preserve_referential_actions_and_partial_indexes",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_migrations_adopt_legacy_ledger_with_explicit_directory_evidence",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_migrations_report_all_failed_files_and_keep_independent_work",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_migrations_serialize_file_replay_and_roll_back_a_failed_script",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "d85b770ee43785beabf5804d4b0c149422c26459",
+  "sourceTree": "e79232c2261899f09f561bce022ea475ca9e2cd7",
+  "cases": [
+    "postgres_declares_connection_metadata_without_exposing_values_in_debug"
+  ],
+  "reference": {
+    "npm": "@molecule/api-database-postgresql@1.4.5",
+    "gitBlob": "8bcb47caac15f65a40392f8069fdca2059d0ae39"
+  },
+  "scope": "The published package and Rust exposed matching public DATABASE_URL metadata. Rust kept the default value behind the SecretValue access method and omitted it from debug output.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
