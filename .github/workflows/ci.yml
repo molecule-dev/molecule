@@ -112,12 +112,41 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      chroma:
+        image: chromadb/chroma:1.5.5@sha256:0771874eaffc80fb4a66ba4de41a8fadf0447240b08d92353450e26ee43c9355
+        ports:
+          - 8000:8000
+      meilisearch:
+        image: getmeili/meilisearch:v1.36@sha256:203a0854738be101bfdada825ac3cbf95e5681bc849757b6bc199e4cfae98faa
+        env:
+          MEILI_MASTER_KEY: go-ci-meili-test-only
+        ports:
+          - 7700:7700
+      typesense:
+        image: typesense/typesense:30.0@sha256:297dc401dc19d634726b1191b20d4d2adb7cbf1435273fff71f6b69691f6548f
+        env:
+          TYPESENSE_API_KEY: go-ci-typesense-test-only
+          TYPESENSE_DATA_DIR: /data
+        ports:
+          - 8108:8108
+        options: --tmpfs /data
+      mailpit:
+        image: axllent/mailpit:v1.29@sha256:757f22b56c1da03570afdb3d259effe5091018008a81bbedc8158cee7e16fdbc
+        ports:
+          - 1025:1025
+          - 8025:8025
     env:
       MOLECULE_TEST_POSTGRESQL_URL: postgresql://molecule_go:molecule_go_ci@localhost:5432/postgres?sslmode=disable
       MOLECULE_TEST_MYSQL_URL: mysql://root:molecule_go_ci@localhost:3306/
       REDIS_URL: redis://localhost:6379/0
       MEMCACHED_SERVERS: localhost:11211
       RABBITMQ_URL: amqp://molecule_go:molecule_go_ci@localhost:5672/
+      MOLECULE_TEST_CHROMA_URL: http://127.0.0.1:8000
+      MEILISEARCH_URL: http://127.0.0.1:7700
+      MEILISEARCH_API_KEY: go-ci-meili-test-only
+      TYPESENSE_HOST: 127.0.0.1
+      TYPESENSE_API_KEY: go-ci-typesense-test-only
+      MOLECULE_TEST_MAILPIT_URL: http://127.0.0.1:8025
     defaults:
       run:
         working-directory: go
@@ -162,7 +191,19 @@ jobs:
         env:
           MOLECULE_TEST_DOCKER_SANDBOX: '1'
         run: go test -race -count=1 -v -run '^TestLiveDocker(Sandbox|Volumes)$' ./bonds/codesandbox/docker
+      - name: Wait for vector, search and mail fixtures
+        run: |
+          for health in \
+            "$MOLECULE_TEST_CHROMA_URL/api/v2/heartbeat" \
+            "$MEILISEARCH_URL/health" \
+            "http://$TYPESENSE_HOST:8108/health" \
+            "$MOLECULE_TEST_MAILPIT_URL/readyz"; do
+            curl --fail --silent --show-error --output /dev/null \
+              --connect-timeout 2 --max-time 5 --retry 10 --retry-connrefused --retry-delay 1 "$health"
+          done
       - name: Verify providers and HTTP contracts
+        env:
+          MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}
         run: go test -race -count=1 ./...
       - name: Check Go module metadata
         run: go mod tidy -diff
