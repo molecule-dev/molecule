@@ -16171,7 +16171,7 @@
         "@molecule/api-agent-transcript",
         "@molecule/api-text-provenance"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "provenance_uses_transcript_turns_files_and_the_latest_tie",
@@ -16180,6 +16180,11 @@
         },
         {
           "case": "unicode_words_and_configured_threshold_match_the_overlap_model",
+          "mode": "contract",
+          "path": "rust/crates/text-provenance/tests/provenance_contract.rs"
+        },
+        {
+          "case": "provenance_matches_source_voting_and_url_word_boundaries",
           "mode": "contract",
           "path": "rust/crates/text-provenance/tests/provenance_contract.rs"
         }

@@ -142,3 +142,55 @@ fn unicode_words_and_configured_threshold_match_the_overlap_model() {
         .unwrap();
     assert_eq!(empty.ai_share, 0.0);
 }
+
+#[test]
+fn provenance_matches_source_voting_and_url_word_boundaries() {
+    assert_eq!(
+        words(
+            "before https://example.invalid/rust\u{FEFF}kept https://example.invalid/rust\u{0085}discarded after"
+        ),
+        ["before", "kept", "after"]
+    );
+    let mut first = turn(Role::Assistant, "Rust lotus bridge. Rust lotus.");
+    first.files = vec![FileWrite {
+        path: "rust-draft.md".into(),
+        kind: WriteKind::Create,
+        text: "Rust lotus.".into(),
+        complete: true,
+    }];
+    let mut second = turn(Role::Assistant, "Rust lotus bridge and rust pine crown.");
+    second.model = Some("rust-revision-model".into());
+    let sessions = [
+        session(vec![turn(Role::User, "first rust request"), first]),
+        session(vec![turn(Role::User, "final rust request"), second]),
+    ];
+    let paragraphs = [
+        "rust lotus",
+        "rust lotus bridge",
+        "rust pine",
+        "rust request",
+        "different words",
+    ]
+    .map(str::to_owned);
+    let result = Overlap
+        .attribute(Input {
+            paragraphs: &paragraphs,
+            sessions: &sessions,
+            options: Options::default(),
+        })
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(result).unwrap(),
+        json!({
+            "paragraphs":[
+                {"index":0,"origin":"ai","words":2,"aiWords":2,"prompt":"first rust request","model":"rust-default-model","source":{"session":0,"turn":1}},
+                {"index":1,"origin":"ai","words":3,"aiWords":3,"prompt":"final rust request","model":"rust-revision-model","source":{"session":1,"turn":1}},
+                {"index":2,"origin":"ai","words":2,"aiWords":2,"prompt":"final rust request","model":"rust-revision-model","source":{"session":1,"turn":1}},
+                {"index":3,"origin":"human","words":2,"aiWords":0},
+                {"index":4,"origin":"human","words":2,"aiWords":0}
+            ],
+            "words":11,"aiWords":7,"aiShare":7.0/11.0,
+            "prompts":["first rust request","final rust request"]
+        })
+    );
+}

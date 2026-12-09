@@ -20,8 +20,10 @@ const MAX_TEXT_BYTES: usize = 8 * 1024 * 1024;
 
 static LINK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"!?\[([^\]]*)\]\([^)]*\)").expect("static Markdown link pattern"));
-static URL: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"https?://\S+").expect("static HTTP URL pattern"));
+static URL: LazyLock<Regex> = LazyLock::new(|| {
+    // JavaScript whitespace includes the byte-order mark and excludes next line.
+    Regex::new(r"https?://[[^\s\u{FEFF}]\u{0085}]+").expect("static HTTP URL pattern")
+});
 static WORD: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"[\p{L}\p{N}]+").expect("static Unicode word pattern"));
 
