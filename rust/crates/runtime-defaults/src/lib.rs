@@ -106,7 +106,6 @@ impl std::error::Error for Error {}
 
 pub struct App {
     bonds: Arc<Registry>,
-    signing_key: SecretValue,
     captured_email: Option<Arc<CapturedEmail>>,
 }
 
@@ -200,7 +199,6 @@ impl App {
         };
         Ok(Self {
             bonds,
-            signing_key,
             captured_email,
         })
     }
@@ -218,15 +216,10 @@ impl App {
         let database = self.bonds.require(DATABASE).map_err(Error::MissingBond)?;
         let passwords = self.bonds.require(PASSWORD).map_err(Error::MissingBond)?;
         let two_factor = self.bonds.require(TWO_FACTOR).map_err(Error::MissingBond)?;
-        let auth = Auth::with_providers(
-            database,
-            self.signing_key.expose().as_bytes(),
-            config,
-            passwords,
-            two_factor,
-        )
-        .await
-        .map_err(Error::Auth)?;
+        let auth =
+            Auth::with_jwt_registry(database, self.bonds.clone(), config, passwords, two_factor)
+                .await
+                .map_err(Error::Auth)?;
         let auth = if self.captured_email.is_some() {
             auth
         } else {

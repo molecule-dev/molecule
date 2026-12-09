@@ -11,7 +11,7 @@ use molecule_api::{
     config::{ConfigProvider, Values},
     database::{DATABASE, Database, Parameter},
     email::{EMAILS, Message},
-    jwt::{Claims, JWT, SignOptions, VerifyOptions},
+    jwt::{Algorithm, Claims, JWT, SignOptions, VerifyOptions},
     middleware::{
         body::{BODY_PARSER, JSON_PARSER_FACTORY, JsonBody, create_json_parser},
         cookies::{COOKIE_PARSER, COOKIE_PARSER_FACTORY, Cookies},
@@ -25,6 +25,7 @@ use molecule_api::{
     two_factor::TWO_FACTOR,
 };
 use molecule_api_auth::{AuthConfig, DEVICE};
+use molecule_api_jwt_jsonwebtoken::JsonWebToken;
 use molecule_api_runtime_defaults::{App, Error, Options, Profile, SESSION_KEY};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde::Deserialize;
@@ -265,6 +266,67 @@ async fn journey(router: Router, app: App, username: String) {
     let body = to_bytes(response.into_body(), 65536).await.unwrap();
     let account: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(account["user"]["email"], email);
+
+    let bonds = app.bonds();
+    let original_jwt = bonds.require(JWT).unwrap();
+    assert!(
+        original_jwt
+            .verify(&session, VerifyOptions::default())
+            .is_ok()
+    );
+    let alternate_key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    bonds.bond(
+        JWT,
+        Arc::new(JsonWebToken::hmac(Algorithm::HS256, &alternate_key).unwrap()),
+    );
+    let request = Request::get("/api/users/me")
+        .header(header::COOKIE, format!("__Host-token={session}"))
+        .body(Body::empty())
+        .unwrap();
+    let response = router.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+
+    let login = router
+        .clone()
+        .oneshot(
+            Request::post("/api/users/log-in")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({"email":email,"password":"Rust-only fixture password!"}).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(login.status(), StatusCode::OK);
+    let login: Value =
+        serde_json::from_slice(&to_bytes(login.into_body(), 65536).await.unwrap()).unwrap();
+    let fresh_session = login["accessToken"].as_str().unwrap();
+    let claims = bonds
+        .require(JWT)
+        .unwrap()
+        .verify(fresh_session, VerifyOptions::default())
+        .unwrap()
+        .claims;
+    assert_eq!(claims["userId"], account["user"]["id"]);
+    assert!(
+        original_jwt
+            .verify(fresh_session, VerifyOptions::default())
+            .is_err()
+    );
+    let fresh_request = Request::get("/api/users/me")
+        .header(header::AUTHORIZATION, format!("Bearer {fresh_session}"))
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(
+        router
+            .clone()
+            .oneshot(fresh_request)
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::OK
+    );
 
     let cookie = app
         .bonds()

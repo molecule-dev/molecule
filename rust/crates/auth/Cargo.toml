@@ -14,9 +14,9 @@ hex.workspace = true
 sha2.workspace = true
 subtle.workspace = true
 chrono.workspace = true
-jsonwebtoken.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 molecule-api-catalogs = { path = "../catalogs", version = "=0.1.0" }
+molecule-api-jwt-jsonwebtoken = { path = "../jwt", version = "=0.1.0" }
 percent-encoding.workspace = true
 url.workspace = true
 molecule-api-password-bcrypt = { path = "../password-bcrypt", version = "=0.1.0" }

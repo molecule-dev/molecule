@@ -23,10 +23,12 @@ use chrono::DateTime;
 use molecule_api::analytics::Event;
 use molecule_api::bond::Registry;
 use molecule_api::database::{Database, DatabaseError, ErrorKind};
+use molecule_api::jwt::{Algorithm, JWT};
 use molecule_api::middleware::body::JsonBody;
 use molecule_api::password::PasswordProvider;
 use molecule_api::secrets::SecretValue;
 use molecule_api::two_factor::{Enrollment, TwoFactorProvider, Verification, Verify};
+use molecule_api_jwt_jsonwebtoken::JsonWebToken;
 use molecule_api_password_bcrypt::Bcrypt;
 use molecule_api_two_factor::Totp;
 use serde::Deserialize;
@@ -62,6 +64,7 @@ impl Default for AuthConfig {
 #[derive(Debug)]
 pub enum StartupError {
     InvalidSigningKey,
+    MissingJwtProvider,
     InvalidApplicationName,
     InvalidOAuthOrigin,
     InvalidPasswordResetOrigin,
@@ -73,7 +76,10 @@ impl fmt::Display for StartupError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidSigningKey => {
-                formatter.write_str("session signing requires at least 32 bytes")
+                formatter.write_str("the session signing key is invalid for HS256")
+            }
+            Self::MissingJwtProvider => {
+                formatter.write_str("session JWT provider is not configured")
             }
             Self::InvalidApplicationName => {
                 formatter.write_str("the TOTP application name must not contain a colon")
@@ -162,8 +168,23 @@ impl Auth {
         password_provider: Arc<dyn PasswordProvider>,
         two_factor: Arc<dyn TwoFactorProvider>,
     ) -> Result<Self, StartupError> {
-        if signing_key.len() < 32 {
-            return Err(StartupError::InvalidSigningKey);
+        let jwt = JsonWebToken::hmac(Algorithm::HS256, signing_key)
+            .map_err(|_| StartupError::InvalidSigningKey)?;
+        let registry = Arc::new(Registry::default());
+        registry.bond(JWT, Arc::new(jwt));
+        Self::with_jwt_registry(database, registry, config, password_provider, two_factor).await
+    }
+
+    /// Use the application's active JWT provider for every issued and verified session.
+    pub async fn with_jwt_registry(
+        database: Arc<dyn Database>,
+        registry: Arc<Registry>,
+        config: AuthConfig,
+        password_provider: Arc<dyn PasswordProvider>,
+        two_factor: Arc<dyn TwoFactorProvider>,
+    ) -> Result<Self, StartupError> {
+        if !registry.is_bonded(JWT) {
+            return Err(StartupError::MissingJwtProvider);
         }
         if config.application_name.contains(':') {
             return Err(StartupError::InvalidApplicationName);
@@ -177,7 +198,7 @@ impl Auth {
         let api_keys = ApiKeys::open_for_columns(database, store.columns())
             .await
             .map_err(StartupError::Database)?;
-        let sessions = Sessions::new(signing_key, config.secure_cookies, config.trusted_origins);
+        let sessions = Sessions::new(registry, config.secure_cookies, config.trusted_origins);
         Ok(Self(
             Arc::new(Inner {
                 store,

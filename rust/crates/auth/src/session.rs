@@ -1,8 +1,12 @@
+use std::sync::Arc;
+
 use axum::http::{HeaderMap, HeaderValue, Method, header};
 use chrono::Utc;
-use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode};
+use molecule_api::bond::Registry;
+use molecule_api::jwt::{self, JwtError, SignOptions, VerifyOptions};
 use molecule_api::middleware::cookies::Cookies;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use uuid::Uuid;
 
 const LIFETIME: i64 = 7 * 24 * 60 * 60;
@@ -23,21 +27,19 @@ pub(crate) struct Credential {
 }
 
 pub(crate) struct Sessions {
-    signer: EncodingKey,
-    verifier: DecodingKey,
-    validation: Validation,
+    registry: Arc<Registry>,
     secure_cookies: bool,
     trusted_origins: Vec<HeaderValue>,
 }
 
 impl Sessions {
-    pub(crate) fn new(key: &[u8], secure_cookies: bool, trusted_origins: Vec<HeaderValue>) -> Self {
-        let mut validation = Validation::new(Algorithm::HS256);
-        validation.leeway = 0;
+    pub(crate) fn new(
+        registry: Arc<Registry>,
+        secure_cookies: bool,
+        trusted_origins: Vec<HeaderValue>,
+    ) -> Self {
         Self {
-            signer: EncodingKey::from_secret(key),
-            verifier: DecodingKey::from_secret(key),
-            validation,
+            registry,
             secure_cookies,
             trusted_origins,
         }
@@ -47,7 +49,7 @@ impl Sessions {
         &self,
         user_id: Uuid,
         device_id: Uuid,
-    ) -> Result<(Claims, String), jsonwebtoken::errors::Error> {
+    ) -> Result<(Claims, String), JwtError> {
         let iat = Utc::now().timestamp();
         let claims = Claims {
             id: Uuid::new_v4(),
@@ -56,7 +58,15 @@ impl Sessions {
             iat,
             exp: iat + LIFETIME,
         };
-        let token = encode(&Header::new(Algorithm::HS256), &claims, &self.signer)?;
+        let Value::Object(payload) =
+            serde_json::to_value(&claims).map_err(|_| JwtError::InvalidClaims)?
+        else {
+            return Err(JwtError::InvalidClaims);
+        };
+        let token = jwt::sign(&self.registry, payload, SignOptions::default())?;
+        if !safe_compact_token(&token) {
+            return Err(JwtError::InvalidToken);
+        }
         Ok((claims, token))
     }
 
@@ -76,9 +86,8 @@ impl Sessions {
             .then(|| cookies.get(self.name("token"))?.as_str())
             .flatten();
         let token = bearer.as_deref().or(cookie)?;
-        let claims = decode::<Claims>(token, &self.verifier, &self.validation)
-            .ok()?
-            .claims;
+        let verified = jwt::verify(&self.registry, token, VerifyOptions::default()).ok()?;
+        let claims = serde_json::from_value(Value::Object(verified.claims)).ok()?;
         Some(Credential { claims, bearer })
     }
 
@@ -147,4 +156,15 @@ impl Sessions {
         value.set_sensitive(true);
         headers.append(header::SET_COOKIE, value);
     }
+}
+
+fn safe_compact_token(token: &str) -> bool {
+    let mut parts = token.split('.');
+    let valid = |part: &str| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+    };
+    (0..3).all(|_| parts.next().is_some_and(valid)) && parts.next().is_none()
 }
