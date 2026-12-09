@@ -21,6 +21,8 @@ use utilities::{constant_time_equal, generate_plaintext_token, hash_plaintext_to
 
 const HASH_VERSION: u16 = 1;
 const EMPTY_HASH: &str = "0000000000000000000000000000000000000000000000000000000000000000";
+const LEGACY_DEVICE_INDEX: &str = "device_auth_tokens_deviceId_index";
+const DEVICE_CREATED_INDEX: &str = "device_auth_tokens_device_created_index";
 const LEGACY_COLUMNS: [(&str, &str); 7] = [
     ("createdAt", "created_at"),
     ("deviceId", "device_id"),
@@ -170,6 +172,7 @@ impl DeviceTokens {
         {
             migration.query(statement, &[]).await?;
         }
+        upgrade_device_index(migration.as_mut(), dialect).await?;
         migration.commit().await?;
         Ok(Self { database })
     }
@@ -306,13 +309,7 @@ async fn upgrade_legacy_columns(
     let names = columns
         .rows
         .iter()
-        .map(|row| match row.get("name") {
-            Some(Cell::Text(name)) => Ok(name.as_str()),
-            Some(Cell::Bytes(name)) => {
-                std::str::from_utf8(name).map_err(|_| TokenError::InvalidRow)
-            }
-            _ => Err(TokenError::InvalidRow),
-        })
+        .map(|row| metadata_name(row, "name"))
         .collect::<Result<BTreeSet<_>, _>>()?;
     if let Some((_, current)) = LEGACY_COLUMNS
         .iter()
@@ -323,6 +320,79 @@ async fn upgrade_legacy_columns(
     for (previous, current) in LEGACY_COLUMNS {
         if names.contains(previous) {
             migration.query(&format!("ALTER TABLE {quote}device_auth_tokens{quote} RENAME COLUMN {quote}{previous}{quote} TO {quote}{current}{quote}"), &[]).await?;
+        }
+    }
+    Ok(())
+}
+
+fn metadata_name<'a>(row: &'a Row, field: &str) -> Result<&'a str, TokenError> {
+    match row.get(field) {
+        Some(Cell::Text(name)) => Ok(name),
+        Some(Cell::Bytes(name)) => std::str::from_utf8(name).map_err(|_| TokenError::InvalidRow),
+        _ => Err(TokenError::InvalidRow),
+    }
+}
+
+async fn upgrade_device_index(
+    migration: &mut dyn Transaction,
+    dialect: Dialect,
+) -> Result<(), TokenError> {
+    let legacy = [Parameter::Text(LEGACY_DEVICE_INDEX)];
+    match dialect {
+        Dialect::Sqlite => {
+            let existing = migration.query(
+                "SELECT name FROM main.sqlite_schema WHERE type='index' AND tbl_name='device_auth_tokens' AND name=$1",
+                &legacy,
+            ).await?;
+            if !existing.rows.is_empty() {
+                migration
+                    .query(
+                        &format!(r#"DROP INDEX IF EXISTS main."{LEGACY_DEVICE_INDEX}""#),
+                        &[],
+                    )
+                    .await?;
+            }
+        }
+        Dialect::Postgres => {
+            let existing = migration.query(
+                "SELECT quote_ident(schema.nspname) AS namespace
+                 FROM pg_index definition JOIN pg_class class ON class.oid = definition.indexrelid
+                 JOIN pg_namespace schema ON schema.oid = class.relnamespace
+                 WHERE definition.indrelid = to_regclass('device_auth_tokens') AND class.relname = $1",
+                &legacy,
+            ).await?;
+            if let Some(row) = existing.rows.first() {
+                let namespace = metadata_name(row, "namespace")?;
+                migration
+                    .query(
+                        &format!(r#"DROP INDEX IF EXISTS {namespace}."{LEGACY_DEVICE_INDEX}""#),
+                        &[],
+                    )
+                    .await?;
+            }
+        }
+        Dialect::Mysql => {
+            let existing = migration.query(
+                "SELECT DISTINCT INDEX_NAME AS name FROM information_schema.STATISTICS
+                 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='device_auth_tokens' AND INDEX_NAME IN ($1,$2)",
+                &[Parameter::Text(LEGACY_DEVICE_INDEX), Parameter::Text(DEVICE_CREATED_INDEX)],
+            ).await?;
+            let names = existing
+                .rows
+                .iter()
+                .map(|row| metadata_name(row, "name"))
+                .collect::<Result<BTreeSet<_>, _>>()?;
+            if !names.contains(DEVICE_CREATED_INDEX) {
+                migration.query(&format!("CREATE INDEX `{DEVICE_CREATED_INDEX}` ON `device_auth_tokens` (`device_id`, `created_at` DESC)"), &[]).await?;
+            }
+            if names.contains(LEGACY_DEVICE_INDEX) {
+                migration
+                    .query(
+                        &format!("DROP INDEX `{LEGACY_DEVICE_INDEX}` ON `device_auth_tokens`"),
+                        &[],
+                    )
+                    .await?;
+            }
         }
     }
     Ok(())

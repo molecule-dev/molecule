@@ -19,6 +19,7 @@ uuid.workspace = true
 [dev-dependencies]
 molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
 tokio.workspace = true
+url.workspace = true
 
 [features]
 mysql = ["molecule-api-sqlx/mysql"]

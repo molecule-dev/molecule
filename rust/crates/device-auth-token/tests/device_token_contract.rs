@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use chrono::{Duration, Utc};
+use chrono::{DateTime, Duration, Utc};
 use molecule_api::{
     bond::Registry,
     database::{Cell, DATABASE, Database, Parameter},
@@ -9,6 +9,7 @@ use molecule_api_device_auth_token::{DeviceTokens, Dialect, IssueToken, TokenErr
 #[cfg(feature = "mysql")]
 use molecule_api_sqlx::Mysql;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use url::Url;
 use uuid::Uuid;
 
 #[test]
@@ -173,6 +174,7 @@ async fn sqlite_legacy_device_tokens_keep_their_hash_scopes_and_metadata_after_u
     ) VALUES ($1, $2, $3, 'rust-…ture', '["rust-telemetry"]', '2026-08-02T00:00:00Z', '2026-08-03T01:02:03Z', '192.0.2.2', 1)"#,
         &[Parameter::Uuid(id), Parameter::Uuid(device), Parameter::Text(&hash)],
     ).await.unwrap();
+    database.query(r#"CREATE INDEX "device_auth_tokens_deviceId_index" ON device_auth_tokens ("deviceId")"#, &[]).await.unwrap();
 
     let registry = Registry::default();
     registry.register(DATABASE, database.clone()).unwrap();
@@ -202,6 +204,163 @@ async fn sqlite_legacy_device_tokens_keep_their_hash_scopes_and_metadata_after_u
             "2026-08-03T01:02:03+00:00"
         );
         assert_eq!(token.masked, "rust-…ture");
+    }
+    let indexes = database
+        .query(
+            "SELECT name FROM pragma_index_list('device_auth_tokens')",
+            &[],
+        )
+        .await
+        .unwrap();
+    assert_standard_indexes(indexes.rows);
+}
+
+#[tokio::test]
+#[ignore = "requires a local rust-prefixed PostgreSQL URL with disposable database provisioning privileges"]
+async fn postgres_legacy_device_tokens_preserve_rows_and_replace_the_lookup_index() {
+    let (base, target, name) = legacy_database_target("MOLECULE_TEST_POSTGRESQL_URL");
+    let admin = Postgres::open(base.as_str(), FailureReporter::default())
+        .await
+        .unwrap();
+    let database: Arc<dyn Database> = Arc::new(
+        Postgres::open_for_migrations(target.as_str(), FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let outcome = tokio::spawn(verify_live_legacy(
+        database.clone(),
+        Dialect::Postgres,
+        name.clone(),
+    ))
+    .await;
+    database.close().await;
+    admin
+        .query(&format!(r#"DROP DATABASE "{name}" WITH (FORCE)"#), &[])
+        .await
+        .unwrap();
+    admin.close().await;
+    outcome.unwrap();
+}
+
+#[cfg(feature = "mysql")]
+#[tokio::test]
+#[ignore = "requires a local rust-prefixed MySQL URL with disposable database provisioning privileges"]
+async fn mysql_legacy_device_tokens_preserve_rows_and_replace_the_lookup_index() {
+    let (base, target, name) = legacy_database_target("MOLECULE_TEST_MYSQL_URL");
+    let admin = Mysql::open(base.as_str(), FailureReporter::default())
+        .await
+        .unwrap();
+    let database: Arc<dyn Database> = Arc::new(
+        Mysql::open_for_migrations(target.as_str(), FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let outcome = tokio::spawn(verify_live_legacy(
+        database.clone(),
+        Dialect::Mysql,
+        name.clone(),
+    ))
+    .await;
+    database.close().await;
+    admin
+        .query(&format!("DROP DATABASE `{name}`"), &[])
+        .await
+        .unwrap();
+    admin.close().await;
+    outcome.unwrap();
+}
+
+fn legacy_database_target(setting: &str) -> (Url, Url, String) {
+    let base = std::env::var(setting).expect("configure the isolated device test database");
+    let base = Url::parse(&base).unwrap_or_else(|_| panic!("invalid device test database URL"));
+    assert!(matches!(
+        base.host_str(),
+        Some("127.0.0.1" | "localhost" | "[::1]")
+    ));
+    assert!(base.path().starts_with("/rust-"));
+    assert!(
+        base.query_pairs()
+            .all(|(key, _)| matches!(key.as_ref(), "sslmode" | "ssl-mode"))
+    );
+    let name = format!("rust-device-legacy-{}", Uuid::new_v4().simple());
+    let mut target = base.clone();
+    target.set_path(&format!("/{name}"));
+    (base, target, name)
+}
+
+async fn verify_live_legacy(database: Arc<dyn Database>, dialect: Dialect, name: String) {
+    use molecule_api_device_auth_token::utilities::hash_plaintext_token;
+
+    let (db_name, quote, uuid, timestamp, scopes, indexes) = match dialect {
+        Dialect::Postgres => (
+            "SELECT current_database() AS name",
+            '"',
+            "UUID",
+            "TIMESTAMPTZ",
+            "JSONB",
+            "SELECT indexname AS name FROM pg_indexes WHERE tablename='device_auth_tokens' AND schemaname=current_schema()",
+        ),
+        Dialect::Mysql => (
+            "SELECT DATABASE() AS name",
+            '`',
+            "CHAR(36)",
+            "DATETIME(6)",
+            "JSON",
+            "SELECT DISTINCT INDEX_NAME AS name FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='device_auth_tokens'",
+        ),
+        Dialect::Sqlite => unreachable!("SQLite uses an in-memory fixture"),
+    };
+    let identity = database.query(db_name, &[]).await.unwrap();
+    assert_eq!(index_name(&identity.rows[0]), name);
+    database.query(&format!(
+        "CREATE TABLE device_auth_tokens (
+            id {uuid} PRIMARY KEY, {quote}deviceId{quote} {uuid} NOT NULL,
+            {quote}hashedToken{quote} CHAR(64) NOT NULL UNIQUE, masked TEXT NOT NULL,
+            scopes {scopes} NOT NULL, {quote}createdAt{quote} {timestamp} NOT NULL,
+            {quote}lastUsedAt{quote} {timestamp}, {quote}lastUsedIp{quote} TEXT,
+            {quote}expiresAt{quote} {timestamp}, {quote}revokedAt{quote} {timestamp}, version INTEGER NOT NULL
+        )"), &[]).await.unwrap();
+    database.query(&format!("CREATE INDEX {quote}device_auth_tokens_deviceId_index{quote} ON device_auth_tokens ({quote}deviceId{quote})"), &[]).await.unwrap();
+
+    let id = Uuid::new_v4();
+    let device = Uuid::new_v4();
+    let plaintext = "rust-live-legacy-token-fixture";
+    let hash = hash_plaintext_token(plaintext);
+    let scopes = serde_json::json!(["rust-telemetry"]);
+    let last_used = DateTime::parse_from_rfc3339("2026-08-03T01:02:03Z")
+        .unwrap()
+        .to_utc();
+    database.query(
+        &format!("INSERT INTO device_auth_tokens (id,{quote}deviceId{quote},{quote}hashedToken{quote},masked,scopes,{quote}createdAt{quote},{quote}lastUsedAt{quote},{quote}lastUsedIp{quote},version)
+                 VALUES ($1,$2,$3,'rust-…ture',$4,$5,$5,'192.0.2.2',1)"),
+        &[Parameter::Uuid(id), Parameter::Uuid(device), Parameter::Text(&hash), Parameter::Json(&scopes), Parameter::Timestamp(last_used)],
+    ).await.unwrap();
+
+    let registry = Registry::default();
+    registry.register(DATABASE, database.clone()).unwrap();
+    for _ in 0..2 {
+        let service = DeviceTokens::from_registry(&registry).await.unwrap();
+        let token = service.verify(plaintext).await.unwrap().unwrap();
+        assert_eq!((token.id, token.device_id), (id, device));
+        assert_eq!(token.scopes, ["rust-telemetry"]);
+        assert_eq!(token.last_used_ip.as_deref(), Some("192.0.2.2"));
+        assert_eq!(token.last_used_at, Some(last_used));
+        assert_eq!(token.masked, "rust-…ture");
+        assert_standard_indexes(database.query(indexes, &[]).await.unwrap().rows);
+    }
+}
+
+fn assert_standard_indexes(indexes: Vec<molecule_api::database::Row>) {
+    let names: Vec<_> = indexes.iter().map(index_name).collect();
+    assert!(names.contains(&"device_auth_tokens_device_created_index"));
+    assert!(!names.contains(&"device_auth_tokens_deviceId_index"));
+}
+
+fn index_name(row: &molecule_api::database::Row) -> &str {
+    match &row["name"] {
+        Cell::Text(value) => value,
+        Cell::Bytes(value) => std::str::from_utf8(value).unwrap(),
+        _ => panic!("expected textual database metadata"),
     }
 }
 
