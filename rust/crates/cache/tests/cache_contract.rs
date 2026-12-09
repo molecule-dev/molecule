@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::num::{NonZeroU16, NonZeroUsize};
 use std::sync::{
-    Arc,
+    Arc, Mutex,
     atomic::{AtomicUsize, Ordering},
 };
 use std::time::Duration;
@@ -11,12 +11,25 @@ use molecule_api::{
     cache::{
         BoundCache, CACHE, Cache, CacheError, CacheFuture, CacheLoader, Options, get_or_set, read,
     },
+    logger::{Entry, Logger},
     process_lifecycle::{LifecycleClient, PROCESS_LIFECYCLE, ProcessLifecycle},
     secrets::{Definitions, SecretValue},
 };
 use molecule_api_cache::{
     Memcached, MemcachedOptions, Memory, Redis, RedisOptions, register_redis_definitions,
 };
+
+#[derive(Default)]
+struct CacheReadLogs(Mutex<Vec<Value>>);
+
+impl Logger for CacheReadLogs {
+    fn emit(&self, entry: Entry<'_>) {
+        self.0
+            .lock()
+            .unwrap()
+            .push(json!({"message":entry.message,"fields":entry.fields}));
+    }
+}
 use molecule_api_process_lifecycle_axum::Lifecycle;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -360,6 +373,177 @@ async fn redis_live_contract() {
     cache_contract(&cache, &sibling, Duration::from_millis(150)).await;
     assert_eq!(cache.ping().await, Err(CacheError::Unavailable));
     assert!(cache.get("recent").await.unwrap().is_none());
+}
+
+#[tokio::test]
+#[ignore = "requires the isolated Redis backing service in REDIS_URL"]
+async fn redis_typescript_cache_keys_and_tag_index_remain_interoperable() {
+    let url = std::env::var("REDIS_URL").expect("set the isolated Redis URL");
+    let namespace = format!("rust-cache-ts-{}", Uuid::new_v4());
+    let prefix = format!("{namespace}:[cache]*:");
+    let sibling = format!("{namespace}:cache-sibling:rust-protected");
+    let options = RedisOptions {
+        url: Some(SecretValue::new(&url)),
+        ..RedisOptions::default()
+    };
+    let mut raw = options
+        .raw_client()
+        .unwrap()
+        .get_multiplexed_async_connection()
+        .await
+        .unwrap();
+    let logs = Arc::new(CacheReadLogs::default());
+    let cache = Redis::lazy_typescript(options, &prefix)
+        .unwrap()
+        .with_logger(logs.clone());
+    let key = "rust-existing";
+    let physical = format!("{prefix}{key}");
+    let index = format!("{prefix}_tags:{key}");
+    let old_tag = format!("{prefix}_tag:rust-old");
+    let new_tag = format!("{prefix}_tag:rust-new");
+    redis::pipe()
+        .cmd("SET")
+        .arg(&physical)
+        .arg(r#"{"from":"typescript"}"#)
+        .arg("EX")
+        .arg(60)
+        .ignore()
+        .cmd("SET")
+        .arg(&index)
+        .arg(r#"["rust-old"]"#)
+        .arg("EX")
+        .arg(60)
+        .ignore()
+        .cmd("SADD")
+        .arg(&old_tag)
+        .arg(key)
+        .ignore()
+        .cmd("SET")
+        .arg(&sibling)
+        .arg("rust-neighbor")
+        .arg("EX")
+        .arg(60)
+        .ignore()
+        .query_async::<()>(&mut raw)
+        .await
+        .unwrap();
+    assert_eq!(
+        cache.get(key).await.unwrap(),
+        Some(json!({"from":"typescript"}))
+    );
+    cache
+        .set(
+            key,
+            json!({"from":"rust"}),
+            Options {
+                tags: vec!["rust-new".to_owned()],
+                ttl: Some(Duration::from_secs(60)),
+            },
+        )
+        .await
+        .unwrap();
+    let (data, tags, old_member, new_member, expires_in): (String, String, bool, bool, i64) =
+        redis::pipe()
+            .cmd("GET")
+            .arg(&physical)
+            .cmd("GET")
+            .arg(&index)
+            .cmd("SISMEMBER")
+            .arg(&old_tag)
+            .arg(key)
+            .cmd("SISMEMBER")
+            .arg(&new_tag)
+            .arg(key)
+            .cmd("PTTL")
+            .arg(&index)
+            .query_async(&mut raw)
+            .await
+            .unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&data).unwrap(),
+        json!({"from":"rust"})
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&tags).unwrap(),
+        json!(["rust-new"])
+    );
+    assert!(!old_member && new_member && expires_in > 0);
+
+    let corrupted = format!("{prefix}_tag:rust-corrupted");
+    redis::cmd("SET")
+        .arg(&corrupted)
+        .arg("rust-fixture-wrong-type")
+        .arg("EX")
+        .arg(60)
+        .query_async::<()>(&mut raw)
+        .await
+        .unwrap();
+    assert!(
+        cache
+            .set(
+                key,
+                json!("replacement"),
+                Options {
+                    tags: vec!["rust-corrupted".to_owned()],
+                    ..Options::default()
+                }
+            )
+            .await
+            .is_err()
+    );
+    assert_eq!(cache.get(key).await.unwrap(), Some(json!({"from":"rust"})));
+    assert!(cache.get("_tags:rust-existing").await.is_err());
+
+    let stale = "rust-retagged";
+    redis::pipe()
+        .cmd("SET")
+        .arg(format!("{prefix}{stale}"))
+        .arg(r#"{"from":"typescript-retagged"}"#)
+        .arg("EX")
+        .arg(60)
+        .ignore()
+        .cmd("SET")
+        .arg(format!("{prefix}_tags:{stale}"))
+        .arg(r#"["rust-current"]"#)
+        .arg("EX")
+        .arg(60)
+        .ignore()
+        .cmd("SADD")
+        .arg(&new_tag)
+        .arg(stale)
+        .ignore()
+        .query_async::<()>(&mut raw)
+        .await
+        .unwrap();
+    cache.invalidate_tag("rust-new").await.unwrap();
+    assert!(cache.get(key).await.unwrap().is_none());
+    assert_eq!(
+        cache.get(stale).await.unwrap(),
+        Some(json!({"from":"typescript-retagged"}))
+    );
+    assert!(cache.delete(stale).await.unwrap());
+    cache.clear().await.unwrap();
+    let neighboring_value: String = redis::cmd("GET")
+        .arg(&sibling)
+        .query_async(&mut raw)
+        .await
+        .unwrap();
+    assert_eq!(neighboring_value, "rust-neighbor");
+    redis::cmd("DEL")
+        .arg(sibling)
+        .query_async::<()>(&mut raw)
+        .await
+        .unwrap();
+    cache.close().await.unwrap();
+    assert!(logs.0.lock().unwrap().is_empty());
+    assert!(cache.get(key).await.unwrap().is_none());
+    assert!(!cache.has(key).await.unwrap());
+    assert!(cache.get_many(&[key.to_owned()]).await.unwrap().is_empty());
+    assert!(cache.get_many(&[]).await.unwrap().is_empty());
+    let expected = ["get", "has", "getMany"].map(
+        |operation| json!({"message":"Redis cache read failed","fields":{"operation":operation}}),
+    );
+    assert_eq!(logs.0.lock().unwrap().as_slice(), expected);
 }
 
 #[tokio::test]

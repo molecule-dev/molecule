@@ -1,4 +1,5 @@
 mod settings;
+mod typescript;
 
 pub use settings::{RedisOptions, register_redis_definitions};
 
@@ -8,12 +9,13 @@ use std::sync::{Arc, Mutex};
 use molecule_api::{
     bond::Registry,
     cache::{Cache, CacheError, CacheFuture, Options},
+    logger::{Console, Entry, Level, Logger},
     process_lifecycle::Unregister,
     secrets::SecretValue,
 };
 use redis::aio::ConnectionManager;
 use redis::{AsyncCommands, Script};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::namespace;
 
@@ -30,6 +32,8 @@ end
 pub struct Redis {
     connection: Mutex<Option<ConnectionManager>>,
     namespace: String,
+    typescript_compatible: bool,
+    logger: Arc<dyn Logger>,
 }
 
 impl Redis {
@@ -46,7 +50,24 @@ impl Redis {
 
     /// Open and verify a connection using explicit settings before environment defaults.
     pub async fn connect(options: RedisOptions, prefix: &str) -> Result<Self, CacheError> {
-        let namespace = namespace(prefix)?;
+        Self::connect_namespace(options, namespace(prefix)?, false).await
+    }
+
+    /// Share entries and tag metadata with the TypeScript Redis bond using its exact key prefix.
+    /// The prefix must be nonempty and should be unique to the application cache.
+    /// Logical keys beginning with `_tag:` or `_tags:` are reserved for shared metadata.
+    pub async fn connect_typescript(
+        options: RedisOptions,
+        key_prefix: &str,
+    ) -> Result<Self, CacheError> {
+        Self::connect_namespace(options, typescript_namespace(key_prefix)?, true).await
+    }
+
+    async fn connect_namespace(
+        options: RedisOptions,
+        namespace: String,
+        typescript_compatible: bool,
+    ) -> Result<Self, CacheError> {
         let connection =
             ConnectionManager::new_with_config(options.raw_client()?, options.manager())
                 .await
@@ -54,12 +75,26 @@ impl Redis {
         Ok(Self {
             connection: Mutex::new(Some(connection)),
             namespace,
+            typescript_compatible,
+            logger: Arc::new(Console),
         })
     }
 
     /// Create a cache whose connection is opened by its first operation.
     pub fn lazy(options: RedisOptions, prefix: &str) -> Result<Self, CacheError> {
-        let namespace = namespace(prefix)?;
+        Self::lazy_namespace(options, namespace(prefix)?, false)
+    }
+
+    /// Open the TypeScript key layout on the first cache operation.
+    pub fn lazy_typescript(options: RedisOptions, key_prefix: &str) -> Result<Self, CacheError> {
+        Self::lazy_namespace(options, typescript_namespace(key_prefix)?, true)
+    }
+
+    fn lazy_namespace(
+        options: RedisOptions,
+        namespace: String,
+        typescript_compatible: bool,
+    ) -> Result<Self, CacheError> {
         tokio::runtime::Handle::try_current().map_err(|_| CacheError::Unavailable)?;
         let connection =
             ConnectionManager::new_lazy_with_config(options.raw_client()?, options.manager())
@@ -67,7 +102,15 @@ impl Redis {
         Ok(Self {
             connection: Mutex::new(Some(connection)),
             namespace,
+            typescript_compatible,
+            logger: Arc::new(Console),
         })
+    }
+
+    /// Report unavailable reads through an application logger without including their keys or values.
+    pub fn with_logger(mut self, logger: Arc<dyn Logger>) -> Self {
+        self.logger = logger;
+        self
     }
 
     /// Register an optional readiness probe and close this cache during application shutdown.
@@ -88,8 +131,34 @@ impl Redis {
             .ok_or(CacheError::Unavailable)
     }
 
+    fn read_response<T, E>(&self, operation: &'static str, result: Result<T, E>) -> Option<T> {
+        match result {
+            Ok(value) => Some(value),
+            Err(_) => {
+                self.logger.emit(Entry {
+                    level: Level::Error,
+                    message: "Redis cache read failed",
+                    fields: &Map::from_iter([("operation".to_owned(), operation.into())]),
+                });
+                None
+            }
+        }
+    }
+
     fn data(&self, key: &str) -> String {
-        format!("{}data:{key}", self.namespace)
+        let separator = if self.typescript_compatible {
+            ""
+        } else {
+            "data:"
+        };
+        format!("{}{separator}{key}", self.namespace)
+    }
+
+    fn check_data_key(&self, key: &str) -> Result<(), CacheError> {
+        if self.typescript_compatible && (key.starts_with("_tag:") || key.starts_with("_tags:")) {
+            return Err(CacheError::InvalidNamespace);
+        }
+        Ok(())
     }
 
     fn index(&self, key: &str) -> String {
@@ -97,40 +166,63 @@ impl Redis {
     }
 
     fn tag(&self, tag: &str) -> String {
-        format!("{}tag:{tag}", self.namespace)
+        let separator = if self.typescript_compatible {
+            "_tag:"
+        } else {
+            "tag:"
+        };
+        format!("{}{separator}{tag}", self.namespace)
     }
+}
+
+fn typescript_namespace(prefix: &str) -> Result<String, CacheError> {
+    if prefix.is_empty() {
+        return Err(CacheError::InvalidNamespace);
+    }
+    Ok(prefix.to_owned())
 }
 
 impl Cache for Redis {
     fn get<'a>(&'a self, key: &'a str) -> CacheFuture<'a, Option<Value>> {
         Box::pin(async move {
-            let Ok(mut connection) = self.connection() else {
+            self.check_data_key(key)?;
+            let Some(mut connection) = self.read_response("get", self.connection()) else {
                 return Ok(None);
             };
-            let value: Option<Vec<u8>> = connection.get(self.data(key)).await.unwrap_or_default();
+            let value: Option<Vec<u8>> = self
+                .read_response("get", connection.get(self.data(key)).await)
+                .flatten();
             Ok(value.map(|value| decode(&value)))
         })
     }
 
     fn has<'a>(&'a self, key: &'a str) -> CacheFuture<'a, bool> {
         Box::pin(async move {
-            let Ok(mut connection) = self.connection() else {
+            self.check_data_key(key)?;
+            let Some(mut connection) = self.read_response("has", self.connection()) else {
                 return Ok(false);
             };
-            Ok(connection.exists(self.data(key)).await.unwrap_or(false))
+            Ok(self
+                .read_response("has", connection.exists(self.data(key)).await)
+                .unwrap_or(false))
         })
     }
 
     fn get_many<'a>(&'a self, keys: &'a [String]) -> CacheFuture<'a, BTreeMap<String, Value>> {
         Box::pin(async move {
-            let Ok(mut connection) = self.connection() else {
-                return Ok(BTreeMap::new());
-            };
+            for key in keys {
+                self.check_data_key(key)?;
+            }
             if keys.is_empty() {
                 return Ok(BTreeMap::new());
             }
+            let Some(mut connection) = self.read_response("getMany", self.connection()) else {
+                return Ok(BTreeMap::new());
+            };
             let names = keys.iter().map(|key| self.data(key)).collect::<Vec<_>>();
-            let values: Vec<Option<Vec<u8>>> = connection.mget(names).await.unwrap_or_default();
+            let values: Vec<Option<Vec<u8>>> = self
+                .read_response("getMany", connection.mget(names).await)
+                .unwrap_or_default();
             Ok(keys
                 .iter()
                 .zip(values)
@@ -141,6 +233,7 @@ impl Cache for Redis {
 
     fn set<'a>(&'a self, key: &'a str, value: Value, options: Options) -> CacheFuture<'a, ()> {
         Box::pin(async move {
+            self.check_data_key(key)?;
             let mut connection = self.connection()?;
             let ttl = options
                 .ttl
@@ -151,6 +244,17 @@ impl Cache for Redis {
                 .transpose()?
                 .unwrap_or(0);
             let body = serde_json::to_vec(&value).map_err(|_| CacheError::InvalidEncoding)?;
+            if self.typescript_compatible {
+                return typescript::set(
+                    &mut connection,
+                    &self.namespace,
+                    key,
+                    ttl,
+                    body,
+                    &options.tags,
+                )
+                .await;
+            }
             let lua = Script::new(&format!(
                 "{DETACH}{}",
                 r#"
@@ -184,7 +288,11 @@ impl Cache for Redis {
 
     fn delete<'a>(&'a self, key: &'a str) -> CacheFuture<'a, bool> {
         Box::pin(async move {
+            self.check_data_key(key)?;
             let mut connection = self.connection()?;
+            if self.typescript_compatible {
+                return typescript::delete(&mut connection, &self.namespace, key).await;
+            }
             let delete = Script::new(&format!(
                 "{DETACH}{}",
                 "detach(KEYS[1], KEYS[2]); return redis.call('DEL', KEYS[1])"
@@ -201,6 +309,15 @@ impl Cache for Redis {
     fn invalidate_tag<'a>(&'a self, tag: &'a str) -> CacheFuture<'a, ()> {
         Box::pin(async move {
             let mut connection = self.connection()?;
+            if self.typescript_compatible {
+                return typescript::invalidate(
+                    &mut connection,
+                    &self.namespace,
+                    &self.tag(tag),
+                    tag,
+                )
+                .await;
+            }
             let invalidate = Script::new(&format!(
                 "{DETACH}{}",
                 r#"
@@ -230,7 +347,14 @@ impl Cache for Redis {
     fn clear(&self) -> CacheFuture<'_, ()> {
         Box::pin(async {
             let mut connection = self.connection()?;
-            let pattern = format!("{}*", self.namespace);
+            let mut pattern = String::with_capacity(self.namespace.len() + 1);
+            for character in self.namespace.chars() {
+                if matches!(character, '\\' | '*' | '?' | '[' | ']') {
+                    pattern.push('\\');
+                }
+                pattern.push(character);
+            }
+            pattern.push('*');
             let mut cursor = 0;
             loop {
                 let (next, keys): (u64, Vec<String>) = redis::cmd("SCAN")
@@ -242,7 +366,11 @@ impl Cache for Redis {
                     .query_async(&mut connection)
                     .await
                     .map_err(|_| CacheError::Unavailable)?;
-                for keys in keys.chunks(200) {
+                let scoped: Vec<_> = keys
+                    .iter()
+                    .filter(|key| key.starts_with(&self.namespace))
+                    .collect();
+                for keys in scoped.chunks(200) {
                     redis::cmd("UNLINK")
                         .arg(keys)
                         .exec_async(&mut connection)
