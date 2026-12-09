@@ -1,7 +1,11 @@
 // Package errortracking defines normalized, application-scoped error reports.
 package errortracking
 
-import "context"
+import (
+	"context"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+)
 
 const Category = "error-tracking"
 
@@ -43,6 +47,14 @@ type Provider interface {
 
 type UserSetter interface{ SetUser(*User) }
 type Flusher interface{ Flush(context.Context) bool }
+
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+func GetProvider(registry *bond.Registry) (Provider, bool) {
+	return bond.Get[Provider](registry, Category)
+}
 
 // Tracker contains a provider failure so error reporting cannot change the
 // outcome of the application operation being reported.

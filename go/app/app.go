@@ -36,6 +36,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/embeddings"
 	"github.com/molecule-dev/molecule/go/core/encryption"
 	"github.com/molecule-dev/molecule/go/core/entitlements"
+	"github.com/molecule-dev/molecule/go/core/errortracking"
 	"github.com/molecule-dev/molecule/go/core/featureflags"
 	"github.com/molecule-dev/molecule/go/core/i18n"
 	"github.com/molecule-dev/molecule/go/core/jwt"
@@ -50,6 +51,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/realtime"
 	"github.com/molecule-dev/molecule/go/core/search"
 	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/core/sms"
 	"github.com/molecule-dev/molecule/go/core/translation"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
 	"github.com/molecule-dev/molecule/go/core/uploads"
@@ -188,6 +190,8 @@ type Config struct {
 	I18n      i18n.Provider
 	Logger    logger.Logger
 	Secrets   secrets.Provider
+	// ErrorTracking supplies scoped error reporting for application code.
+	ErrorTracking errortracking.Provider
 	// Encryption protects bodies written by resources that support encryption at rest.
 	Encryption encryption.Provider
 	// FirmwareInventory resolves owned IoT devices and persists their update commands.
@@ -218,6 +222,8 @@ type Config struct {
 	NotificationCenter notificationcenter.Provider
 	// PushNotifications supplies the optional public browser subscription key.
 	PushNotifications pushnotifications.Provider
+	// SMS supplies the delivery provider for application code and custom routes.
+	SMS sms.Provider
 	// Uploads is the optional storage provider for multipart routes.
 	Uploads uploads.Provider
 	// Search supplies the application-scoped full-text search provider.
@@ -688,6 +694,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	if cfg.ErrorTracking != nil {
+		if err = errortracking.SetProvider(registry, cfg.ErrorTracking); err != nil {
+			return nil, err
+		}
+	}
 	if cfg.Secrets != nil {
 		if err = bond.Register(registry, secrets.Category, cfg.Secrets); err != nil {
 			return nil, err
@@ -695,6 +706,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if cfg.PushNotifications != nil {
 		if err = bond.Register(registry, pushnotifications.Category, cfg.PushNotifications); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.SMS != nil {
+		if err = sms.SetProvider(registry, cfg.SMS); err != nil {
 			return nil, err
 		}
 	}
