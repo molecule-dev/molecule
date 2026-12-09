@@ -6362,6 +6362,30 @@
       }
     ]
   },
+  "@molecule/api-oauth-discord": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/discord_oauth.py", "python/src/molecule_api/bonds/oauth_http.py"],
+    "checks": [
+      {"path": "python/tests/test_oauth_social_providers.py", "case": "Named provider, required credentials, default authorization URL, scopes, state validation, and optional S256 challenge", "mode": "contract"},
+      {"path": "python/tests/test_oauth_social_providers.py", "case": "Published TypeScript and Python match PKCE form exchange and redirect fallback, Bearer account lookup, avatar URL escaping, strict verified email, grant rejection, malformed responses, and redirect refusal; Python emits credential-free failure telemetry", "mode": "stub-server"}
+    ]
+  },
+  "@molecule/api-oauth-facebook": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/facebook_oauth.py", "python/src/molecule_api/bonds/oauth_http.py"],
+    "checks": [
+      {"path": "python/tests/test_oauth_social_providers.py", "case": "Named provider, required credentials, default authorization URL, Graph scopes, state validation, and confidential login without PKCE", "mode": "contract"},
+      {"path": "python/tests/test_oauth_social_providers.py", "case": "Published TypeScript and Python match confidential form exchange, Bearer Graph fields, photo and silhouette handling, unverified emails, Graph invalid-code subcodes, malformed responses, and redirect refusal; Python emits credential-free failure telemetry", "mode": "stub-server"}
+    ]
+  },
+  "@molecule/api-oauth-linkedin": {
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/linkedin_oauth.py", "python/src/molecule_api/bonds/oauth_http.py"],
+    "checks": [
+      {"path": "python/tests/test_oauth_social_providers.py", "case": "Named provider, required credentials, default OIDC authorization URL, scopes, state validation, and confidential login without PKCE", "mode": "contract"},
+      {"path": "python/tests/test_oauth_social_providers.py", "case": "Published TypeScript and Python match confidential authorization-code exchange and redirect fallback, Bearer OIDC userinfo, subject and profile mapping, strict verified email, grant rejection, malformed responses, and redirect refusal; Python emits credential-free failure telemetry", "mode": "stub-server"}
+    ]
+  },
   "@molecule/api-oauth-github": {
     "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/github_oauth.py", "python/src/molecule_api/bonds/oauth_http.py", "python/src/molecule_api/bonds/private_endpoint.py"],

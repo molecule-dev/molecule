@@ -60,6 +60,10 @@ Select a named OAuth provider with the User resource to enable `/api/users/oauth
 
 Google, GitLab, Microsoft, and X use the same named OAuth registration. Set the corresponding `OAUTH_GOOGLE_*`, `OAUTH_GITLAB_*`, `OAUTH_MICROSOFT_*`, or `OAUTH_TWITTER_*` client ID and secret pair. For a Microsoft deployment restricted to one Entra tenant, also set `OAUTH_MICROSOFT_TENANT_ID`.
 
+Discord, Facebook, and LinkedIn use the `OAUTH_DISCORD_*`, `OAUTH_FACEBOOK_*`, and `OAUTH_LINKEDIN_*` client ID and secret pairs. Discord sends the PKCE challenge and verifier to the vendor. Facebook Login and LinkedIn's confidential web flow use the client secret for code exchange. LinkedIn requires the Sign In with LinkedIn using OpenID Connect product. Facebook Graph does not attest email verification, so its reported email stays unverified.
+
+`tests/test_oauth_social_providers.py` exercises these providers on loopback. With a vendor's client ID and secret configured, it also checks the live token endpoint. For a successful live exchange, supply a fresh `MOLECULE_TEST_OAUTH_<PROVIDER>_CODE` and its matching `MOLECULE_TEST_OAUTH_<PROVIDER>_REDIRECT_URI` (or `APP_ORIGIN`). For a Discord PKCE grant, also set `MOLECULE_TEST_OAUTH_DISCORD_CODE_VERIFIER`.
+
 Sign in with Apple uses `OAUTH_APPLE_CLIENT_ID`, `OAUTH_APPLE_TEAM_ID`, `OAUTH_APPLE_KEY_ID`, and `OAUTH_APPLE_PRIVATE_KEY`. Register a callback that accepts Apple's `form_post` response and forwards the authorization code and state to the User resource. The Apple and Microsoft bonds also provide token refresh and signed ID-token verification.
 
 Define the application's tiers with `define_tiers` and bond the registry through `Entitlements(app.state.bonds).set_provider(...)`. Attach `require_category`, `require_category_at_least`, and `enforce_limit` as FastAPI dependencies to protect routes using the user's session and stored plan. The cache respects subscription expiry. Invalidate the affected user's entry after committing a plan change. Applications with a separate anonymous user store can supply a `PlanCache` that reads its `isAnonymous` field.
