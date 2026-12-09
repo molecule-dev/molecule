@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "92b188b60b64f27a1ba4dd3aafe37122d535d813",
+  "sourceTree": "3d67d16f77a7a226c41a0694e1494eb4bc22d70a",
+  "cases": [
+    "sqlite_tag_routes_cover_admin_taxonomy_and_owner_associations",
+    "postgres_tag_routes_cover_admin_taxonomy_and_owner_associations"
+  ],
+  "reference": {
+    "npm": "@molecule/api-resource-tag@1.0.10",
+    "path": "packages/api/resources/tag/src/routes.ts",
+    "gitBlob": "2b96299e73e3e424c89040711f39d3b4248f1751",
+    "ownershipRegistryGitBlob": "1f939c09f57a4d00ff0277abd0b4a07682361e50",
+    "transport": "Express 5 on loopback with published resource handlers and the PostgreSQL provider"
+  },
+  "scope": "The published package agreed with native Rust on all nine routes, including the admin taxonomy gate, default-deny owner association, duplicate association, slug allocation, popularity query coercion, explicit null update handling, and deletion cascade. The TypeScript admin middleware also returned the expected anonymous, denied, and granted results. Native SQLite and live PostgreSQL tests additionally checked concurrent duplicate requests. PostgreSQL runs used disposable rust-prefixed databases.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

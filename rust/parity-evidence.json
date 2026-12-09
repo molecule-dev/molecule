@@ -11940,7 +11940,8 @@
       {
         "case": "sqlite_tag_routes_cover_admin_taxonomy_and_owner_associations",
         "mode": "contract",
-        "path": "rust/crates/tag/tests/tag_contract.rs"
+        "path": "rust/crates/tag/tests/tag_contract.rs",
+        "receipt": "rust/evidence/tag-typescript-contract.json"
       },
       {
         "case": "postgres_tag_routes_cover_admin_taxonomy_and_owner_associations",
@@ -11964,7 +11965,7 @@
       "rust/crates/tag/schema/postgresql.sql",
       "rust/crates/tag/schema/sqlite.sql"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-resource-task": {
     "checks": [
