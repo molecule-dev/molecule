@@ -20059,6 +20059,18 @@
           "path": "go/staging/dockercompose/nginx_test.go",
           "case": "TestLiveStagingFrontendRoutingAndCache",
           "receipt": "go/evidence/local-live-staging-nginx-3f12fe64da.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/driver_test.go",
+          "case": "TestLiveDockerComposeConfig",
+          "receipt": "go/evidence/local-live-staging-compose-ac61906f51.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/nginx_test.go",
+          "case": "TestLiveStagingFrontendRoutingAndCache",
+          "receipt": "go/evidence/local-live-staging-compose-ac61906f51.json"
         }
       ],
       "implementation": [
