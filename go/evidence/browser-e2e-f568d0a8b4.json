@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/mlcl",
+  "revision": "f568d0a8b4bb3bbee50431b61a7bc10aedbaf8f6",
+  "runtimeRevision": "271a32c061ddcd2da5699ce8c81b96e14fc6388b",
+  "mode": "browser-e2e",
+  "run": 48370741743,
+  "job": 148541972418,
+  "artifact": 16315993705,
+  "archiveSha256": "bb587d38857b9b96b88a7413b6e19dff589297c65da2f9083b418e4705a06d08",
+  "results": {
+    "sqlite": {
+      "schemaVersion": 1,
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "checks": {
+        "signupRedirect": true,
+        "hardReloadSession": true,
+        "profilePersistence": true,
+        "uiLogout": true,
+        "privateRedirect": true,
+        "invalidCredentials": true,
+        "validLogin": true
+      },
+      "pageErrors": 0,
+      "unexpectedApi5xx": 0,
+      "command": "npm run test:e2e",
+      "rateLimiter": "redis",
+      "redisLifecycle": "passed"
+    },
+    "postgresql": {
+      "schemaVersion": 1,
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "checks": {
+        "signupRedirect": true,
+        "hardReloadSession": true,
+        "profilePersistence": true,
+        "uiLogout": true,
+        "privateRedirect": true,
+        "invalidCredentials": true,
+        "validLogin": true
+      },
+      "pageErrors": 0,
+      "unexpectedApi5xx": 0,
+      "command": "npm run test:e2e",
+      "rateLimiter": "redis",
+      "redisLifecycle": "passed"
+    }
+  },
+  "checks": [
+    {
+      "url": "https://github.com/molecule-dev/mlcl/blob/f568d0a8b4bb3bbee50431b61a7bc10aedbaf8f6/scripts/verify-go-backend.mjs",
+      "case": "Generated React Chromium journey on SQLite",
+      "status": "passed"
+    },
+    {
+      "url": "https://github.com/molecule-dev/mlcl/blob/f568d0a8b4bb3bbee50431b61a7bc10aedbaf8f6/scripts/verify-go-backend.mjs",
+      "case": "Generated React Chromium journey on PostgreSQL",
+      "status": "passed"
+    }
+  ]
+}
