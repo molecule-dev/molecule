@@ -1,6 +1,7 @@
 package template
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -163,9 +164,18 @@ func (s *Service) Create(ctx context.Context, creator string, input CreateInput)
 		return Template{}, err
 	}
 	id, now := uuid.New(), s.clock().UTC()
-	_, err = s.store.Create(ctx, table, database.Record{"id": id, "resourceType": input.ResourceType, "slug": input.Slug, "name": input.Name,
+	values := database.Record{"id": id, "resourceType": input.ResourceType, "slug": input.Slug, "name": input.Name,
 		"description": input.Description, "snapshot": string(input.Snapshot), "variables": variables, "tags": tags, "version": 1,
-		"isPublic": input.Public, "createdBy": creator, "createdAt": now, "updatedAt": now})
+		"isPublic": input.Public, "createdBy": creator, "createdAt": now, "updatedAt": now}
+	var result Template
+	err = s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
+		if _, err := tx.Create(ctx, table, values); err != nil {
+			return err
+		}
+		var err error
+		result, err = readID(ctx, tx, id)
+		return err
+	})
 	var conflict *database.UniqueViolation
 	if errors.As(err, &conflict) {
 		return Template{}, ErrConflict
@@ -173,7 +183,7 @@ func (s *Service) Create(ctx context.Context, creator string, input CreateInput)
 	if err != nil {
 		return Template{}, err
 	}
-	return s.Read(ctx, creator, id)
+	return result, nil
 }
 
 func encodeCollections(variables []Variable, tags []string) (string, string, error) {
@@ -191,7 +201,10 @@ func encodeCollections(variables []Variable, tags []string) (string, string, err
 	return string(first), string(second), err
 }
 
-type listEntry struct{ id, createdAt string }
+type listEntry struct {
+	id, createdAt string
+	position      int
+}
 
 func listEntries(ctx context.Context, store database.DataStore, where []database.Condition, tags []string, entries map[string]listEntry, fetchLimit int) error {
 	const batchSize = 250
@@ -217,7 +230,12 @@ func listEntries(ctx context.Context, store database.DataStore, where []database
 				}
 			}
 			id := resourcewire.ID(row["id"])
-			entries[id] = listEntry{id, resourcewire.Time(row["createdAt"])}
+			entry, exists := entries[id]
+			if !exists {
+				entry = listEntry{id: id, position: len(entries)}
+			}
+			entry.createdAt = resourcewire.Time(row["createdAt"])
+			entries[id] = entry
 		}
 		if len(rows) < limit {
 			return nil
@@ -275,7 +293,7 @@ func (s *Service) List(ctx context.Context, query Query) (Page, error) {
 		if order := strings.Compare(b.createdAt, a.createdAt); order != 0 {
 			return order
 		}
-		return strings.Compare(a.id, b.id)
+		return cmp.Compare(a.position, b.position)
 	})
 	selected := ordered[start:end]
 	ids := make([]string, 0, len(selected))

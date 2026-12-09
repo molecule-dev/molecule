@@ -107,6 +107,31 @@ func templateHTTP(t *testing.T, pool database.Pool) {
 	if _, err := service.ReadBySlug(t.Context(), outsiderID, "go-project", "go-project"); !errors.Is(err, template.ErrNotFound) {
 		t.Fatal("private template was exposed through slug lookup")
 	}
+	const competingCreates = 4
+	creates := make(chan error, competingCreates)
+	for range competingCreates {
+		go func() {
+			created, err := service.Create(t.Context(), ownerID, template.CreateInput{ResourceType: "go-transaction", Slug: "go-competing-create",
+				Name: "Go concurrent fixture", Snapshot: json.RawMessage(`{"go":"created"}`)})
+			if err == nil && (created.Version != 1 || created.CreatedBy == nil || *created.CreatedBy != ownerID) {
+				t.Error("the winning transaction returned a different template state")
+			}
+			creates <- err
+		}()
+	}
+	winners := 0
+	for range competingCreates {
+		switch err := <-creates; {
+		case err == nil:
+			winners++
+		case errors.Is(err, template.ErrConflict):
+		default:
+			t.Fatal("a competing create failed without reporting a duplicate")
+		}
+	}
+	if winners != 1 {
+		t.Fatal("concurrent creates did not leave exactly one committed template")
+	}
 	const concurrentEdits = 6
 	errQueue := make(chan error, concurrentEdits)
 	for range concurrentEdits {
@@ -141,6 +166,18 @@ func templateHTTP(t *testing.T, pool database.Pool) {
 	store := pool.(database.Stores).DataStore().(database.TransactionalDataStore)
 	if err := store.WithinTransaction(t.Context(), func(ctx context.Context, tx database.DataStore) error {
 		start := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+		for _, tie := range []struct {
+			id, slug string
+			public   bool
+		}{
+			{"10000000-0000-4000-8000-000000000001", "go-owned-tie", false},
+			{"f0000000-0000-4000-8000-000000000001", "go-public-tie", true},
+		} {
+			if _, err := tx.Create(ctx, "resource-templates", database.Record{"id": tie.id, "resourceType": "go-page-ties", "slug": tie.slug,
+				"name": tie.slug, "snapshot": "{}", "createdBy": ownerID, "isPublic": tie.public, "createdAt": start, "updatedAt": start}); err != nil {
+				return err
+			}
+		}
 		for i := range 205 {
 			name := fmt.Sprintf("go-template-page-%03d", i)
 			stamp := start.Add(time.Duration(i) * time.Second)
@@ -153,6 +190,10 @@ func templateHTTP(t *testing.T, pool database.Pool) {
 		return nil
 	}); err != nil {
 		t.Fatal("could not seed the isolated template page")
+	}
+	if err := json.Unmarshal(f.call(200, "GET", route+"?resourceType=go-page-ties", owner, "").Body.Bytes(), &page); err != nil ||
+		page.Total != 2 || len(page.Data) != 2 || page.Data[0].Slug != "go-public-tie" || page.Data[1].Slug != "go-owned-tie" {
+		t.Fatal("equal-time public and owned templates lost the stable merge order or were duplicated")
 	}
 	const publicPath = route + "?resourceType=go-pagination&tags=%EF%BB%BFgo-page%C2%A0"
 	for _, example := range []struct {
