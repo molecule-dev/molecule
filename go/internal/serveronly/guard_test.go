@@ -30,6 +30,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"cache-memcached", "bonds/cache/memcached"},
 		{"cache-redis", "bonds/cache/redis"},
 		{"rate-limit-redis", "bonds/ratelimit/redis"},
+		{"rate-limit-memory", "bonds/ratelimit/memory"},
 		{"emails-capture", "bonds/emails/capture"},
 		{"sms-capture", "bonds/sms/capture"}, {"push-capture", "bonds/pushnotifications/capture"},
 		{"channel-capture", "bonds/channel/capture"}, {"webhook-capture", "bonds/webhook/capture"},
@@ -138,7 +139,7 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 				if name == "logger-axiom" {
 					guarded = guarded || strings.Contains(string(output), "molecule logger-console is server-only")
 				}
-				if name == "rate-limit-redis" {
+				if name == "rate-limit-redis" || name == "rate-limit-memory" {
 					// The rate-limit core imports server-only HTTP middleware.
 					guarded = guarded || strings.Contains(string(output), "molecule http-middleware is server-only")
 				}

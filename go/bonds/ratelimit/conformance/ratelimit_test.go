@@ -76,6 +76,57 @@ func TestMemoryAdmissionAndRefund(t *testing.T) {
 	}
 }
 
+func TestMemoryWindowReconfigurationAndRefund(t *testing.T) {
+	now := time.Unix(1796760000, 0)
+	ctx := t.Context()
+	options := ratelimit.Options{Limits: ratelimit.Limits{Window: time.Second, Max: 3}, KeyPrefix: "go-rates"}
+	limiter, err := memory.New(memory.Config{Options: options, Clock: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if admission := consume(t, limiter, "go-configured", 2); !admission.Allowed {
+		t.Fatal("the initial admission did not consume its budget")
+	}
+	now = now.Add(1500 * time.Millisecond)
+	longer := options
+	longer.Window = 3 * time.Second
+	if err := limiter.Configure(longer); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := limiter.GetRemaining(ctx, "go-configured"); err != nil || got != 1 {
+		t.Fatal("extending the configured window forgot admissions it now covers")
+	}
+	invalid := longer
+	invalid.Max = -1
+	if err := limiter.Configure(invalid); err == nil {
+		t.Fatal("the limiter accepted a negative threshold")
+	}
+	if got, err := limiter.Check(ctx, "go-configured"); err != nil || got.Total != 3 || !got.ResetAt.Equal(now.Add(1500*time.Millisecond)) {
+		t.Fatal("failed reconfiguration changed the effective window")
+	}
+	if err := limiter.Configure(options); err != nil {
+		t.Fatal(err)
+	}
+	override := ratelimit.Override{Window: 3 * time.Second}
+	first, err := limiter.Consume(ctx, "go-refund-window", 2, override)
+	if err != nil || !first.Allowed {
+		t.Fatal("per-call window override was refused")
+	}
+	now = now.Add(1500 * time.Millisecond)
+	if err := limiter.Refund(ctx, "go-refund-window", 1); err != nil {
+		t.Fatal(err)
+	}
+	if next, err := limiter.Consume(ctx, "go-refund-window", 1, override); err != nil || !next.Allowed || next.Remaining != 0 {
+		t.Fatal("a direct refund extended the default window or credited another admission")
+	}
+	if err := first.Refund(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if next, err := limiter.Consume(ctx, "go-refund-window", 1, override); err != nil || !next.Allowed || next.Remaining != 1 {
+		t.Fatal("the admission's own refund did not retain its separately configured deadline")
+	}
+}
+
 func TestRateLimitHTTPProtocol(t *testing.T) {
 	limiter, err := memory.New(memory.Config{})
 	if err != nil {

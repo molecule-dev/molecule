@@ -14071,7 +14071,7 @@
       "dependencies": [
         "@molecule/api-rate-limit"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -14082,10 +14082,21 @@
           "mode": "contract",
           "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
           "case": "TestRateLimitHTTPProtocol"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
+          "case": "TestMemoryWindowReconfigurationAndRefund"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/rate-limit-memory"
         }
       ],
       "implementation": [
-        "go/bonds/ratelimit/memory/memory.go"
+        "go/bonds/ratelimit/memory/memory.go",
+        "go/bonds/ratelimit/memory/browser_js.go"
       ]
     },
     "@molecule/api-rate-limit-redis": {

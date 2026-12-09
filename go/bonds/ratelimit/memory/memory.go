@@ -68,6 +68,17 @@ func (p *Provider) Configure(options ratelimit.Options) error {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if options.Limits.Window > p.options.Limits.Window {
+		p.earliest = time.Time{}
+		for _, current := range p.buckets {
+			if extended := current.start.Add(options.Limits.Window); extended.After(current.end) {
+				current.end = extended
+			}
+			if p.earliest.IsZero() || current.end.Before(p.earliest) {
+				p.earliest = current.end
+			}
+		}
+	}
 	p.options = options
 	return nil
 }
@@ -181,7 +192,7 @@ func (p *Provider) Refund(ctx context.Context, key string, cost int64) error {
 	defer p.mu.Unlock()
 	full := p.key(key)
 	b := p.buckets[full]
-	if b == nil || !p.clock().Before(b.end) {
+	if b == nil || !p.clock().Before(b.start.Add(p.options.Limits.Window)) {
 		return nil
 	}
 	for cost > 0 && b.charges.Len() != 0 {
