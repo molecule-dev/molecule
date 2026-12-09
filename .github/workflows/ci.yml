@@ -922,7 +922,7 @@ jobs:
           cargo +stable test -p molecule-api-sqlx --locked --test database_contract postgres -- --ignored
           cargo +stable test -p molecule-api-sqlx --locked --test sql_capabilities_contract postgres_enforces_declared_sql_features -- --ignored --exact
           cargo +stable test -p molecule-api-sqlx --locked --test postgres_provision_contract -- --ignored
-          cargo +stable test -p molecule-api-sqlx --locked --test migration_contract postgres_migrations -- --ignored --test-threads=1
+          cargo +stable test -p molecule-api-sqlx --locked --test migration_contract postgres_migrations -- --ignored
           cargo +stable test -p molecule-api-sqlx --locked --test store_contract postgres -- --ignored
           cargo +stable test -p molecule-api-feature-flags-database --locked --test feature_flag_contract postgres -- --ignored
           cargo +stable test -p molecule-api-vector --locked --test pgvector_contract -- --ignored

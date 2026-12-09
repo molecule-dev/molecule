@@ -15,7 +15,7 @@ use molecule_api::{
 use molecule_api_process_lifecycle_axum::Lifecycle;
 use molecule_api_sqlx::{
     ConfiguredPostgresPool, ConfiguredSqlitePool, Failure, FailureReporter, Operation, Postgres,
-    PostgresSettings, Sqlite, SqliteSettings,
+    PostgresSettings, PostgresSetupError, PostgresSetupOptions, Sqlite, SqliteSettings,
 };
 use url::Url;
 use uuid::Uuid;
@@ -726,6 +726,114 @@ fn disposable_postgres_url() -> String {
         "database name must start with rust-"
     );
     url
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable PostgreSQL database named rust-* in MOLECULE_TEST_POSTGRESQL_URL"]
+async fn postgres_setup_applies_scoped_files_and_continues_after_a_failed_file() {
+    let url = disposable_postgres_url();
+    let (events, reporter) = failures();
+    let temp = Scratch::new();
+    let scripts = temp.0.join("api").join("__setup__");
+    std::fs::create_dir_all(&scripts).unwrap();
+    std::fs::write(
+        scripts.join("01-rust-create.sql"),
+        r#"CREATE TABLE "molecule-database" (id INTEGER PRIMARY KEY, "molecule-user" TEXT NOT NULL);
+           INSERT INTO "molecule-database" (id, "molecule-user") VALUES (1, 'molecule-password');"#,
+    )
+    .unwrap();
+    std::fs::write(
+        scripts.join("02-rust-broken.sql"),
+        r#"BEGIN;
+           INSERT INTO "molecule-database" (id, "molecule-user") VALUES (2, 'rust-rolled-back');
+           INSERT INTO "molecule-database" (id, "molecule-user") VALUES (1, 'rust-conflict');
+           COMMIT;"#,
+    )
+    .unwrap();
+    std::fs::write(
+        scripts.join("03-rust-later.sql"),
+        r#"INSERT INTO "molecule-database" (id,"molecule-user") VALUES (3, E'molecule-password');"#,
+    )
+    .unwrap();
+    std::fs::write(
+        temp.0.join("rust-scoped-extra.sql"),
+        r#"INSERT INTO "molecule-database" (id,"molecule-user") VALUES (4, $$molecule-password$$);"#,
+    ).unwrap();
+    let fixture = SecretValue::new("rust-literal-'\\value");
+    let options = PostgresSetupOptions {
+        database: Some("rust-setup-demo"),
+        user: Some("rust-setup-column"),
+        password: Some(&fixture),
+        ..PostgresSetupOptions::new(&temp.0)
+    };
+    let failure = Postgres::setup(&url, options, reporter.clone())
+        .await
+        .unwrap_err();
+    assert!(!format!("{failure:?}").contains(fixture.expose()));
+    let PostgresSetupError::Files(failed) = failure else {
+        panic!("expected one script failure")
+    };
+    assert_eq!(failed.len(), 1);
+    assert!(failed[0].path.ends_with("02-rust-broken.sql"));
+    assert_eq!(failed[0].error.code(), Some("23505"));
+    assert!(
+        events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|event| event.operation == Operation::Migrate)
+    );
+
+    let database = Postgres::open(&url, reporter.clone()).await.unwrap();
+    let read = r#"SELECT id, "rust-setup-column" AS content FROM "rust-setup-demo" ORDER BY id"#;
+    let persisted = database.query(read, &[]).await.unwrap();
+    assert_eq!(
+        persisted
+            .rows
+            .iter()
+            .map(|row| row["id"].clone())
+            .collect::<Vec<_>>(),
+        [Cell::Integer(1), Cell::Integer(3)]
+    );
+    assert!(
+        persisted
+            .rows
+            .iter()
+            .all(|row| row["content"] == Cell::Text(fixture.expose().into()))
+    );
+
+    Postgres::setup(
+        &url,
+        PostgresSetupOptions {
+            pattern: "rust-scoped-extra.sql",
+            database: Some("rust-setup-demo"),
+            user: Some("rust-setup-column"),
+            password: Some(&fixture),
+            ..PostgresSetupOptions::new(&temp.0)
+        },
+        reporter.clone(),
+    )
+    .await
+    .unwrap();
+    let persisted = database.query(read, &[]).await.unwrap();
+    assert_eq!(persisted.rows[2]["id"], Cell::Integer(4));
+    assert_eq!(
+        persisted.rows[2]["content"],
+        Cell::Text("molecule-password".into())
+    );
+    assert!(matches!(
+        Postgres::setup(
+            &url,
+            PostgresSetupOptions {
+                pattern: "../*.sql",
+                ..PostgresSetupOptions::new(&temp.0)
+            },
+            reporter
+        )
+        .await,
+        Err(PostgresSetupError::Discovery(_))
+    ));
+    database.close().await;
 }
 
 #[tokio::test]

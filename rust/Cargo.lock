@@ -2769,6 +2769,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "43503cc176394dd30a6525f5f36e838339b8b5619be33ed9a7783841580a97b6"
 
 [[package]]
+name = "glob"
+version = "0.3.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0cc23270f6e1808e30a928bdc84dea0b9b4136a8bc82338574f23baf47bbd280"
+
+[[package]]
 name = "granit-parser"
 version = "3.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7375,6 +7381,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "futures-util",
+ "glob",
  "molecule-api",
  "molecule-api-process-lifecycle-axum",
  "regex-lite",

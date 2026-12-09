@@ -288,7 +288,7 @@ pub(crate) fn mask_tokens(sql: &str, dialect: Dialect, retain_identifiers: bool)
     String::from_utf8(masked).expect("masking complete SQL tokens preserves UTF-8")
 }
 
-fn skip_comment(bytes: &[u8], mut cursor: usize, nested: bool) -> usize {
+pub(crate) fn skip_comment(bytes: &[u8], mut cursor: usize, nested: bool) -> usize {
     let mut depth = 1;
     while cursor + 1 < bytes.len() {
         match &bytes[cursor..cursor + 2] {
@@ -324,7 +324,7 @@ pub(crate) fn skip_quote(bytes: &[u8], mut cursor: usize, quote: u8, escape: boo
     cursor
 }
 
-fn dollar_delimiter(bytes: &[u8], start: usize) -> Option<Range<usize>> {
+pub(crate) fn dollar_delimiter(bytes: &[u8], start: usize) -> Option<Range<usize>> {
     let rest = bytes.get(start + 1..)?;
     if rest.first()?.is_ascii_digit() {
         return None;

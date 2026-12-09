@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 chrono.workspace = true
 futures-util.workspace = true
+glob.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 regex-lite.workspace = true
 serde_json.workspace = true

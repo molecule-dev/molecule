@@ -30,6 +30,10 @@ use uuid::Uuid;
 use crate::FailureReporter;
 use crate::adapter::{implement_pool, register_database_lifecycle};
 
+mod setup;
+
+pub use setup::{PostgresSetupError, PostgresSetupFileError, PostgresSetupOptions};
+
 /// PostgreSQL pool using native numbered parameters.
 pub struct Postgres {
     pool: PgPool,

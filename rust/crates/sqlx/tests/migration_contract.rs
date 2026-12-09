@@ -599,15 +599,39 @@ async fn sqlite_migrations_adopt_typescript_ledger_with_explicit_directory_evide
 #[ignore = "requires an isolated PostgreSQL database in MOLECULE_TEST_POSTGRESQL_URL"]
 async fn postgres_migrations_adopt_legacy_ledger_with_explicit_directory_evidence() {
     let url = postgres_test_url();
-    let db = Postgres::open(&url, FailureReporter::default())
+    let admin = Postgres::open(&url, FailureReporter::default())
         .await
         .unwrap();
+    // This fixture needs a real pre-upgrade ledger. The other conformance
+    // cases can create their current ledger concurrently in the default schema.
+    let schema = format!("rust-legacy-{}", Uuid::new_v4().simple());
+    admin
+        .query(&format!(r#"CREATE SCHEMA "{schema}""#), &[])
+        .await
+        .unwrap();
+    let mut isolated = url::Url::parse(&url).unwrap();
+    isolated
+        .query_pairs_mut()
+        .append_pair("options", &format!(r#"-csearch_path="{schema}""#));
+    let db = Postgres::open(isolated.as_str(), FailureReporter::default())
+        .await
+        .unwrap();
+    let current = db
+        .query("SELECT current_schema() AS name", &[])
+        .await
+        .unwrap();
+    assert_eq!(current.rows[0]["name"], Cell::Text(schema.clone()));
     db.query(
-        r#"CREATE TABLE IF NOT EXISTS "_molecule_migrations" ("file" TEXT PRIMARY KEY, "applied_at" TIMESTAMPTZ NOT NULL)"#,
+        r#"CREATE TABLE "_molecule_migrations" ("file" TEXT PRIMARY KEY, "applied_at" TIMESTAMPTZ NOT NULL)"#,
         &[],
     )
     .await
     .unwrap();
     adopts_legacy_owner_without_replaying_sql(&db).await;
     db.close().await;
+    admin
+        .query(&format!(r#"DROP SCHEMA "{schema}" CASCADE"#), &[])
+        .await
+        .unwrap();
+    admin.close().await;
 }
