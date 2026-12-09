@@ -4233,6 +4233,11 @@
         "case": "resend_direct_client_exposes_status_and_code_with_redacted_error_formatting",
         "mode": "stub-server",
         "path": "rust/crates/email/tests/resend_contract.rs"
+      },
+      {
+        "case": "resend_reports_scoped_throttled_failure_classes_without_provider_content",
+        "mode": "stub-server",
+        "path": "rust/crates/email/tests/resend_contract.rs"
       }
     ],
     "implementation": [

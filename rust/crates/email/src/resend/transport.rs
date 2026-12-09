@@ -3,12 +3,12 @@
 use std::fmt;
 
 use http::Method;
-use molecule_api::http::HttpError;
+use molecule_api::{analytics::BondFailure, http::HttpError};
 use molecule_api_http::{body, send};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::Resend;
+use super::{BOND, Resend};
 
 /// One inline, base64-encoded attachment as accepted by Resend.
 #[derive(Serialize)]
@@ -107,6 +107,25 @@ impl std::error::Error for ResendError {}
 impl Resend {
     /// Send the native request and return its HTTP status and optional Resend ID.
     pub async fn send(&self, request: &ResendRequest) -> Result<ResendResponse, ResendError> {
+        self.send_request(request).await.inspect_err(|error| {
+            if let Some(failures) = &self.failures {
+                match error {
+                    ResendError::Api(error) => {
+                        failures.track_http(BOND, "send", "ResendHttp", error.status)
+                    }
+                    _ => failures.track(BondFailure {
+                        bond: BOND,
+                        operation: "send",
+                        error_name: "ResendError",
+                        message: None,
+                        detail: None,
+                    }),
+                }
+            }
+        })
+    }
+
+    async fn send_request(&self, request: &ResendRequest) -> Result<ResendResponse, ResendError> {
         if [&request.from, &request.subject]
             .into_iter()
             .chain(&request.to)

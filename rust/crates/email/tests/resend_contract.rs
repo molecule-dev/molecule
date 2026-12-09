@@ -1,6 +1,9 @@
-use std::sync::{
-    Arc, RwLock,
-    atomic::{AtomicUsize, Ordering},
+use std::{
+    sync::{
+        Arc, RwLock,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
 };
 
 use async_trait::async_trait;
@@ -12,6 +15,7 @@ use axum::{
     routing::post,
 };
 use molecule_api::{
+    analytics::{ANALYTICS, Analytics, AnalyticsError, Event, PageView, User},
     bond::Registry,
     email::{Address, Content, EMAILS, EmailError, Message},
     secrets::{self, Definitions, SecretError, SecretValue, SecretValues, SecretsProvider},
@@ -20,7 +24,11 @@ use molecule_api_email::{
     Resend, ResendError, ResendOptions, ResendRequest, register_resend_definitions,
 };
 use serde_json::{Value, json};
-use tokio::net::TcpListener;
+use tokio::{
+    net::TcpListener,
+    sync::mpsc::{UnboundedSender, unbounded_channel},
+    time::timeout,
+};
 
 async fn reply(
     State(calls): State<Arc<AtomicUsize>>,
@@ -290,6 +298,85 @@ impl SecretsProvider for RotatingSecrets {
     async fn is_available(&self) -> bool {
         true
     }
+}
+
+struct ObservedAnalytics(UnboundedSender<Event>);
+
+#[async_trait]
+impl Analytics for ObservedAnalytics {
+    async fn identify(&self, _: User) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+    async fn page(&self, _: PageView) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+    async fn track(&self, event: Event) -> Result<(), AnalyticsError> {
+        self.0.send(event).unwrap();
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn resend_reports_scoped_throttled_failure_classes_without_provider_content() {
+    let (base_url, count, server) = fixture().await;
+    let registry = Arc::new(Registry::default());
+    let other = Registry::default();
+    let (events, mut observed) = unbounded_channel();
+    let (other_events, mut other_observed) = unbounded_channel();
+    registry.bond(ANALYTICS, Arc::new(ObservedAnalytics(events)));
+    other.bond(ANALYTICS, Arc::new(ObservedAnalytics(other_events)));
+    let keys = Arc::new(RotatingSecrets::default());
+    secrets::set_provider(&registry, keys.clone()).unwrap();
+    let provider = Resend::application_provider_with(
+        &registry,
+        Some(ResendOptions {
+            base_url,
+            from: Some(Address::Plain("rust-resend-sender@example.test".to_owned())),
+            ..ResendOptions::default()
+        }),
+    );
+    for _ in 0..2 {
+        assert!(matches!(
+            provider.send_mail(message("rust-resend-missing")).await,
+            Err(EmailError::ConfigNotConfigured(_))
+        ));
+    }
+    keys.set("RESEND_API_KEY", "rust-resend-fixture");
+    for _ in 0..2 {
+        assert!(matches!(
+            provider.send_mail(message("rust-resend-rejected")).await,
+            Err(EmailError::AuthFailed)
+        ));
+    }
+    assert!(matches!(
+        provider.send_mail(message("rust-resend-redirect")).await,
+        Err(EmailError::SendFailed)
+    ));
+    let mut properties = Vec::new();
+    for _ in 0..3 {
+        let event = timeout(Duration::from_secs(2), observed.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(event.name, "bond.failure");
+        properties.push(Value::Object(event.properties.unwrap()));
+    }
+    properties.sort_by(|left, right| left["errorName"].as_str().cmp(&right["errorName"].as_str()));
+    assert_eq!(
+        properties,
+        [
+            json!({"bond":"emails-resend","operation":"prepare","errorName":"EmailConfigurationOrMessageError"}),
+            json!({"bond":"emails-resend","operation":"send","errorName":"ResendHttp307"}),
+            json!({"bond":"emails-resend","operation":"send","errorName":"ResendHttp403"}),
+        ]
+    );
+    assert!(observed.try_recv().is_err());
+    assert!(other_observed.try_recv().is_err());
+    assert_eq!(count.load(Ordering::Relaxed), 3);
+    let application = Arc::downgrade(&registry);
+    drop(registry);
+    assert!(application.upgrade().is_none());
+    server.abort();
 }
 
 #[tokio::test]

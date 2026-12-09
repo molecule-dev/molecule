@@ -9,6 +9,7 @@ use base64::{
 };
 use http::header;
 use molecule_api::{
+    analytics::{BondFailure, BondFailures},
     bond::Registry,
     config::CONFIG,
     email::{
@@ -27,6 +28,7 @@ pub use transport::{
 };
 
 const API_KEY: &str = "RESEND_API_KEY";
+const BOND: &str = "emails-resend";
 const DEFAULT_FROM: &str = "RESEND_FROM";
 const BASE_URL: &str = "RESEND_BASE_URL";
 pub const RESEND_DEFAULT_BASE_URL: &str = "https://api.resend.com";
@@ -75,6 +77,7 @@ impl Default for ResendOptions {
 pub struct Resend {
     client: ServiceClient,
     from: Option<String>,
+    failures: Option<Arc<BondFailures>>,
 }
 
 impl Resend {
@@ -95,7 +98,11 @@ impl Resend {
             options.timeout,
         )
         .map_err(|_| EmailError::InvalidConfig)?;
-        Ok(Self { client, from })
+        Ok(Self {
+            client,
+            from,
+            failures: None,
+        })
     }
 
     pub fn from_environment() -> Result<Self, EmailError> {
@@ -120,6 +127,7 @@ impl Resend {
             Arc::new(ApplicationResend {
                 registry: Arc::downgrade(registry),
                 options,
+                failures: Arc::new(BondFailures::attached(registry)),
             }),
         )
     }
@@ -128,33 +136,56 @@ impl Resend {
 struct ApplicationResend {
     registry: Weak<Registry>,
     options: Option<ResendOptions>,
+    failures: Arc<BondFailures>,
 }
 
 impl EmailTransport for ApplicationResend {
     fn send_mail(&self, message: Message) -> SendFuture<'_> {
         Box::pin(async move {
-            let registry = self.registry.upgrade().ok_or(EmailError::InvalidConfig)?;
-            let key = crate::require_email_key(&registry, API_KEY).await?;
-            let mut options = self.options.clone().unwrap_or_else(|| {
-                configured_options(registry.get(CONFIG).map_or_else(
-                    || secrets::environment(BASE_URL),
-                    |config| config.get(BASE_URL),
-                ))
-            });
-            if message.from.as_str().trim().is_empty() && options.from.is_none() {
-                let configured = secrets::get(&registry, DEFAULT_FROM)
-                    .await
-                    .map_err(|_| EmailError::InvalidConfig)?;
-                options.from = Some(default_sender(configured).ok_or_else(|| {
-                    EmailError::ConfigNotConfigured(ConfigNotConfigured::new(
-                        DEFAULT_FROM,
-                        Some("email sending"),
-                    ))
-                })?);
-            }
-            Resend::new(key.expose(), options)?.send_mail(message).await
+            let transport = self
+                .prepare(&message)
+                .await
+                .inspect_err(|_| track_preparation_failure(&self.failures))?;
+            transport.send_mail(message).await
         })
     }
+}
+
+impl ApplicationResend {
+    async fn prepare(&self, message: &Message) -> Result<Resend, EmailError> {
+        let registry = self.registry.upgrade().ok_or(EmailError::InvalidConfig)?;
+        let key = crate::require_email_key(&registry, API_KEY).await?;
+        let mut options = self.options.clone().unwrap_or_else(|| {
+            configured_options(registry.get(CONFIG).map_or_else(
+                || secrets::environment(BASE_URL),
+                |config| config.get(BASE_URL),
+            ))
+        });
+        if message.from.as_str().trim().is_empty() && options.from.is_none() {
+            let configured = secrets::get(&registry, DEFAULT_FROM)
+                .await
+                .map_err(|_| EmailError::InvalidConfig)?;
+            options.from = Some(default_sender(configured).ok_or_else(|| {
+                EmailError::ConfigNotConfigured(ConfigNotConfigured::new(
+                    DEFAULT_FROM,
+                    Some("email sending"),
+                ))
+            })?);
+        }
+        let mut transport = Resend::new(key.expose(), options)?;
+        transport.failures = Some(self.failures.clone());
+        Ok(transport)
+    }
+}
+
+fn track_preparation_failure(failures: &BondFailures) {
+    failures.track(BondFailure {
+        bond: BOND,
+        operation: "prepare",
+        error_name: "EmailConfigurationOrMessageError",
+        message: None,
+        detail: None,
+    });
 }
 
 fn configured_options(endpoint: Option<SecretValue>) -> ResendOptions {
@@ -175,30 +206,11 @@ fn default_sender(value: Option<SecretValue>) -> Option<Address> {
 impl EmailTransport for Resend {
     fn send_mail(&self, message: Message) -> SendFuture<'_> {
         Box::pin(async move {
-            let to = message.to.as_slice();
-            if to.is_empty() || message.subject.contains(['\r', '\n']) {
-                return Err(EmailError::InvalidMessage);
-            }
-            let from = if message.from.as_str().trim().is_empty() {
-                self.from.clone().ok_or(EmailError::InvalidConfig)?
-            } else {
-                format_address(&message.from)?
-            };
-            let payload = ResendRequest {
-                from,
-                to: to.iter().map(format_address).collect::<Result<_, _>>()?,
-                subject: message.subject,
-                text: message.text.filter(|value| !value.is_empty()),
-                html: message.html.filter(|value| !value.is_empty()),
-                cc: formatted_list(message.cc.as_ref())?,
-                bcc: formatted_list(message.bcc.as_ref())?,
-                reply_to: message.reply_to.as_ref().map(format_address).transpose()?,
-                attachments: message
-                    .attachments
-                    .into_iter()
-                    .map(wire_attachment)
-                    .collect::<Result<_, _>>()?,
-            };
+            let (payload, accepted) = self.prepare_message(message).inspect_err(|_| {
+                if let Some(failures) = &self.failures {
+                    track_preparation_failure(failures);
+                }
+            })?;
             let delivery = self.send(&payload).await.map_err(|error| match error {
                 ResendError::InvalidRequest => EmailError::InvalidMessage,
                 ResendError::Transport(HttpError::InvalidConfiguration) => {
@@ -212,15 +224,49 @@ impl EmailTransport for Resend {
                 ResendError::Api(_) => EmailError::SendFailed,
             })?;
             Ok(SendResult {
-                accepted: to
-                    .iter()
-                    .map(|address| address.as_str().to_owned())
-                    .collect(),
+                accepted,
                 rejected: Vec::new(),
                 message_id: delivery.id,
                 response: Some(delivery.status.to_string()),
             })
         })
+    }
+}
+
+impl Resend {
+    fn prepare_message(
+        &self,
+        message: Message,
+    ) -> Result<(ResendRequest, Vec<String>), EmailError> {
+        let to = message.to.as_slice();
+        if to.is_empty() || message.subject.contains(['\r', '\n']) {
+            return Err(EmailError::InvalidMessage);
+        }
+        let from = if message.from.as_str().trim().is_empty() {
+            self.from.clone().ok_or(EmailError::InvalidConfig)?
+        } else {
+            format_address(&message.from)?
+        };
+        let request = ResendRequest {
+            from,
+            to: to.iter().map(format_address).collect::<Result<_, _>>()?,
+            subject: message.subject,
+            text: message.text.filter(|value| !value.is_empty()),
+            html: message.html.filter(|value| !value.is_empty()),
+            cc: formatted_list(message.cc.as_ref())?,
+            bcc: formatted_list(message.bcc.as_ref())?,
+            reply_to: message.reply_to.as_ref().map(format_address).transpose()?,
+            attachments: message
+                .attachments
+                .into_iter()
+                .map(wire_attachment)
+                .collect::<Result<_, _>>()?,
+        };
+        let accepted = to
+            .iter()
+            .map(|address| address.as_str().to_owned())
+            .collect();
+        Ok((request, accepted))
     }
 }
 
