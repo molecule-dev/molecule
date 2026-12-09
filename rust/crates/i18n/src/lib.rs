@@ -30,6 +30,27 @@ use molecule_api_catalogs::{locale_catalog, locale_packages};
 struct Locales {
     default: String,
     configs: IndexMap<String, LocaleConfig>,
+    core_messages: Option<IndexMap<String, Translations>>,
+}
+
+impl Locales {
+    fn messages(&self, locale: &str) -> Option<&Translations> {
+        match &self.core_messages {
+            Some(messages) => messages.get(locale),
+            None => self.configs.get(locale).map(|config| &config.translations),
+        }
+    }
+
+    fn messages_mut(&mut self, locale: &str) -> &mut Translations {
+        let config = self
+            .configs
+            .entry(locale.to_owned())
+            .or_insert_with(|| empty_locale(locale));
+        match &mut self.core_messages {
+            Some(messages) => messages.entry(locale.to_owned()).or_default(),
+            None => &mut config.translations,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -89,6 +110,7 @@ impl Simple {
             state: RwLock::new(Locales {
                 default: config.code.clone(),
                 configs: IndexMap::from([(config.code.clone(), config)]),
+                core_messages: Some(IndexMap::new()),
             }),
             contract: ProviderContract::CoreFallback,
         }
@@ -114,6 +136,7 @@ impl Simple {
             state: RwLock::new(Locales {
                 default: initial_locale.to_owned(),
                 configs,
+                core_messages: None,
             }),
             contract: ProviderContract::SimpleBond,
         }
@@ -139,11 +162,7 @@ impl Simple {
                 .messages
                 .iter()
                 .map(|(key, value)| (key.clone(), Translation::Text(value.clone())));
-            let existing = state
-                .configs
-                .entry(locale.clone())
-                .or_insert_with(|| empty_locale(locale));
-            existing.translations.extend(translations);
+            state.messages_mut(locale).extend(translations);
         }
         true
     }
@@ -193,13 +212,8 @@ impl Simple {
 
     pub fn add_locale(&self, mut locale: LocaleConfig) {
         let mut state = self.state.write().expect("locale catalog lock poisoned");
-        let mut translations = state
-            .configs
-            .get_mut(&locale.code)
-            .map(|previous| std::mem::take(&mut previous.translations))
-            .unwrap_or_default();
-        merge(&mut translations, std::mem::take(&mut locale.translations));
-        locale.translations = translations;
+        let translations = std::mem::take(&mut locale.translations);
+        merge(&mut locale.translations, translations);
         state.configs.insert(locale.code.clone(), locale);
     }
 
@@ -210,17 +224,14 @@ impl Simple {
         namespace: Option<&str>,
     ) {
         let mut state = self.state.write().expect("locale catalog lock poisoned");
-        let existing = state
-            .configs
-            .entry(locale.to_owned())
-            .or_insert_with(|| empty_locale(locale));
+        let existing = state.messages_mut(locale);
         let translations = match namespace.filter(|namespace| !namespace.is_empty()) {
             Some(namespace) => {
                 Translations::from([(namespace.to_owned(), Translation::Namespace(translations))])
             }
             None => translations,
         };
-        merge(&mut existing.translations, translations);
+        merge(existing, translations);
     }
 
     /// Check the requested locale. The simple bond also checks its English fallback.
@@ -229,9 +240,8 @@ impl Simple {
         let locale = locale.unwrap_or(&state.default);
         match self.contract {
             ProviderContract::CoreFallback => state
-                .configs
-                .get(locale)
-                .is_some_and(|config| lookup(&config.translations, key).is_some()),
+                .messages(locale)
+                .is_some_and(|messages| lookup(messages, key).is_some()),
             ProviderContract::SimpleBond => translated(&state, key, locale, None).is_some(),
         }
     }
@@ -364,7 +374,7 @@ fn translated<'a>(
     let plural = count.map(|count| format!("{key}_{}", plural_category(locale, count)));
     let other = count.map(|_| format!("{key}_other"));
     let find = |locale| {
-        let translations = &state.configs.get(locale)?.translations;
+        let translations = state.messages(locale)?;
         let variant = plural
             .as_deref()
             .and_then(|plural| lookup(translations, plural))

@@ -227,6 +227,43 @@ fn core_fallback_keeps_its_own_locale_rules_after_typed_module_registration() {
 }
 
 #[test]
+fn registering_locale_metadata_preserves_each_provider_translation_contract() {
+    let config = || LocaleConfig {
+        code: "fr".to_owned(),
+        name: "French".to_owned(),
+        translations: messages(&[("seeded", "Bonjour")]),
+        ..LocaleConfig::default()
+    };
+
+    let core = Simple::fallback("en");
+    core.add_locale(config());
+    core.set_locale("fr").unwrap();
+    assert_eq!(
+        core.translate("seeded", None, TranslateOptions::default()),
+        "seeded"
+    );
+    assert!(core.locales()[1].translations.contains_key("seeded"));
+    core.add_translations("fr", messages(&[("loaded", "Salut")]), None);
+    core.add_locale(config());
+    assert_eq!(
+        core.translate("loaded", None, TranslateOptions::default()),
+        "Salut"
+    );
+    assert!(core.exists("loaded", None));
+    assert!(!core.locales()[1].translations.contains_key("loaded"));
+
+    let simple = Simple::default();
+    simple.add_translations("fr", messages(&[("loaded", "Salut")]), None);
+    simple.add_locale(config());
+    simple.set_locale("fr").unwrap();
+    assert_eq!(
+        simple.translate("seeded", None, TranslateOptions::default()),
+        "Bonjour"
+    );
+    assert!(!simple.exists("loaded", None));
+}
+
+#[test]
 fn locale_merge_and_interpolation_follow_shared_typescript_boundaries() {
     let provider = Simple::default();
     let translations = serde_json::from_value(serde_json::json!({

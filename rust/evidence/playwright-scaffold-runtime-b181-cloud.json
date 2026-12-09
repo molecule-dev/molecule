@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "framework": "react",
+  "appServer": "vite",
+  "apiServer": "axum",
+  "playwrightVersion": "1.64.1",
+  "meilisearchHealth": "passed",
+  "cases": [
+    {
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    },
+    {
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    }
+  ],
+  "result": "passed",
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL, Redis, Meilisearch, and Typesense",
+  "runtimeCommit": "b1816de66c1ca46f41341ed0cf4aa11f3b9272ae",
+  "runtimeSourceTree": "8d33112660c908b3a2383e2889d72ada1b6da2a0",
+  "cliCommit": "fa8d80f34572b94434ea8da401901176ed645808",
+  "cliSourceTree": "430172f6cf490de0ea88fe16f97d2c5fc777b546",
+  "verifiedAt": "2026-12-09T09:23:42Z",
+  "isolationPrefix": "rust-",
+  "cloudReportSha256": "753a16ce6bc8d702fe69b694b1342f91d952cb2ca4195d509311c163a9c44c9f",
+  "scope": {
+    "browser": "The generated React app’s own Playwright suite used Chromium through Vite and Axum on both live database types with Docker Redis.",
+    "scaffold": "Both scaffold shapes passed repeated injection, native app startup, mlcl check, SQLite to PostgreSQL replacement, and the unchanged published Molecule client.",
+    "search": "The generated Rust test resolved the application search bond and verified index creation, write, read and cleanup against Docker Meilisearch and Typesense before and after swapping the provider. The index checks ran in Cargo outside Chromium."
+  }
+}

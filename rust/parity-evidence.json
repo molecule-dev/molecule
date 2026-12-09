@@ -5313,6 +5313,11 @@
   "@molecule/api-i18n": {
     "checks": [
       {
+        "case": "registering_locale_metadata_preserves_each_provider_translation_contract",
+        "mode": "contract",
+        "path": "rust/crates/i18n/tests/i18n_contract.rs"
+      },
+      {
         "case": "core_fallback_keeps_its_own_locale_rules_after_typed_module_registration",
         "mode": "contract",
         "path": "rust/crates/i18n/tests/i18n_contract.rs"
@@ -5373,6 +5378,11 @@
   },
   "@molecule/api-i18n-simple": {
     "checks": [
+      {
+        "case": "registering_locale_metadata_preserves_each_provider_translation_contract",
+        "mode": "contract",
+        "path": "rust/crates/i18n/tests/i18n_contract.rs"
+      },
       {
         "case": "locale_merge_and_interpolation_follow_shared_typescript_boundaries",
         "mode": "contract",
