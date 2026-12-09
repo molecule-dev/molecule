@@ -10,7 +10,7 @@ import (
 )
 
 func (s *Service) edit(ctx context.Context, userID, id string, fn func(context.Context, database.DataStore, Invoice) error) error {
-	if !uuid.Valid(userID) || !uuid.Valid(id) {
+	if !uuid.ValidStored(userID) || !uuid.ValidStored(id) {
 		return ErrNotFound
 	}
 	return s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
@@ -48,10 +48,6 @@ func (s *Service) Update(ctx context.Context, userID, id string, patch UpdateInp
 		values, err := patchValues(existing, patch)
 		if err != nil {
 			return err
-		}
-		if len(values) == 0 {
-			result = existing
-			return nil
 		}
 		now := s.clock().UTC()
 		values["updated_at"] = now

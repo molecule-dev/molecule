@@ -30,8 +30,6 @@ var invoiceSchema = []string{
 	`CREATE INDEX IF NOT EXISTS "invoices_client_id_index" ON "invoices" ("client_id")`,
 	`CREATE INDEX IF NOT EXISTS "invoices_status_index" ON "invoices" ("status")`,
 	`CREATE INDEX IF NOT EXISTS "invoices_issue_date_index" ON "invoices" ("issue_date")`,
-	`CREATE TABLE IF NOT EXISTS "invoice_sequences" ("id" UUID PRIMARY KEY NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
-		"last_number" BIGINT NOT NULL CHECK ("last_number" > 0))`,
 }
 
 func (h handlers) mountInvoices(r chi.Router) {
@@ -42,10 +40,10 @@ func (h handlers) mountInvoices(r chi.Router) {
 	}
 	r.Get("/invoices", require(h.listInvoices))
 	r.Get("/invoices/{id}", require(h.readInvoice))
-	r.Post("/invoices", require(h.createInvoice))
-	r.Put("/invoices/{id}", require(h.updateInvoice))
+	r.Post("/invoices", invoiceBody(require, invoice.DecodeCreate, h.createInvoice))
+	r.Put("/invoices/{id}", invoiceBody(require, invoice.DecodeUpdate, h.updateInvoice))
 	r.Delete("/invoices/{id}", require(h.deleteInvoice))
-	r.Post("/invoices/{id}/payment", require(h.recordInvoicePayment))
+	r.Post("/invoices/{id}/payment", invoiceBody(require, invoice.DecodePayment, h.recordInvoicePayment))
 }
 
 func (h handlers) listInvoices(w http.ResponseWriter, r *http.Request, viewer identity) {
@@ -78,20 +76,12 @@ func (h handlers) readInvoice(w http.ResponseWriter, r *http.Request, viewer ide
 	invoiceResponse(w, 200, value, err)
 }
 
-func (h handlers) createInvoice(w http.ResponseWriter, r *http.Request, viewer identity) {
-	input, ok := parseInvoice(w, r, invoice.DecodeCreate)
-	if !ok {
-		return
-	}
+func (h handlers) createInvoice(w http.ResponseWriter, r *http.Request, viewer identity, input invoice.CreateInput) {
 	value, err := h.invoices.Create(r.Context(), viewer.UserID, input)
 	invoiceResponse(w, 201, value, err)
 }
 
-func (h handlers) updateInvoice(w http.ResponseWriter, r *http.Request, viewer identity) {
-	input, ok := parseInvoice(w, r, invoice.DecodeUpdate)
-	if !ok {
-		return
-	}
+func (h handlers) updateInvoice(w http.ResponseWriter, r *http.Request, viewer identity, input invoice.UpdateInput) {
 	value, err := h.invoices.Update(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input)
 	invoiceResponse(w, 200, value, err)
 }
@@ -101,27 +91,26 @@ func (h handlers) deleteInvoice(w http.ResponseWriter, r *http.Request, viewer i
 	invoiceResponse(w, 204, nil, err)
 }
 
-func (h handlers) recordInvoicePayment(w http.ResponseWriter, r *http.Request, viewer identity) {
-	amount, ok := parseInvoice(w, r, invoice.DecodePayment)
-	if !ok {
-		return
-	}
+func (h handlers) recordInvoicePayment(w http.ResponseWriter, r *http.Request, viewer identity, amount float64) {
 	value, err := h.invoices.RecordPayment(r.Context(), viewer.UserID, chi.URLParam(r, "id"), amount)
 	invoiceResponse(w, 200, value, err)
 }
 
-func parseInvoice[T any](w http.ResponseWriter, r *http.Request, decode func(json.RawMessage) (T, []validation.Issue)) (T, bool) {
-	var raw json.RawMessage
-	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
-		var empty T
-		return empty, false
+func invoiceBody[T any](require func(authenticatedHandler) http.HandlerFunc, decode func(json.RawMessage) (T, []validation.Issue), next func(http.ResponseWriter, *http.Request, identity, T)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var raw json.RawMessage
+		if !httpmiddleware.ParseJSONValue(r, w, &raw) {
+			return
+		}
+		input, issues := decode(raw)
+		if len(issues) != 0 {
+			requestvalidation.WriteFailure(w, requestvalidation.Options{}, issues)
+			return
+		}
+		require(func(w http.ResponseWriter, r *http.Request, viewer identity) {
+			next(w, r, viewer, input)
+		})(w, r)
 	}
-	input, issues := decode(raw)
-	if len(issues) != 0 {
-		requestvalidation.WriteFailure(w, requestvalidation.Options{}, issues)
-		return input, false
-	}
-	return input, true
 }
 
 func invoiceResponse(w http.ResponseWriter, status int, value any, err error) {

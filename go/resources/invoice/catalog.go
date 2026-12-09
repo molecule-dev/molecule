@@ -17,7 +17,6 @@ import (
 )
 
 const table = "invoices"
-const sequence = "invoice_sequences"
 
 var projection = []string{"id", "user_id", "client_id", "number", "status", "items", "subtotal", "tax_rate", "tax_amount", "total", "amount_paid",
 	"currency", "issue_date", "due_date", "paid_at", "notes", "created_at", "updated_at"}
@@ -76,7 +75,7 @@ func fromRow(row database.Record) (Invoice, error) {
 }
 
 func get(ctx context.Context, store database.DataStore, userID, id string) (Invoice, error) {
-	if !uuid.Valid(userID) || !uuid.Valid(id) {
+	if !uuid.ValidStored(userID) || !uuid.ValidStored(id) {
 		return Invoice{}, ErrNotFound
 	}
 	limit := 1
@@ -96,14 +95,14 @@ func (s *Service) Get(ctx context.Context, userID, id string) (Invoice, error) {
 }
 
 func (s *Service) List(ctx context.Context, userID string, query Query) (Page, error) {
-	if !uuid.Valid(userID) {
+	if !uuid.ValidStored(userID) {
 		return Page{}, ErrNotFound
 	}
-	page, limit := max(1, query.Page), query.Limit
+	page, limit := min(math.MaxInt32, max(1, query.Page)), query.Limit
 	if limit == 0 {
 		limit = 50
 	}
-	limit = min(500, max(1, limit))
+	limit = min(math.MaxInt32, max(1, limit))
 	result := Page{Data: []Invoice{}, Page: page, Limit: limit}
 	where := []database.Condition{eq("user_id", userID)}
 	if query.ClientID != "" {
@@ -140,58 +139,28 @@ func (s *Service) List(ctx context.Context, userID string, query Query) (Page, e
 }
 
 func nextNumber(ctx context.Context, tx database.DataStore, userID string, year int) (string, error) {
-	stored, err := tx.FindOne(ctx, sequence, []database.Condition{eq("id", userID)})
+	owner := eq("user_id", userID)
+	count, err := tx.Count(ctx, table, []database.Condition{owner})
 	if err != nil {
 		return "", err
 	}
-	var count int64
-	if stored != nil {
-		count, _ = stored["last_number"].(int64)
-		if count < 1 {
-			return "", errors.New("invoice: invalid sequence")
-		}
-	} else {
-		legacy, err := tx.FindMany(ctx, table, database.FindOptions{Where: []database.Condition{eq("user_id", userID)}, Select: []string{"number"}})
-		if err != nil {
-			return "", err
-		}
-		count = int64(len(legacy))
-		for _, row := range legacy {
-			parts := strings.Split(text(row, "number"), "-")
-			if len(parts) == 3 && parts[0] == "INV" {
-				number, err := strconv.ParseInt(parts[2], 10, 64)
-				if err == nil {
-					count = max(count, number)
-				}
-			}
-		}
-	}
-	var number string
+	// Start from the current owner count so both runtimes allocate the same number after deletions.
 	for count < math.MaxInt64 {
 		count++
 		candidate := fmt.Sprintf("INV-%d-%04d", year, count)
-		occupied, err := tx.Count(ctx, table, []database.Condition{eq("user_id", userID), eq("number", candidate)})
+		occupied, err := tx.Count(ctx, table, []database.Condition{owner, eq("number", candidate)})
 		if err != nil {
 			return "", err
 		}
 		if occupied == 0 {
-			number = candidate
-			break
+			return candidate, nil
 		}
 	}
-	if number == "" {
-		return "", errors.New("invoice: numbering exhausted")
-	}
-	if stored == nil {
-		_, err = tx.Create(ctx, sequence, database.Record{"id": userID, "last_number": count})
-	} else {
-		_, err = tx.UpdateByID(ctx, sequence, userID, database.Record{"last_number": count})
-	}
-	return number, err
+	return "", errors.New("invoice: numbering exhausted")
 }
 
 func (s *Service) Create(ctx context.Context, userID string, input CreateInput) (Invoice, error) {
-	if !uuid.Valid(userID) {
+	if !uuid.ValidStored(userID) {
 		return Invoice{}, ErrNotFound
 	}
 	if input.ClientID == "" || utf8.RuneCountInString(input.ClientID) > 255 || strings.ContainsRune(input.ClientID, 0) {

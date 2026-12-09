@@ -52,15 +52,52 @@ import { once } from 'node:events';
 import { pathToFileURL } from 'node:url';
 const [dir, owner, initial, writers] = process.argv.slice(1);
 const load = name => import(pathToFileURL(join(dir,'node_modules','@molecule',name,'dist','index.js')));
+const {default:express} = await import(pathToFileURL(join(dir,'node_modules','express','index.js')));
 const {setPool,setStore} = await load('api-database');
 const {createPool,createStore} = await load('api-database-postgresql');
-const {getInvoiceForUser,createInvoiceForUser,recordPayment} = await load('api-resource-invoice');
+const {
+  createInvoiceForUser, createInvoiceRouter, deleteInvoiceForUser, getInvoiceForUser, listInvoicesForUser,
+  recordPayment, updateInvoiceForUser,
+} = await load('api-resource-invoice');
+const app = express();
+app.use(express.json());
+app.use('/invoices',createInvoiceRouter());
+const server = app.listen(0,'127.0.0.1');
+await once(server,'listening');
+const anonymous = 'http://127.0.0.1:'+server.address().port+'/invoices';
+try {
+  for (const [body, status, keys] of [
+    [{},400,['error','errors']],
+    [{client_id:'go-anonymous',items:[{description:'go-line',quantity:1,unit_price:1}]},401,['error']],
+  ]) {
+    const response = await fetch(anonymous,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    assert.equal(response.status,status);
+    assert.deepEqual(Object.keys(await response.json()).sort(),keys);
+  }
+} finally {
+  server.close();
+}
 const pool = createPool({connectionString:process.env.GO_REFERENCE_DATABASE_URL});
 setPool(pool);
 setStore(createStore(pool));
 try {
   const current = await getInvoiceForUser(initial,owner);
   assert.equal(current.total,0.8);
+  const past = '2026-01-01T00:00:00.000Z';
+  await pool.query('UPDATE "invoices" SET "updated_at" = $1 WHERE "id" = $2', [past, initial]);
+  const touched = await updateInvoiceForUser(initial,owner,{});
+  assert.ok(touched.updated_at > past);
+  assert.equal(touched.total,current.total);
+  const wide = await listInvoicesForUser(owner,{page:1,limit:1200});
+  assert.equal(wide.limit,1200);
+  assert.deepEqual(wide.data.map(row=>row.id),[initial]);
+  const input = {client_id:'go-reference-delete',items:[{description:'go-delete',quantity:1,unit_price:1}]};
+  const deleted = await createInvoiceForUser(owner,input);
+  assert.ok(await deleteInvoiceForUser(deleted.id,owner));
+  const reissued = await createInvoiceForUser(owner,input);
+  assert.equal(reissued.number,deleted.number);
+  assert.notEqual(reissued.id,deleted.id);
+  assert.ok(await deleteInvoiceForUser(reissued.id,owner));
   process.stdout.write('go-ready\n');
   const ready = once(process.stdin,'end');
   process.stdin.resume();

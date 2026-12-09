@@ -20,7 +20,7 @@ func TestSQLiteInvoiceHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not open SQLite invoice database")
 	}
-	invoiceHTTP(t, pool)
+	invoiceHTTP(t, pool, true)
 }
 
 func TestPostgreSQLInvoiceHTTP(t *testing.T) {
@@ -28,10 +28,10 @@ func TestPostgreSQLInvoiceHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not open PostgreSQL invoice database")
 	}
-	invoiceHTTP(t, pool)
+	invoiceHTTP(t, pool, false)
 }
 
-func invoiceHTTP(t *testing.T, pool database.Pool) {
+func invoiceHTTP(t *testing.T, pool database.Pool, compactIDs bool) {
 	now := time.Date(2026, 12, 7, 18, 0, 0, 0, time.UTC)
 	f := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser, ResourceInvoice}, Clock: func() time.Time { return now }})
 	owner, ownerID := f.signup("go-invoice-owner")
@@ -39,6 +39,9 @@ func invoiceHTTP(t *testing.T, pool database.Pool) {
 	const endpoint = "/api/invoices"
 	const request = `{"client_id":"go-client","items":[{"description":"go-line","quantity":3.5,"unit_price":10.11}],"due_date":"2027-01-03","tax_rate":10,"user_id":"untrusted","amount_paid":9000}`
 	f.call(401, "POST", endpoint, "", request)
+	if failure := f.call(400, "POST", endpoint, "", `{}`); !strings.Contains(failure.Body.String(), `"errors"`) {
+		t.Fatal("anonymous invalid bodies must use the resource's validation envelope")
+	}
 	f.call(400, "POST", endpoint, owner, `{"client_id":"go-client","items":[{"description":"go-line","quantity":1}]}`)
 	if failure := f.call(400, "POST", endpoint, owner, `{"client_id":"go-client","items":[{"description":"go-line","quantity":1,"unit_price":0}],"due_date":"2027-02-30"}`); !strings.Contains(failure.Body.String(), `"errorKey":"invoice.invalidDueDate"`) {
 		t.Fatal("the invalid due date did not use its public error key")
@@ -93,6 +96,11 @@ func invoiceHTTP(t *testing.T, pool database.Pool) {
 	if paid.Status != invoice.Paid || paid.AmountPaid != paid.Total || paid.PaidAt == nil || *paid.PaidAt != "2026-12-07T18:00:00.000Z" {
 		t.Fatal("concurrent account updates lost a payment or failed to set its paid timestamp")
 	}
+	now = now.Add(time.Second)
+	updated := read(f.call(200, "PUT", path, owner, `{}`).Body.Bytes())
+	if updated.UpdatedAt != "2026-12-07T18:00:01.000Z" || updated.AmountPaid != paid.AmountPaid || updated.PaidAt == nil || *updated.PaidAt != *paid.PaidAt {
+		t.Fatal("empty updates must advance only the update timestamp")
+	}
 	var page invoice.Page
 	filter := "?client_id=go-client&status=paid&page=1&limit=1"
 	if json.Unmarshal(f.call(200, "GET", endpoint+filter, owner, "").Body.Bytes(), &page) != nil ||
@@ -102,11 +110,18 @@ func invoiceHTTP(t *testing.T, pool database.Pool) {
 	if json.Unmarshal(f.call(200, "GET", endpoint+filter, outsider, "").Body.Bytes(), &page) != nil || page.Total != 0 || len(page.Data) != 0 {
 		t.Fatal("invoice listing leaked another owner's records")
 	}
+	if json.Unmarshal(f.call(200, "GET", endpoint+"?page=1&limit=1200", owner, "").Body.Bytes(), &page) != nil || page.Limit != 1200 || len(page.Data) != 1 {
+		t.Fatal("large valid page sizes must remain visible in the response")
+	}
+	if json.Unmarshal(f.call(200, "GET", endpoint+"?page=9e12&limit=9e12", owner, "").Body.Bytes(), &page) != nil ||
+		page.Page != 2147483647 || page.Limit != 2147483647 || page.Total != 1 || len(page.Data) != 0 {
+		t.Fatal("large pagination offsets must preserve the bounded page and limit without a server error")
+	}
 	f.call(204, "DELETE", path, owner, "")
 	f.call(404, "GET", path, owner, "")
 	second := read(f.call(201, "POST", endpoint, owner, request).Body.Bytes())
-	if second.Number != "INV-2026-0002" {
-		t.Fatal("a previously issued invoice number was reused")
+	if second.ID == created.ID || second.Number != created.Number {
+		t.Fatal("numbering after deletion must start from the current owner count")
 	}
 	changed := read(f.call(200, "PUT", endpoint+"/"+second.ID, owner, `{"status":"paid","tax_rate":20}`).Body.Bytes())
 	if changed.Total != 42.47 || changed.TaxAmount != 7.08 || changed.AmountPaid != changed.Total || changed.PaidAt == nil {
@@ -148,5 +163,17 @@ func invoiceHTTP(t *testing.T, pool database.Pool) {
 	decimal = read(f.call(200, "POST", decimalPath+"/payment", owner, `{"amount":0.01}`).Body.Bytes())
 	if decimal.AmountPaid != 1.02 || decimal.Status != invoice.Paid || decimal.PaidAt == nil {
 		t.Fatal("invoice did not settle when exact payments reached its total")
+	}
+	if compactIDs {
+		compactID := strings.ReplaceAll(decimal.ID, "-", "")
+		if _, err := pool.Exec(t.Context(), `UPDATE "invoices" SET "id" = $1 WHERE "id" = $2`, compactID, decimal.ID); err != nil {
+			t.Fatal("could not seed an invoice ID in the existing SQLite format")
+		}
+		legacyPath := endpoint + "/" + compactID
+		if read(f.call(200, "GET", legacyPath, owner, "").Body.Bytes()).ID != compactID {
+			t.Fatal("invoice read did not preserve the existing compact SQLite ID")
+		}
+		f.call(200, "PUT", legacyPath, owner, `{}`)
+		f.call(204, "DELETE", legacyPath, owner, "")
 	}
 }
