@@ -15,9 +15,12 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/ocr"
+	_ "golang.org/x/image/bmp"
+	_ "golang.org/x/image/webp"
 )
 
 const maxOutput = 8 << 20
@@ -33,6 +36,14 @@ type Config struct {
 type Provider struct {
 	config Config
 	slots  chan struct{}
+	mu     sync.Mutex
+	work   *recognitionGroup
+}
+
+type recognitionGroup struct {
+	ctx    context.Context
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
 }
 
 var (
@@ -62,13 +73,30 @@ func New(config Config) (*Provider, error) {
 		return nil, ocr.ErrProvider
 	}
 	config.Binary = binary
-	return &Provider{config: config, slots: make(chan struct{}, config.Concurrency)}, nil
+	return &Provider{config: config, slots: make(chan struct{}, config.Concurrency), work: newRecognitionGroup()}, nil
 }
 
 func (*Provider) Name() string { return "tesseract" }
 
-// Dispose needs no action because each recognition owns its process.
-func (*Provider) Dispose() error { return nil }
+func newRecognitionGroup() *recognitionGroup {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &recognitionGroup{ctx: ctx, cancel: cancel}
+}
+
+// Dispose cancels active and waiting recognitions. Later calls can start new work.
+func (p *Provider) Dispose() error {
+	p.mu.Lock()
+	work := p.work
+	if work != nil {
+		p.work = newRecognitionGroup()
+	}
+	p.mu.Unlock()
+	if work != nil {
+		work.cancel()
+		work.wg.Wait()
+	}
+	return nil
+}
 
 func (p *Provider) Recognize(ctx context.Context, input ocr.Input, options ocr.Options) (ocr.Result, error) {
 	language := options.Language
@@ -80,11 +108,22 @@ func (p *Provider) Recognize(ctx context.Context, input ocr.Input, options ocr.O
 	}
 	metadata, format, err := image.DecodeConfig(bytes.NewReader(input.Data))
 	if err != nil || metadata.Width < 1 || metadata.Height < 1 || int64(metadata.Width)*int64(metadata.Height) > 50_000_000 ||
-		input.MIMEType != "image/"+format && !(format == "jpeg" && input.MIMEType == "image/jpg") {
+		!supportedInput(format, input.MIMEType) {
 		return ocr.Result{}, ocr.ErrInput
 	}
 	ctx, cancel := context.WithTimeout(ctx, p.config.Timeout)
 	defer cancel()
+	p.mu.Lock()
+	work := p.work
+	if work == nil {
+		p.mu.Unlock()
+		return ocr.Result{}, ocr.ErrProvider
+	}
+	work.wg.Add(1)
+	p.mu.Unlock()
+	defer work.wg.Done()
+	stop := context.AfterFunc(work.ctx, cancel)
+	defer stop()
 	select {
 	case p.slots <- struct{}{}:
 		defer func() { <-p.slots }()
@@ -97,6 +136,7 @@ func (p *Provider) Recognize(ctx context.Context, input ocr.Input, options ocr.O
 	}
 	args = append(args, "tsv")
 	cmd := exec.CommandContext(ctx, p.config.Binary, args...)
+	cmd.WaitDelay = time.Second
 	cmd.Env = []string{"OMP_THREAD_LIMIT=1", "LANG=C.UTF-8"}
 	cmd.Stdin = bytes.NewReader(input.Data)
 	out := new(limitedBuffer)
@@ -108,6 +148,19 @@ func (p *Provider) Recognize(ctx context.Context, input ocr.Input, options ocr.O
 		return ocr.Result{}, ocr.ErrFailed
 	}
 	return fromTSV(out.Bytes())
+}
+
+func supportedInput(format, mime string) bool {
+	switch format {
+	case "png", "gif", "webp":
+		return mime == "image/"+format
+	case "jpeg":
+		return mime == "image/jpeg" || mime == "image/jpg"
+	case "bmp":
+		return mime == "image/bmp" || mime == "image/x-ms-bmp"
+	default:
+		return false
+	}
 }
 
 type limitedBuffer struct{ bytes.Buffer }

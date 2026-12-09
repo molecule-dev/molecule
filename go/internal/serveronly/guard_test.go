@@ -47,6 +47,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"http-middleware", "middleware/httpmiddleware"},
 		{"ai-document-extraction", "ai/documentextraction"},
 		{"document-text-pdfjs", "bonds/documenttext/pdfjs"},
+		{"ocr-tesseract", "bonds/ocr/tesseract"},
 		{"content-moderation-openai", "bonds/moderation/openai"},
 		{"web-search-brave", "bonds/websearch/brave"},
 		{"geolocation-mapbox", "bonds/geolocation/mapbox"},
