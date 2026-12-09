@@ -797,7 +797,7 @@
         "case": "deepseek_live_chat_reports_text_and_native_usage",
         "mode": "vendor-live",
         "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
-        "receipt": "rust/evidence/deepseek-live.json"
+        "receipt": "rust/evidence/deepseek-native-observer-live.json"
       },
       {
         "case": "The published auth client accesses the authenticated catalog with named DeepSeek and xAI providers on the standalone and React scaffolds on both databases",
@@ -829,6 +829,11 @@
         "mode": "stub-server",
         "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
         "receipt": "rust/evidence/deepseek-stream-stall-typescript-contract.json"
+      },
+      {
+        "case": "stream_deadlines_follow_the_published_timer_range",
+        "mode": "contract",
+        "path": "rust/crates/ai-openai/src/deepseek.rs"
       }
     ],
     "implementation": [
