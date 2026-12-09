@@ -44,6 +44,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ai-document-extraction", "ai/documentextraction"},
 		{"document-text-pdfjs", "bonds/documenttext/pdfjs"},
 		{"content-moderation-openai", "bonds/moderation/openai"},
+		{"web-search-brave", "bonds/websearch/brave"},
 		{"ai-image-generation-pipeline", "ai/imagepipeline"},
 		{"ai-image-generation-vllm-omni", "bonds/aiimage/vllmomni"},
 		{"ai-video-generation-kandinsky", "bonds/aivideo/kandinsky"},

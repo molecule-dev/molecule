@@ -124,11 +124,20 @@ func (p *Provider) Search(ctx context.Context, query string, opts websearch.Opti
 		}
 	}
 	body := struct {
-		Query      string `json:"query"`
-		Count      int    `json:"count,omitempty"`
-		Country    string `json:"country,omitempty"`
-		SearchLang string `json:"searchLang,omitempty"`
-	}{Query: query, Count: opts.Count, Country: opts.Country, SearchLang: opts.SearchLang}
+		Query      string  `json:"query"`
+		Count      *int    `json:"count,omitempty"`
+		Country    *string `json:"country,omitempty"`
+		SearchLang *string `json:"searchLang,omitempty"`
+	}{Query: query}
+	if opts.Count != 0 || opts.CountSet {
+		body.Count = &opts.Count
+	}
+	if opts.Country != "" || opts.CountrySet {
+		body.Country = &opts.Country
+	}
+	if opts.SearchLang != "" || opts.SearchLangSet {
+		body.SearchLang = &opts.SearchLang
+	}
 	headers := make(http.Header)
 	headers.Set("Authorization", "Bearer "+p.key)
 	headers.Set("Content-Type", "application/json")

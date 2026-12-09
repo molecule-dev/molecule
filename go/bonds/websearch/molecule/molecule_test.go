@@ -31,6 +31,11 @@ func TestMoleculeWebSearchContract(t *testing.T) {
 				t.Error("localized search options were missing")
 			}
 			_, _ = w.Write([]byte(`{"query":"go-fjord","results":[{"url":"https://example.test/go","title":"go-fjord","description":"go-description"}]}`))
+		case "go-explicit":
+			if request["count"] != float64(0) || request["country"] != "" || request["searchLang"] != "" {
+				t.Error("explicit zero search options were omitted")
+			}
+			_, _ = w.Write([]byte(`{"query":"go-explicit","results":[]}`))
 		case "go-budget":
 			if len(request) != 1 {
 				t.Error("unset optional search fields were sent")
@@ -56,6 +61,9 @@ func TestMoleculeWebSearchContract(t *testing.T) {
 	if err != nil || result.Query != "go-fjord" || len(result.Results) != 1 || result.Results[0].Description != "go-description" {
 		t.Fatalf("deserialized search response: %+v %v", result, err)
 	}
+	if _, err := p.Search(t.Context(), "go-explicit", websearch.Options{CountSet: true, CountrySet: true, SearchLangSet: true}); err != nil {
+		t.Fatal(err)
+	}
 	for _, failure := range []struct {
 		query  string
 		status int
@@ -71,7 +79,7 @@ func TestMoleculeWebSearchContract(t *testing.T) {
 	_, err = p.Search(t.Context(), strings.Repeat("🌍", 201), websearch.Options{})
 	var oversized *ServiceError
 	if !errors.As(err, &oversized) || !errors.Is(err, websearch.ErrQuery) || oversized.Status != http.StatusRequestEntityTooLarge ||
-		oversized.ErrorKey != "hostedServices.error.inputTooLarge" || seen.Load() != 3 {
+		oversized.ErrorKey != "hostedServices.error.inputTooLarge" || seen.Load() != 4 {
 		t.Fatalf("invalid oversized query handling: %v", err)
 	}
 }

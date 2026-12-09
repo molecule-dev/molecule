@@ -35,6 +35,11 @@ type Options struct {
 	Count      int
 	Country    string
 	SearchLang string
+
+	// These flags distinguish explicit zero or empty options from provider defaults.
+	CountSet      bool `json:"-"`
+	CountrySet    bool `json:"-"`
+	SearchLangSet bool `json:"-"`
 }
 
 // Config supplies defaults for those options when a provider is configured.

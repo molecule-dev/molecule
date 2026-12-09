@@ -10,64 +10,87 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/websearch"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
+	"github.com/molecule-dev/molecule/go/internal/wiretext"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
+const defaultBaseURL = "https://api.search.brave.com"
+
+var ErrMissingKey = errors.New("brave search: BRAVE_SEARCH_API_KEY is required")
+
+// Error preserves the HTTP status without exposing the vendor response body.
+type Error = vendorwire.Failure
+
 type Config struct {
-	APIKey, BaseURL string
-	Timeout         time.Duration
-	Defaults        websearch.Options
-	Client          httpclient.Client
+	APIKey   string `json:"-"`
+	BaseURL  string
+	Timeout  time.Duration
+	Defaults websearch.Options
+	Client   httpclient.Client `json:"-"`
 }
 
 type Provider struct {
-	key       string
-	defaults  websearch.Options
-	transport vendorwire.Transport
+	key            string
+	defaults       websearch.Options
+	transport      vendorwire.Transport
+	environmentKey bool
 }
 
 var _ websearch.Provider = (*Provider)(nil)
 
 func New(config Config) (*Provider, error) {
-	if config.APIKey == "" {
-		config.APIKey = os.Getenv("BRAVE_SEARCH_API_KEY")
-	}
 	if config.BaseURL == "" {
-		config.BaseURL = "https://api.search.brave.com"
+		config.BaseURL = defaultBaseURL
 	}
 	if config.Timeout == 0 {
 		config.Timeout = 15 * time.Second
 	}
-	if config.Defaults.Count == 0 {
+	if config.Defaults.Count == 0 && !config.Defaults.CountSet {
 		config.Defaults.Count = 5
 	}
-	transport, err := vendorwire.New(config.BaseURL, config.Timeout, config.Client)
+	transport, err := vendorwire.NewWithoutRedirects(config.BaseURL, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{key: config.APIKey, defaults: config.Defaults, transport: transport}, nil
+	return &Provider{key: config.APIKey, defaults: config.Defaults, transport: transport,
+		environmentKey: strings.TrimRight(config.BaseURL, "/") == defaultBaseURL}, nil
 }
 
-func (*Provider) Name() string { return "brave" }
+func (Config) String() string        { return "Brave web search configuration" }
+func (c Config) GoString() string    { return c.String() }
+func (*Provider) String() string     { return "Brave web search provider" }
+func (p *Provider) GoString() string { return p.String() }
+func (*Provider) Name() string       { return "brave" }
 
 func (p *Provider) Search(ctx context.Context, term string, options websearch.Options) (websearch.Result, error) {
-	if strings.TrimSpace(term) == "" || len(term) > 1600 || len(utf16.Encode([]rune(term))) > 400 {
-		return websearch.Result{}, websearch.ErrQuery
+	if len(term) > 1600 || !utf8.ValidString(term) || strings.TrimFunc(term, validation.JavaScriptWhitespace) == "" {
+		return websearch.Result{}, &Error{Cause: websearch.ErrQuery}
 	}
-	if p.key == "" {
-		return websearch.Result{}, errors.New("brave search: BRAVE_SEARCH_API_KEY is required")
+	if _, truncated := wiretext.Prefix(term, 400); truncated {
+		return websearch.Result{}, &Error{Cause: websearch.ErrQuery}
 	}
-	if options.Count == 0 {
+	if err := ctx.Err(); err != nil {
+		return websearch.Result{}, err
+	}
+	key := p.key
+	if key == "" && p.environmentKey {
+		key = os.Getenv("BRAVE_SEARCH_API_KEY")
+	}
+	if key == "" {
+		return websearch.Result{}, &Error{Cause: ErrMissingKey}
+	}
+	if options.Count == 0 && !options.CountSet {
 		options.Count = p.defaults.Count
 	}
-	if options.Country == "" {
+	if options.Country == "" && !options.CountrySet {
 		options.Country = p.defaults.Country
 	}
-	if options.SearchLang == "" {
+	if options.SearchLang == "" && !options.SearchLangSet {
 		options.SearchLang = p.defaults.SearchLang
 	}
 	count := min(20, max(1, options.Count))
@@ -79,7 +102,7 @@ func (p *Provider) Search(ctx context.Context, term string, options websearch.Op
 		query.Set("search_lang", options.SearchLang)
 	}
 	header := make(http.Header)
-	header.Set("X-Subscription-Token", p.key)
+	header.Set("X-Subscription-Token", key)
 	type result struct {
 		Query struct{ Original *string }
 		Web   struct{ Results []websearch.Item }
