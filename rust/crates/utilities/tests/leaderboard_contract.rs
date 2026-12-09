@@ -1,7 +1,12 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use molecule_api::database::{Cell, Database, Parameter};
+use molecule_api::{
+    bond::Registry,
+    database::{Cell, DATABASE, Database, ErrorKind, Parameter},
+};
+#[cfg(feature = "mysql")]
+use molecule_api_sqlx::Mysql;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use molecule_api_utilities::leaderboard::{
     Aggregation, Event, EventScope, Leaderboard, LeaderboardError, NamedWindow, Options, TieBreak,
@@ -39,6 +44,18 @@ fn score(user_id: &str, value: f64, when: &str, scope: Option<&str>) -> Event {
 #[test]
 fn leaderboard_utc_windows_aggregation_and_competition_ranking_contract() {
     let reference = date("2026-12-31T23:59:59.999Z");
+    let daily = resolve_window(Window::Named(NamedWindow::Daily), reference).unwrap();
+    assert_eq!(daily.start, Some(date("2026-12-31T00:00:00Z")));
+    assert_eq!(daily.end, Some(date("2027-01-01T00:00:00Z")));
+    assert!(daily.contains(reference));
+    assert!(!daily.contains(daily.end.unwrap()));
+    assert_eq!(
+        serde_json::to_value(
+            resolve_window(Window::Named(NamedWindow::AllTime), reference).unwrap()
+        )
+        .unwrap(),
+        json!({"start":null,"end":null})
+    );
     let month = resolve_window(Window::Named(NamedWindow::Monthly), reference).unwrap();
     assert_eq!(month.start, Some(date("2026-12-01T00:00:00Z")));
     assert_eq!(month.end, Some(date("2027-01-01T00:00:00Z")));
@@ -85,6 +102,10 @@ fn leaderboard_utc_windows_aggregation_and_competition_ranking_contract() {
             {"user_id":"rust-c","rank":4,"score":-4.0},
         ])
     );
+    options.tie_break = TieBreak::None;
+    let preserved = compute(&events, &options, Aggregation::Sum).unwrap();
+    assert_eq!(preserved[1].user_id, "rust-z");
+    assert_eq!(preserved[2].user_id, "rust-b");
     options.tie_break = TieBreak::Earliest;
     options.offset = 1;
     options.limit = Some(1);
@@ -106,10 +127,27 @@ fn leaderboard_utc_windows_aggregation_and_competition_ranking_contract() {
         compute(&events, &options, Aggregation::Latest).unwrap()[0].score,
         6.0
     );
+    options.offset = events.len();
+    assert!(
+        compute(&events, &options, Aggregation::Sum)
+            .unwrap()
+            .is_empty()
+    );
 }
 
 async fn persistence(database: Arc<dyn Database>) {
-    let store = Leaderboard::open(database.clone()).await.unwrap();
+    let registry = Registry::default();
+    assert_eq!(
+        Leaderboard::from_registry(&registry)
+            .await
+            .err()
+            .unwrap()
+            .kind(),
+        ErrorKind::InvalidParameters
+    );
+    registry.register(DATABASE, database.clone()).unwrap();
+    let store = Leaderboard::from_registry(&registry).await.unwrap();
+    Leaderboard::from_registry(&registry).await.unwrap();
     let metric = format!("rust-{}", Uuid::new_v4());
     let scope = "rust-scoped-board";
     let first = Uuid::new_v4();
@@ -176,7 +214,7 @@ async fn persistence(database: Arc<dyn Database>) {
     };
     let rows = database
         .query(
-            "SELECT score FROM leaderboard_rollups WHERE metric = $1 ORDER BY rank",
+            "SELECT score FROM leaderboard_rollups WHERE metric = $1 ORDER BY score DESC",
             &parameters,
         )
         .await
@@ -219,6 +257,28 @@ async fn persistence(database: Arc<dyn Database>) {
         serde_json::to_value(store.get(&options, Aggregation::Sum).await.unwrap()).unwrap(),
         Value::Array(Vec::new())
     );
+    store
+        .record_metric(first, &metric, 3.0, day, None)
+        .await
+        .unwrap();
+    options.scope_key = None;
+    options.window = Window::Named(NamedWindow::AllTime);
+    assert_eq!(
+        store
+            .rollup(options.clone(), Aggregation::Sum)
+            .await
+            .unwrap()[0]
+            .score,
+        3.0
+    );
+    store.delete_events(&metric, EventScope::All).await.unwrap();
+    assert!(
+        store
+            .rollup(options, Aggregation::Sum)
+            .await
+            .unwrap()
+            .is_empty()
+    );
     database.close().await;
 }
 
@@ -243,5 +303,19 @@ async fn leaderboard_postgres_events_and_concurrent_rollup_contract() {
     let database = Postgres::open(&url, FailureReporter::default())
         .await
         .unwrap();
+    persistence(Arc::new(database)).await;
+}
+
+#[cfg(feature = "mysql")]
+#[tokio::test]
+#[ignore = "requires a disposable MySQL database named rust-* in MOLECULE_TEST_MYSQL_URL"]
+async fn leaderboard_mysql_events_and_concurrent_rollup_contract() {
+    let url = std::env::var("MOLECULE_TEST_MYSQL_URL").expect("set the disposable MySQL URL");
+    let address = Url::parse(&url).unwrap_or_else(|_| panic!("invalid MySQL test URL"));
+    assert!(
+        address.path().starts_with("/rust-"),
+        "database name must start with rust-"
+    );
+    let database = Mysql::open(&url, FailureReporter::default()).await.unwrap();
     persistence(Arc::new(database)).await;
 }

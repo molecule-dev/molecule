@@ -7580,7 +7580,7 @@
       "dependencies": [
         "@molecule/api-database"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "leaderboard_utc_windows_aggregation_and_competition_ranking_contract",
@@ -7596,10 +7596,16 @@
           "case": "leaderboard_postgres_events_and_concurrent_rollup_contract",
           "mode": "local-live",
           "path": "rust/crates/utilities/tests/leaderboard_contract.rs"
+        },
+        {
+          "case": "leaderboard_mysql_events_and_concurrent_rollup_contract",
+          "mode": "local-live",
+          "path": "rust/crates/utilities/tests/leaderboard_contract.rs"
         }
       ],
       "implementation": [
-        "rust/crates/utilities/src/leaderboard.rs"
+        "rust/crates/utilities/src/leaderboard.rs",
+        "rust/crates/utilities/src/leaderboard.mysql.sql"
       ]
     },
     "@molecule/api-link-preview": {

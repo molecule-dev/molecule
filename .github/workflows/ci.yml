@@ -682,6 +682,7 @@ jobs:
           cargo +stable test -p molecule-api-sqlx --features mysql --locked --test database_contract mysql_environment_opens_the_configured_isolated_database -- --exact --ignored
           cargo +stable test -p molecule-api-sqlx --features mysql --locked --test database_contract mysql_migration_preflight_reports_only_unsupported_real_constraints -- --exact
           cargo +stable test -p molecule-api-sqlx --features mysql --locked --test database_contract mysql -- --ignored
+          cargo +stable test -p molecule-api-utilities --features mysql --locked --test leaderboard_contract mysql -- --ignored
       - name: Run live MySQL external archive contract
         working-directory: rust
         env:

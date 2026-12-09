@@ -5,9 +5,11 @@ use std::fmt;
 use std::sync::Arc;
 
 use chrono::{DateTime, Datelike, Days, Months, TimeDelta, Utc};
+use molecule_api::bond::Registry;
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier, Order};
 use molecule_api::database::{
-    Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, with_transaction,
+    Cell, DATABASE, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, SqlDialect,
+    with_transaction,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -18,6 +20,7 @@ const ROLLUP_LOCK: &str = "leaderboard_rollup_lock";
 const SCHEMA: &str = include_str!(
     "../../../../packages/api/utilities/leaderboard/src/__setup__/leaderboard_events.sql"
 );
+const MYSQL_SCHEMA: &str = include_str!("leaderboard.mysql.sql");
 
 /// Built-in calendar windows in UTC.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -290,9 +293,27 @@ pub struct Leaderboard {
 }
 
 impl Leaderboard {
-    /// Open the upstream SQLite or PostgreSQL tables.
+    /// Open a leaderboard on the database bonded to this application.
+    pub async fn from_registry(registry: &Registry) -> Result<Self, DatabaseError> {
+        let database = registry.require(DATABASE).map_err(|source| {
+            DatabaseError::new(ErrorKind::InvalidParameters, None, Some(Box::new(source)))
+        })?;
+        Self::open(database).await
+    }
+
+    /// Open the leaderboard tables for the selected database dialect.
     pub async fn open(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
-        let schema = SCHEMA
+        let (schema, seed_lock) = match database.sql_dialect() {
+            SqlDialect::Mysql => (
+                MYSQL_SCHEMA,
+                "INSERT INTO leaderboard_rollup_lock (id) VALUES (1) ON DUPLICATE KEY UPDATE id = 1",
+            ),
+            SqlDialect::Postgres | SqlDialect::Sqlite => (
+                SCHEMA,
+                "INSERT INTO leaderboard_rollup_lock (id) VALUES (1) ON CONFLICT (id) DO NOTHING",
+            ),
+        };
+        let schema = schema
             .lines()
             .filter(|line| !line.trim_start().starts_with("--"))
             .collect::<Vec<_>>()
@@ -305,12 +326,7 @@ impl Leaderboard {
             database.query(statement, &[]).await?;
         }
         database.query("CREATE TABLE IF NOT EXISTS leaderboard_rollup_lock (id INT PRIMARY KEY NOT NULL CHECK (id = 1))", &[]).await?;
-        database
-            .query(
-                "INSERT INTO leaderboard_rollup_lock (id) VALUES (1) ON CONFLICT (id) DO NOTHING",
-                &[],
-            )
-            .await?;
+        database.query(seed_lock, &[]).await?;
         Ok(Self {
             data: DataStore::new(database.clone()),
             database,
@@ -370,8 +386,18 @@ impl Leaderboard {
         options.limit = None;
         options.offset = 0;
         let window = resolve_window(options.window, options.now.unwrap_or_else(Utc::now))?;
-        let window_start = Parameter::Timestamp(window.start.unwrap_or(DateTime::UNIX_EPOCH));
-        let window_end = Parameter::Timestamp(window.end.unwrap_or(DateTime::<Utc>::MAX_UTC));
+        let mysql = self.database.sql_dialect() == SqlDialect::Mysql;
+        let (unbounded_start, unbounded_end) = if mysql {
+            // Existing MySQL migrations use TIMESTAMP, whose range excludes the Unix epoch.
+            (
+                DateTime::from_timestamp(1, 0).expect("valid MySQL timestamp"),
+                DateTime::from_timestamp(i64::from(i32::MAX), 0).expect("valid MySQL timestamp"),
+            )
+        } else {
+            (DateTime::UNIX_EPOCH, DateTime::<Utc>::MAX_UTC)
+        };
+        let window_start = Parameter::Timestamp(window.start.unwrap_or(unbounded_start));
+        let window_end = Parameter::Timestamp(window.end.unwrap_or(unbounded_end));
         let kind = match options.window {
             Window::Custom { .. } => "custom",
             Window::Named(NamedWindow::Daily) => "daily",
@@ -381,18 +407,32 @@ impl Leaderboard {
         };
         with_transaction(self.database.as_ref(), |transaction| {
             Box::pin(async move {
-                let store = DataStore::in_transaction(transaction);
-                let lock_id = Parameter::Integer(1);
-                let locked = store
-                    .update_count(
-                        &name(ROLLUP_LOCK),
-                        &[filter("id", Comparison::Equal(lock_id))],
-                        &[(name("id"), lock_id)],
-                    )
-                    .await?;
-                if locked != 1 {
+                let locked = if mysql {
+                    // MySQL can report zero changed rows for a no-op UPDATE.
+                    transaction
+                        .query(
+                            "SELECT id FROM leaderboard_rollup_lock WHERE id = 1 FOR UPDATE",
+                            &[],
+                        )
+                        .await?
+                        .rows
+                        .len()
+                        == 1
+                } else {
+                    let lock_id = Parameter::Integer(1);
+                    DataStore::in_transaction(transaction)
+                        .update_count(
+                            &name(ROLLUP_LOCK),
+                            &[filter("id", Comparison::Equal(lock_id))],
+                            &[(name("id"), lock_id)],
+                        )
+                        .await?
+                        == 1
+                };
+                if !locked {
                     return Err(decode_error().into());
                 }
+                let store = DataStore::in_transaction(transaction);
                 let entries = get_entries(&store, &options, aggregation, window).await?;
                 let scope = options.scope_key.as_deref();
                 let fields = [

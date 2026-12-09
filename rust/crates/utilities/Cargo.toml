@@ -29,5 +29,8 @@ molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
 molecule-api-vector = { path = "../vector", version = "=0.1.0" }
 tokio.workspace = true
 
+[features]
+mysql = ["molecule-api-sqlx/mysql"]
+
 [lints]
 workspace = true
