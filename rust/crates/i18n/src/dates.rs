@@ -8,56 +8,14 @@ use icu_datetime::{
 use icu_locale_core::Locale;
 use writeable::Writeable;
 
-use crate::{FormatError, Simple};
+use crate::{DateOptions, DateStyle, DateValue, FormatError, Simple};
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum DateStyle {
-    #[default]
-    Numeric,
-    Short,
-    Medium,
-    Long,
-    Full,
-}
-
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct DateOptions {
-    pub style: DateStyle,
-    pub relative: bool,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum DateValue<'a> {
-    EpochMillis(i64),
-    Iso(&'a str),
-}
-
-impl From<i64> for DateValue<'_> {
-    fn from(value: i64) -> Self {
-        Self::EpochMillis(value)
-    }
-}
-
-impl<'a> From<&'a str> for DateValue<'a> {
-    fn from(value: &'a str) -> Self {
-        Self::Iso(value)
-    }
-}
-
-impl<Tz: TimeZone> From<DateTime<Tz>> for DateValue<'_> {
-    fn from(value: DateTime<Tz>) -> Self {
-        Self::EpochMillis(value.timestamp_millis())
-    }
-}
-
-impl DateValue<'_> {
-    fn timestamp(self) -> Result<DateTime<Utc>, FormatError> {
-        let date = match self {
-            Self::EpochMillis(value) => DateTime::from_timestamp_millis(value),
-            Self::Iso(value) => parse_date(value),
-        };
-        date.ok_or(FormatError::InvalidDate)
-    }
+fn timestamp(value: DateValue<'_>) -> Result<DateTime<Utc>, FormatError> {
+    let date = match value {
+        DateValue::EpochMillis(value) => DateTime::from_timestamp_millis(value),
+        DateValue::Iso(value) => parse_date(value),
+    };
+    date.ok_or(FormatError::InvalidDate)
 }
 
 impl Simple {
@@ -67,7 +25,7 @@ impl Simple {
         value: impl Into<DateValue<'a>>,
         options: DateOptions,
     ) -> Result<String, FormatError> {
-        let timestamp = value.into().timestamp()?;
+        let timestamp = timestamp(value.into())?;
         if options.relative {
             return self.format_relative_time(timestamp.timestamp_millis(), None);
         }

@@ -1,11 +1,10 @@
-use std::fmt;
-
-use fixed_decimal::{Decimal, SignedRoundingMode, UnsignedRoundingMode};
+use fixed_decimal::{Decimal, Sign, SignedRoundingMode, UnsignedRoundingMode};
 use icu_decimal::{
     DecimalFormatter,
     options::{DecimalFormatterOptions, GroupingStrategy},
 };
 use icu_experimental::{
+    dimension::currency::{CurrencyCode as IcuCurrency, formatter::CurrencyFormatter},
     dimension::percent::formatter::PercentFormatter,
     relativetime::{RelativeTimeFormatter, RelativeTimeFormatterOptions, options::Numeric},
 };
@@ -13,107 +12,54 @@ use icu_list::{ListFormatter, options::ListFormatterOptions};
 use icu_locale_core::Locale;
 use writeable::Writeable;
 
-use super::Simple;
+use super::{
+    CurrencyCode, FormatError, ListKind, NumberOptions, NumberStyle, RelativeUnit, Simple,
+};
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum ListKind {
-    #[default]
-    Conjunction,
-    Disjunction,
-    Unit,
-}
-
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum NumberStyle {
-    #[default]
-    Decimal,
-    Percent,
-}
-
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct NumberOptions {
-    pub style: NumberStyle,
-    pub minimum_fraction_digits: Option<u8>,
-    pub maximum_fraction_digits: Option<u8>,
-    pub use_grouping: Option<bool>,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum RelativeUnit {
-    Second,
-    Minute,
-    Hour,
-    Day,
-    Week,
-    Month,
-    Quarter,
-    Year,
-}
-
-impl RelativeUnit {
-    fn millis(self) -> i64 {
-        match self {
-            Self::Second => 1000,
-            Self::Minute => 60_000,
-            Self::Hour => 3_600_000,
-            Self::Day => 86_400_000,
-            Self::Week => 604_800_000,
-            Self::Month => 2_592_000_000,
-            Self::Quarter => 7_776_000_000,
-            Self::Year => 31_536_000_000,
-        }
-    }
-
-    fn formatter(self, locale: Locale) -> Result<RelativeTimeFormatter, FormatError> {
-        let options = RelativeTimeFormatterOptions {
-            numeric: Numeric::Auto,
-        };
-        let prefs = locale.into();
-        match self {
-            Self::Second => RelativeTimeFormatter::try_new_long_second(prefs, options),
-            Self::Minute => RelativeTimeFormatter::try_new_long_minute(prefs, options),
-            Self::Hour => RelativeTimeFormatter::try_new_long_hour(prefs, options),
-            Self::Day => RelativeTimeFormatter::try_new_long_day(prefs, options),
-            Self::Week => RelativeTimeFormatter::try_new_long_week(prefs, options),
-            Self::Month => RelativeTimeFormatter::try_new_long_month(prefs, options),
-            Self::Quarter => RelativeTimeFormatter::try_new_long_quarter(prefs, options),
-            Self::Year => RelativeTimeFormatter::try_new_long_year(prefs, options),
-        }
-        .map_err(|_| FormatError::LocaleData)
-    }
-
-    fn automatic(millis: i64) -> Self {
-        match millis.unsigned_abs() {
-            0..=59_999 => Self::Second,
-            60_000..=3_599_999 => Self::Minute,
-            3_600_000..=86_399_999 => Self::Hour,
-            86_400_000..=2_591_999_999 => Self::Day,
-            2_592_000_000..=31_535_999_999 => Self::Month,
-            _ => Self::Year,
-        }
+fn unit_millis(unit: RelativeUnit) -> i64 {
+    match unit {
+        RelativeUnit::Second => 1000,
+        RelativeUnit::Minute => 60_000,
+        RelativeUnit::Hour => 3_600_000,
+        RelativeUnit::Day => 86_400_000,
+        RelativeUnit::Week => 604_800_000,
+        RelativeUnit::Month => 2_592_000_000,
+        RelativeUnit::Quarter => 7_776_000_000,
+        RelativeUnit::Year => 31_536_000_000,
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum FormatError {
-    LocaleData,
-    NonFiniteNumber,
-    FractionDigits,
-    InvalidDate,
+fn unit_formatter(
+    unit: RelativeUnit,
+    locale: Locale,
+) -> Result<RelativeTimeFormatter, FormatError> {
+    let options = RelativeTimeFormatterOptions {
+        numeric: Numeric::Auto,
+    };
+    let prefs = locale.into();
+    match unit {
+        RelativeUnit::Second => RelativeTimeFormatter::try_new_long_second(prefs, options),
+        RelativeUnit::Minute => RelativeTimeFormatter::try_new_long_minute(prefs, options),
+        RelativeUnit::Hour => RelativeTimeFormatter::try_new_long_hour(prefs, options),
+        RelativeUnit::Day => RelativeTimeFormatter::try_new_long_day(prefs, options),
+        RelativeUnit::Week => RelativeTimeFormatter::try_new_long_week(prefs, options),
+        RelativeUnit::Month => RelativeTimeFormatter::try_new_long_month(prefs, options),
+        RelativeUnit::Quarter => RelativeTimeFormatter::try_new_long_quarter(prefs, options),
+        RelativeUnit::Year => RelativeTimeFormatter::try_new_long_year(prefs, options),
+    }
+    .map_err(|_| FormatError::LocaleData)
 }
 
-impl fmt::Display for FormatError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::LocaleData => "Locale formatting data is unavailable.",
-            Self::NonFiniteNumber => "Number formatting requires a finite value.",
-            Self::FractionDigits => "Number formatting received invalid fraction digits.",
-            Self::InvalidDate => "Date formatting received an invalid timestamp.",
-        })
+fn automatic_unit(millis: i64) -> RelativeUnit {
+    match millis.unsigned_abs() {
+        0..=59_999 => RelativeUnit::Second,
+        60_000..=3_599_999 => RelativeUnit::Minute,
+        3_600_000..=86_399_999 => RelativeUnit::Hour,
+        86_400_000..=2_591_999_999 => RelativeUnit::Day,
+        2_592_000_000..=31_535_999_999 => RelativeUnit::Month,
+        _ => RelativeUnit::Year,
     }
 }
-
-impl std::error::Error for FormatError {}
 
 impl Simple {
     /// Format numbers using the current locale and the requested decimal precision.
@@ -123,11 +69,11 @@ impl Simple {
             .to_string()
             .parse()
             .map_err(|_| FormatError::NonFiniteNumber)?;
-        let (minimum, maximum) = options.digits()?;
-        let grouping = if options.use_grouping == Some(false) {
-            GroupingStrategy::Never
-        } else {
-            GroupingStrategy::Auto
+        let (minimum, maximum) = digits(options)?;
+        let grouping = match options.use_grouping {
+            Some(false) => GroupingStrategy::Never,
+            Some(true) => GroupingStrategy::Always,
+            None => GroupingStrategy::Auto,
         };
         let formatter =
             DecimalFormatter::try_new((&locale).into(), DecimalFormatterOptions::from(grouping))
@@ -153,6 +99,7 @@ impl Simple {
                 .map_err(|_| FormatError::LocaleData)?;
                 Ok(format.format(&decimal).write_to_string().into_owned())
             }
+            NumberStyle::Currency(code) => format_currency(locale, &decimal, &formatter, code),
         }
     }
 
@@ -192,9 +139,9 @@ impl Simple {
         unit: Option<RelativeUnit>,
     ) -> Result<String, FormatError> {
         let delta = timestamp_ms.saturating_sub(reference_ms);
-        let unit = unit.unwrap_or_else(|| RelativeUnit::automatic(delta));
-        let amount = round(delta, unit.millis());
-        let format = unit.formatter(self.format_locale()?)?;
+        let unit = unit.unwrap_or_else(|| automatic_unit(delta));
+        let amount = round(delta, unit_millis(unit));
+        let format = unit_formatter(unit, self.format_locale()?)?;
         Ok(format
             .format(Decimal::from(amount))
             .write_to_string()
@@ -206,22 +153,73 @@ impl Simple {
     }
 }
 
-impl NumberOptions {
-    fn digits(self) -> Result<(u8, u8), FormatError> {
-        let minimum = self.minimum_fraction_digits.unwrap_or(0);
-        let maximum = self.maximum_fraction_digits.unwrap_or_else(|| {
-            let default = if self.style == NumberStyle::Decimal {
-                3
-            } else {
-                0
-            };
-            minimum.max(default)
-        });
-        if minimum > maximum || maximum > 100 {
-            return Err(FormatError::FractionDigits);
+fn digits(options: NumberOptions) -> Result<(u8, u8), FormatError> {
+    let (default_minimum, default_maximum) = match options.style {
+        NumberStyle::Decimal => (0, 3),
+        NumberStyle::Percent => (0, 0),
+        NumberStyle::Currency(code) => {
+            let minor_units = currency_minor_units(code);
+            (minor_units, minor_units)
         }
-        Ok((minimum, maximum))
+    };
+    let minimum = options
+        .minimum_fraction_digits
+        .unwrap_or_else(|| default_minimum.min(options.maximum_fraction_digits.unwrap_or(u8::MAX)));
+    let maximum = options
+        .maximum_fraction_digits
+        .unwrap_or(default_maximum.max(minimum));
+    if minimum > maximum || maximum > 100 {
+        return Err(FormatError::FractionDigits);
     }
+    Ok((minimum, maximum))
+}
+
+fn currency_minor_units(code: CurrencyCode) -> u8 {
+    match code.as_str() {
+        "AFN" | "ALL" | "BIF" | "CLP" | "COP" | "DJF" | "GNF" | "HUF" | "IDR" | "IQD" | "IRR"
+        | "ISK" | "JPY" | "KMF" | "KPW" | "KRW" | "LAK" | "LBP" | "MGA" | "MMK" | "PKR" | "PYG"
+        | "RWF" | "SLL" | "SOS" | "SYP" | "UGX" | "VND" | "VUV" | "XAF" | "XOF" | "XPF" | "YER" => {
+            0
+        }
+        "BHD" | "JOD" | "KWD" | "LYD" | "OMR" | "TND" => 3,
+        "CLF" | "UYW" => 4,
+        _ => 2,
+    }
+}
+
+fn format_currency(
+    locale: Locale,
+    value: &Decimal,
+    numbers: &DecimalFormatter,
+    code: CurrencyCode,
+) -> Result<String, FormatError> {
+    let code = IcuCurrency(
+        code.as_str()
+            .parse()
+            .map_err(|_| FormatError::InvalidCurrency)?,
+    );
+    let default_numbers = DecimalFormatter::try_new((&locale).into(), Default::default())
+        .map_err(|_| FormatError::LocaleData)?;
+    let currency = CurrencyFormatter::try_new(locale.into(), Default::default())
+        .map_err(|_| FormatError::LocaleData)?;
+    let mut magnitude = value.clone();
+    magnitude.set_sign(Sign::None);
+    let mut formatted = String::new();
+    currency
+        .format_fixed_decimal(&magnitude, code)
+        .write_to(&mut formatted)
+        .map_err(|_| FormatError::LocaleData)?;
+    let grouped = default_numbers.format_to_string(&magnitude);
+    let numeric = numbers.format_to_string(&magnitude);
+    if grouped != numeric {
+        formatted = formatted.replacen(&grouped, &numeric, 1);
+    }
+    if value.sign() == Sign::None {
+        return Ok(formatted);
+    }
+    let signed = numbers.format_to_string(value);
+    let (prefix, suffix) = signed.split_once(&numeric).ok_or(FormatError::LocaleData)?;
+    Ok(format!("{prefix}{formatted}{suffix}"))
 }
 
 fn round(value: i64, unit: i64) -> i64 {

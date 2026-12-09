@@ -3,12 +3,12 @@ use std::sync::Arc;
 use molecule_api::bond::Registry;
 use molecule_api::i18n::{
     I18N, Interpolation, TranslateOptions, Translation, Translations, Translator, Values,
-    interpolate, translate,
+    has_provider, interpolate, set_provider, translate,
 };
 use molecule_api_catalogs::{locale_catalog, locale_packages};
 use molecule_api_i18n_simple::{
     DateOptions, DateStyle, Direction, FormatError, ListKind, LocaleConfig, NumberOptions,
-    NumberStyle, RelativeUnit, Simple, format_calendar_date, plural_category,
+    NumberStyle, RelativeUnit, Simple, application_provider, format_calendar_date, plural_category,
 };
 
 fn messages(entries: &[(&str, &str)]) -> Translations {
@@ -20,6 +20,109 @@ fn messages(entries: &[(&str, &str)]) -> Translations {
 
 fn text(value: &str) -> Interpolation {
     Interpolation::Text(value.to_owned())
+}
+
+#[test]
+fn locale_controls_and_formatting_follow_the_application_provider() {
+    let registry = Registry::default();
+    let another = Registry::default();
+    assert!(!has_provider(&registry));
+    let translator = application_provider(&registry);
+    assert!(has_provider(&registry));
+    assert!(Arc::ptr_eq(&translator, &application_provider(&registry)));
+    assert!(!has_provider(&another));
+    let provider = translator.locale_provider().unwrap();
+    assert_eq!(provider.locale(), "en");
+    provider.add_translations("ar", messages(&[("welcome", "rust-welcome")]), Some("demo"));
+    provider.add_locale(LocaleConfig {
+        code: "ar".to_owned(),
+        name: "Arabic".to_owned(),
+        direction: Some(Direction::Rtl),
+        ..LocaleConfig::default()
+    });
+    provider.set_locale("ar").unwrap();
+    assert_eq!(provider.direction(), Direction::Rtl);
+    assert_eq!(provider.locales().len(), 2);
+    assert!(provider.exists("demo.welcome", None));
+    assert_eq!(
+        translate(&registry, "demo.welcome", None, TranslateOptions::default()),
+        "rust-welcome"
+    );
+    provider.set_locale("en").unwrap();
+    assert_eq!(
+        provider
+            .format_number(1234.5, NumberOptions::default())
+            .unwrap(),
+        "1,234.5"
+    );
+    assert_eq!(
+        provider.format_list(&["one", "two"], ListKind::Conjunction),
+        "one and two"
+    );
+    assert!(
+        provider
+            .format_date("2026-01-01".into(), DateOptions::default())
+            .is_ok()
+    );
+    let now = chrono::Utc::now().timestamp_millis();
+    assert_eq!(
+        provider
+            .format_relative_time(now, Some(RelativeUnit::Day))
+            .unwrap(),
+        "today"
+    );
+
+    let custom = Arc::new(Simple::new("fr", Vec::new()));
+    custom.set_locale("fr").unwrap();
+    set_provider(&registry, custom).unwrap();
+    assert_eq!(
+        application_provider(&registry)
+            .locale_provider()
+            .unwrap()
+            .locale(),
+        "fr"
+    );
+    assert_eq!(provider.locale(), "en");
+}
+
+#[test]
+fn currency_formatting_uses_locale_symbols_signs_and_currency_precision() {
+    let provider = Simple::new("en-US", Vec::new());
+    let currency = |code: &str| NumberOptions {
+        style: NumberStyle::Currency(code.parse().unwrap()),
+        ..NumberOptions::default()
+    };
+    assert_eq!(
+        provider.format_number(-1234.5, currency("usd")).unwrap(),
+        "-$1,234.50"
+    );
+    assert_eq!(
+        provider.format_number(-1234.5, currency("KWD")).unwrap(),
+        "-KWD\u{a0}1,234.500"
+    );
+    assert_eq!(
+        provider
+            .format_number(
+                1234.5,
+                NumberOptions {
+                    use_grouping: Some(false),
+                    maximum_fraction_digits: Some(1),
+                    ..currency("USD")
+                }
+            )
+            .unwrap(),
+        "$1234.5",
+    );
+    provider.add_locale(LocaleConfig {
+        code: "fr-FR".into(),
+        name: "French".into(),
+        ..LocaleConfig::default()
+    });
+    provider.set_locale("fr-FR").unwrap();
+    assert_eq!(
+        provider.format_number(-1234.5, currency("EUR")).unwrap(),
+        "-1\u{202f}234,50\u{a0}€",
+    );
 }
 
 #[test]

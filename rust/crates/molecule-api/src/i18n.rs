@@ -1,10 +1,18 @@
 //! Request-scoped translation and interpolation contracts.
 
+mod types;
+
+pub use types::{
+    CurrencyCode, DateOptions, DateStyle, DateValue, Direction, FormatError, ListKind,
+    LocaleConfig, NumberOptions, NumberStyle, RelativeUnit, UnknownLocale,
+};
+
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::bond::{Category, Registry};
+use crate::bond::{AlreadyBonded, Category, Registry};
 
 pub const I18N: Category<dyn Translator> = Category::new("i18n");
 
@@ -53,6 +61,48 @@ pub trait Translator: Send + Sync {
         values: Option<&Values>,
         options: TranslateOptions<'_>,
     ) -> String;
+
+    fn locale_provider(&self) -> Option<&dyn LocaleProvider> {
+        None
+    }
+}
+
+/// Locale selection, registration, and formatting supported by a full i18n provider.
+pub trait LocaleProvider: Send + Sync {
+    fn locale(&self) -> String;
+    fn set_locale(&self, locale: &str) -> Result<(), UnknownLocale>;
+    fn locales(&self) -> Vec<LocaleConfig>;
+    fn direction(&self) -> Direction;
+    fn add_locale(&self, locale: LocaleConfig);
+    fn add_translations(&self, locale: &str, translations: Translations, namespace: Option<&str>);
+    fn exists(&self, key: &str, locale: Option<&str>) -> bool;
+    fn format_number(&self, value: f64, options: NumberOptions) -> Result<String, FormatError>;
+    fn format_date(
+        &self,
+        value: DateValue<'_>,
+        options: DateOptions,
+    ) -> Result<String, FormatError>;
+    fn format_relative_time(
+        &self,
+        timestamp_ms: i64,
+        unit: Option<RelativeUnit>,
+    ) -> Result<String, FormatError>;
+    fn format_list(&self, values: &[&str], kind: ListKind) -> String;
+}
+
+pub fn set_provider(
+    registry: &Registry,
+    provider: Arc<dyn Translator>,
+) -> Result<(), AlreadyBonded> {
+    registry.register(I18N, provider).map(|_| ())
+}
+
+pub fn provider(registry: &Registry) -> Option<Arc<dyn Translator>> {
+    registry.get(I18N)
+}
+
+pub fn has_provider(registry: &Registry) -> bool {
+    registry.is_bonded(I18N)
 }
 
 /// Resolve the bonded translation or fall back to the caller's text or the key itself.
@@ -62,7 +112,7 @@ pub fn translate(
     values: Option<&Values>,
     options: TranslateOptions<'_>,
 ) -> String {
-    if let Some(provider) = registry.get(I18N) {
+    if let Some(provider) = provider(registry) {
         return provider.translate(key, values, options);
     }
     let fallback = options.default_value.unwrap_or(key);

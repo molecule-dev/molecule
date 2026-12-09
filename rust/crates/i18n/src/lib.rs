@@ -3,52 +3,26 @@
 mod dates;
 mod formats;
 
-pub use dates::{DateOptions, DateStyle, DateValue, format_calendar_date};
-pub use formats::{FormatError, ListKind, NumberOptions, NumberStyle, RelativeUnit};
+pub use dates::format_calendar_date;
+pub use molecule_api::i18n::{
+    CurrencyCode, DateOptions, DateStyle, DateValue, Direction, FormatError, ListKind,
+    LocaleConfig, NumberOptions, NumberStyle, RelativeUnit, UnknownLocale,
+};
 
-use std::fmt;
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 
 use fixed_decimal::Decimal;
 use icu_locale_core::Locale;
 use icu_plurals::{PluralCategory, PluralRules};
 use indexmap::IndexMap;
-use molecule_api::i18n::{
-    TranslateOptions, Translation, Translations, Translator, Values, interpolate_with_count, lookup,
+use molecule_api::{
+    bond::Registry,
+    i18n::{
+        I18N, LocaleProvider, TranslateOptions, Translation, Translations, Translator, Values,
+        interpolate_with_count, lookup,
+    },
 };
 use molecule_api_catalogs::{locale_catalog, locale_packages};
-use serde::{Deserialize, Serialize};
-
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Direction {
-    Ltr,
-    Rtl,
-}
-
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LocaleConfig {
-    pub code: String,
-    pub name: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub native_name: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub direction: Option<Direction>,
-    #[serde(default)]
-    pub translations: Translations,
-}
-
-#[derive(Debug, Eq, PartialEq)]
-pub struct UnknownLocale(pub String);
-
-impl fmt::Display for UnknownLocale {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "Locale \"{}\" not found", self.0)
-    }
-}
-
-impl std::error::Error for UnknownLocale {}
 
 struct Locales {
     default: String,
@@ -64,6 +38,13 @@ impl Default for Simple {
     }
 }
 
+/// Install the standard application fallback on first access.
+pub fn application_provider(registry: &Registry) -> Arc<dyn Translator> {
+    registry
+        .get(I18N)
+        .unwrap_or_else(|| registry.get_or_bond(I18N, Arc::new(Simple::default())))
+}
+
 impl Simple {
     pub fn new(initial_locale: &str, configs: Vec<LocaleConfig>) -> Self {
         let mut configs = configs
@@ -76,6 +57,13 @@ impl Simple {
                 code: "en".to_owned(),
                 name: "English".to_owned(),
                 direction: Some(Direction::Ltr),
+                ..LocaleConfig::default()
+            });
+        configs
+            .entry(initial_locale.to_owned())
+            .or_insert_with(|| LocaleConfig {
+                code: initial_locale.to_owned(),
+                name: initial_locale.to_owned(),
                 ..LocaleConfig::default()
             });
         Self(RwLock::new(Locales {
@@ -153,12 +141,14 @@ impl Simple {
             .unwrap_or(Direction::Ltr)
     }
 
-    pub fn add_locale(&self, locale: LocaleConfig) {
-        self.0
-            .write()
-            .expect("locale catalog lock poisoned")
-            .configs
-            .insert(locale.code.clone(), locale);
+    pub fn add_locale(&self, mut locale: LocaleConfig) {
+        let mut state = self.0.write().expect("locale catalog lock poisoned");
+        if let Some(previous) = state.configs.get_mut(&locale.code) {
+            let mut translations = std::mem::take(&mut previous.translations);
+            merge(&mut translations, std::mem::take(&mut locale.translations));
+            locale.translations = translations;
+        }
+        state.configs.insert(locale.code.clone(), locale);
     }
 
     pub fn add_translations(
@@ -209,6 +199,64 @@ impl Translator for Simple {
             (Some(values), count) => interpolate_with_count(message, values, count),
             (None, count) => interpolate_with_count(message, &Values::new(), count),
         }
+    }
+
+    fn locale_provider(&self) -> Option<&dyn LocaleProvider> {
+        Some(self)
+    }
+}
+
+impl LocaleProvider for Simple {
+    fn locale(&self) -> String {
+        Simple::locale(self)
+    }
+
+    fn set_locale(&self, locale: &str) -> Result<(), UnknownLocale> {
+        Simple::set_locale(self, locale)
+    }
+
+    fn locales(&self) -> Vec<LocaleConfig> {
+        Simple::locales(self)
+    }
+
+    fn direction(&self) -> Direction {
+        Simple::direction(self)
+    }
+
+    fn add_locale(&self, locale: LocaleConfig) {
+        Simple::add_locale(self, locale);
+    }
+
+    fn add_translations(&self, locale: &str, translations: Translations, namespace: Option<&str>) {
+        Simple::add_translations(self, locale, translations, namespace);
+    }
+
+    fn exists(&self, key: &str, locale: Option<&str>) -> bool {
+        Simple::exists(self, key, locale)
+    }
+
+    fn format_number(&self, value: f64, options: NumberOptions) -> Result<String, FormatError> {
+        Simple::format_number(self, value, options)
+    }
+
+    fn format_date(
+        &self,
+        value: DateValue<'_>,
+        options: DateOptions,
+    ) -> Result<String, FormatError> {
+        Simple::format_date(self, value, options)
+    }
+
+    fn format_relative_time(
+        &self,
+        timestamp_ms: i64,
+        unit: Option<RelativeUnit>,
+    ) -> Result<String, FormatError> {
+        Simple::format_relative_time(self, timestamp_ms, unit)
+    }
+
+    fn format_list(&self, values: &[&str], kind: ListKind) -> String {
+        Simple::format_list(self, values, kind)
     }
 }
 
