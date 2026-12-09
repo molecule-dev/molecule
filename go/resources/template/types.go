@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 )
@@ -94,7 +94,7 @@ type InvalidInput struct{ Field string }
 func (e *InvalidInput) Error() string { return e.Field + ": Invalid input" }
 
 func validString(text string, min, max int) bool {
-	length := len(utf16.Encode([]rune(text)))
+	length := utf8.RuneCountInString(text)
 	return length >= min && length <= max && !strings.ContainsRune(text, 0)
 }
 

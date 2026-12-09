@@ -37,6 +37,21 @@ func templateHTTP(t *testing.T, pool database.Pool) {
 	owner, ownerID := f.signup("go-template-owner")
 	outsider, outsiderID := f.signup("go-template-outsider")
 	const route = "/api/resource-templates"
+	validationError := func(method, target, request, diagnostic string) {
+		t.Helper()
+		var body struct {
+			Error    string `json:"error"`
+			ErrorKey string `json:"errorKey"`
+		}
+		if err := json.Unmarshal(f.call(400, method, target, owner, request).Body.Bytes(), &body); err != nil ||
+			body.ErrorKey != "template.error.validationFailed" || body.Error != diagnostic {
+			t.Fatalf("template diagnostic = %q (%s), want %q", body.Error, body.ErrorKey, diagnostic)
+		}
+	}
+	validationError("POST", route, `{"resourceType":"go-page","slug":"go-slug","name":"Go fixture"}`,
+		"snapshot: Invalid input: expected nonoptional, received undefined")
+	validationError("POST", route, `{"resourceType":[],"slug":"Go Wrong","name":"","description":3,"snapshot":{},"variables":[{"name":"a.b","defaultValue":{},"required":null,"description":false},null],"tags":["",null],"isPublic":1}`,
+		"resourceType: Invalid input: expected string, received array, resourceType: Too small: expected array to have >=1 items, slug: Invalid string: must match pattern /^[a-z0-9][a-z0-9-_]*$/, name: Too small: expected string to have >=1 characters, description: Invalid input: expected string, received number, variables.0.name: Invalid string: must match pattern /^[a-zA-Z_][a-zA-Z0-9_]*$/, variables.0.defaultValue: Invalid input, variables.0.required: Invalid input: expected boolean, received null, variables.0.description: Invalid input: expected string, received boolean, variables.1: Invalid input: expected object, received null, tags.0: Too small: expected string to have >=1 characters, tags.1: Invalid input: expected string, received null, isPublic: Invalid input: expected boolean, received number")
 	data := `{"resourceType":"go-project","slug":"go-project","name":"go-project","createdBy":"untrusted","snapshot":{"title":["{{ title }}","{{need}}","{{nullable}}","{{count}}","{{enabled}}"],"{{key}}":12},"variables":[{"name":"title","defaultValue":"go-default"},{"name":"nullable","defaultValue":null,"required":true},{"name":"unused","required":true}],"tags":["go-alpha"]}`
 	f.call(401, "POST", route, "", data)
 	var item template.Template
@@ -64,11 +79,14 @@ func templateHTTP(t *testing.T, pool database.Pool) {
 		!slices.Equal(applied.Missing, []string{"need", "nullable", "unused"}) || string(applied.Variables["extra"]) != `"go-data"` {
 		t.Fatal("template substitutions or missing-variable order did not match the wire contract")
 	}
-	f.call(400, "POST", path+"/instantiate", owner, `{"variables":{"need":[]}}`)
-	f.call(400, "PATCH", path, owner, `{"variables":null}`)
+	validationError("POST", path+"/instantiate", `{"variables":{"b":[],"10":[],"2":{},"a":{},"b":{}}}`,
+		"variables.2: Invalid input, variables.10: Invalid input, variables.b: Invalid input, variables.a: Invalid input")
+	validationError("POST", path+"/instantiate", `{"variables":null}`, "variables: Invalid input: expected record, received null")
+	validationError("PATCH", path, `{"name":null,"snapshot":null,"tags":null,"variables":null,"isPublic":null}`,
+		"name: Invalid input: expected string, received null, variables: Invalid input: expected array, received null, tags: Invalid input: expected array, received null, isPublic: Invalid input: expected boolean, received null")
 	var after template.Template
-	if json.Unmarshal(f.call(200, "PATCH", path, owner, `{}`).Body.Bytes(), &after) != nil || after.Version != 1 {
-		t.Fatal("an empty patch changed template version")
+	if json.Unmarshal(f.call(200, "PATCH", path, owner, `{"NAME":"Go uppercase","IsPublic":true}`).Body.Bytes(), &after) != nil || after.Version != 1 || after.Public {
+		t.Fatal("an unknown field changed template state or version")
 	}
 	var page template.Page
 	filter := "?tags=go-other,go-alpha&createdBy=" + ownerID

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -42,33 +41,23 @@ func (h handlers) mountTemplates(r chi.Router) {
 	r.Post("/resource-templates/{id}/instantiate", require(h.instantiateTemplate))
 }
 
-func parseTemplate(w http.ResponseWriter, r *http.Request, target any, nonNull ...string) bool {
-	var fields map[string]json.RawMessage
-	if !httpmiddleware.ParseJSON(r, w, &fields) {
-		return false
+func parseTemplate[T any](w http.ResponseWriter, r *http.Request, decode func(json.RawMessage) (T, []string)) (T, bool) {
+	var raw json.RawMessage
+	var zero T
+	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
+		return zero, false
 	}
-	for _, name := range nonNull {
-		if bytes.Equal(bytes.TrimSpace(fields[name]), []byte("null")) {
-			httpmiddleware.WriteError(w, http.StatusBadRequest, "template.error.validationFailed", name+": Invalid input")
-			return false
-		}
+	input, issues := decode(raw)
+	if len(issues) != 0 {
+		httpmiddleware.WriteJSON(w, http.StatusBadRequest, httpmiddleware.ErrorBody{ErrorKey: "template.error.validationFailed", Error: strings.Join(issues, ", ")})
+		return zero, false
 	}
-	data, _ := json.Marshal(fields)
-	if err := json.Unmarshal(data, target); err != nil {
-		message := "Invalid input"
-		var failure *json.UnmarshalTypeError
-		if errors.As(err, &failure) && failure.Field != "" {
-			message = failure.Field + ": " + message
-		}
-		httpmiddleware.WriteError(w, http.StatusBadRequest, "template.error.validationFailed", message)
-		return false
-	}
-	return true
+	return input, true
 }
 
 func (h handlers) createTemplate(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input template.CreateInput
-	if !parseTemplate(w, r, &input, "variables", "tags", "isPublic") {
+	input, ok := parseTemplate(w, r, template.DecodeCreate)
+	if !ok {
 		return
 	}
 	value, err := h.templates.Create(r.Context(), viewer.UserID, input)
@@ -101,8 +90,8 @@ func (h handlers) readTemplate(w http.ResponseWriter, r *http.Request, viewer id
 }
 
 func (h handlers) updateTemplate(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input template.UpdateInput
-	if !parseTemplate(w, r, &input, "variables", "tags", "isPublic") {
+	input, ok := parseTemplate(w, r, template.DecodeUpdate)
+	if !ok {
 		return
 	}
 	value, err := h.templates.Update(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input)
@@ -115,13 +104,15 @@ func (h handlers) deleteTemplate(w http.ResponseWriter, r *http.Request, viewer 
 }
 
 func (h handlers) instantiateTemplate(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input struct {
-		Variables template.Values `json:"variables"`
+	var values template.Values
+	if r.ContentLength != 0 {
+		var ok bool
+		values, ok = parseTemplate(w, r, template.DecodeInstantiation)
+		if !ok {
+			return
+		}
 	}
-	if r.ContentLength != 0 && !parseTemplate(w, r, &input, "variables") {
-		return
-	}
-	value, err := h.templates.Instantiate(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input.Variables)
+	value, err := h.templates.Instantiate(r.Context(), viewer.UserID, chi.URLParam(r, "id"), values)
 	templateResponse(w, 200, value, err, "instantiateFailed", "Failed to instantiate template")
 }
 
