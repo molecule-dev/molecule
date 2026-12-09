@@ -36,6 +36,36 @@ pub struct MigrationPlan {
 }
 
 impl MigrationPlan {
+    /// Build a namespaced migration plan from SQL shipped with a Rust resource.
+    pub fn embedded<'a>(
+        namespace: &str,
+        scripts: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Result<Self, MigrationError> {
+        validate_namespace(namespace)?;
+        let mut files = BTreeSet::new();
+        let mut entries = Vec::new();
+        for (file, sql) in scripts {
+            if file.strip_suffix(".sql").is_none_or(str::is_empty)
+                || !file
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
+                || !files.insert(file)
+            {
+                return Err(MigrationError::InvalidFileName);
+            }
+            entries.push(Migration {
+                file: file.to_owned(),
+                sql: sql.to_owned(),
+            });
+        }
+        entries.sort_by(|left, right| left.file.cmp(&right.file));
+        Ok(Self {
+            namespace: Some(namespace.to_owned()),
+            entries,
+            legacy_conflicts: None,
+        })
+    }
+
     pub fn load(directory: &Path, namespace: Option<&str>) -> Result<Self, MigrationError> {
         Self::load_with_options(
             directory,
@@ -50,15 +80,8 @@ impl MigrationPlan {
         directory: &Path,
         options: MigrationOptions,
     ) -> Result<Self, MigrationError> {
-        if options.namespace.as_deref().is_some_and(|namespace| {
-            namespace.is_empty()
-                || namespace == "."
-                || namespace == ".."
-                || !namespace
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
-        }) {
-            return Err(MigrationError::InvalidNamespace);
+        if let Some(namespace) = options.namespace.as_deref() {
+            validate_namespace(namespace)?;
         }
         let mut files = Vec::new();
         for entry in fs::read_dir(directory).map_err(MigrationError::Directory)? {
@@ -133,6 +156,17 @@ impl MigrationPlan {
     }
 }
 
+fn validate_namespace(namespace: &str) -> Result<(), MigrationError> {
+    if matches!(namespace, "" | "." | "..")
+        || !namespace
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
+    {
+        return Err(MigrationError::InvalidNamespace);
+    }
+    Ok(())
+}
+
 #[derive(Debug)]
 pub enum MigrationError {
     Directory(io::Error),
@@ -173,7 +207,7 @@ impl fmt::Display for MigrationError {
         match self {
             Self::Directory(_) => formatter.write_str("Could not read the SQL migration directory"),
             Self::InvalidNamespace => formatter.write_str("Invalid migration namespace"),
-            Self::InvalidFileName => formatter.write_str("Migration file names must be UTF-8"),
+            Self::InvalidFileName => formatter.write_str("Invalid SQL migration file name"),
             Self::ReadFile { file, .. } => write!(formatter, "Could not read migration {file}"),
             Self::AmbiguousLegacy { file } => write!(
                 formatter,

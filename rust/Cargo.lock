@@ -5058,6 +5058,7 @@ dependencies = [
  "axum",
  "chrono",
  "molecule-api",
+ "molecule-api-article",
  "molecule-api-auth",
  "molecule-api-rate-limit",
  "molecule-api-sqlx",

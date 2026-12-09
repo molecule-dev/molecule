@@ -16,6 +16,7 @@ uuid.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true
+molecule-api-article = { path = "../article", version = "=0.1.0" }
 molecule-api-rate-limit = { path = "../rate-limit", version = "=0.1.0" }
 molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
 tokio.workspace = true

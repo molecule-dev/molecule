@@ -8,11 +8,16 @@ use axum::http::{Request, StatusCode, header};
 use chrono::Utc;
 use molecule_api::bond::Registry;
 use molecule_api::data_store::DataStore;
-use molecule_api::database::{Database, DatabaseError, Parameter};
+use molecule_api::database::migration::Migrator;
+use molecule_api::database::{Database, DatabaseError, Parameter, SqlDialect};
 use molecule_api::rate_limit::{Limit, Options as LimitOptions, RATE_LIMIT};
 use molecule_api::resource::{PARENT_ACCESS, ParentAction, ParentContext, ParentPolicy};
+use molecule_api_article::{ArticlesStore, Dialect as ArticleDialect};
 use molecule_api_auth::{Auth, AuthConfig};
-use molecule_api_comment::{Author, CommentResource, Target};
+use molecule_api_comment::{
+    Author, CommentError, CommentParents, CommentResource, Comments, Target,
+    parent_cleanup_migrations,
+};
 use molecule_api_rate_limit::Memory;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
@@ -98,7 +103,7 @@ fn id(comment: &Value) -> Uuid {
     Uuid::parse_str(comment["id"].as_str().unwrap()).unwrap()
 }
 
-async fn comment_contract(database: Arc<dyn Database>) {
+async fn comment_contract(database: Arc<impl Database + Migrator + 'static>) {
     let key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
     let auth = Auth::new(database.clone(), &key, AuthConfig::default())
         .await
@@ -516,7 +521,8 @@ async fn comment_contract(database: Arc<dyn Database>) {
             .0,
         StatusCode::NO_CONTENT
     );
-    for user in [member, moderator, stranger] {
+    parent_cleanup_contract(database.clone(), member, moderator).await;
+    for user in [moderator, stranger] {
         database
             .query(
                 "DELETE FROM users WHERE id = $1",
@@ -526,6 +532,143 @@ async fn comment_contract(database: Arc<dyn Database>) {
             .unwrap();
     }
     database.close().await;
+}
+
+async fn parent_cleanup_contract(
+    database: Arc<impl Database + Migrator + 'static>,
+    member: Uuid,
+    moderator: Uuid,
+) {
+    let dialect = match database.sql_dialect() {
+        SqlDialect::Sqlite => ArticleDialect::Sqlite,
+        SqlDialect::Postgres => ArticleDialect::Postgres,
+        SqlDialect::Mysql => panic!("the article store requires SQLite or PostgreSQL"),
+    };
+    ArticlesStore::open(database.clone(), dialect)
+        .await
+        .unwrap();
+    let namespace = "molecule-comments-parent-cleanup";
+    let plan = parent_cleanup_migrations(database.sql_dialect(), CommentParents::UsersAndArticles)
+        .unwrap();
+    assert_eq!(plan.namespace(), Some(namespace));
+    assert_eq!(plan.entries().len(), 2);
+    database.migrate(&plan).await.unwrap();
+    let replay = database.migrate(&plan).await.unwrap();
+    assert!(replay.applied.is_empty());
+    assert_eq!(
+        replay.skipped,
+        [
+            "molecule-comments-parent-cleanup/001-deleted-users.sql",
+            "molecule-comments-parent-cleanup/002-deleted-articles.sql",
+        ]
+    );
+
+    let article = Uuid::new_v4();
+    database
+        .query(
+            r#"INSERT INTO articles (id, slug, title, body, "authorId", "createdAt", "updatedAt")
+           VALUES ($1, $2, 'Rust cleanup test', 'Rust fixture', $3, $4, $4)"#,
+            &[
+                Parameter::Uuid(article),
+                Parameter::Text(&format!("rust-cleanup-{article}")),
+                Parameter::Uuid(moderator),
+                Parameter::Timestamp(Utc::now()),
+            ],
+        )
+        .await
+        .unwrap();
+    let comments = Comments::open(database.clone(), Arc::new(Registry::default()))
+        .await
+        .unwrap();
+    let mut fixtures = Vec::new();
+    for (resource_type, resource_id) in [
+        ("users", member.to_string()),
+        ("articles", article.to_string()),
+        ("project", format!("rust-{article}")),
+    ] {
+        let target = Target {
+            resource_type: resource_type.to_owned(),
+            resource_id,
+        };
+        let comment = comments
+            .create(
+                target.clone(),
+                Author::User(member),
+                "Rust parent cleanup".to_owned(),
+                None,
+            )
+            .await
+            .unwrap();
+        let reply = comments
+            .create(
+                target,
+                Author::User(moderator),
+                "Rust cleanup reply".to_owned(),
+                Some(comment.id),
+            )
+            .await
+            .unwrap();
+        fixtures.push((comment, reply));
+    }
+    const DELETE_USER: &str = "DELETE FROM users WHERE id = $1";
+    let member_key = member.to_string();
+    let mut transaction = database.begin().await.unwrap();
+    assert_eq!(
+        transaction
+            .query(DELETE_USER, &[Parameter::Text(&member_key)])
+            .await
+            .unwrap()
+            .row_count,
+        Some(1)
+    );
+    transaction.rollback().await.unwrap();
+    assert_eq!(
+        comments.read(fixtures[0].0.id, None).await.unwrap().user_id,
+        Some(member)
+    );
+
+    database
+        .query(DELETE_USER, &[Parameter::Text(&member_key)])
+        .await
+        .unwrap();
+    database
+        .query(
+            "DELETE FROM articles WHERE id = $1",
+            &[Parameter::Uuid(article)],
+        )
+        .await
+        .unwrap();
+    for (parent, reply) in &fixtures[..2] {
+        for removed in [parent, reply] {
+            assert!(matches!(
+                comments.read(removed.id, None).await,
+                Err(CommentError::NotFound)
+            ));
+            assert!(matches!(
+                comments.by_number(removed.number.unwrap(), None).await,
+                Err(CommentError::NotFound)
+            ));
+        }
+    }
+    let (survivor, reply) = &fixtures[2];
+    let cleared = comments
+        .by_number(survivor.number.unwrap(), None)
+        .await
+        .unwrap();
+    assert!(cleared.user_id.is_none());
+    assert_eq!(cleared.id, survivor.id);
+    assert_eq!(cleared.number, survivor.number);
+    assert_eq!(
+        comments.read(reply.id, None).await.unwrap().user_id,
+        Some(moderator)
+    );
+    database
+        .query(
+            "DELETE FROM comments WHERE id = $1",
+            &[Parameter::Uuid(survivor.id)],
+        )
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
