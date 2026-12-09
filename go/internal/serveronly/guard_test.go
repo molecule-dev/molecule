@@ -182,6 +182,11 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 					// These packages initialize server-only HTTP middleware first.
 					guarded = guarded || strings.Contains(string(output), "molecule http-middleware is server-only")
 				}
+				if name == "resource-article" || name == "resource-review" {
+					// The resource framework and its HTTP middleware initialize before these resources.
+					guarded = guarded || strings.Contains(string(output), "molecule resource is server-only") ||
+						strings.Contains(string(output), "molecule http-middleware is server-only")
+				}
 				if name == "fx-rates-ecb" || name == "fx-rates-openexchange" {
 					// The in-process cache initializes before the rate provider.
 					guarded = guarded || strings.Contains(string(output), "molecule cache-memory is server-only")
