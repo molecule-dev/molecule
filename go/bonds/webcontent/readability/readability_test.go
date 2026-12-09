@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -100,5 +101,42 @@ func TestReadableFetchPreservesResponseAndRejectsBrowserMode(t *testing.T) {
 	var response *webfetch.Failure
 	if !errors.As(err, &response) || response.Code != webfetch.ResponseSize {
 		t.Fatal("too large HTTP body reached the parser")
+	}
+}
+
+func TestExtractReadablePortableLimitsAndMetadataOrder(t *testing.T) {
+	const fixture = `<head><meta property="og:description" content="First public description"><meta name="description" content="Second description"></head><p>Go fixture words with <a href="/go-related">one related link</a>.</p>`
+	maxChars := 5
+	out, err := ExtractReadable(t.Context(), fixture, ExtractOptions{BaseURL: "https://example.test/go-entry",
+		Format: webcontent.Text, IncludeLinks: true, MaxContentChars: &maxChars})
+	if err != nil || out.Description != "First public description" || out.Format != webcontent.Text ||
+		!out.Truncated || len(out.Content) != 5 || out.Links == nil || len(*out.Links) != 1 ||
+		(*out.Links)[0].URL != "https://example.test/go-related" {
+		t.Fatalf("standalone extraction did not follow the metadata or content bounds: %+v, %v", out, err)
+	}
+	maxChars = 0
+	out, err = ExtractReadable(t.Context(), fixture, ExtractOptions{MaxContentChars: &maxChars})
+	if err != nil || out.Content != "" || !out.Truncated {
+		t.Fatal("the explicit zero-character content budget was ignored")
+	}
+	maxChars = -1
+	if _, err := ExtractReadable(t.Context(), fixture, ExtractOptions{MaxContentChars: &maxChars}); !errors.Is(err, webcontent.ErrInput) {
+		t.Fatalf("negative content budget returned %v", err)
+	}
+}
+
+func TestReadablePublicExampleLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_PUBLIC_READABILITY") != "1" {
+		t.Skip("requires an opted-in request to the public IANA example site")
+	}
+	provider, err := New(Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const address = "https://example.org/"
+	result, err := provider.Fetch(t.Context(), webcontent.Source{URL: address}, webcontent.Options{Format: webcontent.Text})
+	if err != nil || result.URL != address || result.FinalURL == "" || result.StatusCode != http.StatusOK ||
+		!strings.Contains(result.Title, "Example Domain") || !strings.Contains(result.Content, "This domain") || result.Bytes <= 0 {
+		t.Fatalf("public example was not read with the default public-only policy: %v", err)
 	}
 }

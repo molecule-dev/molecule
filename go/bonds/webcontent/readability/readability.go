@@ -30,6 +30,13 @@ type Config struct {
 	AllowPrivateNetworks bool
 }
 
+type ExtractOptions struct {
+	BaseURL         string
+	Format          webcontent.Format
+	IncludeLinks    bool
+	MaxContentChars *int
+}
+
 type Provider struct{ wire *webfetch.Client }
 
 var _ webcontent.Provider = (*Provider)(nil)
@@ -68,7 +75,7 @@ func (p *Provider) Fetch(ctx context.Context, source webcontent.Source, options 
 	if err != nil {
 		return webcontent.Result{}, err
 	}
-	out, err := extract(ctx, string(page.Body), page.FinalURL, options)
+	out, err := extract(ctx, string(page.Body), page.FinalURL, options, webcontent.MaxContentChars)
 	if err != nil {
 		return webcontent.Result{}, err
 	}
@@ -81,10 +88,27 @@ func (p *Provider) Extract(ctx context.Context, source webcontent.Source, option
 	if err != nil {
 		return webcontent.Result{}, err
 	}
-	return extract(ctx, plan.HTML, plan.BaseURL, options)
+	return extract(ctx, plan.HTML, plan.BaseURL, options, webcontent.MaxContentChars)
 }
 
-func extract(ctx context.Context, source, resourceURL string, options webcontent.Options) (webcontent.Result, error) {
+// ExtractReadable reads a supplied document without starting a browser or making requests.
+func ExtractReadable(ctx context.Context, source string, options ExtractOptions) (webcontent.Result, error) {
+	maxChars := webcontent.MaxContentChars
+	if options.MaxContentChars != nil {
+		maxChars = *options.MaxContentChars
+	}
+	if maxChars < 0 || maxChars > webcontent.MaxContentChars {
+		return webcontent.Result{}, webcontent.ErrInput
+	}
+	settings := webcontent.Options{Format: options.Format, IncludeLinks: &options.IncludeLinks}
+	plan, err := webcontent.Validate(webcontent.Source{HTML: source, BaseURL: options.BaseURL}, settings, false)
+	if err != nil {
+		return webcontent.Result{}, err
+	}
+	return extract(ctx, plan.HTML, plan.BaseURL, settings, maxChars)
+}
+
+func extract(ctx context.Context, source, resourceURL string, options webcontent.Options, maxChars int) (webcontent.Result, error) {
 	if err := ctx.Err(); err != nil {
 		return webcontent.Result{}, err
 	}
@@ -97,12 +121,8 @@ func extract(ctx context.Context, source, resourceURL string, options webcontent
 		format = webcontent.Markdown
 	}
 	result := webcontent.Result{URL: resourceURL, Format: format, Bytes: len(source)}
-	meta := webfetch.Head(source)
-	result.Title = meta.Title
-	result.Description = meta.Names["description"]
-	if result.Description == "" {
-		result.Description = meta.OpenGraph["og:description"]
-	}
+	result.Title = webfetch.Head(source).Title
+	result.Description = description(doc)
 	baseURL := effectiveBase(doc, resourceURL)
 	if options.IncludeLinks != nil && *options.IncludeLinks {
 		list := collectLinks(doc, baseURL)
@@ -138,8 +158,23 @@ func extract(ctx context.Context, source, resourceURL string, options webcontent
 	if err := ctx.Err(); err != nil {
 		return webcontent.Result{}, err
 	}
-	result.Content, result.Truncated = wiretext.Prefix(result.Content, webcontent.MaxContentChars)
+	result.Content, result.Truncated = wiretext.Prefix(result.Content, maxChars)
 	return result, nil
+}
+
+func description(root *html.Node) string {
+	for node := range root.Descendants() {
+		if node.Type != html.ElementNode || node.Data != "meta" ||
+			attribute(node, "name") != "description" && attribute(node, "property") != "og:description" {
+			continue
+		}
+		for _, attr := range node.Attr {
+			if attr.Namespace == "" && attr.Key == "content" {
+				return strings.TrimSpace(attr.Val)
+			}
+		}
+	}
+	return ""
 }
 
 func collectLinks(root *html.Node, base string) []webcontent.Link {
