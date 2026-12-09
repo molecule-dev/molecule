@@ -1,7 +1,9 @@
 package twilio
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/sms"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
@@ -50,6 +53,8 @@ func TestTwilioSMSProtocol(t *testing.T) {
 				t.Error("Twilio status did not use GET")
 			}
 			_, _ = io.WriteString(w, `{"sid":"go-delivered","status":"read","date_updated":"Mon, 07 Dec 2026 10:00:00 GMT"}`)
+		case "/2010-04-01/Accounts/go-fixture-account/Messages/go-twilio-date.json":
+			_, _ = io.WriteString(w, `{"sid":"go-twilio-date","status":"delivered","date_updated":"Mon, 07 Dec 2026 12:30:00 +0230"}`)
 		case "/2010-04-01/Accounts/go-fixture-account/Messages/go-canceled.json":
 			_, _ = io.WriteString(w, `{"sid":"go-canceled","status":"canceled","error_code":30006,"date_updated":"Mon, 07 Dec 2026 10:00:00 GMT"}`)
 		default:
@@ -89,12 +94,67 @@ func TestTwilioSMSProtocol(t *testing.T) {
 	if err != nil || delivered.Status != sms.Delivered || delivered.DeliveredAt.IsZero() {
 		t.Fatal("Twilio read status did not retain the delivery timestamp")
 	}
+	withOffset, err := sms.GetStatus(t.Context(), registry, "go-twilio-date")
+	if err != nil || withOffset.Status != sms.Delivered || withOffset.DeliveredAt.Format(time.RFC3339) != "2026-12-07T10:00:00Z" {
+		t.Fatal("the REST delivery timestamp did not preserve its numeric offset")
+	}
 	canceled, err := sms.GetStatus(t.Context(), registry, "go-canceled")
 	if err != nil || canceled.Status != sms.Failed || !canceled.DeliveredAt.IsZero() || canceled.Error != "Twilio error 30006" {
 		t.Fatal("canceled Twilio message did not report terminal failure cleanly")
 	}
 	if _, err := sms.GetStatus(t.Context(), registry, "../go-other"); !errors.Is(err, sms.ErrInvalid) {
 		t.Fatal("unsafe message identifier reached the transport")
+	}
+}
+
+func TestTwilioScopesCredentialsAndBlocksRedirects(t *testing.T) {
+	const account, credential = "go-twilio-account", "go-twilio-fixture-credential"
+	var posted, followed atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		followed.Add(1)
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer other.Close()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, password, valid := r.BasicAuth()
+		if !valid || user != account || password != credential || r.Method != http.MethodPost {
+			t.Error("the Twilio endpoint lost its explicit authentication")
+		}
+		posted.Add(1)
+		http.Redirect(w, r, other.URL, http.StatusTemporaryRedirect)
+	}))
+	defer server.Close()
+	t.Setenv(accountName, "go-ambient-account")
+	t.Setenv(tokenName, "go-ambient-token")
+	t.Setenv(senderName, "+15005550001")
+	cfg := Config{BaseURL: server.URL}
+	var missing *secrets.ConfigError
+	for _, key := range []string{accountName, tokenName} {
+		p, err := New(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := p.GetStatus(t.Context(), "go-message"); !errors.As(err, &missing) || missing.ErrorKey() != "config.notConfigured" ||
+			!strings.Contains(missing.Error(), key) || posted.Load() != 0 {
+			t.Fatal("the endpoint inherited ambient credentials or lost the setup diagnostic")
+		}
+		cfg.AccountSID = account
+	}
+	cfg.AuthToken = credential
+	provider, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(cfg)
+	if err != nil || strings.Contains(string(data), credential) || strings.Contains(fmt.Sprintf("%#v %#v", cfg, provider), credential) {
+		t.Fatal("Twilio configuration diagnostics exposed its authentication token")
+	}
+	if _, err := provider.Send(t.Context(), "+15005550006", "go-message", sms.Options{}); !errors.Is(err, sms.ErrSenderRequired) || posted.Load() != 0 {
+		t.Fatal("a custom endpoint inherited the ambient sender")
+	}
+	if _, err := provider.Send(t.Context(), "+15005550006", "go-message", sms.Options{From: "+15005550001"}); err == nil ||
+		strings.Contains(err.Error(), credential) || posted.Load() != 1 || followed.Load() != 0 {
+		t.Fatal("the call followed an authenticated redirect or exposed its credential")
 	}
 }
 

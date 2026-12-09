@@ -2,6 +2,7 @@
 package twilio
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -12,24 +13,41 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/sms"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
+const (
+	DefaultBaseURL = "https://api.twilio.com"
+	accountName    = "TWILIO_ACCOUNT_SID"
+	tokenName      = "TWILIO_AUTH_TOKEN"
+	senderName     = "TWILIO_FROM_NUMBER"
+)
+
 type Config struct {
-	AccountSID, AuthToken, DefaultFrom, MessagingServiceSID string
-	BaseURL                                                 string
-	Timeout                                                 time.Duration
-	Client                                                  httpclient.Client
+	AccountSID                                string `json:"-"`
+	AuthToken                                 string `json:"-"`
+	DefaultFrom, MessagingServiceSID, BaseURL string
+	Timeout                                   time.Duration
+	Client                                    httpclient.Client `json:"-"`
 }
+
+func (Config) String() string     { return "Twilio SMS configuration" }
+func (c Config) GoString() string { return c.String() }
 
 type Provider struct {
 	transport vendorwire.Transport
 	config    Config
+	secrets   *secrets.Service
 }
+
+func (*Provider) String() string     { return "Twilio SMS provider" }
+func (p *Provider) GoString() string { return p.String() }
 
 var _ sms.Provider = (*Provider)(nil)
 
@@ -43,27 +61,35 @@ type messageResponse struct {
 	Code    json.RawMessage `json:"error_code"`
 }
 
+func SecretDefinitions() []secrets.Definition {
+	required := true
+	return []secrets.Definition{
+		{Key: accountName, Required: &required, HelpURL: "https://console.twilio.com/", Example: "AC...",
+			Description: "Twilio account SID — Copy the Account SID from the Twilio Console dashboard."},
+		{Key: tokenName, Required: &required, HelpURL: "https://console.twilio.com/",
+			Description: "Twilio auth token — Copy the Auth Token from the Twilio Console dashboard."},
+		{Key: senderName, Required: &required, HelpURL: "https://console.twilio.com/us1/develop/phone-numbers/manage/incoming", Example: "+15551234567",
+			Description: "Twilio from number — Buy or verify a phone number in Twilio and use it in E.164 format."},
+	}
+}
+
 func New(config Config) (*Provider, error) {
-	if config.AccountSID == "" {
-		config.AccountSID = os.Getenv("TWILIO_ACCOUNT_SID")
+	config.BaseURL = strings.TrimRight(cmp.Or(config.BaseURL, DefaultBaseURL), "/")
+	if config.Client == nil && config.BaseURL == DefaultBaseURL {
+		config.AccountSID = cmp.Or(config.AccountSID, os.Getenv(accountName))
+		config.AuthToken = cmp.Or(config.AuthToken, os.Getenv(tokenName))
+		config.DefaultFrom = cmp.Or(config.DefaultFrom, os.Getenv(senderName))
+		config.MessagingServiceSID = cmp.Or(config.MessagingServiceSID, os.Getenv("TWILIO_MESSAGING_SERVICE_SID"))
 	}
-	if config.AuthToken == "" {
-		config.AuthToken = os.Getenv("TWILIO_AUTH_TOKEN")
-	}
-	if config.DefaultFrom == "" {
-		config.DefaultFrom = os.Getenv("TWILIO_FROM_NUMBER")
-	}
-	if config.MessagingServiceSID == "" {
-		config.MessagingServiceSID = os.Getenv("TWILIO_MESSAGING_SERVICE_SID")
-	}
-	if config.BaseURL == "" {
-		config.BaseURL = "https://api.twilio.com"
-	}
-	transport, err := vendorwire.New(config.BaseURL, config.Timeout, config.Client)
+	transport, err := vendorwire.NewWithoutRedirects(config.BaseURL, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{transport: transport, config: config}, nil
+	service := secrets.New(nil)
+	if err := service.Register(SecretDefinitions()...); err != nil {
+		return nil, err
+	}
+	return &Provider{transport: transport, config: config, secrets: service}, nil
 }
 
 func (p *Provider) Send(ctx context.Context, to, message string, options sms.Options) (sms.Result, error) {
@@ -75,7 +101,7 @@ func (p *Provider) Send(ctx context.Context, to, message string, options sms.Opt
 		from = p.config.DefaultFrom
 	}
 	if from == "" && p.config.MessagingServiceSID == "" {
-		return sms.Result{}, sms.ErrSenderRequired
+		return sms.Result{}, errors.Join(sms.ErrSenderRequired, p.secrets.NotConfigured(senderName, "SMS delivery"))
 	}
 	if from != "" {
 		if err := sms.Validate(to, message, sms.Options{From: from}); err != nil {
@@ -132,7 +158,11 @@ func (p *Provider) GetStatus(ctx context.Context, id string) (sms.Delivery, erro
 	}
 	result := sms.Delivery{ID: remote.SID, Status: normalize(remote.Status)}
 	if result.Status == sms.Delivered && remote.Updated != "" {
-		result.DeliveredAt, _ = http.ParseTime(remote.Updated)
+		stamp, err := time.Parse(time.RFC1123Z, remote.Updated)
+		if err != nil {
+			stamp, _ = http.ParseTime(remote.Updated)
+		}
+		result.DeliveredAt = stamp.UTC()
 	}
 	var code int
 	if err := json.Unmarshal(remote.Code, &code); err == nil && code > 0 {
@@ -142,8 +172,14 @@ func (p *Provider) GetStatus(ctx context.Context, id string) (sms.Delivery, erro
 }
 
 func (p *Provider) request(ctx context.Context, method, suffix string, values url.Values) (messageResponse, error) {
-	if !sid.MatchString(p.config.AccountSID) || p.config.AuthToken == "" {
-		return messageResponse{}, errors.New("sms twilio: account SID and auth token are required")
+	if p.config.AccountSID == "" {
+		return messageResponse{}, p.secrets.NotConfigured(accountName, "SMS delivery")
+	}
+	if !sid.MatchString(p.config.AccountSID) {
+		return messageResponse{}, errors.New("sms twilio: invalid account SID")
+	}
+	if p.config.AuthToken == "" {
+		return messageResponse{}, p.secrets.NotConfigured(tokenName, "SMS delivery")
 	}
 	headers := http.Header{"Accept": {"application/json"}, "Authorization": {
 		"Basic " + base64.StdEncoding.EncodeToString([]byte(p.config.AccountSID+":"+p.config.AuthToken)),
