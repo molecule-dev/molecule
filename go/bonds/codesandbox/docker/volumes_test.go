@@ -132,6 +132,21 @@ func TestLiveDockerVolumes(t *testing.T) {
 	if err := first.WriteFile(ctx, "go-fixture.txt", []byte("go-persistent-volume")); err != nil {
 		t.Fatalf("write volume as the sandbox user: %v", err)
 	}
+	t.Run("HibernatePersistentWorkspace", func(t *testing.T) {
+		suspended, err := first.(codesandbox.Hibernator).Hibernate(ctx)
+		if err != nil || suspended.Mechanism != "pause" && suspended.Mechanism != "stop" {
+			t.Fatalf("hibernate owned sandbox: %+v, %v", suspended, err)
+		}
+		assertAttachment(true)
+		resumed, err := first.(codesandbox.Resumer).Resume(ctx)
+		if err != nil || resumed.ProcessesPreserved != suspended.ProcessesPreserved {
+			t.Fatalf("resume did not report the hibernation outcome: %+v, %v", resumed, err)
+		}
+		data, err := first.ReadFile(ctx, "go-fixture.txt")
+		if err != nil || string(data) != "go-persistent-volume" {
+			t.Fatal("hibernation lost the mounted workspace")
+		}
+	})
 	if _, err := provider.api(ctx, httpclient.Request{Method: http.MethodPost, URL: "/containers/" + first.ID() + "/stop"}, nil); err != nil {
 		t.Fatalf("stop mounted sandbox while preserving its attachment: %v", err)
 	}
