@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "6c23a6dcf9082c2eb51d7893e528b4362b253883",
+  "sourceTree": "024f5cee1a1787f371d7fbd038a0d54bc64ed02c",
+  "mode": "contract",
+  "scope": "The unchanged published TypeScript workflow and Rust passed the shared application workflow against a loopback HTTP server. Checks covered trigger inputs, condition short-circuiting, delay, nested action inputs, HTTP parameter and body templates, the named AI provider, text following an in-band event, and matching missing or ambiguous AI traces. The Rust-specific destination allowlist remained enforced.",
+  "cases": [
+    "workflow_runs_trigger_typed_action_allowlisted_http_and_explicit_ai_steps",
+    "workflow_traces_skips_out_of_scope_requests_and_missing_providers"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-workflow-engine@1.0.4",
+    "path": "packages/api/ai/workflow-engine/src/index.ts",
+    "gitBlob": "1475d7343a0b055f4b7e80046765a6f23edc11bf"
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

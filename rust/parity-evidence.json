@@ -1311,14 +1311,33 @@
       {
         "case": "rag_named_registry_and_grounded_generation_use_only_ranked_documents",
         "mode": "contract",
-        "path": "rust/crates/ai-rag/tests/rag_contract.rs"
+        "path": "rust/crates/ai-rag/tests/rag_contract.rs",
+        "receipt": "rust/evidence/rag-llm-typescript-contract.json"
+      },
+      {
+        "case": "rag_llm_preserves_only_the_structured_generation_error_key",
+        "mode": "contract",
+        "path": "rust/crates/ai-rag/tests/rag_contract.rs",
+        "receipt": "rust/evidence/rag-llm-typescript-contract.json"
+      },
+      {
+        "case": "rag_qa_live_openai_embeddings_chat_and_pgvector",
+        "mode": "vendor-live",
+        "path": "rust/crates/ai-rag/tests/qa_live.rs",
+        "receipt": "rust/evidence/rag-llm-openai-live.json"
+      },
+      {
+        "case": "rag_qa_live_openai_embeddings_chat_and_pgvector",
+        "mode": "local-live",
+        "path": "rust/crates/ai-rag/tests/qa_live.rs",
+        "receipt": "rust/evidence/rag-llm-pgvector-docker-live.json"
       }
     ],
     "implementation": [
       "rust/crates/ai-rag/src/lib.rs",
       "rust/crates/ai-rag/src/generation.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-rag-qa": {
     "checks": [
@@ -1997,6 +2016,18 @@
         "case": "workflow_traces_skips_out_of_scope_requests_and_missing_providers",
         "mode": "stub-server",
         "path": "rust/crates/ai-workflow-engine/tests/workflow_engine_contract.rs"
+      },
+      {
+        "case": "workflow_runs_trigger_typed_action_allowlisted_http_and_explicit_ai_steps",
+        "mode": "contract",
+        "path": "rust/crates/ai-workflow-engine/tests/workflow_engine_contract.rs",
+        "receipt": "rust/evidence/workflow-engine-typescript-composition.json"
+      },
+      {
+        "case": "workflow_traces_skips_out_of_scope_requests_and_missing_providers",
+        "mode": "contract",
+        "path": "rust/crates/ai-workflow-engine/tests/workflow_engine_contract.rs",
+        "receipt": "rust/evidence/workflow-engine-typescript-composition.json"
       }
     ],
     "implementation": [

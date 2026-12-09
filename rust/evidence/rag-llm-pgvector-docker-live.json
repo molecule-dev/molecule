@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "2487e76150e8c1c83274ee5acd10dd6e53e5c518",
+  "sourceTree": "cd15f271e62b85c4084bdc32c59dc9debd40aed6",
+  "runDate": "2026-12-09",
+  "isolationPrefix": "rust-",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "local-live",
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL 16 and pgvector",
+  "scope": "A single live case stored generated embeddings and verified both RAG entry points through the same PostgreSQL collection. Filtering returned one source, the named RAG bond retained final usage, and scoped deletion preserved the other document.",
+  "services": {
+    "PostgreSQL with pgvector": {
+      "cases": [
+        {
+          "case": "rag_qa_live_openai_embeddings_chat_and_pgvector",
+          "path": "rust/crates/ai-rag/tests/qa_live.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  }
+}

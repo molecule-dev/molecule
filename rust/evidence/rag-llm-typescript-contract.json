@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "2487e76150e8c1c83274ee5acd10dd6e53e5c518",
+  "sourceTree": "cd15f271e62b85c4084bdc32c59dc9debd40aed6",
+  "mode": "contract",
+  "scope": "The unchanged published TypeScript provider and Rust passed the LLM RAG contract for ingest and remove, filtered retrieval, numbered contexts, default and named AI selection, empty-context guidance, non-streaming requests, final usage, and the provider error key with a credential-safe display message.",
+  "cases": [
+    "rag_named_registry_and_grounded_generation_use_only_ranked_documents",
+    "rag_llm_preserves_only_the_structured_generation_error_key"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-rag-llm@1.0.5",
+    "path": "packages/api/bonds/ai-rag/llm/src/provider.ts",
+    "gitBlob": "3fc019512d4fd5165b6c17f3ccbd0e0fb981a09d"
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
