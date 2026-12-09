@@ -56,7 +56,12 @@ func searchFrom(table tables, query search.Query, b *bindings) (string, bool, er
 		if err != nil {
 			return "", false, errors.New("search: filter is not a JSON value")
 		}
-		predicates = append(predicates, "(d.document -> "+b.add(path(field))+") = "+b.add(string(encoded)))
+		fieldPath := b.add(path(field))
+		if first := encoded[0]; first == '-' || (first >= '0' && first <= '9') {
+			predicates = append(predicates, "(json_type(d.document, "+fieldPath+") IN ('integer', 'real') AND json_extract(d.document, "+fieldPath+") = json_extract("+b.add(string(encoded))+", '$'))")
+			continue
+		}
+		predicates = append(predicates, "(d.document -> "+fieldPath+") = "+b.add(string(encoded)))
 	}
 	if len(predicates) != 0 {
 		from += " WHERE " + strings.Join(predicates, " AND ")

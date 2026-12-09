@@ -107,6 +107,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ai-moderation-pipeline", "ai/moderationpipeline"},
 		{"ai-workflow-engine", "ai/workflowengine"},
 		{"search-meilisearch", "bonds/search/meilisearch"}, {"search-typesense", "bonds/search/typesense"},
+		{"search-sqlite", "bonds/search/sqlite"},
 		{"feed", "utilities/feed"},
 		{"realtime-rooms", "utilities/realtimerooms"},
 		{"openapi", "utilities/openapi"},

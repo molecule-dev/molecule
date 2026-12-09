@@ -103,3 +103,64 @@ func TestSQLiteFTS5SearchAndPersistence(t *testing.T) {
 		t.Fatal("recreating an index retained deleted documents")
 	}
 }
+
+func TestSQLiteFTS5SharedStorageAndNumericFilters(t *testing.T) {
+	ctx := t.Context()
+	pool, err := dbsqlite.Open(ctx, filepath.Join(t.TempDir(), "go-shared-search.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pool.Close() })
+	provider, err := New(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const index = "go-shared"
+	table, err := names(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := provider.CreateIndex(ctx, index, search.Schema{Searchable: []string{"title"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := provider.CreateIndex(ctx, index, search.Schema{Searchable: []string{"hidden"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, document := range []struct{ id, json string }{
+		{"go-number", `{"title":"Orchard", "hidden":"Secret marker", "rating":2.00}`},
+		{"go-string", `{"title":"Orchard", "rating":"2"}`},
+		{"go-other", `{"title":"Orchard", "rating":3}`},
+	} {
+		// The TypeScript provider upserts the source row and relies on these triggers.
+		_, err := pool.Exec(ctx, "INSERT INTO "+table.docs+" (id, document) VALUES ($1, $2) ON CONFLICT(id) DO UPDATE SET document=excluded.document", document.id, document.json)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	result, err := provider.Search(ctx, index, search.Query{Text: "orch", Filters: map[string]any{"rating": 2}})
+	if err != nil || result.Total != 1 || len(result.Hits) != 1 || result.Hits[0].ID != "go-number" {
+		t.Fatalf("legacy equivalent JSON numbers did not match without accepting strings: %+v %v", result, err)
+	}
+	result, err = provider.Search(ctx, index, search.Query{Text: "secret"})
+	if err != nil || result.Total != 0 {
+		t.Fatalf("creating an existing index changed its searchable fields: %+v %v", result, err)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE "+table.docs+" SET document=$1 WHERE id=$2", `{"title":"Forest","rating":2}`, "go-number"); err != nil {
+		t.Fatal(err)
+	}
+	result, err = provider.Search(ctx, index, search.Query{Text: "forest"})
+	if err != nil || result.Total != 1 || len(result.Hits) != 1 || result.Hits[0].ID != "go-number" {
+		t.Fatalf("shared direct write did not refresh the FTS index: %+v %v", result, err)
+	}
+	if _, err := pool.Exec(ctx, "DELETE FROM "+table.docs+" WHERE id IN (SELECT value FROM json_each($1))", `["go-number","go-other"]`); err != nil {
+		t.Fatal(err)
+	}
+	result, err = provider.Search(ctx, index, search.Query{Text: "forest"})
+	if err != nil || result.Total != 0 {
+		t.Fatalf("shared bulk delete left an FTS entry: %+v %v", result, err)
+	}
+	rows, err := pool.Query(ctx, "SELECT count(*) FROM "+table.fts)
+	if err != nil || len(rows.Values) != 1 || len(rows.Values[0]) != 1 || rows.Values[0][0] != int64(1) {
+		t.Fatal("the source-table delete did not clean up all matching FTS entries")
+	}
+}

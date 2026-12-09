@@ -70,9 +70,53 @@ func (p *Provider) CreateIndex(ctx context.Context, index string, schema search.
 				return err
 			}
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO `+schemaTable+` (index_name, searchable) VALUES ($1, $2) ON CONFLICT DO NOTHING`, table.docs, string(fieldJSON))
-		return err
+		if _, err := tx.Exec(ctx, `INSERT INTO `+schemaTable+` (index_name, searchable) VALUES ($1, $2) ON CONFLICT DO NOTHING`, table.docs, string(fieldJSON)); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT searchable FROM `+schemaTable+` WHERE index_name=$1`, table.docs)
+		if err != nil {
+			return err
+		}
+		if len(rows.Values) != 1 || len(rows.Values[0]) != 1 {
+			return errors.New("search: missing SQLite searchable field configuration")
+		}
+		configuration, ok := rows.Values[0][0].(string)
+		var fields []string
+		if !ok || json.Unmarshal([]byte(configuration), &fields) != nil {
+			return errors.New("search: invalid SQLite searchable field configuration")
+		}
+		return createTriggers(ctx, tx, table, fields)
 	})
+}
+
+// createTriggers gives Go-created indexes the same write contract as the TypeScript
+// provider. SQLite trigger DDL accepts literals, so embed only hex digits.
+func createTriggers(ctx context.Context, tx database.Transaction, table tables, fields []string) error {
+	filter := ""
+	if fields != nil {
+		encoded, err := json.Marshal(fields)
+		if err != nil {
+			return err
+		}
+		filter = ` AND field.key IN (SELECT value FROM json_each(CAST(X'` + hex.EncodeToString(encoded) + `' AS TEXT)))`
+	}
+	content := `(SELECT coalesce(group_concat(part.value, ' '), '')
+		FROM json_each(new.document) AS field,
+		json_each(CASE WHEN field.type = 'array' THEN field.value ELSE json_array(field.atom) END) AS part
+		WHERE field.type IN ('text', 'array') AND part.type = 'text'` + filter + `)`
+	for _, statement := range []string{
+		`CREATE TRIGGER IF NOT EXISTS ` + table.docs + `_insert AFTER INSERT ON ` + table.docs + ` BEGIN
+			INSERT INTO ` + table.fts + `(rowid, content) VALUES (new.rowid, ` + content + `); END`,
+		`CREATE TRIGGER IF NOT EXISTS ` + table.docs + `_update AFTER UPDATE OF document ON ` + table.docs + ` BEGIN
+			UPDATE ` + table.fts + ` SET content = ` + content + ` WHERE rowid = new.rowid; END`,
+		`CREATE TRIGGER IF NOT EXISTS ` + table.docs + `_delete AFTER DELETE ON ` + table.docs + ` BEGIN
+			DELETE FROM ` + table.fts + ` WHERE rowid = old.rowid; END`,
+	} {
+		if _, err := tx.Exec(ctx, statement); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (p *Provider) DeleteIndex(ctx context.Context, index string) error {
