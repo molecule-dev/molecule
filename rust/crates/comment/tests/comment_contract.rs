@@ -138,6 +138,20 @@ async fn comment_contract(database: Arc<dyn Database>) {
         json!({"errorKey":"comment.error.validationFailed","error":"body: Too small: expected string to have >=1 characters, parentId: Invalid UUID"})
     );
 
+    let absent = format!("/comments/{}/replies", Uuid::new_v4());
+    let unscoped_replies = request(&app, "GET", &absent, None, Value::Null).await;
+    assert_eq!(unscoped_replies.0, StatusCode::OK);
+    assert_eq!(
+        unscoped_replies.1,
+        json!({"data":[],"total":0,"limit":20,"offset":0})
+    );
+    let absent_scaffold_parent = request(&scaffold, "GET", &absent, None, Value::Null).await;
+    assert_eq!(absent_scaffold_parent.0, StatusCode::NOT_FOUND);
+    assert_eq!(
+        absent_scaffold_parent.1["errorKey"],
+        "resource.error.notFound"
+    );
+
     registry.bond_named(
         PARENT_ACCESS,
         "project",

@@ -368,11 +368,12 @@ async fn replies(
     let viewer = viewer(&resource.auth, request, KEY, MESSAGE).await?;
     resource
         .store
-        .replies(
+        .replies_visible(
             comment_id(&id)?,
             viewer,
             query.page(),
             query.descending(false),
+            resource.scaffold,
         )
         .await
         .map(Json)

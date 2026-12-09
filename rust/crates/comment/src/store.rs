@@ -316,7 +316,19 @@ impl Comments {
         page: Page,
         descending: bool,
     ) -> Result<Paginated, CommentError> {
-        if !self.registry.named(PARENT_ACCESS).is_empty() {
+        self.replies_visible(id, viewer, page, descending, false)
+            .await
+    }
+
+    pub(crate) async fn replies_visible(
+        &self,
+        id: Uuid,
+        viewer: Option<Uuid>,
+        page: Page,
+        descending: bool,
+        require_parent: bool,
+    ) -> Result<Paginated, CommentError> {
+        if require_parent || !self.registry.named(PARENT_ACCESS).is_empty() {
             let parent = read_comment(&self.data, id).await?;
             self.authorize(&parent.target(), viewer).await?;
         }
