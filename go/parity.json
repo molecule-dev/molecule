@@ -3055,7 +3055,7 @@
       "dependencies": [
         "@molecule/api-ai-vector-store"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -3079,6 +3079,35 @@
           "path": "go/bonds/vectorstore/pgvector/layout_test.go",
           "case": "TestPGVectorTypeScriptLayoutLive",
           "receipt": "go/evidence/local-live-pgvector-7709f04751.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/vectorstore/pgvector/layout_test.go",
+          "case": "TestClampTopK"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/vectorstore/conformance/conformance_test.go",
+          "case": "TestPGVectorLive",
+          "receipt": "go/evidence/local-live-pgvector-c59e581f8a.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/vectorstore/pgvector/layout_test.go",
+          "case": "TestPGVectorTypeScriptLayoutLive",
+          "receipt": "go/evidence/local-live-pgvector-c59e581f8a.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/vectorstore/pgvector/layout_test.go",
+          "case": "TestPGVectorTypeScriptFilterSemanticsLive",
+          "receipt": "go/evidence/local-live-pgvector-c59e581f8a.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/vectorstore/pgvector/layout_test.go",
+          "case": "TestPGVectorFactoryAndRecoveryLive",
+          "receipt": "go/evidence/local-live-pgvector-c59e581f8a.json"
         }
       ],
       "implementation": [
