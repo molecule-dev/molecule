@@ -60,6 +60,12 @@ func (p *Provider) CreateIndex(ctx context.Context, index string, schema search.
 		return err
 	}
 	return p.pool.WithinTransaction(ctx, func(ctx context.Context, tx database.Transaction) error {
+		// A TypeScript caller can drop the physical index without removing Go's
+		// metadata. A fresh pair should honor the schema passed in this call.
+		existing, err := count(ctx, tx, `SELECT count(*) FROM sqlite_schema WHERE type='table' AND name=$1`, table.docs)
+		if err != nil {
+			return err
+		}
 		for _, sql := range []string{
 			`CREATE TABLE IF NOT EXISTS ` + table.docs + ` (rowid INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE,
 				document TEXT NOT NULL CHECK(json_type(document) = 'object'))`,
@@ -67,6 +73,11 @@ func (p *Provider) CreateIndex(ctx context.Context, index string, schema search.
 			`CREATE TABLE IF NOT EXISTS ` + schemaTable + ` (index_name TEXT NOT NULL PRIMARY KEY, searchable TEXT NOT NULL)`,
 		} {
 			if _, err := tx.Exec(ctx, sql); err != nil {
+				return err
+			}
+		}
+		if existing == 0 {
+			if _, err := tx.Exec(ctx, `DELETE FROM `+schemaTable+` WHERE index_name=$1`, table.docs); err != nil {
 				return err
 			}
 		}
