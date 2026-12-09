@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "1805487cfec0a3b7243b85b0c7c582c663b779aa",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T04:23:28Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
+      "case": "TestConfiguredVAPIDKeysSignLocalPush",
+      "status": "passed"
+    }
+  ]
+}

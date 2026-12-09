@@ -14332,7 +14332,7 @@
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -14350,10 +14350,27 @@
           "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
           "case": "TestConfiguredVAPIDKeysSignLocalPush",
           "receipt": "go/evidence/local-live-capture-vapid-6a3dc22036.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
+          "case": "TestWebPushConfigurationPrecedenceAndRedaction"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/push-notifications-web-push"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
+          "case": "TestConfiguredVAPIDKeysSignLocalPush",
+          "receipt": "go/evidence/local-live-web-push-1805487cfe.json"
         }
       ],
       "implementation": [
-        "go/bonds/pushnotifications/webpush/webpush.go"
+        "go/bonds/pushnotifications/webpush/webpush.go",
+        "go/bonds/pushnotifications/webpush/browser_js.go"
       ]
     },
     "@molecule/api-qr-code": {
