@@ -1,13 +1,19 @@
-use std::time::Duration;
+use std::{
+    sync::{Arc, Weak},
+    time::Duration,
+};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use http::{Method, header};
 use molecule_api::{
+    bond::Registry,
+    config::CONFIG,
     email::{
-        Address, Attachment, EmailError, EmailTransport, Message, Recipients, SendFuture,
+        Address, Attachment, EMAILS, EmailError, EmailTransport, Message, Recipients, SendFuture,
         SendResult,
     },
     http::HttpError,
+    secrets::{self, ConfigNotConfigured, Definition, Definitions, SecretValue},
 };
 use molecule_api_http::{ServiceClient, ai_transport::secure_endpoint, json as read_json, send};
 use serde::Serialize;
@@ -16,6 +22,30 @@ use url::Url;
 
 use crate::smtp::attachment_bytes;
 
+const API_KEY: &str = "RESEND_API_KEY";
+const DEFAULT_FROM: &str = "RESEND_FROM";
+const BASE_URL: &str = "RESEND_BASE_URL";
+
+pub fn register_resend_definitions(definitions: &Definitions) {
+    let mut key = Definition::required(
+        API_KEY,
+        "Resend API key — Resend → API Keys → Create API Key (Sending access is enough).",
+    );
+    key.help_url = Some("https://resend.com/api-keys".to_owned());
+    key.example = Some("re_....".to_owned());
+    definitions.register(key);
+
+    let mut sender = Definition::required(
+        DEFAULT_FROM,
+        "Resend default sender — Optional. A from address on a domain verified in Resend → Domains; used when a message has no from address.",
+    );
+    sender.required = false;
+    sender.help_url = Some("https://resend.com/domains".to_owned());
+    sender.example = Some("Acme <no-reply@example.com>".to_owned());
+    definitions.register(sender);
+}
+
+#[derive(Clone)]
 pub struct ResendOptions {
     pub base_url: String,
     pub from: Option<Address>,
@@ -60,21 +90,77 @@ impl Resend {
     }
 
     pub fn from_environment() -> Result<Self, EmailError> {
-        let key = std::env::var("RESEND_API_KEY").map_err(|_| EmailError::InvalidConfig)?;
-        let mut options = ResendOptions::default();
-        if let Some(url) = std::env::var("RESEND_BASE_URL")
-            .ok()
-            .filter(|url| !url.is_empty())
-        {
-            options.base_url = url;
-        }
-        options.from = std::env::var("RESEND_FROM")
-            .ok()
-            .map(|value| value.trim().to_owned())
-            .filter(|value| !value.is_empty())
-            .map(Address::Plain);
-        Self::new(&key, options)
+        let key = secrets::environment(API_KEY).ok_or(EmailError::InvalidConfig)?;
+        let mut options = configured_options(secrets::environment(BASE_URL));
+        options.from = default_sender(secrets::environment(DEFAULT_FROM));
+        Self::new(key.expose(), options)
     }
+
+    /// Bond the app's Resend transport, resolving its current credentials on each send.
+    pub fn application_provider(registry: &Arc<Registry>) -> Arc<dyn EmailTransport> {
+        Self::application_provider_with(registry, None)
+    }
+
+    /// Supply explicit transport options and resolve the message's credentials from the app.
+    pub fn application_provider_with(
+        registry: &Arc<Registry>,
+        options: Option<ResendOptions>,
+    ) -> Arc<dyn EmailTransport> {
+        registry.get_or_bond(
+            EMAILS,
+            Arc::new(ApplicationResend {
+                registry: Arc::downgrade(registry),
+                options,
+            }),
+        )
+    }
+}
+
+struct ApplicationResend {
+    registry: Weak<Registry>,
+    options: Option<ResendOptions>,
+}
+
+impl EmailTransport for ApplicationResend {
+    fn send_mail(&self, message: Message) -> SendFuture<'_> {
+        Box::pin(async move {
+            let registry = self.registry.upgrade().ok_or(EmailError::InvalidConfig)?;
+            let key = crate::require_email_key(&registry, API_KEY).await?;
+            let mut options = self.options.clone().unwrap_or_else(|| {
+                configured_options(registry.get(CONFIG).map_or_else(
+                    || secrets::environment(BASE_URL),
+                    |config| config.get(BASE_URL),
+                ))
+            });
+            if message.from.as_str().trim().is_empty() && options.from.is_none() {
+                let configured = secrets::get(&registry, DEFAULT_FROM)
+                    .await
+                    .map_err(|_| EmailError::InvalidConfig)?;
+                options.from = Some(default_sender(configured).ok_or_else(|| {
+                    EmailError::ConfigNotConfigured(ConfigNotConfigured::new(
+                        DEFAULT_FROM,
+                        Some("email sending"),
+                    ))
+                })?);
+            }
+            Resend::new(key.expose(), options)?.send_mail(message).await
+        })
+    }
+}
+
+fn configured_options(endpoint: Option<SecretValue>) -> ResendOptions {
+    let mut options = ResendOptions::default();
+    if let Some(endpoint) = endpoint.filter(|value| !value.expose().is_empty()) {
+        options.base_url = endpoint.expose().to_owned();
+    }
+    options
+}
+
+fn default_sender(value: Option<SecretValue>) -> Option<Address> {
+    value
+        .map(|sender| sender.expose().trim().to_owned())
+        .filter(|sender| !sender.is_empty())
+        .map(Address::Plain)
 }
 
 #[derive(Serialize)]

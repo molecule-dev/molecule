@@ -8,12 +8,31 @@ mod sendmail;
 
 pub use capture::Capture;
 pub use mailgun::{Mailgun, MailgunOptions};
-pub use resend::{Resend, ResendOptions};
+pub use resend::{Resend, ResendOptions, register_resend_definitions};
 pub use sendgrid::{SendGrid, SendGridOptions, register_sendgrid_definitions};
 pub use sendmail::{Sendmail, SendmailConfig};
 mod smtp;
 
 pub use smtp::{Authentication, Security, Smtp, SmtpConfig, SmtpError};
+
+async fn require_email_key(
+    registry: &molecule_api::bond::Registry,
+    name: &'static str,
+) -> Result<molecule_api::secrets::SecretValue, molecule_api::email::EmailError> {
+    use molecule_api::{
+        email::EmailError,
+        secrets::{self, ConfigNotConfigured, SecretError},
+    };
+    secrets::get_required(registry, name)
+        .await
+        .map_err(|error| match error {
+            SecretError::Missing(_) => EmailError::ConfigNotConfigured(ConfigNotConfigured::new(
+                name,
+                Some("email sending"),
+            )),
+            _ => EmailError::InvalidConfig,
+        })
+}
 
 /// Render the same MIME document and recipient envelope used by SMTP.
 pub fn render_mime(

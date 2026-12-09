@@ -8,7 +8,7 @@ use molecule_api::{
         Address, EMAILS, EmailError, EmailTransport, Message, Recipients, SendFuture, SendResult,
     },
     http::HttpError,
-    secrets::{self, ConfigNotConfigured, Definition, Definitions, SecretError},
+    secrets::{self, Definition, Definitions},
 };
 use molecule_api_http::ai_transport::secure_endpoint;
 use molecule_api_http::{ServiceClient, json as read_json, send};
@@ -105,14 +105,7 @@ impl SendGrid {
         if let Some(provider) = registry.get(EMAILS) {
             return Ok(provider);
         }
-        let key = secrets::get_required(registry, API_KEY)
-            .await
-            .map_err(|error| match error {
-                SecretError::Missing(_) => EmailError::ConfigNotConfigured(
-                    ConfigNotConfigured::new(API_KEY, Some("email sending")),
-                ),
-                _ => EmailError::InvalidConfig,
-            })?;
+        let key = crate::require_email_key(registry, API_KEY).await?;
         let provider = Self::new(key.expose(), options)?;
         Ok(registry.get_or_bond(EMAILS, Arc::new(provider)))
     }

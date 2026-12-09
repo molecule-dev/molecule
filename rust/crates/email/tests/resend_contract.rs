@@ -1,8 +1,9 @@
 use std::sync::{
-    Arc,
+    Arc, RwLock,
     atomic::{AtomicUsize, Ordering},
 };
 
+use async_trait::async_trait;
 use axum::{
     Json, Router,
     extract::State,
@@ -13,8 +14,9 @@ use axum::{
 use molecule_api::{
     bond::Registry,
     email::{Address, EMAILS, EmailError, Message},
+    secrets::{self, Definitions, SecretError, SecretValue, SecretValues, SecretsProvider},
 };
-use molecule_api_email::{Resend, ResendOptions};
+use molecule_api_email::{Resend, ResendOptions, register_resend_definitions};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
@@ -185,5 +187,127 @@ async fn resend_fails_closed_without_credentials_sender_or_secure_endpoint() {
         Err(EmailError::InvalidConfig)
     ));
     assert_eq!(count.load(Ordering::Relaxed), 0);
+    server.abort();
+}
+
+#[derive(Default)]
+struct RotatingSecrets(RwLock<SecretValues>);
+
+impl RotatingSecrets {
+    fn set(&self, key: &str, value: &str) {
+        self.0
+            .write()
+            .unwrap()
+            .insert(key.to_owned(), Some(SecretValue::new(value)));
+    }
+}
+
+#[async_trait]
+impl SecretsProvider for RotatingSecrets {
+    fn name(&self) -> &'static str {
+        "rust-resend-fixture"
+    }
+
+    async fn get_many(&self, keys: &[String]) -> Result<SecretValues, SecretError> {
+        let values = self.0.read().unwrap();
+        Ok(keys
+            .iter()
+            .map(|name| (name.clone(), values.get(name).cloned().flatten()))
+            .collect())
+    }
+
+    async fn is_available(&self) -> bool {
+        true
+    }
+}
+
+#[tokio::test]
+async fn resend_resolves_scoped_rotations_and_its_optional_sender_at_send_time() {
+    type ObservedRequests = tokio::sync::mpsc::UnboundedSender<(HeaderMap, Value)>;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let (observed, mut requests) = tokio::sync::mpsc::unbounded_channel::<(HeaderMap, Value)>();
+    let server = tokio::spawn(async move {
+        let app = Router::new().route("/emails", post(|State(sink): State<ObservedRequests>, headers: HeaderMap, Json(body)| async move {
+            sink.send((headers, body)).unwrap();
+            Json(json!({"id":"rust-resend-rotation"}))
+        })).with_state(observed);
+        axum::serve(listener, app).await.unwrap();
+    });
+    let registry = Arc::new(Registry::default());
+    let keys = Arc::new(RotatingSecrets::default());
+    secrets::set_provider(&registry, keys.clone()).unwrap();
+    let definitions = Definitions::default();
+    register_resend_definitions(&definitions);
+    assert!(definitions.get("RESEND_API_KEY").unwrap().required);
+    assert!(!definitions.get("RESEND_FROM").unwrap().required);
+
+    let provider = Resend::application_provider_with(
+        &registry,
+        Some(ResendOptions {
+            base_url,
+            ..ResendOptions::default()
+        }),
+    );
+    assert!(Arc::ptr_eq(
+        &provider,
+        &Resend::application_provider(&registry)
+    ));
+    let Some(EmailError::ConfigNotConfigured(key)) = provider
+        .send_mail(message("rust-resend-missing"))
+        .await
+        .err()
+    else {
+        panic!("expected a typed configuration error for the missing key");
+    };
+    assert!(key.describe(&definitions).contains("Create API Key"));
+    assert!(requests.try_recv().is_err());
+
+    keys.set("RESEND_API_KEY", "rust-application-resend-key");
+    let Some(EmailError::ConfigNotConfigured(sender)) = provider
+        .send_mail(message("rust-resend-sender"))
+        .await
+        .err()
+    else {
+        panic!("expected a typed configuration error for the missing default sender");
+    };
+    assert!(
+        sender
+            .describe(&definitions)
+            .contains("domain verified in Resend")
+    );
+    assert!(requests.try_recv().is_err());
+
+    keys.set("RESEND_FROM", " rust-first@example.test ");
+    assert_eq!(
+        provider
+            .send_mail(message("rust-resend-first"))
+            .await
+            .unwrap()
+            .message_id
+            .as_deref(),
+        Some("rust-resend-rotation")
+    );
+    let (headers, body) = requests.try_recv().unwrap();
+    assert!(headers[header::AUTHORIZATION] == "Bearer rust-application-resend-key");
+    assert_eq!(body["from"], "rust-first@example.test");
+
+    keys.set("RESEND_API_KEY", "rust-application-resend-rotated");
+    keys.set("RESEND_FROM", "rust-second@example.test");
+    provider
+        .send_mail(message("rust-resend-second"))
+        .await
+        .unwrap();
+    let (headers, body) = requests.try_recv().unwrap();
+    assert!(headers[header::AUTHORIZATION] == "Bearer rust-application-resend-rotated");
+    assert_eq!(body["from"], "rust-second@example.test");
+    drop(registry);
+    assert!(matches!(
+        provider
+            .send_mail(message("rust-dropped-application"))
+            .await,
+        Err(EmailError::InvalidConfig)
+    ));
+    assert!(requests.try_recv().is_err());
     server.abort();
 }
