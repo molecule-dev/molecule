@@ -4907,6 +4907,7 @@ dependencies = [
  "lru 0.16.2",
  "memcache",
  "molecule-api",
+ "molecule-api-process-lifecycle-axum",
  "redis",
  "serde",
  "serde_json",

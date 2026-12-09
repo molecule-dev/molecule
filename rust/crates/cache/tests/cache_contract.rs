@@ -10,9 +10,11 @@ use molecule_api::{
     cache::{
         BoundCache, CACHE, Cache, CacheError, CacheFuture, CacheLoader, Options, get_or_set, read,
     },
+    process_lifecycle::{PROCESS_LIFECYCLE, ProcessLifecycle},
     secrets::SecretValue,
 };
 use molecule_api_cache::{Memcached, Memory, Redis, RedisOptions};
+use molecule_api_process_lifecycle_axum::Lifecycle;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -312,7 +314,21 @@ async fn redis_live_contract() {
         .query_async::<()>(&mut raw)
         .await
         .unwrap();
-    let lazy = Redis::lazy(options, &prefix).unwrap();
+    let lazy = Arc::new(Redis::lazy(options, &prefix).unwrap());
+    let registry = Registry::default();
+    assert!(lazy.register_lifecycle(&registry).is_none());
+    let lifecycle = Arc::new(Lifecycle::default());
+    registry.bond(PROCESS_LIFECYCLE, lifecycle.clone());
+    let _registrations = lazy.register_lifecycle(&registry).unwrap();
+    assert!(lifecycle.run_warmup().await.ok);
+    lifecycle.mark_ready();
+    assert!(!lifecycle.readiness().await.ready);
+    let readiness = lifecycle.readiness().await;
+    assert!(readiness.ready);
+    assert_eq!(readiness.checks.len(), 1);
+    assert_eq!(readiness.checks[0].name, "cache");
+    assert!(!readiness.checks[0].critical);
+    assert!(readiness.checks[0].ok);
     assert!(lazy.has(legacy).await.unwrap());
     let value = json!("rust-legacy-string-written-outside-the-provider");
     assert_eq!(lazy.get(legacy).await.unwrap(), Some(value.clone()));
@@ -324,7 +340,11 @@ async fn redis_live_contract() {
     );
     assert!(lazy.delete(legacy).await.unwrap());
     assert!(!lazy.has(legacy).await.unwrap());
-    lazy.close().await.unwrap();
+    let shutdown = lifecycle.run_shutdown_hooks(None).await;
+    assert_eq!(shutdown.hooks.len(), 1);
+    assert_eq!(shutdown.hooks[0].name, "cache");
+    assert!(shutdown.hooks[0].ok);
+    assert_eq!(lazy.ping().await, Err(CacheError::Unavailable));
     let sibling = Redis::open(&url, &format!("{prefix}-parallel"))
         .await
         .unwrap();

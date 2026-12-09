@@ -1,3 +1,4 @@
+mod lifecycle;
 mod settings;
 
 pub use settings::RedisOptions;

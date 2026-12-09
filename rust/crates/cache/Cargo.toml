@@ -16,5 +16,8 @@ sha2.workspace = true
 tokio.workspace = true
 uuid.workspace = true
 
+[dev-dependencies]
+molecule-api-process-lifecycle-axum = { path = "../process-lifecycle", version = "=0.1.0" }
+
 [lints]
 workspace = true
