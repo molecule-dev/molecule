@@ -133,6 +133,9 @@ impl<'a> ApplicationClient<'a> {
         mut options: RequestOptions,
     ) -> Result<Response<Vec<u8>>, RequestError> {
         let url = build_url(options.base_url.as_deref(), url, &options.query)?;
+        if matches!(method, Method::GET | Method::HEAD) && !matches!(body, RequestBody::Empty) {
+            return Err(HttpError::InvalidRequest.into());
+        }
         let (data, content_type) = match body {
             RequestBody::Empty => (Vec::new(), None),
             RequestBody::Text(value) => (value.into_bytes(), Some("text/plain;charset=UTF-8")),
@@ -148,9 +151,11 @@ impl<'a> ApplicationClient<'a> {
                 .entry(header::CONTENT_TYPE)
                 .or_insert(HeaderValue::from_static(content_type));
         }
+        let mut wire_url = url.clone();
+        wire_url.set_fragment(None);
         let mut request = Request::builder()
             .method(method)
-            .uri(url.as_str())
+            .uri(wire_url.as_str())
             .body(data)
             .map_err(|_| HttpError::InvalidRequest)?;
         *request.headers_mut() = options.headers;
@@ -216,7 +221,7 @@ impl<'a> ApplicationClient<'a> {
 }
 
 fn build_url(base: Option<&str>, url: &str, query: &[(String, String)]) -> Result<Url, HttpError> {
-    let mut url = if let Some(base) = base {
+    let mut url = if let Some(base) = base.filter(|base| !base.is_empty()) {
         let origin = Url::parse(base).map_err(|_| HttpError::InvalidRequest)?;
         let combined =
             Url::parse(&format!("{base}{url}")).map_err(|_| HttpError::InvalidRequest)?;
@@ -234,7 +239,6 @@ fn build_url(base: Option<&str>, url: &str, query: &[(String, String)]) -> Resul
         || url.host().is_none()
         || !url.username().is_empty()
         || url.password().is_some()
-        || url.fragment().is_some()
     {
         return Err(HttpError::InvalidRequest);
     }

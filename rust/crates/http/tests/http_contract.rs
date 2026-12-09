@@ -200,12 +200,16 @@ async fn application_http_dispatches_all_verbs_with_scoped_fallback_and_cancella
         .insert("content-type", "application/rust+json".parse().unwrap());
     let reply = client
         .post(
-            "/echo?existing=1",
+            "/echo?existing=1#rust-client-only",
             RequestBody::Json(json!({"value":"rust-data"})),
             json_options,
         )
         .await
         .unwrap();
+    assert_eq!(
+        request_url(&reply).unwrap().fragment(),
+        Some("rust-client-only")
+    );
     let reply: Value = response_json(&reply).unwrap();
     assert_eq!(
         reply,
@@ -239,12 +243,39 @@ async fn application_http_dispatches_all_verbs_with_scoped_fallback_and_cancella
     assert_eq!(reply["body"], "rust-raw");
     let reply = client.get("/echo", options()).await.unwrap();
     assert_eq!(response_json::<Value>(&reply).unwrap()["method"], "GET");
+    for method in [Method::GET, Method::HEAD] {
+        assert!(matches!(
+            client
+                .request(
+                    method,
+                    "/echo",
+                    RequestBody::Text("rust-text".into()),
+                    options()
+                )
+                .await,
+            Err(RequestError::Transport(HttpError::InvalidRequest))
+        ));
+    }
+    let reply = client
+        .request(Method::OPTIONS, "/echo", RequestBody::Empty, options())
+        .await
+        .unwrap();
+    assert_eq!(response_json::<Value>(&reply).unwrap()["method"], "OPTIONS");
     let reply = client.get("/empty", options()).await.unwrap();
     assert!(response_json::<Value>(&reply).is_none());
     let reply = client.get("/text", options()).await.unwrap();
     assert_eq!(response_text(&reply), "rust-text");
     assert_eq!(request_url(&reply).unwrap().path(), "/rust-api/text");
     assert!(response_json::<Value>(&reply).is_none());
+    let empty_base = RequestOptions {
+        base_url: Some(String::new()),
+        ..RequestOptions::default()
+    };
+    let reply = client
+        .get(&format!("{endpoint}/text"), empty_base)
+        .await
+        .unwrap();
+    assert_eq!(response_text(&reply), "rust-text");
     let refusal = client.get("/refusal", options()).await.unwrap_err();
     assert_eq!(refusal.to_string(), "HTTP 422: Unprocessable Entity");
     assert!(!format!("{refusal:?}").contains("rust-private-fixture"));
