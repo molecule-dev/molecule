@@ -1627,6 +1627,17 @@
         "case": "llm_translation_markers_are_literal_and_validated",
         "mode": "contract",
         "path": "rust/crates/ai-text/tests/translation_contract.rs"
+      },
+      {
+        "case": "llm_translation_omits_unconfigured_temperature_for_model_defaults",
+        "mode": "contract",
+        "path": "rust/crates/ai-text/tests/translation_contract.rs"
+      },
+      {
+        "case": "llm_translation_live_openai_keeps_protected_text",
+        "mode": "vendor-live",
+        "path": "rust/crates/ai-text/tests/translation_contract.rs",
+        "receipt": "rust/evidence/openai-llm-translation-live.json"
       }
     ],
     "implementation": [

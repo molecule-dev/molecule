@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "case": "llm_translation_live_openai_keeps_protected_text",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "d390163112bc31b3c1c39544abd337220a42c6d7",
+  "sourceTree": "6d4bc42d69c3ba45881dc68e2ba9629e5789326f",
+  "runDate": "2026-12-09",
+  "environment": "molecule saved Cloud with configured OpenAI sandbox credential",
+  "command": [
+    "cargo", "test", "--manifest-path", "rust/Cargo.toml", "--locked",
+    "-p", "molecule-api-ai-text", "--test", "translation_contract", "--", "--include-ignored"
+  ],
+  "scope": {
+    "endpoint": "OpenAI Responses",
+    "model": "gpt-4o-mini",
+    "sourceLanguage": "en",
+    "targetLanguage": "de",
+    "publicFixture": true,
+    "protectedTextRestored": true,
+    "countedSourceCharacters": true,
+    "temperatureOverride": false,
+    "separateModelAccessProbe": {
+      "model": "gpt-5-mini",
+      "catalogStatus": 200,
+      "generationStatus": 404,
+      "generationErrorCode": "model_not_found",
+      "category": "organization verification required"
+    }
+  },
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}
