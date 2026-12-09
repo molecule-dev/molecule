@@ -15,10 +15,19 @@ import (
 )
 
 func TestLiveDockerComposeUpAndDown(t *testing.T) {
+	liveComposeLifecycle(t, true)
+}
+
+func TestLiveDockerComposeAPIOnlyUpAndDown(t *testing.T) {
+	liveComposeLifecycle(t, false)
+}
+
+func liveComposeLifecycle(t *testing.T, frontend bool) {
+	t.Helper()
 	if os.Getenv("MOLECULE_TEST_STAGING_UP") != "1" {
 		t.Skip("requires an opted-in Docker build and the staging images")
 	}
-	project := prepareProject(t, true)
+	project := prepareProject(t, frontend)
 	for name, contents := range map[string]string{
 		"api/go.mod":        "module example.test/go-staging\n\ngo 1.26.0\n",
 		"package.json":      `{"name":"go-staging","version":"1.0.0","private":true,"workspaces":["app"]}`,
@@ -51,6 +60,13 @@ func main() {
 }
 `,
 	} {
+		if !frontend {
+			var apiFile bool
+			name, apiFile = strings.CutPrefix(name, "api/")
+			if !apiFile {
+				continue
+			}
+		}
 		if err := os.WriteFile(filepath.Join(project, name), []byte(contents), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -72,14 +88,21 @@ func main() {
 		t.Fatal(err)
 	}
 	health, err := driver.Health(ctx, env, config)
-	if err != nil || !health.Healthy || health.API == nil || health.API.Status != "healthy" || health.App == nil || health.App.Status != "healthy" {
-		t.Fatalf("Compose health did not match both live services: %+v, %v", health, err)
+	if err != nil || !health.Healthy || health.API == nil || health.API.Status != "healthy" {
+		t.Fatalf("Compose did not report a healthy API: %+v, %v", health, err)
 	}
-	for _, route := range []struct{ url, marker string }{
-		{urls.API + "/api/go-staging", "go-staging-api"},
-		{urls.App + "/api/go-staging", "go-staging-api"},
-		{urls.App + "/go-frontend-route", "go-staging-frontend"},
-	} {
+	type routeCheck struct{ url, marker string }
+	routes := []routeCheck{{urls.API + "/api/go-staging", "go-staging-api"}}
+	if frontend {
+		if health.App == nil || health.App.Status != "healthy" || urls.App == "" {
+			t.Fatal("Compose did not report the live frontend")
+		}
+		routes = append(routes, routeCheck{urls.App + "/api/go-staging", "go-staging-api"},
+			routeCheck{urls.App + "/go-frontend-route", "go-staging-frontend"})
+	} else if health.App != nil || urls.App != "" {
+		t.Fatal("standalone staging reported an unconfigured frontend")
+	}
+	for _, route := range routes {
 		request, err := http.NewRequestWithContext(ctx, http.MethodGet, route.url, nil)
 		if err != nil {
 			t.Fatal(err)
