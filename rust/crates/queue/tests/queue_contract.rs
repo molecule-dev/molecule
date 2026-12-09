@@ -333,6 +333,106 @@ async fn memory_queue_preserves_creation_options_retention_and_delivery_counts()
     assert_eq!(queue.size().await.unwrap(), 1);
 }
 
+#[tokio::test(start_paused = true)]
+async fn memory_fifo_preserves_group_order_and_bounded_deduplication() {
+    let provider = Memory::default();
+    let name = QueueName::new("rust-fifo-groups").unwrap();
+    let queue = provider
+        .create_queue(
+            name,
+            CreateOptions {
+                fifo: Some(true),
+                ..CreateOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    let message = |body, group, key| {
+        let mut message = Message::new(json!(body));
+        message.group_id = Some(String::from(group));
+        message.deduplication_id = Some(String::from(key));
+        message
+    };
+    let mut first = message("rust-first", "rust-group-a", "rust-unique");
+    first.delay = Duration::from_secs(5);
+    let first_id = queue.send(first).await.unwrap();
+    queue
+        .send(message("rust-second", "rust-group-a", "rust-second-key"))
+        .await
+        .unwrap();
+    queue
+        .send(message(
+            "rust-other-group",
+            "rust-group-b",
+            "rust-other-key",
+        ))
+        .await
+        .unwrap();
+    assert_eq!(
+        queue
+            .send(message("rust-duplicate", "rust-group-a", "rust-unique"))
+            .await
+            .unwrap(),
+        first_id
+    );
+    assert_eq!(queue.size().await.unwrap(), 3);
+
+    let initial = queue.receive(ReceiveOptions::default()).await.unwrap();
+    assert_eq!(initial.len(), 1);
+    let other = initial.into_iter().next().unwrap();
+    assert_eq!(other.body, "rust-other-group");
+    other.ack().await.unwrap();
+    tokio::time::advance(Duration::from_secs(5)).await;
+    let leased = queue.receive(ReceiveOptions::default()).await.unwrap();
+    assert_eq!(leased.len(), 1);
+    let first = leased.into_iter().next().unwrap();
+    assert_eq!(first.body, "rust-first");
+    assert!(
+        queue
+            .receive(ReceiveOptions::default())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    first.nack().await.unwrap();
+    let retry = queue
+        .receive(ReceiveOptions::default())
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert_eq!(retry.id, first_id);
+    assert_eq!(retry.receive_count, Some(2));
+    retry.ack().await.unwrap();
+    let second = queue
+        .receive(ReceiveOptions::default())
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert_eq!(second.body, "rust-second");
+    second.ack().await.unwrap();
+
+    tokio::time::advance(Duration::from_secs(295)).await;
+    let next_id = queue
+        .send(message(
+            "rust-after-dedup-window",
+            "rust-group-a",
+            "rust-unique",
+        ))
+        .await
+        .unwrap();
+    assert_ne!(next_id, first_id);
+    let next = queue
+        .receive(ReceiveOptions::default())
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert_eq!(next.body, "rust-after-dedup-window");
+    next.ack().await.unwrap();
+}
+
 #[tokio::test]
 #[ignore = "requires isolated RabbitMQ backing service in RABBITMQ_URL"]
 async fn rabbitmq_live_queue_contract() {

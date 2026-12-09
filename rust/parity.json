@@ -11229,6 +11229,11 @@
           "case": "memory_queue_preserves_creation_options_retention_and_delivery_counts",
           "mode": "contract",
           "path": "rust/crates/queue/tests/queue_contract.rs"
+        },
+        {
+          "case": "memory_fifo_preserves_group_order_and_bounded_deduplication",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs"
         }
       ],
       "implementation": [

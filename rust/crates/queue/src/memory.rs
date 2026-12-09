@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
@@ -10,6 +10,8 @@ use molecule_api::queue::{
 use tokio::sync::Notify;
 use tokio::time::{Instant, sleep_until};
 use uuid::Uuid;
+
+const FIFO_DEDUPLICATION_WINDOW: Duration = Duration::from_secs(5 * 60);
 
 /// In-process queues with delayed delivery and expiring acknowledgement leases.
 #[derive(Default)]
@@ -70,10 +72,7 @@ impl Memory {
         if let Some(queue) = provider.queues.get(&name) {
             return Ok(queue.clone());
         }
-        if options.fifo == Some(true)
-            || options.max_message_size.is_some()
-            || options.dead_letter_queue.is_some()
-        {
+        if options.max_message_size.is_some() || options.dead_letter_queue.is_some() {
             return Err(QueueError::UnsupportedOption);
         }
         let visibility_timeout = options
@@ -90,6 +89,7 @@ impl Memory {
                 ..self.options
             },
             retention,
+            options.fifo.unwrap_or_default(),
         ));
         provider.queues.insert(name, queue.clone());
         Ok(queue)
@@ -174,17 +174,52 @@ struct Entry {
     visible: Instant,
     expires: Option<Instant>,
     receive_count: u32,
+    sequence: u64,
+}
+
+impl Entry {
+    fn group(&self) -> &str {
+        self.message.group_id.as_deref().unwrap_or_default()
+    }
 }
 
 #[derive(Default)]
 struct State {
     ready: VecDeque<Entry>,
     inflight: HashMap<Uuid, Entry>,
+    deduplicated: HashMap<String, (Instant, String)>,
+    sequence: u64,
     closed: bool,
 }
 
 impl State {
-    fn expire(&mut self, now: Instant, max_receive_count: u32) {
+    fn requeue(&mut self, entry: Entry, fifo: bool) {
+        if fifo {
+            let position = self
+                .ready
+                .partition_point(|ready| ready.sequence < entry.sequence);
+            self.ready.insert(position, entry);
+        } else {
+            self.ready.push_back(entry);
+        }
+    }
+
+    fn candidates(&self, fifo: bool) -> impl Iterator<Item = (usize, &Entry)> {
+        let mut blocked = if fifo {
+            self.inflight
+                .values()
+                .map(Entry::group)
+                .collect::<HashSet<_>>()
+        } else {
+            HashSet::new()
+        };
+        self.ready
+            .iter()
+            .enumerate()
+            .filter(move |(_, entry)| !fifo || blocked.insert(entry.group()))
+    }
+
+    fn expire(&mut self, now: Instant, max_receive_count: u32, fifo: bool) {
         self.ready
             .retain(|entry| entry.expires.is_none_or(|expires| expires > now));
         let expired = self
@@ -198,7 +233,7 @@ impl State {
                 entry.receive_count < max_receive_count
                     && entry.expires.is_none_or(|expires| expires > now)
             }) {
-                self.ready.push_back(entry);
+                self.requeue(entry, fifo);
             }
         }
     }
@@ -209,6 +244,7 @@ struct Shared {
     change: Notify,
     options: MemoryOptions,
     retention: Option<Duration>,
+    fifo: bool,
 }
 
 struct MemoryQueue {
@@ -217,7 +253,12 @@ struct MemoryQueue {
 }
 
 impl MemoryQueue {
-    fn new(name: QueueName, options: MemoryOptions, retention: Option<Duration>) -> Self {
+    fn new(
+        name: QueueName,
+        options: MemoryOptions,
+        retention: Option<Duration>,
+        fifo: bool,
+    ) -> Self {
         Self {
             name,
             shared: Arc::new(Shared {
@@ -225,6 +266,7 @@ impl MemoryQueue {
                 change: Notify::new(),
                 options,
                 retention,
+                fifo,
             }),
         }
     }
@@ -254,7 +296,11 @@ impl MemoryQueue {
         if state.closed {
             return Err(QueueError::Closed);
         }
-        state.expire(now, self.shared.options.max_receive_count.get());
+        state.expire(
+            now,
+            self.shared.options.max_receive_count.get(),
+            self.shared.fifo,
+        );
         let visible = now
             .checked_add(
                 options
@@ -264,7 +310,10 @@ impl MemoryQueue {
             .ok_or(QueueError::InvalidMessage)?;
         let mut deliveries = Vec::new();
         while deliveries.len() < options.max_messages {
-            let Some(position) = state.ready.iter().position(|entry| entry.visible <= now) else {
+            let next = state
+                .candidates(self.shared.fifo)
+                .find_map(|(index, entry)| (entry.visible <= now).then_some(index));
+            let Some(position) = next else {
                 break;
             };
             let mut entry = state
@@ -287,8 +336,8 @@ impl MemoryQueue {
             state.inflight.insert(receipt, entry);
         }
         let next = state
-            .ready
-            .iter()
+            .candidates(self.shared.fifo)
+            .map(|(_, entry)| entry)
             .chain(state.inflight.values())
             .map(|entry| entry.visible)
             .min();
@@ -303,7 +352,9 @@ impl Queue for MemoryQueue {
 
     fn send(&self, message: Message) -> QueueFuture<'_, String> {
         Box::pin(async move {
-            if message.group_id.is_some() || message.deduplication_id.is_some() {
+            if !self.shared.fifo
+                && (message.group_id.is_some() || message.deduplication_id.is_some())
+            {
                 return Err(QueueError::UnsupportedOption);
             }
             let now = Instant::now();
@@ -328,6 +379,25 @@ impl Queue for MemoryQueue {
                 if state.closed {
                     return Err(QueueError::Closed);
                 }
+                let sequence = state.sequence;
+                let next_sequence = sequence.checked_add(1).ok_or(QueueError::InvalidMessage)?;
+                if let Some(key) = message
+                    .deduplication_id
+                    .as_deref()
+                    .filter(|key| !key.is_empty())
+                {
+                    state.deduplicated.retain(|_, (expires, _)| *expires > now);
+                    if let Some((_, previous_id)) = state.deduplicated.get(key) {
+                        return Ok(previous_id.clone());
+                    }
+                    let expires = now
+                        .checked_add(FIFO_DEDUPLICATION_WINDOW)
+                        .ok_or(QueueError::InvalidMessage)?;
+                    state
+                        .deduplicated
+                        .insert(key.to_owned(), (expires, id.clone()));
+                }
+                state.sequence = next_sequence;
                 state.ready.push_back(Entry {
                     message,
                     id: id.clone(),
@@ -335,6 +405,7 @@ impl Queue for MemoryQueue {
                     visible,
                     expires,
                     receive_count: 0,
+                    sequence,
                 });
             }
             self.shared.change.notify_waiters();
@@ -376,7 +447,11 @@ impl Queue for MemoryQueue {
                 return Err(QueueError::Closed);
             }
             let now = Instant::now();
-            state.expire(now, self.shared.options.max_receive_count.get());
+            state.expire(
+                now,
+                self.shared.options.max_receive_count.get(),
+                self.shared.fifo,
+            );
             Ok(state.ready.len() + state.inflight.len())
         })
     }
@@ -424,7 +499,11 @@ impl Receipt for MemoryReceipt {
                 } else {
                     None
                 };
-                state.expire(now, self.shared.options.max_receive_count.get());
+                state.expire(
+                    now,
+                    self.shared.options.max_receive_count.get(),
+                    self.shared.fifo,
+                );
                 let mut entry = state
                     .inflight
                     .remove(&self.receipt)
@@ -433,7 +512,7 @@ impl Receipt for MemoryReceipt {
                     && entry.receive_count < self.shared.options.max_receive_count.get()
                 {
                     entry.visible = visible;
-                    state.ready.push_back(entry);
+                    state.requeue(entry, self.shared.fifo);
                 }
             }
             self.shared.change.notify_waiters();
