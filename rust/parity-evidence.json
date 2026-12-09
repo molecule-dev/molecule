@@ -2400,15 +2400,26 @@
   "@molecule/api-channel": {
     "checks": [
       {
+        "case": "channel_messages_preserve_wire_fields_and_exclusive_attachment_sources",
+        "mode": "contract",
+        "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
+      },
+      {
+        "case": "channel_registry_preserves_default_named_dispatch_and_missing_messages",
+        "mode": "contract",
+        "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
+      },
+      {
         "case": "channel_capture_preserves_wire_records_and_real_outcomes_when_the_sink_fails",
         "mode": "contract",
         "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
       }
     ],
     "implementation": [
-      "rust/crates/molecule-api/src/channel.rs"
+      "rust/crates/molecule-api/src/channel.rs",
+      "rust/crates/molecule-api/src/channel/client.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-channel-capture": {
     "checks": [

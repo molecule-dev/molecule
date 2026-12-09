@@ -10,7 +10,8 @@ use molecule_api::activity::{
 };
 use molecule_api::bond::{Configure, Registry};
 use molecule_api::channel::{
-    ChannelError, ChannelProvider, Content, Features, OutboundMessage, SendResult,
+    Attachment, ChannelClient, ChannelError, ChannelProvider, Content, Features, InboundMessage,
+    OutboundMessage, SendResult,
 };
 use molecule_api::webhook::{
     Delivery, DeliveryResult, Page, Registration, RegistrationOptions, WebhookClient,
@@ -61,6 +62,115 @@ impl ChannelProvider for Channel {
     fn verify_webhook_signature(&self, _: &HeaderMap, body: &[u8]) -> bool {
         body == b"rust-signed-fixture"
     }
+}
+
+#[tokio::test]
+async fn channel_registry_preserves_default_named_dispatch_and_missing_messages() {
+    let registry = Registry::default();
+    let client = ChannelClient::new(&registry);
+    let separate_registry = Registry::default();
+    let separate = ChannelClient::new(&separate_registry);
+    assert!(!client.has_provider(None));
+    assert!(client.provider().is_none());
+    assert_eq!(registry.validate_bonds().unwrap_err().missing, ["channel"]);
+    assert_eq!(
+        client.require_provider().err().unwrap().to_string(),
+        "Channel provider not configured. Bond a channel provider first."
+    );
+    assert_eq!(
+        client
+            .require_named_provider("rust-unknown")
+            .err()
+            .unwrap()
+            .to_string(),
+        "Channel provider \"rust-unknown\" not configured. Bond it first."
+    );
+
+    let sink: Arc<dyn ActivitySink> = Arc::new(BrokenSink::default());
+    let named: Arc<dyn ChannelProvider> =
+        Arc::new(ChannelCapture::new(sink, Some(Arc::new(Channel))));
+    client
+        .set_named_provider("rust-captured", named.clone())
+        .unwrap();
+    client
+        .set_named_provider("rust-secondary", Arc::new(Channel))
+        .unwrap();
+    assert!(client.has_provider(None));
+    assert!(client.has_provider(Some("rust-captured")));
+    assert!(client.has_provider(Some("")));
+    assert!(!client.has_provider(Some("rust-missing")));
+    assert!(Arc::ptr_eq(&client.require_provider().unwrap(), &named));
+    assert!(Arc::ptr_eq(
+        &client.provider_by_name("rust-captured").unwrap(),
+        &named
+    ));
+    assert_eq!(
+        client
+            .named_providers()
+            .keys()
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
+        ["rust-captured", "rust-secondary"]
+    );
+    assert!(registry.validate_bonds().is_ok());
+    assert!(separate.named_providers().is_empty());
+
+    let message = OutboundMessage {
+        content: Content::Text {
+            text: "rust-message".to_owned(),
+        },
+        attachments: Vec::new(),
+        thread_id: None,
+    };
+    let dispatch = client.require_named_provider("rust-captured").unwrap();
+    assert_eq!(
+        dispatch
+            .send("rust-recipient", &message)
+            .await
+            .unwrap()
+            .message_id,
+        "rust-real-message"
+    );
+    assert!(dispatch.features().signed_webhooks);
+    assert!(dispatch.verify_webhook_signature(&HeaderMap::new(), b"rust-signed-fixture"));
+
+    let replacement: Arc<dyn ChannelProvider> = Arc::new(Channel);
+    client.set_provider(replacement.clone()).unwrap();
+    assert!(Arc::ptr_eq(
+        &client.require_provider().unwrap(),
+        &replacement
+    ));
+    assert!(Arc::ptr_eq(
+        &client.require_named_provider("rust-captured").unwrap(),
+        &named
+    ));
+}
+
+#[test]
+fn channel_messages_preserve_wire_fields_and_exclusive_attachment_sources() {
+    let media = json!({
+        "kind":"media", "thread_id":"rust-thread", "text":"rust-caption",
+        "attachments":[
+            {"filename":"rust-logo.png", "contentType":"image/png", "data":[1,2,3]},
+            {"url":"https://example.invalid/rust-image", "caption":"Rust image"}
+        ]
+    });
+    let parsed: OutboundMessage = serde_json::from_value(media.clone()).unwrap();
+    assert_eq!(serde_json::to_value(parsed).unwrap(), media);
+    assert!(
+        serde_json::from_value::<Attachment>(json!({
+            "url":"https://example.invalid/rust-image", "data":[1,2,3]
+        }))
+        .is_err()
+    );
+
+    let inbound = json!({
+        "from":"rust-sender", "channel":"rust-channel", "thread_id":"rust-thread",
+        "receivedAt":"2026-12-09T00:00:00.000Z", "text":"rust-inbound",
+        "payload":{"id":"rust-message", "reactions":["thumbsup"]}
+    });
+    let parsed: InboundMessage = serde_json::from_value(inbound.clone()).unwrap();
+    assert_eq!(serde_json::to_value(parsed).unwrap(), inbound);
 }
 
 #[tokio::test]

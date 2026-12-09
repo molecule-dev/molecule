@@ -1,5 +1,9 @@
 //! Provider-neutral messaging with named bonds and checked inbound signatures.
 
+mod client;
+
+pub use client::{ChannelClient, MissingChannelProvider};
+
 use std::fmt;
 
 use async_trait::async_trait;
@@ -20,7 +24,7 @@ pub enum AttachmentSource {
 }
 
 #[derive(Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", try_from = "AttachmentFields")]
 pub struct Attachment {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub filename: Option<String>,
@@ -30,6 +34,35 @@ pub struct Attachment {
     pub source: Option<AttachmentSource>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caption: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AttachmentFields {
+    filename: Option<String>,
+    content_type: Option<String>,
+    url: Option<String>,
+    data: Option<Vec<u8>>,
+    caption: Option<String>,
+}
+
+impl TryFrom<AttachmentFields> for Attachment {
+    type Error = &'static str;
+
+    fn try_from(fields: AttachmentFields) -> Result<Self, Self::Error> {
+        let source = match (fields.url, fields.data) {
+            (Some(url), None) => Some(AttachmentSource::Url { url }),
+            (None, Some(data)) => Some(AttachmentSource::Bytes { data }),
+            (None, None) => None,
+            (Some(_), Some(_)) => return Err("a channel attachment accepts either url or data"),
+        };
+        Ok(Self {
+            filename: fields.filename,
+            content_type: fields.content_type,
+            source,
+            caption: fields.caption,
+        })
+    }
 }
 
 #[derive(Deserialize, Serialize)]
