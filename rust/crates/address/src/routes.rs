@@ -5,9 +5,15 @@ use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use molecule_api::database::{Database, DatabaseError};
-use molecule_api::middleware::body::{BodyRejection, JsonBody};
-use molecule_api::middleware::validation::ValidationIssue;
+use molecule_api::{
+    bond::Registry,
+    database::{Database, DatabaseError},
+    i18n::{TranslateOptions, translate},
+    middleware::{
+        body::{BodyRejection, JsonBody},
+        validation::ValidationIssue,
+    },
+};
 use molecule_api_auth::{Auth, AuthenticationError};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -20,6 +26,7 @@ use crate::{
 struct StateData {
     auth: Auth,
     store: Store,
+    registry: Arc<Registry>,
 }
 
 /// The saved-address resource, scoped to the authenticated user.
@@ -28,8 +35,21 @@ pub struct Addresses(Arc<StateData>);
 impl Addresses {
     /// Install the address schema and prepare the resource's dependencies.
     pub async fn new(database: Arc<dyn Database>, auth: Auth) -> Result<Self, DatabaseError> {
+        Self::with_registry(database, auth, Arc::new(Registry::default())).await
+    }
+
+    /// Install the resource with the application's localized messages.
+    pub async fn with_registry(
+        database: Arc<dyn Database>,
+        auth: Auth,
+        registry: Arc<Registry>,
+    ) -> Result<Self, DatabaseError> {
         let store = Store::open(database).await?;
-        Ok(Self(Arc::new(StateData { auth, store })))
+        Ok(Self(Arc::new(StateData {
+            auth,
+            store,
+            registry,
+        })))
     }
 
     /// Add CRUD routes and the dedicated default-shipping and billing route.
@@ -76,34 +96,63 @@ impl IntoResponse for Error {
     }
 }
 
-async fn owner(state: &StateData, headers: &HeaderMap, method: &Method) -> Result<Uuid, Error> {
-    state
-        .auth
-        .verify_session(headers, method)
-        .await
-        .map(|session| session.user_id)
-        .map_err(|error| match error {
-            AuthenticationError::Unauthorized => Error(
-                StatusCode::UNAUTHORIZED,
-                "resource.error.unauthorized",
-                "Unauthorized.".to_owned(),
+impl StateData {
+    fn localized_error(&self, status: StatusCode, key: &'static str, fallback: &str) -> Error {
+        let text = translate(
+            &self.registry,
+            key,
+            None,
+            TranslateOptions {
+                default_value: Some(fallback),
+                ..TranslateOptions::default()
+            },
+        );
+        Error(status, key, text)
+    }
+
+    fn missing(&self) -> Error {
+        self.localized_error(
+            StatusCode::NOT_FOUND,
+            "address.error.notFound",
+            "Address not found",
+        )
+    }
+
+    fn id(&self, id: &str) -> Result<Uuid, Error> {
+        Uuid::parse_str(id).map_err(|_| self.missing())
+    }
+
+    fn server_error(&self, key: &'static str, fallback: &str) -> Error {
+        self.localized_error(StatusCode::INTERNAL_SERVER_ERROR, key, fallback)
+    }
+
+    async fn owner(&self, headers: &HeaderMap, method: &Method) -> Result<Uuid, Error> {
+        self.auth
+            .verify_session(headers, method)
+            .await
+            .map(|session| session.user_id)
+            .map_err(|error| match error {
+                AuthenticationError::Unauthorized => self.localized_error(
+                    StatusCode::UNAUTHORIZED,
+                    "resource.error.unauthorized",
+                    "Unauthorized.",
+                ),
+                AuthenticationError::Unavailable => {
+                    self.server_error("resource.error.unknownError", "Something went wrong.")
+                }
+            })
+    }
+
+    fn body(&self, value: Result<JsonBody<Value>, BodyRejection>) -> Result<Value, Error> {
+        value.map(|body| body.value).map_err(|error| match error {
+            BodyRejection::TooLarge => self.localized_error(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "middleware.error.payloadTooLarge",
+                "The request is too large.",
             ),
-            AuthenticationError::Unavailable => {
-                server_error("resource.error.unknownError", "Something went wrong.")
-            }
+            _ => invalid("Invalid request".to_owned()),
         })
-}
-
-fn missing() -> Error {
-    Error(
-        StatusCode::NOT_FOUND,
-        "address.error.notFound",
-        "Address not found".to_owned(),
-    )
-}
-
-fn server_error(key: &'static str, message: &'static str) -> Error {
-    Error(StatusCode::INTERNAL_SERVER_ERROR, key, message.to_owned())
+    }
 }
 
 fn invalid(message: String) -> Error {
@@ -112,17 +161,6 @@ fn invalid(message: String) -> Error {
         "address.error.validationFailed",
         message,
     )
-}
-
-fn body(value: Result<JsonBody<Value>, BodyRejection>) -> Result<Value, Error> {
-    value.map(|body| body.value).map_err(|error| match error {
-        BodyRejection::TooLarge => Error(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            "middleware.error.payloadTooLarge",
-            "The request is too large.".to_owned(),
-        ),
-        _ => invalid("Invalid request".to_owned()),
-    })
 }
 
 fn issues(errors: Vec<ValidationIssue>) -> Error {
@@ -136,12 +174,11 @@ fn issues(errors: Vec<ValidationIssue>) -> Error {
 }
 
 async fn list(State(state): State<Arc<StateData>>, headers: HeaderMap) -> ResultResponse {
-    let user = owner(&state, &headers, &Method::GET).await?;
-    let data = state
-        .store
-        .list(user)
-        .await
-        .map_err(|_| server_error("address.error.listFailed", "Failed to list addresses"))?;
+    let user = state.owner(&headers, &Method::GET).await?;
+    let data =
+        state.store.list(user).await.map_err(|_| {
+            state.server_error("address.error.listFailed", "Failed to list addresses")
+        })?;
     Ok(Json(json!({ "data": data })).into_response())
 }
 
@@ -150,13 +187,11 @@ async fn create(
     headers: HeaderMap,
     value: Result<JsonBody<Value>, BodyRejection>,
 ) -> ResultResponse {
-    let user = owner(&state, &headers, &Method::POST).await?;
-    let patch = validation::address(body(value)?, true).map_err(issues)?;
-    let record = state
-        .store
-        .create(user, patch)
-        .await
-        .map_err(|_| server_error("address.error.createFailed", "Failed to create address"))?;
+    let user = state.owner(&headers, &Method::POST).await?;
+    let patch = validation::address(state.body(value)?, true).map_err(issues)?;
+    let record = state.store.create(user, patch).await.map_err(|_| {
+        state.server_error("address.error.createFailed", "Failed to create address")
+    })?;
     Ok((StatusCode::CREATED, Json(record)).into_response())
 }
 
@@ -165,14 +200,14 @@ async fn read(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> ResultResponse {
-    let user = owner(&state, &headers, &Method::GET).await?;
-    let id = Uuid::parse_str(&id).map_err(|_| missing())?;
+    let user = state.owner(&headers, &Method::GET).await?;
+    let id = state.id(&id)?;
     let record = state
         .store
         .read(user, id)
         .await
-        .map_err(|_| server_error("address.error.readFailed", "Failed to read address"))?
-        .ok_or_else(missing)?;
+        .map_err(|_| state.server_error("address.error.readFailed", "Failed to read address"))?
+        .ok_or_else(|| state.missing())?;
     Ok(Json(record).into_response())
 }
 
@@ -182,15 +217,15 @@ async fn update(
     Path(id): Path<String>,
     value: Result<JsonBody<Value>, BodyRejection>,
 ) -> ResultResponse {
-    let user = owner(&state, &headers, &Method::PATCH).await?;
-    let patch = validation::address(body(value)?, false).map_err(issues)?;
-    let id = Uuid::parse_str(&id).map_err(|_| missing())?;
+    let user = state.owner(&headers, &Method::PATCH).await?;
+    let patch = validation::address(state.body(value)?, false).map_err(issues)?;
+    let id = state.id(&id)?;
     let record = state
         .store
         .update(user, id, patch)
         .await
-        .map_err(|_| server_error("address.error.updateFailed", "Failed to update address"))?
-        .ok_or_else(missing)?;
+        .map_err(|_| state.server_error("address.error.updateFailed", "Failed to update address"))?
+        .ok_or_else(|| state.missing())?;
     Ok(Json(record).into_response())
 }
 
@@ -200,17 +235,17 @@ async fn set_default(
     Path(id): Path<String>,
     value: Result<JsonBody<Value>, BodyRejection>,
 ) -> ResultResponse {
-    let user = owner(&state, &headers, &Method::POST).await?;
-    let kind = validation::default_address(body(value)?).map_err(issues)?;
-    let id = Uuid::parse_str(&id).map_err(|_| missing())?;
+    let user = state.owner(&headers, &Method::POST).await?;
+    let kind = validation::default_address(state.body(value)?).map_err(issues)?;
+    let id = state.id(&id)?;
     let updated = state.store.set_default(user, id, kind).await.map_err(|_| {
-        server_error(
+        state.server_error(
             "address.error.setDefaultFailed",
             "Failed to set default address",
         )
     })?;
     if !updated {
-        return Err(missing());
+        return Err(state.missing());
     }
     Ok(StatusCode::NO_CONTENT.into_response())
 }
@@ -220,15 +255,15 @@ async fn remove(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> ResultResponse {
-    let user = owner(&state, &headers, &Method::DELETE).await?;
-    let id = Uuid::parse_str(&id).map_err(|_| missing())?;
+    let user = state.owner(&headers, &Method::DELETE).await?;
+    let id = state.id(&id)?;
     if !state
         .store
         .delete(user, id)
         .await
-        .map_err(|_| server_error("address.error.deleteFailed", "Failed to delete address"))?
+        .map_err(|_| state.server_error("address.error.deleteFailed", "Failed to delete address"))?
     {
-        return Err(missing());
+        return Err(state.missing());
     }
     Ok(StatusCode::NO_CONTENT.into_response())
 }

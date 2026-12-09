@@ -3,7 +3,11 @@ use std::sync::Arc;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
-use molecule_api::database::{Database, Parameter};
+use molecule_api::{
+    bond::Registry,
+    database::{Database, Parameter},
+    i18n::{I18N, TranslateOptions, Translator, Values},
+};
 use molecule_api_address::{Addresses, DefaultAddressKind};
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
@@ -11,6 +15,14 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 use url::Url;
 use uuid::Uuid;
+
+struct AddressTranslations;
+
+impl Translator for AddressTranslations {
+    fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
+        format!("rust-{key}")
+    }
+}
 
 async fn call(
     app: &Router,
@@ -62,7 +74,9 @@ async fn address_contract(database: Arc<dyn Database>) {
     let auth = Auth::new(database.clone(), &signing_key, AuthConfig::default())
         .await
         .unwrap();
-    let address = Addresses::new(database.clone(), auth.clone())
+    let registry = Arc::new(Registry::default());
+    registry.bond(I18N, Arc::new(AddressTranslations));
+    let address = Addresses::with_registry(database.clone(), auth.clone(), registry)
         .await
         .unwrap();
     let app = auth.router().merge(address.router());
@@ -71,6 +85,7 @@ async fn address_contract(database: Arc<dyn Database>) {
     let (status, data) = call(&app, "GET", "/addresses", None, Value::Null).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(data["errorKey"], "resource.error.unauthorized");
+    assert_eq!(data["error"], "rust-resource.error.unauthorized");
     let (status, data) = call(
         &app,
         "POST",
@@ -129,8 +144,16 @@ async fn address_contract(database: Arc<dyn Database>) {
     assert_eq!(first["isDefaultShipping"], true);
     assert!(first["line2"].is_null());
     let first_path = format!("/addresses/{}", first["id"].as_str().unwrap());
-    let (status, _) = call(&app, "GET", &first_path, Some(&stranger_token), Value::Null).await;
+    let (status, response) =
+        call(&app, "GET", &first_path, Some(&stranger_token), Value::Null).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(
+        response,
+        json!({
+            "errorKey":"address.error.notFound",
+            "error":"rust-address.error.notFound"
+        })
+    );
 
     let (status, second) = call(&app, "POST", "/addresses", Some(&token), body).await;
     assert_eq!(status, StatusCode::CREATED);
