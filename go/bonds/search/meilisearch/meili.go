@@ -25,8 +25,10 @@ import (
 type Config struct {
 	URL, Prefix string
 	APIKey      string `json:"-"`
-	TaskTimeout time.Duration
-	Client      httpclient.Client `json:"-"`
+	// TaskTimeout defaults to 30 seconds. DisableTaskTimeout uses the caller's context.
+	TaskTimeout        time.Duration
+	DisableTaskTimeout bool
+	Client             httpclient.Client `json:"-"`
 }
 
 func (Config) String() string     { return "Meilisearch configuration" }
@@ -53,10 +55,10 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.APIKey == "" && strings.TrimRight(cfg.URL, "/") == configuredURL {
 		cfg.APIKey = os.Getenv("MEILISEARCH_API_KEY")
 	}
-	if cfg.TaskTimeout < 0 {
+	if cfg.TaskTimeout < 0 || cfg.DisableTaskTimeout && cfg.TaskTimeout != 0 {
 		return nil, errors.New("meilisearch: invalid task timeout")
 	}
-	if cfg.TaskTimeout == 0 {
+	if cfg.TaskTimeout == 0 && !cfg.DisableTaskTimeout {
 		cfg.TaskTimeout = 30 * time.Second
 	}
 	if cfg.Client == nil {
@@ -110,8 +112,12 @@ func (p *Provider) work(ctx context.Context, request httpclient.Request) error {
 	if result.TaskUID == nil || *result.TaskUID < 0 {
 		return errors.New("meilisearch: invalid asynchronous task receipt")
 	}
-	bounded, cancel := context.WithTimeout(ctx, p.taskTimeout)
-	defer cancel()
+	bounded := ctx
+	if p.taskTimeout != 0 {
+		var cancel context.CancelFunc
+		bounded, cancel = context.WithTimeout(ctx, p.taskTimeout)
+		defer cancel()
+	}
 	for {
 		status, _, err := httpclient.JSON[struct {
 			Status string
@@ -125,6 +131,10 @@ func (p *Provider) work(ctx context.Context, request httpclient.Request) error {
 			return nil
 		case "failed", "canceled":
 			return taskFailed{status.Error.Code}
+		case "enqueued", "processing":
+			// Poll known in-progress statuses until the task completes.
+		default:
+			return errors.New("meilisearch: invalid asynchronous task status")
 		}
 		delay := time.NewTimer(25 * time.Millisecond)
 		select {

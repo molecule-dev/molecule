@@ -1,12 +1,17 @@
 package typesense
 
 import (
+	"context"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/search"
 )
 
@@ -67,5 +72,81 @@ func TestTypesenseSuggestionWireContract(t *testing.T) {
 	}
 	if result, err := provider.Search(ctx, "contract", search.Query{Text: "go-search"}); err != nil || result.Total != 1 {
 		t.Fatal("regular search did not return the expected page")
+	}
+}
+
+func TestTypesenseClusterReadFailover(t *testing.T) {
+	var mutations, replicaRequests atomic.Int64
+	primary := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-TYPESENSE-API-KEY") != "go-cluster-fixture" {
+			t.Error("primary did not receive its explicitly scoped credential")
+		}
+		if r.Method == http.MethodPost {
+			mutations.Add(1)
+		}
+		if r.URL.Path == "/collections/go-forbidden/documents/go-item" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(primary.Close)
+	secondary := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		replicaRequests.Add(1)
+		if r.Header.Get("X-TYPESENSE-API-KEY") != "go-cluster-fixture" || r.URL.Path != "/health" {
+			t.Error("replica received the wrong request or credential")
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(secondary.Close)
+	node := func(server *httptest.Server) Node {
+		address := server.Listener.Addr().(*net.TCPAddr)
+		return Node{Host: address.IP.String(), Port: address.Port, Protocol: "http"}
+	}
+	settings := Config{Nodes: []Node{node(primary), node(secondary)}, APIKey: "go-cluster-fixture"}
+	provider, err := New(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Get(t.Context(), "go-forbidden", "go-item"); err == nil || replicaRequests.Load() != 0 {
+		t.Fatal("authorization failure was retried or swallowed")
+	}
+	if err := provider.CreateIndex(t.Context(), "go-ambiguous-write", search.Schema{}); err == nil || mutations.Load() != 1 || replicaRequests.Load() != 0 {
+		t.Fatal("an ambiguous write was replayed or reported as committed")
+	}
+	if err := provider.Ping(t.Context()); err != nil || replicaRequests.Load() != 1 {
+		t.Fatal("unavailable primary did not fail over to the configured replica")
+	}
+	if err := provider.Ping(t.Context()); err != nil || replicaRequests.Load() != 2 {
+		t.Fatal("the provider did not retain the working replica")
+	}
+	zero := 0
+	settings.NumRetries = &zero
+	provider, err = New(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = provider.Ping(t.Context()); err == nil || replicaRequests.Load() != 2 {
+		t.Fatal("explicitly disabled retries still failed over")
+	}
+	settings.URL = primary.URL
+	if _, err = New(settings); err == nil {
+		t.Fatal("conflicting node configuration was accepted")
+	}
+}
+
+func TestTypesenseAttemptTimeout(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	t.Cleanup(server.Close)
+	zero := 0
+	provider, err := New(Config{URL: server.URL, ConnectionTimeout: 45 * time.Millisecond, NumRetries: &zero})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var failure *httpclient.Error
+	if err = provider.Ping(t.Context()); !errors.As(err, &failure) || !failure.Timeout || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("configured connection timeout was not preserved: %v", err)
 	}
 }

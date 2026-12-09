@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -91,5 +92,48 @@ func TestBulkIndexDistinguishesUnconfirmedTasks(t *testing.T) {
 				t.Fatal("confirmed task rejection did not report document failures")
 			}
 		})
+	}
+}
+
+func TestTaskWaitUsesCallerContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var polls atomic.Int64
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "POST /indexes/go-wait/documents":
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = io.WriteString(w, `{"taskUid":0}`)
+		case "GET /tasks/0":
+			if polls.Add(1) == 2 {
+				cancel()
+			}
+			_, _ = io.WriteString(w, `{"status":"enqueued"}`)
+		case "POST /indexes/go-unknown/documents":
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = io.WriteString(w, `{"taskUid":1}`)
+		case "GET /tasks/1":
+			_, _ = io.WriteString(w, `{"status":"unrecognized"}`)
+		default:
+			t.Error("unexpected Meilisearch task request")
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	t.Cleanup(server.Close)
+	provider, err := meilisearch.New(meilisearch.Config{URL: server.URL, DisableTaskTimeout: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := search.Document{ID: "go-item", Fields: map[string]any{"title": "go-wait"}}
+	if err = provider.Index(ctx, "go-wait", item); !errors.Is(err, context.Canceled) || polls.Load() != 2 {
+		t.Fatalf("explicit waiting policy lost caller cancellation: %v", err)
+	}
+	bounded, stop := context.WithTimeout(t.Context(), time.Second)
+	defer stop()
+	if err = provider.Index(bounded, "go-unknown", item); err == nil || errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("invalid task state was accepted or polled until timeout: %v", err)
+	}
+	if _, err = meilisearch.New(meilisearch.Config{URL: server.URL, TaskTimeout: time.Second, DisableTaskTimeout: true}); err == nil {
+		t.Fatal("conflicting task timing options were accepted")
 	}
 }

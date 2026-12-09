@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -78,6 +79,13 @@ func TestMeilisearchLive(t *testing.T) {
 		t.Fatal("Meilisearch is unreachable")
 	}
 	exercise(t, p)
+	t.Run("caller-task-budget", func(t *testing.T) {
+		provider, err := meilisearch.New(meilisearch.Config{URL: address, APIKey: key, Prefix: "go-search-", DisableTaskTimeout: true})
+		if err != nil {
+			t.Fatal("could not configure the caller-owned Meilisearch task budget")
+		}
+		exercise(t, provider)
+	})
 }
 
 func TestSearchCredentialScopeAndRedirects(t *testing.T) {
@@ -171,6 +179,35 @@ func TestTypesenseLive(t *testing.T) {
 		t.Fatal("Typesense is unreachable")
 	}
 	exercise(t, p)
+	if ip := net.ParseIP(host); host == "localhost" || ip != nil && ip.IsLoopback() {
+		t.Run("cluster-failover", func(t *testing.T) {
+			var outageCalls atomic.Int64
+			outage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodGet || r.URL.Path != "/health" {
+					t.Error("failed Typesense node received a request after local failover")
+				}
+				outageCalls.Add(1)
+				w.WriteHeader(http.StatusServiceUnavailable)
+			}))
+			t.Cleanup(outage.Close)
+			outageAddress := outage.Listener.Addr().(*net.TCPAddr)
+			livePort, err := strconv.Atoi(port)
+			if err != nil {
+				t.Fatal("configured live Typesense port is invalid")
+			}
+			cluster, err := typesense.New(typesense.Config{APIKey: key, Prefix: "go-search-", Nodes: []typesense.Node{
+				{Host: outageAddress.IP.String(), Port: outageAddress.Port, Protocol: "http"},
+				{Host: host, Port: livePort, Protocol: protocol},
+			}})
+			if err != nil || cluster.Ping(t.Context()) != nil {
+				t.Fatal("could not fail over to the local live Typesense node")
+			}
+			exercise(t, cluster)
+			if outageCalls.Load() != 1 {
+				t.Fatal("Typesense did not keep the healthy local node for its CRUD contract")
+			}
+		})
+	}
 	t.Run("nested", func(t *testing.T) {
 		name := "nested-" + strings.ToLower(rand.Text())
 		schema := search.Schema{Fields: map[string]search.FieldType{"owner.name": search.Text}, Filterable: []string{"owner.name"}}

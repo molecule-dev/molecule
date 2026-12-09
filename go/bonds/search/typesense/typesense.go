@@ -9,7 +9,6 @@ import (
 	"io"
 	"maps"
 	"net"
-	"net/http"
 	"net/url"
 	"os"
 	"slices"
@@ -17,17 +16,21 @@ import (
 	"strings"
 	"time"
 
-	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/bonds/search/internal/searchwire"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/search"
 )
 
-// Config chooses the Typesense endpoint and its index scope.
+// Config chooses the Typesense endpoints and their index scope.
 type Config struct {
 	URL, Prefix string
-	APIKey      string            `json:"-"`
-	Client      httpclient.Client `json:"-"`
+	Nodes       []Node
+	APIKey      string `json:"-"`
+	// ConnectionTimeout bounds each request attempt and defaults to five seconds.
+	ConnectionTimeout time.Duration
+	// NumRetries defaults to three. Set it to a pointer to zero to disable read retries.
+	NumRetries *int
+	Client     httpclient.Client `json:"-"`
 }
 
 func (Config) String() string     { return "Typesense configuration" }
@@ -43,7 +46,10 @@ var _ search.Provider = (*Provider)(nil)
 
 // New creates a scoped Typesense client.
 func New(cfg Config) (*Provider, error) {
-	if cfg.URL == "" && cfg.Client == nil {
+	if len(cfg.Nodes) > 0 && (cfg.URL != "" || cfg.Client != nil) {
+		return nil, errors.New("typesense: configure nodes, a URL, or an injected client")
+	}
+	if cfg.URL == "" && len(cfg.Nodes) == 0 && cfg.Client == nil {
 		host, port, protocol := os.Getenv("TYPESENSE_HOST"), os.Getenv("TYPESENSE_PORT"), os.Getenv("TYPESENSE_PROTOCOL")
 		if host == "" {
 			host = "localhost"
@@ -63,12 +69,7 @@ func New(cfg Config) (*Provider, error) {
 		}
 	}
 	if cfg.Client == nil {
-		header := make(http.Header)
-		if cfg.APIKey != "" {
-			header.Set("X-TYPESENSE-API-KEY", cfg.APIKey)
-		}
-		client, err := nethttp.New(nethttp.Config{BaseURL: cfg.URL, Header: header,
-			MaxResponseBytes: 16 << 20, RejectRedirects: true})
+		client, err := newCluster(cfg)
 		if err != nil {
 			return nil, err
 		}
