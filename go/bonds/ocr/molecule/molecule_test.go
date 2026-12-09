@@ -1,9 +1,13 @@
 package molecule
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"image/gif"
+	"image/jpeg"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -92,5 +96,67 @@ func TestHostedOCRWireContractAndRedactedFailures(t *testing.T) {
 	}
 	if _, err := New(Config{APIKey: "go-fixture", ServicesURL: "http://example.test/ocr"}); err == nil {
 		t.Fatal("accepted a public HTTP URL for a credentialed hosted service")
+	}
+}
+
+func TestHostedOCRImageFormatsAndContentType(t *testing.T) {
+	picture := ocrtest.Picture(t)
+	image, err := png.Decode(bytes.NewReader(picture.Data))
+	if err != nil {
+		t.Fatal("could not decode the OCR test image")
+	}
+	var jpg, animation bytes.Buffer
+	if jpeg.Encode(&jpg, image, nil) != nil || gif.Encode(&animation, image, nil) != nil {
+		t.Fatal("could not create the alternative OCR image formats")
+	}
+	// A 4×4 white WebP image keeps this test independent of an external encoder.
+	webp, err := base64.StdEncoding.DecodeString("UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoEAAQAAgA0JaQAA3AA/vuUAAA=")
+	if err != nil {
+		t.Fatal("could not decode the fixed WebP fixture")
+	}
+	fixtures := map[string][]byte{
+		"image/png": picture.Data, "image/jpeg": jpg.Bytes(), "image/gif": animation.Bytes(), "image/webp": webp,
+	}
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		var request map[string]string
+		if json.NewDecoder(r.Body).Decode(&request) != nil || r.URL.Path != "/ocr/recognize" ||
+			r.Header.Get("Authorization") != "Bearer go-ocr-format-fixture" {
+			t.Error("OCR request did not use its configured service and scope")
+		}
+		want, exists := fixtures[request["mimeType"]]
+		if !exists || request["image"] != base64.StdEncoding.EncodeToString(want) {
+			t.Error("OCR request lost its original image format or bytes")
+		}
+		if _, language := request["language"]; language {
+			t.Error("automatic language selection was not preserved")
+		}
+		_, _ = w.Write([]byte(`{"text":"go-format","pages":[{"pageNumber":1,"text":"go-format"}]}`))
+	}))
+	t.Cleanup(server.Close)
+	provider, err := New(Config{APIKey: "go-ocr-format-fixture", ServicesURL: server.URL})
+	if err != nil {
+		t.Fatal("could not configure the OCR image format fixture")
+	}
+	for mediaType, data := range fixtures {
+		t.Run(mediaType, func(t *testing.T) {
+			value, err := provider.Recognize(t.Context(), ocr.Input{Data: data, MIMEType: mediaType}, ocr.Options{})
+			if err != nil || len(value.Pages) != 1 || value.Pages[0].Text != "go-format" {
+				t.Fatal("the hosted provider did not accept the documented image format")
+			}
+		})
+	}
+	for _, invalid := range []ocr.Input{
+		{MIMEType: "image/png"}, {Data: picture.Data, MIMEType: "image/jpeg"}, {Data: picture.Data, MIMEType: "image/tiff"},
+	} {
+		var refusal *ServiceError
+		if _, err := provider.Recognize(t.Context(), invalid, ocr.Options{}); !errors.As(err, &refusal) ||
+			refusal.Status != http.StatusBadRequest || refusal.Key != "hostedServices.error.invalidInput" {
+			t.Fatal("the hosted provider accepted an invalid image signature or MIME type")
+		}
+	}
+	if calls.Load() != int32(len(fixtures)) {
+		t.Fatal("invalid image input contacted the hosted service")
 	}
 }
