@@ -1,5 +1,9 @@
 //! Provider-neutral inbound email with signed receipt and optional threaded replies.
 
+mod client;
+
+pub use client::{InboundEmailClient, InboundEmailClientError};
+
 use std::{collections::BTreeMap, fmt, sync::Arc};
 
 use async_trait::async_trait;

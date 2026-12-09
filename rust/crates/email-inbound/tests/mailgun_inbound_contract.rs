@@ -7,7 +7,8 @@ use molecule_api::{
     bond::Registry,
     email::EMAILS,
     email_inbound::{
-        EMAILS_INBOUND, Header, InboundEmailProvider, InboundError, Payload, Reply, provider,
+        Header, InboundEmail, InboundEmailClient, InboundEmailClientError, InboundEmailProvider,
+        InboundError, Payload, Reply,
     },
     secrets::SecretValue,
 };
@@ -34,15 +35,18 @@ fn signed(secret: &str, timestamp: i64, fields: &[(&str, &str)]) -> Vec<u8> {
 
 #[tokio::test]
 async fn mailgun_inbound_verifies_and_normalizes_headers_attachments_and_thread_ids() {
-    let bonds = Arc::new(Registry::default());
+    let bonds = Registry::default();
+    let mail = InboundEmailClient::new(&bonds);
+    assert!(!mail.has_provider());
     let key = "rust-synthetic-mailgun-signing";
-    let mail = Arc::new(MailgunInbound::new(
+    mail.set_provider(Arc::new(MailgunInbound::new(
         Some(SecretValue::new(key)),
         Some(300),
-        bonds.clone(),
-    ));
-    bonds.bond(EMAILS_INBOUND, mail);
-    let mail = provider(&bonds).unwrap();
+        Arc::new(Registry::default()),
+    )))
+    .unwrap();
+    assert!(mail.has_provider());
+    assert!(bonds.validate_bonds().is_ok());
     let headers = http::HeaderMap::new();
     let fields = [
         ("From", "Rust Sender <sender@example.invalid>"),
@@ -96,15 +100,85 @@ async fn mailgun_inbound_verifies_and_normalizes_headers_attachments_and_thread_
     assert_eq!(attachments[0].content_id.as_deref(), Some("rust-inline"));
 
     let stale = signed(key, timestamp - 301, &fields);
-    assert_eq!(
+    assert!(matches!(
         mail.receive(&headers, &stale).await.unwrap_err(),
-        InboundError::InvalidSignature
-    );
+        InboundEmailClientError::Provider(InboundError::InvalidSignature)
+    ));
     let forged = signed("rust-incorrect-signing-key", timestamp, &fields);
     assert!(!mail.verify_signature(&headers, &forged).await.unwrap());
     let mut duplicated = raw.clone();
     duplicated.extend_from_slice(b"&timestamp=0");
     assert!(!mail.verify_signature(&headers, &duplicated).await.unwrap());
+}
+
+struct ReceiveOnly;
+
+#[async_trait::async_trait]
+impl InboundEmailProvider for ReceiveOnly {
+    async fn parse_webhook(
+        &self,
+        _: &http::HeaderMap,
+        _: Payload<'_>,
+    ) -> Result<InboundEmail, InboundError> {
+        Err(InboundError::InvalidPayload)
+    }
+
+    async fn verify_signature(&self, _: &http::HeaderMap, _: &[u8]) -> Result<bool, InboundError> {
+        Ok(false)
+    }
+}
+
+#[tokio::test]
+async fn inbound_registry_checks_provider_scope_and_refuses_unsupported_replies() {
+    let application = Registry::default();
+    let client = InboundEmailClient::new(&application);
+    let other_application = Registry::default();
+    let other = InboundEmailClient::new(&other_application);
+    let missing = client.supports_reply().unwrap_err();
+    assert!(matches!(
+        missing,
+        InboundEmailClientError::NotConfigured { .. }
+    ));
+    assert_eq!(
+        missing.to_string(),
+        "Inbound-emails provider not configured. Bond one first using bond('emails-inbound', provider)."
+    );
+    assert_eq!(
+        application.validate_bonds().unwrap_err().missing,
+        ["emails-inbound"]
+    );
+    let provider: Arc<dyn InboundEmailProvider> = Arc::new(ReceiveOnly);
+    client.set_provider(provider.clone()).unwrap();
+    assert!(Arc::ptr_eq(&client.provider().unwrap(), &provider));
+    assert!(client.has_provider());
+    assert!(!other.has_provider());
+    assert!(!client.supports_reply().unwrap());
+    assert!(matches!(
+        client
+            .receive(&http::HeaderMap::new(), b"rust-fixture")
+            .await,
+        Err(InboundEmailClientError::Provider(
+            InboundError::InvalidSignature
+        ))
+    ));
+
+    let original: InboundEmail = serde_json::from_value(json!({
+        "id":"rust-inbound", "from":"sender@example.invalid", "to":["inbox@example.invalid"],
+        "subject":"Rust fixture", "headers":{}, "receivedAt":"2026-12-09T00:00:00.000Z"
+    }))
+    .unwrap();
+    let error = client
+        .reply_to(&original, Reply::default())
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        error,
+        InboundEmailClientError::ReplyNotSupported(_)
+    ));
+    assert_eq!(
+        error.to_string(),
+        "Bonded inbound-emails provider does not support reply dispatch. Use the outbound @molecule/api-emails bond instead."
+    );
 }
 
 #[tokio::test]
@@ -173,13 +247,17 @@ async fn inbound_mailgun_reply_reuses_mailgun_mime_and_retains_threading_headers
     options.base_url = format!("http://{address}");
     let delivery = Mailgun::new("rust-synthetic-outbound", options).unwrap();
     registry.bond(EMAILS, Arc::new(delivery));
-    let mail = MailgunInbound::new(None, None, registry);
+    let incoming = Registry::default();
+    let mail = InboundEmailClient::new(&incoming);
+    mail.set_provider(Arc::new(MailgunInbound::new(None, None, registry)))
+        .unwrap();
+    assert!(mail.supports_reply().unwrap());
     let fields = json!({
         "From":"rust-sender@example.invalid","To":"rust-inbound@example.invalid","Subject":"Rust thread",
         "Message-Id":"<rust-current@example.invalid>","References":"<rust-original@example.invalid>"
     });
     let original = mail
-        .parse_webhook(
+        .parse_webhook_payload(
             &http::HeaderMap::new(),
             Payload::Fields(fields.as_object().unwrap()),
         )

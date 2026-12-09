@@ -5260,8 +5260,13 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "mode": "contract",
+          "case": "inbound_registry_checks_provider_scope_and_refuses_unsupported_replies",
+          "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs"
+        },
         {
           "mode": "contract",
           "case": "mailgun_inbound_verifies_and_normalizes_headers_attachments_and_thread_ids",
@@ -5279,7 +5284,8 @@
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/email_inbound.rs"
+        "rust/crates/molecule-api/src/email_inbound.rs",
+        "rust/crates/molecule-api/src/email_inbound/client.rs"
       ]
     },
     "@molecule/api-emails-inbound-agentmail": {
