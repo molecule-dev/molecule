@@ -14146,8 +14146,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "sqlite_search_contract",
+          "mode": "contract",
+          "path": "rust/crates/search/tests/database_search_contract.rs"
+        },
+        {
+          "case": "postgres_search_contract",
+          "mode": "local-live",
+          "path": "rust/crates/search/tests/database_search_contract.rs"
+        },
         {
           "case": "meilisearch_live_search_contract",
           "mode": "local-live",
@@ -14174,7 +14184,8 @@
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/search.rs"
+        "rust/crates/molecule-api/src/search.rs",
+        "rust/crates/molecule-api/src/search/client.rs"
       ]
     },
     "@molecule/api-search-elasticsearch": {

@@ -193,6 +193,7 @@ impl SearchProvider for Meilisearch {
                     FilterValue::Boolean(value) => value.to_string(),
                     FilterValue::Number(value) => value.to_string(),
                     FilterValue::Text(value) => value.to_owned(),
+                    FilterValue::Json(value) => string_filter(value),
                 };
                 Ok(format!("{key} = {}", json!(value)))
             })
@@ -200,7 +201,7 @@ impl SearchProvider for Meilisearch {
         let mut params = json!({
             "q": query.text.trim(),
             "limit": query.per_page,
-            "offset": u64::from(query.page.get() - 1) * u64::from(query.per_page.get()),
+            "offset": u64::from(query.page.get() - 1) * u64::from(query.per_page),
             "showRankingScore": true,
         });
         for (key, values) in [
@@ -292,6 +293,25 @@ impl SearchProvider for Meilisearch {
         let mut document: Document = json(accepted(response)?).await?;
         document.remove("id");
         Ok(Some(document))
+    }
+}
+
+fn string_filter(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        Value::Object(_) => "[object Object]".into(),
+        Value::Array(values) => values
+            .iter()
+            .map(|element| {
+                if element.is_null() {
+                    String::new()
+                } else {
+                    string_filter(element)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(","),
+        scalar => scalar.to_string(),
     }
 }
 

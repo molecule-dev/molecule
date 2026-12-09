@@ -62,7 +62,7 @@ async fn search_contract(provider: &dyn SearchProvider) {
                     direction: Direction::Desc,
                 }],
                 facets: vec!["category".into()],
-                per_page: 1.try_into().unwrap(),
+                per_page: 1,
                 ..SearchQuery::default()
             },
         )
@@ -133,7 +133,16 @@ async fn meilisearch_live_search_contract() {
     search_contract(&provider).await;
 
     let name = format!("rust-{}", Uuid::new_v4().simple());
-    provider.create_index(&name, None).await.unwrap();
+    provider
+        .create_index(
+            &name,
+            Some(&IndexSchema {
+                filterable_fields: vec!["literal".into()],
+                ..IndexSchema::default()
+            }),
+        )
+        .await
+        .unwrap();
     let failed = provider
         .bulk_index(
             &name,
@@ -146,6 +155,20 @@ async fn meilisearch_live_search_contract() {
         .unwrap();
     assert_eq!((failed.indexed, failed.failed), (0, 1));
     assert!(failed.errors.contains_key("rust-id with spaces"));
+    let literal = r#"rust-one,,rust-"two\printed""#;
+    let document = Document::from_iter([("literal".to_owned(), json!(literal))]);
+    provider
+        .index(&name, "rust-example", &document)
+        .await
+        .unwrap();
+    let filter: SearchQuery = serde_json::from_value(json!({
+        "text":"",
+        "filters":{"literal":["rust-one",null,r#"rust-"two\printed""#]},
+    }))
+    .unwrap();
+    let result = provider.search(&name, &filter).await.unwrap();
+    assert_eq!(result.total, 1);
+    assert_eq!(result.hits[0].id, "rust-example");
     provider.delete_index(&name).await.unwrap();
 }
 

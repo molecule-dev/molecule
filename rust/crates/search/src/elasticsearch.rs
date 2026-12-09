@@ -265,9 +265,8 @@ impl SearchProvider for Elasticsearch {
                 .collect::<Result<Vec<_>>>()?;
             boolean["filter"] = filters.into();
         }
-        let from = u64::from(query.page.get() - 1) * u64::from(query.per_page.get());
-        let mut payload =
-            value!({"query":{"bool":boolean},"from":from,"size":query.per_page.get()});
+        let from = u64::from(query.page.get() - 1) * u64::from(query.per_page);
+        let mut payload = value!({"query":{"bool":boolean},"from":from,"size":query.per_page});
         if !query.sort.is_empty() {
             payload["sort"] = query
                 .sort

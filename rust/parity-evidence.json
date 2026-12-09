@@ -10780,6 +10780,16 @@
   "@molecule/api-search": {
     "checks": [
       {
+        "case": "sqlite_search_contract",
+        "mode": "contract",
+        "path": "rust/crates/search/tests/database_search_contract.rs"
+      },
+      {
+        "case": "postgres_search_contract",
+        "mode": "local-live",
+        "path": "rust/crates/search/tests/database_search_contract.rs"
+      },
+      {
         "case": "meilisearch_live_search_contract",
         "mode": "local-live",
         "path": "rust/crates/search/tests/search_contract.rs",
@@ -10805,9 +10815,10 @@
       }
     ],
     "implementation": [
-      "rust/crates/molecule-api/src/search.rs"
+      "rust/crates/molecule-api/src/search.rs",
+      "rust/crates/molecule-api/src/search/client.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-search-elasticsearch": {
     "checks": [

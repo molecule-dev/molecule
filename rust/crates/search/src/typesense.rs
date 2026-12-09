@@ -237,7 +237,9 @@ impl SearchProvider for Typesense {
                     FilterValue::Boolean(value) => value.to_string(),
                     FilterValue::Number(value) => value.to_string(),
                     FilterValue::Text(value) if !value.contains('`') => format!("`{value}`"),
-                    FilterValue::Text(_) => return Err(SearchError::InvalidInput),
+                    FilterValue::Text(_) | FilterValue::Json(_) => {
+                        return Err(SearchError::InvalidInput);
+                    }
                 };
                 Ok(format!("{key}:={value}"))
             })

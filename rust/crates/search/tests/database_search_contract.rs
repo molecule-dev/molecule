@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
 use molecule_api::{
+    bond::{Configure, Registry},
     database::Database,
     search::{
-        Document, FilterValue, IndexDocument, IndexSchema, SearchProvider, SearchQuery,
-        SuggestOptions,
+        Document, FilterValue, IndexDocument, IndexSchema, SearchClient, SearchClientError,
+        SearchProvider, SearchQuery, SuggestOptions,
     },
 };
 use molecule_api_search::database::{DatabaseSearch, PostgresSearchOptions};
@@ -18,7 +19,7 @@ async fn sqlite_search_contract() {
         .await
         .unwrap();
     let provider = DatabaseSearch::sqlite(Arc::new(database));
-    contract(&provider, "rust-search-sqlite").await;
+    contract(Arc::new(provider), "rust-search-sqlite").await;
 }
 
 #[tokio::test]
@@ -42,13 +43,31 @@ async fn postgres_search_contract() {
     let outcome = {
         let provider = provider.clone();
         let index = index.clone();
-        tokio::spawn(async move { contract(&provider, &index).await }).await
+        tokio::spawn(async move { contract(Arc::new(provider), &index).await }).await
     };
     provider.delete_index(&index).await.unwrap();
     outcome.unwrap();
 }
 
-async fn contract(provider: &dyn SearchProvider, index: &str) {
+async fn contract(database_search: Arc<dyn SearchProvider>, index: &str) {
+    let registry = Registry::default();
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    let provider = SearchClient::new(&registry);
+    let missing = provider.get_document(index, "rust-one").await.unwrap_err();
+    assert!(matches!(missing, SearchClientError::NotConfigured { .. }));
+    assert_eq!(
+        missing.to_string(),
+        "Search provider not configured. Bond one first using bond('search', provider)."
+    );
+    assert!(!provider.has_provider());
+    provider.set_provider(database_search.clone()).unwrap();
+    assert!(provider.set_provider(database_search).is_err());
+    assert!(provider.has_provider());
+    assert!(registry.validate_bonds().is_ok());
+    assert!(!SearchClient::new(&Registry::default()).has_provider());
     let schema:IndexSchema=serde_json::from_value(json!({
         "fields":{"title":"text","text":"text","kind":"keyword","active":"boolean","popularity":"number"},
         "searchableFields":["title","text","tags"],
@@ -122,6 +141,17 @@ async fn contract(provider: &dyn SearchProvider, index: &str) {
     assert_eq!(facets["kind"][0].value, "fruit");
     assert_eq!(facets["kind"][0].count, 2);
     assert_eq!(facets["active"][0].value, "true");
+    let metadata: SearchQuery = serde_json::from_value(json!({
+        "text":" ", "filters":{"tags":["orchard","red"]}, "facets":["kind"], "perPage":0,
+    }))
+    .unwrap();
+    let metadata = provider.search(index, &metadata).await.unwrap();
+    assert_eq!(metadata.total, 1);
+    assert_eq!(metadata.per_page, 0);
+    assert!(metadata.hits.is_empty());
+    let facets = metadata.facets.unwrap();
+    assert_eq!(facets["kind"][0].value, "fruit");
+    assert_eq!(facets["kind"][0].count, 1);
     let second = SearchQuery {
         page: std::num::NonZeroU32::new(2).unwrap(),
         ..query
@@ -201,7 +231,7 @@ async fn contract(provider: &dyn SearchProvider, index: &str) {
         .await
         .unwrap();
     assert_eq!(before.total, 1);
-    provider.delete(index, "rust-one").await.unwrap();
+    provider.delete_document(index, "rust-one").await.unwrap();
     assert!(
         provider
             .get_document(index, "rust-one")

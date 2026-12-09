@@ -1,5 +1,9 @@
 //! Search requests and results shared by index providers.
 
+mod client;
+
+pub use client::{SearchClient, SearchClientError};
+
 use std::collections::BTreeMap;
 use std::fmt;
 use std::num::NonZeroU32;
@@ -34,8 +38,11 @@ pub enum FieldType {
 #[serde(default, rename_all = "camelCase")]
 pub struct IndexSchema {
     pub fields: BTreeMap<String, FieldType>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub searchable_fields: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub filterable_fields: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub sortable_fields: Vec<String>,
 }
 
@@ -61,6 +68,8 @@ pub enum FilterValue {
     Boolean(bool),
     Number(serde_json::Number),
     Text(String),
+    /// Structured equality values supported by the provider's query language.
+    Json(Value),
 }
 
 /// Result order for a sortable field.
@@ -97,7 +106,8 @@ pub struct SearchQuery {
     pub facets: Vec<String>,
     pub sort: Vec<SortField>,
     pub page: NonZeroU32,
-    pub per_page: NonZeroU32,
+    /// Zero requests metadata without the document page.
+    pub per_page: u32,
     pub highlight: bool,
 }
 
@@ -109,7 +119,7 @@ impl Default for SearchQuery {
             facets: Vec::new(),
             sort: Vec::new(),
             page: NonZeroU32::MIN,
-            per_page: NonZeroU32::new(20).expect("positive page size"),
+            per_page: 20,
             highlight: false,
         }
     }
@@ -139,7 +149,7 @@ pub struct SearchResult {
     pub hits: Vec<SearchHit>,
     pub total: u64,
     pub page: NonZeroU32,
-    pub per_page: NonZeroU32,
+    pub per_page: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub facets: Option<BTreeMap<String, Vec<FacetCount>>>,
     pub processing_time_ms: u64,

@@ -1,6 +1,5 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
-    num::NonZeroU32,
     time::Instant,
 };
 
@@ -163,10 +162,8 @@ impl DatabaseSearch {
         }
         let began = Instant::now();
         let page = query.page;
-        let per_page = query
-            .per_page
-            .min(NonZeroU32::new(1000).expect("search page bound is positive"));
-        let offset = (i64::from(page.get()) - 1) * i64::from(per_page.get());
+        let per_page = query.per_page.min(1000);
+        let offset = (i64::from(page.get()) - 1) * i64::from(per_page);
         let backend = self.backend.clone();
         let types = self.field_types(&tables).await?;
         let mut where_sql = MatchSql::new(&tables, &backend, &query.text);
@@ -204,7 +201,7 @@ impl DatabaseSearch {
             ordering.push("score DESC".into());
         }
         ordering.push("d.id ASC".into());
-        let limit = data.integer(per_page.get());
+        let limit = data.integer(per_page);
         let offset = data.integer(offset);
         let sql = format!(
             "SELECT d.id,d.document,{} AS score{snippet} {from} ORDER BY {} LIMIT {limit} OFFSET {offset}",
