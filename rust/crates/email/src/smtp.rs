@@ -13,6 +13,7 @@ use molecule_api::email::{
     Address, Attachment as EmailAttachment, Content, EmailError, EmailTransport, Message,
     SendFuture, SendResult,
 };
+use molecule_api::secrets::SecretValue;
 use uuid::Uuid;
 
 /// The SMTP connection's encryption policy.
@@ -69,6 +70,7 @@ impl From<EmailError> for SmtpError {
 /// Direct SMTP mail delivery with bounded timeouts and explicit TLS policy.
 pub struct Smtp {
     connection: Mutex<Option<AsyncSmtpTransport<Tokio1Executor>>>,
+    reply_redactions: Vec<SecretValue>,
 }
 
 impl Smtp {
@@ -107,6 +109,11 @@ impl Smtp {
             ),
         };
         builder = builder.tls(tls);
+        let reply_redactions = config
+            .auth
+            .as_ref()
+            .map(Authentication::reply_redactions)
+            .unwrap_or_default();
         if let Some(auth) = config.auth {
             builder = match auth {
                 Authentication::Password { user, password } => {
@@ -119,6 +126,7 @@ impl Smtp {
         }
         Ok(Self {
             connection: Mutex::new(Some(builder.build())),
+            reply_redactions,
         })
     }
 
@@ -170,7 +178,7 @@ impl Smtp {
             accepted,
             rejected: Vec::new(),
             message_id: Some(message_id),
-            response: Some(response),
+            response: Some(redact_reply(response, &self.reply_redactions)),
         })
     }
 
@@ -192,6 +200,48 @@ impl Smtp {
             .expect("SMTP transport lock poisoned")
             .clone()
             .ok_or(EmailError::Disconnected)
+    }
+}
+
+impl Authentication {
+    fn reply_redactions(&self) -> Vec<SecretValue> {
+        let (user, credential) = match self {
+            Self::Password { user, password } => (user, password),
+            Self::OAuth2 { user, access_token } => (user, access_token),
+        };
+        if credential.is_empty() {
+            return Vec::new();
+        }
+        let mut values = [
+            SecretValue::new(credential),
+            SecretValue::new(STANDARD.encode(credential)),
+            SecretValue::new(STANDARD.encode(format!("\0{user}\0{credential}"))),
+            SecretValue::new(
+                STANDARD.encode(format!("user={user}\x01auth=Bearer {credential}\x01\x01")),
+            ),
+        ];
+        values.sort_by_key(|value| std::cmp::Reverse(value.expose().len()));
+        values.into()
+    }
+}
+
+fn redact_reply(mut reply: String, secrets: &[SecretValue]) -> String {
+    let marker = if secrets
+        .iter()
+        .any(|secret| "[REDACTED]".contains(secret.expose()))
+    {
+        ""
+    } else {
+        "[REDACTED]"
+    };
+    for secret in secrets {
+        reply = reply.replace(secret.expose(), marker);
+    }
+    // Removing or replacing one credential can join text into another credential.
+    if secrets.iter().any(|secret| reply.contains(secret.expose())) {
+        String::new()
+    } else {
+        reply
     }
 }
 
@@ -342,5 +392,39 @@ pub(crate) fn attachment_bytes(
             .map_err(|_| EmailError::InvalidMessage),
         (Content::Text(text), None | Some("utf8" | "utf-8")) => Ok(text.into_bytes()),
         (Content::Text(_), _) => Err(EmailError::InvalidMessage),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn smtp_successful_reply_redacts_raw_and_encoded_credentials() {
+        let password = "rust-public-smtp-fixture";
+        let user = "rust-user@example.test";
+        let plain = STANDARD.encode(format!("\0{user}\0{password}"));
+        let bearer = STANDARD.encode(format!("user={user}\x01auth=Bearer {password}\x01\x01"));
+        let encoded = STANDARD.encode(password);
+        for auth in [
+            Authentication::Password {
+                user: user.into(),
+                password: password.into(),
+            },
+            Authentication::OAuth2 {
+                user: user.into(),
+                access_token: password.into(),
+            },
+        ] {
+            let sent = format!("250 queued {plain} {bearer} {encoded} {password}");
+            let sanitized = redact_reply(sent, &auth.reply_redactions());
+            assert_eq!(
+                sanitized,
+                "250 queued [REDACTED] [REDACTED] [REDACTED] [REDACTED]"
+            );
+        }
+        let overlap = [SecretValue::new("ABCD"), SecretValue::new("RED")];
+        assert!(redact_reply("ABREDCD".into(), &overlap).is_empty());
+        assert_eq!(redact_reply("250 queued".into(), &[]), "250 queued");
     }
 }
