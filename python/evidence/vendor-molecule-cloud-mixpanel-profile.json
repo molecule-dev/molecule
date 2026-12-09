@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_configured_ancillary_vendors.py::test_live_mixpanel_disposable_profile",
+  "result": "passed",
+  "operations": [
+    {
+      "operation": "preflight-delete-disposable-profile",
+      "httpStatus": 200,
+      "acknowledged": true
+    },
+    {
+      "operation": "python-identify-py-prefixed-profile",
+      "httpStatus": 200,
+      "acknowledged": true
+    },
+    {
+      "operation": "delete-identified-profile",
+      "httpStatus": 200,
+      "acknowledged": true
+    }
+  ],
+  "vendor": "mixpanel"
+}

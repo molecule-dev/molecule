@@ -22,11 +22,12 @@ Evidence modes count packages and may overlap.
 
 | Verification mode | Packages with evidence |
 | --- | ---: |
-| browser-e2e | 5 |
+| browser-e2e | 6 |
 | client-e2e | 5 |
 | contract | 342 |
-| local-live | 136 |
+| local-live | 138 |
 | stub-server | 163 |
-| vendor-live | 10 |
+| vendor-live | 49 |
 
 Package-level implementation and test references are in [parity.json](parity.json).
+The [configured vendor coverage](evidence/molecule-cloud-vendor-coverage-2026-12-09.json) records credential bindings by name, exercised operations, and account limits.

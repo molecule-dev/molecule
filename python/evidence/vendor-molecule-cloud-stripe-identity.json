@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "f2c3cb030c60b30f9a16c9f6496415ec09fa2460",
+  "vendor": "stripe-identity",
+  "test": "python/tests/test_configured_cloud_vendors.py::test_live_stripe_identity",
+  "operations": [
+    {
+      "operation": "authenticated-session-list",
+      "httpStatus": 200
+    },
+    {
+      "operation": "normalized-session-status",
+      "httpStatus": 200
+    }
+  ],
+  "result": "passed"
+}

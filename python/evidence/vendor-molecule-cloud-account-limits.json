@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "suite": "configured-cloud-vendor-limitations",
+  "backendRevision": "f2c3cb030c60b30f9a16c9f6496415ec09fa2460",
+  "checks": [
+    {
+      "vendor": "aws-s3",
+      "result": "limited",
+      "reason": "The sandbox key could abort multipart uploads but could not inspect bucket versioning or remove a specific object version. Completed-object writes were omitted because version removal could not be verified.",
+      "operations": [
+        {
+          "operation": "HeadBucket",
+          "httpStatus": 200
+        },
+        {
+          "operation": "HeadObject",
+          "httpStatus": 404,
+          "errorCode": "404"
+        },
+        {
+          "operation": "HeadBucket",
+          "httpStatus": 200
+        },
+        {
+          "operation": "GetObject",
+          "httpStatus": 404,
+          "errorCode": "NoSuchKey"
+        },
+        {
+          "operation": "authorized-head-and-read-of-missing-own-key"
+        },
+        {
+          "operation": "GetBucketVersioning",
+          "httpStatus": 403,
+          "errorCode": "AccessDenied"
+        },
+        {
+          "operation": "GetObjectLockConfiguration",
+          "httpStatus": 403,
+          "errorCode": "AccessDenied"
+        },
+        {
+          "operation": "ListObjectVersions",
+          "httpStatus": 403,
+          "errorCode": "AccessDenied"
+        },
+        {
+          "operation": "DeleteObjectWithSpecificVersionForMissingOwnKey",
+          "httpStatus": 403,
+          "errorCode": "AccessDenied"
+        }
+      ]
+    },
+    {
+      "vendor": "aws-ses",
+      "result": "limited",
+      "reason": "The account policy prevented discovery of a verified sandbox sender. The simulator check used a reserved invalid sender and was rejected by SES.",
+      "operations": [
+        {
+          "operation": "GetAccount",
+          "httpStatus": 403,
+          "errorCode": "AccessDeniedException"
+        },
+        {
+          "operation": "SendEmail",
+          "httpStatus": 400,
+          "errorCode": "MessageRejected"
+        },
+        {
+          "operation": "ListEmailIdentities",
+          "httpStatus": 403,
+          "errorCode": "AccessDeniedException"
+        }
+      ]
+    },
+    {
+      "vendor": "aws-sns-inbound",
+      "result": "limited",
+      "reason": "The sandbox key could not create a dedicated SNS topic. A real SNS-signed delivery to a dedicated Python queue could not be exercised.",
+      "operations": [
+        {
+          "operation": "CreateTopic",
+          "httpStatus": 403,
+          "errorCode": "AuthorizationError"
+        },
+        {
+          "operation": "ListTopics",
+          "httpStatus": 403,
+          "errorCode": "AuthorizationError"
+        }
+      ]
+    },
+    {
+      "vendor": "google-play",
+      "result": "limited",
+      "reason": "The signed OAuth grant succeeded, but Android Publisher rejected the authenticated subscription lookup.",
+      "operations": [
+        {
+          "operation": "signed-service-account-grant-and-reuse",
+          "httpStatus": 200
+        },
+        {
+          "operation": "AndroidPublisherSubscriptionLookup",
+          "httpStatus": 401,
+          "errorCode": "permissionDenied"
+        }
+      ]
+    },
+    {
+      "vendor": "apple-iap",
+      "result": "limited",
+      "reason": "Apple returned the documented malformed-receipt status. A genuine sandbox receipt is required to exercise successful verification with the configured shared secret.",
+      "operations": [
+        {
+          "operation": "sandbox-generated-nonreceipt-rejected",
+          "httpStatus": 200,
+          "vendorStatus": 21002
+        }
+      ]
+    }
+  ],
+  "unconfiguredBonds": [
+    {
+      "bond": "@molecule/api-database-d1",
+      "requiredVariables": [
+        "D1_ACCOUNT_ID",
+        "D1_API_TOKEN",
+        "D1_DATABASE_ID"
+      ]
+    },
+    {
+      "bond": "@molecule/api-payments-paypal",
+      "requiredVariables": [
+        "PAYPAL_CLIENT_ID",
+        "PAYPAL_CLIENT_SECRET"
+      ]
+    },
+    {
+      "bond": "@molecule/api-payments-revenuecat",
+      "requiredVariables": [
+        "REVENUECAT_SECRET_API_KEY"
+      ]
+    }
+  ],
+  "observations": [
+    "DEPLOY_TARGET_S3_ENDPOINT targets loopback for local MinIO coverage.",
+    "Cloudflare R2, Turnstile, Images, Stream and KV credentials are absent from this runner.",
+    "Stripe payment and Identity probes used test-mode read operations without creating account artifacts."
+  ]
+}

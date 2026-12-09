@@ -518,6 +518,11 @@
           "path": "python/tests/test_vendor_ai.py",
           "case": "Exact TypeScript HTTP request and normalized token accounting comparison in streamed and nonstreamed Chat Completions and Responses calls to a local receiver",
           "mode": "contract"
+        },
+        {
+          "path": "python/evidence/vendor-ai-alibaba-cloud-20261209.json",
+          "case": "stream and non-stream chat completions with different requested output, terminal events, and positive token usage.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -547,6 +552,11 @@
           "path": "python/tests/test_native_ai.py",
           "case": "Original TypeScript and Python match Messages wire requests, prompt cache, streamed reasoning and tool input, terminal usage including the served speed tier, and request attribution. Native tests cover adaptive thinking, legacy budget, and credential-safe stream errors",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-ai-anthropic-cloud-20261209.json",
+          "case": "stream and non-stream chat completions with different requested output, terminal events, and positive token usage.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -687,6 +697,11 @@
           "path": "python/tests/test_ai_decisions.py",
           "case": "Original TypeScript and Python match authenticated request payloads, retry and rejection sequence, asynchronous headers, model overrides, and normalized answers against the same HTTP receiver",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-ancillary.json",
+          "case": "python/tests/test_configured_ancillary_vendors.py::test_configured_ancillary_vendor[jev]. Hosted Jev yes/no inference with normalized answer.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -836,6 +851,11 @@
           "path": "python/tests/test_vendor_ai.py",
           "case": "Delayed headers and first content, pre-content retry, socket silence after content, byte-level liveness, credential-safe errors and independent credit and overload retry budgets",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-ai-deepseek-cloud-20261209.json",
+          "case": "stream and non-stream chat completions with different requested output, terminal events, and positive token usage.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -971,6 +991,11 @@
           "path": "python/tests/test_ai_embeddings.py",
           "case": "Original TypeScript and Python requests to the same authenticated Gemini receiver, late secret lookup, text and multimodal parts, task selection, dimensions, stable ordering and usage, and sanitized vendor codes",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-ai-embeddings-gemini-cloud-20261209.json",
+          "case": "distinct finite normalized embeddings for two inputs.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -1043,6 +1068,11 @@
           "path": "python/tests/test_ai_embeddings.py",
           "case": "Python and TypeScript match the authenticated OpenAI-compatible receiver for default and explicit routes, dimension and model options, ordered batches, token aggregation, transient Retry-After, duplicate indexes, and redacted failure handling.",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-ai-embeddings-openai-cloud-20261209.json",
+          "case": "distinct finite normalized embeddings for two inputs.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -1066,6 +1096,11 @@
           "path": "python/tests/test_native_ai.py",
           "case": "Original TypeScript and Python match Gemini generateContent and SSE requests with header-only authentication, thought signatures, grounded search, separately metered output and reasoning, and terminal events. Native tests cover media and tool-result formatting and thought-signature replay",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-ai-google-cloud-20261209.json",
+          "case": "stream and non-stream chat completions with different requested output, terminal events, and positive token usage.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -1112,6 +1147,11 @@
           "path": "python/tests/test_image_generation.py",
           "case": "Original TypeScript matches hosted H3 model selection, `/v1` endpoint normalization, ordered edit references, request caps, partial results, and stable error details without replaying billable requests",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-ai-image-generation-minimax-cloud-20261209.json",
+          "case": "MiniMax inline image generation returned decodable bytes.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -1164,6 +1204,11 @@
           "path": "python/tests/test_image_generation.py",
           "case": "Original TypeScript comparison of authenticated GPT Image and DALL-E JSON, both multipart edit formats, retry sequence, normalized images, and malformed or refused responses",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-ai-image-generation-openai-cloud-20261209.json",
+          "case": "configured gpt-image-2 generation produced inline PNG.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -1288,6 +1333,11 @@
           "path": "python/tests/test_vendor_ai.py",
           "case": "Original TypeScript and Python match authenticated streamed and nonstreamed Chat Completions and official Responses requests, canonical model mapping, reasoning controls, cache usage, request metadata, metered searches, and response attribution",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-ai-minimax-cloud-20261209.json",
+          "case": "stream and non-stream chat completions with different requested output, terminal events, and positive token usage.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -1342,6 +1392,11 @@
           "path": "python/tests/test_vendor_ai.py",
           "case": "Original TypeScript and Python match authenticated streamed and nonstreamed Chat Completions and official Responses requests, Kimi model and reasoning controls, tool replay, metered searches and cache writes, and response attribution",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-ai-moonshot-cloud-20261209.json",
+          "case": "stream and non-stream chat completions with different requested output, terminal events, and positive token usage.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -1365,6 +1420,11 @@
           "path": "python/tests/test_openai_ai.py",
           "case": "Original TypeScript and Python match authenticated Responses and Chat Completions requests, developer instructions, function calls, model-bound reasoning replay and terminal metering. Native checks cover scoped server searches, quota handling, and interrupted streams",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-ai-openai-cloud-20261209.json",
+          "case": "stream and non-stream chat completions with different requested output, terminal events, and positive token usage. dummy credential rejected.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -1562,6 +1622,11 @@
           "path": "python/tests/test_speech_providers.py",
           "case": "Original TypeScript comparison of exact voice settings and paths, retries, synthesized audio and aggregated stream bytes, and voice catalog metadata",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-ai-speech-elevenlabs-cloud-20261209.json",
+          "case": "normalized voice catalog. generated MP3 audio and removed the run-owned speech history item.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -1666,6 +1731,11 @@
           "path": "python/tests/test_speech_providers.py",
           "case": "Original TypeScript comparison of authenticated speech bytes, retry sequence, multipart timestamp options and numeric fields, transcription metadata, subtitle text, and translation",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-ai-speech-openai-cloud-20261209.json",
+          "case": "gpt-4o-mini-tts synthetic text-to-speech returned WAV audio. Whisper transcribed two distinct synthetic WAV files and translated audio.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -1832,6 +1902,11 @@
           "path": "python/tests/test_ai_translation.py",
           "case": "Pinned TypeScript AWS Translate HTTP and result equivalence, regional signatures with explicit and late credentials, service retry, all formality mappings, terminology, placeholder numbering, metering, English language discovery, missing response fields, 10,000-byte cap, and credential-safe analytics",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-cloud-aws-translate.json",
+          "case": "AWS Translate performs a real translation and returns the supported language catalog.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -1885,6 +1960,11 @@
           "path": "python/tests/test_ai_translation.py",
           "case": "Pinned DeepL adapter HTTP and result equivalence for translation batching, protected XML and HTML, formality, formatting, model options, glossary, language and usage endpoints, gateway path rules, rate-limit retry, and credential-safe quota diagnostics",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-ai-translation-deepl-cloud-20261209.json",
+          "case": "normalized supported-language catalog and account usage. Translation returned HTTP 456 at the configured account quota.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -1906,6 +1986,11 @@
           "path": "python/tests/test_ai_translation.py",
           "case": "Pinned Cloud Translation Basic adapter HTTP and result equivalence, header authentication, rooted paths, count and size batching, HTML protection and entity restoration, rate-limited versus forbidden responses, language discovery, and character accounting",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-ai-translation-google-cloud-20261209.json",
+          "case": "language catalog and English to German translation.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -1927,6 +2012,11 @@
           "path": "python/tests/test_ai.py",
           "case": "Pinned TypeScript model request and result equivalence, exact prompts, streamed JSON assembly, scoped provider selection, literal checks, selective retries, last-attempt fallback, language metadata, UTF-16 metering and credential-safe model errors",
           "mode": "contract"
+        },
+        {
+          "path": "python/evidence/vendor-ai-translation-llm-cloud-20261209.json",
+          "case": "English to German via Google AI with no temperature override. English to German via OpenAI GPT-6 Luna with no temperature override.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -2027,6 +2117,11 @@
           "path": "python/evidence/browser-e2e.json",
           "case": "Generated PostgreSQL browser project creates, populates, queries, and deletes a live Chroma collection",
           "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-chroma.json",
+          "case": "Python and the pinned Node SDK share vectors on Docker Chroma 1.5.9.",
+          "mode": "local-live"
         }
       ],
       "implementation": [
@@ -2070,6 +2165,11 @@
         {
           "path": "python/evidence/local-pgvector-node-interchange.json",
           "case": "The original Node provider and Python share live PostgreSQL tables and agree on vector and nested metadata persistence, HNSW scoring, filtered queries, fetch, deletion and collection discovery.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-pgvector.json",
+          "case": "Python and TypeScript share vector tables on a fresh PostgreSQL 16 database, including initialization, filtering, scoring, and deletion.",
           "mode": "local-live"
         }
       ],
@@ -2191,6 +2291,11 @@
           "path": "python/tests/test_hosted_video.py",
           "case": "Original TypeScript and Python submit the same authenticated MiniMax H3 Max request, encode identical first-frame bytes, and return equal job and completed status metadata.",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-ai-video-generation-minimax-cloud-20261209.json",
+          "case": "read-only status request rejected an unknown synthetic task. H3-Lite 480p/4s generated video, reached terminal status, mapped MP4 metadata, deleted owned task and confirmed absence.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -2247,6 +2352,11 @@
           "path": "python/tests/test_vendor_ai.py",
           "case": "Original TypeScript and Python match authenticated streamed and nonstreamed Chat Completions and official Responses requests, model and reasoning controls, tool replay, vendor search counts, and rejection of a response with inconsistent attribution",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-ai-xai-cloud-20261209.json",
+          "case": "stream and non-stream chat completions with different requested output, terminal events, and positive token usage.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -2271,6 +2381,11 @@
           "path": "python/tests/test_vendor_ai.py",
           "case": "Original TypeScript and Python match authenticated streamed and nonstreamed requests on the v4 endpoint, native nested search configuration, model mapping, reasoning depth, and terminal metering",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-ai-zhipu-cloud-20261209.json",
+          "case": "stream and non-stream chat completions with different requested output, terminal events, and positive token usage.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -2363,6 +2478,11 @@
           "path": "python/tests/test_analytics_transports.py",
           "case": "The legacy SDK accessor initializes lazily, reuses the Python client, and returns the tagged configuration error when the token is absent.",
           "mode": "contract"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-cloud-mixpanel-profile.json",
+          "case": "The Mixpanel provider identifies a disposable sandbox profile and the vendor acknowledges its deletion.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -2799,6 +2919,11 @@
           "path": "python/tests/test_cache.py",
           "case": "Two live servers with the pinned Node provider, shared ketama distribution, parallel writes, bidirectional tagged payload and invalidation, a cross-runtime clear, and read-through migration of previous Python entries",
           "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-memcached.json",
+          "case": "Python and TypeScript share cache values and tags across two Docker Memcached instances.",
+          "mode": "local-live"
         }
       ],
       "implementation": [
@@ -2859,6 +2984,11 @@
           "path": "python/tests/test_process_lifecycle.py",
           "case": "An unavailable cache reports noncritical readiness without exposing connection details",
           "mode": "contract"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-redis-cache.json",
+          "case": "Docker Redis 7 cache values and tags interoperate in both directions.",
+          "mode": "local-live"
         }
       ],
       "implementation": [
@@ -3206,6 +3336,11 @@
           "path": "python/tests/test_e2b_sandbox.py",
           "case": "Command streaming and application-owned PTYs cover input, early output, split UTF-8, resize and termination. Passive reads reconstruct a sandbox-scoped handle through the encrypted-store interface. Snapshot serialization, paused-volume protection, rooted tar exchange and bounded signed-read disposal are exercised.",
           "mode": "contract"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-ancillary.json",
+          "case": "python/tests/test_configured_ancillary_vendors.py::test_configured_ancillary_vendor[e2b]. E2B ephemeral sandbox creation, harmless command, termination, and verified absence.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -3446,6 +3581,11 @@
           "path": "python/tests/test_content_classifiers.py",
           "case": "Original TypeScript and Python match authenticated text and inline image requests under an explicit versioned base URL, category filters and thresholds, rate refusals, and redirect handling with credential-safe errors.",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-content-moderation-openai-cloud-20261209.json",
+          "case": "normalized moderation verdict for benign content.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -3574,6 +3714,11 @@
           "path": "python/tests/test_coinmarketcap.py",
           "case": "all market-data operations, numeric ID and ticker lookup, pagination, quoted markets, authenticated requests, and rate-limit errors",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-ancillary.json",
+          "case": "python/tests/test_configured_ancillary_vendors.py::test_configured_ancillary_vendor[coinmarketcap]. CoinMarketCap Bitcoin quote and distinct listings across two pages.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -3724,6 +3869,11 @@
         {
           "path": "python/evidence/local-mysql-node-interchange.json",
           "case": "Original Node and Python clients share one live MySQL database and agree on marker parsing, rollback, row counts, JSON, booleans, and field metadata.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-mysql.json",
+          "case": "MySQL 8.4 shared migrations in both directions, rollback, user and device rows, and session revocation across Python and TypeScript.",
           "mode": "local-live"
         }
       ],
@@ -3911,6 +4061,16 @@
           "path": "python/evidence/local-python-suite-ccc7d2d5.json",
           "case": "Complete Python suite with live local infrastructure fixtures",
           "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-postgresql.json",
+          "case": "PostgreSQL 16 migrations, JSON and boolean interchange, shared user and device tables, signed session reload and cross-runtime revocation.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/browser-e2e-molecule-cloud-2026-12-09.json",
+          "case": "Live Chromium ran SQLite and PostgreSQL service variants through signup, reload, task CRUD, signout, and sign-in with zero page or API 5xx errors.",
+          "mode": "browser-e2e"
         }
       ],
       "implementation": [
@@ -4062,6 +4222,11 @@
           "path": "python/evidence/local-python-suite-ccc7d2d5.json",
           "case": "Complete Python suite with live local infrastructure fixtures",
           "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/browser-e2e-molecule-cloud-2026-12-09.json",
+          "case": "Live Chromium ran SQLite and PostgreSQL service variants through signup, reload, task CRUD, signout, and sign-in with zero page or API 5xx errors.",
+          "mode": "browser-e2e"
         }
       ],
       "implementation": [
@@ -4202,6 +4367,11 @@
           "path": "packages/api/bonds/deploy-target/s3/src/__tests__/provider.test.ts",
           "case": "Conditional writes preserve already published objects and clean up only the failed attempt's own files after a collision",
           "mode": "contract"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-minio-deploy-target.json",
+          "case": "Python and TypeScript publish and manage prefixed releases in Docker MinIO.",
+          "mode": "local-live"
         }
       ],
       "implementation": [
@@ -4733,6 +4903,11 @@
           "path": "python/tests/test_equity_providers.py",
           "case": "Original TypeScript and Python requests to the same authenticated receiver, normalized UTC quotes and daily and intraday bars, bounded history, fundamentals and symbol search, HTTP 200 rate limits, redacted failures, and refusal to follow redirects",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-ancillary.json",
+          "case": "python/tests/test_configured_ancillary_vendors.py::test_configured_ancillary_vendor[alpha-vantage]. Alpha Vantage symbol search. Global quote was rate-limited on HTTP 200.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -4773,6 +4948,11 @@
           "path": "python/tests/test_equity_providers.py",
           "case": "Original TypeScript and Python requests to the same authenticated receiver, timestamps and aggregation windows, active symbol reference data, optional trade prices in fundamentals, rounded Retry-After, redacted failures, and refusal to follow redirects",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-ancillary.json",
+          "case": "python/tests/test_configured_ancillary_vendors.py::test_configured_ancillary_vendor[polygon]. Polygon symbol search. Latest trade quote returned HTTP 403.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -5196,6 +5376,11 @@
           "path": "python/tests/test_fx_rates.py",
           "case": "Read and write the original TypeScript Open Exchange Rates snapshot format on live Redis",
           "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-ancillary.json",
+          "case": "python/tests/test_configured_ancillary_vendors.py::test_configured_ancillary_vendor[openexchange]. OpenExchange live USD to EUR rate and supported currencies.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -5257,6 +5442,11 @@
           "path": "python/tests/test_geolocation.py",
           "case": "Original TypeScript comparison against the authenticated Geocoding v6 and Search Box fixtures, including empty strings, disabled language overrides, JavaScript coordinate formatting, bounding boxes, limits and rate-limit errors",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-ancillary.json",
+          "case": "python/tests/test_configured_ancillary_vendors.py::test_configured_ancillary_vendor[mapbox]. Mapbox forward and reverse geocoding and Search Box autocomplete.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -5869,6 +6059,11 @@
           "path": "python/tests/test_webcrypto_bonds.py",
           "case": "Portable asynchronous JWT registration, signing, verification and decode with explicit refusal of synchronous session signing",
           "mode": "contract"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-postgresql.json",
+          "case": "PostgreSQL 16 migrations, JSON and boolean interchange, shared user and device tables, signed session reload and cross-runtime revocation.",
+          "mode": "local-live"
         }
       ],
       "implementation": [
@@ -5953,6 +6148,11 @@
           "path": "python/tests/test_account_bonds.py",
           "case": "Stripe API versioning, form metadata, normalized document verification, raw-body signatures, and stale and unsupported event rejection",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-cloud-stripe-identity.json",
+          "case": "Authenticated Stripe Identity reads a verification session and its status in test mode.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -8178,6 +8378,11 @@
           "path": "python/tests/test_ocr_bonds.py",
           "case": "Original AWS SDK and boto3 produce the same signed DetectDocumentText action and image bytes with transient session credentials. Public text and page scores, JPEG aliases and MIME refusal match.",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-cloud-aws-textract.json",
+          "case": "AWS Textract detects text in a generated fixture and returns a normalized result.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -8533,6 +8738,11 @@
           "path": "python/tests/test_stripe_payments.py",
           "case": "ASGI raw-body signature enforcement, transaction identity, canceled status, and missing-key response",
           "mode": "contract"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-cloud-stripe-payment.json",
+          "case": "Authenticated Stripe test-mode balance, checkout retrieval, error mapping, and event pagination.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -8955,6 +9165,11 @@
           "path": "python/evidence/local-garage-archive-cross-runtime-aa5738be.json",
           "case": "Original TypeScript and Python publish, validate, restore and remove each other\u2019s format-3 archives on the same live Garage bucket",
           "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-minio-archive.json",
+          "case": "Python and TypeScript share verified archives and restore them from Docker MinIO.",
+          "mode": "local-live"
         }
       ],
       "implementation": [
@@ -9154,6 +9369,11 @@
           "path": "python/tests/test_queue.py",
           "case": "Original amqplib and Python share a live RabbitMQ queue and exchange payloads and attributes. The two runtimes agree on durable delayed delivery, per-delivery settlement, bounded subscriber retries, and routing to a live dead-letter queue.",
           "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-rabbitmq.json",
+          "case": "Python and TypeScript deliver and settle messages on a Docker RabbitMQ 3.13 broker.",
+          "mode": "local-live"
         }
       ],
       "implementation": [
@@ -9184,6 +9404,11 @@
         {
           "path": "python/tests/test_queue.py",
           "case": "Original BullMQ 5.81.3 and Python produce and acknowledge each other's messages on one live Redis queue, including older raw jobs. The worker preserves attempts, deduplication and attributes, redacts persisted subscriber failures, and retries both exceptions and negative acknowledgements.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-redis-queue.json",
+          "case": "Python and the original BullMQ provider exchange and settle jobs on Docker Redis 7.",
           "mode": "local-live"
         }
       ],
@@ -9217,6 +9442,16 @@
           "path": "python/tests/test_queue.py",
           "case": "The original AWS SQS SDK and Python exchange standard and FIFO messages through live ElasticMQ. The runtimes agree on signed operations, attribute encoding, visibility and settlement, 12-item batching, and explicit FIFO names and deduplication.",
           "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-elasticmq.json",
+          "case": "Python and TypeScript share isolated SQS queues on Docker ElasticMQ.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-cloud-aws-sqs.json",
+          "case": "Dedicated AWS SQS queue creation, send, receive, acknowledgement, and deletion.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -9321,6 +9556,11 @@
         {
           "path": "python/evidence/local-redis-rate-limit.json",
           "case": "Secret-free live Redis receipt for the URL and host factories sharing one isolated rate-limit window",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-redis-rate-limit.json",
+          "case": "Docker Redis 7 shares rate-limit admission, refunds, and reset across clients.",
           "mode": "local-live"
         }
       ],
@@ -9995,6 +10235,16 @@
         {
           "path": "python/evidence/browser-e2e-hosted-d1063771.json",
           "case": "GitHub Actions Chromium UI and six generated Playwright tests on the exact 3d8cd222 backend and d1063771 CLI pair",
+          "mode": "browser-e2e"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-postgresql.json",
+          "case": "PostgreSQL 16 migrations, JSON and boolean interchange, shared user and device tables, signed session reload and cross-runtime revocation.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/browser-e2e-molecule-cloud-2026-12-09.json",
+          "case": "Live Chromium ran SQLite and PostgreSQL service variants through signup, reload, task CRUD, signout, and sign-in with zero page or API 5xx errors.",
           "mode": "browser-e2e"
         }
       ],
@@ -10881,6 +11131,11 @@
           "path": "python/tests/test_addresses_and_tasks.py",
           "case": "owner-scoped CRUD and reorder on SQLite and PostgreSQL, ordering and date filters, position and priority validation, completion timestamps, typed pagination and public validation envelopes",
           "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/browser-e2e-molecule-cloud-2026-12-09.json",
+          "case": "Authenticated task create, read, update with persisted readback, and delete through the app origin in Chromium.",
+          "mode": "browser-e2e"
         }
       ],
       "implementation": [
@@ -11039,6 +11294,16 @@
         {
           "path": "python/evidence/browser-e2e-hosted-d1063771.json",
           "case": "GitHub Actions Chromium UI and six generated Playwright tests on the exact 3d8cd222 backend and d1063771 CLI pair",
+          "mode": "browser-e2e"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-postgresql.json",
+          "case": "PostgreSQL 16 migrations, JSON and boolean interchange, shared user and device tables, signed session reload and cross-runtime revocation.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/browser-e2e-molecule-cloud-2026-12-09.json",
+          "case": "Live Chromium ran SQLite and PostgreSQL service variants through signup, reload, task CRUD, signout, and sign-in with zero page or API 5xx errors.",
           "mode": "browser-e2e"
         }
       ],
@@ -11383,6 +11648,11 @@
           "path": "python/evidence/browser-e2e.json",
           "case": "Generated PostgreSQL browser project indexes and reads a test document in live Meilisearch",
           "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-meilisearch.json",
+          "case": "Python and the pinned Node client share an authenticated Docker Meilisearch index.",
+          "mode": "local-live"
         }
       ],
       "implementation": [
@@ -11403,6 +11673,11 @@
         {
           "path": "python/tests/test_postgresql_search.py",
           "case": "Live PostgreSQL full-text migration and concurrent schema setup. The original PostgreSQL driver and Python use the same index and agree on typed sorts, facets, escaped highlights, browse and suggestion results, and cross-runtime writes and deletion. Native tests cover punctuation-safe queries and per-document batch outcomes.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-postgresql-search.json",
+          "case": "PostgreSQL 16 full-text queries, facets, highlighting, and deletion interoperate in both directions.",
           "mode": "local-live"
         }
       ],
@@ -11462,6 +11737,11 @@
           "path": "python/tests/test_typesense.py",
           "case": "Pinned TypeScript Typesense and Python share a credential-authenticated live Docker collection. They agree on idempotent creation, partial import failures, typed arrays, filtering, facets, escaped highlights, suggestion results, a 260-row logical page, and cross-runtime writes and deletion.",
           "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-typesense.json",
+          "case": "Authenticated Docker Typesense 29.0 index, bulk writes, pagination, and cleanup.",
+          "mode": "local-live"
         }
       ],
       "implementation": [
@@ -11509,6 +11789,11 @@
           "path": "python/tests/test_secrets.py",
           "case": "Original TypeScript comparison for scoped authenticated downloads, missing and cached values, mutation and deletion, environment synchronization, and exact loopback request sequence with only Boolean results leaving the fixture process",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-ancillary.json",
+          "case": "python/tests/test_configured_ancillary_vendors.py::test_configured_ancillary_vendor[doppler]. Authenticated Doppler configuration retrieval with local fallback disabled.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -12036,6 +12321,11 @@
           "path": "python/evidence/cli-contracts-local-2c0733e8.json",
           "case": "The exact 5929b43c backend and 2c0733e8 CLI passed the complete unchanged-client contract suite with 524 catalog entries and live local services, including the legacy scaffold upgrade",
           "mode": "client-e2e"
+        },
+        {
+          "path": "python/evidence/browser-e2e-molecule-cloud-2026-12-09.json",
+          "case": "Live Chromium ran SQLite and PostgreSQL service variants through signup, reload, task CRUD, signout, and sign-in with zero page or API 5xx errors.",
+          "mode": "browser-e2e"
         }
       ],
       "implementation": [
@@ -12131,6 +12421,11 @@
           "path": "python/tests/test_shipping_bonds.py",
           "case": "Shippo token authentication, multiple parcel units, transaction and refund requests, encoded tracking paths, and secret-free error responses",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-ancillary.json",
+          "case": "python/tests/test_configured_ancillary_vendors.py::test_configured_ancillary_vendor[shippo]. Shippo's documented sandbox transit simulation through the live tracking API.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -12296,6 +12591,11 @@
           "path": "python/tests/test_smtp.py",
           "case": "Original Nodemailer and Python talk to the same implicit TLS and STARTTLS receivers with password and XOAUTH2 authentication. Tests verify SMTPUTF8, partial delivery, MIME attachments, repeated headers, hidden Bcc, dot stuffing, credential-safe replies, and distinct connection failures.",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-mailpit.json",
+          "case": "Python submits MIME and an attachment over SMTP, verifies the captured message, and deletes it.",
+          "mode": "local-live"
         }
       ],
       "implementation": [
@@ -13176,6 +13476,16 @@
           "path": "python/evidence/local-garage-uploads-s3.json",
           "case": "live authenticated Garage S3 multipart upload, metadata lookup, streamed readback, and deletion",
           "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-molecule-cloud-minio-uploads.json",
+          "case": "Python streams a multipart upload to Docker MinIO and verifies bytes and cleanup.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-cloud-aws-s3-multipart.json",
+          "case": "AWS S3 multipart staging and abort with no published object. The aborted upload and missing object were checked.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -13420,6 +13730,11 @@
           "path": "python/tests/test_video_rooms.py",
           "case": "Original TypeScript matches the exact Daily.co room and token request fields, explicit false flags, expiration dates, encoded names, missing rooms, idempotent deletion, and normalized recording results",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-ancillary.json",
+          "case": "python/tests/test_configured_ancillary_vendors.py::test_configured_ancillary_vendor[daily]. Daily private room create with recording disabled, room retrieval, guest token, recordings list, deletion, and verified absence.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -13455,6 +13770,11 @@
           "path": "python/evidence/local-livekit-b3082a95.json",
           "case": "Both runtimes passed the same room and signed token lifecycle against the pinned LiveKit server Docker image.",
           "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-ancillary.json",
+          "case": "python/tests/test_configured_ancillary_vendors.py::test_configured_ancillary_vendor[livekit]. LiveKit private room create, room retrieval, guest token, recordings list, deletion, and verified absence.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [
@@ -13741,6 +14061,11 @@
           "path": "python/tests/test_web_search.py",
           "case": "original TypeScript REST path, authentication, localized and Unicode query parameters, count bounds, ordered results and typed non-JSON failures, plus rate limits, credential-safe errors and redirect refusal on a local receiver",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/evidence/vendor-molecule-ancillary.json",
+          "case": "python/tests/test_configured_ancillary_vendors.py::test_configured_ancillary_vendor[brave]. Authenticated Brave web search and normalized result.",
+          "mode": "vendor-live"
         }
       ],
       "implementation": [

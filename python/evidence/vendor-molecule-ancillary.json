@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "vendor": "configured-ancillary",
+  "test": "python/tests/test_configured_ancillary_vendors.py::test_configured_ancillary_vendor",
+  "result": "passed",
+  "operations": [
+    {
+      "testParameter": "brave",
+      "package": "@molecule/api-web-search-brave",
+      "verified": "Authenticated Brave web search and normalized result."
+    },
+    {
+      "testParameter": "mapbox",
+      "package": "@molecule/api-geolocation-mapbox",
+      "verified": "Mapbox forward and reverse geocoding and Search Box autocomplete."
+    },
+    {
+      "testParameter": "alpha-vantage",
+      "package": "@molecule/api-equity-prices-alpha-vantage",
+      "verified": "Alpha Vantage symbol search. Global quote was rate-limited on HTTP 200."
+    },
+    {
+      "testParameter": "polygon",
+      "package": "@molecule/api-equity-prices-polygon",
+      "verified": "Polygon symbol search. Latest trade quote returned HTTP 403."
+    },
+    {
+      "testParameter": "coinmarketcap",
+      "package": "@molecule/api-crypto-prices-coinmarketcap",
+      "verified": "CoinMarketCap Bitcoin quote and distinct listings across two pages."
+    },
+    {
+      "testParameter": "openexchange",
+      "package": "@molecule/api-fx-rates-openexchange",
+      "verified": "OpenExchange live USD to EUR rate and supported currencies."
+    },
+    {
+      "testParameter": "shippo",
+      "package": "@molecule/api-shipping-shippo",
+      "verified": "Shippo's documented sandbox transit simulation through the live tracking API."
+    },
+    {
+      "testParameter": "doppler",
+      "package": "@molecule/api-secrets-doppler",
+      "verified": "Authenticated Doppler configuration retrieval with local fallback disabled."
+    },
+    {
+      "testParameter": "jev",
+      "package": "@molecule/api-ai-decisions-jev",
+      "verified": "Hosted Jev yes/no inference with normalized answer."
+    },
+    {
+      "testParameter": "daily",
+      "package": "@molecule/api-video-rooms-daily-co",
+      "verified": "Daily private room create with recording disabled, room retrieval, guest token, recordings list, deletion, and verified absence."
+    },
+    {
+      "testParameter": "livekit",
+      "package": "@molecule/api-video-rooms-livekit",
+      "verified": "LiveKit private room create, room retrieval, guest token, recordings list, deletion, and verified absence."
+    },
+    {
+      "testParameter": "e2b",
+      "package": "@molecule/api-code-sandbox-e2b",
+      "verified": "E2B ephemeral sandbox creation, harmless command, termination, and verified absence."
+    }
+  ],
+  "sourceSha256": {
+    "python/src/molecule_api/bonds/video_rooms_daily.py": "5a26ddbdf4db07a1bfb585248c23981ce14fcf5df6cab3848279bfb627cdc061",
+    "python/tests/test_configured_ancillary_vendors.py": "be341dd7ae6872fa88b759e0de3b801eb133ddbf62201bdaa3dd2b87a91f6862"
+  }
+}

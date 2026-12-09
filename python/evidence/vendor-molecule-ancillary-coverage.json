@@ -1,0 +1,977 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "f2c3cb030c60b30f9a16c9f6496415ec09fa2460",
+  "result": "mixed",
+  "checks": [
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-web-search-brave"
+      ],
+      "operation": "query and normalize one web search result",
+      "bindingNames": [
+        "BRAVE_SEARCH_API_KEY"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "passed",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-geolocation-google"
+      ],
+      "operation": "Google Maps geocode",
+      "bindingNames": [
+        "GOOGLE_MAPS_API_KEY"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "failed",
+      "errorType": "VendorError",
+      "normalizedError": "UPSTREAM_ERROR",
+      "normalizedVendorStatus": "REQUEST_DENIED",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-geolocation-google"
+      ],
+      "operation": "Google Places autocomplete",
+      "bindingNames": [
+        "GOOGLE_MAPS_API_KEY"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "failed",
+      "errorType": "VendorError",
+      "normalizedError": "UPSTREAM_ERROR",
+      "normalizedVendorStatus": "REQUEST_DENIED",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-geolocation-google"
+      ],
+      "operation": "Google Maps timezone lookup",
+      "bindingNames": [
+        "GOOGLE_MAPS_API_KEY"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "failed",
+      "errorType": "VendorError",
+      "normalizedError": "UPSTREAM_ERROR",
+      "normalizedVendorStatus": "REQUEST_DENIED",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-geolocation-mapbox"
+      ],
+      "operation": "Mapbox forward geocode",
+      "bindingNames": [
+        "MAPBOX_ACCESS_TOKEN"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "passed",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-geolocation-mapbox"
+      ],
+      "operation": "Mapbox reverse geocode",
+      "bindingNames": [
+        "MAPBOX_ACCESS_TOKEN"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "passed",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-geolocation-mapbox"
+      ],
+      "operation": "Mapbox Search Box autocomplete",
+      "bindingNames": [
+        "MAPBOX_ACCESS_TOKEN"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "passed",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-weather-openweather"
+      ],
+      "operation": "One Call 3.0 current observation",
+      "bindingNames": [
+        "OPENWEATHER_API_KEY"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "failed",
+      "errorType": "VendorError",
+      "normalizedError": "UPSTREAM_ERROR",
+      "httpStatuses": [
+        401
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-weather-openweather"
+      ],
+      "operation": "2.5 current observation",
+      "bindingNames": [
+        "OPENWEATHER_API_KEY"
+      ],
+      "scope": "vendor endpoint only",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-weather-openweather"
+      ],
+      "operation": "2.5 two-entry forecast",
+      "bindingNames": [
+        "OPENWEATHER_API_KEY"
+      ],
+      "scope": "vendor endpoint only",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-equity-prices-alpha-vantage"
+      ],
+      "operation": "Alpha Vantage global equity quote",
+      "bindingNames": [
+        "ALPHA_VANTAGE_API_KEY"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "failed",
+      "errorType": "VendorError",
+      "normalizedError": "RATE_LIMITED",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-equity-prices-alpha-vantage"
+      ],
+      "operation": "Alpha Vantage equity symbol search",
+      "bindingNames": [
+        "ALPHA_VANTAGE_API_KEY"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "passed",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-equity-prices-polygon"
+      ],
+      "operation": "Polygon equity quote",
+      "bindingNames": [
+        "POLYGON_API_KEY"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "failed",
+      "errorType": "VendorError",
+      "normalizedError": "UPSTREAM_ERROR",
+      "httpStatuses": [
+        403
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-equity-prices-polygon"
+      ],
+      "operation": "Polygon equity symbol search",
+      "bindingNames": [
+        "POLYGON_API_KEY"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "passed",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-crypto-prices-coinmarketcap"
+      ],
+      "operation": "CoinMarketCap Bitcoin quote",
+      "bindingNames": [
+        "COINMARKETCAP_API_KEY"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "passed",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-crypto-prices-coinmarketcap"
+      ],
+      "operation": "CoinMarketCap listings",
+      "bindingNames": [
+        "COINMARKETCAP_API_KEY"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "passed",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-fx-rates-openexchange"
+      ],
+      "operation": "OpenExchange live rate and supported currencies",
+      "bindingNames": [
+        "OPENEXCHANGE_APP_ID"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "passed",
+      "httpStatuses": [
+        200,
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-shipping-shippo"
+      ],
+      "operation": "Shippo documented transit tracking fixture",
+      "bindingNames": [
+        "SHIPPO_API_KEY"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "passed",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-shipping-shippo"
+      ],
+      "operation": "Shippo read-only account authorization",
+      "bindingNames": [
+        "SHIPPO_API_KEY"
+      ],
+      "scope": "vendor endpoint only",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-secrets-doppler"
+      ],
+      "operation": "Doppler configuration retrieval with environment fallback disabled",
+      "bindingNames": [
+        "DOPPLER_TOKEN"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "passed",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-ai-decisions-jev"
+      ],
+      "operation": "Jev yes/no inference",
+      "bindingNames": [
+        "TYPESAFE_API_KEY"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "passed",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "daily-wire-fix-retest",
+      "packages": [
+        "@molecule/api-video-rooms-daily-co"
+      ],
+      "operation": "Daily room read, create, retrieve, token, recordings, delete, confirm absent",
+      "bindingNames": [
+        "DAILY_CO_API_KEY"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "passed",
+      "httpStatuses": [
+        404,
+        200,
+        200,
+        200,
+        200,
+        200,
+        404
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-video-rooms-livekit"
+      ],
+      "operation": "LiveKit room read, create, retrieve, token, recordings, delete, confirm absent",
+      "bindingNames": [
+        "LIVEKIT_API_KEY",
+        "LIVEKIT_API_SECRET",
+        "LIVEKIT_URL"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "passed",
+      "httpStatuses": []
+    },
+    {
+      "stage": "follow-up",
+      "packages": [
+        "@molecule/api-emails-sendgrid"
+      ],
+      "operation": "SendGrid sandbox send validation with delivery disabled",
+      "bindingNames": [
+        "SENDGRID_API_KEY"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "failed",
+      "errorType": "RuntimeError",
+      "httpStatuses": [
+        401
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-emails-mailgun",
+        "@molecule/api-emails-inbound-mailgun"
+      ],
+      "operation": "Mailgun authenticated domain lookup",
+      "bindingNames": [
+        "MAILGUN_API_KEY",
+        "MAILGUN_DOMAIN"
+      ],
+      "scope": "vendor endpoint only",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-sms-twilio"
+      ],
+      "operation": "Twilio authenticated account lookup",
+      "bindingNames": [
+        "TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN",
+        "TWILIO_FROM_NUMBER"
+      ],
+      "scope": "vendor endpoint only",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-channel-slack"
+      ],
+      "operation": "Slack authenticated bot identity lookup",
+      "bindingNames": [
+        "SLACK_BOT_TOKEN",
+        "SLACK_SIGNING_SECRET"
+      ],
+      "scope": "vendor endpoint only",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-notifications-slack"
+      ],
+      "operation": "Slack incoming webhook rejects empty payload without posting",
+      "bindingNames": [
+        "NOTIFICATIONS_SLACK_WEBHOOK_URL"
+      ],
+      "scope": "negative vendor endpoint only",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        400
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-channel-discord"
+      ],
+      "operation": "Discord authenticated bot identity lookup",
+      "bindingNames": [
+        "CHANNEL_DISCORD_BOT_TOKEN",
+        "CHANNEL_DISCORD_PUBLIC_KEY"
+      ],
+      "scope": "vendor endpoint only",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-channel-telegram"
+      ],
+      "operation": "Telegram authenticated bot identity lookup",
+      "bindingNames": [
+        "CHANNEL_TELEGRAM_BOT_TOKEN"
+      ],
+      "scope": "vendor endpoint only",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "follow-up",
+      "packages": [
+        "@molecule/api-analytics-axiom",
+        "@molecule/api-logger-axiom"
+      ],
+      "operation": "Axiom authenticated dataset lookup",
+      "bindingNames": [
+        "AXIOM_TOKEN",
+        "AXIOM_DATASET",
+        "AXIOM_ORG_ID"
+      ],
+      "scope": "vendor endpoint only",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-analytics-posthog"
+      ],
+      "operation": "PostHog read-only flags evaluation",
+      "bindingNames": [
+        "POSTHOG_API_KEY",
+        "POSTHOG_HOST"
+      ],
+      "scope": "vendor endpoint only",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-analytics-mixpanel"
+      ],
+      "operation": "Mixpanel analytics ingestion",
+      "bindingNames": [
+        "MIXPANEL_TOKEN"
+      ],
+      "scope": "unverified without removable vendor test events or read credentials",
+      "missingBindings": [],
+      "result": "not-run"
+    },
+    {
+      "stage": "follow-up",
+      "packages": [
+        "@molecule/api-payments-google"
+      ],
+      "operation": "Google Play service-account exchange and invalid-purchase rejection",
+      "bindingNames": [
+        "GOOGLE_API_SERVICE_KEY_OBJECT",
+        "GOOGLE_PLAY_PACKAGE_NAME"
+      ],
+      "scope": "negative bond",
+      "missingBindings": [],
+      "result": "failed",
+      "errorType": "CheckFailure",
+      "reason": "Android Publisher did not return the expected invalid-purchase response.",
+      "httpStatuses": [
+        200,
+        401
+      ]
+    },
+    {
+      "stage": "follow-up",
+      "packages": [
+        "@molecule/api-payments-apple"
+      ],
+      "operation": "Apple sandbox malformed receipt rejection",
+      "bindingNames": [
+        "APPLE_SHARED_SECRET"
+      ],
+      "scope": "negative bond",
+      "missingBindings": [],
+      "result": "limited",
+      "normalizedVendorStatus": 21002,
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "daily-wire-fix-retest",
+      "packages": [
+        "@molecule/api-push-notifications-web-push"
+      ],
+      "operation": "VAPID pair consistency",
+      "bindingNames": [
+        "VAPID_EMAIL",
+        "VAPID_PRIVATE_KEY",
+        "VAPID_PUBLIC_KEY"
+      ],
+      "scope": "local configuration only",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": []
+    },
+    {
+      "stage": "initial",
+      "packages": [
+        "@molecule/api-code-sandbox-e2b"
+      ],
+      "operation": "E2B ephemeral sandbox create, harmless command, terminate, confirm absent",
+      "bindingNames": [
+        "E2B_API_KEY"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "passed",
+      "httpStatuses": [
+        201,
+        204,
+        404
+      ]
+    },
+    {
+      "stage": "follow-up",
+      "packages": [
+        "@molecule/api-oauth-apple"
+      ],
+      "operation": "OAuth authorization URL and invalid code handling",
+      "bindingNames": [
+        "OAUTH_APPLE_CLIENT_ID",
+        "OAUTH_APPLE_KEY_ID",
+        "OAUTH_APPLE_PRIVATE_KEY",
+        "OAUTH_APPLE_TEAM_ID"
+      ],
+      "scope": "negative bond",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        400
+      ],
+      "vendorErrorCodes": [
+        "invalid_grant"
+      ]
+    },
+    {
+      "stage": "follow-up",
+      "packages": [
+        "@molecule/api-oauth-github"
+      ],
+      "operation": "OAuth authorization URL and invalid code handling",
+      "bindingNames": [
+        "OAUTH_GITHUB_CLIENT_ID",
+        "OAUTH_GITHUB_CLIENT_SECRET"
+      ],
+      "scope": "negative bond",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        200
+      ],
+      "vendorErrorCodes": [
+        "redirect_uri_mismatch"
+      ]
+    },
+    {
+      "stage": "follow-up",
+      "packages": [
+        "@molecule/api-oauth-gitlab"
+      ],
+      "operation": "OAuth authorization URL and invalid code handling",
+      "bindingNames": [
+        "OAUTH_GITLAB_CLIENT_ID",
+        "OAUTH_GITLAB_CLIENT_SECRET"
+      ],
+      "scope": "negative bond",
+      "missingBindings": [],
+      "result": "failed",
+      "errorType": "OAuthTransportError",
+      "httpStatuses": [
+        401
+      ],
+      "vendorErrorCodes": [
+        "invalid_client"
+      ]
+    },
+    {
+      "stage": "follow-up",
+      "packages": [
+        "@molecule/api-oauth-google"
+      ],
+      "operation": "OAuth authorization URL and invalid code handling",
+      "bindingNames": [
+        "OAUTH_GOOGLE_CLIENT_ID",
+        "OAUTH_GOOGLE_CLIENT_SECRET"
+      ],
+      "scope": "negative bond",
+      "missingBindings": [],
+      "result": "failed",
+      "errorType": "OAuthTransportError",
+      "httpStatuses": [
+        400
+      ],
+      "vendorErrorCodes": [
+        "invalid_request"
+      ]
+    },
+    {
+      "stage": "follow-up",
+      "packages": [
+        "@molecule/api-oauth-microsoft"
+      ],
+      "operation": "OAuth authorization URL and invalid code handling",
+      "bindingNames": [
+        "OAUTH_MICROSOFT_CLIENT_ID",
+        "OAUTH_MICROSOFT_CLIENT_SECRET"
+      ],
+      "scope": "negative bond",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        400
+      ],
+      "vendorErrorCodes": [
+        "invalid_grant"
+      ]
+    },
+    {
+      "stage": "follow-up",
+      "packages": [
+        "@molecule/api-oauth-twitter"
+      ],
+      "operation": "OAuth authorization URL and invalid code handling",
+      "bindingNames": [
+        "OAUTH_TWITTER_CLIENT_ID",
+        "OAUTH_TWITTER_CLIENT_SECRET"
+      ],
+      "scope": "negative bond",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        400
+      ],
+      "vendorErrorCodes": [
+        "invalid_request"
+      ]
+    },
+    {
+      "stage": "daily-wire-fix-retest",
+      "packages": [
+        "@molecule/api-video-rooms-daily-co"
+      ],
+      "operation": "Daily room creation explicitly disabling recording",
+      "bindingNames": [
+        "DAILY_CO_API_KEY"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "passed",
+      "httpStatuses": [
+        404,
+        200,
+        200,
+        200,
+        200,
+        200,
+        404
+      ],
+      "priorWireCheck": {
+        "recordingEncoding": "off",
+        "httpStatuses": [
+          404,
+          400,
+          404,
+          404
+        ]
+      },
+      "recordingEncoding": null
+    },
+    {
+      "stage": "follow-up",
+      "packages": [
+        "@molecule/api-analytics-axiom",
+        "@molecule/api-logger-axiom"
+      ],
+      "operation": "Axiom isolated dataset and both bond ingest paths with cleanup",
+      "bindingNames": [
+        "AXIOM_TOKEN",
+        "AXIOM_DATASET",
+        "AXIOM_ORG_ID"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "failed",
+      "errorType": "CheckFailure",
+      "reason": "Token could not create the isolated test dataset.",
+      "httpStatuses": [
+        404,
+        403,
+        404,
+        404
+      ]
+    },
+    {
+      "stage": "follow-up",
+      "packages": [
+        "@molecule/api-analytics-mixpanel"
+      ],
+      "operation": "Mixpanel empty ingestion request (no credential or event transmitted)",
+      "bindingNames": [
+        "MIXPANEL_TOKEN"
+      ],
+      "scope": "vendor connectivity only",
+      "missingBindings": [],
+      "result": "limited",
+      "normalizedVendorStatus": 0,
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "follow-up",
+      "packages": [
+        "@molecule/api-git-provider-github"
+      ],
+      "operation": "GitHub authorized repository metadata normalization",
+      "bindingNames": [
+        "GH_TOKEN"
+      ],
+      "scope": "bond",
+      "missingBindings": [],
+      "result": "passed",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "follow-up",
+      "packages": [
+        "@molecule/api-git-provider-gitlab"
+      ],
+      "operation": "GitLab public repository metadata normalization",
+      "bindingNames": [],
+      "scope": "public bond without credential",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        200
+      ]
+    },
+    {
+      "stage": "additional scoped checks",
+      "packages": [
+        "@molecule/api-encryption-aes"
+      ],
+      "operation": "AES configured key authenticated encryption roundtrip",
+      "bindingNames": [
+        "ENCRYPTION_KEY"
+      ],
+      "scope": "local cryptographic check",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": []
+    },
+    {
+      "stage": "additional scoped checks",
+      "packages": [
+        "@molecule/api-channel-slack"
+      ],
+      "operation": "Slack configured signing key accepts fresh local signature and rejects changed payload",
+      "bindingNames": [
+        "SLACK_SIGNING_SECRET"
+      ],
+      "scope": "local cryptographic check",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": []
+    },
+    {
+      "stage": "additional scoped checks",
+      "packages": [
+        "@molecule/api-calendar-google"
+      ],
+      "operation": "Google Calendar refresh request rejects invented user grant",
+      "bindingNames": [
+        "OAUTH_GOOGLE_CLIENT_ID",
+        "OAUTH_GOOGLE_CLIENT_SECRET"
+      ],
+      "scope": "negative bond without calendar access",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        400
+      ]
+    },
+    {
+      "stage": "additional scoped checks",
+      "packages": [
+        "@molecule/api-calendar-microsoft"
+      ],
+      "operation": "Microsoft Calendar refresh request rejects invented user grant",
+      "bindingNames": [
+        "OAUTH_MICROSOFT_CLIENT_ID",
+        "OAUTH_MICROSOFT_CLIENT_SECRET"
+      ],
+      "scope": "negative bond without calendar access",
+      "missingBindings": [],
+      "result": "limited",
+      "httpStatuses": [
+        400
+      ]
+    },
+    {
+      "stage": "additional scoped checks",
+      "packages": [
+        "@molecule/api-code-sandbox-flyio"
+      ],
+      "operation": "Fly Machines vendor sandbox",
+      "bindingNames": [
+        "FLY_API_TOKEN"
+      ],
+      "scope": "bond",
+      "missingBindings": [
+        "FLY_API_TOKEN"
+      ],
+      "result": "missing-bindings"
+    },
+    {
+      "stage": "additional scoped checks",
+      "packages": [
+        "@molecule/api-code-sandbox-flyio-sprites"
+      ],
+      "operation": "Fly Sprites vendor sandbox",
+      "bindingNames": [
+        "FLY_SPRITES_TOKEN"
+      ],
+      "scope": "bond",
+      "missingBindings": [
+        "FLY_SPRITES_TOKEN"
+      ],
+      "result": "missing-bindings"
+    }
+  ],
+  "additionalLimits": [
+    "OpenWeather One Call 3.0 rejected the configured key with HTTP 401. The 2.5 direct current and forecast endpoints returned HTTP 200. Those endpoints are outside the One Call bond.",
+    "Google Maps Geocoding, Places autocomplete and Time Zone returned HTTP 200 with REQUEST_DENIED.",
+    "SendGrid sandbox-mode send returned HTTP 401. Mailgun domain authorization returned HTTP 200. Delivery and inbound Mailgun signatures require a controlled recipient and a signed provider payload.",
+    "Twilio and Discord, Slack, and Telegram bot identity checks passed. No disposable delivery destination or provider-signed incoming channel event was configured. Slack webhook rejected a deliberately empty payload with HTTP 400 before posting.",
+    "Axiom dataset authorization returned HTTP 200. Scoped dataset creation for both analytics and logger was forbidden with HTTP 403. No events were emitted.",
+    "PostHog evaluated flags with the configured project key. Mixpanel accepted a no-event endpoint reachability check without sending the project token. Removable analytics event fixtures were unavailable.",
+    "OAuth negative exchanges used invalid codes. A successful user identity or calendar read requires a test-account grant or valid refresh token.",
+    "Apple sandbox receipt verification returned status 21002 for an invented receipt. Google Play authenticated the service account, then returned HTTP 401 for a deliberately invalid purchase token. No valid sandbox purchase receipts were configured.",
+    "VAPID key pair parsed and matched in the Python provider. Chromium failed to register an isolated temporary push subscription, so delivery was not exercised.",
+    "Fly API and Fly Sprites credentials were absent. This does not affect the separate E2B lifecycle receipt.",
+    "The AES binding is local: authenticated encryption and context rejection passed without a vendor call."
+  ],
+  "webPushBrowser": {
+    "scope": "owned ephemeral Chromium subscriber",
+    "mode": "vendor-live",
+    "browserStates": [
+      "AbortError"
+    ],
+    "result": "limited"
+  }
+}

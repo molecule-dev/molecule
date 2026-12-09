@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_vector_services.py::test_live_chroma_shares_collection_with_original_sdk",
+  "result": "passed",
+  "operations": [
+    "node-create-and-insert",
+    "python-fetch-and-insert",
+    "node-filtered-query-fetch-and-delete",
+    "python-verifies-delete"
+  ],
+  "service": "chroma",
+  "serviceVersion": "1.5.9",
+  "image": "chromadb/chroma@sha256:1e0b73a187a28757c572acba508c46f48c9e8b0acaf5c20e6d95cdedce1acdf6"
+}

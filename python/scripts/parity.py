@@ -805,6 +805,7 @@ def scorecard(packages: dict) -> str:
             *(f"| {mode} | {modes[mode]} |" for mode in sorted(MODES)),
             "",
             "Package-level implementation and test references are in [parity.json](parity.json).",
+            "The [configured vendor coverage](evidence/molecule-cloud-vendor-coverage-2026-12-09.json) records credential bindings by name, exercised operations, and account limits.",
             "",
         ]
     )
