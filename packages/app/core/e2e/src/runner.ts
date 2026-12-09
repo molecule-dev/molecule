@@ -6,6 +6,7 @@
  */
 
 import { readFileSync } from 'node:fs'
+import { cpus } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 
@@ -122,8 +123,9 @@ export const e2eRunnerDefaults = (): E2ERunnerDefaults => {
   const sandbox = isMoleculeSandbox()
   const ci = Boolean(process.env['CI']?.trim())
   const webServer = e2eDevServers()
+  const sandboxWorkers = cpus().length >= 2 ? SANDBOX_WORKERS : 1
   return {
-    workers: preview ? 1 : sandbox ? SANDBOX_WORKERS : '50%',
+    workers: preview ? 1 : sandbox ? sandboxWorkers : '50%',
     fullyParallel: !preview,
     retries: ci && !sandbox ? 2 : 0,
     maxFailures: sandbox ? SANDBOX_MAX_FAILURES : 0,

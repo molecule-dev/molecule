@@ -19,6 +19,108 @@ const INSTALL_TIMEOUT_MS = 240_000
 const RESULT_WAIT_MS = INSTALL_TIMEOUT_MS + 10_000
 const LIST_TIMEOUT_MS = 30_000
 const INSPECTION_OPTIONS = new Set(['--dry-run', '--list', '--help', '-h'])
+const SKIP_FAST_CHECK_OPTIONS = new Set([
+  '--force',
+  '--with-deps',
+  '--deps-only',
+  ...INSPECTION_OPTIONS,
+])
+
+interface BrowserDescriptor {
+  name?: unknown
+  revision?: unknown
+  revisionOverrides?: Record<string, unknown>
+}
+
+/** Whether any `revisionOverrides` key in Playwright's `browsers.json` targets this OS family. */
+function hasPlatformRevisionOverride(overrides: Record<string, unknown> | undefined): boolean {
+  if (!overrides || typeof overrides !== 'object') return false
+  const keys = Object.keys(overrides)
+  if (keys.length === 0) return false
+  if (process.platform === 'darwin') return keys.some((k) => k.startsWith('mac'))
+  if (process.platform === 'win32') return keys.some((k) => k.startsWith('win'))
+  return keys.some((k) => /^(?:ubuntu|debian|linux)/.test(k))
+}
+
+/**
+ * Fast check whether the requested managed browsers already have Playwright's
+ * `INSTALLATION_COMPLETE` marker in `cache`, reading `playwright-core/browsers.json`
+ * directly without spawning `playwright install`.
+ *
+ * Avoids lock-file contention, 240s hangs on loaded sandboxes, and Playwright's
+ * `install --only-shell` pruning pre-baked sibling browser symlinks when the
+ * requested browser is already complete. Returns `false` whenever unsure so the
+ * real Playwright CLI remains the fallback.
+ */
+async function alreadyInstalledInCache(command: string[], cache: string): Promise<boolean> {
+  const installArgs = command.slice(3)
+  const endOfOptions = installArgs.indexOf('--')
+  const flagSlice = endOfOptions < 0 ? installArgs : installArgs.slice(0, endOfOptions)
+  if (flagSlice.some((arg) => SKIP_FAST_CHECK_OPTIONS.has(arg))) return false
+  const onlyShell = flagSlice.includes('--only-shell')
+  const noShell = flagSlice.includes('--no-shell')
+  const targets = installArgs.filter(
+    (arg, index) => (endOfOptions >= 0 && index > endOfOptions) || !arg.startsWith('-'),
+  )
+  if (targets.length === 0) return false
+
+  let browsersJsonPath: string
+  try {
+    const fromTest = createRequire(command[1])
+    let corePkgJson: string
+    try {
+      const fromPlaywright = createRequire(fromTest.resolve('playwright/package.json'))
+      corePkgJson = fromPlaywright.resolve('playwright-core/package.json')
+    } catch (_error) {
+      // Fallback when playwright-core is hoisted directly alongside @playwright/test.
+      corePkgJson = fromTest.resolve('playwright-core/package.json')
+    }
+    browsersJsonPath = join(dirname(corePkgJson), 'browsers.json')
+  } catch (_error) {
+    // Non-standard or mocked CLI layout without playwright-core: fall back to the CLI.
+    return false
+  }
+
+  let descriptors: BrowserDescriptor[]
+  try {
+    const parsed = JSON.parse(await readFile(browsersJsonPath, 'utf8')) as {
+      browsers?: BrowserDescriptor[]
+    }
+    if (!Array.isArray(parsed.browsers)) return false
+    descriptors = parsed.browsers
+  } catch (_error) {
+    // Unreadable browsers.json: fall back to the Playwright CLI.
+    return false
+  }
+
+  const requiredNames: string[] = []
+  for (const target of targets) {
+    if (target === 'chromium') {
+      if (onlyShell) requiredNames.push('chromium-headless-shell')
+      else if (noShell) requiredNames.push('chromium')
+      else requiredNames.push('chromium', 'chromium-headless-shell')
+    } else if (
+      target === 'chromium-headless-shell' ||
+      target === 'firefox' ||
+      target === 'webkit' ||
+      target === 'ffmpeg'
+    ) {
+      requiredNames.push(target)
+    } else {
+      // Channels (chrome, msedge) or unknown targets go through the Playwright CLI.
+      return false
+    }
+  }
+
+  for (const name of requiredNames) {
+    const entry = descriptors.find((b) => b.name === name)
+    if (!entry || typeof entry.revision !== 'string' || !entry.revision) return false
+    if (hasPlatformRevisionOverride(entry.revisionOverrides)) return false
+    const dirName = `${name.replace(/-/g, '_')}-${entry.revision}`
+    if (!(await installed(join(cache, dirName)))) return false
+  }
+  return true
+}
 
 /**
  * The file Playwright writes into a browser's install location once the browser is complete
@@ -301,6 +403,9 @@ export async function installPlaywrightBrowser(
         const endOfOptions = args.indexOf('--')
         const options = endOfOptions < 0 ? args : args.slice(0, endOfOptions)
         const inspectsOnly = options.some((arg) => INSPECTION_OPTIONS.has(arg))
+        if (!inspectsOnly && (await alreadyInstalledInCache(command, cache))) {
+          return ''
+        }
         const diagnostic =
           !inspectsOnly && (await readOnlyCache(cache))
             ? await checkReadOnlyCache(command, dir, env, cache)
