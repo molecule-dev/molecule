@@ -2,6 +2,10 @@ package postgresql
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -114,5 +118,68 @@ func TestPostgreSQLLeadershipConfiguration(t *testing.T) {
 		if _, err := New(cfg); err == nil {
 			t.Fatal("an unsafe leadership configuration was accepted")
 		}
+	}
+	const url = "postgresql://go-user:go-fake-password@localhost/go-leadership"
+	config := Config{URL: url, LockID: 1}
+	data, err := json.Marshal(config)
+	if err != nil || strings.Contains(string(data), "go-fake-password") || strings.Contains(fmt.Sprintf("%+v %#v", config, config), "go-fake-password") {
+		t.Fatal("leadership configuration exposed a connection credential")
+	}
+}
+
+func TestPostgreSQLLeadershipDedicatedFactoryLive(t *testing.T) {
+	url := dbtest.PostgreSQLURL(t)
+	t.Setenv("DATABASE_URL", url)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	const lockID = 8675310
+	factory, err := Factory(Config{LockID: lockID})
+	if err != nil {
+		t.Fatal("factory did not resolve the isolated database binding")
+	}
+	first, err := factory(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close(t.Context())
+	second, err := factory(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close(t.Context())
+	for range 2 {
+		if locked, err := first.TryLock(ctx); err != nil || !locked {
+			t.Fatalf("dedicated session did not retain the acquired lock: %v", err)
+		}
+	}
+	if locked, err := second.TryLock(ctx); err != nil || locked {
+		t.Fatalf("competing session acquired a held lock: %v", err)
+	}
+	if err := first.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.Close(ctx); err != nil {
+		t.Fatal("dedicated session could not be closed twice")
+	}
+	if err := first.Check(ctx); !errors.Is(err, errClosed) {
+		t.Fatalf("closed session heartbeat returned %v", err)
+	}
+	if locked, err := second.TryLock(ctx); err != nil || !locked {
+		t.Fatalf("closing the first session did not release its advisory lock: %v", err)
+	}
+	var abandoned *pgx.Conn
+	badFactory, err := Factory(Config{LockID: lockID, Connect: func(ctx context.Context) (*pgx.Conn, error) {
+		conn, err := pgx.Connect(ctx, url)
+		if err != nil {
+			return nil, err
+		}
+		abandoned = conn
+		return conn, errors.New("go-synthetic-connection-setup-failure")
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, err := badFactory(ctx); err == nil || result != nil || abandoned == nil || !abandoned.IsClosed() {
+		t.Fatal("a partially initialized connection was left open")
 	}
 }
