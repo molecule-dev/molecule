@@ -15,7 +15,9 @@ use molecule_api::{
         LeadershipHooks, LeadershipState, LockError, is_leader, release, state,
     },
 };
-use molecule_api_instance_leadership_postgresql::{Leadership, Options, PostgresLockFactory};
+use molecule_api_instance_leadership_postgresql::{
+    Leadership, Options, PostgresLockFactory, PostgresSession,
+};
 use sqlx::{Connection, PgConnection, postgres::PgConnectOptions};
 use tokio::{
     runtime::Handle,
@@ -181,6 +183,38 @@ async fn postgres_leadership_fails_over_after_only_the_isolated_owner_session_en
         .expect("check released advisory lock");
     assert!(available);
     observer.close().await.expect("release observer lock");
+}
+
+#[tokio::test]
+#[ignore = "requires the isolated PostgreSQL fixture in DATABASE_URL and MOLECULE_TEST_POSTGRESQL_URL"]
+async fn postgres_environment_factory_contends_with_a_host_owned_session() {
+    let fixture_url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL")
+        .expect("configure leadership fixture database");
+    let configured = std::env::var("DATABASE_URL").expect("bind the fixture to DATABASE_URL");
+    assert!(
+        configured == fixture_url,
+        "DATABASE_URL must point to the isolated leadership fixture"
+    );
+    let base = live_options();
+    let name = format!("rust-leadership-adopted-{}", std::process::id());
+    let lock_id = (i64::from(std::process::id()) << 32) + 8_675_311;
+    let factory = PostgresLockFactory::from_environment(lock_id);
+    let connection = PgConnection::connect_with(&base.application_name(&name))
+        .await
+        .unwrap_or_else(|_| panic!("open the isolated host PostgreSQL session"));
+    let mut target = PostgresSession::from_connected(connection, lock_id)
+        .await
+        .unwrap();
+    assert!(target.try_lock().await.unwrap());
+    assert!(target.try_lock().await.unwrap());
+    let mut follower = factory.open().await.unwrap();
+    assert!(!follower.try_lock().await.unwrap());
+    Box::new(target).release().await;
+    assert!(follower.try_lock().await.unwrap());
+    follower.release().await;
+    let mut probe = factory.open().await.unwrap();
+    assert!(probe.try_lock().await.unwrap());
+    probe.release().await;
 }
 
 fn counting_hooks(starts: &Arc<AtomicUsize>, stops: &Arc<AtomicUsize>) -> LeadershipHooks {

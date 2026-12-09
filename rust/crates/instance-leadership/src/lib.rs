@@ -2,7 +2,7 @@
 
 mod postgres;
 
-pub use postgres::{DEFAULT_LOCK_ID, PostgresLockFactory};
+pub use postgres::{DEFAULT_LOCK_ID, PostgresLockFactory, PostgresSession};
 
 use std::{
     panic::AssertUnwindSafe,

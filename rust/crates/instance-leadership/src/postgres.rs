@@ -1,7 +1,8 @@
-use std::time::Duration;
+use std::{borrow::Cow, time::Duration};
 
 use async_trait::async_trait;
 use molecule_api::instance_leadership::{LeaderLockFactory, LeaderLockSession, LockError};
+use molecule_api::secrets::environment;
 use sqlx::{Connection, PgConnection, postgres::PgConnectOptions};
 use tokio::time::{MissedTickBehavior, interval, timeout};
 
@@ -11,14 +12,22 @@ const QUERY_TIMEOUT: Duration = Duration::from_secs(5);
 const HEARTBEAT: Duration = Duration::from_secs(5);
 
 pub struct PostgresLockFactory {
-    connection: PgConnectOptions,
+    connection: Option<PgConnectOptions>,
     lock_id: i64,
 }
 
 impl PostgresLockFactory {
     pub fn new(connection: PgConnectOptions, lock_id: i64) -> Self {
         Self {
-            connection,
+            connection: Some(connection),
+            lock_id,
+        }
+    }
+
+    /// Read `DATABASE_URL` when a leadership attempt opens its dedicated session.
+    pub fn from_environment(lock_id: i64) -> Self {
+        Self {
+            connection: None,
             lock_id,
         }
     }
@@ -27,13 +36,44 @@ impl PostgresLockFactory {
 #[async_trait]
 impl LeaderLockFactory for PostgresLockFactory {
     async fn open(&self) -> Result<Box<dyn LeaderLockSession>, LockError> {
-        let mut connection = timeout(
+        let options = match &self.connection {
+            Some(options) => Cow::Borrowed(options),
+            None => {
+                let connection = environment("DATABASE_URL").ok_or(LockError)?;
+                Cow::Owned(
+                    connection
+                        .expose()
+                        .parse::<PgConnectOptions>()
+                        .map_err(|_| LockError)?,
+                )
+            }
+        };
+        let connection = timeout(
             CONNECT_TIMEOUT,
-            PgConnection::connect_with(&self.connection),
+            PgConnection::connect_with(options.as_ref()),
         )
         .await
         .map_err(|_| LockError)?
         .map_err(|_| LockError)?;
+        Ok(Box::new(
+            PostgresSession::from_connected(connection, self.lock_id).await?,
+        ))
+    }
+}
+
+/// A PostgreSQL advisory lock backed by one exclusively owned connection.
+pub struct PostgresSession {
+    connection: PgConnection,
+    lock_id: i64,
+    held: bool,
+}
+
+impl PostgresSession {
+    /// Accept a connection opened by the host and configure it for failover.
+    pub async fn from_connected(
+        mut connection: PgConnection,
+        lock_id: i64,
+    ) -> Result<Self, LockError> {
         timeout(
             QUERY_TIMEOUT,
             sqlx::query("SET idle_session_timeout = '15s'").execute(&mut connection),
@@ -41,18 +81,12 @@ impl LeaderLockFactory for PostgresLockFactory {
         .await
         .map_err(|_| LockError)?
         .map_err(|_| LockError)?;
-        Ok(Box::new(PostgresSession {
+        Ok(Self {
             connection,
-            lock_id: self.lock_id,
+            lock_id,
             held: false,
-        }))
+        })
     }
-}
-
-struct PostgresSession {
-    connection: PgConnection,
-    lock_id: i64,
-    held: bool,
 }
 
 #[async_trait]

@@ -7333,6 +7333,11 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "postgres_environment_factory_contends_with_a_host_owned_session",
+          "mode": "local-live",
+          "path": "rust/crates/instance-leadership/tests/leadership_contract.rs"
+        },
+        {
           "case": "failed_startup_stops_work_and_retries_on_a_fresh_lock",
           "mode": "contract",
           "path": "rust/crates/instance-leadership/tests/leadership_contract.rs"
