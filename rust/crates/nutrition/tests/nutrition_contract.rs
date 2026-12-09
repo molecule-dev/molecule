@@ -26,7 +26,7 @@ fn item() -> Value {
     json!({
         "code": "rust-fixture/id",
         "_id": "other-identifier",
-        "product_name": " ",
+        "product_name": "\u{feff} ",
         "product_name_en": "Rust fixture drink",
         "brands": " Rust brand, other ",
         "ingredients_text_en": "rust synthetic ingredients",
@@ -39,6 +39,7 @@ fn item() -> Value {
             "energy-kcal_100g": 42,
             "energy_100g": 200,
             "sugars_100g": "4.5",
+            "fiber_100g": "0x2",
             "fat_100g": 0,
             "salt_100g": 0.5,
             "sodium_serving": 0.04,
@@ -79,9 +80,13 @@ async fn off(request: Request) -> Response {
             .into_response()
         }
         "/api/v2/product/rust-fixture%2Fid.json" => {
-            Json(json!({ "status": 1, "product": item() })).into_response()
+            Json(json!({ "status": 1.0, "product": item() })).into_response()
         }
         "/api/v2/product/rust-missing.json" => Json(json!({ "status": 0 })).into_response(),
+        "/api/v2/product/rust-unrecognized-status.json" => {
+            Json(json!({ "status": "1", "product": item() })).into_response()
+        }
+        "/api/v2/product/.json" => Json(json!({})).into_response(),
         "/api/v2/product/rust-throttled.json" => (
             StatusCode::TOO_MANY_REQUESTS,
             [(header::RETRY_AFTER, "3.9")],
@@ -96,6 +101,12 @@ async fn off(request: Request) -> Response {
             )
                 .into_response()
         }
+        "/api/v2/product/rust-retry-prefixed.json" => (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, "0xA")],
+        )
+            .into_response(),
+        "/api/v2/product/rust-retry-missing.json" => StatusCode::TOO_MANY_REQUESTS.into_response(),
         _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
@@ -166,6 +177,7 @@ async fn open_food_facts_normalizes_products_and_preserves_retry_after() {
     assert_eq!(drink.nutrition.calories, Some(42.0));
     assert_eq!(drink.nutrition.fat, Some(0.0));
     assert_eq!(drink.nutrition.sugar, Some(4.5));
+    assert_eq!(drink.nutrition.fiber, Some(2.0));
     assert_eq!(drink.nutrition.sodium, Some(200.0));
     assert_eq!(drink.nutrition.protein, None);
     let serving = drink.per_serving.as_ref().unwrap();
@@ -199,6 +211,14 @@ async fn open_food_facts_normalizes_products_and_preserves_retry_after() {
         Some(drink)
     );
     assert!(catalog.get_food("rust-missing").await.unwrap().is_none());
+    assert!(
+        catalog
+            .get_food("rust-unrecognized-status")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(catalog.get_food("").await.unwrap().is_none());
     let error = catalog.get_food("rust-throttled").await.unwrap_err();
     assert!(matches!(
         error,
@@ -216,6 +236,16 @@ async fn open_food_facts_normalizes_products_and_preserves_retry_after() {
             }
         ))
     ));
+    for (id, expected) in [
+        ("rust-retry-prefixed", Some(10)),
+        ("rust-retry-missing", None),
+    ] {
+        assert!(matches!(
+            catalog.get_food(id).await,
+            Err(NutritionClientError::Provider(NutritionError::RateLimited { retry_after_seconds }))
+                if retry_after_seconds == expected
+        ));
+    }
     assert!(matches!(
         catalog.get_food("rust-unavailable").await,
         Err(NutritionClientError::Provider(NutritionError::Transport(
@@ -245,4 +275,32 @@ async fn open_food_facts_live_reads_public_barcode() {
     assert_eq!(record.nutrition.reference_quantity, 100.0);
     assert!(record.nutrition.calories.is_some_and(|value| value > 0.0));
     assert!(!record.name.trim().is_empty());
+}
+
+#[tokio::test]
+#[ignore = "uses the public Open Food Facts search API for one read-only request"]
+async fn open_food_facts_live_searches_public_catalog() {
+    let registry = Registry::default();
+    let catalog = NutritionClient::new(&registry);
+    let bond = OpenFoodFacts::new(Options {
+        user_agent: "MoleculeRustParity/0.1 (https://github.com/molecule-dev/molecule)".to_owned(),
+        ..Options::default()
+    })
+    .unwrap();
+    catalog.set_provider(Arc::new(bond)).unwrap();
+    let products = catalog
+        .search_food(
+            "hazelnut chocolate spread",
+            SearchOptions {
+                limit: NonZeroU32::new(2),
+                page: NonZeroU32::new(1),
+            },
+        )
+        .await
+        .unwrap_or_else(|error| panic!("Open Food Facts search failed ({error})"));
+    assert!(!products.is_empty());
+    assert!(products.len() <= 2);
+    assert!(products.iter().all(|product| {
+        product.source == "open-food-facts" && product.nutrition.reference_quantity == 100.0
+    }));
 }

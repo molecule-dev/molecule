@@ -11,7 +11,7 @@ use http::{
     header::{ACCEPT, RETRY_AFTER, USER_AGENT},
 };
 use molecule_api::{
-    http::HttpError,
+    middleware::validation::{coerce_numeric_text, trim_coercion_whitespace},
     nutrition::{
         FoodNutrition, NutritionDatabase, NutritionError, NutritionFacts, Result, SearchOptions,
         ServingNutrition, ServingSize, Unit,
@@ -49,10 +49,14 @@ impl Default for Options {
 impl Options {
     pub fn from_environment() -> Self {
         let mut options = Self::default();
-        if let Ok(endpoint) = std::env::var("OPEN_FOOD_FACTS_BASE_URL") {
+        if let Ok(endpoint) = std::env::var("OPEN_FOOD_FACTS_BASE_URL")
+            && !endpoint.is_empty()
+        {
             options.endpoint = endpoint;
         }
-        if let Ok(user_agent) = std::env::var("OPEN_FOOD_FACTS_USER_AGENT") {
+        if let Ok(user_agent) = std::env::var("OPEN_FOOD_FACTS_USER_AGENT")
+            && !user_agent.is_empty()
+        {
             options.user_agent = user_agent;
         }
         options
@@ -115,9 +119,6 @@ impl NutritionDatabase for OpenFoodFacts {
     }
 
     async fn get_food_by_barcode(&self, barcode: &str) -> Result<Option<FoodNutrition>> {
-        if barcode.is_empty() {
-            return Err(HttpError::InvalidRequest.into());
-        }
         let product = format!("{barcode}.json");
         let request = self
             .http
@@ -125,7 +126,7 @@ impl NutritionDatabase for OpenFoodFacts {
         let result: LookupResponse = self.get(request).await?;
         Ok(result
             .product
-            .filter(|_| result.status == 1)
+            .filter(|_| matches!(result.status.as_ref().and_then(Value::as_f64), Some(1.0)))
             .map(Product::normalize))
     }
 
@@ -136,7 +137,7 @@ impl NutritionDatabase for OpenFoodFacts {
 
 #[derive(Deserialize)]
 struct LookupResponse {
-    status: u8,
+    status: Option<Value>,
     product: Option<Product>,
 }
 
@@ -166,22 +167,15 @@ struct Product {
 
 fn text_preference(generic: Option<String>, english: Option<String>) -> String {
     generic
-        .filter(|value| !value.trim().is_empty())
-        .or_else(|| english.filter(|value| !value.trim().is_empty()))
+        .filter(|value| !trim_coercion_whitespace(value).is_empty())
+        .or_else(|| english.filter(|value| !trim_coercion_whitespace(value).is_empty()))
         .unwrap_or_default()
 }
 
 fn nutrient_number(value: &Value) -> Option<f64> {
     value
         .as_f64()
-        .or_else(|| {
-            let raw = value.as_str()?.trim();
-            if raw.is_empty() {
-                Some(0.0)
-            } else {
-                raw.parse().ok()
-            }
-        })
+        .or_else(|| value.as_str().map(coerce_numeric_text))
         .filter(|number| number.is_finite())
 }
 
@@ -213,12 +207,10 @@ impl Product {
                     serving: ServingSize {
                         quantity,
                         unit,
-                        label: self
-                            .serving_size
-                            .as_deref()
-                            .unwrap_or_default()
-                            .trim()
-                            .to_owned(),
+                        label: trim_coercion_whitespace(
+                            self.serving_size.as_deref().unwrap_or_default(),
+                        )
+                        .to_owned(),
                     },
                 })
             });
@@ -229,7 +221,7 @@ impl Product {
                 .brands
                 .as_deref()
                 .and_then(|brands| brands.split(',').next())
-                .map(str::trim)
+                .map(trim_coercion_whitespace)
                 .filter(|brand| !brand.is_empty())
                 .map(str::to_owned),
             barcode: self.code.filter(|code| !code.is_empty()),
@@ -295,11 +287,13 @@ fn facts(
 }
 
 fn retry_after(value: &str, now: SystemTime) -> Option<u64> {
-    let value = value.trim();
-    if let Ok(seconds) = value.parse::<f64>() {
-        if seconds.is_finite() && (0.0..u64::MAX as f64).contains(&seconds) {
-            return Some(seconds.floor() as u64);
-        }
+    let value = trim_coercion_whitespace(value);
+    if value.is_empty() {
+        return None;
+    }
+    let seconds = coerce_numeric_text(value);
+    if (0.0..u64::MAX as f64).contains(&seconds) {
+        return Some(seconds.floor() as u64);
     }
     let date = httpdate::parse_http_date(value).ok()?;
     let wait = date.duration_since(now).unwrap_or_default();
