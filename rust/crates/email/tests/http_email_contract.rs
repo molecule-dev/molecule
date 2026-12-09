@@ -1,13 +1,22 @@
+use std::sync::Arc;
+
+use async_trait::async_trait;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
 use axum::{Json, Router};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use molecule_api::email::{
-    Address, Attachment, Content, EmailError, EmailTransport, Message, Recipients,
+use molecule_api::{
+    bond::Registry,
+    email::{
+        Address, Attachment, Content, EMAILS, EmailError, EmailTransport, Message, Recipients,
+    },
+    secrets::{self, Definitions, SecretError, SecretValue, SecretValues, SecretsProvider},
 };
-use molecule_api_email::{Mailgun, MailgunOptions, SendGrid, SendGridOptions};
+use molecule_api_email::{
+    Mailgun, MailgunOptions, SendGrid, SendGridOptions, register_sendgrid_definitions,
+};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::mpsc};
 use uuid::Uuid;
@@ -93,6 +102,98 @@ async fn sendgrid_preserves_named_addresses_content_inline_parts_and_sandbox_mod
     assert_eq!(body["attachments"][0]["disposition"], "inline");
     assert_eq!(body["attachments"][0]["content_id"], "rust-inline");
     assert_eq!(body["mail_settings"]["sandbox_mode"]["enable"], true);
+    server.abort();
+}
+
+struct ApplicationSecrets(Option<&'static str>);
+
+#[async_trait]
+impl SecretsProvider for ApplicationSecrets {
+    fn name(&self) -> &'static str {
+        "rust-sendgrid-secrets"
+    }
+
+    async fn get_many(&self, keys: &[String]) -> Result<SecretValues, SecretError> {
+        Ok(keys
+            .iter()
+            .map(|key| {
+                assert_eq!(key, "SENDGRID_API_KEY");
+                (key.clone(), self.0.map(SecretValue::new))
+            })
+            .collect())
+    }
+
+    async fn is_available(&self) -> bool {
+        true
+    }
+}
+
+#[tokio::test]
+async fn sendgrid_resolves_a_late_application_key_and_preserves_explicit_bonds() {
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let app = Router::new()
+        .route("/v3/mail/send", post(sendgrid_reply))
+        .with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let options = || SendGridOptions {
+        base_url: base_url.clone(),
+        sandbox: true,
+        ..SendGridOptions::default()
+    };
+    let app = Registry::default();
+    let other = Registry::default();
+    secrets::set_provider(&app, Arc::new(ApplicationSecrets(None))).unwrap();
+    secrets::set_provider(&other, Arc::new(ApplicationSecrets(None))).unwrap();
+    let definitions = Definitions::default();
+    register_sendgrid_definitions(&definitions);
+    let key = definitions.get("SENDGRID_API_KEY").unwrap();
+    assert!(key.required);
+    assert_eq!(
+        key.help_url.as_deref(),
+        Some("https://app.sendgrid.com/settings/api_keys")
+    );
+
+    let Some(EmailError::ConfigNotConfigured(error)) =
+        SendGrid::application_provider_with(&app, options())
+            .await
+            .err()
+    else {
+        panic!("expected a typed SendGrid configuration failure");
+    };
+    assert!(
+        error
+            .describe(&definitions)
+            .contains("Mail Send permission")
+    );
+    assert!(!app.is_bonded(EMAILS));
+
+    secrets::replace_provider(
+        &app,
+        Arc::new(ApplicationSecrets(Some("rust-sendgrid-app"))),
+    );
+    let provider = SendGrid::application_provider_with(&app, options())
+        .await
+        .unwrap();
+    let selected = SendGrid::application_provider(&app).await.unwrap();
+    assert!(Arc::ptr_eq(&provider, &selected));
+    provider.send_mail(message()).await.unwrap();
+    let (headers, request) = requests.try_recv().unwrap();
+    assert_eq!(headers["authorization"], "Bearer rust-sendgrid-app");
+    assert_eq!(request["mail_settings"]["sandbox_mode"]["enable"], true);
+    assert!(matches!(
+        SendGrid::application_provider_with(&other, options())
+            .await
+            .err(),
+        Some(EmailError::ConfigNotConfigured(_))
+    ));
+
+    let custom: Arc<dyn EmailTransport> =
+        Arc::new(SendGrid::new("rust-sendgrid-override", options()).unwrap());
+    other.register(EMAILS, custom.clone()).unwrap();
+    let custom_selected = SendGrid::application_provider(&other).await.unwrap();
+    assert!(Arc::ptr_eq(&custom, &custom_selected));
     server.abort();
 }
 

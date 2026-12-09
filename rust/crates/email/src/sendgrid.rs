@@ -1,17 +1,33 @@
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use http::{Method, header};
-use molecule_api::email::{
-    Address, EmailError, EmailTransport, Message, Recipients, SendFuture, SendResult,
+use molecule_api::{
+    bond::Registry,
+    email::{
+        Address, EMAILS, EmailError, EmailTransport, Message, Recipients, SendFuture, SendResult,
+    },
+    http::HttpError,
+    secrets::{self, ConfigNotConfigured, Definition, Definitions, SecretError},
 };
-use molecule_api::http::HttpError;
 use molecule_api_http::ai_transport::secure_endpoint;
 use molecule_api_http::{ServiceClient, json as read_json, send};
 use serde_json::{Value, json};
 use url::Url;
 
 use crate::smtp::attachment_bytes;
+
+const API_KEY: &str = "SENDGRID_API_KEY";
+
+pub fn register_sendgrid_definitions(definitions: &Definitions) {
+    let mut definition = Definition::required(
+        API_KEY,
+        "SendGrid API key — SendGrid → Settings → API Keys → Create API Key with Mail Send permission.",
+    );
+    definition.help_url = Some("https://app.sendgrid.com/settings/api_keys".to_owned());
+    definition.example = Some("SG....".to_owned());
+    definitions.register(definition);
+}
 
 pub struct SendGridOptions {
     pub base_url: String,
@@ -26,6 +42,22 @@ impl Default for SendGridOptions {
             sandbox: false,
             timeout: Duration::from_secs(30),
         }
+    }
+}
+
+impl SendGridOptions {
+    fn from_environment() -> Self {
+        let mut options = Self {
+            sandbox: std::env::var("SENDGRID_TEST_MODE").is_ok_and(|value| value == "true"),
+            ..Self::default()
+        };
+        if let Some(url) = std::env::var("SENDGRID_BASE_URL")
+            .ok()
+            .filter(|url| !url.is_empty())
+        {
+            options.base_url = url;
+        }
+        options
     }
 }
 
@@ -54,15 +86,35 @@ impl SendGrid {
     }
 
     pub fn from_env() -> Result<Self, EmailError> {
-        let key = std::env::var("SENDGRID_API_KEY").map_err(|_| EmailError::InvalidConfig)?;
-        let mut options = SendGridOptions {
-            sandbox: std::env::var("SENDGRID_TEST_MODE").is_ok_and(|value| value == "true"),
-            ..SendGridOptions::default()
-        };
-        if let Ok(url) = std::env::var("SENDGRID_BASE_URL") {
-            options.base_url = url;
+        let key = secrets::environment(API_KEY).ok_or(EmailError::InvalidConfig)?;
+        Self::new(key.expose(), SendGridOptions::from_environment())
+    }
+
+    /// Use the application's email provider or resolve and bond SendGrid on first access.
+    pub async fn application_provider(
+        registry: &Registry,
+    ) -> Result<Arc<dyn EmailTransport>, EmailError> {
+        Self::application_provider_with(registry, SendGridOptions::from_environment()).await
+    }
+
+    /// Resolve the credential from the scoped secrets bond with explicit transport options.
+    pub async fn application_provider_with(
+        registry: &Registry,
+        options: SendGridOptions,
+    ) -> Result<Arc<dyn EmailTransport>, EmailError> {
+        if let Some(provider) = registry.get(EMAILS) {
+            return Ok(provider);
         }
-        Self::new(&key, options)
+        let key = secrets::get_required(registry, API_KEY)
+            .await
+            .map_err(|error| match error {
+                SecretError::Missing(_) => EmailError::ConfigNotConfigured(
+                    ConfigNotConfigured::new(API_KEY, Some("email sending")),
+                ),
+                _ => EmailError::InvalidConfig,
+            })?;
+        let provider = Self::new(key.expose(), options)?;
+        Ok(registry.get_or_bond(EMAILS, Arc::new(provider)))
     }
 
     /// Validate the installed credential and its sending scope without submitting mail.

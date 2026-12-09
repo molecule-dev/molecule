@@ -9,7 +9,7 @@ mod sendmail;
 pub use capture::Capture;
 pub use mailgun::{Mailgun, MailgunOptions};
 pub use resend::{Resend, ResendOptions};
-pub use sendgrid::{SendGrid, SendGridOptions};
+pub use sendgrid::{SendGrid, SendGridOptions, register_sendgrid_definitions};
 pub use sendmail::{Sendmail, SendmailConfig};
 mod smtp;
 

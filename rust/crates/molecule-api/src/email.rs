@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncReadExt};
 
 use crate::bond::{Category, MissingBond, Registry};
+use crate::secrets::ConfigNotConfigured;
 
 /// The transactional email transport category.
 pub const EMAILS: Category<dyn EmailTransport> = Category::new("emails");
@@ -133,6 +134,7 @@ pub struct SendResult {
 /// Stable email error codes without credentials or unredacted vendor content.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EmailError {
+    ConfigNotConfigured(ConfigNotConfigured),
     InvalidConfig,
     InvalidMessage,
     ConnectionFailed,
@@ -146,6 +148,7 @@ pub enum EmailError {
 impl fmt::Display for EmailError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
+            Self::ConfigNotConfigured(error) => return fmt::Display::fmt(error, formatter),
             Self::InvalidConfig => "invalid-config",
             Self::InvalidMessage => "invalid-message",
             Self::ConnectionFailed => "connection-failed",

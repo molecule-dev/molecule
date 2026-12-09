@@ -5648,6 +5648,11 @@
           "path": "rust/crates/email/tests/http_email_contract.rs",
           "scope": "Confirmed the configured key's mail.send scope and two successful sender-catalog reads. Both catalogs were empty. A separate provider-sandbox submission with rust-prefixed example.test addresses was refused by the authenticated delivery endpoint and delivered no email.",
           "receipt": "rust/evidence/sendgrid-sender-catalog-live.json"
+        },
+        {
+          "case": "sendgrid_resolves_a_late_application_key_and_preserves_explicit_bonds",
+          "mode": "stub-server",
+          "path": "rust/crates/email/tests/http_email_contract.rs"
         }
       ],
       "implementation": [
