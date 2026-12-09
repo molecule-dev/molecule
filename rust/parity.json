@@ -4906,6 +4906,14 @@
           "runtimeCommit": "79c68bb16335e13c7632167e08f6b6035add5bb4",
           "url": "https://github.com/molecule-dev/mlcl/blob/7dd90d97070761ed4c5717ea4b24b0f58a455f3a/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-mlcl-configured-es512-ci-live.json"
+        },
+        {
+          "case": "The hosted and independent Chromium journeys passed on scaffolded PostgreSQL after the SQLite swap",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48360678539/job/148506054514",
+          "runtimeCommit": "c02980a765809874ad1dd1e6b37906cb474e0df4",
+          "url": "https://github.com/molecule-dev/mlcl/blob/de67d1f9d90ab26492b4556eab5348222d77303d/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-mlcl-lazy-redis-ci-live.json"
         }
       ],
       "implementation": [
@@ -12562,6 +12570,14 @@
           "runtimeCommit": "79c68bb16335e13c7632167e08f6b6035add5bb4",
           "url": "https://github.com/molecule-dev/mlcl/blob/7dd90d97070761ed4c5717ea4b24b0f58a455f3a/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-mlcl-configured-es512-ci-live.json"
+        },
+        {
+          "case": "The hosted scaffold matrix exercised the lazy Rust Redis limiter and Chromium verified the Redis-backed comment flow",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48360678539/job/148506054514",
+          "runtimeCommit": "c02980a765809874ad1dd1e6b37906cb474e0df4",
+          "url": "https://github.com/molecule-dev/mlcl/blob/de67d1f9d90ab26492b4556eab5348222d77303d/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-mlcl-lazy-redis-ci-live.json"
         }
       ],
       "implementation": [
@@ -15284,6 +15300,14 @@
           "runtimeCommit": "79c68bb16335e13c7632167e08f6b6035add5bb4",
           "url": "https://github.com/molecule-dev/mlcl/blob/7dd90d97070761ed4c5717ea4b24b0f58a455f3a/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-mlcl-configured-es512-ci-live.json"
+        },
+        {
+          "case": "The hosted and independent Vite and Axum browser journeys passed account changes and session renewal on both live databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48360678539/job/148506054514",
+          "runtimeCommit": "c02980a765809874ad1dd1e6b37906cb474e0df4",
+          "url": "https://github.com/molecule-dev/mlcl/blob/de67d1f9d90ab26492b4556eab5348222d77303d/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-mlcl-lazy-redis-ci-live.json"
         }
       ],
       "implementation": [
