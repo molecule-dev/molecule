@@ -104,7 +104,7 @@ func TestLiveDockerVolumes(t *testing.T) {
 	if err := other.RemoveVolume(ctx, name); err != nil {
 		t.Fatalf("independent removal was not idempotent: %v", err)
 	}
-	assertAttachment := func(want bool) {
+	assertAttachment := func(t *testing.T, want bool) {
 		t.Helper()
 		listed, err := provider.ListVolumes(ctx, codesandbox.ListVolumesOptions{NamePrefix: scope, Attached: &want})
 		if err != nil || len(listed) != 1 || listed[0].Name != name || listed[0].Attached != want || listed[0].CreatedAt == nil || listed[0].SizeBytes != nil {
@@ -126,18 +126,19 @@ func TestLiveDockerVolumes(t *testing.T) {
 		})
 		return handle
 	}
-	assertAttachment(false)
+	assertAttachment(t, false)
 	first := create()
-	assertAttachment(true)
+	assertAttachment(t, true)
 	if err := first.WriteFile(ctx, "go-fixture.txt", []byte("go-persistent-volume")); err != nil {
 		t.Fatalf("write volume as the sandbox user: %v", err)
 	}
 	t.Run("HibernatePersistentWorkspace", func(t *testing.T) {
 		suspended, err := first.(codesandbox.Hibernator).Hibernate(ctx)
-		if err != nil || suspended.Mechanism != "pause" && suspended.Mechanism != "stop" {
+		if err != nil || suspended.Mechanism != "pause" && suspended.Mechanism != "stop" ||
+			suspended.ProcessesPreserved != (suspended.Mechanism == "pause") {
 			t.Fatalf("hibernate owned sandbox: %+v, %v", suspended, err)
 		}
-		assertAttachment(true)
+		assertAttachment(t, true)
 		resumed, err := first.(codesandbox.Resumer).Resume(ctx)
 		if err != nil || resumed.ProcessesPreserved != suspended.ProcessesPreserved {
 			t.Fatalf("resume did not report the hibernation outcome: %+v, %v", resumed, err)
@@ -150,14 +151,14 @@ func TestLiveDockerVolumes(t *testing.T) {
 	if _, err := provider.api(ctx, httpclient.Request{Method: http.MethodPost, URL: "/containers/" + first.ID() + "/stop"}, nil); err != nil {
 		t.Fatalf("stop mounted sandbox while preserving its attachment: %v", err)
 	}
-	assertAttachment(true)
+	assertAttachment(t, true)
 	if err := provider.RemoveVolume(ctx, name); err == nil {
 		t.Fatal("allowed removal of a volume used by a stopped sandbox")
 	}
 	if err := provider.Destroy(ctx, first.ID()); err != nil {
 		t.Fatalf("destroy first sandbox: %v", err)
 	}
-	assertAttachment(false)
+	assertAttachment(t, false)
 	second := create()
 	data, err := second.ReadFile(ctx, "go-fixture.txt")
 	if err != nil || string(data) != "go-persistent-volume" {
