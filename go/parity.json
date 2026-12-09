@@ -2744,7 +2744,7 @@
         "@molecule/api-ai-summarization",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -2760,12 +2760,18 @@
           "mode": "stub-server",
           "path": "go/internal/hostedwire/client_test.go",
           "case": "TestHostedProvidersKeepProjectCredentialsAtTheirConfiguredEndpoint/summary"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aisummary/molecule/molecule_test.go",
+          "case": "TestHostedSummaryResponseAndRetryContract"
         }
       ],
       "implementation": [
         "go/bonds/aisummary/molecule/molecule.go",
         "go/bonds/aisummary/molecule/browser_js.go",
-        "go/internal/hostedwire/client.go"
+        "go/internal/hostedwire/client.go",
+        "go/internal/hostedwire/hostedwire.go"
       ]
     },
     "@molecule/api-ai-tools": {
