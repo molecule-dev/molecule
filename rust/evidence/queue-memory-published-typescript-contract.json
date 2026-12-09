@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "f07274d8e8e9e6023a86bd4da884703c371eadf9",
+  "sourceTree": "f03b25abcd529bcf62d1bb5a37d30ca4538a3312",
+  "cases": [
+    "memory_lists_queues_in_creation_order_after_deletion_and_recreation",
+    "memory_queue_contract_and_expired_receipts",
+    "closing_a_memory_queue_resolves_pending_receives_without_a_delivery",
+    "memory_queue_preserves_creation_options_retention_and_delivery_counts",
+    "memory_fifo_preserves_group_order_and_bounded_deduplication",
+    "memory_dead_letter_retains_payload_attributes_and_id_after_exhausted_delivery",
+    "memory_subscriber_failures_wait_for_the_configured_retry_and_delivery_cap"
+  ],
+  "reference": {
+    "npm": "@molecule/api-queue-memory@1.0.6"
+  },
+  "scope": "The published and Rust providers matched available and delayed messages, lease rotation, late acknowledgement without touching the new lease, pending receive shutdown, queue ordering, retention, grouped FIFO, deduplication, dead-letter data, subscriber retries, and purge. Rust requires reset to reuse a closed provider and rejects an unsupported size limit.",
+  "tests": {
+    "passed": 8,
+    "failed": 0,
+    "ignored": 0
+  }
+}

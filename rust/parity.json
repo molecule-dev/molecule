@@ -12781,6 +12781,48 @@
           "case": "memory_subscriber_refills_a_free_slot_without_waiting_for_earlier_handlers",
           "mode": "contract",
           "path": "rust/crates/queue/tests/queue_contract.rs"
+        },
+        {
+          "case": "memory_lists_queues_in_creation_order_after_deletion_and_recreation",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/queue-memory-published-typescript-contract.json"
+        },
+        {
+          "case": "memory_queue_contract_and_expired_receipts",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/queue-memory-published-typescript-contract.json"
+        },
+        {
+          "case": "closing_a_memory_queue_resolves_pending_receives_without_a_delivery",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/queue-memory-published-typescript-contract.json"
+        },
+        {
+          "case": "memory_queue_preserves_creation_options_retention_and_delivery_counts",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/queue-memory-published-typescript-contract.json"
+        },
+        {
+          "case": "memory_fifo_preserves_group_order_and_bounded_deduplication",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/queue-memory-published-typescript-contract.json"
+        },
+        {
+          "case": "memory_dead_letter_retains_payload_attributes_and_id_after_exhausted_delivery",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/queue-memory-published-typescript-contract.json"
+        },
+        {
+          "case": "memory_subscriber_failures_wait_for_the_configured_retry_and_delivery_cap",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/queue-memory-published-typescript-contract.json"
         }
       ],
       "implementation": [
