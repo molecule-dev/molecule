@@ -134,6 +134,31 @@ fn rdf_and_json_normalize_authors_and_tags_and_strip_unsafe_html_by_default() {
 }
 
 #[test]
+fn feed_metadata_uses_source_whitespace_and_numeric_coercion() {
+    let rss = r#"<rss><channel><title>&#xFEFF;Rust feed&#xFEFF;</title><item>
+        <title>Release</title><enclosure url="https://example.org/media" length="0x100" />
+      </item></channel></rss>"#;
+    let parsed = parse_feed(rss, ParseOptions::default()).unwrap();
+    assert_eq!(parsed.feed.title, "Rust feed");
+    assert_eq!(parsed.items[0].enclosures[0].length, Some(256.0));
+
+    let atom = r#"<feed xmlns="http://www.w3.org/2005/Atom"><entry>
+        <title>Release</title><link rel="enclosure" href="https://example.org/media" length="0b100" />
+      </entry></feed>"#;
+    let parsed = parse_feed(atom, ParseOptions::default()).unwrap();
+    assert_eq!(parsed.items[0].enclosures[0].length, Some(4.0));
+
+    let json = serde_json::json!({
+        "title": "\u{FEFF}Unmodified feed name",
+        "items": [{"id":"\u{FEFF}rust-entry\u{FEFF}","title":"\u{0085}Rust title\u{0085}"}],
+    });
+    let parsed = parse_feed(&json.to_string(), ParseOptions::default()).unwrap();
+    assert_eq!(parsed.feed.title, "\u{FEFF}Unmodified feed name");
+    assert_eq!(parsed.items[0].title, "\u{0085}Rust title\u{0085}");
+    assert_eq!(parsed.items[0].id, "rust-entry");
+}
+
+#[test]
 fn format_detection_and_parser_errors_are_typed() {
     assert_eq!(
         detect_feed_format("42", Some("application/feed+json")),

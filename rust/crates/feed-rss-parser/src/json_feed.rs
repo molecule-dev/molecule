@@ -1,3 +1,4 @@
+use molecule_api::middleware::validation::trim_coercion_whitespace;
 use serde_json::Value;
 
 use crate::{
@@ -106,7 +107,7 @@ fn field<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
 fn text(value: &Value) -> Option<&str> {
     value
         .as_str()
-        .map(str::trim)
+        .map(trim_coercion_whitespace)
         .filter(|text| !text.is_empty())
 }
 

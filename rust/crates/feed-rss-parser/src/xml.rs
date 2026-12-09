@@ -1,3 +1,4 @@
+use molecule_api::middleware::validation::{coerce_numeric_text, trim_coercion_whitespace};
 use roxmltree::{Document, Node, ParsingOptions};
 
 use crate::{
@@ -114,7 +115,7 @@ fn atom(root: Node<'_, '_>, sanitize: bool) -> ParsedFeed {
         feed_url: atom_link(root, "self"),
         language: root
             .attribute((XML, "lang"))
-            .map(str::trim)
+            .map(trim_coercion_whitespace)
             .filter(|value| !value.is_empty())
             .map(str::to_owned)
             .or_else(|| text(root, "language")),
@@ -230,7 +231,7 @@ fn enclosure(
         media_type: attr(source, "type").map(str::to_owned),
         title: attr(source, "title").map(str::to_owned),
         length: attr(source, "length")
-            .and_then(|length| length.parse::<f64>().ok())
+            .map(coerce_numeric_text)
             .filter(|length| length.is_finite() && *length >= 0.0),
         duration_seconds,
     })
@@ -238,7 +239,7 @@ fn enclosure(
 
 fn attr<'a>(node: Node<'a, '_>, name: &str) -> Option<&'a str> {
     node.attribute(name)
-        .map(str::trim)
+        .map(trim_coercion_whitespace)
         .filter(|value| !value.is_empty())
 }
 
@@ -287,7 +288,7 @@ fn node_text(node: Node<'_, '_>) -> Option<String> {
         .filter(|child| child.is_text())
         .filter_map(|child| child.text())
         .collect::<String>();
-    let raw = raw.trim();
+    let raw = trim_coercion_whitespace(&raw);
     if raw.is_empty() {
         None
     } else {
