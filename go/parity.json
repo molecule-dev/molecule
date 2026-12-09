@@ -5473,6 +5473,11 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/code-sandbox"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/codesandbox/docker/docker_test.go",
+          "case": "TestEngineLifecycleContract"
         }
       ],
       "implementation": [
@@ -13444,6 +13449,22 @@
           "path": "go/cmd/mock-server/main_test.go",
           "case": "TestMockCommandServesLiveLoopbackFixtures",
           "receipt": "go/evidence/local-live-mock-command-8606f63351.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/testing/mockserver/discovery_test.go",
+          "case": "TestFixtureDiscoveryFromLiveMountedRoutes",
+          "receipt": "go/evidence/local-live-mock-pagination-d29a31fa14.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/testing/mockserver/discovery_test.go",
+          "case": "TestResolveFixturesPathInMoleculeWorkspace"
+        },
+        {
+          "mode": "contract",
+          "path": "go/testing/mockserver/discovery_test.go",
+          "case": "TestMockFixturePaginationRequiresAKnownCollection"
         }
       ],
       "implementation": [
@@ -19729,6 +19750,11 @@
           "path": "go/app/invoice_typescript_test.go",
           "case": "TestPublishedInvoiceWritersSharePostgreSQLLocks",
           "receipt": "go/evidence/local-live-invoice-interoperability-8606f63351.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/resources/invoice/request_test.go",
+          "case": "TestPublishedInvoiceValidationWire"
         }
       ],
       "implementation": [
@@ -19737,7 +19763,8 @@
         "go/resources/invoice/accounting.go",
         "go/app/invoices.go",
         "go/resources/invoice/browser_js.go",
-        "go/resources/invoice/money.go"
+        "go/resources/invoice/money.go",
+        "go/resources/invoice/request.go"
       ]
     },
     "@molecule/api-resource-journal-entry": {
@@ -23406,6 +23433,12 @@
           "path": "go/infrastructure/defaulthttp/process_test.go",
           "case": "TestStandardProcessServesLiveReadinessAndDrains",
           "receipt": "go/evidence/local-live-standard-process-8606f63351.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaulthttp/process_test.go",
+          "case": "TestStandardProcessServesLiveReadinessAndDrains",
+          "receipt": "go/evidence/local-live-server-config-d29a31fa14.json"
         }
       ],
       "implementation": [
