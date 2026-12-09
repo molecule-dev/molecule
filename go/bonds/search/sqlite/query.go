@@ -15,6 +15,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/search/internal/searchwire"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/search"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var words = regexp.MustCompile(`[\p{L}\p{N}\p{Co}][\p{L}\p{N}\p{M}\p{Co}]*`)
@@ -46,7 +47,7 @@ func path(field string) string {
 func searchFrom(table tables, query search.Query, b *bindings) (string, bool, error) {
 	from := " FROM " + table.docs + " AS d"
 	var predicates []string
-	matching := strings.TrimSpace(query.Text) != ""
+	matching := strings.TrimFunc(query.Text, validation.JavaScriptWhitespace) != ""
 	if matching {
 		from += " JOIN " + table.fts + " ON " + table.fts + ".rowid = d.rowid"
 		predicates = append(predicates, table.fts+" MATCH "+b.add(matchExpression(query.Text)))
@@ -199,7 +200,7 @@ func selectFacets(ctx context.Context, tx database.Transaction, fields []string,
 }
 
 func (p *Provider) Suggest(ctx context.Context, index, prefix string, options search.SuggestOptions) ([]search.Suggestion, error) {
-	if strings.TrimSpace(prefix) == "" {
+	if strings.TrimFunc(prefix, validation.JavaScriptWhitespace) == "" {
 		return []search.Suggestion{}, nil
 	}
 	limit := options.Limit

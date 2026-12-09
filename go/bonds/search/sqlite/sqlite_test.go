@@ -60,6 +60,15 @@ func TestSQLiteFTS5SearchAndPersistence(t *testing.T) {
 	if result, err := provider.Search(ctx, index, search.Query{Text: "'()!"}); err != nil || result.Total != 0 {
 		t.Fatal("punctuation-only query did not return an empty search")
 	}
+	if result, err := provider.Search(ctx, index, search.Query{Text: "\ufeff\u00a0\u2028"}); err != nil || result.Total != 3 {
+		t.Fatal("JavaScript whitespace did not trigger SQLite browse mode")
+	}
+	if result, err := provider.Search(ctx, index, search.Query{Text: "\u0085"}); err != nil || result.Total != 0 {
+		t.Fatal("a character outside JavaScript whitespace triggered SQLite browse mode")
+	}
+	if suggestions, err := provider.Suggest(ctx, "go-missing-index", "\ufeff", search.SuggestOptions{}); err != nil || len(suggestions) != 0 {
+		t.Fatal("an empty JavaScript suggestion query touched its missing index")
+	}
 	if result, err := provider.Search(ctx, index, search.Query{Fields: []string{"title"}}); err != nil || result.Total != 3 || len(result.Hits[0].Document) != 1 {
 		t.Fatalf("browse mode or requested projection changed: %+v %v", result, err)
 	}
