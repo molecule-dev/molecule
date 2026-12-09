@@ -3,6 +3,8 @@ package comment
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
@@ -115,7 +117,56 @@ func (s *Service) ByNumber(ctx context.Context, viewer string, number int64) (Co
 	return comment, err
 }
 
+// Numbers returns stable numbers only for comments the viewer can read.
+// Imports that have yet to be numbered are omitted.
+func (s *Service) Numbers(ctx context.Context, viewer string, ids []string) (map[string]int64, error) {
+	if viewer != "" && !uuid.Valid(viewer) {
+		return nil, ErrUnauthorized
+	}
+	for _, id := range ids {
+		if !uuid.Valid(id) {
+			return nil, ErrInput
+		}
+	}
+	result := make(map[string]int64)
+	if len(ids) == 0 {
+		return result, nil
+	}
+	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
+		const batchSize = 500
+		for batch := range slices.Chunk(ids, batchSize) {
+			rows, err := tx.FindMany(ctx, table, database.FindOptions{
+				Select: []string{"id", "resourceType", "resourceId"},
+				Where:  []database.Condition{{Field: "id", Operator: database.In, Value: batch}},
+			})
+			if err != nil {
+				return err
+			}
+			visible := make([]string, 0, len(rows))
+			for _, row := range rows {
+				item := fromRecord(row)
+				if s.access.AllowsStored(ctx, tx, item.parent(viewer, resource.Read)) {
+					visible = append(visible, item.ID)
+				}
+			}
+			numbers, err := readNumbers(ctx, tx, visible)
+			if err != nil {
+				return err
+			}
+			maps.Copy(result, numbers)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
 func readNumbers(ctx context.Context, tx database.DataStore, ids []string) (map[string]int64, error) {
+	if len(ids) == 0 {
+		return map[string]int64{}, nil
+	}
 	rows, err := tx.FindMany(ctx, numbersTable, database.FindOptions{Where: []database.Condition{{Field: "commentId", Operator: database.In, Value: ids}}})
 	if err != nil {
 		return nil, err

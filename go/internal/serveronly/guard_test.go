@@ -42,6 +42,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"resource-meeting", "resources/meeting"},
 		{"resource-forum-thread", "resources/forumthread"},
 		{"resource-article", "resources/article"},
+		{"resource-comment", "resources/comment"},
 		{"resource-inventory", "resources/inventory"},
 		{"resource-message", "resources/message"},
 		{"resource-thread", "resources/thread"},

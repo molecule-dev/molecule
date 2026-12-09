@@ -12,6 +12,7 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/resources/user"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 const table = "comments"
@@ -31,7 +32,7 @@ func New(store database.TransactionalDataStore, access resource.Access, authors 
 }
 
 func (s *Service) Create(ctx context.Context, parent resource.AccessRequest, input Create) (Comment, error) {
-	body := strings.TrimSpace(input.Body)
+	body := strings.TrimFunc(input.Body, validation.JavaScriptWhitespace)
 	if body == "" || len(utf16.Encode([]rune(body))) > 10_000 || input.ParentID != nil && !uuid.Valid(*input.ParentID) {
 		return Comment{}, ErrInput
 	}
@@ -40,7 +41,7 @@ func (s *Service) Create(ctx context.Context, parent resource.AccessRequest, inp
 	}
 	var author, user *string
 	if input.AuthorName != nil {
-		name := strings.TrimSpace(*input.AuthorName)
+		name := strings.TrimFunc(*input.AuthorName, validation.JavaScriptWhitespace)
 		if name == "" || len(utf16.Encode([]rune(name))) > 120 {
 			return Comment{}, ErrInput
 		}
@@ -130,7 +131,7 @@ func (s *Service) Update(ctx context.Context, viewer, id, body string) (Comment,
 	if !uuid.Valid(id) {
 		return Comment{}, ErrNotFound
 	}
-	if body = strings.TrimSpace(body); body == "" || len(utf16.Encode([]rune(body))) > 10_000 {
+	if body = strings.TrimFunc(body, validation.JavaScriptWhitespace); body == "" || len(utf16.Encode([]rune(body))) > 10_000 {
 		return Comment{}, ErrInput
 	}
 	var result Comment

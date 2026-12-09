@@ -53,6 +53,9 @@ func commentHTTP(t *testing.T, pool database.Pool) {
 			}
 			return req.Action != resource.Moderate || req.ViewerID == moderator, nil
 		},
+		"go-private-post": func(_ context.Context, _ database.DataStore, req resource.AccessRequest) (bool, error) {
+			return req.ResourceID == "go-private" && req.ViewerID == moderator, nil
+		},
 		"user":  userParent,
 		"users": userParent,
 	}
@@ -73,7 +76,7 @@ func commentHTTP(t *testing.T, pool database.Pool) {
 		}
 		return entry
 	}
-	root := read(f.call(201, "POST", public, owner, `{"body":" Go comment  ","authorName":"Go spoofed public name"}`).Body.Bytes())
+	root := read(f.call(201, "POST", public, owner, `{"body":"\uFEFF Go comment \uFEFF","authorName":"Go spoofed public name"}`).Body.Bytes())
 	if root.Number == nil || *root.Number != 1 || root.Body != "Go comment" || root.ParentID != nil || root.AuthorName != nil ||
 		root.Author == nil || root.Author.ID != ownerID || root.UserID == nil || *root.UserID != ownerID {
 		t.Fatal("authenticated creation did not normalize body, use the public profile and allocate a number")
@@ -125,6 +128,10 @@ func commentHTTP(t *testing.T, pool database.Pool) {
 	if got, err := svc.ByNumber(t.Context(), "", *guest.Number); err != nil || got.ID != guest.ID || got.Author != nil {
 		t.Fatal("number lookup did not return the accessible guest comment")
 	}
+	if numbers, err := svc.Numbers(t.Context(), "", []string{guest.ID, guest.ID, root.ID}); err != nil ||
+		len(numbers) != 1 || numbers[guest.ID] != *guest.Number {
+		t.Fatal("batch numbering leaked deleted comments or lost the accessible guest number")
+	}
 	f.call(404, "DELETE", direct+guest.ID, outsider, "")
 	f.call(204, "DELETE", direct+guest.ID, owner, "")
 	f.call(404, "GET", direct+guest.ID, "", "")
@@ -137,6 +144,9 @@ func commentHTTP(t *testing.T, pool database.Pool) {
 	}
 	if val, err := svc.List(t.Context(), access, 10, 0); err != nil || len(val.Data) != 1 || val.Data[0].Number != nil {
 		t.Fatal("identifying an unnumbered import mutated its records or produced a fabricated number")
+	}
+	if numbers, err := svc.Numbers(t.Context(), "", []string{legacy}); err != nil || len(numbers) != 0 {
+		t.Fatal("bulk lookup assigned a number to an unnumbered import")
 	}
 	if _, err := svc.Number(t.Context(), foreignID, legacy); !errors.Is(err, comment.ErrNotFound) {
 		t.Fatal("an unrelated user allocated the legacy record's number")
@@ -180,6 +190,17 @@ func commentHTTP(t *testing.T, pool database.Pool) {
 	}
 
 	survives := read(f.call(201, "POST", different, owner, `{"body":"Go retained comment"}`).Body.Bytes())
+	hidden := read(f.call(201, "POST", "/api/go-private-post/go-private/comments", owner, `{"body":"Go private comment"}`).Body.Bytes())
+	if survives.Number == nil || hidden.Number == nil {
+		t.Fatal("new comments did not return their stable numbers")
+	}
+	ids := []string{hidden.ID, survives.ID}
+	if numbers, err := svc.Numbers(t.Context(), foreignID, ids); err != nil || len(numbers) != 1 || numbers[survives.ID] != *survives.Number {
+		t.Fatal("bulk lookup returned a private comment number to an unrelated viewer")
+	}
+	if numbers, err := svc.Numbers(t.Context(), ownerID, ids); err != nil || len(numbers) != 2 || numbers[hidden.ID] != *hidden.Number {
+		t.Fatal("bulk lookup omitted an authorized private comment number")
+	}
 	var removed []comment.Comment
 	for _, kind := range []string{"user", "users"} {
 		thread := "/api/" + kind + "/" + ownerID + "/comments"
