@@ -14313,7 +14313,8 @@
     "status": "partial",
     "implementation": [
       "go/bonds/webcontent/readability/readability.go",
-      "go/internal/webfetch/fetch.go"
+      "go/internal/webfetch/fetch.go",
+      "go/bonds/webcontent/readability/browser_js.go"
     ],
     "checks": [
       {
@@ -14325,6 +14326,11 @@
         "mode": "stub-server",
         "path": "go/bonds/webcontent/readability/readability_test.go",
         "case": "TestReadableFetchPreservesResponseAndRejectsBrowserMode"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/webcontent/readability/readability_test.go",
+        "case": "TestExtractReadablePortableLimitsAndMetadataOrder"
       }
     ]
   },
