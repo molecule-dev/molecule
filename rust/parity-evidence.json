@@ -2314,10 +2314,29 @@
         "mode": "vendor-live",
         "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs",
         "receipt": "rust/evidence/posthog-live.json"
+      },
+      {
+        "case": "posthog_preserves_identity_event_and_group_payloads",
+        "mode": "contract",
+        "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs",
+        "receipt": "rust/evidence/posthog-published-typescript-contract.json"
+      },
+      {
+        "case": "buffered_posthog_delivers_threshold_tick_flush_and_shutdown_events",
+        "mode": "contract",
+        "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs",
+        "receipt": "rust/evidence/posthog-published-typescript-contract.json"
+      },
+      {
+        "case": "posthog_live_rust_sandbox_event",
+        "mode": "vendor-live",
+        "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs",
+        "receipt": "rust/evidence/posthog-batched-live.json"
       }
     ],
     "implementation": [
-      "rust/crates/analytics-posthog/src/lib.rs"
+      "rust/crates/analytics-posthog/src/lib.rs",
+      "rust/crates/analytics-posthog/src/buffer.rs"
     ],
     "status": "partial"
   },

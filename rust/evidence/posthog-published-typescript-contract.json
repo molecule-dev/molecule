@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "dcf9f907b0888822eb47c3bb69414851807821e9",
+  "sourceTree": "1ba99f58718ca3b1b79e24b58966c038e32ca2fd",
+  "cases": [
+    "posthog_preserves_identity_event_and_group_payloads",
+    "buffered_posthog_delivers_threshold_tick_flush_and_shutdown_events"
+  ],
+  "reference": {
+    "npm": "@molecule/api-analytics-posthog@1.0.4"
+  },
+  "scope": "The published provider and Rust matched four event payloads, group identity, field precedence, and threshold, timer, explicit flush, and default shutdown delivery against loopback protocol fixtures. Rust also exercised a rejected batch using a redacted typed error. The deprecated vendor SDK factory and SDK-specific retry behavior remain outside this receipt.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

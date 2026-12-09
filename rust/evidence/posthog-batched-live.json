@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "posthog_live_rust_sandbox_event",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "dcf9f907b0888822eb47c3bb69414851807821e9",
+  "sourceTree": "1ba99f58718ca3b1b79e24b58966c038e32ca2fd",
+  "runDate": "2026-12-10",
+  "environment": "Saved molecule Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "molecule-api-analytics-posthog",
+    "--locked",
+    "--test",
+    "posthog_contract",
+    "posthog_live_rust_sandbox_event",
+    "--",
+    "--ignored"
+  ],
+  "scope": {
+    "eventName": "rust-runtime-conformance",
+    "anonymousIdPrefix": "rust-",
+    "eventsAccepted": 1,
+    "delivery": "Default buffered provider drained explicitly with shutdown"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
