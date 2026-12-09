@@ -6395,7 +6395,7 @@
           "case": "openexchange_live_authenticates_latest_historical_and_currencies",
           "mode": "vendor-live",
           "path": "rust/crates/fx-rates/tests/fx_contract.rs",
-          "receipt": "rust/evidence/openexchange-fx-rates-live.json"
+          "receipt": "rust/evidence/openexchange-registry-configured-live.json"
         },
         {
           "case": "ecb_live_reads_daily_and_90_day_reference_feeds",

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "case": "openexchange_live_authenticates_latest_historical_and_currencies",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-09T05:57:26Z",
+  "runtimeCommit": "97da7772f590b4e75abaa6781697d9511bf3b633",
+  "sourceTree": "28378fd2d0768ed82ee499342a395459f6742f85",
+  "environment": "molecule saved Codex Cloud",
+  "scope": {
+    "operations": ["authenticated latest quote", "authenticated dated quote", "supported currencies"],
+    "configuredCredentials": 1,
+    "assertions": "The registered default used the configured credential and returned positive rates, the requested historical date, and supported currency codes. The accompanying loopback suite passed numeric and text timestamps, cache reuse, and sanitized refusals."
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}
