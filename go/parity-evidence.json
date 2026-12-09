@@ -5690,6 +5690,12 @@
         "mode": "contract",
         "path": "go/bonds/emails/ses/ses_test.go",
         "case": "TestSESRejectsUnscopedEndpointAndRedactsConfiguration"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/emails/ses/ses_test.go",
+        "case": "TestSESMailboxSimulatorLive",
+        "receipt": "go/evidence/vendor-live-ses-mailbox-3f8167982b.json"
       }
     ]
   },
@@ -13839,7 +13845,8 @@
       "go/resources/template/templates.go",
       "go/resources/template/update.go",
       "go/app/templates.go",
-      "go/resources/template/browser_js.go"
+      "go/resources/template/browser_js.go",
+      "go/resources/template/request.go"
     ],
     "checks": [
       {
@@ -13890,6 +13897,18 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/resource-template"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/templates_test.go",
+        "case": "TestSQLiteTemplateHTTP",
+        "receipt": "go/evidence/local-live-template-validation-3f8167982b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/templates_test.go",
+        "case": "TestPostgreSQLTemplateHTTP",
+        "receipt": "go/evidence/local-live-template-validation-3f8167982b.json"
       }
     ]
   },

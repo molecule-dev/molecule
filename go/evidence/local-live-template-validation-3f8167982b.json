@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "3f8167982bd5f12288d8d87d797baeafa69d1560",
+  "mode": "local-live",
+  "exitCode": 0,
+  "recordedAt": "2026-12-09T11:47:13Z",
+  "checks": [
+    {
+      "path": "go/app/templates_test.go",
+      "case": "TestSQLiteTemplateHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/templates_test.go",
+      "case": "TestPostgreSQLTemplateHTTP",
+      "status": "passed"
+    }
+  ],
+  "testLogSHA256": "0c7d561155ae78e45768ec2198d2a26a0df73f0f24a4c3c05218c0115429bf0e",
+  "typescriptOracle": {
+    "path": "packages/api/resources/template/src/validation.ts",
+    "sourceSHA256": "c42a7d2f01677a5fb5b87ca6642f1d68ab74389d39d88cf29ccb5c0c70f0e441",
+    "zod": "4.6.7",
+    "diagnosticsSHA256": "0856fd3f3555e42034d98192b769b335c642889be6e6c2c58664d294d9142a07"
+  }
+}
