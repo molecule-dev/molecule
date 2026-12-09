@@ -122,6 +122,27 @@ jobs:
       - run: node python/scripts/sync-locales.mjs --check
       - run: node python/scripts/sync-email-templates.mjs --check
       - run: node python/scripts/sync-ai-models.mjs --check
+      - name: Use locked AWS SDK credential provider versions in npm fixtures
+        run: |
+          node --input-type=module <<'NODE'
+          import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+          import { join } from 'node:path'
+
+          const { packages } = JSON.parse(readFileSync('package-lock.json', 'utf8'))
+          const overrides = Object.fromEntries(
+            Object.entries(packages)
+              .filter(([path]) => /^node_modules\/@aws-sdk\/credential-provider-[a-z-]+$/.test(path))
+              .map(([path, entry]) => [path.slice('node_modules/'.length), entry.version]),
+          )
+          if (!overrides['@aws-sdk/credential-provider-node']) {
+            throw new Error('Expected locked AWS SDK credential providers')
+          }
+          for (const name of ['native-tools', 'mail-transport', 'ocr', 'utility']) {
+            const folder = join(process.env.RUNNER_TEMP, `molecule-${name}-test`)
+            mkdirSync(folder, { recursive: true })
+            writeFileSync(join(folder, 'package.json'), JSON.stringify({ private: true, overrides }))
+          }
+          NODE
       - run: npm install --prefix "$RUNNER_TEMP/molecule-python-test" --package-lock=false --ignore-scripts --no-audit --no-fund socket.io-client@4.8.4 socket.io@4.8.4 engine.io@6.6.13 socket.io-adapter@2.5.8 @molecule/api-bond@1.0.5 yjs@13.6.33 y-protocols@1.0.7 unpdf@2.2.2 pdfjs-dist@6.5.438 fast-xml-parser@5.12.1 mixpanel@0.23.0 posthog-node@5.57.1 @posthog/core@1.60.1 @molecule/api-qr-code@1.0.4 @molecule/api-staging-state@1.0.3 node-cron@4.6.0 pg@8.23.1 bullmq@5.81.3 ws@8.23.1 casbin@5.51.1 @supabase/supabase-js@2.118.0 livekit-server-sdk@2.19.2
       - run: >-
           npm install --prefix "$RUNNER_TEMP/molecule-notification-test" --package-lock=false --ignore-scripts --no-audit --no-fund
