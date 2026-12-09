@@ -7,7 +7,7 @@ use molecule_api::{
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use crate::{InBandErrors, TextError, collect_chat, message, resolve};
+use crate::{InBandErrors, TextError, collect_chat, message, parse_wrapped_object, resolve};
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -104,29 +104,12 @@ pub async fn compose_email(
         InBandErrors::Ignore,
     )
     .await?;
-    let result = parse_draft(&raw);
+    let result = parse_wrapped_object(&raw);
     Ok(result.unwrap_or(EmailDraft {
         subject: "(draft failed)".into(),
         body: raw,
         reasoning: Some("malformed JSON".into()),
     }))
-}
-
-fn parse_draft(raw: &str) -> Option<EmailDraft> {
-    let fenced = raw
-        .split_once("```")
-        .and_then(|(_, remaining)| remaining.split_once("```"))
-        .map(|(body, _)| body);
-    let text = fenced.unwrap_or(raw).trim();
-    let object_start = text.find('{');
-    if text
-        .find('[')
-        .is_some_and(|array| object_start.is_none_or(|object| array < object))
-    {
-        return None;
-    }
-    let (start, end) = (object_start?, text.rfind('}')?);
-    serde_json::from_str(text.get(start..=end)?).ok()
 }
 
 fn prompt(options: &ComposeOptions) -> String {

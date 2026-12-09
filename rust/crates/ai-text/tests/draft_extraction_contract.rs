@@ -12,7 +12,10 @@ use molecule_api_ai_openai::{OpenAi, Options as OpenAiOptions};
 use molecule_api_ai_text::{
     TextError,
     composer::{ComposeOptions, Length, Reply, Tone, compose_email},
-    extraction::{ExtractOptions, Field, FieldType, extract_fields, missing_required_fields},
+    extraction::{
+        ExtractOptions, Field, FieldType, extract_fields, extract_fields_validated,
+        missing_required_fields,
+    },
 };
 use serde_json::json;
 
@@ -193,7 +196,9 @@ async fn extraction_validates_field_types_confidence_and_required_fields() {
         ],
         ..ExtractOptions::default()
     };
-    let extraction = extract_fields(&registry, options.clone()).await.unwrap();
+    let extraction = extract_fields_validated(&registry, options.clone())
+        .await
+        .unwrap();
     assert_eq!(
         serde_json::to_value(&extraction).unwrap(),
         json!({
@@ -205,7 +210,9 @@ async fn extraction_validates_field_types_confidence_and_required_fields() {
         missing_required_fields(&extraction, &options.fields),
         ["date"]
     );
-    let malformed = extract_fields(&registry, options.clone()).await.unwrap();
+    let malformed = extract_fields_validated(&registry, options.clone())
+        .await
+        .unwrap();
     assert!(malformed.data.is_empty());
     assert_eq!(
         missing_required_fields(&malformed, &options.fields),
@@ -218,11 +225,11 @@ async fn extraction_validates_field_types_confidence_and_required_fields() {
     let mut invalid = options.clone();
     invalid.fields.push(field("total", FieldType::String, true));
     assert_eq!(
-        extract_fields(&registry, invalid).await,
+        extract_fields_validated(&registry, invalid).await,
         Err(TextError::InvalidExtraction)
     );
     assert_eq!(
-        extract_fields(&registry, options).await,
+        extract_fields_validated(&registry, options).await,
         Err(TextError::ProviderFailed)
     );
     let calls = provider.calls.lock().unwrap();
@@ -234,6 +241,136 @@ async fn extraction_validates_field_types_confidence_and_required_fields() {
     assert!(prompt.contains("\"total\" (number) (REQUIRED)"));
     assert!(prompt.contains("Invoice demonstration"));
     assert!(prompt.contains("12.50"));
+}
+
+#[tokio::test]
+async fn extraction_preserves_the_typescript_result_shape_and_required_field_order() {
+    let registry = Registry::default();
+    let provider = Arc::new(Mock::new([
+        vec![
+            text(
+                "Here is the extracted data:\n```json\n{\"data\":{\"supplier\":\"Rust fixtures\",\"total\":null},",
+            ),
+            Event::Error {
+                message: "fixture stream event".into(),
+                error_key: None,
+            },
+            text(
+                "\"confidence\":{\"supplier\":0.99},\"reasoning\":\"fixture\"}\n```\nHope this helps!",
+            ),
+        ],
+        vec![text("unstructured output")],
+    ]));
+    let options = ExtractOptions {
+        text: "An invoice from Rust fixtures.".into(),
+        context: Some("Vendor invoice".into()),
+        fields: vec![
+            field("supplier", FieldType::String, true),
+            field("date", FieldType::Date, true),
+            field("total", FieldType::Number, true),
+            field("notes", FieldType::String, false),
+        ],
+        model: Some("rust-fixture-model".into()),
+        temperature: Some(0.5),
+        ..ExtractOptions::default()
+    };
+    assert_eq!(
+        extract_fields(&registry, options.clone()).await,
+        Err(TextError::MissingChatProvider)
+    );
+    registry.bond(AI, provider.clone());
+    let output = extract_fields(&registry, options.clone()).await.unwrap();
+    assert_eq!(
+        serde_json::to_value(&output).unwrap(),
+        json!({"data":{"supplier":"Rust fixtures","total":null},"confidence":{"supplier":0.99},"reasoning":"fixture"})
+    );
+    assert_eq!(
+        missing_required_fields(&output, &options.fields),
+        ["date", "total"]
+    );
+    let malformed = extract_fields(&registry, options).await.unwrap();
+    assert_eq!(
+        serde_json::to_value(malformed).unwrap(),
+        json!({"data":{},"reasoning":"AI returned malformed JSON"})
+    );
+
+    let calls = provider.calls.lock().unwrap();
+    assert_eq!(calls[0].temperature, Some(0.5));
+    assert_eq!(calls[0].model.as_deref(), Some("rust-fixture-model"));
+    assert!(calls[0].stream);
+    let Content::Text(prompt) = &calls[0].messages[0].content else {
+        panic!("expected a text prompt")
+    };
+    assert_eq!(
+        prompt,
+        r#"You are extracting structured data from a document.
+
+Document context: Vendor invoice
+
+Extract the following fields. Return null for fields you cannot find.
+
+Fields to extract:
+- "supplier" (string) (REQUIRED): Fixture supplier
+- "date" (date) (REQUIRED): Fixture date
+- "total" (number) (REQUIRED): Fixture total
+- "notes" (string): Fixture notes
+
+Respond with ONLY a JSON object in this shape:
+{
+  "data": { "<field_name>": <value or null>, ... },
+  "confidence": { "<field_name>": 0.0-1.0, ... },
+  "reasoning": "..."
+}
+
+Document text:
+An invoice from Rust fixtures."#
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires the configured OpenAI sandbox credential"]
+async fn extraction_live_openai_extracts_a_public_invoice_and_reports_missing_fields() {
+    let key = std::env::var("OPENAI_API_KEY").expect("configure the OpenAI sandbox credential");
+    let provider = OpenAi::new(Some(&key), OpenAiOptions::default())
+        .unwrap_or_else(|_| panic!("OpenAI configuration unavailable"));
+    let registry = Registry::default();
+    registry.bond(AI, Arc::new(provider));
+    let options = ExtractOptions {
+        text: "Synthetic invoice RUST-42. Total: 12.50 USD. No payment date is listed.".into(),
+        context: Some("A fictional invoice for a public interoperability test".into()),
+        fields: vec![
+            Field {
+                description: "Exact alphanumeric invoice identifier".into(),
+                ..field("invoice", FieldType::String, true)
+            },
+            Field {
+                description: "Total amount as a JSON number".into(),
+                ..field("total", FieldType::Number, true)
+            },
+            Field {
+                description: "Actual payment date if stated, otherwise null".into(),
+                ..field("payment_date", FieldType::Date, true)
+            },
+        ],
+        model: Some("gpt-4o-mini".into()),
+        ..ExtractOptions::default()
+    };
+    let fields = options.fields.clone();
+    let result = extract_fields(&registry, options)
+        .await
+        .unwrap_or_else(|_| panic!("live document extraction request failed"));
+    assert_eq!(
+        result
+            .data
+            .get("invoice")
+            .and_then(serde_json::Value::as_str),
+        Some("RUST-42")
+    );
+    assert_eq!(
+        result.data.get("total").and_then(serde_json::Value::as_f64),
+        Some(12.5)
+    );
+    assert_eq!(missing_required_fields(&result, &fields), ["payment_date"]);
 }
 
 fn field(name: &str, field_type: FieldType, required: bool) -> Field {

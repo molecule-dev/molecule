@@ -260,3 +260,20 @@ fn parse_object<T: serde::de::DeserializeOwned>(text: &str) -> Option<T> {
     }
     None
 }
+
+fn parse_wrapped_object<T: serde::de::DeserializeOwned>(raw: &str) -> Option<T> {
+    let fenced = raw
+        .split_once("```")
+        .and_then(|(_, remaining)| remaining.split_once("```"))
+        .map(|(body, _)| body);
+    let text = fenced.unwrap_or(raw).trim();
+    let object_start = text.find('{');
+    if text
+        .find('[')
+        .is_some_and(|array| object_start.is_none_or(|object| array < object))
+    {
+        return None;
+    }
+    let (start, end) = (object_start?, text.rfind('}')?);
+    serde_json::from_str(text.get(start..=end)?).ok()
+}
