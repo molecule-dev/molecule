@@ -13732,6 +13732,12 @@
           "mode": "local-live",
           "path": "rust/crates/feature-flag-resource/tests/feature_flag_resource_contract.rs",
           "receipt": "rust/evidence/feature-flag-resource-localized-docker-live.json"
+        },
+        {
+          "case": "postgres_flag_resource_owner_rules_and_wire_contract",
+          "mode": "local-live",
+          "path": "rust/crates/feature-flag-resource/tests/feature_flag_resource_contract.rs",
+          "receipt": "rust/evidence/feature-flag-resource-shared-schema-docker-live.json"
         }
       ],
       "implementation": [
