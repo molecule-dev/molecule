@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "7391544ab260b03e31e916aa06d0b32ea418e576",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T22:42:01Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
+      "case": "TestPostgreSQLProjectDatabaseSnapshotLive/PublishedTypeScriptRoundTrip",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
+      "case": "TestMySQLProjectDatabaseSnapshotLive/PublishedTypeScriptRoundTrip",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "96f07a0ab3ba0644e15e58e328c774131ab3dd75804c948cf3cd8605c181a8c2"
+}
