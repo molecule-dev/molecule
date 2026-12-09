@@ -109,6 +109,116 @@ async fn quiz_pipeline_parses_model_wrappers_and_grades_only_submitted_known_que
 }
 
 #[tokio::test]
+async fn quiz_uses_the_typescript_answer_key_and_preserves_text_after_in_band_events() {
+    let registry = Registry::default();
+    let responses = [Response {
+        question_id: "rust-q1".into(),
+        submitted: "A".into(),
+    }];
+    let quiz: quiz::Quiz = serde_json::from_value(serde_json::json!({
+        "questions":[{"id":"rust-q1","type":"multiple_choice","prompt":"Which?","answer":"A","options":["A","B"],"explanation":"fixture explanation"}]
+    })).unwrap();
+    let fixture = Arc::new(Fixture::new([vec![
+        Ok(Event::Error { message: "rust application fixture provider event".into(), error_key: None }),
+        Ok(Event::Text { content: "[{\"question_id\":\"rust-q1\",\"submitted\":\"A\",\"correct\":true,\"score\":0.75}]".into() }),
+    ]]));
+    registry.bond(AI, fixture.clone());
+    let result = quiz::grade(&registry, &quiz, &responses, Some("rust-grader".into()))
+        .await
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(result).unwrap(),
+        serde_json::json!({
+            "responses":[{"question_id":"rust-q1","submitted":"A","correct":true,"score":0.75}],
+            "total":1,"earned":0.75,"percentage":75
+        })
+    );
+    let calls = fixture.requests.lock().unwrap();
+    let Content::Text(prompt) = &calls[0].messages[0].content else {
+        panic!("expected grading prompt")
+    };
+    assert_eq!(calls[0].model.as_deref(), Some("rust-grader"));
+    assert_eq!(calls[0].temperature, Some(0.3));
+    assert!(prompt.ends_with(
+        r#"Answer key:
+[
+  {
+    "id": "rust-q1",
+    "type": "multiple_choice",
+    "prompt": "Which?",
+    "answer": "A",
+    "options": [
+      "A",
+      "B"
+    ]
+  }
+]
+
+Student responses:
+[
+  {
+    "question_id": "rust-q1",
+    "submitted": "A"
+  }
+]"#
+    ));
+}
+
+#[tokio::test]
+async fn quiz_supports_all_question_types_and_grades_an_empty_quiz_as_zero() {
+    let registry = Registry::default();
+    let answers = serde_json::json!({"questions":[
+        {"id":"rust-choice","type":"multiple_choice","prompt":"Which?","options":["A","B"],"answer":"B"},
+        {"id":"rust-true","type":"true_false","prompt":"Is it true?","answer":"true"},
+        {"id":"rust-short","type":"short_answer","prompt":"What?","answer":"fixture"},
+        {"id":"rust-blank","type":"fill_in_the_blank","prompt":"This is a ___.","answer":"fixture"},
+    ]});
+    let model = Arc::new(Fixture::new([answer(&answers.to_string()), answer("[]")]));
+    assert!(matches!(
+        quiz::generate(
+            &registry,
+            Generate {
+                source: "Rust fixture".into(),
+                ..Generate::default()
+            }
+        )
+        .await,
+        Err(Error::MissingProvider)
+    ));
+    registry.bond(AI, model.clone());
+    let kinds = vec![
+        QuestionType::MultipleChoice,
+        QuestionType::TrueFalse,
+        QuestionType::ShortAnswer,
+        QuestionType::FillInTheBlank,
+    ];
+    let generated = quiz::generate(
+        &registry,
+        Generate {
+            source: "Rust fixture".into(),
+            question_count: std::num::NonZeroUsize::new(4),
+            types: Some(kinds),
+            difficulty: Difficulty::Hard,
+            model: Some("rust-quiz".into()),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(serde_json::to_value(generated).unwrap(), answers);
+    let grade = quiz::grade(&registry, &quiz::Quiz::default(), &[], None)
+        .await
+        .unwrap();
+    assert_eq!((grade.total, grade.earned, grade.percentage), (0, 0.0, 0));
+    assert!(grade.responses.is_empty());
+    let calls = model.requests.lock().unwrap();
+    assert_eq!(calls[0].model.as_deref(), Some("rust-quiz"));
+    let Content::Text(prompt) = &calls[0].messages[0].content else {
+        panic!("expected source prompt")
+    };
+    assert!(prompt.contains("4 questions\n- Question types: multiple_choice, true_false, short_answer, fill_in_the_blank\n- Difficulty: hard"));
+}
+
+#[tokio::test]
 async fn moderation_routes_in_band_and_malformed_model_failures_without_logging_content() {
     let fixture = Arc::new(Fixture::new([
         vec![Ok(Event::Error {

@@ -6,7 +6,7 @@ use std::{
 use molecule_api::bond::Registry;
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, complete, model_json};
+use crate::{Error, InBandErrors, collect_chat, model_json};
 
 const GENERATE: &str = "Generate a quiz from the following source material.\n\nRequirements:\n- {{COUNT}} questions\n- Question types: {{TYPES}}\n- Difficulty: {{DIFFICULTY}}\n- Each question must be answerable from the source\n\nReturn ONLY a JSON object:\n{\n  \"source_summary\": \"1-2 sentence summary of the material\",\n  \"questions\": [\n    {\n      \"id\": \"q1\",\n      \"type\": \"multiple_choice\",\n      \"prompt\": \"...\",\n      \"options\": [\"A\", \"B\", \"C\", \"D\"],\n      \"answer\": \"B\",\n      \"explanation\": \"...\",\n      \"difficulty\": \"medium\"\n    }\n  ]\n}\n\nSource:\n{{SOURCE}}";
 const GRADE: &str = "Grade these student responses against the answer key.\n\nFor each response:\n- \"correct\" — boolean\n- \"score\" — 0..1 (partial credit for short_answer if substantively correct but not exact)\n- \"feedback\" — 1-2 sentences explaining the grade\n\nReturn ONLY a JSON array:\n[{\"question_id\": \"q1\", \"submitted\": \"...\", \"correct\": true, \"score\": 1.0, \"feedback\": \"...\"}]\n\nAnswer key:\n{{ANSWER_KEY}}\n\nStudent responses:\n{{RESPONSES}}";
@@ -123,7 +123,7 @@ pub async fn generate(registry: &Registry, opts: Generate) -> Result<Quiz, Error
         .replacen("{{TYPES}}", &names, 1)
         .replacen("{{DIFFICULTY}}", opts.difficulty.as_str(), 1)
         .replacen("{{SOURCE}}", &opts.source, 1);
-    let raw = complete(registry, prompt, opts.model, 0.3).await?;
+    let raw = collect_chat(registry, prompt, opts.model, 0.3, InBandErrors::Ignore).await?;
     let quiz: Quiz = model_json(&raw).unwrap_or_default();
     let mut ids = BTreeSet::new();
     if quiz.questions.len() > count
@@ -166,18 +166,35 @@ pub async fn grade(
     {
         return Err(Error::InvalidInput);
     }
-    let questions = quiz.questions.iter().map(|question| {
-        let mut key = serde_json::json!({"id":question.id,"type":question.kind,"prompt":question.prompt,"answer":question.answer});
-        if let Some(options) = &question.options { key["options"] = serde_json::json!(options); }
-        key
-    }).collect::<Vec<_>>();
+    #[derive(Serialize)]
+    struct AnswerKey<'a> {
+        id: &'a str,
+        #[serde(rename = "type")]
+        kind: QuestionType,
+        prompt: &'a str,
+        answer: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        options: Option<&'a [String]>,
+    }
+    let questions = quiz
+        .questions
+        .iter()
+        .map(|question| AnswerKey {
+            id: &question.id,
+            kind: question.kind,
+            prompt: &question.prompt,
+            answer: &question.answer,
+            options: question.options.as_deref(),
+        })
+        .collect::<Vec<_>>();
     let key = serde_json::to_string_pretty(&questions).map_err(|_| Error::InvalidInput)?;
     let submissions = serde_json::to_string_pretty(responses).map_err(|_| Error::InvalidInput)?;
-    let prompt =
-        GRADE
-            .replacen("{{ANSWER_KEY}}", &key, 1)
-            .replacen("{{RESPONSES}}", &submissions, 1);
-    let raw = complete(registry, prompt, model, 0.3).await?;
+    let (before, after) = GRADE
+        .split_once("{{ANSWER_KEY}}")
+        .expect("known answer key marker");
+    let after = after.replacen("{{RESPONSES}}", &submissions, 1);
+    let prompt = format!("{before}{key}{after}");
+    let raw = collect_chat(registry, prompt, model, 0.3, InBandErrors::Ignore).await?;
     let graded: Vec<GradedResponse> = model_json(&raw).unwrap_or_default();
     let mut seen = BTreeSet::new();
     if graded.iter().any(|response| {
@@ -192,7 +209,7 @@ pub async fn grade(
     let percentage = if total == 0 {
         0
     } else {
-        (earned * 100.0 / total as f64).round() as u32
+        (earned / total as f64 * 100.0).round() as u32
     };
     Ok(Grade {
         responses: graded,

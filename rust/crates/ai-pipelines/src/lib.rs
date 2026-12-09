@@ -51,6 +51,21 @@ async fn complete(
     model: Option<String>,
     temperature: f64,
 ) -> Result<String, Error> {
+    collect_chat(registry, prompt, model, temperature, InBandErrors::Fail).await
+}
+
+enum InBandErrors {
+    Fail,
+    Ignore,
+}
+
+async fn collect_chat(
+    registry: &Registry,
+    prompt: String,
+    model: Option<String>,
+    temperature: f64,
+    in_band_errors: InBandErrors,
+) -> Result<String, Error> {
     if prompt.len() > MAX_INPUT_BYTES {
         return Err(Error::SizeLimit);
     }
@@ -74,7 +89,10 @@ async fn complete(
                 }
                 output.push_str(&content);
             }
-            Err(_) | Ok(Event::Error { .. }) => return Err(Error::ProviderFailed),
+            Err(_) => return Err(Error::ProviderFailed),
+            Ok(Event::Error { .. }) if matches!(in_band_errors, InBandErrors::Fail) => {
+                return Err(Error::ProviderFailed);
+            }
             _ => {}
         }
     }
