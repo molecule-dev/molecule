@@ -1,10 +1,14 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use axum::extract::{OriginalUri, State};
 use axum::routing::get;
 use axum::{Json, Router};
-use molecule_api::http::HttpError;
-use molecule_api::weather::{Location, WeatherProvider};
+use molecule_api::{
+    bond::{Configure, Registry},
+    http::HttpError,
+    weather::{Location, WeatherClient, WeatherClientError},
+};
 use molecule_api_weather::{OpenMeteo, OpenMeteoConfig};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -59,12 +63,30 @@ async fn open_meteo_preserves_location_config_and_converts_local_forecast_times(
         },
     )
     .unwrap();
+    let registry = Registry::default();
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    let weather = WeatherClient::new(&registry);
+    let missing = weather.provider().err().unwrap();
+    assert!(matches!(missing, WeatherClientError::NotConfigured { .. }));
+    assert_eq!(
+        missing.to_string(),
+        "Weather provider not configured. Bond one first using bond('weather', provider)."
+    );
+    assert!(!weather.has_provider());
+    let provider = Arc::new(provider);
+    weather.set_provider(provider.clone()).unwrap();
+    assert!(weather.set_provider(provider).is_err());
+    assert!(!WeatherClient::new(&Registry::default()).has_provider());
+    assert!(registry.validate_bonds().is_ok());
     let place = Location {
         lat: 52.52,
         lon: 13.405,
         timezone: Some("Europe/Berlin".to_owned()),
     };
-    let current = provider.current(&place).await.unwrap();
+    let current = weather.current(&place).await.unwrap();
     assert_eq!(current.time.to_rfc3339(), "2026-01-01T23:15:00+00:00");
     assert_eq!(current.temperature_c, 2.1);
     assert_eq!(current.feels_like_c, 0.0);
@@ -82,14 +104,14 @@ async fn open_meteo_preserves_location_config_and_converts_local_forecast_times(
             .any(|field| field == "relative_humidity_2m")
     );
 
-    let hourly = provider.hourly(&place, Some(25)).await.unwrap();
+    let hourly = weather.hourly(&place, Some(25)).await.unwrap();
     assert_eq!(requests.try_recv().unwrap()["forecast_days"], "2");
     assert_eq!(hourly.len(), 2);
     assert_eq!(hourly[0].time.to_rfc3339(), "2026-01-01T23:00:00+00:00");
     assert_eq!(hourly[0].wind.gust_kmh, Some(16.0));
     assert_eq!(hourly[1].wind.direction_deg, None);
     assert_eq!(hourly[1].summary, "Overcast");
-    let daily = provider.forecast(&place, Some(1)).await.unwrap();
+    let daily = weather.forecast(&place, Some(1)).await.unwrap();
     let wire = requests.try_recv().unwrap();
     assert_eq!(wire["forecast_days"], "1");
     assert!(
@@ -103,7 +125,7 @@ async fn open_meteo_preserves_location_config_and_converts_local_forecast_times(
     assert_eq!(daily[0].feels_like_max_c, 5.0);
     assert_eq!(daily[0].precipitation_mm, 0.6);
     assert_eq!(daily[0].summary, "Light rain");
-    let fallback = provider
+    let fallback = weather
         .current(&Location {
             lat: 45.0,
             timezone: None,
@@ -113,8 +135,8 @@ async fn open_meteo_preserves_location_config_and_converts_local_forecast_times(
         .unwrap();
     assert_eq!(fallback, hourly[0]);
     assert_eq!(requests.try_recv().unwrap()["timezone"], "UTC");
-    assert_eq!(
-        provider
+    assert!(matches!(
+        weather
             .hourly(
                 &Location {
                     lat: 46.0,
@@ -124,10 +146,11 @@ async fn open_meteo_preserves_location_config_and_converts_local_forecast_times(
                 None
             )
             .await,
-        Err(HttpError::InvalidResponse)
-    );
+        Err(WeatherClientError::Provider(HttpError::InvalidResponse))
+    ));
+    assert_eq!(requests.try_recv().unwrap()["forecast_days"], "1");
     assert!(
-        provider
+        weather
             .forecast(
                 &Location {
                     lat: 47.0,
@@ -140,6 +163,11 @@ async fn open_meteo_preserves_location_config_and_converts_local_forecast_times(
             .unwrap()
             .is_empty()
     );
+    assert_eq!(requests.try_recv().unwrap()["forecast_days"], "7");
+    assert!(weather.forecast(&place, Some(20)).await.is_ok());
+    assert_eq!(requests.try_recv().unwrap()["forecast_days"], "20");
+    assert!(weather.hourly(&place, Some(0)).await.unwrap().is_empty());
+    assert_eq!(requests.try_recv().unwrap()["forecast_days"], "1");
     server.abort();
 }
 
@@ -147,23 +175,26 @@ async fn open_meteo_preserves_location_config_and_converts_local_forecast_times(
 #[ignore = "uses the public Open-Meteo weather endpoint for a public city"]
 async fn open_meteo_live_reports_current_and_forecast_for_public_location() {
     let provider = OpenMeteo::from_environment().expect("Open-Meteo configuration unavailable");
+    let registry = Registry::default();
+    let weather = WeatherClient::new(&registry);
+    weather.set_provider(Arc::new(provider)).unwrap();
     let place = Location {
         lat: 52.52,
         lon: 13.405,
         timezone: Some("Europe/Berlin".to_owned()),
     };
-    let current = provider
+    let current = weather
         .current(&place)
         .await
         .unwrap_or_else(|error| panic!("Open-Meteo current weather failed: {error}"));
     assert!((-90.0..70.0).contains(&current.temperature_c));
-    let hourly = provider
+    let hourly = weather
         .hourly(&place, Some(2))
         .await
         .unwrap_or_else(|error| panic!("Open-Meteo hourly forecast failed: {error}"));
     assert_eq!(hourly.len(), 2);
     assert!(hourly[0].time < hourly[1].time);
-    let daily = provider
+    let daily = weather
         .forecast(&place, Some(2))
         .await
         .unwrap_or_else(|error| panic!("Open-Meteo daily forecast failed: {error}"));

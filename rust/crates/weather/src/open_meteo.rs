@@ -6,6 +6,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use http::{Method, header::ACCEPT};
 use molecule_api::http::HttpError;
+use molecule_api::secrets::SecretValue;
 use molecule_api::weather::{
     CurrentWeather, DailyForecast, HourlyForecast, Location, WeatherProvider, WindReading,
 };
@@ -18,7 +19,6 @@ use crate::{DEFAULT_FORECAST_DAYS, DEFAULT_HOURLY_HOURS, summarize_wmo};
 
 const OBSERVATION_VARS: &str = "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code";
 const DAILY_VARS: &str = "temperature_2m_min,temperature_2m_max,apparent_temperature_min,apparent_temperature_max,relative_humidity_2m_mean,precipitation_sum,wind_speed_10m_max,wind_direction_10m_dominant,wind_gusts_10m_max,weather_code";
-const MAX_DAYS: usize = 16;
 
 pub struct OpenMeteoConfig {
     pub base_url: String,
@@ -38,7 +38,7 @@ impl Default for OpenMeteoConfig {
 
 pub struct OpenMeteo {
     client: ServiceClient,
-    key: Option<String>,
+    key: Option<SecretValue>,
     default_timezone: String,
 }
 
@@ -51,7 +51,7 @@ impl OpenMeteo {
         let client = ServiceClient::new(endpoint.as_str(), None, config.timeout)?;
         Ok(Self {
             client,
-            key: key.filter(|value| !value.is_empty()).map(str::to_owned),
+            key: key.filter(|value| !value.is_empty()).map(SecretValue::new),
             default_timezone: config.default_timezone,
         })
     }
@@ -59,7 +59,10 @@ impl OpenMeteo {
     pub fn from_environment() -> Result<Self, HttpError> {
         let key = std::env::var("OPEN_METEO_API_KEY").ok();
         let mut config = OpenMeteoConfig::default();
-        if let Ok(url) = std::env::var("OPEN_METEO_BASE_URL") {
+        if let Some(url) = std::env::var("OPEN_METEO_BASE_URL")
+            .ok()
+            .filter(|url| !url.is_empty())
+        {
             config.base_url = url;
         }
         Self::new(key.as_deref(), config)
@@ -86,10 +89,10 @@ impl OpenMeteo {
             (group, vars.to_owned()),
         ];
         if let Some(key) = &self.key {
-            query.push(("apikey", key.clone()));
+            query.push(("apikey", key.expose().to_owned()));
         }
         if let Some(days) = days {
-            query.push(("forecast_days", days.clamp(1, MAX_DAYS).to_string()));
+            query.push(("forecast_days", days.to_string()));
         }
         let req = self
             .client
@@ -143,7 +146,7 @@ impl WeatherProvider for OpenMeteo {
                 location,
                 "hourly",
                 OBSERVATION_VARS,
-                Some(hours.div_ceil(24)),
+                Some(hours.div_ceil(24).max(1)),
             )
             .await?;
         let Some(hourly) = forecast.hourly else {

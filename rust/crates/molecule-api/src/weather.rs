@@ -1,5 +1,9 @@
 //! Metric weather observations and forecasts over swappable weather providers.
 
+mod client;
+
+pub use client::{WeatherClient, WeatherClientError};
+
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
