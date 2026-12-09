@@ -465,7 +465,7 @@ impl Drop for Rollback {
 async fn undo(copy: &Completed, notify: &Option<TargetReporter>) -> Result<(), UploadError> {
     let result = copy.provider.delete_file(&copy.file.id).await;
     if let Err(error) = &result {
-        report(notify, &copy.name, Operation::Abort, error);
+        report(notify, &copy.name, Operation::Delete, error);
     }
     result
 }

@@ -138,6 +138,7 @@ async fn mirror_required_failures_roll_back_and_optional_failures_keep_complete_
                 "required",
                 Arc::new(Failing {
                     wait_for: Some(has_uploaded),
+                    ..Failing::default()
                 }),
             ),
         ],
@@ -149,6 +150,79 @@ async fn mirror_required_failures_roll_back_and_optional_failures_keep_complete_
         .await;
     assert_eq!(error.unwrap_err(), UploadError::TooLarge);
     assert_eq!(files(&primary), 0);
+}
+
+#[tokio::test]
+async fn mirror_reports_target_failures_during_read_fallback_and_deletion() {
+    let temp = Temp::new();
+    let backup = Arc::new(disk(&temp.0.join("rust-backup")).await);
+    let file = backup
+        .upload(request(Box::pin(&b"rust backup"[..])))
+        .await
+        .unwrap();
+    let failures = Arc::new(Mutex::new(Vec::<TargetFailure>::new()));
+    let notify = failures.clone();
+    let reporter = Arc::new(move |event| notify.lock().unwrap().push(event));
+    let first = Arc::new(Failing {
+        fail_reads_and_deletes: true,
+        ..Failing::default()
+    });
+    let encoded = encode_id(&[
+        MirrorCopy {
+            target: "primary".into(),
+            id: "rust-primary-file".into(),
+        },
+        MirrorCopy {
+            target: "backup".into(),
+            id: file.id.clone(),
+        },
+    ])
+    .unwrap();
+    let tolerant = Mirror::new(
+        vec![
+            Target {
+                name: "primary".into(),
+                provider: first.clone(),
+                required: false,
+            },
+            Target::required("backup", backup.clone()),
+        ],
+        Some(reporter.clone()),
+    )
+    .unwrap();
+    assert_eq!(read(&tolerant, &encoded).await, b"rust backup");
+    tolerant.delete_file(&encoded).await.unwrap();
+    assert!(backup.get_file(&file.id).await.unwrap().is_none());
+    assert!(matches!(
+        tolerant.get_file(&encoded).await,
+        Err(UploadError::Unavailable)
+    ));
+    let strict = Mirror::new(
+        vec![
+            Target::required("primary", first),
+            Target::required("backup", backup),
+        ],
+        Some(reporter),
+    )
+    .unwrap();
+    assert_eq!(
+        strict.delete_file(&encoded).await,
+        Err(UploadError::Unavailable)
+    );
+    let outcomes = failures.lock().unwrap();
+    assert_eq!(
+        outcomes
+            .iter()
+            .map(|failure| failure.operation)
+            .collect::<Vec<_>>(),
+        [
+            Operation::Get,
+            Operation::Delete,
+            Operation::Get,
+            Operation::Delete
+        ]
+    );
+    assert!(outcomes.iter().all(|failure| failure.target == "primary"));
 }
 
 #[tokio::test]
@@ -237,6 +311,7 @@ fn files(provider: &Filesystem) -> usize {
 #[derive(Default)]
 struct Failing {
     wait_for: Option<Arc<Notify>>,
+    fail_reads_and_deletes: bool,
 }
 
 #[async_trait]
@@ -253,10 +328,18 @@ impl UploadProvider for Failing {
         Err(UploadError::TooLarge)
     }
     async fn get_file(&self, _id: &str) -> Result<Option<FileStream>, UploadError> {
-        Ok(None)
+        if self.fail_reads_and_deletes {
+            Err(UploadError::Unavailable)
+        } else {
+            Ok(None)
+        }
     }
     async fn delete_file(&self, _id: &str) -> Result<(), UploadError> {
-        Ok(())
+        if self.fail_reads_and_deletes {
+            Err(UploadError::Unavailable)
+        } else {
+            Ok(())
+        }
     }
     async fn ping(&self) -> Result<(), UploadError> {
         Ok(())
