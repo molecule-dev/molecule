@@ -35,7 +35,7 @@ pub struct Config {
     pub provider: Option<Arc<dyn AiProvider>>,
     pub model: Option<String>,
     pub batch_size: NonZeroUsize,
-    pub temperature: f64,
+    pub temperature: Option<f64>,
     pub instructions: Option<String>,
 }
 
@@ -45,7 +45,7 @@ impl Default for Config {
             provider: None,
             model: None,
             batch_size: NonZeroUsize::new(40).expect("positive batch size"),
-            temperature: 0.0,
+            temperature: None,
             instructions: None,
         }
     }
@@ -59,7 +59,10 @@ pub struct LlmTranslation {
 
 impl LlmTranslation {
     pub fn new(registry: &Arc<Registry>, config: Config) -> Result<Self, HttpError> {
-        if !config.temperature.is_finite() || !(0.0..=2.0).contains(&config.temperature) {
+        if config
+            .temperature
+            .is_some_and(|temperature| !(0.0..=2.0).contains(&temperature))
+        {
             return Err(HttpError::InvalidConfiguration);
         }
         Ok(Self {
@@ -177,7 +180,7 @@ impl LlmTranslation {
             messages: vec![message(Role::User, json!({"strings":strings}).to_string())],
             system: Some(system.to_owned()),
             model: self.config.model.clone(),
-            temperature: Some(self.config.temperature),
+            temperature: self.config.temperature,
             max_tokens: Some(max_tokens),
             ..Chat::default()
         };

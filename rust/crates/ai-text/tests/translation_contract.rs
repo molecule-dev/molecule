@@ -7,6 +7,7 @@ use molecule_api::{
     bond::Registry,
     http::HttpError,
 };
+use molecule_api_ai_openai::{OpenAi, Options as OpenAiOptions};
 use molecule_api_ai_text::translation::{
     Config, LlmTranslation, mask_text, parse_translations, system_prompt, tokens_intact,
     unmask_text,
@@ -16,6 +17,7 @@ use serde_json::{Value, json};
 #[derive(Default)]
 struct Fixture {
     requests: Mutex<Vec<Vec<String>>>,
+    temperature: Option<f64>,
 }
 
 impl AiProvider for Fixture {
@@ -38,7 +40,7 @@ impl AiProvider for Fixture {
         );
         assert!(!params.stream);
         assert_eq!(params.model.as_deref(), Some("rust-localizer"));
-        assert_eq!(params.temperature, Some(0.0));
+        assert_eq!(params.temperature, self.temperature);
         let Content::Text(ref body) = params.messages[0].content else {
             panic!("expected JSON request")
         };
@@ -73,12 +75,16 @@ impl AiProvider for Fixture {
 #[tokio::test]
 async fn llm_translation_retries_batches_and_keeps_protected_literals() {
     let registry = Arc::new(Registry::default());
-    let fixture = Arc::new(Fixture::default());
+    let fixture = Arc::new(Fixture {
+        temperature: Some(0.0),
+        ..Fixture::default()
+    });
     let translator = LlmTranslation::new(
         &registry,
         Config {
             model: Some("rust-localizer".to_owned()),
             instructions: Some("Rust standing instructions".to_owned()),
+            temperature: Some(0.0),
             ..Config::default()
         },
     )
@@ -132,6 +138,73 @@ async fn llm_translation_retries_batches_and_keeps_protected_literals() {
             .unwrap()
             .len(),
         80
+    );
+}
+
+#[tokio::test]
+async fn llm_translation_omits_unconfigured_temperature_for_model_defaults() {
+    let registry = Arc::new(Registry::default());
+    let fixture = Arc::new(Fixture::default());
+    let translator = LlmTranslation::new(
+        &registry,
+        Config {
+            provider: Some(fixture.clone()),
+            model: Some("rust-localizer".to_owned()),
+            instructions: Some("Rust standing instructions".to_owned()),
+            ..Config::default()
+        },
+    )
+    .unwrap();
+    let request = TranslateParams::new(Text::One("Rust default fixture".to_owned()), "ET");
+    let answer = translator.translate(&request).await.unwrap();
+    assert_eq!(answer.translations[0].text, "Eesti Rust default fixture");
+    assert_eq!(fixture.requests.lock().unwrap().len(), 1);
+    for value in [f64::NAN, f64::INFINITY, -0.1, 2.1] {
+        assert!(matches!(
+            LlmTranslation::new(
+                &registry,
+                Config {
+                    temperature: Some(value),
+                    ..Config::default()
+                },
+            ),
+            Err(HttpError::InvalidConfiguration)
+        ));
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated OpenAI sandbox credential"]
+async fn llm_translation_live_openai_keeps_protected_text() {
+    let key = std::env::var("OPENAI_API_KEY").expect("configure the OpenAI sandbox credential");
+    let provider = OpenAi::new(Some(&key), OpenAiOptions::default())
+        .unwrap_or_else(|_| panic!("OpenAI configuration unavailable"));
+    let registry = Arc::new(Registry::default());
+    let translator = LlmTranslation::new(
+        &registry,
+        Config {
+            provider: Some(Arc::new(provider)),
+            model: Some("gpt-4o-mini".to_owned()),
+            ..Config::default()
+        },
+    )
+    .unwrap();
+    let protected = "rust-localization-fixture";
+    let mut request = TranslateParams::new(Text::One(format!("Welcome to {protected}")), "de");
+    request.source_lang = Some("en".to_owned());
+    request.protect = vec![protected.to_owned()];
+    let result = translator
+        .translate(&request)
+        .await
+        .unwrap_or_else(|_| panic!("OpenAI translation request failed"));
+    assert_eq!(result.translations.len(), 1);
+    let response = &result.translations[0];
+    assert_eq!(response.detected_source_lang, "en");
+    assert!(response.text.to_lowercase().contains("willkommen"));
+    assert_eq!(response.text.matches(protected).count(), 1);
+    assert_eq!(
+        translator.usage().await.unwrap().character_count,
+        request.text.as_slice()[0].encode_utf16().count() as u64
     );
 }
 
