@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "c80aaf8028e2c7696caee9442ecb19a69a1502b0",
+  "sourceTree": "ee7976c3f983e733a1a1f1cf62a5cf01a13bb22a",
+  "verifiedAt": "2026-12-09T17:35:00Z",
+  "environment": "molecule saved Cloud, SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "The Rust task routes returned the original Zod order and field paths for malformed create, patch and nested reorder payloads and accepted integer-valued JSON decimals. The configured translator supplied validation, missing-task and unauthorized messages. The original TypeScript validators passed the same fixtures. Existing ownership, ordering, completion and timestamp coverage also passed on both Rust databases.",
+  "reference": {
+    "path": "packages/api/resources/task/src/validation.ts",
+    "gitBlob": "e430dc68054fb036296675d6f1a8f68d697a6189"
+  },
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/task/tests/task_contract.rs",
+          "case": "sqlite_tasks_scope_ordering_filters_completion_and_reorder",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/task/tests/task_contract.rs",
+          "case": "postgres_tasks_scope_ordering_filters_completion_and_reorder",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

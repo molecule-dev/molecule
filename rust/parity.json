@@ -14833,12 +14833,19 @@
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/47886431350/job/146864647117",
           "runtimeCommit": "769e3aeec3f09826c067943a5b596f8d7c8ea7cf",
           "url": "https://github.com/molecule-dev/mlcl/blob/ca63823d5ded6d5d308341cef824286f7d8d81d5/scripts/verify-rust-backend.mjs"
+        },
+        {
+          "case": "postgres_tasks_scope_ordering_filters_completion_and_reorder",
+          "mode": "local-live",
+          "path": "rust/crates/task/tests/task_contract.rs",
+          "receipt": "rust/evidence/task-http-validation-docker-live.json"
         }
       ],
       "implementation": [
         "rust/crates/task/src/routes.rs",
         "rust/crates/task/src/store.rs",
-        "rust/crates/task/src/schema.sql"
+        "rust/crates/task/src/schema.sql",
+        "rust/crates/task/src/validation.rs"
       ]
     },
     "@molecule/api-resource-template": {
