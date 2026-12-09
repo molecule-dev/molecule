@@ -44,6 +44,11 @@ func TestSecretReports(t *testing.T) {
 	if !errors.As(err, &config) || config.StatusCode() != 503 || config.ErrorKey() != "config.notConfigured" {
 		t.Fatal("missing required configuration did not provide the stable error contract")
 	}
+	var absent *secrets.Service
+	err = absent.NotConfigured(binding, "Go fixture delivery")
+	if !errors.As(err, &config) || config.StatusCode() != 503 || config.ErrorKey() != "config.notConfigured" || !strings.Contains(config.Error(), binding) {
+		t.Fatal("an uninitialized provider lost its missing-configuration diagnostic")
+	}
 }
 
 type secretProvider struct {

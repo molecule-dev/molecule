@@ -134,6 +134,8 @@ func (e *ConfigError) Error() string    { return e.message }
 func (e *ConfigError) StatusCode() int  { return 503 }
 func (e *ConfigError) ErrorKey() string { return "config.notConfigured" }
 
+// NotConfigured reports a missing binding. A nil service supplies the same
+// status and key when no setup definitions were registered.
 func (s *Service) NotConfigured(key, capability string) error {
 	if !ValidKey(key) {
 		return ErrInvalidName
@@ -143,13 +145,14 @@ func (s *Service) NotConfigured(key, capability string) error {
 		message += " — " + capability + " is disabled"
 	}
 	parts := []string{message + "."}
-	if definitions := s.Definitions([]string{key}); len(definitions) > 0 {
-		d := definitions[0]
-		if d.Description != "" {
-			parts = append(parts, d.Description)
-		}
-		if d.HelpURL != "" {
-			parts = append(parts, "Get it at "+d.HelpURL+" and add it to api/.env.")
+	if s != nil {
+		for _, d := range s.Definitions([]string{key}) {
+			if d.Description != "" {
+				parts = append(parts, d.Description)
+			}
+			if d.HelpURL != "" {
+				parts = append(parts, "Get it at "+d.HelpURL+" and add it to api/.env.")
+			}
 		}
 	}
 	return &ConfigError{message: strings.Join(parts, " ")}
