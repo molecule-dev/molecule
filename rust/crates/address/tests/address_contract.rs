@@ -81,6 +81,41 @@ async fn address_contract(database: Arc<dyn Database>) {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(data["errorKey"], "address.error.validationFailed");
+    let (status, data) = call(
+        &app,
+        "POST",
+        "/addresses",
+        Some(&token),
+        json!({
+            "label":null,"recipientName":12,"line1":"","city":"x".repeat(256),
+            "countryIso":"1","phone":false,"isDefaultShipping":"yes"
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        data,
+        json!({
+            "errorKey":"address.error.validationFailed",
+            "error":concat!(
+                "label: Invalid input: expected string, received null, ",
+                "recipientName: Invalid input: expected string, received number, ",
+                "line1: Too small: expected string to have >=1 characters, ",
+                "city: Too big: expected string to have <=255 characters, ",
+                "postalCode: Invalid input: expected string, received undefined, ",
+                "countryIso: Too small: expected string to have exactly 2 characters, ",
+                "countryIso: Invalid string: must match pattern /^[A-Za-z]{2}$/, ",
+                "phone: Invalid input: expected string, received boolean, ",
+                "isDefaultShipping: Invalid input: expected boolean, received string"
+            ),
+        })
+    );
+    let (status, data) = call(&app, "POST", "/addresses", Some(&token), json!([])).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        data["error"],
+        ": Invalid input: expected object, received array"
+    );
 
     let body = json!({
         "label": "rust-shipping", "recipientName": "Rust recipient", "line1": "Test address",
@@ -104,10 +139,42 @@ async fn address_contract(database: Arc<dyn Database>) {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(list["data"][0]["id"], second["id"]);
     assert_eq!(list["data"][1]["isDefaultShipping"], false);
+    let (status, data) = call(
+        &app,
+        "PATCH",
+        &first_path,
+        Some(&token),
+        json!({"postalCode":null,"countryIso":"USA","isDefaultBilling":1}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        data["error"],
+        concat!(
+            "postalCode: Invalid input: expected string, received null, ",
+            "countryIso: Too big: expected string to have exactly 2 characters, ",
+            "countryIso: Invalid string: must match pattern /^[A-Za-z]{2}$/, ",
+            "isDefaultBilling: Invalid input: expected boolean, received number"
+        )
+    );
+    let default_path = format!("{first_path}/default");
+    let (status, data) = call(
+        &app,
+        "POST",
+        &default_path,
+        Some(&token),
+        json!({"kind":null}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        data["error"],
+        "kind: Invalid option: expected one of \"shipping\"|\"billing\""
+    );
     let (status, _) = call(
         &app,
         "POST",
-        &format!("{first_path}/default"),
+        &default_path,
         Some(&token),
         json!({ "kind": "shipping" }),
     )

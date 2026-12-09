@@ -7,12 +7,12 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use molecule_api::database::{Database, DatabaseError};
 use molecule_api::middleware::body::{BodyRejection, JsonBody};
+use molecule_api::middleware::validation::ValidationIssue;
 use molecule_api_auth::{Auth, AuthenticationError};
-use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::store::{Patch, Store};
+use crate::{store::Store, validation};
 
 struct StateData {
     auth: Auth,
@@ -87,54 +87,25 @@ fn invalid(message: String) -> Error {
     )
 }
 
-fn body<T>(value: Result<JsonBody<T>, BodyRejection>) -> Result<T, Error> {
+fn body(value: Result<JsonBody<Value>, BodyRejection>) -> Result<Value, Error> {
     value.map(|body| body.value).map_err(|error| match error {
         BodyRejection::TooLarge => Error(
             StatusCode::PAYLOAD_TOO_LARGE,
             "middleware.error.payloadTooLarge",
             "The request is too large.".to_owned(),
         ),
-        BodyRejection::InvalidField { field, .. } => invalid(format!("{field}: Invalid value")),
         _ => invalid("Invalid request".to_owned()),
     })
 }
 
-fn validate(mut patch: Patch, create: bool) -> Result<Patch, Error> {
-    let fields = [
-        ("label", patch.label.as_deref(), false, 100),
-        ("recipientName", patch.recipient_name.as_deref(), true, 255),
-        ("line1", patch.line1.as_deref(), true, 255),
-        ("line2", patch.line2.as_deref(), false, 255),
-        ("city", patch.city.as_deref(), true, 255),
-        ("region", patch.region.as_deref(), false, 255),
-        ("postalCode", patch.postal_code.as_deref(), true, 32),
-        ("countryIso", patch.country_iso.as_deref(), true, 2),
-        ("phone", patch.phone.as_deref(), false, 64),
-    ];
-    let mut errors = Vec::new();
-    for (field, value, required, max) in fields {
-        match value {
-            Some(value) if value.is_empty() || value.encode_utf16().count() > max => {
-                errors.push(format!(
-                    "{field}: Must contain between 1 and {max} characters"
-                ));
-            }
-            None if create && required => errors.push(format!("{field}: Required")),
-            _ => {}
-        }
-    }
-    if let Some(country) = &mut patch.country_iso {
-        if country.len() == 2 && country.bytes().all(|value| value.is_ascii_alphabetic()) {
-            country.make_ascii_uppercase();
-        } else {
-            errors.push("countryIso: Expected a two-letter country code".to_owned());
-        }
-    }
-    if errors.is_empty() {
-        Ok(patch)
-    } else {
-        Err(invalid(errors.join(", ")))
-    }
+fn issues(errors: Vec<ValidationIssue>) -> Error {
+    invalid(
+        errors
+            .into_iter()
+            .map(|issue| format!("{}: {}", issue.field, issue.message))
+            .collect::<Vec<_>>()
+            .join(", "),
+    )
 }
 
 async fn list(State(state): State<Arc<StateData>>, headers: HeaderMap) -> ResultResponse {
@@ -150,10 +121,10 @@ async fn list(State(state): State<Arc<StateData>>, headers: HeaderMap) -> Result
 async fn create(
     State(state): State<Arc<StateData>>,
     headers: HeaderMap,
-    value: Result<JsonBody<Patch>, BodyRejection>,
+    value: Result<JsonBody<Value>, BodyRejection>,
 ) -> ResultResponse {
     let user = owner(&state, &headers, &Method::POST).await?;
-    let patch = validate(body(value)?, true)?;
+    let patch = validation::address(body(value)?, true).map_err(issues)?;
     let record = state
         .store
         .create(user, patch)
@@ -182,11 +153,11 @@ async fn update(
     State(state): State<Arc<StateData>>,
     headers: HeaderMap,
     Path(id): Path<String>,
-    value: Result<JsonBody<Patch>, BodyRejection>,
+    value: Result<JsonBody<Value>, BodyRejection>,
 ) -> ResultResponse {
     let user = owner(&state, &headers, &Method::PATCH).await?;
+    let patch = validation::address(body(value)?, false).map_err(issues)?;
     let id = Uuid::parse_str(&id).map_err(|_| missing())?;
-    let patch = validate(body(value)?, false)?;
     let record = state
         .store
         .update(user, id, patch)
@@ -196,36 +167,15 @@ async fn update(
     Ok(Json(record).into_response())
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum DefaultKind {
-    Shipping,
-    Billing,
-}
-
-#[derive(Deserialize)]
-struct DefaultAddress {
-    kind: DefaultKind,
-}
-
 async fn set_default(
     State(state): State<Arc<StateData>>,
     headers: HeaderMap,
     Path(id): Path<String>,
-    value: Result<JsonBody<DefaultAddress>, BodyRejection>,
+    value: Result<JsonBody<Value>, BodyRejection>,
 ) -> ResultResponse {
     let user = owner(&state, &headers, &Method::POST).await?;
+    let patch = validation::default_address(body(value)?).map_err(issues)?;
     let id = Uuid::parse_str(&id).map_err(|_| missing())?;
-    let patch = match body(value)?.kind {
-        DefaultKind::Shipping => Patch {
-            is_default_shipping: Some(true),
-            ..Patch::default()
-        },
-        DefaultKind::Billing => Patch {
-            is_default_billing: Some(true),
-            ..Patch::default()
-        },
-    };
     state
         .store
         .update(user, id, patch)
