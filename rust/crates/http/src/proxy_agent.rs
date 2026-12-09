@@ -6,12 +6,12 @@ use std::{
     time::Duration,
 };
 
-use molecule_api::http::HttpError;
+use molecule_api::{config::ConfigProvider, http::HttpError};
 use reqwest::{Client, Proxy, Url, redirect::Policy};
 
 use crate::{Fetch, Result};
 
-/// A snapshot of the standard proxy variables and their npm equivalents.
+/// A snapshot of the standard proxy variables.
 pub struct Environment {
     http: Option<String>,
     https: Option<String>,
@@ -26,45 +26,22 @@ impl Environment {
 
     pub fn read(get: impl Fn(&str) -> Option<String>) -> Self {
         let value = |names: &[&str]| {
-            names.iter().find_map(|name| {
-                get(name)
-                    .map(|value| value.trim().to_owned())
-                    .filter(|value| !value.is_empty())
-            })
+            names
+                .iter()
+                .find_map(|name| get(name).filter(|value| !value.is_empty()))
         };
         Self {
-            http: value(&[
-                "npm_config_http_proxy",
-                "NPM_CONFIG_HTTP_PROXY",
-                "http_proxy",
-                "HTTP_PROXY",
-            ]),
-            https: value(&[
-                "npm_config_https_proxy",
-                "NPM_CONFIG_HTTPS_PROXY",
-                "https_proxy",
-                "HTTPS_PROXY",
-            ]),
-            fallback: value(&[
-                "npm_config_proxy",
-                "NPM_CONFIG_PROXY",
-                "all_proxy",
-                "ALL_PROXY",
-            ]),
-            exclusions: value(&[
-                "npm_config_no_proxy",
-                "NPM_CONFIG_NO_PROXY",
-                "no_proxy",
-                "NO_PROXY",
-            ])
-            .unwrap_or_default(),
+            http: value(&["http_proxy", "HTTP_PROXY"]),
+            https: value(&["https_proxy", "HTTPS_PROXY"]),
+            fallback: value(&["all_proxy", "ALL_PROXY"]),
+            exclusions: value(&["no_proxy", "NO_PROXY"]).unwrap_or_default(),
         }
     }
 
     pub fn proxy_for(&self, target: &Url) -> Result<Option<Url>> {
-        let configured = match target.scheme() {
-            "http" => &self.http,
-            "https" => &self.https,
+        let (configured, default_port) = match target.scheme() {
+            "http" => (&self.http, 80),
+            "https" => (&self.https, 443),
             _ => return Ok(None),
         };
         let Some(raw) = configured.as_ref().or(self.fallback.as_ref()) else {
@@ -72,8 +49,9 @@ impl Environment {
         };
         let host = target.host_str().ok_or(HttpError::InvalidRequest)?;
         let port = target
-            .port_or_known_default()
-            .ok_or(HttpError::InvalidRequest)?;
+            .port()
+            .filter(|port| *port != 0)
+            .unwrap_or(default_port);
         if excluded(host, port, &self.exclusions) {
             return Ok(None);
         }
@@ -96,28 +74,26 @@ impl Environment {
 }
 
 fn excluded(host: &str, port: u16, exclusions: &str) -> bool {
-    let host = host.trim_matches(['[', ']']).to_ascii_lowercase();
     exclusions
-        .split(|character: char| character == ',' || character.is_ascii_whitespace())
+        .split(|character: char| matches!(character, ',' | '\u{feff}') || character.is_whitespace())
         .filter(|value| !value.is_empty())
         .any(|value| {
             let value = value.to_ascii_lowercase();
             if value == "*" {
                 return true;
             }
-            let (pattern, only_port) = match value.rsplit_once(':') {
-                Some((part, digits)) if !part.contains(':') || part.ends_with(']') => {
-                    match digits.parse::<u16>() {
-                        Ok(port) => (part, Some(port)),
-                        Err(_) => (value.as_str(), None),
-                    }
+            let mut pattern = value.as_str();
+            if let Some((name, digits)) = value.rsplit_once(':').filter(|(name, digits)| {
+                !name.is_empty()
+                    && !digits.is_empty()
+                    && digits.bytes().all(|byte| byte.is_ascii_digit())
+            }) {
+                let significant = digits.trim_start_matches('0');
+                if !significant.is_empty() && significant.parse::<u16>().ok() != Some(port) {
+                    return false;
                 }
-                _ => (value.as_str(), None),
-            };
-            if only_port.is_some_and(|expected| expected != port) {
-                return false;
+                pattern = name;
             }
-            let pattern = pattern.trim_matches(['[', ']']);
             if let Some(suffix) = pattern.strip_prefix('*') {
                 host.ends_with(suffix)
             } else if pattern.starts_with('.') {
@@ -137,25 +113,45 @@ struct Key {
 
 /// Memoize clients according to the proxy and transport selected for the target.
 pub struct Agents {
-    environment: Environment,
+    proxy_for: Box<ProxyResolver>,
     timeout: Duration,
     cache: Mutex<HashMap<Key, Arc<Fetch>>>,
 }
 
+type ProxyResolver = dyn Fn(&Url) -> Result<Option<Url>> + Send + Sync;
+
 impl Agents {
     pub fn new(environment: Environment, timeout: Duration) -> Result<Self> {
+        Self::with_resolver(move |target| environment.proxy_for(target), timeout)
+    }
+
+    /// Resolve the application's proxy configuration at each lookup.
+    pub fn with_config(config: Arc<dyn ConfigProvider>, timeout: Duration) -> Result<Self> {
+        Self::with_resolver(
+            move |target| {
+                Environment::read(|name| config.get(name).map(|value| value.expose().to_owned()))
+                    .proxy_for(target)
+            },
+            timeout,
+        )
+    }
+
+    fn with_resolver(
+        proxy_for: impl Fn(&Url) -> Result<Option<Url>> + Send + Sync + 'static,
+        timeout: Duration,
+    ) -> Result<Self> {
         if timeout.is_zero() {
             return Err(HttpError::InvalidConfiguration);
         }
         Ok(Self {
-            environment,
+            proxy_for: Box::new(proxy_for),
             timeout,
             cache: Mutex::new(HashMap::new()),
         })
     }
 
     pub fn for_target(&self, target: &Url, keep_alive: bool) -> Result<Option<Arc<Fetch>>> {
-        let Some(proxy) = self.environment.proxy_for(target)? else {
+        let Some(proxy) = (self.proxy_for)(target)? else {
             return Ok(None);
         };
         let key = Key {

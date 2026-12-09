@@ -9055,6 +9055,11 @@
         "mode": "stub-server",
         "path": "rust/crates/http/tests/proxy_agent_contract.rs",
         "case": "proxy_agent_uses_real_connect_transport_for_https"
+      },
+      {
+        "case": "proxy_agent_resolves_late_app_config_and_serves_absolute_http_requests",
+        "mode": "contract",
+        "path": "rust/crates/http/tests/proxy_agent_contract.rs"
       }
     ]
   },
