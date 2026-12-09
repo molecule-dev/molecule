@@ -258,7 +258,7 @@
       "rust/crates/agent-transcript/src/codex.rs",
       "rust/crates/agent-transcript/src/patch.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-agent-transcript-copilot-chat": {
     "checks": [

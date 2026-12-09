@@ -35,6 +35,10 @@ fn codex_export_and_rollout_share_the_typescript_fixture_turns() {
     assert!(reader.detect(input(ROLLOUT)));
     let exported = reader.read(input(EXPORTED)).unwrap();
     let rollout = reader.read(input(ROLLOUT)).unwrap();
+    let expected: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/codex-typescript-normalized.json")).unwrap();
+    assert_eq!(serde_json::to_value(&exported).unwrap(), expected["export"]);
+    assert_eq!(serde_json::to_value(&rollout).unwrap(), expected["rollout"]);
     assert_eq!(rollout.harness_version.as_deref(), Some("0.156.1"));
     assert!(rollout.started_at.is_some());
     assert!(rollout.model.is_some());

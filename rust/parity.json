@@ -346,7 +346,7 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "codex_export_and_rollout_share_the_typescript_fixture_turns",

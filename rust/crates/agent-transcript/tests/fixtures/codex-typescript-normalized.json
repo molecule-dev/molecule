@@ -1,0 +1,66 @@
+{
+  "export": {
+    "format": "codex",
+    "harness": "Codex CLI",
+    "turns": [
+      {
+        "role": "user",
+        "text": "Reply with a markdown heading \"## Why logs first\" and two short paragraphs, one with **bold** words, then a two-item bullet list. Then create a file notes.md containing \"# Notes\" and two sentences, then change \"Notes\" to \"Field notes\" in it.",
+        "files": []
+      },
+      {
+        "role": "assistant",
+        "text": "I’ll create `notes.md` with two sentences, then update its heading to “Field notes.”\n\n## Why logs first\n\n**Logs provide evidence** of what happened and help narrow the investigation.\n\nCreated `notes.md` with two sentences, then changed its heading from “Notes” to “Field notes.”\n\n- Review errors and timestamps.\n- Use the findings to guide the next check.",
+        "files": [
+          {
+            "path": "/home/user/logs-demo/notes.md",
+            "kind": "create",
+            "text": "# Notes\n\nLogs show what happened before an issue appeared.\nReview them first to guide the investigation.",
+            "complete": true
+          },
+          {
+            "path": "/home/user/logs-demo/notes.md",
+            "kind": "edit",
+            "text": "# Field notes",
+            "complete": true
+          }
+        ]
+      }
+    ]
+  },
+  "rollout": {
+    "format": "codex",
+    "harness": "Codex CLI",
+    "harnessVersion": "0.156.1",
+    "model": "gpt-6-astra",
+    "startedAt": "2026-09-24T05:48:54.289Z",
+    "turns": [
+      {
+        "role": "user",
+        "text": "Reply with a markdown heading \"## Why logs first\" and two short paragraphs, one with **bold** words, then a two-item bullet list. Then create a file notes.md containing \"# Notes\" and two sentences, then change \"Notes\" to \"Field notes\" in it.",
+        "timestamp": "2026-09-24T05:48:59.247Z",
+        "files": []
+      },
+      {
+        "role": "assistant",
+        "text": "I’ll create `notes.md` with two sentences, then update its heading to “Field notes.”\n\n## Why logs first\n\n**Logs provide evidence** of what happened and help narrow the investigation.\n\nCreated `notes.md` with two sentences, then changed its heading from “Notes” to “Field notes.”\n\n- Review errors and timestamps.\n- Use the findings to guide the next check.",
+        "timestamp": "2026-09-24T05:49:01.791Z",
+        "model": "gpt-6-astra",
+        "files": [
+          {
+            "path": "notes.md",
+            "kind": "create",
+            "text": "# Notes\n\nLogs show what happened before an issue appeared.\nReview them first to guide the investigation.",
+            "complete": true
+          },
+          {
+            "path": "notes.md",
+            "kind": "edit",
+            "text": "# Field notes",
+            "complete": true
+          }
+        ]
+      }
+    ]
+  }
+}
