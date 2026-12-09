@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "85e5c3694bc64eb1c39ee4bf70384d0641c9bb2b",
+  "sourceTree": "19823db5151cc7820c914dbb37968b93a749471c",
+  "verifiedAt": "2026-12-09T07:16:59Z",
+  "environment": "molecule native SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "Status-page HTTP contracts ran on both real databases. The trusted issuer granted an active session the status management permission, and the API accepted the authorized update. Both databases also checked denial without a grant, denied a trusted claim for a different user, and exercised the public status, incident, uptime and cascade contracts. A separate native renewal check preserved signed roles.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_status_page_roles_snapshots_incidents_and_cascading_delete",
+          "path": "rust/crates/status-page/tests/status_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_status_page_roles_snapshots_incidents_and_cascading_delete",
+          "path": "rust/crates/status-page/tests/status_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
