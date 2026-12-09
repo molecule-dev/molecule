@@ -52,11 +52,10 @@ impl Env {
         options: Options,
         environment: Environment,
     ) -> Result<Self, SecretError> {
-        if options.layers.is_empty()
-            || options
-                .layers
-                .iter()
-                .any(|layer| layer.file_name().is_none())
+        if options
+            .layers
+            .iter()
+            .any(|layer| layer.file_name().is_none())
         {
             return Err(HttpError::InvalidConfiguration.into());
         }
@@ -108,14 +107,15 @@ impl Env {
         {
             return Err(HttpError::InvalidRequest.into());
         }
-        let layers = self.layers.clone();
+        let config = self
+            .layers
+            .last()
+            .ok_or(HttpError::InvalidConfiguration)?
+            .clone();
         let updates = self.updates.clone();
         let key = key.to_owned();
         tokio::task::spawn_blocking(move || {
-            let config = layers
-                .last()
-                .expect("env configuration has at least one layer");
-            let path = writable_path(config)?;
+            let path = writable_path(&config)?;
             let directory = path
                 .parent()
                 .filter(|path| !path.as_os_str().is_empty())
@@ -194,11 +194,21 @@ fn read_optional(path: &Path) -> Result<Layer, SecretError> {
 }
 
 fn writable_path(config: &Path) -> Result<PathBuf, SecretError> {
-    match fs::symlink_metadata(config) {
-        Ok(_) => fs::canonicalize(config).map_err(|_| HttpError::Unavailable.into()),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(config.to_owned()),
-        Err(_) => Err(HttpError::Unavailable.into()),
+    let target = match fs::symlink_metadata(config) {
+        Ok(_) => fs::canonicalize(config).map_err(|_| HttpError::Unavailable)?,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(config.to_owned()),
+        Err(_) => return Err(HttpError::Unavailable.into()),
+    };
+    if !fs::metadata(&target).is_ok_and(|metadata| metadata.is_file()) {
+        return Err(HttpError::Unavailable.into());
     }
+    // Renaming can succeed against a read-only target when its parent is writable.
+    // Require permission to modify the configured file before replacing it.
+    OpenOptions::new()
+        .write(true)
+        .open(&target)
+        .map_err(|_| HttpError::Unavailable)?;
+    Ok(target)
 }
 
 fn valid_key(key: &str) -> bool {

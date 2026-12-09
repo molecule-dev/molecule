@@ -130,6 +130,72 @@ async fn env_at_a_symbolic_link_replaces_the_target_without_replacing_the_link()
     );
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn env_keeps_read_only_targets_intact_and_accepts_a_later_writable_update() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = Temp::new();
+    let file = root.0.join(".env");
+    fs::write(&file, "RUST_MODE=before\n").unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o400)).unwrap();
+    let env = Env::with_environment(
+        Options {
+            layers: vec![file.clone()],
+            prefer_files: true,
+        },
+        Arc::new(|_| None),
+    )
+    .unwrap();
+    let replacement = SecretValue::new("after");
+    if let Err(error) = fs::OpenOptions::new().write(true).open(&file) {
+        assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
+        assert_eq!(
+            env.set("RUST_MODE", &replacement).await,
+            Err(HttpError::Unavailable.into())
+        );
+        assert_eq!(
+            env.delete("RUST_MODE").await,
+            Err(HttpError::Unavailable.into())
+        );
+        assert_value(&env, "RUST_MODE", "before").await;
+    }
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
+    env.set("RUST_MODE", &replacement).await.unwrap();
+    assert_value(&env, "RUST_MODE", "after").await;
+}
+
+#[tokio::test]
+async fn env_without_file_layers_uses_only_the_application_environment() {
+    let provider = Env::with_environment(
+        Options {
+            layers: Vec::new(),
+            prefer_files: true,
+        },
+        Arc::new(|key| (key == "RUST_LOCAL").then(|| SecretValue::new("fixture environment"))),
+    )
+    .unwrap();
+    assert!(provider.is_available().await);
+    assert_value(&provider, "RUST_LOCAL", "fixture environment").await;
+    let selected = provider
+        .get_many(&["RUST_LOCAL".into(), "RUST_MISSING".into()])
+        .await
+        .unwrap();
+    assert!(selected["RUST_LOCAL"].is_some());
+    assert!(selected["RUST_MISSING"].is_none());
+    assert_eq!(
+        provider.delete("RUST_LOCAL").await,
+        Err(HttpError::InvalidConfiguration.into())
+    );
+    assert_eq!(
+        provider
+            .set("RUST_LOCAL", &SecretValue::new("invalid write"))
+            .await,
+        Err(HttpError::InvalidConfiguration.into())
+    );
+    assert_value(&provider, "RUST_LOCAL", "fixture environment").await;
+}
+
 async fn assert_value(provider: &Env, key: &str, expected: &str) {
     let value = provider.get(key).await.unwrap().unwrap();
     assert!(
