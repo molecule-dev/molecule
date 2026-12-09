@@ -28,6 +28,7 @@ async fn search_contract(provider: &dyn SearchProvider) {
         filterable_fields: vec!["category".into()],
     };
     provider.create_index(&name, Some(&schema)).await.unwrap();
+    provider.create_index(&name, Some(&schema)).await.unwrap();
     let mut first = document("Apple tart", "rust-dessert", 1);
     first.insert("id".into(), json!("rust-ignored"));
     provider.index(&name, "rust-apple", &first).await.unwrap();
@@ -140,7 +141,7 @@ async fn meilisearch_live_search_contract() {
         .create_index(
             &name,
             Some(&IndexSchema {
-                filterable_fields: vec!["literal".into()],
+                filterable_fields: vec!["catégorie".into()],
                 ..IndexSchema::default()
             }),
         )
@@ -162,19 +163,39 @@ async fn meilisearch_live_search_contract() {
         "Meilisearch bulkIndex failed (invalid_document_id)"
     );
     let literal = r#"rust-one,,rust-"two\printed""#;
-    let document = Document::from_iter([("literal".to_owned(), json!(literal))]);
+    let title = "Apple <em>rust</em> & pear";
+    let document = Document::from_iter([
+        ("catégorie".to_owned(), json!(literal)),
+        ("title".to_owned(), json!(title)),
+    ]);
     provider
         .index(&name, "rust-example", &document)
         .await
         .unwrap();
     let filter: SearchQuery = serde_json::from_value(json!({
         "text":"",
-        "filters":{"literal":["rust-one",null,r#"rust-"two\printed""#]},
+        "filters":{"catégorie":["rust-one",null,r#"rust-"two\printed""#]},
     }))
     .unwrap();
     let result = provider.search(&name, &filter).await.unwrap();
     assert_eq!(result.total, 1);
     assert_eq!(result.hits[0].id, "rust-example");
+    let result = provider
+        .search(
+            &name,
+            &SearchQuery {
+                text: "apple".into(),
+                highlight: true,
+                ..SearchQuery::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(result.hits[0].document["title"], title);
+    assert_eq!(
+        result.hits[0].highlights["title"],
+        ["<em>Apple</em> &lt;em&gt;rust&lt;/em&gt; &amp; pear"]
+    );
     provider.delete_index(&name).await.unwrap();
 }
 
@@ -188,19 +209,29 @@ async fn typesense_live_search_contract() {
     search_contract(provider.as_ref()).await;
 
     let name = format!("rust-{}", Uuid::new_v4().simple());
+    let schema = IndexSchema {
+        fields: BTreeMap::from([
+            ("title".into(), FieldType::Text),
+            ("rank".into(), FieldType::Number),
+        ]),
+        ..IndexSchema::default()
+    };
+    provider.create_index(&name, Some(&schema)).await.unwrap();
+    provider.create_index(&name, Some(&schema)).await.unwrap();
     provider
-        .create_index(
+        .index(
             &name,
-            Some(&IndexSchema {
-                fields: BTreeMap::from([
-                    ("title".into(), FieldType::Text),
-                    ("rank".into(), FieldType::Number),
-                ]),
-                ..IndexSchema::default()
-            }),
+            "rust-missing-title",
+            &Document::from_iter([("rank".into(), json!(1))]),
         )
         .await
         .unwrap();
+    let sparse = provider
+        .get_document(&name, "rust-missing-title")
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(!sparse.contains_key("title"));
     let results = provider
         .bulk_index(
             &name,

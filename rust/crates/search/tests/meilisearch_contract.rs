@@ -79,6 +79,7 @@ async fn meilisearch_honors_application_options_and_waits_without_a_zero_deadlin
                         Some("rust-no-deadline") => 1,
                         Some("rust-explicit-deadline") => 2,
                         Some("rust-failed-task") => 3,
+                        Some("rust-existing-index") => 4,
                         _ => panic!("unexpected Meilisearch fixture index"),
                     };
                     Json(json!({"taskUid": id}))
@@ -91,9 +92,10 @@ async fn meilisearch_honors_application_options_and_waits_without_a_zero_deadlin
                      headers: HeaderMap,
                      Path(id): Path<u32>| async move {
                         assert!(headers[header::AUTHORIZATION] == "Bearer rust-meili-fixture");
-                        if id == 3 {
+                        if matches!(id, 3 | 4) {
+                            let code = if id == 3 { "invalid_index_uid" } else { "index_already_exists" };
                             return Json(json!({"status":"failed","error":{
-                                "code":"index_already_exists","message":"rust-provider-diagnostic"
+                                "code":code,"message":"rust-provider-diagnostic"
                             }}));
                         }
                         let status = if id == 1 && polls.fetch_add(1, Ordering::Relaxed) > 0 {
@@ -170,13 +172,17 @@ async fn meilisearch_honors_application_options_and_waits_without_a_zero_deadlin
         failure,
         SearchError::FailedProviderTask {
             operation: "Meilisearch createIndex",
-            code: Some("index_already_exists"),
+            code: Some("invalid_index_uid"),
         }
     );
     assert_eq!(
         failure.to_string(),
-        "Meilisearch createIndex failed (index_already_exists)"
+        "Meilisearch createIndex failed (invalid_index_uid)"
     );
+    provider
+        .create_index("rust-existing-index", None)
+        .await
+        .unwrap();
 
     let suggestions = provider
         .suggest(

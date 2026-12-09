@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
@@ -14,16 +14,21 @@ use molecule_api::{
     },
     secrets::{self, Definition, Definitions, SecretValue},
 };
+use regex::Regex;
 use reqwest::header::AUTHORIZATION;
 use reqwest::{Method, RequestBuilder, StatusCode};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use uuid::Uuid;
 
-use crate::{Http, Result, accepted, field, json, page, record, send, sorts};
+use crate::{Http, Result, accepted, json, page, record, send, sorts};
 
 const URL: &str = "MEILISEARCH_URL";
 const API_KEY: &str = "MEILISEARCH_API_KEY";
 const DEFAULT_URL: &str = "http://localhost:7700";
+static FILTER_FIELD: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\A[\p{L}\p{N}_.-]+\z").expect("static Meilisearch field pattern")
+});
 
 /// Declare the optional connection settings for an application's startup report.
 pub fn register_meilisearch_definitions(definitions: &Definitions) {
@@ -241,13 +246,22 @@ impl SearchProvider for Meilisearch {
                 }
             }
         }
-        self.apply(
-            self.http
-                .request(Method::POST, &["indexes"])?
-                .json(&json!({ "uid": name, "primaryKey": "id" })),
-            "Meilisearch createIndex",
-        )
-        .await?;
+        let created = self
+            .apply(
+                self.http
+                    .request(Method::POST, &["indexes"])?
+                    .json(&json!({ "uid": name, "primaryKey": "id" })),
+                "Meilisearch createIndex",
+            )
+            .await;
+        match created {
+            Ok(())
+            | Err(SearchError::FailedProviderTask {
+                code: Some("index_already_exists"),
+                ..
+            }) => {}
+            Err(error) => return Err(error),
+        }
         if !settings.is_empty() {
             self.apply(
                 self.http
@@ -303,7 +317,9 @@ impl SearchProvider for Meilisearch {
             .filters
             .iter()
             .map(|(key, value)| {
-                field(key)?;
+                if !FILTER_FIELD.is_match(key) {
+                    return Err(SearchError::InvalidInput);
+                }
                 let value = match value {
                     FilterValue::Boolean(value) => value.to_string(),
                     FilterValue::Number(value) => value.to_string(),
@@ -328,10 +344,11 @@ impl SearchProvider for Meilisearch {
                 params[key] = json!(values);
             }
         }
-        if query.highlight {
+        let marker = query.highlight.then(|| Uuid::new_v4().simple().to_string());
+        if let Some(marker) = &marker {
             params["attributesToHighlight"] = json!(["*"]);
-            params["highlightPreTag"] = json!("<em>");
-            params["highlightPostTag"] = json!("</em>");
+            params["highlightPreTag"] = json!(format!("{marker}["));
+            params["highlightPostTag"] = json!(format!("{marker}]"));
         }
         let response = self.lookup(name, &params).await?;
         let hits = response.hits.unwrap_or_default();
@@ -339,7 +356,7 @@ impl SearchProvider for Meilisearch {
         result.total = response.estimated_total_hits.unwrap_or(hits.len() as u64);
         result.hits = hits
             .into_iter()
-            .map(|document| hit(document.into_iter().collect(), query.highlight))
+            .map(|document| hit(document.into_iter().collect(), marker.as_deref()))
             .collect::<Result<_>>()?;
         result.facets = response.facet_distribution.map(|facets| {
             facets
@@ -447,7 +464,7 @@ fn string_filter(value: &Value) -> String {
     }
 }
 
-fn hit(mut document: Document, highlight: bool) -> Result<SearchHit> {
+fn hit(mut document: Document, marker: Option<&str>) -> Result<SearchHit> {
     let id = match document.get("id") {
         Some(Value::String(value)) => value.to_owned(),
         Some(Value::Number(value)) => value.to_string(),
@@ -462,12 +479,20 @@ fn hit(mut document: Document, highlight: bool) -> Result<SearchHit> {
         document.remove(metadata);
     }
     let mut highlights = BTreeMap::new();
-    if let Some(Value::Object(formatted)) = formatted.filter(|_| highlight) {
+    if let (Some(Value::Object(formatted)), Some(marker)) = (formatted, marker) {
+        let start = format!("{marker}[");
+        let end = format!("{marker}]");
         for (field, value) in formatted {
-            if let Value::String(value) = value {
-                if value.contains("<em>") {
-                    highlights.insert(field, vec![value]);
-                }
+            if let Value::String(value) = value
+                && value.contains(&start)
+            {
+                let snippet = value
+                    .replace('&', "&amp;")
+                    .replace('<', "&lt;")
+                    .replace('>', "&gt;")
+                    .replace(&start, "<em>")
+                    .replace(&end, "</em>");
+                highlights.insert(field, vec![snippet]);
             }
         }
     }

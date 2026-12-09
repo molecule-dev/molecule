@@ -275,19 +275,25 @@ impl SearchProvider for Typesense {
         if let Some(schema) = schema {
             for (name, kind) in &schema.fields {
                 field(name)?;
+                let optional = matches!(kind, FieldType::Text);
                 let kind = match kind {
-                    FieldType::Text | FieldType::Keyword => "string",
+                    FieldType::Text => "string*",
+                    FieldType::Keyword => "string",
                     FieldType::Number => "float",
                     FieldType::Boolean => "bool",
                     FieldType::Date => "int64",
                     FieldType::Geo => "geopoint",
                 };
-                fields.push(json!({
+                let mut definition = json!({
                     "name": name,
                     "type": kind,
                     "facet": schema.filterable_fields.contains(name),
                     "sort": schema.sortable_fields.contains(name),
-                }));
+                });
+                if optional {
+                    definition["optional"] = json!(true);
+                }
+                fields.push(definition);
             }
         } else {
             fields.push(json!({ "name": ".*", "type": "auto" }));
@@ -298,7 +304,9 @@ impl SearchProvider for Typesense {
                 Ok(http.request(Method::POST, &["collections"])?.json(&payload))
             })
             .await?;
-        accepted(response)?;
+        if response.status() != StatusCode::CONFLICT {
+            accepted(response)?;
+        }
         Ok(())
     }
 
