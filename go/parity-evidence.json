@@ -1739,9 +1739,11 @@
     ]
   },
   "@molecule/api-ai-speech-elevenlabs": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/aispeech/elevenlabs/elevenlabs.go"
+      "go/bonds/aispeech/elevenlabs/elevenlabs.go",
+      "go/bonds/aispeech/elevenlabs/browser_js.go",
+      "go/internal/vendorwire/retry.go"
     ],
     "checks": [
       {
@@ -1754,6 +1756,32 @@
         "path": "go/bonds/aispeech/conformance/speech_test.go",
         "case": "TestElevenLabsSpeechLive",
         "receipt": "go/evidence/vendor-live-speech-dfc84790aa.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aispeech/elevenlabs/retry_test.go",
+        "case": "TestElevenLabsRetriesBeforeReturningAudio"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aispeech/elevenlabs/retry_test.go",
+        "case": "TestElevenLabsDiscardsTerminalErrorsAndDoesNotReplayStreams"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/aispeech/elevenlabs/retry_test.go",
+        "case": "TestElevenLabsSpeechConfigurationIsSafeToReport"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ai-speech-elevenlabs"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/aispeech/conformance/speech_test.go",
+        "case": "TestElevenLabsSpeechLive",
+        "receipt": "go/evidence/vendor-live-elevenlabs-speech-6a37cbd2d9.json"
       }
     ]
   },
@@ -1833,7 +1861,8 @@
     "status": "verified",
     "implementation": [
       "go/bonds/aispeech/openai/openai.go",
-      "go/bonds/aispeech/openai/browser_js.go"
+      "go/bonds/aispeech/openai/browser_js.go",
+      "go/internal/vendorwire/retry.go"
     ],
     "checks": [
       {
