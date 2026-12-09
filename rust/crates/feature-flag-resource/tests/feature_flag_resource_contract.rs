@@ -3,7 +3,11 @@ use std::sync::Arc;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
-use molecule_api::database::{Cell, Database, Parameter};
+use molecule_api::{
+    bond::Registry,
+    database::{Cell, Database, Parameter},
+    i18n::{I18N, TranslateOptions, Translator, Values},
+};
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_feature_flag_resource::FeatureFlagResource;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
@@ -200,14 +204,24 @@ async fn validation_contract(app: &Router, token: Option<&str>, path: &str, rule
     }
 }
 
+struct TestTranslations;
+
+impl Translator for TestTranslations {
+    fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
+        format!("rust-test-locale {key}")
+    }
+}
+
 async fn flag_resource_contract(database: Arc<dyn Database>) {
     let key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
     let auth = Auth::new(database.clone(), &key, AuthConfig::default())
         .await
         .unwrap();
-    let resource = FeatureFlagResource::new(database.clone(), auth.clone())
-        .await
-        .unwrap();
+    let registry = Arc::new(Registry::default());
+    let resource =
+        FeatureFlagResource::with_registry(database.clone(), auth.clone(), registry.clone())
+            .await
+            .unwrap();
     let app = auth.router().nest("/flags", resource.router());
     let (owner, token) = account(&app).await;
     let (stranger, stranger_token) = account(&app).await;
@@ -218,8 +232,8 @@ async fn flag_resource_contract(database: Arc<dyn Database>) {
     let flag = json!({"key":name,"name":display_name,"user_id":stranger});
 
     assert_eq!(
-        request(&app, "POST", "/flags", None, flag.clone()).await.0,
-        StatusCode::UNAUTHORIZED
+        request(&app, "POST", "/flags", None, flag.clone()).await,
+        (StatusCode::UNAUTHORIZED, json!({"error":"Unauthorized."}))
     );
     let (status, invalid) = request(
         &app,
@@ -425,6 +439,44 @@ async fn flag_resource_contract(database: Arc<dyn Database>) {
         .await
         .unwrap();
     assert_eq!(leftovers.rows[0]["count"], Cell::Integer(0));
+    registry.bond(I18N, Arc::new(TestTranslations));
+    let invalid_flag = "/flags/rust-invalid-id";
+    let missing_rule = format!("{rules}/{}", Uuid::new_v4());
+    for (method, route, token, status, key) in [
+        (
+            "GET",
+            "/flags",
+            None,
+            StatusCode::UNAUTHORIZED,
+            "resource.error.unauthorized",
+        ),
+        (
+            "GET",
+            invalid_flag,
+            token,
+            StatusCode::NOT_FOUND,
+            "flag.notFound",
+        ),
+        (
+            "GET",
+            path.as_str(),
+            stranger_token,
+            StatusCode::NOT_FOUND,
+            "flag.notFound",
+        ),
+        (
+            "DELETE",
+            missing_rule.as_str(),
+            token,
+            StatusCode::NOT_FOUND,
+            "rule.notFound",
+        ),
+    ] {
+        assert_eq!(
+            request(&app, method, route, token, Value::Null).await,
+            (status, json!({"error":format!("rust-test-locale {key}")}))
+        );
+    }
     for user in [owner, stranger] {
         database
             .query(
