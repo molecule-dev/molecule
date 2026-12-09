@@ -9,7 +9,10 @@ pub use molecule_api::i18n::{
     ListKind, LocaleConfig, NumberOptions, NumberStyle, RelativeUnit, TimeStyle, UnknownLocale,
 };
 
-use std::sync::{Arc, RwLock};
+use std::{
+    fmt,
+    sync::{Arc, RwLock},
+};
 
 use fixed_decimal::Decimal;
 use icu_locale_core::Locale;
@@ -52,6 +55,30 @@ pub fn application_provider(registry: &Registry) -> Arc<dyn Translator> {
     registry
         .get(I18N)
         .unwrap_or_else(|| registry.get_or_bond(I18N, Arc::new(Simple::fallback("en"))))
+}
+
+/// The selected translator does not implement locale control or formatting.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct LocaleSupportRequired;
+
+impl fmt::Display for LocaleSupportRequired {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("The application's i18n provider does not support locale operations.")
+    }
+}
+
+impl std::error::Error for LocaleSupportRequired {}
+
+/// Access locale settings or formatting on the selected application provider.
+pub fn with_locale_provider<T>(
+    registry: &Registry,
+    operation: impl FnOnce(&dyn LocaleProvider) -> T,
+) -> Result<T, LocaleSupportRequired> {
+    let provider = application_provider(registry);
+    provider
+        .locale_provider()
+        .map(operation)
+        .ok_or(LocaleSupportRequired)
 }
 
 impl Simple {

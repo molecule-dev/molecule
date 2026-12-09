@@ -166,7 +166,13 @@ fn parse_date(input: &str) -> Option<DateTime<Utc>> {
     if let Ok(timestamp) = DateTime::parse_from_rfc3339(input) {
         return Some(timestamp.to_utc());
     }
-    if let Ok(date) = NaiveDate::parse_from_str(input, "%Y-%m-%d") {
+    // ECMAScript date-only strings default an omitted month or day to January or day one.
+    let expanded = match input.len() {
+        4 => Some(format!("{input}-01-01")),
+        7 if input.as_bytes()[4] == b'-' => Some(format!("{input}-01")),
+        _ => None,
+    };
+    if let Ok(date) = NaiveDate::parse_from_str(expanded.as_deref().unwrap_or(input), "%Y-%m-%d") {
         return date.and_hms_opt(0, 0, 0).map(|value| value.and_utc());
     }
     let local = input.parse::<NaiveDateTime>().ok()?;

@@ -6997,6 +6997,16 @@
           "case": "clock_styles_localize_precision_and_named_time_zones",
           "mode": "contract",
           "path": "rust/crates/i18n/src/dates.rs"
+        },
+        {
+          "case": "application_locale_controls_bind_lazily_and_respect_translation_only_providers",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs"
+        },
+        {
+          "case": "iso_year_and_month_default_to_the_first_calendar_day",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs"
         }
       ],
       "implementation": [
@@ -7069,6 +7079,11 @@
           "case": "clock_styles_localize_precision_and_named_time_zones",
           "mode": "contract",
           "path": "rust/crates/i18n/src/dates.rs"
+        },
+        {
+          "case": "iso_year_and_month_default_to_the_first_calendar_day",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs"
         }
       ],
       "implementation": [

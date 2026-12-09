@@ -8,8 +8,8 @@ use molecule_api::i18n::{
 use molecule_api_catalogs::{locale_catalog, locale_packages};
 use molecule_api_i18n_simple::{
     DateOptions, DateStyle, DateTimeOptions, Direction, FormatError, ListKind, LocaleConfig,
-    NumberOptions, NumberStyle, RelativeUnit, Simple, TimeStyle, application_provider,
-    format_calendar_date, plural_category,
+    LocaleSupportRequired, NumberOptions, NumberStyle, RelativeUnit, Simple, TimeStyle,
+    application_provider, format_calendar_date, plural_category, with_locale_provider,
 };
 
 fn messages(entries: &[(&str, &str)]) -> Translations {
@@ -21,6 +21,65 @@ fn messages(entries: &[(&str, &str)]) -> Translations {
 
 fn text(value: &str) -> Interpolation {
     Interpolation::Text(value.to_owned())
+}
+
+#[test]
+fn application_locale_controls_bind_lazily_and_respect_translation_only_providers() {
+    struct TranslationOnly;
+
+    impl Translator for TranslationOnly {
+        fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
+            format!("rust-custom:{key}")
+        }
+    }
+
+    let app = Registry::default();
+    let other = Registry::default();
+    assert!(!has_provider(&app));
+    assert_eq!(
+        with_locale_provider(&app, |provider| provider.locale()).unwrap(),
+        "en"
+    );
+    assert!(has_provider(&app));
+    assert!(!has_provider(&other));
+    with_locale_provider(&app, |provider| {
+        register_locale_module(provider, [("fr", messages(&[("welcome", "Bienvenue")]))]);
+        provider.set_locale("fr").unwrap();
+    })
+    .unwrap();
+    assert_eq!(
+        translate(&app, "welcome", None, Default::default()),
+        "Bienvenue"
+    );
+
+    set_provider(&app, Arc::new(TranslationOnly)).unwrap();
+    assert_eq!(
+        with_locale_provider(&app, |provider| provider.locale()),
+        Err(LocaleSupportRequired)
+    );
+    assert_eq!(
+        translate(&app, "welcome", None, Default::default()),
+        "rust-custom:welcome"
+    );
+    assert_eq!(
+        with_locale_provider(&other, |provider| provider.locale()).unwrap(),
+        "en"
+    );
+}
+
+#[test]
+fn iso_year_and_month_default_to_the_first_calendar_day() {
+    let provider = Simple::fallback("en");
+    for (reduced, complete) in [("2026", "2026-01-01"), ("2024-02", "2024-02-01")] {
+        assert_eq!(
+            provider.format_date(reduced, DateOptions::default()),
+            provider.format_date(complete, DateOptions::default())
+        );
+    }
+    assert_eq!(
+        provider.format_date("2026-13", DateOptions::default()),
+        Err(FormatError::InvalidDate)
+    );
 }
 
 #[test]
