@@ -20921,7 +20921,7 @@
       "dependencies": [
         "@molecule/api-webhook"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -20942,12 +20942,24 @@
           "mode": "contract",
           "path": "go/internal/webhookwire/transport_test.go",
           "case": "TestWebhookDoesNotFollowRedirects"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/webhook-queue"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/webhook/queue/queue_test.go",
+          "case": "TestWebhookQueueLiveDeliveryHistory",
+          "receipt": "go/evidence/local-live-webhook-queue-eb520f9a63.json"
         }
       ],
       "implementation": [
         "go/bonds/webhook/queue/queue.go",
         "go/internal/webhookwire/state.go",
-        "go/internal/webhookwire/transport.go"
+        "go/internal/webhookwire/transport.go",
+        "go/bonds/webhook/queue/browser_js.go"
       ]
     },
     "@molecule/api-workflow": {
