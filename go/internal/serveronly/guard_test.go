@@ -44,6 +44,12 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"resource-message", "resources/message"},
 		{"resource-template", "resources/template"},
 		{"resource-firmware", "resources/firmware"},
+		{"resource-cart", "resources/cart"},
+		{"resource-invoice", "resources/invoice"},
+		{"resource-order", "resources/order"},
+		{"resource-payment", "resources/payment"},
+		{"resource-payment-method", "resources/paymentmethod"},
+		{"resource-product", "resources/product"},
 		{"notifications-slack", "bonds/notifications/slack"},
 		{"ai-image-generation-molecule", "bonds/aiimage/molecule"},
 		{"ai-summarization-molecule", "bonds/aisummary/molecule"},
@@ -240,7 +246,7 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 					// The in-process cache initializes before the rate provider.
 					guarded = guarded || strings.Contains(string(output), "molecule cache-memory is server-only")
 				}
-				if name == "payments-stripe" || name == "payments-capture" {
+				if name == "payments-stripe" || name == "payments-capture" || name == "resource-payment" || name == "resource-payment-method" {
 					guarded = guarded || strings.Contains(string(output), "molecule payments is server-only")
 				}
 				if strings.HasPrefix(name, "ai-") {
