@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "c934e8206d6d585b4e678123a03954087b3f251f",
+  "sourceTree": "86eabbc30e5af3ecfaf847b2dd8fc7a56b50dff0",
+  "verifiedAt": "2026-12-09T10:55:18Z",
+  "environment": "molecule saved Cloud with in-memory SQLite and isolated Docker PostgreSQL",
+  "isolationPrefix": "rust-",
+  "scope": "Both stores rounded a fractional-cent payment to the expected cent, accumulated two concurrent payments without losing either write, and applied the subsequent payment to reach the exact invoice total.",
+  "referenceContract": {
+    "path": "rust/crates/invoice/tests/invoice_contract.rs",
+    "case": "invoice_totals_match_typescript_currency_rounding_and_fractional_quantity",
+    "result": "passed",
+    "coverage": "Unmodified TypeScript computeTotals compared with Rust for half-cent subtotal and tax boundaries, fractional quantities, scientific notation, a zero line, and the maximum supported total."
+  },
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/invoice/tests/invoice_contract.rs",
+          "case": "sqlite_invoices_scope_records_and_accumulate_payments_without_lost_updates",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/invoice/tests/invoice_contract.rs",
+          "case": "postgres_invoices_scope_records_and_accumulate_payments_without_lost_updates",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

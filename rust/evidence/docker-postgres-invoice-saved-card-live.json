@@ -20,5 +20,8 @@
       ]
     }
   },
-  "coverage": "Account isolation, atomic saved-card default selection and concurrent invoice payment accounting on hosted Docker PostgreSQL."
+  "coverage": "Account isolation, atomic saved-card default selection and concurrent invoice payment accounting on hosted Docker PostgreSQL.",
+  "localRechecks": [
+    "rust/evidence/invoice-decimal-local-live.json"
+  ]
 }
