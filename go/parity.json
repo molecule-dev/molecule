@@ -5857,6 +5857,12 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/9d966c7b75813b034776eef63c3a07b66755f77e/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-9d966c7b75.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/a95647e002720ff5bb386bf14125af3e670ca125/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on PostgreSQL",
+          "receipt": "go/evidence/browser-e2e-a95647e002.json"
         }
       ],
       "implementation": [
@@ -6248,6 +6254,12 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/9d966c7b75813b034776eef63c3a07b66755f77e/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on SQLite",
           "receipt": "go/evidence/browser-e2e-9d966c7b75.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/a95647e002720ff5bb386bf14125af3e670ca125/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on SQLite",
+          "receipt": "go/evidence/browser-e2e-a95647e002.json"
         }
       ],
       "implementation": [
@@ -7977,7 +7989,7 @@
         "@molecule/api-fx-rates",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -7989,11 +8001,30 @@
           "path": "go/bonds/fxrates/openexchange/openexchange_test.go",
           "case": "TestOpenExchangeRatesCredentialLive",
           "receipt": "go/evidence/vendor-live-fx-rates-69ffd1b504.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/fxrates/openexchange/openexchange_test.go",
+          "case": "TestOpenExchangeCredentialScopeAndRedirects"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/fx-rates-openexchange"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/fxrates/openexchange/openexchange_test.go",
+          "case": "TestOpenExchangeRatesCredentialLive",
+          "receipt": "go/evidence/vendor-live-openexchange-174db0615d.json"
         }
       ],
       "implementation": [
         "go/bonds/fxrates/openexchange/openexchange.go",
-        "go/bonds/fxrates/internal/fxwire/cache.go"
+        "go/bonds/fxrates/internal/fxwire/cache.go",
+        "go/bonds/fxrates/openexchange/browser_js.go",
+        "go/bonds/fxrates/openexchange/secrets.go",
+        "go/bonds/fxrates/internal/fxwire/conversion.go"
       ]
     },
     "@molecule/api-geolocation": {
@@ -10954,6 +10985,18 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/9d966c7b75813b034776eef63c3a07b66755f77e/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-9d966c7b75.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/a95647e002720ff5bb386bf14125af3e670ca125/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on SQLite",
+          "receipt": "go/evidence/browser-e2e-a95647e002.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/a95647e002720ff5bb386bf14125af3e670ca125/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on PostgreSQL",
+          "receipt": "go/evidence/browser-e2e-a95647e002.json"
         }
       ],
       "implementation": [
@@ -14520,6 +14563,18 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/9d966c7b75813b034776eef63c3a07b66755f77e/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-9d966c7b75.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/a95647e002720ff5bb386bf14125af3e670ca125/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on SQLite",
+          "receipt": "go/evidence/browser-e2e-a95647e002.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/a95647e002720ff5bb386bf14125af3e670ca125/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on PostgreSQL",
+          "receipt": "go/evidence/browser-e2e-a95647e002.json"
         }
       ],
       "implementation": [
@@ -17816,6 +17871,18 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/9d966c7b75813b034776eef63c3a07b66755f77e/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-9d966c7b75.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/a95647e002720ff5bb386bf14125af3e670ca125/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on SQLite",
+          "receipt": "go/evidence/browser-e2e-a95647e002.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/a95647e002720ff5bb386bf14125af3e670ca125/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on PostgreSQL",
+          "receipt": "go/evidence/browser-e2e-a95647e002.json"
         }
       ],
       "implementation": [
