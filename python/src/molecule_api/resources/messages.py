@@ -3,21 +3,23 @@
 import json
 import logging
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, cast
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic_core import PydanticCustomError
 
 from molecule_api.database import DataStore, Row
 from molecule_api.http import (
     ApiError,
     json_response,
-    parse_resource_input,
     resource_pagination,
 )
+from molecule_api.js_values import js_trim
 from molecule_api.realtime import JoinRequest, Realtime
+from molecule_api.request_validation import ValidateOptions, validate_body
 from molecule_api.session import Sessions, resource_id
 
 _THREADS = "message_threads"
@@ -50,7 +52,7 @@ class Attachment(BaseModel):
         if not parsed.scheme or (
             parsed.scheme in {"http", "https"} and not parsed.hostname
         ):
-            raise ValueError("Expected an absolute attachment URL")
+            raise PydanticCustomError("invalid_format", "Invalid URL")
         return value
 
 
@@ -61,8 +63,8 @@ class MessageBody(BaseModel):
     @field_validator("body")
     @classmethod
     def non_blank(cls, value: str) -> str:
-        if not value.strip():
-            raise ValueError("Message body must be non-empty")
+        if not js_trim(value):
+            raise PydanticCustomError("custom", "Message body must be non-empty")
         return value
 
 
@@ -70,14 +72,26 @@ class MessageInput(MessageBody):
     attachments: list[Attachment] = Field(default_factory=list, max_length=20)
 
 
+async def _message_input[T: BaseModel](request: Request, model: type[T]) -> T:
+    options = ValidateOptions(
+        body=lambda issues: {
+            "error": ", ".join(
+                f"{issue['field']}: {issue['message']}" for issue in issues
+            ),
+            "errorKey": _VALIDATION_KEY,
+        }
+    )
+    return cast(T, (await validate_body(model, options)(request)).body)
+
+
 def _attachment_list(row: Row) -> Row:
-    serialized = row["attachments"]
-    return {
-        **row,
-        "attachments": json.loads(serialized)
-        if isinstance(serialized, str)
-        else serialized,
-    }
+    attachments = row["attachments"]
+    if isinstance(attachments, str):
+        try:
+            attachments = json.loads(attachments)
+        except ValueError:
+            attachments = []
+    return {**row, "attachments": attachments if isinstance(attachments, list) else []}
 
 
 def _thread_not_found() -> ApiError:
@@ -177,9 +191,17 @@ class DirectMessages:
         user_id: str,
         *,
         limit: int,
-        before: datetime | None,
+        before: datetime | str | None,
     ) -> list[Row]:
         thread = await self.thread(thread_id, user_id)
+        if isinstance(before, str):
+            try:
+                parsed = datetime.fromisoformat(before)
+                before = parsed.replace(tzinfo=parsed.tzinfo or UTC).astimezone(UTC)
+            except ValueError:
+                raise ApiError(
+                    400, _VALIDATION_KEY, "Invalid message timestamp"
+                ) from None
         rows = await self.store.find_many(
             _MESSAGES,
             threadId=thread["id"],
@@ -292,12 +314,7 @@ class DirectMessageRoutes:
 
     async def create_thread(self, request: Request) -> Response:
         user = await self.sessions.authenticate(request)
-        data = await parse_resource_input(
-            request,
-            ParticipantsInput,
-            validation_key=_VALIDATION_KEY,
-            message="Participant ID is required",
-        )
+        data = await _message_input(request, ParticipantsInput)
         participant = resource_id(data.participantId)
         if participant is None:
             raise ApiError(400, _VALIDATION_KEY, "Participant ID is invalid")
@@ -324,36 +341,18 @@ class DirectMessageRoutes:
     async def list_messages(self, request: Request, thread_id: str) -> Response:
         user = await self.sessions.authenticate(request)
         limit = resource_pagination(request, default_limit=50)["limit"]
-        cursor = request.query_params.get("before", "")
-        before = None
-        if cursor:
-            try:
-                parsed = datetime.fromisoformat(cursor)
-                before = (
-                    parsed.astimezone(UTC)
-                    if parsed.tzinfo
-                    else parsed.replace(tzinfo=UTC)
-                )
-            except ValueError as error:
-                raise ApiError(
-                    400, _VALIDATION_KEY, "Invalid message timestamp"
-                ) from error
+        cursors = request.query_params.getlist("before")
         data = await self.messages.list_messages(
             thread_id,
             user.user_id,
             limit=min(200, limit),
-            before=before,
+            before=(cursors[0] or None) if len(cursors) == 1 else None,
         )
         return json_response({"data": data, "limit": limit})
 
     async def send(self, request: Request, thread_id: str) -> Response:
         user = await self.sessions.authenticate(request)
-        message = await parse_resource_input(
-            request,
-            MessageInput,
-            validation_key=_VALIDATION_KEY,
-            message="Invalid message",
-        )
+        message = await _message_input(request, MessageInput)
         return json_response(
             await self.messages.send(thread_id, user.user_id, message), 201
         )
@@ -365,12 +364,7 @@ class DirectMessageRoutes:
 
     async def edit(self, request: Request, message_id: str) -> Response:
         user = await self.sessions.authenticate(request)
-        message = await parse_resource_input(
-            request,
-            MessageBody,
-            validation_key=_VALIDATION_KEY,
-            message="Invalid message body",
-        )
+        message = await _message_input(request, MessageBody)
         return json_response(
             await self.messages.edit(message_id, user.user_id, message.body)
         )

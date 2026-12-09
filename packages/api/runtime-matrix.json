@@ -7302,6 +7302,9 @@
         "deno": "needs-validation"
       },
       "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
         "moleculeImports": [
           "@molecule/api-database",
           "@molecule/api-i18n",

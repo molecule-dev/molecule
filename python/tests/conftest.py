@@ -275,6 +275,7 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
         path_prefix=None,
         administration_permission=None,
         generated_timestamps=(),
+        canonical_participants=False,
     ):
         from httpx import ASGITransport, AsyncClient
         from molecule_api.bond import BondRegistry
@@ -289,6 +290,7 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
               observer: '22222222-3333-4555-8222-222222222222',
             };
             if (data.moderation || data.permission) personas.moderator = '33333333-4444-4555-8222-333333333333';
+            if (data.canonicalParticipants) personas.outsider = '44444444-5555-4555-8222-444444444444';
             const app = express();
             app.use(express.json());
             app.use((req, res, next) => {
@@ -369,6 +371,7 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
                 "router": router,
                 "moderation": moderation_bond is not None,
                 "permission": administration_permission,
+                "canonicalParticipants": canonical_participants,
             },
             same_database_engine=same_database_engine,
         )
@@ -391,11 +394,12 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
             ) as client,
         ):
             actors = {"none": {}}
-            for persona in (
-                ("owner", "observer", "moderator")
-                if moderation_bond or administration_permission
-                else ("owner", "observer")
-            ):
+            personas = ["owner", "observer"]
+            if moderation_bond or administration_permission:
+                personas.append("moderator")
+            if canonical_participants:
+                personas.append("outsider")
+            for persona in personas:
                 signup = await client.post(
                     "/api/users",
                     json={
@@ -416,6 +420,15 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
                 actors[persona] = {"Authorization": "Bearer " + token}
                 if persona == "moderator":
                     moderators.add(identifiers[persona])
+            if (
+                canonical_participants
+                and identifiers["owner"] > identifiers["observer"]
+            ):
+                for identities in (identifiers, actors):
+                    identities["owner"], identities["observer"] = (
+                        identities["observer"],
+                        identities["owner"],
+                    )
             client.cookies.clear()
             for method, path, persona, body, *capture in cases:
                 path_with_ids = re.sub(
@@ -437,10 +450,11 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
                     json=body,
                 )
                 document = None if response.status_code == 204 else response.json()
+                target = capture[0] if capture else None
                 if response.status_code == 201 and (
-                    capture or method == "POST" and not path
+                    target or method == "POST" and not path
                 ):
-                    identifiers[capture[0] if capture else "id"] = document["id"]
+                    identifiers[target or "id"] = document["id"]
                 actual.append([response.status_code, document])
         actual_ids = {value: ":" + name for name, value in identifiers.items()}
         expected_ids = {value: ":" + name for name, value in reference["ids"].items()}

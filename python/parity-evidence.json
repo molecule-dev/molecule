@@ -2926,7 +2926,7 @@
     ]
   },
   "@molecule/api-resource-message": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/messages.py",
       "python/src/molecule_api/schemas/messages.sql",
@@ -2938,6 +2938,11 @@
         "path": "python/tests/test_direct_messages.py",
         "case": "all nine direct-message routes on SQLite and PostgreSQL, concurrent canonical pair creation and unread counts, participant-only and author-only mutations, cursor paging, soft deletion, and authenticated realtime delivery",
         "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_direct_messages.py",
+        "case": "Original Express and FastAPI match all nine routes on live SQLite and PostgreSQL, including authorization, validation and cursor errors, attachment JSON, deletion, and event payloads. Twelve concurrent opens resolve to one canonical pair and twenty simultaneous sends preserve every unread increment.",
+        "mode": "contract"
       }
     ]
   },

@@ -1,11 +1,11 @@
 """Cross-database tests for canonical direct messages and authorized events."""
 
 import asyncio
+import os
 import secrets
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.bonds.websocket_realtime import WebSocketRealtime
@@ -24,6 +24,7 @@ def _registry(database):
 
 async def test_concurrent_messages_preserve_pair_identity_and_unread_totals(
     resource_database,
+    run_original_resource_database,
 ):
     bonds = _registry(resource_database)
     app = create_app(bonds, [MESSAGE])
@@ -57,6 +58,50 @@ async def test_concurrent_messages_preserve_pair_identity_and_unread_totals(
         await messages.mark_read(thread["id"], second)
         await messages.send(thread["id"], first, MessageInput(body="After the read"))
         assert await messages.unread(second) == 1
+
+    if os.getenv("MOLECULE_TEST_RESOURCE_JS_DIR"):
+        reference = await run_original_resource_database(
+            "message",
+            """
+            const {bond}=await import('@molecule/api-bond');
+            const broadcasts=[];
+            bond('realtime',{broadcast:async(room,event,payload)=>broadcasts.push([room,event,payload])});
+            try {
+              const threads = await Promise.all(Array.from({length:12},(_,index)=>
+                index%2 ? provider.getOrCreateThread(data.first,data.second) :
+                  provider.getOrCreateThread(data.second,data.first)));
+              const thread=threads[0];
+              await Promise.all(Array.from({length:20},(_,index)=>
+                provider.sendMessage(thread.id,data.first,'Message '+index)));
+              const unread=await provider.getTotalUnreadCount(data.second);
+              const count=await provider.countMessages(thread.id);
+              await provider.markRead(thread.id,data.second);
+              await provider.sendMessage(thread.id,data.first,'After the read');
+              process.stdout.write(JSON.stringify({
+                samePair:threads.every(row=>row.id===thread.id),
+                participants:[thread.participantAId,thread.participantBId],
+                writerUnread:await provider.getTotalUnreadCount(data.first),
+                unread,count,afterRead:await provider.getTotalUnreadCount(data.second),
+                sentEvents:broadcasts.filter(([room,event,payload])=>room==='thread:'+thread.id&&
+                  event==='message:sent'&&Array.isArray(payload.attachments)).length,
+                readEvents:broadcasts.filter(([room,event,payload])=>room==='thread:'+thread.id&&
+                  event==='message:read'&&payload.readerId===data.second).length,
+              }));
+            } finally { await pool.end(); }
+            """,
+            "messages.sql",
+            {"first": first, "second": second},
+        )
+        assert reference == {
+            "samePair": True,
+            "participants": sorted((first, second)),
+            "writerUnread": 0,
+            "unread": 20,
+            "count": 20,
+            "afterRead": 1,
+            "sentEvents": 21,
+            "readEvents": 1,
+        }
 
 
 def test_message_routes_require_participants_and_authorize_private_realtime(
@@ -183,3 +228,79 @@ def test_message_routes_require_participants_and_authorize_private_realtime(
             params={"before": message["createdAt"]},
         )
         assert page.json()["data"] == []
+
+
+async def test_direct_message_routes_match_original_express(compare_mounted_resource):
+    cases = [
+        ("GET", "", "none", None, None),
+        ("POST", "", "owner", {"participantId": ":owner"}, None),
+        ("POST", "", "owner", {"participantId": "missing-id"}, None),
+        ("POST", "", "owner", {"participantId": ":observer"}, "thread"),
+        ("POST", "", "observer", {"participantId": ":owner"}, None),
+        ("GET", "", "outsider", None, None),
+        ("GET", "/:thread", "outsider", None, None),
+        ("GET", "/:thread/messages", "outsider", None, None),
+        ("GET", "/:thread/messages?before=invalid", "outsider", None, None),
+        ("POST", "/:thread/read", "outsider", None, None),
+        ("GET", "/:thread", "owner", None, None),
+        ("POST", "/:thread/messages", "owner", {"body": ""}, None),
+        ("POST", "/:thread/messages", "owner", {"body": "   "}, None),
+        (
+            "POST",
+            "/:thread/messages",
+            "owner",
+            {
+                "body": "bad link",
+                "attachments": [
+                    {"url": "relative", "mime": "image/png"},
+                ],
+            },
+            None,
+        ),
+        (
+            "POST",
+            "/:thread/messages",
+            "owner",
+            {
+                "body": "Fixture",
+                "attachments": [
+                    {
+                        "url": "https://fixture.example.test/photo.png",
+                        "mime": "image/png",
+                    }
+                ],
+            },
+            "message",
+        ),
+        ("GET", "/unread-count", "observer", None, None),
+        ("GET", "/:thread/messages?limit=1", "observer", None, None),
+        ("POST", "/:thread/read", "observer", None, None),
+        ("GET", "/unread-count", "observer", None, None),
+        ("PATCH", "/messages/:message", "observer", {"body": "Denied"}, None),
+        ("PATCH", "/messages/:message", "owner", {"body": "Edited"}, None),
+        ("DELETE", "/messages/:message", "observer", None, None),
+        ("DELETE", "/messages/:message", "owner", None, None),
+        ("DELETE", "/messages/:message", "owner", None, None),
+        ("GET", "/:thread/messages", "observer", None, None),
+        ("GET", "/:thread/messages?before=invalid", "observer", None, None),
+        (
+            "GET",
+            "/:thread/messages?before=2000-01-01T00%3A00%3A00.000Z",
+            "observer",
+            None,
+            None,
+        ),
+        ("GET", "?limit=2&offset=0", "observer", None, None),
+        ("GET", "?limit=2&offset=-1", "observer", None, None),
+    ]
+    await compare_mounted_resource(
+        "message",
+        None,
+        "messages.sql",
+        MESSAGE,
+        cases,
+        same_database_engine=True,
+        path_prefix="/message-threads",
+        canonical_participants=True,
+        generated_timestamps=("editedAt", "deletedAt", "lastMessageAt"),
+    )
