@@ -42,177 +42,6 @@ env:
   ONNXRUNTIME_NODE_INSTALL: skip
 
 jobs:
-  go-parity:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Check Go package inventory and evidence
-        run: python3 go/scripts/parity.py --check
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22.23.4'
-      - name: Check embedded Go data against TypeScript
-        run: |
-          node go/scripts/sync-locales.mjs --check
-          node go/scripts/sync-locale-formats.mjs --check
-          node go/scripts/sync-ai-models.mjs --check
-          node go/scripts/sync-email-templates.mjs --check
-          node go/scripts/sync-api-contracts.mjs --check
-          node go/scripts/sync-resource-routes.mjs --check
-
-  go-contract:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: pgvector/pgvector:pg16
-        env:
-          POSTGRES_USER: molecule_go
-          POSTGRES_PASSWORD: molecule_go_ci
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U molecule_go"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: molecule_go_ci
-          MYSQL_ROOT_HOST: '%'
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd "mysqladmin ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli PING"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-      memcached:
-        image: memcached:1.6-alpine
-        ports:
-          - 11211:11211
-      rabbitmq:
-        image: rabbitmq:3-alpine
-        env:
-          RABBITMQ_DEFAULT_USER: molecule_go
-          RABBITMQ_DEFAULT_PASS: molecule_go_ci
-        ports:
-          - 5672:5672
-        options: >-
-          --health-cmd "rabbitmq-diagnostics -q ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-      chroma:
-        image: chromadb/chroma:1.5.5@sha256:0771874eaffc80fb4a66ba4de41a8fadf0447240b08d92353450e26ee43c9355
-        ports:
-          - 8000:8000
-      meilisearch:
-        image: getmeili/meilisearch:v1.36@sha256:203a0854738be101bfdada825ac3cbf95e5681bc849757b6bc199e4cfae98faa
-        env:
-          MEILI_MASTER_KEY: go-ci-meili-test-only
-        ports:
-          - 7700:7700
-      typesense:
-        image: typesense/typesense:30.0@sha256:297dc401dc19d634726b1191b20d4d2adb7cbf1435273fff71f6b69691f6548f
-        env:
-          TYPESENSE_API_KEY: go-ci-typesense-test-only
-          TYPESENSE_DATA_DIR: /data
-        ports:
-          - 8108:8108
-        options: --tmpfs /data
-      mailpit:
-        image: axllent/mailpit:v1.29@sha256:757f22b56c1da03570afdb3d259effe5091018008a81bbedc8158cee7e16fdbc
-        ports:
-          - 1025:1025
-          - 8025:8025
-    env:
-      MOLECULE_TEST_POSTGRESQL_URL: postgresql://molecule_go:molecule_go_ci@localhost:5432/postgres?sslmode=disable
-      MOLECULE_TEST_MYSQL_URL: mysql://root:molecule_go_ci@localhost:3306/
-      REDIS_URL: redis://localhost:6379/0
-      MEMCACHED_SERVERS: localhost:11211
-      RABBITMQ_URL: amqp://molecule_go:molecule_go_ci@localhost:5672/
-      MOLECULE_TEST_CHROMA_URL: http://127.0.0.1:8000
-      MEILISEARCH_URL: http://127.0.0.1:7700
-      MEILISEARCH_API_KEY: go-ci-meili-test-only
-      TYPESENSE_HOST: 127.0.0.1
-      TYPESENSE_API_KEY: go-ci-typesense-test-only
-      MOLECULE_TEST_MAILPIT_URL: http://127.0.0.1:8025
-    defaults:
-      run:
-        working-directory: go
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: go/go.mod
-          cache-dependency-path: go/go.sum
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22.23.4'
-      - name: Install pinned TypeScript mailbox provider
-        run: |
-          MOLECULE_TEST_PARACRINE_NODE_DIR="$RUNNER_TEMP/go-paracrine-typescript"
-          mkdir -p "$MOLECULE_TEST_PARACRINE_NODE_DIR"
-          npm install --prefix "$MOLECULE_TEST_PARACRINE_NODE_DIR" --ignore-scripts --no-audit \
-            --no-fund --save-exact @molecule/api-paracrine-file@1.3.3 @molecule/api-paracrine@1.1.0
-          printf 'MOLECULE_TEST_PARACRINE_NODE_DIR=%s\n' "$MOLECULE_TEST_PARACRINE_NODE_DIR" >> "$GITHUB_ENV"
-      - name: Install pinned PGlite engine and socket
-        run: |
-          MOLECULE_TEST_PGLITE_NODE_DIR="$RUNNER_TEMP/go-pglite"
-          mkdir -p "$MOLECULE_TEST_PGLITE_NODE_DIR"
-          npm install --prefix "$MOLECULE_TEST_PGLITE_NODE_DIR" --ignore-scripts --no-audit \
-            --no-fund --save-exact @electric-sql/pglite@0.5.11 @electric-sql/pglite-socket@0.2.14
-          printf 'MOLECULE_TEST_PGLITE_NODE_DIR=%s\n' "$MOLECULE_TEST_PGLITE_NODE_DIR" >> "$GITHUB_ENV"
-      - name: Install pinned BullMQ cron runtime
-        run: |
-          MOLECULE_TEST_BULLMQ_NODE_DIR="$RUNNER_TEMP/go-bullmq"
-          mkdir -p "$MOLECULE_TEST_BULLMQ_NODE_DIR"
-          npm install --prefix "$MOLECULE_TEST_BULLMQ_NODE_DIR" --ignore-scripts --no-audit \
-            --no-fund --save-exact bullmq@5.81.3 ioredis@5.11.1
-          printf 'MOLECULE_TEST_BULLMQ_NODE_DIR=%s\n' "$MOLECULE_TEST_BULLMQ_NODE_DIR" >> "$GITHUB_ENV"
-          printf 'MOLECULE_TEST_BULLMQ_REDIS_URL=%s\n' "$REDIS_URL" >> "$GITHUB_ENV"
-      - name: Check Go formatting
-        run: test -z "$(gofmt -l .)"
-      - name: Check concurrent Sprites WebSocket shutdown
-        run: go test -race -count=50 ./bonds/codesandbox/sprites
-      - name: Pull the pinned Docker sandbox fixture
-        run: docker pull alpine@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
-      - name: Verify live Docker sandbox and durable volume contracts
-        env:
-          MOLECULE_TEST_DOCKER_SANDBOX: '1'
-        run: go test -race -count=1 -v -run '^TestLiveDocker(Sandbox|Volumes)$' ./bonds/codesandbox/docker
-      - name: Verify live standalone and full-stack Compose staging
-        env:
-          MOLECULE_TEST_STAGING_DOCKER: '1'
-          MOLECULE_TEST_STAGING_UP: '1'
-        run: go test -race -count=1 -v -run '^TestLiveDockerCompose(UpAndDown|APIOnlyUpAndDown|Config)$' ./staging/dockercompose
-      - name: Wait for vector, search and mail fixtures
-        run: |
-          for health in \
-            "$MOLECULE_TEST_CHROMA_URL/api/v2/heartbeat" \
-            "$MEILISEARCH_URL/health" \
-            "http://$TYPESENSE_HOST:8108/health" \
-            "$MOLECULE_TEST_MAILPIT_URL/readyz"; do
-            curl --fail --silent --show-error --output /dev/null \
-              --connect-timeout 2 --max-time 5 --retry 10 --retry-connrefused --retry-delay 1 "$health"
-          done
-      - name: Verify providers and HTTP contracts
-        env:
-          MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}
-        run: go test -race -count=1 ./...
-      - name: Check Go module metadata
-        run: go mod tidy -diff
-
   build:
     runs-on: ubuntu-latest
     outputs:
@@ -557,3 +386,174 @@ jobs:
         run: >-
           docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest
           detect --source=/repo --no-git --redact --verbose
+
+  go-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check Go package inventory and evidence
+        run: python3 go/scripts/parity.py --check
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.23.4'
+      - name: Check embedded Go data against TypeScript
+        run: |
+          node go/scripts/sync-locales.mjs --check
+          node go/scripts/sync-locale-formats.mjs --check
+          node go/scripts/sync-ai-models.mjs --check
+          node go/scripts/sync-email-templates.mjs --check
+          node go/scripts/sync-api-contracts.mjs --check
+          node go/scripts/sync-resource-routes.mjs --check
+
+  go-contract:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: molecule_go
+          POSTGRES_PASSWORD: molecule_go_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U molecule_go"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: molecule_go_ci
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli PING"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211:11211
+      rabbitmq:
+        image: rabbitmq:3-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: molecule_go
+          RABBITMQ_DEFAULT_PASS: molecule_go_ci
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      chroma:
+        image: chromadb/chroma:1.5.5@sha256:0771874eaffc80fb4a66ba4de41a8fadf0447240b08d92353450e26ee43c9355
+        ports:
+          - 8000:8000
+      meilisearch:
+        image: getmeili/meilisearch:v1.36@sha256:203a0854738be101bfdada825ac3cbf95e5681bc849757b6bc199e4cfae98faa
+        env:
+          MEILI_MASTER_KEY: go-ci-meili-test-only
+        ports:
+          - 7700:7700
+      typesense:
+        image: typesense/typesense:30.0@sha256:297dc401dc19d634726b1191b20d4d2adb7cbf1435273fff71f6b69691f6548f
+        env:
+          TYPESENSE_API_KEY: go-ci-typesense-test-only
+          TYPESENSE_DATA_DIR: /data
+        ports:
+          - 8108:8108
+        options: --tmpfs /data
+      mailpit:
+        image: axllent/mailpit:v1.29@sha256:757f22b56c1da03570afdb3d259effe5091018008a81bbedc8158cee7e16fdbc
+        ports:
+          - 1025:1025
+          - 8025:8025
+    env:
+      MOLECULE_TEST_POSTGRESQL_URL: postgresql://molecule_go:molecule_go_ci@localhost:5432/postgres?sslmode=disable
+      MOLECULE_TEST_MYSQL_URL: mysql://root:molecule_go_ci@localhost:3306/
+      REDIS_URL: redis://localhost:6379/0
+      MEMCACHED_SERVERS: localhost:11211
+      RABBITMQ_URL: amqp://molecule_go:molecule_go_ci@localhost:5672/
+      MOLECULE_TEST_CHROMA_URL: http://127.0.0.1:8000
+      MEILISEARCH_URL: http://127.0.0.1:7700
+      MEILISEARCH_API_KEY: go-ci-meili-test-only
+      TYPESENSE_HOST: 127.0.0.1
+      TYPESENSE_API_KEY: go-ci-typesense-test-only
+      MOLECULE_TEST_MAILPIT_URL: http://127.0.0.1:8025
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.23.4'
+      - name: Install pinned TypeScript mailbox provider
+        run: |
+          MOLECULE_TEST_PARACRINE_NODE_DIR="$RUNNER_TEMP/go-paracrine-typescript"
+          mkdir -p "$MOLECULE_TEST_PARACRINE_NODE_DIR"
+          npm install --prefix "$MOLECULE_TEST_PARACRINE_NODE_DIR" --ignore-scripts --no-audit \
+            --no-fund --save-exact @molecule/api-paracrine-file@1.3.3 @molecule/api-paracrine@1.1.0
+          printf 'MOLECULE_TEST_PARACRINE_NODE_DIR=%s\n' "$MOLECULE_TEST_PARACRINE_NODE_DIR" >> "$GITHUB_ENV"
+      - name: Install pinned PGlite engine and socket
+        run: |
+          MOLECULE_TEST_PGLITE_NODE_DIR="$RUNNER_TEMP/go-pglite"
+          mkdir -p "$MOLECULE_TEST_PGLITE_NODE_DIR"
+          npm install --prefix "$MOLECULE_TEST_PGLITE_NODE_DIR" --ignore-scripts --no-audit \
+            --no-fund --save-exact @electric-sql/pglite@0.5.11 @electric-sql/pglite-socket@0.2.14
+          printf 'MOLECULE_TEST_PGLITE_NODE_DIR=%s\n' "$MOLECULE_TEST_PGLITE_NODE_DIR" >> "$GITHUB_ENV"
+      - name: Install pinned BullMQ cron runtime
+        run: |
+          MOLECULE_TEST_BULLMQ_NODE_DIR="$RUNNER_TEMP/go-bullmq"
+          mkdir -p "$MOLECULE_TEST_BULLMQ_NODE_DIR"
+          npm install --prefix "$MOLECULE_TEST_BULLMQ_NODE_DIR" --ignore-scripts --no-audit \
+            --no-fund --save-exact bullmq@5.81.3 ioredis@5.11.1
+          printf 'MOLECULE_TEST_BULLMQ_NODE_DIR=%s\n' "$MOLECULE_TEST_BULLMQ_NODE_DIR" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_BULLMQ_REDIS_URL=%s\n' "$REDIS_URL" >> "$GITHUB_ENV"
+      - name: Check Go formatting
+        run: test -z "$(gofmt -l .)"
+      - name: Check concurrent Sprites WebSocket shutdown
+        run: go test -race -count=50 ./bonds/codesandbox/sprites
+      - name: Pull the pinned Docker sandbox fixture
+        run: docker pull alpine@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+      - name: Verify live Docker sandbox and durable volume contracts
+        env:
+          MOLECULE_TEST_DOCKER_SANDBOX: '1'
+        run: go test -race -count=1 -v -run '^TestLiveDocker(Sandbox|Volumes)$' ./bonds/codesandbox/docker
+      - name: Verify live standalone and full-stack Compose staging
+        env:
+          MOLECULE_TEST_STAGING_DOCKER: '1'
+          MOLECULE_TEST_STAGING_UP: '1'
+        run: go test -race -count=1 -v -run '^TestLiveDockerCompose(UpAndDown|APIOnlyUpAndDown|Config)$' ./staging/dockercompose
+      - name: Wait for vector, search and mail fixtures
+        run: |
+          for health in \
+            "$MOLECULE_TEST_CHROMA_URL/api/v2/heartbeat" \
+            "$MEILISEARCH_URL/health" \
+            "http://$TYPESENSE_HOST:8108/health" \
+            "$MOLECULE_TEST_MAILPIT_URL/readyz"; do
+            curl --fail --silent --show-error --output /dev/null \
+              --connect-timeout 2 --max-time 5 --retry 10 --retry-connrefused --retry-delay 1 "$health"
+          done
+      - name: Verify providers and HTTP contracts
+        env:
+          MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}
+        run: go test -race -count=1 ./...
+      - name: Check Go module metadata
+        run: go mod tidy -diff
