@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "1be963683f48c71707e4bf547cdb36a19f67e770",
+  "mode": "local-live",
+  "checks": [
+    {
+      "path": "go/bonds/queue/redis/redis_test.go",
+      "case": "TestRedisQueueLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/redis/redis_test.go",
+      "case": "TestRedisQueueLifecycleLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/inventory_test.go",
+      "case": "TestSQLiteInventoryHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/inventory_test.go",
+      "case": "TestPostgreSQLInventoryHTTP",
+      "status": "passed"
+    }
+  ]
+}

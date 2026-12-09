@@ -1040,9 +1040,11 @@
     ]
   },
   "@molecule/api-ai-embeddings-openai": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/embeddings/openai/openai.go"
+      "go/bonds/embeddings/openai/openai.go",
+      "go/bonds/embeddings/openai/secrets.go",
+      "go/bonds/embeddings/openai/browser_js.go"
     ],
     "checks": [
       {
@@ -1055,6 +1057,22 @@
         "path": "go/bonds/embeddings/conformance/embeddings_test.go",
         "case": "TestEmbeddingsVendorsLive/openai",
         "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/embeddings/openai/openai_test.go",
+        "case": "TestOpenAIEmbeddingConvenienceAndCredentialScope"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/embeddings/openai/openai_test.go",
+        "case": "TestOpenAIEmbeddingConvenienceLive",
+        "receipt": "go/evidence/vendor-live-openai-native-1be963683f.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ai-embeddings-openai"
       }
     ]
   },
@@ -1377,7 +1395,10 @@
     "implementation": [
       "go/bonds/ai/opencompat/client.go",
       "go/bonds/ai/opencompat/stream.go",
-      "go/bonds/ai/opencompat/profiles.go"
+      "go/bonds/ai/opencompat/profiles.go",
+      "go/bonds/ai/opencompat/responses_request.go",
+      "go/bonds/ai/opencompat/responses_stream.go",
+      "go/bonds/ai/opencompat/retry.go"
     ],
     "checks": [
       {
@@ -1395,6 +1416,22 @@
         "mode": "stub-server",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleRequestControls"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/ai/opencompat/responses_test.go",
+        "case": "TestOpenAIProfileProtocolSelection"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/responses_test.go",
+        "case": "TestOpenAIResponsesProtocol"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/responses_test.go",
+        "case": "TestOpenAIResponsesLive",
+        "receipt": "go/evidence/vendor-live-openai-native-1be963683f.json"
       }
     ]
   },
@@ -9868,7 +9905,11 @@
     "status": "partial",
     "implementation": [
       "go/bonds/queue/redis/redis.go",
-      "go/bonds/queue/redis/scripts.go"
+      "go/bonds/queue/redis/scripts.go",
+      "go/bonds/queue/redis/config.go",
+      "go/bonds/queue/redis/subscription.go",
+      "go/bonds/queue/redis/browser_js.go",
+      "go/internal/queuelifecycle/lifecycle.go"
     ],
     "checks": [
       {
@@ -9881,6 +9922,23 @@
         "mode": "contract",
         "path": "go/bonds/queue/redis/redis_test.go",
         "case": "TestRedisQueueConfiguration"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/queue/redis/redis_test.go",
+        "case": "TestRedisQueueLive",
+        "receipt": "go/evidence/local-live-queue-inventory-1be963683f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/queue/redis/redis_test.go",
+        "case": "TestRedisQueueLifecycleLive",
+        "receipt": "go/evidence/local-live-queue-inventory-1be963683f.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/queue-redis"
       }
     ]
   },
@@ -11893,7 +11951,8 @@
     "status": "partial",
     "implementation": [
       "go/resources/inventory/inventory.go",
-      "go/app/inventory.go"
+      "go/app/inventory.go",
+      "go/resources/inventory/browser_js.go"
     ],
     "checks": [
       {
@@ -11911,6 +11970,23 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-inventory"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/inventory_test.go",
+        "case": "TestSQLiteInventoryHTTP",
+        "receipt": "go/evidence/local-live-queue-inventory-1be963683f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/inventory_test.go",
+        "case": "TestPostgreSQLInventoryHTTP",
+        "receipt": "go/evidence/local-live-queue-inventory-1be963683f.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/resource-inventory"
       }
     ]
   },
