@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "mode": "contract",
+  "runtimeCommit": "cd71bf34df21c31d31c8573364eee4ea901f2ff8",
+  "sourceTree": "5f04c6d4b2f2b017c67b321bd0425ce65f9828c1",
+  "scope": "The published Express router and the Rust resource passed owner-scoped validation, pagination, flag creation and updates, priority-ordered targeting rules, localized errors, and cascade deletion against isolated Docker PostgreSQL. The Rust contract also passed in SQLite.",
+  "knownDifference": {
+    "operation": "Create a targeting rule with a JSON string value on PostgreSQL",
+    "publishedTypeScriptStatus": 500,
+    "publishedPostgresqlSqlstate": "22P02",
+    "rustStatus": 201
+  },
+  "references": [
+    {
+      "npm": "@molecule/api-resource-feature-flag@1.1.0",
+      "path": "packages/api/resources/feature-flag/src/mount.ts",
+      "gitBlob": "8a7efe77a57459669050da490dbf23d2adf469a4"
+    },
+    {
+      "npm": "@molecule/api-resource-feature-flag@1.1.0",
+      "path": "packages/api/resources/feature-flag/src/service.ts",
+      "gitBlob": "d4b19ad22c010e20f1937350df655e995728fe0f"
+    },
+    {
+      "npm": "@molecule/api-resource-feature-flag@1.1.0",
+      "path": "packages/api/resources/feature-flag/src/validation.ts",
+      "gitBlob": "f01a1f952c75e68e87f7bcb34a9864dee1e19f41"
+    }
+  ],
+  "cases": [
+    "postgres_flag_resource_owner_rules_and_wire_contract",
+    "sqlite_flag_resource_owner_rules_and_wire_contract"
+  ],
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
