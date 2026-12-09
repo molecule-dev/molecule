@@ -17,10 +17,11 @@ type Fixture struct {
 }
 
 type route struct {
-	key, method string
-	pattern     *regexp.Regexp
-	parameters  int
-	responses   fixtureResponses
+	key, method, path string
+	pattern           *regexp.Regexp
+	parameters        int
+	registration      int
+	responses         fixtureResponses
 }
 
 var paramName = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*`)
@@ -77,7 +78,7 @@ func compilePath(path string) (*regexp.Regexp, int, error) {
 func fixtures(values []Fixture) ([]route, error) {
 	result := make([]route, 0, len(values))
 	keys := make(map[string]bool, len(values))
-	for _, item := range values {
+	for registration, item := range values {
 		method := strings.ToUpper(item.Method)
 		switch method {
 		case "GET", "POST", "PUT", "PATCH", "DELETE":
@@ -97,7 +98,8 @@ func fixtures(values []Fixture) ([]route, error) {
 		if err != nil {
 			return nil, err
 		}
-		result = append(result, route{key, method, pattern, count, responses})
+		result = append(result, route{key: key, method: method, path: item.Path,
+			pattern: pattern, parameters: count, registration: registration, responses: responses})
 	}
 	slices.SortStableFunc(result, func(a, b route) int { return a.parameters - b.parameters })
 	return result, nil
