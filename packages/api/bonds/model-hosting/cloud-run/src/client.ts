@@ -74,19 +74,28 @@ const b64url = (input: string | Buffer): string => Buffer.from(input).toString('
  */
 export function parseServiceAccountKey(raw: string | undefined): ServiceAccountKey {
   if (!raw) throw configNotConfiguredError('GOOGLE_SERVICE_ACCOUNT_JSON', 'Cloud Run model hosting')
-  let parsed: Partial<ServiceAccountKey>
+  let parsed: Partial<ServiceAccountKey> | null
   try {
-    parsed = JSON.parse(raw) as Partial<ServiceAccountKey>
-  } catch (error) {
-    throw new Error(
-      'GOOGLE_SERVICE_ACCOUNT_JSON is set but is not valid JSON — paste the key file contents',
-      { cause: error },
-    )
+    parsed = JSON.parse(raw) as Partial<ServiceAccountKey> | null
+  } catch (_error) {
+    // eslint-disable-next-line preserve-caught-error -- JSON errors can quote the private key.
+    throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON must contain the JSON key file contents')
   }
-  if (!parsed.client_email || !parsed.private_key) {
+  if (
+    typeof parsed?.client_email !== 'string' ||
+    !parsed.client_email ||
+    typeof parsed.private_key !== 'string' ||
+    !parsed.private_key
+  ) {
     throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON is missing client_email or private_key')
   }
-  return parsed as ServiceAccountKey
+  return {
+    client_email: parsed.client_email,
+    private_key: parsed.private_key,
+    ...(typeof parsed.private_key_id === 'string' && parsed.private_key_id
+      ? { private_key_id: parsed.private_key_id }
+      : {}),
+  }
 }
 
 /**
@@ -111,13 +120,19 @@ export function signServiceAccountJwt(
   }
   const payload = { iss: key.client_email, aud: tokenUrl, iat: now, exp: now + 3600, ...claims }
   const unsigned = `${b64url(JSON.stringify(header))}.${b64url(JSON.stringify(payload))}`
-  const signature = createSign('RSA-SHA256').update(unsigned).sign(key.private_key)
-  return `${unsigned}.${b64url(signature)}`
+  try {
+    const signature = createSign('RSA-SHA256').update(unsigned).sign(key.private_key)
+    return `${unsigned}.${b64url(signature)}`
+  } catch (_error) {
+    // eslint-disable-next-line preserve-caught-error -- Signing errors can quote key diagnostics.
+    throw new Error('Cloud Run service account signing failed')
+  }
 }
 
 /** Caches Google tokens until a minute before they expire. */
 export class GoogleTokenSource {
   private readonly cache = new Map<string, { token: string; expiresAt: number }>()
+  private readonly pending = new Map<string, Promise<string>>()
 
   /**
    * Creates a token source.
@@ -163,10 +178,27 @@ export class GoogleTokenSource {
   ): Promise<string> {
     const hit = this.cache.get(cacheKey)
     if (hit && hit.expiresAt > Date.now() + 60_000) return hit.token
+    const pending = this.pending.get(cacheKey)
+    if (pending) return pending
+    const request = this.exchangeToken(cacheKey, claims, field).finally(() => {
+      this.pending.delete(cacheKey)
+    })
+    this.pending.set(cacheKey, request)
+    return request
+  }
+
+  /** Exchanges a signed service account assertion and caches the result. */
+  private async exchangeToken(
+    cacheKey: string,
+    claims: Record<string, string>,
+    field: 'access_token' | 'id_token',
+  ): Promise<string> {
     const assertion = signServiceAccountJwt(this.key(), claims, this.tokenUrl)
     const res = await fetch(this.tokenUrl, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(20_000),
       body: new URLSearchParams({
         grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
         assertion,
@@ -174,16 +206,12 @@ export class GoogleTokenSource {
     })
     // Unparseable token-endpoint body: fall back to {} — the !res.ok/missing-
     // token check below throws with the HTTP status either way.
-    const body = (await res.json().catch((_error) => ({}))) as Record<string, unknown>
-    const token = body[field]
-    if (!res.ok || typeof token !== 'string') {
-      throw new CloudRunApiError(
-        `Google token exchange failed (${res.status}): ${String(body.error_description ?? body.error ?? 'no token in response')}`,
-        res.status,
-        typeof body.error === 'string' ? body.error : undefined,
-      )
+    const body = (await res.json().catch((_error) => ({}))) as Record<string, unknown> | null
+    const token = body?.[field]
+    if (!res.ok || typeof token !== 'string' || !token) {
+      throw new CloudRunApiError(`Google token exchange failed (${res.status})`, res.status)
     }
-    const ttl = typeof body.expires_in === 'number' ? body.expires_in * 1000 : 3_300_000
+    const ttl = typeof body?.expires_in === 'number' ? body.expires_in * 1000 : 3_300_000
     this.cache.set(cacheKey, { token, expiresAt: Date.now() + ttl })
     return token
   }
@@ -205,28 +233,47 @@ export class CloudRunClient {
   /**
    * Sends one Admin API request; `null` on 404.
    */
-  private async call<T>(method: string, path: string, body?: unknown): Promise<T | null> {
-    const res = await fetch(`${this.apiBaseUrl}/v2/${path}`, {
+  private async call<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    params?: URLSearchParams,
+  ): Promise<T | null> {
+    if (
+      !path
+        .split('/')
+        .every(
+          (segment) => /^[a-zA-Z0-9._-]+$/.test(segment) && segment !== '.' && segment !== '..',
+        )
+    ) {
+      throw new Error('Invalid Cloud Run resource path')
+    }
+    const url = `${this.apiBaseUrl.replace(/\/+$/, '')}/v2/${path}${params ? `?${params}` : ''}`
+    const res = await fetch(url, {
       method,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(20_000),
       headers: {
         authorization: `Bearer ${await this.tokens.accessToken()}`,
         'content-type': 'application/json',
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
-    if (res.status === 404) return null
     // Unparseable error body: fall back to {} — the throw below still carries
     // the HTTP status.
-    const json = (await res.json().catch((_error) => ({}))) as Record<string, unknown>
+    const json = (await res.json().catch((_error) => ({}))) as Record<string, unknown> | null
+    if (res.status === 404) return null
     if (!res.ok) {
-      const err = (json.error ?? {}) as { message?: string; status?: string }
+      const err = json?.error as { status?: string } | undefined
       throw new CloudRunApiError(
-        `Cloud Run ${method} ${path} failed (${res.status}): ${err.message ?? 'no message'}`,
+        `Cloud Run ${method} failed (${res.status})`,
         res.status,
-        err.status,
+        typeof err?.status === 'string' && /^[A-Z_]{1,60}$/.test(err.status)
+          ? err.status
+          : undefined,
       )
     }
-    return json as T
+    return (json && typeof json === 'object' && !Array.isArray(json) ? json : {}) as T
   }
 
   /**
@@ -247,14 +294,26 @@ export class CloudRunClient {
    */
   async listServices(parent: string): Promise<RunService[]> {
     const out: RunService[] = []
+    const seen = new Set<string>()
     let pageToken = ''
     do {
       const page = await this.call<{ services?: RunService[]; nextPageToken?: string }>(
         'GET',
-        `${parent}/services${pageToken ? `?pageToken=${encodeURIComponent(pageToken)}` : ''}`,
+        `${parent}/services`,
+        undefined,
+        pageToken ? new URLSearchParams({ pageToken }) : undefined,
       )
       out.push(...(page?.services ?? []))
       pageToken = page?.nextPageToken ?? ''
+      if (pageToken) {
+        if (typeof pageToken !== 'string' || seen.has(pageToken)) {
+          throw new CloudRunApiError(
+            'Cloud Run service pagination returned an invalid continuation',
+            502,
+          )
+        }
+        seen.add(pageToken)
+      }
     } while (pageToken)
     return out
   }
@@ -267,11 +326,7 @@ export class CloudRunClient {
    * @param service - The service body.
    */
   async createService(parent: string, serviceId: string, service: RunService): Promise<void> {
-    await this.call(
-      'POST',
-      `${parent}/services?serviceId=${encodeURIComponent(serviceId)}`,
-      service,
-    )
+    await this.call('POST', `${parent}/services`, service, new URLSearchParams({ serviceId }))
   }
 
   /**

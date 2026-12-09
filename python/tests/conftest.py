@@ -14,6 +14,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
+import httpx
 import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -146,6 +147,52 @@ def run_original_provider():
         return json.loads(lines.splitlines()[-1])
 
     return run
+
+
+@pytest.fixture
+def provider_http_fixture():
+    @asynccontextmanager
+    async def listen(handler):
+        async def receive(reader, writer):
+            try:
+                request_line, *header_lines, _, _ = (
+                    (await reader.readuntil(b"\r\n\r\n")).decode("ascii").split("\r\n")
+                )
+                method, path, _ = request_line.split(" ", 2)
+                headers = httpx.Headers(
+                    dict(line.split(": ", 1) for line in header_lines)
+                )
+                request = httpx.Request(
+                    method,
+                    f"http://loopback.test{path}",
+                    headers=headers,
+                    content=await reader.readexactly(
+                        int(headers.get("content-length", 0))
+                    ),
+                )
+                response = await handler(request)
+                response.headers.update(
+                    {
+                        "content-length": str(len(response.content)),
+                        "connection": "close",
+                    }
+                )
+                writer.write(f"HTTP/1.1 {response.status_code} Fixture\r\n".encode())
+                for name, value in response.headers.raw:
+                    writer.write(name + b": " + value + b"\r\n")
+                writer.write(b"\r\n" + response.content)
+                await writer.drain()
+            except asyncio.IncompleteReadError:
+                return
+            finally:
+                writer.close()
+                await writer.wait_closed()
+
+        server = await asyncio.start_server(receive, "127.0.0.1", 0)
+        async with server:
+            yield f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+
+    return listen
 
 
 @pytest.fixture

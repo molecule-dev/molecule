@@ -63,7 +63,10 @@ export function toGraphQLLiteral(value: unknown): string {
   if (typeof value === 'object') {
     const fields = Object.entries(value as Record<string, unknown>)
       .filter(([, v]) => v !== undefined)
-      .map(([k, v]) => `${k}: ${toGraphQLLiteral(v)}`)
+      .map(([k, v]) => {
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)) throw new Error('Invalid GraphQL input field name')
+        return `${k}: ${toGraphQLLiteral(v)}`
+      })
     return `{ ${fields.join(', ')} }`
   }
   return JSON.stringify(value)
@@ -96,17 +99,21 @@ export class RunPodClient {
     const res = await fetch(`${this.restBaseUrl}${path}`, {
       method,
       headers: { authorization: `Bearer ${this.apiKey()}`, 'content-type': 'application/json' },
+      redirect: 'manual',
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
-    if (res.status === 404 || res.status === 204) return null
     const text = await res.text()
+    if (res.status === 404 || res.status === 204) return null
     if (!res.ok) {
-      throw new RunPodApiError(
-        `RunPod ${method} ${path} failed (${res.status}): ${text.slice(0, 300)}`,
-        res.status,
-      )
+      throw new RunPodApiError(`RunPod ${method} failed (${res.status})`, res.status)
     }
-    return (text ? JSON.parse(text) : null) as T | null
+    if (!text) return null
+    try {
+      return JSON.parse(text) as T
+    } catch (_error) {
+      // JSON errors can quote the private response.
+      throw new RunPodApiError('RunPod REST returned non-JSON data', res.status)
+    }
   }
 
   /**
@@ -115,10 +122,11 @@ export class RunPodClient {
    * @param query - The GraphQL document.
    * @returns The `data` object.
    */
-  private async graphql<T>(query: string): Promise<T> {
+  private async graphql<T>(query: string): Promise<T | undefined> {
     const res = await fetch(this.graphqlUrl, {
       method: 'POST',
       headers: { authorization: `Bearer ${this.apiKey()}`, 'content-type': 'application/json' },
+      redirect: 'manual',
       body: JSON.stringify({ query }),
     })
     // Unparseable response body: fall back to {} — the !res.ok check below
@@ -127,11 +135,14 @@ export class RunPodClient {
       data?: T
       errors?: Array<{ message?: string }>
     }
-    if (!res.ok || json.errors?.length || !json.data) {
-      throw new RunPodApiError(
-        `RunPod GraphQL failed (${res.status}): ${json.errors?.map((e) => e.message).join('; ') ?? 'no data'}`,
-        res.status,
-      )
+    if (
+      !res.ok ||
+      !json ||
+      typeof json !== 'object' ||
+      Array.isArray(json) ||
+      json.errors?.length
+    ) {
+      throw new RunPodApiError(`RunPod GraphQL setup failed (${res.status})`, res.status)
     }
     return json.data
   }
@@ -152,7 +163,9 @@ export class RunPodClient {
    * @returns The template.
    */
   async createTemplate(body: Record<string, unknown>): Promise<RunPodTemplate> {
-    return (await this.rest<RunPodTemplate>('POST', '/templates', body))!
+    const template = await this.rest<RunPodTemplate>('POST', '/templates', body)
+    if (!template?.id) throw new RunPodApiError('RunPod did not return a template ID', 502)
+    return template
   }
 
   /**
@@ -162,7 +175,7 @@ export class RunPodClient {
    * @param body - Fields to change.
    */
   async updateTemplate(id: string, body: Record<string, unknown>): Promise<void> {
-    await this.rest('PATCH', `/templates/${id}`, body)
+    await this.rest('PATCH', `/templates/${encodeURIComponent(id)}`, body)
   }
 
   /**
@@ -171,7 +184,7 @@ export class RunPodClient {
    * @param id - Template id.
    */
   async deleteTemplate(id: string): Promise<void> {
-    await this.rest('DELETE', `/templates/${id}`)
+    await this.rest('DELETE', `/templates/${encodeURIComponent(id)}`)
   }
 
   /**
@@ -190,7 +203,10 @@ export class RunPodClient {
    * @returns The endpoint, or `null`.
    */
   getEndpoint(id: string): Promise<RunPodEndpoint | null> {
-    return this.rest<RunPodEndpoint>('GET', `/endpoints/${id}?includeWorkers=true`)
+    return this.rest<RunPodEndpoint>(
+      'GET',
+      `/endpoints/${encodeURIComponent(id)}?includeWorkers=true`,
+    )
   }
 
   /**
@@ -201,7 +217,7 @@ export class RunPodClient {
    * @returns The endpoint.
    */
   async updateEndpoint(id: string, body: Record<string, unknown>): Promise<RunPodEndpoint | null> {
-    return this.rest<RunPodEndpoint>('PATCH', `/endpoints/${id}`, body)
+    return this.rest<RunPodEndpoint>('PATCH', `/endpoints/${encodeURIComponent(id)}`, body)
   }
 
   /**
@@ -210,7 +226,7 @@ export class RunPodClient {
    * @param id - Endpoint id.
    */
   async deleteEndpoint(id: string): Promise<void> {
-    await this.rest('DELETE', `/endpoints/${id}`)
+    await this.rest('DELETE', `/endpoints/${encodeURIComponent(id)}`)
   }
 
   /**
@@ -225,6 +241,8 @@ export class RunPodClient {
     const data = await this.graphql<{ saveEndpoint: { id: string; name: string } }>(
       `mutation { saveEndpoint(input: ${toGraphQLLiteral({ ...input, type: 'LB' })}) { id name } }`,
     )
+    if (!data?.saveEndpoint?.id)
+      throw new RunPodApiError('RunPod did not return an endpoint ID', 502)
     return data.saveEndpoint
   }
 }

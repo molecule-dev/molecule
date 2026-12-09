@@ -86,7 +86,11 @@ class RunPodClient:
         self, method: str, path: str, body: dict[str, Any] | None = None
     ) -> Any:
         response = await self.client.request(
-            method, self.rest_base_url + path, json=body, headers=self.headers()
+            method,
+            self.rest_base_url + path,
+            json=body,
+            headers={**self.headers(), "Content-Type": "application/json"},
+            follow_redirects=False,
         )
         if response.status_code in {404, 204}:
             return None
@@ -142,7 +146,10 @@ class RunPodClient:
         arguments = to_graphql_literal({**spec, "type": "LB"})
         query = f"mutation {{ saveEndpoint(input: {arguments}) {{ id name }} }}"
         response = await self.client.post(
-            self.graphql_url, json={"query": query}, headers=self.headers()
+            self.graphql_url,
+            json={"query": query},
+            headers=self.headers(),
+            follow_redirects=False,
         )
         try:
             payload = response.json()
@@ -157,7 +164,8 @@ class RunPodClient:
                 f"RunPod GraphQL setup failed ({response.status_code})",
                 response.status_code,
             )
-        result = (payload.get("data") or {}).get("saveEndpoint")
+        data = payload.get("data")
+        result = data.get("saveEndpoint") if isinstance(data, dict) else None
         if not isinstance(result, dict) or not result.get("id"):
             raise RunPodApiError("RunPod did not return an endpoint ID", 502)
         return result
@@ -292,7 +300,6 @@ class RunPodModelHosting:
             template_id = (await self.api.create_template(template))["id"]
         scaling = spec["scaling"]
         payload = {
-            "templateId": template_id,
             "workersMin": scaling["minInstances"],
             "workersMax": scaling["maxInstances"],
             "idleTimeout": scaling["idleTimeoutSeconds"],
@@ -313,7 +320,9 @@ class RunPodModelHosting:
             )
         if existing:
             endpoint_id = existing["id"]
-            await self.api.update_endpoint(endpoint_id, payload)
+            await self.api.update_endpoint(
+                endpoint_id, {"templateId": template_id, **payload}
+            )
         else:
             locations = {"us": self.us_locations, "eu": self.eu_locations}.get(
                 spec["region"], spec["region"]
@@ -321,10 +330,11 @@ class RunPodModelHosting:
             endpoint_id = (
                 await self.api.create_load_balancing_endpoint(
                     {
-                        **payload,
                         "name": spec["name"],
+                        "templateId": template_id,
                         "gpuIds": gpu_ids,
                         "locations": locations,
+                        **payload,
                         "flashBootType": "FLASHBOOT",
                     }
                 )
@@ -338,6 +348,7 @@ class RunPodModelHosting:
                     endpoint["url"] + spec["healthPath"],
                     headers=self.api.headers(),
                     timeout=min(remaining, 10),
+                    follow_redirects=False,
                 )
                 if health.is_success:
                     if log:

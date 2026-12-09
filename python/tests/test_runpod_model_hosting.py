@@ -1,10 +1,10 @@
 """RunPod Serverless REST, GraphQL, and health-probe contract fixtures."""
 
 import json
+import os
 
 import httpx
 import pytest
-
 from molecule_api.bonds.runpod_model_hosting import (
     RunPodApiError,
     RunPodModelHosting,
@@ -52,18 +52,21 @@ def test_runpod_gpu_selection_and_template_payload():
         to_graphql_literal({"invalid-field": 1})
 
 
-async def test_runpod_load_balancing_provisioning_and_teardown():
+async def test_runpod_load_balancing_provisioning_and_teardown(
+    run_original_provider, provider_http_fixture
+):
     templates = {}
     endpoints = {}
     interactions = []
     gql_count = 0
+    health_attempts = 0
 
     async def handler(request):
-        nonlocal gql_count
+        nonlocal gql_count, health_attempts
         assert request.headers["authorization"] == "Bearer fixture-token"
         path = request.url.path
         body = json.loads(request.content) if request.content else None
-        interactions.append((request.method, path, body))
+        interactions.append((request.method, path, request.url.query.decode(), body))
         if path == "/graphql":
             query = body["query"]
             assert 'type: "LB"' in query and 'gpuIds: "AMPERE_24,ADA_24"' in query
@@ -86,6 +89,9 @@ async def test_runpod_load_balancing_provisioning_and_teardown():
                 },
             )
         if path == "/worker/ready":
+            health_attempts += 1
+            if health_attempts == 1:
+                return httpx.Response(302, headers={"location": "/redirected"})
             return httpx.Response(200)
         if path == "/v1/templates" and request.method == "POST":
             assert body["ports"] == ["8080/http"]
@@ -110,29 +116,61 @@ async def test_runpod_load_balancing_provisioning_and_teardown():
             assert request.url.params.get("includeWorkers") == "true"
         return httpx.Response(200, json=values[item])
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+    fixture = os.getenv("MOLECULE_TEST_HOSTED_JS_DIR")
+    async with (
+        provider_http_fixture(handler) as origin,
+        httpx.AsyncClient(trust_env=False, follow_redirects=True) as client,
+    ):
+        original = None
+        if fixture:
+            original = await run_original_provider(
+                "bonds/model-hosting/runpod",
+                """
+                const engine = provider.createProvider({apiKey:'fixture-token',
+                  restBaseUrl:data.origin+'/v1',graphqlUrl:data.origin+'/graphql',
+                  endpointUrlTemplate:data.origin+'/{id}',pollIntervalMs:0});
+                const deployed = await engine.deploy(data.spec);
+                const listed = await engine.list();
+                const updated = await engine.deploy({...data.spec,image:'fixture/model:2'});
+                const headers = await engine.authHeaders('worker');
+                const scaled = await engine.scale('worker',
+                  {...data.spec.scaling,minInstances:1,idleTimeoutSeconds:4000});
+                let denied;
+                try { await engine.get('denied'); }
+                catch (error) { denied={status:error.status,message:error.message}; }
+                await engine.remove('worker');
+                await engine.remove('worker');
+                const removed = await engine.get('worker');
+                process.stdout.write(JSON.stringify({deployed,listed,updated,headers,scaled,denied,removed}));
+                """,
+                {"spec": _SPEC, "origin": origin},
+                fixtures=(fixture,),
+            )
+            assert not endpoints and not templates
+        reference_calls, interactions = interactions, []
+        gql_count = health_attempts = 0
         provider = RunPodModelHosting(
             api_key="fixture-token",
-            rest_base_url="https://fixture.example.test/v1",
-            graphql_url="https://fixture.example.test/graphql",
-            endpoint_url_template="https://fixture.example.test/{id}",
+            rest_base_url=origin + "/v1",
+            graphql_url=origin + "/graphql",
+            endpoint_url_template=origin + "/{id}",
             poll_interval_ms=0,
             client=client,
         )
         endpoint = await provider.deploy(_SPEC)
         assert endpoint["id"] == "worker" and endpoint["status"] == "ready"
-        assert (await provider.list())[0]["accelerator"] == {
+        listed = await provider.list()
+        assert listed[0]["accelerator"] == {
             "kind": "gpu",
             "minVramGb": 24,
             "model": "AMPERE_24",
         }
-        await provider.deploy({**_SPEC, "image": "fixture/model:2"})
+        updated = await provider.deploy({**_SPEC, "image": "fixture/model:2"})
         assert (
             templates["template"]["imageName"] == "fixture/model:2" and gql_count == 1
         )
-        assert await provider.auth_headers("worker") == {
-            "authorization": "Bearer fixture-token"
-        }
+        headers = await provider.auth_headers("worker")
+        assert headers == {"authorization": "Bearer fixture-token"}
         scaled = await provider.scale(
             "worker",
             {**_SPEC["scaling"], "minInstances": 1, "idleTimeoutSeconds": 4000},
@@ -146,10 +184,26 @@ async def test_runpod_load_balancing_provisioning_and_teardown():
         assert denied.value.status == 403 and "fixture-secret" not in str(denied.value)
         await provider.remove("worker")
         await provider.remove("worker")
-        assert await provider.get("worker") is None
+        removed = await provider.get("worker")
+        assert removed is None
         assert not endpoints and not templates
+        if original is not None:
+            assert interactions == reference_calls
+            assert original == {
+                "deployed": endpoint,
+                "listed": listed,
+                "updated": updated,
+                "headers": headers,
+                "scaled": scaled,
+                "denied": {"status": denied.value.status, "message": str(denied.value)},
+                "removed": removed,
+            }
+    assert health_attempts == 3 and all(
+        call[1] != "/redirected" for call in interactions
+    )
     assert (
         "PATCH",
         "/v1/endpoints/worker",
+        "",
         {"workersMin": 0, "workersMax": 0},
     ) in interactions

@@ -150,6 +150,7 @@ class GoogleTokenSource:
                     "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
                     "assertion": assertion,
                 },
+                follow_redirects=False,
             )
             body = _object(response)
             token = body.get(field)
@@ -203,6 +204,7 @@ class CloudRunClient:
                 "Authorization": f"Bearer {await self.tokens.access_token()}",
                 "Content-Type": "application/json",
             },
+            follow_redirects=False,
         )
         if response.status_code == 404:
             return None

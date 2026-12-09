@@ -7349,11 +7349,11 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_cloud_run_model_hosting.py",
-          "case": "Cloud Run Admin API fixture for RS256 service-account exchange and cached ID tokens, GPU settings, create and update, public and private access, scaling, paginated listing, and deletion",
+          "case": "Original TypeScript and Python use the same loopback Cloud Run Admin API and OAuth receiver. It validates RS256 service-account claims and cached ID tokens and compares complete request sequences and responses for GPU settings, public and private deploys, scaling, paginated listing, and removal.",
           "mode": "stub-server"
         }
       ],
@@ -7467,11 +7467,11 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_runpod_model_hosting.py",
-          "case": "RunPod REST and GraphQL fixture for GPU pool selection, template create and update, load-balancing deployment, authenticated health and invocation, scaling, and worker drain and teardown",
+          "case": "Original TypeScript and Python share a loopback REST, GraphQL and health receiver. Full wire traces and endpoint records match for GPU pool selection, deploy and update, private health with redirects disabled, listing, scaling, error redaction and idempotent teardown.",
           "mode": "stub-server"
         }
       ],
