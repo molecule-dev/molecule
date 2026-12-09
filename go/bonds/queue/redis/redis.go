@@ -5,8 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,6 +20,9 @@ import (
 // Config scopes Redis queue keys to an explicit application namespace.
 type Config struct {
 	URL       string `json:"-"`
+	Host      string
+	Port      int
+	Password  string `json:"-"`
 	Prefix    string
 	Poll      time.Duration
 	NackDelay time.Duration
@@ -33,6 +34,8 @@ func (c Config) GoString() string { return c.String() }
 // Provider owns one shared Redis connection pool.
 type Provider struct {
 	client    *native.Client
+	lifetime  context.Context
+	stop      context.CancelFunc
 	prefix    string
 	poll      time.Duration
 	nackDelay time.Duration
@@ -54,33 +57,20 @@ func Open(ctx context.Context, config Config) (*Provider, error) {
 	if config.Poll == 0 {
 		config.Poll = 50 * time.Millisecond
 	}
-	if config.URL == "" {
-		config.URL = os.Getenv("REDIS_URL")
-	}
-	settings := &native.Options{Addr: net.JoinHostPort(envOr("REDIS_HOST", "localhost"), envOr("REDIS_PORT", "6379")), Password: os.Getenv("REDIS_PASSWORD")}
-	if config.URL != "" {
-		var err error
-		settings, err = native.ParseURL(config.URL)
-		if err != nil {
-			return nil, errors.New("redis queue: invalid Redis URL")
-		}
+	settings, err := connectionSettings(config)
+	if err != nil {
+		return nil, err
 	}
 	settings.ContextTimeoutEnabled = true
 	settings.MaxRetries = -1
-	client := native.NewClient(settings)
-	provider := &Provider{client: client, prefix: config.Prefix, poll: config.Poll, nackDelay: config.NackDelay}
+	lifetime, stop := context.WithCancel(context.Background())
+	provider := &Provider{client: native.NewClient(settings), lifetime: lifetime, stop: stop,
+		prefix: config.Prefix, poll: config.Poll, nackDelay: config.NackDelay}
 	if err := provider.Ping(ctx); err != nil {
-		_ = client.Close()
+		_ = provider.Close()
 		return nil, err
 	}
 	return provider, nil
-}
-
-func envOr(name, fallback string) string {
-	if value := os.Getenv(name); value != "" {
-		return value
-	}
-	return fallback
 }
 
 func (p *Provider) registry() string { return p.prefix + ":registry" }
@@ -90,7 +80,12 @@ func (p *Provider) Ping(ctx context.Context) error {
 }
 
 func (p *Provider) Close() error {
-	return redisError(context.Background(), p.client.Close())
+	p.stop()
+	err := p.client.Close()
+	if errors.Is(err, native.ErrClosed) {
+		return nil
+	}
+	return redisError(context.Background(), err)
 }
 
 func (p *Provider) List(ctx context.Context) ([]string, error) {

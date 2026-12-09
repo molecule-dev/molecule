@@ -166,6 +166,17 @@ func Subscribe(ctx context.Context, registry *bond.Registry, name string, option
 	if subscriber, ok := source.(Subscriber); ok {
 		return subscriber.Subscribe(ctx, options, handler)
 	}
+	return SubscribePolling(ctx, source, options, handler)
+}
+
+// SubscribePolling starts the standard retrying worker for a queue handle.
+func SubscribePolling(ctx context.Context, source Queue, options ReceiveOptions, handler Handler) (Subscription, error) {
+	if source == nil {
+		return Subscription{}, ErrSource
+	}
+	if handler == nil {
+		return Subscription{}, ErrHandler
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan error, 1)
 	go func() {

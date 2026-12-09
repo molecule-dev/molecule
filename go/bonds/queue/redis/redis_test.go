@@ -3,25 +3,38 @@ package redis_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	cacheredis "github.com/molecule-dev/molecule/go/bonds/cache/redis"
+	"github.com/molecule-dev/molecule/go/bonds/processlifecycle/nethttp"
 	"github.com/molecule-dev/molecule/go/bonds/queue/redis"
+	"github.com/molecule-dev/molecule/go/core/processlifecycle"
 	"github.com/molecule-dev/molecule/go/core/queue"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
 func TestRedisQueueConfiguration(t *testing.T) {
 	const fixture = "go-synthetic-private-redis-credential"
-	cfg := redis.Config{URL: "redis://go-user:" + fixture + "@localhost:6379", Prefix: "go-config"}
+	cfg := redis.Config{URL: "redis://go-user:" + fixture + "@localhost:6379", Password: fixture, Prefix: "go-config"}
 	encoded, err := json.Marshal(cfg)
 	if err != nil || strings.Contains(string(encoded), fixture) || strings.Contains(fmt.Sprintf("%+v %#v", cfg, cfg), fixture) {
 		t.Fatal("Redis queue configuration exposed its credentials")
+	}
+	if !reflect.DeepEqual(redis.SecretDefinitions(), cacheredis.SecretDefinitions()) {
+		t.Fatal("Redis queue and cache publish different definitions for the same secret")
+	}
+	t.Setenv("REDIS_URL", "")
+	if _, err := redis.Open(t.Context(), redis.Config{Port: 65536}); err == nil || !strings.Contains(err.Error(), "invalid Redis port") {
+		t.Fatal("invalid Redis port reached connection setup")
 	}
 }
 
@@ -143,4 +156,115 @@ func one(t *testing.T, ctx context.Context, source queue.Queue) queue.Delivery {
 		t.Fatalf("expected one Redis delivery, received %d: %v", len(items), err)
 	}
 	return items[0]
+}
+
+func TestRedisQueueLifecycleLive(t *testing.T) {
+	address := os.Getenv("REDIS_URL")
+	if address == "" {
+		t.Skip("REDIS_URL is required for local Redis queue verification")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	config := redis.Config{URL: address, Prefix: "go-queue-" + uuid.New(), Poll: 10 * time.Millisecond}
+	producer, err := redis.Open(ctx, config)
+	if err != nil {
+		t.Fatal("could not open isolated Redis producer")
+	}
+	defer producer.Close()
+	worker, err := redis.Open(ctx, config)
+	if err != nil {
+		t.Fatal("could not open isolated Redis worker")
+	}
+	defer worker.Close()
+	const name = "go-lifecycle-jobs"
+	handle, err := producer.Queue(ctx, name)
+	if err != nil {
+		t.Fatal("could not create isolated Redis queue")
+	}
+	defer func() {
+		cleanup, stop := context.WithTimeout(context.Background(), time.Second)
+		defer stop()
+		if err := producer.Delete(cleanup, name); err != nil {
+			t.Error("could not clean up isolated Redis queue")
+		}
+	}()
+	lifecycle, err := nethttp.New(nethttp.Config{})
+	if err != nil {
+		t.Fatal("could not create lifecycle provider")
+	}
+	bindings := processlifecycle.NewBindings(nil)
+	release, err := worker.RegisterLifecycle(bindings)
+	if err != nil {
+		t.Fatal("could not register Redis lifecycle hooks")
+	}
+	defer release()
+	if err := bindings.SetProvider(lifecycle); err != nil {
+		t.Fatal("could not install lifecycle provider")
+	}
+	lifecycle.MarkReady()
+	checks := lifecycle.IsReady(ctx).Checks
+	if len(checks) != 1 || checks[0].Name != "queue" || !checks[0].OK || checks[0].Critical {
+		t.Fatal("Redis queue readiness was missing, unhealthy, or critical")
+	}
+	registry := new(bond.Registry)
+	if err := queue.SetProvider(registry, worker); err != nil {
+		t.Fatal("could not register isolated Redis worker")
+	}
+	events := make(chan int, 3)
+	subscription, err := queue.Subscribe(ctx, registry, name, queue.ReceiveOptions{Visibility: time.Second}, func(_ context.Context, delivery queue.Delivery) error {
+		if delivery.Message().ID != "go-background" {
+			return errors.New("unexpected Redis job")
+		}
+		count := delivery.ReceiveCount()
+		events <- count
+		if count == 1 {
+			return errors.New("retry fixture")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal("could not start Redis subscription")
+	}
+	defer subscription.Stop()
+	if _, err := handle.Send(ctx, queue.Message{ID: "go-background", Body: json.RawMessage(`{"fixture":true}`)}); err != nil {
+		t.Fatal("could not publish to the Redis worker")
+	}
+	for _, want := range []int{1, 2} {
+		select {
+		case got := <-events:
+			if got != want {
+				t.Fatal("Redis worker did not retry with the next delivery count")
+			}
+		case <-ctx.Done():
+			t.Fatal("Redis worker did not receive the fixture")
+		}
+	}
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		size, err := handle.Size(ctx)
+		if err == nil && size == 0 {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal("Redis worker did not acknowledge the successful retry")
+		case <-tick.C:
+		}
+	}
+	shutdown, err := lifecycle.RunShutdownHooks(ctx, "go-contract")
+	if err != nil || len(shutdown.Hooks) != 1 || !shutdown.Hooks[0].OK || shutdown.Hooks[0].Name != "queue" {
+		t.Fatal("Redis queue shutdown hook did not run")
+	}
+	select {
+	case err := <-subscription.Done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatal("Redis subscription did not stop with its provider")
+		}
+	case <-ctx.Done():
+		t.Fatal("Redis subscription outlived its provider")
+	}
+	if worker.Ping(ctx) == nil || producer.Ping(ctx) != nil || worker.Close() != nil {
+		t.Fatal("Redis shutdown did not close only the selected provider")
+	}
 }

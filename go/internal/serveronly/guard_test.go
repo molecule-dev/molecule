@@ -39,6 +39,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"cache-memory", "bonds/cache/memory"},
 		{"cache-memcached", "bonds/cache/memcached"},
 		{"cache-redis", "bonds/cache/redis"},
+		{"queue-redis", "bonds/queue/redis"},
 		{"rate-limit-redis", "bonds/ratelimit/redis"},
 		{"rate-limit-memory", "bonds/ratelimit/memory"},
 		{"emails-capture", "bonds/emails/capture"},

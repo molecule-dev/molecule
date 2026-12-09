@@ -7,10 +7,10 @@ import (
 	"net/url"
 	"os"
 	"strconv"
-	"time"
 
 	"github.com/molecule-dev/molecule/go/core/processlifecycle"
 	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/internal/queuelifecycle"
 )
 
 // ConfigFromEnvironment reads the broker URL or builds it from its components.
@@ -59,30 +59,5 @@ func SecretDefinitions() []secrets.Definition {
 
 // RegisterLifecycle binds a noncritical queue readiness check and ordered shutdown.
 func (p *Provider) RegisterLifecycle(bindings *processlifecycle.Bindings) (func(), error) {
-	if bindings == nil {
-		return nil, errors.New("rabbitmq: lifecycle bindings are required")
-	}
-	critical := false
-	releaseCheck, err := bindings.RegisterReadinessCheck(processlifecycle.Check{
-		Name: "queue", Critical: &critical, Timeout: time.Second,
-		Description: "RabbitMQ answers an AMQP round trip",
-		Run: func(ctx context.Context) processlifecycle.CheckResult {
-			return processlifecycle.CheckResult{OK: p.Ping(ctx) == nil}
-		},
-	})
-	if err != nil {
-		return nil, err
-	}
-	releaseHook, err := bindings.RegisterShutdownHook(processlifecycle.ShutdownHook{
-		Name: "queue", Order: 10, Timeout: 10 * time.Second,
-		Run: func(context.Context) error { return p.Close() },
-	})
-	if err != nil {
-		releaseCheck()
-		return nil, err
-	}
-	return func() {
-		releaseHook()
-		releaseCheck()
-	}, nil
+	return queuelifecycle.Register(bindings, "RabbitMQ answers an AMQP round trip", p.Ping, p.Close)
 }
