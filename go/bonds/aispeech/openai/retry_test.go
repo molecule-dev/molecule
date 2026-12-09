@@ -123,3 +123,71 @@ func TestOpenAISpeechConfigurationIsSafeToReport(t *testing.T) {
 		t.Fatal("speech configuration did not advertise its required credential")
 	}
 }
+
+func TestOpenAISpeechFormatsAndEnvironment(t *testing.T) {
+	const token = "go-speech-from-environment"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+token {
+			t.Error("speech request did not use the resolved key")
+		}
+		switch r.URL.Path {
+		case "/v1/audio/speech":
+			var input map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&input); err != nil || input["model"] != "tts-1" ||
+				input["voice"] != "alloy" || input["speed"] != float64(1) || input["instructions"] != nil {
+				t.Error("synthesis changed default or absent options")
+			}
+			_, _ = io.WriteString(w, "go-audio")
+		case "/v1/audio/transcriptions", "/v1/audio/translations":
+			file, header, err := r.FormFile("file")
+			if err != nil {
+				t.Error("speech request omitted the audio attachment")
+			} else {
+				_ = file.Close()
+				if header.Filename != "audio.wav" || r.FormValue("model") != "whisper-1" ||
+					r.FormValue("language") != "" || r.FormValue("prompt") != "" || r.FormValue("temperature") != "" {
+					t.Error("audio request changed default or absent options")
+				}
+			}
+			if r.FormValue("response_format") == "json" {
+				_, _ = io.WriteString(w, `{"text":"go-caption","language":"english","duration":0.5,"segments":[{"id":0,"start":0,"end":0.5,"text":"go-caption"}],"words":[{"word":"go-caption","start":0,"end":0.5}]}`)
+			} else {
+				_, _ = io.WriteString(w, "go-caption")
+			}
+		default:
+			t.Errorf("unexpected speech endpoint %s", r.URL.Path)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("OPENAI_API_KEY", token)
+	t.Setenv("OPENAI_BASE_URL", srv.URL)
+	provider, err := New(Config{})
+	if err != nil || provider.Name() != "openai" {
+		t.Fatal("could not resolve the configured speech provider")
+	}
+	for _, option := range []struct{ format, contentType string }{
+		{"", "audio/mpeg"}, {"mp3", "audio/mpeg"}, {"opus", "audio/opus"}, {"aac", "audio/aac"},
+		{"flac", "audio/flac"}, {"wav", "audio/wav"}, {"pcm", "audio/pcm"},
+	} {
+		result, err := provider.Synthesize(t.Context(), aispeech.Synthesis{Input: "go-speech", ResponseFormat: option.format})
+		if err != nil || result.ContentType != option.contentType || string(result.Audio) != "go-audio" {
+			t.Fatalf("synthesis format %q changed the audio representation", option.format)
+		}
+	}
+	t.Setenv("OPENAI_BASE_URL", "http://go-untrusted.invalid")
+	provider, err = New(Config{BaseURL: srv.URL})
+	if err != nil {
+		t.Fatal("explicit endpoint did not take precedence over the environment")
+	}
+	for _, format := range []string{"text", "srt", "vtt", "json"} {
+		audio := aispeech.AudioInput{Audio: []byte("go-audio"), ResponseFormat: format}
+		transcribed, err := provider.Transcribe(t.Context(), aispeech.Transcription{AudioInput: audio})
+		if err != nil || transcribed.Text != "go-caption" || format == "json" && (len(transcribed.Segments) != 1 || len(transcribed.Words) != 1) {
+			t.Fatalf("transcription lost information in %q format", format)
+		}
+		translated, err := provider.Translate(t.Context(), audio)
+		if err != nil || translated.Text != "go-caption" || len(translated.Words) != 0 || format == "json" && len(translated.Segments) != 1 {
+			t.Fatalf("translation lost information in %q format", format)
+		}
+	}
+}
