@@ -1,4 +1,4 @@
-use std::num::{NonZeroU32, NonZeroUsize};
+use std::num::{NonZeroU16, NonZeroU32, NonZeroUsize};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -14,7 +14,8 @@ use molecule_api::rate_limit::{
     BondedRateLimiter, Limit, Limiter, Options, Override, RATE_LIMIT, RateLimitAccessError,
     RateLimitError, Throttle, throttle,
 };
-use molecule_api_rate_limit::{FailMode, Memory, Redis};
+use molecule_api::secrets::SecretValue;
+use molecule_api_rate_limit::{FailMode, Memory, Redis, RedisOptions};
 use redis::AsyncCommands;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -275,10 +276,21 @@ async fn redis_live_sliding_window_is_atomic_and_honors_failure_policy() {
             .with_logger(logs.clone()),
     );
     let second = Arc::new(
-        Redis::open(&url, &prefix, FailMode::Open, options.clone())
-            .await
-            .unwrap()
-            .with_logger(logs.clone()),
+        Redis::connect_with_settings(
+            RedisOptions {
+                key_prefix: Some(prefix.clone()),
+                ..RedisOptions::default()
+            },
+            options.clone(),
+            |name| match name {
+                "REDIS_URL" => Some(SecretValue::new(url.as_str())),
+                "REDIS_RATE_LIMIT_FAIL_MODE" => Some(SecretValue::new("open")),
+                _ => None,
+            },
+        )
+        .await
+        .unwrap()
+        .with_logger(logs.clone()),
     );
     let mut tasks = tokio::task::JoinSet::new();
     for index in 0..40 {
@@ -327,6 +339,26 @@ async fn redis_live_sliding_window_is_atomic_and_honors_failure_policy() {
     assert_eq!(expensive, Err(RateLimitError::InvalidCost));
     let key = format!("{prefix}{}", options.key("rust-wrong-type"));
     let client = redis::Client::open(url.as_str()).unwrap();
+    let redis::ConnectionAddr::Tcp(host, port) = client.get_connection_info().addr() else {
+        panic!("expected a local Redis TCP fixture");
+    };
+    let direct = Redis::connect_with_settings(
+        RedisOptions {
+            url: Some(SecretValue::new("")),
+            host: Some(host.clone()),
+            port: NonZeroU16::new(*port),
+            key_prefix: Some(prefix.clone()),
+            fail_mode: Some(FailMode::Closed),
+            ..RedisOptions::default()
+        },
+        options.clone(),
+        |key| (key == "REDIS_URL").then(|| SecretValue::new("invalid-rust-fixture")),
+    )
+    .await
+    .unwrap();
+    assert!(consume(&direct, "rust-resolved", 1).await.allowed);
+    assert_eq!(second.remaining("rust-resolved").await.unwrap(), 6);
+    direct.reset("rust-resolved").await.unwrap();
     let mut connection = client.get_multiplexed_async_connection().await.unwrap();
     let stale_key = format!("{prefix}{}", options.key("rust-prune"));
     for check in [true, false] {

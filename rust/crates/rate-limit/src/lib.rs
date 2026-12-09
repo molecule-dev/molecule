@@ -7,7 +7,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 use molecule_api::rate_limit::{Decision, Limit};
 
 pub use memory::Memory;
-pub use redis_provider::{FailMode, Redis};
+pub use redis_provider::{FailMode, Redis, RedisOptions};
 
 fn end(start: DateTime<Utc>, limit: Limit) -> DateTime<Utc> {
     start + TimeDelta::milliseconds(i64::from(limit.window_ms.get()))

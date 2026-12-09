@@ -1,4 +1,4 @@
-use std::num::NonZeroU32;
+use std::num::{NonZeroU16, NonZeroU32};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
@@ -6,8 +6,9 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use molecule_api::logger::{Console, Entry, Level, Logger};
 use molecule_api::rate_limit::{Decision, Limit, Limiter, Options, Override, RateLimitError};
+use molecule_api::secrets::SecretValue;
 use redis::aio::{ConnectionManager, ConnectionManagerConfig};
-use redis::{AsyncCommands, Script};
+use redis::{AsyncCommands, Client, IntoConnectionInfo, Script};
 use serde_json::Map;
 use uuid::Uuid;
 
@@ -37,6 +38,60 @@ pub enum FailMode {
     Closed,
 }
 
+/// Connection and namespace settings for the Redis rate-limiter bond.
+#[derive(Default)]
+pub struct RedisOptions {
+    pub url: Option<SecretValue>,
+    pub host: Option<String>,
+    pub port: Option<NonZeroU16>,
+    pub password: Option<SecretValue>,
+    pub database: Option<u32>,
+    pub key_prefix: Option<String>,
+    pub fail_mode: Option<FailMode>,
+}
+
+impl RedisOptions {
+    fn client(
+        &self,
+        read: &impl Fn(&str) -> Option<SecretValue>,
+    ) -> Result<Client, RateLimitError> {
+        let url = self.url.clone().or_else(|| read("REDIS_URL"));
+        if let Some(url) = url.filter(|url| !url.expose().is_empty()) {
+            return Client::open(url.expose()).map_err(|_| RateLimitError::Unavailable);
+        }
+        let host = self
+            .host
+            .clone()
+            .or_else(|| read("REDIS_HOST").map(|value| value.expose().to_owned()))
+            .unwrap_or_else(|| "localhost".to_owned());
+        let port = match self.port {
+            Some(port) => port.get(),
+            None => read("REDIS_PORT")
+                .map(|value| value.expose().parse::<NonZeroU16>().map(NonZeroU16::get))
+                .transpose()
+                .map_err(|_| RateLimitError::Unavailable)?
+                .unwrap_or(6379),
+        };
+        let connection = (host, port)
+            .into_connection_info()
+            .map_err(|_| RateLimitError::Unavailable)?;
+        let mut settings = connection
+            .redis_settings()
+            .clone()
+            .set_db(i64::from(self.database.unwrap_or_default()));
+        if let Some(password) = self
+            .password
+            .clone()
+            .or_else(|| read("REDIS_PASSWORD"))
+            .filter(|password| !password.expose().is_empty())
+        {
+            settings = settings.set_password(password.expose());
+        }
+        Client::open(connection.set_redis_settings(settings))
+            .map_err(|_| RateLimitError::Unavailable)
+    }
+}
+
 /// Atomic Redis sliding-window limiter. Each instance has its own configuration.
 pub struct Redis {
     connection: ConnectionManager,
@@ -54,7 +109,42 @@ impl Redis {
         fail_mode: FailMode,
         options: Options,
     ) -> Result<Self, RateLimitError> {
-        let client = redis::Client::open(url).map_err(|_| RateLimitError::Unavailable)?;
+        let client = Client::open(url).map_err(|_| RateLimitError::Unavailable)?;
+        Self::open_client(client, prefix.to_owned(), fail_mode, options).await
+    }
+
+    /// Connect with explicit settings and Redis environment defaults.
+    pub async fn connect(options: RedisOptions, limit: Options) -> Result<Self, RateLimitError> {
+        Self::connect_with_settings(options, limit, |key| {
+            std::env::var(key).ok().map(SecretValue::new)
+        })
+        .await
+    }
+
+    /// Resolve Redis settings from an application-owned source.
+    pub async fn connect_with_settings(
+        options: RedisOptions,
+        limit: Options,
+        read: impl Fn(&str) -> Option<SecretValue>,
+    ) -> Result<Self, RateLimitError> {
+        let client = options.client(&read)?;
+        let prefix = options.key_prefix.unwrap_or_else(|| "rl:".to_owned());
+        let fail_mode = options.fail_mode.unwrap_or_else(|| {
+            if read("REDIS_RATE_LIMIT_FAIL_MODE").is_some_and(|mode| mode.expose() == "open") {
+                FailMode::Open
+            } else {
+                FailMode::Closed
+            }
+        });
+        Self::open_client(client, prefix, fail_mode, limit).await
+    }
+
+    async fn open_client(
+        client: Client,
+        prefix: String,
+        fail_mode: FailMode,
+        options: Options,
+    ) -> Result<Self, RateLimitError> {
         let config = ConnectionManagerConfig::new()
             .set_connection_timeout(Some(Duration::from_secs(3)))
             .set_response_timeout(Some(Duration::from_secs(2)));
@@ -63,7 +153,7 @@ impl Redis {
             .map_err(|_| RateLimitError::Unavailable)?;
         Ok(Self {
             connection,
-            prefix: prefix.to_owned(),
+            prefix,
             fail_mode,
             options: RwLock::new(options),
             logger: Arc::new(Console),
