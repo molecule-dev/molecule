@@ -20,6 +20,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/core/ocr"
 	_ "golang.org/x/image/bmp"
+	_ "golang.org/x/image/tiff"
 	_ "golang.org/x/image/webp"
 )
 
@@ -130,7 +131,7 @@ func (p *Provider) Recognize(ctx context.Context, input ocr.Input, options ocr.O
 	case <-ctx.Done():
 		return ocr.Result{}, ctx.Err()
 	}
-	args := []string{"stdin", "stdout", "-l", language}
+	args := []string{"stdin", "stdout", "-l", language, "--oem", "1", "-c", "tessedit_page_number=0"}
 	if p.config.TessdataDir != "" {
 		args = append(args, "--tessdata-dir", p.config.TessdataDir)
 	}
@@ -158,6 +159,8 @@ func supportedInput(format, mime string) bool {
 		return mime == "image/jpeg" || mime == "image/jpg"
 	case "bmp":
 		return mime == "image/bmp" || mime == "image/x-ms-bmp"
+	case "tiff":
+		return mime == "image/tiff" || mime == "image/x-tiff"
 	default:
 		return false
 	}
@@ -181,7 +184,7 @@ func fromTSV(data []byte) (ocr.Result, error) {
 	var count int
 	for scanner.Scan() {
 		row := strings.SplitN(scanner.Text(), "\t", 12)
-		if len(row) != 12 || row[0] != "5" {
+		if len(row) != 12 || row[0] != "5" || row[1] != "1" {
 			continue
 		}
 		word := strings.TrimSpace(row[11])

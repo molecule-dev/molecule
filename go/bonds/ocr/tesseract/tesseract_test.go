@@ -15,6 +15,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/ocr/internal/ocrtest"
 	"github.com/molecule-dev/molecule/go/core/ocr"
 	"golang.org/x/image/bmp"
+	"golang.org/x/image/tiff"
 )
 
 func TestTesseractTSVPreservesReadingOrderAndConfidence(t *testing.T) {
@@ -23,7 +24,8 @@ func TestTesseractTSVPreservesReadingOrderAndConfidence(t *testing.T) {
 		"5\t1\t1\t1\t1\t1\t1\t1\t1\t1\t90\tgo-first\n" +
 		"5\t1\t1\t1\t1\t2\t1\t1\t1\t1\t70\tgo-second\n" +
 		"4\t1\t1\t1\t2\t0\t1\t1\t1\t1\t-1\t\n" +
-		"5\t1\t1\t1\t2\t1\t1\t1\t1\t1\t80\tgo-third\n"
+		"5\t1\t1\t1\t2\t1\t1\t1\t1\t1\t80\tgo-third\n" +
+		"5\t2\t1\t1\t1\t1\t1\t1\t1\t1\t40\tgo-next-page\n"
 	out, err := fromTSV([]byte(content))
 	if err != nil || len(out.Pages) != 1 || out.Pages[0].PageNumber != 1 || out.Text != "go-first go-second\ngo-third" ||
 		out.Pages[0].Confidence == nil || *out.Pages[0].Confidence != .8 {
@@ -50,6 +52,17 @@ func TestNativeTesseractRasterFormatsLive(t *testing.T) {
 			t.Fatal(err)
 		}
 		verifyTranscription(t, client, wire.Bytes(), "image/bmp")
+	})
+	t.Run("tiff", func(t *testing.T) {
+		picture, _, err := image.Decode(bytes.NewReader(fixture.Data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var wire bytes.Buffer
+		if err := tiff.Encode(&wire, picture, &tiff.Options{Compression: tiff.Deflate}); err != nil {
+			t.Fatal(err)
+		}
+		verifyTranscription(t, client, wire.Bytes(), "image/tiff")
 	})
 	t.Run("webp", func(t *testing.T) {
 		path, err := exec.LookPath("ffmpeg")
