@@ -218,11 +218,7 @@ fn collect(root: &Path, sender: &Sender<LegacyEntry>) -> io::Result<()> {
             let (Some(reader), Some(value)) = (reader, value) else {
                 continue;
             };
-            let at = value
-                .get("at")
-                .and_then(Value::as_str)
-                .filter(|at| chrono::DateTime::parse_from_rfc3339(at).is_ok())
-                .map(str::to_owned);
+            let at = value.get("at").and_then(Value::as_str).map(str::to_owned);
             emit(
                 sender,
                 LegacyEntry::Read(LegacyRead {

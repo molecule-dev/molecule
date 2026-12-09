@@ -159,19 +159,18 @@ async fn execute(
                 .into_iter()
                 .map(|receipt| {
                     render(text, &receipt, || {
-                        format!("read by {} at {}", receipt.by, iso(receipt.at))
+                        format!("read by {} at {}", receipt.by, receipt.at)
                     })
                 })
                 .collect()
         }
         "status" => {
-            let unreadable = store.unreadable_legacy_files().await?;
-            let status = serde_json::json!({ "unreadableLegacyFiles": unreadable });
+            let status = store.status().await?;
             render(text, &status, || {
-                if unreadable.is_empty() {
+                if status.unreadable_legacy_files.is_empty() {
                     "(no unreadable legacy files)".to_owned()
                 } else {
-                    unreadable.join("\n")
+                    status.unreadable_legacy_files.join("\n")
                 }
             })
             .map(|line| vec![line])

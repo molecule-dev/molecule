@@ -174,6 +174,10 @@ async fn file_imports_legacy_mailboxes_once_and_preserves_receipts_and_unreadabl
         ),
         ("reads/rust-legacy-direct/rust-reader.json", json!({})),
         ("reads/rust-purged/rust-reader.json", json!({})),
+        (
+            "reads/rust-legacy-broadcast/rust-other.delivered.json",
+            json!({"at":"original recorded timestamp"}),
+        ),
     ] {
         write(path, &serde_json::to_vec(&value).unwrap());
     }
@@ -205,9 +209,30 @@ async fn file_imports_legacy_mailboxes_once_and_preserves_receipts_and_unreadabl
     let direct = MessageId::try_from("rust-legacy-direct".to_owned()).unwrap();
     let direct_reads = first.reads(&direct).await.unwrap();
     assert_eq!(direct_reads.len(), 1);
-    assert_eq!(direct_reads[0].at.to_rfc3339(), "2025-04-05T14:00:00+00:00");
+    assert_eq!(direct_reads[0].at.to_string(), "2025-04-05T14:00:00.000Z");
     let purged = MessageId::try_from("rust-purged".to_owned()).unwrap();
-    assert_eq!(second.reads(&purged).await.unwrap()[0].at.timestamp(), 0);
+    assert_eq!(
+        second.reads(&purged).await.unwrap()[0].at.to_string(),
+        "1970-01-01T00:00:00.000Z"
+    );
+    let broadcast = MessageId::try_from("rust-legacy-broadcast".to_owned()).unwrap();
+    let original_read = first.reads(&broadcast).await.unwrap();
+    assert_eq!(original_read[0].by, "rust-other.delivered");
+    assert_eq!(
+        original_read[0].at.to_string(),
+        "original recorded timestamp"
+    );
+    assert!(
+        first
+            .pending(&agent("rust-other.delivered"))
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        first.pending(&agent("rust-other")).await.unwrap(),
+        ["rust-legacy-broadcast.json"]
+    );
     let outstanding = second
         .claim_pending(&target, ClaimOptions::default())
         .await
@@ -217,12 +242,17 @@ async fn file_imports_legacy_mailboxes_once_and_preserves_receipts_and_unreadabl
         outstanding.claims[0].message.id.as_str(),
         "rust-legacy-broadcast"
     );
-    let preserved = format!("legacy-unreadable/{malformed}");
+    let preserved = temp.0.join(format!("legacy-unreadable/{malformed}"));
     assert_eq!(
-        first.unreadable_legacy_files().await.unwrap().as_slice(),
-        std::slice::from_ref(&preserved)
+        first
+            .status()
+            .await
+            .unwrap()
+            .unreadable_legacy_files
+            .as_slice(),
+        [preserved.to_string_lossy().as_ref()]
     );
-    assert_eq!(fs::read(temp.0.join(preserved)).unwrap(), unreadable);
+    assert_eq!(fs::read(preserved).unwrap(), unreadable);
     assert!(!original.exists());
     first.close().await;
     second.close().await;
@@ -329,6 +359,133 @@ async fn file_claims_are_exclusive_across_connections_and_preserve_generation_ow
             .claims
             .is_empty()
     );
+}
+
+#[tokio::test]
+async fn file_claims_bound_each_index_probe_and_keep_the_claim_recipient_for_receipts() {
+    let temp = TestRoot::new();
+    let store = FileStore::open(&temp.0).await.unwrap();
+    let sender = agent("rust-origin");
+    let recipient = agent("rust-inbox");
+    for target in [Recipient::Agent(recipient.clone()), Recipient::Broadcast] {
+        for subject in ["Rust first", "Rust second"] {
+            store
+                .send(note(&sender, target.clone(), subject))
+                .await
+                .unwrap();
+        }
+    }
+    let initial = store
+        .claim_pending(&recipient, ClaimOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(initial.claims.len(), 4);
+    assert_eq!(initial.hidden, 0);
+    assert_eq!(
+        initial.claims[0].message.content.to,
+        Recipient::Agent(recipient.clone())
+    );
+
+    for target in [Recipient::Agent(recipient.clone()), Recipient::Broadcast] {
+        for _ in 0..5 {
+            store
+                .send(note(&sender, target.clone(), "Rust pending"))
+                .await
+                .unwrap();
+        }
+    }
+    let lease = ClaimOptions {
+        limit: 1,
+        lease_ms: 0,
+        since: None,
+    };
+    let future = ClaimOptions {
+        since: Some(Utc::now() + TimeDelta::days(1)),
+        ..lease
+    };
+    assert!(
+        store
+            .claim_pending(&recipient, future)
+            .await
+            .unwrap()
+            .claims
+            .is_empty()
+    );
+    let zero = ClaimOptions { limit: 0, ..lease };
+    assert_eq!(
+        store.claim_pending(&recipient, zero).await.unwrap().hidden,
+        0
+    );
+
+    let next = store.claim_pending(&recipient, lease).await.unwrap();
+    assert_eq!(next.claims.len(), 1);
+    // Two candidates from each of four probes, with one returned as a claim.
+    assert_eq!(next.hidden, 7);
+    let active = &next.claims[0];
+    let original = &initial.claims[0];
+    assert_eq!(active.message.id, original.message.id);
+    assert_ne!(active.reference.claim_token, original.reference.claim_token);
+    let actor = agent("rust-delivery-worker");
+    store
+        .acknowledge_claims(std::slice::from_ref(&original.reference), &actor)
+        .await
+        .unwrap();
+    assert!(store.reads(&active.message.id).await.unwrap().is_empty());
+    store
+        .acknowledge_claims(std::slice::from_ref(&active.reference), &actor)
+        .await
+        .unwrap();
+    let reads = store.reads(&active.message.id).await.unwrap();
+    assert_eq!(reads[0].by, "rust-inbox.delivered");
+    store.close().await;
+}
+
+#[tokio::test]
+async fn file_reads_the_existing_backlog_and_matches_unicode_and_nul_subject_prefixes() {
+    let temp = TestRoot::new();
+    let store = FileStore::open(&temp.0).await.unwrap();
+    let recipient = agent("rust-backlog");
+    let sender = agent("rust-origin");
+    let mut input = note(
+        &sender,
+        Recipient::Agent(recipient.clone()),
+        "Rust 📨\0prefix",
+    );
+    input.body = "x".repeat(1024 * 1024 + 1);
+    let sent = store.send(input).await.unwrap();
+    let filtered = store
+        .receive(Query {
+            subject_prefix: Some("Rust 📨\0pre".into()),
+            ..query(&recipient)
+        })
+        .await
+        .unwrap();
+    assert_eq!(filtered[0].id, sent.id);
+    assert_eq!(filtered[0].content.body.len(), 1024 * 1024 + 1);
+    let empty_prefix = store
+        .receive(Query {
+            subject_prefix: Some(String::new()),
+            ..query(&recipient)
+        })
+        .await
+        .unwrap();
+    assert_eq!(empty_prefix.len(), 1);
+
+    let options = SqliteConnectOptions::new().filename(temp.0.join("paracrine.sqlite"));
+    let mut database = SqliteConnection::connect_with(&options).await.unwrap();
+    sqlx::raw_sql("WITH RECURSIVE sequence(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM sequence WHERE n < 10000)
+        INSERT INTO messages(id,sender,recipient,body,sent_at,sent_ms)
+        SELECT printf('rust-message-%05d',n),'rust-origin','rust-backlog','Rust note','1970-01-01T00:00:00.000Z',0 FROM sequence;
+        INSERT INTO deliveries(message_id,recipient,state,sent_ms,selection_group)
+        SELECT id,recipient,'pending',sent_ms,0 FROM messages WHERE sent_ms = 0;")
+        .execute(&mut database).await.unwrap();
+    database.close().await.unwrap();
+    let messages = store.receive(query(&recipient)).await.unwrap();
+    assert_eq!(messages.len(), 10_001);
+    assert_eq!(messages[0].id.as_str(), "rust-message-00001");
+    assert_eq!(messages.last().unwrap().id, sent.id);
+    assert_eq!(store.pending(&recipient).await.unwrap().len(), 10_001);
+    store.close().await;
 }
 
 fn agent(value: &str) -> AgentId {

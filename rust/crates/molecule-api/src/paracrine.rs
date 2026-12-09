@@ -170,8 +170,26 @@ pub struct Query {
 pub struct Receipt {
     pub message_id: MessageId,
     pub by: String,
-    #[serde(serialize_with = "iso_milliseconds")]
-    pub at: DateTime<Utc>,
+    pub at: ReceiptTime,
+}
+
+/// A typed receipt instant or the original timestamp text in a legacy mailbox.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum ReceiptTime {
+    Instant(#[serde(serialize_with = "iso_milliseconds")] DateTime<Utc>),
+    Legacy(String),
+}
+
+impl fmt::Display for ReceiptTime {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Instant(instant) => {
+                formatter.write_str(&instant.to_rfc3339_opts(SecondsFormat::Millis, true))
+            }
+            Self::Legacy(original) => formatter.write_str(original),
+        }
+    }
 }
 
 fn iso_milliseconds<S: Serializer>(

@@ -8300,6 +8300,16 @@
         "case": "explicit_cli_root_shares_broadcast_and_filters_independently",
         "mode": "contract",
         "path": "rust/crates/paracrine-file/tests/cli_contract.rs"
+      },
+      {
+        "case": "file_claims_bound_each_index_probe_and_keep_the_claim_recipient_for_receipts",
+        "mode": "contract",
+        "path": "rust/crates/paracrine-file/tests/file_contract.rs"
+      },
+      {
+        "case": "file_reads_the_existing_backlog_and_matches_unicode_and_nul_subject_prefixes",
+        "mode": "contract",
+        "path": "rust/crates/paracrine-file/tests/file_contract.rs"
       }
     ],
     "implementation": [
@@ -8309,9 +8319,10 @@
       "rust/crates/paracrine-file/src/schema.sql",
       "rust/crates/paracrine-file/src/legacy.rs",
       "rust/crates/paracrine-file/src/cli.rs",
-      "rust/crates/paracrine-file/src/main.rs"
+      "rust/crates/paracrine-file/src/main.rs",
+      "rust/crates/paracrine-file/src/claim_candidates.sql"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-password": {
     "checks": [

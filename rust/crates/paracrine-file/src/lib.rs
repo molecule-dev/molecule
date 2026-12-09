@@ -14,7 +14,8 @@ use std::{
 use async_trait::async_trait;
 use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::paracrine::{
-    AgentId, Error, Message, MessageId, Purge, Query, Receipt, Recipient, SendInput, Store,
+    AgentId, Error, Message, MessageId, Purge, Query, Receipt, ReceiptTime, Recipient, SendInput,
+    Store,
 };
 use sqlx::{
     Row, Sqlite, SqliteConnection, SqlitePool, Transaction,
@@ -25,10 +26,8 @@ use sqlx::{
 use tokio::time::{Instant, sleep_until, timeout_at};
 use uuid::Uuid;
 
-pub use delivery::{Claim, ClaimOptions, ClaimPage, ClaimRef};
+pub use delivery::{Claim, ClaimOptions, ClaimPage, ClaimRef, FileStatus};
 
-const MAX_MESSAGE_BYTES: usize = 1024 * 1024;
-const MAX_RECEIVE_LIMIT: usize = 10_000;
 const SQLITE_BUSY: u32 = 5;
 const SQLITE_LOCKED: u32 = 6;
 const SQLITE_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -37,6 +36,7 @@ const WAL_MAX_RETRY_MS: u64 = 200;
 
 pub struct FileStore {
     pool: SqlitePool,
+    root: PathBuf,
 }
 
 impl FileStore {
@@ -65,7 +65,7 @@ impl FileStore {
             .foreign_keys(true)
             .busy_timeout(SQLITE_BUSY_TIMEOUT);
         let pool = open_pool(options).await?;
-        let store = Self { pool };
+        let store = Self { pool, root };
         let mut tx = store.write().await?;
         let version: i64 = sqlx::query_scalar("PRAGMA user_version")
             .fetch_one(&mut *tx)
@@ -78,7 +78,7 @@ impl FileStore {
             .execute(&mut *tx)
             .await
             .map_err(unavailable)?;
-        legacy::import(&mut tx, root).await?;
+        legacy::import(&mut tx, store.root.clone()).await?;
         tx.commit().await.map_err(unavailable)?;
         Ok(store)
     }
@@ -134,14 +134,6 @@ impl Store for FileStore {
     }
 
     async fn send(&self, input: SendInput) -> Result<Message, Error> {
-        let size = input
-            .body
-            .len()
-            .saturating_add(input.subject.as_ref().map_or(0, String::len))
-            .saturating_add(input.thread_id.as_ref().map_or(0, String::len));
-        if size > MAX_MESSAGE_BYTES {
-            return Err(Error::LimitExceeded);
-        }
         let mut tx = self.write().await?;
         let sent = Utc::now().timestamp_millis();
         let since = DateTime::from_timestamp_millis(sent).ok_or(Error::Unavailable)?;
@@ -213,20 +205,17 @@ impl Store for FileStore {
                SELECT 1 FROM receipts r WHERE r.message_id = m.id
                  AND r.kind = 'read' AND r.recipient = ?1
              ))
-             AND (?4 IS NULL OR substr(COALESCE(m.subject,''),1,length(?4)) = ?4)
-             ORDER BY m.sent_ms,m.id LIMIT ?5",
+             AND (?4 IS NULL OR substr(CAST(COALESCE(m.subject,'') AS BLOB), 1,
+                 length(CAST(?4 AS BLOB))) = CAST(?4 AS BLOB))
+             ORDER BY m.sent_ms,m.id",
         )
         .bind(query.recipient.as_str())
         .bind(since)
         .bind(query.unread_only)
         .bind(query.subject_prefix.as_deref())
-        .bind((MAX_RECEIVE_LIMIT + 1) as i64)
         .fetch_all(&self.pool)
         .await
         .map_err(unavailable)?;
-        if rows.len() > MAX_RECEIVE_LIMIT {
-            return Err(Error::LimitExceeded);
-        }
         rows.iter().map(message).collect()
     }
 
@@ -246,22 +235,27 @@ impl Store for FileStore {
     }
 
     async fn reads(&self, message_id: &MessageId) -> Result<Vec<Receipt>, Error> {
-        let rows: Vec<(String, String, String)> = sqlx::query_as(
-            "SELECT recipient,kind,at FROM receipts WHERE message_id = ?1 ORDER BY recipient,kind",
+        let rows: Vec<(String, String, String, bool)> = sqlx::query_as(
+            "SELECT recipient,kind,at,legacy FROM receipts WHERE message_id = ?1 ORDER BY recipient,kind",
         )
         .bind(message_id.as_str())
         .fetch_all(&self.pool)
         .await
         .map_err(unavailable)?;
         rows.into_iter()
-            .map(|(mut by, kind, at)| {
+            .map(|(mut by, kind, at, legacy)| {
                 if kind == "delivery" {
                     by.push_str(".delivered");
                 }
+                let at = if legacy {
+                    ReceiptTime::Legacy(at)
+                } else {
+                    ReceiptTime::Instant(at.parse().map_err(|_| Error::CorruptStore)?)
+                };
                 Ok(Receipt {
                     message_id: message_id.clone(),
                     by,
-                    at: at.parse().map_err(|_| Error::CorruptStore)?,
+                    at,
                 })
             })
             .collect()

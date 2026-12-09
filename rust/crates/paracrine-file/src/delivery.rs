@@ -1,10 +1,10 @@
 use chrono::{DateTime, Utc};
 use molecule_api::paracrine::{AgentId, Error, Message, MessageId};
 use serde::{Deserialize, Serialize};
-use sqlx::SqliteConnection;
+use sqlx::{Row, SqliteConnection};
 use uuid::Uuid;
 
-use crate::{FileStore, MAX_RECEIVE_LIMIT, iso, message, record_receipt, unavailable};
+use crate::{FileStore, corrupt, iso, message, record_receipt, unavailable};
 
 const MAX_CLAIMS: u32 = 20;
 
@@ -47,22 +47,25 @@ pub struct ClaimPage {
     pub hidden: usize,
 }
 
+/// Files preserved outside active mailboxes by the legacy migration.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileStatus {
+    pub unreadable_legacy_files: Vec<String>,
+}
+
 impl FileStore {
     /// Read pending direct and broadcast deliveries without changing their state.
     pub async fn pending(&self, recipient: &AgentId) -> Result<Vec<String>, Error> {
         self.register(recipient).await?;
         let rows: Vec<String> = sqlx::query_scalar(
             "SELECT message_id FROM deliveries WHERE recipient = ?1 AND state = 'pending'
-             ORDER BY message_id LIMIT ?2",
+             ORDER BY message_id",
         )
         .bind(recipient.as_str())
-        .bind((MAX_RECEIVE_LIMIT + 1) as i64)
         .fetch_all(&self.pool)
         .await
         .map_err(unavailable)?;
-        if rows.len() > MAX_RECEIVE_LIMIT {
-            return Err(Error::LimitExceeded);
-        }
         Ok(rows.into_iter().map(|id| format!("{id}.json")).collect())
     }
 
@@ -84,21 +87,21 @@ impl FileStore {
             .since
             .map_or(i64::MIN, |time| time.timestamp_millis());
         let stale = now.saturating_sub(i64::try_from(options.lease_ms).unwrap_or(i64::MAX));
-        let candidates = sqlx::query(
-            "SELECT m.* FROM deliveries d JOIN messages m ON m.id = d.message_id
-             WHERE d.recipient = ?1 AND d.sent_ms >= ?2
-             AND (d.state = 'pending' OR (d.state = 'claimed' AND d.claimed_at <= ?3))
-             ORDER BY d.selection_group,d.sent_ms,d.message_id LIMIT ?4",
-        )
-        .bind(recipient.as_str())
-        .bind(since)
-        .bind(stale)
-        .bind((maximum + 1) as i64)
-        .fetch_all(&mut *tx)
-        .await
-        .map_err(unavailable)?;
-        let mut claims = Vec::new();
-        for row in candidates.iter().take(maximum) {
+        let selected = sqlx::query(include_str!("claim_candidates.sql"))
+            .bind(recipient.as_str())
+            .bind(since)
+            .bind(stale)
+            .bind((maximum + 1) as i64)
+            .bind(maximum as i64)
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(unavailable)?;
+        let candidates = selected
+            .first()
+            .map_or(Ok(0), |row| row.try_get::<u32, _>("candidates_seen"))
+            .map_err(corrupt)? as usize;
+        let mut claims = Vec::with_capacity(selected.len());
+        for row in &selected {
             let message = message(row)?;
             let token = Uuid::new_v4();
             sqlx::query(
@@ -121,19 +124,21 @@ impl FileStore {
                 message,
             });
         }
-        let hidden = candidates.len().saturating_sub(claims.len());
+        let hidden = candidates.saturating_sub(claims.len());
         tx.commit().await.map_err(unavailable)?;
         Ok(ClaimPage { claims, hidden })
     }
 
-    pub async fn acknowledge_claims(&self, claims: &[ClaimRef], by: &AgentId) -> Result<(), Error> {
-        if claims.iter().any(|claim| claim.recipient_id != *by) {
-            return Err(Error::InvalidIdentity);
-        }
+    /// Settle only claims owned by the supplied tokens and record each actual recipient.
+    pub async fn acknowledge_claims(
+        &self,
+        claims: &[ClaimRef],
+        _by: &AgentId,
+    ) -> Result<(), Error> {
         let mut tx = self.write().await?;
         for claim in claims {
             if settle(&mut tx, claim, "acknowledged").await? {
-                record_receipt(&mut tx, &claim.message_id, by, "delivery").await?;
+                record_receipt(&mut tx, &claim.message_id, &claim.recipient_id, "delivery").await?;
             }
         }
         tx.commit().await.map_err(unavailable)
@@ -155,6 +160,17 @@ impl FileStore {
             .map_err(unavailable)
     }
 
+    /// Return diagnostics without reading or reopening the original legacy files.
+    pub async fn status(&self) -> Result<FileStatus, Error> {
+        let paths = self.unreadable_legacy_files().await?;
+        Ok(FileStatus {
+            unreadable_legacy_files: paths
+                .into_iter()
+                .map(|path| self.root.join(path).to_string_lossy().into_owned())
+                .collect(),
+        })
+    }
+
     pub(crate) async fn register(&self, recipient: &AgentId) -> Result<(), Error> {
         let mut tx = self.write().await?;
         register(&mut tx, recipient).await?;
@@ -174,10 +190,10 @@ pub(super) async fn register(tx: &mut SqliteConnection, recipient: &AgentId) -> 
     }
     sqlx::query(
         "INSERT OR IGNORE INTO deliveries(message_id,recipient,state,sent_ms,selection_group)
-         SELECT m.id,?1,'pending',m.sent_ms,1 FROM messages m WHERE m.recipient = '*'
-         AND NOT EXISTS (
-           SELECT 1 FROM receipts r WHERE r.message_id = m.id AND r.recipient = ?1
-         )",
+         SELECT m.id,?1,
+              CASE WHEN EXISTS (SELECT 1 FROM receipts r WHERE r.message_id = m.id
+                                AND r.recipient = ?1) THEN 'acknowledged' ELSE 'pending' END,
+              m.sent_ms,1 FROM messages m WHERE m.recipient = '*'",
     )
     .bind(recipient.as_str())
     .execute(tx)
