@@ -20,7 +20,7 @@ use molecule_api::{
     secrets::SecretValue,
     uptime::{
         MAX_BODY_BYTES, Observation, ProbeError, ProbeMethod, ProbeSpec, Status, UPTIME,
-        UptimeProvider, is_public_address, provider, verdict,
+        UptimeClient, UptimeClientError, UptimeProvider, is_public_address, provider, verdict,
     },
 };
 use molecule_api_uptime_providers::{
@@ -59,6 +59,55 @@ fn spec(url: String) -> ProbeSpec {
         url,
         ..ProbeSpec::default()
     }
+}
+
+#[tokio::test]
+async fn uptime_registry_preserves_down_observations_and_provider_errors() {
+    let registry = Registry::default();
+    let application = UptimeClient::new(&registry);
+    let separate_registry = Registry::default();
+    let separate = UptimeClient::new(&separate_registry);
+    assert!(!application.has_provider());
+    assert_eq!(registry.validate_bonds().unwrap_err().missing, ["uptime"]);
+    let missing = application.probe(&ProbeSpec::default()).await.unwrap_err();
+    assert!(matches!(missing, UptimeClientError::NotConfigured { .. }));
+    assert_eq!(
+        missing.to_string(),
+        "Uptime provider not configured. Call setProvider() first."
+    );
+
+    let listener = Listener::start(Router::new().route(
+        "/rust-health",
+        get(|| async { (StatusCode::SERVICE_UNAVAILABLE, "Rust maintenance") }),
+    ))
+    .await;
+    let provider: Arc<dyn UptimeProvider> = Arc::new(
+        FetchUptime::new(FetchOptions {
+            trusted_sockets: vec![listener.socket],
+            ..FetchOptions::default()
+        })
+        .unwrap(),
+    );
+    application.set_provider(provider.clone()).unwrap();
+    assert!(Arc::ptr_eq(&application.provider().unwrap(), &provider));
+    assert!(application.has_provider());
+    assert!(!separate.has_provider());
+    assert!(registry.validate_bonds().is_ok());
+
+    let request = spec(listener.url("/rust-health"));
+    let down = application.probe(&request).await.unwrap();
+    assert_eq!(down.status, Status::Down);
+    assert_eq!(down.http_status, Some(503));
+    assert_eq!(down.message.as_deref(), Some("HTTP 503."));
+
+    let invalid = ProbeSpec {
+        timeout_ms: Some(1),
+        ..request
+    };
+    assert!(matches!(
+        application.probe(&invalid).await,
+        Err(UptimeClientError::Provider(ProbeError::Invalid(_)))
+    ));
 }
 
 #[test]

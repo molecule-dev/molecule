@@ -1,5 +1,9 @@
 //! HTTPS and HTTP availability probes with one validation and verdict contract.
 
+mod client;
+
+pub use client::{UptimeClient, UptimeClientError};
+
 use std::{collections::BTreeMap, fmt, net::IpAddr, sync::Arc};
 
 use async_trait::async_trait;

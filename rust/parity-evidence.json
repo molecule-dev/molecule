@@ -11885,6 +11885,11 @@
   "@molecule/api-uptime": {
     "checks": [
       {
+        "case": "uptime_registry_preserves_down_observations_and_provider_errors",
+        "mode": "local-live",
+        "path": "rust/crates/uptime/tests/uptime_contract.rs"
+      },
+      {
         "case": "uptime_validates_spec_and_reports_expected_observations",
         "mode": "contract",
         "path": "rust/crates/uptime/tests/uptime_contract.rs"
@@ -11902,9 +11907,10 @@
       }
     ],
     "implementation": [
-      "rust/crates/molecule-api/src/uptime.rs"
+      "rust/crates/molecule-api/src/uptime.rs",
+      "rust/crates/molecule-api/src/uptime/client.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-uptime-fetch": {
     "checks": [
