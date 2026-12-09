@@ -3441,10 +3441,27 @@
           "mode": "stub-server",
           "path": "go/bonds/analytics/conformance/analytics_test.go",
           "case": "TestMixpanelConfigurationAndDirectClient"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/analytics/mixpanel/mixpanel_test.go",
+          "case": "TestMixpanelScopedCredentialsAndProfileActions"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/analytics-mixpanel"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/analytics/conformance/analytics_test.go",
+          "case": "TestAnalyticsVendorsLive/mixpanel",
+          "receipt": "go/evidence/vendor-live-mixpanel-8a9acfb604.json"
         }
       ],
       "implementation": [
-        "go/bonds/analytics/mixpanel/mixpanel.go"
+        "go/bonds/analytics/mixpanel/mixpanel.go",
+        "go/bonds/analytics/mixpanel/browser_js.go"
       ]
     },
     "@molecule/api-analytics-posthog": {
