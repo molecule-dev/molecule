@@ -16710,6 +16710,34 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/audio-render"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/audiorender/capacity_test.go",
+        "case": "TestAudioCapacityProtectsActiveJobsAndReturnsBackpressure"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/audiorender/capacity_test.go",
+        "case": "TestAudioCapacityBoundsRetainedSessionBytes"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/audiorender/http_test.go",
+        "case": "TestAudioHTTPJobsLive",
+        "receipt": "go/evidence/local-live-audio-capacity-f69e68d705.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/audiorender/render_test.go",
+        "case": "TestAudioQueuedWorkerAndCancellation",
+        "receipt": "go/evidence/local-live-audio-capacity-f69e68d705.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/audiorender/render_test.go",
+        "case": "TestAudioRenderFFmpegFormatsAndTimeline",
+        "receipt": "go/evidence/local-live-audio-capacity-f69e68d705.json"
       }
     ]
   },
