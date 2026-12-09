@@ -1,0 +1,133 @@
+package defaulthttp_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/http"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/molecule-dev/molecule/go/bonds/processlifecycle/nethttp"
+	"github.com/molecule-dev/molecule/go/core/processlifecycle"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/infrastructure/defaulthttp"
+	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+)
+
+func TestStandardProcessServesLiveReadinessAndDrains(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	registry := new(bond.Registry)
+	var dependencyReady atomic.Bool
+	draining, release := make(chan struct{}), make(chan struct{}, 1)
+	options := defaulthttp.Options{
+		Registry: registry, Production: true,
+		Migrate: func(context.Context) error {
+			_, err := processlifecycle.GetProvider(registry)
+			return err
+		},
+		Setup: func(_ context.Context, registry *bond.Registry) error {
+			provider, err := processlifecycle.GetProvider(registry)
+			if err != nil {
+				return err
+			}
+			_, checkErr := provider.RegisterReadinessCheck(processlifecycle.Check{Name: "go-dependency", Run: func(context.Context) processlifecycle.CheckResult {
+				return processlifecycle.CheckResult{OK: dependencyReady.Load()}
+			}})
+			_, drainErr := provider.RegisterDrainHook(processlifecycle.DrainHook{Name: "go-drain", Run: func(ctx context.Context, _ string) error {
+				close(draining)
+				select {
+				case <-release:
+					return nil
+				case <-ctx.Done():
+					return ctx.Err()
+				}
+			}})
+			cors, err := httpmiddleware.NewHonoCORS(httpmiddleware.HonoCORSDefaults(nil))
+			if err != nil {
+				return err
+			}
+			return errors.Join(checkErr, drainErr,
+				bond.Register(registry, httpmiddleware.BodyParserCategory, httpmiddleware.HonoBodyParser),
+				bond.Register(registry, httpmiddleware.CookieParserCategory, httpmiddleware.HonoCookieParser),
+				bond.Register(registry, httpmiddleware.CORSCategory, cors),
+			)
+		},
+		Mount: func(_ context.Context, router chi.Router) error {
+			router.Get("/go-process", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+			return nil
+		},
+	}
+	type completed struct {
+		report processlifecycle.ShutdownReport
+		err    error
+	}
+	done := make(chan completed, 1)
+	go func() {
+		flip := time.Millisecond
+		report, err := defaulthttp.Serve(ctx, listener, options, nethttp.ServeOptions{
+			FlipWait: &flip, DrainTimeout: time.Second,
+		})
+		done <- completed{report, err}
+	}()
+	defer close(release)
+	client := &http.Client{Timeout: 3 * time.Second}
+	defer client.CloseIdleConnections()
+	address := "http://" + listener.Addr().String()
+	check := func(path, state string, status int) bool {
+		t.Helper()
+		response, err := client.Get(address + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		if response.Header.Get("X-Frame-Options") != "DENY" || response.Header.Get("Strict-Transport-Security") == "" {
+			t.Fatal("process route lost standard transport headers")
+		}
+		if state == "" {
+			return response.StatusCode == status
+		}
+		var body struct{ Status string }
+		return json.NewDecoder(response.Body).Decode(&body) == nil && response.StatusCode == status && body.Status == state
+	}
+	if !check("/health/live", "live", http.StatusOK) || !check("/health/ready", "not_ready", http.StatusServiceUnavailable) ||
+		!check("/api/go-process", "", http.StatusNoContent) {
+		t.Fatal("starting server did not report dependency readiness independently of liveness")
+	}
+	dependencyReady.Store(true)
+	deadline := time.After(time.Second)
+	for !check("/health/ready", "ready", http.StatusOK) {
+		select {
+		case <-deadline:
+			t.Fatal("ready dependency did not restore readiness")
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	cancel()
+	select {
+	case <-draining:
+	case <-time.After(time.Second):
+		t.Fatal("shutdown did not reach the application drain hook")
+	}
+	if !check("/health/ready", "draining", http.StatusServiceUnavailable) {
+		t.Fatal("readiness did not fall while the server drained")
+	}
+	release <- struct{}{}
+	select {
+	case result := <-done:
+		if result.err != nil || result.report.State != processlifecycle.Stopped {
+			t.Fatalf("unexpected shutdown result: %v", result.err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("server did not finish after the drain hook released it")
+	}
+}

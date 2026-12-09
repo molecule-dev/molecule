@@ -15,6 +15,7 @@ import (
 	chiserver "github.com/molecule-dev/molecule/go/bonds/server/chi"
 	"github.com/molecule-dev/molecule/go/core/errortracking"
 	"github.com/molecule-dev/molecule/go/core/logger"
+	"github.com/molecule-dev/molecule/go/core/processlifecycle"
 	"github.com/molecule-dev/molecule/go/core/realtime"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
@@ -36,9 +37,12 @@ type Options struct {
 	APIRouter        chi.Router // Optional preconfigured router mounted under /api.
 	BeforeBodyParser func(context.Context, chi.Router) error
 	BeforeAPI        Middleware
-	ClientAddress    func(*http.Request) netip.Addr
-	Production       bool
-	Clock            func() time.Time
+	// Lifecycle is bonded before migrations and application setup so dependencies
+	// can register their health checks and shutdown hooks at startup.
+	Lifecycle     processlifecycle.Provider
+	ClientAddress func(*http.Request) netip.Addr
+	Production    bool
+	Clock         func() time.Time
 }
 
 func New(ctx context.Context, options Options) (http.Handler, error) {
@@ -93,6 +97,11 @@ func handler(ctx context.Context, options Options, registry *bond.Registry) (htt
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if options.Lifecycle != nil {
+		if err := processlifecycle.SetProvider(registry, options.Lifecycle); err != nil {
+			return nil, err
+		}
 	}
 	if options.Migrate != nil {
 		if err := options.Migrate(ctx); err != nil {
@@ -164,17 +173,20 @@ func handler(ctx context.Context, options Options, registry *bond.Registry) (htt
 func secureResponseHeaders(production bool) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			header := w.Header()
-			header.Set("X-Content-Type-Options", "nosniff")
-			header.Set("X-Frame-Options", "DENY")
-			header.Set("X-XSS-Protection", "0")
-			header.Set("Referrer-Policy", "strict-origin-when-cross-origin")
-			header.Set("Content-Security-Policy", "frame-ancestors 'none'")
-			if production {
-				header.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload")
-			}
+			setSecurityHeaders(w.Header(), production)
 			next.ServeHTTP(w, r)
 		})
+	}
+}
+
+func setSecurityHeaders(header http.Header, production bool) {
+	header.Set("X-Content-Type-Options", "nosniff")
+	header.Set("X-Frame-Options", "DENY")
+	header.Set("X-XSS-Protection", "0")
+	header.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+	header.Set("Content-Security-Policy", "frame-ancestors 'none'")
+	if production {
+		header.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload")
 	}
 }
 

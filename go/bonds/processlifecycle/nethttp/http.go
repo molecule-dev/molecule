@@ -22,6 +22,7 @@ var ErrForcedShutdown = errors.New("lifecycle: a second signal forced shutdown")
 type HTTPOptions struct {
 	DisableHealthRoutes bool
 	DrainingHeaders     func(*http.Request) http.Header
+	BeforeProbe         func(http.ResponseWriter, *http.Request)
 }
 
 // Handler counts ordinary requests for their full handler lifetime and serves both probe routes.
@@ -33,6 +34,9 @@ func Handler(provider processlifecycle.Provider, next http.Handler, options HTTP
 		ApplyDrainingResponseHeaders(w, provider, nil)
 		probe := r.URL.Path == "/health/ready" || r.URL.Path == "/health/live"
 		if !options.DisableHealthRoutes && probe && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			if options.BeforeProbe != nil {
+				options.BeforeProbe(w, r)
+			}
 			if r.URL.Path == "/health/ready" {
 				readiness(w, r, provider.IsReady(r.Context()), options.DrainingHeaders)
 			} else {
