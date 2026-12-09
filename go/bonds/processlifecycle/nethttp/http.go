@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -11,8 +12,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/core/config"
 	"github.com/molecule-dev/molecule/go/core/processlifecycle"
 )
+
+// ErrForcedShutdown is returned when another signal interrupts draining.
+var ErrForcedShutdown = errors.New("lifecycle: a second signal forced shutdown")
 
 type HTTPOptions struct {
 	DisableHealthRoutes bool
@@ -25,9 +30,7 @@ func Handler(provider processlifecycle.Provider, next http.Handler, options HTTP
 		next = http.DefaultServeMux
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if provider.IsDraining() {
-			w.Header().Set("Connection", "close")
-		}
+		ApplyDrainingResponseHeaders(w, provider, nil)
 		probe := r.URL.Path == "/health/ready" || r.URL.Path == "/health/live"
 		if !options.DisableHealthRoutes && probe && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
 			if r.URL.Path == "/health/ready" {
@@ -41,6 +44,29 @@ func Handler(provider processlifecycle.Provider, next http.Handler, options HTTP
 			release := provider.BeginRequest()
 			defer release()
 		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// ApplyDrainingResponseHeaders marks a draining connection. Supply handoff
+// headers only when the request was refused before the application ran.
+func ApplyDrainingResponseHeaders(w http.ResponseWriter, provider processlifecycle.Provider, headers http.Header) {
+	if !provider.IsDraining() {
+		return
+	}
+	for name, values := range headers {
+		w.Header()[http.CanonicalHeaderKey(name)] = append([]string(nil), values...)
+	}
+	w.Header().Set("Connection", "close")
+}
+
+// DrainHeaderHandler can wrap a server that owns its own request counter.
+func DrainHeaderHandler(provider processlifecycle.Provider, next http.Handler) http.Handler {
+	if next == nil {
+		next = http.DefaultServeMux
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ApplyDrainingResponseHeaders(w, provider, nil)
 		next.ServeHTTP(w, r)
 	})
 }
@@ -95,6 +121,8 @@ type ServeOptions struct {
 	ProbeInterval time.Duration
 	ProbeTimeout  time.Duration
 	Production    bool
+	Settings      config.Provider
+	Logger        *slog.Logger
 }
 
 // FlipWindow derives the routing delay needed for three missed probes plus a margin.
@@ -113,7 +141,7 @@ func Serve(ctx context.Context, server *http.Server, listener net.Listener, prov
 
 // ServeSignals stops the server on cancellation, SIGINT, or SIGTERM.
 func ServeSignals(ctx context.Context, server *http.Server, listener net.Listener, provider processlifecycle.Provider, options ServeOptions) (processlifecycle.ShutdownReport, error) {
-	signals := make(chan os.Signal, 1)
+	signals := make(chan os.Signal, 2)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(signals)
 	return serve(ctx, signals, server, listener, provider, options)
@@ -124,14 +152,13 @@ func serve(ctx context.Context, signals <-chan os.Signal, server *http.Server, l
 		options.ProbeInterval > time.Hour || options.ProbeTimeout > time.Hour || options.FlipWait != nil && *options.FlipWait < 0 {
 		return processlifecycle.ShutdownReport{}, errors.New("lifecycle: valid server, listener, provider, and timings are required")
 	}
-	if options.DrainTimeout == 0 {
-		options.DrainTimeout = 30 * time.Second
-	}
-	flip := FlipWindow(options.ProbeInterval, options.ProbeTimeout)
-	if options.FlipWait != nil {
-		flip = *options.FlipWait
-	} else if flip == 0 && options.Production {
-		flip = 5 * time.Second
+	timings := ResolveShutdownTimings(options)
+	if timings.Warning != "" {
+		log := options.Logger
+		if log == nil {
+			log = slog.Default()
+		}
+		log.WarnContext(ctx, timings.Warning)
 	}
 	server.Handler = Handler(provider, server.Handler, options.HTTPOptions)
 	result := make(chan error, 1)
@@ -150,12 +177,31 @@ func serve(ctx context.Context, signals <-chan os.Signal, server *http.Server, l
 	case serveErr = <-result:
 		serverExited, reason = true, "server stopped"
 	}
-	provider.StartDraining(reason)
-	_, drainErr := provider.RunDrainHooks(context.Background(), reason)
-	if !serverExited && flip > 0 {
-		time.Sleep(flip)
+	shutdownContext, cancelShutdown := context.WithCancelCause(context.Background())
+	defer cancelShutdown(nil)
+	if signals != nil {
+		go func() {
+			select {
+			case <-signals:
+				cancelShutdown(ErrForcedShutdown)
+			case <-shutdownContext.Done():
+			}
+		}()
 	}
-	deadline, cancel := context.WithTimeout(context.Background(), options.DrainTimeout)
+	provider.StartDraining(reason)
+	_, drainErr := provider.RunDrainHooks(shutdownContext, reason)
+	if !serverExited && timings.FlipWait > 0 {
+		timer := time.NewTimer(timings.FlipWait)
+		select {
+		case <-timer.C:
+		case <-shutdownContext.Done():
+		}
+		timer.Stop()
+	}
+	if errors.Is(context.Cause(shutdownContext), ErrForcedShutdown) {
+		return processlifecycle.ShutdownReport{}, errors.Join(ErrForcedShutdown, server.Close())
+	}
+	deadline, cancel := context.WithTimeout(shutdownContext, timings.DrainTimeout)
 	defer cancel()
 	shutdownErr := server.Shutdown(deadline)
 	var forceErr error
@@ -168,6 +214,12 @@ func serve(ctx context.Context, signals <-chan os.Signal, server *http.Server, l
 	if errors.Is(serveErr, http.ErrServerClosed) {
 		serveErr = nil
 	}
-	shutdown, hooksErr := provider.RunShutdownHooks(context.Background(), reason)
+	if errors.Is(context.Cause(shutdownContext), ErrForcedShutdown) {
+		return processlifecycle.ShutdownReport{}, errors.Join(ErrForcedShutdown, drainErr, shutdownErr, forceErr)
+	}
+	shutdown, hooksErr := provider.RunShutdownHooks(shutdownContext, reason)
+	if errors.Is(context.Cause(shutdownContext), ErrForcedShutdown) {
+		return shutdown, errors.Join(ErrForcedShutdown, drainErr, shutdownErr, forceErr, hooksErr)
+	}
 	return shutdown, errors.Join(serveErr, drainErr, shutdownErr, forceErr, hooksErr)
 }
