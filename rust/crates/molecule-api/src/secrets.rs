@@ -127,6 +127,11 @@ pub trait SecretsProvider: Send + Sync {
 
     async fn is_available(&self) -> bool;
 
+    /// Resolve values for child process startup. Providers can opt into a separate flow.
+    async fn child_environment(&self, keys: &[String]) -> Result<SecretValues, SecretError> {
+        self.get_many(keys).await
+    }
+
     async fn set(&self, _key: &str, _value: &SecretValue) -> Result<(), SecretError> {
         Err(SecretError::Unsupported)
     }
@@ -286,6 +291,14 @@ pub fn set_provider(
     registry.register(SECRETS, provider).map(|_| ())
 }
 
+/// Replace the provider for this application, including future startup resolutions.
+pub fn replace_provider(
+    registry: &Registry,
+    provider: Arc<dyn SecretsProvider>,
+) -> Option<Arc<dyn SecretsProvider>> {
+    registry.bond(SECRETS, provider)
+}
+
 pub fn provider(registry: &Registry) -> Option<Arc<dyn SecretsProvider>> {
     registry.get(SECRETS)
 }
@@ -305,10 +318,13 @@ pub async fn get_many(registry: &Registry, keys: &[String]) -> Result<SecretValu
     if let Some(provider) = provider(registry) {
         return provider.get_many(keys).await;
     }
-    Ok(keys
-        .iter()
+    Ok(environment_values(keys))
+}
+
+fn environment_values(keys: &[String]) -> SecretValues {
+    keys.iter()
         .map(|name| (name.clone(), environment(name)))
-        .collect())
+        .collect()
 }
 
 pub async fn get_required(registry: &Registry, key: &str) -> Result<SecretValue, SecretError> {
@@ -325,7 +341,10 @@ pub async fn sync_to_command(
     keys: &[String],
 ) -> Result<(), SecretError> {
     if !keys.is_empty() {
-        let secrets = get_many(registry, keys).await?;
+        let secrets = match provider(registry) {
+            Some(provider) => provider.child_environment(keys).await?,
+            None => environment_values(keys),
+        };
         command.envs(
             keys.iter()
                 .filter_map(|key| Some((key, secrets.get(key)?.as_ref()?.expose()))),
@@ -334,24 +353,24 @@ pub async fn sync_to_command(
     Ok(())
 }
 
+/// Resolve the configured startup keys into a child command's private environment.
+pub async fn resolve_all_to_command(
+    registry: &Registry,
+    definitions: &Definitions,
+    command: &mut Command,
+    keys: Option<&[String]>,
+) -> Result<(), SecretError> {
+    let selected = startup_keys(definitions, keys);
+    sync_to_command(registry, command, &selected).await
+}
+
 /// Resolve explicitly requested keys, or all registered definitions, in a single provider call.
 pub async fn resolve_all(
     registry: &Registry,
     definitions: &Definitions,
     keys: Option<&[String]>,
 ) -> Result<SecretValues, SecretError> {
-    let selected = keys.map_or_else(
-        || {
-            Cow::Owned(
-                definitions
-                    .all()
-                    .into_iter()
-                    .map(|definition| definition.key)
-                    .collect(),
-            )
-        },
-        Cow::Borrowed,
-    );
+    let selected = startup_keys(definitions, keys);
     if selected.is_empty() {
         return Ok(BTreeMap::new());
     }
@@ -363,6 +382,21 @@ pub async fn resolve_all(
             .or_insert_with(|| values.remove(key).flatten());
     }
     Ok(resolved)
+}
+
+fn startup_keys<'a>(definitions: &Definitions, keys: Option<&'a [String]>) -> Cow<'a, [String]> {
+    keys.map_or_else(
+        || {
+            Cow::Owned(
+                definitions
+                    .all()
+                    .into_iter()
+                    .map(|definition| definition.key)
+                    .collect(),
+            )
+        },
+        Cow::Borrowed,
+    )
 }
 
 pub async fn validate(
@@ -505,9 +539,8 @@ pub fn log_config_report(registry: &Registry, report: ConfigReport) -> ConfigRep
             json!(
                 report
                     .entries
-                    .iter()
-                    .filter(|entry| entry.status != ConfigStatus::Missing)
-                    .count()
+                    .len()
+                    .saturating_sub(report.missing_required.len())
             ),
         ),
         ("total".to_owned(), json!(report.entries.len())),

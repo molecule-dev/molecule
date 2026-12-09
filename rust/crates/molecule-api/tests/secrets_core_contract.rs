@@ -11,8 +11,8 @@ use molecule_api::{
     secrets::{
         ConfigStatus, Definition, Definitions, ProvisionOptions, Provisioned, Provisioners,
         SecretError, SecretValue, SecretValues, SecretsProvider, ServiceHealth, ServiceProvisioner,
-        config_report, has_provider, is_configured, log_config_report, provider, resolve_all,
-        set_provider, sync_to_command,
+        config_report, has_provider, is_configured, log_config_report, provider, replace_provider,
+        resolve_all, resolve_all_to_command, set_provider, sync_to_command,
     },
 };
 use serde_json::{Map, Value, json};
@@ -21,6 +21,7 @@ use serde_json::{Map, Value, json};
 struct FixtureProvider {
     requests: Mutex<Vec<Vec<String>>>,
     reject: bool,
+    custom_startup: bool,
 }
 
 #[async_trait]
@@ -48,6 +49,22 @@ impl SecretsProvider for FixtureProvider {
 
     async fn is_available(&self) -> bool {
         !self.reject
+    }
+
+    async fn child_environment(&self, keys: &[String]) -> Result<SecretValues, SecretError> {
+        if !self.custom_startup {
+            return self.get_many(keys).await;
+        }
+        Ok(BTreeMap::from([
+            (
+                "RUST_DECLARED_SECRET".to_owned(),
+                Some(SecretValue::new("rust-startup-only-fixture")),
+            ),
+            (
+                "RUST_UNREQUESTED_SECRET".to_owned(),
+                Some(SecretValue::new("rust-other-synthetic-fixture")),
+            ),
+        ]))
     }
 }
 
@@ -113,6 +130,44 @@ async fn secrets_resolve_declared_and_explicit_keys_without_forwarding_unrequest
             .collect::<Vec<_>>(),
         ["RUST_DECLARED_SECRET"]
     );
+}
+
+#[tokio::test]
+async fn replacing_secrets_provider_updates_only_its_scoped_child_startup() {
+    let registry = Registry::default();
+    let separate = Registry::default();
+    let original = Arc::new(FixtureProvider::default());
+    set_provider(&registry, original.clone()).unwrap();
+    set_provider(&separate, original.clone()).unwrap();
+    let startup = Arc::new(FixtureProvider {
+        custom_startup: true,
+        ..FixtureProvider::default()
+    });
+    let previous = replace_provider(&registry, startup.clone()).unwrap();
+    let original: Arc<dyn SecretsProvider> = original;
+    assert!(Arc::ptr_eq(&previous, &original));
+    assert!(Arc::ptr_eq(&provider(&separate).unwrap(), &original));
+
+    let catalog = Definitions::default();
+    catalog.register(Definition::required(
+        "RUST_DECLARED_SECRET",
+        "Rust startup fixture",
+    ));
+    let mut command = Command::new("rust-fixture");
+    resolve_all_to_command(&registry, &catalog, &mut command, None)
+        .await
+        .unwrap();
+    assert_eq!(command.get_envs().count(), 1);
+    let (name, value) = command.get_envs().next().unwrap();
+    assert_eq!(name, "RUST_DECLARED_SECRET");
+    assert!(value.is_some_and(|value| value == "rust-startup-only-fixture"));
+    assert!(startup.requests.lock().unwrap().is_empty());
+
+    let mut command = Command::new("rust-fixture");
+    resolve_all_to_command(&separate, &catalog, &mut command, Some(&[]))
+        .await
+        .unwrap();
+    assert_eq!(command.get_envs().count(), 0);
 }
 
 struct FixtureProvisioner {
@@ -232,26 +287,41 @@ async fn secret_presence_report_logs_only_failure_kind_for_provider_lookup_error
     let catalog = Definitions::default();
     let key = "RUST_CONFIGURATION_REPORT_FIXTURE";
     catalog.register(Definition::required(key, "Rust report fixture"));
-    let report = config_report(&registry, &catalog, Some(&[key.to_owned()])).await;
+    let optional = "RUST_CONFIGURATION_REPORT_OPTIONAL";
+    let mut optional_definition = Definition::required(optional, "Optional Rust report fixture");
+    optional_definition.required = false;
+    catalog.register(optional_definition);
+    let report = config_report(
+        &registry,
+        &catalog,
+        Some(&[key.to_owned(), optional.to_owned()]),
+    )
+    .await;
     assert!(!report.ok);
     assert_eq!(report.entries[0].status, ConfigStatus::Missing);
-    assert_eq!(
-        log.0.lock().unwrap().as_slice(),
-        [json!({"kind":"missing"}).as_object().unwrap().clone()]
-    );
+    let failure = json!({"kind":"missing"});
+    {
+        let captured = log.0.lock().unwrap();
+        assert_eq!(captured.len(), 2);
+        assert!(
+            captured
+                .iter()
+                .all(|entry| Some(entry) == failure.as_object())
+        );
+    }
     let logged = log_config_report(&registry, report);
     assert!(!logged.ok);
     let captured = log.0.lock().unwrap();
     assert_eq!(
-        captured[1],
+        captured[2],
         json!({"key":key,"description":"Rust report fixture"})
             .as_object()
             .unwrap()
             .clone()
     );
     assert_eq!(
-        captured[2],
-        json!({"configured":0,"total":1,"requiredMissing":1})
+        captured[4],
+        json!({"configured":1,"total":2,"requiredMissing":1})
             .as_object()
             .unwrap()
             .clone()

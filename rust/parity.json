@@ -14805,6 +14805,11 @@
           "case": "secret_presence_report_logs_only_failure_kind_for_provider_lookup_errors",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/secrets_core_contract.rs"
+        },
+        {
+          "case": "replacing_secrets_provider_updates_only_its_scoped_child_startup",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/secrets_core_contract.rs"
         }
       ],
       "implementation": [
