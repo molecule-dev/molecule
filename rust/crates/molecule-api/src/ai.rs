@@ -284,6 +284,22 @@ pub enum CacheTtl {
     OneHour,
 }
 
+/// The wait scheduled after a provider rejected an attempt for rate limiting or overload.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RateLimitEvent {
+    pub provider: String,
+    pub model: String,
+    pub status: u16,
+    pub attempt: u64,
+    pub will_retry: bool,
+    pub retry_in_ms: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retry_after_seconds: Option<u64>,
+}
+
+pub type RateLimitCallback = Arc<dyn Fn(&RateLimitEvent) + Send + Sync>;
+
 /// Parameters of a single provider chat call.
 #[derive(Clone)]
 pub struct Chat {
@@ -303,6 +319,7 @@ pub struct Chat {
     pub cache_ttl: Option<CacheTtl>,
     pub stop: Vec<String>,
     pub extra_body: Map<String, Value>,
+    pub on_provider_wait: Option<RateLimitCallback>,
     pub cancellation: CancellationToken,
 }
 
@@ -325,7 +342,18 @@ impl Default for Chat {
             cache_ttl: None,
             stop: Vec::new(),
             extra_body: Map::new(),
+            on_provider_wait: None,
             cancellation: CancellationToken::new(),
+        }
+    }
+}
+
+impl Chat {
+    /// Notify the request owner before a planned retry. Observer failure does not interrupt chat.
+    pub fn report_provider_wait(&self, event: &RateLimitEvent) {
+        if let Some(callback) = &self.on_provider_wait {
+            let _result =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| callback(event)));
         }
     }
 }

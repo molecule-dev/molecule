@@ -72,7 +72,12 @@ pub async fn forward(tx: &Sender, events: Vec<Event>) -> Result<(), ChatError> {
 
 /// Compute bounded exponential backoff and honor numeric and HTTP-date Retry-After headers.
 pub fn retry_after(value: Option<&HeaderValue>, attempt: u64) -> Duration {
-    let requested = value
+    retry_delay(retry_after_seconds(value), attempt)
+}
+
+/// Parse a Retry-After delta or date for a request's retry diagnostics.
+pub fn retry_after_seconds(value: Option<&HeaderValue>) -> Option<u64> {
+    value
         .and_then(|value| value.to_str().ok())
         .and_then(|value| {
             value.parse::<u64>().ok().or_else(|| {
@@ -80,7 +85,10 @@ pub fn retry_after(value: Option<&HeaderValue>, attempt: u64) -> Duration {
                     u64::try_from((date.to_utc() - Utc::now()).num_seconds()).unwrap_or(0)
                 })
             })
-        });
+        })
+}
+
+pub fn retry_delay(requested: Option<u64>, attempt: u64) -> Duration {
     let base = requested.map_or_else(|| 1 << attempt.min(5), |value| value.min(60));
     let jitter = u64::from(Uuid::new_v4().as_bytes()[0]);
     Duration::from_millis(base * 1_000 + jitter)

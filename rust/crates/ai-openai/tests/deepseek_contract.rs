@@ -6,13 +6,13 @@ use std::time::Duration;
 
 use axum::body::{Body, Bytes};
 use axum::extract::State;
-use axum::http::{HeaderMap, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Json, Router, routing::post};
 use futures_util::{StreamExt, stream};
 use molecule_api::ai::{
-    AiProvider, Chat, Content, Event, ImageInputSize, Message, Role, Thinking, Tool, ToolChoice,
-    estimate_image_input_tokens,
+    AiProvider, Chat, Content, Event, ImageInputSize, Message, RateLimitEvent, Role, Thinking,
+    Tool, ToolChoice, estimate_image_input_tokens,
 };
 use molecule_api_ai_openai::{DeepSeek, DeepSeekOptions};
 use serde_json::{Value, json};
@@ -116,6 +116,12 @@ async fn reply(
     let model = body["model"].as_str().unwrap().to_owned();
     fixture.requests.send(body).unwrap();
     match model.as_str() {
+        "rust-provider-wait" if fixture.attempts.fetch_add(1, Ordering::Relaxed) == 0 => (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, "0")],
+            Json(json!({"error":{"type":"rate_limited","message":"rust-wire-private-fixture"}})),
+        )
+            .into_response(),
         "rust-nonstream-length" => Json(
             json!({"choices":[{"message":{"content":"rust partial"},"finish_reason":"length"}]}),
         )
@@ -147,6 +153,50 @@ async fn reply(
             false,
         ),
     }
+}
+
+#[tokio::test]
+async fn deepseek_reports_the_scheduled_retry_without_provider_response_text() {
+    let (base_url, mut requests, server) = serve().await;
+    let provider = provider(base_url);
+    let (observed, mut waits) = mpsc::unbounded_channel();
+    let mut events = provider.chat(Chat {
+        model: Some("rust-provider-wait".into()),
+        on_provider_wait: Some(Arc::new(move |event| {
+            observed.send(event.clone()).unwrap();
+        })),
+        ..Chat::default()
+    });
+    let events: Vec<_> = events.by_ref().collect().await;
+    assert_eq!(requests.try_recv().unwrap()["model"], "rust-provider-wait");
+    assert_eq!(requests.try_recv().unwrap()["model"], "rust-provider-wait");
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Ok(Event::Done { .. })))
+    );
+    let wait = waits.try_recv().unwrap();
+    assert!(wait.retry_in_ms < 256);
+    let actual_delay = wait.retry_in_ms;
+    assert_eq!(
+        wait,
+        RateLimitEvent {
+            provider: "deepseek".into(),
+            model: "rust-provider-wait".into(),
+            status: 429,
+            attempt: 1,
+            will_retry: true,
+            retry_in_ms: actual_delay,
+            retry_after_seconds: Some(0),
+        }
+    );
+    assert!(waits.try_recv().is_err());
+    assert!(
+        !serde_json::to_string(&wait)
+            .unwrap()
+            .contains("rust-wire-private-fixture")
+    );
+    server.abort();
 }
 
 async fn serve() -> (String, mpsc::UnboundedReceiver<Value>, JoinHandle<()>) {

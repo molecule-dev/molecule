@@ -14,11 +14,11 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use http::{HeaderValue, Method, header};
-use molecule_api::ai::{AiProvider, Chat, ChatError, ChatStream, Event};
+use molecule_api::ai::{AiProvider, Chat, ChatError, ChatStream, Event, RateLimitEvent};
 use molecule_api::http::HttpError;
 use molecule_api_http::ai_transport::{
     GENERAL_ERROR, OVERLOADED, RATE_LIMITED, Sender, api_error, chat_stream, emit, forward,
-    retry_after, secure_endpoint,
+    retry_after_seconds, retry_delay, secure_endpoint,
 };
 use molecule_api_http::sse::{Frame, Reader};
 use molecule_api_http::{Incoming, ServiceClient, json, send};
@@ -62,6 +62,19 @@ enum Vendor {
 }
 
 impl Vendor {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Alibaba => "alibaba",
+            Self::OpenAi => "openai",
+            Self::Xai => "xai",
+            Self::DeepSeek => "deepseek",
+            Self::Local => "local",
+            Self::MiniMax => "minimax",
+            Self::Moonshot => "moonshot",
+            Self::Zhipu => "zhipu",
+        }
+    }
+
     fn host(self) -> &'static str {
         match self {
             Self::Alibaba => "dashscope-us.aliyuncs.com",
@@ -308,7 +321,10 @@ impl OpenAi {
             .filter(|_| params.stream)
             .map(|settings| settings.first_token_timeout);
         for attempt in 0..=u8::from(first.is_some()) {
-            let (response, started) = match self.post(&path, &body, &request_header, first).await {
+            let (response, started) = match self
+                .post(&path, &body, &request_header, first, &params, remote_model)
+                .await
+            {
                 Ok(response) => response,
                 Err(RequestError::Rejected(message)) => return emit(tx, api_error(message)).await,
                 Err(RequestError::FirstTokenStall) if attempt == 0 => continue,
@@ -382,6 +398,8 @@ impl OpenAi {
         body: &Value,
         request_id: &HeaderValue,
         first_token_timeout: Option<Duration>,
+        params: &Chat,
+        model: &str,
     ) -> Result<(Incoming, Instant), RequestError> {
         for attempt in 0..=self.max_retries {
             let request = self
@@ -401,12 +419,25 @@ impl OpenAi {
             if response.status().is_success() {
                 return Ok((response, started));
             }
-            let delay = retry_after(response.headers().get(header::RETRY_AFTER), attempt);
+            let retry_after = retry_after_seconds(response.headers().get(header::RETRY_AFTER));
             let detail = json::<Value>(response).await.unwrap_or(Value::Null);
             let quota = self.native_quota
                 && status == 429
                 && quota_exhausted(&detail["error"], self.vendor);
             if attempt < self.max_retries && matches!(status, 429 | 503) && !quota {
+                let delay = retry_delay(retry_after, attempt);
+                if params.on_provider_wait.is_some() {
+                    params.report_provider_wait(&RateLimitEvent {
+                        provider: self.name().to_owned(),
+                        model: model.to_owned(),
+                        status,
+                        attempt: attempt + 1,
+                        will_retry: true,
+                        retry_in_ms: u64::try_from(delay.as_millis())
+                            .expect("provider backoff fits in milliseconds"),
+                        retry_after_seconds: retry_after,
+                    });
+                }
                 tokio::time::sleep(delay).await;
                 continue;
             }
@@ -427,7 +458,7 @@ impl OpenAi {
 
 impl AiProvider for OpenAi {
     fn name(&self) -> &str {
-        "openai"
+        self.vendor.name()
     }
 
     fn chat(&self, params: Chat) -> ChatStream<'_> {
