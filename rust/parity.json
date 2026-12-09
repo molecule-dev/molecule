@@ -6684,10 +6684,16 @@
           "case": "requests_keep_methods_bytes_status_and_path_segments",
           "mode": "stub-server",
           "path": "rust/crates/http/tests/http_contract.rs"
+        },
+        {
+          "case": "application_http_dispatches_all_verbs_with_scoped_fallback_and_cancellation",
+          "mode": "stub-server",
+          "path": "rust/crates/http/tests/http_contract.rs"
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/http.rs"
+        "rust/crates/molecule-api/src/http.rs",
+        "rust/crates/molecule-api/src/http/application.rs"
       ]
     },
     "@molecule/api-http-axios": {
@@ -6725,6 +6731,11 @@
       "evidence": [
         {
           "case": "requests_keep_methods_bytes_status_and_path_segments",
+          "mode": "stub-server",
+          "path": "rust/crates/http/tests/http_contract.rs"
+        },
+        {
+          "case": "application_http_dispatches_all_verbs_with_scoped_fallback_and_cancellation",
           "mode": "stub-server",
           "path": "rust/crates/http/tests/http_contract.rs"
         }
