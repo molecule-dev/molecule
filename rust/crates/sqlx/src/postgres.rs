@@ -16,6 +16,7 @@ use molecule_api::database::{
     sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature},
 };
 use molecule_api::process_lifecycle::{LifecycleClient, Unregister};
+use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use sqlx::postgres::{
     PgColumn, PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode, PgTypeInfo,
 };
@@ -165,6 +166,19 @@ impl PostgresSettings {
 }
 
 impl Postgres {
+    /// Register the public connection metadata used in application configuration reports.
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut url = Definition::required(
+            "DATABASE_URL",
+            "PostgreSQL connection URL — Postgres connection string; locally, use the Docker Compose default. Provisioned automatically in molecule.dev sandboxes.",
+        );
+        url.example = Some("postgres://user:pass@localhost:5432/myapp".to_owned());
+        url.default = Some(SecretValue::new(
+            "postgres://molecule:molecule@127.0.0.1:5432/myapp",
+        ));
+        definitions.register(url);
+    }
+
     /// SQL constructs supported by the native PostgreSQL connection pool.
     pub fn sql_capabilities() -> SqlCapabilities {
         SqlCapabilities::from([

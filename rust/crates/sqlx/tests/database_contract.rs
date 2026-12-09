@@ -24,6 +24,27 @@ struct Scratch(PathBuf);
 
 struct FixtureConfig(Values);
 
+#[test]
+fn postgres_declares_connection_metadata_without_exposing_values_in_debug() {
+    let definitions = Definitions::default();
+    Postgres::register_secrets(&definitions);
+    let definition = definitions.get("DATABASE_URL").unwrap();
+    assert!(definition.required);
+    assert!(definition.help_url.is_none());
+    assert!(definition.pattern.is_none());
+    assert!(definition.description.contains("Docker Compose default"));
+    assert_eq!(
+        definition.example.as_deref(),
+        Some("postgres://user:pass@localhost:5432/myapp")
+    );
+    let default = definition.default.unwrap();
+    assert_eq!(
+        default.expose(),
+        "postgres://molecule:molecule@127.0.0.1:5432/myapp"
+    );
+    assert!(!format!("{default:?}").contains("postgres://"));
+}
+
 impl ConfigProvider for FixtureConfig {
     fn get(&self, key: &str) -> Option<SecretValue> {
         self.0.get(key).cloned()
