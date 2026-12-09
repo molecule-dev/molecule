@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "framework": "react",
+  "appServer": "vite",
+  "apiServer": "axum",
+  "playwrightVersion": "1.64.1",
+  "meilisearchHealth": "passed",
+  "cases": [
+    {
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    },
+    {
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    }
+  ],
+  "cliCommit": "0b593a8ab1f2aae0c1acc0b492e889b5155ec9b4",
+  "cliSourceTree": "351eb120a75c04a20f1dd7b1ea627a08e1648284",
+  "runtimeCommit": "b1f96d298129081e1d08a0d35faaa0bfe5ff6127",
+  "runtimeSourceTree": "7bdd5d1c17042a8be583a80b524d7ed98974134a",
+  "independentCloudReportSha256": "753a16ce6bc8d702fe69b694b1342f91d952cb2ca4195d509311c163a9c44c9f",
+  "environment": "molecule saved Cloud",
+  "isolationPrefix": "rust-",
+  "scope": {
+    "standalone": "Generated Axum backends passed memory cache injection, swaps to live Docker Memcached 1.6 and Redis 7, cache read and write, tag invalidation, and the cache readiness probe. The unchanged published Molecule client passed each database configuration.",
+    "browser": "The generated React app passed all six Playwright Chromium journeys through Vite and Axum on SQLite and Docker PostgreSQL. The browser suite also exercised the Redis comment flow."
+  }
+}

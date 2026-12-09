@@ -9154,6 +9154,16 @@
           "case": "axiom_logger_configuration_and_stamps_are_application_scoped",
           "mode": "stub-server",
           "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs"
+        },
+        {
+          "case": "axiom_logger_preserves_oldest_lines_when_the_remote_byte_budget_fills",
+          "mode": "stub-server",
+          "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs"
+        },
+        {
+          "case": "axiom_logger_splits_words_fields_errors_and_extra_values",
+          "mode": "contract",
+          "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs"
         }
       ],
       "implementation": [
