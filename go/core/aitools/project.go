@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/bmatcuk/doublestar/v4"
@@ -24,15 +25,19 @@ const maxReadSize, maxReturn, maxBatch, maxWalkEntries = 5 << 20, 59_000, 25, 20
 type ProjectOptions struct {
 	// Secrets contains values owned by the application that must be masked on output.
 	Secrets []string `json:"-"`
+	// AllowWrites enables the scoped write_file and edit_file tools.
+	AllowWrites bool
 }
 
 func (ProjectOptions) String() string          { return "project tool configuration" }
 func (policy ProjectOptions) GoString() string { return policy.String() }
 
 type Project struct {
-	root   *os.Root
-	path   string
-	redact *strings.Replacer
+	root        *os.Root
+	path        string
+	redact      *strings.Replacer
+	allowWrites bool
+	writeLock   sync.Mutex
 }
 
 func OpenProject(directory string, options ProjectOptions) (*Project, error) {
@@ -52,10 +57,10 @@ func OpenProject(directory string, options ProjectOptions) (*Project, error) {
 	redactions := make([]string, 0, len(secrets)*2)
 	for _, value := range secrets {
 		if value != "" {
-			redactions = append(redactions, value, "[REDACTED]")
+			redactions = append(redactions, value, "[REDACTED]"+strings.Repeat("\n[REDACTED]", strings.Count(value, "\n")))
 		}
 	}
-	return &Project{root: root, path: name, redact: strings.NewReplacer(redactions...)}, nil
+	return &Project{root: root, path: name, redact: strings.NewReplacer(redactions...), allowWrites: options.AllowWrites}, nil
 }
 
 func (p *Project) Close() error { return p.root.Close() }
@@ -242,7 +247,9 @@ func (p *Project) mask(raw string) string {
 		return "[REDACTED]" + strings.Repeat("\n[REDACTED]", strings.Count(key, "\n"))
 	})
 	text = secretAssignments.ReplaceAllString(text, `${1}[REDACTED]`)
-	text = bearer.ReplaceAllString(text, "Bearer [REDACTED]")
+	text = bearer.ReplaceAllStringFunc(text, func(match string) string {
+		return "Bearer [REDACTED]" + strings.Repeat("\n[REDACTED]", strings.Count(match, "\n"))
+	})
 	return strings.Map(func(char rune) rune {
 		if char < 32 && char != '\n' && char != '\r' && char != '\t' || char == 127 {
 			return -1
@@ -457,11 +464,11 @@ func (p *Project) Search(ctx context.Context, options SearchOptions) (Matches, e
 	return result, err
 }
 
-// Tools returns the local inspection capabilities. The caller controls which
+// Tools returns the scoped project capabilities. The caller controls which
 // schemas are available to the model for the current request.
 func (p *Project) Tools() []Tool {
 	type selection struct{ Path, Pattern string }
-	return []Tool{
+	tools := []Tool{
 		bind("list_files", "List files and directories under a project path.", `{"type":"object","properties":{"path":{"type":"string"}},"additionalProperties":false}`,
 			func(ctx context.Context, input struct{ Path string }) (Directory, error) {
 				return p.List(ctx, input.Path)
@@ -473,6 +480,10 @@ func (p *Project) Tools() []Tool {
 				return p.Find(ctx, input.Path, input.Pattern)
 			}),
 	}
+	if p.allowWrites {
+		tools = append(tools, p.writeTools()...)
+	}
+	return tools
 }
 
 func bind[T, R any](name, description, schema string, fn func(context.Context, T) (R, error)) Tool {
