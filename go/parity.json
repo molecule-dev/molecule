@@ -7218,6 +7218,24 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/bbe35c305d7562cfafc9b3e2349896c590fa591b/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on SQLite",
           "receipt": "go/evidence/browser-e2e-bbe35c305d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/sqlite/config_test.go",
+          "case": "TestSQLiteWALStartupHonorsDeadlineAndRecovers",
+          "receipt": "go/evidence/local-live-sqlite-wal-startup-aaf0433f9b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/conformance_test.go",
+          "case": "TestSQLiteConformance",
+          "receipt": "go/evidence/local-live-sqlite-wal-startup-aaf0433f9b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/store_test.go",
+          "case": "TestSQLiteDataStore",
+          "receipt": "go/evidence/local-live-sqlite-wal-startup-aaf0433f9b.json"
         }
       ],
       "implementation": [
@@ -14411,6 +14429,12 @@
           "path": "go/bonds/paracrine/file/store_test.go",
           "case": "TestParacrinePublishedTypeScriptInteroperability",
           "receipt": "go/evidence/local-live-paracrine-9678aee6.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/paracrine/file/store_test.go",
+          "case": "TestParacrineConcurrentStartupPreservesFirstMessages",
+          "receipt": "go/evidence/local-live-sqlite-wal-startup-aaf0433f9b.json"
         }
       ],
       "implementation": [

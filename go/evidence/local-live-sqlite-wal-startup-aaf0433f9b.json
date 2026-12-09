@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "aaf0433f9b56b126da0501023113f46e9e5df9f3",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T14:31:01Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/database/sqlite/config_test.go",
+      "case": "TestSQLiteWALStartupHonorsDeadlineAndRecovers",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/conformance_test.go",
+      "case": "TestSQLiteConformance",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/store_test.go",
+      "case": "TestSQLiteDataStore",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/paracrine/file/store_test.go",
+      "case": "TestParacrineConcurrentStartupPreservesFirstMessages",
+      "status": "passed"
+    }
+  ],
+  "logsSHA256": {
+    "database": "6fd54d1e21485efca48627d5730f4daf5977c2218ed021f4b2d404f203ce41ca",
+    "paracrine": "33057649862fc837b36f5b93e481830d510c50bc88cfc387d5e0c6c01b60dbae"
+  },
+  "typescriptOracle": {
+    "revision": "fe1cbd2d39507bcf7fd29b8a312b7751b639f0d0",
+    "version": "1.3.4",
+    "workerProcessesPerRound": 8,
+    "successfulRounds": 3,
+    "outputSHA256": "b365d663aabbade7a809fb8ad846c0a8ebbe3429f1218d717a97db3b643155b2"
+  }
+}
