@@ -89,6 +89,44 @@ func (s *Service) body(row database.Record, user string) (string, error) {
 	return "", nil
 }
 
+// DecryptIfNeeded returns the body of a stored entry owned by the caller.
+// Older entries can retain a plaintext fallback alongside their encrypted body.
+func (s *Service) DecryptIfNeeded(user string, row database.Record) (string, error) {
+	if !rowOwner(row, user) {
+		return "", ErrNotFound
+	}
+	return s.body(row, user)
+}
+
+// ShapeEntry renders a stored journal row with a caller-supplied plaintext body.
+// A linked mood is read only from the same owner's records.
+func (s *Service) ShapeEntry(ctx context.Context, user string, row database.Record, body string) (Entry, error) {
+	if !rowOwner(row, user) {
+		return Entry{}, ErrNotFound
+	}
+	mood := Neutral
+	if id := resourcewire.ID(row["mood_id"]); id != "" {
+		value, err := s.store.FindOne(ctx, moodTable, []database.Condition{equal("id", id), equal("user_id", user)})
+		if err != nil {
+			return Entry{}, err
+		}
+		if value != nil {
+			mood = MoodByScore(numeric(value["score"]))
+		}
+	}
+	return shapeEntry(row, body, mood), nil
+}
+
+func rowOwner(row database.Record, user string) bool {
+	return uuid.Valid(user) && resourcewire.ID(row["user_id"]) == user && uuid.Valid(resourcewire.ID(row["id"]))
+}
+
+func shapeEntry(row database.Record, body string, mood Mood) Entry {
+	return Entry{ID: resourcewire.ID(row["id"]), Date: resourcewire.Time(row["written_at"]), Title: textValue(row, "title"),
+		Body: body, Preview: preview(body), Mood: mood, Tags: stringsValue(row["tags"]), WordCount: numeric(row["word_count"]),
+		AISummary: resourcewire.OptionalString(row["ai_summary"]), AIThemes: stringsValue(row["ai_themes"]), Prompt: resourcewire.OptionalID(row["prompt_id"])}
+}
+
 func (s *Service) shapeOne(ctx context.Context, store database.DataStore, user string, row database.Record) (Entry, error) {
 	result, err := s.shapeMany(ctx, store, user, []database.Record{row})
 	if err != nil {
@@ -125,9 +163,7 @@ func (s *Service) shapeMany(ctx context.Context, store database.DataStore, user 
 		if mood == "" {
 			mood = Neutral
 		}
-		result = append(result, Entry{ID: resourcewire.ID(row["id"]), Date: resourcewire.Time(row["written_at"]), Title: textValue(row, "title"),
-			Body: body, Preview: preview(body), Mood: mood, Tags: stringsValue(row["tags"]), WordCount: numeric(row["word_count"]),
-			AISummary: resourcewire.OptionalString(row["ai_summary"]), AIThemes: stringsValue(row["ai_themes"]), Prompt: resourcewire.OptionalID(row["prompt_id"])})
+		result = append(result, shapeEntry(row, body, mood))
 	}
 	return result, nil
 }

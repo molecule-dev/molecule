@@ -85,7 +85,7 @@ func journalHTTP(t *testing.T, pool database.Pool) {
 	first := read(f.call(201, "POST", entries, owner, `{"title":"Go notes, \"quoted\"","body":"Go first\n\nprivate line",`+
 		`"written_at":"2026-12-06T09:00:00+02:00","mood":"radiant","tags":["go-study","go-review"],"user_id":"`+otherID+`"}`))
 	second := read(f.call(201, "POST", entries, owner, `{"body":"Go second entry","written_at":"2026-12-05"}`))
-	f.call(201, "POST", entries, foreign, `{"body":"go-foreign-only-opaque-content","mood":"low"}`)
+	other := read(f.call(201, "POST", entries, foreign, `{"body":"go-foreign-only-opaque-content","mood":"low"}`))
 	if first.Date != "2026-12-06T07:00:00.000Z" || first.Mood != journal.Radiant || first.Preview != "Go first private line" ||
 		first.WordCount != 4 || first.Body != "Go first\n\nprivate line" || first.Prompt != nil || first.AIThemes == nil ||
 		second.Mood != journal.Neutral || second.Tags == nil {
@@ -97,6 +97,33 @@ func journalHTTP(t *testing.T, pool database.Pool) {
 	}
 	store := pool.(database.Stores).DataStore().(database.TransactionalDataStore)
 	service := journal.New(store, cipher, clock)
+	stored, err := store.FindByID(t.Context(), "journal_entries", first.ID)
+	if err != nil || stored == nil {
+		t.Fatal("could not read the scoped journal fixture")
+	}
+	plain, err := service.DecryptIfNeeded(ownerID, stored)
+	if err != nil || plain != first.Body {
+		t.Fatal("direct journal decryption did not authenticate the owner's body")
+	}
+	shaped, err := service.ShapeEntry(t.Context(), ownerID, stored, plain)
+	if err != nil || shaped.ID != first.ID || shaped.Mood != first.Mood || shaped.Preview != first.Preview || !slices.Equal(shaped.Tags, first.Tags) {
+		t.Fatal("direct journal shaping diverged from the authenticated HTTP representation")
+	}
+	if _, err := service.DecryptIfNeeded(otherID, stored); !errors.Is(err, journal.ErrNotFound) {
+		t.Fatal("direct decryption did not enforce owner scope")
+	}
+	if _, err := service.ShapeEntry(t.Context(), otherID, stored, "go-foreign-body"); !errors.Is(err, journal.ErrNotFound) {
+		t.Fatal("direct journal shaping did not enforce owner scope")
+	}
+	foreignStored, err := store.FindByID(t.Context(), "journal_entries", other.ID)
+	if err != nil || foreignStored["mood_id"] == nil {
+		t.Fatal("could not set up the foreign mood fixture")
+	}
+	stored["mood_id"] = foreignStored["mood_id"]
+	shaped, err = service.ShapeEntry(t.Context(), ownerID, stored, plain)
+	if err != nil || shaped.Mood != journal.Neutral {
+		t.Fatal("direct journal shaping disclosed another owner's mood")
+	}
 	limited, err := service.ExportEntries(t.Context(), ownerID, 1)
 	if err != nil || len(limited) != 1 || limited[0].ID != first.ID || limited[0].Body != first.Body {
 		t.Fatal("direct journal export did not honor the owner and limit")
@@ -108,6 +135,9 @@ func journalHTTP(t *testing.T, pool database.Pool) {
 	withoutEncryption := journal.New(store, nil, clock)
 	if _, err := withoutEncryption.Read(t.Context(), ownerID, first.ID); !errors.Is(err, journal.ErrEncryption) {
 		t.Fatal("missing encryption provider did not fail closed on a protected row")
+	}
+	if _, err := withoutEncryption.DecryptIfNeeded(ownerID, stored); !errors.Is(err, journal.ErrEncryption) {
+		t.Fatal("direct journal decryption returned a protected body without the bond")
 	}
 	path := entries + "/" + first.ID
 	f.call(404, "GET", path, foreign, "")
