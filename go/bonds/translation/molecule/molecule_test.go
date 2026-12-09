@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -37,8 +38,10 @@ func TestHostedTranslationContractAndRefusals(t *testing.T) {
 		case 2:
 			w.WriteHeader(http.StatusPaymentRequired)
 			_, _ = w.Write([]byte(`{"errorKey":"broker.error.budgetExceeded","error":"go-private-response-details"}`))
-		default:
+		case 3:
 			_, _ = w.Write([]byte(`{"translations":[{"text":null}]}`))
+		default:
+			_, _ = w.Write([]byte(`{"translations":[{"text":"Hola","detectedSourceLang":"en"}]}`))
 		}
 	}))
 	defer server.Close()
@@ -68,7 +71,34 @@ func TestHostedTranslationContractAndRefusals(t *testing.T) {
 	if _, err := provider.Translate(ctx, request); !errors.As(err, &failure) || failure.Status != 502 {
 		t.Fatalf("malformed hosted response error = %v", err)
 	}
+	if _, err := provider.Translate(ctx, request); !errors.Is(err, translation.ErrPlaceholder) {
+		t.Fatalf("translation with a missing protected literal error = %v", err)
+	}
 	if usage, err := provider.Usage(ctx); err != nil || usage.Count != 18 || usage.Limit != nil {
 		t.Fatalf("UTF-16 usage = %+v, %v", usage, err)
+	}
+}
+
+func TestHostedTranslationLanguages(t *testing.T) {
+	t.Setenv("MOLECULE_API_KEY", "")
+	t.Setenv("MOLECULE_SERVICES_URL", "")
+	provider, err := molecule.New(molecule.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	source, err := provider.Languages(ctx, translation.Source)
+	if err != nil || len(source) != 80 || source[0].Code != "af" || source[len(source)-1].Code != "zu" ||
+		!slices.Contains(source, translation.Language{Code: "pt-BR", Name: "Brazilian Portuguese"}) {
+		t.Fatal("the public language list changed its codes, order, or language names")
+	}
+	target, err := provider.Languages(ctx, translation.Target)
+	if err != nil || !slices.Equal(source, target) {
+		t.Fatal("hosted languages differed by translation direction")
+	}
+	source[0].Code = "go-invalid"
+	again, err := provider.Languages(ctx, translation.Source)
+	if err != nil || !slices.Equal(again, target) {
+		t.Fatal("a caller modified the provider's published languages")
 	}
 }

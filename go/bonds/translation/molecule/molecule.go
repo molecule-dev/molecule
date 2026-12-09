@@ -88,6 +88,14 @@ func (p *Provider) Translate(ctx context.Context, request translation.Request) (
 		if value.Text == nil {
 			return translation.Result{}, &ServiceError{Status: http.StatusBadGateway}
 		}
+		for _, literal := range request.Protect {
+			if literal == "" {
+				continue
+			}
+			if original := strings.Count(request.Texts[i], literal); original > 0 && strings.Count(*value.Text, literal) != original {
+				return translation.Result{}, translation.ErrPlaceholder
+			}
+		}
 		result.Translations[i] = translation.Text{Text: *value.Text, DetectedSourceLang: value.DetectedSourceLang}
 		units += translatewire.UTF16Units(request.Texts[i])
 	}
