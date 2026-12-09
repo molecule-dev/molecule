@@ -15,14 +15,20 @@ import (
 const DefaultServicesURL = "https://api.molecule.dev/api/v1/services"
 
 type Config struct {
-	APIKey, ServicesURL string
-	Timeout             time.Duration
-	Client              httpclient.Client
+	APIKey      string `json:"-"`
+	ServicesURL string
+	Timeout     time.Duration
+	Client      httpclient.Client `json:"-"`
 }
 
 type Client struct {
 	config Config
 }
+
+func (Config) String() string     { return "Molecule hosted service configuration" }
+func (c Config) GoString() string { return c.String() }
+func (Client) String() string     { return "Molecule hosted service client" }
+func (c Client) GoString() string { return c.String() }
 
 type ServiceError struct {
 	Status int
@@ -37,11 +43,9 @@ func (e *ServiceError) Error() string {
 }
 
 func NewClient(cfg Config, maxResponseBytes int64) (Client, error) {
-	if cfg.APIKey == "" {
-		cfg.APIKey = os.Getenv("MOLECULE_API_KEY")
-	}
+	configured := strings.TrimRight(os.Getenv("MOLECULE_SERVICES_URL"), "/")
 	if cfg.ServicesURL == "" {
-		cfg.ServicesURL = os.Getenv("MOLECULE_SERVICES_URL")
+		cfg.ServicesURL = configured
 	}
 	if cfg.ServicesURL == "" {
 		cfg.ServicesURL = DefaultServicesURL
@@ -51,6 +55,9 @@ func NewClient(cfg Config, maxResponseBytes int64) (Client, error) {
 		return Client{}, err
 	}
 	cfg.ServicesURL = base
+	if cfg.APIKey == "" && (base == DefaultServicesURL || base == configured) {
+		cfg.APIKey = os.Getenv("MOLECULE_API_KEY")
+	}
 	if cfg.Timeout == 0 {
 		cfg.Timeout = time.Minute
 	}

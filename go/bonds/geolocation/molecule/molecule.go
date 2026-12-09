@@ -17,6 +17,8 @@ import (
 const (
 	DefaultServicesURL = hostedwire.DefaultServicesURL
 	MaxAddressChars    = 300
+	MaxLatitude        = 90
+	MaxLongitude       = 180
 )
 
 type Config = hostedwire.Config
@@ -37,7 +39,9 @@ func New(config Config) (*Provider, error) {
 	return &Provider{service: service}, nil
 }
 
-func (*Provider) Name() string { return "molecule" }
+func (*Provider) Name() string       { return "molecule" }
+func (*Provider) String() string     { return "Molecule geolocation provider" }
+func (p *Provider) GoString() string { return p.String() }
 
 func SecretDefinitions() []secrets.Definition {
 	required := true

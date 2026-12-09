@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -235,6 +237,43 @@ func TestMoleculeGeocodingHostedProtocol(t *testing.T) {
 	_, err = unconfigured.Geocode(t.Context(), "Go Tallinn")
 	if !errors.As(err, &refusal) || refusal.Status != http.StatusUnauthorized || refusal.Key != "hostedServices.error.tokenInvalid" {
 		t.Fatal("missing hosted credential was sent upstream or incorrectly classified")
+	}
+}
+
+func TestMoleculeGeocodingCredentialScope(t *testing.T) {
+	const key = "go-synthetic-hosted-geocoding"
+	t.Setenv("MOLECULE_API_KEY", key)
+	t.Setenv("MOLECULE_SERVICES_URL", "")
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.URL.Path != "/go-services/geocoding/geocode" || r.Header.Get("Authorization") != "Bearer "+key {
+			t.Error("hosted credential reached an unexpected route")
+		}
+		_, _ = w.Write([]byte(`[]`))
+	}))
+	defer server.Close()
+	config := molecule.Config{ServicesURL: server.URL + "/go-services"}
+	provider, err := molecule.New(config)
+	if err != nil {
+		t.Fatal("could not configure the hosted geocoding fixture")
+	}
+	var failure *molecule.ServiceError
+	if _, err := provider.Geocode(t.Context(), "go-place"); !errors.As(err, &failure) || failure.Status != 401 || requests.Load() != 0 {
+		t.Fatal("custom destination received an ambient hosted credential")
+	}
+	t.Setenv("MOLECULE_SERVICES_URL", config.ServicesURL+"/")
+	provider, err = molecule.New(molecule.Config{})
+	if err != nil {
+		t.Fatal("could not configure the authorized hosted gateway")
+	}
+	if result, err := provider.Geocode(t.Context(), "go-place"); err != nil || result == nil || len(result) != 0 || requests.Load() != 1 {
+		t.Fatal("hosted gateway did not use its bound credential or preserve an empty result")
+	}
+	config.APIKey = key
+	encoded, err := json.Marshal(config)
+	if err != nil || strings.Contains(string(encoded), key) || strings.Contains(fmt.Sprintf("%#v %#v", config, provider), key) {
+		t.Fatal("hosted geocoding configuration exposed its credential")
 	}
 }
 
