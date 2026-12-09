@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/analytics"
@@ -19,14 +20,14 @@ import (
 )
 
 type Config struct {
-	APIKey        string
-	Host          string
+	APIKey        string `json:"-"`
+	Host          string `json:"-"`
 	GroupType     string
 	Timeout       time.Duration
-	Client        httpclient.Client
+	Client        httpclient.Client `json:"-"`
 	FlushAt       int
 	FlushInterval time.Duration
-	Logger        *slog.Logger
+	Logger        *slog.Logger `json:"-"`
 }
 
 type Provider struct {
@@ -49,6 +50,12 @@ var _ analytics.Flusher = (*Provider)(nil)
 var _ analytics.Resetter = (*Provider)(nil)
 
 const defaultHost = "https://us.i.posthog.com"
+const euCloudHost = "https://eu.i.posthog.com"
+
+func (Config) String() string        { return "PostHog analytics configuration" }
+func (c Config) GoString() string    { return c.String() }
+func (*Provider) String() string     { return "PostHog analytics provider" }
+func (p *Provider) GoString() string { return p.String() }
 
 func SecretDefinitions() []secrets.Definition {
 	host, optional := defaultHost, false
@@ -60,11 +67,15 @@ func SecretDefinitions() []secrets.Definition {
 
 // NewFromEnv layers explicit options over PostHog deployment settings and enables batching.
 func NewFromEnv(config Config) (*Provider, error) {
-	if config.APIKey == "" {
-		config.APIKey = os.Getenv("POSTHOG_API_KEY")
-	}
+	configuredHost := strings.TrimRight(os.Getenv("POSTHOG_HOST"), "/")
 	if config.Host == "" {
-		config.Host = os.Getenv("POSTHOG_HOST")
+		config.Host = configuredHost
+	}
+	switch strings.TrimRight(config.Host, "/") {
+	case "", configuredHost, defaultHost, euCloudHost:
+		if config.APIKey == "" && config.Client == nil {
+			config.APIKey = os.Getenv("POSTHOG_API_KEY")
+		}
 	}
 	if config.GroupType == "" {
 		config.GroupType = os.Getenv("POSTHOG_GROUP_TYPE")
@@ -162,6 +173,9 @@ func (p *Provider) emit(ctx context.Context, event, distinctID string, traits an
 	if p.apiKey == "" {
 		return nil
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if event == "" || distinctID == "" {
 		return errors.New("posthog: event name and distinct ID are required")
 	}
@@ -174,6 +188,9 @@ func (p *Provider) emit(ctx context.Context, event, distinctID string, traits an
 	encoded, err := json.Marshal(captured{event, properties, timestamp.UTC().Format("2006-01-02T15:04:05.000Z"), uuid.New()})
 	if err != nil {
 		return errors.New("posthog: event properties could not be encoded")
+	}
+	if len(encoded)+1 > maxBatchBytes {
+		return ErrEventTooLarge
 	}
 	if p.queue != nil {
 		return p.queue.enqueue(encoded)
