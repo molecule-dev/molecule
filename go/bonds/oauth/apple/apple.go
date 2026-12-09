@@ -24,10 +24,12 @@ const issuer = "https://appleid.apple.com"
 var ErrIdentity = errors.New("apple oauth: identity token could not be verified")
 
 type Config struct {
-	ClientID, ClientSecret, TeamID, KeyID, PrivateKey string
-	AuthorizeURL, TokenURL, JWKSURL                   string
-	Clock                                             func() time.Time
-	HTTP                                              httpclient.Client
+	ClientID, TeamID, KeyID         string
+	ClientSecret, PrivateKey        string `json:"-"`
+	AuthorizeURL, TokenURL, JWKSURL string
+	RedirectURI                     string
+	Clock                           func() time.Time  `json:"-"`
+	HTTP                            httpclient.Client `json:"-"`
 }
 
 type Provider struct {
@@ -38,6 +40,7 @@ type Provider struct {
 	private      *ecdsa.PrivateKey
 	authorizeURL string
 	tokenURL     string
+	redirectURI  string
 	clock        func() time.Time
 	http         httpclient.Client
 	keys         *keyCache
@@ -46,21 +49,31 @@ type Provider struct {
 var _ oauth.Provider = (*Provider)(nil)
 
 func New(cfg Config) (*Provider, error) {
-	cfg.ClientID = oauthwire.EnvOr(cfg.ClientID, "OAUTH_APPLE_CLIENT_ID", "")
+	cfg.ClientID = oauthwire.EnvOr(cfg.ClientID, clientIDKey, "")
 	cfg.ClientSecret = oauthwire.EnvOr(cfg.ClientSecret, "OAUTH_APPLE_CLIENT_SECRET", "")
 	cfg.AuthorizeURL = oauthwire.EnvOr(cfg.AuthorizeURL, "OAUTH_APPLE_AUTHORIZE_URL", issuer+"/auth/authorize")
 	cfg.TokenURL = oauthwire.EnvOr(cfg.TokenURL, "OAUTH_APPLE_TOKEN_URL", issuer+"/auth/token")
 	cfg.JWKSURL = oauthwire.EnvOr(cfg.JWKSURL, "OAUTH_APPLE_JWKS_URL", issuer+"/auth/keys")
-	if cfg.ClientID == "" || !oauthwire.ValidEndpoint(cfg.AuthorizeURL) || !oauthwire.ValidEndpoint(cfg.TokenURL) || !oauthwire.ValidEndpoint(cfg.JWKSURL) {
+	if cfg.ClientID == "" {
+		return nil, oauthwire.NotConfigured(clientIDKey, "Sign in with Apple", SecretDefinitions())
+	}
+	if !oauthwire.ValidEndpoint(cfg.AuthorizeURL) || !oauthwire.ValidEndpoint(cfg.TokenURL) || !oauthwire.ValidEndpoint(cfg.JWKSURL) {
 		return nil, oauthwire.ErrConfiguration
 	}
 	var private *ecdsa.PrivateKey
 	if cfg.ClientSecret == "" {
-		cfg.TeamID = oauthwire.EnvOr(cfg.TeamID, "OAUTH_APPLE_TEAM_ID", "")
-		cfg.KeyID = oauthwire.EnvOr(cfg.KeyID, "OAUTH_APPLE_KEY_ID", "")
-		cfg.PrivateKey = oauthwire.EnvOr(cfg.PrivateKey, "OAUTH_APPLE_PRIVATE_KEY", "")
+		cfg.TeamID = oauthwire.EnvOr(cfg.TeamID, teamIDKey, "")
+		cfg.KeyID = oauthwire.EnvOr(cfg.KeyID, signingIDKey, "")
+		cfg.PrivateKey = oauthwire.EnvOr(cfg.PrivateKey, privateKeyName, "")
+		for _, required := range []struct{ key, value string }{
+			{teamIDKey, cfg.TeamID}, {signingIDKey, cfg.KeyID}, {privateKeyName, cfg.PrivateKey},
+		} {
+			if required.value == "" {
+				return nil, oauthwire.NotConfigured(required.key, "Sign in with Apple", SecretDefinitions())
+			}
+		}
 		key, err := jwt.ParseECPrivateKeyFromPEM([]byte(strings.ReplaceAll(cfg.PrivateKey, `\n`, "\n")))
-		if err != nil || key == nil || key.Curve.Params().BitSize != 256 || cfg.TeamID == "" || cfg.KeyID == "" {
+		if err != nil || key == nil || key.Curve.Params().BitSize != 256 {
 			return nil, oauthwire.ErrConfiguration
 		}
 		private = key
@@ -76,16 +89,21 @@ func New(cfg Config) (*Provider, error) {
 		}
 	}
 	return &Provider{clientID: cfg.ClientID, clientSecret: cfg.ClientSecret, teamID: cfg.TeamID, keyID: cfg.KeyID, private: private,
-		authorizeURL: cfg.AuthorizeURL, tokenURL: cfg.TokenURL, clock: cfg.Clock, http: cfg.HTTP,
+		authorizeURL: cfg.AuthorizeURL, tokenURL: cfg.TokenURL, redirectURI: oauthwire.EnvOr(cfg.RedirectURI, "APP_ORIGIN", ""), clock: cfg.Clock, http: cfg.HTTP,
 		keys: &keyCache{endpoint: cfg.JWKSURL, http: cfg.HTTP, clock: cfg.Clock}}, nil
 }
 
+func (Config) String() string        { return "Sign in with Apple configuration" }
+func (c Config) GoString() string    { return c.String() }
 func (*Provider) String() string     { return "Sign in with Apple provider" }
 func (p *Provider) GoString() string { return p.String() }
 
 // Authorize requires an application callback that can accept Apple's form POST.
 // Apple omits PKCE support. The application still verifies its own one-use state.
 func (p *Provider) Authorize(params oauth.Authorization) (*url.URL, error) {
+	if params.RedirectURI == "" {
+		params.RedirectURI = p.redirectURI
+	}
 	if strings.TrimSpace(params.State) == "" || !oauthwire.ValidEndpoint(params.RedirectURI) {
 		return nil, oauthwire.ErrConfiguration
 	}
@@ -105,6 +123,9 @@ func (p *Provider) Authorize(params oauth.Authorization) (*url.URL, error) {
 }
 
 func (p *Provider) Verify(ctx context.Context, exchange oauth.Exchange) (oauth.User, error) {
+	if exchange.RedirectURI == "" {
+		exchange.RedirectURI = p.redirectURI
+	}
 	if exchange.Code == "" || len(exchange.Code) > 4096 || !oauthwire.ValidEndpoint(exchange.RedirectURI) {
 		return oauth.User{}, oauth.ErrRejected
 	}

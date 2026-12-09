@@ -71,6 +71,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ai-embeddings-molecule", "bonds/embeddings/molecule"},
 		{"oauth-gitlab", "bonds/oauth/gitlab"},
 		{"oauth-github", "bonds/oauth/github"},
+		{"oauth-apple", "bonds/oauth/apple"},
 		{"geolocation-molecule", "bonds/geolocation/molecule"},
 		{"web-search-brave", "bonds/websearch/brave"},
 		{"geolocation-mapbox", "bonds/geolocation/mapbox"},

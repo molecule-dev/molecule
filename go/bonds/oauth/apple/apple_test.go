@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -25,6 +26,9 @@ import (
 )
 
 func TestAppleIdentityProtocol(t *testing.T) {
+	const redirect = "https://go.invalid/go-form-callback"
+	t.Setenv("APP_ORIGIN", redirect)
+	t.Setenv("OAUTH_APPLE_CLIENT_SECRET", "")
 	signing, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal("could not generate fixture signing key")
@@ -100,20 +104,28 @@ func TestAppleIdentityProtocol(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	p, err := apple.New(apple.Config{ClientID: "go-service-id", TeamID: "go-team", KeyID: "go-client-key", Clock: clock,
+	config := apple.Config{ClientID: "go-service-id", TeamID: "go-team", KeyID: "go-client-key", Clock: clock,
 		PrivateKey:   string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: encoded})),
-		AuthorizeURL: server.URL + "/auth/authorize", TokenURL: server.URL + "/auth/token", JWKSURL: server.URL + "/auth/keys"})
+		AuthorizeURL: server.URL + "/auth/authorize", TokenURL: server.URL + "/auth/token", JWKSURL: server.URL + "/auth/keys"}
+	p, err := apple.New(config)
 	if err != nil {
 		t.Fatal("could not initialize Apple fixture")
 	}
-	address, err := p.Authorize(oauth.Authorization{State: "go-state", Challenge: "go-challenge", RedirectURI: "https://go.invalid/go-form-callback"})
+	address, err := p.Authorize(oauth.Authorization{State: "go-state", Challenge: "go-challenge"})
 	if err != nil || address.Query().Get("response_mode") != "form_post" || address.Query().Get("state") != "go-state" ||
-		address.Query().Get("scope") != "name email" || address.Query().Has("code_challenge") {
+		address.Query().Get("scope") != "name email" || address.Query().Has("code_challenge") || address.Query().Get("redirect_uri") != redirect {
 		t.Fatal("Apple authorize request did not use form-post state semantics")
+	}
+	config.ClientSecret = "go-synthetic-apple-client-secret"
+	serialized, err := json.Marshal(config)
+	formatted := fmt.Sprintf("%#v %#v", config, p)
+	if err != nil || strings.Contains(string(serialized), config.ClientSecret) || strings.Contains(string(serialized), "BEGIN PRIVATE KEY") ||
+		strings.Contains(formatted, config.ClientSecret) || strings.Contains(formatted, "BEGIN PRIVATE KEY") {
+		t.Fatal("Apple OAuth configuration exposed secret material")
 	}
 	verify := func(code string) (oauth.User, error) {
 		t.Helper()
-		return p.Verify(t.Context(), oauth.Exchange{Code: code, Verifier: "go-verifier", RedirectURI: "https://go.invalid/go-form-callback"})
+		return p.Verify(t.Context(), oauth.Exchange{Code: code, Verifier: "go-verifier"})
 	}
 	for range 2 {
 		user, err := verify("go-good")
