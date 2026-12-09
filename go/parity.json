@@ -16268,6 +16268,30 @@
           "path": "go/app/articles_test.go",
           "case": "TestSQLiteArticleSearchHTTP",
           "receipt": "go/evidence/local-live-article-search-1156e2e4a9.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/articles_test.go",
+          "case": "TestSQLiteArticlesHTTP",
+          "receipt": "go/evidence/local-live-article-id-f31239b9b1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/articles_test.go",
+          "case": "TestPostgreSQLArticlesHTTP",
+          "receipt": "go/evidence/local-live-article-id-f31239b9b1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/articles_test.go",
+          "case": "TestSQLiteArticleSearchHTTP",
+          "receipt": "go/evidence/local-live-article-id-f31239b9b1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/articles_test.go",
+          "case": "TestPostgreSQLArticleSearchHTTP",
+          "receipt": "go/evidence/local-live-article-id-f31239b9b1.json"
         }
       ],
       "implementation": [
