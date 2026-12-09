@@ -10335,7 +10335,9 @@
     ],
     "implementation": [
       "rust/crates/comment/src/routes.rs",
-      "rust/crates/comment/src/store.rs"
+      "rust/crates/comment/src/store.rs",
+      "rust/crates/comment/src/cleanup.rs",
+      "rust/crates/comment/src/cleanup_postgres_users.sql"
     ],
     "status": "partial"
   },
