@@ -8816,6 +8816,11 @@
           "case": "console_and_loglevel_follow_the_core_threshold_and_keep_structured_fields",
           "mode": "contract",
           "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+        },
+        {
+          "case": "loglevel_names_share_thresholds_within_an_application",
+          "mode": "contract",
+          "path": "rust/crates/logger-providers/tests/logger_contract.rs"
         }
       ],
       "implementation": [

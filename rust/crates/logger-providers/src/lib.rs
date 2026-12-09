@@ -3,6 +3,7 @@
 mod activity;
 
 use std::{
+    collections::HashMap,
     fs::{File, OpenOptions},
     io::{self, Write},
     path::Path,
@@ -117,6 +118,69 @@ impl Default for Options {
 pub struct StructuredLogger {
     configuration: Arc<Configuration>,
     context: Map<String, Value>,
+}
+
+/// The default and named loglevel providers for one application.
+pub struct Loglevel {
+    default: StructuredLogger,
+    named: Mutex<HashMap<String, StructuredLogger>>,
+    destination: Arc<dyn Destination>,
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub struct InvalidLoggerName;
+
+impl std::fmt::Display for InvalidLoggerName {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("You must supply a name when creating a logger.")
+    }
+}
+
+impl std::error::Error for InvalidLoggerName {}
+
+impl Loglevel {
+    pub fn new(destination: Arc<dyn Destination>) -> Self {
+        Self {
+            default: StructuredLogger::loglevel(destination.clone()),
+            named: Mutex::new(HashMap::new()),
+            destination,
+        }
+    }
+
+    pub fn provider(&self) -> &StructuredLogger {
+        &self.default
+    }
+
+    /// Reuse a named provider and update the threshold seen by all its handles.
+    pub fn create_logger(
+        &self,
+        name: Option<&str>,
+        level: Option<Level>,
+    ) -> Result<StructuredLogger, InvalidLoggerName> {
+        let minimum = level.unwrap_or(Level::Trace);
+        let name = name.unwrap_or("molecule");
+        if name.is_empty() {
+            return Err(InvalidLoggerName);
+        }
+        if name == "molecule" {
+            self.default.set_level(minimum);
+            return Ok(self.default.clone());
+        }
+        let mut named = self.named.lock().unwrap_or_else(|error| error.into_inner());
+        let provider = named.entry(name.to_owned()).or_insert_with(|| {
+            StructuredLogger::new(Options {
+                name: Some(name.into()),
+                format: Format::Loglevel,
+                transports: vec![Transport {
+                    destination: self.destination.clone(),
+                    minimum: None,
+                }],
+                minimum,
+            })
+        });
+        provider.set_level(minimum);
+        Ok(provider.clone())
+    }
 }
 
 struct Configuration {

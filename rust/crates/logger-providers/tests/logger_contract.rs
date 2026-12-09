@@ -9,8 +9,8 @@ use molecule_api::{
     logger::{Entry, LOGGER, Level, Log, Logger},
 };
 use molecule_api_logger_providers::{
-    ConsoleActivity, Destination, Format, Options, Stream, StructuredLogger, Transport,
-    loglevel_number,
+    ConsoleActivity, Destination, Format, InvalidLoggerName, Loglevel, Options, Stream,
+    StructuredLogger, Transport, loglevel_number,
 };
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -56,6 +56,55 @@ fn console_and_loglevel_follow_the_core_threshold_and_keep_structured_fields() {
     );
     assert_eq!(loglevel_number(Level::Trace), 0);
     assert_eq!(loglevel_number(Level::Silent), 5);
+}
+
+#[test]
+fn loglevel_names_share_thresholds_within_an_application() {
+    let first_logs = Arc::new(Capture::default());
+    let second_logs = Arc::new(Capture::default());
+    let first = Loglevel::new(first_logs.clone());
+    let second = Loglevel::new(second_logs.clone());
+    let read = first.create_logger(Some("rust-shared-name"), None).unwrap();
+    let renamed = first
+        .create_logger(Some("rust-shared-name"), Some(Level::Warn))
+        .unwrap();
+    let separate = second
+        .create_logger(Some("rust-shared-name"), None)
+        .unwrap();
+    assert!(matches!(
+        first.create_logger(Some(""), None),
+        Err(InvalidLoggerName)
+    ));
+    assert_eq!(read.level(), Level::Warn);
+    assert_eq!(renamed.level(), Level::Warn);
+    assert_eq!(separate.level(), Level::Trace);
+    assert_eq!(first.provider().level(), Level::Trace);
+    let default = first.create_logger(None, Some(Level::Error)).unwrap();
+    assert_eq!(first.provider().level(), Level::Error);
+    assert_eq!(default.level(), Level::Error);
+    first.create_logger(Some("molecule"), None).unwrap();
+    assert_eq!(default.level(), Level::Trace);
+
+    let fields = Map::new();
+    for (logger, level, message) in [
+        (&read, Level::Info, "rust-filtered"),
+        (&renamed, Level::Warn, "rust-first"),
+        (&separate, Level::Info, "rust-second"),
+    ] {
+        logger.emit(Entry {
+            level,
+            message,
+            fields: &fields,
+        });
+    }
+    for (captured, message) in [(first_logs, "rust-first"), (second_logs, "rust-second")] {
+        let records = captured.records.lock().unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!(
+            serde_json::from_str::<Value>(&records[0].1).unwrap()["message"],
+            message
+        );
+    }
 }
 
 #[test]
