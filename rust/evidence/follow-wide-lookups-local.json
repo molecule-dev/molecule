@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "8e6536fa59cef5815e5d075906c78328e0038b8e",
+  "sourceTree": "6166e0898d5008306f07d0b43c858b6b45a11f21",
+  "verifiedAt": "2026-12-09T09:49:39Z",
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL and native SQLite",
+  "isolationPrefix": "rust-",
+  "scope": "Both drivers passed authenticated Follow routes and viewer-scoped lookups for more than one thousand IDs. The fixture verified deduplication, target-type isolation, the final batch, and zero database I/O for empty lookups or absent viewers by repeating those calls after closing the database.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/follow/tests/follow_contract.rs",
+          "case": "sqlite_follow_idempotence_pagination_and_viewer_scope",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/follow/tests/follow_contract.rs",
+          "case": "postgres_follow_idempotence_pagination_and_viewer_scope",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
