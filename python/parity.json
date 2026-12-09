@@ -7440,11 +7440,16 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_modal_model_hosting.py",
           "case": "Modal app source, GPU selection, dated price estimates, private proxy health probes, deployment and autoscaler CLI fixtures, temporary source cleanup and idempotent stop",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_modal_model_hosting.py",
+          "case": "Original TypeScript and Python execute the same Modal CLI and SDK fixture with matching app decorators, credential scope, private health authorization, lifecycle requests, scaling readback and temporary directory cleanup.",
           "mode": "stub-server"
         }
       ],

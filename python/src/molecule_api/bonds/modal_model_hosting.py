@@ -97,8 +97,11 @@ def resolve_modal_config(
 def endpoint_url(config: ModalConfig, label: str) -> str:
     if not config.workspace:
         return ""
-    parts = (config.workspace, config.environment_suffix, label)
-    if any(part and not re.fullmatch(r"[a-zA-Z0-9-]+", part) for part in parts):
+    parts = (config.workspace, config.environment_suffix or "default", label)
+    if any(
+        not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", part, re.IGNORECASE)
+        for part in parts
+    ):
         raise ValueError("model-hosting (modal): invalid endpoint DNS label")
     source = config.workspace
     if config.environment_suffix:

@@ -2,13 +2,14 @@
 
 import ast
 import json
+import os
 import stat
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import httpx
 import pytest
-
 from molecule_api.bonds.modal_model_hosting import (
     ModalConfig,
     ModalModelHosting,
@@ -196,3 +197,139 @@ async def test_modal_failure_is_redacted_and_real_runner_uses_argv():
         None,
     )
     assert result == RunResult(0, "single argument; with spaces\n", "")
+
+
+async def test_modal_original_cli_and_endpoint_lifecycle_match(
+    run_original_provider, tmp_path
+):
+    fixture = os.getenv("MOLECULE_TEST_HOSTED_JS_DIR")
+    if not fixture:
+        pytest.skip("The original model-hosting runtime packages are required")
+    executable = tmp_path / "modal"
+    executable.write_text(
+        f"#!{sys.executable}\n"
+        + """
+from pathlib import Path
+import ast
+import json
+import os
+import sys
+
+root = Path(__file__).resolve().parent
+state = root / 'deployed'
+trace = root / 'trace.ndjson'
+argv = sys.argv[1:]
+assert os.environ.get('MODAL_TOKEN_ID') == 'cli-fixture-id'
+assert os.environ.get('MODAL_TOKEN_SECRET') == 'cli-fixture-secret'
+assert os.environ.get('MODAL_ENVIRONMENT') == 'preview'
+details = {}
+if argv == ['deploy', 'app.py']:
+    source = Path('app.py').read_text()
+    app = ast.parse(source)
+    function = next(node for node in app.body if isinstance(node, ast.FunctionDef))
+    details = {
+        'operation':'deploy',
+        'command':ast.literal_eval(function.body[0].value.args[0]),
+        'functionArgs':[kw.arg for kw in function.decorator_list[0].keywords],
+        'tokenBound':os.environ.get('MOLECULE_MODAL_SECRET_0') == 'synthetic-fixture-secret',
+        'sourceContainsToken':'synthetic-fixture-secret' in source,
+        'sourceReadsEnv':'MOLECULE_MODAL_SECRET_0' in source,
+        'startupTimeout':next(kw.value.value for kw in function.decorator_list[-1].keywords
+                              if kw.arg == 'startup_timeout'),
+    }
+    (root / 'app-directory').write_text(str(Path.cwd()))
+    state.touch()
+elif argv == ['app', 'list', '--json']:
+    details = {'operation':'list'}
+    print(json.dumps([{'description':'test-model','state':'deployed',
+                       'created_at':'2026-01-01'}] if state.exists() else []))
+elif argv == ['app', 'stop', '--yes', '--', 'test-model']:
+    details = {'operation':'remove'}
+    state.unlink(missing_ok=True)
+elif len(argv) == 2 and argv[0] == '-c':
+    script = ast.parse(argv[1])
+    args = script.body[-1].value.keywords
+    details = {'operation':'scale', 'bounds':{arg.arg:arg.value.value for arg in args}}
+else:
+    sys.exit(3)
+if details['operation'] != 'deploy':
+    assert 'MOLECULE_MODAL_SECRET_0' not in os.environ
+with trace.open('a') as stream:
+    stream.write(json.dumps(details)+'\\n')
+"""
+    )
+    executable.chmod(0o700)
+    trace = tmp_path / "trace.ndjson"
+    directory = tmp_path / "app-directory"
+    scaling = {"minInstances": 1, "maxInstances": 4, "idleTimeoutSeconds": 120}
+    health_calls = []
+
+    def health(request):
+        health_calls.append(
+            {
+                "url": str(request.url),
+                "authorized": request.headers.get("modal-key") == CONFIG.proxy_token_id
+                and request.headers.get("modal-secret") == CONFIG.proxy_token_secret,
+            }
+        )
+        return httpx.Response(204)
+
+    provider = ModalModelHosting(
+        replace(CONFIG, modal_bin=str(executable), python_bin=str(executable)),
+        transport=httpx.MockTransport(health),
+    )
+    deployed = await provider.deploy(SPEC, {"timeoutMs": 1000})
+    assert not Path(directory.read_text()).exists()
+    scaled = await provider.scale(SPEC["name"], scaling)
+    listed = await provider.list()
+    await provider.remove(SPEC["name"])
+    await provider.remove(SPEC["name"])
+    assert await provider.get(SPEC["name"]) is None
+    operations = [json.loads(line) for line in trace.read_text().splitlines()]
+    assert operations[0]["tokenBound"] and operations[0]["sourceReadsEnv"]
+    assert not operations[0]["sourceContainsToken"]
+    trace.unlink()
+
+    original = await run_original_provider(
+        "bonds/model-hosting/modal",
+        r"""
+        const fs = await import('node:fs/promises');
+        const path = await import('node:path');
+        const health = [];
+        globalThis.fetch = async (url, options) => {
+          const headers = new Headers(options.headers);
+          health.push({url,authorized:
+            headers.get('modal-key')==='proxy-fixture-id' &&
+            headers.get('modal-secret')==='proxy-fixture-secret'});
+          if (options.redirect !== 'manual') throw new Error('unsafe health redirect policy');
+          return new Response(null,{status:204});
+        };
+        const host = provider.createProvider({
+          modalBin:data.executable, pythonBin:data.executable,
+          tokenId:'cli-fixture-id',tokenSecret:'cli-fixture-secret',
+          workspace:'fixture',environment:'preview',environmentSuffix:'testing',
+          proxyTokenId:'proxy-fixture-id',proxyTokenSecret:'proxy-fixture-secret',addPython:'3.12',
+        });
+        const deployed = await host.deploy(data.spec,{timeoutMs:1000});
+        const root = path.dirname(data.executable);
+        const directory = await fs.readFile(path.join(root,'app-directory'),'utf8');
+        let cleanup = false;
+        try { await fs.stat(directory); } catch (error) { cleanup = error.code === 'ENOENT'; }
+        const scaled = await host.scale(data.spec.name,data.scaling);
+        const listed = await host.list();
+        await host.remove(data.spec.name);
+        await host.remove(data.spec.name);
+        const removed = await host.get(data.spec.name) === null;
+        const operations = (await fs.readFile(path.join(root,'trace.ndjson'),'utf8'))
+          .trim().split('\n').map(JSON.parse);
+        process.stdout.write(JSON.stringify({deployed,scaled,listed,health,cleanup,removed,operations}));
+        """,
+        {"executable": str(executable), "spec": SPEC, "scaling": scaling},
+        fixtures=(fixture,),
+    )
+    assert original["deployed"] == deployed
+    assert original["scaled"] == scaled
+    assert original["listed"] == listed
+    assert original["removed"] and original["cleanup"]
+    assert original["health"] == health_calls
+    assert original["operations"] == operations

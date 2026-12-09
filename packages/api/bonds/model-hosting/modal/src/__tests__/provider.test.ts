@@ -1,3 +1,5 @@
+import { stat } from 'node:fs/promises'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ModelEndpointSpec, ModelHostingProvider } from '@molecule/api-model-hosting'
@@ -108,7 +110,10 @@ describe('model-hosting-modal', () => {
     expect(src).toContain('gpu="T4"')
     expect(src).toContain('min_containers=0, max_containers=2, scaledown_window=300')
     expect(src).toContain('region="us"')
-    expect(src).toContain('secrets=[modal.Secret.from_dict({"LAYA_API_KEY": "sk-test"})]')
+    expect(src).toContain(
+      'secrets=[modal.Secret.from_dict({"LAYA_API_KEY": os.environ["MOLECULE_MODAL_SECRET_0"]})]',
+    )
+    expect(src).not.toContain(SPEC.secretEnv!.LAYA_API_KEY)
     expect(src).toContain(
       '@modal.web_server(8000, startup_timeout=600, label="kev", requires_proxy_auth=True)',
     )
@@ -140,16 +145,20 @@ describe('model-hosting-modal', () => {
     expect(deploy.args).toEqual(['deploy', 'app.py'])
     expect(deploy.opts.env.MODAL_TOKEN_ID).toBe('ak-id')
     expect(deploy.opts.env.MODAL_TOKEN_SECRET).toBe('as-secret')
+    expect(deploy.opts.env.MOLECULE_MODAL_SECRET_0).toBe(SPEC.secretEnv!.LAYA_API_KEY)
     expect(deploy.opts.cwd).toMatch(/mol-model-hosting-modal-/)
+    await expect(stat(deploy.opts.cwd!)).rejects.toMatchObject({ code: 'ENOENT' })
     const health = mockFetch.mock.calls[0]!
     expect(health[0]).toBe('https://acme--kev.modal.run/health')
     expect(health[1].headers['Modal-Key']).toBe('epk-id')
     expect(health[1].headers['Modal-Secret']).toBe('eps-secret')
   })
 
-  it('surfaces a CLI deploy failure with stderr', async () => {
+  it('reports a CLI deploy failure without diagnostics that may contain secrets', async () => {
     runner = async () => fail('image not found')
-    await expect(provider().deploy(SPEC)).rejects.toThrow(/image not found/)
+    await expect(provider().deploy(SPEC)).rejects.toThrow(
+      /^model-hosting \(modal\): deploy of "kev" failed \(exit 1\)$/,
+    )
   })
 
   it('fails a private deploy fast when proxy tokens are missing', async () => {
@@ -200,7 +209,7 @@ describe('model-hosting-modal', () => {
     const hosting = provider()
     await hosting.remove('kev')
     const stop = runs.find((r) => r.args[0] === 'app' && r.args[1] === 'stop')!
-    expect(stop.args).toEqual(['app', 'stop', 'kev'])
+    expect(stop.args).toEqual(['app', 'stop', '--yes', '--', 'kev'])
     expect(await hosting.get('kev')).toBe(null) // stopped → filtered
   })
 
