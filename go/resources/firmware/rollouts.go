@@ -177,7 +177,7 @@ func (s *Service) RecordStatus(ctx context.Context, device DeviceIdentity, rollo
 		if err != nil {
 			return err
 		}
-		if row == nil || RolloutStatus(asText(row, "status")) == Canceled {
+		if row == nil {
 			return ErrTaskNotFound
 		}
 		task, err := tx.FindOne(ctx, tasks, []database.Condition{equal("rollout_id", rolloutID), equal("device_id", device.DeviceID)})
@@ -195,7 +195,10 @@ func (s *Service) RecordStatus(ctx context.Context, device DeviceIdentity, rollo
 		if !slices.Contains(owned, device.DeviceID) {
 			return ErrTaskNotFound
 		}
-		if TaskStatus(asText(task, "status")).terminal() {
+		previous := TaskStatus(asText(task, "status"))
+		// A confirmed install survives delayed reports. A device can still
+		// report a successful retry after its earlier failure.
+		if previous == Completed || previous == Failed && input.Status != Completed {
 			return nil
 		}
 		now := s.clock().UTC()
@@ -210,7 +213,10 @@ func (s *Service) RecordStatus(ctx context.Context, device DeviceIdentity, rollo
 		}
 		values := database.Record{"status": input.Status, "error_message": input.ErrorMessage, "updated_at": now}
 		if input.Status.terminal() {
-			values["completed_at"] = now
+			values["completed_at"] = task["completed_at"]
+			if values["completed_at"] == nil {
+				values["completed_at"] = now
+			}
 		}
 		if _, err := tx.UpdateByID(ctx, tasks, resourcewire.ID(task["id"]), values); err != nil {
 			return err
@@ -228,13 +234,16 @@ func (s *Service) RecordStatus(ctx context.Context, device DeviceIdentity, rollo
 		if target > 0 {
 			progress = min(100, int64(math.Round(float64(done)*100/float64(target))))
 		}
-		update := database.Record{"completed_count": completed, "failed_count": failed, "progress_percent": progress, "updated_at": now}
-		if done >= target {
-			update["status"] = RolloutCompleted
+		status := Active
+		if RolloutStatus(asText(row, "status")) == Canceled {
+			status = Canceled
+		} else if done >= target {
+			status = RolloutCompleted
 			if failed > 0 {
-				update["status"] = RolloutFailed
+				status = RolloutFailed
 			}
 		}
+		update := database.Record{"completed_count": completed, "failed_count": failed, "progress_percent": progress, "updated_at": now, "status": status}
 		_, err = tx.UpdateMany(ctx, rollouts, scope, update)
 		return err
 	})

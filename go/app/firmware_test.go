@@ -234,6 +234,28 @@ func firmwareHTTP(t *testing.T, pool database.Pool) {
 			t.Fatal("reported completion changed the wrong device version")
 		}
 	}
+	taskBefore, err := pool.Query(ctx, `SELECT "completed_at" FROM "firmware_update_tasks" WHERE "rollout_id" = $1 AND "device_id" = $2`, rollout.ID, bID)
+	if err != nil || len(taskBefore.Values) != 1 || taskBefore.Values[0][0] == nil {
+		t.Fatal("the original failed report did not record its completion time")
+	}
+	if _, err := pool.Exec(ctx, `UPDATE "firmware_rollouts" SET "status" = 'canceled' WHERE "id" = $1`, rollout.ID); err != nil {
+		t.Fatal("could not cancel the firmware rollout fixture")
+	}
+	checkReport(200, aID, "go-device-a", `{"status":"failed","error_message":"Go delayed report"}`)
+	checkReport(200, bID, "go-device-b", `{"status":"completed"}`)
+	canceled := f.call(200, "GET", root+"/rollouts/list?status=canceled", owner, "")
+	if json.Unmarshal(canceled.Body.Bytes(), &listed) != nil || len(listed) != 1 ||
+		listed[0].Status != firmware.Canceled || listed[0].CompletedCount != 2 || listed[0].FailedCount != 0 || listed[0].ProgressPercent != 100 {
+		t.Fatal("delivery reports did not preserve cancellation and account for the successful retry")
+	}
+	taskAfter, err := pool.Query(ctx, `SELECT "completed_at" FROM "firmware_update_tasks" WHERE "rollout_id" = $1 AND "device_id" = $2`, rollout.ID, bID)
+	if err != nil || len(taskAfter.Values) != 1 || resourcewire.Time(taskAfter.Values[0][0]) != resourcewire.Time(taskBefore.Values[0][0]) {
+		t.Fatal("a successful retry changed the original completion timestamp")
+	}
+	installed, err := pool.Query(ctx, `SELECT "firmware_version" FROM "iot_devices" WHERE "id" = $1`, bID)
+	if err != nil || len(installed.Values) != 1 || installed.Values[0][0] != "go-v2" {
+		t.Fatal("the retried successful installation did not update the device")
+	}
 	if _, err := pool.Exec(ctx, `UPDATE "iot_devices" SET "owner_id" = $1 WHERE "id" = $2`, otherID, bID); err != nil {
 		t.Fatal("could not reassign the device for the stale-token fixture")
 	}
