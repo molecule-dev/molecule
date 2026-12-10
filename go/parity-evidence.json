@@ -22540,7 +22540,7 @@
     ]
   },
   "@molecule/api-mock-server": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/testing/mockserver/routes.go",
       "go/testing/mockserver/server.go",
@@ -22554,7 +22554,8 @@
       "go/testing/mockserver/serialize.go",
       "go/testing/mockserver/discovery.go",
       "go/cmd/mock-server/main.go",
-      "go/testing/mockserver/workspace.go"
+      "go/testing/mockserver/workspace.go",
+      "go/middleware/httpmiddleware/body_express.go"
     ],
     "checks": [
       {
@@ -22684,6 +22685,30 @@
         "path": "go/testing/mockserver/published_test.go",
         "case": "TestPublishedMockServerHTTP",
         "receipt": "go/evidence/local-live-published-mock-http-85641fc972.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/testing/mockserver/published_test.go",
+        "case": "TestPublishedMockServerHTTP",
+        "receipt": "go/evidence/local-live-mock-conditional-df38d839a7.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/testing/mockserver/published_test.go",
+        "case": "TestPublishedMockServerHTTP",
+        "receipt": "go/evidence/local-live-mock-http-parser-8bee36b6c9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/testing/mockserver/serialize_test.go",
+        "case": "TestSerializedFixturesWithTypeScriptFetchLive",
+        "receipt": "go/evidence/local-live-mock-http-parser-8bee36b6c9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/cmd/mock-server/main_test.go",
+        "case": "TestMockCommandServesLiveLoopbackFixtures",
+        "receipt": "go/evidence/local-live-mock-http-parser-8bee36b6c9.json"
       }
     ]
   },
