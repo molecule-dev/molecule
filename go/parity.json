@@ -9643,6 +9643,12 @@
           "path": "go/bonds/emails/sendmail/mailpit_test.go",
           "case": "TestSendmailMailpitLive",
           "receipt": "go/evidence/local-live-sendmail-8ac1ca509e.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/emails/sendmail/mailpit_test.go",
+          "case": "TestSendmailMailpitLive",
+          "receipt": "go/evidence/local-live-mailpit-mime-2199c41e61.json"
         }
       ],
       "implementation": [
@@ -9694,6 +9700,12 @@
           "path": "go/bonds/emails/ses/ses_test.go",
           "case": "TestSESMailboxSimulatorLive",
           "receipt": "go/evidence/vendor-live-ses-mailbox-3f8167982b.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/emails/ses/published_test.go",
+          "case": "TestPublishedSESMail",
+          "receipt": "go/evidence/stub-ses-related-mime-2199c41e61.json"
         }
       ],
       "implementation": [
@@ -26841,6 +26853,12 @@
           "mode": "contract",
           "path": "go/utilities/smtp/protocol_test.go",
           "case": "TestSMTPRefusesPlaintextCredentials"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/smtp/smtp_test.go",
+          "case": "TestMailpitLive",
+          "receipt": "go/evidence/local-live-mailpit-mime-2199c41e61.json"
         }
       ],
       "implementation": [
