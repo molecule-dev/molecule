@@ -7789,7 +7789,7 @@
           "case": "intercepted_client_matches_published_axios_hooks_and_same_origin_redirects",
           "mode": "stub-server",
           "path": "rust/crates/http/tests/interceptors_contract.rs",
-          "receipt": "rust/evidence/axios-published-redirects-contract.json"
+          "receipt": "rust/evidence/axios-published-content-encoding.json"
         }
       ],
       "implementation": [

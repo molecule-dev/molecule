@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "f490a57059da5d2c41746e12ed864344a2c78351",
+  "sourceTree": "beaf688a48841a428d9c9bfaaa435f691a76ee1e",
+  "cases": ["intercepted_client_matches_published_axios_hooks_and_same_origin_redirects"],
+  "reference": {
+    "npm": "@molecule/api-http-axios@1.0.6"
+  },
+  "scope": "The same live Axum fixture returned gzip for both clients. The published Axios and native clients advertised the same encodings, decoded the same response body and omitted Content-Encoding on decoded and HEAD responses. The same run also matched ordered and removable request hooks, response hooks and same-origin redirect behavior.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
