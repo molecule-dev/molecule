@@ -20,6 +20,20 @@ const redirect = await fetchClient.get('/redirect', opts)
 const manual = await fetchClient
   .get('/redirect', { ...opts, redirect: 'manual' })
   .catch((error) => error.response)
+const encodings = []
+for (const mode of ['gzip', 'deflate', 'raw', 'brotli', 'zstd', 'chained', 'unknown']) {
+  const result = await fetchClient.get(`/encoding/${mode}`, { ...opts, responseType: 'text' })
+  encodings.push([
+    result.data,
+    result.headers['content-encoding'],
+    result.headers['content-length'],
+  ])
+}
+const advertised = await fetchClient.get('/accepted-encodings', opts)
+const ranged = await fetchClient.get('/accepted-encodings', {
+  ...opts,
+  headers: { range: 'bytes=0-3' },
+})
 process.stdout.write(
   JSON.stringify({
     echoed: echoed.data,
@@ -31,5 +45,8 @@ process.stdout.write(
     refusal: [refusal.status, refusal.headers['x-rust-result'], refusal.data],
     redirect: redirect.data,
     manual: [manual.status, manual.headers.location],
+    encodings,
+    advertised: advertised.data,
+    rangeAdvertised: ranged.data,
   }),
 )

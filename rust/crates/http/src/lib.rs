@@ -1,6 +1,7 @@
 //! Bounded HTTP transport with credential redaction and origin-pinned requests.
 
 pub mod ai_transport;
+mod content_encoding;
 pub mod hosted_services;
 pub mod interceptors;
 pub mod outbound;
@@ -37,7 +38,11 @@ pub fn application_client(registry: &Registry) -> Result<ApplicationClient<'_>> 
 
 /// Create the published fetch-style client with shared bounded transport and registry wiring.
 pub fn fetch_client(registry: &Registry) -> Result<ApplicationClient<'_>> {
-    Ok(application_client(registry)?.with_fetch_defaults())
+    let fallback = Fetch {
+        decode_content: true,
+        ..Fetch::following_redirects(Duration::from_secs(30))?
+    };
+    Ok(ApplicationClient::new(registry, Arc::new(fallback)).with_fetch_defaults())
 }
 
 /// A fetch-style HTTP bond that accepts absolute HTTP or HTTPS addresses.
@@ -45,6 +50,7 @@ pub struct Fetch {
     client: Client,
     timeout: Duration,
     redirects: usize,
+    decode_content: bool,
 }
 
 impl Fetch {
@@ -54,6 +60,7 @@ impl Fetch {
             client: client(HeaderMap::new(), timeout)?,
             timeout,
             redirects: 0,
+            decode_content: false,
         })
     }
 
@@ -69,7 +76,7 @@ impl Fetch {
         &self,
         request: Request<Vec<u8>>,
         timeout: Option<Duration>,
-    ) -> Result<Incoming> {
+    ) -> Result<(Incoming, Instant)> {
         let (parts, data) = request.into_parts();
         let redirect = parts
             .extensions
@@ -89,10 +96,14 @@ impl Fetch {
             if remaining.is_zero() {
                 return Err(HttpError::TimedOut);
             }
+            let mut request_headers = headers.clone();
+            if self.decode_content {
+                content_encoding::advertise(&mut request_headers, url.scheme() == "https");
+            }
             let mut request = self
                 .client
                 .request(method.clone(), url.clone())
-                .headers(headers.clone())
+                .headers(request_headers)
                 .timeout(remaining);
             if !data.is_empty() {
                 request = request.body(data.clone());
@@ -100,16 +111,16 @@ impl Fetch {
             let response = send(request).await?;
             let status = response.status();
             if !redirects_on(status) || redirect == RedirectMode::Manual {
-                return Ok(response);
+                return Ok((response, deadline));
             }
             if redirect == RedirectMode::Error {
                 return Err(HttpError::Unavailable);
             }
             if self.redirects == 0 {
-                return Ok(response);
+                return Ok((response, deadline));
             }
             let Some(location) = response.headers().get(header::LOCATION) else {
-                return Ok(response);
+                return Ok((response, deadline));
             };
             if redirects == self.redirects {
                 return Err(HttpError::Unavailable);
@@ -180,7 +191,8 @@ impl HttpClient for Fetch {
         request: Request<Vec<u8>>,
         timeout: Option<Duration>,
     ) -> Result<Response<Vec<u8>>> {
-        response_bytes(accepted(self.send_request(request, timeout).await?)?).await
+        let (reply, deadline) = self.send_request(request, timeout).await?;
+        response_bytes(accepted(reply)?, self.decode_content.then_some(deadline)).await
     }
 
     async fn request_with_status(
@@ -188,18 +200,29 @@ impl HttpClient for Fetch {
         request: Request<Vec<u8>>,
         timeout: Option<Duration>,
     ) -> Result<Response<Vec<u8>>> {
-        response_bytes(self.send_request(request, timeout).await?).await
+        let (reply, deadline) = self.send_request(request, timeout).await?;
+        response_bytes(reply, self.decode_content.then_some(deadline)).await
     }
 }
 
-async fn response_bytes(reply: Incoming) -> Result<Response<Vec<u8>>> {
+async fn response_bytes(
+    reply: Incoming,
+    decode_deadline: Option<Instant>,
+) -> Result<Response<Vec<u8>>> {
     let mut response = Response::builder()
         .status(reply.status())
         .version(reply.version());
     *response.headers_mut().ok_or(HttpError::InvalidResponse)? = reply.headers().clone();
-    response
-        .body(body(reply).await?)
-        .map_err(|_| HttpError::InvalidResponse)
+    let bytes = body(reply).await?;
+    let bytes = if let Some(deadline) = decode_deadline {
+        let headers = response.headers_ref().ok_or(HttpError::InvalidResponse)?;
+        tokio::time::timeout_at(deadline, content_encoding::decode(headers, bytes))
+            .await
+            .map_err(|_| HttpError::TimedOut)??
+    } else {
+        bytes
+    };
+    response.body(bytes).map_err(|_| HttpError::InvalidResponse)
 }
 
 /// A client pinned to one provider endpoint with optional sensitive credentials.

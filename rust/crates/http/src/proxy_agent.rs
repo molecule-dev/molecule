@@ -204,6 +204,7 @@ impl Agents {
                 .map_err(|_| HttpError::InvalidConfiguration)?,
             timeout: self.timeout,
             redirects: 0,
+            decode_content: false,
         });
         cache.insert(key, fetch.clone());
         Ok(Some(fetch))

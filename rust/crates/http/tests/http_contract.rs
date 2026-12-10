@@ -1,4 +1,4 @@
-use std::{path::Path as FilePath, process::Command, sync::Arc, time::Duration};
+use std::{io::Write, path::Path as FilePath, process::Command, sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use axum::body::{Body, to_bytes};
@@ -6,6 +6,7 @@ use axum::extract::Path;
 use axum::http::{HeaderMap, Method, Request, Response, StatusCode};
 use axum::routing::{any, get, post};
 use axum::{Json, Router};
+use flate2::{Compression, write};
 use molecule_api::bond::{Configure, Registry};
 use molecule_api::http::{
     HTTP, HttpClient, HttpError, RedirectMode, RequestBody, RequestError, RequestOptions,
@@ -14,6 +15,44 @@ use molecule_api::http::{
 use molecule_api_http::{Fetch, ServiceClient, accepted, application_client, fetch_client, send};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
+
+const PLAIN: &[u8] = b"rust-compression-fixture";
+const BROTLI: &[u8] = &[
+    139, 11, 128, 114, 117, 115, 116, 45, 99, 111, 109, 112, 114, 101, 115, 115, 105, 111, 110, 45,
+    102, 105, 120, 116, 117, 114, 101, 3,
+];
+
+fn gzip(bytes: &[u8]) -> Vec<u8> {
+    let mut writer = write::GzEncoder::new(Vec::new(), Compression::fast());
+    writer.write_all(bytes).unwrap();
+    writer.finish().unwrap()
+}
+
+async fn encoded(Path(encoding): Path<String>) -> Response<Body> {
+    let (coding, bytes) = match encoding.as_str() {
+        "gzip" => ("gzip", gzip(PLAIN)),
+        "deflate" => {
+            let mut writer = write::ZlibEncoder::new(Vec::new(), Compression::fast());
+            writer.write_all(PLAIN).unwrap();
+            ("deflate", writer.finish().unwrap())
+        }
+        "raw" => {
+            let mut writer = write::DeflateEncoder::new(Vec::new(), Compression::fast());
+            writer.write_all(PLAIN).unwrap();
+            ("deflate", writer.finish().unwrap())
+        }
+        "brotli" => ("br", BROTLI.to_vec()),
+        "zstd" => ("zstd", zstd::encode_all(PLAIN, 0).unwrap()),
+        "chained" => ("br, GZip", gzip(BROTLI)),
+        "unknown" => ("br, unknown", PLAIN.to_vec()),
+        _ => unreachable!("fixture coding"),
+    };
+    Response::builder()
+        .header("content-encoding", coding)
+        .header("content-length", bytes.len())
+        .body(Body::from(bytes))
+        .unwrap()
+}
 
 async fn redirect() -> Response<Body> {
     Response::builder()
@@ -59,6 +98,14 @@ async fn fetch_wire_matches_published_query_header_and_text_decoding() {
         .route("/json", get(|| async { b"\xef\xbb\xbf{\"rust\":true}".to_vec() }))
         .route("/empty", get(|| async { StatusCode::NO_CONTENT }))
         .route("/binary", get(|| async { vec![0, 127, 255] }))
+        .route("/encoding/{mode}", get(encoded))
+        .route(
+            "/accepted-encodings",
+            get(|headers: HeaderMap| async move {
+                let encoding = headers.get("accept-encoding").unwrap().to_str().unwrap();
+                Json(encoding.to_owned())
+            }),
+        )
         .route(
             "/refusal",
             get(|| async {
@@ -131,6 +178,25 @@ async fn fetch_wire_matches_published_query_header_and_text_decoding() {
         .await
         .unwrap_err();
     let manual = manual.response().unwrap();
+    let mut encodings = Vec::new();
+    for mode in [
+        "gzip", "deflate", "raw", "brotli", "zstd", "chained", "unknown",
+    ] {
+        let encoded = client
+            .get(&format!("/encoding/{mode}"), options())
+            .await
+            .unwrap();
+        assert_eq!(encoded.body(), PLAIN);
+        encodings.push(json!([
+            response_text(&encoded),
+            encoded.headers()["content-encoding"].to_str().unwrap(),
+            encoded.headers()["content-length"].to_str().unwrap(),
+        ]));
+    }
+    let advertised = client.get("/accepted-encodings", options()).await.unwrap();
+    let mut range = options();
+    range.headers.insert("range", "bytes=0-3".parse().unwrap());
+    let ranged = client.get("/accepted-encodings", range).await.unwrap();
     assert_eq!(
         json!({
             "echoed": response_json::<Value>(&echoed),
@@ -142,9 +208,47 @@ async fn fetch_wire_matches_published_query_header_and_text_decoding() {
             "refusal": [json!(refusal.status().as_u16()), json!(refusal.headers()["x-rust-result"].to_str().unwrap()), json!(response_json::<Value>(refusal))],
             "redirect": response_json::<Value>(&redirect),
             "manual": [json!(manual.status().as_u16()), json!(manual.headers()["location"].to_str().unwrap())],
+            "encodings": encodings,
+            "advertised": response_json::<Value>(&advertised),
+            "rangeAdvertised": response_json::<Value>(&ranged),
         }),
         reference
     );
+    server.abort();
+}
+
+#[tokio::test]
+async fn fetch_decodes_within_the_body_limit_and_preserves_other_transports() {
+    let expanded = vec![b'x'; 16 * 1024 * 1024 + 1];
+    let compressed = gzip(&expanded);
+    let app = Router::new().route(
+        "/rust-bounded",
+        get(move || async move { ([("content-encoding", "gzip")], compressed) }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let registry = Registry::default();
+    let options = || RequestOptions {
+        base_url: Some(base_url.clone()),
+        ..RequestOptions::default()
+    };
+    let error = fetch_client(&registry)
+        .unwrap()
+        .get("/rust-bounded", options())
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        error,
+        RequestError::Transport(HttpError::InvalidResponse)
+    ));
+    let raw = application_client(&registry)
+        .unwrap()
+        .get("/rust-bounded", options())
+        .await
+        .unwrap();
+    assert!(raw.body().starts_with(&[0x1f, 0x8b]));
+    assert_eq!(raw.headers()["content-encoding"], "gzip");
     server.abort();
 }
 
