@@ -10111,6 +10111,18 @@
   "@molecule/api-payments": {
     "checks": [
       {
+        "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+        "receipt": "rust/evidence/payment-notifications-signed-stripe-sqlite-postgres-local-live.json"
+      },
+      {
+        "case": "postgres_signed_payment_notifications_are_ordered_and_account_scoped",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+        "receipt": "rust/evidence/payment-notifications-signed-stripe-sqlite-postgres-local-live.json"
+      },
+      {
         "case": "stripe_subscription_webhooks_match_published_entitlement_projection",
         "mode": "contract",
         "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
@@ -10345,6 +10357,18 @@
   },
   "@molecule/api-payments-stripe": {
     "checks": [
+      {
+        "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+        "receipt": "rust/evidence/payment-notifications-signed-stripe-sqlite-postgres-local-live.json"
+      },
+      {
+        "case": "postgres_signed_payment_notifications_are_ordered_and_account_scoped",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+        "receipt": "rust/evidence/payment-notifications-signed-stripe-sqlite-postgres-local-live.json"
+      },
       {
         "case": "stripe_subscription_webhooks_match_published_entitlement_projection",
         "mode": "contract",
@@ -13037,6 +13061,18 @@
   "@molecule/api-resource-payment": {
     "checks": [
       {
+        "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+        "receipt": "rust/evidence/payment-notifications-signed-stripe-sqlite-postgres-local-live.json"
+      },
+      {
+        "case": "postgres_signed_payment_notifications_are_ordered_and_account_scoped",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+        "receipt": "rust/evidence/payment-notifications-signed-stripe-sqlite-postgres-local-live.json"
+      },
+      {
         "case": "plans_resolve_provider_products_in_order_and_keep_leap_year_periods",
         "mode": "contract",
         "path": "rust/crates/payment-resource/tests/payment_contract.rs"
@@ -13086,7 +13122,8 @@
       "rust/crates/payment-resource/src/lib.rs",
       "rust/crates/payment-resource/src/plans.rs",
       "rust/crates/payment-resource/src/records.rs",
-      "rust/crates/payment-resource/src/verification.rs"
+      "rust/crates/payment-resource/src/verification.rs",
+      "rust/crates/payment-resource/src/notification.rs"
     ],
     "status": "partial"
   },
@@ -13633,6 +13670,18 @@
   "@molecule/api-resource-user": {
     "checks": [
       {
+        "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+        "receipt": "rust/evidence/payment-notifications-signed-stripe-sqlite-postgres-local-live.json"
+      },
+      {
+        "case": "postgres_signed_payment_notifications_are_ordered_and_account_scoped",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+        "receipt": "rust/evidence/payment-notifications-signed-stripe-sqlite-postgres-local-live.json"
+      },
+      {
         "case": "sqlite_auth_contract",
         "mode": "local-live",
         "path": "rust/crates/auth/tests/auth_contract.rs",
@@ -14036,7 +14085,8 @@
       "rust/crates/auth/src/oauth_route.rs",
       "rust/crates/auth/src/oauth_store.rs",
       "rust/crates/auth/src/password_reset_route.rs",
-      "rust/crates/auth/src/password_reset_store.rs"
+      "rust/crates/auth/src/password_reset_store.rs",
+      "rust/crates/payment-resource/src/notification.rs"
     ],
     "status": "partial"
   },
