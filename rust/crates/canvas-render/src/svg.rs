@@ -3,8 +3,8 @@ use std::fmt::Write as _;
 use base64::{Engine, engine::general_purpose::STANDARD};
 
 use crate::{
-    Affine, CanvasDocument, FontWeight, ImageSource, Layer, RenderError, RenderOptions, ShapeStyle,
-    TextAlign, TextBaseline, Transform, dimensions, num,
+    Affine, CanvasDocument, FontWeight, Format, ImageSource, Layer, RenderError, RenderOptions,
+    ShapeStyle, TextAlign, TextBaseline, Transform, dimensions, num,
 };
 
 pub(super) fn render(
@@ -29,13 +29,13 @@ pub(super) fn render(
         svg.push_str("/>");
     }
     for layer in &document.layers {
-        draw(&mut svg, layer, 0)?;
+        draw(&mut svg, layer, 0, options.format == Format::Png)?;
     }
     svg.push_str("</svg>");
     Ok(svg)
 }
 
-fn draw(svg: &mut String, layer: &Layer, depth: usize) -> Result<(), RenderError> {
+fn draw(svg: &mut String, layer: &Layer, depth: usize, raster: bool) -> Result<(), RenderError> {
     if depth >= 32 {
         return Err(RenderError::Nesting);
     }
@@ -183,6 +183,9 @@ fn draw(svg: &mut String, layer: &Layer, depth: usize) -> Result<(), RenderError
                     ),
                 ),
             }
+            if raster {
+                attr(svg, "preserveAspectRatio", "none");
+            }
             transform(svg, positioned(*x, *y, *affine))?;
             svg.push_str("/>");
         }
@@ -194,7 +197,7 @@ fn draw(svg: &mut String, layer: &Layer, depth: usize) -> Result<(), RenderError
             transform(svg, *position)?;
             svg.push('>');
             for child in children {
-                draw(svg, child, depth + 1)?;
+                draw(svg, child, depth + 1, raster)?;
             }
             svg.push_str("</g>");
         }

@@ -1,8 +1,9 @@
-//! Portable SVG and PDF rendering for typed 2D canvas documents.
+//! Portable SVG, PDF and PNG rendering for typed 2D canvas documents.
 
 mod document;
 mod handler;
 mod pdf;
+mod raster;
 mod svg;
 
 pub use document::{
@@ -73,10 +74,10 @@ pub enum RenderError {
     Geometry,
     #[error("canvas groups may nest at most 32 levels")]
     Nesting,
-    #[error("canvas PNG output requires a raster renderer")]
-    RasterUnavailable,
     #[error("Requested PNG dimensions exceed the canvas raster limit")]
     RasterLimit,
+    #[error("the native PNG renderer requires a supported inline image")]
+    InvalidImage,
     #[error("canvas raster rendering failed")]
     RasterFailed,
 }
@@ -111,9 +112,7 @@ pub fn render_canvas_document_with(
         Format::Pdf => pdf::render(document, options)?,
         Format::Png => {
             let size = raster_size(document, options)?;
-            rasterizer
-                .ok_or(RenderError::RasterUnavailable)?
-                .png(document, size)?
+            rasterizer.unwrap_or(&raster::Native).png(document, size)?
         }
     };
     Ok(RenderResult {
@@ -121,6 +120,13 @@ pub fn render_canvas_document_with(
         content_type: options.format.content_type(),
         extension: options.format.extension(),
     })
+}
+
+fn within_raster_limit(width: u32, height: u32) -> bool {
+    width > 0
+        && height > 0
+        && width.max(height) <= 32_768
+        && u64::from(width) * u64::from(height) <= 64_000_000
 }
 
 fn raster_size(
@@ -134,7 +140,7 @@ fn raster_size(
     }
     let pixel_width = (width * dpi).round().max(1.0);
     let pixel_height = (height * dpi).round().max(1.0);
-    if pixel_width.max(pixel_height) > 32_768.0 || pixel_width * pixel_height > 64_000_000.0 {
+    if !within_raster_limit(pixel_width as u32, pixel_height as u32) {
         return Err(RenderError::RasterLimit);
     }
     let scale_x = (width / document.width) * dpi;

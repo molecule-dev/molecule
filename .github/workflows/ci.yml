@@ -946,14 +946,14 @@ jobs:
           cargo +stable test -p molecule-api-utilities --locked --test lottie_contract -- --ignored
           cargo +stable test -p molecule-api-utilities --locked --test animation_queue_contract -- --ignored
           cargo +stable test -p molecule-api-utilities --locked --test animation_handler_contract -- --ignored
-      - name: Compare canvas vectors and HTTP behavior with the published renderer
+      - name: Compare canvas rendering and HTTP behavior with the published renderer
         working-directory: rust
         run: |
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
-          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock --omit=optional @molecule/api-canvas-render@1.0.6
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-canvas-render@1.0.6
           export MOLECULE_TEST_CANVAS_RENDER_JS_MODULE="$fixture/node_modules/@molecule/api-canvas-render/dist/index.js"
-          cargo +stable test -p molecule-api-canvas-render --locked --test vector_contract -- --ignored
+          cargo +stable test -p molecule-api-canvas-render --locked --test raster_contract --test vector_contract -- --ignored
       - name: Compare metadata and links with the published Readability provider
         working-directory: rust
         run: |
