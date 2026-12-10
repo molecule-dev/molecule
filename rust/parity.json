@@ -14676,6 +14676,12 @@
           "receipt": "rust/evidence/event-type-route-aliases-databases-local-live.json"
         },
         {
+          "case": "postgres_event_catalog_and_atomic_availability",
+          "mode": "local-live",
+          "path": "rust/crates/event-type/tests/event_type_contract.rs",
+          "receipt": "rust/evidence/event-type-published-date-local-live.json"
+        },
+        {
           "case": "Live event-type scaffold preflight for owner-scoped CRUD, buffered weekly availability and publication on both generated scaffold shapes and both databases",
           "mode": "client-e2e",
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/47946688195/job/147073897949",
