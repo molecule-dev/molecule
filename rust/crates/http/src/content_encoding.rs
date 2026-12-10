@@ -8,24 +8,42 @@ use crate::{MAX_RESPONSE, Result};
 
 const MAX_ENCODINGS: usize = 5;
 
-pub(super) fn advertise(headers: &mut HeaderMap, https: bool) {
-    if headers.contains_key(header::RANGE) {
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(super) enum Mode {
+    Raw,
+    Fetch,
+    Axios,
+}
+
+pub(super) fn advertise(mode: Mode, headers: &mut HeaderMap, https: bool) {
+    if mode == Mode::Raw {
+        return;
+    }
+    if mode == Mode::Fetch && headers.contains_key(header::RANGE) {
         headers.append(
             header::ACCEPT_ENCODING,
             HeaderValue::from_static("identity"),
         );
     } else {
         headers.entry(header::ACCEPT_ENCODING).or_insert_with(|| {
-            HeaderValue::from_static(if https {
-                "br, gzip, deflate"
-            } else {
-                "gzip, deflate"
+            HeaderValue::from_static(match mode {
+                Mode::Axios => "gzip, compress, deflate, br",
+                _ if https => "br, gzip, deflate",
+                _ => "gzip, deflate",
             })
         });
     }
 }
 
-pub(super) async fn decode(headers: &HeaderMap, encoded: Vec<u8>) -> Result<Vec<u8>> {
+pub(super) async fn decode(
+    mode: Mode,
+    headers: &mut HeaderMap,
+    encoded: Vec<u8>,
+    without_entity: bool,
+) -> Result<Vec<u8>> {
+    if mode == Mode::Axios && without_entity {
+        headers.remove(header::CONTENT_ENCODING);
+    }
     if encoded.is_empty() || !headers.contains_key(header::CONTENT_ENCODING) {
         return Ok(encoded);
     }
@@ -36,6 +54,19 @@ pub(super) async fn decode(headers: &HeaderMap, encoded: Vec<u8>) -> Result<Vec<
         .collect::<Result<Vec<_>>>()?;
     let encodings = encodings.join(",").to_ascii_lowercase();
     let codings = encodings.split(',').map(str::trim).collect::<Vec<_>>();
+    if mode == Mode::Axios {
+        let coding = match codings.as_slice() {
+            ["gzip" | "x-gzip" | "compress" | "x-compress"] => "unzip",
+            ["deflate"] => "deflate",
+            ["br"] => "br",
+            ["zstd"] => "zstd",
+            _ => return Ok(encoded),
+        };
+        headers.remove(header::CONTENT_ENCODING);
+        return tokio::task::spawn_blocking(move || decode_one(coding, &encoded))
+            .await
+            .map_err(|_| HttpError::InvalidResponse)?;
+    }
     if codings.len() > MAX_ENCODINGS {
         return Err(HttpError::InvalidResponse);
     }
@@ -59,6 +90,8 @@ pub(super) async fn decode(headers: &HeaderMap, encoded: Vec<u8>) -> Result<Vec<
 fn decode_one(encoding: &str, source: &[u8]) -> Result<Vec<u8>> {
     match encoding {
         "gzip" | "x-gzip" => limited(MultiGzDecoder::new(source)),
+        "unzip" if source.starts_with(&[0x1f, 0x8b]) => limited(MultiGzDecoder::new(source)),
+        "unzip" => limited(ZlibDecoder::new(source)),
         "deflate" if source.first().is_some_and(|byte| byte & 15 == 8) => {
             limited(ZlibDecoder::new(source))
         }

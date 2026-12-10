@@ -14,6 +14,7 @@ use axum::{
     extract::Request,
     routing::{get, post},
 };
+use flate2::{Compression, write::GzEncoder};
 use http::{HeaderMap, HeaderValue, Request as Outbound, StatusCode};
 use molecule_api::{
     bond::Registry,
@@ -242,7 +243,8 @@ async fn intercepted_client_matches_published_axios_hooks_and_same_origin_redire
                     json!({"order": order, "default": headers["x-rust-default"].to_str().unwrap()}),
                 )
             }),
-        );
+        )
+        .route("/api/compressed", get(compressed_response));
     let origin = service(app).await;
     let output = tokio::task::spawn_blocking({
         let origin = origin.clone();
@@ -285,7 +287,7 @@ async fn intercepted_client_matches_published_axios_hooks_and_same_origin_redire
             .insert("x-rust-order", order.parse().unwrap());
         Ok(request)
     });
-    client.add_response(|mut response| async move {
+    let response_hook = client.add_response(|mut response| async move {
         let mut body = serde_json::from_slice::<Value>(response.body()).unwrap();
         body["hook"] = json!("rust-response");
         *response.body_mut() = serde_json::to_vec(&body).unwrap();
@@ -305,15 +307,30 @@ async fn intercepted_client_matches_published_axios_hooks_and_same_origin_redire
         .request_with_status(request("/start", RedirectMode::Manual), None)
         .await
         .unwrap();
+    let compressed = client
+        .request(request("/compressed", RedirectMode::Follow), None)
+        .await
+        .unwrap();
     first.remove();
     let rerun = client
         .request(request("/start", RedirectMode::Follow), None)
         .await
         .unwrap();
+    response_hook.remove();
+    let head = client
+        .request(
+            http::Request::head("/compressed").body(Vec::new()).unwrap(),
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(head.body().is_empty());
     assert_eq!(
         json!({
             "followed": response_json::<Value>(&followed),
             "manual": [json!(manual.status().as_u16()), json!(manual.headers()["location"].to_str().unwrap())],
+            "compressed": [response_json::<Value>(&compressed), json!(compressed.headers().contains_key("content-encoding"))],
+            "headEncoded": head.headers().contains_key("content-encoding"),
             "rerun": response_json::<Value>(&rerun),
         }),
         reference
@@ -327,6 +344,23 @@ async fn intercepted_client_matches_published_axios_hooks_and_same_origin_redire
         HttpError::InvalidResponse
     );
     assert_eq!(foreign_calls.load(Ordering::SeqCst), 0);
+}
+
+async fn compressed_response(headers: HeaderMap) -> axum::response::Response {
+    let accepted = headers["accept-encoding"].to_str().unwrap();
+    let mut compressed = GzEncoder::new(Vec::new(), Compression::fast());
+    serde_json::to_writer(
+        &mut compressed,
+        &json!({"acceptEncoding":accepted,"value":"rust-compressed"}),
+    )
+    .unwrap();
+    let bytes = compressed.finish().unwrap();
+    axum::response::Response::builder()
+        .header("content-type", "application/json")
+        .header("content-encoding", "gzip")
+        .header("content-length", bytes.len())
+        .body(axum::body::Body::from(bytes))
+        .unwrap()
 }
 
 async fn echo(request: Request) -> (StatusCode, Bytes) {

@@ -22,6 +22,8 @@ use reqwest::{Client, Method, RequestBuilder, Url};
 use serde::de::DeserializeOwned;
 use tokio::time::Instant;
 
+use content_encoding::Mode as ContentMode;
+
 pub use reqwest::Response as Incoming;
 
 const MAX_RESPONSE: usize = 16 * 1024 * 1024;
@@ -40,7 +42,7 @@ pub fn application_client(registry: &Registry) -> Result<ApplicationClient<'_>> 
 /// Create the published fetch-style client with shared bounded transport and registry wiring.
 pub fn fetch_client(registry: &Registry) -> Result<ApplicationClient<'_>> {
     let fallback = Fetch {
-        decode_content: true,
+        content_mode: ContentMode::Fetch,
         ..Fetch::following_redirects(Duration::from_secs(30))?
     };
     Ok(ApplicationClient::new(registry, Arc::new(fallback)).with_fetch_defaults())
@@ -51,7 +53,7 @@ pub struct Fetch {
     client: Client,
     timeout: Duration,
     redirects: usize,
-    decode_content: bool,
+    content_mode: ContentMode,
     restrict_redirect_origin: bool,
 }
 
@@ -62,7 +64,7 @@ impl Fetch {
             client: client(HeaderMap::new(), timeout)?,
             timeout,
             redirects: 0,
-            decode_content: false,
+            content_mode: ContentMode::Raw,
             restrict_redirect_origin: false,
         })
     }
@@ -78,6 +80,7 @@ impl Fetch {
     pub(crate) fn following_origin_redirects(timeout: Duration) -> Result<Self> {
         Ok(Self {
             redirects: MAX_INTERCEPTED_REDIRECTS,
+            content_mode: ContentMode::Axios,
             restrict_redirect_origin: true,
             ..Self::new(timeout)?
         })
@@ -108,9 +111,11 @@ impl Fetch {
                 return Err(HttpError::TimedOut);
             }
             let mut request_headers = headers.clone();
-            if self.decode_content {
-                content_encoding::advertise(&mut request_headers, url.scheme() == "https");
-            }
+            content_encoding::advertise(
+                self.content_mode,
+                &mut request_headers,
+                url.scheme() == "https",
+            );
             let mut request = self
                 .client
                 .request(method.clone(), url.clone())
@@ -205,8 +210,9 @@ impl HttpClient for Fetch {
         request: Request<Vec<u8>>,
         timeout: Option<Duration>,
     ) -> Result<Response<Vec<u8>>> {
+        let head = request.method() == Method::HEAD;
         let (reply, deadline) = self.send_request(request, timeout).await?;
-        response_bytes(accepted(reply)?, self.decode_content.then_some(deadline)).await
+        response_bytes(accepted(reply)?, self.content_mode, deadline, head).await
     }
 
     async fn request_with_status(
@@ -214,27 +220,34 @@ impl HttpClient for Fetch {
         request: Request<Vec<u8>>,
         timeout: Option<Duration>,
     ) -> Result<Response<Vec<u8>>> {
+        let head = request.method() == Method::HEAD;
         let (reply, deadline) = self.send_request(request, timeout).await?;
-        response_bytes(reply, self.decode_content.then_some(deadline)).await
+        response_bytes(reply, self.content_mode, deadline, head).await
     }
 }
 
 async fn response_bytes(
     reply: Incoming,
-    decode_deadline: Option<Instant>,
+    mode: ContentMode,
+    deadline: Instant,
+    head: bool,
 ) -> Result<Response<Vec<u8>>> {
+    let without_entity = head || reply.status() == StatusCode::NO_CONTENT;
     let mut response = Response::builder()
         .status(reply.status())
         .version(reply.version());
     *response.headers_mut().ok_or(HttpError::InvalidResponse)? = reply.headers().clone();
     let bytes = body(reply).await?;
-    let bytes = if let Some(deadline) = decode_deadline {
-        let headers = response.headers_ref().ok_or(HttpError::InvalidResponse)?;
-        tokio::time::timeout_at(deadline, content_encoding::decode(headers, bytes))
-            .await
-            .map_err(|_| HttpError::TimedOut)??
-    } else {
+    let bytes = if mode == ContentMode::Raw {
         bytes
+    } else {
+        let headers = response.headers_mut().ok_or(HttpError::InvalidResponse)?;
+        tokio::time::timeout_at(
+            deadline,
+            content_encoding::decode(mode, headers, bytes, without_entity),
+        )
+        .await
+        .map_err(|_| HttpError::TimedOut)??
     };
     response.body(bytes).map_err(|_| HttpError::InvalidResponse)
 }

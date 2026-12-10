@@ -204,7 +204,7 @@ impl Agents {
                 .map_err(|_| HttpError::InvalidConfiguration)?,
             timeout: self.timeout,
             redirects: 0,
-            decode_content: false,
+            content_mode: crate::ContentMode::Raw,
             restrict_redirect_origin: false,
         });
         cache.insert(key, fetch.clone());
