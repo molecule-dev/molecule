@@ -118,6 +118,9 @@ impl Uploads {
         prefix: String,
         options: UploadOptions,
     ) -> Result<Self> {
+        if prefix.is_empty() {
+            return Err(S3Error::InvalidConfiguration);
+        }
         let part_size = options.part_size()?;
         Ok(Self {
             storage: Storage::new(client, bucket, prefix)?,

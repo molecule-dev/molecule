@@ -10,6 +10,7 @@ use molecule_api::deploy_target::{
     DeployContext, DeployError, DeployTarget, File, Hosts, Id, Manifest, ManifestFile,
     ManifestFormat, Origin, Phase, Release, Request,
 };
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use sha2::{Digest, Sha256};
 use url::Url;
 
@@ -19,6 +20,16 @@ use crate::{Connection, Result, S3Error, credentials, endpoint, env, http_url};
 type DeployResult<T> = std::result::Result<T, DeployError>;
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 const CLAIM: &str = ".publishing";
+const OBJECT_URL_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'_')
+    .remove(b'.')
+    .remove(b'!')
+    .remove(b'~')
+    .remove(b'*')
+    .remove(b'\'')
+    .remove(b'(')
+    .remove(b')');
 
 /// Publishes static files and a manifest into a scoped S3 namespace.
 pub struct StaticSite {
@@ -33,6 +44,12 @@ impl StaticSite {
         if !http_url(&public_url) {
             return Err(S3Error::InvalidConfiguration);
         }
+        let prefix = prefix.trim_matches('/');
+        let prefix = if prefix.is_empty() {
+            String::new()
+        } else {
+            format!("{prefix}/")
+        };
         Ok(Self {
             storage: Storage::new(client, bucket, prefix)?,
             public_url,
@@ -72,13 +89,13 @@ impl StaticSite {
         Self::new(connection.open()?, bucket, prefix, public_url)
     }
 
-    fn public_object(&self, key: &str) -> DeployResult<String> {
-        let mut url = self.public_url.clone();
-        url.path_segments_mut()
-            .map_err(|_| DeployError::InvalidRequest)?
-            .pop_if_empty()
-            .extend(key.split('/'));
-        Ok(url.into())
+    fn public_object(&self, key: &str) -> String {
+        let path = key
+            .split('/')
+            .map(|part| utf8_percent_encode(part, OBJECT_URL_SEGMENT).to_string())
+            .collect::<Vec<_>>()
+            .join("/");
+        format!("{}/{path}", self.public_url.as_str().trim_end_matches('/'))
     }
 
     async fn publish(
@@ -240,8 +257,8 @@ impl DeployTarget for StaticSite {
         let manifest_key = format!("{root}manifest.json");
         let claim = format!("{root}{CLAIM}");
         let origin = Origin::StaticFiles {
-            files_base_url: self.public_object(&format!("{root}files/"))?,
-            manifest_url: self.public_object(&manifest_key)?,
+            files_base_url: self.public_object(&format!("{root}files/")),
+            manifest_url: self.public_object(&manifest_key),
         };
         if request.cancel.is_cancelled() {
             return Err(DeployError::Cancelled);
@@ -372,7 +389,11 @@ fn content_type(file: &File) -> String {
     if let Some(value) = file
         .content_type
         .as_deref()
-        .map(str::trim)
+        .map(|value| {
+            value.trim_matches(|character: char| {
+                character == '\u{feff}' || (character != '\u{85}' && character.is_whitespace())
+            })
+        })
         .filter(|value| !value.is_empty())
     {
         return value.to_owned();

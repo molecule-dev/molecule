@@ -1,7 +1,8 @@
-use std::io::Cursor;
+use std::io::{Cursor, Write};
 use std::num::{NonZeroU32, NonZeroUsize};
 use std::panic::{AssertUnwindSafe, resume_unwind};
-use std::process::Command;
+use std::path::Path;
+use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use aws_sdk_s3::Client;
@@ -22,6 +23,7 @@ use molecule_api_s3::{
     BucketVersioning, Connection, ObjectRetention, RetentionMode, StaticSite, UploadOptions,
     Uploads,
 };
+use serde_json::{Value, json};
 use tokio::io::AsyncReadExt;
 use tokio_util::sync::CancellationToken;
 use url::Url;
@@ -696,6 +698,153 @@ async fn minio_live_parallel_release_failure_keeps_the_existing_asset() {
         assert_eq!(
             original.body.collect().await.unwrap().into_bytes().as_ref(),
             sentinel
+        );
+    })
+    .catch_unwind()
+    .await;
+    target.remove(&site, &[]).await.unwrap();
+    fixture.drop_bucket().await;
+    if let Err(failure) = result {
+        resume_unwind(failure);
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires loopback MinIO and the pinned published S3 target"]
+async fn minio_live_static_deployment_origin_matches_published_bond() {
+    let fixture = Fixture::create().await;
+    let public = fixture.public_url.join("rust-public///").unwrap();
+    let scoped = format!("{}rust space:@%!(test)/répertoire", fixture.prefix);
+    let prefix = format!("///{scoped}///");
+    let site = Id::new("rust-site").unwrap();
+    let release = Id::new("rust-addresses").unwrap();
+    let extensions = [
+        "HTML",
+        "htm",
+        "js",
+        "mjs",
+        "cjs",
+        "css",
+        "json",
+        "webmanifest",
+        "map",
+        "xml",
+        "rss",
+        "atom",
+        "txt",
+        "md",
+        "csv",
+        "svg",
+        "png",
+        "jpg",
+        "jpeg",
+        "gif",
+        "webp",
+        "avif",
+        "ico",
+        "bmp",
+        "woff",
+        "woff2",
+        "ttf",
+        "otf",
+        "eot",
+        "wasm",
+        "mp3",
+        "wav",
+        "ogg",
+        "mp4",
+        "webm",
+        "pdf",
+        "zip",
+        "unknown",
+    ];
+    let mut inputs = extensions
+        .into_iter()
+        .map(|ext| (format!("/assets/rust.{ext}"), None))
+        .collect::<Vec<_>>();
+    inputs.extend([
+        ("/index.html".into(), Some("text/html; charset=utf-8")),
+        (
+            "/custom.xml".into(),
+            Some("\u{feff} application/custom+json \u{feff}"),
+        ),
+        ("/blank.css".into(), Some(" \t ")),
+        ("/assets/.json".into(), None),
+        ("/assets/nosuffix".into(), None),
+    ]);
+    let files = inputs
+        .iter()
+        .map(|(path, content_type)| File {
+            path: SitePath::new(path).unwrap(),
+            body: Bytes::from_static(b"rust-public-file"),
+            content_type: content_type.map(str::to_owned),
+        })
+        .collect::<Vec<_>>();
+    let expectations = json!({
+        "prefix": prefix,
+        "publicBaseUrl": public.as_str(),
+        "files": inputs.iter().map(|(path, content_type)| {
+            if let Some(content_type) = content_type {
+                json!({"path": path, "contentType": content_type})
+            } else {
+                json!({"path": path})
+            }
+        }).collect::<Vec<_>>()
+    });
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/deploy-s3-reference.mjs");
+    let published = std::env::var_os("MOLECULE_TEST_S3_DEPLOY_JS_MODULE").unwrap();
+    let node = std::env::var_os("MOLECULE_TEST_S3_DEPLOY_NODE").unwrap();
+    let mut process = Command::new(node)
+        .env_clear()
+        .arg(source)
+        .arg(published)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    process
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(&serde_json::to_vec(&expectations).unwrap())
+        .unwrap();
+    let expected = process.wait_with_output().unwrap();
+    assert!(
+        expected.status.success(),
+        "published S3 deploy target fixture failed"
+    );
+    let expected: Value = serde_json::from_slice(&expected.stdout).unwrap();
+
+    let target = StaticSite::new(
+        fixture.client.clone(),
+        fixture.bucket.clone(),
+        prefix,
+        public,
+    )
+    .unwrap();
+    let result = AssertUnwindSafe(async {
+        let mut deploy = request(&site, &release, &files);
+        deploy.routing.base_path = None;
+        let deployed = target.deploy(deploy).await.unwrap();
+        let manifest_key = format!(
+            "{scoped}/{}/{}/manifest.json",
+            site.as_str(),
+            release.as_str()
+        );
+        let object = fixture
+            .client
+            .get_object()
+            .bucket(&fixture.bucket)
+            .key(manifest_key)
+            .send()
+            .await
+            .unwrap_or_else(|_| panic!("could not read the published manifest from MinIO"));
+        let content = object.body.collect().await.unwrap().into_bytes();
+        let manifest: Manifest = serde_json::from_slice(&content).unwrap();
+        assert_eq!(
+            json!({"origin": deployed.origin, "files": manifest.files}),
+            expected
         );
     })
     .catch_unwind()

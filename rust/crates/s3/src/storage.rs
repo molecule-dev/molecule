@@ -35,7 +35,10 @@ impl Storage {
             && bucket.bytes().all(|byte| {
                 byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'.')
             });
-        if !valid_bucket || !key_shape(prefix.trim_end_matches('/')) || prefix.ends_with("//") {
+        if !valid_bucket
+            || (!prefix.is_empty() && !key_shape(prefix.trim_end_matches('/')))
+            || prefix.ends_with("//")
+        {
             return Err(S3Error::InvalidConfiguration);
         }
         Ok(Self {
