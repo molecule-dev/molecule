@@ -929,6 +929,7 @@ jobs:
           export MOLECULE_TEST_ANIMATION_JS_MODULE="$fixture/node_modules/@molecule/api-animation-renderer/dist/index.js"
           cargo +stable test -p molecule-api-utilities --locked --test lottie_contract -- --ignored
           cargo +stable test -p molecule-api-utilities --locked --test animation_queue_contract -- --ignored
+          cargo +stable test -p molecule-api-utilities --locked --test animation_handler_contract -- --ignored
       - name: Compare metadata and links with the published Readability provider
         working-directory: rust
         run: |

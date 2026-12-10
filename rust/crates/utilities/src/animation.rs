@@ -6,11 +6,13 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+mod handler;
 mod lottie;
 mod queue;
 mod render;
 mod runner;
 
+pub use handler::{AnimationHandlers, AnimationValidator};
 pub use lottie::{LottieDocument, LottieOptions, to_lottie};
 pub use queue::{
     AnimationRunner, JobError, RenderJob, RenderJobSnapshot, RenderJobStatus, RenderQueue,

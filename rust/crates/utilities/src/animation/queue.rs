@@ -100,10 +100,15 @@ type Outcome = Result<Arc<RenderResult>, JobError>;
 
 pub struct RenderJob {
     pub id: String,
+    initial: RenderJobSnapshot,
     completion: oneshot::Receiver<Outcome>,
 }
 
 impl RenderJob {
+    pub fn initial(&self) -> &RenderJobSnapshot {
+        &self.initial
+    }
+
     pub async fn done(self) -> Outcome {
         self.completion
             .await
@@ -177,7 +182,17 @@ impl RenderQueue {
             cancellation,
         });
         self.0.dispatch(&mut state);
-        Ok(RenderJob { id, completion })
+        let initial = state
+            .jobs
+            .get(&id)
+            .expect("the submitted job is retained")
+            .snapshot
+            .clone();
+        Ok(RenderJob {
+            id,
+            initial,
+            completion,
+        })
     }
 
     pub fn snapshot(&self, id: &str) -> Option<RenderJobSnapshot> {
@@ -189,18 +204,31 @@ impl RenderQueue {
     }
 
     pub fn cancel(&self, id: &str) -> bool {
+        self.cancel_status(id) == Cancellation::Cancelled
+    }
+
+    pub(super) fn cancel_status(&self, id: &str) -> Cancellation {
         let mut state = self.0.state();
         let Some(job) = state.jobs.get_mut(id) else {
-            return false;
+            return Cancellation::Missing;
         };
         if job.snapshot.status.is_terminal() {
-            return false;
+            return Cancellation::Finished;
         }
         job.snapshot.status = RenderJobStatus::Cancelled;
         job.cancellation.cancel();
         job.finish(Err(JobError::Render(RenderError::Cancelled)));
         state.pending.retain(|task| task.id != id);
-        true
+        Cancellation::Cancelled
+    }
+
+    pub(super) fn response_state(
+        &self,
+        id: &str,
+    ) -> Option<(RenderJobSnapshot, Option<Arc<RenderResult>>)> {
+        let state = self.0.state();
+        let job = state.jobs.get(id)?;
+        Some((job.snapshot.clone(), job.result.clone()))
     }
 
     /// Release a retained result or error after the application has consumed it.
@@ -215,6 +243,13 @@ impl RenderQueue {
         }
         state.jobs.remove(id).is_some()
     }
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(super) enum Cancellation {
+    Missing,
+    Finished,
+    Cancelled,
 }
 
 struct Queue {
