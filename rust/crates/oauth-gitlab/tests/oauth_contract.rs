@@ -1,5 +1,4 @@
-use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::{collections::BTreeMap, path::Path, process::Command, sync::Arc};
 
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
@@ -10,8 +9,9 @@ use http::{HeaderMap, StatusCode};
 use molecule_api::bond::Registry;
 use molecule_api::http::HttpError;
 use molecule_api::oauth::{AuthorizeParams, OAUTH, OAuthProvider, PkceMethod, VerifyParams};
+use molecule_api::secrets::Definitions;
 use molecule_api_oauth_gitlab::{GitLab, Options};
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use url::{Url, form_urlencoded};
@@ -55,6 +55,12 @@ async fn token(State(observed): State<Observer>, headers: HeaderMap, body: Strin
         Some("rust-invalid-token") => {
             Json(json!({"access_token":"rust-token\r\nproblem"})).into_response()
         }
+        Some("rust-token-space") => {
+            Json(json!({"access_token":"rust-token problem"})).into_response()
+        }
+        Some("rust-token-unicode") => {
+            Json(json!({"access_token":"rust-token—problem"})).into_response()
+        }
         Some("rust-authorization + code") => {
             Json(json!({"access_token":"rust-valid-token","token_type":"Bearer"})).into_response()
         }
@@ -82,6 +88,7 @@ async fn fixture() -> (
     Arc<GitLab>,
     mpsc::UnboundedReceiver<Call>,
     tokio::task::JoinHandle<()>,
+    String,
 ) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
@@ -97,7 +104,7 @@ async fn fixture() -> (
         user_endpoint: format!("{base}/api/v4/user"),
         redirect_uri: Some(FALLBACK.to_owned()),
     }).unwrap();
-    (Arc::new(provider), requests, server)
+    (Arc::new(provider), requests, server, base)
 }
 
 fn params(code: &str) -> VerifyParams<'_> {
@@ -110,7 +117,7 @@ fn params(code: &str) -> VerifyParams<'_> {
 
 #[tokio::test]
 async fn gitlab_authorization_and_pkce_exchange_use_the_named_oauth_contract() {
-    let (provider, mut requests, server) = fixture().await;
+    let (provider, mut requests, server, _) = fixture().await;
     let registry = Registry::default();
     registry.bond_named(OAUTH, provider.server_name(), provider.clone());
     let provider = registry.require_named(OAUTH, "gitlab").unwrap();
@@ -187,7 +194,7 @@ async fn gitlab_authorization_and_pkce_exchange_use_the_named_oauth_contract() {
 
 #[tokio::test]
 async fn gitlab_rejects_bad_codes_and_unverified_mailboxes_and_keeps_failures_distinct() {
-    let (provider, mut requests, server) = fixture().await;
+    let (provider, mut requests, server, _) = fixture().await;
     for code in ["rust-invalid", "rust-empty-token"] {
         assert!(provider.verify(params(code)).await.unwrap().is_none());
         let Call::Token(_, form) = requests.try_recv().unwrap() else {
@@ -202,6 +209,8 @@ async fn gitlab_rejects_bad_codes_and_unverified_mailboxes_and_keeps_failures_di
         ("rust-offline", HttpError::Rejected(503)),
         ("rust-redirect-token", HttpError::Rejected(307)),
         ("rust-invalid-token", HttpError::InvalidResponse),
+        ("rust-token-space", HttpError::InvalidResponse),
+        ("rust-token-unicode", HttpError::InvalidResponse),
     ] {
         assert!(matches!(provider.verify(params(code)).await, Err(actual) if actual == error));
         assert!(matches!(requests.try_recv().unwrap(), Call::Token(_, _)));
@@ -218,6 +227,86 @@ async fn gitlab_rejects_bad_codes_and_unverified_mailboxes_and_keeps_failures_di
         provider.verify(params("rust-invalid-identity")).await,
         Err(HttpError::InvalidResponse)
     ));
+    server.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires installing the exact published GitLab OAuth provider"]
+async fn gitlab_matches_the_published_oauth_provider_against_loopback() {
+    let module = std::env::var_os("MOLECULE_TEST_GITLAB_OAUTH_JS_MODULE")
+        .expect("set the path to the published GitLab OAuth module");
+    let (provider, mut requests, server, base) = fixture().await;
+    let url = Url::parse(
+        &provider
+            .authorize_url(AuthorizeParams {
+                redirect_uri: Some(REDIRECT),
+                state: "rust-state &",
+                code_challenge: Some("rust-challenge"),
+                code_challenge_method: PkceMethod::default(),
+            })
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    let valid = provider
+        .verify(VerifyParams {
+            code: "rust-authorization + code",
+            code_verifier: Some("rust-verifier & +"),
+            redirect_uri: Some(REDIRECT),
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    for code in ["rust-invalid", "rust-empty-token"] {
+        assert!(provider.verify(params(code)).await.unwrap().is_none());
+    }
+    for code in [
+        "rust-invalid-token",
+        "rust-token-space",
+        "rust-token-unicode",
+    ] {
+        assert!(matches!(
+            provider.verify(params(code)).await,
+            Err(HttpError::InvalidResponse)
+        ));
+    }
+
+    let node = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/gitlab-reference.mjs");
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+            .arg(node)
+            .arg(module)
+            .arg(base)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published GitLab OAuth fixture failed"
+    );
+    let published: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let query: BTreeMap<_, _> = url.query_pairs().into_owned().collect();
+    assert_eq!(
+        published,
+        json!({"path":url.path(),"query":query,"profile":valid})
+    );
+
+    let mut next = || match requests.try_recv().unwrap() {
+        Call::Token(headers, form) => {
+            json!({"accept":headers[ACCEPT].to_str().unwrap(),"contentType":headers[CONTENT_TYPE].to_str().unwrap(),"form":form})
+        }
+        Call::User(headers) => {
+            json!({"accept":headers[ACCEPT].to_str().unwrap(),"authorization":headers[AUTHORIZATION].to_str().unwrap()})
+        }
+    };
+    let native_wire = std::array::from_fn::<_, 7, _>(|_| next());
+    let published_wire = std::array::from_fn::<_, 7, _>(|_| next());
+    assert_eq!(native_wire, published_wire);
+    assert!(requests.try_recv().is_err());
     server.abort();
 }
 
@@ -238,6 +327,21 @@ fn unconfigured_gitlab_oauth_cannot_issue_authorization_redirects() {
         ..Options::default()
     };
     assert!(GitLab::new(None, None, insecure).is_err());
+}
+
+#[test]
+fn gitlab_declares_both_required_oauth_credentials_without_values() {
+    let definitions = Definitions::default();
+    GitLab::register_secrets(&definitions);
+    for key in ["OAUTH_GITLAB_CLIENT_ID", "OAUTH_GITLAB_CLIENT_SECRET"] {
+        let definition = definitions.get(key).unwrap();
+        assert!(definition.required);
+        assert!(definition.default.is_none());
+        assert_eq!(
+            definition.help_url.as_deref(),
+            Some("https://gitlab.com/-/user_settings/applications")
+        );
+    }
 }
 
 #[tokio::test]

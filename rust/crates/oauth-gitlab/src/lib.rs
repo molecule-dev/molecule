@@ -8,6 +8,7 @@ use http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE};
 use http::{HeaderValue, Method, StatusCode};
 use molecule_api::http::HttpError;
 use molecule_api::oauth::{AuthorizeParams, OAuthProvider, OAuthUserProps, VerifyParams};
+use molecule_api::secrets::{Definition, Definitions, SecretValue, environment};
 use molecule_api_http::ai_transport::secure_endpoint;
 use molecule_api_http::{ServiceClient, accepted, json, send};
 use serde::Deserialize;
@@ -20,6 +21,8 @@ const AUTHORIZE_ENDPOINT: &str = "https://gitlab.com/oauth/authorize";
 const TOKEN_ENDPOINT: &str = "https://gitlab.com/oauth/token";
 const USER_ENDPOINT: &str = "https://gitlab.com/api/v4/user";
 const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
+const CLIENT_ID: &str = "OAUTH_GITLAB_CLIENT_ID";
+const CLIENT_SECRET: &str = "OAUTH_GITLAB_CLIENT_SECRET";
 
 pub struct Options {
     pub authorize_endpoint: String,
@@ -42,7 +45,7 @@ impl Default for Options {
 /// One configured GitLab OAuth application. The client secret stays in the server.
 pub struct GitLab {
     client_id: Option<String>,
-    client_secret: Option<String>,
+    client_secret: Option<SecretValue>,
     authorize_endpoint: Url,
     token_endpoint: ServiceClient,
     user_endpoint: ServiceClient,
@@ -56,6 +59,24 @@ struct TokenResponse {
 }
 
 impl GitLab {
+    /// Publish the OAuth application requirements without exposing the application values.
+    pub fn register_secrets(definitions: &Definitions) {
+        for (name, description) in [
+            (
+                CLIENT_ID,
+                "GitLab OAuth application ID — GitLab → User settings → Applications → New application; set the Redirect URI to your APP ORIGIN plus each page path that starts OAuth (e.g. {appUrl} and {appUrl}/login) — GitLab matches redirect URIs exactly, and the API sends redirect_uri = APP_ORIGIN + the initiating page path.",
+            ),
+            (
+                CLIENT_SECRET,
+                "GitLab OAuth secret — Shown when creating the application in GitLab.",
+            ),
+        ] {
+            let mut definition = Definition::required(name, description);
+            definition.help_url = Some("https://gitlab.com/-/user_settings/applications".into());
+            definitions.register(definition);
+        }
+    }
+
     pub fn new(
         client_id: Option<String>,
         client_secret: Option<String>,
@@ -66,7 +87,9 @@ impl GitLab {
         let user_endpoint = endpoint(&options.user_endpoint)?;
         Ok(Self {
             client_id: client_id.filter(|value| !value.is_empty()),
-            client_secret: client_secret.filter(|value| !value.is_empty()),
+            client_secret: client_secret
+                .filter(|value| !value.is_empty())
+                .map(SecretValue::new),
             authorize_endpoint,
             token_endpoint: ServiceClient::new(token_endpoint.as_str(), None, REQUEST_TIMEOUT)?,
             user_endpoint: ServiceClient::new(user_endpoint.as_str(), None, REQUEST_TIMEOUT)?,
@@ -78,8 +101,8 @@ impl GitLab {
     pub fn from_environment() -> Result<Self, HttpError> {
         let read = |key| std::env::var(key).ok().filter(|value| !value.is_empty());
         Self::new(
-            read("OAUTH_GITLAB_CLIENT_ID"),
-            read("OAUTH_GITLAB_CLIENT_SECRET"),
+            read(CLIENT_ID),
+            environment(CLIENT_SECRET).map(|secret| secret.expose().to_owned()),
             Options {
                 authorize_endpoint: read("OAUTH_GITLAB_AUTHORIZE_URL")
                     .unwrap_or_else(|| AUTHORIZE_ENDPOINT.to_owned()),
@@ -99,7 +122,8 @@ impl GitLab {
             .ok_or(HttpError::InvalidConfiguration)?;
         let secret = self
             .client_secret
-            .as_deref()
+            .as_ref()
+            .map(SecretValue::expose)
             .ok_or(HttpError::InvalidConfiguration)?;
         let form: String = form_urlencoded::Serializer::new(String::new())
             .extend_pairs(
@@ -199,6 +223,9 @@ impl OAuthProvider for GitLab {
         let Some(token) = self.exchange_code(params).await? else {
             return Ok(None);
         };
+        if !token.bytes().all(|byte| byte.is_ascii_graphic()) {
+            return Err(HttpError::InvalidResponse);
+        }
         let mut authorization = HeaderValue::from_str(&format!("Bearer {token}"))
             .map_err(|_| HttpError::InvalidResponse)?;
         authorization.set_sensitive(true);
