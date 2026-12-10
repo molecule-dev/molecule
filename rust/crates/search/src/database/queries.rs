@@ -6,6 +6,7 @@ use std::{
 
 use molecule_api::{
     database::{Cell, Parameter, Row, Transaction},
+    middleware::validation::trim_coercion_whitespace,
     search::{
         FacetCount, FieldType, SearchError, SearchHit, SearchQuery, SearchResult, SuggestOptions,
         Suggestion,
@@ -81,7 +82,7 @@ impl MatchSql {
             pg_match: None,
             sqlite_match: false,
         };
-        if text.trim().is_empty() {
+        if trim_coercion_whitespace(text).is_empty() {
             return result;
         }
         let terms: Vec<_> = match backend {
@@ -136,9 +137,16 @@ impl MatchSql {
             match backend {
                 Backend::Sqlite => {
                     let path = self.bindings.text(path(field)?);
+                    let numeric = value.is_number();
                     let value = self.bindings.text(value.to_string());
-                    self.predicate
-                        .push(format!("(d.document -> {path}) = {value}"));
+                    let comparison = if numeric {
+                        format!(
+                            "(json_type(d.document,{path}) IN ('integer','real') AND json_extract(d.document,{path})=json_extract({value},'$'))"
+                        )
+                    } else {
+                        format!("(d.document -> {path}) = {value}")
+                    };
+                    self.predicate.push(comparison);
                 }
                 Backend::Postgres(_) => {
                     let value = self

@@ -1,4 +1,10 @@
-use std::sync::Arc;
+use std::{
+    ffi::OsStr,
+    io::Write,
+    path::Path,
+    process::{Command, Stdio},
+    sync::Arc,
+};
 
 use molecule_api::{
     bond::{Configure, Registry},
@@ -9,7 +15,7 @@ use molecule_api::{
     },
 };
 use molecule_api_search::database::{DatabaseSearch, PostgresSearchOptions};
-use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite, SqliteSettings};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -26,6 +32,137 @@ async fn sqlite_search_contract() {
     registry.register(DATABASE, Arc::new(database)).unwrap();
     let provider = DatabaseSearch::sqlite_from_registry(&registry).unwrap();
     contract(Arc::new(provider), "rust-search-sqlite").await;
+}
+
+#[tokio::test]
+#[ignore = "requires the exact published SQLite search and database providers"]
+async fn sqlite_search_shares_fts_and_numeric_queries_with_the_published_provider() {
+    let fixture = std::env::var_os("MOLECULE_TEST_SEARCH_SQLITE_PACKAGE_DIR").unwrap();
+    let directory = tempfile::Builder::new()
+        .prefix("rust-search-")
+        .tempdir()
+        .unwrap();
+    let file = directory.path().join("rust-search-reference.sqlite3");
+    let index = "rust-index-reference";
+    published_sqlite_search(&fixture, &file, index, "seed", None);
+
+    let pool = Arc::new(
+        Sqlite::open_path(&file, SqliteSettings::default(), FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let search = DatabaseSearch::sqlite(pool.clone());
+    assert!(
+        search
+            .get_document(index, "rust-node")
+            .await
+            .unwrap()
+            .is_some()
+    );
+    search
+        .index(
+            index,
+            "rust-native",
+            &object(json!({"title":"Rust apples","popularity":5.0,"active":true})),
+        )
+        .await
+        .unwrap();
+    search
+        .index(
+            index,
+            "rust-string-number",
+            &object(json!({"title":"Rust label","popularity":"5","active":false})),
+        )
+        .await
+        .unwrap();
+
+    let numeric: SearchQuery =
+        serde_json::from_value(json!({"text":"", "filters":{"popularity":5},"facets":["active"]}))
+            .unwrap();
+    let prefix: SearchQuery =
+        serde_json::from_value(json!({"text":"rust appl","highlight":true,"facets":["active"]}))
+            .unwrap();
+    let stable = |mut result: Value| {
+        assert!(
+            result
+                .as_object_mut()
+                .unwrap()
+                .remove("processingTimeMs")
+                .unwrap()
+                .is_number()
+        );
+        result
+    };
+    let numeric = search.search(index, &numeric).await.unwrap();
+    assert_eq!(numeric.total, 2);
+    let blank = search
+        .search(
+            index,
+            &SearchQuery {
+                text: "\u{feff}".into(),
+                ..SearchQuery::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(blank.total, 3);
+    let native = json!({
+        "numeric": stable(json!(numeric)),
+        "blank": stable(json!(blank)),
+        "prefix": stable(json!(search.search(index, &prefix).await.unwrap())),
+        "suggestions": search.suggest(index, "rust appl", &SuggestOptions {fields:vec!["title".into()],..SuggestOptions::default()}).await.unwrap(),
+        "fromRust": search.get_document(index, "rust-native").await.unwrap(),
+    });
+    published_sqlite_search(&fixture, &file, index, "compare", Some(&native));
+    assert_eq!(
+        search
+            .search(index, &SearchQuery::default())
+            .await
+            .unwrap()
+            .total,
+        1
+    );
+    assert!(
+        search
+            .suggest(index, "rust appl", &SuggestOptions::default())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    pool.close().await;
+}
+
+fn published_sqlite_search(
+    fixture: &OsStr,
+    file: &Path,
+    index: &str,
+    phase: &str,
+    native: Option<&Value>,
+) {
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/sqlite-search-reference.mjs");
+    let mut child = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(script)
+        .arg(fixture)
+        .arg(file)
+        .args([index, phase])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    if let Some(native) = native {
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(&serde_json::to_vec(native).unwrap())
+            .unwrap();
+    }
+    assert!(
+        child.wait().unwrap().success(),
+        "published SQLite search fixture failed in {phase}"
+    );
 }
 
 #[tokio::test]

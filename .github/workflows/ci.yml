@@ -1143,6 +1143,15 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-webhook-queue@1.0.5
           timeout 15s node crates/webhook-dispatch/tests/queue-reference.mjs \
             "$fixture/node_modules/@molecule/api-webhook-queue/dist/index.js"
+      - name: Compare shared SQLite search indexes with the published provider
+        working-directory: rust
+        timeout-minutes: 5
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --no-audit --no-fund --no-package-lock @molecule/api-search-sqlite@1.0.2 @molecule/api-database-sqlite@1.5.0 @molecule/api-database@1.4.0 better-sqlite3@13.0.3
+          export MOLECULE_TEST_SEARCH_SQLITE_PACKAGE_DIR="$fixture"
+          cargo +stable test -p molecule-api-search --locked --test database_search_contract sqlite_search_shares_fts_and_numeric_queries_with_the_published_provider -- --exact --ignored
       - name: Compare firmware report cache headers with the published resource
         working-directory: rust
         timeout-minutes: 3

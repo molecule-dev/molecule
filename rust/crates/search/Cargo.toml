@@ -23,6 +23,7 @@ uuid.workspace = true
 [dev-dependencies]
 axum.workspace = true
 molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
+tempfile = "=3.27.0"
 
 [lints]
 workspace = true
