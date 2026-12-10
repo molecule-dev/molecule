@@ -27988,6 +27988,12 @@
           "path": "go/bonds/templating/handlebars/handlebars_test.go",
           "case": "TestHandlebarsNodeCompatibilityLive",
           "receipt": "go/evidence/local-live-handlebars-builtins-2c4da00247.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/templating/handlebars/handlebars_test.go",
+          "case": "TestHandlebarsNodeCompatibilityLive",
+          "receipt": "go/evidence/local-live-handlebars-optional-partials-5f5ce3beda.json"
         }
       ],
       "implementation": [
