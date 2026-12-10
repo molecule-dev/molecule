@@ -13479,6 +13479,18 @@
         "path": "go/bonds/realtime/conformance/realtime_test.go",
         "case": "TestSSEVerifiesHandshakeCredentialsAndBodyLimit",
         "receipt": "go/evidence/local-live-sse-lifecycle-6605c92be5.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/realtime/conformance/sse_published_test.go",
+        "case": "TestSSEWireContract/Go",
+        "receipt": "go/evidence/local-live-sse-published-de07c223bc.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/realtime/conformance/sse_published_test.go",
+        "case": "TestSSEWireContract/Published",
+        "receipt": "go/evidence/local-live-sse-published-de07c223bc.json"
       }
     ]
   },
