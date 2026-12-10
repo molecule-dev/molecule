@@ -1974,6 +1974,12 @@
         "mode": "local-live",
         "path": "rust/crates/vector/tests/pgvector_contract.rs",
         "receipt": "rust/evidence/native-backing-contracts-live.json"
+      },
+      {
+        "case": "pgvector_native_and_published_providers_share_live_collections",
+        "mode": "local-live",
+        "path": "rust/crates/vector/tests/pgvector_contract.rs",
+        "receipt": "rust/evidence/pgvector-published-interoperation-local-live.json"
       }
     ],
     "implementation": [
@@ -2034,7 +2040,13 @@
         "case": "pgvector_live_collection_and_similarity_contract",
         "mode": "local-live",
         "path": "rust/crates/vector/tests/pgvector_contract.rs",
-        "receipt": "rust/evidence/native-backing-contracts-live.json"
+        "receipt": "rust/evidence/pgvector-published-interoperation-local-live.json"
+      },
+      {
+        "case": "pgvector_native_and_published_providers_share_live_collections",
+        "mode": "local-live",
+        "path": "rust/crates/vector/tests/pgvector_contract.rs",
+        "receipt": "rust/evidence/pgvector-published-interoperation-local-live.json"
       }
     ],
     "implementation": [

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "c9b853f1202f262a17a997acd6f3b635075638ce",
+  "sourceTree": "115e8b5fa583073bad5f678c709c1e26ed52dda4",
+  "reference": {
+    "npm": "@molecule/api-ai-vector-store-pgvector@1.0.5",
+    "fixture": "rust/crates/vector/tests/pgvector_reference.mjs"
+  },
+  "services": {
+    "PostgreSQL with pgvector": {
+      "cases": [
+        {
+          "case": "pgvector_live_collection_and_similarity_contract",
+          "path": "rust/crates/vector/tests/pgvector_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "pgvector_native_and_published_providers_share_live_collections",
+          "path": "rust/crates/vector/tests/pgvector_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "PostgreSQL 16 with pgvector ran in Docker. The published Node and native Rust providers opened the same collection registry and tables in an isolated rust-prefixed database. Both sides read or modified the other provider's records, agreed on persisted metrics, similarity, metadata filters and empty inputs, and observed deletions. The published provider also confirmed that an omitted Rust metadata field stayed absent. The native contract additionally covered atomic wrong-dimension rejection, concurrent collection creation, all three similarity metrics and safe metadata field binding. All-feature Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
