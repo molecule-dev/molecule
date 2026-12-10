@@ -5,7 +5,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use chrono::DateTime;
 use http::{Method, header::ACCEPT};
+use molecule_api::config::ConfigProvider;
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use molecule_api::weather::{
     CurrentWeather, DailyForecast, HourlyForecast, Location, WeatherProvider, WindReading,
 };
@@ -15,6 +17,9 @@ use serde::Deserialize;
 use url::Url;
 
 use crate::{DEFAULT_FORECAST_DAYS, DEFAULT_HOURLY_HOURS, summarize_wmo};
+
+const API_KEY: &str = "OPENWEATHER_API_KEY";
+const BASE_URL: &str = "OPENWEATHER_BASE_URL";
 
 pub struct OpenWeatherConfig {
     pub base_url: String,
@@ -32,11 +37,15 @@ impl Default for OpenWeatherConfig {
 
 pub struct OpenWeather {
     client: ServiceClient,
-    key: Option<String>,
+    key: Option<SecretValue>,
 }
 
 impl OpenWeather {
     pub fn new(key: Option<&str>, config: OpenWeatherConfig) -> Result<Self, HttpError> {
+        Self::build(key.map(SecretValue::new), config)
+    }
+
+    fn build(key: Option<SecretValue>, config: OpenWeatherConfig) -> Result<Self, HttpError> {
         let endpoint = Url::parse(&config.base_url).map_err(|_| HttpError::InvalidConfiguration)?;
         if !secure_endpoint(&endpoint) {
             return Err(HttpError::InvalidConfiguration);
@@ -44,28 +53,49 @@ impl OpenWeather {
         let client = ServiceClient::new(endpoint.as_str(), None, config.timeout)?;
         Ok(Self {
             client,
-            key: key.filter(|value| !value.is_empty()).map(str::to_owned),
+            key: key.filter(|value| !value.expose().is_empty()),
         })
     }
 
-    pub fn from_environment() -> Result<Self, HttpError> {
-        let key = std::env::var("OPENWEATHER_API_KEY").ok();
+    pub fn from_config(settings: &dyn ConfigProvider) -> Result<Self, HttpError> {
         let mut config = OpenWeatherConfig::default();
-        if let Ok(url) = std::env::var("OPENWEATHER_BASE_URL") {
+        if let Some(url) = settings
+            .get(BASE_URL)
+            .filter(|value| !value.expose().is_empty())
+        {
+            config.base_url = url.expose().to_owned();
+        }
+        Self::build(settings.get(API_KEY), config)
+    }
+
+    pub fn from_environment() -> Result<Self, HttpError> {
+        let key = std::env::var(API_KEY).ok().map(SecretValue::new);
+        let mut config = OpenWeatherConfig::default();
+        if let Some(url) = std::env::var(BASE_URL).ok().filter(|url| !url.is_empty()) {
             config.base_url = url;
         }
-        Self::new(key.as_deref(), config)
+        Self::build(key, config)
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut definition = Definition::required(
+            API_KEY,
+            "OpenWeather API key — Sign up at OpenWeatherMap (free tier available) and copy your API key.",
+        );
+        definition.help_url = Some("https://home.openweathermap.org/api_keys".to_owned());
+        definitions.register(definition);
     }
 
     async fn one_call(&self, location: &Location, exclude: &str) -> Result<Forecast, HttpError> {
-        let key = self.key.as_deref().ok_or(HttpError::InvalidConfiguration)?;
+        let key = self.key.as_ref().ok_or(HttpError::InvalidConfiguration)?;
         if !location.is_valid() {
             return Err(HttpError::InvalidRequest);
         }
+        let mut number = ryu_js::Buffer::new();
         let params = [
-            ("lat", location.lat.to_string()),
-            ("lon", location.lon.to_string()),
-            ("appid", key.to_owned()),
+            ("lat", number.format_finite(location.lat).to_owned()),
+            ("lon", number.format_finite(location.lon).to_owned()),
+            ("appid", key.expose().to_owned()),
             ("units", "metric".to_owned()),
             ("exclude", exclude.to_owned()),
         ];

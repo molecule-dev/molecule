@@ -1,4 +1,6 @@
 use std::collections::BTreeMap;
+use std::io::Write;
+use std::process::{Command, Stdio};
 use std::sync::Arc;
 
 use axum::extract::{OriginalUri, State};
@@ -7,7 +9,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use molecule_api::bond::Registry;
+use molecule_api::config::{ConfigProvider, Values};
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definitions, SecretValue};
 use molecule_api::weather::{Location, WEATHER, WeatherProvider};
 use molecule_api_http::{ServiceClient, accepted, json, send};
 use molecule_api_weather::{
@@ -273,6 +277,111 @@ fn openweather_condition_categories_use_the_same_wmo_summary_table() {
         assert_eq!(openweather_code_to_wmo(vendor), wmo);
         assert_ne!(summarize_wmo(wmo), "Unknown");
     }
+}
+
+struct ScopedSettings(Values);
+
+impl ConfigProvider for ScopedSettings {
+    fn get(&self, key: &str) -> Option<SecretValue> {
+        self.0.get(key).cloned()
+    }
+
+    fn get_all(&self) -> Values {
+        self.0.clone()
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the exact published OpenWeather package"]
+async fn openweather_matches_the_published_one_call_contract_and_setup_metadata() {
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let app = Router::new()
+        .route("/data/3.0/onecall", get(reply))
+        .with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}/data/3.0", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let settings = ScopedSettings(Values::from([
+        (
+            "OPENWEATHER_API_KEY".to_owned(),
+            SecretValue::new("rust-openweather-fixture"),
+        ),
+        (
+            "OPENWEATHER_BASE_URL".to_owned(),
+            SecretValue::new(base_url.clone()),
+        ),
+    ]));
+    let provider = OpenWeather::from_config(&settings).unwrap();
+    let at = |lat| Location { lat, ..BERLIN };
+    let observations = json!({
+        "current": provider.current(&BERLIN).await.unwrap(),
+        "fallback": provider.current(&at(45.0)).await.unwrap(),
+        "daily": provider.forecast(&BERLIN, None).await.unwrap(),
+        "hourly": provider.hourly(&BERLIN, Some(1)).await.unwrap(),
+        "sparse": provider.hourly(&at(48.0), Some(2)).await.unwrap(),
+        "absent": provider.forecast(&at(49.0), None).await.unwrap(),
+        "zero": provider.hourly(&BERLIN, Some(0)).await.unwrap(),
+        "exactCoordinates": provider.current(&Location { lat: -0.0, lon: 1e-7, ..BERLIN }).await.unwrap(),
+    });
+    assert_eq!(
+        provider.current(&at(46.0)).await,
+        Err(HttpError::InvalidResponse)
+    );
+    assert_eq!(
+        provider.current(&at(47.0)).await,
+        Err(HttpError::Rejected(401))
+    );
+    let native_requests = std::iter::from_fn(|| requests.try_recv().ok()).collect::<Vec<_>>();
+    assert_eq!(native_requests.len(), 10);
+    assert_eq!(native_requests[7]["lat"], "0");
+    assert_eq!(native_requests[7]["lon"], "1e-7");
+
+    let definitions = Definitions::default();
+    OpenWeather::register_secrets(&definitions);
+    let key = definitions.get("OPENWEATHER_API_KEY").unwrap();
+    let codes = (0..=1000)
+        .map(|input| {
+            let code = openweather_code_to_wmo(input);
+            (code, summarize_wmo(code))
+        })
+        .collect::<Vec<_>>();
+    let local = json!({
+        "observations": observations,
+        "codes": codes,
+        "definitions": [{"key":key.key,"description":key.description,"required":key.required,"helpUrl":key.help_url}],
+    });
+
+    let module = std::env::var_os("MOLECULE_TEST_OPENWEATHER_JS_MODULE").unwrap();
+    let output = tokio::task::spawn_blocking(move || {
+        let mut child = Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/openweather-reference.mjs"
+            ))
+            .args([module, base_url.into()])
+            .stdin(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(&serde_json::to_vec(&local).unwrap())
+            .unwrap();
+        child.wait_with_output().unwrap()
+    })
+    .await
+    .unwrap();
+    server.abort();
+    assert!(
+        output.status.success(),
+        "published OpenWeather contract fixture failed"
+    );
+    let published_requests = std::iter::from_fn(|| requests.try_recv().ok()).collect::<Vec<_>>();
+    assert_eq!(native_requests, published_requests);
 }
 
 #[tokio::test]

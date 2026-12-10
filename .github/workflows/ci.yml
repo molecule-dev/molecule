@@ -904,6 +904,15 @@ jobs:
           cargo +stable test -p molecule-api-geolocation-google --locked --test google_contract google_maps_matches_published_queries_and_response_shapes -- --exact --ignored
           export MOLECULE_TEST_NOMINATIM_JS_MODULE="$fixture/node_modules/@molecule/api-geolocation-nominatim/dist/index.js"
           cargo +stable test -p molecule-api-geolocation-open --locked --test open_geolocation_contract nominatim_matches_the_published_provider_against_loopback -- --exact --ignored
+      - name: Compare the published OpenWeather provider against loopback
+        working-directory: rust
+        timeout-minutes: 3
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-weather-openweather@1.0.3 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_OPENWEATHER_JS_MODULE="$fixture/node_modules/@molecule/api-weather-openweather/dist/index.js"
+          cargo +stable test -p molecule-api-weather --locked --test openweather_contract openweather_matches_the_published_one_call_contract_and_setup_metadata -- --exact --ignored
       - name: Compare the published GitLab OAuth provider against loopback
         working-directory: rust
         run: |
