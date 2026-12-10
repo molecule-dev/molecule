@@ -139,9 +139,11 @@ case "$directory" in /workspace|/workspace/*) ;; *) exit 3;; esac
 test -d "$directory" || exit 3
 for entry in "$directory"/* "$directory"/.[!.]* "$directory"/..?*; do
   if [ ! -e "$entry" ] && [ ! -L "$entry" ]; then continue; fi
-  if [ -d "$entry" ]; then kind=d; else kind=f; fi
+  if [ -L "$entry" ]; then kind=l; elif [ -d "$entry" ]; then kind=d; else kind=f; fi
   size=$(stat -c '%s' -- "$entry") || exit 1
   printf '%s\0%s\0%s\0' "${entry##*/}" "$kind" "$size"
+  if [ "$kind" = l ]; then readlink -n -- "$entry" || exit 1; fi
+  printf '\0'
 done`
 
 func (s *sandbox) ReadDir(ctx context.Context, directory string) ([]codesandbox.DirEntry, error) {
@@ -160,17 +162,21 @@ func (s *sandbox) ReadDir(ctx context.Context, directory string) ([]codesandbox.
 		return nil, codesandbox.ErrOutput
 	}
 	fields := strings.Split(result.Stdout, "\x00")
-	if len(fields)%3 != 1 || fields[len(fields)-1] != "" || len(fields) > 3*4096+1 {
+	if len(fields)%4 != 1 || fields[len(fields)-1] != "" || len(fields) > 4*4096+1 {
 		return nil, codesandbox.ErrOutput
 	}
-	entries := make([]codesandbox.DirEntry, 0, (len(fields)-1)/3)
-	for offset := 0; offset < len(fields)-1; offset += 3 {
+	entries := make([]codesandbox.DirEntry, 0, (len(fields)-1)/4)
+	for offset := 0; offset < len(fields)-1; offset += 4 {
 		name, kind := fields[offset], fields[offset+1]
 		size, err := strconv.ParseInt(fields[offset+2], 10, 64)
-		if err != nil || size < 0 || name == "" || kind != "d" && kind != "f" {
+		if err != nil || size < 0 || name == "" || kind != "d" && kind != "f" && kind != "l" {
 			return nil, codesandbox.ErrOutput
 		}
-		entries = append(entries, codesandbox.DirEntry{Name: name, Directory: kind == "d", Size: size})
+		item := codesandbox.DirEntry{Name: name, Directory: kind == "d", Size: size}
+		if kind == "l" {
+			item.SymlinkTarget = &fields[offset+3]
+		}
+		entries = append(entries, item)
 	}
 	slices.SortFunc(entries, func(a, b codesandbox.DirEntry) int { return strings.Compare(a.Name, b.Name) })
 	return entries, nil

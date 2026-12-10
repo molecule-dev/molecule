@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
@@ -39,6 +40,39 @@ type Create struct {
 	Lifetime        time.Duration
 	Ephemeral       bool
 	Resources       ResourceLimits
+	// Command is an optional startup argument vector. Providers pass it through without shell parsing.
+	Command       []string
+	RestartPolicy RestartPolicy
+}
+
+type RestartPolicy string
+
+const (
+	RestartNever     RestartPolicy = "no"
+	RestartOnFailure RestartPolicy = "on-failure"
+	RestartAlways    RestartPolicy = "always"
+)
+
+// ValidateStartup rejects invalid or contradictory process and restart settings.
+func (input Create) ValidateStartup() error {
+	if input.RestartPolicy != "" && input.RestartPolicy != RestartNever && input.RestartPolicy != RestartOnFailure && input.RestartPolicy != RestartAlways {
+		return ErrInput
+	}
+	if (input.RestartPolicy == RestartOnFailure || input.RestartPolicy == RestartAlways) && (len(input.Command) == 0 || input.Ephemeral) {
+		return ErrInput
+	}
+	if input.Command == nil {
+		return nil
+	}
+	if len(input.Command) == 0 || len(input.Command) > 256 || strings.TrimSpace(input.Command[0]) == "" {
+		return ErrInput
+	}
+	for _, argument := range input.Command {
+		if len(argument) > 32768 || strings.ContainsRune(argument, 0) {
+			return ErrInput
+		}
+	}
+	return nil
 }
 
 // ResourceLimits are optional requests within the platform's configured maxima.
@@ -179,9 +213,10 @@ type ExecResult struct {
 }
 
 type DirEntry struct {
-	Name      string
-	Directory bool
-	Size      int64
+	Name          string
+	Directory     bool
+	Size          int64
+	SymlinkTarget *string
 }
 
 // Provider's listing and description operations leave the remote deadline and state unchanged.
@@ -205,6 +240,14 @@ type Sandbox interface {
 	WriteFile(context.Context, string, []byte) error
 	ReadDir(context.Context, string) ([]DirEntry, error)
 	DeleteFile(context.Context, string) error
+}
+
+// LifecycleController can stop a sandbox's processes and start it again.
+// A stopped handle remains valid. Only persistent storage survives a stop.
+type LifecycleController interface {
+	Sandbox
+	Start(context.Context) error
+	Stop(context.Context) error
 }
 
 // Hibernation reports whether the provider preserved the running process tree.

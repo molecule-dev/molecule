@@ -13,7 +13,6 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/codesandbox"
-	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
@@ -148,7 +147,31 @@ func TestLiveDockerVolumes(t *testing.T) {
 			t.Fatal("hibernation lost the mounted workspace")
 		}
 	})
-	if _, err := provider.api(ctx, httpclient.Request{Method: http.MethodPost, URL: "/containers/" + first.ID() + "/stop"}, nil); err != nil {
+	lifecycle, ok := first.(codesandbox.LifecycleController)
+	if !ok {
+		t.Fatal("Docker did not expose explicit stop and start support")
+	}
+	t.Run("StopStartPersistentWorkspace", func(t *testing.T) {
+		for range 2 {
+			if err := lifecycle.Stop(ctx); err != nil {
+				t.Fatal("the linked sandbox did not stop idempotently")
+			}
+		}
+		if state, err := provider.Describe(ctx, first.ID()); err != nil || state.Status != codesandbox.Sleeping {
+			t.Fatal("stopping a sandbox did not preserve its inactive handle")
+		}
+		assertAttachment(t, true)
+		for range 2 {
+			if err := lifecycle.Start(ctx); err != nil {
+				t.Fatal("the linked sandbox did not start idempotently")
+			}
+		}
+		data, err := first.ReadFile(ctx, "go-fixture.txt")
+		if err != nil || string(data) != "go-persistent-volume" {
+			t.Fatal("explicit stop and start lost the mounted workspace")
+		}
+	})
+	if err := lifecycle.Stop(ctx); err != nil {
 		t.Fatalf("stop mounted sandbox while preserving its attachment: %v", err)
 	}
 	assertAttachment(t, true)

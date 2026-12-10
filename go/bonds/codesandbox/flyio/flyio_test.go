@@ -90,6 +90,12 @@ func TestFlyMachinesScopedLifecycleAndFileProtocol(t *testing.T) {
 			if json.NewDecoder(r.Body).Decode(&created) != nil || !strings.HasPrefix(created.Name, "go-") || created.Region != "iad" || created.Config["services"] != nil {
 				t.Error("sandbox create did not use the private defaults")
 			}
+			var initial struct{ Exec []string }
+			var restart struct{ Policy string }
+			if json.Unmarshal(created.Config["init"], &initial) != nil || json.Unmarshal(created.Config["restart"], &restart) != nil ||
+				!slices.Equal(initial.Exec, []string{"/bin/sleep", "120"}) || restart.Policy != "on-failure" {
+				t.Error("Fly startup did not preserve the argv and restart settings")
+			}
 			created.ID, created.State, created.CreatedAt = machineName, "created", "2026-12-08T09:00:00Z"
 			creates++
 			reply(created)
@@ -196,7 +202,8 @@ func TestFlyMachinesScopedLifecycleAndFileProtocol(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := t.Context()
-	sandbox, err := provider.Create(ctx, codesandbox.Create{ProjectID: project, Labels: map[string]string{"owner": "go-owner", metadataPrefix + "managed": "false"}, Lifetime: time.Hour})
+	sandbox, err := provider.Create(ctx, codesandbox.Create{ProjectID: project, Labels: map[string]string{"owner": "go-owner", metadataPrefix + "managed": "false"},
+		Lifetime: time.Hour, Command: []string{"/bin/sleep", "120"}, RestartPolicy: codesandbox.RestartOnFailure})
 	if err != nil || sandbox.ID() != appName+":"+machineName {
 		t.Fatalf("machine creation: %v", err)
 	}

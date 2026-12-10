@@ -249,6 +249,9 @@ func (p *Provider) ensureApp(ctx context.Context, name, project string) error {
 }
 
 func (p *Provider) Create(ctx context.Context, options codesandbox.Create) (codesandbox.Sandbox, error) {
+	if err := options.ValidateStartup(); err != nil {
+		return nil, err
+	}
 	if options.Resources != (codesandbox.ResourceLimits{}) {
 		return nil, codesandbox.ErrUnsupported
 	}
@@ -273,6 +276,12 @@ func (p *Provider) Create(ctx context.Context, options codesandbox.Create) (code
 	}
 	definition := map[string]any{"image": p.config.BaseImage, "env": options.Env, "metadata": metadata, "auto_destroy": options.Ephemeral,
 		"guest": map[string]any{"cpus": p.config.CPUs, "cpu_kind": "shared", "memory_mb": p.config.MemoryMB}, "restart": map[string]string{"policy": "no"}}
+	if options.Command != nil {
+		definition["init"] = map[string][]string{"exec": options.Command}
+	}
+	if options.RestartPolicy != "" {
+		definition["restart"] = map[string]string{"policy": string(options.RestartPolicy)}
+	}
 	if p.config.Public {
 		definition["services"] = []map[string]any{{"protocol": "tcp", "internal_port": p.config.PreviewPort,
 			"ports": []map[string]any{{"port": 80, "handlers": []string{"http"}}, {"port": 443, "handlers": []string{"tls", "http"}}}}}

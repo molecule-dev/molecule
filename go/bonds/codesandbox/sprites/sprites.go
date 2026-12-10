@@ -208,7 +208,10 @@ func validEnvironment(input map[string]string) bool {
 }
 
 func (p *Provider) Create(ctx context.Context, options codesandbox.Create) (codesandbox.Sandbox, error) {
-	if options.Resources != (codesandbox.ResourceLimits{}) {
+	if err := options.ValidateStartup(); err != nil {
+		return nil, err
+	}
+	if options.Command != nil || options.Resources != (codesandbox.ResourceLimits{}) {
 		return nil, codesandbox.ErrUnsupported
 	}
 	if options.Template != "" || options.VolumeName != "" || options.VolumeMountPath != "" || options.Ephemeral {

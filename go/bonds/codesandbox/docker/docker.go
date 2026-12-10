@@ -59,7 +59,7 @@ type sandbox struct {
 }
 
 var _ codesandbox.Provider = (*Provider)(nil)
-var _ codesandbox.Sandbox = (*sandbox)(nil)
+var _ codesandbox.LifecycleController = (*sandbox)(nil)
 
 var scopeSyntax = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,47}$`)
 var nameSyntax = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
@@ -158,7 +158,7 @@ func (p *Provider) api(ctx context.Context, input httpclient.Request, target any
 }
 
 func (p *Provider) Create(ctx context.Context, input codesandbox.Create) (codesandbox.Sandbox, error) {
-	if !nameSyntax.MatchString(input.ProjectID) || len(input.Labels) > 32 || input.Ephemeral && input.VolumeName != "" {
+	if input.ValidateStartup() != nil || !nameSyntax.MatchString(input.ProjectID) || len(input.Labels) > 32 || input.Ephemeral && input.VolumeName != "" {
 		return nil, codesandbox.ErrInput
 	}
 	image := p.config.BaseImage
@@ -227,6 +227,12 @@ func (p *Provider) Create(ctx context.Context, input codesandbox.Create) (codesa
 	body := map[string]any{
 		"Image": image, "Labels": labels, "Env": env, "User": "65534:65534", "WorkingDir": "/workspace", "HostConfig": host,
 		"Entrypoint": []string{"/bin/sh", "-c"}, "Cmd": []string{"trap 'exit 0' TERM INT; while :; do sleep 60 & wait $!; done"},
+	}
+	if input.Command != nil {
+		body["Entrypoint"], body["Cmd"] = input.Command[:1], input.Command[1:]
+	}
+	if input.RestartPolicy != "" {
+		host["RestartPolicy"] = map[string]string{"Name": string(input.RestartPolicy)}
 	}
 	if len(p.config.PreviewPorts) > 0 {
 		if err := p.ensurePreviewNetwork(ctx); err != nil {

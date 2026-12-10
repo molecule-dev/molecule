@@ -2,10 +2,31 @@ package codesandbox
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
+
+func TestStartupPreservesArgvAndRejectsUnsafeRestartOptions(t *testing.T) {
+	valid := Create{Command: []string{"/bin/sleep", "60"}, RestartPolicy: RestartOnFailure}
+	if err := valid.ValidateStartup(); err != nil {
+		t.Fatal("valid argv and restart policy were rejected")
+	}
+	for _, input := range []Create{
+		{Command: []string{}},
+		{Command: []string{" ", "60"}},
+		{Command: []string{"/bin/sleep", strings.Repeat("a", 32769)}},
+		{Command: []string{"/bin/sleep", "go\x00fixture"}},
+		{RestartPolicy: RestartAlways},
+		{RestartPolicy: "go-unknown"},
+		{Command: valid.Command, RestartPolicy: RestartOnFailure, Ephemeral: true},
+	} {
+		if err := input.ValidateStartup(); !errors.Is(err, ErrInput) {
+			t.Fatal("startup accepted malformed argv or a contradictory restart policy")
+		}
+	}
+}
 
 func TestQueryMatchesOnlyRequestedSandboxMetadata(t *testing.T) {
 	descriptor := Descriptor{ProjectID: "go-project", Status: Sleeping, Labels: map[string]string{"purpose": "go-fixture", "explicit": ""}}

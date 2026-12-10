@@ -243,7 +243,9 @@ func TestLiveDockerSandbox(t *testing.T) {
 		t.Fatal("provider accepted a missing volume")
 	}
 	resources := codesandbox.ResourceLimits{CPU: .5, MemoryMB: 128, PIDsLimit: 64}
-	requested := codesandbox.Create{ProjectID: scope, Env: map[string]string{"GO_FIXTURE": "go-sandbox"}, Labels: map[string]string{"sample": scope}}
+	requested := codesandbox.Create{ProjectID: scope, Env: map[string]string{"GO_FIXTURE": "go-sandbox"}, Labels: map[string]string{"sample": scope},
+		Command:       []string{"/bin/sh", "-c", `printf '%s' "$1" > /workspace/go-boot-proof; exec /bin/sleep 180`, "go-main", "go argv proof"},
+		RestartPolicy: codesandbox.RestartOnFailure}
 	resourceSupport := provider.checkResourceSupport(ctx, resources)
 	if errors.Is(resourceSupport, codesandbox.ErrUnsupported) {
 		unsupported := requested
@@ -267,6 +269,11 @@ func TestLiveDockerSandbox(t *testing.T) {
 	adjuster, ok := handle.(codesandbox.ResourceAdjuster)
 	if !ok {
 		t.Fatal("Docker did not expose typed resource adjustment")
+	}
+	started, err := provider.inspect(ctx, handle.ID())
+	check("inspect command restart policy", err)
+	if started.HostConfig.RestartPolicy.Name != string(codesandbox.RestartOnFailure) {
+		t.Fatal("Docker did not apply the startup restart policy")
 	}
 	if err := adjuster.SetResources(ctx, codesandbox.ResourceLimits{CPU: 4}); !errors.Is(err, codesandbox.ErrInput) {
 		t.Fatal("resource adjustment exceeded the configured maximum")
@@ -334,6 +341,10 @@ func TestLiveDockerSandbox(t *testing.T) {
 	if result.ExitCode == 0 {
 		t.Fatal("command outlived the guest timeout")
 	}
+	startup, err := handle.ReadFile(ctx, "go-boot-proof")
+	if err != nil || string(startup) != "go argv proof" {
+		t.Fatal("Docker did not run the configured startup argument vector")
+	}
 	file := "go-dir/go-fixture.bin"
 	binary := bytes.Repeat([]byte{0, 1, 255, 10, 0}, 20_000)
 	check("store binary fixture", handle.WriteFile(ctx, file, binary))
@@ -346,6 +357,14 @@ func TestLiveDockerSandbox(t *testing.T) {
 	check("list guest directory", err)
 	if len(entries) != 1 || entries[0] != (codesandbox.DirEntry{Name: "go-fixture.bin", Size: int64(len(binary))}) {
 		t.Fatalf("unexpected file entries %+v", entries)
+	}
+	link, err := handle.Exec(ctx, "ln -s go-fixture.bin go-dir/go-link", codesandbox.ExecOptions{})
+	if err != nil || link.ExitCode != 0 {
+		t.Fatal("could not create the workspace link fixture")
+	}
+	entries, err = handle.ReadDir(ctx, "go-dir")
+	if err != nil || len(entries) != 2 || entries[1].Name != "go-link" || entries[1].SymlinkTarget == nil || *entries[1].SymlinkTarget != "go-fixture.bin" {
+		t.Fatal("workspace listing did not preserve its symbolic link target")
 	}
 	t.Run("PauseAndResume", func(t *testing.T) {
 		err := handle.Sleep(ctx)

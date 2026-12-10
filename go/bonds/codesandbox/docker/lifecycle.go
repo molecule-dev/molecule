@@ -31,9 +31,10 @@ type inspection struct {
 		StartedAt time.Time
 	}
 	HostConfig struct {
-		NanoCPUs  int64 `json:"NanoCpus"`
-		Memory    int64
-		PIDsLimit int64 `json:"PidsLimit"`
+		NanoCPUs      int64 `json:"NanoCpus"`
+		Memory        int64
+		PIDsLimit     int64 `json:"PidsLimit"`
+		RestartPolicy struct{ Name string }
 	}
 	NetworkSettings struct {
 		Ports map[string][]struct{ HostIP, HostPort string }
@@ -233,6 +234,28 @@ func (s *sandbox) Wake(ctx context.Context) error {
 	_, err = s.provider.api(ctx, httpclient.Request{Method: http.MethodPost, URL: "/containers/" + s.id + action}, nil)
 	if err != nil && ctx.Err() == nil {
 		if current, check := s.provider.inspect(ctx, s.id); check == nil && current.State.Running && !current.State.Paused {
+			return nil
+		}
+	}
+	return err
+}
+
+func (s *sandbox) Start(ctx context.Context) error { return s.Wake(ctx) }
+
+func (s *sandbox) Stop(ctx context.Context) error {
+	value, err := s.usable(ctx, false)
+	if err != nil || !value.State.Running {
+		return err
+	}
+	if value.State.Paused {
+		if err := s.Wake(ctx); err != nil {
+			return err
+		}
+	}
+	_, err = s.provider.api(ctx, httpclient.Request{Method: http.MethodPost,
+		URL: "/containers/" + s.id + "/stop", Query: url.Values{"t": {"2"}}}, nil)
+	if err != nil && ctx.Err() == nil {
+		if current, check := s.usable(ctx, false); check == nil && !current.State.Running {
 			return nil
 		}
 	}

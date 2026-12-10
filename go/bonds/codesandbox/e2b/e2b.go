@@ -209,7 +209,10 @@ func (p *Provider) lookup(ctx context.Context, id string) (sandboxWire, error) {
 }
 
 func (p *Provider) Create(ctx context.Context, input codesandbox.Create) (codesandbox.Sandbox, error) {
-	if input.Resources != (codesandbox.ResourceLimits{}) {
+	if err := input.ValidateStartup(); err != nil {
+		return nil, err
+	}
+	if input.Command != nil || input.Resources != (codesandbox.ResourceLimits{}) {
 		return nil, codesandbox.ErrUnsupported
 	}
 	if !segmentPattern.MatchString(input.ProjectID) || !validEnvironment(input.Env) || len(input.Labels) > 24 ||
