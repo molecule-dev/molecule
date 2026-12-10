@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "9a60a9a5a1142eec9fbdf2ea79da489963ada61a",
+  "sourceTree": "6abe2ea3274a92d9d637d19cab1679dbd463093c",
+  "services": {
+    "SQLite FTS5": {
+      "cases": [
+        {
+          "case": "sqlite_search_shares_fts_and_numeric_queries_with_the_published_provider",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "reference": {
+    "search": "@molecule/api-search-sqlite@1.0.2",
+    "database": "@molecule/api-database-sqlite@1.5.0",
+    "databaseCore": "@molecule/api-database@1.4.0",
+    "driver": "better-sqlite3@13.0.3",
+    "fixture": "rust/crates/search/tests/sqlite-search-reference.mjs"
+  },
+  "scope": "Native Rust and the published provider read, wrote and deleted documents through the same live on-disk SQLite FTS5 index. Search results matched for numeric filters, a BOM-only query, prefix highlighting of escaped markup, facets, suggestions and document retrieval. Numeric comparison equated integer and fractional JSON numbers and excluded the equivalent string value. The comparison omitted elapsed times. Four native SQLite contract tests and strict Clippy also passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

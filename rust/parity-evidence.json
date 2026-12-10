@@ -4063,6 +4063,14 @@
         "runtimeCommit": "6dc8f80952f6430f1b1c0c4556f1c048851aca5e",
         "url": "https://github.com/molecule-dev/mlcl/blob/6ec360f4ef7f5b17cdad2990a25c33c0ba23956e/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-6ec3-ci-live.json"
+      },
+      {
+        "case": "Hosted Chromium and the independent Cloud replay passed on both databases with the exact Tesseract-runner release pairing",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48616428257/job/149402476704",
+        "runtimeCommit": "4326260be3a6b982c5e7143fc4c31a09ba812d5b",
+        "url": "https://github.com/molecule-dev/mlcl/blob/231d3d517b1657808f2b48c816483a493ddfbd73/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-231d-ci-live.json"
       }
     ],
     "implementation": [
@@ -14302,6 +14310,12 @@
         "case": "sqlite_search_keeps_combining_marks_and_private_use_letters_in_prefixes",
         "mode": "contract",
         "path": "rust/crates/search/tests/database_search_contract.rs"
+      },
+      {
+        "case": "sqlite_search_shares_fts_and_numeric_queries_with_the_published_provider",
+        "mode": "local-live",
+        "path": "rust/crates/search/tests/database_search_contract.rs",
+        "receipt": "rust/evidence/sqlite-search-published-interoperation-local-live.json"
       }
     ],
     "implementation": [
