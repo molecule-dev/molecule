@@ -120,26 +120,98 @@ func TestHandlebarsNodeCompatibilityLive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	actual, err := provider.Render(t.Context(), source, data, templating.RenderOptions{})
+	ctx := t.Context()
+	noEscape := false
+	scoped := templating.RenderOptions{Escape: &noEscape, Partials: map[string]string{"go-extra": "<b>{{label}}</b>"},
+		Helpers: map[string]templating.Helper{"upper": func(args ...any) string { return "Go " + args[0].(string) }}}
+	actual := map[string]string{}
+	collect := func(name string, text string, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("could not render %s: %v", name, err)
+		}
+		actual[name] = text
+	}
+	text, err := provider.Render(ctx, source, data, templating.RenderOptions{})
+	collect("default", text, err)
+	text, err = provider.Render(ctx, "ä {{~label~}} "+source, data, scoped)
+	collect("scoped", text, err)
+	compiled, err := provider.Compile(ctx, source)
+	if err != nil || compiled.Source != source || !strings.HasPrefix(compiled.ID, "hbs-") {
+		t.Fatal("Go changed the compiled source and identifier contract")
+	}
+	text, err = provider.RenderCompiled(ctx, compiled, data)
+	collect("compiled", text, err)
+	if err := provider.RegisterPartial("go-extra", "<strong>{{label}}</strong>"); err != nil {
+		t.Fatal(err)
+	}
+	text, err = provider.RenderCompiled(ctx, compiled, data)
+	collect("registered", text, err)
+	text, err = provider.Render(ctx, `{{metacharacters}} | {{{metacharacters}}}`, map[string]any{"metacharacters": "<>&'\"`="}, templating.RenderOptions{})
+	collect("metacharacters", text, err)
+	const nested = "<p>\n  {{label}}\n  {{#with person}}{{../label}}|{{label}}{{/with}}\n  {{upper \"a}}b\"}}\n</p>"
+	text, err = provider.Render(ctx, nested, map[string]any{"label": "<go>", "person": map[string]string{"label": "<&>"}}, templating.RenderOptions{})
+	collect("nested-whitespace", text, err)
+	raw, err := handlebars.New(handlebars.Config{Escape: &noEscape, Partials: partials})
 	if err != nil {
 		t.Fatal(err)
 	}
-	input, _ := json.Marshal([]any{source, partials, data})
-	command := exec.CommandContext(t.Context(), node, "-e", `
-const {readFileSync} = require('node:fs');
-const hbs = require('handlebars').create();
-const [source, partials, data] = JSON.parse(readFileSync(0, 'utf8'));
-hbs.registerHelper('upper', (value) => value.toUpperCase());
-for (const [name, content] of Object.entries(partials)) hbs.registerPartial(name, content);
-process.stdout.write(hbs.compile(source)(data));
+	escape := true
+	for _, setting := range []struct {
+		name   string
+		escape *bool
+	}{{name: "raw-global"}, {name: "escaped-override", escape: &escape}} {
+		text, err := raw.Render(ctx, `{{label}}:{{> go-extra}}`, map[string]any{"label": "<go>"}, templating.RenderOptions{Escape: setting.escape, Partials: partials})
+		collect(setting.name, text, err)
+	}
+	if _, err := raw.Render(ctx, `{{> go-extra}}`, data, templating.RenderOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if text, err := raw.Render(ctx, `{{> go-extra}}`, map[string]any{"label": "<go>"}, templating.RenderOptions{Escape: &escape}); err != nil || text != "<i>&lt;go&gt;</i>" {
+		t.Fatal("a previous raw render changed the next caller's partial escape setting")
+	}
+	input, _ := json.Marshal([]any{source, partials, data, nested})
+	command := exec.CommandContext(ctx, node, "--input-type=module", "-e", `
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createProvider} from '@molecule/api-templating-handlebars';
+const [source, partials, data, nested] = JSON.parse(readFileSync(0, 'utf8'));
+const engine = createProvider({partials});
+engine.registerHelper('upper', (value) => value.toUpperCase());
+const result = {};
+result.default = await engine.render(source, data);
+result.scoped = await engine.render('ä {{~label~}} ' + source, data, {
+    escape: false,
+    helpers: {upper: (value) => 'Go ' + value},
+    partials: {'go-extra': '<b>{{label}}</b>'},
+});
+const compiled = await engine.compile(source);
+assert.equal(compiled.source, source);
+assert.match(compiled.id, /^hbs-/);
+result.compiled = await engine.renderCompiled(compiled, data);
+engine.registerPartial('go-extra', '<strong>{{label}}</strong>');
+result.registered = await engine.renderCompiled(compiled, data);
+result.metacharacters = await engine.render('{{metacharacters}} | {{{metacharacters}}}', {
+    metacharacters: String.fromCharCode(60, 62, 38, 39, 34, 96, 61),
+});
+result['nested-whitespace'] = await engine.render(nested, {label: '<go>', person: {label: '<&>'}});
+const raw = createProvider({escape: false, partials});
+result['raw-global'] = await raw.render('{{label}}:{{> go-extra}}', {label: '<go>'}, {partials});
+result['escaped-override'] = await raw.render('{{label}}:{{> go-extra}}', {label: '<go>'}, {escape: true, partials});
+await assert.rejects(engine.render('{{> go-unregistered}}', {}));
+process.stdout.write(JSON.stringify(result));
 `)
 	command.Dir = directory
+	command.Env = []string{"PATH=" + os.Getenv("PATH")}
 	command.Stdin = bytes.NewReader(input)
-	expected, err := command.Output()
-	if err != nil {
-		t.Fatal("could not render with pinned Node Handlebars")
+	output, err := command.Output()
+	var expected map[string]string
+	if err != nil || json.Unmarshal(output, &expected) != nil || len(expected) != len(actual) {
+		t.Fatal("could not verify all cases with the published Handlebars provider")
 	}
-	if actual != string(expected) {
-		t.Fatalf("Go output %q differs from Node Handlebars output %q", actual, expected)
+	for name, output := range actual {
+		if published := expected[name]; output != published {
+			t.Errorf("%s: Go output %q differs from the published provider output %q", name, output, published)
+		}
 	}
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/mailgun/raymond/v2"
 	"github.com/mailgun/raymond/v2/ast"
+	"github.com/mailgun/raymond/v2/lexer"
 	"github.com/mailgun/raymond/v2/parser"
 	"github.com/molecule-dev/molecule/go/core/templating"
 )
@@ -53,6 +54,10 @@ var ErrTemplate = errors.New("handlebars: invalid template or missing partial")
 var ErrRender = errors.New("handlebars: template could not be rendered")
 
 var namePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_./-]{0,127}$`)
+
+const escapeHelper = "__molecule_hbs_escape"
+
+var escapeHTML = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#x27;", "`", "&#x60;", "=", "&#x3D;")
 
 func New(config Config) (*Provider, error) {
 	p := &Provider{noEscape: config.Escape != nil && !*config.Escape,
@@ -107,7 +112,7 @@ func (p *Provider) RenderCompiled(ctx context.Context, input templating.Compiled
 }
 
 func (p *Provider) RegisterHelper(name string, helper templating.Helper) error {
-	if !namePattern.MatchString(name) || helper == nil {
+	if !namePattern.MatchString(name) || name == escapeHelper || helper == nil {
 		return ErrTemplate
 	}
 	p.mu.Lock()
@@ -157,7 +162,7 @@ func (p *Provider) render(ctx context.Context, root *template, data map[string]a
 	}
 	p.mu.RUnlock()
 	for name, helper := range options.Helpers {
-		if !namePattern.MatchString(name) || helper == nil {
+		if !namePattern.MatchString(name) || name == escapeHelper || helper == nil {
 			return "", ErrTemplate
 		}
 		helperValues[name] = helper
@@ -181,6 +186,9 @@ func (p *Provider) render(ctx context.Context, root *template, data map[string]a
 		return "", err
 	}
 	engine := root.value.Clone()
+	engine.RegisterHelper(escapeHelper, func(options *raymond.Options) raymond.SafeString {
+		return raymond.SafeString(escapeHTML.Replace(options.Fn()))
+	})
 	for name, helper := range helperValues {
 		engine.RegisterHelper(name, func(arguments ...any) string {
 			if ctx.Err() != nil {
@@ -220,7 +228,7 @@ func normalizeData(data map[string]any) (map[string]any, error) {
 }
 
 func parse(source string, escape bool) (*template, error) {
-	if len(source) > 256<<10 {
+	if len(source) > 256<<10 || strings.Contains(source, escapeHelper) {
 		return nil, ErrTemplate
 	}
 	program, err := parser.Parse(source)
@@ -228,28 +236,15 @@ func parse(source string, escape bool) (*template, error) {
 		return nil, ErrTemplate
 	}
 	var imports []string
-	var unescaped []int
+	var escapedExpressions []int
 	var dynamic bool
-	if !describe(program, &imports, &unescaped, &dynamic, 0) {
+	if !describe(program, &imports, &escapedExpressions, &dynamic, 0) {
 		return nil, ErrTemplate
 	}
-	if !escape && len(unescaped) > 0 {
-		var withAmps strings.Builder
-		start := 0
-		for _, at := range unescaped {
-			position := at + 2
-			if position >= len(source) || at < start || source[at:position] != "{{" {
-				return nil, ErrTemplate
-			}
-			if source[position] == '~' {
-				position++
-			}
-			withAmps.WriteString(source[start:position])
-			withAmps.WriteByte('&')
-			start = position
+	if len(escapedExpressions) > 0 {
+		if source, err = rewriteInterpolations(source, escapedExpressions, escape); err != nil {
+			return nil, err
 		}
-		withAmps.WriteString(source[start:])
-		source = withAmps.String()
 	}
 	parsed, err := raymond.Parse(source)
 	if err != nil {
@@ -258,7 +253,45 @@ func parse(source string, escape bool) (*template, error) {
 	return &template{value: parsed, imports: imports, dynamic: dynamic}, nil
 }
 
-func describe(program *ast.Program, imports *[]string, unescaped *[]int, dynamic *bool, depth int) bool {
+func rewriteInterpolations(source string, positions []int, escape bool) (string, error) {
+	var output strings.Builder
+	tokens := lexer.Scan(source)
+	start, next := 0, 0
+	var opening lexer.Token
+	for {
+		token := tokens.NextToken()
+		switch token.Kind {
+		case lexer.TokenEOF:
+			if next != len(positions) {
+				return "", ErrTemplate
+			}
+			output.WriteString(source[start:])
+			return output.String(), nil
+		case lexer.TokenError:
+			return "", ErrTemplate
+		case lexer.TokenOpen:
+			if next < len(positions) && token.Pos == positions[next] {
+				opening = token
+			}
+		case lexer.TokenClose:
+			if opening.Kind != lexer.TokenOpen {
+				continue
+			}
+			output.WriteString(source[start:opening.Pos])
+			body := source[opening.Pos+len(opening.Val) : token.Pos]
+			if escape {
+				output.WriteString(opening.Val + "#" + escapeHelper + "}}{{&" + body + "}}{{/" + escapeHelper + token.Val)
+			} else {
+				output.WriteString(opening.Val + "&" + body + token.Val)
+			}
+			start = token.Pos + len(token.Val)
+			next++
+			opening = lexer.Token{}
+		}
+	}
+}
+
+func describe(program *ast.Program, imports *[]string, escapedExpressions *[]int, dynamic *bool, depth int) bool {
 	if program == nil {
 		return true
 	}
@@ -278,12 +311,12 @@ func describe(program *ast.Program, imports *[]string, unescaped *[]int, dynamic
 			}
 			*imports = append(*imports, name)
 		case *ast.BlockStatement:
-			if !describe(node.Program, imports, unescaped, dynamic, depth+1) || !describe(node.Inverse, imports, unescaped, dynamic, depth+1) {
+			if !describe(node.Program, imports, escapedExpressions, dynamic, depth+1) || !describe(node.Inverse, imports, escapedExpressions, dynamic, depth+1) {
 				return false
 			}
 		case *ast.MustacheStatement:
 			if !node.Unescaped {
-				*unescaped = append(*unescaped, node.Loc.Pos)
+				*escapedExpressions = append(*escapedExpressions, node.Loc.Pos)
 			}
 		}
 	}
