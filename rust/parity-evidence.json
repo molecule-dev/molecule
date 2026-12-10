@@ -16117,9 +16117,22 @@
     "implementation": [
       "rust/crates/video-render/src/lib.rs",
       "rust/crates/video-render/src/worker.rs",
-      "rust/crates/video-render/src/jobs.rs"
+      "rust/crates/video-render/src/jobs.rs",
+      "rust/crates/video-render/src/web.rs"
     ],
     "checks": [
+      {
+        "case": "video_http_confines_inputs_and_matches_the_status_contract",
+        "mode": "contract",
+        "path": "rust/crates/video-render/tests/video_web_contract.rs",
+        "receipt": "rust/evidence/video-render-published-http-contract.json"
+      },
+      {
+        "case": "video_ffmpeg_renders_local_fixture_and_preserves_completed_output",
+        "mode": "local-live",
+        "path": "rust/crates/video-render/tests/video_contract.rs",
+        "receipt": "rust/evidence/video-render-ffmpeg-output-local-live.json"
+      },
       {
         "mode": "contract",
         "path": "rust/crates/video-render/tests/video_contract.rs",

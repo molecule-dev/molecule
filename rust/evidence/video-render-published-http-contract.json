@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "fa9d962afdb14f4223cba2dd72101f602a1fb531",
+  "sourceTree": "de1a08452d642f6a150263939789c54b103405a2",
+  "mode": "contract",
+  "cases": [
+    "video_http_confines_inputs_and_matches_the_status_contract"
+  ],
+  "reference": {
+    "npm": "@molecule/api-video-render@2.0.4",
+    "queue": "@molecule/api-queue-memory@1.0.6",
+    "fixture": "rust/crates/video-render/tests/video-web-reference.mjs"
+  },
+  "scope": "Compared exact HTTP status and body contracts with the installed package for confined enqueue, unknown jobs, and cancellation, plus queue envelopes and normalized dynamic values. Native Axum additionally enforced authenticated access and symlink confinement.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

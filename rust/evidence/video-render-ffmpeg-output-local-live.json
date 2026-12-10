@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "fa9d962afdb14f4223cba2dd72101f602a1fb531",
+  "sourceTree": "de1a08452d642f6a150263939789c54b103405a2",
+  "mode": "local-live",
+  "scope": "A real FFmpeg process rendered a synthetic local clip to relative and server-minted absolute destinations. The queue worker produced a playable MP4 and a terminal status with time and progress. A second write preserved the first output, and cancellation left no published output.",
+  "services": {
+    "FFmpeg": {
+      "cases": [
+        {
+          "case": "video_ffmpeg_renders_local_fixture_and_preserves_completed_output",
+          "path": "rust/crates/video-render/tests/video_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
