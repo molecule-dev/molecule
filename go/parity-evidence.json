@@ -21641,6 +21641,18 @@
         "path": "go/bonds/uploads/mirror/mirror_test.go",
         "case": "TestMirrorMinIOAndFilesystemLive",
         "receipt": "go/evidence/local-live-uploads-mirror-4780bfcd4b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/mirror/mirror_test.go",
+        "case": "TestMirrorMinIOAndFilesystemLive",
+        "receipt": "go/evidence/local-live-upload-mirror-1a45e0f4f3.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/mirror/published_typescript_test.go",
+        "case": "TestMirrorReadsAndDeletesPublishedCopiesLive",
+        "receipt": "go/evidence/local-live-upload-mirror-1a45e0f4f3.json"
       }
     ]
   },
