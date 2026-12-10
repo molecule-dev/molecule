@@ -10653,6 +10653,12 @@
         "path": "go/bonds/ocr/llm/llm_test.go",
         "case": "TestOpenAIOCRLive",
         "receipt": "go/evidence/vendor-live-ocr-58cf7bf2d2.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ocr/llm/llm_test.go",
+        "case": "TestOpenAIOCRLive",
+        "receipt": "go/evidence/vendor-live-openai-ocr-b63966f23a.json"
       }
     ]
   },
@@ -10693,10 +10699,11 @@
     ]
   },
   "@molecule/api-ocr-teleocr": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/ocr/teleocr/teleocr.go",
-      "go/bonds/ocr/teleocr/table.go"
+      "go/bonds/ocr/teleocr/table.go",
+      "go/bonds/ocr/teleocr/browser_js.go"
     ],
     "checks": [
       {
@@ -10713,6 +10720,23 @@
         "mode": "stub-server",
         "path": "go/bonds/ocr/teleocr/teleocr_test.go",
         "case": "TestTeleOCROpenCompatibleProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ocr-teleocr"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/ocr/teleocr/teleocr_test.go",
+        "case": "TestTeleOCROpenCompatibleProtocol",
+        "receipt": "go/evidence/local-live-teleocr-published-b63966f23a.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/ocr/teleocr/published_typescript_test.go",
+        "case": "TestTeleOCRPublishedTypeScriptContract",
+        "receipt": "go/evidence/local-live-teleocr-published-b63966f23a.json"
       }
     ]
   },
