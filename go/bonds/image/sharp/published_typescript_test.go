@@ -58,20 +58,34 @@ import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {createProvider} from '@molecule/api-image-sharp';
+import sharp from 'sharp';
 const dir=process.argv[1];
 const source=await readFile(join(dir,'go-input.png'));
 const oriented=await readFile(join(dir,'go-oriented.jpg'));
 const provider=createProvider({progressive:true,defaultPngCompression:3});
+const retaining=createProvider({stripMetadata:false});
+const marked=await sharp(oriented).withExifMerge({IFD0:{ImageDescription:'go-sharp-fixture-metadata'}}).jpeg().toBuffer();
 assert.equal((await provider.getMetadata(oriented)).orientation,6);
 for (const [name,result] of Object.entries({
   'crop.png':await provider.crop(source,{left:1,top:0,width:3,height:2}),
   'flip.png':await provider.flip(source),
   'flop.png':await provider.flop(source),
   'rotate.png':await provider.rotate(source,{angle:90}),
+  'rotate-oblique.png':await provider.rotate(source,{angle:45,background:'#aabbcc'}),
+  'rotate-default.png':await provider.rotate(source,{angle:45}),
+  'cover.png':await provider.resize(source,{width:3,height:9,fit:'cover',withoutEnlargement:true}),
+  'contain.png':await provider.resize(source,{width:9,height:2,fit:'contain',background:'#112233',withoutEnlargement:true}),
+  'fill.png':await provider.resize(source,{width:9,height:2,fit:'fill',withoutEnlargement:true}),
+  'inside.png':await provider.resize(source,{width:9,height:2,fit:'inside',withoutEnlargement:true}),
+  'outside.png':await provider.resize(source,{width:3,height:9,fit:'outside',withoutEnlargement:true}),
   'resized.jpg':await provider.resize(oriented,{width:4}),
   'optimized.jpg':await provider.optimize(oriented,{format:'jpeg'}),
   'converted.png':await provider.convert(oriented,'png'),
   'progressive.jpg':await provider.convert(source,'jpeg'),
+  'marked.jpg':marked,
+  'optimize-retained.jpg':await provider.optimize(marked,{stripMetadata:false}),
+  'resize-retained.jpg':await retaining.resize(marked,{width:4}),
+  'optimize-redacted.jpg':await retaining.optimize(marked,{stripMetadata:true}),
 })) await writeFile(join(dir,name),result,{mode:0o600});
 const limited=createProvider({limitInputPixels:12});
 assert.equal((await limited.getMetadata(source)).width,6);
@@ -124,6 +138,54 @@ await assert.rejects(limited.resize(source,{width:2}),/pixel limit/i);
 			}
 		})
 	}
+	for _, example := range []struct {
+		name, background string
+		corner           color.NRGBA
+	}{
+		{"rotate-oblique.png", "#aabbcc", color.NRGBA{R: 170, G: 187, B: 204, A: 255}},
+		{"rotate-default.png", "", color.NRGBA{A: 255}},
+	} {
+		t.Run(example.name, func(t *testing.T) {
+			output, err := provider.Rotate(ctx, fixturePNG.Bytes(), bondimage.RotateOptions{Angle: 45, Background: example.background})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, data := range [][]byte{output, read(t, example.name)} {
+				decoded, err := png.Decode(bytes.NewReader(data))
+				if err != nil || decoded.Bounds() != image.Rect(0, 0, 7, 7) || color.NRGBAModel.Convert(decoded.At(0, 0)) != example.corner {
+					t.Fatal("rotation did not match the published canvas bounds and background")
+				}
+			}
+		})
+	}
+	for _, example := range []struct {
+		name          string
+		width, height int
+		options       bondimage.ResizeOptions
+	}{
+		{"cover.png", 3, 4, bondimage.ResizeOptions{Width: 3, Height: 9, Fit: bondimage.Cover}},
+		{"contain.png", 9, 2, bondimage.ResizeOptions{Width: 9, Height: 2, Fit: bondimage.Contain, Background: "#112233"}},
+		{"fill.png", 6, 2, bondimage.ResizeOptions{Width: 9, Height: 2, Fit: bondimage.Fill}},
+		{"inside.png", 3, 2, bondimage.ResizeOptions{Width: 9, Height: 2, Fit: bondimage.Inside}},
+		{"outside.png", 6, 4, bondimage.ResizeOptions{Width: 3, Height: 9, Fit: bondimage.Outside}},
+	} {
+		t.Run(example.name, func(t *testing.T) {
+			example.options.WithoutEnlargement = true
+			output, err := provider.Resize(ctx, fixturePNG.Bytes(), example.options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, data := range [][]byte{output, read(t, example.name)} {
+				decoded, err := png.Decode(bytes.NewReader(data))
+				if err != nil || decoded.Bounds() != image.Rect(0, 0, example.width, example.height) {
+					t.Fatal("resize did not match the published geometry with enlargement disabled")
+				}
+				if example.options.Fit == bondimage.Contain && color.NRGBAModel.Convert(decoded.At(0, 0)) != (color.NRGBA{R: 17, G: 34, B: 51, A: 255}) {
+					t.Fatal("contained resize did not preserve the requested padding color")
+				}
+			}
+		})
+	}
 	for _, transform := range []struct {
 		name          string
 		width, height int
@@ -155,6 +217,41 @@ await assert.rejects(limited.resize(source,{width:2}),/pixel limit/i);
 	progressive, err := provider.Convert(ctx, fixturePNG.Bytes(), bondimage.JPEG, 0)
 	if err != nil || !bytes.Contains(progressive, []byte{0xff, 0xc2}) || !bytes.Contains(read(t, "progressive.jpg"), []byte{0xff, 0xc2}) {
 		t.Fatal("the Go or published Sharp encoder omitted the progressive frame")
+	}
+	marked := read(t, "marked.jpg")
+	marker := []byte("go-sharp-fixture-metadata")
+	if !bytes.Contains(marked, marker) {
+		t.Fatal("the fixture is missing the EXIF description")
+	}
+	strip, keep := true, false
+	retaining, err := sharp.New(sharp.Config{StripMetadata: &keep})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, example := range []struct {
+		name string
+		keep bool
+		run  func() ([]byte, error)
+	}{
+		{"optimize-retained.jpg", true, func() ([]byte, error) {
+			return provider.Optimize(ctx, marked, bondimage.OptimizeOptions{StripMetadata: &keep})
+		}},
+		{"resize-retained.jpg", true, func() ([]byte, error) {
+			return retaining.Resize(ctx, marked, bondimage.ResizeOptions{Width: 4})
+		}},
+		{"optimize-redacted.jpg", false, func() ([]byte, error) {
+			return retaining.Optimize(ctx, marked, bondimage.OptimizeOptions{StripMetadata: &strip})
+		}},
+	} {
+		t.Run(example.name, func(t *testing.T) {
+			output, err := example.run()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if bytes.Contains(output, marker) != example.keep || bytes.Contains(read(t, example.name), marker) != example.keep {
+				t.Fatal("the Go and published Sharp providers did not honor the same metadata policy")
+			}
+		})
 	}
 	limited, err := sharp.New(sharp.Config{LimitInputPixels: 12})
 	if err != nil {

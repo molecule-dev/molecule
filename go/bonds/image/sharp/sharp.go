@@ -201,11 +201,31 @@ func (p *Provider) Rotate(ctx context.Context, input []byte, options bondimage.R
 	if math.IsNaN(options.Angle) || math.IsInf(options.Angle, 0) {
 		return nil, bondimage.ErrInput
 	}
+	if options.Background == "" {
+		options.Background = "#000000"
+	}
 	background, err := colorArgument(options.Background)
 	if err != nil {
 		return nil, err
 	}
-	return p.withSourceFormat(ctx, input, "-background", background, "-rotate", strconv.FormatFloat(math.Mod(options.Angle, 360), 'f', -1, 64))
+	metadata, err := p.processingMetadata(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	angle := math.Mod(options.Angle, 360)
+	operations := []string{"-background", background, "-rotate", strconv.FormatFloat(angle, 'f', -1, 64)}
+	if math.Mod(angle, 90) != 0 {
+		// ImageMagick includes a filter border. Sharp rounds the rotated image's bounds.
+		sin, cos := math.Sincos(angle * math.Pi / 180)
+		w, h := float64(metadata.Width), float64(metadata.Height)
+		width := int(math.Round(w*math.Abs(cos) + h*math.Abs(sin)))
+		height := int(math.Round(w*math.Abs(sin) + h*math.Abs(cos)))
+		if !dimension(width, height) {
+			return nil, bondimage.ErrInput
+		}
+		operations = append(operations, "+repage", "-gravity", "center", "-extent", sizeArgument(width, height))
+	}
+	return p.transform(ctx, input, metadata, bondimage.Format(metadata.Format), 0, withoutMetadata(operations)...)
 }
 
 func (p *Provider) Flip(ctx context.Context, input []byte) ([]byte, error) {
