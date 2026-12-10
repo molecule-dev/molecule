@@ -155,7 +155,7 @@ const publishedPaymentMethodsProgram = `
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import express from 'express';
-import {bond} from '@molecule/api-bond';
+import {bond,unbond} from '@molecule/api-bond';
 import {setPool,setStore} from '@molecule/api-database';
 import {createPool,createStore} from '@molecule/api-database-postgresql';
 import {attachPaymentMethod,requestHandlerMap,routes} from '@molecule/api-resource-payment-method';
@@ -182,7 +182,8 @@ app.use(express.json(), (req,res,next)=>{
   if (userId) res.locals.session={userId};
   next();
 });
-for (const route of routes) app[route.method]('/api'+route.path,requestHandlerMap[route.handler]);
+bond('rate-limit',{async consume(){return {allowed:true,total:50,remaining:49,resetAt:new Date()};}});
+for (const route of routes) app[route.method]('/api'+route.path,...route.middlewares.map(name=>requestHandlerMap[name]),requestHandlerMap[route.handler]);
 const server = app.listen(0,'127.0.0.1');
 try {
   await once(server,'listening');
@@ -192,7 +193,7 @@ try {
     if (user) headers['X-Go-Fixture-User']=user;
     const response=await fetch(base+path,{method,headers});
     assert.equal(response.status,status,method+' '+path);
-    if (path==='/setup-intent') assert.equal(response.headers.get('Cache-Control'),'no-store');
+    if (path==='/setup-intent' && status===201) assert.equal(response.headers.get('Cache-Control'),'no-store');
     return status===204?undefined:response.json();
   };
   assert.equal((await call('GET','',owner,200))[0].id,id);
@@ -208,6 +209,10 @@ try {
   assert.equal((await call('GET','',owner,200)).find(card=>card.id===id).isDefault,false);
   await call('DELETE','/'+id,owner,204);
   assert.deepEqual(detaches,['pm_go_shared']);
+  unbond('payments','stripe');
+  assert.deepEqual(await call('POST','/setup-intent',owner,503),{
+    error:'A payment method setup provider is not configured.',errorKey:'paymentMethod.error.setupIntentFailed',
+  });
   process.stdout.write(JSON.stringify({other:otherSetup,new:promoted,errors}));
 } finally {
   await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
