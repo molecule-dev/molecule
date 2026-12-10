@@ -1,4 +1,10 @@
-use std::{fs, path::PathBuf, sync::Arc};
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    sync::Arc,
+};
 
 use chrono::{Local, SecondsFormat, TimeDelta, TimeZone};
 use molecule_api::bond::Registry;
@@ -241,6 +247,75 @@ fn front_matter_dates_follow_iso_precision_and_local_timestamp_rules() {
             .contains("date is not a date")
     );
     assert!(parse("false").is_err());
+}
+
+#[test]
+#[ignore = "requires the exact published Markdown content provider"]
+fn front_matter_calendar_and_whitespace_match_the_published_provider() {
+    let path = "/posts/rust-markdown.md";
+    let sources = [
+        " \u{feff}---\u{a0}\r\ntitle: Calendar\r\ndate: 2026-06-31\r\n\u{feff}---\r\n\r\nBody",
+        "---\ntitle: \"\\uFEFF\"\n---\nBody",
+        "---\ntitle: \"\\u0085\"\n---\nBody",
+        "---\ntitle: Calendar\ndate: 2026-06-32\n---\nBody",
+        "---\ntitle: Calendar\n\u{85}---\nBody",
+        "---\ntitle: Calendar\ndate: 0\n---\nBody",
+        "---\ntitle: Calendar\ndate: '012'\n---\nBody",
+        "---\ntitle: Calendar\ndate: 49\n---\nBody",
+        "---\ntitle: Calendar\ndate: '050'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '013'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '0001'\n---\nBody",
+    ];
+    let markdown = Markdown::default();
+    let options = ContentReadOptions {
+        required_fields: vec!["title".to_owned()],
+        ..Default::default()
+    };
+    let native =
+        sources.map(
+            |source| match markdown.parse(ContentSource { source, path }, &options) {
+                Ok(record) => json!({"record": record}),
+                Err(error) => json!({"error": error}),
+            },
+        );
+    assert_eq!(native[0]["record"]["date"], "2026-07-01T00:00:00.000Z");
+    assert_eq!(native[1]["error"]["code"], CONTENT_VALIDATION);
+    assert_eq!(native[2]["record"]["title"], "\u{85}");
+    assert_eq!(native[3]["error"]["code"], CONTENT_VALIDATION);
+    assert_eq!(native[4]["error"]["line"], 1);
+    assert_eq!(native[9]["error"]["code"], CONTENT_VALIDATION);
+    assert_eq!(native[10]["record"]["date"], "0001-01-01T00:00:00.000Z");
+
+    let published = std::env::var_os("MOLECULE_TEST_MARKDOWN_JS_MODULE").unwrap();
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/markdown-calendar-reference.mjs");
+    let mut command = Command::new("node");
+    command
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap());
+    if let Some(timezone) = std::env::var_os("TZ") {
+        command.env("TZ", timezone);
+    }
+    let mut child = command
+        .arg(fixture)
+        .arg(published)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(&serde_json::to_vec(&json!({"sources": sources, "path": path})).unwrap())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "published Markdown fixture failed");
+    assert_eq!(
+        native.as_slice(),
+        serde_json::from_slice::<Vec<serde_json::Value>>(&output.stdout).unwrap()
+    );
 }
 
 #[tokio::test]

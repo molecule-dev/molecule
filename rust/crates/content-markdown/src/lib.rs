@@ -10,8 +10,12 @@ use std::{
 
 use async_trait::async_trait;
 use chrono::{DateTime, Days, Local, NaiveDate, NaiveDateTime, SecondsFormat, TimeZone, Utc};
-use molecule_api::content::{
-    ContentProvider, ContentReadOptions, ContentRecord, ContentSource, ContentValidationError,
+use molecule_api::{
+    content::{
+        ContentProvider, ContentReadOptions, ContentRecord, ContentSource, ContentValidationError,
+    },
+    middleware::validation::trim_coercion_whitespace,
+    timestamp::parse_iso_date_with_rollover,
 };
 use serde_json::{Map, Value};
 use serde_saphyr::{MergeKeyPolicy, Options};
@@ -160,7 +164,10 @@ impl ContentProvider for Markdown {
         let error = |reason| ContentValidationError::new(input.path, reason, None);
         for field in &options.required_fields {
             let missing = front_matter.get(field).is_none_or(|value| {
-                value.is_null() || value.as_str().is_some_and(|text| text.trim().is_empty())
+                value.is_null()
+                    || value
+                        .as_str()
+                        .is_some_and(|text| trim_coercion_whitespace(text).is_empty())
             });
             if missing {
                 return Err(error(format!(
@@ -248,7 +255,7 @@ pub fn split_front_matter(source: &str, path: &str) -> Result<FrontMatter, Conte
     if source
         .split('\n')
         .next()
-        .is_none_or(|line| line.trim() != FENCE)
+        .is_none_or(|line| trim_coercion_whitespace(line) != FENCE)
     {
         return Ok(FrontMatter {
             yaml: None,
@@ -262,7 +269,7 @@ pub fn split_front_matter(source: &str, path: &str) -> Result<FrontMatter, Conte
         .iter()
         .enumerate()
         .skip(1)
-        .find_map(|(index, line)| (line.trim() == FENCE).then_some(index))
+        .find_map(|(index, line)| (trim_coercion_whitespace(line) == FENCE).then_some(index))
         .ok_or_else(|| {
             ContentValidationError::new(
                 path,
@@ -286,7 +293,7 @@ pub fn parse_front_matter(
     yaml: &str,
     path: &str,
 ) -> Result<Map<String, Value>, ContentValidationError> {
-    if yaml.trim().is_empty() {
+    if trim_coercion_whitespace(yaml).is_empty() {
         return Ok(Map::new());
     }
     if yaml.len() > MAX_FILE_BYTES {
@@ -360,14 +367,29 @@ fn parse_date(value: &str) -> Option<DateTime<Utc>> {
             return local_date(timestamp);
         }
     }
-    let trimmed = value.trim();
+    let trimmed = trim_coercion_whitespace(value);
+    if trimmed.len() <= 3 && trimmed.bytes().all(|byte| byte.is_ascii_digit()) {
+        // Short decimal strings use the legacy local calendar. Four-digit
+        // strings below continue to use the date-only ISO rules.
+        let number = trimmed.parse::<u32>().ok()?;
+        let (year, month) = match number {
+            0 => (2000, 1),
+            1..=12 => (2001, number),
+            13..=31 => return None,
+            32..=49 => (2000 + number as i32, 1),
+            50..=99 => (1900 + number as i32, 1),
+            _ => (number as i32, 1),
+        };
+        return local_date(NaiveDate::from_ymd_opt(year, month, 1)?.and_hms_opt(0, 0, 0)?);
+    }
     let day = match trimmed.len() {
         4 => Cow::Owned(format!("{trimmed}-01-01")),
         7 => Cow::Owned(format!("{trimmed}-01")),
         _ => Cow::Borrowed(trimmed),
     };
-    let midnight = NaiveDate::parse_from_str(&day, "%Y-%m-%d")
-        .ok()?
+    let midnight = parse_iso_date_with_rollover(&day)
+        .ok()
+        .or_else(|| NaiveDate::parse_from_str(&day, "%Y-%m-%d").ok())?
         .and_hms_opt(0, 0, 0)?;
     if trimmed.len() == value.len() {
         Some(midnight.and_utc())
