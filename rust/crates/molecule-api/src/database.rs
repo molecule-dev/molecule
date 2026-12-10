@@ -175,6 +175,18 @@ pub trait Database: Send + Sync {
     ) -> DatabaseFuture<'a, QueryResult>;
     fn connect(&self) -> DatabaseFuture<'_, Box<dyn Connection>>;
     fn begin(&self) -> DatabaseFuture<'_, Box<dyn Transaction>>;
+    /// Begin a schema change using the provider's transaction-scoped lock when available.
+    fn begin_schema<'a>(&'a self, _resource: &'a str) -> DatabaseFuture<'a, Box<dyn Transaction>> {
+        self.begin()
+    }
+    /// Execute a schema statement with the provider's schema lock when supported.
+    fn schema_query<'a>(
+        &'a self,
+        _resource: &'a str,
+        text: &'a str,
+    ) -> DatabaseFuture<'a, QueryResult> {
+        self.query(text, &[])
+    }
     fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>>;
 }
 

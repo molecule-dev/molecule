@@ -63,7 +63,7 @@ impl ReadingStore {
         database: Arc<dyn Database>,
         dialect: AggregationDialect,
     ) -> Result<Self, DatabaseError> {
-        let mut tx = database.begin().await?;
+        let mut tx = database.begin_schema("readings").await?;
         tx.query(SCHEMA, &[]).await?;
         for index in INDEXES {
             tx.query(index, &[]).await?;

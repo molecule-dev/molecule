@@ -5,10 +5,10 @@ use super::{AccountColumns, AccountId, AccountTimestamp, Store, identifier};
 
 pub(super) async fn initialize(database: &dyn Database) -> Result<(), DatabaseError> {
     database
-        .query(
+        .schema_query(
+            "auth",
             r#"CREATE INDEX IF NOT EXISTS users_password_reset_token
                ON "usersSecrets" ("passwordResetToken") WHERE "passwordResetToken" IS NOT NULL"#,
-            &[],
         )
         .await?;
     Ok(())

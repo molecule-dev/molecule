@@ -105,10 +105,10 @@ impl ApiKeys {
         owner: AccountColumns,
     ) -> Result<Self, DatabaseError> {
         match owner {
-            AccountColumns::Text => database.query(SCHEMA, &[]).await?,
+            AccountColumns::Text => database.schema_query("auth", SCHEMA).await?,
             AccountColumns::PostgresNative => {
                 database
-                    .query(&SCHEMA.replace("user_id TEXT", "user_id UUID"), &[])
+                    .schema_query("auth", &SCHEMA.replace("user_id TEXT", "user_id UUID"))
                     .await?
             }
         };

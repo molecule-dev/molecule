@@ -31,7 +31,7 @@ pub(crate) fn register_database_lifecycle(
 }
 
 macro_rules! implement_pool {
-    ($provider:ident, $db:ty, $dialect:ident $(, $check_commit:ident)?) => {
+    ($provider:ident, $db:ty, $dialect:ident $(, $check_commit:ident, $lock_schema:ident)?) => {
         use std::{future::Future, pin::Pin};
 
         use molecule_api::database::{
@@ -100,6 +100,25 @@ macro_rules! implement_pool {
                     }) as Box<dyn Transaction>)
                 })
             }
+
+            $(
+                fn begin_schema<'a>(&'a self, resource: &'a str) -> DatabaseFuture<'a, Box<dyn Transaction>> {
+                    Box::pin(async move {
+                        let mut transaction = self.begin().await?;
+                        $lock_schema(transaction.as_mut(), resource).await?;
+                        Ok(transaction)
+                    })
+                }
+
+                fn schema_query<'a>(&'a self, resource: &'a str, text: &'a str) -> DatabaseFuture<'a, QueryResult> {
+                    Box::pin(async move {
+                        let mut transaction = self.begin_schema(resource).await?;
+                        let result = transaction.query(text, &[]).await?;
+                        transaction.commit().await?;
+                        Ok(result)
+                    })
+                }
+            )?
 
             fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
                 Box::pin(self.pool.close())

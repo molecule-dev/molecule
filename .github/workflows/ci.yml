@@ -1127,6 +1127,7 @@ jobs:
           cargo +stable test -p molecule-api-audit-providers --locked --test audit_contract postgres -- --ignored
           cargo +stable test -p molecule-api-activity-feed --locked --test activity_feed_contract postgres -- --ignored
           cargo +stable test -p molecule-api-auth --locked --test auth_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-auth --locked --test concurrent_schema_contract simultaneous_auth_startups_share_one_postgres_schema -- --exact --ignored
           cargo +stable test -p molecule-api-auth --locked --test oauth_contract postgres -- --ignored
           cargo +stable test -p molecule-api-address --locked --test address_contract postgres -- --ignored
           cargo +stable test -p molecule-api-ai-conversation --locked --test conversation_contract postgres_conversation_scopes_history_and_orders_sse_turns -- --ignored --exact

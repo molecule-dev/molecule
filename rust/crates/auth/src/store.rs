@@ -129,7 +129,7 @@ pub(crate) struct Store {
 
 impl Store {
     pub(crate) async fn open(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
-        let mut transaction = database.begin().await?;
+        let mut transaction = database.begin_schema("auth").await?;
         transaction.query(USERS, &[]).await?;
         let layout = transaction
             .query(AccountColumns::ID_PROJECTION, &[])

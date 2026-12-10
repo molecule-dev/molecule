@@ -44,7 +44,7 @@ pub(super) async fn initialize(database: &dyn Database) -> Result<(), DatabaseEr
             }
         }
     }
-    let mut tx = database.begin().await?;
+    let mut tx = database.begin_schema("auth").await?;
     for sql in [OAUTH_FLOWS, FLOW_INDEX, USER_INDEX] {
         tx.query(sql, &[]).await?;
     }

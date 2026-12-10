@@ -385,7 +385,13 @@ fn connection_options_with_root(
     Ok(options.ssl_mode(mode).statement_cache_capacity(1))
 }
 
-implement_pool!(Postgres, sqlx::Postgres, Postgres, check_commit);
+implement_pool!(
+    Postgres,
+    sqlx::Postgres,
+    Postgres,
+    check_commit,
+    lock_schema
+);
 crate::migrations::implement_migrator!(
     Postgres,
     "BEGIN",
@@ -402,6 +408,19 @@ async fn check_commit(
     // Check the server first because SQLx does not expose the command tag.
     transaction.execute("SELECT 1").await?;
     Ok(transaction)
+}
+
+async fn lock_schema(
+    transaction: &mut dyn Transaction,
+    resource: &str,
+) -> Result<(), DatabaseError> {
+    transaction
+        .query(
+            "SELECT pg_advisory_xact_lock(hashtextextended('molecule-schema:' || current_schema() || ':' || $1, 0)) IS NULL AS locked",
+            &[Parameter::Text(resource)],
+        )
+        .await?;
+    Ok(())
 }
 
 async fn query_on<'a>(
