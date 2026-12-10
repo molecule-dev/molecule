@@ -4,14 +4,19 @@ use std::fmt;
 use std::num::NonZeroU32;
 use std::time::Duration;
 
+use aws_config::{
+    default_provider::credentials::DefaultCredentialsChain, provider_config::ProviderConfig,
+};
+use aws_credential_types::provider::{ProvideCredentials, future};
 use aws_sdk_s3::Client;
 use aws_sdk_s3::config::{
-    Credentials, Region, RequestChecksumCalculation, ResponseChecksumValidation,
+    Credentials, Region, RequestChecksumCalculation, ResponseChecksumValidation, SharedHttpClient,
     retry::RetryConfig, timeout::TimeoutConfig,
 };
 use aws_smithy_http_client::pool::{Client as HttpClient, ConnectionPool};
 use aws_smithy_http_client::proxy::ProxyConfig;
 use aws_smithy_http_client::tls::{Provider, rustls_provider::CryptoMode};
+use tokio::sync::OnceCell;
 use url::Url;
 
 mod bucket;
@@ -84,39 +89,99 @@ impl Connection {
 
     /// Create a client with explicit time limits and retry policy.
     pub fn open_with(self, options: ConnectionOptions) -> Result<Client> {
-        if self.region.trim().is_empty()
-            || self.endpoint.as_ref().is_some_and(|url| !http_url(url))
-            || options.connect_timeout.is_zero()
-            || options.read_timeout.is_zero()
-        {
-            return Err(S3Error::InvalidConfiguration);
-        }
-        tokio::runtime::Handle::try_current().map_err(|_| S3Error::InvalidConfiguration)?;
-        let pool = ConnectionPool::builder()
-            .proxy_config(ProxyConfig::from_env())
-            .tls_provider(Provider::Rustls(CryptoMode::AwsLc))
-            .build_https()
-            .map_err(|_| S3Error::InvalidConfiguration)?;
-        let http = HttpClient::new(&pool).map_err(|_| S3Error::InvalidConfiguration)?;
-        let mut config = aws_sdk_s3::Config::builder()
-            .behavior_version_latest()
-            .region(Region::new(self.region))
-            .credentials_provider(self.credentials)
-            .force_path_style(self.force_path_style)
-            .http_client(http)
-            .request_checksum_calculation(RequestChecksumCalculation::WhenRequired)
-            .response_checksum_validation(ResponseChecksumValidation::WhenRequired)
-            .retry_config(RetryConfig::standard().with_max_attempts(options.max_attempts.get()))
-            .timeout_config(
-                TimeoutConfig::builder()
-                    .connect_timeout(options.connect_timeout)
-                    .read_timeout(options.read_timeout)
-                    .build(),
-            );
-        if let Some(endpoint) = self.endpoint {
-            config = config.endpoint_url(endpoint.as_str());
-        }
-        Ok(Client::from_conf(config.build()))
+        open_client(
+            self.endpoint,
+            self.region,
+            Some(self.credentials),
+            self.force_path_style,
+            options,
+        )
+    }
+}
+
+fn open_client(
+    endpoint: Option<Url>,
+    region: String,
+    credentials: Option<Credentials>,
+    force_path_style: bool,
+    options: ConnectionOptions,
+) -> Result<Client> {
+    if region.trim().is_empty()
+        || endpoint.as_ref().is_some_and(|url| !http_url(url))
+        || options.connect_timeout.is_zero()
+        || options.read_timeout.is_zero()
+    {
+        return Err(S3Error::InvalidConfiguration);
+    }
+    tokio::runtime::Handle::try_current().map_err(|_| S3Error::InvalidConfiguration)?;
+    let pool = ConnectionPool::builder()
+        .proxy_config(ProxyConfig::from_env())
+        .tls_provider(Provider::Rustls(CryptoMode::AwsLc))
+        .build_https()
+        .map_err(|_| S3Error::InvalidConfiguration)?;
+    let http =
+        SharedHttpClient::new(HttpClient::new(&pool).map_err(|_| S3Error::InvalidConfiguration)?);
+    let region = Region::new(region);
+    let mut config = aws_sdk_s3::Config::builder()
+        .behavior_version_latest()
+        .region(region.clone())
+        .force_path_style(force_path_style)
+        .http_client(http.clone())
+        .request_checksum_calculation(RequestChecksumCalculation::WhenRequired)
+        .response_checksum_validation(ResponseChecksumValidation::WhenRequired)
+        .retry_config(RetryConfig::standard().with_max_attempts(options.max_attempts.get()))
+        .timeout_config(
+            TimeoutConfig::builder()
+                .connect_timeout(options.connect_timeout)
+                .read_timeout(options.read_timeout)
+                .build(),
+        );
+    config = match credentials {
+        Some(credentials) => config.credentials_provider(credentials),
+        None => config.credentials_provider(DeferredCredentials {
+            region,
+            http,
+            provider: OnceCell::new(),
+        }),
+    };
+    if let Some(endpoint) = endpoint {
+        config = config.endpoint_url(endpoint.as_str());
+    }
+    Ok(Client::from_conf(config.build()))
+}
+
+#[derive(Debug)]
+struct DeferredCredentials {
+    region: Region,
+    http: SharedHttpClient,
+    provider: OnceCell<DefaultCredentialsChain>,
+}
+
+impl ProvideCredentials for DeferredCredentials {
+    fn provide_credentials<'a>(&'a self) -> future::ProvideCredentials<'a>
+    where
+        Self: 'a,
+    {
+        future::ProvideCredentials::new(async {
+            let provider = self
+                .provider
+                .get_or_init(|| {
+                    DefaultCredentialsChain::builder()
+                        .configure(
+                            ProviderConfig::without_region().with_http_client(self.http.clone()),
+                        )
+                        .region(self.region.clone())
+                        .build()
+                })
+                .await;
+            provider.provide_credentials().await
+        })
+    }
+
+    fn fallback_on_interrupt(&self) -> Option<Credentials> {
+        self.provider
+            .get()
+            .and_then(ProvideCredentials::fallback_on_interrupt)
     }
 }
 

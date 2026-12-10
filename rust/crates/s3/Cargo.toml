@@ -7,6 +7,8 @@ license.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+aws-config.workspace = true
+aws-credential-types.workspace = true
 aws-sdk-s3.workspace = true
 aws-smithy-http-client.workspace = true
 bytes.workspace = true
@@ -22,6 +24,7 @@ url.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+tempfile = "=3.27.0"
 tokio-util.workspace = true
 
 [lints]

@@ -22,7 +22,7 @@ use uuid::{Uuid, Variant};
 
 use crate::bucket;
 use crate::storage::{AppliedRetention, Object, Storage};
-use crate::{Connection, ConnectionOptions, Result, S3Error, credentials, endpoint, env, http_url};
+use crate::{ConnectionOptions, Result, S3Error, endpoint, env, http_url, open_client};
 
 const MIN_PART_BYTES: usize = 5 * 1024 * 1024;
 const MAX_PART_BYTES: u64 = 5 * 1024 * 1024 * 1024;
@@ -132,23 +132,16 @@ impl Uploads {
         })
     }
 
-    /// Configure an S3 upload store from the AWS_S3_* environment variables.
+    /// Configure an S3 upload store from the environment and the AWS credential chain.
     pub fn from_environment(prefix: String, max_bytes: NonZeroUsize) -> Result<Self> {
         let bucket = env("AWS_S3_BUCKET")
             .or_else(|| env("BUCKET_NAME"))
             .ok_or(S3Error::InvalidConfiguration)?;
-        let connection = Connection {
-            endpoint: endpoint(env("AWS_S3_ENDPOINT").or_else(|| env("AWS_ENDPOINT_URL_S3")))?,
-            region: env("AWS_S3_REGION")
-                .or_else(|| env("AWS_REGION"))
-                .unwrap_or_else(|| "us-east-1".to_owned()),
-            credentials: credentials(
-                env("AWS_ACCESS_KEY_ID"),
-                env("AWS_SECRET_ACCESS_KEY"),
-                env("AWS_SESSION_TOKEN"),
-            )?,
-            force_path_style: env("AWS_S3_FORCE_PATH_STYLE").as_deref() == Some("true"),
-        };
+        let endpoint = endpoint(env("AWS_S3_ENDPOINT").or_else(|| env("AWS_ENDPOINT_URL_S3")))?;
+        let region = env("AWS_S3_REGION")
+            .or_else(|| env("AWS_REGION"))
+            .unwrap_or_else(|| "us-east-1".to_owned());
+        let force_path_style = env("AWS_S3_FORCE_PATH_STYLE").as_deref() == Some("true");
         let defaults = ConnectionOptions::default();
         let options = ConnectionOptions {
             connect_timeout: environment_millis("AWS_S3_CONNECTION_TIMEOUT_MS")
@@ -157,7 +150,8 @@ impl Uploads {
                 .unwrap_or(defaults.read_timeout),
             ..defaults
         };
-        Self::new(connection.open_with(options)?, bucket, prefix, max_bytes)
+        let client = open_client(endpoint, region, None, force_path_style, options)?;
+        Self::new(client, bucket, prefix, max_bytes)
     }
 
     pub fn bucket(&self) -> &str {

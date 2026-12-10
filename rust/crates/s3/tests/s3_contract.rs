@@ -173,6 +173,68 @@ async fn upload_environment_configures_positive_timeouts_and_preserves_defaults(
 }
 
 #[tokio::test]
+#[ignore = "requires isolated loopback MinIO to verify the SDK credential provider chain"]
+async fn minio_live_upload_credentials_follow_aws_profile_and_environment_precedence() {
+    const CHILD: &str = "MOLECULE_RUST_S3_CREDENTIAL_CHAIN_CHILD";
+    const PROFILE: &str = "rust-minio-fixture";
+    if let Some(case) = std::env::var_os(CHILD) {
+        let store = Uploads::from_environment(
+            "rust-credentials-fixture/".to_owned(),
+            NonZeroUsize::new(1024).unwrap(),
+        )
+        .unwrap();
+        if case == "profile" {
+            store.ping().await.unwrap();
+        } else {
+            assert_eq!(store.ping().await, Err(UploadError::Unavailable));
+        }
+        return;
+    }
+
+    let fixture = Fixture::create().await;
+    let configuration = tempfile::tempdir().unwrap();
+    let mut credentials = tempfile::NamedTempFile::new_in(configuration.path()).unwrap();
+    let access = std::env::var("MOLECULE_TEST_MINIO_ACCESS_KEY").unwrap();
+    let secret = std::env::var("MOLECULE_TEST_MINIO_SECRET_KEY").unwrap();
+    writeln!(
+        credentials,
+        "[{PROFILE}]\naws_access_key_id = {access}\naws_secret_access_key = {secret}"
+    )
+    .unwrap();
+    let endpoint = std::env::var_os("MOLECULE_TEST_MINIO_URL").unwrap();
+    let mut success = true;
+    for case in ["profile", "environment"] {
+        let mut child = Command::new(std::env::current_exe().unwrap());
+        child
+            .args([
+                "--exact",
+                "minio_live_upload_credentials_follow_aws_profile_and_environment_precedence",
+                "--ignored",
+            ])
+            .env_clear()
+            .env(CHILD, case)
+            .env("AWS_PROFILE", PROFILE)
+            .env("AWS_SHARED_CREDENTIALS_FILE", credentials.path())
+            .env("AWS_CONFIG_FILE", configuration.path().join("config"))
+            .env("AWS_EC2_METADATA_DISABLED", "true")
+            .env("AWS_S3_BUCKET", &fixture.bucket)
+            .env("AWS_S3_ENDPOINT", &endpoint)
+            .env("AWS_S3_FORCE_PATH_STYLE", "true");
+        if case == "environment" {
+            child
+                .env("AWS_ACCESS_KEY_ID", "rust-invalid-fixture-access")
+                .env("AWS_SECRET_ACCESS_KEY", "rust-invalid-fixture-secret");
+        }
+        success &= child.output().unwrap().status.success();
+    }
+    fixture.drop_bucket().await;
+    assert!(
+        success,
+        "AWS profile and environment precedence fixture failed"
+    );
+}
+
+#[tokio::test]
 #[ignore = "requires an isolated loopback MinIO instance"]
 async fn minio_live_upload_contract() {
     let fixture = Fixture::create().await;
