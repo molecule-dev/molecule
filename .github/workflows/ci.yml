@@ -1222,6 +1222,12 @@ jobs:
             @molecule/api-resource-forum-thread@1.1.1 @molecule/api-database@1.4.0 \
             @molecule/api-database-postgresql@1.4.5 express@5.3.0
           printf 'MOLECULE_TEST_FORUM_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Sharp reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-sharp-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-image-sharp@1.0.5
+          printf 'MOLECULE_TEST_SHARP_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Verify providers and HTTP contracts
         env:
           MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}

@@ -3,7 +3,6 @@ package sharp
 import (
 	"context"
 	"fmt"
-	"strconv"
 
 	"github.com/molecule-dev/molecule/go/core/image"
 	"github.com/molecule-dev/molecule/go/internal/imagewire"
@@ -12,7 +11,7 @@ import (
 var _ image.RasterCodec = (*Provider)(nil)
 
 func (p *Provider) Decode(ctx context.Context, input []byte) (image.RawImage, error) {
-	metadata, err := p.GetMetadata(ctx, input)
+	metadata, err := p.processingMetadata(ctx, input)
 	if err != nil {
 		return image.RawImage{}, err
 	}
@@ -28,9 +27,13 @@ func (p *Provider) Encode(ctx context.Context, raw image.RawImage, format image.
 		return nil, image.ErrUnsupported
 	}
 	if quality == 0 {
-		quality = p.quality
+		quality = p.defaultQuality(format)
 	}
-	args := append(rasterArgs(raw), "-strip", "-quality", strconv.Itoa(quality), string(format)+":-")
+	args := append(withoutMetadata(rasterArgs(raw)), p.encodingOptions(format, quality)...)
+	if mode := interlaceMode(format); p.progressive && mode != "" {
+		args = append(args, "-interlace", mode)
+	}
+	args = append(args, string(format)+":-")
 	encoded, err := p.run(ctx, p.magick, args, raw.Data, maxOutput)
 	if err != nil {
 		return nil, err

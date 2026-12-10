@@ -12,6 +12,10 @@ import (
 )
 
 func (p *Provider) Resize(ctx context.Context, input []byte, options bondimage.ResizeOptions) ([]byte, error) {
+	return p.resize(ctx, input, options, true)
+}
+
+func (p *Provider) resize(ctx context.Context, input []byte, options bondimage.ResizeOptions, orient bool) ([]byte, error) {
 	if options.Width < 0 || options.Height < 0 || options.Width > maxDimension || options.Height > maxDimension ||
 		options.Width > 0 && options.Height > 0 && !dimension(options.Width, options.Height) {
 		return nil, bondimage.ErrInput
@@ -19,12 +23,26 @@ func (p *Provider) Resize(ctx context.Context, input []byte, options bondimage.R
 	if options.Fit == "" {
 		options.Fit = bondimage.Cover
 	}
-	metadata, err := p.GetMetadata(ctx, input)
+	metadata, err := p.processingMetadata(ctx, input)
 	if err != nil {
 		return nil, err
 	}
+	var operations []string
+	if orient {
+		operations = append(operations, "-auto-orient")
+		if metadata.Orientation != nil && *metadata.Orientation >= 5 {
+			metadata.Width, metadata.Height = metadata.Height, metadata.Width
+		}
+	}
+	strip := p.stripMetadata || !orient
 	if options.Width == 0 && options.Height == 0 {
-		return p.transform(ctx, input, metadata, bondimage.Format(metadata.Format), 0, "-strip")
+		if strip {
+			operations = withoutMetadata(operations)
+		}
+		return p.transform(ctx, input, metadata, bondimage.Format(metadata.Format), 0, operations...)
+	}
+	if options.Background == "" && options.Fit == bondimage.Contain {
+		options.Background = "#000000"
 	}
 	background, err := colorArgument(options.Background)
 	if err != nil {
@@ -64,8 +82,12 @@ func (p *Provider) Resize(ctx context.Context, input []byte, options bondimage.R
 	if options.WithoutEnlargement {
 		geometry += ">"
 	}
-	operations := append([]string{"-resize", geometry}, extent...)
-	return p.transform(ctx, input, metadata, bondimage.Format(metadata.Format), 0, append(operations, "-strip")...)
+	operations = append(operations, "-resize", geometry)
+	operations = append(operations, extent...)
+	if strip {
+		operations = withoutMetadata(operations)
+	}
+	return p.transform(ctx, input, metadata, bondimage.Format(metadata.Format), 0, operations...)
 }
 
 func sizeArgument(width, height int) string {
@@ -82,7 +104,7 @@ func (p *Provider) Crop(ctx context.Context, input []byte, options bondimage.Cro
 	if !dimension(options.Width, options.Height) || options.Left < 0 || options.Top < 0 {
 		return nil, bondimage.ErrInput
 	}
-	metadata, err := p.GetMetadata(ctx, input)
+	metadata, err := p.processingMetadata(ctx, input)
 	if err != nil {
 		return nil, err
 	}
@@ -90,28 +112,36 @@ func (p *Provider) Crop(ctx context.Context, input []byte, options bondimage.Cro
 		return nil, bondimage.ErrInput
 	}
 	notation := fmt.Sprintf("%dx%d+%d+%d", options.Width, options.Height, options.Left, options.Top)
-	return p.transform(ctx, input, metadata, bondimage.Format(metadata.Format), 0, "-crop", notation, "+repage", "-strip")
+	return p.transform(ctx, input, metadata, bondimage.Format(metadata.Format), 0, withoutMetadata([]string{"-crop", notation, "+repage"})...)
 }
 
 func (p *Provider) Convert(ctx context.Context, input []byte, format bondimage.Format, quality int) ([]byte, error) {
 	if format == "" {
 		return nil, bondimage.ErrUnsupported
 	}
-	return p.Optimize(ctx, input, bondimage.OptimizeOptions{Format: format, Quality: quality})
+	metadata, err := p.processingMetadata(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	operations := withoutMetadata(nil)
+	if mode := interlaceMode(format); p.progressive && mode != "" {
+		operations = append(operations, "-interlace", mode)
+	}
+	return p.transform(ctx, input, metadata, format, quality, operations...)
 }
 
 func (p *Provider) Thumbnail(ctx context.Context, input []byte, size int) ([]byte, error) {
 	if !dimension(size, size) {
 		return nil, bondimage.ErrInput
 	}
-	return p.Resize(ctx, input, bondimage.ResizeOptions{Width: size, Height: size, Fit: bondimage.Cover})
+	return p.resize(ctx, input, bondimage.ResizeOptions{Width: size, Height: size, Fit: bondimage.Cover}, false)
 }
 
 func (p *Provider) Optimize(ctx context.Context, input []byte, options bondimage.OptimizeOptions) ([]byte, error) {
 	if options.Quality < 0 || options.Quality > 100 {
 		return nil, bondimage.ErrInput
 	}
-	metadata, err := p.GetMetadata(ctx, input)
+	metadata, err := p.processingMetadata(ctx, input)
 	if err != nil {
 		return nil, err
 	}
@@ -119,23 +149,40 @@ func (p *Provider) Optimize(ctx context.Context, input []byte, options bondimage
 	if format == "" {
 		format = bondimage.Format(metadata.Format)
 	}
-	var operations []string
-	if options.StripMetadata == nil || *options.StripMetadata {
-		operations = append(operations, "-strip")
+	operations := []string{"-auto-orient"}
+	strip := p.stripMetadata
+	if options.StripMetadata != nil {
+		strip = *options.StripMetadata
+	}
+	if strip {
+		operations = withoutMetadata(operations)
 	} else if format == bondimage.AVIF {
 		return nil, bondimage.ErrUnsupported
 	}
-	if options.Progressive {
-		switch format {
-		case bondimage.JPEG:
-			operations = append(operations, "-interlace", "Plane")
-		case bondimage.PNG:
-			operations = append(operations, "-interlace", "PNG")
-		default:
-			return nil, bondimage.ErrUnsupported
-		}
+	mode := interlaceMode(format)
+	if options.Progressive && mode == "" {
+		return nil, bondimage.ErrUnsupported
+	}
+	if mode != "" && (options.Progressive || p.progressive) {
+		operations = append(operations, "-interlace", mode)
 	}
 	return p.transform(ctx, input, metadata, format, options.Quality, operations...)
+}
+
+func interlaceMode(format bondimage.Format) string {
+	switch format {
+	case bondimage.JPEG:
+		return "Plane"
+	case bondimage.PNG:
+		return "PNG"
+	default:
+		return ""
+	}
+}
+
+func withoutMetadata(operations []string) []string {
+	// ImageMagick can retain the decoded orientation when it removes profiles.
+	return append(operations, "-strip", "-orient", "Undefined")
 }
 
 var validColor = regexp.MustCompile(`^(#[a-fA-F0-9]{3,8}|[A-Za-z]{1,32}|rgba?\([0-9.,% ]{3,45}\))$`)
@@ -169,9 +216,9 @@ func (p *Provider) Flop(ctx context.Context, input []byte) ([]byte, error) {
 }
 
 func (p *Provider) withSourceFormat(ctx context.Context, input []byte, operations ...string) ([]byte, error) {
-	metadata, err := p.GetMetadata(ctx, input)
+	metadata, err := p.processingMetadata(ctx, input)
 	if err != nil {
 		return nil, err
 	}
-	return p.transform(ctx, input, metadata, bondimage.Format(metadata.Format), 0, append(operations, "-strip")...)
+	return p.transform(ctx, input, metadata, bondimage.Format(metadata.Format), 0, withoutMetadata(operations)...)
 }

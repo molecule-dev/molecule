@@ -25,14 +25,28 @@ type Config struct {
 	ImageMagickPath string
 	FFmpegPath      string
 	Timeout         time.Duration
-	DefaultQuality  int
+	// DefaultQuality sets the fallback across formats. Per-format settings take precedence.
+	DefaultQuality        int
+	DefaultJPEGQuality    int
+	DefaultWebPQuality    int
+	DefaultAVIFQuality    int
+	DefaultPNGCompression *int
+	Progressive           bool
+	StripMetadata         *bool
+	// LimitInputPixels can lower the provider's built-in input pixel ceiling.
+	LimitInputPixels int
 }
 
 type Provider struct {
-	magick  string
-	ffmpeg  string
-	timeout time.Duration
-	quality int
+	magick         string
+	ffmpeg         string
+	timeout        time.Duration
+	quality        int
+	qualities      map[bondimage.Format]int
+	pngCompression int
+	progressive    bool
+	stripMetadata  bool
+	inputPixels    int
 }
 
 var (
@@ -55,10 +69,32 @@ func New(config Config) (*Provider, error) {
 	if config.Timeout == 0 {
 		config.Timeout = 30 * time.Second
 	}
-	if config.DefaultQuality == 0 {
-		config.DefaultQuality = 80
+	if config.Timeout < 0 || config.LimitInputPixels < 0 {
+		return nil, bondimage.ErrInput
 	}
-	if config.Timeout < 0 || config.DefaultQuality < 1 || config.DefaultQuality > 100 {
+	quality, avifQuality := config.DefaultQuality, config.DefaultQuality
+	if quality == 0 {
+		quality, avifQuality = 80, 50
+	}
+	qualities := map[bondimage.Format]int{bondimage.JPEG: config.DefaultJPEGQuality,
+		bondimage.WebP: config.DefaultWebPQuality, bondimage.AVIF: config.DefaultAVIFQuality}
+	for format, configured := range qualities {
+		if configured == 0 {
+			configured = quality
+			if format == bondimage.AVIF {
+				configured = avifQuality
+			}
+		}
+		if configured < 1 || configured > 100 {
+			return nil, bondimage.ErrInput
+		}
+		qualities[format] = configured
+	}
+	compression := 6
+	if config.DefaultPNGCompression != nil {
+		compression = *config.DefaultPNGCompression
+	}
+	if quality < 1 || quality > 100 || compression < 0 || compression > 9 {
 		return nil, bondimage.ErrInput
 	}
 	ffmpeg := ""
@@ -70,10 +106,20 @@ func New(config Config) (*Provider, error) {
 	} else {
 		ffmpeg, _ = exec.LookPath("ffmpeg")
 	}
-	return &Provider{magick, ffmpeg, config.Timeout, config.DefaultQuality}, nil
+	return &Provider{magick: magick, ffmpeg: ffmpeg, timeout: config.Timeout, quality: quality, qualities: qualities,
+		pngCompression: compression, progressive: config.Progressive,
+		stripMetadata: config.StripMetadata == nil || *config.StripMetadata, inputPixels: config.LimitInputPixels}, nil
 }
 
 func (*Provider) Name() string { return "sharp" }
+
+func (p *Provider) processingMetadata(ctx context.Context, input []byte) (bondimage.Metadata, error) {
+	metadata, err := p.GetMetadata(ctx, input)
+	if err == nil && p.inputPixels > 0 && metadata.Width*metadata.Height > p.inputPixels {
+		return bondimage.Metadata{}, bondimage.ErrInput
+	}
+	return metadata, err
+}
 
 func (p *Provider) GetMetadata(ctx context.Context, input []byte) (bondimage.Metadata, error) {
 	format := imagewire.Detect(input)
@@ -142,14 +188,14 @@ func (p *Provider) transform(ctx context.Context, input []byte, metadata bondima
 		return nil, bondimage.ErrUnsupported
 	}
 	if quality == 0 {
-		quality = p.quality
+		quality = p.defaultQuality(format)
 	}
 	if quality < 1 || quality > 100 {
 		return nil, bondimage.ErrInput
 	}
 	args := append(limits(), source(bondimage.Format(metadata.Format)))
 	args = append(args, operations...)
-	args = append(args, "-quality", strconv.Itoa(quality))
+	args = append(args, p.encodingOptions(format, quality)...)
 	if format == bondimage.AVIF {
 		if p.ffmpeg == "" {
 			return nil, bondimage.ErrUnsupported
@@ -168,6 +214,21 @@ func (p *Provider) transform(ctx context.Context, input []byte, metadata bondima
 		return nil, ErrCodec
 	}
 	return output, nil
+}
+
+func (p *Provider) defaultQuality(format bondimage.Format) int {
+	if quality, ok := p.qualities[format]; ok {
+		return quality
+	}
+	return p.quality
+}
+
+func (p *Provider) encodingOptions(format bondimage.Format, quality int) []string {
+	options := []string{"-quality", strconv.Itoa(quality)}
+	if format == bondimage.PNG {
+		options = append(options, "-define", "png:compression-level="+strconv.Itoa(p.pngCompression))
+	}
+	return options
 }
 
 func (p *Provider) avif(ctx context.Context, still []byte, quality int) ([]byte, error) {
