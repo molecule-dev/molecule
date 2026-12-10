@@ -80,9 +80,10 @@ func exercisePublishedActivityFeed(t *testing.T, pool database.Pool, dsn, refere
 	}
 	var result struct {
 		Created activityfeed.Activity
+		LargeID string
 		Invalid struct{ Error, ErrorKey string }
 	}
-	if json.Unmarshal(output, &result) != nil || result.Created.ID == "" || result.Created.ActorID != viewer ||
+	if json.Unmarshal(output, &result) != nil || result.Created.ID == "" || result.Created.ActorID != viewer || result.LargeID == "" ||
 		badInput != result.Invalid {
 		t.Fatal("the published activity result disagreed with Go identity or validation")
 	}
@@ -92,19 +93,28 @@ func exercisePublishedActivityFeed(t *testing.T, pool database.Pool, dsn, refere
 		timeline.Data[0].CreatedAt != result.Created.CreatedAt || timeline.Data[0].Metadata["marker"] != "go-published" || timeline.Data[1].ID != entry.ID {
 		t.Fatal("Go lost the published timeline order, timestamps, or activity metadata")
 	}
-	if got := fixture.call(200, "GET", root+"/unseen", viewerToken, "").Body.String(); got != `{"count":1}` {
+	if got := fixture.call(200, "GET", root+"/unseen", viewerToken, "").Body.String(); got != `{"count":2}` {
 		t.Fatal("Go did not load the viewer's read position saved by the published handler")
 	}
 	fixture.call(204, "POST", root+"/seen", viewerToken, fmt.Sprintf(`{"upToId":%q}`, result.Created.ID))
-	if got := fixture.call(200, "GET", root+"/unseen", viewerToken, "").Body.String(); got != `{"count":0}` {
+	if got := fixture.call(200, "GET", root+"/unseen", viewerToken, "").Body.String(); got != `{"count":1}` {
 		t.Fatal("Go did not advance the viewer's read position to the published activity")
 	}
 	fixture.call(204, "POST", root+"/seen", viewerToken, fmt.Sprintf(`{"upToId":%q}`, entry.ID))
-	if got := fixture.call(200, "GET", root+"/unseen", viewerToken, "").Body.String(); got != `{"count":1}` {
+	if got := fixture.call(200, "GET", root+"/unseen", viewerToken, "").Body.String(); got != `{"count":2}` {
 		t.Fatal("Go did not honor the earlier read position accepted by the published handler")
 	}
-	if got := fixture.call(200, "GET", root+"/unseen", authorToken, "").Body.String(); got != `{"count":2}` {
+	if got := fixture.call(200, "GET", root+"/unseen", authorToken, "").Body.String(); got != `{"count":3}` {
 		t.Fatal("advancing one viewer modified another viewer's read position")
+	}
+	const noteSize = 70 << 10
+	note := strings.Repeat("a", noteSize)
+	fixture.call(201, "POST", root, authorToken, fmt.Sprintf(`{"action":"go-large-native","resourceType":"go-long-note","resourceId":"go-large","metadata":{"note":%q}}`, note))
+	var notes activityfeed.Page
+	if json.Unmarshal(fixture.call(200, "GET", root+"/go-long-note/go-large", viewerToken, "").Body.Bytes(), &notes) != nil ||
+		notes.Total != 2 || len(notes.Data) != 2 || notes.Data[0].Metadata["note"] != note || notes.Data[1].ID != result.LargeID ||
+		notes.Data[1].Metadata["note"] != note {
+		t.Fatal("the live database did not preserve large metadata from both routes")
 	}
 }
 
@@ -156,7 +166,9 @@ try {
   await call(204,'POST','/seen',JSON.stringify({upToId:first}))
   assert.deepEqual(await call(200,'GET','/unseen'),{count:1})
   assert.deepEqual(await call(200,'GET','/feed?action=go-edited'),{data:[created],total:1,limit:20,offset:0})
-  process.stdout.write(JSON.stringify({created,invalid}))
+  const large = await call(201,'POST','',JSON.stringify({action:'go-large-published',resourceType:'go-long-note',
+    resourceId:'go-large',metadata:{note:'a'.repeat(70*1024)}}))
+  process.stdout.write(JSON.stringify({created,invalid,largeID:large.id}))
 } finally {
   server.closeAllConnections()
   await new Promise((resolve,reject) => server.close(error => error ? reject(error) : resolve()))

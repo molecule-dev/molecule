@@ -14,8 +14,9 @@ import (
 )
 
 const (
-	activities = "activities"
-	cursors    = "activity_seen_status"
+	activities       = "activities"
+	cursors          = "activity_seen_status"
+	maxMetadataBytes = 1 << 20
 )
 
 var (
@@ -90,7 +91,7 @@ func (s *Service) Log(ctx context.Context, actor string, input Input) (Activity,
 	var metadata any
 	if input.Metadata != nil {
 		raw, err := json.Marshal(input.Metadata)
-		if err != nil || len(raw) > 64<<10 {
+		if err != nil || len(raw) > maxMetadataBytes {
 			return Activity{}, ErrInput
 		}
 		metadata = string(raw)
