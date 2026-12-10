@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "2435d31a9adac88d3e40e3b232d4a65eb7d1f02d",
+  "sourceTree": "f637e527cc037186698b027f255ca63df59a1923",
+  "cases": [
+    "console_activity_prints_outcomes_without_recipients_or_sensitive_payloads",
+    "console_activity_falls_back_when_the_current_logger_cannot_write",
+    "console_activity_matches_the_published_metadata_contract"
+  ],
+  "reference": {
+    "npm": ["@molecule/api-activity-console@1.0.3", "@molecule/api-logger@1.0.3"]
+  },
+  "scope": "The published sink and the Rust sink recorded the same ID, type, status and unchanged timestamp for full and sparse events. Both respected the logging threshold and produced a generic warning and metadata-free outcome when the logger failed. The Rust subprocess verified the actual fallback output and application ownership after a replacement logger returned an I/O error. The published fixture also exercised the default provider and a throwing console.",
+  "tests": {
+    "passed": 15,
+    "failed": 0,
+    "ignored": 0
+  }
+}

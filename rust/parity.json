@@ -71,17 +71,31 @@
         "@molecule/api-activity",
         "@molecule/api-logger"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "console_activity_prints_outcomes_without_recipients_or_sensitive_payloads",
           "mode": "contract",
-          "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+          "path": "rust/crates/logger-providers/tests/logger_contract.rs",
+          "receipt": "rust/evidence/console-activity-published-contract.json"
+        },
+        {
+          "case": "console_activity_falls_back_when_the_current_logger_cannot_write",
+          "mode": "contract",
+          "path": "rust/crates/logger-providers/tests/logger_contract.rs",
+          "receipt": "rust/evidence/console-activity-published-contract.json"
+        },
+        {
+          "case": "console_activity_matches_the_published_metadata_contract",
+          "mode": "contract",
+          "path": "rust/crates/logger-providers/tests/logger_contract.rs",
+          "receipt": "rust/evidence/console-activity-published-contract.json"
         }
       ],
       "implementation": [
         "rust/crates/logger-providers/src/activity.rs",
-        "rust/crates/logger-providers/src/lib.rs"
+        "rust/crates/logger-providers/src/lib.rs",
+        "rust/crates/molecule-api/src/logger.rs"
       ]
     },
     "@molecule/api-activity-http": {
