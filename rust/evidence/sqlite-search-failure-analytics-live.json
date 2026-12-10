@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "1912cb42cc78108b26c010874fde9e7fb01603ec",
+  "sourceTree": "762570f887556c342e43001601d1bef51f7452e2",
+  "scope": "Real SQLite operation failures and invalid index inputs reached the application's analytics through the shared failure reporter. All nine public operations emitted their expected bond and operation names. The records contained only redacted classifications, with no document IDs, index names or query content. The six native SQLite tests and strict Clippy passed.",
+  "services": {
+    "SQLite FTS5": {
+      "cases": [
+        {
+          "case": "sqlite_search_reports_operation_failures_without_index_or_document_data",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

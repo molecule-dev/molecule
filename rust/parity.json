@@ -17751,6 +17751,12 @@
           "receipt": "rust/evidence/sqlite-search-index-creation-live.json"
         },
         {
+          "case": "sqlite_search_reports_operation_failures_without_index_or_document_data",
+          "mode": "local-live",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "receipt": "rust/evidence/sqlite-search-failure-analytics-live.json"
+        },
+        {
           "case": "sqlite_search_keeps_combining_marks_and_private_use_letters_in_prefixes",
           "mode": "contract",
           "path": "rust/crates/search/tests/database_search_contract.rs"
