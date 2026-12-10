@@ -21,6 +21,7 @@ func TestBrowserImportGuard(t *testing.T) {
 	for _, module := range []struct{ name, path string }{
 		{"ai", "core/ai"}, {"ai-tools", "core/aitools"}, {"payments", "core/payments"},
 		{"payments-stripe", "bonds/payments/stripe"},
+		{"payments-paypal", "bonds/payments/paypal"},
 		{"payments-capture", "bonds/payments/capture"},
 		{"deploy-target-s3", "bonds/deploytarget/s3"},
 		{"deploy-rollout-default", "bonds/deployrollout/defaultrollout"},
@@ -309,7 +310,7 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 					// The in-process cache initializes before the rate provider.
 					guarded = guarded || strings.Contains(string(output), "molecule cache-memory is server-only")
 				}
-				if name == "payments-stripe" || name == "payments-capture" || name == "resource-payment" || name == "resource-payment-method" {
+				if name == "payments-stripe" || name == "payments-paypal" || name == "payments-capture" || name == "resource-payment" || name == "resource-payment-method" {
 					guarded = guarded || strings.Contains(string(output), "molecule payments is server-only")
 				}
 				if name == "content-moderation-molecule" || name == "content-moderation-openai" {

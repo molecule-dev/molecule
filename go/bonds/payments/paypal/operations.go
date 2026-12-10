@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/molecule-dev/molecule/go/core/payments"
@@ -71,17 +72,30 @@ type Subscription struct {
 	Created       string `json:"create_time,omitempty"`
 	Updated       string `json:"update_time,omitempty"`
 	StatusUpdated string `json:"status_update_time,omitempty"`
-	Subscriber    Person `json:"subscriber,omitempty"`
+	Subscriber    Person `json:"subscriber,omitzero"`
 	Billing       struct {
 		NextBilling    string `json:"next_billing_time,omitempty"`
 		FailedPayments int    `json:"failed_payments_count,omitempty"`
-	} `json:"billing_info,omitempty"`
+		LastPayment    struct {
+			Amount Amount `json:"amount,omitzero"`
+			Time   string `json:"time,omitempty"`
+		} `json:"last_payment,omitzero"`
+	} `json:"billing_info,omitzero"`
 	Links []Link `json:"links,omitempty"`
 }
 
 type Person struct {
 	PayerID string `json:"payer_id,omitempty"`
 	Email   string `json:"email_address,omitempty"`
+	Name    struct {
+		GivenName string `json:"given_name,omitempty"`
+		Surname   string `json:"surname,omitempty"`
+	} `json:"name,omitzero"`
+}
+type SubscriptionInput struct {
+	PlanID, BuyerRef                      string
+	SuccessURL, CancelURL, IdempotencyKey string
+	Quantity                              int
 }
 
 type OrderInput struct {
@@ -93,16 +107,16 @@ type Capture struct {
 	ID      string `json:"id"`
 	Status  string `json:"status"`
 	Created string `json:"create_time,omitempty"`
-	Amount  Amount `json:"amount,omitempty"`
+	Amount  Amount `json:"amount,omitzero"`
 }
 
 type PurchaseUnit struct {
 	ProductID string `json:"reference_id,omitempty"`
 	Buyer     string `json:"custom_id,omitempty"`
-	Amount    Amount `json:"amount,omitempty"`
+	Amount    Amount `json:"amount,omitzero"`
 	Payments  struct {
 		Captures []Capture `json:"captures,omitempty"`
-	} `json:"payments,omitempty"`
+	} `json:"payments,omitzero"`
 }
 
 type Order struct {
@@ -110,7 +124,7 @@ type Order struct {
 	Status  string         `json:"status"`
 	Intent  string         `json:"intent,omitempty"`
 	Created string         `json:"create_time,omitempty"`
-	Payer   Person         `json:"payer,omitempty"`
+	Payer   Person         `json:"payer,omitzero"`
 	Units   []PurchaseUnit `json:"purchase_units,omitempty"`
 	Links   []Link         `json:"links,omitempty"`
 }
@@ -234,18 +248,35 @@ type checkoutContext struct {
 }
 
 func (p *Provider) CreateCheckout(ctx context.Context, checkout payments.Checkout) (payments.HostedSession, error) {
-	if !validID(checkout.PriceID, "P-") || checkout.Quantity < 0 || checkout.Quantity > 1 ||
-		checkout.ReferenceID == "" || len(checkout.ReferenceID) > 127 ||
-		!redirect(checkout.SuccessURL) || !redirect(checkout.CancelURL) {
+	if checkout.ReferenceID == "" {
+		return payments.HostedSession{}, ErrInput
+	}
+	return p.CreateSubscription(ctx, SubscriptionInput{
+		PlanID: checkout.PriceID, BuyerRef: checkout.ReferenceID, Quantity: checkout.Quantity,
+		SuccessURL: checkout.SuccessURL, CancelURL: checkout.CancelURL, IdempotencyKey: checkout.IdempotencyKey,
+	})
+}
+
+// CreateSubscription starts approval for an existing plan. Specify BuyerRef
+// when the subscription will be verified against an application account.
+func (p *Provider) CreateSubscription(ctx context.Context, input SubscriptionInput) (payments.HostedSession, error) {
+	if !validID(input.PlanID, "P-") || input.Quantity < 0 || uint64(input.Quantity) > 1<<53-1 ||
+		len(input.BuyerRef) > 127 || !redirect(input.SuccessURL) || !redirect(input.CancelURL) {
 		return payments.HostedSession{}, ErrInput
 	}
 	session, err := p.connect()
 	if err != nil {
 		return payments.HostedSession{}, err
 	}
-	payload := map[string]any{"plan_id": checkout.PriceID, "custom_id": checkout.ReferenceID,
-		"application_context": checkoutContext{checkout.SuccessURL, checkout.CancelURL, "SUBSCRIBE_NOW"}}
-	out, err := call[Subscription](ctx, p, session, http.MethodPost, subscriptionsPath, checkout.IdempotencyKey, payload)
+	payload := map[string]any{"plan_id": input.PlanID,
+		"application_context": checkoutContext{input.SuccessURL, input.CancelURL, "SUBSCRIBE_NOW"}}
+	if input.BuyerRef != "" {
+		payload["custom_id"] = input.BuyerRef
+	}
+	if input.Quantity > 1 {
+		payload["quantity"] = strconv.Itoa(input.Quantity)
+	}
+	out, err := call[Subscription](ctx, p, session, http.MethodPost, subscriptionsPath, input.IdempotencyKey, payload)
 	if err != nil {
 		return payments.HostedSession{}, err
 	}
