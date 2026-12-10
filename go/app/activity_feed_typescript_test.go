@@ -98,6 +98,10 @@ func exercisePublishedActivityFeed(t *testing.T, pool database.Pool, dsn, refere
 	if got := fixture.call(200, "GET", root+"/unseen", viewerToken, "").Body.String(); got != `{"count":0}` {
 		t.Fatal("Go did not advance the viewer's read position to the published activity")
 	}
+	fixture.call(204, "POST", root+"/seen", viewerToken, fmt.Sprintf(`{"upToId":%q}`, entry.ID))
+	if got := fixture.call(200, "GET", root+"/unseen", viewerToken, "").Body.String(); got != `{"count":1}` {
+		t.Fatal("Go did not honor the earlier read position accepted by the published handler")
+	}
 	if got := fixture.call(200, "GET", root+"/unseen", authorToken, "").Body.String(); got != `{"count":2}` {
 		t.Fatal("advancing one viewer modified another viewer's read position")
 	}
@@ -141,6 +145,13 @@ try {
   const invalid = await call(400,'POST','',validation)
   const created = await call(201,'POST','',JSON.stringify({actorId:author,action:'go-edited',resourceType:'go-article',resourceId:'go-doc',metadata:{marker:'go-published'}}))
   assert.equal(created.actorId,viewer)
+  assert.deepEqual(await call(200,'GET','/unseen'),{count:1})
+  // The published driver converts timestamps to JavaScript Date values. Use
+  // an exact millisecond cursor when comparing the public read semantics.
+  await pool.query('UPDATE "activities" SET "createdAt" = date_trunc(\'milliseconds\', "createdAt") WHERE "id" = $1', [created.id])
+  await call(204,'POST','/seen',JSON.stringify({upToId:created.id}))
+  assert.deepEqual(await call(200,'GET','/unseen'),{count:0})
+  await call(204,'POST','/seen',JSON.stringify({upToId:first}))
   assert.deepEqual(await call(200,'GET','/unseen'),{count:1})
   assert.deepEqual(await call(200,'GET','/feed?action=go-edited'),{data:[created],total:1,limit:20,offset:0})
   process.stdout.write(JSON.stringify({created,invalid}))

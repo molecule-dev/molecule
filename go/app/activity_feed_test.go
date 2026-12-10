@@ -113,16 +113,21 @@ func activityFeedHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("timeline omitted the selected resource scope")
 	}
 	count(viewer, 2)
-	mark(viewer, uuid.New(), 400)
+	mark(viewer, uuid.New(), 204)
 	count(viewer, 2)
 	mark(viewer, first.ID, 204)
 	count(viewer, 1)
 	count(author, 2)
+	mark(viewer, second.ID, 204)
+	count(viewer, 0)
+	mark(viewer, first.ID, 204)
+	count(viewer, 1)
 	var wg sync.WaitGroup
 	for _, id := range []string{second.ID, first.ID, second.ID} {
 		wg.Go(func() { mark(viewer, id, 204) })
 	}
 	wg.Wait()
+	mark(viewer, second.ID, 204)
 	count(viewer, 0)
 	count(author, 2)
 	f = newResourceFixture(t, cfg)

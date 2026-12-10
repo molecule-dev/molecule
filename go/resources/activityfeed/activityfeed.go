@@ -204,10 +204,10 @@ func (s *Service) MarkSeen(ctx context.Context, viewer, id string) error {
 		if err != nil {
 			return err
 		}
-		if target == nil {
-			return ErrCursor
+		position := id
+		if target != nil {
+			position = resourcewire.ID(target["id"])
 		}
-		position := resourcewire.ID(target["id"])
 		cursor, err := tx.FindOne(ctx, cursors, []database.Condition{equal("userId", viewer)})
 		if err != nil {
 			return err
@@ -215,13 +215,6 @@ func (s *Service) MarkSeen(ctx context.Context, viewer, id string) error {
 		if cursor == nil {
 			_, err := tx.Create(ctx, cursors, database.Record{"userId": viewer, "lastSeenActivityId": position, "updatedAt": s.clock().UTC()})
 			return err
-		}
-		prior, err := tx.FindByID(ctx, activities, resourcewire.ID(cursor["lastSeenActivityId"]))
-		if err != nil {
-			return err
-		}
-		if prior != nil && !newer(target, prior) {
-			return nil
 		}
 		_, err = tx.UpdateMany(ctx, cursors, []database.Condition{equal("userId", viewer)}, database.Record{"lastSeenActivityId": position, "updatedAt": s.clock().UTC()})
 		return err
@@ -246,30 +239,9 @@ func (s *Service) Unseen(ctx context.Context, viewer string) (int64, error) {
 	if row == nil {
 		return s.store.Count(ctx, activities, nil)
 	}
-	timestamp := row["createdAt"]
-	later, err := s.store.Count(ctx, activities, []database.Condition{{Field: "createdAt", Operator: database.Greater, Value: timestamp, Chronological: true}})
-	if err != nil {
-		return 0, err
-	}
-	tied, err := s.store.Count(ctx, activities, []database.Condition{
-		{Field: "createdAt", Operator: database.Equal, Value: timestamp, Chronological: true},
-		{Field: "id", Operator: database.Greater, Value: resourcewire.ID(row["id"])},
+	return s.store.Count(ctx, activities, []database.Condition{
+		{Field: "createdAt", Operator: database.Greater, Value: row["createdAt"], Chronological: true},
 	})
-	return later + tied, err
-}
-
-func newer(a, b database.Record) bool {
-	aTime, bTime := storedTime(a["createdAt"]), storedTime(b["createdAt"])
-	return aTime.After(bTime) || aTime.Equal(bTime) && resourcewire.ID(a["id"]) > resourcewire.ID(b["id"])
-}
-
-func storedTime(value any) time.Time {
-	if timestamp, ok := value.(time.Time); ok {
-		return timestamp
-	}
-	text, _ := value.(string)
-	timestamp, _ := time.Parse(time.RFC3339Nano, text)
-	return timestamp
 }
 
 func fromRecord(row database.Record) Activity {
