@@ -860,6 +860,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-middleware-cors@1.1.0 @molecule/api-middleware-cors-hono@1.0.0 @molecule/api-middleware-cors-express@1.0.6
           export MOLECULE_TEST_CORS_JS_PACKAGES="$fixture/node_modules/@molecule"
           cargo +stable test -p molecule-api --locked --test cors_contract cors_matches_published_providers_over_the_axum_adapter -- --exact --ignored
+      - name: Compare vision OCR responses with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ocr-llm@1.1.2
+          export MOLECULE_TEST_LLM_OCR_JS_MODULE="$fixture/node_modules/@molecule/api-ocr-llm/dist/index.js"
+          cargo +stable test -p molecule-api-ai-text --locked --test ocr_contract llm_ocr_matches_published_transcription_and_safe_model_errors -- --exact --ignored
       - name: Compare readings validation and live routes with the published resource
         working-directory: rust
         env:

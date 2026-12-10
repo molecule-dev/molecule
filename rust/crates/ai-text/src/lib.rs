@@ -31,6 +31,9 @@ pub enum TextError {
     InvalidExtraction,
     Cancelled,
     ProviderFailed,
+    ModelError {
+        error_key: Option<String>,
+    },
     OutputTooLarge,
     NoSummary,
     Cache,
@@ -52,6 +55,7 @@ impl fmt::Display for TextError {
             Self::InvalidExtraction => "Document extraction requires distinct, nonempty field names and a finite temperature",
             Self::Cancelled => "AI text request cancelled",
             Self::ProviderFailed => "AI chat provider could not complete the request",
+            Self::ModelError { .. } => "The AI model returned an error",
             Self::OutputTooLarge => "AI chat response exceeded the text output limit",
             Self::NoSummary => "AI chat provider returned no usable summary",
             Self::Cache => "Could not read or write the summary cache",
@@ -186,6 +190,7 @@ async fn complete(
 enum InBandErrors {
     Fail,
     Ignore,
+    PreserveKey,
 }
 
 async fn collect_chat(
@@ -228,9 +233,11 @@ async fn collect_chat(
                     usage = Some(reported);
                 }
             }
-            Some(Ok(Event::Error { .. })) if matches!(in_band_errors, InBandErrors::Fail) => {
-                return Err(TextError::ProviderFailed);
-            }
+            Some(Ok(Event::Error { error_key, .. })) => match in_band_errors {
+                InBandErrors::Fail => return Err(TextError::ProviderFailed),
+                InBandErrors::Ignore => {}
+                InBandErrors::PreserveKey => return Err(TextError::ModelError { error_key }),
+            },
             Some(Err(ChatError::Transport(_))) => {
                 return Err(TextError::ProviderFailed);
             }

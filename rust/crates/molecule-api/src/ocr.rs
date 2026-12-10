@@ -3,7 +3,10 @@
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
-use crate::{bond::Category, http::HttpError};
+use crate::{
+    bond::Category,
+    http::{HttpError, ServiceError},
+};
 
 pub const OCR: Category<dyn OcrProvider> = Category::new("ocr");
 
@@ -37,6 +40,15 @@ pub struct OcrResult {
 pub trait OcrProvider: Send + Sync {
     fn name(&self) -> &'static str;
     async fn recognize(&self, image: Input<'_>, options: &Options) -> Result<OcrResult, HttpError>;
+
+    /// Recognize an image with the provider's public error key when available.
+    async fn recognize_with_details(
+        &self,
+        image: Input<'_>,
+        options: &Options,
+    ) -> Result<OcrResult, ServiceError> {
+        self.recognize(image, options).await.map_err(Into::into)
+    }
 
     async fn dispose(&self) -> Result<(), HttpError> {
         Ok(())

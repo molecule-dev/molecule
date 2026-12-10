@@ -10,11 +10,11 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use molecule_api::{
     ai::{AiProvider, Block, Chat, Content, Message, Role},
     bond::Registry,
-    http::HttpError,
+    http::{HttpError, ServiceError},
     ocr::{Input, OcrProvider, OcrResult, Options, Page},
 };
 
-use crate::{chat_provider, complete};
+use crate::{InBandErrors, TextError, chat_provider, collect_chat};
 
 const MAX_IMAGE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_OUTPUT_TOKENS: u32 = 32_000;
@@ -67,11 +67,21 @@ impl OcrProvider for LlmOcr {
     }
 
     async fn recognize(&self, input: Input<'_>, options: &Options) -> Result<OcrResult, HttpError> {
+        self.recognize_with_details(input, options)
+            .await
+            .map_err(|error| error.kind)
+    }
+
+    async fn recognize_with_details(
+        &self,
+        input: Input<'_>,
+        options: &Options,
+    ) -> Result<OcrResult, ServiceError> {
         if input.data.is_empty() || !input.mime_type.starts_with("image/") {
-            return Err(HttpError::InvalidRequest);
+            return Err(HttpError::InvalidRequest.into());
         }
         if input.data.len() > MAX_IMAGE_BYTES {
-            return Err(HttpError::Rejected(413));
+            return Err(HttpError::Rejected(413).into());
         }
         let provider = match &self.config.provider {
             Some(provider) => provider.clone(),
@@ -83,32 +93,18 @@ impl OcrProvider for LlmOcr {
             .language
             .as_deref()
             .or(self.config.language.as_deref());
-        let mut prompt = String::from("Transcribe all text in this image.");
-        if let Some(language) = language.filter(|language| !language.is_empty()) {
-            if language.len() > 128 || language.chars().any(char::is_control) {
-                return Err(HttpError::InvalidRequest);
-            }
-            use std::fmt::Write;
-            let _ = write!(
-                prompt,
-                " The text is expected to be in \"{language}\" — transcribe it in that language."
-            );
-        }
-        let system = match self
-            .config
-            .instructions
-            .as_deref()
-            .filter(|instruction| !instruction.is_empty())
+        if language
+            .is_some_and(|language| language.len() > 128 || language.chars().any(char::is_control))
         {
-            Some(extra) => format!("{PROMPT}\n- {extra}"),
-            None => PROMPT.to_owned(),
-        };
+            return Err(HttpError::InvalidRequest.into());
+        }
         let max_tokens = self.config.max_output_tokens.map_or_else(
             || (input.data.len().div_ceil(2) as u32).clamp(1024, MAX_OUTPUT_TOKENS),
             NonZeroU32::get,
         );
         let chat = Chat {
-            system: Some(system),
+            system: Some(system_prompt(self.config.instructions.as_deref())),
+            stream: false,
             messages: vec![Message {
                 role: Role::User,
                 content: Content::Blocks(vec![
@@ -116,19 +112,36 @@ impl OcrProvider for LlmOcr {
                         media_type: input.mime_type.to_owned(),
                         data: STANDARD.encode(input.data),
                     },
-                    Block::Text { text: prompt },
+                    Block::Text {
+                        text: user_prompt(language),
+                    },
                 ]),
                 reasoning: None,
             }],
             max_tokens: Some(max_tokens),
             temperature: self.config.temperature,
-            model: self.config.model.clone(),
+            model: self
+                .config
+                .model
+                .as_ref()
+                .filter(|model| !model.is_empty())
+                .cloned(),
             ..Chat::default()
         };
-        let (answer, _) = complete(provider.as_ref(), chat)
+        let (answer, _) = collect_chat(provider.as_ref(), chat, InBandErrors::PreserveKey)
             .await
-            .map_err(|_| HttpError::Unavailable)?;
-        let text = strip_fences(answer.trim()).to_owned();
+            .map_err(|error| ServiceError {
+                kind: HttpError::Unavailable,
+                error_key: match error {
+                    TextError::ModelError { error_key } => error_key,
+                    _ => None,
+                },
+                retry_after_seconds: None,
+            })?;
+        let text = strip_fences(answer.trim_matches(|character: char| {
+            character == '\u{feff}' || (character != '\u{85}' && character.is_whitespace())
+        }))
+        .to_owned();
         Ok(OcrResult {
             pages: vec![Page {
                 page_number: 1,
@@ -137,6 +150,27 @@ impl OcrProvider for LlmOcr {
             }],
             text,
         })
+    }
+}
+
+/// Build the system instructions for one image transcription.
+pub fn system_prompt(instructions: Option<&str>) -> String {
+    match instructions.filter(|instructions| !instructions.is_empty()) {
+        Some(extra) => format!("{PROMPT}\n- {extra}"),
+        None => PROMPT.to_owned(),
+    }
+}
+
+/// Build the instruction paired with the image, optionally with a language hint.
+pub fn user_prompt(language: Option<&str>) -> String {
+    const TEXT: &str = "Transcribe all text in this image.";
+    match language.filter(|language| !language.is_empty()) {
+        Some(language) => {
+            format!(
+                "{TEXT} The text is expected to be in \"{language}\" — transcribe it in that language."
+            )
+        }
+        None => TEXT.to_owned(),
     }
 }
 
