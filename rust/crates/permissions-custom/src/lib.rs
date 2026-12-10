@@ -55,13 +55,16 @@ impl CustomPermissions {
     }
 }
 
-fn conditions_match(
-    conditions: Option<&Map<String, Value>>,
-    context: Option<&Map<String, Value>>,
-) -> bool {
+fn conditions_match(conditions: Option<&Map<String, Value>>, context: Context<'_>) -> bool {
     conditions.is_none_or(|conditions| {
         conditions.iter().all(|(key, expected)| {
-            let actual = context.and_then(|values| values.get(key));
+            if key == "scope" {
+                // Apply role scoping and scope conditions to the same trusted value.
+                return context
+                    .scope
+                    .is_some_and(|scope| expected.as_str() == Some(scope));
+            }
+            let actual = context.attributes.and_then(|values| values.get(key));
             match expected {
                 Value::Number(expected) => {
                     let actual = actual.and_then(Value::as_f64);
@@ -110,7 +113,7 @@ impl PermissionsProvider for CustomPermissions {
             .any(|permission| {
                 self.matches(action, &permission.action)
                     && self.matches(resource, &permission.resource)
-                    && conditions_match(permission.conditions.as_ref(), context.attributes)
+                    && conditions_match(permission.conditions.as_ref(), context)
             }))
     }
 

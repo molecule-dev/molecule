@@ -900,6 +900,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-activity-console@1.0.3 @molecule/api-logger@1.0.3
           export MOLECULE_TEST_ACTIVITY_JS_PACKAGES="$fixture/node_modules/@molecule"
           cargo +stable test -p molecule-api-logger-providers --locked --test logger_contract console_activity_matches_the_published_metadata_contract -- --exact --ignored
+      - name: Compare scoped permissions with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-permissions-custom@1.0.5
+          export MOLECULE_TEST_PERMISSIONS_JS_MODULE="$fixture/node_modules/@molecule/api-permissions-custom/dist/index.js"
+          cargo +stable test -p molecule-api-permissions-custom --locked --test permissions_contract scoped_permissions_match_the_published_role_and_condition_contract -- --exact --ignored
       - name: Prepare FFmpeg for media streaming tests
         timeout-minutes: 5
         run: bash scripts/prepare-ci-ffmpeg.sh

@@ -43,6 +43,7 @@ pub struct CreateRole {
 pub struct Context<'a> {
     /// Scope from a trusted source, such as the session or loaded resource.
     pub scope: Option<&'a str>,
+    /// Additional condition attributes. Use `scope` for the trusted scope attribute.
     pub attributes: Option<&'a Map<String, Value>>,
 }
 
