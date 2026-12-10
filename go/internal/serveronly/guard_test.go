@@ -26,6 +26,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"deploy-rollout-default", "bonds/deployrollout/defaultrollout"},
 		{"uploads-encrypted", "bonds/uploads/encrypted"},
 		{"uploads-mirror", "bonds/uploads/mirror"},
+		{"realtime-yjs", "bonds/realtime/yjs"},
 		{"templating-handlebars", "bonds/templating/handlebars"},
 		{"templating-mjml", "bonds/templating/mjml"},
 		{"database-sqlite", "bonds/database/sqlite"}, {"database-postgresql", "bonds/database/postgresql"},
