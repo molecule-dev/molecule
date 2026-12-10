@@ -16121,6 +16121,12 @@
   "@molecule/api-webhook-queue": {
     "checks": [
       {
+        "case": "queued_webhook_drains_waiting_jobs_in_acceptance_order",
+        "mode": "stub-server",
+        "path": "rust/crates/webhook-dispatch/tests/webhook_dispatch_contract.rs",
+        "receipt": "rust/evidence/webhook-queue-published-fifo-contract.json"
+      },
+      {
         "case": "queued_webhook_holds_its_worker_through_retry_backoff",
         "mode": "stub-server",
         "path": "rust/crates/webhook-dispatch/tests/webhook_dispatch_contract.rs",

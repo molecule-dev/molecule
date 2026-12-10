@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "e62cbcf0c117fa15e8e5b3fc39733d937235bf6a",
+  "sourceTree": "336630cc4974d7c925b4efc6620374621f891776",
+  "cases": [
+    "queued_webhook_drains_waiting_jobs_in_acceptance_order"
+  ],
+  "reference": {
+    "npm": "@molecule/api-webhook-queue@1.0.5",
+    "fixture": "rust/crates/webhook-dispatch/tests/queue-reference.mjs"
+  },
+  "scope": "With one busy worker, native Axum loopback and the published provider with controlled transport accepted a backlog and delivered it in order. Both retained final payloads, distinguished retry acceptance from delivery, removed registrations, and returned an error for retry of a missing delivery or a removed registration. The full native suite, five additional multi-threaded FIFO replays, two published worker configurations, and strict Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
