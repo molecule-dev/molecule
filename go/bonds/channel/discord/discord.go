@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -19,15 +20,17 @@ import (
 )
 
 type Config struct {
-	BotToken, PublicKey, BaseURL string
-	Timeout, SignatureTolerance  time.Duration
-	Clock                        func() time.Time
-	Client                       httpclient.Client
+	BotToken                    string `json:"-"`
+	PublicKey, BaseURL          string
+	Timeout, SignatureTolerance time.Duration
+	Clock                       func() time.Time  `json:"-"`
+	Client                      httpclient.Client `json:"-"`
 }
 
 type Provider struct {
 	wire      vendorwire.Transport
 	token     string
+	keyless   bool
 	key       ed25519.PublicKey
 	tolerance time.Duration
 	clock     func() time.Time
@@ -35,7 +38,21 @@ type Provider struct {
 
 var _ channel.Provider = (*Provider)(nil)
 
+func (Config) String() string        { return "Discord channel configuration" }
+func (c Config) GoString() string    { return c.String() }
+func (*Provider) String() string     { return "Discord channel provider" }
+func (p *Provider) GoString() string { return p.String() }
+
 func New(config Config) (*Provider, error) {
+	if config.BotToken == "" && config.Client == nil {
+		config.BotToken = os.Getenv("CHANNEL_DISCORD_BOT_TOKEN")
+	}
+	if config.PublicKey == "" {
+		config.PublicKey = os.Getenv("CHANNEL_DISCORD_PUBLIC_KEY")
+	}
+	if strings.ContainsAny(config.BotToken, "\r\n\x00") {
+		return nil, errors.New("discord channel: invalid bot token")
+	}
 	if config.BaseURL == "" {
 		config.BaseURL = "https://discord.com/api/v10"
 	}
@@ -52,11 +69,11 @@ func New(config Config) (*Provider, error) {
 	if err != nil || config.PublicKey != "" && len(key) != ed25519.PublicKeySize {
 		return nil, errors.New("discord channel: invalid public verification key")
 	}
-	wire, err := vendorwire.New(config.BaseURL, config.Timeout, config.Client)
+	wire, err := vendorwire.NewWithoutRedirects(config.BaseURL, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{wire: wire, token: config.BotToken, key: key, tolerance: config.SignatureTolerance, clock: config.Clock}, nil
+	return &Provider{wire: wire, token: config.BotToken, keyless: config.Client != nil, key: key, tolerance: config.SignatureTolerance, clock: config.Clock}, nil
 }
 
 func (*Provider) Name() string { return "discord" }
@@ -66,7 +83,11 @@ func (*Provider) ListSupportedFeatures() channel.Features {
 }
 
 func (p *Provider) SendMessage(ctx context.Context, to string, message channel.Outbound) (channel.SendResult, error) {
-	if p.token == "" {
+	authorization := ""
+	if p.token != "" {
+		authorization = "Bot " + p.token
+	}
+	if authorization == "" && !p.keyless {
 		return channel.SendResult{}, channel.ErrUnconfigured
 	}
 	recipient, err := channelwire.Segment(to)
@@ -109,7 +130,7 @@ func (p *Provider) SendMessage(ctx context.Context, to string, message channel.O
 	if message.ThreadID != "" {
 		body["thread_id"] = message.ThreadID
 	}
-	reply, err := channelwire.Request[struct{ ID, Timestamp string }](ctx, p.wire, http.MethodPost, "/channels/"+recipient+"/messages", "Bot "+p.token, body)
+	reply, err := channelwire.Request[struct{ ID, Timestamp string }](ctx, p.wire, http.MethodPost, "/channels/"+recipient+"/messages", authorization, body)
 	if err != nil {
 		return channel.SendResult{}, err
 	}

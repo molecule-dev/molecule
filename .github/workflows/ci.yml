@@ -1002,6 +1002,11 @@ jobs:
           fixture="$RUNNER_TEMP/go-openai-image-reference"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-image-generation-openai@1.0.4
           printf 'MOLECULE_TEST_OPENAI_IMAGES_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Discord channel reference
+        run: |
+          fixture="$RUNNER_TEMP/go-discord-channel"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-channel-discord@1.0.4
+          printf 'MOLECULE_TEST_DISCORD_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published EasyPost shipping reference
         run: |
           fixture="$RUNNER_TEMP/go-easypost-reference"
