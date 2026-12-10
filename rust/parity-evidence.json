@@ -1507,6 +1507,12 @@
         "mode": "local-live",
         "path": "rust/crates/speech-whistle/tests/whistle_contract.rs",
         "receipt": "rust/evidence/whistle-application-bond-local.json"
+      },
+      {
+        "case": "whistle_live_transcribes_synthetic_speech_with_word_timestamps",
+        "mode": "local-live",
+        "path": "rust/crates/speech-whistle/tests/whistle_contract.rs",
+        "receipt": "rust/evidence/whistle-portable-fixture-local-live.json"
       }
     ],
     "implementation": [
@@ -3638,6 +3644,14 @@
         "runtimeCommit": "8ffe53c58d73abc1c092f6c2b611b4a470f94467",
         "url": "https://github.com/molecule-dev/mlcl/blob/115ae1ce1f08ce6e2151182f858f9a363818fe8d/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-scaffold-isolated-frontend-hosted.json"
+      },
+      {
+        "case": "Both generated React scaffolds passed live Chromium on SQLite and PostgreSQL with the published grade, meeting and Redis runtime changes",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48443365398/job/148800572712",
+        "runtimeCommit": "fb1da0aff72e8ff50fc3c268c427251daac444fb",
+        "url": "https://github.com/molecule-dev/mlcl/blob/77b9f70cc356bceee4e4597710209d183f505c47/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-grade-meeting-redis-ci-live.json"
       }
     ],
     "implementation": [
