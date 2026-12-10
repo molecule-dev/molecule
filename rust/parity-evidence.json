@@ -16113,6 +16113,18 @@
   "@molecule/api-webhook-queue": {
     "checks": [
       {
+        "case": "queued_webhook_holds_its_worker_through_retry_backoff",
+        "mode": "stub-server",
+        "path": "rust/crates/webhook-dispatch/tests/webhook_dispatch_contract.rs",
+        "receipt": "rust/evidence/webhook-queue-published-worker-scheduling-contract.json"
+      },
+      {
+        "case": "queued_webhook_uses_enqueue_time_and_paginates_out_of_order_completions",
+        "mode": "stub-server",
+        "path": "rust/crates/webhook-dispatch/tests/webhook_dispatch_contract.rs",
+        "receipt": "rust/evidence/webhook-queue-published-worker-scheduling-contract.json"
+      },
+      {
         "case": "queued_webhook_acceptance_is_distinct_from_the_final_delivery_and_records_bounded_retries",
         "mode": "stub-server",
         "path": "rust/crates/webhook-dispatch/tests/webhook_dispatch_contract.rs"

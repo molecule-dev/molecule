@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "88a95484c811254a73d3ca59b20a01e69f72d062",
+  "sourceTree": "8871674c3869d50d6df99fba2d837b71afbbd62c",
+  "cases": [
+    "queued_webhook_holds_its_worker_through_retry_backoff",
+    "queued_webhook_uses_enqueue_time_and_paginates_out_of_order_completions"
+  ],
+  "reference": {
+    "npm": "@molecule/api-webhook-queue@1.0.5",
+    "fixture": "rust/crates/webhook-dispatch/tests/queue-reference.mjs"
+  },
+  "scope": "The native provider sent HMAC-signed requests to an isolated Axum receiver. Both the installed published provider with controlled transport and the native provider held the only worker through backoff, returned acceptance before completion, and paged final deliveries by enqueue timestamp even when they completed out of order. Five native loopback contracts, two published scheduling scenarios, and strict Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
