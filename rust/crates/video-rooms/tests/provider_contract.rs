@@ -463,3 +463,152 @@ async fn livekit_live_creates_reads_lists_and_removes_an_isolated_room() {
     let provider = LiveKit::from_env().unwrap();
     isolate_live_room(&provider, None).await;
 }
+
+#[tokio::test]
+#[ignore = "requires the published provider and an explicitly configured LiveKit test project"]
+async fn livekit_live_room_and_signed_join_claims_match_the_published_provider() {
+    let module = std::env::var_os("MOLECULE_TEST_LIVEKIT_JS_MODULE").unwrap();
+    let provider = LiveKit::from_env().unwrap();
+    let room_name = format!("rust-livekit-{}", Uuid::new_v4().simple());
+    let expiry = Utc::now() + TimeDelta::minutes(5);
+    let expiry_text = expiry.to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    let result = async {
+        provider
+            .create_room(&CreateRoomOptions {
+                name: Some(room_name.clone()),
+                expires_at: Some(expiry),
+                max_participants: Some(2),
+                privacy: Some(Privacy::Private),
+                ..Default::default()
+            })
+            .await
+            .map_err(|_| "creation of the isolated LiveKit room failed")?;
+        let room = provider
+            .get_room(&room_name)
+            .await
+            .map_err(|_| "native room lookup failed")?
+            .ok_or("isolated LiveKit room was missing")?;
+        let recordings = provider
+            .list_recordings(&room_name)
+            .await
+            .map_err(|_| "native scoped recording lookup failed")?;
+        let token = provider
+            .create_meeting_token(
+                &room_name,
+                &CreateMeetingTokenOptions {
+                    is_owner: Some(false),
+                    user_name: Some("Rust LiveKit fixture".into()),
+                    expires_at: Some(expiry),
+                },
+            )
+            .await
+            .map_err(|_| "native token issue failed")?;
+        let key = std::env::var("LIVEKIT_API_KEY").map_err(|_| "LiveKit API key is unavailable")?;
+        let secret =
+            std::env::var("LIVEKIT_API_SECRET").map_err(|_| "LiveKit API secret is unavailable")?;
+        let mut validation = Validation::new(Algorithm::HS256);
+        validation.set_issuer(&[key]);
+        let claims = decode::<Value>(
+            token.expose(),
+            &DecodingKey::from_secret(secret.as_bytes()),
+            &validation,
+        )
+        .map_err(|_| "native token verification failed")?
+        .claims;
+        let grant = &claims["video"];
+        let native = json!({
+            "roomMatches": room.name == room_name,
+            "secureJoin": room.url.starts_with("wss://"),
+            "maxParticipants": room.max_participants,
+            "recording": room.recording,
+            "recordingCount": recordings.len(),
+            "grant": {
+                "scoped": grant["room"] == room_name,
+                "join": grant["roomJoin"],
+                "publish": grant["canPublish"],
+                "subscribe": grant["canSubscribe"],
+                "admin": grant["roomAdmin"].as_bool().unwrap_or(false),
+                "identityMatches": claims["sub"] == "Rust LiveKit fixture",
+                "expiresOnTime": claims["exp"].as_i64().is_some_and(|actual| actual.abs_diff(expiry.timestamp()) <= 2),
+            },
+        });
+
+        let mut node = tokio::process::Command::new("node");
+        node.env_clear()
+            .kill_on_drop(true)
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/livekit-reference.mjs"
+            ))
+            .arg(module)
+            .arg(&room_name)
+            .arg(&expiry_text);
+        for name in [
+            "PATH",
+            "LIVEKIT_URL",
+            "LIVEKIT_API_KEY",
+            "LIVEKIT_API_SECRET",
+        ] {
+            node.env(
+                name,
+                std::env::var_os(name).ok_or("LiveKit reference input is unavailable")?,
+            );
+        }
+        for name in [
+            "HTTP_PROXY",
+            "HTTPS_PROXY",
+            "NO_PROXY",
+            "http_proxy",
+            "https_proxy",
+            "no_proxy",
+            "NODE_EXTRA_CA_CERTS",
+            "SSL_CERT_FILE",
+            "SSL_CERT_DIR",
+        ] {
+            if let Some(value) = std::env::var_os(name) {
+                node.env(name, value);
+            }
+        }
+        node.env("NODE_USE_SYSTEM_CA", "1")
+            .env("NODE_USE_ENV_PROXY", "1");
+        let output = tokio::time::timeout(std::time::Duration::from_secs(35), node.output())
+            .await
+            .map_err(|_| "published LiveKit reference timed out")?
+            .map_err(|_| "published LiveKit reference failed to start")?;
+        if !output.status.success() {
+            let failure: Value = serde_json::from_slice(&output.stdout).unwrap_or(Value::Null);
+            return Err(match failure["stage"].as_str() {
+                Some("room") => "published LiveKit room lookup failed",
+                Some("recordings") => "published LiveKit recording lookup failed",
+                Some("token") => "published LiveKit token verification failed",
+                _ => "published LiveKit reference failed to initialize",
+            });
+        }
+        let reference: Value = serde_json::from_slice(&output.stdout)
+            .map_err(|_| "published LiveKit reference emitted an invalid report")?;
+        Ok((native, reference))
+    }
+    .await;
+
+    if provider.delete_room(&room_name).await.is_err() {
+        provider
+            .delete_room(&room_name)
+            .await
+            .expect("isolated LiveKit room cleanup failed");
+    }
+    assert!(provider.get_room(&room_name).await.unwrap().is_none());
+    let (native, reference) = result.unwrap();
+    assert_eq!(native, reference);
+    assert_eq!(
+        native,
+        json!({
+            "roomMatches": true,
+            "secureJoin": true,
+            "maxParticipants": 2,
+            "recording": false,
+            "recordingCount": 0,
+            "grant": {"scoped": true, "join": true, "publish": true, "subscribe": true,
+                      "admin": false, "identityMatches": true, "expiresOnTime": true},
+        })
+    );
+}

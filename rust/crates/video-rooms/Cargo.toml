@@ -19,7 +19,7 @@ uuid.workspace = true
 
 [dev-dependencies]
 axum.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["process"] }
 
 [lints]
 workspace = true
