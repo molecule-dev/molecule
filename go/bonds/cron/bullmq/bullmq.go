@@ -251,14 +251,58 @@ func invoke(ctx context.Context, fn func(context.Context) error) (err error) {
 func (p *Provider) RunNow(ctx context.Context, name string) error { return p.execute(ctx, name, false) }
 
 func (p *Provider) List() []cron.Job {
+	jobs, _ := p.ListContext(p.life)
+	return jobs
+}
+
+// ListContext refreshes locally registered jobs from Redis. If Redis is
+// unavailable, it returns the last known jobs and the refresh error.
+func (p *Provider) ListContext(ctx context.Context) ([]cron.Job, error) {
+	p.ops.Lock()
+	defer p.ops.Unlock()
+	p.mu.Lock()
+	names := make([]string, 0, len(p.jobs))
+	for name := range p.jobs {
+		names = append(names, name)
+	}
+	p.mu.Unlock()
+	slices.Sort(names)
+	ctx, cancel := context.WithTimeout(ctx, p.requestTimeout)
+	defer cancel()
+	var refreshError error
+	for group := range slices.Chunk(names, 64) {
+		result, err := p.request(ctx, map[string]any{"op": "list", "names": group})
+		if err != nil {
+			refreshError = err
+			break
+		}
+		if len(result.Result.Jobs) != len(group) {
+			refreshError = errBridge
+			break
+		}
+		p.mu.Lock()
+		for i, name := range group {
+			entry := p.jobs[name]
+			if entry.job.Status == cron.Completed {
+				continue
+			}
+			state := result.Result.Jobs[i]
+			entry.job.Status, entry.job.NextRun = cron.Active, time.Time{}
+			if state.Paused {
+				entry.job.Status = cron.Paused
+			} else if state.Next > 0 {
+				entry.job.NextRun = time.UnixMilli(state.Next).UTC()
+			}
+		}
+		p.mu.Unlock()
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	jobs := make([]cron.Job, 0, len(p.jobs))
-	for _, entry := range p.jobs {
-		jobs = append(jobs, entry.job)
+	jobs := make([]cron.Job, 0, len(names))
+	for _, name := range names {
+		jobs = append(jobs, p.jobs[name].job)
 	}
-	slices.SortFunc(jobs, func(a, b cron.Job) int { return strings.Compare(a.ID, b.ID) })
-	return jobs
+	return jobs, refreshError
 }
 
 func (p *Provider) Cancel(name string) error {

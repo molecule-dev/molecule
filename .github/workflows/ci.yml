@@ -918,7 +918,7 @@ jobs:
           MOLECULE_TEST_BULLMQ_NODE_DIR="$RUNNER_TEMP/go-bullmq"
           mkdir -p "$MOLECULE_TEST_BULLMQ_NODE_DIR"
           npm install --prefix "$MOLECULE_TEST_BULLMQ_NODE_DIR" --ignore-scripts --no-audit \
-            --no-fund --save-exact bullmq@5.81.3 ioredis@5.11.1
+            --no-fund --save-exact bullmq@5.81.3 ioredis@5.11.1 @molecule/api-cron-bullmq@1.0.4
           printf 'MOLECULE_TEST_BULLMQ_NODE_DIR=%s\n' "$MOLECULE_TEST_BULLMQ_NODE_DIR" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_BULLMQ_REDIS_URL=%s\n' "$REDIS_URL" >> "$GITHUB_ENV"
       - name: Install pinned Cloudflare Workers D1 runtime

@@ -36,6 +36,10 @@ type response struct {
 	Result struct {
 		Paused  bool `json:"paused"`
 		Removed bool `json:"removed"`
+		Jobs    []struct {
+			Paused bool  `json:"paused"`
+			Next   int64 `json:"next"`
+		} `json:"jobs"`
 	} `json:"result"`
 }
 

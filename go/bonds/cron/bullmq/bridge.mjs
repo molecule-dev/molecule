@@ -10,7 +10,11 @@ let nextTick = 0
 const running = new Map()
 const registered = new Set()
 const send = (value) => process.stdout.write(`${JSON.stringify(value)}\n`)
-const pauseKey = (name) => `${prefix}:${queueName}:cron-paused:${name}`
+const pauseKeys = (name) => {
+  const oldKey = `${prefix}:${queueName}:cron-paused:${name}`
+  return prefix === 'bull' ? [`${queueName}:cron-paused:${name}`, oldKey] : [oldKey]
+}
+const paused = async (name) => Boolean(await connection.exists(...pauseKeys(name)))
 
 async function init(config) {
   if (queue) throw new Error('already configured')
@@ -24,7 +28,7 @@ async function init(config) {
   worker = new Worker(
     queueName,
     async (job) => {
-      if (!registered.has(job.name) || (await connection.exists(pauseKey(job.name)))) return
+      if (!registered.has(job.name) || (await paused(job.name))) return
       const id = String(++nextTick)
       await new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
@@ -58,7 +62,7 @@ async function operate(message) {
           data: {},
           opts: { removeOnComplete: 100, removeOnFail: 100 },
         })
-        return { paused: Boolean(await connection.exists(pauseKey(message.name))) }
+        return { paused: await paused(message.name) }
       } catch (error) {
         if (!prior) registered.delete(message.name)
         throw error
@@ -66,16 +70,21 @@ async function operate(message) {
     }
     case 'cancel': {
       const removed = await queue.removeJobScheduler(message.name)
-      await connection.del(pauseKey(message.name))
+      await connection.del(...pauseKeys(message.name))
       registered.delete(message.name)
       return { removed }
     }
     case 'pause':
-      await connection.set(pauseKey(message.name), '1')
+      await connection.set(pauseKeys(message.name)[0], '1')
       return {}
     case 'resume':
-      await connection.del(pauseKey(message.name))
+      await connection.del(...pauseKeys(message.name))
       return {}
+    case 'list':
+      return { jobs: await Promise.all(message.names.map(async (name) => {
+        const [isPaused, scheduler] = await Promise.all([paused(name), queue.getJobScheduler(name)])
+        return { paused: isPaused, next: isPaused ? 0 : (scheduler?.next ?? 0) }
+      })) }
     case 'close':
       for (const resolve of running.values()) resolve(false)
       running.clear()
