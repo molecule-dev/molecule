@@ -93,7 +93,7 @@ func TestGeminiNativeProtocol(t *testing.T) {
 		t.Fatal(err)
 	}
 	last := events[len(events)-1]
-	if events[0].Type != "thinking" || events[1].Type != "tool_use" || events[1].Signature != "go-signature" ||
+	if events[0].Type != "thinking" || events[1].Type != "tool_use_start" || events[2].Type != "tool_use" || events[2].Signature != "go-signature" ||
 		last.Type != "done" || last.Provider.ResponseID != "go-response" || last.Usage.OutputTokens != 5 || last.Usage.ReasoningTokens != 2 ||
 		last.Usage.InputTokens != 3 || last.Usage.CachedTokens != 2 {
 		t.Fatal("Gemini completion lost tool signature, usage, or response identity")
