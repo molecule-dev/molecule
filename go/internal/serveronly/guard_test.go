@@ -128,6 +128,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"screenshots-puppeteer", "bonds/screenshots/puppeteer"},
 		{"web-content-molecule", "bonds/webcontent/molecule"},
 		{"ocr-tesseract", "bonds/ocr/tesseract"},
+		{"ocr-llm", "bonds/ocr/llm"},
 		{"ocr-teleocr", "bonds/ocr/teleocr"},
 		{"content-moderation-openai", "bonds/moderation/openai"},
 		{"ai-embeddings-openai", "bonds/embeddings/openai"},
@@ -297,7 +298,7 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 					// The shared OAuth client can reject browser use before the provider initializes.
 					guarded = guarded || strings.Contains(string(output), "molecule oauth-client-generic is server-only")
 				}
-				if strings.HasPrefix(name, "ai-") || name == "ocr-teleocr" {
+				if strings.HasPrefix(name, "ai-") || name == "ocr-llm" || name == "ocr-teleocr" {
 					guarded = guarded || strings.Contains(string(output), "molecule ai is server-only")
 				}
 				if err == nil || !guarded {

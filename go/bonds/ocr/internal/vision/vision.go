@@ -9,6 +9,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/ai"
 	"github.com/molecule-dev/molecule/go/core/ocr"
 	"github.com/molecule-dev/molecule/go/internal/aicompose"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 func Recognize(ctx context.Context, source aicompose.Source, settings ai.Chat, input ocr.Input, system, prompt string) (string, *ai.Usage, error) {
@@ -38,5 +39,5 @@ func Recognize(ctx context.Context, source aicompose.Source, settings ai.Chat, i
 		{Type: "text", Text: prompt},
 	}}}
 	raw, usage, err := aicompose.Complete(ctx, provider, settings)
-	return strings.TrimSpace(raw), usage, err
+	return strings.TrimFunc(raw, validation.JavaScriptWhitespace), usage, err
 }
