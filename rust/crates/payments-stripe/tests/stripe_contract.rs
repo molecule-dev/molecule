@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::io::Write;
-use std::num::NonZeroU32;
+use std::num::{NonZeroU32, NonZeroU64};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
@@ -20,7 +20,8 @@ use molecule_api::payments::{
 };
 use molecule_api_payments_stripe::{
     AccountLinkType, BusinessProfile, CheckoutOptions, ConnectedAccountType, CreateAccountLink,
-    CreateConnectedAccount, Stripe, Subscription, status, verify_connect_webhook, verify_webhook,
+    CreateConnectedAccount, CreatePayout, CreateTransfer, PayoutMethod, Stripe, Subscription,
+    status, verify_connect_webhook, verify_webhook,
 };
 use serde_json::{Value, json};
 use sha2::Sha256;
@@ -34,7 +35,106 @@ struct Recorded {
     method: Method,
     path: String,
     key: Option<String>,
+    account: Option<String>,
     fields: BTreeMap<String, String>,
+}
+
+#[tokio::test]
+#[ignore = "requires the published Stripe package"]
+async fn stripe_connect_money_requests_match_published_account_scoping() {
+    let module = std::env::var("MOLECULE_TEST_STRIPE_JS_MODULE")
+        .expect("configure the published Stripe provider");
+    let (observed, mut requests) = mpsc::unbounded_channel::<Recorded>();
+    let app = Router::new().fallback(serve).with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let endpoint = format!("http://{address}");
+    let stripe = Stripe::with_endpoint("sk_test_rust_fixture", &endpoint).unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let metadata = || {
+        BTreeMap::from([(
+            "rust-scope".to_owned(),
+            "rust-connect-money-fixture".to_owned(),
+        )])
+    };
+    let mut native = Vec::new();
+    for source in [None, Some("ch_rust_source")] {
+        let transfer = stripe
+            .create_transfer(CreateTransfer {
+                amount: NonZeroU64::new(1540).unwrap(),
+                currency: "usd".to_owned(),
+                destination: "acct_rust_fixture".to_owned(),
+                source_transaction: source.map(str::to_owned),
+                transfer_group: source.map(|_| "rust-transfer-group".to_owned()),
+                metadata: metadata(),
+                idempotency_key: Some(
+                    if source.is_some() {
+                        "rust-transfer-charge"
+                    } else {
+                        "rust-transfer"
+                    }
+                    .to_owned(),
+                ),
+            })
+            .await
+            .unwrap();
+        native.push(json!(transfer));
+    }
+    for (method, key) in [
+        (None, "rust-payout"),
+        (Some(PayoutMethod::Instant), "rust-payout-instant"),
+    ] {
+        let payout = stripe
+            .create_payout(CreatePayout {
+                account_id: "acct_rust_fixture".to_owned(),
+                amount: NonZeroU64::new(1320).unwrap(),
+                currency: "usd".to_owned(),
+                method,
+                metadata: metadata(),
+                idempotency_key: Some(key.to_owned()),
+            })
+            .await
+            .unwrap();
+        native.push(json!(payout));
+    }
+    let reference = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/connect-money-reference.mjs");
+    let result = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_remove("STRIPE_SECRET_KEY")
+            .arg(reference)
+            .arg(module)
+            .arg(address.port().to_string())
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    server.abort();
+    assert!(
+        result.status.success(),
+        "published Stripe money fixture failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(
+        native,
+        serde_json::from_slice::<Vec<Value>>(&result.stdout).unwrap()
+    );
+    let observed: Vec<_> = std::iter::from_fn(|| requests.try_recv().ok()).collect();
+    assert_eq!(observed.len(), 8);
+    assert_eq!(observed[..4], observed[4..]);
+    assert!(
+        observed[..2]
+            .iter()
+            .all(|request| request.account.is_none())
+    );
+    assert!(
+        observed[2..4]
+            .iter()
+            .all(|request| request.account.as_deref() == Some("acct_rust_fixture"))
+    );
+    assert_eq!(observed[1].fields["source_transaction"], "ch_rust_source");
+    assert!(!observed[2].fields.contains_key("method"));
+    assert_eq!(observed[3].fields["method"], "instant");
 }
 
 #[tokio::test]
@@ -542,6 +642,18 @@ async fn serve(
         (Method::POST, "/v1/account_links") => {
             json!({"object":"account_link","url":"https://connect.stripe.com/setup/rust-local-fixture","expires_at":2_000_000_000})
         }
+        (Method::POST, "/v1/transfers") => {
+            let group = fields.get("transfer_group");
+            let destination = if group.is_some() {
+                json!({"id":"acct_rust_fixture","object":"account"})
+            } else {
+                json!("acct_rust_fixture")
+            };
+            json!({"id":"tr_rust_fixture","object":"transfer","amount":1540,"currency":"usd","destination":destination,"transfer_group":group})
+        }
+        (Method::POST, "/v1/payouts") => {
+            json!({"id":"po_rust_fixture","object":"payout","amount":1320,"currency":"usd","status":"pending","arrival_date":2_000_000_000})
+        }
         (Method::POST, "/v1/setup_intents") => {
             json!({"id":"seti_rust_fixture","client_secret":"rust-fixture-value","customer":"cus_rust_fixture"})
         }
@@ -563,6 +675,10 @@ async fn serve(
             key: parts
                 .headers
                 .get("idempotency-key")
+                .map(|value| value.to_str().unwrap().to_owned()),
+            account: parts
+                .headers
+                .get("stripe-account")
                 .map(|value| value.to_str().unwrap().to_owned()),
             fields,
         })

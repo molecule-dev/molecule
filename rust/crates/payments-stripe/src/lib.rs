@@ -27,7 +27,8 @@ pub use billing::{BillingAccounts, StripeAccount};
 pub use connect::{
     AccountLink, AccountLinkType, AccountStatus, BusinessProfile, ConnectEventType,
     ConnectWebhookEvent, ConnectedAccount, ConnectedAccountType, CreateAccountLink,
-    CreateConnectedAccount, verify_connect_webhook,
+    CreateConnectedAccount, CreatePayout, CreateTransfer, Payout, PayoutMethod, Transfer,
+    verify_connect_webhook,
 };
 pub use subscription::{Price, Subscription, SubscriptionItem, SubscriptionItems, status};
 pub use webhook::{WebhookData, WebhookEvent, verify_webhook};
@@ -250,6 +251,16 @@ impl Stripe {
         fields: Fields,
         key: Option<&str>,
     ) -> Result<T> {
+        self.post_with_account(path, fields, key, None).await
+    }
+
+    async fn post_with_account<T: serde::de::DeserializeOwned>(
+        &self,
+        path: &[&str],
+        fields: Fields,
+        key: Option<&str>,
+        account: Option<&str>,
+    ) -> Result<T> {
         let key = key
             .map(str::to_owned)
             .unwrap_or_else(|| Uuid::new_v4().to_string());
@@ -260,12 +271,17 @@ impl Stripe {
         let form = url::form_urlencoded::Serializer::new(String::new())
             .extend_pairs(fields)
             .finish();
-        let request = self
+        let mut request = self
             .client
             .request(Method::POST, path)?
             .header("idempotency-key", key)
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
             .body(form);
+        if let Some(account) = account {
+            validate_id(account, "acct_")?;
+            let value = HeaderValue::from_str(account).map_err(|_| PaymentError::InvalidInput)?;
+            request = request.header("stripe-account", value);
+        }
         Ok(json(accepted(send(request).await?)?).await?)
     }
 
