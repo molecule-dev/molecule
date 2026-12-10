@@ -277,6 +277,153 @@ async fn minio_live_upload_contract() {
     }
 }
 
+#[tokio::test]
+#[ignore = "requires isolated loopback MinIO and the published S3 uploads provider"]
+async fn minio_live_published_upload_lookup_and_file_ids() {
+    let fixture = Fixture::create().await;
+    let capacity = NonZeroUsize::new(1024).unwrap();
+    let store = Uploads::new(
+        fixture.client.clone(),
+        fixture.bucket.clone(),
+        fixture.prefix.clone(),
+        capacity,
+    )
+    .unwrap();
+    let invalid = format!("{}00000000-0000-4000-0000-000000000000", fixture.prefix);
+    let absent = format!("{}{}", fixture.prefix, Uuid::new_v4());
+    let result = AssertUnwindSafe(async {
+        fixture
+            .client
+            .put_object()
+            .bucket(&fixture.bucket)
+            .key(&invalid)
+            .body(Bytes::from_static(b"rust-invalid-id-sentinel").into())
+            .send()
+            .await
+            .unwrap_or_else(|_| panic!("could not seed the isolated non-file object"));
+        let saved = store
+            .upload(upload(b"rust-native-upload", "text/plain"))
+            .await
+            .unwrap();
+        let head = store.head_file(&saved.id).await.unwrap().unwrap();
+        assert!(store.get_file(&invalid).await.unwrap().is_none());
+        assert!(store.head_file(&invalid).await.unwrap().is_none());
+        store.delete_file(&invalid).await.unwrap();
+        assert!(store.get_file(&absent).await.unwrap().is_none());
+        assert!(store.head_file(&absent).await.unwrap().is_none());
+        let missing = Uploads::new(
+            fixture.client.clone(),
+            format!("{}-absent", fixture.bucket),
+            fixture.prefix.clone(),
+            capacity,
+        )
+        .unwrap();
+        assert_eq!(
+            missing.head_file(&saved.id).await.unwrap_err(),
+            UploadError::Unavailable
+        );
+        assert!(matches!(
+            missing.get_file(&saved.id).await,
+            Err(UploadError::Unavailable)
+        ));
+
+        let published = published_upload_lookup(json!({
+            "bucket": fixture.bucket,
+            "prefix": fixture.prefix,
+            "saved": saved.id,
+            "absent": absent,
+            "invalid": invalid,
+        }));
+        assert_eq!(published["bytes"], head.bytes);
+        assert_eq!(published["etag"].as_str(), head.etag.as_deref());
+        assert_eq!(
+            chrono::DateTime::parse_from_rfc3339(published["lastModified"].as_str().unwrap())
+                .unwrap(),
+            head.last_modified.unwrap()
+        );
+        assert!(store.head_file(&saved.id).await.unwrap().is_none());
+        let published_id = published["id"].as_str().unwrap();
+        let mut body = store.get_file(published_id).await.unwrap().unwrap();
+        let mut contents = Vec::new();
+        body.read_to_end(&mut contents).await.unwrap();
+        assert_eq!(contents, b"rust-published-upload");
+        store.delete_file(published_id).await.unwrap();
+        assert!(store.head_file(published_id).await.unwrap().is_none());
+        let remaining = fixture
+            .client
+            .list_objects_v2()
+            .bucket(&fixture.bucket)
+            .prefix(&fixture.prefix)
+            .send()
+            .await
+            .unwrap_or_else(|_| panic!("could not inspect the isolated upload namespace"));
+        assert_eq!(remaining.contents().len(), 1);
+        assert_eq!(remaining.contents()[0].key(), Some(invalid.as_str()));
+    })
+    .catch_unwind()
+    .await;
+    let remaining = fixture
+        .client
+        .list_objects_v2()
+        .bucket(&fixture.bucket)
+        .prefix(&fixture.prefix)
+        .send()
+        .await
+        .unwrap_or_else(|_| panic!("could not inspect the isolated upload namespace for cleanup"));
+    for key in remaining
+        .contents()
+        .iter()
+        .filter_map(|object| object.key())
+    {
+        assert!(key.starts_with(&fixture.prefix));
+        fixture
+            .client
+            .delete_object()
+            .bucket(&fixture.bucket)
+            .key(key)
+            .send()
+            .await
+            .unwrap_or_else(|_| panic!("could not delete an isolated fixture object"));
+    }
+    fixture.drop_bucket().await;
+    if let Err(failure) = result {
+        resume_unwind(failure);
+    }
+}
+
+fn published_upload_lookup(input: Value) -> Value {
+    let node = std::env::var_os("MOLECULE_TEST_S3_UPLOADS_NODE").unwrap();
+    let published = std::env::var_os("MOLECULE_TEST_S3_UPLOADS_JS_MODULE").unwrap();
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/uploads-s3-reference.mjs");
+    let mut command = Command::new(node);
+    command.env_clear().arg(source).arg(published);
+    for name in [
+        "MOLECULE_TEST_MINIO_URL",
+        "MOLECULE_TEST_MINIO_ACCESS_KEY",
+        "MOLECULE_TEST_MINIO_SECRET_KEY",
+    ] {
+        command.env(name, std::env::var_os(name).unwrap());
+    }
+    let mut process = command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    process
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(&serde_json::to_vec(&input).unwrap())
+        .unwrap();
+    let output = process.wait_with_output().unwrap();
+    assert!(
+        output.status.success(),
+        "published S3 uploads fixture failed"
+    );
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
 async fn multipart_upload_contract(fixture: &Fixture) {
     let part_size = 6 * 1024 * 1024;
     let limit = part_size + 1;
@@ -986,6 +1133,7 @@ async fn s3_vendor_live_uploads_reads_and_removes_one_scoped_object() {
     .await;
     store.delete_file(&saved.id).await.unwrap();
     assert!(store.get_file(&saved.id).await.unwrap().is_none());
+    assert!(store.head_file(&saved.id).await.unwrap().is_none());
     if let Err(failure) = verification {
         resume_unwind(failure);
     }

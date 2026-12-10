@@ -1,4 +1,5 @@
 use aws_sdk_s3::Client;
+use aws_sdk_s3::error::ProvideErrorMetadata;
 use aws_sdk_s3::operation::get_object::GetObjectOutput;
 use aws_sdk_s3::operation::head_object::HeadObjectOutput;
 use aws_sdk_s3::primitives::{ByteStream, DateTime};
@@ -131,9 +132,9 @@ impl Storage {
         {
             Ok(object) => Ok(Some(object)),
             Err(error)
-                if error
-                    .as_service_error()
-                    .is_some_and(|service| service.is_not_found()) =>
+                if error.as_service_error().is_some_and(|service| {
+                    service.is_not_found() || service.code() == Some("NoSuchKey")
+                }) =>
             {
                 Ok(None)
             }

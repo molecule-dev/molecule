@@ -17,7 +17,7 @@ use molecule_api::uploads::{
     FileStream, Upload, UploadError, UploadProvider, UploadedFile, is_active_type,
 };
 use tokio::io::AsyncReadExt;
-use uuid::Uuid;
+use uuid::{Uuid, Variant};
 
 use crate::bucket;
 use crate::storage::{AppliedRetention, Object, Storage};
@@ -354,31 +354,52 @@ impl Uploads {
         if !self.valid_id(id) {
             return Ok(None);
         }
-        let head = self.storage.head(id).await.map_err(upload_error)?;
-        head.map(|head| {
-            let bytes = head
-                .content_length()
-                .and_then(|length| u64::try_from(length).ok())
-                .ok_or(UploadError::Unavailable)?;
-            let last_modified = head
-                .last_modified()
-                .and_then(|value| value.to_millis().ok())
-                .and_then(DateTime::from_timestamp_millis);
-            Ok(FileHead {
-                bytes,
-                etag: head.e_tag().map(str::to_owned),
-                last_modified,
-            })
-        })
-        .transpose()
+        let Some(head) = self.storage.head(id).await.map_err(upload_error)? else {
+            // S3's HEAD has no response body. A missing bucket and a missing object
+            // can both return the same 404, so check the bucket before returning None.
+            let bucket_missing = self
+                .client()
+                .head_bucket()
+                .bucket(self.bucket())
+                .send()
+                .await
+                .err()
+                .is_some_and(|error| {
+                    error.as_service_error().is_some_and(|service| {
+                        service.is_not_found() || service.code() == Some("NoSuchBucket")
+                    })
+                });
+            if bucket_missing {
+                return Err(UploadError::Unavailable);
+            }
+            return Ok(None);
+        };
+        let bytes = u64::try_from(head.content_length().unwrap_or_default())
+            .map_err(|_| UploadError::Unavailable)?;
+        let last_modified = head
+            .last_modified()
+            .and_then(|value| value.to_millis().ok())
+            .and_then(DateTime::from_timestamp_millis);
+        Ok(Some(FileHead {
+            bytes,
+            etag: head
+                .e_tag()
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned),
+            last_modified,
+        }))
     }
 
     fn valid_id(&self, id: &str) -> bool {
         let Some(suffix) = self.storage.suffix(id) else {
             return false;
         };
-        Uuid::parse_str(suffix)
-            .is_ok_and(|uuid| uuid.get_version_num() == 4 && uuid.to_string() == suffix)
+        self.storage.check(id).is_ok()
+            && Uuid::parse_str(suffix).is_ok_and(|uuid| {
+                uuid.get_version_num() == 4
+                    && uuid.get_variant() == Variant::RFC4122
+                    && uuid.to_string() == suffix
+            })
     }
 }
 
