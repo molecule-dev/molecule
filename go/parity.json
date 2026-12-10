@@ -23055,7 +23055,7 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -23178,6 +23178,30 @@
           "path": "go/app/medications_test.go",
           "case": "TestSQLiteMedicationHTTP",
           "receipt": "go/evidence/local-live-medication-wire-dates-8de6667e43.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/medications_test.go",
+          "case": "TestSQLiteMedicationHTTP",
+          "receipt": "go/evidence/local-live-medication-json-3adb02b9d2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/medications_test.go",
+          "case": "TestPostgreSQLMedicationHTTP",
+          "receipt": "go/evidence/local-live-medication-json-3adb02b9d2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/medication_typescript_test.go",
+          "case": "TestPublishedTypeScriptMedicationSharedPostgreSQL/legacy-go-schema",
+          "receipt": "go/evidence/local-live-medication-json-3adb02b9d2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/medication_typescript_test.go",
+          "case": "TestPublishedTypeScriptMedicationSharedPostgreSQL/published-schema",
+          "receipt": "go/evidence/local-live-medication-json-3adb02b9d2.json"
         }
       ],
       "implementation": [
