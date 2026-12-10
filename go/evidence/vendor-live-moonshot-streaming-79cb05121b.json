@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "79cb05121b8fae986200cd3638fa4cd95d4da8f6",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T23:42:34Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/opencompat/moonshot_responses_test.go",
+      "case": "TestMoonshotNativeResponsesLive/authenticated_responses",
+      "status": "passed"
+    }
+  ]
+}

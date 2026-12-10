@@ -2361,6 +2361,12 @@
         },
         {
           "mode": "vendor-live",
+          "path": "go/bonds/ai/opencompat/moonshot_responses_test.go",
+          "case": "TestMoonshotNativeResponsesLive/authenticated_responses",
+          "receipt": "go/evidence/vendor-live-moonshot-streaming-79cb05121b.json"
+        },
+        {
+          "mode": "vendor-live",
           "path": "go/bonds/ai/opencompat/client_test.go",
           "case": "TestCompatibleVendorsLive/moonshot",
           "receipt": "go/evidence/vendor-live-moonshot-dc3f9d7b6f.json"
@@ -21385,6 +21391,30 @@
           "path": "go/app/activity_feed_test.go",
           "case": "TestSQLiteActivityFeedHTTP",
           "receipt": "go/evidence/local-live-activity-pagination-357257f8b9.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/activity_feed_test.go",
+          "case": "TestSQLiteActivityFeedHTTP",
+          "receipt": "go/evidence/local-live-activity-metadata-fa7af3b0a8.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/activity_feed_test.go",
+          "case": "TestPostgreSQLActivityFeedHTTP",
+          "receipt": "go/evidence/local-live-activity-metadata-fa7af3b0a8.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/activity_feed_typescript_test.go",
+          "case": "TestPublishedTypeScriptActivityFeedSharesPostgreSQL/LegacyGoSchema",
+          "receipt": "go/evidence/local-live-activity-metadata-fa7af3b0a8.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/activity_feed_typescript_test.go",
+          "case": "TestPublishedTypeScriptActivityFeedSharesPostgreSQL/PublishedSchema",
+          "receipt": "go/evidence/local-live-activity-metadata-fa7af3b0a8.json"
         }
       ],
       "implementation": [
