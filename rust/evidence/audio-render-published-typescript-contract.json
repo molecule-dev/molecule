@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "97faea6741697d1236691a45df7c077066abcfe5",
+  "sourceTree": "fc97d42498b79ab62bf8f1d7b8cfc02f1938c176",
+  "cases": [
+    "audio_render_queues_a_confined_envelope_and_preserves_preflight_cancellation",
+    "audio_render_routes_enqueue_inspect_and_cancel_without_accepting_output_overrides",
+    "audio_render_live_worker_completes_a_bonded_queue_delivery"
+  ],
+  "reference": {
+    "npm": "@molecule/api-audio-render@2.0.5",
+    "queue": "@molecule/api-queue-memory@1.0.6"
+  },
+  "scope": "The installed published package and native Rust ran queued audio jobs with real FFmpeg on synthetic WAV input. They matched the route response fields for enqueue, status, cancellation and terminal conflicts, as well as server-owned output paths and local input confinement. Rust uses conditional job transitions against its application store.",
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

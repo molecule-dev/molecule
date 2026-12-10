@@ -3175,11 +3175,25 @@
           "mode": "local-live",
           "path": "rust/crates/audio-render/tests/audio_render_contract.rs",
           "receipt": "rust/evidence/hosted-audio-model-hosting-mysql-archive.json"
+        },
+        {
+          "case": "audio_render_routes_enqueue_inspect_and_cancel_without_accepting_output_overrides",
+          "mode": "contract",
+          "path": "rust/crates/audio-render/tests/audio_render_contract.rs",
+          "receipt": "rust/evidence/audio-render-published-typescript-contract.json"
+        },
+        {
+          "case": "audio_render_live_worker_completes_a_bonded_queue_delivery",
+          "mode": "local-live",
+          "path": "rust/crates/audio-render/tests/audio_render_contract.rs",
+          "receipt": "rust/evidence/audio-render-queue-ffmpeg-local-live.json"
         }
       ],
       "implementation": [
         "rust/crates/audio-render/src/lib.rs",
-        "rust/crates/audio-render/src/graph.rs"
+        "rust/crates/audio-render/src/graph.rs",
+        "rust/crates/audio-render/src/jobs.rs",
+        "rust/crates/audio-render/src/routes.rs"
       ]
     },
     "@molecule/api-audit": {
