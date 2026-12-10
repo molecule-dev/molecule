@@ -17,25 +17,28 @@ import (
 	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
-var articleSchema = []string{
-	`CREATE TABLE IF NOT EXISTS "articles" (
-		"id" UUID PRIMARY KEY NOT NULL, "slug" VARCHAR(255) NOT NULL UNIQUE,
+func articleSchema(pool database.Pool) []string {
+	idDefault := generatedUUIDDefault(pool)
+	return []string{
+		`CREATE TABLE IF NOT EXISTS "articles" (
+		"id" UUID PRIMARY KEY` + idDefault + ` NOT NULL, "slug" VARCHAR(255) NOT NULL UNIQUE,
 		"title" VARCHAR(300) NOT NULL, "description" TEXT NOT NULL DEFAULT '', "body" TEXT NOT NULL,
 		"tagList" TEXT NOT NULL DEFAULT '[]', "authorId" UUID NOT NULL,
 		"status" VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK ("status" IN ('draft', 'published')),
 		"publishedAt" TIMESTAMPTZ, "metadata" TEXT NOT NULL DEFAULT '{}',
-		"createdAt" TIMESTAMPTZ NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL
+		"createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 	)`,
-	`CREATE TABLE IF NOT EXISTS "article_tags" (
-		"id" UUID PRIMARY KEY NOT NULL, "articleId" UUID NOT NULL REFERENCES "articles" ("id") ON DELETE CASCADE,
-		"tag" VARCHAR(100) NOT NULL, "position" INTEGER NOT NULL DEFAULT 0 CHECK ("position" >= 0), "createdAt" TIMESTAMPTZ NOT NULL,
+		`CREATE TABLE IF NOT EXISTS "article_tags" (
+		"id" UUID PRIMARY KEY` + idDefault + ` NOT NULL, "articleId" UUID NOT NULL REFERENCES "articles" ("id") ON DELETE CASCADE,
+		"tag" VARCHAR(100) NOT NULL, "position" INTEGER NOT NULL DEFAULT 0 CHECK ("position" >= 0), "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 		UNIQUE ("articleId", "tag")
 	)`,
-	`CREATE TABLE IF NOT EXISTS "article_write_lock" ("id" TEXT PRIMARY KEY NOT NULL)`,
-	`INSERT INTO "article_write_lock" ("id") VALUES ('articles') ON CONFLICT DO NOTHING`,
-	`CREATE INDEX IF NOT EXISTS "idx_articles_author" ON "articles" ("authorId", "updatedAt" DESC)`,
-	`CREATE INDEX IF NOT EXISTS "idx_articles_created" ON "articles" ("createdAt")`,
-	`CREATE INDEX IF NOT EXISTS "idx_article_tags_tag_article" ON "article_tags" ("tag", "articleId")`,
+		`CREATE TABLE IF NOT EXISTS "article_write_lock" ("id" TEXT PRIMARY KEY NOT NULL)`,
+		`INSERT INTO "article_write_lock" ("id") VALUES ('articles') ON CONFLICT DO NOTHING`,
+		`CREATE INDEX IF NOT EXISTS "idx_articles_author" ON "articles" ("authorId", "updatedAt" DESC)`,
+		`CREATE INDEX IF NOT EXISTS "idx_articles_created" ON "articles" ("createdAt")`,
+		`CREATE INDEX IF NOT EXISTS "idx_article_tags_tag_article" ON "article_tags" ("tag", "articleId")`,
+	}
 }
 
 func migrateArticles(ctx context.Context, tx database.Transaction, selected map[Resource]bool, access map[string]resource.AccessPolicy) error {

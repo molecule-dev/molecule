@@ -125,7 +125,7 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 		schema = append(schema, addressSchema...)
 	}
 	if selected[ResourceArticle] {
-		schema = append(schema, articleSchema...)
+		schema = append(schema, articleSchema(s.db)...)
 	}
 	if selected[ResourceActivityFeed] {
 		schema = append(schema, activityFeedSchema...)
@@ -164,7 +164,7 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 		schema = append(schema, conversationSchema...)
 	}
 	if selected[ResourceReaction] {
-		schema = append(schema, reactionSchema...)
+		schema = append(schema, reactionSchema(s.db)...)
 	}
 	if selected[ResourceReputation] {
 		schema = append(schema, reputationSchema...)

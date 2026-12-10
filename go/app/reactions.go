@@ -18,14 +18,17 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/reaction"
 )
 
-var reactionSchema = []string{
-	`CREATE TABLE IF NOT EXISTS "reactions" (
-		"id" UUID PRIMARY KEY NOT NULL, "resourceType" VARCHAR(255) NOT NULL, "resourceId" VARCHAR(255) NOT NULL,
+func reactionSchema(pool database.Pool) []string {
+	idDefault := generatedUUIDDefault(pool)
+	return []string{
+		`CREATE TABLE IF NOT EXISTS "reactions" (
+		"id" UUID PRIMARY KEY` + idDefault + ` NOT NULL, "resourceType" VARCHAR(255) NOT NULL, "resourceId" VARCHAR(255) NOT NULL,
 		"userId" UUID NOT NULL REFERENCES "users" ("id") ON DELETE CASCADE,
-		"type" VARCHAR(50) NOT NULL, "createdAt" TIMESTAMPTZ NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL,
+		"type" VARCHAR(50) NOT NULL, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 		UNIQUE ("resourceType", "resourceId", "userId", "type")
 	)`,
-	`CREATE INDEX IF NOT EXISTS "idx_reactions_user" ON "reactions" ("userId")`,
+		`CREATE INDEX IF NOT EXISTS "idx_reactions_user" ON "reactions" ("userId")`,
+	}
 }
 
 func parentAccess(config map[string]resource.AccessPolicy, selected map[Resource]bool) resource.Access {
