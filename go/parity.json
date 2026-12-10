@@ -4791,6 +4791,30 @@
           "path": "go/bonds/payments/stripe/subscription_live_test.go",
           "case": "TestStripeSandboxPlanChangeAndCancellation",
           "receipt": "go/evidence/vendor-live-billing-complete-2dfafd747a.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/paypal_billing_test.go",
+          "case": "TestPostgreSQLPayPalPlanRevision",
+          "receipt": "go/evidence/local-live-paypal-plan-revision-ba0a42f1c0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/paypal_billing_test.go",
+          "case": "TestSQLitePayPalPlanRevision",
+          "receipt": "go/evidence/local-live-paypal-plan-revision-ba0a42f1c0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/paypal_billing_test.go",
+          "case": "TestPostgreSQLPayPalPlanRevision",
+          "receipt": "go/evidence/local-live-paypal-cancellation-4ba8f39208.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/paypal_billing_test.go",
+          "case": "TestSQLitePayPalPlanRevision",
+          "receipt": "go/evidence/local-live-paypal-cancellation-4ba8f39208.json"
         }
       ],
       "implementation": [
@@ -17262,6 +17286,36 @@
           "path": "go/bonds/payments/paypal/published_test.go",
           "case": "TestPayPalPublishedSubscriptionQuantityAndDetails/published",
           "receipt": "go/evidence/stub-paypal-subscription-quantity-b4bee950a6.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/paypal_billing_test.go",
+          "case": "TestPostgreSQLPayPalPlanRevision",
+          "receipt": "go/evidence/local-live-paypal-plan-revision-ba0a42f1c0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/paypal_billing_test.go",
+          "case": "TestSQLitePayPalPlanRevision",
+          "receipt": "go/evidence/local-live-paypal-plan-revision-ba0a42f1c0.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/payments/paypal/published_test.go",
+          "case": "TestPayPalPublishedSubscriptionQuantityAndDetails/published",
+          "receipt": "go/evidence/stub-paypal-approval-idempotency-ba0a42f1c0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/paypal_billing_test.go",
+          "case": "TestPostgreSQLPayPalPlanRevision",
+          "receipt": "go/evidence/local-live-paypal-cancellation-4ba8f39208.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/paypal_billing_test.go",
+          "case": "TestSQLitePayPalPlanRevision",
+          "receipt": "go/evidence/local-live-paypal-cancellation-4ba8f39208.json"
         }
       ],
       "implementation": [
@@ -23186,6 +23240,18 @@
           "path": "go/app/payment_records_test.go",
           "case": "TestPostgreSQLPaymentRecords",
           "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/paypal_billing_test.go",
+          "case": "TestPostgreSQLPayPalPlanRevision",
+          "receipt": "go/evidence/local-live-paypal-plan-revision-ba0a42f1c0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/paypal_billing_test.go",
+          "case": "TestSQLitePayPalPlanRevision",
+          "receipt": "go/evidence/local-live-paypal-plan-revision-ba0a42f1c0.json"
         }
       ],
       "implementation": [
@@ -25552,6 +25618,54 @@
           "path": "go/app/app_test.go",
           "case": "TestPGliteHTTPContract",
           "receipt": "go/evidence/local-live-pglite-managed-8cbf30b434.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/billing_routes_test.go",
+          "case": "TestPostgreSQLFrontendBillingHTTP",
+          "receipt": "go/evidence/local-live-paypal-plan-revision-ba0a42f1c0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/paypal_billing_test.go",
+          "case": "TestPostgreSQLPayPalPlanRevision",
+          "receipt": "go/evidence/local-live-paypal-plan-revision-ba0a42f1c0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/user_billing_test.go",
+          "case": "TestPostgreSQLUserBillingHTTP",
+          "receipt": "go/evidence/local-live-paypal-plan-revision-ba0a42f1c0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/billing_routes_test.go",
+          "case": "TestSQLiteFrontendBillingHTTP",
+          "receipt": "go/evidence/local-live-paypal-plan-revision-ba0a42f1c0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/paypal_billing_test.go",
+          "case": "TestSQLitePayPalPlanRevision",
+          "receipt": "go/evidence/local-live-paypal-plan-revision-ba0a42f1c0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/user_billing_test.go",
+          "case": "TestSQLiteUserBillingHTTP",
+          "receipt": "go/evidence/local-live-paypal-plan-revision-ba0a42f1c0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/paypal_billing_test.go",
+          "case": "TestPostgreSQLPayPalPlanRevision",
+          "receipt": "go/evidence/local-live-paypal-cancellation-4ba8f39208.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/paypal_billing_test.go",
+          "case": "TestSQLitePayPalPlanRevision",
+          "receipt": "go/evidence/local-live-paypal-cancellation-4ba8f39208.json"
         }
       ],
       "implementation": [
