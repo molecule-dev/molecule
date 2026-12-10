@@ -441,9 +441,6 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
 
     async fn index(&self, name: &str, id: &str, document: &Document) -> Result<(), SearchError> {
         let tables = self.tables(name)?;
-        if !valid_document_id(id) {
-            return Err(SearchError::InvalidInput);
-        }
         let serialized = Value::Object(document.clone());
         let (sql, parameters) = match &self.backend {
             Backend::Sqlite => (
@@ -451,6 +448,9 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
                 vec![Parameter::Text(id), Parameter::Json(&serialized)],
             ),
             Backend::Postgres(options) => {
+                if !valid_document_id(id) {
+                    return Err(SearchError::InvalidInput);
+                }
                 let text = full_text(document);
                 self.query(&format!(r#"INSERT INTO "{}" (id,document,search_vector,content)
                     VALUES ($1,$2,to_tsvector($3::regconfig,$4),$4) ON CONFLICT(id) DO UPDATE SET
@@ -486,19 +486,18 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
                 .in_transaction(|transaction| {
                     Box::pin(async move {
                         for (id, document) in documents {
-                            let outcome = if valid_document_id(&id) {
-                                transaction
-                                    .query(
-                                        &sql,
-                                        &[Parameter::Text(&id), Parameter::Json(&document)],
-                                    )
-                                    .await
-                                    .map(|_| ())
-                                    .map_err(|error| SearchFailure::from(error).error())
+                            if transaction
+                                .query(&sql, &[Parameter::Text(&id), Parameter::Json(&document)])
+                                .await
+                                .is_ok()
+                            {
+                                result.indexed += 1;
                             } else {
-                                Err(SearchError::InvalidInput)
-                            };
-                            account_for_index(&mut result, &id, outcome);
+                                result.failed += 1;
+                                result
+                                    .errors
+                                    .insert(id, "SQLite rejected the document.".into());
+                            }
                         }
                         Ok(result)
                     })

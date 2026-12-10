@@ -12,6 +12,7 @@ const { createProvider } = await load('@molecule/api-search-sqlite')
 const pool = createPool({ path: database })
 setPool(pool)
 const provider = createProvider()
+const writeIndex = `${index}-write`
 
 async function stableResult(query, name = index) {
   const result = await provider.search(name, query)
@@ -36,6 +37,10 @@ try {
       await provider.createIndex(name, schema)
       await provider.index(name, 'rust-schema', { title: 'Rust schema' })
     }
+    await provider.createIndex(writeIndex)
+    const docs = `molecule_search_docs_${Buffer.from(writeIndex, 'utf16le').toString('hex')}`
+    await pool.query(`CREATE TRIGGER rust_reject_search_reference BEFORE INSERT ON ${docs}
+      WHEN NEW.id='rust-rejected' BEGIN SELECT RAISE(ABORT, 'rejected fixture'); END`)
   } else {
     assert.equal(phase, 'compare')
     const native = JSON.parse(await text(process.stdin))
@@ -50,6 +55,15 @@ try {
         await stableResult({ text: 'rust sche' }, `${index}-reference-default-fields`),
         await stableResult({ text: 'rust sche' }, `${index}-reference-empty-fields`),
       ],
+      bulk: await provider.bulkIndex(writeIndex, [
+        { id: 'rust-accepted', document: { title: 'First' } },
+        { id: 'rust-rejected', document: { title: 'Rejected' } },
+        { id: '', document: { title: 'Empty legacy ID' } },
+        { id: 'rust-accepted', document: { title: 'Last' } },
+      ]),
+      emptyId: await provider.getDocument(writeIndex, ''),
+      accepted: await provider.getDocument(writeIndex, 'rust-accepted'),
+      rejected: await provider.getDocument(writeIndex, 'rust-rejected'),
       fromRust: await provider.getDocument(index, 'rust-native'),
     }
     assert.deepEqual(native, JSON.parse(JSON.stringify(reference)))

@@ -216,6 +216,20 @@ async fn sqlite_search_shares_fts_and_numeric_queries_with_the_published_provide
     }
     assert_eq!(searchable_fields[0]["total"], 1);
     assert_eq!(searchable_fields[1]["total"], 0);
+    let write_index = format!("{index}-write");
+    let batch: Vec<IndexDocument> = serde_json::from_value(json!([
+        {"id":"rust-accepted","document":{"title":"First"}},
+        {"id":"rust-rejected","document":{"title":"Rejected"}},
+        {"id":"","document":{"title":"Empty legacy ID"}},
+        {"id":"rust-accepted","document":{"title":"Last"}},
+    ]))
+    .unwrap();
+    let bulk = search.bulk_index(&write_index, &batch).await.unwrap();
+    assert_eq!((bulk.indexed, bulk.failed), (3, 1));
+    assert_eq!(
+        bulk.errors["rust-rejected"],
+        "SQLite rejected the document."
+    );
     let native = json!({
         "numeric": stable(json!(numeric)),
         "blank": stable(json!(blank)),
@@ -224,6 +238,10 @@ async fn sqlite_search_shares_fts_and_numeric_queries_with_the_published_provide
         "zeroSuggestions": search.suggest(index, "rust appl", &serde_json::from_value(json!({"limit":0})).unwrap()).await.unwrap(),
         "noSuggestionFields": search.suggest(index, "rust appl", &serde_json::from_value(json!({"fields":[]})).unwrap()).await.unwrap(),
         "searchableFields": searchable_fields,
+        "bulk": bulk,
+        "emptyId": search.get_document(&write_index, "").await.unwrap(),
+        "accepted": search.get_document(&write_index, "rust-accepted").await.unwrap(),
+        "rejected": search.get_document(&write_index, "rust-rejected").await.unwrap(),
         "fromRust": search.get_document(index, "rust-native").await.unwrap(),
     });
     published_sqlite_search(&fixture, &file, index, "compare", Some(&native));
@@ -288,6 +306,20 @@ async fn sqlite_bulk_writes_keep_documents_and_full_text_entries_in_one_transact
     let provider = DatabaseSearch::sqlite(Arc::clone(&database));
     let index = "rust-search-bulk-operations";
     provider.create_index(index, None).await.unwrap();
+    let tables = database.query("SELECT name FROM sqlite_schema WHERE type='table' AND name LIKE 'molecule_search_docs_%'", &[]).await.unwrap();
+    let Some(Cell::Text(table)) = tables.rows[0].get("name") else {
+        panic!("missing SQLite search table");
+    };
+    database
+        .query(
+            &format!(
+                r#"CREATE TRIGGER rust_reject_search_fixture BEFORE INSERT ON "{table}"
+        WHEN NEW.id='rust-rejected' BEGIN SELECT RAISE(ABORT, 'rejected fixture'); END"#
+            ),
+            &[],
+        )
+        .await
+        .unwrap();
     let row = |id: &str, title: &str| IndexDocument {
         id: id.to_owned(),
         document: object(json!({"title": title})),
@@ -297,7 +329,7 @@ async fn sqlite_bulk_writes_keep_documents_and_full_text_entries_in_one_transact
             index,
             &[
                 row("rust-first", "Rust initial"),
-                row("", "Invalid id"),
+                row("rust-rejected", "Invalid row"),
                 row("rust-first", "Rust fennel"),
                 row("rust-second", "Rust celery"),
             ],
@@ -305,16 +337,15 @@ async fn sqlite_bulk_writes_keep_documents_and_full_text_entries_in_one_transact
         .await
         .unwrap();
     assert_eq!((output.indexed, output.failed), (3, 1));
-    assert!(output.errors.contains_key(""));
+    assert_eq!(
+        output.errors["rust-rejected"],
+        "SQLite rejected the document."
+    );
     assert_eq!(
         provider.get_document(index, "rust-first").await.unwrap(),
         Some(object(json!({"title":"Rust fennel"})))
     );
 
-    let tables = database.query("SELECT name FROM sqlite_schema WHERE type='table' AND name LIKE 'molecule_search_docs_%'", &[]).await.unwrap();
-    let Some(Cell::Text(table)) = tables.rows[0].get("name") else {
-        panic!("missing SQLite search table");
-    };
     for sql in [
         "CREATE TABLE rust_parent_index_fixture (id INTEGER PRIMARY KEY)".to_owned(),
         "CREATE TABLE rust_deferred_index_fixture (parent INTEGER REFERENCES rust_parent_index_fixture(id) DEFERRABLE INITIALLY DEFERRED)".to_owned(),
@@ -701,16 +732,11 @@ async fn contract(database_search: Arc<dyn SearchProvider>, index: &str) {
                     id: "rust-three".into(),
                     document: other,
                 },
-                IndexDocument {
-                    id: String::new(),
-                    document: Document::new(),
-                },
             ],
         )
         .await
         .unwrap();
-    assert_eq!((bulk.indexed, bulk.failed), (3, 1));
-    assert!(bulk.errors.contains_key(""));
+    assert_eq!((bulk.indexed, bulk.failed), (3, 0));
     assert_eq!(
         provider.get_document(index, "rust-one").await.unwrap(),
         Some(north)
