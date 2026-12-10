@@ -1035,6 +1035,11 @@ jobs:
             @molecule/api-shipping-easypost@1.0.4 @molecule/api-shipping-shippo@1.0.4
           printf 'MOLECULE_TEST_EASYPOST_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_SHIPPO_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published deployment rollout reference
+        run: |
+          fixture="$RUNNER_TEMP/go-deploy-rollout-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-deploy-rollout-default@1.1.4
+          printf 'MOLECULE_TEST_ROLLOUT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published Stability image reference
         run: |
           fixture="$RUNNER_TEMP/go-stability-image-reference"
