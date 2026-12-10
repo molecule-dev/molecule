@@ -6237,7 +6237,13 @@
           "mode": "local-live",
           "path": "go/bonds/cron/bullmq/bullmq_test.go",
           "case": "TestBullMQRedisLive",
-          "receipt": "go/evidence/local-live-bullmq-redis-5dcafc3a70.json"
+          "receipt": "go/evidence/local-live-bullmq-interop-bc322414f5.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cron/bullmq/published_typescript_test.go",
+          "case": "TestBullMQMatchesPublishedRedisPauseAndSchedule",
+          "receipt": "go/evidence/local-live-bullmq-interop-bc322414f5.json"
         }
       ],
       "implementation": [
