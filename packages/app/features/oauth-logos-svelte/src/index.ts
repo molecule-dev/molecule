@@ -16,7 +16,7 @@
  * - `OAuthProviderLogo` — dispatcher (with a `fallback` snippet).
  * - Individual logos: `GitHubLogo`, `GoogleLogo`, `GitLabLogo`,
  *   `TwitterLogo` / `XLogo`, `AppleLogo`, `FacebookLogo`,
- *   `MicrosoftLogo`, `LinkedInLogo`, `DiscordLogo`.
+ *   `MicrosoftLogo`, `LinkedInLogo`, `DiscordLogo`, `SlackLogo`.
  * - `OAuthProviderId`, `OAuthLogoProps`, `OAuthProviderLogoProps` types.
  *
  * @example
@@ -46,6 +46,7 @@ export { default as GoogleLogo } from './GoogleLogo.svelte'
 export { default as LinkedInLogo } from './LinkedInLogo.svelte'
 export { default as MicrosoftLogo } from './MicrosoftLogo.svelte'
 export { default as OAuthProviderLogo } from './OAuthProviderLogo.svelte'
+export { default as SlackLogo } from './SlackLogo.svelte'
 export { default as TwitterLogo } from './TwitterLogo.svelte'
 export { default as XLogo } from './TwitterLogo.svelte'
 export * from './types.js'

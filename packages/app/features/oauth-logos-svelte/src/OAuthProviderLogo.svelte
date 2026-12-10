@@ -14,6 +14,7 @@
   import GoogleLogo from './GoogleLogo.svelte'
   import LinkedInLogo from './LinkedInLogo.svelte'
   import MicrosoftLogo from './MicrosoftLogo.svelte'
+  import SlackLogo from './SlackLogo.svelte'
   import TwitterLogo from './TwitterLogo.svelte'
   import type { OAuthProviderLogoProps } from './types.js'
 
@@ -38,6 +39,8 @@
   <LinkedInLogo {...rest} />
 {:else if provider === 'discord'}
   <DiscordLogo {...rest} />
+{:else if provider === 'slack'}
+  <SlackLogo {...rest} />
 {:else}
   {@render fallback?.()}
 {/if}

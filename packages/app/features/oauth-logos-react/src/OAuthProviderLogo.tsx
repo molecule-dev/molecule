@@ -8,6 +8,7 @@ import { GitLabLogo } from './GitLabLogo.js'
 import { GoogleLogo } from './GoogleLogo.js'
 import { LinkedInLogo } from './LinkedInLogo.js'
 import { MicrosoftLogo } from './MicrosoftLogo.js'
+import { SlackLogo } from './SlackLogo.js'
 import { TwitterLogo } from './TwitterLogo.js'
 import type { OAuthLogoProps, OAuthProviderId } from './types.js'
 
@@ -57,6 +58,8 @@ export function OAuthProviderLogo({
       return <LinkedInLogo {...rest} />
     case 'discord':
       return <DiscordLogo {...rest} />
+    case 'slack':
+      return <SlackLogo {...rest} />
     default:
       return <>{fallback}</>
   }

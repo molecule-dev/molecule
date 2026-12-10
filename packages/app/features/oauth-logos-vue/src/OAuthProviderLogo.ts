@@ -14,6 +14,7 @@ import { GitLabLogo } from './GitLabLogo.js'
 import { GoogleLogo } from './GoogleLogo.js'
 import { LinkedInLogo } from './LinkedInLogo.js'
 import { MicrosoftLogo } from './MicrosoftLogo.js'
+import { SlackLogo } from './SlackLogo.js'
 import { TwitterLogo } from './TwitterLogo.js'
 import type { OAuthLogoProps, OAuthProviderId } from './types.js'
 
@@ -29,6 +30,7 @@ const LOGOS: Record<string, Component> = {
   microsoft: MicrosoftLogo,
   linkedin: LinkedInLogo,
   discord: DiscordLogo,
+  slack: SlackLogo,
 }
 
 /**

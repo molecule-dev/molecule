@@ -44,6 +44,7 @@ export const BRAND_STYLES: Readonly<Record<OAuthProviderId, BrandStyle>> = Objec
   microsoft: { background: '#2f2f2f', color: '#ffffff' },
   linkedin: { background: '#0a66c2', color: '#ffffff' },
   discord: { background: '#5865f2', color: '#ffffff' },
+  slack: { background: '#4a154b', color: '#ffffff' },
 })
 
 /**
