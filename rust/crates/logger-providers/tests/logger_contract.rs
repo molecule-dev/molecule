@@ -1,11 +1,13 @@
 use std::{
     fs, io,
+    num::NonZeroUsize,
     path::Path,
     process::Command,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
+    time::Duration,
 };
 
 use axum::{Json, Router, extract::State, routing::post};
@@ -19,8 +21,8 @@ use molecule_api::{
 };
 use molecule_api_logger_providers::{
     Console, ConsoleActivity, Destination, Format, InvalidLoggerName, Loglevel, Options, Pino,
-    PinoOptions, Stream, StructuredLogger, Transport, WinstonHttp, WinstonHttpOptions,
-    WinstonOptions, loglevel_number,
+    PinoOptions, Stream, StructuredLogger, Transport, WinstonHttp, WinstonHttpBatch,
+    WinstonHttpOptions, WinstonOptions, loglevel_number,
 };
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -871,6 +873,152 @@ async fn record_remote_log(
     } else {
         StatusCode::OK
     }
+}
+
+#[tokio::test]
+#[ignore = "requires installing the exact published Winston bond"]
+async fn winston_http_batches_match_published_arrays_and_flush_on_deadline() {
+    let module = std::env::var_os("MOLECULE_TEST_WINSTON_JS_MODULE")
+        .expect("set MOLECULE_TEST_WINSTON_JS_MODULE to the published Winston entry");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/winston-http-reference.mjs");
+    let received = Arc::new(BatchCapture::default());
+    let app = Router::new()
+        .route("/rust-winston", post(record_remote_batch))
+        .with_state(received.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}/rust-winston", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let output = tokio::task::spawn_blocking({
+        let endpoint = endpoint.clone();
+        move || {
+            Command::new("node")
+                .arg(fixture)
+                .arg(module)
+                .arg(endpoint)
+                .arg("batch")
+                .output()
+        }
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published Winston HTTP batch failed"
+    );
+    let published = std::mem::take(&mut *received.batches.lock().unwrap());
+    assert_eq!(published.len(), 1);
+    assert_eq!(published[0].len(), 2);
+
+    let native = |batch| {
+        Arc::new(
+            WinstonHttp::new(
+                &endpoint,
+                WinstonHttpOptions {
+                    authorization: Some(SecretValue::new("Bearer rust-winston-fixture")),
+                    batch: Some(batch),
+                    ..WinstonHttpOptions::default()
+                },
+            )
+            .unwrap(),
+        )
+    };
+    let wrap = |transport: Arc<WinstonHttp>| {
+        StructuredLogger::with_winston_options(WinstonOptions {
+            transports: Some(vec![Transport {
+                destination: transport,
+                minimum: None,
+            }]),
+            ..WinstonOptions::default()
+        })
+    };
+    let fields = object(json!({"fixture":"rust-local"}));
+    let fast_batch = native(WinstonHttpBatch {
+        max_records: NonZeroUsize::new(2).unwrap(),
+        interval: Duration::from_secs(10),
+    });
+    let logger = wrap(fast_batch.clone());
+    logger.emit(Entry {
+        level: Level::Info,
+        message: "rust-delivered",
+        fields: &fields,
+    });
+    logger.emit(Entry {
+        level: Level::Warn,
+        message: "rust-warned",
+        fields: &fields,
+    });
+    assert_eq!(received.take_after_arrival().await, published);
+    assert!(fast_batch.flush(Duration::from_secs(3)).await.unwrap());
+
+    logger.emit(Entry {
+        level: Level::Info,
+        message: "rust-flushed",
+        fields: &fields,
+    });
+    assert!(fast_batch.flush(Duration::from_secs(3)).await.unwrap());
+    assert_eq!(
+        received.take_after_arrival().await[0][0]["message"],
+        "rust-flushed"
+    );
+
+    let timer = native(WinstonHttpBatch {
+        interval: Duration::from_millis(30),
+        ..WinstonHttpBatch::default()
+    });
+    let timed = wrap(timer);
+    timed.emit(Entry {
+        level: Level::Info,
+        message: "rust-timed",
+        fields: &fields,
+    });
+    assert_eq!(
+        received.take_after_arrival().await[0][0]["message"],
+        "rust-timed"
+    );
+    drop(timed);
+    server.abort();
+}
+
+#[derive(Default)]
+struct BatchCapture {
+    batches: Mutex<Vec<Vec<Value>>>,
+    arrival: tokio::sync::Notify,
+}
+
+impl BatchCapture {
+    async fn take_after_arrival(&self) -> Vec<Vec<Value>> {
+        tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                let received = std::mem::take(&mut *self.batches.lock().unwrap());
+                if !received.is_empty() {
+                    return received;
+                }
+                self.arrival.notified().await;
+            }
+        })
+        .await
+        .expect("a Winston batch reached the fixture")
+    }
+}
+
+async fn record_remote_batch(
+    State(received): State<Arc<BatchCapture>>,
+    headers: HeaderMap,
+    Json(records): Json<Vec<Map<String, Value>>>,
+) -> StatusCode {
+    assert_eq!(headers["content-type"], "application/json");
+    assert_eq!(headers["authorization"], "Bearer rust-winston-fixture");
+    let batch = records
+        .into_iter()
+        .map(|mut record| {
+            assert!(record.remove("timestamp").unwrap().is_string());
+            Value::Object(record)
+        })
+        .collect();
+    received.batches.lock().unwrap().push(batch);
+    received.arrival.notify_one();
+    StatusCode::OK
 }
 
 struct Unavailable;

@@ -23,7 +23,7 @@ use molecule_api::{
 use serde_json::{Map, Value, json};
 
 pub use activity::ConsoleActivity;
-pub use winston_http::{WinstonHttp, WinstonHttpOptions};
+pub use winston_http::{WinstonHttp, WinstonHttpBatch, WinstonHttpOptions};
 
 static PINO_HOST: LazyLock<Option<String>> = LazyLock::new(|| {
     hostname::get()

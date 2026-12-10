@@ -12,6 +12,7 @@ const logger = createLogger({
         port: Number(destination.port),
         path: destination.pathname,
         auth: { bearer: 'rust-winston-fixture' },
+        ...(process.argv[4] === 'batch' && { batch: true, batchCount: 2, batchInterval: 1000 }),
       },
     },
   ],
