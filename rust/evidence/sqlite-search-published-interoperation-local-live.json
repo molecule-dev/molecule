@@ -23,7 +23,10 @@
     "fixture": "rust/crates/search/tests/sqlite-search-reference.mjs"
   },
   "scope": "Native Rust and the published provider read, wrote and deleted documents through the same live on-disk SQLite FTS5 index. Search results matched for numeric filters, a BOM-only query, prefix highlighting of escaped markup, facets, suggestions and document retrieval. Numeric comparison equated integer and fractional JSON numbers and excluded the equivalent string value. The comparison omitted elapsed times. Four native SQLite contract tests and strict Clippy also passed.",
-  "localRechecks": ["rust/evidence/search-optional-fields-live.json"],
+  "localRechecks": [
+    "rust/evidence/search-optional-fields-live.json",
+    "rust/evidence/sqlite-search-bulk-published-live.json"
+  ],
   "tests": {
     "passed": 1,
     "failed": 0,
