@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "59133e9c68aef924de6bd37dca07498fe64fde64",
+  "sourceTree": "17e22b007db27ff6826822d95a9c165a90dac8a2",
+  "mode": "contract",
+  "cases": [
+    "stripe_connect_account_status_matches_the_published_provider"
+  ],
+  "reference": {
+    "npm": "@molecule/api-payments-stripe@1.2.14",
+    "fixture": "rust/crates/payments-stripe/tests/connect-status-reference.mjs"
+  },
+  "scope": "Four synthetic accounts returned the same eligibility, optional type and current requirements via pinned Stripe SDK and native Rust requests to a loopback service. A separate native check rejected a mismatched identity. Three native payment tests and strict Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -10332,6 +10332,18 @@
   "@molecule/api-payments-stripe": {
     "checks": [
       {
+        "case": "stripe_connect_reads_the_configured_sandbox_account_without_mutations",
+        "mode": "vendor-live",
+        "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
+        "receipt": "rust/evidence/stripe-connect-configured-account-status-live.json"
+      },
+      {
+        "case": "stripe_connect_account_status_matches_the_published_provider",
+        "mode": "contract",
+        "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
+        "receipt": "rust/evidence/stripe-connect-published-account-status-contract.json"
+      },
+      {
         "case": "stripe_checkout_subscription_and_card_protocol",
         "mode": "stub-server",
         "path": "rust/crates/payments-stripe/tests/stripe_contract.rs"
@@ -10362,6 +10374,7 @@
     "implementation": [
       "rust/crates/payments-stripe/src/lib.rs",
       "rust/crates/payments-stripe/src/webhook.rs",
+      "rust/crates/payments-stripe/src/connect.rs",
       "rust/crates/payments-stripe/src/subscription.rs",
       "rust/crates/payments-stripe/src/billing.rs"
     ],
