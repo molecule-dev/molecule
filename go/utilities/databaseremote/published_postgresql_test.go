@@ -19,7 +19,7 @@ func TestPublishedRemotePostgreSQLSharesQueryResults(t *testing.T) {
 		t.Fatal("invalid isolated database fixture address")
 	}
 	address.RawQuery = "sslmode=disable"
-	const read = `SELECT id, flag, active, amount, progress FROM go_remote_results WHERE id > $1 ORDER BY id`
+	const read = `SELECT id, flag, active, amount, progress, payload, bytes, updated_at FROM go_remote_results WHERE id > $1 ORDER BY id`
 	input := Connection{Type: PostgreSQL, URL: address.String()}
 	db, err := Connect(t.Context(), input, Options{AllowPrivateNetworks: true})
 	if err != nil {
@@ -28,8 +28,8 @@ func TestPublishedRemotePostgreSQLSharesQueryResults(t *testing.T) {
 	defer db.Disconnect()
 	for _, statement := range []string{
 		`CREATE TYPE go_remote_progress AS ENUM ('started','done')`,
-		`CREATE TABLE go_remote_results (id INTEGER PRIMARY KEY, flag VARCHAR(60), active BOOLEAN, amount NUMERIC, progress go_remote_progress)`,
-		`INSERT INTO go_remote_results VALUES (1, 'go-native', true, 12.34, 'done'), (2, NULL, false, 0, 'started')`,
+		`CREATE TABLE go_remote_results (id BIGINT PRIMARY KEY, flag VARCHAR(60), active BOOLEAN, amount NUMERIC, progress go_remote_progress, payload JSONB, bytes BYTEA, updated_at TIMESTAMPTZ)`,
+		`INSERT INTO go_remote_results VALUES (1, 'go-native', true, 12.34, 'done', '{"go-verified":true}', decode('0080ff','hex'), '2026-03-04T05:06:07.123456Z'), (2, NULL, false, 0, 'started', NULL, NULL, NULL)`,
 	} {
 		if _, err := db.RunQuery(t.Context(), statement, nil, QueryOptions{}); err != nil {
 			t.Fatalf("creating the isolated results fixture failed: %v", err)
@@ -59,7 +59,7 @@ func publishedDatabaseResult(t *testing.T, fixture string, input Connection, que
 	t.Helper()
 	command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", publishedRemoteDatabase)
 	command.Dir = fixture
-	command.Env = []string{"PATH=" + os.Getenv("PATH"), "GO_REMOTE_FIXTURE_URL=" + input.URL, "GO_REMOTE_ENGINE=" + string(input.Type), "GO_REMOTE_READ=" + query}
+	command.Env = []string{"PATH=" + os.Getenv("PATH"), "TZ=UTC", "GO_REMOTE_FIXTURE_URL=" + input.URL, "GO_REMOTE_ENGINE=" + string(input.Type), "GO_REMOTE_READ=" + query}
 	reference, err := command.Output()
 	if err != nil {
 		t.Fatal("the published remote database driver failed its live contract")

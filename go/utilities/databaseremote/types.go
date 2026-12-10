@@ -76,6 +76,7 @@ type QueryResult struct {
 	RowCount        int64            `json:"rowCount"`
 	ExecutionTimeMs int64            `json:"executionTimeMs"`
 	Truncated       bool             `json:"truncated,omitempty"`
+	engine          Engine
 }
 
 type SchemaInfo struct {

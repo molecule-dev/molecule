@@ -86,7 +86,7 @@ func (db *handle) RunQuery(ctx context.Context, query string, params []any, opti
 		return QueryResult{}, db.queryError(ctx, err)
 	}
 	defer stmt.Close()
-	result := QueryResult{Columns: []QueryColumn{}, Rows: []map[string]any{}}
+	result := QueryResult{Columns: []QueryColumn{}, Rows: []map[string]any{}, engine: db.engine}
 	if reads {
 		err = readRows(ctx, stmt, params, options.MaxRows, db.engine, &result)
 	} else {
