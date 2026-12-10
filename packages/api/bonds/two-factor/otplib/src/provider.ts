@@ -7,7 +7,7 @@
  * @module
  */
 
-import { generateSecret, generateURI, verifySync } from 'otplib'
+import { createGuardrails, generateSecret, generateURI, verifySync } from 'otplib'
 import QRCode from 'qrcode'
 
 import type {
@@ -31,6 +31,20 @@ import type {
  */
 const isSecretDecodeError = (error: unknown): error is Error =>
   error instanceof Error && (error.name.startsWith('Secret') || /base32/i.test(error.message))
+
+/**
+ * Guardrails for verifying stored TOTP secrets.
+ *
+ * `generateSecret()` always generates full 160-bit (20-byte / 32-char base32)
+ * secrets for new enrollments, but apps migrating from `otplib` v12, `speakeasy`,
+ * `notp`, or older Google Authenticator enrollments hold valid 80-bit (10-byte /
+ * 16-char base32) secrets in their database. otplib v13 defaults `MIN_SECRET_BYTES`
+ * to 16 and throws `SecretTooShortError` before checking the token, crashing login
+ * for every migrated 2FA account. Allowing 10-byte secrets on `verify()` keeps
+ * existing authenticator apps working without weakening newly generated secrets,
+ * while genuinely truncated records (< 10 bytes) still throw.
+ */
+const VERIFY_GUARDRAILS = createGuardrails({ MIN_SECRET_BYTES: 10 })
 
 /**
  * Two-factor authentication provider backed by otplib and qrcode.
@@ -115,6 +129,7 @@ export const provider: TwoFactorProvider = {
         secret,
         token,
         epochTolerance: tolerance,
+        guardrails: VERIFY_GUARDRAILS,
         ...replayGuard,
       })
       if (replayCursorUnreachable) {
@@ -131,7 +146,12 @@ export const provider: TwoFactorProvider = {
         // An indistinguishable `valid:false` sent a debugging executor down a "the library
         // is broken" spiral when the correct action was "wait for the next code".
         if ('afterTimeStep' in replayGuard) {
-          const withoutReplayGuard = verifySync({ secret, token, epochTolerance: tolerance })
+          const withoutReplayGuard = verifySync({
+            secret,
+            token,
+            epochTolerance: tolerance,
+            guardrails: VERIFY_GUARDRAILS,
+          })
           if (withoutReplayGuard.valid) return { valid: false, reason: 'replay' }
         }
         return { valid: false }
@@ -147,10 +167,11 @@ export const provider: TwoFactorProvider = {
       // only the secret-side failures with that context; anything else (e.g. a genuine
       // library bug) propagates unchanged.
       if (isSecretDecodeError(error)) {
-        throw new Error(
-          'Stored 2FA secret is not valid base32 — the record is corrupted; re-run setup.',
-          { cause: error },
-        )
+        const message =
+          error.name === 'SecretTooShortError'
+            ? 'Stored 2FA secret is too short (minimum 10 bytes / 16 base32 characters) — the record is corrupted; re-run setup.'
+            : 'Stored 2FA secret is not valid base32 — the record is corrupted; re-run setup.'
+        throw new Error(message, { cause: error })
       }
       throw error
     }
