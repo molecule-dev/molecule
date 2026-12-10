@@ -4407,7 +4407,7 @@
         "@molecule/api-config",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "env_config_keeps_overrides_scoped_and_provides_exact_typed_casts",
@@ -4441,10 +4441,18 @@
           "mode": "contract",
           "path": "rust/crates/config-env/tests/config_contract.rs",
           "receipt": "rust/evidence/config-env-published-regex-contract.json"
+        },
+        {
+          "case": "env_config_numeric_constraints_match_published_radix_and_decimal_coercion",
+          "mode": "contract",
+          "path": "rust/crates/config-env/tests/config_contract.rs",
+          "receipt": "rust/evidence/config-env-published-numeric-contract.json"
         }
       ],
       "implementation": [
-        "rust/crates/config-env/src/lib.rs"
+        "rust/crates/config-env/src/lib.rs",
+        "rust/crates/molecule-api/src/config.rs",
+        "rust/crates/molecule-api/src/middleware/validation.rs"
       ]
     },
     "@molecule/api-content": {
