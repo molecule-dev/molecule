@@ -1,5 +1,7 @@
 use std::{
     collections::BTreeMap,
+    path::Path as FilePath,
+    process::Command,
     sync::{Arc, Mutex},
 };
 
@@ -63,57 +65,7 @@ async fn mixpanel_normalizes_events_profiles_and_groups() {
         true,
     )
     .unwrap();
-    provider
-        .identify(User {
-            user_id: "rust-person".to_owned(),
-            email: Some("fixture@example.test".to_owned()),
-            name: None,
-            traits: Some(
-                [
-                    ("plan".to_owned(), json!("rust-paid")),
-                    ("ip".to_owned(), json!("192.0.2.10")),
-                    ("$ignore_time".to_owned(), json!(true)),
-                ]
-                .into_iter()
-                .collect(),
-            ),
-        })
-        .await
-        .unwrap();
-    provider
-        .track(Event {
-            name: "rust-signup".to_owned(),
-            anonymous_id: Some("rust-visitor".to_owned()),
-            timestamp: Some("2026-01-01T00:00:00.999Z".to_owned()),
-            properties: Some(
-                [("token".to_owned(), json!("rust-other"))]
-                    .into_iter()
-                    .collect(),
-            ),
-            ..Event::default()
-        })
-        .await
-        .unwrap();
-    provider
-        .page(PageView {
-            user_id: Some("rust-person".to_owned()),
-            path: Some("/rust-index".to_owned()),
-            ..PageView::default()
-        })
-        .await
-        .unwrap();
-    provider.group("rust-group", None).await.unwrap();
-    provider
-        .group(
-            "rust-profile-modifiers",
-            Some(serde_json::Map::from_iter([
-                ("ip".to_owned(), Value::Null),
-                ("$ignore_time".to_owned(), json!(false)),
-            ])),
-        )
-        .await
-        .unwrap();
-    provider.flush().await.unwrap();
+    send_fixture_operations(&provider).await;
     for (operation, expected) in [
         (
             "engage",
@@ -201,6 +153,60 @@ async fn mixpanel_normalizes_events_profiles_and_groups() {
     server.abort();
 }
 
+async fn send_fixture_operations(provider: &Mixpanel) {
+    provider
+        .identify(User {
+            user_id: "rust-person".to_owned(),
+            email: Some("fixture@example.test".to_owned()),
+            name: None,
+            traits: Some(
+                [
+                    ("plan".to_owned(), json!("rust-paid")),
+                    ("ip".to_owned(), json!("192.0.2.10")),
+                    ("$ignore_time".to_owned(), json!(true)),
+                ]
+                .into_iter()
+                .collect(),
+            ),
+        })
+        .await
+        .unwrap();
+    provider
+        .track(Event {
+            name: "rust-signup".to_owned(),
+            anonymous_id: Some("rust-visitor".to_owned()),
+            timestamp: Some("2026-01-01T00:00:00.999Z".to_owned()),
+            properties: Some(
+                [("token".to_owned(), json!("rust-other"))]
+                    .into_iter()
+                    .collect(),
+            ),
+            ..Event::default()
+        })
+        .await
+        .unwrap();
+    provider
+        .page(PageView {
+            user_id: Some("rust-person".to_owned()),
+            path: Some("/rust-index".to_owned()),
+            ..PageView::default()
+        })
+        .await
+        .unwrap();
+    provider.group("rust-group", None).await.unwrap();
+    provider
+        .group(
+            "rust-profile-modifiers",
+            Some(serde_json::Map::from_iter([
+                ("ip".to_owned(), Value::Null),
+                ("$ignore_time".to_owned(), json!(false)),
+            ])),
+        )
+        .await
+        .unwrap();
+    provider.flush().await.unwrap();
+}
+
 async fn ingest(
     State(sender): State<mpsc::UnboundedSender<(String, Value)>>,
     Path(operation): Path<String>,
@@ -214,6 +220,60 @@ async fn ingest(
     let status = usize::from(record["event"] != "rust-rejected");
     sender.send((operation, record)).unwrap();
     Json(json!({"status":status}))
+}
+
+#[tokio::test]
+#[ignore = "requires the exact published Mixpanel provider"]
+async fn mixpanel_matches_published_event_and_profile_operations() {
+    let entry = std::env::var_os("MOLECULE_TEST_MIXPANEL_JS_MODULE")
+        .expect("set MOLECULE_TEST_MIXPANEL_JS_MODULE to the installed package entry");
+    let script = FilePath::new(env!("CARGO_MANIFEST_DIR")).join("tests/mixpanel-reference.mjs");
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(script)
+            .arg(entry)
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published Mixpanel comparison failed"
+    );
+    let expected: Vec<(String, Value)> = serde_json::from_slice(&output.stdout).unwrap();
+
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let app = Router::new()
+        .route("/{operation}", post(ingest))
+        .with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let provider = Mixpanel::new(
+        Some("rust-fixture-token".into()),
+        Options {
+            endpoint,
+            group_type: "rust-company".into(),
+            ..Options::default()
+        },
+    )
+    .unwrap();
+    send_fixture_operations(&provider).await;
+    assert_eq!(
+        provider
+            .track(Event {
+                name: "rust-rejected".to_owned(),
+                ..Event::default()
+            })
+            .await,
+        Err(AnalyticsError::Transport(HttpError::InvalidResponse))
+    );
+    let actual: Vec<_> = std::iter::from_fn(|| requests.try_recv().ok()).collect();
+    assert_eq!(actual, expected);
+    server.abort();
 }
 
 #[tokio::test]
