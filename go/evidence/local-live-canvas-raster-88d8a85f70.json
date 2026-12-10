@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "88d8a85f70691374bbd66aca21c4b812b2c3b6f7",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T00:01:01Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/utilities/animationrenderer/animation_test.go",
+      "case": "TestAnimationFFmpegGIFAndMP4Live",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/canvasrender/canvas_test.go",
+      "case": "TestCanvasChromiumPNGAndPDFLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/canvasrender/canvas_test.go",
+      "case": "TestCanvasHTTPContract/published_handler",
+      "status": "passed"
+    }
+  ]
+}

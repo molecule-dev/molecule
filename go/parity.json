@@ -4167,6 +4167,12 @@
           "mode": "contract",
           "path": "go/utilities/animationrenderer/queue_test.go",
           "case": "TestRenderQueueContainsPanicAndKeepsDispatching"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/animationrenderer/animation_test.go",
+          "case": "TestAnimationFFmpegGIFAndMP4Live",
+          "receipt": "go/evidence/local-live-canvas-raster-88d8a85f70.json"
         }
       ],
       "implementation": [
@@ -5237,12 +5243,43 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/canvas-render"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/canvasrender/canvas_test.go",
+          "case": "TestCanvasChromiumPNGAndPDFLive",
+          "receipt": "go/evidence/local-live-canvas-raster-88d8a85f70.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/canvasrender/canvas_test.go",
+          "case": "TestCanvasHTTPContract/published_handler",
+          "receipt": "go/evidence/local-live-canvas-raster-88d8a85f70.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/canvasrender/canvas_test.go",
+          "case": "TestCanvasChromiumPNGAndPDFLive",
+          "receipt": "go/evidence/local-live-canvas-export-12afcc03be.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/canvasrender/canvas_test.go",
+          "case": "TestCanvasHTTPContract/published_handler",
+          "receipt": "go/evidence/local-live-canvas-export-12afcc03be.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/canvasrender/canvas_test.go",
+          "case": "TestCanvasPortablePDF",
+          "receipt": "go/evidence/local-live-canvas-export-12afcc03be.json"
         }
       ],
       "implementation": [
         "go/utilities/canvasrender/canvas.go",
         "go/utilities/canvasrender/http.go",
-        "go/utilities/canvasrender/browser_js.go"
+        "go/utilities/canvasrender/browser_js.go",
+        "go/utilities/canvasrender/pdf.go"
       ]
     },
     "@molecule/api-channel": {
@@ -17062,6 +17099,42 @@
           "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
           "case": "TestRabbitMQLive",
           "receipt": "go/evidence/local-live-saved-data-services-7fab605992.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/published_typescript_test.go",
+          "case": "TestPublishedRabbitMQProviderLive",
+          "receipt": "go/evidence/local-live-rabbitmq-reference-25832a287b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQDelayedInteropLive",
+          "receipt": "go/evidence/local-live-rabbitmq-reference-25832a287b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQDelayedLive",
+          "receipt": "go/evidence/local-live-rabbitmq-reference-25832a287b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQLifecycleLive",
+          "receipt": "go/evidence/local-live-rabbitmq-reference-25832a287b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQLive",
+          "receipt": "go/evidence/local-live-rabbitmq-reference-25832a287b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQSubscriptionRecoveryLive",
+          "receipt": "go/evidence/local-live-rabbitmq-reference-25832a287b.json"
         }
       ],
       "implementation": [
@@ -23543,6 +23616,18 @@
           "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
           "case": "TestChromiumLiveScreenshotFullPageLimits",
           "receipt": "go/evidence/local-live-chromium-page-limits-07fb786439.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
+          "case": "TestChromiumLiveScreenshotFullPageLimits",
+          "receipt": "go/evidence/local-live-canvas-export-12afcc03be.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
+          "case": "TestChromiumLiveScreenshotPNGJPEGEgress",
+          "receipt": "go/evidence/local-live-canvas-export-12afcc03be.json"
         }
       ],
       "implementation": [
