@@ -1543,13 +1543,35 @@
     "implementation": [
       "go/bonds/ai/opencompat/client.go",
       "go/bonds/ai/opencompat/stream.go",
-      "go/bonds/ai/opencompat/profiles.go"
+      "go/bonds/ai/opencompat/profiles.go",
+      "go/bonds/ai/opencompat/retry.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleChatProtocols/moonshot"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/ai/opencompat/moonshot_test.go",
+        "case": "TestMoonshotProfileDefaults"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/moonshot_test.go",
+        "case": "TestMoonshotQuotaAndCallerCancellation"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/moonshot_typescript_test.go",
+        "case": "TestMoonshotMatchesPublishedChatCompletions"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestCompatibleVendorsLive/moonshot",
+        "receipt": "go/evidence/vendor-live-moonshot-dc3f9d7b6f.json"
       },
       {
         "mode": "vendor-live",
