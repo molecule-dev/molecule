@@ -11,7 +11,7 @@ use molecule_api::{
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::{CreateEntry, Entry, ExportRecord, Mood, UpdateEntry, preview_text, timestamp};
+use crate::{CreateEntry, Entry, ExportRecord, Mood, UpdateEntry, preview_text, timestamp, words};
 
 const SCHEMA: &str = include_str!("schema.sql");
 const JOIN: &str = "SELECT j.*, m.score AS mood_score FROM journal_entries j
@@ -441,5 +441,5 @@ fn parse_date(value: Option<&str>, fallback: DateTime<Utc>) -> Result<DateTime<U
 }
 
 fn word_count(body: &str) -> i64 {
-    i64::try_from(body.split_whitespace().count()).unwrap_or(i64::MAX)
+    i64::try_from(words(body).count()).unwrap_or(i64::MAX)
 }

@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{process::Command, sync::Arc};
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -17,6 +17,7 @@ use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use molecule_encryption_aes::{Aes, Config};
 use serde_json::{Value, json};
 use tower::ServiceExt;
+use url::Url;
 use uuid::Uuid;
 
 async fn call(
@@ -74,6 +75,84 @@ async fn sign_up(app: &Router) -> (Uuid, String) {
         data["user"]["id"].as_str().unwrap().parse().unwrap(),
         data["accessToken"].as_str().unwrap().to_owned(),
     )
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published journal and live isolated PostgreSQL"]
+async fn postgres_journal_matches_published_http_lifecycle_and_exports() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL")
+        .expect("set the isolated PostgreSQL test database URL");
+    assert!(
+        Url::parse(&url)
+            .expect("valid test database URL")
+            .path()
+            .starts_with("/rust-")
+    );
+    let database: Arc<dyn Database> = Arc::new(
+        Postgres::open(&url, FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let store = JournalStore::open(database.clone(), Arc::new(Registry::default()))
+        .await
+        .unwrap();
+    let seed = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::with_password_provider(
+        database.clone(),
+        &seed,
+        AuthConfig::default(),
+        Arc::new(Bcrypt::new(4).unwrap()),
+    )
+    .await
+    .unwrap();
+    let app = auth
+        .router()
+        .merge(JournalEntries::new(store, auth).router());
+    let (_, owner) = sign_up(&app).await;
+    let (_, outsider) = sign_up(&app).await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let serving = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let result = tokio::task::spawn_blocking(move || {
+        let module_path =
+            |name| std::env::var_os(name).expect("set the published fixture module path");
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").expect("node is in PATH"))
+            .env("MOLECULE_TEST_POSTGRESQL_URL", url)
+            .env(
+                "MOLECULE_TEST_JOURNAL_JS_MODULE",
+                module_path("MOLECULE_TEST_JOURNAL_JS_MODULE"),
+            )
+            .env(
+                "MOLECULE_TEST_JOURNAL_PG_JS_MODULE",
+                module_path("MOLECULE_TEST_JOURNAL_PG_JS_MODULE"),
+            )
+            .env("MOLECULE_TEST_JOURNAL_OWNER_TOKEN", owner)
+            .env("MOLECULE_TEST_JOURNAL_OUTSIDER_TOKEN", outsider)
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/journal-reference.mjs"
+            ))
+            .arg(endpoint)
+            .output()
+            .expect("the published journal fixture starts")
+    })
+    .await;
+    serving.abort();
+    let _ = serving.await;
+    database.close().await;
+    let result = result.unwrap();
+    let fixture_line = String::from_utf8_lossy(&result.stderr)
+        .lines()
+        .find_map(|line| {
+            let (_, location) = line.rsplit_once("journal-reference.mjs:")?;
+            location.split(':').next()?.parse::<u32>().ok()
+        });
+    assert!(
+        result.status.success(),
+        "published journal lifecycle comparison failed at fixture line {fixture_line:?}"
+    );
 }
 
 async fn check(db: Arc<dyn Database>) {

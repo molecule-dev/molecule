@@ -1,4 +1,4 @@
-use axum::extract::{Path, Query, Request, State};
+use axum::extract::{Path, RawQuery, Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -9,10 +9,10 @@ use molecule_api::{
     i18n::{TranslateOptions, translate},
     middleware::validation::{
         IdParamSchema, Schema, SerdeSchema, ValidatedBody, ValidatedParams, ValidationIssue,
+        coerce_number, query_values,
     },
 };
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
-use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{
@@ -183,20 +183,15 @@ fn bounded_text(
     }
 }
 
-#[derive(Deserialize)]
-struct ListQuery {
-    limit: Option<String>,
-}
-
 async fn list(
     State(store): State<JournalStore>,
     Extension(ResourceUser(owner)): Extension<ResourceUser>,
-    Query(query): Query<ListQuery>,
+    RawQuery(query): RawQuery,
 ) -> Response {
+    let query = query_values(query.as_deref().unwrap_or_default());
     let limit = query
-        .limit
-        .as_deref()
-        .and_then(|limit| limit.trim().parse::<f64>().ok())
+        .get("limit")
+        .map(coerce_number)
         .filter(|limit| !limit.is_nan() && *limit != 0.0)
         .unwrap_or(100.0)
         .clamp(1.0, 200.0) as u32;

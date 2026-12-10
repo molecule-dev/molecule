@@ -112,7 +112,7 @@ fn timestamp(date: DateTime<Utc>) -> String {
 }
 
 pub fn preview_text(body: &str) -> String {
-    let body = body.split_whitespace().collect::<Vec<_>>().join(" ");
+    let body = words(body).collect::<Vec<_>>().join(" ");
     if body.encode_utf16().count() <= 200 {
         return body;
     }
@@ -122,6 +122,13 @@ pub fn preview_text(body: &str) -> String {
         length <= 197
     });
     preview.chain(std::iter::once('…')).collect()
+}
+
+fn words(body: &str) -> impl Iterator<Item = &str> {
+    body.split(|character: char| {
+        character == '\u{feff}' || (character.is_whitespace() && character != '\u{0085}')
+    })
+    .filter(|word| !word.is_empty())
 }
 
 #[derive(Clone, Debug, Serialize)]
