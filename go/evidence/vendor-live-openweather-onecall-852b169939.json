@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "852b1699396256224116a0e925e6852b2aae7372",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T05:16:26Z",
+  "configuredCredentialCount": 1,
+  "exitCode": 1,
+  "checks": [
+    {
+      "path": "go/bonds/weather/openweather/openweather_test.go",
+      "case": "TestOpenWeatherCurrentProductCredentialLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/weather/openweather/openweather_test.go",
+      "case": "TestOpenWeatherLive",
+      "status": "blocked",
+      "httpStatus": 401
+    }
+  ],
+  "scope": "The same credential passed the standard current-weather product. The One Call 3.0 product denied the read-only request."
+}

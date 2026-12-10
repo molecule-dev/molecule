@@ -19266,6 +19266,22 @@
         "path": "go/bonds/weather/openweather/openweather_test.go",
         "case": "TestOpenWeatherCurrentProductCredentialLive",
         "receipt": "go/evidence/vendor-live-openweather-standard-8c513d5147.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/weather/openweather/published_typescript_test.go",
+        "case": "TestOneCallMatchesPublishedTypeScript"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/weather/openweather/published_typescript_test.go",
+        "case": "TestOneCallRatesAndTimeoutRemainCredentialSafe"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/weather/openweather/openweather_test.go",
+        "case": "TestOpenWeatherCurrentProductCredentialLive",
+        "receipt": "go/evidence/vendor-live-openweather-onecall-852b169939.json"
       }
     ]
   },
