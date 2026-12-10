@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "b144205d049230bf3b33674d753743814683f668",
+  "sourceTree": "b45655501fee0d91dd1e66253af3cae126aee28d",
+  "cases": [
+    "sqlite_medications_preserve_schedules_dose_history_ownership_and_adherence",
+    "postgres_medications_preserve_schedules_dose_history_ownership_and_adherence"
+  ],
+  "reference": {
+    "npm": "@molecule/api-resource-medication@1.1.0",
+    "routerDatabase": "Docker PostgreSQL 16"
+  },
+  "scope": "Compared the published Express router with the native SQLite and PostgreSQL contracts for path aliases, UUID aliases, unchanged update timestamps, date-only and offset timestamp input, local-midnight JSON date fields, scoped dose history, default status, adherence, and deletion cascades. Rust validates ambiguous adherence filters as field errors before reaching the database.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

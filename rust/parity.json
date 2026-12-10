@@ -14847,13 +14847,14 @@
         {
           "case": "sqlite_medications_preserve_schedules_dose_history_ownership_and_adherence",
           "mode": "contract",
-          "path": "rust/crates/medication/tests/medication_contract.rs"
+          "path": "rust/crates/medication/tests/medication_contract.rs",
+          "receipt": "rust/evidence/medication-published-typescript-contract.json"
         },
         {
           "case": "postgres_medications_preserve_schedules_dose_history_ownership_and_adherence",
           "mode": "local-live",
           "path": "rust/crates/medication/tests/medication_contract.rs",
-          "receipt": "rust/evidence/postgres-resource-and-mysql-config-hosted-live.json"
+          "receipt": "rust/evidence/medication-wire-databases-local-live.json"
         },
         {
           "case": "Scaffold injection passes owner-isolated medication and dose history CRUD with adherence on SQLite and PostgreSQL",
