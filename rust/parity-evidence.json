@@ -6089,6 +6089,12 @@
         "path": "rust/crates/i18n/tests/i18n_contract.rs"
       },
       {
+        "case": "measurement_units_match_the_published_localized_number_formatter",
+        "mode": "contract",
+        "path": "rust/crates/i18n/tests/i18n_contract.rs",
+        "receipt": "rust/evidence/i18n-intl-number-units-contract.json"
+      },
+      {
         "case": "clock_styles_localize_precision_and_named_time_zones",
         "mode": "contract",
         "path": "rust/crates/i18n/src/dates.rs"
@@ -6120,6 +6126,12 @@
   },
   "@molecule/api-i18n-simple": {
     "checks": [
+      {
+        "case": "measurement_units_match_the_published_localized_number_formatter",
+        "mode": "contract",
+        "path": "rust/crates/i18n/tests/i18n_contract.rs",
+        "receipt": "rust/evidence/i18n-intl-number-units-contract.json"
+      },
       {
         "case": "registering_locale_metadata_preserves_each_provider_translation_contract",
         "mode": "contract",

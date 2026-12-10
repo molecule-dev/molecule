@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "a9aa226b63c6eaec912f7793c707283d31ff8dc4",
+  "sourceTree": "4151ad4e9ba229a5b8f41490ffa036a08ae99e78",
+  "cases": [
+    "measurement_units_match_the_published_localized_number_formatter",
+    "localized_numbers_and_lists_match_intl_examples"
+  ],
+  "reference": {
+    "npm": "@molecule/api-i18n@1.0.6",
+    "node": "24.22.3"
+  },
+  "scope": "The installed published provider matched the Rust examples for English, German, French, and Arabic unit formatting, including localized digits, a compound speed unit, disabled grouping, negative values and rounding. The native API validates sanctioned simple and compound identifiers before looking up ICU formatting data.",
+  "tests": {
+    "passed": 17,
+    "failed": 0,
+    "ignored": 0
+  }
+}
