@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { Console } from 'node:console'
 import { join } from 'node:path'
-import { Readable } from 'node:stream'
+import { PassThrough, Readable } from 'node:stream'
 import { buffer } from 'node:stream/consumers'
 import { pathToFileURL } from 'node:url'
 
@@ -29,10 +29,19 @@ assert.deepEqual(await buffer(read), Buffer.from('rust-native-stream-💡'.repea
 await encrypted.deleteFile(nativeId)
 assert.equal(await encrypted.getFile(nativeId), null)
 
+const info = { filename: 'rust-published.txt', encoding: '7bit', mimeType: 'text/plain' }
+const interrupted = new PassThrough()
+const abandoned = encrypted.upload('rust-upload', interrupted, info, () => {})
+interrupted.write(Buffer.from('rust-interrupted'.repeat(700)))
+await encrypted.abortUpload(abandoned)
+interrupted.destroy()
+await assert.rejects(abandoned.uploadPromise, { name: 'UploadAbortedError' })
+assert.equal(await encrypted.getFile(abandoned.id), null)
+
 const file = encrypted.upload(
   'rust-upload',
   Readable.from(Buffer.from('rust-published-stream-📦'.repeat(750))),
-  { filename: 'rust-published.txt', encoding: '7bit', mimeType: 'text/plain' },
+  info,
   () => {},
 )
 await file.uploadPromise

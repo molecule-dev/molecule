@@ -6,11 +6,23 @@ use std::{
     time::Duration,
 };
 
+use async_trait::async_trait;
+use axum::{
+    Extension, Router,
+    body::{Body, Bytes},
+    http::{Request, StatusCode, header},
+    routing::post,
+};
+use futures_util::stream;
 use molecule_api::{
+    analytics::{ANALYTICS, Analytics, AnalyticsError, Event, PageView, User},
     bond::Registry,
     encryption::ENCRYPTION,
+    middleware::upload::{
+        AxumUploadParser, ParsedUploads, UPLOAD_PARSER_FACTORY, UploadOptions, create_upload_parser,
+    },
     secrets::SecretValue,
-    uploads::{FileStream, Upload, UploadError, UploadProvider},
+    uploads::{FileStream, UPLOADS, Upload, UploadError, UploadProvider},
 };
 use molecule_api_encryption_aes::{Aes, Config as AesConfig};
 use molecule_api_uploads_encrypted::{Config, Encrypted, EncryptedId, encode_id, parse_id};
@@ -18,8 +30,10 @@ use molecule_api_uploads_filesystem::Filesystem;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     process::Command,
+    sync::mpsc,
 };
 use tokio_util::sync::CancellationToken;
+use tower::ServiceExt;
 use uuid::Uuid;
 
 #[tokio::test]
@@ -210,6 +224,155 @@ async fn encrypted_uploads_refuse_invalid_providers_and_cancel_partial_ciphertex
 }
 
 #[tokio::test]
+async fn encrypted_uploads_emit_only_safe_failure_classifications() {
+    let scratch = Temp::new();
+    let registry = Arc::new(Registry::default());
+    let disk = Arc::new(
+        Filesystem::open(scratch.0.join("rust-disk"), limit())
+            .await
+            .unwrap(),
+    );
+    let (sender, mut events) = mpsc::unbounded_channel();
+    registry.bond(ANALYTICS, Arc::new(CaptureFailures(sender)));
+    let provider = Encrypted::new(disk.clone(), &registry, Config::default());
+    assert_eq!(
+        provider
+            .upload(upload(Box::pin(&b"rust fixture contents"[..])))
+            .await
+            .unwrap_err(),
+        UploadError::EncryptionUnavailable
+    );
+    assert_failure(&mut events, "upload", "EncryptionUnavailableError", None).await;
+
+    registry.bond(
+        ENCRYPTION,
+        Arc::new(Aes::new(AesConfig::new(fixture_key())).unwrap()),
+    );
+    let invalid = Encrypted::new(
+        disk,
+        &registry,
+        Config {
+            chunk_bytes: Some(1),
+            ..Config::default()
+        },
+    );
+    assert_eq!(
+        invalid
+            .upload(upload(Box::pin(&b"rust fixture contents"[..])))
+            .await
+            .unwrap_err(),
+        UploadError::Unavailable
+    );
+    assert_failure(
+        &mut events,
+        "encrypt",
+        "EncryptionStreamError",
+        Some("internal"),
+    )
+    .await;
+
+    let stored = provider
+        .upload(upload(Box::pin(&b"rust fixture contents"[..])))
+        .await
+        .unwrap();
+    let stored_id = parse_id(&stored.id).unwrap();
+    let wrong_context = encode_id("rust-other-fixture-context", &stored_id.inner_id).unwrap();
+    let stream = provider.get_file(&wrong_context).await.unwrap().unwrap();
+    assert_eq!(
+        extract(stream).await.unwrap_err().kind(),
+        io::ErrorKind::InvalidData
+    );
+    assert_failure(
+        &mut events,
+        "decrypt",
+        "EncryptionStreamError",
+        Some("auth"),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn encrypted_multipart_limits_and_incomplete_requests_discard_staged_files() {
+    let scratch = Temp::new();
+    let disk = Arc::new(
+        Filesystem::open(scratch.0.join("rust-disk"), limit())
+            .await
+            .unwrap(),
+    );
+    let registry = Arc::new(Registry::default());
+    registry.bond(
+        ENCRYPTION,
+        Arc::new(Aes::new(AesConfig::new(fixture_key())).unwrap()),
+    );
+    let encrypted = Arc::new(Encrypted::new(
+        disk.clone(),
+        &registry,
+        Config {
+            chunk_bytes: Some(4096),
+            ..Config::default()
+        },
+    ));
+    registry.bond(UPLOADS, encrypted.clone());
+    registry.bond(UPLOAD_PARSER_FACTORY, Arc::new(AxumUploadParser));
+    let app = create_upload_parser(
+        &registry,
+        UploadOptions {
+            max_file_bytes: 6 * 1024,
+            ..UploadOptions::new("rust-upload")
+        },
+    )
+    .unwrap()
+    .mount(Router::new().route(
+        "/rust-file",
+        post(|Extension(upload): Extension<ParsedUploads>| async move {
+            (StatusCode::CREATED, upload.files()[0].id.clone())
+        }),
+    ))
+    .layer(Extension(registry));
+
+    let request = |complete, extra| {
+        let mut chunks = vec![
+            Bytes::from_static(b"--rust-encrypted\r\nContent-Disposition: form-data; name=\"rust-upload\"; filename=\"rust-part.txt\"\r\nContent-Type: text/plain\r\n\r\n"),
+            Bytes::from(vec![b'r'; 5 * 1024]),
+        ];
+        if extra {
+            chunks.push(Bytes::from(vec![b'r'; 2 * 1024]));
+        }
+        if complete {
+            chunks.push(Bytes::from_static(b"\r\n--rust-encrypted--\r\n"));
+        }
+        Request::post("/rust-file")
+            .header(
+                header::CONTENT_TYPE,
+                "multipart/form-data; boundary=rust-encrypted",
+            )
+            .body(Body::from_stream(stream::iter(
+                chunks.into_iter().map(Ok::<_, io::Error>),
+            )))
+            .unwrap()
+    };
+
+    for (input, expected) in [
+        (request(true, true), StatusCode::PAYLOAD_TOO_LARGE),
+        (request(false, false), StatusCode::BAD_REQUEST),
+    ] {
+        let result = app.clone().oneshot(input).await.unwrap();
+        assert_eq!(result.status(), expected);
+        assert_eq!(fs::read_dir(disk.upload_path()).unwrap().count(), 1);
+    }
+    let result = app.oneshot(request(true, false)).await.unwrap();
+    assert_eq!(result.status(), StatusCode::CREATED);
+    let body = axum::body::to_bytes(result.into_body(), 1024)
+        .await
+        .unwrap();
+    let id = std::str::from_utf8(&body).unwrap();
+    assert!(parse_id(id).is_some());
+    assert_eq!(encrypted.head_exists(id).await.unwrap(), Some(true));
+    encrypted.delete_file(id).await.unwrap();
+    assert_eq!(fs::read_dir(disk.upload_path()).unwrap().count(), 1);
+}
+
+#[tokio::test]
 #[ignore = "requires the published encrypted uploads, AES and filesystem packages"]
 async fn encrypted_objects_are_readable_in_both_native_and_published_providers() {
     let modules = std::env::var_os("MOLECULE_TEST_ENCRYPTED_UPLOADS_NODE_MODULES")
@@ -280,6 +443,48 @@ async fn encrypted_objects_are_readable_in_both_native_and_published_providers()
     assert_eq!(
         encrypted.head_exists(published_id).await.unwrap(),
         Some(false)
+    );
+}
+
+struct CaptureFailures(mpsc::UnboundedSender<Event>);
+
+#[async_trait]
+impl Analytics for CaptureFailures {
+    async fn identify(&self, _: User) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+
+    async fn track(&self, event: Event) -> Result<(), AnalyticsError> {
+        self.0.send(event).unwrap();
+        Ok(())
+    }
+
+    async fn page(&self, _: PageView) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+}
+
+async fn assert_failure(
+    events: &mut mpsc::UnboundedReceiver<Event>,
+    operation: &str,
+    name: &str,
+    detail: Option<&str>,
+) {
+    let event = tokio::time::timeout(Duration::from_secs(2), events.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(event.name, "bond.failure");
+    assert!(event.user_id.is_none());
+    assert!(event.anonymous_id.is_none());
+    let properties = event.properties.unwrap();
+    assert_eq!(properties.len(), 3 + usize::from(detail.is_some()));
+    assert_eq!(properties["bond"], "uploads-encrypted");
+    assert_eq!(properties["operation"], operation);
+    assert_eq!(properties["errorName"], name);
+    assert_eq!(
+        properties.get("detail").and_then(|value| value.as_str()),
+        detail
     );
 }
 

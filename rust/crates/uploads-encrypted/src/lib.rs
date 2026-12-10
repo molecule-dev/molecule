@@ -11,8 +11,11 @@ use std::{
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use molecule_api::{
+    analytics::{BondFailure, BondFailures},
     bond::Registry,
-    encryption::{ENCRYPTION, EncryptionProvider, StreamError, StreamOptions},
+    encryption::{
+        ENCRYPTION, ENCRYPTION_STREAM_ERROR_NAME, EncryptionProvider, StreamError, StreamOptions,
+    },
     uploads::{FileStream, Upload, UploadError, UploadProvider, UploadedFile, is_active_type},
 };
 use tokio::{
@@ -51,6 +54,7 @@ pub struct Encrypted {
     inner: Arc<dyn UploadProvider>,
     registry: Weak<Registry>,
     config: Config,
+    failures: Arc<BondFailures>,
 }
 
 impl Encrypted {
@@ -59,6 +63,7 @@ impl Encrypted {
             inner,
             registry: Arc::downgrade(registry),
             config,
+            failures: Arc::new(BondFailures::attached(registry)),
         }
     }
 
@@ -85,6 +90,7 @@ impl Encrypted {
         let (signal, finished) = oneshot::channel();
         let cancel = CancellationToken::new();
         let abandoned = cancel.clone();
+        let failures = self.failures.clone();
         tokio::spawn(async move {
             let provider = encryption
                 .stream()
@@ -94,6 +100,14 @@ impl Encrypted {
                 () = abandoned.cancelled() => return,
                 result = provider.decrypt_stream(&mut stream, &mut output, Some(&parsed.context)) => result,
             };
+            if let Err(error) = result {
+                track_failure(
+                    &failures,
+                    "decrypt",
+                    ENCRYPTION_STREAM_ERROR_NAME,
+                    Some(error.code()),
+                );
+            }
             let _ = signal.send(result);
         });
         Ok(Some(Box::pin(Plaintext {
@@ -144,8 +158,17 @@ impl UploadProvider for Encrypted {
         if upload.cancel.is_cancelled() {
             return Err(UploadError::Aborted);
         }
-        let encryption = self.encryption()?;
-        let context = self.context(&upload)?;
+        let encryption = self.encryption().inspect_err(|_| {
+            track_failure(&self.failures, "upload", "EncryptionUnavailableError", None);
+        })?;
+        let context = self.context(&upload).inspect_err(|_| {
+            track_failure(
+                &self.failures,
+                "upload",
+                "InvalidEncryptionContextError",
+                None,
+            );
+        })?;
         let provider = encryption
             .stream()
             .expect("stream support checked before upload");
@@ -166,7 +189,10 @@ impl UploadProvider for Encrypted {
                 () = cancel.cancelled() => Err(UploadError::Aborted),
                 result = provider.encrypt_stream(&mut upload.stream, &mut output, StreamOptions {
                     context: Some(&context), chunk_bytes: self.config.chunk_bytes,
-                }) => result.map_err(|_| UploadError::Unavailable),
+                }) => result.map_err(|error| {
+                    track_failure(&self.failures, "encrypt", ENCRYPTION_STREAM_ERROR_NAME, Some(error.code()));
+                    UploadError::Unavailable
+                }),
             };
             if result.is_err() {
                 cancel.cancel();
@@ -253,6 +279,21 @@ impl UploadProvider for Encrypted {
     async fn ping(&self) -> Result<(), UploadError> {
         self.inner.ping().await
     }
+}
+
+fn track_failure(
+    failures: &BondFailures,
+    operation: &'static str,
+    error_name: &'static str,
+    detail: Option<&'static str>,
+) {
+    failures.track(BondFailure {
+        bond: "uploads-encrypted",
+        operation,
+        error_name,
+        detail,
+        message: None,
+    });
 }
 
 pub fn encode_id(context: &str, inner_id: &str) -> Option<String> {

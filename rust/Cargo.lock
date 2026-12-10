@@ -7689,12 +7689,15 @@ name = "molecule-api-uploads-encrypted"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "axum",
  "base64 0.22.1",
+ "futures-util",
  "molecule-api",
  "molecule-api-uploads-filesystem",
  "molecule-encryption-aes",
  "tokio",
  "tokio-util",
+ "tower",
  "uuid",
 ]
 
