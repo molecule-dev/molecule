@@ -9520,7 +9520,7 @@
         "@molecule/api-error-tracking",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -9546,6 +9546,11 @@
           "mode": "stub-server",
           "path": "go/bonds/errortracking/sentry/sentry_test.go",
           "case": "TestSentryLazilyBindsEnvironmentAndDrainsBufferedEvents"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/errortracking/sentry/published_typescript_test.go",
+          "case": "TestSentryMatchesPublishedEnvelopeSemantics"
         }
       ],
       "implementation": [

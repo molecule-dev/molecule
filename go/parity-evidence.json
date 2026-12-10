@@ -19662,7 +19662,7 @@
     ]
   },
   "@molecule/api-error-tracking-sentry": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/errortracking/sentry/sentry.go",
       "go/bonds/errortracking/internal/report/report.go",
@@ -19693,6 +19693,11 @@
         "mode": "stub-server",
         "path": "go/bonds/errortracking/sentry/sentry_test.go",
         "case": "TestSentryLazilyBindsEnvironmentAndDrainsBufferedEvents"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/errortracking/sentry/published_typescript_test.go",
+        "case": "TestSentryMatchesPublishedEnvelopeSemantics"
       }
     ]
   },
