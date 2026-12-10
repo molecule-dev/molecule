@@ -206,7 +206,15 @@ func TestSocketIOImmediateCommand(t *testing.T) {
 }
 
 func TestSocketIOPolling(t *testing.T) {
-	provider, err := socketio.New(socketio.Config{Authenticate: authenticate})
+	provider, err := socketio.New(socketio.Config{Authenticate: func(r *http.Request) (string, bool) {
+		if r.Context().Err() != nil {
+			return "", false
+		}
+		if cookie, err := r.Cookie("go-fixture-session"); err == nil && cookie.Value == "go-other" {
+			return "go-other", true
+		}
+		return authenticate(r)
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,6 +268,20 @@ func TestSocketIOPolling(t *testing.T) {
 		t.Fatal("polling did not return an Engine.IO open packet")
 	}
 	address := base + "&sid=" + url.QueryEscape(handshake.SID)
+	other, err := http.NewRequestWithContext(ctx, http.MethodPost, address, strings.NewReader("40"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other.Header.Set("Cookie", "go-fixture-session=go-other")
+	other.Header.Set("Content-Type", "text/plain; charset=UTF-8")
+	response, err := server.Client().Do(other)
+	if err != nil {
+		t.Fatal("second-account polling request failed")
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatal("an authenticated second account could reuse the original polling session")
+	}
 	if ack := request(http.MethodPost, address, `40{"marker":"go-join"}`); ack != "ok" {
 		t.Fatal("Engine.IO did not accept the namespace connection")
 	}

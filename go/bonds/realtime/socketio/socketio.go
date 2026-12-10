@@ -45,6 +45,13 @@ type session struct {
 	ready  func()
 }
 
+type accountKey struct{}
+
+func verifiedAccount(r *http.Request) string {
+	user, _ := r.Context().Value(accountKey{}).(string)
+	return user
+}
+
 var _ realtime.Provider = (*Provider)(nil)
 var _ realtime.HTTPAttacher = (*Provider)(nil)
 var _ http.Handler = (*Provider)(nil)
@@ -77,14 +84,10 @@ func New(cfg Config) (*Provider, error) {
 	p := &Provider{Hub: hub, cfg: cfg, origins: origins, engine: server}
 	namespace := server.Of(cfg.Namespace, nil)
 	namespace.Use(func(client *socket.Socket, next func(*socket.ExtendedError)) {
-		var user string
-		if cfg.Authenticate != nil {
-			account, valid := cfg.Authenticate(client.Request().Request())
-			if !valid || account == "" {
-				next(socket.NewExtendedError("Authentication required", nil))
-				return
-			}
-			user = account
+		user := verifiedAccount(client.Request().Request())
+		if cfg.Authenticate != nil && user == "" {
+			next(socket.NewExtendedError("Authentication required", nil))
+			return
 		}
 		active, err := p.attach(client, user)
 		if err != nil {
@@ -149,10 +152,20 @@ func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if p.cfg.Authenticate != nil {
-		if user, valid := p.cfg.Authenticate(r); !valid || user == "" {
+		user, valid := p.cfg.Authenticate(r)
+		if !valid || user == "" {
 			http.Error(w, "Authentication required", http.StatusUnauthorized)
 			return
 		}
+		if sid := r.URL.Query().Get("sid"); sid != "" {
+			if client, found := p.engine.Engine().Clients().Load(sid); found && verifiedAccount(client.Request().Request()) != user {
+				http.Error(w, "Connection belongs to another account", http.StatusForbidden)
+				return
+			}
+		}
+		// Engine.IO keeps the first request for the namespace instead of the active
+		// polling request. Its database-backed authentication has already run.
+		r = r.WithContext(context.WithValue(r.Context(), accountKey{}, user))
 	}
 	if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") && r.URL.Query().Get("transport") == "websocket" && r.URL.Query().Get("sid") == "" {
 		p.serveUpgrade(w, r)
