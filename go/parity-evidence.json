@@ -4824,6 +4824,12 @@
         "path": "go/bonds/database/pglite/embedded_test.go",
         "case": "TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines",
         "receipt": "go/evidence/local-live-pglite-managed-8cbf30b434.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/staging/dockercompose/managed_database_test.go",
+        "case": "TestLiveDockerComposeManagedPGliteConfig",
+        "receipt": "go/evidence/local-live-pglite-compose-d4b2632897.json"
       }
     ]
   },
@@ -10675,10 +10681,11 @@
     ]
   },
   "@molecule/api-ocr-llm": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/ocr/llm/llm.go",
-      "go/bonds/ocr/internal/vision/vision.go"
+      "go/bonds/ocr/internal/vision/vision.go",
+      "go/bonds/ocr/llm/browser_js.go"
     ],
     "checks": [
       {
@@ -10697,6 +10704,23 @@
         "path": "go/bonds/ocr/llm/llm_test.go",
         "case": "TestOpenAIOCRLive",
         "receipt": "go/evidence/vendor-live-openai-ocr-b63966f23a.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/ocr/llm/published_typescript_test.go",
+        "case": "TestLLMOCRMatchesPublishedRecognition",
+        "receipt": "go/evidence/local-live-llm-ocr-820d069215.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ocr-llm"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ocr/llm/llm_test.go",
+        "case": "TestOpenAIOCRLive",
+        "receipt": "go/evidence/vendor-live-openai-ocr-820d069215.json"
       }
     ]
   },
@@ -20397,6 +20421,12 @@
         "path": "go/staging/dockercompose/nginx_test.go",
         "case": "TestLiveStagingFrontendRoutingAndCache",
         "receipt": "go/evidence/local-live-staging-official-3db47e78a0.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/staging/dockercompose/managed_database_test.go",
+        "case": "TestLiveDockerComposeManagedPGliteConfig",
+        "receipt": "go/evidence/local-live-pglite-compose-d4b2632897.json"
       }
     ]
   },
