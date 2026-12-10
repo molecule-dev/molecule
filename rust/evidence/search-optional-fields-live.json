@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "a16c8fbe618ff3ee754164113b38b81c357a9c30",
+  "sourceTree": "9cbd651e15c26f51ea515b1374b94612e3e36441",
+  "scope": "The pinned published SQLite provider and Rust agreed on default searchable fields, an explicitly empty field list, and zero suggestion limits through one live SQLite database. PostgreSQL full-text, legacy metadata and bulk retry tests passed on a disposable Docker database. Meilisearch and Typesense passed the live index, search and suggestion contracts. The native search tests and strict Clippy also passed.",
+  "services": {
+    "SQLite FTS5": {
+      "cases": [
+        {
+          "case": "sqlite_search_shares_fts_and_numeric_queries_with_the_published_provider",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_bulk_upserts_once_and_retries_failed_batches_in_order",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_search_contract",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_preserves_legacy_metadata_and_optional_text_index",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Meilisearch": {
+      "cases": [
+        {
+          "case": "meilisearch_live_search_contract",
+          "path": "rust/crates/search/tests/search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Typesense": {
+      "cases": [
+        {
+          "case": "typesense_live_search_contract",
+          "path": "rust/crates/search/tests/search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 6,
+    "failed": 0,
+    "ignored": 0
+  }
+}
