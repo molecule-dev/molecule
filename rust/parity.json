@@ -17559,15 +17559,21 @@
         "@molecule/api-secrets",
         "@molecule/api-sms"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "vonage_sends_ordered_json_messages_and_preserves_both_provider_id_shapes",
           "mode": "stub-server",
-          "path": "rust/crates/sms-vonage/tests/vonage_contract.rs"
+          "path": "rust/crates/sms-vonage/tests/vonage_contract.rs",
+          "receipt": "rust/evidence/vonage-published-transport-stub.json"
         },
         {
           "case": "vonage_missing_credentials_and_unsupported_operations_fail_before_any_request",
+          "mode": "contract",
+          "path": "rust/crates/sms-vonage/tests/vonage_contract.rs"
+        },
+        {
+          "case": "vonage_registers_portable_secret_setup_metadata",
           "mode": "contract",
           "path": "rust/crates/sms-vonage/tests/vonage_contract.rs"
         }
