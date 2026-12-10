@@ -2355,6 +2355,12 @@
         "receipt": "rust/evidence/mixpanel-published-typescript-contract.json"
       },
       {
+        "case": "mixpanel_normalizes_events_profiles_and_groups",
+        "mode": "contract",
+        "path": "rust/crates/analytics-mixpanel/tests/mixpanel_contract.rs",
+        "receipt": "rust/evidence/mixpanel-redacted-diagnostics-contract.json"
+      },
+      {
         "case": "mixpanel_live_rust_sandbox_event",
         "mode": "vendor-live",
         "path": "rust/crates/analytics-mixpanel/tests/mixpanel_contract.rs",
@@ -4752,6 +4758,12 @@
         "mode": "local-live",
         "path": "rust/crates/s3/tests/s3_contract.rs",
         "receipt": "rust/evidence/s3-cancellation-and-public-defaults-local-live.json"
+      },
+      {
+        "case": "minio_live_static_deployment_origin_matches_published_bond",
+        "mode": "local-live",
+        "path": "rust/crates/s3/tests/s3_contract.rs",
+        "receipt": "rust/evidence/s3-published-deployment-response-local-live.json"
       }
     ],
     "implementation": [
@@ -4785,7 +4797,7 @@
       "rust/crates/s3/src/deploy.rs",
       "rust/crates/s3/src/storage.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-document-text": {
     "checks": [

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "68e6bd90f43059a6e7d1f02516e43019dc102b5c",
+  "sourceTree": "3e04449cdae58bc91e94082069e300ed7cf9b3fb",
+  "cases": ["mixpanel_normalizes_events_profiles_and_groups"],
+  "scope": "The loopback contract verified a disabled provider logs one public setup diagnostic and sends no request. Debug logging carries only the operation name while identify, track, page, group and flush preserve their requests and responses. A separate configured sandbox run accepted one rust-prefixed event. Strict Mixpanel Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

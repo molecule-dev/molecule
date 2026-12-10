@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "c1be7927a035f4131a4b5972cb3168a56a006b0d",
+  "sourceTree": "06106bdf5570dfa8c5d4987396a7e63ee99ad4dc",
+  "reference": {
+    "npm": "@molecule/api-deploy-target-s3@1.1.3",
+    "fixture": "rust/crates/s3/tests/deploy-s3-reference.mjs"
+  },
+  "services": {
+    "MinIO": {
+      "cases": [
+        {
+          "case": "minio_live_static_deployment_origin_matches_published_bond",
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "A real MinIO deployment produced the same complete release JSON and manifest as the published S3 provider with a deterministic protocol stub. Both publication timestamps were validated and excluded from exact value comparison. The comparison covered the response envelope, encoded origins, custom target name, normalized routing, content types, the complete file map, bytes and ETags. Strict S3 Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
