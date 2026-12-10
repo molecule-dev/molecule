@@ -7777,10 +7777,23 @@
         "mode": "stub-server",
         "path": "rust/crates/logger-providers/tests/logger_contract.rs",
         "receipt": "rust/evidence/winston-published-batch-contract.json"
+      },
+      {
+        "case": "winston_tailable_file_preserves_records_and_bounds_retention",
+        "mode": "contract",
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs",
+        "receipt": "rust/evidence/winston-published-file-retention-contract.json"
+      },
+      {
+        "case": "winston_tailable_retention_matches_the_published_file_transport",
+        "mode": "contract",
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs",
+        "receipt": "rust/evidence/winston-published-file-retention-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/logger-providers/src/lib.rs",
+      "rust/crates/logger-providers/src/winston_file.rs",
       "rust/crates/logger-providers/src/winston_http.rs"
     ],
     "status": "partial"
