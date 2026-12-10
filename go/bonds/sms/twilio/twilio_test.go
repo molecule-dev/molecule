@@ -1,18 +1,21 @@
 package twilio
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/sms"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
@@ -179,5 +182,49 @@ func TestTwilioSMSCredentialsLive(t *testing.T) {
 			t.Fatalf("Twilio account authentication returned HTTP %d", rejected.Status)
 		}
 		t.Fatal("Twilio account authentication failed")
+	}
+}
+
+func TestTwilioConfiguredSenderLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_SMS_VENDOR") != "1" {
+		t.Skip("enable the read-only Twilio probe")
+	}
+	account, credential, sender := os.Getenv(accountName), os.Getenv(tokenName), os.Getenv(senderName)
+	if !sid.MatchString(account) || credential == "" || sender == "" {
+		t.Skip("Twilio account and sender bindings are required")
+	}
+	if sms.Validate(sender, "go-fixture", sms.Options{}) != nil {
+		t.Fatal("the configured Twilio sender is not an E.164 number")
+	}
+	p, err := New(Config{AccountSID: account, AuthToken: credential, DefaultFrom: sender})
+	if err != nil {
+		t.Fatal("could not initialize Twilio")
+	}
+	params := url.Values{"PhoneNumber": {sender}, "PageSize": {"1"}}
+	response, err := p.transport.Do(t.Context(), httpclient.Request{
+		Method: http.MethodGet,
+		URL:    "/2010-04-01/Accounts/" + account + "/IncomingPhoneNumbers.json?" + params.Encode(),
+		Header: http.Header{"Accept": {"application/json"}, "Authorization": {
+			"Basic " + base64.StdEncoding.EncodeToString([]byte(account+":"+credential)),
+		}},
+	})
+	if err != nil {
+		var rejected *vendorwire.Failure
+		if errors.As(err, &rejected) {
+			t.Fatalf("Twilio sender lookup returned HTTP %d", rejected.Status)
+		}
+		t.Fatal("Twilio sender lookup failed")
+	}
+	var result struct {
+		Numbers []struct {
+			PhoneNumber  string `json:"phone_number"`
+			Capabilities struct {
+				SMS bool `json:"sms"`
+			} `json:"capabilities"`
+		} `json:"incoming_phone_numbers"`
+	}
+	if json.Unmarshal(response.Body, &result) != nil || len(result.Numbers) != 1 ||
+		result.Numbers[0].PhoneNumber != sender || !result.Numbers[0].Capabilities.SMS {
+		t.Fatal("Twilio did not return the configured sender as an SMS-capable account number")
 	}
 }
