@@ -32,14 +32,18 @@ var (
 const service = "/twirp/livekit."
 
 type Config struct {
-	Host, APIKey, APISecret string
-	DefaultTokenTTL         time.Duration
-	Timeout                 time.Duration
-	Clock                   func() time.Time
-	HTTP                    httpclient.Client
+	Host              string
+	APIKey, APISecret string `json:"-"`
+	DefaultTokenTTL   time.Duration
+	Timeout           time.Duration
+	Clock             func() time.Time
+	HTTP              httpclient.Client
 	// RecordingEgress returns LiveKit's RoomEgress JSON object for this room.
 	RecordingEgress func(context.Context, string) (json.RawMessage, error)
 }
+
+func (Config) String() string     { return "LiveKit video rooms configuration" }
+func (c Config) GoString() string { return c.String() }
 
 type Provider struct {
 	wire   vendorwire.Transport
@@ -54,35 +58,26 @@ type Provider struct {
 var _ videorooms.Provider = (*Provider)(nil)
 
 func New(cfg Config) (*Provider, error) {
+	environmentHost := os.Getenv("LIVEKIT_URL")
 	if cfg.Host == "" {
-		cfg.Host = os.Getenv("LIVEKIT_URL")
+		cfg.Host = environmentHost
 	}
-	if cfg.APIKey == "" {
-		cfg.APIKey = os.Getenv("LIVEKIT_API_KEY")
+	base, join, err := serverOrigins(cfg.Host)
+	if err != nil {
+		return nil, err
 	}
-	if cfg.APISecret == "" {
-		cfg.APISecret = os.Getenv("LIVEKIT_API_SECRET")
+	environmentBase, _, _ := serverOrigins(environmentHost)
+	if cfg.HTTP == nil && base == environmentBase {
+		if cfg.APIKey == "" {
+			cfg.APIKey = os.Getenv("LIVEKIT_API_KEY")
+		}
+		if cfg.APISecret == "" {
+			cfg.APISecret = os.Getenv("LIVEKIT_API_SECRET")
+		}
 	}
 	if cfg.Host == "" || cfg.APIKey == "" || cfg.APISecret == "" || strings.ContainsAny(cfg.APIKey+cfg.APISecret, "\x00\r\n") || cfg.DefaultTokenTTL < 0 {
 		return nil, errors.New("livekit: host, API key and API secret are required")
 	}
-	if !strings.Contains(cfg.Host, "://") {
-		cfg.Host = "https://" + cfg.Host
-	}
-	host, err := url.Parse(strings.TrimRight(cfg.Host, "/"))
-	if err != nil || host.Hostname() == "" || host.User != nil || host.Path != "" || host.RawQuery != "" || host.ForceQuery || host.Fragment != "" {
-		return nil, errors.New("livekit: invalid server origin")
-	}
-	var publicScheme string
-	switch host.Scheme {
-	case "https", "wss":
-		host.Scheme, publicScheme = "https", "wss"
-	case "http", "ws":
-		host.Scheme, publicScheme = "http", "ws"
-	default:
-		return nil, errors.New("livekit: invalid server scheme")
-	}
-	base := host.String()
 	if cfg.HTTP == nil {
 		cfg.HTTP, err = nethttp.New(nethttp.Config{BaseURL: base, Timeout: cfg.Timeout, MaxResponseBytes: 4 << 20, RejectRedirects: true})
 		if err != nil {
@@ -99,9 +94,30 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.Clock == nil {
 		cfg.Clock = time.Now
 	}
-	host.Scheme = publicScheme
-	return &Provider{wire: wire, join: host.String(), issuer: cfg.APIKey, secret: []byte(cfg.APISecret), ttl: cfg.DefaultTokenTTL,
+	return &Provider{wire: wire, join: join, issuer: cfg.APIKey, secret: []byte(cfg.APISecret), ttl: cfg.DefaultTokenTTL,
 		clock: cfg.Clock, egress: cfg.RecordingEgress}, nil
+}
+
+func serverOrigins(raw string) (string, string, error) {
+	if !strings.Contains(raw, "://") {
+		raw = "https://" + raw
+	}
+	host, err := url.Parse(strings.TrimRight(raw, "/"))
+	if err != nil || host.Hostname() == "" || host.User != nil || host.Path != "" || host.RawQuery != "" || host.ForceQuery || host.Fragment != "" {
+		return "", "", errors.New("livekit: invalid server origin")
+	}
+	var joinScheme string
+	switch host.Scheme {
+	case "https", "wss":
+		host.Scheme, joinScheme = "https", "wss"
+	case "http", "ws":
+		host.Scheme, joinScheme = "http", "ws"
+	default:
+		return "", "", errors.New("livekit: invalid server scheme")
+	}
+	base := host.String()
+	host.Scheme = joinScheme
+	return base, host.String(), nil
 }
 
 func (*Provider) String() string     { return "LiveKit video rooms provider" }
