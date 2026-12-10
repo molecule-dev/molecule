@@ -1186,6 +1186,17 @@ jobs:
           cargo +stable test -p molecule-api-workflow-database --locked --test workflow_contract postgres_workflow_contract -- --ignored --exact
           cargo +stable test -p molecule-api-wiki-page --locked --test wiki_contract postgres_wiki_enforces_space_access_and_acyclic_hierarchy -- --ignored --exact
           cargo +stable test -p molecule-api-workspace --locked --test workspace_contract postgres -- --ignored
+      - name: Compare medication log ownership with the published Express resource
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-medication@1.1.0 @molecule/api-database-postgresql@1.4.5
+          node crates/medication/tests/medication-owner-reference.mjs \
+            "$fixture/node_modules/@molecule/api-resource-medication/dist/index.js" \
+            "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
       - name: Probe PostgreSQL and Redis through the monitoring bond
         working-directory: rust
         env:
