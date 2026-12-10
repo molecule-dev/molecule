@@ -2781,6 +2781,12 @@
         "receipt": "rust/evidence/redis-cache-typescript-docker-live.json"
       },
       {
+        "case": "redis_live_typescript_published_package_interoperates",
+        "mode": "local-live",
+        "path": "rust/crates/cache/tests/cache_contract.rs",
+        "receipt": "rust/evidence/redis-cache-published-package-local-live.json"
+      },
+      {
         "case": "The hosted Rust scaffold job swapped to Docker Redis and passed cache read, write and tag invalidation, then Chromium drove Redis comment CRUD",
         "mode": "client-e2e",
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/48382239199/job/148583089635",
