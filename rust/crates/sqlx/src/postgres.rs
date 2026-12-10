@@ -533,11 +533,16 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
         .enumerate()
         .map(|(index, column)| {
             let raw = row.try_get_raw(index)?;
+            let kind = column.type_info().kind();
             let cell = if raw.is_null() {
                 Cell::Null
-            } else if matches!(column.type_info().kind(), PgTypeKind::Enum(_)) {
+            } else if matches!(kind, PgTypeKind::Enum(_)) {
                 // PostgreSQL's binary representation of an enum is its UTF-8 label.
                 Cell::Text(row.try_get_unchecked(index)?)
+            } else if let PgTypeKind::Array(element) = kind
+                && matches!(element.kind(), PgTypeKind::Enum(_))
+            {
+                Cell::Text(format_text_array(row.try_get_unchecked(index)?))
             } else {
                 match column.type_info().name() {
                     "BOOL" => Cell::Boolean(row.try_get(index)?),
@@ -579,7 +584,7 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
                     "TEXT[]" | "VARCHAR[]" | "CHAR[]" => {
                         parse_array::<String>(row, index, Value::String)?
                     }
-                    "NAME[]" => Cell::Text(format_name_array(row.try_get(index)?)),
+                    "NAME[]" => Cell::Text(format_text_array(row.try_get(index)?)),
                     "UUID[]" => {
                         parse_array::<Uuid>(row, index, |item| Value::String(item.to_string()))?
                     }
@@ -613,8 +618,8 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
         .collect()
 }
 
-// The published pg driver returns the server's text form for NAME[] (OID 1003).
-fn format_name_array(names: Vec<Option<String>>) -> String {
+// The published pg driver returns text for NAME[] and custom enum arrays.
+fn format_text_array(names: Vec<Option<String>>) -> String {
     let mut text = String::from("{");
     for (index, name) in names.into_iter().enumerate() {
         if index != 0 {

@@ -59,14 +59,20 @@ async fn postgres_enums_match_published_labels_nulls_and_field_metadata() {
         .unwrap();
     let type_name = format!("rust-enum-{}", Uuid::new_v4().simple());
     db.query(
-        &format!("CREATE TYPE \"{type_name}\" AS ENUM ('rust-ready', 'rust-prêt,verified')"),
+        &format!(r#"CREATE TYPE "{type_name}" AS ENUM ('rust-ready', 'rust-prêt,verified', 'NULL', 'rust"quoted')"#),
         &[],
     )
     .await
     .unwrap();
 
     let query = format!(
-        "SELECT 'rust-prêt,verified'::\"{type_name}\" AS status, NULL::\"{type_name}\" AS missing"
+        r#"
+        SELECT 'rust-prêt,verified'::"{type_name}" AS status,
+               NULL::"{type_name}" AS missing,
+               ARRAY['rust-prêt,verified', NULL, 'NULL', 'rust"quoted']::"{type_name}"[] AS statuses,
+               ARRAY[]::"{type_name}"[] AS empty_statuses,
+               NULL::"{type_name}"[] AS missing_statuses
+    "#
     );
     let native = db.query(&query, &[]).await;
     let bound = db
@@ -85,6 +91,12 @@ async fn postgres_enums_match_published_labels_nulls_and_field_metadata() {
     assert_eq!(native, decode_reference(reference.unwrap()));
     assert_eq!(native["rows"][0]["status"], "rust-prêt,verified");
     assert_eq!(native["rows"][0]["missing"], Value::Null);
+    assert_eq!(
+        native["rows"][0]["statuses"],
+        r#"{"rust-prêt,verified",NULL,"NULL","rust\"quoted"}"#
+    );
+    assert_eq!(native["rows"][0]["empty_statuses"], "{}");
+    assert_eq!(native["rows"][0]["missing_statuses"], Value::Null);
     assert_eq!(
         native["fields"][0]["dataTypeID"],
         native["fields"][1]["dataTypeID"]
