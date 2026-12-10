@@ -97,6 +97,70 @@ fn mock_seed_matches_published_deterministic_fixture_primitives() {
     }
 }
 
+#[test]
+#[ignore = "requires the published mock-server package"]
+fn mock_directory_bundle_matches_the_published_static_fixture_contract() {
+    let module =
+        env::var("MOLECULE_TEST_MOCK_SERVER_JS_MODULE").expect("configure the published package");
+    let directory = FixtureDirectory(env::temp_dir().join(format!("rust-mock-{}", Uuid::new_v4())));
+    let fixtures = directory.0.join("fixtures");
+    fs::create_dir_all(&fixtures).unwrap();
+    for (name, content) in [
+        (
+            "accounts.json",
+            r#"[{"id":"rust-first","name":"First"},{"id":"rust-second","name":"Second"}]"#,
+        ),
+        (
+            "users.json",
+            r#"[{"id":"rust-persona","name":"Fixture User"}]"#,
+        ),
+        ("profile.json", r#"{"id":"rust-profile"}"#),
+        ("empty.json", "[]"),
+        ("null-first.json", r#"[null,{"id":"rust-later"}]"#),
+        ("2.json", r#"[{"id":"rust-two"}]"#),
+        ("10.json", r#"[{"id":"rust-ten"}]"#),
+        ("01.json", r#"[{"id":"rust-zero-one"}]"#),
+        (
+            "reports.json",
+            r#"{"10":{"value":10},"01":{"value":1},"2":{"value":2},"sales/total":{"total":9},"none":null}"#,
+        ),
+        (
+            "admin.json",
+            r#"{"dashboard":{"count":1},"users":[{"id":"rust-admin"}]}"#,
+        ),
+        ("storefront.json", r#"{"categories":[{"id":"rust-shoes"}]}"#),
+        (
+            "cart.json",
+            r#"[{"quantity":2,"product":{"price":125}},{"product":{"price":50}}]"#,
+        ),
+    ] {
+        fs::write(fixtures.join(name), content).unwrap();
+    }
+    let endpoints = FixtureSet::from_directory(&fixtures, Some("rust-static"))
+        .unwrap()
+        .unwrap();
+    let bundle = directory.0.join("rust-fixtures.json");
+    fs::write(&bundle, serde_json::to_vec(&endpoints).unwrap()).unwrap();
+    let reference =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/mock-static-reference.mjs");
+    let result = Command::new("node")
+        .arg(reference)
+        .arg(module)
+        .arg(fixtures)
+        .arg(bundle)
+        .output()
+        .expect("start the published static fixture comparison");
+    assert!(
+        result.status.success(),
+        "static browser fixture comparison failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&result.stdout).trim(),
+        endpoints.endpoints.len().to_string()
+    );
+}
+
 #[tokio::test]
 #[ignore = "requires the published mock-server package"]
 async fn mock_http_dispatch_matches_the_published_server() {

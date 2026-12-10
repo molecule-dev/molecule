@@ -80,6 +80,7 @@ impl FixtureSet {
             return Ok(None);
         }
         let mut fixtures = Fixtures::new();
+        sort_array_keys(&mut resources);
         for (resource, records) in resources {
             if resource == "cart" {
                 cart_fixtures(&mut fixtures, records);
@@ -87,6 +88,7 @@ impl FixtureSet {
                 resource_fixtures(&mut fixtures, &resource, records);
             }
         }
+        sort_array_keys(&mut reports);
         for (report, data) in reports {
             let route = if report.contains('/') {
                 format!("/api/{report}")
@@ -112,10 +114,26 @@ impl FixtureSet {
     }
 }
 
+// JavaScript enumerates canonical array-index property names ahead of other keys.
+fn sort_array_keys<T>(values: &mut IndexMap<String, T>) {
+    fn key(value: &str) -> u32 {
+        value
+            .parse::<u32>()
+            .ok()
+            .filter(|index| index.to_string() == value)
+            .unwrap_or(u32::MAX)
+    }
+    values.sort_by(|left, _, right, _| key(left).cmp(&key(right)));
+}
+
 fn resource_fixtures(fixtures: &mut Fixtures, resource: &str, records: Vec<Value>) {
     let base = format!("/api/{resource}");
     let detail = format!("{base}/:id");
-    let item = records.first().cloned().unwrap_or_else(|| json!({}));
+    let item = records
+        .first()
+        .filter(|item| !item.is_null())
+        .cloned()
+        .unwrap_or_else(|| json!({}));
     insert(fixtures, "GET", &base, Value::Array(records), json!([]));
     insert(fixtures, "GET", &detail, item.clone(), Value::Null);
     for (method, route) in [("POST", &base), ("PUT", &detail), ("PATCH", &detail)] {
