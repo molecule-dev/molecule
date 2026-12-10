@@ -3707,6 +3707,14 @@
         "runtimeCommit": "9b232b4104ab0eba4ad74b7219458737a79fe3d1",
         "url": "https://github.com/molecule-dev/mlcl/blob/4a1e26b81475d33012f32dc1322c995614d02a5c/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-cors-refresh-ci-live.json"
+      },
+      {
+        "case": "Hosted Chromium and saved Cloud agree on SQLite and PostgreSQL for the refreshed runtime and exact CLI pin",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48463899066/job/148870882877",
+        "runtimeCommit": "a5167f61eec1a527afcf4b1bd9949f34d76967ca",
+        "url": "https://github.com/molecule-dev/mlcl/blob/e6840bbb6fe3b3d8e1420f17bdd84e43c41d5dc9/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-a516-ci-live.json"
       }
     ],
     "implementation": [
