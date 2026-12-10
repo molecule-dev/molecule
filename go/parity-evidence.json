@@ -17426,7 +17426,7 @@
     ]
   },
   "@molecule/api-resource-thread": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/resources/thread/types.go",
       "go/resources/thread/thread.go",
@@ -17444,19 +17444,19 @@
         "mode": "local-live",
         "path": "go/app/threads_typescript_test.go",
         "case": "TestPublishedThreadsSharePostgreSQL/Go",
-        "receipt": "go/evidence/local-live-thread-c871538ac6.json"
+        "receipt": "go/evidence/local-live-thread-runtime-1135092fa0.json"
       },
       {
         "mode": "local-live",
         "path": "go/app/threads_typescript_test.go",
         "case": "TestPublishedThreadsSharePostgreSQL/Published",
-        "receipt": "go/evidence/local-live-thread-c871538ac6.json"
+        "receipt": "go/evidence/local-live-thread-runtime-1135092fa0.json"
       },
       {
         "mode": "local-live",
         "path": "go/app/threads_test.go",
         "case": "TestPostgreSQLThreadsHTTP",
-        "receipt": "go/evidence/local-live-369b0b9d75.json"
+        "receipt": "go/evidence/local-live-thread-runtime-1135092fa0.json"
       },
       {
         "mode": "contract",
@@ -17472,13 +17472,25 @@
         "mode": "local-live",
         "path": "go/app/threads_test.go",
         "case": "TestSQLiteThreadsHTTP",
-        "receipt": "go/evidence/local-live-thread-validation-67704c5c86.json"
+        "receipt": "go/evidence/local-live-thread-runtime-1135092fa0.json"
       },
       {
         "mode": "local-live",
         "path": "go/app/threads_test.go",
         "case": "TestPostgreSQLThreadsHTTP",
-        "receipt": "go/evidence/local-live-thread-validation-67704c5c86.json"
+        "receipt": "go/evidence/local-live-thread-runtime-1135092fa0.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/threads_typescript_test.go",
+        "case": "TestPublishedThreadsSharePostgreSQL/Go",
+        "receipt": "go/evidence/local-live-thread-runtime-1135092fa0.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/threads_typescript_test.go",
+        "case": "TestPublishedThreadsSharePostgreSQL/Published",
+        "receipt": "go/evidence/local-live-thread-runtime-1135092fa0.json"
       }
     ]
   },
