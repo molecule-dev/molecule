@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -41,15 +42,17 @@ type Config struct {
 	UseCompletionTokenLimit      bool
 	// DisableServerTools supports Zhipu model rehosts that accept only function tools.
 	DisableServerTools bool
-	ModelAliases       map[string]string
-	QuotaSemantics     QuotaSemantics
-	Retry              RetryPolicy
-	OnRateLimit        func(ai.RateLimitEvent)
-	StreamTimeouts     StreamTimeouts
-	OnStreamStall      func(ai.StreamStallEvent)
-	Timeout            time.Duration
-	Client             httpclient.StreamingClient `json:"-"`
-	localContract      bool
+	// WaitForCredit retries DeepSeek account-balance rejections with a cancelable caller context.
+	WaitForCredit  bool
+	ModelAliases   map[string]string
+	QuotaSemantics QuotaSemantics
+	Retry          RetryPolicy
+	OnRateLimit    func(ai.RateLimitEvent)
+	StreamTimeouts StreamTimeouts
+	OnStreamStall  func(ai.StreamStallEvent)
+	Timeout        time.Duration
+	Client         httpclient.StreamingClient `json:"-"`
+	localContract  bool
 }
 
 // Provider implements one OpenAI-compatible chat endpoint.
@@ -68,7 +71,7 @@ func New(cfg Config) (*Provider, error) {
 	address, err := url.Parse(cfg.Endpoint)
 	if err != nil || address.Hostname() == "" || address.User != nil || address.RawQuery != "" || address.ForceQuery || address.Fragment != "" ||
 		(address.Scheme != "http" && address.Scheme != "https") || cfg.Name == "" || cfg.DefaultModel == "" ||
-		cfg.APIKey == "" && !cfg.AllowAnonymous {
+		cfg.APIKey == "" && !cfg.AllowAnonymous || cfg.WaitForCredit && cfg.Name != "deepseek" {
 		return nil, ai.ErrProviderConfig
 	}
 	if cfg.API == "" {
@@ -77,8 +80,8 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.API != ChatCompletions && (cfg.API != Responses || cfg.localContract) || cfg.MaxTokens < 0 {
 		return nil, ai.ErrProviderConfig
 	}
-	if usesToolResponses(cfg.Name) || cfg.Name == "zhipu" {
-		cfg.UseCompletionTokenLimit = true
+	if vendorChatConventions(cfg.Name) {
+		cfg.UseCompletionTokenLimit = cfg.Name != "deepseek"
 		if cfg.MaxTokens == 0 {
 			cfg.MaxTokens = 4096
 		}
@@ -124,7 +127,7 @@ func New(cfg Config) (*Provider, error) {
 	}
 	if cfg.Client == nil {
 		cfg.Client, err = nethttp.New(nethttp.Config{BaseURL: address.Scheme + "://" + address.Host,
-			Timeout: cfg.Timeout, MaxResponseBytes: 16 << 20, RejectRedirects: cfg.API == Responses || cfg.localContract || usesToolResponses(cfg.Name) || cfg.Name == "zhipu"})
+			Timeout: cfg.Timeout, MaxResponseBytes: 16 << 20, RejectRedirects: cfg.API == Responses || cfg.localContract || vendorChatConventions(cfg.Name)})
 		if err != nil {
 			return nil, err
 		}
@@ -143,6 +146,10 @@ func usesToolResponses(name string) bool {
 	default:
 		return false
 	}
+}
+
+func vendorChatConventions(name string) bool {
+	return name == "deepseek" || name == "zhipu" || usesToolResponses(name)
 }
 
 func toolResponsesEndpoint(name string, endpoint *url.URL) string {
@@ -252,7 +259,12 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	if err != nil {
 		return err
 	}
-	if !p.cfg.Retry.UntilAborted {
+	if p.cfg.WaitForCredit && ctx.Done() == nil {
+		active := *p
+		active.cfg.WaitForCredit = false
+		p = &active
+	}
+	if !p.cfg.Retry.UntilAborted && p.cfg.Name != "deepseek" {
 		bounded, cancel := context.WithTimeout(ctx, p.cfg.Timeout)
 		defer cancel()
 		ctx = bounded
@@ -282,14 +294,50 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 		metadata.TraceID = traceID(response.Header)
 		return p.complete(decoded, input, model, metadata, emit)
 	}
+	for attempt := 1; ; attempt++ {
+		stall, err := p.streamAttempt(ctx, input, model, request, metadata, emit)
+		if stall == nil {
+			return err
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if p.cfg.Name == "deepseek" {
+			stall.Attempt = attempt
+			stall.WillRetry = stall.Phase == ai.BeforeContent && attempt == 1
+		}
+		ai.ReportStreamStall(p.cfg.OnStreamStall, *stall)
+		if !stall.WillRetry {
+			return errors.Join(ai.ErrStreamStalled, err)
+		}
+	}
+}
+
+func (p *Provider) streamAttempt(ctx context.Context, input ai.Chat, model string, request httpclient.Request, metadata ai.Meta,
+	emit ai.Emit,
+) (stall *ai.StreamStallEvent, result error) {
 	streamContext, cancelStream := context.WithCancelCause(ctx)
 	defer cancelStream(nil)
 	var response httpclient.StreamResponse
+	var watch *streamWatch
+	defer func() {
+		if watch != nil {
+			stall = watch.finish()
+		}
+	}()
+	bounds := p.cfg.StreamTimeouts
 	attempts := 0
-	err = p.retry(streamContext, input, model, func() (int, http.Header, func(), error) {
+	err := p.retry(streamContext, input, model, func() (int, http.Header, func(), error) {
 		attempts++
+		if p.cfg.Name == "deepseek" && bounds != (StreamTimeouts{}) {
+			watch = newStreamWatch(bounds, cancelStream, ai.StreamStallEvent{Provider: p.cfg.Name, Model: model, Phase: ai.BeforeContent})
+		}
 		reply, err := p.client.Open(streamContext, request)
 		response = reply
+		if watch != nil && reply.Status != 0 && (reply.Status < 200 || reply.Status >= 300) {
+			watch.finish()
+			watch = nil
+		}
 		if p.quotaStatus(reply.Status) && reply.Body != nil {
 			payload, readErr := io.ReadAll(io.LimitReader(reply.Body, maxQuotaBody+1))
 			if readErr == nil && p.quotaExhausted(payload) {
@@ -310,24 +358,27 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 		if errors.As(err, &upstream) {
 			input.ReportHTTPRejection(upstream.Status)
 		}
-		return errors.Join(ai.ErrProvider, err)
+		return nil, errors.Join(ai.ErrProvider, err)
 	}
-	defer response.Body.Close()
+	if response.Body != nil {
+		defer response.Body.Close()
+	}
 	if response.Status < 200 || response.Status >= 300 {
 		input.ReportHTTPRejection(response.Status)
-		return errors.Join(ai.ErrProvider, &httpclient.Error{Code: "UPSTREAM_STATUS", Status: response.Status})
+		return nil, errors.Join(ai.ErrProvider, &httpclient.Error{Code: "UPSTREAM_STATUS", Status: response.Status})
 	}
 	kind, _, err := mime.ParseMediaType(response.Header.Get("Content-Type"))
-	if err != nil || kind != "text/event-stream" {
-		return errors.New("ai: provider did not return an SSE stream")
+	if err != nil || kind != "text/event-stream" || response.Body == nil {
+		return nil, errors.New("ai: provider did not return an SSE stream")
 	}
 	metadata.TraceID = traceID(response.Header)
-	var watch *streamWatch
 	consumer := emit
-	if p.cfg.StreamTimeouts != (StreamTimeouts{}) {
-		watch = newStreamWatch(p.cfg.StreamTimeouts, cancelStream, ai.StreamStallEvent{
+	if watch == nil && bounds != (StreamTimeouts{}) {
+		watch = newStreamWatch(bounds, cancelStream, ai.StreamStallEvent{
 			Provider: p.cfg.Name, Model: model, Attempt: attempts, Phase: ai.BeforeContent,
 		})
+	}
+	if watch != nil {
 		consumer = func(event ai.Event) error { return watch.deliver(event, emit) }
 	}
 	if p.cfg.API == Responses {
@@ -337,13 +388,7 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 		state := p.chatStream(input, metadata, consumer)
 		err = state.read(response.Body)
 	}
-	if watch != nil {
-		if stalled := watch.finish(); stalled != nil {
-			ai.ReportStreamStall(p.cfg.OnStreamStall, *stalled)
-			return errors.Join(ai.ErrStreamStalled, err)
-		}
-	}
-	return err
+	return nil, err
 }
 
 func (p *Provider) complete(decoded json.RawMessage, input ai.Chat, model string, metadata ai.Meta, emit ai.Emit) error {
@@ -379,9 +424,10 @@ func traceID(header http.Header) string {
 }
 
 func (p *Provider) chatStream(input ai.Chat, meta ai.Meta, emit ai.Emit) streamState {
-	zhipu := p.cfg.Name == "zhipu"
-	return streamState{meta: meta, emit: emit, tools: make(map[int]*toolState), reasoningFirst: usesToolResponses(p.cfg.Name) || zhipu,
-		checkIdentity: usesToolResponses(p.cfg.Name) || zhipu, alibaba: p.cfg.Name == "alibaba", zhipu: zhipu, xai: p.cfg.Name == "xai", user: input.EndUserID.Value()}
+	conventions := vendorChatConventions(p.cfg.Name)
+	return streamState{meta: meta, emit: emit, tools: make(map[int]*toolState), reasoningFirst: conventions,
+		checkIdentity: conventions, alibaba: p.cfg.Name == "alibaba", deepSeek: p.cfg.Name == "deepseek",
+		zhipu: p.cfg.Name == "zhipu", xai: p.cfg.Name == "xai", user: input.EndUserID.Value()}
 }
 
 func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, error) {
@@ -407,7 +453,7 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 			return httpclient.Request{}, err
 		}
 	}
-	messages, err := p.history(input.Messages, line)
+	messages, err := p.history(input.Messages, line, input.Thinking != nil)
 	if err != nil {
 		return httpclient.Request{}, err
 	}
@@ -442,11 +488,13 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 		}
 		payload[field] = input.MaxTokens
 	}
-	if input.Temperature != nil && (input.Thinking == nil || moonshot || !usesToolResponses(p.cfg.Name) && p.cfg.Name != "zhipu") {
+	if input.Temperature != nil && (input.Thinking == nil || moonshot || !vendorChatConventions(p.cfg.Name)) {
 		payload["temperature"] = *input.Temperature
 	}
 	if moonshot {
 		applyMoonshotReasoning(payload, input)
+	} else if p.cfg.Name == "deepseek" {
+		applyDeepSeekThinking(payload, input.Thinking)
 	} else if p.cfg.Name == "alibaba" {
 		applyAlibabaThinking(payload, input)
 	} else if p.cfg.Name == "minimax" {
@@ -466,18 +514,21 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 	if id := input.EndUserID.Value(); id != "" {
 		payload["user"] = id
 	}
-	if len(input.Stop) != 0 {
+	if stop := input.Stop; len(stop) != 0 {
 		limit := 4
 		if p.cfg.Name == "deepseek" {
 			limit = 16
+			stop = slices.DeleteFunc(slices.Clone(stop), func(value string) bool { return value == "" })
 		}
-		stop := input.Stop[:min(limit, len(input.Stop))]
+		stop = stop[:min(limit, len(stop))]
 		for _, sequence := range stop {
 			if sequence == "" || len(sequence) > 1000 {
 				return httpclient.Request{}, errors.New("ai: invalid stop sequence")
 			}
 		}
-		payload["stop"] = stop
+		if len(stop) != 0 {
+			payload["stop"] = stop
+		}
 	}
 	if p.cfg.IncludeUsage && !input.NonStreaming {
 		payload["stream_options"] = map[string]bool{"include_usage": true}
@@ -507,16 +558,17 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 				tools = append(tools, map[string]any{"type": server.Type, server.Type: wire})
 				continue
 			}
-			if p.cfg.Name != "deepseek" || server.Type != "web_search" && server.Type != "deepseek_web_search" {
+			if p.cfg.Name != "deepseek" {
 				return httpclient.Request{}, errors.New("ai: requested server tool is unavailable on this chat endpoint")
 			}
-			if len(input.Tools) > 0 {
-				if input.Thinking == nil {
-					return httpclient.Request{}, errors.New("ai: DeepSeek requires thinking when combining server search and function tools")
+			wire["type"] = server.Type
+			if server.Type == "web_search" || server.Type == "deepseek_web_search" {
+				if len(input.Tools) > 0 && input.Thinking == nil {
+					slog.Warn("DeepSeek requires thinking to search alongside function tools")
+					continue
 				}
-				payload["thinking"] = map[string]string{"type": "enabled"}
+				wire["type"] = "deepseek_web_search"
 			}
-			wire["type"] = "deepseek_web_search"
 			tools = append(tools, wire)
 		}
 		payload["tools"] = tools
@@ -525,13 +577,31 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 		if err := choice.Validate(input.Tools); err != nil {
 			return httpclient.Request{}, err
 		}
-		if choice.Mode == ai.ToolNamed {
+		if p.cfg.Name == "deepseek" && input.Thinking != nil && choice.Mode != ai.ToolAuto {
+			slog.Warn("DeepSeek cannot force a function tool while thinking")
+		} else if choice.Mode == ai.ToolNamed {
 			payload["tool_choice"] = map[string]any{"type": "function", "function": map[string]string{"name": choice.Name}}
-		} else if !p.cfg.localContract && !usesToolResponses(p.cfg.Name) && p.cfg.Name != "zhipu" || choice.Mode == ai.ToolRequired {
+		} else if !p.cfg.localContract && !vendorChatConventions(p.cfg.Name) || choice.Mode == ai.ToolRequired {
 			payload["tool_choice"] = choice.Mode
 		}
 	}
 	return p.postRequest(input, payload), nil
+}
+
+func applyDeepSeekThinking(payload map[string]any, thinking *ai.Thinking) {
+	delete(payload, "reasoning_effort")
+	if thinking == nil {
+		payload["thinking"] = map[string]string{"type": "disabled"}
+		return
+	}
+	effort := thinking.Effort
+	if effort == "" {
+		effort = "high"
+		if thinking.BudgetTokens >= 12000 {
+			effort = "max"
+		}
+	}
+	payload["thinking"], payload["reasoning_effort"] = map[string]string{"type": "enabled"}, effort
 }
 
 func applyAlibabaThinking(payload map[string]any, input ai.Chat) {
@@ -594,7 +664,7 @@ func (p *Provider) postRequest(input ai.Chat, payload map[string]any) httpclient
 		header.Set("Authorization", "Bearer "+p.cfg.APIKey)
 	}
 	if input.RequestID != "" {
-		if p.cfg.localContract || usesToolResponses(p.cfg.Name) || p.cfg.Name == "zhipu" {
+		if p.cfg.localContract || vendorChatConventions(p.cfg.Name) {
 			header.Set("X-Mol-Request-Id", input.RequestID)
 		} else {
 			header.Set("X-Client-Request-Id", input.RequestID)
@@ -639,9 +709,10 @@ func applyMoonshotReasoning(payload map[string]any, input ai.Chat) {
 	}
 }
 
-func (p *Provider) history(input []ai.Message, line miniMaxLine) ([]map[string]any, error) {
+func (p *Provider) history(input []ai.Message, line miniMaxLine, thinking bool) ([]map[string]any, error) {
 	local, moonshot := p.cfg.localContract, p.cfg.Name == "moonshot"
-	attachments := moonshot || p.cfg.Name == "alibaba" || p.cfg.Name == "minimax" || p.cfg.Name == "zhipu"
+	deepSeek := p.cfg.Name == "deepseek"
+	attachments := moonshot || p.cfg.Name == "alibaba" || p.cfg.Name == "minimax" || p.cfg.Name == "zhipu" || deepSeek
 	textOnly := p.cfg.Name == "minimax" && line == miniMaxText
 	if local {
 		input = localMessages(input)
@@ -653,7 +724,7 @@ func (p *Provider) history(input []ai.Message, line miniMaxLine) ([]map[string]a
 			return nil, errors.New("ai: invalid message role or content")
 		}
 		message := map[string]any{"role": item.Role}
-		if item.Reasoning != "" && item.Role == ai.Assistant {
+		if item.Role == ai.Assistant && (deepSeek && thinking || !deepSeek && item.Reasoning != "") {
 			message["reasoning_content"] = item.Reasoning
 		}
 		if item.Text != nil {

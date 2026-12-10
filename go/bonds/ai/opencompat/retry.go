@@ -128,20 +128,29 @@ func (p *Provider) retry(ctx context.Context, input ai.Chat, model string,
 	request func() (status int, headers http.Header, discard func(), err error),
 ) error {
 	policy := p.cfg.Retry
-	vendorBackoff := usesToolResponses(p.cfg.Name) && p.cfg.Name != "moonshot" || p.cfg.Name == "zhipu"
-	backoff := policy.BaseDelay
-	for attempt := 1; ; attempt++ {
+	vendorBackoff := vendorChatConventions(p.cfg.Name) && p.cfg.Name != "moonshot"
+	backoff, creditBackoff := policy.BaseDelay, policy.BaseDelay
+	attempt, creditAttempt := 1, 1
+	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		status, headers, discard, err := request()
-		if status != 429 && status != 503 && (status != 529 || p.cfg.localContract || usesToolResponses(p.cfg.Name) || p.cfg.Name == "zhipu") {
+		creditWait := status == http.StatusPaymentRequired && p.cfg.WaitForCredit
+		if !creditWait && status != 429 && status != 503 && (status != 529 || p.cfg.localContract || vendorChatConventions(p.cfg.Name)) {
 			return err
 		}
 		event := ai.RateLimitEvent{Provider: p.cfg.Name, Model: model, Status: status, Attempt: attempt}
 		delay := backoff
 		limit := policy.MaxDelay
-		backoff = min(backoff*2, policy.MaxDelay)
+		if creditWait {
+			event.Attempt, delay = creditAttempt, creditBackoff
+			creditAttempt++
+			creditBackoff = min(creditBackoff*2, policy.MaxDelay)
+		} else {
+			attempt++
+			backoff = min(backoff*2, policy.MaxDelay)
+		}
 		retryHeader := headers.Get("Retry-After")
 		if p.cfg.localContract {
 			if seconds, err := strconv.ParseUint(strings.TrimSpace(retryHeader), 10, 64); err == nil {
@@ -160,7 +169,7 @@ func (p *Provider) retry(ctx context.Context, input ai.Chat, model string,
 		if policy.UntilAborted && delay > policy.MaxDelay {
 			delay = policy.MaxDelay
 		}
-		hasBudget := policy.UntilAborted || !errors.Is(err, ErrQuotaExhausted) && attempt <= policy.MaxRetries
+		hasBudget := creditWait || policy.UntilAborted || !errors.Is(err, ErrQuotaExhausted) && event.Attempt <= policy.MaxRetries
 		event.WillRetry = hasBudget && delay <= limit && ctx.Err() == nil
 		if event.WillRetry {
 			if p.cfg.localContract || vendorBackoff {

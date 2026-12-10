@@ -105,10 +105,9 @@ func ConfigurationWithLookup(name string, lookup func(string) string) (Config, e
 			configured.Retry.MaxRetries = 3
 		}
 		if name == "deepseek" {
-			configured.Retry.MaxRetries = 3
-			configured.StreamTimeouts = StreamTimeouts{FirstContent: 45 * time.Second, BetweenChunks: 45 * time.Second}
+			configured.StreamTimeouts = StreamTimeouts{FirstContent: 45 * time.Second, BetweenChunks: 60 * time.Second}
 		}
-		if name == "xai" || name == "alibaba" || name == "minimax" || name == "zhipu" {
+		if vendorChatConventions(name) && name != "moonshot" {
 			configured.Timeout = 5 * time.Minute
 			configured.Retry = RetryPolicy{MaxRetries: 3, BaseDelay: time.Second, MaxDelay: 30 * time.Second}
 		}

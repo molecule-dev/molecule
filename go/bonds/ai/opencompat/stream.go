@@ -89,6 +89,7 @@ type streamState struct {
 	reasoningFirst bool
 	checkIdentity  bool
 	alibaba        bool
+	deepSeek       bool
 	zhipu          bool
 	searched       bool
 	xai            bool
@@ -117,7 +118,7 @@ func (s *streamState) read(source io.Reader) error {
 
 func (s *streamState) frame(data string) (bool, error) {
 	if data == "[DONE]" {
-		if !s.seen {
+		if !s.seen || s.deepSeek && !s.finished {
 			return false, ai.ErrIncomplete
 		}
 		return true, nil
@@ -164,6 +165,9 @@ func (s *streamState) accept(input chunk) error {
 		}
 		s.seen = true
 		if choice.FinishReason != "" {
+			if s.deepSeek && choice.FinishReason != "stop" && choice.FinishReason != "tool_calls" {
+				return ai.ErrIncomplete
+			}
 			s.finished = true
 		}
 		part := choice.Delta
@@ -267,7 +271,7 @@ func (s *streamState) done() error {
 	for _, index := range indices {
 		t := s.tools[index]
 		raw := json.RawMessage(t.arguments.String())
-		if !t.started || !json.Valid(raw) {
+		if !t.started || !json.Valid(raw) || s.deepSeek && !strings.HasPrefix(strings.TrimSpace(string(raw)), "{") {
 			return ai.ErrIncomplete
 		}
 		if err := s.emit(ai.Event{Type: "tool_use", ID: t.id.String(), Name: t.name.String(), Input: raw}); err != nil {

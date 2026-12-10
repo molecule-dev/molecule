@@ -987,6 +987,11 @@ jobs:
           fixture="$RUNNER_TEMP/go-zhipu-chat-reference"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-zhipu@1.3.4
           printf 'MOLECULE_TEST_ZHIPU_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published DeepSeek chat reference
+        run: |
+          fixture="$RUNNER_TEMP/go-deepseek-chat-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-deepseek@1.2.6
+          printf 'MOLECULE_TEST_DEEPSEEK_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published thread and project resource references
         run: |
           fixture="$RUNNER_TEMP/go-thread-project-reference"
