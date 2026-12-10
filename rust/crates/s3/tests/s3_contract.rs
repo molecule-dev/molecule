@@ -920,17 +920,14 @@ async fn minio_live_static_deployment_origin_matches_published_bond() {
             .await
             .unwrap_or_else(|_| panic!("could not read the published manifest from MinIO"));
         let content = object.body.collect().await.unwrap().into_bytes();
-        let manifest: Manifest = serde_json::from_slice(&content).unwrap();
-        assert_eq!(
-            json!({
-                "target": deployed.target,
-                "origin": deployed.origin,
-                "routing": deployed.routing,
-                "manifestRouting": manifest.routing,
-                "files": manifest.files,
-            }),
-            expected
-        );
+        let mut manifest: Value = serde_json::from_slice(&content).unwrap();
+        let published = manifest
+            .as_object_mut()
+            .unwrap()
+            .remove("publishedAt")
+            .unwrap();
+        assert!(chrono::DateTime::parse_from_rfc3339(published.as_str().unwrap()).is_ok());
+        assert_eq!(json!({"release": deployed, "manifest": manifest}), expected);
     })
     .catch_unwind()
     .await;

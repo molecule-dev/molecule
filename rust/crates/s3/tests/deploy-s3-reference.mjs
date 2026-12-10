@@ -31,12 +31,6 @@ const release = await target.deploy({
   files: fixture.files.map((file) => ({ ...file, body: Buffer.from('rust-public-file') })),
   routing: fixture.routing,
 })
-process.stdout.write(
-  JSON.stringify({
-    target: release.target,
-    origin: release.origin,
-    routing: release.routing,
-    manifestRouting: manifest.routing,
-    files: manifest.files,
-  }),
-)
+const { publishedAt, ...manifestFields } = manifest
+assert.ok(Number.isFinite(Date.parse(publishedAt)))
+process.stdout.write(JSON.stringify({ release, manifest: manifestFields }))
