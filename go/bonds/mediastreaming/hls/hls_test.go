@@ -62,13 +62,16 @@ func TestFFmpegHLSLive(t *testing.T) {
 		t.Fatalf("failed input left staged files: %v %v", entries, err)
 	}
 	manifest, err := mediastreaming.CreateStream(ctx, &registry, mediastreaming.Input{Reader: bytes.NewReader(input)}, mediastreaming.StreamOptions{})
-	if err != nil || manifest.Protocol != mediastreaming.HLS || manifest.Duration != 2.2 || len(manifest.Segments) != 3 || manifest.Segments[2].Duration != 0.2 {
+	if err != nil || manifest.Protocol != mediastreaming.HLS || manifest.Duration != 3 || len(manifest.Segments) != 3 || manifest.Segments[2].Duration != 1 {
 		t.Fatalf("stream manifest = %+v, %v", manifest, err)
 	}
-	if playlist, err := mediastreaming.GenerateManifest(&registry, manifest.Segments, mediastreaming.StreamOptions{}); err != nil || !strings.Contains(playlist, "#EXTINF:0.200000,") {
+	if playlist, err := mediastreaming.GenerateManifest(&registry, manifest.Segments, mediastreaming.StreamOptions{}); err != nil || strings.Count(playlist, "#EXTINF:1.000000,") != 3 {
 		t.Fatalf("provider playlist = %q, %v", playlist, err)
 	}
 	manifestPath := filepath.Join(base, manifest.ID, "index.m3u8")
+	if encoded, err := os.ReadFile(manifestPath); err != nil || !bytes.Contains(encoded, []byte("#EXTINF:0.200000,")) {
+		t.Fatal("the physical HLS playlist lost the shorter final segment")
+	}
 	decode(t, ffmpeg, manifestPath)
 	if _, err := os.Stat(filepath.Join(base, manifest.ID, "input.media")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("staged input survived publication: %v", err)

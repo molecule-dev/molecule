@@ -23,7 +23,7 @@ func TestHLSSharedPublishedTypeScriptStreams(t *testing.T) {
 	if err != nil || !filepath.IsAbs(modules) {
 		t.Fatal("the published HLS contract requires local FFmpeg and an absolute fixture directory")
 	}
-	video := syntheticVideo(t, ffmpeg, "2")
+	video := syntheticVideo(t, ffmpeg, "2.2")
 	base := t.TempDir()
 	provider, err := hls.Open(hls.Config{FFmpegPath: ffmpeg, OutputBasePath: base, SegmentDuration: 1})
 	if err != nil {
@@ -32,7 +32,7 @@ func TestHLSSharedPublishedTypeScriptStreams(t *testing.T) {
 	defer provider.Close()
 	ctx := t.Context()
 	manifest, err := provider.CreateStream(ctx, mediastreaming.Input{Path: video}, mediastreaming.StreamOptions{})
-	if err != nil || len(manifest.Segments) != 2 || manifest.Duration != 2 {
+	if err != nil || len(manifest.Segments) != 3 || manifest.Duration != 3 {
 		t.Fatal("native FFmpeg did not publish the complete synthetic stream")
 	}
 	segment, err := provider.GetSegment(ctx, manifest.ID, 0)
@@ -62,6 +62,12 @@ func TestHLSSharedPublishedTypeScriptStreams(t *testing.T) {
 	if reference.Manifest.ID == manifest.ID || reference.Manifest.Duration != manifest.Duration ||
 		len(reference.Manifest.Segments) != len(manifest.Segments) || reference.Manifest.Protocol != manifest.Protocol {
 		t.Fatal("the Go and TypeScript providers disagree on the synthetic stream metadata")
+	}
+	for index, segment := range manifest.Segments {
+		other := reference.Manifest.Segments[index]
+		if segment.Index != other.Index || segment.Duration != other.Duration || filepath.Base(segment.URI) != filepath.Base(other.URI) {
+			t.Fatalf("Go and TypeScript disagree on segment %d metadata", index)
+		}
 	}
 	media, err := provider.GenerateManifest(manifest.Segments, mediastreaming.StreamOptions{})
 	if err != nil || media != reference.MediaPlaylist {

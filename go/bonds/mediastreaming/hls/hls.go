@@ -144,7 +144,7 @@ func (p *Provider) CreateStream(ctx context.Context, input mediastreaming.Input,
 	if err != nil {
 		return mediastreaming.Manifest{}, ErrTranscode
 	}
-	segments, total, err := loadSegments(playlist, id)
+	segments, total, err := loadSegments(playlist, id, duration)
 	_ = playlist.Close()
 	if err != nil {
 		return mediastreaming.Manifest{}, err

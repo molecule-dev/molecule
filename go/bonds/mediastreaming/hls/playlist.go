@@ -84,34 +84,36 @@ func GenerateMasterPlaylist(variants []mediastreaming.Variant) (string, error) {
 	return playlist.String(), nil
 }
 
-func loadSegments(manifest io.Reader, streamID string) ([]mediastreaming.Segment, float64, error) {
+func loadSegments(manifest io.Reader, streamID string, targetDuration float64) ([]mediastreaming.Segment, float64, error) {
 	const extinf = "#EXTINF:"
 	scanner := bufio.NewScanner(manifest)
 	segments := make([]mediastreaming.Segment, 0)
-	duration, total := -1.0, 0.0
+	hasDuration, total := false, 0.0
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if raw, ok := strings.CutPrefix(line, extinf); ok {
 			seconds, _, _ := strings.Cut(raw, ",")
 			parsed, err := strconv.ParseFloat(seconds, 64)
-			if err != nil || !validDuration(parsed) || duration >= 0 {
+			if err != nil || !validDuration(parsed) || hasDuration {
 				return nil, 0, errors.New("hls: transcoder produced an invalid segment duration")
 			}
-			duration = parsed
+			hasDuration = true
 		} else if line != "" && !strings.HasPrefix(line, "#") {
-			if !segmentFile.MatchString(line) || duration < 0 || len(segments) >= 100_000 {
+			if !segmentFile.MatchString(line) || !hasDuration || len(segments) >= 100_000 {
 				return nil, 0, errors.New("hls: transcoder produced an invalid segment name")
 			}
 			expected := fmt.Sprintf("seg-%03d.ts", len(segments))
 			if line != expected {
 				return nil, 0, errors.New("hls: transcoder produced a mismatched segment number")
 			}
-			segments = append(segments, mediastreaming.Segment{Index: len(segments), Duration: duration, URI: "/" + streamID + "/" + line})
-			total += duration
-			duration = -1
+			// The HLS provider reports configured durations in its API metadata.
+			// Its on-disk playlist keeps the transcoder's measured segment lengths.
+			segments = append(segments, mediastreaming.Segment{Index: len(segments), Duration: targetDuration, URI: "/" + streamID + "/" + line})
+			total += targetDuration
+			hasDuration = false
 		}
 	}
-	if scanner.Err() != nil || duration >= 0 || len(segments) == 0 {
+	if scanner.Err() != nil || hasDuration || len(segments) == 0 {
 		return nil, 0, errors.New("hls: transcoder produced an incomplete playlist")
 	}
 	return segments, total, nil
