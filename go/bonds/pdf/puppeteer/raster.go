@@ -41,14 +41,22 @@ func (p *Provider) ToImages(ctx context.Context, document []byte, options *pdf.R
 	if quality == 0 {
 		quality = 80
 	}
-	if (format != screenshots.PNG && format != screenshots.JPEG) || dpi < 36 || dpi > 600 || quality < 1 || quality > 100 {
+	if (format != screenshots.PNG && format != screenshots.JPEG) || dpi < 1 || dpi > 1200 ||
+		(format == screenshots.JPEG && (quality < 1 || quality > 100)) {
 		return nil, pdf.ErrDocument
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	config := model.NewStatelessConfiguration()
 	config.Offline = true
-	pages, err := api.PageDims(ctx, bytes.NewReader(document), config)
+	parsed, err := api.ReadAndValidate(ctx, bytes.NewReader(document), config)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, pdf.ErrDocument
+	}
+	pages, err := parsed.PageBoundaries(ctx, nil)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -74,13 +82,21 @@ func (p *Provider) ToImages(ctx context.Context, document []byte, options *pdf.R
 		if pageNumber < 1 || pageNumber > len(pages) {
 			continue
 		}
-		size := pages[pageNumber-1]
-		width := math.Ceil(size.Width * float64(dpi) / 72)
-		height := math.Ceil(size.Height * float64(dpi) / 72)
-		if !(width >= 1 && height >= 1 && width*height <= screenshotwire.MaxPixels) {
+		page := pages[pageNumber-1]
+		box := page.CropBox()
+		if box == nil || box.Width() <= 0 || box.Height() <= 0 {
 			return nil, pdf.ErrDocument
 		}
-		raster, err := p.rasterPage(ctx, document, pageNumber, dpi, quality, format, min(remainingBytes, screenshotwire.MaxBytes))
+		// Match the PDF.js viewport's CSS pixel scale and canvas rounding.
+		width := max(1, math.Round(box.Width()*float64(dpi)/96))
+		height := max(1, math.Round(box.Height()*float64(dpi)/96))
+		if page.Rot%180 != 0 {
+			width, height = height, width
+		}
+		if !(width*height <= screenshotwire.MaxPixels) {
+			return nil, pdf.ErrDocument
+		}
+		raster, err := p.rasterPage(ctx, document, pageNumber, int(width), int(height), quality, format, min(remainingBytes, screenshotwire.MaxBytes))
 		if err != nil {
 			return nil, err
 		}
@@ -90,12 +106,13 @@ func (p *Provider) ToImages(ctx context.Context, document []byte, options *pdf.R
 	return images, nil
 }
 
-func (p *Provider) rasterPage(ctx context.Context, document []byte, number, dpi, quality int, format screenshots.Format, limit int) ([]byte, error) {
+func (p *Provider) rasterPage(ctx context.Context, document []byte, number, width, height, quality int, format screenshots.Format, limit int) ([]byte, error) {
 	if limit <= 0 {
 		return nil, pdf.ErrDocument
 	}
 	index := strconv.Itoa(number)
-	arguments := []string{"-f", index, "-l", index, "-singlefile", "-r", strconv.Itoa(dpi)}
+	arguments := []string{"-f", index, "-l", index, "-singlefile", "-cropbox", "-scale-dimension-before-rotation",
+		"-scale-to-x", strconv.Itoa(width), "-scale-to-y", strconv.Itoa(height)}
 	if format == screenshots.JPEG {
 		arguments = append(arguments, "-jpeg", "-jpegopt", "quality="+strconv.Itoa(quality))
 	} else {
@@ -114,7 +131,7 @@ func (p *Provider) rasterPage(ctx context.Context, document []byte, number, dpi,
 		}
 		return nil, pdf.ErrDocument
 	}
-	if _, _, actual, err := screenshotwire.ImageDimensions(output.buffer.Bytes()); err != nil || actual != format {
+	if w, h, actual, err := screenshotwire.ImageDimensions(output.buffer.Bytes()); err != nil || actual != format || w != width || h != height {
 		return nil, pdf.ErrDocument
 	}
 	return output.buffer.Bytes(), nil

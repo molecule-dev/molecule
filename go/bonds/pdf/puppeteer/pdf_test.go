@@ -97,7 +97,7 @@ body{font-family:sans-serif} .next{break-before:page}.blue{color:white;backgroun
 	}
 	for _, image := range images {
 		actual, err := png.DecodeConfig(bytes.NewReader(image))
-		if err != nil || actual.Width != 432 || actual.Height != 576 {
+		if err != nil || actual.Width != 324 || actual.Height != 432 {
 			t.Fatalf("Poppler paper dimensions = %dx%d, %v", actual.Width, actual.Height, err)
 		}
 	}

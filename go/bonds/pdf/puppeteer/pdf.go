@@ -83,8 +83,11 @@ func (p *Provider) FromTemplate(ctx context.Context, template string, values map
 }
 
 func (p *Provider) FromHTML(ctx context.Context, source string, options *pdf.Options) ([]byte, error) {
-	if len(source) == 0 || len(source) > pdftemplate.MaxHTMLBytes {
+	if len(source) > pdftemplate.MaxHTMLBytes {
 		return nil, pdf.ErrDocument
+	}
+	if source == "" {
+		source = "<!doctype html>"
 	}
 	params, err := printOptions(options)
 	if err != nil {
@@ -92,6 +95,12 @@ func (p *Provider) FromHTML(ctx context.Context, source string, options *pdf.Opt
 	}
 	job := browsercapture.Job{HTML: source, Width: 800, Height: 600, Scale: 1}
 	return browsercapture.Run(ctx, p.browser, job, func(ctx context.Context, target *chromedp.Target) ([]byte, error) {
+		if _, err := chromedp.Evaluate[bool](`document.fonts.ready.then(() => true)`, chromedp.EvalAwaitPromise)(ctx, target); err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return nil, browsercapture.ErrRender
+		}
 		printed, err := cdp.Call(ctx, target, page.PrintToPDF, params)
 		if err != nil || printed.Stream == "" {
 			return nil, browsercapture.ErrRender
@@ -181,10 +190,11 @@ func printOptions(options *pdf.Options) (page.PrintToPDFParams, error) {
 		return page.PrintToPDFParams{}, pdf.ErrDocument
 	}
 	displayHeaderFooter := options.HeaderTemplate != "" || options.FooterTemplate != ""
+	tagged := true
 	return page.PrintToPDFParams{
 		PaperWidth: width, PaperHeight: height, Scale: options.Scale, Landscape: &options.Landscape, PrintBackground: &options.PrintBackground,
 		MarginTop: &top, MarginRight: &right, MarginBottom: &bottom, MarginLeft: &left, PageRanges: options.PageRanges,
 		HeaderTemplate: options.HeaderTemplate, FooterTemplate: options.FooterTemplate, DisplayHeaderFooter: &displayHeaderFooter,
-		TransferMode: page.PrintToPDFTransferModeReturnAsStream,
+		GenerateTaggedPDF: &tagged, TransferMode: page.PrintToPDFTransferModeReturnAsStream,
 	}, nil
 }
