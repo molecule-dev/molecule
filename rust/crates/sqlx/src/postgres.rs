@@ -33,6 +33,7 @@ use uuid::Uuid;
 use crate::FailureReporter;
 use crate::adapter::{implement_pool, register_database_lifecycle};
 
+mod network_array;
 mod setup;
 
 pub use setup::{PostgresSetupError, PostgresSetupFileError, PostgresSetupOptions};
@@ -559,6 +560,10 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
                     "CIDR" => Cell::Text(parse_network(raw, index, true)?),
                     "MACADDR" => Cell::Text(parse_mac_address(raw, index, 6)?),
                     "MACADDR8" => Cell::Text(parse_mac_address(raw, index, 8)?),
+                    "INET[]" => network_array::decode(raw, index, network_array::Kind::Inet)?,
+                    "CIDR[]" => network_array::decode(raw, index, network_array::Kind::Cidr)?,
+                    "MACADDR[]" => network_array::decode(raw, index, network_array::Kind::Mac)?,
+                    "MACADDR8[]" => network_array::decode(raw, index, network_array::Kind::Mac8)?,
                     "TIMESTAMPTZ" => Cell::Text(
                         row.try_get::<DateTime<Utc>, _>(index)?
                             .to_rfc3339_opts(SecondsFormat::Millis, true),
@@ -645,23 +650,25 @@ fn parse_network(raw: PgValueRef<'_>, index: usize, cidr: bool) -> Result<String
             .map_err(|_| invalid_network(index));
     }
     let bytes = raw.as_bytes().map_err(|_| invalid_network(index))?;
-    let (header, octets) = bytes
-        .split_first_chunk::<4>()
-        .ok_or_else(|| invalid_network(index))?;
+    parse_network_binary(bytes, cidr).ok_or_else(|| invalid_network(index))
+}
+
+fn parse_network_binary(bytes: &[u8], cidr: bool) -> Option<String> {
+    let (header, octets) = bytes.split_first_chunk::<4>()?;
     let (address, mask_bits) = match (header[0], header[3]) {
         (2, 4) => {
-            let octets: [u8; 4] = octets.try_into().map_err(|_| invalid_network(index))?;
+            let octets: [u8; 4] = octets.try_into().ok()?;
             (IpAddr::from(octets), 32)
         }
         (3, 16) => {
-            let octets: [u8; 16] = octets.try_into().map_err(|_| invalid_network(index))?;
+            let octets: [u8; 16] = octets.try_into().ok()?;
             (IpAddr::from(octets), 128)
         }
-        _ => return Err(invalid_network(index)),
+        _ => return None,
     };
     let prefix = header[1];
     if prefix > mask_bits {
-        return Err(invalid_network(index));
+        return None;
     }
     let rendered = match address {
         IpAddr::V6(ipv6) if ipv6.segments()[..6] == [0; 6] && ipv6.segments()[6] != 0 => {
@@ -672,7 +679,7 @@ fn parse_network(raw: PgValueRef<'_>, index: usize, cidr: bool) -> Result<String
         }
         _ => address.to_string(),
     };
-    Ok(if cidr || prefix < mask_bits {
+    Some(if cidr || prefix < mask_bits {
         format!("{rendered}/{prefix}")
     } else {
         rendered
@@ -691,8 +698,12 @@ fn parse_mac_address(
             .map_err(|_| invalid_network(index));
     }
     let octets = raw.as_bytes().map_err(|_| invalid_network(index))?;
+    parse_mac_binary(octets, length).ok_or_else(|| invalid_network(index))
+}
+
+fn parse_mac_binary(octets: &[u8], length: usize) -> Option<String> {
     if octets.len() != length {
-        return Err(invalid_network(index));
+        return None;
     }
     let mut address = String::with_capacity(length * 3 - 1);
     for (position, byte) in octets.iter().enumerate() {
@@ -701,7 +712,7 @@ fn parse_mac_address(
         }
         write!(address, "{byte:02x}").expect("writing a MAC address to a string cannot fail");
     }
-    Ok(address)
+    Some(address)
 }
 
 fn invalid_network(index: usize) -> sqlx::Error {

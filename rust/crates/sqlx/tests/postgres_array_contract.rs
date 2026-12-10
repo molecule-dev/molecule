@@ -44,7 +44,15 @@ const NETWORK_TYPES: &str = r#"
            '192.0.2.13/32'::cidr AS host_network,
            '02-00-00-00-00-01'::macaddr AS mac,
            '02-00-00-00-00-01'::macaddr8 AS extended_mac,
-           NULL::inet AS missing
+           NULL::inet AS missing,
+           ARRAY['192.0.2.1'::inet,NULL,'2001:db8::1'::inet] AS ip_addresses,
+           ARRAY['192.0.2.0/24'::cidr,NULL] AS networks,
+           ARRAY['02:00:00:00:00:01'::macaddr,NULL] AS mac_list,
+           ARRAY['02:00:00:00:00:01'::macaddr8,NULL] AS mac8_list,
+           '[2:3]={192.0.2.1,NULL}'::inet[] AS bounded,
+           '[2:3]={02:00:00:ff:fe:00:00:01,NULL}'::macaddr8[] AS bounded_mac8,
+           ARRAY[['192.0.2.1'::inet,NULL], ['192.0.2.2'::inet,NULL]] AS matrix,
+           ARRAY[]::inet[] AS empty_networks
 "#;
 
 #[tokio::test]
@@ -74,7 +82,8 @@ async fn postgres_network_types_match_published_text_and_binary_queries() {
             .map(|field| field["dataTypeID"].as_u64().unwrap())
             .collect::<Vec<_>>(),
         [
-            869, 869, 869, 869, 869, 869, 869, 650, 650, 650, 650, 829, 774, 869
+            869, 869, 869, 869, 869, 869, 869, 650, 650, 650, 650, 829, 774, 869, 1041, 651, 1040,
+            775, 1041, 775, 1041, 1041
         ]
     );
 }
