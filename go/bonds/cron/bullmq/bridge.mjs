@@ -81,10 +81,17 @@ async function operate(message) {
       await connection.del(...pauseKeys(message.name))
       return {}
     case 'list':
-      return { jobs: await Promise.all(message.names.map(async (name) => {
-        const [isPaused, scheduler] = await Promise.all([paused(name), queue.getJobScheduler(name)])
-        return { paused: isPaused, next: isPaused ? 0 : (scheduler?.next ?? 0) }
-      })) }
+      return {
+        jobs: await Promise.all(
+          message.names.map(async (name) => {
+            const [isPaused, scheduler] = await Promise.all([
+              paused(name),
+              queue.getJobScheduler(name),
+            ])
+            return { paused: isPaused, next: isPaused ? 0 : (scheduler?.next ?? 0) }
+          }),
+        ),
+      }
     case 'close':
       for (const resolve of running.values()) resolve(false)
       running.clear()
