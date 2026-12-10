@@ -140,6 +140,8 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ai-embeddings-openai", "bonds/embeddings/openai"},
 		{"ai-embeddings-gemini", "bonds/embeddings/gemini"},
 		{"ai-embeddings-molecule", "bonds/embeddings/molecule"},
+		{"ai-embeddings-local", "bonds/embeddings/local"},
+		{"ai-embeddings-embeddinggemma", "bonds/embeddings/embeddinggemma"},
 		{"oauth-gitlab", "bonds/oauth/gitlab"},
 		{"oauth-github", "bonds/oauth/github"},
 		{"oauth-apple", "bonds/oauth/apple"},
