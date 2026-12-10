@@ -4,16 +4,20 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
 
 	native "github.com/go-sql-driver/mysql"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/ncruces/go-sqlite3"
 	sqlite "github.com/ncruces/go-sqlite3/driver"
 )
+
+var postgresTypes = pgtype.NewMap()
 
 func (db *handle) RunQuery(ctx context.Context, query string, params []any, options QueryOptions) (QueryResult, error) {
 	if db.closed.Load() {
@@ -72,7 +76,7 @@ func (db *handle) RunQuery(ctx context.Context, query string, params []any, opti
 	defer stmt.Close()
 	result := QueryResult{Columns: []QueryColumn{}, Rows: []map[string]any{}}
 	if reads {
-		err = readRows(ctx, stmt, params, options.MaxRows, db.engine == PostgreSQL, &result)
+		err = readRows(ctx, stmt, params, options.MaxRows, db.engine, &result)
 	} else {
 		var affected sql.Result
 		affected, err = stmt.ExecContext(ctx, params...)
@@ -117,7 +121,7 @@ func statementHasColumns(ctx context.Context, conn *sql.Conn, query string) (boo
 	return columns != 0, err
 }
 
-func readRows(ctx context.Context, stmt *sql.Stmt, params []any, max int, countAll bool, result *QueryResult) error {
+func readRows(ctx context.Context, stmt *sql.Stmt, params []any, max int, engine Engine, result *QueryResult) error {
 	rows, err := stmt.QueryContext(ctx, params...)
 	if err != nil {
 		return err
@@ -129,7 +133,7 @@ func readRows(ctx context.Context, stmt *sql.Stmt, params []any, max int, countA
 	}
 	values, destinations := make([]any, len(columns)), make([]any, len(columns))
 	for i, column := range columns {
-		result.Columns = append(result.Columns, QueryColumn{column.Name(), column.DatabaseTypeName()})
+		result.Columns = append(result.Columns, QueryColumn{column.Name(), columnType(engine, column.DatabaseTypeName())})
 		destinations[i] = &values[i]
 	}
 	var total int64
@@ -157,10 +161,20 @@ func readRows(ctx context.Context, stmt *sql.Stmt, params []any, max int, countA
 		result.Rows = append(result.Rows, row)
 	}
 	result.RowCount = int64(len(result.Rows))
-	if countAll {
+	if engine == PostgreSQL {
 		result.RowCount = total
 	}
 	return rows.Err()
+}
+
+func columnType(engine Engine, name string) string {
+	if engine == PostgreSQL {
+		// pgx's SQL adapter returns known type names and the OID for unknown types.
+		if dataType, ok := postgresTypes.TypeForName(strings.ToLower(name)); ok {
+			return strconv.FormatUint(uint64(dataType.OID), 10)
+		}
+	}
+	return name
 }
 
 func (db *handle) queryError(ctx context.Context, err error) error {
