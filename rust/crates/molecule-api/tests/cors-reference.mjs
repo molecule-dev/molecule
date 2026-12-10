@@ -54,6 +54,10 @@ for (const backend of ['hono', 'express']) {
         null,
       ]) {
         const headers = {}
+        if (name === 'list' && method === 'GET') {
+          if (origin === allowed) headers.vary = 'Accept-Encoding, origin'
+          if (origin === 'https://rust-denied.example.test') headers.vary = '*'
+        }
         let status = 202
         await new Promise((resolve, reject) => {
           const response = {

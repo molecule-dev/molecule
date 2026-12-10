@@ -275,10 +275,7 @@ impl Cors {
         if let Some(allowed) = &self.allowed_headers {
             response.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, allowed.clone());
         } else {
-            response.append(
-                header::VARY,
-                HeaderValue::from_static("Access-Control-Request-Headers"),
-            );
+            vary(response, "Access-Control-Request-Headers");
             if let Some(allowed) = request.get(header::ACCESS_CONTROL_REQUEST_HEADERS) {
                 response.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, allowed.clone());
             }
@@ -308,6 +305,19 @@ fn list<'a>(values: impl Iterator<Item = &'a str>) -> HeaderValue {
         .expect("validated header names and HTTP methods")
 }
 
+fn vary(headers: &mut HeaderMap, field: &'static str) {
+    let covered = headers
+        .get_all(header::VARY)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .map(str::trim)
+        .any(|existing| existing == "*" || existing.eq_ignore_ascii_case(field));
+    if !covered {
+        headers.append(header::VARY, HeaderValue::from_static(field));
+    }
+}
+
 /// Apply a CORS policy to an Axum router with `from_fn_with_state`.
 pub async fn apply(State(cors): State<Cors>, request: Request, next: Next) -> Response {
     let origin = match cors
@@ -324,9 +334,7 @@ pub async fn apply(State(cors): State<Cors>, request: Request, next: Next) -> Re
             Origins::Predicate(_) | Origins::AsyncPredicate(_)
         ) {
             // A denied result can share the same URL with an allowed result.
-            response
-                .headers_mut()
-                .append(header::VARY, HeaderValue::from_static("Origin"));
+            vary(response.headers_mut(), "Origin");
         }
         return response;
     };
@@ -339,7 +347,7 @@ pub async fn apply(State(cors): State<Cors>, request: Request, next: Next) -> Re
     };
     let headers = response.headers_mut();
     if !matches!(cors.origins, Origins::Any) {
-        headers.append(header::VARY, HeaderValue::from_static("Origin"));
+        vary(headers, "Origin");
     }
     if let Some(request_headers) = request_headers {
         cors.preflight_headers(&request_headers, headers);

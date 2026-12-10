@@ -10,7 +10,7 @@ use axum::{
     Router,
     body::Body,
     extract::Request,
-    http::{HeaderName, HeaderValue, Method, StatusCode, header},
+    http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header},
     middleware,
     routing::options,
 };
@@ -376,11 +376,25 @@ async fn cors_matches_published_providers_over_the_axum_adapter() {
         .collect::<Vec<_>>();
     policies.push(("default", Cors::default()));
     for (name, cors) in policies {
+        let get = move |request_headers: HeaderMap| async move {
+            let mut response_headers = HeaderMap::new();
+            if name == "list" {
+                let vary = match request_headers
+                    .get(header::ORIGIN)
+                    .and_then(|v| v.to_str().ok())
+                {
+                    Some(ALLOWED) => Some("Accept-Encoding, origin"),
+                    Some(DENIED) => Some("*"),
+                    _ => None,
+                };
+                if let Some(vary) = vary {
+                    response_headers.insert(header::VARY, HeaderValue::from_static(vary));
+                }
+            }
+            (StatusCode::ACCEPTED, response_headers)
+        };
         let router = Router::new()
-            .route(
-                "/rust",
-                options(|| async { StatusCode::ACCEPTED }).get(|| async { StatusCode::ACCEPTED }),
-            )
+            .route("/rust", options(|| async { StatusCode::ACCEPTED }).get(get))
             .layer(middleware::from_fn_with_state(cors, apply));
         let mut actual = Vec::new();
         for method in [Method::GET, Method::OPTIONS] {
