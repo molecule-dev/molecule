@@ -302,6 +302,61 @@ async fn queued_webhook_holds_its_worker_through_retry_backoff() {
     server.abort();
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn queued_webhook_drains_waiting_jobs_in_acceptance_order() {
+    let fixture = Arc::new(Receiver::new(0));
+    let (address, server) = receiver(fixture.clone()).await;
+    let queue = Queue::new(
+        Options {
+            max_concurrent: NonZeroU16::MIN,
+            ..loopback(address)
+        },
+        QueueOptions::default(),
+    )
+    .unwrap();
+    let registration = queue
+        .register(
+            &format!("http://{address}/rust-delayed"),
+            vec![EVENT.into()],
+            options(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(queue.list().await.unwrap()[0].id, registration.id);
+    let payload = json!({"kind":"rust-fixture","version":1});
+    let first = queue.dispatch(EVENT, &payload).await.unwrap().remove(0);
+    wait_for_first_request(&fixture).await;
+    let mut accepted = vec![first.delivery_id];
+    for _ in 0..20 {
+        accepted.push(
+            queue
+                .dispatch(EVENT, &payload)
+                .await
+                .unwrap()
+                .remove(0)
+                .delivery_id,
+        );
+    }
+    fixture.open.notify_one();
+    let last = accepted.last().unwrap();
+    let delivered = find_final(&queue, &registration.id, last).await;
+    assert_eq!(delivered.payload, payload);
+    assert!(delivered.success);
+    assert_eq!(*fixture.ids.lock().unwrap(), accepted);
+    queue.unregister(&registration.id).await.unwrap();
+    assert!(queue.list().await.unwrap().is_empty());
+    assert!(queue.dispatch(EVENT, &payload).await.unwrap().is_empty());
+    assert_eq!(
+        queue.retry(last).await.unwrap_err(),
+        WebhookError::InvalidInput
+    );
+    assert_eq!(
+        queue.retry("rust-missing-delivery").await.unwrap_err(),
+        WebhookError::MissingDelivery
+    );
+    server.abort();
+}
+
 #[tokio::test]
 async fn queued_webhook_uses_enqueue_time_and_paginates_out_of_order_completions() {
     let fixture = Arc::new(Receiver::new(0));

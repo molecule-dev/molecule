@@ -1,4 +1,10 @@
-use std::{cmp::Reverse, num::NonZeroUsize, sync::Arc, time::Duration};
+use std::{
+    cmp::Reverse,
+    collections::VecDeque,
+    num::NonZeroUsize,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -36,7 +42,13 @@ pub struct Queue {
     http: Arc<Http>,
     pending: Arc<Semaphore>,
     workers: Arc<Semaphore>,
+    ready: Arc<Mutex<VecDeque<PendingJob>>>,
     options: QueueOptions,
+}
+
+struct PendingJob {
+    job: Job,
+    _capacity: OwnedSemaphorePermit,
 }
 
 impl Queue {
@@ -49,6 +61,7 @@ impl Queue {
             http: Arc::new(Http::new(http)?),
             pending: Arc::new(Semaphore::new(queue.max_jobs.get())),
             workers: Arc::new(Semaphore::new(workers)),
+            ready: Arc::new(Mutex::new(VecDeque::new())),
             options: queue,
         })
     }
@@ -71,7 +84,7 @@ impl Queue {
             .map_err(|_| WebhookError::Unavailable)
     }
 
-    fn spawn(
+    fn enqueue(
         &self,
         endpoint: Arc<Endpoint>,
         event: Arc<str>,
@@ -89,7 +102,7 @@ impl Queue {
             success: true,
             duration: 0,
         };
-        let execution = Job {
+        let job = Job {
             endpoint,
             event,
             event_header,
@@ -98,17 +111,32 @@ impl Queue {
             id,
             created_at: Utc::now(),
         };
-        let base_delay = self.options.base_delay;
-        let max_delay = self.options.max_delay;
-        let http = self.http.clone();
-        let workers = self.workers.clone();
-        tokio::spawn(async move {
-            let _permit = permit;
-            let Ok(_worker) = workers.acquire().await else {
-                return;
-            };
-            execution.run(&http, base_delay, max_delay).await;
+        let mut pending = self.ready.lock().expect("webhook queue lock poisoned");
+        pending.push_back(PendingJob {
+            job,
+            _capacity: permit,
         });
+        if let Ok(worker) = self.workers.clone().try_acquire_owned() {
+            let ready = self.ready.clone();
+            let base_delay = self.options.base_delay;
+            let max_delay = self.options.max_delay;
+            let http = self.http.clone();
+            tokio::spawn(async move {
+                loop {
+                    let pending = {
+                        let mut ready = ready.lock().expect("webhook queue lock poisoned");
+                        let Some(pending) = ready.pop_front() else {
+                            // Releasing this while holding the queue lock prevents a newly
+                            // enqueued job from missing the last worker's departure.
+                            drop(worker);
+                            return;
+                        };
+                        pending
+                    };
+                    pending.job.run(&http, base_delay, max_delay).await;
+                }
+            });
+        }
         acceptance
     }
 }
@@ -148,7 +176,7 @@ impl WebhookProvider for Queue {
             .into_iter()
             .zip(permits)
             .map(|(endpoint, permit)| {
-                self.spawn(
+                self.enqueue(
                     endpoint,
                     event.clone(),
                     event_header.clone(),
@@ -184,7 +212,7 @@ impl WebhookProvider for Queue {
         let (attempt, endpoint) = self.http.attempt(id)?;
         let permit = self.permit()?;
         let event: Arc<str> = Arc::from(attempt.event.as_str());
-        Ok(self.spawn(
+        Ok(self.enqueue(
             endpoint,
             event,
             header_event(&attempt.event)?,

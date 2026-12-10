@@ -57,6 +57,10 @@ try {
       return new Response(null, { status: 204 })
     }
 
+    assert.deepEqual(
+      (await provider.list()).map((registration) => registration.id),
+      [webhook.id],
+    )
     const [earlier] = await provider.dispatch(event, { kind: 'rust-earlier' })
     const acceptedAt = Date.now()
     assert.deepEqual(earlier, {
@@ -70,6 +74,14 @@ try {
     assert.deepEqual(await provider.getDeliveryLog(webhook.id), [])
     await setTimeout(5)
     const [later] = await provider.dispatch(event, { kind: 'rust-later' })
+    const waiting = []
+    if (concurrency === 1) {
+      for (let index = 0; index < 20; index++) {
+        const kind = `rust-waiting-${index}`
+        const [receipt] = await provider.dispatch(event, { kind })
+        waiting.push({ kind, id: receipt.deliveryId })
+      }
+    }
     if (concurrency === 2) {
       assert.equal((await final(provider, webhook.id, later.deliveryId)).status, 204)
     }
@@ -81,14 +93,29 @@ try {
     assert.equal((await final(provider, webhook.id, later.deliveryId)).status, 204)
     const expected = ['rust-earlier', 'rust-later']
     if (concurrency === 1) expected.splice(1, 0, 'rust-earlier')
+    for (const { kind, id } of waiting) {
+      const finished = await final(provider, webhook.id, id)
+      assert.equal(finished.payload.kind, kind)
+      assert.equal(finished.status, 204)
+      expected.push(kind)
+    }
     assert.deepEqual(deliveries, expected)
-    const page = await provider.getDeliveryLog(webhook.id, { limit: 1, offset: 1 })
+    const page = await provider.getDeliveryLog(webhook.id, { limit: 1, offset: waiting.length + 1 })
     assert.deepEqual(
       page.map((record) => record.id),
       [earlier.deliveryId],
     )
+    const retry = await provider.retry(earlier.deliveryId)
+    assert.equal(retry.status, 202)
+    assert.notEqual(retry.deliveryId, earlier.deliveryId)
+    const replayed = await final(provider, webhook.id, retry.deliveryId)
+    assert.equal(replayed.payload.kind, 'rust-earlier')
+    assert.equal(replayed.status, 204)
     await provider.unregister(webhook.id)
     assert.deepEqual(await provider.list(), [])
+    assert.deepEqual(await provider.dispatch(event, { kind: 'rust-disabled' }), [])
+    await assert.rejects(provider.retry(earlier.deliveryId), /no longer exists/)
+    await assert.rejects(provider.retry('rust-missing-delivery'), /does not exist/)
   }
 } finally {
   globalThis.fetch = originalFetch
