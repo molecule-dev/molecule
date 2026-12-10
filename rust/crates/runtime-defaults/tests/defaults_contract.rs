@@ -1,13 +1,18 @@
 use std::{
-    collections::BTreeMap, future::Future, net::SocketAddr, path::Path, pin::Pin, process::Command,
-    sync::Arc,
+    convert::Infallible,
+    future::Future,
+    net::SocketAddr,
+    path::Path,
+    pin::Pin,
+    process::Command,
+    sync::{Arc, Mutex},
 };
 
 use async_trait::async_trait;
 use axum::{
     Json, Router,
     body::{Body, Bytes, to_bytes},
-    extract::{ConnectInfo, OriginalUri, Path as RoutePath, Query},
+    extract::{ConnectInfo, OriginalUri, Path as RoutePath, RawQuery},
     http::{Request, StatusCode, header},
     routing::{get, post},
 };
@@ -16,6 +21,9 @@ use molecule_api::{
     config::{CONFIG, ConfigProvider, Values},
     database::{DATABASE, Database, Parameter},
     email::{EMAILS, EmailTransport, Message},
+    error_tracking::{
+        Context as TrackingContext, ERROR_TRACKING, ErrorTrackingProvider, Severity, TrackingError,
+    },
     jwt::{
         Algorithm, AsyncJwtProvider, Claims, JWT, JwtError, JwtProvider, SignOptions,
         UnverifiedToken, VerifiedToken, VerifyOptions, set_async_provider, verify_session,
@@ -25,10 +33,12 @@ use molecule_api::{
         cookies::{COOKIE_PARSER, COOKIE_PARSER_FACTORY, Cookies},
         cors::{CORS, CORS_FACTORY, Cors, CorsError, CorsOptions, Origins},
         upload::UPLOAD_PARSER_FACTORY,
+        validation::query_values,
     },
     password::PASSWORD,
     payments::PAYMENT_RECORDS,
     rate_limit::{Limiter, Options as RateLimitOptions, RATE_LIMIT},
+    resource::PortableError,
     secrets::{SECRETS, SecretValue},
     server::{Readiness, with_trusted_client_address},
     two_factor::TWO_FACTOR,
@@ -59,6 +69,33 @@ struct DatabaseReadiness(Arc<dyn Database>);
 impl Readiness for DatabaseReadiness {
     fn is_ready(&self) -> Pin<Box<dyn Future<Output = bool> + Send + '_>> {
         Box::pin(async { self.0.query("SELECT 1", &[]).await.is_ok() })
+    }
+}
+
+#[derive(Default)]
+struct ReportedErrors(Mutex<Vec<(Value, TrackingContext)>>);
+
+#[async_trait]
+impl ErrorTrackingProvider for ReportedErrors {
+    fn capture_exception(
+        &self,
+        error: &Value,
+        context: Option<&TrackingContext>,
+    ) -> Result<Option<String>, TrackingError> {
+        self.0
+            .lock()
+            .unwrap()
+            .push((error.clone(), context.unwrap().clone()));
+        Ok(None)
+    }
+
+    fn capture_message(
+        &self,
+        _message: &str,
+        _level: Severity,
+        _context: Option<&TrackingContext>,
+    ) -> Result<Option<String>, TrackingError> {
+        Ok(None)
     }
 }
 
@@ -118,13 +155,16 @@ async fn portable_server_matches_published_before_parser_and_fetch_responses() {
         .is_err()
     );
     let app = App::new(options(Profile::Portable, Some(database))).unwrap();
+    let reported_errors = Arc::new(ReportedErrors::default());
+    app.bonds().bond(ERROR_TRACKING, reported_errors.clone());
     let api = Router::new()
         .route(
             "/rust-sample/{id}",
             get(
                 |RoutePath(id): RoutePath<String>,
                  OriginalUri(original): OriginalUri,
-                 Query(query): Query<BTreeMap<String, String>>| async move {
+                 RawQuery(query): RawQuery| async move {
+                    let query = query_values(query.as_deref().unwrap_or_default());
                     (
                         [("x-rust-sample", "published")],
                         Json(json!({
@@ -154,6 +194,28 @@ async fn portable_server_matches_published_before_parser_and_fetch_responses() {
                     "Conflict",
                 )
             }),
+        )
+        .route(
+            "/rust-unauthorized",
+            get(|| async {
+                PortableError::Unauthorized {
+                    trailing_period: true,
+                }
+            }),
+        )
+        .route("/rust-unhandled", get(|| async { PortableError::Internal }))
+        .route(
+            "/rust-stream",
+            get(|| async {
+                let chunks = futures_util::stream::iter(
+                    ["data: rust-first\n\n", "data: rust-second\n\n"]
+                        .map(|chunk| Ok::<_, Infallible>(Bytes::from_static(chunk.as_bytes()))),
+                );
+                (
+                    [(header::CONTENT_TYPE, "text/event-stream")],
+                    Body::from_stream(chunks),
+                )
+            }),
         );
     let root =
         Router::new().route(
@@ -169,7 +231,7 @@ async fn portable_server_matches_published_before_parser_and_fetch_responses() {
         (request.uri().path() == "/api/rust-address").then(|| "192.0.2.20".parse().unwrap())
     });
     let expected = reference["results"].as_array().unwrap();
-    assert_eq!(expected.len(), 11);
+    assert_eq!(expected.len(), 16);
     for entry in expected {
         let method = entry["method"].as_str().unwrap();
         let path = entry["path"].as_str().unwrap();
@@ -207,7 +269,7 @@ async fn portable_server_matches_published_before_parser_and_fetch_responses() {
             let health: Value = serde_json::from_slice(&body).unwrap();
             let time = health["timestamp"].as_str().unwrap();
             json!({"status":health["status"], "millis":time.len() == 24 && time.ends_with('Z')})
-        } else if path == "/api/rust-error" {
+        } else if matches!(path, "/api/rust-error" | "/api/rust-unhandled") {
             serde_json::from_slice::<Value>(&body).unwrap()
         } else {
             json!(std::str::from_utf8(&body).unwrap())
@@ -260,6 +322,16 @@ async fn portable_server_matches_published_before_parser_and_fetch_responses() {
             "body":serde_json::from_slice::<Value>(&body).unwrap(),
         })
     );
+    let reported_errors = reported_errors.0.lock().unwrap();
+    assert_eq!(reported_errors.len(), 2);
+    for (error, context) in reported_errors.iter() {
+        assert_eq!(error, &json!({"message":"An API request failed."}));
+        let request = context.request.as_ref().unwrap();
+        assert_eq!(request.method.as_deref(), Some("GET"));
+        assert!(request.url.is_none());
+        assert!(request.headers.is_none());
+        assert!(request.query.is_none());
+    }
 }
 
 #[tokio::test]

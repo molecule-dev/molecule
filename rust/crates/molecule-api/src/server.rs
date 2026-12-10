@@ -8,20 +8,23 @@ use std::sync::Arc;
 
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Extension, OriginalUri, Request, State};
-use axum::http::{HeaderName, HeaderValue, StatusCode, Uri, header};
+use axum::http::{HeaderName, HeaderValue, Method, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router, middleware};
 use chrono::{SecondsFormat, Utc};
-use serde_json::json;
+use serde_json::{Map, json};
 use tokio::net::TcpListener;
 use tower::{Layer, util::MapRequestLayer};
 
 use crate::bond::{MissingBond, Registry};
+use crate::error_tracking::{Context, RequestContext, Tag, capture_exception};
+use crate::logger::{Entry, Level, Log};
 use crate::middleware::body::BODY_PARSER;
 use crate::middleware::cookies::COOKIE_PARSER;
 use crate::middleware::cors::{CORS, Cors, apply};
 use crate::process_lifecycle::{self, PROCESS_LIFECYCLE};
+use crate::resource::UnexpectedHandlerFailure;
 
 /// Application-specific check for accepting new requests.
 pub trait Readiness: Send + Sync {
@@ -117,10 +120,15 @@ fn portable_with_routes(
         .mount(api)
         .merge(raw_api)
         .method_not_allowed_fallback(portable_not_found);
+    let policies = PortablePolicies {
+        production,
+        log: Arc::new(Log::from_env(bonds.clone())),
+        bonds: bonds.clone(),
+    };
     let app = compose(root, api, bonds, readiness, (*cors).clone())
         .method_not_allowed_fallback(portable_not_found)
         .layer(middleware::map_response_with_state(
-            production,
+            policies,
             portable_response,
         ));
     Ok(Router::new().fallback_service(MapRequestLayer::new(trim_final_slash).layer(app)))
@@ -177,7 +185,39 @@ async fn portable_not_found() -> impl IntoResponse {
     )
 }
 
-async fn portable_response(State(production): State<bool>, mut response: Response) -> Response {
+#[derive(Clone)]
+struct PortablePolicies {
+    production: bool,
+    log: Arc<Log>,
+    bonds: Arc<Registry>,
+}
+
+async fn portable_response(
+    State(policies): State<PortablePolicies>,
+    method: Method,
+    mut response: Response,
+) -> Response {
+    if response
+        .extensions_mut()
+        .remove::<UnexpectedHandlerFailure>()
+        .is_some()
+    {
+        let message = "An API request failed.";
+        policies.log.emit(Entry {
+            level: Level::Error,
+            message,
+            fields: &Map::new(),
+        });
+        let context = Context {
+            tags: Some([("source".to_owned(), Tag::Text("axum".to_owned()))].into()),
+            request: Some(RequestContext {
+                method: Some(method.to_string()),
+                ..RequestContext::default()
+            }),
+            ..Context::default()
+        };
+        capture_exception(&policies.bonds, &json!({"message":message}), Some(&context));
+    }
     let status = response.status();
     if matches!(
         status,
@@ -212,7 +252,7 @@ async fn portable_response(State(production): State<bool>, mut response: Respons
             .entry(HeaderName::from_static(name))
             .or_insert(HeaderValue::from_static(value));
     }
-    if production {
+    if policies.production {
         headers
             .entry("strict-transport-security")
             .or_insert(HeaderValue::from_static(

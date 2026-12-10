@@ -4,17 +4,16 @@ use std::{
     collections::BTreeSet, error::Error, fmt, future::Future, pin::Pin, sync::Arc, time::Duration,
 };
 
-use axum::Json;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use regex_lite::Regex;
-use serde_json::json;
 use url::Url;
 
 use crate::{
     bond::{Category, Registry},
+    resource::PortableError,
     secrets::{Definition, Definitions},
 };
 
@@ -347,18 +346,7 @@ pub async fn apply(State(cors): State<Cors>, request: Request, next: Next) -> Re
         .await
     {
         Ok(origin) => origin,
-        Err(_) => {
-            let mut response = (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({"error":"Internal Server Error"})),
-            )
-                .into_response();
-            response.headers_mut().insert(
-                header::CONTENT_TYPE,
-                HeaderValue::from_static("application/json; charset=utf-8"),
-            );
-            return response;
-        }
+        Err(_) => return PortableError::Internal.into_response(),
     };
     let OriginDecision::Apply(origin) = origin else {
         let mut response = next.run(request).await;

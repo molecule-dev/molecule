@@ -55,6 +55,18 @@ const app = await createServer({
       response.setHeader('Set-Cookie', 'rust-synthetic=discard')
       next({ statusCode: 409, errorKey: 'rust.fixture.conflict', message: 'Conflict' })
     })
+    router.get('/rust-unauthorized', (_request, _response, next) => next('Unauthorized.'))
+    router.get('/rust-unhandled', (_request, response) => {
+      response.setHeader('Authorization', 'Bearer rust-synthetic')
+      response.setHeader('Set-Cookie', 'rust-synthetic=discard')
+      throw new Error('rust-fixture-private-details')
+    })
+    router.get('/rust-stream', (_request, response) => {
+      response.setHeader('Content-Type', 'text/event-stream')
+      response.flushHeaders()
+      response.write('data: rust-first\n\n')
+      setImmediate(() => response.end('data: rust-second\n\n'))
+    })
   },
 })
 const results = []
@@ -62,6 +74,7 @@ for (const [method, path, body] of [
   ['GET', '/health'],
   ['GET', '/api/rust-sample/rust-row?value=normal'],
   ['GET', '/api/rust-sample/rust-row/?value=trailing'],
+  ['GET', '/api/rust-sample/rust-row?value=rust-first&value=rust%2Bsecond'],
   ['HEAD', '/api/rust-sample/rust-row?value=head'],
   ['POST', '/api/rust-json', '{"rust":true}'],
   ['POST', '/rust-webhook', '{"rust":malformed'],
@@ -69,6 +82,10 @@ for (const [method, path, body] of [
   ['GET', '/api/rust-missing'],
   ['GET', '/api/rust-address'],
   ['GET', '/api/rust-error'],
+  ['GET', '/api/rust-unauthorized'],
+  ['GET', '/api/rust-unhandled'],
+  ['GET', '/api/rust-stream'],
+  ['HEAD', '/api/rust-stream'],
   ['PUT', '/api/rust-json'],
 ]) {
   const response = await app.request(path, {
@@ -97,7 +114,7 @@ for (const [method, path, body] of [
             status: JSON.parse(content).status,
             millis: /[.][0-9]{3}Z$/.test(JSON.parse(content).timestamp),
           }
-        : path === '/api/rust-error'
+        : path === '/api/rust-error' || path === '/api/rust-unhandled'
           ? JSON.parse(content)
           : content,
   })

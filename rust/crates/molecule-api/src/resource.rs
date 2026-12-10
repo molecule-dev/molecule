@@ -9,9 +9,10 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use axum::Json;
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::bond::{Category, Registry};
@@ -153,5 +154,42 @@ impl Error {
 impl IntoResponse for Error {
     fn into_response(self) -> Response {
         (self.status, Json(self)).into_response()
+    }
+}
+
+/// Common portable handler failures. Infrastructure error details stay on the server.
+#[derive(Clone, Copy, Debug)]
+pub enum PortableError {
+    Unauthorized { trailing_period: bool },
+    Internal,
+}
+
+#[derive(Clone)]
+pub(crate) struct UnexpectedHandlerFailure;
+
+impl IntoResponse for PortableError {
+    fn into_response(self) -> Response {
+        match self {
+            Self::Unauthorized { trailing_period } => (
+                StatusCode::UNAUTHORIZED,
+                [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+                if trailing_period {
+                    "Unauthorized."
+                } else {
+                    "Unauthorized"
+                },
+            )
+                .into_response(),
+            Self::Internal => {
+                let mut response = (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    [(header::CONTENT_TYPE, "application/json; charset=utf-8")],
+                    Json(json!({"error":"Internal Server Error"})),
+                )
+                    .into_response();
+                response.extensions_mut().insert(UnexpectedHandlerFailure);
+                response
+            }
+        }
     }
 }
