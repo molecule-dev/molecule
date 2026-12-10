@@ -67,11 +67,19 @@ func MIMEMessageWithHeaders(message emails.Message, id string, repeated map[stri
 			fmt.Fprintf(out, "%s: %s\r\n", key, mime.QEncoding.Encode("utf-8", value))
 		}
 	}
-	if len(message.Attachments) == 0 {
-		body, header, err := bodyPart(message.Text, message.HTML)
-		if err != nil {
-			return nil, err
+	var related, attached []emails.Attachment
+	for _, file := range message.Attachments {
+		if message.HTML != "" && file.ContentID != "" {
+			related = append(related, file)
+		} else {
+			attached = append(attached, file)
 		}
+	}
+	body, header, err := bodyPart(message.Text, message.HTML, related)
+	if err != nil {
+		return nil, err
+	}
+	if len(attached) == 0 {
 		for header, values := range header {
 			for _, value := range values {
 				fmt.Fprintf(out, "%s: %s\r\n", header, value)
@@ -83,18 +91,10 @@ func MIMEMessageWithHeaders(message emails.Message, id string, repeated map[stri
 	}
 	mixed := multipart.NewWriter(out)
 	fmt.Fprintf(out, "Content-Type: %s\r\n\r\n", mime.FormatMediaType("multipart/mixed", map[string]string{"boundary": mixed.Boundary()}))
-	body, header, err := bodyPart(message.Text, message.HTML)
-	if err != nil {
+	if err = writePart(mixed, header, body); err != nil {
 		return nil, err
 	}
-	part, err := mixed.CreatePart(header)
-	if err != nil {
-		return nil, err
-	}
-	if _, err = part.Write(body); err != nil {
-		return nil, err
-	}
-	for _, file := range message.Attachments {
+	for _, file := range attached {
 		if err = attachment(mixed, file); err != nil {
 			return nil, err
 		}
@@ -116,31 +116,63 @@ func addressHeader(w io.Writer, name string, addresses []mail.Address) {
 	fmt.Fprintf(w, "%s: %s\r\n", name, strings.Join(wire, ", "))
 }
 
-func bodyPart(text, html string) ([]byte, textproto.MIMEHeader, error) {
-	body := new(bytes.Buffer)
-	if text == "" || html == "" {
-		content, kind := text, "text/plain; charset=UTF-8"
-		if text == "" {
-			content, kind = html, "text/html; charset=UTF-8"
-		}
-		return quote(body, content), textproto.MIMEHeader{"Content-Type": {kind}, "Content-Transfer-Encoding": {"quoted-printable"}}, nil
+func bodyPart(text, html string, inline []emails.Attachment) ([]byte, textproto.MIMEHeader, error) {
+	plainHeader := textHeader("plain")
+	if html == "" {
+		return quote(new(bytes.Buffer), text), plainHeader, nil
 	}
+	htmlBody, htmlHeader, err := htmlPart(html, inline)
+	if err != nil || text == "" {
+		return htmlBody, htmlHeader, err
+	}
+	body := new(bytes.Buffer)
 	alternative := multipart.NewWriter(body)
-	for _, element := range []struct{ Content, Type string }{{text, "text/plain; charset=UTF-8"}, {html, "text/html; charset=UTF-8"}} {
-		part, err := alternative.CreatePart(textproto.MIMEHeader{"Content-Type": {element.Type}, "Content-Transfer-Encoding": {"quoted-printable"}})
-		if err != nil {
-			return nil, nil, err
-		}
-		encoded := quote(new(bytes.Buffer), element.Content)
-		if _, err = part.Write(encoded); err != nil {
-			return nil, nil, err
-		}
+	if err := writePart(alternative, plainHeader, quote(new(bytes.Buffer), text)); err != nil {
+		return nil, nil, err
+	}
+	if err := writePart(alternative, htmlHeader, htmlBody); err != nil {
+		return nil, nil, err
 	}
 	if err := alternative.Close(); err != nil {
 		return nil, nil, err
 	}
 	contentType := mime.FormatMediaType("multipart/alternative", map[string]string{"boundary": alternative.Boundary()})
 	return body.Bytes(), textproto.MIMEHeader{"Content-Type": {contentType}}, nil
+}
+
+func htmlPart(html string, inline []emails.Attachment) ([]byte, textproto.MIMEHeader, error) {
+	htmlBody, header := quote(new(bytes.Buffer), html), textHeader("html")
+	if len(inline) == 0 {
+		return htmlBody, header, nil
+	}
+	body := new(bytes.Buffer)
+	related := multipart.NewWriter(body)
+	if err := writePart(related, header, htmlBody); err != nil {
+		return nil, nil, err
+	}
+	for _, file := range inline {
+		if err := attachment(related, file); err != nil {
+			return nil, nil, err
+		}
+	}
+	if err := related.Close(); err != nil {
+		return nil, nil, err
+	}
+	contentType := mime.FormatMediaType("multipart/related", map[string]string{"boundary": related.Boundary(), "type": "text/html"})
+	return body.Bytes(), textproto.MIMEHeader{"Content-Type": {contentType}}, nil
+}
+
+func textHeader(subtype string) textproto.MIMEHeader {
+	return textproto.MIMEHeader{"Content-Type": {"text/" + subtype + "; charset=UTF-8"}, "Content-Transfer-Encoding": {"quoted-printable"}}
+}
+
+func writePart(writer *multipart.Writer, header textproto.MIMEHeader, content []byte) error {
+	part, err := writer.CreatePart(header)
+	if err != nil {
+		return err
+	}
+	_, err = part.Write(content)
+	return err
 }
 
 func quote(body *bytes.Buffer, content string) []byte {
@@ -164,7 +196,7 @@ func attachment(parent *multipart.Writer, data emails.Attachment) error {
 		return errors.New("email: invalid attachment MIME type")
 	}
 	delivery := "attachment"
-	if data.ContentID != "" {
+	if data.ContentID != "" && strings.HasPrefix(parsed, "image/") {
 		delivery = "inline"
 	}
 	header := textproto.MIMEHeader{
@@ -173,7 +205,7 @@ func attachment(parent *multipart.Writer, data emails.Attachment) error {
 		"Content-Disposition":       {mime.FormatMediaType(delivery, map[string]string{"filename": data.Filename})},
 	}
 	if data.ContentID != "" {
-		header.Set("Content-ID", "<"+data.ContentID+">")
+		header.Set("Content-ID", "<"+strings.ReplaceAll(strings.ReplaceAll(data.ContentID, "<", ""), ">", "")+">")
 	}
 	part, err := parent.CreatePart(header)
 	if err != nil {

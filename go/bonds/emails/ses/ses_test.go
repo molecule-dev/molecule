@@ -67,7 +67,7 @@ func TestSESUsesSignedRawMIMEAndPreservesEnvelope(t *testing.T) {
 	result, err := provider.SendMail(t.Context(), emails.Message{From: from, To: []mail.Address{primary},
 		CC: []mail.Address{primary, copy}, BCC: []mail.Address{blind}, ReplyTo: &replyTo, Subject: "go-SES café",
 		Text: "Hello plain", HTML: "<p>Hello HTML</p>", Headers: map[string]string{"References": "<go-first@example.test>"},
-		Attachments: []emails.Attachment{{Filename: "test.txt", Content: []byte("test fixture"), MIMEType: "text/plain", ContentID: "asset"}}})
+		Attachments: []emails.Attachment{{Filename: "test.txt", Content: []byte("test fixture"), MIMEType: "text/plain"}}})
 	if err != nil || !reflect.DeepEqual(result.Accepted, wantRecipients) || result.Rejected == nil || len(result.Rejected) > 0 ||
 		result.MessageID != "<go-fixture@us-west-2.amazonses.com>" || result.Response != "go-fixture" {
 		t.Fatalf("unexpected send result: %#v %v", result, err)
@@ -103,8 +103,8 @@ func TestSESUsesSignedRawMIMEAndPreservesEnvelope(t *testing.T) {
 		t.Fatal("raw MIME alternatives were lost")
 	}
 	attachment, err := parts.NextPart()
-	if err != nil || attachment.Header.Get("Content-Id") != "<asset>" || attachment.FileName() != "test.txt" {
-		t.Fatal("inline attachment did not round-trip")
+	if err != nil || attachment.Header.Get("Content-Id") != "" || attachment.FileName() != "test.txt" {
+		t.Fatal("regular attachment did not round-trip")
 	}
 	data, _ := io.ReadAll(attachment)
 	if string(data) != "dGVzdCBmaXh0dXJl\r\n" {

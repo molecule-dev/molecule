@@ -1023,6 +1023,11 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-channel-messenger@1.0.4 @molecule/api-channel-whatsapp@1.0.5
           printf 'MOLECULE_TEST_META_CHANNEL_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Amazon SES transport reference
+        run: |
+          fixture="$RUNNER_TEMP/go-ses-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-emails-ses@1.0.12
+          printf 'MOLECULE_TEST_SES_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published EasyPost shipping reference
         run: |
           fixture="$RUNNER_TEMP/go-easypost-reference"
