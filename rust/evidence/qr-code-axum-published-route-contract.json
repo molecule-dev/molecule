@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "598daa5b289981c75d591dcf6faec87277411cd8",
+  "sourceTree": "9dd11ce5534b9d9e98ae7914b6b091fba8ffb083",
+  "cases": [
+    "legacy_byte_mode_matches_published_qr_modules_svgs_pixels_and_route"
+  ],
+  "reference": {
+    "npm": "@molecule/api-qr-code@1.0.4",
+    "fixture": "rust/crates/qr-code/tests/published_encoding_reference.mjs"
+  },
+  "scope": "Four UTF-16 byte-mode cases across all correction levels agreed on modules, SVG, decoded PNG pixels, and the response from the actual nested Axum route. Repeated options selected the first value, path segments were decoded once, and a tiny fractional SVG size and margin used ECMAScript number formatting. Native UTF-8 generation remains available separately and round-trips with an independent scanner.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -11119,6 +11119,12 @@
   "@molecule/api-qr-code": {
     "checks": [
       {
+        "case": "legacy_byte_mode_matches_published_qr_modules_svgs_pixels_and_route",
+        "mode": "contract",
+        "path": "rust/crates/qr-code/tests/published_encoding.rs",
+        "receipt": "rust/evidence/qr-code-axum-published-route-contract.json"
+      },
+      {
         "case": "qr_matrix_svg_data_url_and_png_preserve_geometry_and_color",
         "mode": "contract",
         "path": "rust/crates/qr-code/tests/qr_contract.rs",
