@@ -920,6 +920,14 @@ jobs:
           trap 'rm -rf "$fixture"' EXIT
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-analytics-posthog@1.0.4 posthog-node@5.57.1 @posthog/core@1.72.1 @molecule/api-analytics@1.1.2 @molecule/api-secrets@1.0.2
           timeout 25s node crates/analytics-posthog/tests/posthog-retry-reference.mjs "$fixture/node_modules/@molecule/api-analytics-posthog/dist/index.js"
+      - name: Compare Lottie output with the published animation renderer
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-animation-renderer@1.0.7
+          export MOLECULE_TEST_ANIMATION_JS_MODULE="$fixture/node_modules/@molecule/api-animation-renderer/dist/index.js"
+          cargo +stable test -p molecule-api-utilities --locked --test lottie_contract lottie_matches_the_published_animation_serializer -- --exact --ignored
       - name: Compare metadata and links with the published Readability provider
         working-directory: rust
         run: |
