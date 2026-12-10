@@ -1,4 +1,4 @@
-use std::num::NonZeroU32;
+use std::{io::Write, num::NonZeroU32, path::Path, process::Command};
 
 use image::{
     ImageEncoder, RgbaImage,
@@ -6,6 +6,7 @@ use image::{
 };
 use molecule_api::image::{Crop, Fit, Format, ImageProvider, Optimize, Resize, Rotate};
 use molecule_api_image_sharp::{Config, NativeSharp};
+use serde_json::{Value, json};
 
 #[tokio::test]
 async fn sharp_rejects_invalid_codecs_and_limits_before_starting_an_image_process() {
@@ -157,6 +158,63 @@ async fn sharp_native_preserves_geometry_across_formats_and_strips_exif_on_optim
     assert_eq!(flipped.get_pixel(0, 0).0, [0, 0, 0, 0]);
 }
 
+#[tokio::test]
+#[ignore = "requires ImageMagick 7 and the exact published Sharp provider"]
+async fn sharp_thumbnail_matches_published_orientation_and_metadata_behavior() {
+    let module = std::env::var_os("MOLECULE_TEST_SHARP_JS_MODULE")
+        .expect("set MOLECULE_TEST_SHARP_JS_MODULE to the published entry");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/sharp-reference.mjs");
+    let photo = oriented_stripes();
+    let mut input = tempfile::NamedTempFile::new().unwrap();
+    input.write_all(&photo).unwrap();
+    let reference = Command::new("node")
+        .arg(fixture)
+        .arg(module)
+        .arg(input.path())
+        .output()
+        .unwrap();
+    assert!(reference.status.success(), "published Sharp fixture failed");
+    let reference: Value = serde_json::from_slice(&reference.stdout).unwrap();
+
+    let provider = NativeSharp::default();
+    let metadata = provider.metadata(&photo).await.unwrap();
+    let resized = provider
+        .resize(
+            &photo,
+            Resize {
+                width: NonZeroU32::new(2),
+                ..Resize::default()
+            },
+        )
+        .await
+        .unwrap();
+    let resized = provider.metadata(&resized).await.unwrap();
+    let retaining = NativeSharp::new(Config {
+        strip_metadata: false,
+        ..Config::default()
+    })
+    .unwrap();
+    let thumbnail = retaining
+        .thumbnail(&photo, NonZeroU32::new(3).unwrap())
+        .await
+        .unwrap();
+    let meta = retaining.metadata(&thumbnail).await.unwrap();
+    let pixels = image::load_from_memory(&thumbnail).unwrap().to_rgb8();
+    let is_red = |x, y| {
+        let [red, _, blue] = pixels.get_pixel(x, y).0;
+        red > blue
+    };
+    assert_eq!(
+        json!({
+            "input": [metadata.width, metadata.height, metadata.orientation.unwrap_or(0)],
+            "resize": [resized.width, resized.height, resized.orientation.unwrap_or(0)],
+            "thumbnail": [meta.width, meta.height, meta.orientation.unwrap_or(0)],
+            "thumbnailRed": [is_red(0, 0), is_red(2, 0), is_red(0, 2), is_red(2, 2)],
+        }),
+        reference
+    );
+}
+
 fn png() -> Vec<u8> {
     let image = RgbaImage::from_fn(4, 2, |x, y| {
         let pixel = match (x, y) {
@@ -175,9 +233,20 @@ fn png() -> Vec<u8> {
 
 fn oriented_jpeg() -> Vec<u8> {
     let pixels = [100u8; 24];
+    orientation_six(&pixels)
+}
+
+fn oriented_stripes() -> Vec<u8> {
+    let image = image::RgbImage::from_fn(4, 2, |x, _| {
+        image::Rgb(if x < 2 { [250, 30, 20] } else { [20, 30, 250] })
+    });
+    orientation_six(image.as_raw())
+}
+
+fn orientation_six(pixels: &[u8]) -> Vec<u8> {
     let mut jpeg = Vec::new();
     JpegEncoder::new(&mut jpeg)
-        .encode(&pixels, 4, 2, image::ExtendedColorType::Rgb8)
+        .encode(pixels, 4, 2, image::ExtendedColorType::Rgb8)
         .unwrap();
     let exif = [
         b'E', b'x', b'i', b'f', 0, 0, b'I', b'I', 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0,

@@ -158,6 +158,36 @@ impl NativeSharp {
         Ok(())
     }
 
+    async fn resize_image(
+        &self,
+        input: &[u8],
+        options: Resize,
+        orient: bool,
+    ) -> Result<Vec<u8>, ServiceError> {
+        let format = input_format(input)?;
+        let image = self.inspect(input, format).await?;
+        let (image_width, image_height) = if orient && matches!(image.orientation, Some(5..=8)) {
+            (image.height, image.width)
+        } else {
+            (image.width, image.height)
+        };
+        let (mut args, width, height) = resize_args(image_width, image_height, options)?;
+        self.check_size(width, height)?;
+        if orient {
+            args.insert(0, "-auto-orient".into());
+        }
+        self.transform(
+            input,
+            format,
+            args,
+            Output {
+                strip: !orient || self.config.strip_metadata,
+                ..Output::default()
+            },
+        )
+        .await
+    }
+
     async fn transform(
         &self,
         input: &[u8],
@@ -338,26 +368,7 @@ struct Output {
 #[async_trait]
 impl ImageProvider for NativeSharp {
     async fn resize(&self, input: &[u8], options: Resize) -> Result<Vec<u8>, ServiceError> {
-        let format = input_format(input)?;
-        let image = self.inspect(input, format).await?;
-        let (image_width, image_height) = if matches!(image.orientation, Some(5..=8)) {
-            (image.height, image.width)
-        } else {
-            (image.width, image.height)
-        };
-        let (mut args, width, height) = resize_args(image_width, image_height, options)?;
-        self.check_size(width, height)?;
-        args.insert(0, "-auto-orient".into());
-        self.transform(
-            input,
-            format,
-            args,
-            Output {
-                strip: self.config.strip_metadata,
-                ..Output::default()
-            },
-        )
-        .await
+        self.resize_image(input, options, true).await
     }
 
     async fn crop(&self, input: &[u8], options: Crop) -> Result<Vec<u8>, ServiceError> {
@@ -407,7 +418,8 @@ impl ImageProvider for NativeSharp {
     }
 
     async fn thumbnail(&self, input: &[u8], size: NonZeroU32) -> Result<Vec<u8>, ServiceError> {
-        self.resize(
+        // The thumbnail operation crops encoded pixels and always drops metadata.
+        self.resize_image(
             input,
             Resize {
                 width: Some(size),
@@ -415,6 +427,7 @@ impl ImageProvider for NativeSharp {
                 fit: Some(Fit::Cover),
                 ..Resize::default()
             },
+            false,
         )
         .await
     }

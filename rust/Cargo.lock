@@ -5977,6 +5977,7 @@ dependencies = [
  "image",
  "molecule-api",
  "ravif",
+ "serde_json",
  "tempfile",
  "tokio",
 ]

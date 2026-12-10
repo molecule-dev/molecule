@@ -15,6 +15,7 @@ tokio = { workspace = true, features = ["process", "sync"] }
 
 [dev-dependencies]
 image = { version = "=0.25.9", default-features = false, features = ["jpeg", "png", "webp"] }
+serde_json.workspace = true
 
 [lints]
 workspace = true
