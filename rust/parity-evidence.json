@@ -8140,6 +8140,12 @@
   "@molecule/api-middleware-body-parser-express": {
     "checks": [
       {
+        "case": "compressed_json_matches_the_published_express_provider",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/compressed_body_contract.rs",
+        "receipt": "rust/evidence/express-published-json-compression-contract.json"
+      },
+      {
         "case": "parsing_preserves_json_bytes_cookies_and_response_shapes",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/server_contract.rs"
@@ -8182,6 +8188,7 @@
     ],
     "implementation": [
       "rust/crates/molecule-api/src/middleware/body.rs",
+      "rust/crates/molecule-api/src/http/body_encoding.rs",
       "rust/crates/molecule-api/src/middleware/upload.rs"
     ],
     "status": "partial"
