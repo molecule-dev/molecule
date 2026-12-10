@@ -39,6 +39,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/encryption"
 	"github.com/molecule-dev/molecule/go/core/entitlements"
 	"github.com/molecule-dev/molecule/go/core/errortracking"
+	"github.com/molecule-dev/molecule/go/core/externalauth"
 	"github.com/molecule-dev/molecule/go/core/featureflags"
 	"github.com/molecule-dev/molecule/go/core/i18n"
 	"github.com/molecule-dev/molecule/go/core/jwt"
@@ -194,6 +195,8 @@ type Config struct {
 	Secrets   secrets.Provider
 	// LocaleCatalogs adds named embedded catalogs to the default application translator.
 	LocaleCatalogs []string
+	// ExternalAuth verifies identities for application handlers through the scoped registry.
+	ExternalAuth externalauth.Provider
 	// ErrorTracking supplies scoped error reporting for application code.
 	ErrorTracking errortracking.Provider
 	// Encryption protects bodies written by resources that support encryption at rest.
@@ -493,7 +496,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		{ai.Category, cfg.ChatProvider}, {aidecisions.Category, cfg.Decisions}, {embeddings.Category, cfg.Embeddings},
 		{translation.Category, cfg.Translation}, {vectorstore.Category, cfg.VectorStore}, {aivideo.Category, cfg.Video},
 		{aiimage.Category, cfg.AIImageGeneration}, {aisummary.Category, cfg.AISummarization},
-		{codesandbox.Category, cfg.CodeSandbox},
+		{codesandbox.Category, cfg.CodeSandbox}, {externalauth.Category, cfg.ExternalAuth},
 	} {
 		if entry.provider != nil {
 			if err = bond.Register(registry, entry.category, entry.provider); err != nil {

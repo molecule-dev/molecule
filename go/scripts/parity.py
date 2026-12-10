@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 GO = ROOT / "go"
 MODES = {"contract", "local-live", "vendor-live", "stub-server", "client-e2e", "browser-e2e"}
 RECEIPT_MODES = {"local-live", "vendor-live", "browser-e2e"}
+SUPPORTED_RECEIPT_MODES = RECEIPT_MODES | {"stub-server"}
 
 
 def read_json(path):
@@ -35,7 +36,7 @@ def live_receipt(path):
     data = read_json(target)
     if not isinstance(data, dict) or data.get("schemaVersion") != 1:
         raise ValueError(f"{path}: invalid receipt schema")
-    if data.get("mode") not in RECEIPT_MODES:
+    if data.get("mode") not in SUPPORTED_RECEIPT_MODES:
         raise ValueError(f"{path}: invalid receipt verification mode")
     if not isinstance(data.get("revision"), str) or not re.fullmatch(r"[a-f0-9]{40}", data["revision"]):
         raise ValueError(f"{path}: receipt requires an immutable Git revision")

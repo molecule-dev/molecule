@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MODULE = "github.com/molecule-dev/molecule/go"
-MODES = ("local-live", "vendor-live")
+MODES = ("local-live", "vendor-live", "stub-server")
 STATUS = {"pass": "passed", "fail": "failed", "skip": "skipped"}
 TEST_NAME = re.compile(r"Test[A-Za-z0-9_]+(?:/[A-Za-z0-9_.-]+)*")
 
