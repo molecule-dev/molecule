@@ -12919,6 +12919,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "stripe_off_session_charge_matches_published_settlement_and_declines",
+          "mode": "contract",
+          "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
+          "receipt": "rust/evidence/stripe-published-off-session-contract.json"
+        },
+        {
           "case": "stripe_usage_overage_matches_published_idempotent_invoice_items",
           "mode": "contract",
           "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",

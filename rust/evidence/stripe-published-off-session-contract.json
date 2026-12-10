@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "5d0b7907133733cebba318eb761572ed47546ece",
+  "sourceTree": "8cbedcf9410ba683dda847972f08c3e92fd5ad5a",
+  "cases": [
+    "stripe_off_session_charge_matches_published_settlement_and_declines"
+  ],
+  "reference": {
+    "npm": "@molecule/api-payments-stripe@1.2.14",
+    "fixture": "rust/crates/payments-stripe/tests/off-session-reference.mjs"
+  },
+  "scenariosCompared": 4,
+  "requestsPerProvider": 8,
+  "scope": "The native provider and published Stripe SDK sent the same requests to the isolated loopback payment gateway. They agreed on the captured amount, customer default card, authentication-required response, card-list fallback and declined response, and the missing-card outcome. The missing-card case made no charge request, and unsettled outcomes reported zero captured cents. Strict Clippy passed.",
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}
