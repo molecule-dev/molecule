@@ -1087,6 +1087,12 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-realtime-ws@1.0.5 ws@8.23.1
           printf 'MOLECULE_TEST_WS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Zoom reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-zoom-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-video-meetings-zoom@1.0.3
+          printf 'MOLECULE_TEST_ZOOM_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the pinned TypeScript firmware reference
         run: |
           fixture="$RUNNER_TEMP/go-typescript-firmware-reference"

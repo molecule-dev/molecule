@@ -17,16 +17,20 @@ import (
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/videomeetings"
 	"github.com/molecule-dev/molecule/go/internal/oauthwire"
+	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 	"golang.org/x/sync/singleflight"
 )
 
 type Config struct {
-	AccountID, ClientID, ClientSecret string
+	AccountID, ClientID, ClientSecret string `json:"-"`
 	APIURL, OAuthURL                  string
-	AccessToken                       func(context.Context) (string, error)
-	Client                            httpclient.Client
-	Clock                             func() time.Time
+	AccessToken                       func(context.Context) (string, error) `json:"-"`
+	Client                            httpclient.Client                     `json:"-"`
+	Clock                             func() time.Time                      `json:"-"`
 }
+
+func (Config) String() string     { return "Zoom video meetings configuration" }
+func (c Config) GoString() string { return c.String() }
 
 type accountToken struct {
 	value   string
@@ -45,25 +49,32 @@ type Provider struct {
 
 var _ videomeetings.Provider = (*Provider)(nil)
 
+const (
+	defaultAPIURL   = "https://api.zoom.us/v2"
+	defaultOAuthURL = "https://zoom.us/oauth/token"
+)
+
 func New(config Config) (*Provider, error) {
 	if config.APIURL == "" {
-		config.APIURL = "https://api.zoom.us/v2"
+		config.APIURL = defaultAPIURL
 	}
 	if config.OAuthURL == "" {
-		config.OAuthURL = "https://zoom.us/oauth/token"
+		config.OAuthURL = defaultOAuthURL
 	}
 	if !oauthwire.ValidEndpoint(config.APIURL) || !oauthwire.ValidEndpoint(config.OAuthURL) {
 		return nil, errors.New("zoom: invalid service endpoint")
 	}
 	api, _ := url.Parse(config.APIURL)
-	if api.RawQuery != "" {
+	if api.RawQuery != "" || api.ForceQuery {
 		return nil, errors.New("zoom: invalid API base URL")
 	}
 	var basic string
 	if config.AccessToken == nil {
-		config.AccountID = oauthwire.EnvOr(config.AccountID, "ZOOM_ACCOUNT_ID", "")
-		config.ClientID = oauthwire.EnvOr(config.ClientID, "ZOOM_CLIENT_ID", "")
-		config.ClientSecret = oauthwire.EnvOr(config.ClientSecret, "ZOOM_CLIENT_SECRET", "")
+		if strings.TrimRight(config.APIURL, "/") == defaultAPIURL && config.OAuthURL == defaultOAuthURL && config.Client == nil {
+			config.AccountID = oauthwire.EnvOr(config.AccountID, "ZOOM_ACCOUNT_ID", "")
+			config.ClientID = oauthwire.EnvOr(config.ClientID, "ZOOM_CLIENT_ID", "")
+			config.ClientSecret = oauthwire.EnvOr(config.ClientSecret, "ZOOM_CLIENT_SECRET", "")
+		}
 		if strings.TrimSpace(config.AccountID) == "" || strings.TrimSpace(config.ClientID) == "" || strings.TrimSpace(config.ClientSecret) == "" || strings.ContainsRune(config.ClientID, ':') {
 			return nil, errors.New("zoom: complete account OAuth credentials or an access token resolver are required")
 		}
@@ -86,6 +97,9 @@ func New(config Config) (*Provider, error) {
 }
 
 func (*Provider) Name() string { return "zoom" }
+
+func (*Provider) String() string     { return "Zoom video meetings provider" }
+func (p *Provider) GoString() string { return p.String() }
 
 func validToken(token string) bool {
 	return token != "" && len(token) <= 8192 && strings.IndexFunc(token, func(ch rune) bool { return ch <= ' ' || ch >= 127 }) == -1
@@ -115,12 +129,12 @@ func (p *Provider) token(ctx context.Context) (string, error) {
 		started := p.clock()
 		header := http.Header{"Authorization": {p.basic}, "Content-Type": {"application/x-www-form-urlencoded"}}
 		query := url.Values{"grant_type": {"account_credentials"}, "account_id": {p.accountID}}
-		response, _, err := httpclient.JSON[struct {
+		response, meta, err := httpclient.JSON[struct {
 			Token   string `json:"access_token"`
 			Expires *int64 `json:"expires_in"`
 		}](refresh, p.client, httpclient.Request{Method: http.MethodPost, URL: p.oauthURL, Header: header, Query: query})
-		if err != nil {
-			return "", err
+		if err != nil || meta.Status < 200 || meta.Status >= 300 {
+			return "", &vendorwire.Failure{Status: meta.Status, Cause: errors.New("zoom: account OAuth request failed")}
 		}
 		if !validToken(response.Token) {
 			return "", errors.New("zoom: OAuth response omitted a valid access token")
@@ -154,8 +168,11 @@ func (p *Provider) request(ctx context.Context, method, path string, query url.V
 		Method: method, URL: p.apiURL + path, Query: query, Body: body,
 		Header: http.Header{"Authorization": {"Bearer " + token}, "Accept": {"application/json"}},
 	})
-	if err != nil {
-		return response.Status, err
+	if err != nil || response.Status < 200 || response.Status >= 300 {
+		if ctx.Err() != nil {
+			return response.Status, ctx.Err()
+		}
+		return response.Status, &vendorwire.Failure{Status: response.Status, Cause: errors.New("zoom: meeting request failed")}
 	}
 	if target != nil && json.Unmarshal(response.Body, target) != nil {
 		return response.Status, errors.New("zoom: invalid meeting response")
