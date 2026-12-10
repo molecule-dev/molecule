@@ -12569,6 +12569,12 @@
         "receipt": "rust/evidence/postgres-resources-redis-hls-hosted-live.json"
       },
       {
+        "case": "postgres_review_routes_preserve_rating_pagination_ownership_and_atomic_votes",
+        "mode": "local-live",
+        "path": "rust/crates/review/tests/review_contract.rs",
+        "receipt": "rust/evidence/review-published-pagination-local-live.json"
+      },
+      {
         "case": "Published-client preflight verifies public ratings and idempotent authenticated helpful votes across both scaffold shapes and databases",
         "mode": "client-e2e",
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/48032042213/job/147359240183",
