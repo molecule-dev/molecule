@@ -11,7 +11,7 @@ use futures_util::future::BoxFuture;
 use molecule_api::database::{
     Cell, Database, DatabaseError, Parameter, ParameterType, Row, Transaction, with_transaction,
 };
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{Value, json};
 use subtle::ConstantTimeEq;
 use tokio::sync::broadcast;
@@ -46,6 +46,7 @@ pub struct Room {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub join_code: Option<String>,
     pub is_public: bool,
+    #[serde(serialize_with = "timestamp")]
     pub created_at: DateTime<Utc>,
 }
 
@@ -55,6 +56,7 @@ pub struct Member {
     pub room_id: Uuid,
     pub user_id: Uuid,
     pub role: Role,
+    #[serde(serialize_with = "timestamp")]
     pub joined_at: DateTime<Utc>,
 }
 
@@ -75,6 +77,7 @@ pub struct RoomEvent {
     pub room_id: Uuid,
     pub kind: String,
     pub payload: Value,
+    #[serde(serialize_with = "timestamp")]
     pub sent_at: DateTime<Utc>,
 }
 
@@ -224,7 +227,7 @@ impl Rooms {
             let sent_at = data["sentAt"]
                 .as_str()
                 .and_then(|date| DateTime::parse_from_rfc3339(date).ok())
-                .map_or_else(Utc::now, |date| date.to_utc());
+                .map_or_else(millisecond_now, |date| date.to_utc());
             listeners.send(RoomEvent {
                 room_id: room,
                 kind: kind.into(),
@@ -252,18 +255,18 @@ impl Rooms {
         {
             return Err(Error::InvalidInput);
         }
+        let has_code = options
+            .join_code
+            .as_ref()
+            .is_some_and(|code| !code.is_empty());
         let room = Room {
             id: options.id.unwrap_or_else(Uuid::new_v4),
             kind: options.kind,
             owner_id: options.owner_id,
             capacity: options.capacity,
-            join_code: options.join_code.filter(|code| !code.is_empty()),
-            is_public: options.is_public.unwrap_or(true),
+            join_code: options.join_code,
+            is_public: options.is_public.unwrap_or(true) && !has_code,
             created_at: millisecond_now(),
-        };
-        let room = Room {
-            is_public: room.is_public && room.join_code.is_none(),
-            ..room
         };
         with_transaction(self.database.as_ref(), |transaction| {
             Box::pin(async move {
@@ -573,4 +576,8 @@ fn member(row: Row) -> Result<Member, Error> {
 fn millisecond_now() -> DateTime<Utc> {
     DateTime::from_timestamp_millis(Utc::now().timestamp_millis())
         .expect("current timestamp fits milliseconds")
+}
+
+fn timestamp<S: Serializer>(value: &DateTime<Utc>, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(&value.to_rfc3339_opts(SecondsFormat::Millis, true))
 }

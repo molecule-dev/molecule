@@ -1,5 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
+use chrono::{TimeZone, Utc};
 use futures_util::{SinkExt, StreamExt};
 use molecule_api::{bond::Registry, database::Database};
 use molecule_api_realtime::{
@@ -68,6 +69,28 @@ async fn contract(database: Arc<dyn Database>) {
     .unwrap();
     let ws = Arc::new(Ws::default());
     realtime.set_provider(ws.clone());
+    let public = rooms
+        .create_room(Create {
+            id: None,
+            kind: "rust-empty-code".into(),
+            owner_id: owner,
+            capacity: None,
+            join_code: Some(String::new()),
+            is_public: None,
+        })
+        .await
+        .unwrap();
+    assert!(public.is_public);
+    assert_eq!(json!(public)["joinCode"], "");
+    assert_eq!(
+        rooms
+            .join_room(public.id, outsider, None)
+            .await
+            .unwrap()
+            .role,
+        Role::Guest
+    );
+    rooms.close_room(public.id, owner).await.unwrap();
     let room = rooms
         .create_room(Create {
             id: None,
@@ -152,6 +175,7 @@ async fn contract(database: Arc<dyn Database>) {
             .await,
         Err(Error::Unauthorized { .. })
     ));
+    let exact_second = Utc.with_ymd_and_hms(2026, 6, 1, 7, 30, 0).unwrap();
     let sent = rooms
         .broadcast(
             room.id,
@@ -159,7 +183,7 @@ async fn contract(database: Arc<dyn Database>) {
             Role::Host,
             "rust-notice".into(),
             json!({"text":"hello"}),
-            None,
+            Some(exact_second),
         )
         .await
         .unwrap();
@@ -167,6 +191,8 @@ async fn contract(database: Arc<dyn Database>) {
     assert_eq!(received["event"], "rust-notice");
     assert_eq!(received["data"]["roomId"], json!(room.id));
     assert_eq!(received["data"]["payload"], sent.payload);
+    assert_eq!(received["data"]["sentAt"], "2026-06-01T07:30:00.000Z");
+    assert_eq!(json!(sent)["sentAt"], "2026-06-01T07:30:00.000Z");
     assert_eq!(
         timeout(Duration::from_secs(3), subscription.receive())
             .await
@@ -174,6 +200,24 @@ async fn contract(database: Arc<dyn Database>) {
             .unwrap(),
         sent
     );
+    socket
+        .send(Message::Text(
+            json!({
+                "event":"molecule:room-send",
+                "data":{"room":room_channel,"event":"rust-raw","data":"rust-payload"}
+            })
+            .to_string()
+            .into(),
+        ))
+        .await
+        .unwrap();
+    let raw = timeout(Duration::from_secs(3), subscription.receive())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(raw.kind, "rust-raw");
+    assert_eq!(raw.payload, "rust-payload");
+    assert_eq!(raw.sent_at.timestamp_subsec_nanos() % 1_000_000, 0);
 
     assert!(matches!(
         rooms.close_room(room.id, member.user_id).await,
