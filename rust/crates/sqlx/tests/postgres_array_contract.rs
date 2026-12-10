@@ -116,6 +116,34 @@ fn test_url() -> String {
     url
 }
 
+#[tokio::test]
+#[ignore = "requires isolated PostgreSQL and the published database driver"]
+async fn postgres_wall_clock_values_match_published_time_fields() {
+    let url = test_url();
+    let db = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    let query = "SELECT TIME '00:00:00' AS midnight,
+                        TIME '07:08:09.120000' AS fraction,
+                        TIME '23:59:59.000001' AS microsecond,
+                        TIME '24:00:00' AS day_boundary,
+                        NULL::time AS missing";
+    let native = db.query(query, &[]).await;
+    db.close().await;
+    let native = wire_report(native.unwrap());
+    assert_eq!(
+        native,
+        decode_reference(published_result(url, query.to_owned()).await.unwrap())
+    );
+    assert_eq!(
+        native["rows"][0],
+        json!({
+            "midnight":"00:00:00", "fraction":"07:08:09.12", "microsecond":"23:59:59.000001",
+            "day_boundary":"24:00:00", "missing":null
+        })
+    );
+}
+
 fn wire_report(native: QueryResult) -> Value {
     let mut rows = Vec::new();
     for row in native.rows {

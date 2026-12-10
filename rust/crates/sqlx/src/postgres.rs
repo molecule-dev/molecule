@@ -20,6 +20,7 @@ use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use serde_json::Value;
 use sqlx::postgres::{
     PgColumn, PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode, PgTypeInfo, PgTypeKind,
+    PgValueFormat,
 };
 use sqlx::{
     Column, ConnectOptions, Connection as _, Either, Executor, Row as _, Statement as _, Type,
@@ -559,6 +560,9 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
                     ),
                     "TIMESTAMP" => Cell::Text(row.try_get::<NaiveDateTime, _>(index)?.to_string()),
                     "DATE" => Cell::Text(row.try_get::<NaiveDate, _>(index)?.to_string()),
+                    "TIME" if column.type_info().oid().is_some_and(|oid| oid.0 == 1083) => {
+                        Cell::Text(parse_time(row, index, raw.format())?)
+                    }
                     "NUMERIC" => Cell::Text(
                         row.try_get::<sqlx::types::BigDecimal, _>(index)?
                             .to_string(),
@@ -616,6 +620,35 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
             Ok((column.name().to_owned(), cell))
         })
         .collect()
+}
+
+fn parse_time(row: &PgRow, index: usize, format: PgValueFormat) -> Result<String, sqlx::Error> {
+    if matches!(format, PgValueFormat::Text) {
+        return row.try_get_unchecked(index);
+    }
+    const MICROS_PER_SECOND: i64 = 1_000_000;
+    let micros = row.try_get_unchecked::<i64, _>(index)?;
+    if !(0..=86_400 * MICROS_PER_SECOND).contains(&micros) {
+        return Err(sqlx::Error::ColumnDecode {
+            index: index.to_string(),
+            source: std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid PostgreSQL time")
+                .into(),
+        });
+    }
+    let seconds = micros / MICROS_PER_SECOND;
+    let mut clock = format!(
+        "{:02}:{:02}:{:02}",
+        seconds / 3600,
+        seconds / 60 % 60,
+        seconds % 60
+    );
+    let fraction = micros % MICROS_PER_SECOND;
+    if fraction != 0 {
+        let fraction = format!("{fraction:06}");
+        clock.push('.');
+        clock.push_str(fraction.trim_end_matches('0'));
+    }
+    Ok(clock)
 }
 
 // The published pg driver returns text for NAME[] and custom enum arrays.
