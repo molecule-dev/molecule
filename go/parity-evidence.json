@@ -24387,6 +24387,18 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/realtime-yjs"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/realtime/yjs/node_test.go",
+        "case": "TestYjsNodePeerConvergenceLive",
+        "receipt": "go/evidence/local-live-yjs-server-awareness-4a29a151e8.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/realtime/yjs/yjs_test.go",
+        "case": "TestServerAwarenessSynchronizesWithExistingAndLatePeers",
+        "receipt": "go/evidence/local-live-yjs-server-awareness-4a29a151e8.json"
       }
     ]
   },
