@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "1d88f76c63b5f73e6ee09144fc5e9cdfe318e2d7",
+  "sourceTree": "b23cd716299c461762064b4da48b22f6148c6630",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "local-live",
+  "environment": "Saved molecule Codex Cloud, native Tesseract 5.5.0 and published Tesseract.js 7.0.0",
+  "isolationPrefix": "rust-",
+  "scope": "Native Tesseract and the exact published @molecule/api-ocr-tesseract@1.1.2 WASM provider used the same English traineddata and returned the same text and 96 percent confidence on the synthetic PNG. Both providers recognized it again after disposal. The native test also verifies empty text and zero confidence on a blank PNG.",
+  "services": {
+    "Tesseract": {
+      "cases": [
+        {
+          "case": "tesseract_recognizes_a_real_local_png",
+          "path": "rust/crates/ocr-tesseract/tests/tesseract_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "tesseract_matches_published_wasm_for_the_shared_png_and_restarts",
+          "path": "rust/crates/ocr-tesseract/tests/tesseract_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  }
+}

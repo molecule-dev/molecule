@@ -11359,6 +11359,11 @@
           "path": "rust/crates/ocr-tesseract/src/lib.rs"
         },
         {
+          "case": "disposing_tesseract_cancels_queued_work_and_keeps_the_provider_reusable",
+          "mode": "contract",
+          "path": "rust/crates/ocr-tesseract/src/lib.rs"
+        },
+        {
           "case": "tesseract_rejects_language_paths_and_invalid_images_before_starting",
           "mode": "contract",
           "path": "rust/crates/ocr-tesseract/tests/tesseract_contract.rs"
@@ -11366,7 +11371,14 @@
         {
           "case": "tesseract_recognizes_a_real_local_png",
           "mode": "local-live",
-          "path": "rust/crates/ocr-tesseract/tests/tesseract_contract.rs"
+          "path": "rust/crates/ocr-tesseract/tests/tesseract_contract.rs",
+          "receipt": "rust/evidence/tesseract-native-wasm-local-live.json"
+        },
+        {
+          "case": "tesseract_matches_published_wasm_for_the_shared_png_and_restarts",
+          "mode": "local-live",
+          "path": "rust/crates/ocr-tesseract/tests/tesseract_contract.rs",
+          "receipt": "rust/evidence/tesseract-native-wasm-local-live.json"
         }
       ],
       "implementation": [
