@@ -15771,6 +15771,12 @@
           "receipt": "rust/evidence/docker-postgres-product-subscriber-live.json"
         },
         {
+          "case": "postgres_subscribers_verify_private_admin_crud_and_replay_safe_capabilities",
+          "mode": "local-live",
+          "path": "rust/crates/subscriber/tests/subscriber_contract.rs",
+          "receipt": "rust/evidence/subscriber-published-list-local-live.json"
+        },
+        {
           "case": "Injected subscriber preflight for public reads and confirmation capabilities with protected admin routes on standalone and React projects with live SQLite and PostgreSQL",
           "mode": "client-e2e",
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/47930637563/job/147017794103",
