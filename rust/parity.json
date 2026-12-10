@@ -14591,7 +14591,8 @@
         {
           "case": "postgres_article_contract",
           "mode": "local-live",
-          "path": "rust/crates/article/tests/article_contract.rs"
+          "path": "rust/crates/article/tests/article_contract.rs",
+          "receipt": "rust/evidence/article-scaffold-published-defaults-local-live.json"
         },
         {
           "case": "Published-client preflight exercises draft ownership, public listing, publication and deletion on both scaffold shapes and databases",

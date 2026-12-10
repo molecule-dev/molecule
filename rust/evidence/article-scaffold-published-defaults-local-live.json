@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "79babf989d25bed54ee9d621bf35fe8017e612d0",
+  "sourceTree": "f2a2132268c1677aba77767b708115d0d4d2a37b",
+  "environment": "Saved molecule Cloud with SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "reference": "@molecule/api-resource-article@1.10.1",
+  "referencePath": "rust/crates/article/tests/article-scaffold-reference.mjs",
+  "referenceScaffoldSha256": "c1229312e6e4d89d87425d60ac76464d59e895c94a8668f50f716cb0727a1f6a",
+  "referenceResults": { "SQLite": "passed", "PostgreSQL": "passed" },
+  "scope": "Published Express and native Axum matched public scaffold metadata omission, anonymous and cross-author draft-listing rejection, author listings, publishing, preserving published slugs by default, explicitly changing the slug, and deletion. Both implementations passed on SQLite and PostgreSQL. Native strict Clippy passed.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_article_contract",
+          "path": "rust/crates/article/tests/article_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_article_contract",
+          "path": "rust/crates/article/tests/article_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}
