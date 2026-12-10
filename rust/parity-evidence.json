@@ -10332,6 +10332,12 @@
   "@molecule/api-payments-stripe": {
     "checks": [
       {
+        "case": "stripe_connect_signed_event_normalization_matches_the_published_provider",
+        "mode": "contract",
+        "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
+        "receipt": "rust/evidence/stripe-connect-published-verified-events-contract.json"
+      },
+      {
         "case": "stripe_connect_reads_the_configured_sandbox_account_without_mutations",
         "mode": "vendor-live",
         "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",

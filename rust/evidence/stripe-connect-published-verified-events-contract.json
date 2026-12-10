@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "7fceb0f43a085eda3a7445fa165e4bdc6df3a612",
+  "sourceTree": "b586b8b543fe9725cb0343a45991a467ead9f9c6",
+  "cases": [
+    "stripe_connect_signed_event_normalization_matches_the_published_provider"
+  ],
+  "reference": {
+    "npm": "@molecule/api-payments-stripe@1.2.14",
+    "fixture": "rust/crates/payments-stripe/tests/connect-events-reference.mjs"
+  },
+  "signedFixtures": 6,
+  "scope": "Rust and the installed Stripe provider verified the same six signed synthetic Connect events. They agreed on recognized and unknown types, optional record identifiers, signed account context, supplied trusted routing context, and empty data output. Native billing and webhook tests and strict Clippy passed.",
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}
