@@ -1,11 +1,14 @@
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use http::{Method, header};
-use molecule_api::email::{
-    EmailError, EmailTransport, Message, Recipients, SendFuture, SendResult,
+use molecule_api::{
+    bond::Registry,
+    email::{EMAILS, EmailError, EmailTransport, Message, Recipients, SendFuture, SendResult},
+    http::HttpError,
+    middleware::validation::coerce_numeric_text,
+    secrets::{self, ConfigNotConfigured, Definition, Definitions},
 };
-use molecule_api::http::HttpError;
 use molecule_api_http::ai_transport::secure_endpoint;
 use molecule_api_http::{ServiceClient, body, json, send};
 use reqwest::multipart::{Form, Part};
@@ -14,6 +17,24 @@ use url::Url;
 use uuid::Uuid;
 
 use crate::smtp::{apply_headers, mime_message};
+
+const API_KEY: &str = "MAILGUN_API_KEY";
+const DOMAIN: &str = "MAILGUN_DOMAIN";
+
+pub fn register_mailgun_definitions(definitions: &Definitions) {
+    let mut api_key = Definition::required(
+        API_KEY,
+        "Mailgun API key — Mailgun dashboard → Settings → API Security → create/copy a sending API key.",
+    );
+    api_key.help_url = Some("https://app.mailgun.com/settings/api_security".into());
+    let mut domain = Definition::required(
+        DOMAIN,
+        "Mailgun sending domain — Add and verify a sending domain in Mailgun (sandbox domains work for testing to authorized recipients).",
+    );
+    domain.help_url = Some("https://app.mailgun.com/mg/sending/domains".into());
+    domain.example = Some("mg.example.com".into());
+    definitions.register_many([api_key, domain]);
+}
 
 pub struct MailgunOptions {
     pub base_url: String,
@@ -28,8 +49,30 @@ impl MailgunOptions {
             base_url: "https://api.mailgun.net".to_owned(),
             domain: domain.into(),
             test_mode: false,
-            timeout: Duration::from_secs(30),
+            timeout: Duration::from_secs(10),
         }
+    }
+
+    fn from_environment(domain: &str) -> Self {
+        let mut options = Self::new(domain);
+        options.test_mode = std::env::var("MAILGUN_TEST_MODE").is_ok_and(|value| value == "true");
+        if let Some(host) = std::env::var("MAILGUN_API_HOST")
+            .ok()
+            .filter(|host| !host.is_empty())
+        {
+            options.base_url = if host.contains("://") {
+                host
+            } else {
+                format!("https://{host}")
+            };
+        }
+        if let Ok(timeout) = std::env::var("MAILGUN_TIMEOUT_MS")
+            && let Ok(timeout) = Duration::try_from_secs_f64(coerce_numeric_text(&timeout) / 1000.0)
+            && !timeout.is_zero()
+        {
+            options.timeout = timeout;
+        }
+        options
     }
 }
 
@@ -63,24 +106,36 @@ impl Mailgun {
     }
 
     pub fn from_env() -> Result<Self, EmailError> {
-        let key = std::env::var("MAILGUN_API_KEY").map_err(|_| EmailError::InvalidConfig)?;
-        let domain = std::env::var("MAILGUN_DOMAIN").map_err(|_| EmailError::InvalidConfig)?;
-        let mut options = MailgunOptions::new(domain);
-        options.test_mode = std::env::var("MAILGUN_TEST_MODE").is_ok_and(|value| value == "true");
-        if let Ok(host) = std::env::var("MAILGUN_API_HOST") {
-            options.base_url = if host.contains("://") {
-                host
-            } else {
-                format!("https://{host}")
-            };
+        let require = |name| {
+            secrets::environment(name)
+                .filter(|value| !value.expose().is_empty())
+                .ok_or(EmailError::ConfigNotConfigured(ConfigNotConfigured::new(
+                    name,
+                    Some("email sending"),
+                )))
+        };
+        let key = require(API_KEY)?;
+        let domain = require(DOMAIN)?;
+        Self::new(
+            key.expose(),
+            MailgunOptions::from_environment(domain.expose()),
+        )
+    }
+
+    /// Resolve the Mailgun configuration at first use or return the application's current transport.
+    pub async fn application_provider(
+        registry: &Registry,
+    ) -> Result<Arc<dyn EmailTransport>, EmailError> {
+        if let Some(provider) = registry.get(EMAILS) {
+            return Ok(provider);
         }
-        if let Ok(timeout) = std::env::var("MAILGUN_TIMEOUT_MS")
-            && let Ok(millis) = timeout.parse::<u64>()
-            && millis > 0
-        {
-            options.timeout = Duration::from_millis(millis);
-        }
-        Self::new(&key, options)
+        let key = crate::require_email_key(registry, API_KEY).await?;
+        let domain = crate::require_email_key(registry, DOMAIN).await?;
+        let provider = Self::new(
+            key.expose(),
+            MailgunOptions::from_environment(domain.expose()),
+        )?;
+        Ok(registry.get_or_bond(EMAILS, Arc::new(provider)))
     }
 
     /// Validate the installed credential and domain on the read-only Domains API.

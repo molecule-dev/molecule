@@ -897,6 +897,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-emails-ses@1.0.12 @molecule/api-emails@1.0.4 @molecule/api-bond@1.0.5 @molecule/api-secrets@1.0.2
           export MOLECULE_TEST_SES_JS_MODULE="$fixture/node_modules/@molecule/api-emails-ses/dist/index.js"
           cargo +stable test -p molecule-api-aws-services --locked --test ses_contract ses_matches_the_published_provider_for_mime_and_delivery_envelopes -- --exact --ignored
+      - name: Compare Mailgun delivery and sandbox outcomes with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-emails-mailgun@1.0.12 @molecule/api-emails@1.0.4 @molecule/api-bond@1.0.5 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_MAILGUN_JS_MODULE="$fixture/node_modules/@molecule/api-emails-mailgun/dist/index.js"
+          cargo +stable test -p molecule-api-email --locked --test http_email_contract mailgun_matches_published_acceptance_and_sandbox_behavior -- --exact --ignored
       - name: Compare metadata and links with the published Readability provider
         working-directory: rust
         run: |

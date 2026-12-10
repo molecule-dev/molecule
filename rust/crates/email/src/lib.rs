@@ -7,7 +7,7 @@ mod sendgrid;
 mod sendmail;
 
 pub use capture::Capture;
-pub use mailgun::{Mailgun, MailgunOptions};
+pub use mailgun::{Mailgun, MailgunOptions, register_mailgun_definitions};
 pub use resend::{
     RESEND_DEFAULT_BASE_URL, Resend, ResendApiError, ResendAttachment, ResendClient, ResendError,
     ResendErrorBody, ResendOptions, ResendRequest, ResendResponse, register_resend_definitions,
