@@ -14,13 +14,20 @@ import (
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
-func TestAmadeusTripAggregationAndGeographicActivities(t *testing.T) {
+func amadeusTravelFixture(t *testing.T, offerHotel string) (*httptest.Server, *atomic.Int32, *atomic.Int32) {
+	t.Helper()
 	var tokens, calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/v1/security/oauth2/token" {
 			tokens.Add(1)
+			if r.Method != http.MethodPost || r.ParseForm() != nil || r.Form.Get("client_id") != "go-trip-client" ||
+				r.Form.Get("client_secret") != "go-fixture-secret" || r.Form.Get("grant_type") != "client_credentials" {
+				t.Error("trip provider changed the OAuth form")
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
 			_, _ = w.Write([]byte(`{"access_token":"go-trip-token","token_type":"Bearer","expires_in":300}`))
 			return
 		}
@@ -47,7 +54,7 @@ func TestAmadeusTripAggregationAndGeographicActivities(t *testing.T) {
 			if query.Get("hotelIds") != "GOHOTEL" || query.Get("checkInDate") != "2027-04-01" || query.Get("checkOutDate") != "2027-04-03" {
 				t.Error("hotel price query lost travel dates")
 			}
-			payload = `{"data":[{"hotel":{"hotelId":"GOHOTEL"},"offers":[{"id":"go-hotel-offer","checkInDate":"2027-04-01","checkOutDate":"2027-04-03","price":{"total":"99.10","currency":"EUR"}}]}]}`
+			payload = `{"data":[{"hotel":` + offerHotel + `,"offers":[{"id":"go-hotel-offer","checkInDate":"2027-04-01","checkOutDate":"2027-04-03","price":{"total":"99.10","currency":"EUR"}}]}]}`
 		case "/v1/reference-data/locations/cities":
 			if query.Get("keyword") != "TLL" || query.Get("max") != "1" {
 				t.Error("city coordinates lookup did not use itinerary destination")
@@ -63,7 +70,12 @@ func TestAmadeusTripAggregationAndGeographicActivities(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(payload))
 	}))
-	defer server.Close()
+	t.Cleanup(server.Close)
+	return server, &tokens, &calls
+}
+
+func TestAmadeusTripAggregationAndGeographicActivities(t *testing.T) {
+	server, tokens, calls := amadeusTravelFixture(t, `{"hotelId":"GOHOTEL"}`)
 	ctx := t.Context()
 	p, err := amadeus.New(amadeus.Config{BaseURL: server.URL, ClientID: "go-trip-client", ClientSecret: "go-fixture-secret"})
 	if err != nil {

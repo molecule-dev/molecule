@@ -947,11 +947,11 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-esign-hellosign@1.0.6
           printf 'MOLECULE_TEST_HELLOSIGN_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
-      - name: Install the published Amadeus flights reference
+      - name: Install the published Amadeus travel references
         run: |
           fixture="$RUNNER_TEMP/go-amadeus-reference"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
-            @molecule/api-flights-amadeus@1.0.3
+            @molecule/api-flights-amadeus@1.0.3 @molecule/api-hotels-amadeus@1.0.3 @molecule/api-travel-amadeus@1.0.3
           printf 'MOLECULE_TEST_AMADEUS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published suite summary reference
         run: |
