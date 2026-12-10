@@ -4227,6 +4227,35 @@
         "mode": "contract",
         "path": "go/core/codesandbox/hosting_test.go",
         "case": "TestQueryMatchesOnlyRequestedSandboxMetadata"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/codesandbox/docker/docker_test.go",
+        "case": "TestLiveDockerSandbox",
+        "receipt": "go/evidence/local-live-docker-startup-557c03ebb1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/codesandbox/docker/volumes_test.go",
+        "case": "TestLiveDockerVolumes/StopStartPersistentWorkspace",
+        "receipt": "go/evidence/local-live-docker-startup-557c03ebb1.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/flyio/flyio_test.go",
+        "case": "TestFlyMachinesScopedLifecycleAndFileProtocol",
+        "receipt": "go/evidence/stub-fly-startup-557c03ebb1.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BIsolatedSandboxLive",
+        "receipt": "go/evidence/vendor-live-e2b-startup-557c03ebb1.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/codesandbox/hosting_test.go",
+        "case": "TestStartupPreservesArgvAndRejectsUnsafeRestartOptions"
       }
     ]
   },
@@ -4303,6 +4332,18 @@
         "mode": "contract",
         "path": "go/bonds/codesandbox/docker/docker_test.go",
         "case": "TestDescriptorReportsObservedSandboxState"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/codesandbox/docker/docker_test.go",
+        "case": "TestLiveDockerSandbox",
+        "receipt": "go/evidence/local-live-docker-startup-557c03ebb1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/codesandbox/docker/volumes_test.go",
+        "case": "TestLiveDockerVolumes/StopStartPersistentWorkspace",
+        "receipt": "go/evidence/local-live-docker-startup-557c03ebb1.json"
       }
     ]
   },
@@ -4335,6 +4376,12 @@
         "path": "go/bonds/codesandbox/e2b/live_test.go",
         "case": "TestE2BIsolatedSandboxLive",
         "receipt": "go/evidence/vendor-live-sandbox-inspection-95d2d27281.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BIsolatedSandboxLive",
+        "receipt": "go/evidence/vendor-live-e2b-startup-557c03ebb1.json"
       }
     ]
   },
@@ -25726,6 +25773,12 @@
         "mode": "contract",
         "path": "go/bonds/codesandbox/flyio/flyio_test.go",
         "case": "TestMachineStartHistoryUsesItsEarliestRecordedStart"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/flyio/flyio_test.go",
+        "case": "TestFlyMachinesScopedLifecycleAndFileProtocol",
+        "receipt": "go/evidence/stub-fly-startup-557c03ebb1.json"
       }
     ]
   },
