@@ -1,4 +1,5 @@
 use std::num::NonZeroUsize;
+use std::process::Command;
 use std::sync::Arc;
 
 use molecule_api::data_store::Identifier;
@@ -36,6 +37,104 @@ fn collection(name: &str, dimension: usize, metric: Metric) -> Collection {
         dimension: NonZeroUsize::new(dimension).unwrap(),
         metric: Some(metric),
     }
+}
+
+fn run_published_provider(url: &str, prefix: &str, stage: &str) {
+    let module = std::env::var_os("MOLECULE_TEST_PGVECTOR_JS_MODULE")
+        .expect("set the published pgvector module path");
+    let output = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").expect("node is in PATH"))
+        .env("MOLECULE_TEST_POSTGRESQL_URL", url)
+        .env("MOLECULE_TEST_PGVECTOR_JS_MODULE", module)
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/pgvector_reference.mjs"
+        ))
+        .args([stage, prefix])
+        .output()
+        .expect("the published pgvector fixture starts");
+    assert!(output.status.success(), "published pgvector {stage} failed");
+}
+
+#[tokio::test]
+#[ignore = "requires isolated PostgreSQL with pgvector and the pinned published Node provider"]
+async fn pgvector_native_and_published_providers_share_live_collections() {
+    let url =
+        std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("set the disposable PostgreSQL URL");
+    let parsed = Url::parse(&url).expect("the PostgreSQL test URL is valid");
+    assert!(parsed.path().starts_with("/rust-"));
+    let db: Arc<dyn Database> = Arc::new(
+        Postgres::open(&url, FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let prefix = format!("rust-{}_", Uuid::new_v4().simple());
+    run_published_provider(&url, &prefix, "seed");
+    let store = Pgvector::open(
+        db.clone(),
+        PgvectorOptions {
+            table_prefix: prefix.clone(),
+            default_metric: Metric::InnerProduct,
+            ..PgvectorOptions::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(store.name(), "pgvector");
+    assert_eq!(store.list_collections().await.unwrap(), ["rust-from-node"]);
+    store.upsert("rust-absent", &[]).await.unwrap();
+    assert!(store.fetch("rust-absent", &[]).await.unwrap().is_empty());
+    store.delete("rust-absent", &[]).await.unwrap();
+
+    let source = "rust-from-node";
+    let mut query = Query::new(embed(&[1.0, 0.0]));
+    query.min_score = Some(0.4);
+    let found = store.query(source, &query).await.unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].score, 0.5);
+    assert_eq!(
+        serde_json::to_value(&found[0].record).unwrap(),
+        json!({
+            "id":"rust-node-near", "embedding":[2.0, 0.0],
+            "metadata":{"group":"rust-source", "priority":5}, "content":"rust-original"
+        })
+    );
+
+    let update = serde_json::from_value(json!({
+        "id":"rust-node-near", "embedding":[1,0],
+        "metadata":{"group":"rust-updated", "priority":7}, "content":"rust-edited"
+    }))
+    .unwrap();
+    store.upsert(source, &[update]).await.unwrap();
+    let native = "rust-from-native";
+    store
+        .create_collection(&Collection {
+            metric: None,
+            ..collection(native, 2, Metric::Cosine)
+        })
+        .await
+        .unwrap();
+    let no_metadata =
+        serde_json::from_value(json!({"id":"rust-native-first", "embedding":[3,0]})).unwrap();
+    store.upsert(native, &[no_metadata]).await.unwrap();
+
+    run_published_provider(&url, &prefix, "verify");
+    assert_eq!(store.list_collections().await.unwrap(), [source]);
+    assert!(
+        store
+            .fetch(source, &["rust-node-unadorned".to_owned()])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    store.delete_collection(source).await.unwrap();
+    assert!(store.list_collections().await.unwrap().is_empty());
+    let registry = Identifier::new(format!("{prefix}collections")).unwrap();
+    db.query(&format!("DROP TABLE public.{registry}"), &[])
+        .await
+        .unwrap();
+    db.close().await;
 }
 
 #[tokio::test]

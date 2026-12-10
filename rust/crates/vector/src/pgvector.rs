@@ -204,6 +204,9 @@ impl VectorStore for Pgvector {
     }
 
     async fn upsert(&self, name: &str, records: &[Record]) -> Result<()> {
+        if records.is_empty() {
+            return Ok(());
+        }
         let table = self.table(name)?;
         let records = records.to_vec();
         let name = name.to_owned();
@@ -220,9 +223,10 @@ impl VectorStore for Pgvector {
                 content=EXCLUDED.content, updated_at=now()");
             for record in records {
                 let encoded = embedding(&record.embedding)?;
-                let metadata = Value::Object(record.metadata);
+                let metadata = (!record.metadata.is_empty()).then_some(Value::Object(record.metadata));
+                let metadata = metadata.as_ref().map_or(Parameter::Null(ParameterType::Json), Parameter::Json);
                 transaction.query(&sql, &[
-                    Parameter::Text(&record.id), Parameter::Text(&encoded), Parameter::Json(&metadata),
+                    Parameter::Text(&record.id), Parameter::Text(&encoded), metadata,
                     record.content.as_deref().map_or(Parameter::Null(ParameterType::Text), Parameter::Text),
                 ]).await?;
             }
@@ -288,11 +292,11 @@ impl VectorStore for Pgvector {
     }
 
     async fn fetch(&self, name: &str, ids: &[String]) -> Result<Vec<Record>> {
-        let table = self.table(name)?;
-        self.collection(name).await?;
         if ids.is_empty() {
             return Ok(Vec::new());
         }
+        let table = self.table(name)?;
+        self.collection(name).await?;
         let ids = serde_json::to_value(ids).map_err(|_| VectorError::InvalidInput)?;
         self.database
             .query(
@@ -310,19 +314,18 @@ impl VectorStore for Pgvector {
     }
 
     async fn delete(&self, name: &str, ids: &[String]) -> Result<()> {
+        if ids.is_empty() {
+            return Ok(());
+        }
         let table = self.table(name)?;
         self.collection(name).await?;
-        if !ids.is_empty() {
-            let ids = serde_json::to_value(ids).map_err(|_| VectorError::InvalidInput)?;
-            self.database
-                .query(
-                    &format!(
-                        "DELETE FROM {table} WHERE id IN (SELECT jsonb_array_elements_text($1))"
-                    ),
-                    &[Parameter::Json(&ids)],
-                )
-                .await?;
-        }
+        let ids = serde_json::to_value(ids).map_err(|_| VectorError::InvalidInput)?;
+        self.database
+            .query(
+                &format!("DELETE FROM {table} WHERE id IN (SELECT jsonb_array_elements_text($1))"),
+                &[Parameter::Json(&ids)],
+            )
+            .await?;
         Ok(())
     }
 }
