@@ -12,11 +12,14 @@ use molecule_api::{
     database::{Cell, Database, ErrorKind, Parameter, QueryResult},
     email::{EMAILS, EmailError, Message as Email},
     logger::{Entry, LOGGER, Level},
-    queue::{Message, QUEUE, QueueError, QueueName, ReceiveOptions},
+    queue::{
+        CreateOptions, Message, QUEUE, Queue, QueueError, QueueName, QueueProvider, ReceiveOptions,
+    },
 };
 use molecule_api_testing::{
-    DatabaseEvent, Device, MockDatabase, Session, Spy, TestBonds, User, WaitOptions, create_many,
-    deferred, expect_error, random_email, random_string, random_uuid, wait, wait_for,
+    DatabaseEvent, Device, MockDatabase, PublishedMockQueue, Session, Spy, TestBonds, User,
+    WaitOptions, create_many, deferred, expect_error, random_email, random_string, random_uuid,
+    wait, wait_for,
 };
 use serde_json::{Map, Value, json};
 use tokio::time::{Instant, sleep};
@@ -202,8 +205,82 @@ async fn helpers_and_mock_providers_match_the_published_testing_contract() {
     });
     assert_eq!(
         reference,
-        json!({"helpers":helpers,"email":email,"logger":logger,"cache":cache,"queue":queue})
+        json!({
+            "helpers":helpers, "email":email, "logger":logger, "cache":cache,
+            "queue":queue, "queueSemantics":published_queue_fixture().await,
+        })
     );
+}
+
+async fn published_queue_fixture() -> Value {
+    let queues = PublishedMockQueue::default();
+    let first_name = QueueName::new("codex-test-rust-mock-first").unwrap();
+    let second_name = QueueName::new("codex-test-rust-mock-second").unwrap();
+    let detached = queues.open(first_name.clone());
+    queues
+        .create_queue(second_name, CreateOptions::default())
+        .await
+        .unwrap();
+    let message = |id: &str, body: u32| {
+        let mut message = Message::new(json!(body));
+        message.id = Some(id.to_owned());
+        message
+    };
+    detached
+        .send(message("rust-before-subscribe", 1))
+        .await
+        .unwrap();
+    let mut subscription = detached.subscribe();
+    detached
+        .send(message("rust-after-subscribe", 2))
+        .await
+        .unwrap();
+    let events = [subscription.try_recv().unwrap().id];
+    assert!(subscription.try_recv().is_err());
+    drop(subscription);
+    detached
+        .send(message("rust-after-unsubscribe", 3))
+        .await
+        .unwrap();
+    let options = ReceiveOptions {
+        max_messages: 2,
+        ..ReceiveOptions::default()
+    };
+    let peek: Vec<_> = detached
+        .receive(options)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|delivery| delivery.id)
+        .collect();
+    let again = detached.receive(options).await.unwrap();
+    let repeated: Vec<_> = again.iter().map(|delivery| delivery.id.clone()).collect();
+    let mut again = again.into_iter();
+    again.next().unwrap().nack().await.unwrap();
+    again.next().unwrap().ack().await.unwrap();
+    let remaining_ids: Vec<_> = detached
+        .messages()
+        .into_iter()
+        .map(|item| item.id)
+        .collect();
+    let insertion_order = queues.list_queues().await.unwrap();
+    queues.close().await.unwrap();
+    let after_close = queues.list_queues().await.unwrap();
+    queues.delete_queue(first_name.clone()).await.unwrap();
+    let recreated = queues.open(first_name);
+    let recreated_size = recreated.size().await.unwrap();
+    recreated.send(message("rust-new-handle", 4)).await.unwrap();
+    queues.reset();
+    assert!(queues.list_queues().await.unwrap().is_empty());
+    let old_handle_size = detached.size().await.unwrap();
+    let recreated_size_after_reset = recreated.size().await.unwrap();
+    detached.purge().await.unwrap();
+    json!({
+        "peek":peek, "repeated":repeated, "events":events, "remainingIds":remaining_ids,
+        "insertionOrder":insertion_order, "afterClose":after_close, "recreatedSize":recreated_size,
+        "oldHandleSize":old_handle_size, "recreatedSizeAfterReset":recreated_size_after_reset,
+        "afterPurge":detached.size().await.unwrap(),
+    })
 }
 
 #[test]

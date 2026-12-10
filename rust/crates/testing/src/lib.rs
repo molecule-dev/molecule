@@ -3,6 +3,7 @@
 mod database;
 mod fixtures;
 mod helpers;
+mod mock_queue;
 pub mod mock_server;
 mod recording;
 
@@ -11,6 +12,7 @@ pub use fixtures::{Device, Session, User, create_many, random_email, random_stri
 pub use helpers::{
     Pending, Spy, SpyCall, WaitOptions, WaitTimeout, deferred, expect_error, wait, wait_for,
 };
+pub use mock_queue::{MockQueueHandle, PublishedMockQueue, QueuedMessage};
 pub use recording::{MockEmail, MockLogger, RecordedLog};
 
 use std::{

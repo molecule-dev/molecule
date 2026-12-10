@@ -83,6 +83,35 @@ await remaining.ack()
 const after = await queue.size()
 queues.reset()
 
+const firstName = 'codex-test-rust-mock-first'
+const secondName = 'codex-test-rust-mock-second'
+const detached = queues.queue(firstName)
+await queues.createQueue(secondName)
+await detached.send({ id: 'rust-before-subscribe', body: 1 })
+const events = []
+const unsubscribe = detached.subscribe((message) => events.push(message.id))
+await detached.send({ id: 'rust-after-subscribe', body: 2 })
+await new Promise(setImmediate)
+unsubscribe()
+await detached.send({ id: 'rust-after-unsubscribe', body: 3 })
+const peek = (await detached.receive({ maxMessages: 2 })).map((message) => message.id)
+const again = await detached.receive({ maxMessages: 2 })
+const repeated = again.map((message) => message.receiptHandle)
+await again[0].nack()
+await again[1].ack()
+const remainingIds = detached.messages.map((message) => message.id)
+const insertionOrder = await queues.listQueues()
+await queues.close()
+const afterClose = await queues.listQueues()
+await queues.deleteQueue(firstName)
+const recreated = queues.queue(firstName)
+const recreatedSize = await recreated.size()
+await recreated.send({ id: 'rust-new-handle', body: 4 })
+queues.reset()
+const oldHandleSize = await detached.size()
+const recreatedSizeAfterReset = await recreated.size()
+await detached.purge()
+
 process.stdout.write(
   JSON.stringify({
     helpers: {
@@ -108,5 +137,17 @@ process.stdout.write(
     logger: { warnings, reset: logger.logs.length },
     cache: { batch, hit, miss, deleted },
     queue: { ids, size, remaining: remaining.body, after, reset: await queues.listQueues() },
+    queueSemantics: {
+      peek,
+      repeated,
+      events,
+      remainingIds,
+      insertionOrder,
+      afterClose,
+      recreatedSize,
+      oldHandleSize,
+      recreatedSizeAfterReset,
+      afterPurge: await detached.size(),
+    },
   }),
 )
