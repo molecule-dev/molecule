@@ -4476,6 +4476,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "front_matter_calendar_and_whitespace_match_the_published_provider",
+          "mode": "contract",
+          "path": "rust/crates/content-markdown/tests/content_contract.rs",
+          "receipt": "rust/evidence/content-markdown-published-calendar-and-whitespace-contract.json"
+        },
+        {
           "case": "content_records_and_validation_errors_match_the_public_markdown_contract",
           "mode": "contract",
           "path": "rust/crates/content-markdown/tests/content_contract.rs"
