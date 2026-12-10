@@ -16022,6 +16022,12 @@
           "runtimeCommit": "684656288033c9f839767135bde486606a2e3979",
           "url": "https://github.com/molecule-dev/mlcl/blob/085eb949f60d92118d8d515422e4a6c9aa7225f2/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-room-type-live.json"
+        },
+        {
+          "case": "postgres_room_type_catalog_enforces_admin_inventory_and_public_listing",
+          "mode": "local-live",
+          "path": "rust/crates/room-type/tests/room_type_contract.rs",
+          "receipt": "rust/evidence/room-type-published-collection-storage-local-live.json"
         }
       ],
       "implementation": [
