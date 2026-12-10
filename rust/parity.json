@@ -15938,6 +15938,12 @@
           "case": "readings_lifecycle_matches_published_express_on_live_databases",
           "mode": "local-live",
           "path": "rust/crates/readings/tests/readings_contract.rs",
+          "receipt": "rust/evidence/readings-published-validation-order-local-live.json"
+        },
+        {
+          "case": "readings_lifecycle_matches_published_express_on_live_databases",
+          "mode": "local-live",
+          "path": "rust/crates/readings/tests/readings_contract.rs",
           "receipt": "rust/evidence/readings-published-timezone-local-live.json"
         },
         {
