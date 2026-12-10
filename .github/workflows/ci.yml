@@ -1140,7 +1140,7 @@ jobs:
         run: |
           duckdb_fixture="$(mktemp -d)"
           trap 'rm -rf "$duckdb_fixture"' EXIT
-          npm install --prefix "$duckdb_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @duckdb/node-api@2.0.0-r.1
+          npm install --prefix "$duckdb_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @duckdb/node-api@2.0.0-r.1 @molecule/api-project-archive-external-state-duckdb@1.1.0
           export MOLECULE_TEST_DUCKDB_NODE="$(command -v node)"
           export MOLECULE_TEST_DUCKDB_NODE_DIR="$duckdb_fixture"
           cargo +stable test -p molecule-api-project-archive-external-state-duckdb --locked --test duckdb_state_contract duckdb_archive_reopens_with_the_real_pinned_engine -- --exact --ignored

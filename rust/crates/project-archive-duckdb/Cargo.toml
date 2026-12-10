@@ -12,5 +12,11 @@ percent-encoding.workspace = true
 tempfile = "=3.27.0"
 tokio.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.191"
+
+[dev-dependencies]
+serde_json.workspace = true
+
 [lints]
 workspace = true

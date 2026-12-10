@@ -6831,8 +6831,10 @@ name = "molecule-api-project-archive-external-state-duckdb"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "libc",
  "molecule-api",
  "percent-encoding",
+ "serde_json",
  "tempfile",
  "tokio",
 ]

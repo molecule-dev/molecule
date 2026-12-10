@@ -2,7 +2,7 @@
 
 use std::{
     collections::HashSet,
-    fs::{self, File, Metadata as FileMetadata},
+    fs::{self, File, Metadata as FileMetadata, OpenOptions},
     io::{self, Read},
     num::NonZeroUsize,
     path::{Component, Path, PathBuf},
@@ -128,6 +128,29 @@ fn metadata(path: &Path, optional: bool) -> Result<Option<FileMetadata>, Error> 
     }
 }
 
+fn open_part(path: &Path) -> Result<File, Error> {
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let file = options.open(path).map_err(|error| {
+        #[cfg(unix)]
+        if error.raw_os_error() == Some(libc::ELOOP) {
+            return Error::UnsafePath;
+        }
+        #[cfg(not(unix))]
+        let _ = error;
+        Error::Unavailable
+    })?;
+    if !file.metadata().map_err(|_| Error::Unavailable)?.is_file() {
+        return Err(Error::UnsafePath);
+    }
+    Ok(file)
+}
+
 fn capture(
     databases: Vec<(PathBuf, PathBuf)>,
     mut remaining: usize,
@@ -146,7 +169,7 @@ fn capture(
         let source = path.to_str().ok_or(Error::UnsafePath)?;
         let part = part_name(source);
         let mut content = Vec::new();
-        let file = File::open(&path).map_err(|_| Error::Unavailable)?;
+        let file = open_part(&path)?;
         file.take(original.len().saturating_add(1))
             .read_to_end(&mut content)
             .map_err(|_| Error::Unavailable)?;
@@ -191,7 +214,7 @@ fn restore(files: Vec<(PathBuf, PathBuf)>, mut remaining: usize) -> Result<(), E
         let parent = target.parent().ok_or(Error::UnsafePath)?;
         fs::create_dir_all(parent).map_err(|_| Error::Unavailable)?;
         let mut file = tempfile::NamedTempFile::new_in(parent).map_err(|_| Error::Unavailable)?;
-        let mut input = File::open(source).map_err(|_| Error::Unavailable)?;
+        let mut input = open_part(&source)?;
         let copied = io::copy(
             &mut (&mut input).take(expected.saturating_add(1)),
             file.as_file_mut(),

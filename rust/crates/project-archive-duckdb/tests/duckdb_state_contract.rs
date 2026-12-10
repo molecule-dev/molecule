@@ -8,6 +8,7 @@ use std::{
 use async_trait::async_trait;
 use molecule_api::project_archive::{CaptureInput, Error, ExternalRestore, ExternalStateProvider};
 use molecule_api_project_archive_external_state_duckdb::{DatabasePaths, DuckdbState, KIND};
+use serde_json::{Value, json};
 
 struct Paths(Vec<PathBuf>);
 
@@ -50,6 +51,7 @@ async fn duckdb_copies_main_and_wal_and_restores_to_declared_paths() {
     assert_eq!(main.content, b"DUCK-MAIN");
     assert_eq!(log.content, b"DUCK-WAL");
     assert_eq!(main.kind.as_deref(), Some("database"));
+    assert_eq!(main.mode, Some(0o600));
     assert_eq!(main.meta.as_ref().unwrap()["engine"], "duckdb");
     assert_eq!(
         main.meta.as_ref().unwrap()["source"],
@@ -146,8 +148,42 @@ async fn duckdb_fails_closed_on_missing_databases_untrusted_records_and_size_lim
     assert_eq!(fs::read(&db).unwrap(), b"DATABASE");
 }
 
+#[cfg(unix)]
 #[tokio::test]
-#[ignore = "requires Node and pinned @duckdb/node-api in an isolated npm directory"]
+async fn duckdb_archive_requires_regular_database_and_artifact_files() {
+    use std::os::unix::fs::symlink;
+
+    let root = tempfile::tempdir().unwrap();
+    let database = root.path().join("rust-app.duckdb");
+    let saved_file = root.path().join("rust-saved.duckdb");
+    let alias = root.path().join("rust-symlink.duckdb");
+    fs::write(&database, b"DUCK-MAIN").unwrap();
+    symlink(&database, &alias).unwrap();
+    let aliased = provider(vec![alias.clone()], 128);
+    assert_eq!(
+        aliased.capture(capture_input(root.path())).await.err(),
+        Some(Error::UnsafePath)
+    );
+    let provider = provider(vec![database.clone()], 128);
+    let snapshot = provider.capture(capture_input(root.path())).await.unwrap();
+    fs::rename(&database, &saved_file).unwrap();
+    fs::remove_file(&alias).unwrap();
+    symlink(&saved_file, &alias).unwrap();
+    assert_eq!(
+        provider
+            .restore(ExternalRestore {
+                project_id: "rust-duckdb",
+                records: &snapshot.records,
+                part_path: &|_| Ok(alias.clone()),
+            })
+            .await,
+        Err(Error::UnsafePath)
+    );
+    assert!(!database.exists());
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned DuckDB engine and published archive bond in an isolated npm directory"]
 async fn duckdb_archive_reopens_with_the_real_pinned_engine() {
     use std::process::{Command, Stdio};
 
@@ -156,7 +192,7 @@ async fn duckdb_archive_reopens_with_the_real_pinned_engine() {
     assert!(node.is_absolute() && bindings.is_absolute());
     let root = tempfile::tempdir().unwrap();
     let database = root.path().join("rust-fixture.duckdb");
-    let call = |action: &str| {
+    let call = |action: &str, manifest: &Path| {
         let output = Command::new(&node)
             .env_clear()
             .current_dir(&bindings)
@@ -167,6 +203,7 @@ async fn duckdb_archive_reopens_with_the_real_pinned_engine() {
                 action,
             ])
             .arg(&database)
+            .arg(manifest)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -177,22 +214,42 @@ async fn duckdb_archive_reopens_with_the_real_pinned_engine() {
             "DuckDB fixture operation failed: {action}"
         );
     };
-    call("seed");
+    let published = root.path().join("rust-published-archive/parts.json");
+    let native = root.path().join("rust-native-archive/parts.json");
+    call("seed", &published);
+    call("capture-reference", &published);
     let provider = provider(vec![database.clone()], 16 * 1024 * 1024);
     let snapshot = provider.capture(capture_input(root.path())).await.unwrap();
     assert_eq!(snapshot.parts.len(), 1);
-    let saved = root.path().join("rust-checkpoint-copy");
-    fs::rename(&database, &saved).unwrap();
+    let part = &snapshot.parts[0];
+    let manifest = json!({
+        "records": snapshot.records,
+        "path": part.path,
+        "kind": part.kind,
+        "meta": part.meta,
+    });
+    let published_metadata: Value = serde_json::from_slice(&fs::read(&published).unwrap()).unwrap();
+    assert_eq!(published_metadata, manifest);
+    let published_bytes = published.with_file_name("rust-main-copy");
+    assert_eq!(fs::read(&published_bytes).unwrap(), part.content);
+    fs::rename(&database, root.path().join("rust-original.duckdb")).unwrap();
     provider
         .restore(ExternalRestore {
             project_id: "rust-duckdb",
-            records: &snapshot.records,
+            records: &serde_json::from_value::<Vec<_>>(published_metadata["records"].clone())
+                .unwrap(),
             part_path: &|part| {
                 assert_eq!(part, snapshot.parts[0].path);
-                Ok(saved.clone())
+                Ok(published_bytes.clone())
             },
         })
         .await
         .unwrap();
-    call("verify");
+    call("verify", &published);
+    fs::rename(&database, root.path().join("rust-native-restored.duckdb")).unwrap();
+    fs::create_dir(native.parent().unwrap()).unwrap();
+    fs::write(&native, serde_json::to_vec(&manifest).unwrap()).unwrap();
+    fs::write(native.with_file_name("rust-main-copy"), &part.content).unwrap();
+    call("restore-reference", &native);
+    call("verify", &native);
 }
