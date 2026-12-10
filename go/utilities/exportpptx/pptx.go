@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -64,6 +65,24 @@ type Element struct {
 	Series     []Series `json:"series,omitempty"`
 	Title      string   `json:"title,omitempty"`
 	ShowLegend *bool    `json:"showLegend,omitempty"`
+}
+
+func (e *Element) UnmarshalJSON(raw []byte) error {
+	type element Element
+	input := struct {
+		*element
+		LineWidth *float64 `json:"lineWidth"`
+	}{element: (*element)(e)}
+	if err := json.Unmarshal(raw, &input); err != nil {
+		return err
+	}
+	if input.LineWidth != nil {
+		e.LineWidth = *input.LineWidth
+		if e.Kind == "shape" && e.Line == "" {
+			e.Line = "000000"
+		}
+	}
+	return nil
 }
 
 type Point struct {

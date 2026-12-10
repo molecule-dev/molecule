@@ -128,7 +128,7 @@ func themeXML() string {
 		{"accent6", "AA455D"}, {"hlink", "245990"}, {"folHlink", "745497"}} {
 		fmt.Fprintf(&theme, `<a:%s><a:srgbClr val="%s"/></a:%s>`, item.key, item.color, item.key)
 	}
-	theme.WriteString(`</a:clrScheme><a:fontScheme name="Molecule"><a:majorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Molecule">`)
+	theme.WriteString(`</a:clrScheme><a:fontScheme name="Molecule"><a:majorFont><a:latin typeface="Calibri Light"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Molecule">`)
 	const tint = `<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>`
 	theme.WriteString(`<a:fillStyleLst>` + strings.Repeat(tint, 3) + `</a:fillStyleLst><a:lnStyleLst>`)
 	for _, width := range []int{9525, 25400, 38100} {

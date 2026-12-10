@@ -32,6 +32,10 @@ func TestPublishedPowerPointHandlerContract(t *testing.T) {
 		json.RawMessage(`{"slides":[{"elements":[{"kind":"chart","x":1,"y":1,"w":2,"h":2,"chart":"scatter","series":[]}]}]}`),
 		json.RawMessage(`{"slides":[{"elements":[{"kind":"image","src":"go-unapproved","x":1,"y":1,"w":2,"h":2}]}]}`),
 		json.RawMessage(`{"title":"blocked","slides":[]}`),
+		json.RawMessage(`{"deck":{"slides":[{"elements":[
+			{"kind":"text","x":1,"y":1,"w":2,"h":3,"body":"go-default-style"},
+			{"kind":"shape","x":1,"y":2,"w":2,"h":3,"shape":"roundedRect","rectRadius":0.25,"lineWidth":0}
+		]}]},"options":{"filename":"Revenue/2026:P3"}}`),
 	}
 	input, err := json.Marshal(requests)
 	if err != nil {
@@ -84,6 +88,17 @@ func TestPublishedPowerPointHandlerContract(t *testing.T) {
 		}
 		for _, rendered := range [][]byte{response.Body.Bytes(), expected.Content} {
 			parts := unzip(t, rendered)
+			if i == len(requests)-1 {
+				slide := string(parts["ppt/slides/slide1.xml"])
+				theme := string(parts["ppt/theme/theme1.xml"])
+				if !strings.Contains(slide, `anchor="ctr"`) || strings.Contains(slide, `<a:latin typeface=`) ||
+					!strings.Contains(theme, `<a:minorFont><a:latin typeface="Calibri"`) ||
+					!strings.Contains(slide, `prst="roundRect"`) || !strings.Contains(slide, `name="adj" fmla="val 12500"`) ||
+					!strings.Contains(slide, `<a:ln w="12700"><a:solidFill><a:srgbClr val="000000"`) {
+					t.Fatal("the editable drawing changed its inherited font, text positioning, radius, or explicit zero-width border")
+				}
+				continue
+			}
 			for name, fragment := range map[string]string{
 				"ppt/slides/slide1.xml":           "Revenue &amp; costs",
 				"ppt/notesSlides/notesSlide1.xml": "Question period",

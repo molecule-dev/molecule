@@ -14,14 +14,11 @@ func textBody(element Element) (string, error) {
 	if !ok {
 		return "", ErrDeck
 	}
-	vertical, ok := map[string]string{"": "t", "top": "t", "middle": "ctr", "bottom": "b"}[element.VAlign]
+	vertical, ok := map[string]string{"": "ctr", "top": "t", "middle": "ctr", "bottom": "b"}[element.VAlign]
 	if !ok {
 		return "", ErrDeck
 	}
 	face, size, color := element.FontFace, element.FontSize, element.Color
-	if face == "" {
-		face = "Arial"
-	}
 	if size == 0 {
 		size = 18
 	}
@@ -39,8 +36,12 @@ func textBody(element Element) (string, error) {
 	if element.Underline {
 		underline = "sng"
 	}
-	properties := fmt.Sprintf(`<a:rPr lang="en-US" sz="%d" b="%t" i="%t" u="%s">%s<a:latin typeface="%s"/></a:rPr>`,
-		int(math.Round(size*100)), element.Bold, element.Italic, underline, paint, escape(face))
+	var font string
+	if face != "" {
+		font = `<a:latin typeface="` + escape(face) + `"/>`
+	}
+	properties := fmt.Sprintf(`<a:rPr lang="en-US" sz="%d" b="%t" i="%t" u="%s">%s%s</a:rPr>`,
+		int(math.Round(size*100)), element.Bold, element.Italic, underline, paint, font)
 	var out strings.Builder
 	fmt.Fprintf(&out, `<p:txBody><a:bodyPr anchor="%s" wrap="square"/><a:lstStyle/>`, vertical)
 	for paragraph := range strings.SplitSeq(strings.ReplaceAll(element.Body, "\r\n", "\n"), "\n") {
