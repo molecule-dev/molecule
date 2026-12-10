@@ -14868,7 +14868,7 @@
       "dependencies": [
         "@molecule/api-oauth-client"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -14879,11 +14879,22 @@
           "mode": "stub-server",
           "path": "go/bonds/oauthclient/generic/generic_test.go",
           "case": "TestOAuthBasicClientAndSafeErrors"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/oauthclient/generic/generic_test.go",
+          "case": "TestOAuthClientCodeRefreshRevocationAndResource/published_provider"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/oauth-client-generic"
         }
       ],
       "implementation": [
         "go/bonds/oauthclient/generic/generic.go",
-        "go/bonds/oauthclient/generic/token.go"
+        "go/bonds/oauthclient/generic/token.go",
+        "go/bonds/oauthclient/generic/browser_js.go"
       ]
     },
     "@molecule/api-oauth-discord": {
