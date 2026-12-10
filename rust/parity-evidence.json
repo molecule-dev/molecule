@@ -3025,11 +3025,38 @@
         "case": "animation_snapshot_applies_ordered_tracks_transforms_and_nested_groups",
         "mode": "contract",
         "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      },
+      {
+        "case": "svg_and_pdf_match_published_vector_assets_byte_for_byte",
+        "mode": "contract",
+        "path": "rust/crates/canvas-render/tests/vector_contract.rs",
+        "receipt": "rust/evidence/canvas-vector-published-http-contract.json"
+      },
+      {
+        "case": "canvas_post_handler_matches_published_validation_and_vector_headers",
+        "mode": "contract",
+        "path": "rust/crates/canvas-render/tests/vector_contract.rs",
+        "receipt": "rust/evidence/canvas-vector-published-http-contract.json"
+      },
+      {
+        "case": "canvas_vector_input_rejects_invalid_geometry_and_ambiguous_image_sources",
+        "mode": "contract",
+        "path": "rust/crates/canvas-render/tests/vector_contract.rs"
+      },
+      {
+        "case": "png_adapter_receives_bounded_dimensions_and_reports_valid_png",
+        "mode": "contract",
+        "path": "rust/crates/canvas-render/tests/vector_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/utilities/src/animation.rs",
-      "rust/crates/utilities/data/contract.json"
+      "rust/crates/utilities/data/contract.json",
+      "rust/crates/canvas-render/src/lib.rs",
+      "rust/crates/canvas-render/src/document.rs",
+      "rust/crates/canvas-render/src/svg.rs",
+      "rust/crates/canvas-render/src/pdf.rs",
+      "rust/crates/canvas-render/src/handler.rs"
     ],
     "status": "partial"
   },

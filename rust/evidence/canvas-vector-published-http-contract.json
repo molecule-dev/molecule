@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "1575b25130c03b101b2752c5c9ba7349629efdcd",
+  "sourceTree": "80c8079f1a2c02087f51ccf318dc77829171be8d",
+  "cases": [
+    "svg_and_pdf_match_published_vector_assets_byte_for_byte",
+    "canvas_post_handler_matches_published_validation_and_vector_headers"
+  ],
+  "reference": {
+    "npm": "@molecule/api-canvas-render@1.0.6",
+    "fixture": "rust/crates/canvas-render/tests/vector_reference.mjs"
+  },
+  "scope": "Six exact native SVG and PDF comparisons covered all layer kinds, clipping-independent transform serialization, color and text escaping, embedded bytes and UTF-8 PDF offsets. Twelve published HTTP comparisons matched request validation, preflight rejection, the document alias, headers and vector buffers. Native tests also parsed an actual PNG produced by the injected raster fixture, checked the raster limits and rejected ambiguous image sources. Strict Clippy passed. Native default PNG rasterization remains outside these proven contracts.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
