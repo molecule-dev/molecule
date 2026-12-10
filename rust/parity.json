@@ -13446,12 +13446,18 @@
         "@molecule/api-activity",
         "@molecule/api-push-notifications"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "push_capture_preserves_failures_and_excludes_subscription_secrets",
           "mode": "contract",
           "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
+        },
+        {
+          "case": "push_capture_matches_published_dispatch_with_redacted_events",
+          "mode": "contract",
+          "path": "rust/crates/activity-capture/tests/push_capture_published.rs",
+          "receipt": "rust/evidence/push-capture-published-contract.json"
         },
         {
           "case": "configured_public_vapid_key_is_available_in_capture_mode",

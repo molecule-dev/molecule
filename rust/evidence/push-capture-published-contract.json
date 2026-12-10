@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "f026760433025d43037939aa47a9b4a58905a635",
+  "sourceTree": "c349fd2bfd930984132cafaa7c026f385f4f8af7",
+  "cases": ["push_capture_matches_published_dispatch_with_redacted_events"],
+  "reference": {
+    "npm": "@molecule/api-push-capture@1.2.1",
+    "fixture": "rust/crates/activity-capture/tests/push-capture-reference.mjs"
+  },
+  "scope": "The native and published providers matched configuration dispatch, VAPID key delegation, hosted public key lookup, ordered batch dispatch, expired subscription errors, and the synthetic 201 response. A failing activity sink preserved both delivery outcomes. Captured event comparison covered UUID and timestamp validity, event status, notification content and options. The Rust capture retained the subscription origin and delivery status while keeping the private endpoint path, subscription keys and transport body out of activity records. The native push capture regression and strict Clippy also passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
