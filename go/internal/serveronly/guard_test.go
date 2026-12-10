@@ -291,6 +291,10 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 				if name == "payments-stripe" || name == "payments-capture" || name == "resource-payment" || name == "resource-payment-method" {
 					guarded = guarded || strings.Contains(string(output), "molecule payments is server-only")
 				}
+				if name == "wearable-oura" || name == "wearable-fitbit" {
+					// The shared OAuth client can reject browser use before the provider initializes.
+					guarded = guarded || strings.Contains(string(output), "molecule oauth-client-generic is server-only")
+				}
 				if strings.HasPrefix(name, "ai-") {
 					guarded = guarded || strings.Contains(string(output), "molecule ai is server-only")
 				}
