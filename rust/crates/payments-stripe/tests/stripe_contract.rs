@@ -20,8 +20,8 @@ use molecule_api::payments::{
 };
 use molecule_api_payments_stripe::{
     AccountLinkType, BusinessProfile, CheckoutOptions, ConnectedAccountType, CreateAccountLink,
-    CreateConnectedAccount, CreatePayout, CreateTransfer, PayoutMethod, Stripe, Subscription,
-    UsageOverage, status, verify_connect_webhook, verify_webhook,
+    CreateConnectedAccount, CreatePayout, CreateTransfer, OffSessionCharge, PayoutMethod, Stripe,
+    Subscription, UsageOverage, status, verify_connect_webhook, verify_webhook,
 };
 use serde_json::{Value, json};
 use sha2::Sha256;
@@ -37,6 +37,82 @@ struct Recorded {
     key: Option<String>,
     account: Option<String>,
     fields: BTreeMap<String, String>,
+}
+
+#[tokio::test]
+#[ignore = "requires the published Stripe package"]
+async fn stripe_off_session_charge_matches_published_settlement_and_declines() {
+    let module = std::env::var("MOLECULE_TEST_STRIPE_JS_MODULE")
+        .expect("configure the published Stripe provider");
+    let (observed, mut requests) = mpsc::unbounded_channel::<Recorded>();
+    let app = Router::new().fallback(serve).with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let endpoint = format!("http://{address}");
+    let stripe = Stripe::with_endpoint("sk_test_rust_fixture", &endpoint).unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let mut native = Vec::new();
+    for (customer_id, method, label) in [
+        ("cus_rust_fixture", Some("pm_rust_settled"), "rust-settled"),
+        ("cus_rust_default", None, "rust-default"),
+        ("cus_rust_fallback", None, "rust-fallback"),
+        ("cus_rust_no_card", None, "rust-no-card"),
+    ] {
+        let charge = stripe
+            .charge_off_session(OffSessionCharge {
+                customer_id: customer_id.to_owned(),
+                amount_cents: NonZeroU64::new(650).unwrap(),
+                currency: None,
+                payment_method_id: method.map(str::to_owned),
+                description: Some("Rust fixture payment".to_owned()),
+                metadata: BTreeMap::from([("rust-scope".to_owned(), label.to_owned())]),
+                idempotency_key: label.to_owned(),
+            })
+            .await
+            .unwrap();
+        native.push(json!(charge));
+    }
+    let reference = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/off-session-reference.mjs");
+    let result = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_remove("STRIPE_SECRET_KEY")
+            .arg(reference)
+            .arg(module)
+            .arg(address.port().to_string())
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    server.abort();
+    assert!(
+        result.status.success(),
+        "published Stripe payment fixture failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(
+        native,
+        serde_json::from_slice::<Vec<Value>>(&result.stdout).unwrap()
+    );
+    assert_eq!(native[0]["amountCents"], 630);
+    assert_eq!(native[1]["status"], "requires_action");
+    assert_eq!(native[2]["declineCode"], "insufficient_funds");
+    assert_eq!(native[3]["id"], Value::Null);
+    let observed: Vec<_> = std::iter::from_fn(|| requests.try_recv().ok()).collect();
+    assert_eq!(observed.len(), 16);
+    assert_eq!(observed[..8], observed[8..]);
+    assert_eq!(
+        observed[..8]
+            .iter()
+            .filter(|request| request.method == Method::POST)
+            .count(),
+        3
+    );
+    assert_eq!(observed[0].fields["off_session"], "true");
+    assert_eq!(
+        observed[0].fields["automatic_payment_methods[allow_redirects]"],
+        "never"
+    );
 }
 
 #[tokio::test]
@@ -680,6 +756,7 @@ async fn serve(
     };
     let fields: BTreeMap<_, _> = url::form_urlencoded::parse(encoded).into_owned().collect();
     let path = parts.uri.path();
+    let mut status = StatusCode::OK;
     let reply = match (parts.method.clone(), path) {
         (Method::POST, "/v1/checkout/sessions") => {
             json!({"id":"cs_test_rust_fixture","url":"https://example.test/checkout"})
@@ -728,6 +805,31 @@ async fn serve(
         (Method::POST, "/v1/invoiceitems") => {
             json!({"id":"ii_rust_fixture","object":"invoiceitem","amount":424})
         }
+        (Method::GET, "/v1/customers/cus_rust_default") => {
+            json!({"id":"cus_rust_default","invoice_settings":{"default_payment_method":{"id":"pm_rust_action"}}})
+        }
+        (Method::GET, "/v1/customers/cus_rust_fallback") => json!({"id":"cus_rust_fallback"}),
+        (Method::GET, "/v1/customers/cus_rust_no_card") => json!({"id":"cus_rust_no_card"}),
+        (Method::GET, "/v1/payment_methods") => {
+            if fields["customer"] == "cus_rust_fallback" {
+                json!({"object":"list","data":[{"id":"pm_rust_decline"}]})
+            } else {
+                json!({"object":"list","data":[]})
+            }
+        }
+        (Method::POST, "/v1/payment_intents") => match fields["payment_method"].as_str() {
+            "pm_rust_settled" => {
+                json!({"id":"pi_rust_settled","status":"succeeded","amount_received":630})
+            }
+            "pm_rust_action" => {
+                json!({"id":"pi_rust_action","status":"requires_action","last_payment_error":{"message":"Rust fixture action needed"}})
+            }
+            "pm_rust_decline" => {
+                status = StatusCode::PAYMENT_REQUIRED;
+                json!({"error":{"type":"card_error","code":"card_declined","decline_code":"insufficient_funds","message":"Rust fixture card declined","payment_intent":{"id":"pi_rust_decline","status":"requires_payment_method"}}})
+            }
+            _ => return (StatusCode::NOT_FOUND, Json(json!({}))),
+        },
         (Method::POST, "/v1/setup_intents") => {
             json!({"id":"seti_rust_fixture","client_secret":"rust-fixture-value","customer":"cus_rust_fixture"})
         }
@@ -757,7 +859,7 @@ async fn serve(
             fields,
         })
         .unwrap();
-    (StatusCode::OK, Json(reply))
+    (status, Json(reply))
 }
 
 #[test]

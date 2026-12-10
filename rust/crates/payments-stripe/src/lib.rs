@@ -18,14 +18,14 @@ use molecule_api::payments::{
     BillingOperations, PaymentAccountLookup, PaymentError, PaymentMethod, PaymentProvider,
     SetupIntent, SetupIntentParams, VerifiedSubscription,
 };
-use molecule_api_http::{ServiceClient, accepted, json, send};
+use molecule_api_http::{Incoming, ServiceClient, accepted, json, send};
 use serde::{Deserialize, Serialize};
 use serde_json::json as value;
 use url::Url;
 use uuid::Uuid;
 
 pub use billing::{BillingAccounts, StripeAccount};
-pub use collection::{InvoiceItem, UsageOverage};
+pub use collection::{ChargeOutcome, ChargeStatus, InvoiceItem, OffSessionCharge, UsageOverage};
 pub use connect::{
     AccountLink, AccountLinkType, AccountStatus, BusinessProfile, ConnectEventType,
     ConnectWebhookEvent, ConnectedAccount, ConnectedAccountType, CreateAccountLink,
@@ -263,6 +263,17 @@ impl Stripe {
         key: Option<&str>,
         account: Option<&str>,
     ) -> Result<T> {
+        let response = self.submit_form(path, fields, key, account).await?;
+        Ok(json(accepted(response)?).await?)
+    }
+
+    async fn submit_form(
+        &self,
+        path: &[&str],
+        fields: Fields,
+        key: Option<&str>,
+        account: Option<&str>,
+    ) -> Result<Incoming> {
         let key = key
             .map(str::to_owned)
             .unwrap_or_else(|| Uuid::new_v4().to_string());
@@ -284,7 +295,7 @@ impl Stripe {
             let value = HeaderValue::from_str(account).map_err(|_| PaymentError::InvalidInput)?;
             request = request.header("stripe-account", value);
         }
-        Ok(json(accepted(send(request).await?)?).await?)
+        Ok(send(request).await?)
     }
 
     async fn delete<T: serde::de::DeserializeOwned>(&self, path: &[&str]) -> Result<T> {
