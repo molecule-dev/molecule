@@ -857,6 +857,11 @@
           "path": "go/bonds/ai/opencompat/hosted_tool_responses_test.go",
           "case": "TestAlibabaAndMiniMaxNativeToolResponses/alibaba/published_provider",
           "receipt": "go/evidence/stub-hosted-tool-responses-b6932921d3.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/ai/opencompat/client_test.go",
+          "case": "TestChatProfilesReportCanonicalMissingCredentials/alibaba"
         }
       ],
       "implementation": [
@@ -865,7 +870,8 @@
         "go/bonds/ai/opencompat/profiles.go",
         "go/bonds/ai/opencompat/responses_request.go",
         "go/bonds/ai/opencompat/responses_stream.go",
-        "go/bonds/ai/opencompat/retry.go"
+        "go/bonds/ai/opencompat/retry.go",
+        "go/bonds/ai/opencompat/secrets.go"
       ]
     },
     "@molecule/api-ai-anthropic": {
@@ -2198,6 +2204,11 @@
           "path": "go/bonds/ai/opencompat/hosted_tool_responses_test.go",
           "case": "TestAlibabaAndMiniMaxNativeToolResponsesLive/minimax/metered_search",
           "receipt": "go/evidence/vendor-live-minimax-tool-responses-b6932921d3.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/ai/opencompat/client_test.go",
+          "case": "TestChatProfilesReportCanonicalMissingCredentials/minimax"
         }
       ],
       "implementation": [
@@ -2206,7 +2217,8 @@
         "go/bonds/ai/opencompat/profiles.go",
         "go/bonds/ai/opencompat/responses_request.go",
         "go/bonds/ai/opencompat/responses_stream.go",
-        "go/bonds/ai/opencompat/retry.go"
+        "go/bonds/ai/opencompat/retry.go",
+        "go/bonds/ai/opencompat/secrets.go"
       ]
     },
     "@molecule/api-ai-moderation-pipeline": {
@@ -2345,6 +2357,11 @@
           "mode": "contract",
           "path": "go/bonds/ai/opencompat/client_test.go",
           "case": "TestProfileConfigurationUsesApplicationSettings"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/ai/opencompat/client_test.go",
+          "case": "TestChatProfilesReportCanonicalMissingCredentials/moonshot"
         }
       ],
       "implementation": [
@@ -2353,7 +2370,8 @@
         "go/bonds/ai/opencompat/profiles.go",
         "go/bonds/ai/opencompat/retry.go",
         "go/bonds/ai/opencompat/responses_request.go",
-        "go/bonds/ai/opencompat/responses_stream.go"
+        "go/bonds/ai/opencompat/responses_stream.go",
+        "go/bonds/ai/opencompat/secrets.go"
       ]
     },
     "@molecule/api-ai-openai": {

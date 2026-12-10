@@ -71,8 +71,11 @@ func New(cfg Config) (*Provider, error) {
 	address, err := url.Parse(cfg.Endpoint)
 	if err != nil || address.Hostname() == "" || address.User != nil || address.RawQuery != "" || address.ForceQuery || address.Fragment != "" ||
 		(address.Scheme != "http" && address.Scheme != "https") || cfg.Name == "" || cfg.DefaultModel == "" ||
-		cfg.APIKey == "" && !cfg.AllowAnonymous || cfg.WaitForCredit && cfg.Name != "deepseek" {
+		cfg.WaitForCredit && cfg.Name != "deepseek" {
 		return nil, ai.ErrProviderConfig
+	}
+	if cfg.APIKey == "" && !cfg.AllowAnonymous {
+		return nil, missingProfileKey(cfg.Name)
 	}
 	if cfg.API == "" {
 		cfg.API = ChatCompletions

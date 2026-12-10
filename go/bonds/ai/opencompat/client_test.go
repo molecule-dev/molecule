@@ -17,6 +17,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/ai/opencompat"
 	"github.com/molecule-dev/molecule/go/core/ai"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 )
 
 func TestDeepSeekImageEstimateUsesResolvedVendorEndpoint(t *testing.T) {
@@ -270,6 +271,27 @@ func TestProfileConfigurationUsesApplicationSettings(t *testing.T) {
 	processConfig, err := opencompat.Configuration("moonshot")
 	if err != nil || processConfig.APIKey != "go-process-key" {
 		t.Fatal("reading application settings changed process-wide configuration")
+	}
+}
+
+func TestChatProfilesReportCanonicalMissingCredentials(t *testing.T) {
+	for _, fixture := range []struct{ profile, key, help string }{
+		{"alibaba", "DASHSCOPE_API_KEY", "https://www.alibabacloud.com/help/en/model-studio/get-api-key"},
+		{"minimax", "MINIMAX_API_KEY", "https://platform.minimax.io/"},
+		{"moonshot", "MOONSHOT_API_KEY", "https://platform.moonshot.ai/console/api-keys"},
+	} {
+		t.Run(fixture.profile, func(t *testing.T) {
+			config, err := opencompat.ConfigurationWithLookup(fixture.profile, func(string) string { return "" })
+			if err != nil {
+				t.Fatal("the provider profile did not load its defaults")
+			}
+			provider, err := opencompat.New(config)
+			var setup *secrets.ConfigError
+			if provider != nil || !errors.Is(err, ai.ErrProviderConfig) || !errors.As(err, &setup) || setup.StatusCode() != http.StatusServiceUnavailable ||
+				setup.ErrorKey() != "config.notConfigured" || !strings.Contains(setup.Error(), fixture.key) || !strings.Contains(setup.Error(), fixture.help) {
+				t.Fatal("missing credentials did not preserve the configuration error and published setup details")
+			}
+		})
 	}
 }
 
