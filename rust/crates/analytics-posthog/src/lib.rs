@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
+use chrono::{SecondsFormat, Utc};
 use http::{Request, Uri, header};
 use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, Properties, User};
 use molecule_api::http::{HttpClient, HttpError};
@@ -14,6 +15,7 @@ use serde_json::{
     value::{RawValue, to_raw_value},
 };
 use url::Url;
+use uuid::Uuid;
 
 mod buffer;
 
@@ -159,10 +161,16 @@ impl PostHog {
         Ok(())
     }
 
-    async fn emit(&self, event: Record) -> Result<(), AnalyticsError> {
+    async fn emit(&self, mut event: Record) -> Result<(), AnalyticsError> {
         let Some(delivery) = &self.delivery else {
             return Ok(());
         };
+        if matches!(delivery, Delivery::Buffered(_)) {
+            event.uuid = Some(Uuid::now_v7());
+            event
+                .timestamp
+                .get_or_insert_with(|| Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true));
+        }
         let event = to_raw_value(&event)
             .map_err(|_| AnalyticsError::Transport(HttpError::InvalidRequest))?;
         match delivery {
@@ -202,6 +210,8 @@ struct Record {
     properties: Properties,
     #[serde(skip_serializing_if = "Option::is_none")]
     timestamp: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    uuid: Option<Uuid>,
 }
 
 fn fields<const N: usize>(values: [(&str, Option<String>); N]) -> Properties {
@@ -233,6 +243,7 @@ impl Analytics for PostHog {
             distinct_id: user.user_id,
             properties,
             timestamp: None,
+            uuid: None,
         })
         .await
     }
@@ -243,6 +254,7 @@ impl Analytics for PostHog {
             distinct_id: identity(event.user_id, event.anonymous_id),
             properties: event.properties.unwrap_or_default(),
             timestamp: event.timestamp,
+            uuid: None,
         })
         .await
     }
@@ -261,6 +273,7 @@ impl Analytics for PostHog {
             distinct_id: identity(page.user_id, page.anonymous_id),
             properties,
             timestamp: None,
+            uuid: None,
         })
         .await
     }
@@ -279,6 +292,7 @@ impl Analytics for PostHog {
             distinct_id: format!("${}_{}", self.group_type, id),
             properties,
             timestamp: None,
+            uuid: None,
         })
         .await
     }

@@ -1,8 +1,16 @@
-use std::{num::NonZeroUsize, time::Duration};
+use std::{
+    num::NonZeroUsize,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::{Json, Router, routing::post};
+use chrono::DateTime;
 use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, User};
 use molecule_api::http::HttpError;
 use molecule_api::secrets::Definitions;
@@ -187,6 +195,66 @@ async fn buffered_posthog_delivers_threshold_tick_flush_and_shutdown_events() {
         .unwrap();
     assert_eq!(batch["batch"][0]["event"], "rust-timer");
     timed.shutdown().await.unwrap();
+    server.abort();
+}
+
+#[tokio::test]
+async fn buffered_retry_preserves_event_id_and_enqueue_time() {
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let failed_once = Arc::new(AtomicBool::new(false));
+    let app = Router::new().route(
+        "/batch/",
+        post(move |Json(payload): Json<Value>| {
+            let first = !failed_once.swap(true, Ordering::Relaxed);
+            let observed = observed.clone();
+            async move {
+                observed.send(payload).unwrap();
+                if first {
+                    StatusCode::SERVICE_UNAVAILABLE
+                } else {
+                    StatusCode::OK
+                }
+            }
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let host = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let provider = PostHog::buffered(
+        Some("rust-fixture-key".into()),
+        Options {
+            host,
+            ..Options::default()
+        },
+        BufferOptions::default(),
+    )
+    .unwrap();
+    let started = chrono::Utc::now();
+    provider
+        .track(Event {
+            name: "rust-retry".into(),
+            ..Event::default()
+        })
+        .await
+        .unwrap();
+    let queued = chrono::Utc::now();
+    tokio::time::timeout(Duration::from_secs(10), provider.flush())
+        .await
+        .unwrap()
+        .unwrap();
+    let original: Value = requests.try_recv().unwrap();
+    assert_eq!(original, requests.try_recv().unwrap());
+    assert!(requests.try_recv().is_err());
+    let record = &original["batch"][0];
+    assert_eq!(record["event"], "rust-retry");
+    let event_id = Uuid::parse_str(record["uuid"].as_str().unwrap()).unwrap();
+    assert_eq!(event_id.get_version_num(), 7);
+    let timestamp = DateTime::parse_from_rfc3339(record["timestamp"].as_str().unwrap()).unwrap();
+    assert!(
+        (started.timestamp_millis()..=queued.timestamp_millis())
+            .contains(&timestamp.timestamp_millis())
+    );
+    provider.shutdown().await.unwrap();
     server.abort();
 }
 

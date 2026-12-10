@@ -14,6 +14,8 @@ const MAX_QUEUED_EVENTS: usize = 1_024;
 const MAX_EVENT_BYTES: usize = 64 * 1024;
 const MAX_BATCH_BYTES: usize = 512 * 1024;
 const SHUTDOWN_DEADLINE: Duration = Duration::from_secs(30);
+const RETRY_DELAY: Duration = Duration::from_secs(3);
+const MAX_RETRIES: usize = 3;
 
 /// PostHog batch size, periodic flush interval, and maximum queued events.
 pub struct BufferOptions {
@@ -137,7 +139,7 @@ impl Batch {
         if self.events.is_empty() {
             return;
         }
-        if let Err(error) = ingest.send(&self.events).await {
+        if let Err(error) = send_with_retries(ingest, &self.events).await {
             self.failure.get_or_insert(error);
         }
         self.events.clear();
@@ -146,6 +148,23 @@ impl Batch {
 
     fn result(&mut self) -> Outcome {
         self.failure.take().map_or(Ok(()), Err)
+    }
+}
+
+async fn send_with_retries(ingest: &Ingest, events: &[Box<RawValue>]) -> Outcome {
+    let mut remaining = MAX_RETRIES;
+    loop {
+        match ingest.send(events).await {
+            Err(
+                HttpError::Unavailable
+                | HttpError::TimedOut
+                | HttpError::Rejected(408 | 429 | 500..=599),
+            ) if remaining > 0 => {
+                remaining -= 1;
+                time::sleep(RETRY_DELAY).await;
+            }
+            result => return result,
+        }
     }
 }
 
