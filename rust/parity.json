@@ -13509,6 +13509,12 @@
           "case": "ascii_qr_modules_match_the_pinned_browser_encoder_at_every_correction_level",
           "mode": "contract",
           "path": "rust/crates/qr-code/tests/qr_contract.rs"
+        },
+        {
+          "case": "legacy_byte_mode_matches_published_qr_modules_svgs_pixels_and_route",
+          "mode": "contract",
+          "path": "rust/crates/qr-code/tests/published_encoding.rs",
+          "receipt": "rust/evidence/qr-code-published-legacy-byte-contract.json"
         }
       ],
       "implementation": [
