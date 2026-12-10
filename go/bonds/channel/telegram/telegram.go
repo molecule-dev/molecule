@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -21,11 +22,12 @@ import (
 )
 
 type Config struct {
-	BotToken, WebhookSecret, BaseURL string
-	ParseMode                        string
-	Timeout                          time.Duration
-	Clock                            func() time.Time
-	Client                           httpclient.Client
+	BotToken, WebhookSecret string `json:"-"`
+	BaseURL                 string
+	ParseMode               string
+	Timeout                 time.Duration
+	Clock                   func() time.Time  `json:"-"`
+	Client                  httpclient.Client `json:"-"`
 }
 
 type Provider struct {
@@ -38,7 +40,18 @@ type Provider struct {
 
 var _ channel.Provider = (*Provider)(nil)
 
+func (Config) String() string        { return "Telegram channel configuration" }
+func (c Config) GoString() string    { return c.String() }
+func (*Provider) String() string     { return "Telegram channel provider" }
+func (p *Provider) GoString() string { return p.String() }
+
 func New(config Config) (*Provider, error) {
+	if config.BotToken == "" {
+		config.BotToken = os.Getenv("CHANNEL_TELEGRAM_BOT_TOKEN")
+	}
+	if config.WebhookSecret == "" {
+		config.WebhookSecret = os.Getenv("CHANNEL_TELEGRAM_WEBHOOK_SECRET")
+	}
 	if config.BaseURL == "" {
 		config.BaseURL = "https://api.telegram.org"
 	}
@@ -59,7 +72,7 @@ func New(config Config) (*Provider, error) {
 	if config.Clock == nil {
 		config.Clock = time.Now
 	}
-	wire, err := vendorwire.New(config.BaseURL, config.Timeout, config.Client)
+	wire, err := vendorwire.NewWithoutRedirects(config.BaseURL, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +95,7 @@ func (p *Provider) SendMessage(ctx context.Context, to string, message channel.O
 	method := "sendMessage"
 	body := map[string]any{"chat_id": to}
 	if message.ThreadID != "" {
-		if id, err := strconv.ParseInt(message.ThreadID, 10, 64); err == nil {
+		if id, err := strconv.ParseInt(strings.TrimSpace(message.ThreadID), 10, 64); err == nil {
 			body["message_thread_id"] = id
 		} else {
 			body["message_thread_id"] = message.ThreadID
@@ -146,7 +159,7 @@ func (p *Provider) Probe(ctx context.Context) error {
 		OK     bool
 		Result *actor
 	}](ctx, p.wire, http.MethodGet, p.path+"getMe", "", nil)
-	if err == nil && (!reply.OK || reply.Result == nil || reply.Result.ID == 0) {
+	if err == nil && (!reply.OK || reply.Result == nil || reply.Result.ID == nil || *reply.Result.ID == 0) {
 		return channel.ErrUpstream
 	}
 	return err
@@ -170,7 +183,7 @@ func (p *Provider) DecodeAuthenticated(headers http.Header, raw []byte) (channel
 	return p.ParseInbound(raw)
 }
 
-type actor struct{ ID int64 }
+type actor struct{ ID *int64 }
 
 type fileData struct {
 	ID        string `json:"file_id"`
@@ -184,11 +197,11 @@ type messageData struct {
 	From     *actor
 	Chat     *actor
 	Date     int64
-	Text     string
+	Text     *string
 	Caption  string
 	Photos   []fileData `json:"photo"`
 	Document *fileData
-	ThreadID int64 `json:"message_thread_id"`
+	ThreadID *int64 `json:"message_thread_id"`
 }
 
 func (p *Provider) ParseInbound(raw []byte) (channel.Inbound, error) {
@@ -219,23 +232,23 @@ func (p *Provider) ParseInbound(raw []byte) (channel.Inbound, error) {
 		if sender == nil {
 			sender = message.Chat
 		}
-		result.Text = message.Text
-		if result.Text == "" {
-			result.Text = message.Caption
+		result.Text = message.Caption
+		if message.Text != nil {
+			result.Text = *message.Text
 		}
 		if message.Date != 0 {
 			result.ReceivedAt = time.Unix(message.Date, 0).UTC()
 		}
-		if message.ThreadID != 0 {
-			result.ThreadID = strconv.FormatInt(message.ThreadID, 10)
+		if message.ThreadID != nil {
+			result.ThreadID = strconv.FormatInt(*message.ThreadID, 10)
 		}
 		result.Attachments = attachments(message)
 		return identified(result, sender)
 	}
 	if item := update.Callback; item != nil {
 		result.Text = item.Data
-		if item.Message != nil && item.Message.ThreadID != 0 {
-			result.ThreadID = strconv.FormatInt(item.Message.ThreadID, 10)
+		if item.Message != nil && item.Message.ThreadID != nil {
+			result.ThreadID = strconv.FormatInt(*item.Message.ThreadID, 10)
 		}
 		return identified(result, item.From)
 	}
@@ -247,10 +260,11 @@ func (p *Provider) ParseInbound(raw []byte) (channel.Inbound, error) {
 }
 
 func identified(result channel.Inbound, sender *actor) (channel.Inbound, error) {
-	if sender == nil || sender.ID == 0 {
+	const maxSafeInteger = 1<<53 - 1
+	if sender == nil || sender.ID == nil || *sender.ID > maxSafeInteger || *sender.ID < -maxSafeInteger {
 		return channel.Inbound{}, channel.ErrInvalidMessage
 	}
-	result.From = strconv.FormatInt(sender.ID, 10)
+	result.From = strconv.FormatInt(*sender.ID, 10)
 	return result, nil
 }
 

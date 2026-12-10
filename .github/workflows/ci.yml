@@ -1007,6 +1007,11 @@ jobs:
           fixture="$RUNNER_TEMP/go-discord-channel"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-channel-discord@1.0.4
           printf 'MOLECULE_TEST_DISCORD_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Telegram channel reference
+        run: |
+          fixture="$RUNNER_TEMP/go-telegram-channel"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-channel-telegram@1.0.5
+          printf 'MOLECULE_TEST_TELEGRAM_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published EasyPost shipping reference
         run: |
           fixture="$RUNNER_TEMP/go-easypost-reference"
