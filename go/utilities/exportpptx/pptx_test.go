@@ -80,6 +80,9 @@ func unzip(t *testing.T, data []byte) map[string][]byte {
 			}
 			for _, entry := range parsed.Targets {
 				target := path.Join(path.Dir(path.Dir(name)), entry.Path)
+				if path.IsAbs(entry.Path) {
+					target = strings.TrimPrefix(path.Clean(entry.Path), "/")
+				}
 				if parts[target] == nil {
 					t.Errorf("%s references missing part %s", name, target)
 				}

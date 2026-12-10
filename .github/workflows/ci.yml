@@ -1077,6 +1077,12 @@ jobs:
             @molecule/api-templating-mjml@1.0.6 @molecule/api-templating-handlebars@1.0.5 \
             handlebars@4.7.10 mjml@5.4.1
           printf 'MOLECULE_TEST_TEMPLATING_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published PowerPoint exporter
+        run: |
+          fixture="$RUNNER_TEMP/go-pptx-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-export-pptx@2.0.0
+          printf 'MOLECULE_TEST_PPTX_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the pinned TypeScript Sentry reference
         run: |
           fixture="$RUNNER_TEMP/go-typescript-sentry-reference"
