@@ -95,6 +95,7 @@ func TestSQLiteUserAuthorizationScheme(t *testing.T) {
 
 func userProfilesHTTP(t *testing.T, pool database.Pool) {
 	t.Helper()
+	t.Setenv("MOLECULE_ACTIVITY_URL", "")
 	fixture := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser}})
 	typedAccountContract(t, fixture)
 	token, userID := fixture.signup("go-profile-user")
@@ -135,6 +136,29 @@ func userProfilesHTTP(t *testing.T, pool database.Pool) {
 	if err != nil || secret["passwordResetToken"] != nil {
 		t.Fatal("changing the email did not revoke the preceding password reset token")
 	}
+	const forgot = "/api/users/forgot-password"
+	assertError(fixture.call(400, "POST", forgot, "", `{}`).Body.Bytes(), "user.error.emailRequired")
+	known := fixture.call(501, "POST", forgot, "", `{"email":"GO-PROFILE@EXAMPLE.INVALID"}`)
+	unknown := fixture.call(501, "POST", forgot, "", `{"email":"go-unknown@example.invalid"}`)
+	assertError(known.Body.Bytes(), "user.error.passwordResetUnavailable")
+	if known.Body.String() != unknown.Body.String() {
+		t.Fatal("the missing email transport response disclosed account existence")
+	}
+	if secret, err := dataStore.FindByID(t.Context(), "usersSecrets", userID); err != nil || secret["passwordResetToken"] != nil {
+		t.Fatal("the unavailable email transport created a reset token")
+	}
+	assertError(fixture.call(401, "POST", "/api/users/reset-password", "",
+		`{"token":"`+strings.Repeat("0", 64)+`","password":"go-fixture-new-passphrase"}`).Body.Bytes(), "user.error.invalidToken")
+	oldSession, resetUser := fixture.signup("go-reset-without-transport")
+	resetToken := strings.Repeat("a", 64)
+	if _, err := pool.Exec(t.Context(), `UPDATE "usersSecrets" SET "passwordResetToken"=$1, "passwordResetTokenAt"=$2 WHERE "id"=$3`,
+		resetDigest(resetToken), time.Now().UTC(), resetUser); err != nil {
+		t.Fatal("could not seed a previously issued reset token")
+	}
+	body := `{"token":"` + resetToken + `","password":"go-fixture-new-passphrase"}`
+	fixture.call(200, "POST", "/api/users/reset-password", "", body)
+	assertError(fixture.call(401, "POST", "/api/users/reset-password", "", body).Body.Bytes(), "user.error.invalidToken")
+	fixture.call(401, "GET", "/api/users/me", oldSession, "")
 	if profiles, err := userresource.GetPublicProfiles(t.Context(), nil, nil, ""); err != nil || len(profiles) != 0 {
 		t.Fatal("empty profile lookup attempted storage access")
 	}

@@ -1387,10 +1387,8 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 		if h.billing != nil {
 			h.mountUserBilling(r)
 		}
-		if h.reset.transport != nil {
-			r.Post("/users/forgot-password", h.limiter.wrap("forgot-password", 10, h.forgotPassword))
-			r.Post("/users/reset-password", h.limiter.wrap("reset-password", 10, h.resetPassword))
-		}
+		r.Post("/users/forgot-password", h.limiter.wrap("forgot-password", 10, h.forgotPassword))
+		r.Post("/users/reset-password", h.limiter.wrap("reset-password", 10, h.resetPassword))
 	}
 	if resources[ResourceDevice] {
 		r.Get("/devices/push/public-key", h.devicePushPublicKey)

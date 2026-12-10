@@ -1294,6 +1294,7 @@ jobs:
             @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.3.0 express@5.3.0
           printf 'MOLECULE_TEST_COMMENT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_ACTIVITY_FEED_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_USER_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the pinned TypeScript PDF text reference
         run: |
           fixture="$RUNNER_TEMP/go-typescript-pdf-text-reference"

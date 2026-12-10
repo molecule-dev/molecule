@@ -34,9 +34,17 @@ func (h handlers) forgotPassword(w http.ResponseWriter, r *http.Request) {
 	if !httpmiddleware.ParseJSON(r, w, &input) {
 		return
 	}
+	if input.Email == "" {
+		userError(w, http.StatusBadRequest, "emailRequired", "Email is required.")
+		return
+	}
+	if h.reset.transport == nil {
+		userError(w, http.StatusNotImplemented, "passwordResetUnavailable", "Password reset is not available.")
+		return
+	}
 	email := strings.ToLower(strings.TrimSpace(input.Email))
 	if email == "" {
-		userError(w, http.StatusBadRequest, "emailRequired", "Email is required.")
+		httpmiddleware.WriteJSON(w, http.StatusOK, object{"success": true})
 		return
 	}
 	credential := make([]byte, 32)
