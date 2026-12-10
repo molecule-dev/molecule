@@ -2530,6 +2530,12 @@
   "@molecule/api-audio-render": {
     "checks": [
       {
+        "case": "audio_http_validation_matches_published_optional_wire_fields",
+        "mode": "contract",
+        "path": "rust/crates/audio-render/tests/audio_render_contract.rs",
+        "receipt": "rust/evidence/audio-render-published-http-validation-contract.json"
+      },
+      {
         "case": "audio_render_matches_published_ffmpeg_pcm_frames",
         "mode": "local-live",
         "path": "rust/crates/audio-render/tests/audio_render_contract.rs",

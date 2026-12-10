@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "96473ce7afe87058bee930b6616829d6276874a5",
+  "sourceTree": "c2211b271b907f3225d7c8f83c6b9fc29b9b1e37",
+  "cases": [
+    "audio_http_validation_matches_published_optional_wire_fields"
+  ],
+  "reference": {
+    "npm": "@molecule/api-audio-render@2.0.5",
+    "fixture": "rust/crates/audio-render/tests/audio-http-reference.mjs"
+  },
+  "casesCompared": 12,
+  "scope": "The native Axum route and installed published handler produced the same status and message for supported integer and integral-decimal options, null overall options, invalid option types and formats, and explicit null optionals throughout the session. A preflight fixture validator observed accepted values before any queue submission. The existing native queue, render, and playback checks and strict Clippy passed.",
+  "tests": {
+    "passed": 7,
+    "failed": 0,
+    "ignored": 0
+  }
+}
