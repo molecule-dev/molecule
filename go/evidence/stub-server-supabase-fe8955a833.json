@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "fe8955a833047ae5dbce509d946bc7cd01e6389a",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T11:31:24Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/externalauth/supabase/published_typescript_test.go",
+      "case": "TestPublishedSupabaseUserVerificationMatchesGo",
+      "status": "passed"
+    }
+  ]
+}

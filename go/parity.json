@@ -10023,6 +10023,11 @@
           "mode": "stub-server",
           "path": "go/bonds/externalauth/supabase/supabase_test.go",
           "case": "TestSupabaseExternalAuthContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/external_auth_test.go",
+          "case": "TestApplicationBondsExternalAuthentication"
         }
       ],
       "implementation": [
@@ -10047,10 +10052,27 @@
           "mode": "contract",
           "path": "go/bonds/externalauth/supabase/supabase_test.go",
           "case": "TestSupabaseRejectsPrivilegedVerificationKey"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/externalauth/supabase/published_typescript_test.go",
+          "case": "TestPublishedSupabaseUserVerificationMatchesGo",
+          "receipt": "go/evidence/stub-server-supabase-fe8955a833.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/external-auth-supabase"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/external_auth_test.go",
+          "case": "TestApplicationBondsExternalAuthentication"
         }
       ],
       "implementation": [
-        "go/bonds/externalauth/supabase/supabase.go"
+        "go/bonds/externalauth/supabase/supabase.go",
+        "go/bonds/externalauth/supabase/browser_js.go"
       ]
     },
     "@molecule/api-feature-flags": {
