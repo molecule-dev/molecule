@@ -18164,7 +18164,7 @@
         "@molecule/api-encryption",
         "@molecule/api-uploads"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "encrypted_objects_are_readable_in_both_native_and_published_providers",
@@ -18175,12 +18175,26 @@
         {
           "case": "encrypted_uploads_stream_through_aes_and_validate_context_and_tampering",
           "mode": "contract",
-          "path": "rust/crates/uploads-encrypted/tests/encrypted_contract.rs"
+          "path": "rust/crates/uploads-encrypted/tests/encrypted_contract.rs",
+          "receipt": "rust/evidence/encrypted-uploads-lifecycle-contract.json"
         },
         {
           "case": "encrypted_uploads_refuse_invalid_providers_and_cancel_partial_ciphertext",
           "mode": "contract",
-          "path": "rust/crates/uploads-encrypted/tests/encrypted_contract.rs"
+          "path": "rust/crates/uploads-encrypted/tests/encrypted_contract.rs",
+          "receipt": "rust/evidence/encrypted-uploads-lifecycle-contract.json"
+        },
+        {
+          "case": "encrypted_uploads_emit_only_safe_failure_classifications",
+          "mode": "contract",
+          "path": "rust/crates/uploads-encrypted/tests/encrypted_contract.rs",
+          "receipt": "rust/evidence/encrypted-uploads-lifecycle-contract.json"
+        },
+        {
+          "case": "encrypted_multipart_limits_and_incomplete_requests_discard_staged_files",
+          "mode": "contract",
+          "path": "rust/crates/uploads-encrypted/tests/encrypted_contract.rs",
+          "receipt": "rust/evidence/encrypted-uploads-lifecycle-contract.json"
         }
       ],
       "implementation": [
