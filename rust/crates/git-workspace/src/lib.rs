@@ -140,7 +140,7 @@ fn discover_blocking(root: &Path, options: Options) -> Result<Discovery, Error> 
                 continue;
             }
             if kind.is_symlink() {
-                if child.is_dir() {
+                if directory_link_unsearched(&canonical, &child) {
                     discovered
                         .unreadable
                         .push((relative_to(&canonical, &child)?, Unreadable::Symlink));
@@ -155,7 +155,7 @@ fn discover_blocking(root: &Path, options: Options) -> Result<Discovery, Error> 
                 .to_str()
                 .is_some_and(|name| options.skip_dirs.contains(name))
             {
-                if child.join(".git").symlink_metadata().is_ok() || bare_shaped(&child) {
+                if child.join(".git").symlink_metadata().is_ok() || looks_like_bare(&child) {
                     discovered
                         .unreadable
                         .push((relative_to(&canonical, &child)?, Unreadable::Skipped));
@@ -174,6 +174,19 @@ fn discover_blocking(root: &Path, options: Options) -> Result<Discovery, Error> 
     Ok(discovered)
 }
 
+fn directory_link_unsearched(root: &Path, link: &Path) -> bool {
+    match fs::metadata(link) {
+        Ok(metadata) if metadata.is_dir() => {
+            fs::canonicalize(link).map_or(true, |target| !target.starts_with(root))
+        }
+        Ok(_) => false,
+        Err(error) => !matches!(
+            error.kind(),
+            io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+        ),
+    }
+}
+
 fn relative_to(root: &Path, path: &Path) -> Result<PathBuf, Error> {
     let relative = path.strip_prefix(root).map_err(|_| Error::UnsafeMetadata)?;
     Ok(if relative.as_os_str().is_empty() {
@@ -181,6 +194,18 @@ fn relative_to(root: &Path, path: &Path) -> Result<PathBuf, Error> {
     } else {
         relative.to_path_buf()
     })
+}
+
+// A packed mirror can lose its empty `refs` directory in a filesystem copy.
+// Report the remaining repository data even when Git would refuse to open it.
+fn looks_like_bare(path: &Path) -> bool {
+    path.join("HEAD")
+        .symlink_metadata()
+        .is_ok_and(|meta| meta.is_file() || meta.is_symlink())
+        && path
+            .join("objects")
+            .symlink_metadata()
+            .is_ok_and(|meta| meta.is_dir() || meta.is_symlink())
 }
 
 fn bare_shaped(path: &Path) -> bool {
@@ -202,7 +227,13 @@ fn git_layout(root: &Path, directory: &Path) -> Result<Option<(PathBuf, bool)>, 
     let metadata = match git.symlink_metadata() {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Ok(bare_shaped(directory).then(|| (directory.to_path_buf(), true)));
+            return if bare_shaped(directory) {
+                Ok(Some((directory.to_path_buf(), true)))
+            } else if looks_like_bare(directory) {
+                Err(Error::InvalidRepository)
+            } else {
+                Ok(None)
+            };
         }
         Err(_) => return Err(Error::InvalidRepository),
     };
@@ -218,6 +249,9 @@ fn git_layout(root: &Path, directory: &Path) -> Result<Option<(PathBuf, bool)>, 
         .take(MAX_METADATA + 1)
         .read_to_string(&mut pointer)
         .map_err(|_| Error::InvalidRepository)?;
+    if pointer.len() as u64 > MAX_METADATA {
+        return Err(Error::InvalidRepository);
+    }
     let value = pointer
         .strip_prefix("gitdir: ")
         .map(str::trim)

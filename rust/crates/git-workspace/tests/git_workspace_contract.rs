@@ -99,3 +99,73 @@ async fn git_workspace_discovers_bare_repositories_and_verifies_local_bundle_ref
         git(&restored, &["rev-parse", "refs/heads/rust-second"])
     );
 }
+
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "requires the published Molecule git-workspace module"]
+async fn workspace_discovery_matches_published_partial_mirror_and_link_reporting() {
+    use std::os::unix::fs::symlink;
+
+    let module = std::env::var_os("MOLECULE_TEST_GIT_WORKSPACE_JS_MODULE").unwrap();
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let mirror = root.join("rust-incomplete.git");
+    let nested = mirror.join("rust-nested worktree");
+    fs::create_dir_all(&nested).unwrap();
+    git(&mirror, &["init", "--bare", "-b", "rust-main"]);
+    fs::remove_dir_all(mirror.join("refs")).unwrap();
+    git(&nested, &["init", "-b", "rust-main"]);
+
+    let valid = root.join("rust-mirror.git");
+    fs::create_dir(&valid).unwrap();
+    git(&valid, &["init", "--bare", "-b", "rust-main"]);
+    let outside = tempfile::tempdir().unwrap();
+    symlink(outside.path(), root.join("rust-outside")).unwrap();
+    symlink(&nested, root.join("rust-inside")).unwrap();
+    symlink(outside.path().join("missing"), root.join("rust-dangling")).unwrap();
+
+    let found = discover(root, Options::default()).await.unwrap();
+    let repositories = found
+        .repositories
+        .iter()
+        .map(|repo| (repo.path.to_str().unwrap(), repo.bare))
+        .collect::<Vec<_>>();
+    let unreadable = found
+        .unreadable
+        .iter()
+        .map(|(path, _)| path.to_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        repositories,
+        [
+            ("rust-incomplete.git/rust-nested worktree", false),
+            ("rust-mirror.git", true)
+        ]
+    );
+    assert_eq!(unreadable, ["rust-incomplete.git", "rust-outside"]);
+
+    let node = tokio::process::Command::new("node")
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/discovery-reference.mjs"
+        ))
+        .arg(module)
+        .arg(root)
+        .output()
+        .await
+        .unwrap();
+    assert!(
+        node.status.success(),
+        "published git-workspace exited with {}",
+        node.status
+    );
+    let reference: serde_json::Value = serde_json::from_slice(&node.stdout).unwrap();
+    let paths = repositories
+        .into_iter()
+        .map(|(path, bare)| serde_json::json!({"path": path, "bare": bare}))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        reference,
+        serde_json::json!({"repositories": paths, "unreadable": unreadable})
+    );
+}

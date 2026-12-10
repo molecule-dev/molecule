@@ -964,6 +964,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-proxy-agent@1.1.2
           export MOLECULE_TEST_PROXY_AGENT_JS_MODULE="$fixture/node_modules/@molecule/api-proxy-agent/dist/index.js"
           cargo +stable test -p molecule-api-http --locked --test proxy_agent_contract proxy_resolution_and_pool_options_match_the_published_provider -- --exact --ignored
+      - name: Compare Git discovery with the published workspace utility
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-git-workspace@1.0.4
+          export MOLECULE_TEST_GIT_WORKSPACE_JS_MODULE="$fixture/node_modules/@molecule/api-git-workspace/dist/index.js"
+          cargo +stable test -p molecule-api-git-workspace --locked --test git_workspace_contract workspace_discovery_matches_published_partial_mirror_and_link_reporting -- --exact --ignored
       - name: Prepare FFmpeg for media streaming tests
         timeout-minutes: 5
         run: bash scripts/prepare-ci-ffmpeg.sh
