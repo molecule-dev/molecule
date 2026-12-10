@@ -7673,6 +7673,12 @@
           "mode": "local-live",
           "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
           "case": "git_workspace_discovers_bare_repositories_and_verifies_local_bundle_refs"
+        },
+        {
+          "mode": "contract",
+          "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
+          "case": "workspace_discovery_matches_published_partial_mirror_and_link_reporting",
+          "receipt": "rust/evidence/git-workspace-published-discovery-contract.json"
         }
       ],
       "implementation": [

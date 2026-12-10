@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "ddc51f6d75e66483c29ec52fae26f620f6858896",
+  "sourceTree": "2786073ca79cb9aa43b9748baa8780fa19a092b6",
+  "cases": ["workspace_discovery_matches_published_partial_mirror_and_link_reporting"],
+  "reference": {
+    "npm": "@molecule/api-git-workspace@1.0.4"
+  },
+  "scope": "Both runtimes examined the same synthetic temporary repositories with the real Git binary. They reported the incomplete mirror and out-of-workspace directory link, found the repository nested below the incomplete mirror and the valid bare repository, and omitted duplicate internal and dangling links.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
