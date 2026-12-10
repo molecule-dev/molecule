@@ -1,3 +1,5 @@
+#[cfg(unix)]
+use std::process::Command;
 use std::{
     fs,
     num::{NonZeroU64, NonZeroUsize},
@@ -13,9 +15,101 @@ use molecule_api::{
 };
 use molecule_api_process_lifecycle::{Lifecycle, Options};
 use molecule_api_uploads_filesystem::{FileStreamError, Filesystem};
+#[cfg(unix)]
+use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
+
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "requires the exact published filesystem upload provider"]
+async fn disk_uploads_match_published_file_metadata_and_lifecycle() {
+    let scratch = TestDirectory::new();
+    let root = scratch.0.join("rust-native");
+    let files = Arc::new(
+        Filesystem::open(&root, NonZeroU64::new(1024).unwrap())
+            .await
+            .unwrap(),
+    );
+    let payload = b"rust published filesystem fixture";
+    let mut request = upload(Box::pin(&payload[..]));
+    request.filename = Some("🦀".repeat(1000));
+    files.ping().await.unwrap();
+    let uploaded = files.upload(request).await.unwrap();
+    let mut metadata = serde_json::to_value(&uploaded).unwrap();
+    let id = metadata.as_object_mut().unwrap().remove("id").unwrap();
+    assert!(id.as_str().is_some_and(|id| Uuid::parse_str(id).is_ok()));
+    let mut read_back = String::new();
+    files
+        .get_file(&uploaded.id)
+        .await
+        .unwrap()
+        .unwrap()
+        .read_to_string(&mut read_back)
+        .await
+        .unwrap();
+    let mut strict_read_back = String::new();
+    files
+        .get_file_stream(&uploaded.id)
+        .await
+        .unwrap()
+        .read_to_string(&mut strict_read_back)
+        .await
+        .unwrap();
+    files.delete_file(&uploaded.id).await.unwrap();
+    files.delete_file(&uploaded.id).await.unwrap();
+    let deleted = files.get_file(&uploaded.id).await.unwrap().is_none();
+
+    let directory = Uuid::new_v4().to_string();
+    let link = Uuid::new_v4().to_string();
+    let outside = scratch.0.join("rust-outside-fixture");
+    fs::create_dir(root.join(&directory)).unwrap();
+    fs::write(&outside, "rust owned fixture").unwrap();
+    std::os::unix::fs::symlink(&outside, root.join(&link)).unwrap();
+    let mut refused_lookups = Vec::new();
+    for id in ["../rust-outside-fixture", &directory, &link] {
+        refused_lookups.push(files.get_file(id).await.unwrap().is_none());
+        files.delete_file(id).await.unwrap();
+    }
+    assert_eq!(fs::read_to_string(&outside).unwrap(), "rust owned fixture");
+
+    let mut active = upload(Box::pin(&payload[..]));
+    active.mime_type = "image/svg+xml".into();
+    let active_refused = files.upload(active).await.unwrap_err() == UploadError::RefusedType;
+    let (mut source, incoming) = tokio::io::duplex(64);
+    let pending = upload(Box::pin(incoming));
+    let cancel = pending.cancel.clone();
+    let storage = files.clone();
+    let writer = tokio::spawn(async move { storage.upload(pending).await });
+    source.write_all(b"rust incomplete upload").await.unwrap();
+    await_staging(&root, true).await;
+    cancel.cancel();
+    let cancelled_cleanly =
+        writer.await.unwrap().unwrap_err() == UploadError::Aborted && !has_staging(&root);
+
+    let module = std::env::var_os("MOLECULE_TEST_UPLOADS_FILESYSTEM_JS_MODULE").unwrap();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/filesystem-reference.mjs");
+    let receipt = scratch.0.join("rust-filesystem-reference.json");
+    let output = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(fixture)
+        .arg(module)
+        .arg(scratch.0.join("rust-published"))
+        .arg(&receipt)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "published filesystem upload fixture failed"
+    );
+    let reference: Value = serde_json::from_slice(&fs::read(receipt).unwrap()).unwrap();
+    assert_eq!(
+        reference,
+        json!({"metadata": metadata, "readBack": read_back, "strictReadBack": strict_read_back, "deleted": deleted, "refusedLookups": refused_lookups, "activeRefused": active_refused, "cancelledCleanly": cancelled_cleanly})
+    );
+}
 
 #[tokio::test]
 async fn disk_storage_preserves_files_and_refuses_unsafe_or_over_limit_inputs() {

@@ -7849,6 +7849,7 @@ dependencies = [
  "libc",
  "molecule-api",
  "molecule-api-process-lifecycle-axum",
+ "serde_json",
  "tokio",
  "tokio-util",
  "uuid",

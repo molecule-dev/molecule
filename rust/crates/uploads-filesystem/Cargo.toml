@@ -17,6 +17,7 @@ libc = "=0.2.191"
 
 [dev-dependencies]
 molecule-api-process-lifecycle = { package = "molecule-api-process-lifecycle-axum", path = "../process-lifecycle", version = "=0.1.0" }
+serde_json.workspace = true
 
 [lints]
 workspace = true
