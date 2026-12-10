@@ -1235,6 +1235,9 @@ jobs:
           JS
           printf 'MOLECULE_TEST_MOCK_FIXTURE_FETCH_TS_ENTRY=%s\n' \
             "$fixture/browser/fixture-fetch.js" >> "$GITHUB_ENV"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-mock-server@1.2.2
+          printf 'MOLECULE_TEST_MOCK_SERVER_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the pinned TypeScript RAG reference
         run: |
           fixture="$RUNNER_TEMP/go-typescript-rag-reference"
