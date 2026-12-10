@@ -8046,9 +8046,16 @@
           "mode": "contract",
           "path": "rust/crates/http/tests/http_contract.rs",
           "receipt": "rust/evidence/fetch-published-response-metadata-contract.json"
+        },
+        {
+          "case": "application_fallback_matches_published_core_content_decoding",
+          "mode": "contract",
+          "path": "rust/crates/http/tests/http_contract.rs",
+          "receipt": "rust/evidence/core-http-published-content-decoding-contract.json"
         }
       ],
       "implementation": [
+        "rust/crates/http/src/lib.rs",
         "rust/crates/molecule-api/src/http.rs",
         "rust/crates/molecule-api/src/http/application.rs"
       ]

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "9b44b5dcbeff248a0c89208e18771b6926fee6f5",
+  "sourceTree": "25a1ca01de756004702e23c1a583146767f0c65e",
+  "reference": "@molecule/api-http@1.0.6",
+  "referencePath": "rust/crates/http/tests/core-http-reference.mjs",
+  "scope": "The default Rust client matched the published HTTP core over loopback for gzip, deflate, Brotli, Zstandard, chained compression, accepted encodings with and without a Range header, and structured compressed error responses. Native checks also verified the decompression limit and the explicitly selected raw transport.",
+  "cases": ["application_fallback_matches_published_core_content_decoding"],
+  "nativeTestSummary": { "passed": 7, "failed": 0, "ignored": 0 }
+}
