@@ -12195,14 +12195,17 @@
     ]
   },
   "@molecule/api-queue-redis": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/queue/redis/redis.go",
       "go/bonds/queue/redis/scripts.go",
       "go/bonds/queue/redis/config.go",
       "go/bonds/queue/redis/subscription.go",
       "go/bonds/queue/redis/browser_js.go",
-      "go/internal/queuelifecycle/lifecycle.go"
+      "go/internal/queuelifecycle/lifecycle.go",
+      "go/bonds/queue/redis/bullmq.go",
+      "go/bonds/queue/redis/bullmq.mjs",
+      "go/internal/bullmqbridge/process.go"
     ],
     "checks": [
       {
@@ -12232,6 +12235,29 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/queue-redis"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/queue/redis/bullmq_test.go",
+        "case": "TestBullMQQueueExchangesPublishedMessages",
+        "receipt": "go/evidence/local-live-bullmq-queue-2abf28c31b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/queue/redis/redis_test.go",
+        "case": "TestRedisQueueLifecycleLive",
+        "receipt": "go/evidence/local-live-bullmq-queue-2abf28c31b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/queue/redis/redis_test.go",
+        "case": "TestRedisQueueLive",
+        "receipt": "go/evidence/local-live-bullmq-queue-2abf28c31b.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/queue/redis/bullmq_test.go",
+        "case": "TestBullMQQueueStartupFailsWithoutLoggingCredentials"
       }
     ]
   },
@@ -23952,7 +23978,8 @@
     "implementation": [
       "go/bonds/cron/bullmq/bullmq.go",
       "go/bonds/cron/bullmq/process.go",
-      "go/bonds/cron/bullmq/bridge.mjs"
+      "go/bonds/cron/bullmq/bridge.mjs",
+      "go/internal/bullmqbridge/process.go"
     ],
     "checks": [
       {
@@ -23971,6 +23998,18 @@
         "path": "go/bonds/cron/bullmq/published_typescript_test.go",
         "case": "TestBullMQMatchesPublishedRedisPauseAndSchedule",
         "receipt": "go/evidence/local-live-bullmq-interop-bc322414f5.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/cron/bullmq/published_typescript_test.go",
+        "case": "TestBullMQMatchesPublishedRedisPauseAndSchedule",
+        "receipt": "go/evidence/local-live-bullmq-queue-2abf28c31b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/cron/bullmq/bullmq_test.go",
+        "case": "TestBullMQRedisLive",
+        "receipt": "go/evidence/local-live-bullmq-queue-2abf28c31b.json"
       }
     ]
   },
