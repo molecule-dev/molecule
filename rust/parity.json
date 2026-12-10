@@ -3199,11 +3199,18 @@
           "mode": "contract",
           "path": "rust/crates/utilities/tests/lottie_contract.rs",
           "receipt": "rust/evidence/animation-lottie-published-contract.json"
+        },
+        {
+          "case": "render_options_match_published_defaults_and_rejections",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/lottie_contract.rs",
+          "receipt": "rust/evidence/animation-render-options-published-contract.json"
         }
       ],
       "implementation": [
         "rust/crates/utilities/src/animation.rs",
         "rust/crates/utilities/src/animation/lottie.rs",
+        "rust/crates/utilities/src/animation/render.rs",
         "rust/crates/utilities/data/contract.json"
       ]
     },
