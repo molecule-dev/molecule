@@ -5,11 +5,12 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
-use molecule_api::sms::{Message, SendOptions, SmsProvider, Status};
+use molecule_api::sms::{Message, SendOptions, SmsError, SmsProvider, Status};
 use molecule_api_sms_twilio::{Options, Twilio};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::mpsc};
 use url::form_urlencoded;
+use uuid::Uuid;
 
 async fn reply(
     State(observed): State<mpsc::UnboundedSender<(HeaderMap, BTreeMap<String, String>)>>,
@@ -130,4 +131,21 @@ async fn twilio_live_account_read_accepts_configured_credential() {
         .verify_account()
         .await
         .unwrap_or_else(|error| panic!("Twilio account verification failed: {error}"));
+}
+
+#[tokio::test]
+#[ignore = "uses configured Twilio credentials to GET a synthetic message SID without sending SMS"]
+async fn twilio_live_status_returns_unknown_for_a_synthetic_message_sid() {
+    let provider =
+        Twilio::from_env().unwrap_or_else(|_| panic!("Twilio provider configuration unavailable"));
+    provider
+        .verify_account()
+        .await
+        .expect("configured Twilio account must respond");
+    // The API accepts only an SM-prefixed SID. This fresh value has no stored message.
+    let sid = format!("SM{}", Uuid::new_v4().simple());
+    assert!(matches!(
+        provider.status(&sid).await,
+        Err(SmsError::UnknownMessage)
+    ));
 }
