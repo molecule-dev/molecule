@@ -177,6 +177,15 @@ pub struct PinoOptions {
     pub destination: Option<Arc<dyn Destination>>,
 }
 
+/// Winston formatting and per-instance or per-transport filtering.
+#[derive(Default)]
+pub struct WinstonOptions {
+    pub minimum: Option<Level>,
+    pub pretty: bool,
+    /// Missing transports use standard output. An explicit empty list disables output.
+    pub transports: Option<Vec<Transport>>,
+}
+
 impl Default for Options {
     fn default() -> Self {
         Self {
@@ -373,14 +382,29 @@ impl StructuredLogger {
     }
 
     pub fn winston(pretty: bool, transports: Vec<Transport>) -> Self {
-        let format = if pretty {
+        Self::with_winston_options(WinstonOptions {
+            pretty,
+            transports: Some(transports),
+            ..WinstonOptions::default()
+        })
+    }
+
+    /// Build a Winston logger with pass-through filtering and a console destination by default.
+    pub fn with_winston_options(options: WinstonOptions) -> Self {
+        let format = if options.pretty {
             Format::WinstonConsole
         } else {
             Format::WinstonJson
         };
         Self::new(Options {
             format,
-            transports,
+            minimum: options.minimum.unwrap_or(Level::Trace),
+            transports: options.transports.unwrap_or_else(|| {
+                vec![Transport {
+                    destination: Arc::new(Stdout),
+                    minimum: None,
+                }]
+            }),
             ..Options::default()
         })
     }
@@ -511,8 +535,16 @@ fn format_line(
         Format::PinoPretty => pino_pretty(now, name, entry, fields),
         Format::WinstonConsole => {
             let level = winston_level(entry.level);
+            let color = match entry.level {
+                Level::Trace => 35,
+                Level::Debug => 34,
+                Level::Info => 32,
+                Level::Warn => 33,
+                Level::Error => 31,
+                Level::Silent => 39,
+            };
             let mut line = format!(
-                "{} {level}: {}",
+                "{} \x1b[{color}m{level}\x1b[39m: {}",
                 now.format("%H:%M:%S"),
                 one_line(entry.message)
             );

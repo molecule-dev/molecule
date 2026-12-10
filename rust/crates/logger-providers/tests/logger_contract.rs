@@ -17,7 +17,7 @@ use molecule_api::{
 };
 use molecule_api_logger_providers::{
     Console, ConsoleActivity, Destination, Format, InvalidLoggerName, Loglevel, Options, Pino,
-    PinoOptions, Stream, StructuredLogger, Transport, loglevel_number,
+    PinoOptions, Stream, StructuredLogger, Transport, WinstonOptions, loglevel_number,
 };
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -653,6 +653,103 @@ fn activity_fixture() -> ActivityEvent {
         result: Some(json!({"value":"synthetic-provider-result"})),
         timestamp: "2026-12-08T06:00:00.000+01:00".into(),
     }
+}
+
+#[test]
+#[ignore = "requires installing the exact published Winston bond"]
+fn winston_matches_published_stream_formats_and_level_overrides() {
+    let module = std::env::var_os("MOLECULE_TEST_WINSTON_JS_MODULE")
+        .expect("set MOLECULE_TEST_WINSTON_JS_MODULE to the published Winston entry");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/winston-reference.mjs");
+    let output = Command::new("node")
+        .arg(fixture)
+        .arg(module)
+        .env("TZ", "UTC")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "published Winston fixture failed");
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    let (inherited, overridden, console, silent) = (
+        Arc::new(Capture::default()),
+        Arc::new(Capture::default()),
+        Arc::new(Capture::default()),
+        Arc::new(Capture::default()),
+    );
+    let transport = |destination: &Arc<Capture>, minimum| Transport {
+        destination: destination.clone(),
+        minimum,
+    };
+    let json_logger = StructuredLogger::with_winston_options(WinstonOptions {
+        minimum: Some(Level::Warn),
+        transports: Some(vec![
+            transport(&inherited, None),
+            transport(&overridden, Some(Level::Debug)),
+        ]),
+        ..WinstonOptions::default()
+    });
+    let console_logger = StructuredLogger::with_winston_options(WinstonOptions {
+        pretty: true,
+        transports: Some(vec![transport(&console, None)]),
+        ..WinstonOptions::default()
+    });
+    let silent_logger = StructuredLogger::with_winston_options(WinstonOptions {
+        minimum: Some(Level::Silent),
+        transports: Some(vec![transport(&silent, Some(Level::Trace))]),
+        ..WinstonOptions::default()
+    });
+    let fields = object(json!({"fixture": "rust-stream"}));
+    for (level, message) in [
+        (Level::Trace, "rust-trace"),
+        (Level::Debug, "rust-debug"),
+        (Level::Info, "rust-info"),
+        (Level::Warn, "rust-warn"),
+        (Level::Error, "rust-error"),
+    ] {
+        let entry = Entry {
+            level,
+            message,
+            fields: &fields,
+        };
+        json_logger.emit(entry);
+        console_logger.emit(entry);
+        silent_logger.emit(entry);
+    }
+    let compact = |sink: &Capture| -> Vec<Value> {
+        sink.records
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(_, line)| {
+                let mut record: Map<String, Value> = serde_json::from_str(line).unwrap();
+                let timestamp = record.remove("timestamp").unwrap();
+                assert!(
+                    timestamp
+                        .as_str()
+                        .unwrap()
+                        .parse::<chrono::DateTime<chrono::Utc>>()
+                        .is_ok()
+                );
+                Value::Object(record)
+            })
+            .collect()
+    };
+    let console: Vec<_> = console
+        .records
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(_, line)| line[9..].to_owned())
+        .collect();
+    assert_eq!(
+        json!({
+            "inherited": compact(&inherited),
+            "overridden": compact(&overridden),
+            "console": console,
+            "silent": silent.records.lock().unwrap().len(),
+        }),
+        reference
+    );
 }
 
 struct Unavailable;
