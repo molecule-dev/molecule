@@ -10805,6 +10805,12 @@
   "@molecule/api-queue-sqs": {
     "checks": [
       {
+        "case": "injected_queue_provider_delivers_and_acknowledges_a_message",
+        "mode": "vendor-live",
+        "url": "https://github.com/molecule-dev/mlcl/blob/38f0405e1916e2e786a097bc5b7af6a078bf3383/src/lib/rust-project.ts",
+        "receipt": "rust/evidence/sqs-mlcl-scaffold-configured-aws-live.json"
+      },
+      {
         "case": "sqs_protocol_default_chain_signs_with_profile_and_environment_credentials",
         "mode": "stub-server",
         "path": "rust/crates/sqs/tests/sqs_contract.rs",

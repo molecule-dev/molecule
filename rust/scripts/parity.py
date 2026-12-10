@@ -97,7 +97,7 @@ def validate_evidence(name: str, port: dict) -> None:
                 raise ValueError(f"Invalid external client verification URL for {name}")
             if "receipt" in check:
                 validate_browser_receipt(name, check, source.path)
-        else:
+        elif check["mode"] != "vendor-live" or "url" not in check:
             raise ValueError(f"A verification case needs a source for {name}")
         if check["mode"] in {"vendor-live", "credential-live"}:
             if "receipt" not in check:
@@ -167,6 +167,23 @@ def validate_credential_receipt(name: str, check: dict) -> None:
         or test_counts.get("ignored") != 0
     ):
         raise ValueError(f"Invalid live credential receipt for {name}")
+    if "url" in check:
+        source = urlsplit(check["url"])
+        scaffold = receipt.get("scaffold", {})
+        commit = str(scaffold.get("commit", ""))
+        if (
+            check["mode"] != "vendor-live"
+            or not re.fullmatch(r"[a-f0-9]{40}", commit)
+            or not re.fullmatch(r"[a-f0-9]{40}", str(scaffold.get("tree", "")))
+            or not re.fullmatch(r"[a-f0-9]{40}", str(receipt.get("sourceTree", "")))
+            or source.scheme != "https"
+            or source.netloc != "github.com"
+            or source.path != f"/molecule-dev/mlcl/blob/{commit}/src/lib/rust-project.ts"
+            or source.query
+            or source.fragment
+            or scaffold.get("source") != check["url"]
+        ):
+            raise ValueError(f"Invalid external scaffold live credential source for {name}")
 
 
 def validate_browser_receipt(name: str, check: dict, source_path: str) -> None:
