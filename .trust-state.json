@@ -328,6 +328,7 @@
   "@molecule/api-oauth-google",
   "@molecule/api-oauth-linkedin",
   "@molecule/api-oauth-microsoft",
+  "@molecule/api-oauth-slack",
   "@molecule/api-oauth-twitter",
   "@molecule/api-ocr",
   "@molecule/api-ocr-llm",
