@@ -66,6 +66,39 @@ try {
       ),
     )
   }
+  const nicknames = []
+  for (const expression of [
+    '@yearly',
+    '@annually',
+    '@monthly',
+    '@weekly',
+    '@daily',
+    '@midnight',
+    '@hourly',
+    ' @DAILY ',
+  ]) {
+    const id = await provider.schedule('rust-nickname', expression, async () => {}, {
+      timezone: 'UTC',
+    })
+    const [job] = await provider.list()
+    const next = job.nextRun
+    nicknames.push({
+      expression: job.cron,
+      minute: next.getUTCMinutes(),
+      second: next.getUTCSeconds(),
+      ...(expression !== '@hourly' && { hour: next.getUTCHours() }),
+      ...(expression === '@weekly' && { weekday: next.getUTCDay() }),
+      ...(['@monthly', '@annually', '@yearly'].includes(expression) && { day: next.getUTCDate() }),
+      ...(['@annually', '@yearly'].includes(expression) && { month: next.getUTCMonth() + 1 }),
+    })
+    await provider.cancel(id)
+  }
+  const invalidNicknames = []
+  for (const expression of ['@reboot', '@biweekly', '@daily *']) {
+    invalidNicknames.push(
+      await rejected(() => provider.schedule('rust-nickname', expression, async () => {})),
+    )
+  }
   const remaining = (await provider.list()).length
   process.stdout.write(
     JSON.stringify({
@@ -79,6 +112,8 @@ try {
       invalid,
       zones,
       invalidZones,
+      nicknames,
+      invalidNicknames,
       remaining,
       calls,
     }),

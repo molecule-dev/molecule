@@ -237,14 +237,15 @@ impl CronProvider for TokioCron {
         if name.trim().is_empty() {
             return Err(CronError::InvalidName);
         }
-        if cron.len() > 256 || !matches!(cron.split_whitespace().count(), 5 | 6) {
+        if cron.len() > 256 {
             return Err(CronError::InvalidExpression);
         }
+        let expression = normalize_expression(cron)?;
         let rules = CronParser::builder()
             .seconds(Seconds::Optional)
             .dom_and_dow(true)
             .build()
-            .parse(cron)
+            .parse(expression)
             .map_err(|_| CronError::InvalidExpression)?;
         let timezone = options
             .timezone
@@ -320,6 +321,25 @@ impl CronProvider for TokioCron {
 
     async fn close(&self) {
         self.cancel_all();
+    }
+}
+
+fn normalize_expression(input: &str) -> Result<&str, CronError> {
+    let trimmed = input.trim();
+    if trimmed.starts_with('@') {
+        return match trimmed.to_ascii_lowercase().as_str() {
+            "@yearly" | "@annually" => Ok("0 0 1 1 *"),
+            "@monthly" => Ok("0 0 1 * *"),
+            "@weekly" => Ok("0 0 * * 0"),
+            "@daily" | "@midnight" => Ok("0 0 * * *"),
+            "@hourly" => Ok("0 * * * *"),
+            _ => Err(CronError::InvalidExpression),
+        };
+    }
+    if matches!(trimmed.split_whitespace().count(), 5 | 6) {
+        Ok(trimmed)
+    } else {
+        Err(CronError::InvalidExpression)
     }
 }
 

@@ -9,7 +9,7 @@ use std::{
     time::Duration,
 };
 
-use chrono::{TimeDelta, Utc};
+use chrono::{Datelike, TimeDelta, Timelike, Utc};
 use molecule_api::{
     bond::Registry,
     cron::{self, CRON, CronError, CronProvider, Handler, Job, Options, Status},
@@ -251,6 +251,57 @@ async fn cron_matches_published_provider_for_timezones_and_lifecycle() {
             .await;
         invalid_zones.push(scheduled == Err(CronError::InvalidTimezone));
     }
+    let mut nicknames = Vec::new();
+    for expression in [
+        "@yearly",
+        "@annually",
+        "@monthly",
+        "@weekly",
+        "@daily",
+        "@midnight",
+        "@hourly",
+        " @DAILY ",
+    ] {
+        let id = provider
+            .schedule(
+                "rust-nickname",
+                expression,
+                noop(),
+                Options {
+                    timezone: Some("UTC".to_owned()),
+                    ..Options::default()
+                },
+            )
+            .await
+            .unwrap();
+        let job = provider.list().await.remove(0);
+        let next = job.next_run.unwrap();
+        let mut value =
+            json!({"expression": job.cron, "minute": next.minute(), "second": next.second()});
+        if expression != "@hourly" {
+            value["hour"] = json!(next.hour());
+        }
+        if expression == "@weekly" {
+            value["weekday"] = json!(next.weekday().num_days_from_sunday());
+        }
+        if matches!(expression, "@monthly" | "@annually" | "@yearly") {
+            value["day"] = json!(next.day());
+        }
+        if matches!(expression, "@annually" | "@yearly") {
+            value["month"] = json!(next.month());
+        }
+        nicknames.push(value);
+        provider.cancel(id).await.unwrap();
+    }
+    let mut invalid_nicknames = Vec::new();
+    for expression in ["@reboot", "@biweekly", "@daily *"] {
+        invalid_nicknames.push(
+            provider
+                .schedule("rust-nickname", expression, noop(), Options::default())
+                .await
+                == Err(CronError::InvalidExpression),
+        );
+    }
     let remaining = provider.list().await.len();
     provider.close().await;
     assert_eq!(
@@ -265,6 +316,8 @@ async fn cron_matches_published_provider_for_timezones_and_lifecycle() {
             "invalid": invalid == Err(CronError::InvalidExpression),
             "zones": zones,
             "invalidZones": invalid_zones,
+            "nicknames": nicknames,
+            "invalidNicknames": invalid_nicknames,
             "remaining": remaining,
             "calls": calls.load(Ordering::SeqCst),
         }),
