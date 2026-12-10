@@ -7753,6 +7753,12 @@
           "mode": "contract",
           "path": "rust/crates/formula-engine/tests/formula_contract.rs",
           "receipt": "rust/evidence/formula-engine-serial-dates-published-contract.json"
+        },
+        {
+          "case": "formula_criteria_matches_the_published_sheet_and_utf16_wildcards",
+          "mode": "contract",
+          "path": "rust/crates/formula-engine/tests/formula_contract.rs",
+          "receipt": "rust/evidence/formula-engine-published-criteria-contract.json"
         }
       ],
       "implementation": [
