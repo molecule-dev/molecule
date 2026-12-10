@@ -33,7 +33,11 @@ const metadata = {
 }
 await provider.deleteFile(uploaded.id)
 const deleted = (await provider.getFile(uploaded.id)) === null
-await assert.rejects(provider.deleteFile(uploaded.id), { code: 'ENOENT' })
+let missingDelete = false
+await assert.rejects(provider.deleteFile(uploaded.id), (error) => {
+  missingDelete = error.code === 'ENOENT'
+  return missingDelete
+})
 
 const directory = randomUUID()
 const link = randomUUID()
@@ -72,6 +76,7 @@ await writeFile(
     readBack,
     strictReadBack,
     deleted,
+    missingDelete,
     refusedLookups,
     activeRefused,
     cancelledCleanly,

@@ -14,7 +14,7 @@ use molecule_api::{
     uploads::{FileStream, Upload, UploadError, UploadProvider},
 };
 use molecule_api_process_lifecycle::{Lifecycle, Options};
-use molecule_api_uploads_filesystem::{FileStreamError, Filesystem};
+use molecule_api_uploads_filesystem::{FileDeleteError, FileStreamError, Filesystem};
 #[cfg(unix)]
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -57,9 +57,10 @@ async fn disk_uploads_match_published_file_metadata_and_lifecycle() {
         .read_to_string(&mut strict_read_back)
         .await
         .unwrap();
-    files.delete_file(&uploaded.id).await.unwrap();
-    files.delete_file(&uploaded.id).await.unwrap();
+    files.delete_file_strict(&uploaded.id).await.unwrap();
     let deleted = files.get_file(&uploaded.id).await.unwrap().is_none();
+    let missing_delete =
+        files.delete_file_strict(&uploaded.id).await == Err(FileDeleteError::MissingFile);
 
     let directory = Uuid::new_v4().to_string();
     let link = Uuid::new_v4().to_string();
@@ -70,7 +71,7 @@ async fn disk_uploads_match_published_file_metadata_and_lifecycle() {
     let mut refused_lookups = Vec::new();
     for id in ["../rust-outside-fixture", &directory, &link] {
         refused_lookups.push(files.get_file(id).await.unwrap().is_none());
-        files.delete_file(id).await.unwrap();
+        files.delete_file_strict(id).await.unwrap();
     }
     assert_eq!(fs::read_to_string(&outside).unwrap(), "rust owned fixture");
 
@@ -107,7 +108,7 @@ async fn disk_uploads_match_published_file_metadata_and_lifecycle() {
     let reference: Value = serde_json::from_slice(&fs::read(receipt).unwrap()).unwrap();
     assert_eq!(
         reference,
-        json!({"metadata": metadata, "readBack": read_back, "strictReadBack": strict_read_back, "deleted": deleted, "refusedLookups": refused_lookups, "activeRefused": active_refused, "cancelledCleanly": cancelled_cleanly})
+        json!({"metadata": metadata, "readBack": read_back, "strictReadBack": strict_read_back, "deleted": deleted, "missingDelete": missing_delete, "refusedLookups": refused_lookups, "activeRefused": active_refused, "cancelledCleanly": cancelled_cleanly})
     );
 }
 
@@ -206,6 +207,10 @@ async fn strict_filesystem_reads_and_deferred_readiness_keep_application_ownersh
         Err(FileStreamError::MissingFile)
     ));
     assert!(storage.get_file(&absent).await.unwrap().is_none());
+    assert_eq!(
+        storage.delete_file_strict(&absent).await,
+        Err(FileDeleteError::MissingFile)
+    );
     let bytes = b"rust filesystem";
     let file = storage
         .upload(upload(Box::pin(bytes.as_slice())))
@@ -220,6 +225,15 @@ async fn strict_filesystem_reads_and_deferred_readiness_keep_application_ownersh
         .await
         .unwrap();
     assert_eq!(received, bytes);
+    let (first, second) = tokio::join!(
+        storage.delete_file_strict(&file.id),
+        storage.delete_file_strict(&file.id),
+    );
+    assert!(matches!(
+        (first, second),
+        (Ok(()), Err(FileDeleteError::MissingFile)) | (Err(FileDeleteError::MissingFile), Ok(()))
+    ));
+    storage.delete_file(&file.id).await.unwrap();
 
     let registry = Registry::default();
     let client = LifecycleClient::new(&registry);

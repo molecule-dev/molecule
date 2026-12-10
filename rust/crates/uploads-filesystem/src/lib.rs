@@ -46,6 +46,23 @@ impl fmt::Display for FileStreamError {
 
 impl std::error::Error for FileStreamError {}
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum FileDeleteError {
+    MissingFile,
+    Storage(UploadError),
+}
+
+impl fmt::Display for FileDeleteError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingFile => formatter.write_str("No stored file has that ID"),
+            Self::Storage(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl std::error::Error for FileDeleteError {}
+
 impl Filesystem {
     pub async fn open(root: impl AsRef<Path>, max_bytes: NonZeroU64) -> Result<Self, UploadError> {
         let root = root.as_ref();
@@ -107,6 +124,26 @@ impl Filesystem {
             .await
             .map_err(FileStreamError::Storage)?
             .ok_or(FileStreamError::MissingFile)
+    }
+
+    /// Remove a stored file and report a missing canonical ID.
+    /// Invalid IDs, directories, and symlinks are ignored.
+    pub async fn delete_file_strict(&self, id: &str) -> Result<(), FileDeleteError> {
+        let Some(path) = self.path(id) else {
+            return Ok(());
+        };
+        let entry = stored_entry(&path)
+            .await
+            .map_err(FileDeleteError::Storage)?
+            .ok_or(FileDeleteError::MissingFile)?;
+        if !entry.is_file() {
+            return Ok(());
+        }
+        match fs::remove_file(path).await {
+            Ok(()) => Ok(()),
+            Err(error) if missing(&error) => Err(FileDeleteError::MissingFile),
+            Err(_) => Err(FileDeleteError::Storage(UploadError::Unavailable)),
+        }
     }
 
     /// Attaches the optional non-critical storage readiness check to the app's lifecycle.
@@ -181,16 +218,9 @@ impl UploadProvider for Filesystem {
     }
 
     async fn delete_file(&self, id: &str) -> Result<(), UploadError> {
-        let Some(path) = self.path(id) else {
-            return Ok(());
-        };
-        if regular_entry(&path).await?.is_none() {
-            return Ok(());
-        }
-        match fs::remove_file(path).await {
-            Ok(()) => Ok(()),
-            Err(error) if missing(&error) => Ok(()),
-            Err(_) => Err(UploadError::Unavailable),
+        match self.delete_file_strict(id).await {
+            Ok(()) | Err(FileDeleteError::MissingFile) => Ok(()),
+            Err(FileDeleteError::Storage(error)) => Err(error),
         }
     }
 
@@ -346,9 +376,12 @@ impl Drop for Staged {
 }
 
 async fn regular_entry(path: &Path) -> Result<Option<std::fs::Metadata>, UploadError> {
+    Ok(stored_entry(path).await?.filter(std::fs::Metadata::is_file))
+}
+
+async fn stored_entry(path: &Path) -> Result<Option<std::fs::Metadata>, UploadError> {
     match fs::symlink_metadata(path).await {
-        Ok(data) if data.is_file() => Ok(Some(data)),
-        Ok(_) => Ok(None),
+        Ok(data) => Ok(Some(data)),
         Err(error) if missing(&error) => Ok(None),
         Err(_) => Err(UploadError::Unavailable),
     }
