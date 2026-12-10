@@ -3371,6 +3371,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "file_audit_recovers_appends_after_an_unterminated_legacy_record",
+          "mode": "contract",
+          "path": "rust/crates/audit/tests/audit_contract.rs",
+          "receipt": "rust/evidence/audit-file-interrupted-write-recovery-contract.json"
+        },
+        {
           "case": "file_audit_rotates_and_reads_existing_ndjson_without_losing_concurrent_appends",
           "mode": "contract",
           "path": "rust/crates/audit/tests/audit_contract.rs"
