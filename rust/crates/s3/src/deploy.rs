@@ -1,9 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::num::NonZeroUsize;
 
 use async_trait::async_trait;
 use aws_sdk_s3::Client;
 use bytes::Bytes;
 use chrono::{SecondsFormat, Utc};
+use futures_util::{StreamExt, stream::FuturesUnordered};
 use molecule_api::deploy_target::{
     DeployContext, DeployError, DeployTarget, File, Hosts, Id, Manifest, ManifestFile,
     ManifestFormat, Origin, Phase, Release, Request,
@@ -22,6 +24,7 @@ const CLAIM: &str = ".publishing";
 pub struct StaticSite {
     storage: Storage,
     public_url: Url,
+    upload_concurrency: NonZeroUsize,
 }
 
 impl StaticSite {
@@ -33,7 +36,14 @@ impl StaticSite {
         Ok(Self {
             storage: Storage::new(client, bucket, prefix)?,
             public_url,
+            upload_concurrency: NonZeroUsize::new(16).expect("positive upload concurrency"),
         })
+    }
+
+    /// Set the maximum number of asset uploads in flight per release.
+    pub fn with_upload_concurrency(mut self, limit: NonZeroUsize) -> Self {
+        self.upload_concurrency = limit;
+        self
     }
 
     /// Configure the target from DEPLOY_TARGET_S3_* variables.
@@ -79,30 +89,31 @@ impl StaticSite {
         bytes: Bytes,
         created: &mut Vec<String>,
     ) -> DeployResult<()> {
-        for file in request.files {
-            if request.cancel.is_cancelled() {
-                return Err(DeployError::Cancelled);
+        let mut files = request.files.iter();
+        let mut pending = FuturesUnordered::new();
+        let mut result = Ok(());
+        loop {
+            // Drain uploads already in flight after a failure or cancellation so cleanup
+            // knows every key this release may have written.
+            if result.is_ok() && !request.cancel.is_cancelled() {
+                let available = self.upload_concurrency.get() - pending.len();
+                for file in files.by_ref().take(available) {
+                    pending.push(self.upload_asset(
+                        root,
+                        file,
+                        &manifest.files[&file.path].content_type,
+                    ));
+                }
             }
-            let key = format!("{root}files{}", file.path.as_str());
-            let written = self
-                .storage
-                .put_new(
-                    &key,
-                    Object {
-                        body: file.body.clone(),
-                        content_type: &manifest.files[&file.path].content_type,
-                        cache_control: Some(IMMUTABLE),
-                        attachment: false,
-                        storage_class: None,
-                        retention: None,
-                    },
-                )
-                .await;
+            let Some((key, written)) = pending.next().await else {
+                break;
+            };
             if matches!(written, Ok(()) | Err(S3Error::Unavailable)) {
                 created.push(key);
             }
-            written.map_err(deploy_error)?;
+            result = result.and(written.map_err(deploy_error));
         }
+        result?;
         if request.cancel.is_cancelled() {
             return Err(DeployError::Cancelled);
         }
@@ -131,6 +142,30 @@ impl StaticSite {
             return Ok(());
         }
         written.map_err(deploy_error)
+    }
+
+    async fn upload_asset(
+        &self,
+        root: &str,
+        file: &File,
+        content_type: &str,
+    ) -> (String, Result<()>) {
+        let key = format!("{root}files{}", file.path.as_str());
+        let written = self
+            .storage
+            .put_new(
+                &key,
+                Object {
+                    body: file.body.clone(),
+                    content_type,
+                    cache_control: Some(IMMUTABLE),
+                    attachment: false,
+                    storage_class: None,
+                    retention: None,
+                },
+            )
+            .await;
+        (key, written)
     }
 
     async fn discard(&self, keys: &[String], claim: &str) -> DeployResult<()> {

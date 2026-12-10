@@ -641,6 +641,73 @@ async fn minio_live_static_release_contract() {
 }
 
 #[tokio::test]
+#[ignore = "requires an isolated loopback MinIO instance"]
+async fn minio_live_parallel_release_failure_keeps_the_existing_asset() {
+    let fixture = Fixture::create().await;
+    let site = Id::new("rust-site").unwrap();
+    let release = Id::new("rust-conflicting-release").unwrap();
+    let root = format!("{}{}/{}/", fixture.prefix, site.as_str(), release.as_str());
+    let existing = format!("{root}files/index.html");
+    let sentinel = b"rust-original-release-asset";
+    fixture
+        .client
+        .put_object()
+        .bucket(&fixture.bucket)
+        .key(&existing)
+        .body(Bytes::from_static(sentinel).into())
+        .send()
+        .await
+        .unwrap_or_else(|_| panic!("could not stage the isolated static asset"));
+
+    let target = StaticSite::new(
+        fixture.client.clone(),
+        fixture.bucket.clone(),
+        fixture.prefix.clone(),
+        fixture.public_url.clone(),
+    )
+    .unwrap()
+    .with_upload_concurrency(NonZeroUsize::new(2).unwrap());
+    let result = AssertUnwindSafe(async {
+        assert_eq!(
+            target
+                .deploy(request(&site, &release, &site_files()))
+                .await
+                .unwrap_err(),
+            DeployError::Conflict
+        );
+        let listing = fixture
+            .client
+            .list_objects_v2()
+            .bucket(&fixture.bucket)
+            .prefix(&root)
+            .send()
+            .await
+            .unwrap_or_else(|_| panic!("could not list the isolated release"));
+        assert_eq!(listing.contents().len(), 1);
+        assert_eq!(listing.contents()[0].key(), Some(existing.as_str()));
+        let original = fixture
+            .client
+            .get_object()
+            .bucket(&fixture.bucket)
+            .key(&existing)
+            .send()
+            .await
+            .unwrap_or_else(|_| panic!("could not inspect the original asset"));
+        assert_eq!(
+            original.body.collect().await.unwrap().into_bytes().as_ref(),
+            sentinel
+        );
+    })
+    .catch_unwind()
+    .await;
+    target.remove(&site, &[]).await.unwrap();
+    fixture.drop_bucket().await;
+    if let Err(failure) = result {
+        resume_unwind(failure);
+    }
+}
+
+#[tokio::test]
 #[ignore = "requires the configured S3 uploads sandbox and writes one rust-* object"]
 async fn s3_vendor_live_uploads_reads_and_removes_one_scoped_object() {
     for binding in [
