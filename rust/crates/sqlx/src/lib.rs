@@ -14,8 +14,8 @@ mod sqlite;
 #[cfg(feature = "mysql")]
 pub use mysql::{Mysql, MysqlMigrationIssue, MysqlMigrationRestriction};
 pub use postgres::{
-    ConfiguredPostgresPool, Postgres, PostgresSettings, PostgresSetupError, PostgresSetupFileError,
-    PostgresSetupOptions,
+    ConfiguredPostgresPool, InspectionAccess, InspectionOptions, InspectionResult, Postgres,
+    PostgresSettings, PostgresSetupError, PostgresSetupFileError, PostgresSetupOptions,
 };
 pub use sqlite::{ConfiguredSqlitePool, Sqlite, SqliteSettings};
 

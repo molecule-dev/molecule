@@ -1236,6 +1236,16 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-database-postgresql@1.4.5
           export MOLECULE_TEST_POSTGRES_ARRAY_JS_MODULE="$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
           cargo +stable test -p molecule-api-sqlx --locked --test postgres_array_contract -- --ignored
+      - name: Verify live PostgreSQL remote inspection
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-database-remote@1.1.0 pg@8.16.3
+          export MOLECULE_TEST_POSTGRES_REMOTE_JS_MODULE="$fixture/node_modules/@molecule/api-database-remote/dist/index.js"
+          cargo +stable test -p molecule-api-database-remote --locked --test postgres_contract -- --ignored
       - name: Read encrypted uploads across Rust and published Node providers
         working-directory: rust
         run: |

@@ -5409,6 +5409,8 @@ dependencies = [
 name = "molecule-api-database-remote"
 version = "0.1.0"
 dependencies = [
+ "molecule-api",
+ "molecule-api-sqlx",
  "rusqlite",
  "serde",
  "serde_json",

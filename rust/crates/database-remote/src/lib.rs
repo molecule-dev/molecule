@@ -1,7 +1,12 @@
 //! Typed inspection of explicitly registered databases.
 
+mod postgres;
 mod sqlite;
 
+pub use molecule_api::database::{
+    Parameter as PostgresParameter, ParameterType as PostgresParameterType,
+};
+pub use postgres::PostgresRemote;
 pub use rusqlite::types::Value as SqliteValue;
 pub use sqlite::{SqliteRemote, SqliteRoots};
 

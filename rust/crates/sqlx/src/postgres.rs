@@ -33,9 +33,12 @@ use uuid::Uuid;
 use crate::FailureReporter;
 use crate::adapter::{implement_pool, register_database_lifecycle};
 
+mod inspection;
 mod network_array;
+mod numeric;
 mod setup;
 
+pub use inspection::{InspectionAccess, InspectionOptions, InspectionResult};
 pub use setup::{PostgresSetupError, PostgresSetupFileError, PostgresSetupOptions};
 
 /// PostgreSQL pool using native numbered parameters.
@@ -432,6 +435,18 @@ async fn query_on<'a>(
     text: &'a str,
     parameters: &'a [Parameter<'a>],
 ) -> Result<QueryResult, DatabaseError> {
+    query_with_limit(executor, reporter, text, parameters, usize::MAX)
+        .await
+        .map(|output| output.result)
+}
+
+async fn query_with_limit<'a>(
+    executor: &'a mut sqlx::PgConnection,
+    reporter: &'a FailureReporter,
+    text: &'a str,
+    parameters: &'a [Parameter<'a>],
+    max_rows: usize,
+) -> Result<InspectionResult, DatabaseError> {
     if executor.cached_statements_size() != 0 {
         executor
             .clear_cached_statements()
@@ -465,6 +480,7 @@ async fn query_on<'a>(
     }
     let mut rows = executor.fetch_many(query);
     let mut output = QueryResult::default();
+    let mut truncated = false;
     while let Some(item) = rows
         .try_next()
         .await
@@ -476,14 +492,19 @@ async fn query_on<'a>(
                 if output.fields.is_empty() {
                     output.fields = fields(row.columns());
                 }
-                output.rows.push(
-                    parse_row(&row).map_err(|error| reporter.driver(Operation::Query, error))?,
-                );
+                if output.rows.len() < max_rows {
+                    output.rows.push(
+                        parse_row(&row)
+                            .map_err(|error| reporter.driver(Operation::Query, error))?,
+                    );
+                } else {
+                    truncated = true;
+                }
             }
         }
     }
     drop(rows);
-    if output.rows.is_empty() {
+    if output.rows.is_empty() && !truncated {
         let types: Vec<_> = parameters.iter().map(parameter_type).collect();
         let statement = executor
             .prepare_with(text, &types)
@@ -495,7 +516,10 @@ async fn query_on<'a>(
             .await
             .map_err(|error| reporter.driver(Operation::Query, error))?;
     }
-    Ok(output)
+    Ok(InspectionResult {
+        result: output,
+        truncated,
+    })
 }
 
 fn fields(columns: &[PgColumn]) -> Vec<Field> {
@@ -576,10 +600,7 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
                     "TIMETZ" if column.type_info().oid().is_some_and(|oid| oid.0 == 1266) => {
                         Cell::Text(parse_time_with_offset(raw, index)?)
                     }
-                    "NUMERIC" => Cell::Text(
-                        row.try_get::<sqlx::types::BigDecimal, _>(index)?
-                            .to_string(),
-                    ),
+                    "NUMERIC" => Cell::Text(numeric::decode(raw, index)?),
                     "JSON" | "JSONB" => Cell::Json(
                         row.try_get::<sqlx::types::Json<serde_json::Value>, _>(index)?
                             .0,
