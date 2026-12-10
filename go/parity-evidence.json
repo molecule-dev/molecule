@@ -10800,15 +10800,41 @@
     ]
   },
   "@molecule/api-oauth-google": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/oauth/google/google.go"
+      "go/bonds/oauth/google/google.go",
+      "go/bonds/oauth/google/browser_js.go",
+      "go/internal/oauthwire/application.go",
+      "go/core/oauth/profile.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/oauth/conformance/oauth_test.go",
         "case": "TestOAuthVendorProtocols/google"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/google/google_test.go",
+        "case": "TestGoogleOAuthPublicContract",
+        "receipt": "go/evidence/stub-server-google-slack-oauth-6124ad6250.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/google/google_test.go",
+        "case": "TestGoogleOAuthPublicContract/published_provider",
+        "receipt": "go/evidence/stub-server-google-slack-oauth-6124ad6250.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/oauth-google"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/oauth/conformance/live_test.go",
+        "case": "TestOAuthClientCredentialsLive/google",
+        "receipt": "go/evidence/vendor-live-google-oauth-6124ad6250.json"
       },
       {
         "mode": "vendor-live",
@@ -10883,7 +10909,7 @@
         "mode": "stub-server",
         "path": "go/bonds/oauth/slack/slack_test.go",
         "case": "TestSlackOAuthApplication/typescript_reference",
-        "receipt": "go/evidence/stub-server-slack-oauth-886eca8346.json"
+        "receipt": "go/evidence/stub-server-google-slack-oauth-6124ad6250.json"
       },
       {
         "mode": "contract",
