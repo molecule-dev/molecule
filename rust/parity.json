@@ -5280,6 +5280,14 @@
           "runtimeCommit": "d1ba63a29ae3b0806934d4b925f694d522535966",
           "url": "https://github.com/molecule-dev/mlcl/blob/ee99f84bb5716a5a58f1543a6d060b137aa746ce/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-ee99-ci-live.json"
+        },
+        {
+          "case": "Hosted Chromium and the independent Cloud replay agreed on both databases with the native contract revisions",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48641894767/job/149493407479",
+          "runtimeCommit": "f7b298bb28ef4ece6868daa45577b260927f5263",
+          "url": "https://github.com/molecule-dev/mlcl/blob/31b03838f7ddf8a518d16f8fc2a4e0bb2ece88e4/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-31b0-ci-live.json"
         }
       ],
       "implementation": [
