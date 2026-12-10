@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "d3e7af928cb71e3b31191278336facdea1fabef3",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T05:56:00Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/database/mysql/published_typescript_test.go",
+      "case": "TestMySQLSharedPublishedTypeScriptDatabase",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/mysql/mysql_test.go",
+      "case": "TestMySQLConformance",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/mysql/mysql_test.go",
+      "case": "TestMySQLApplicationLifecycleLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/mysql/migrate_test.go",
+      "case": "TestMySQLLiveMigrationLedger",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/mysql/store_test.go",
+      "case": "TestMySQLLiveTypedWireAndIdentifiers",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/mysql/store_test.go",
+      "case": "TestMySQLDataStoreLive",
+      "status": "passed"
+    }
+  ],
+  "scope": "Dedicated local MySQL 8.4 go-prefixed database, with the published TypeScript provider 1.6.0. Go and TypeScript shared typed rows and honored each other’s sequential migration ledger entries."
+}

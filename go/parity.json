@@ -6734,7 +6734,7 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -6833,6 +6833,42 @@
           "path": "go/bonds/database/mysql/store_test.go",
           "case": "TestMySQLLiveTypedWireAndIdentifiers",
           "receipt": "go/evidence/local-live-mysql-rabbit-c23f71c6e2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/mysql/published_typescript_test.go",
+          "case": "TestMySQLSharedPublishedTypeScriptDatabase",
+          "receipt": "go/evidence/local-live-mysql-published-d3e7af928c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/mysql/mysql_test.go",
+          "case": "TestMySQLConformance",
+          "receipt": "go/evidence/local-live-mysql-published-d3e7af928c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/mysql/mysql_test.go",
+          "case": "TestMySQLApplicationLifecycleLive",
+          "receipt": "go/evidence/local-live-mysql-published-d3e7af928c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/mysql/migrate_test.go",
+          "case": "TestMySQLLiveMigrationLedger",
+          "receipt": "go/evidence/local-live-mysql-published-d3e7af928c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/mysql/store_test.go",
+          "case": "TestMySQLLiveTypedWireAndIdentifiers",
+          "receipt": "go/evidence/local-live-mysql-published-d3e7af928c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/mysql/store_test.go",
+          "case": "TestMySQLDataStoreLive",
+          "receipt": "go/evidence/local-live-mysql-published-d3e7af928c.json"
         }
       ],
       "implementation": [
