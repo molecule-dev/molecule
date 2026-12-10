@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "29c3c4eeb28f9954dba2f5f131e59bd357b81ac4",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T07:47:24Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/activity_feed_test.go",
+      "case": "TestPostgreSQLActivityFeedHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/activity_feed_typescript_test.go",
+      "case": "TestPublishedTypeScriptActivityFeedSharesPostgreSQL/LegacyGoSchema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/activity_feed_typescript_test.go",
+      "case": "TestPublishedTypeScriptActivityFeedSharesPostgreSQL/PublishedSchema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/comment_typescript_test.go",
+      "case": "TestPublishedTypeScriptCommentsSharePostgreSQL/LegacyGoSchema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/comment_typescript_test.go",
+      "case": "TestPublishedTypeScriptCommentsSharePostgreSQL/PublishedSchema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/activity_feed_test.go",
+      "case": "TestSQLiteActivityFeedHTTP",
+      "status": "passed"
+    }
+  ],
+  "scope": "The unchanged published activity handlers exchanged real PostgreSQL activity rows and read positions with Go using both a legacy Go schema and the published setup. They agreed on authenticated actor identity, validation, timeline pagination, metadata, independent viewer state, and unseen counts. The shared default upgrade also preserved the published comments contract."
+}

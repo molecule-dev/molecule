@@ -13806,6 +13806,30 @@
         "path": "go/app/activity_feed_test.go",
         "case": "TestPostgreSQLActivityFeedHTTP",
         "receipt": "go/evidence/local-live-share-and-legacy-cursor-94f2c1111c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_feed_test.go",
+        "case": "TestPostgreSQLActivityFeedHTTP",
+        "receipt": "go/evidence/local-live-activity-feed-29c3c4eeb2.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_feed_typescript_test.go",
+        "case": "TestPublishedTypeScriptActivityFeedSharesPostgreSQL/LegacyGoSchema",
+        "receipt": "go/evidence/local-live-activity-feed-29c3c4eeb2.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_feed_typescript_test.go",
+        "case": "TestPublishedTypeScriptActivityFeedSharesPostgreSQL/PublishedSchema",
+        "receipt": "go/evidence/local-live-activity-feed-29c3c4eeb2.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_feed_test.go",
+        "case": "TestSQLiteActivityFeedHTTP",
+        "receipt": "go/evidence/local-live-activity-feed-29c3c4eeb2.json"
       }
     ]
   },
@@ -14433,6 +14457,18 @@
         "path": "go/app/comments_test.go",
         "case": "TestSQLiteCommentsHTTP",
         "receipt": "go/evidence/local-live-comments-published-66b0af7d0c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/comment_typescript_test.go",
+        "case": "TestPublishedTypeScriptCommentsSharePostgreSQL/LegacyGoSchema",
+        "receipt": "go/evidence/local-live-activity-feed-29c3c4eeb2.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/comment_typescript_test.go",
+        "case": "TestPublishedTypeScriptCommentsSharePostgreSQL/PublishedSchema",
+        "receipt": "go/evidence/local-live-activity-feed-29c3c4eeb2.json"
       }
     ]
   },
