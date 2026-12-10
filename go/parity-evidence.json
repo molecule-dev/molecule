@@ -41,6 +41,12 @@
         "path": "go/utilities/animationrenderer/animation_test.go",
         "case": "TestAnimationFFmpegGIFAndMP4Live",
         "receipt": "go/evidence/local-live-canvas-raster-88d8a85f70.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/animationrenderer/animation_test.go",
+        "case": "TestAnimationFFmpegGIFAndMP4Live",
+        "receipt": "go/evidence/local-live-media-ffmpeg-f67062ec88.json"
       }
     ]
   },
@@ -22760,6 +22766,18 @@
         "path": "go/bonds/mediastreaming/hls/published_typescript_test.go",
         "case": "TestHLSSharedPublishedTypeScriptStreams",
         "receipt": "go/evidence/local-live-hls-published-5bd533b157.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/mediastreaming/hls/hls_test.go",
+        "case": "TestFFmpegHLSLive",
+        "receipt": "go/evidence/local-live-media-ffmpeg-f67062ec88.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/mediastreaming/hls/published_typescript_test.go",
+        "case": "TestHLSSharedPublishedTypeScriptStreams",
+        "receipt": "go/evidence/local-live-media-ffmpeg-f67062ec88.json"
       }
     ]
   },
@@ -22881,6 +22899,12 @@
         "mode": "contract",
         "path": "go/utilities/audiorender/capacity_test.go",
         "case": "TestAudioDispatchFailureReleasesReservation"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/audiorender/render_test.go",
+        "case": "TestAudioRenderFFmpegFormatsAndTimeline",
+        "receipt": "go/evidence/local-live-media-ffmpeg-f67062ec88.json"
       }
     ]
   },
@@ -24473,6 +24497,18 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/video-render"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/videorender/published_typescript_test.go",
+        "case": "TestPublishedVideoWorkerRendersWithFFmpeg",
+        "receipt": "go/evidence/local-live-media-ffmpeg-f67062ec88.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/videorender/video_test.go",
+        "case": "TestVideoFFmpegCompositionLive",
+        "receipt": "go/evidence/local-live-media-ffmpeg-f67062ec88.json"
       }
     ]
   },
