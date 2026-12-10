@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "c1b3655cdf89327fcbc8d4422533b2c0e2dbd198",
+  "sourceTree": "6584bf5ec8ee1e379848cfa28a9035af83fcb172",
+  "cases": [
+    "native_png_matches_published_scaled_shapes_inline_images_and_group_alpha",
+    "native_png_rejects_external_files_and_invalid_inline_images"
+  ],
+  "reference": {
+    "npm": "@molecule/api-canvas-render@1.0.6",
+    "fixture": "rust/crates/canvas-render/tests/raster_reference.mjs"
+  },
+  "scope": "The built-in Rust PNG renderer matched both published scaled raster fixtures pixel for pixel, including stretched inline image pixels. The third fixture matched composed group opacity and rounded rectangle geometry, with up to 24 diagonal antialias samples differing by at most 20 per RGBA channel. External files, external URLs and invalid inline image bytes were rejected. Both published SVG and PDF comparison tests passed again. Clippy passed with all features and all targets.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -3047,6 +3047,18 @@
         "case": "png_adapter_receives_bounded_dimensions_and_reports_valid_png",
         "mode": "contract",
         "path": "rust/crates/canvas-render/tests/vector_contract.rs"
+      },
+      {
+        "case": "native_png_matches_published_scaled_shapes_inline_images_and_group_alpha",
+        "mode": "contract",
+        "path": "rust/crates/canvas-render/tests/raster_contract.rs",
+        "receipt": "rust/evidence/canvas-native-png-published-contract.json"
+      },
+      {
+        "case": "native_png_rejects_external_files_and_invalid_inline_images",
+        "mode": "contract",
+        "path": "rust/crates/canvas-render/tests/raster_contract.rs",
+        "receipt": "rust/evidence/canvas-native-png-published-contract.json"
       }
     ],
     "implementation": [
@@ -3056,7 +3068,8 @@
       "rust/crates/canvas-render/src/document.rs",
       "rust/crates/canvas-render/src/svg.rs",
       "rust/crates/canvas-render/src/pdf.rs",
-      "rust/crates/canvas-render/src/handler.rs"
+      "rust/crates/canvas-render/src/handler.rs",
+      "rust/crates/canvas-render/src/raster.rs"
     ],
     "status": "partial"
   },
