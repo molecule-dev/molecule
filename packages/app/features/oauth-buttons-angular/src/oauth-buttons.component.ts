@@ -44,6 +44,7 @@ import type { OAuthButtonsLayout } from './types.js'
     'providers',
     'onSelect',
     'layout',
+    'columns',
     'iconSize',
     'iconMode',
     'brandButtons',
@@ -99,6 +100,8 @@ export class OAuthButtons {
   @Output() readonly success = new EventEmitter<string>()
   /** Layout variant (default `'horizontal'`). */
   layout?: OAuthButtonsLayout
+  /** Optional positive integer cap on grid columns (defaults to 4 icon-only, 2 with labels). */
+  columns?: number
   /** Icon size in pixels (default 30). */
   iconSize?: number
   /** Logo color mode — `'brand'` (default) or `'mono'`. */
@@ -182,7 +185,12 @@ export class OAuthButtons {
    * @returns The style text or null.
    */
   wrapperStyleText(): string | null {
-    return styleText(getLayoutStyle(this.layoutVariant(), this.ordered().length))
+    return styleText(
+      getLayoutStyle(this.layoutVariant(), this.ordered().length, {
+        showLabels: this.showLabels,
+        columns: this.columns,
+      }),
+    )
   }
 
   /**

@@ -11,6 +11,14 @@ export type { OAuthProviderId }
 /** Layout variants for the OAuth button row. */
 export type OAuthButtonsLayout = 'horizontal' | 'vertical' | 'grid'
 
+/** Options controlling how `<OAuthButtons />` computes its grid columns. */
+export interface OAuthLayoutOptions {
+  /** When true, text labels are rendered beside each logo (uses 2 columns so labels fit). */
+  showLabels?: boolean
+  /** Explicit positive integer cap on grid columns (overrides the 4/2 default). */
+  columns?: number
+}
+
 /**
  * Props accepted by `<OAuthButtons />`.
  */
@@ -55,13 +63,21 @@ export interface OAuthButtonsProps {
    */
   onSuccess?: (provider: string) => void
   /**
-   * Layout variant. Defaults to `'horizontal'` (flex-wrap row).
+   * Layout variant. Defaults to `'horizontal'`.
    *
-   * - `'horizontal'`: row that wraps when crowded.
+   * - `'horizontal'`: single flex row up to 4 providers; wraps into a uniform
+   *   grid above 4 providers (4 columns icon-only, 2 columns with labels).
    * - `'vertical'`: stacked column (one button per line).
-   * - `'grid'`: 2-column grid (recommended for >4 providers).
+   * - `'grid'`: uniform CSS grid — up to 4 columns icon-only (2×4 for 8
+   *   providers) and up to 2 columns when `showLabels` is true.
    */
   layout?: OAuthButtonsLayout
+  /**
+   * Optional positive integer cap on grid columns when `layout='grid'` (or when
+   * `layout='horizontal'` wraps past 4 providers). Defaults to `4` for
+   * icon-only buttons and `2` when `showLabels` is true.
+   */
+  columns?: number
   /** Icon size in pixels. Defaults to 30. */
   iconSize?: number
   /** Logo color mode — `'brand'` (default, official multi-color) or `'mono'`. */

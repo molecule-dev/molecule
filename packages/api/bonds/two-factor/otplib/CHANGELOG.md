@@ -1,5 +1,11 @@
 # @molecule/api-two-factor-otplib
 
+## 1.0.5
+
+### Patch Changes
+
+- Allow verifying legacy 80-bit (16-char base32) TOTP secrets while keeping newly generated secrets at 160 bits and reporting genuinely truncated secrets accurately.
+
 ## 1.0.3
 
 ### Patch Changes

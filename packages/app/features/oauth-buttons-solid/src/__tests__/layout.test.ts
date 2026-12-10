@@ -26,12 +26,42 @@ describe('getLayoutStyle', () => {
     })
   })
 
-  it('caps at 2 columns for >4 providers (small grid)', () => {
+  it('caps icon-only grids at 4 columns for >4 providers (2x4 for 8)', () => {
     expect(getLayoutStyle('grid', 5)).toMatchObject({
+      display: 'grid',
+      'grid-template-columns': 'repeat(4, minmax(0, 1fr))',
+    })
+    expect(getLayoutStyle('grid', 8)).toMatchObject({
+      display: 'grid',
+      'grid-template-columns': 'repeat(4, minmax(0, 1fr))',
+    })
+  })
+
+  it('caps labeled grids at 2 columns so text fits', () => {
+    expect(getLayoutStyle('grid', 5, { showLabels: true })).toMatchObject({
       display: 'grid',
       'grid-template-columns': 'repeat(2, minmax(0, 1fr))',
     })
-    expect(getLayoutStyle('grid', 8)).toMatchObject({
+    expect(getLayoutStyle('grid', 8, { showLabels: true })).toMatchObject({
+      display: 'grid',
+      'grid-template-columns': 'repeat(2, minmax(0, 1fr))',
+    })
+  })
+
+  it('honours an explicit columns override', () => {
+    expect(getLayoutStyle('grid', 8, { columns: 3 })).toMatchObject({
+      display: 'grid',
+      'grid-template-columns': 'repeat(3, minmax(0, 1fr))',
+    })
+  })
+
+  it('wraps horizontal overflow past 4 providers into a uniform grid', () => {
+    expect(getLayoutStyle('horizontal', 4)).toEqual({})
+    expect(getLayoutStyle('horizontal', 8)).toMatchObject({
+      display: 'grid',
+      'grid-template-columns': 'repeat(4, minmax(0, 1fr))',
+    })
+    expect(getLayoutStyle('horizontal', 8, { showLabels: true })).toMatchObject({
       display: 'grid',
       'grid-template-columns': 'repeat(2, minmax(0, 1fr))',
     })

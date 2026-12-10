@@ -56,6 +56,7 @@ export function OAuthButtons({
   onSelect,
   onSuccess,
   layout = 'horizontal',
+  columns,
   iconSize = 30,
   iconMode = 'brand',
   brandButtons = false,
@@ -93,7 +94,7 @@ export function OAuthButtons({
     }
   }
 
-  const wrapperStyle = getLayoutStyle(layout, ordered.length)
+  const wrapperStyle = getLayoutStyle(layout, ordered.length, { showLabels, columns })
   const buttonStyle = getButtonLayoutStyle(layout)
 
   return (
