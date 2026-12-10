@@ -224,6 +224,6 @@ async fn ses_inbound_reply_retains_threading_in_signed_outbound_ses_request() {
         )
         .await
         .unwrap();
-    assert_eq!(result.id, "<rust-reply-fixture@us-east-1.amazonses.com>");
+    assert_eq!(result.id, "<rust-reply-fixture@email.amazonses.com>");
     task.abort();
 }

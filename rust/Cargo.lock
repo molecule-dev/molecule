@@ -5013,6 +5013,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "http",
+ "mail-parser",
  "molecule-api",
  "molecule-api-email",
  "molecule-api-http",

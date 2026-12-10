@@ -105,7 +105,11 @@ impl EmailTransport for Ses {
             let message_id = if response.message_id.contains('@') {
                 format!("<{}>", response.message_id)
             } else {
-                format!("<{}@{}.amazonses.com>", response.message_id, self.0.region)
+                let domain_prefix = match self.0.region.as_str() {
+                    "us-east-1" => "email",
+                    region => region,
+                };
+                format!("<{}@{domain_prefix}.amazonses.com>", response.message_id)
             };
             Ok(SendResult {
                 accepted: email.recipients,

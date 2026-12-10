@@ -1,4 +1,4 @@
-use std::{io::Write, process::Command, time::Duration};
+use std::{io::Write, path::Path, process::Command, time::Duration};
 
 use axum::{
     Json, Router,
@@ -9,9 +9,12 @@ use axum::{
     routing::{get, post},
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use mail_parser::{MessageParser, MimeHeaders};
 use molecule_api::{
     bond::Registry,
-    email::{Address, Attachment, Content, EMAILS, EmailError, Message, Recipients},
+    email::{
+        Address, Attachment, Content, EMAILS, EmailError, EmailTransport, Message, Recipients,
+    },
     secrets::SecretValue,
 };
 use molecule_api_aws_services::{AwsCredentials, Config, Ses};
@@ -219,7 +222,7 @@ async fn ses_sends_rfc5322_with_private_bcc_and_returns_the_envelope() {
     assert!(result.rejected.is_empty());
     assert_eq!(
         result.message_id.as_deref(),
-        Some("<rust-receipt@us-east-1.amazonses.com>")
+        Some("<rust-receipt@email.amazonses.com>")
     );
     assert_eq!(result.response.as_deref(), Some("rust-receipt"));
     let (path, method, headers, body) = calls.try_recv().unwrap();
@@ -254,6 +257,98 @@ async fn ses_sends_rfc5322_with_private_bcc_and_returns_the_envelope() {
         Some(EmailError::SendFailed)
     );
     assert!(calls.try_recv().is_ok());
+    assert!(calls.try_recv().is_err());
+    server.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires installing the exact published SES email provider"]
+async fn ses_matches_the_published_provider_for_mime_and_delivery_envelopes() {
+    let module = std::env::var_os("MOLECULE_TEST_SES_JS_MODULE")
+        .expect("set the path to the published SES module");
+    let (url, mut calls, server) = fixture().await;
+    let provider = Ses::new(
+        AwsCredentials {
+            access_key_id: SecretValue::new("rust-aws-key-fixture"),
+            secret_access_key: SecretValue::new("rust-signing-fixture"),
+            session_token: None,
+        },
+        Config {
+            endpoint: Some(url.clone()),
+            ..Config::default()
+        },
+    )
+    .unwrap();
+    let native = provider
+        .send_mail(message("rust-to@example.test"))
+        .await
+        .unwrap();
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ses-reference.mjs");
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+            .arg(script)
+            .arg(module)
+            .arg(url)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published SES email fixture failed"
+    );
+    assert_eq!(
+        serde_json::from_slice::<Value>(&output.stdout).unwrap(),
+        json!(native)
+    );
+
+    for key in ["rust-aws-key-fixture", "rust-ses-published-fixture"] {
+        let (path, method, headers, body) = calls.try_recv().unwrap();
+        assert_eq!(path, "/wire/v2/email/outbound-emails");
+        assert_eq!(method, Method::POST);
+        assert_eq!(headers[header::CONTENT_TYPE], "application/json");
+        assert!(
+            headers[header::AUTHORIZATION]
+                .to_str()
+                .unwrap()
+                .starts_with(&format!("AWS4-HMAC-SHA256 Credential={key}/"))
+        );
+        assert_eq!(
+            body["FromEmailAddress"],
+            "Rust Mail <rust-from@example.test>"
+        );
+        assert_eq!(body["Destination"]["ToAddresses"], json!(native.accepted));
+        let mime = String::from_utf8(
+            STANDARD
+                .decode(body["Content"]["Raw"]["Data"].as_str().unwrap())
+                .unwrap(),
+        )
+        .unwrap();
+        for section in [
+            "Subject: rust-mail-fixture\r\n",
+            "To: rust-to@example.test\r\n",
+            "Cc: rust-cc@example.test\r\n",
+            "Reply-To: rust-reply@example.test\r\n",
+            "Rust text fixture",
+            "<p>Rust HTML fixture</p>",
+            "rust-fixture.txt",
+        ] {
+            assert!(
+                mime.contains(section),
+                "MIME is missing the fixture section {section}"
+            );
+        }
+        assert!(!mime.contains("rust-bcc@example.test"));
+        let parsed = MessageParser::default().parse(mime.as_bytes()).unwrap();
+        let mut attachments = parsed.attachments();
+        let attachment = attachments.next().unwrap();
+        assert_eq!(attachment.attachment_name(), Some("rust-fixture.txt"));
+        assert_eq!(attachment.contents(), b"rust-attachment");
+        assert!(attachments.next().is_none());
+    }
     assert!(calls.try_recv().is_err());
     server.abort();
 }

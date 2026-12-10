@@ -25,6 +25,7 @@ uuid.workspace = true
 
 [dev-dependencies]
 axum.workspace = true
+mail-parser = { version = "=0.11.9", features = ["full_encoding"] }
 tempfile = "=3.27.0"
 
 [lints]
