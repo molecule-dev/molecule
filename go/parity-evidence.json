@@ -6691,6 +6691,22 @@
         "case": "TestMailgunProtocol"
       },
       {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/conformance/mailgun_typescript_test.go",
+        "case": "TestMailgunConfiguredTimeout"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/conformance/mailgun_typescript_test.go",
+        "case": "TestMailgunMatchesPublishedDeliveryRequest"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestMailgunCredentialLive",
+        "receipt": "go/evidence/vendor-live-mailgun-c3c576b8e4.json"
+      },
+      {
         "mode": "vendor-live",
         "path": "go/bonds/emails/conformance/http_test.go",
         "case": "TestMailgunCredentialLive",
