@@ -983,6 +983,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-permissions-custom@1.0.5
           export MOLECULE_TEST_PERMISSIONS_JS_MODULE="$fixture/node_modules/@molecule/api-permissions-custom/dist/index.js"
           cargo +stable test -p molecule-api-permissions-custom --locked --test permissions_contract scoped_permissions_match_the_published_role_and_condition_contract -- --exact --ignored
+      - name: Compare Axiom ingest acknowledgments with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-analytics-axiom@1.0.4
+          export MOLECULE_TEST_AXIOM_JS_MODULE="$fixture/node_modules/@molecule/api-analytics-axiom/dist/index.js"
+          cargo +stable test -p molecule-api-analytics-axiom --locked --test axiom_contract axiom_matches_published_rejected_record_counts_on_loopback -- --exact --ignored
       - name: Compare Sentry event delivery with the published provider
         working-directory: rust
         run: |

@@ -2,6 +2,7 @@ use std::num::NonZeroUsize;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use std::{path::Path, process::Command};
 
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
@@ -29,6 +30,102 @@ struct Fixture {
 
 #[derive(Default)]
 struct LocalLogs(Mutex<Vec<(Level, String)>>);
+
+#[tokio::test]
+#[ignore = "requires the exact published Axiom analytics provider"]
+async fn axiom_matches_published_rejected_record_counts_on_loopback() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let app = Router::new()
+        .route("/v1/ingest/rust-acknowledgments", post(
+            |State(calls): State<Arc<AtomicUsize>>, headers: HeaderMap, body: String| async move {
+                assert_eq!(headers[header::AUTHORIZATION], "Bearer rust-fixture-token");
+                assert_eq!(headers[header::CONTENT_TYPE], "application/x-ndjson");
+                let records: Vec<Value> = body.lines().map(|row| serde_json::from_str(row).unwrap()).collect();
+                assert_eq!(records.len(), 3);
+                assert!(records.iter().all(|record| record["kind"] == "log" && record["message"] == "rust-fixture-log"));
+                let failed = match calls.fetch_add(1, Ordering::Relaxed) % 3 {
+                    0 => json!("0x2"),
+                    1 => json!([1]),
+                    _ => json!("2.9"),
+                };
+                Json(json!({"failed": failed}))
+            },
+        ))
+        .with_state(calls.clone());
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let module = std::env::var_os("MOLECULE_TEST_AXIOM_JS_MODULE").unwrap();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/rejected-count-reference.mjs");
+    let published = tokio::task::spawn_blocking({
+        let endpoint = endpoint.clone();
+        move || {
+            Command::new("node")
+                .env_clear()
+                .env("PATH", std::env::var_os("PATH").unwrap())
+                .arg(fixture)
+                .arg(module)
+                .arg(endpoint)
+                .output()
+                .unwrap()
+        }
+    })
+    .await
+    .unwrap();
+    assert!(
+        published.status.success(),
+        "published Axiom acknowledgment fixture failed"
+    );
+    let expected: Value = serde_json::from_slice(&published.stdout).unwrap();
+    assert_eq!(
+        expected,
+        json!([
+            {"queued": 3, "sent": 1, "dropped": 2, "pending": 0},
+            {"queued": 6, "sent": 3, "dropped": 3, "pending": 0},
+            {"queued": 9, "sent": 4, "dropped": 5, "pending": 0},
+        ])
+    );
+
+    let (provider, worker) = Axiom::start(Options {
+        token: "rust-fixture-token".into(),
+        dataset: "rust-acknowledgments".into(),
+        edge_endpoint: Some(endpoint),
+        flush_interval: Duration::from_secs(60),
+        batch_size: NonZeroUsize::new(4).unwrap(),
+        ..Options::default()
+    })
+    .unwrap();
+    let provider = Arc::new(provider);
+    let logger = AxiomLogger::new(
+        provider.clone(),
+        LoggerOptions {
+            inner: None,
+            ..LoggerOptions::default()
+        },
+    );
+    let mut reports = Vec::new();
+    for _ in 0..3 {
+        for _ in 0..3 {
+            logger.emit(Entry {
+                level: Level::Info,
+                message: "rust-fixture-log",
+                fields: &Properties::new(),
+            });
+        }
+        assert!(matches!(
+            logger.flush().await,
+            Err(AnalyticsError::Transport(HttpError::InvalidResponse))
+        ));
+        let stats = provider.stats();
+        reports.push(json!({"queued": stats.queued, "sent": stats.sent, "dropped": stats.dropped, "pending": stats.pending}));
+    }
+    assert_eq!(json!(reports), expected);
+    assert_eq!(calls.load(Ordering::Relaxed), 6);
+    logger.shutdown(Duration::from_secs(3)).await.unwrap();
+    worker.unwrap().await.unwrap().unwrap();
+    server.abort();
+}
 
 impl Logger for LocalLogs {
     fn emit(&self, entry: Entry<'_>) {

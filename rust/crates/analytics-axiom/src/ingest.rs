@@ -3,6 +3,7 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 use http::{HeaderValue, Method, header};
 use molecule_api::http::HttpError;
+use molecule_api::middleware::validation::coerce_number;
 use molecule_api_http::{ServiceClient, body, send};
 use serde_json::Value;
 use url::Url;
@@ -117,12 +118,8 @@ impl Ingest {
             .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
         let failed = answer
             .as_ref()
-            .and_then(|answer| match &answer["failed"] {
-                Value::Number(value) => value.as_f64(),
-                Value::String(value) => value.trim().parse().ok(),
-                Value::Bool(true) => Some(1.0),
-                _ => None,
-            })
+            .and_then(|answer| answer.get("failed"))
+            .map(coerce_number)
             .filter(|count| count.is_finite() && *count > 0.0)
             .map_or(0, |failed| (failed as usize).min(count));
         Ok(count - failed)
