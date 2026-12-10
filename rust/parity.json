@@ -3205,12 +3205,19 @@
           "mode": "contract",
           "path": "rust/crates/utilities/tests/lottie_contract.rs",
           "receipt": "rust/evidence/animation-render-options-published-contract.json"
+        },
+        {
+          "case": "standard_animation_runner_matches_published_adapter_protocol",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/lottie_contract.rs",
+          "receipt": "rust/evidence/animation-adapter-published-contract.json"
         }
       ],
       "implementation": [
         "rust/crates/utilities/src/animation.rs",
         "rust/crates/utilities/src/animation/lottie.rs",
         "rust/crates/utilities/src/animation/render.rs",
+        "rust/crates/utilities/src/animation/runner.rs",
         "rust/crates/utilities/data/contract.json"
       ]
     },
