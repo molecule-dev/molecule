@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "66b0af7d0caf4b4f0ef2acf7279c7d3273d2c945",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T07:19:28Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/comments_test.go",
+      "case": "TestPostgreSQLCommentsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/comment_typescript_test.go",
+      "case": "TestPublishedTypeScriptCommentsSharePostgreSQL/LegacyGoSchema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/comment_typescript_test.go",
+      "case": "TestPublishedTypeScriptCommentsSharePostgreSQL/PublishedSchema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/comments_test.go",
+      "case": "TestSQLiteCommentsHTTP",
+      "status": "passed"
+    }
+  ],
+  "scope": "The unchanged published Express comment handlers and Go shared the same isolated PostgreSQL schema, both when upgrading a legacy Go table and when migrating the published setup. The checks compare actual persisted comments, stable numbers, author projections, JSON validation, paginated replies and counts, and cascade cleanup. Native HTTP also passed on SQLite and PostgreSQL."
+}

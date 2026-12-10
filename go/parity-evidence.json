@@ -14335,7 +14335,8 @@
       "go/resources/comment/comment.go",
       "go/resources/comment/numbers.go",
       "go/app/comments.go",
-      "go/resources/comment/browser_js.go"
+      "go/resources/comment/browser_js.go",
+      "go/resources/comment/request.go"
     ],
     "checks": [
       {
@@ -14382,6 +14383,30 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/resource-comment"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/comments_test.go",
+        "case": "TestPostgreSQLCommentsHTTP",
+        "receipt": "go/evidence/local-live-comments-published-66b0af7d0c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/comment_typescript_test.go",
+        "case": "TestPublishedTypeScriptCommentsSharePostgreSQL/LegacyGoSchema",
+        "receipt": "go/evidence/local-live-comments-published-66b0af7d0c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/comment_typescript_test.go",
+        "case": "TestPublishedTypeScriptCommentsSharePostgreSQL/PublishedSchema",
+        "receipt": "go/evidence/local-live-comments-published-66b0af7d0c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/comments_test.go",
+        "case": "TestSQLiteCommentsHTTP",
+        "receipt": "go/evidence/local-live-comments-published-66b0af7d0c.json"
       }
     ]
   },
