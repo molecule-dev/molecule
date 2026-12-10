@@ -23097,10 +23097,11 @@
     ]
   },
   "@molecule/api-video-meetings-zoom": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/videomeetings/zoom/zoom.go",
-      "go/bonds/videomeetings/zoom/wire.go"
+      "go/bonds/videomeetings/zoom/wire.go",
+      "go/bonds/videomeetings/zoom/browser_js.go"
     ],
     "checks": [
       {
@@ -23112,6 +23113,21 @@
         "mode": "stub-server",
         "path": "go/bonds/videomeetings/zoom/zoom_test.go",
         "case": "TestZoomUserTokenResolverSkipsAccountCredentials"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/videomeetings/zoom/published_typescript_test.go",
+        "case": "TestZoomMatchesPublishedTypeScript"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/videomeetings/zoom/published_typescript_test.go",
+        "case": "TestZoomCredentialDefaultsStayOnOfficialOrigins"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/video-meetings-zoom"
       }
     ]
   },
