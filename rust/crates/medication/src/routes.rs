@@ -224,10 +224,19 @@ async fn logs(
     Path(id): Path<String>,
     RawQuery(query): RawQuery,
 ) -> ApiResult {
-    let Window { from, to } = range(query.as_deref(), false)?;
+    let id = resource.id(&id)?;
+    let Window { from, to } = match range(query.as_deref(), false) {
+        Ok(window) => window,
+        Err(failure) => {
+            if resource.store.get(user.0, id).await?.is_none() {
+                return Err(resource.missing());
+            }
+            return Err(failure);
+        }
+    };
     let logs = resource
         .store
-        .logs(user.0, resource.id(&id)?, from, to, None)
+        .logs(user.0, id, from, to, None)
         .await?
         .ok_or_else(|| resource.missing())?;
     Ok(Json(logs).into_response())

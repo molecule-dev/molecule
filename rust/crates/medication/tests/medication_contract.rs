@@ -353,6 +353,28 @@ async fn assert_contract(db: Arc<dyn Database>) {
         call(&app, "GET", adherence, as_other, Value::Null).await.1,
         empty
     );
+    let bad_window = format!("{logs}?from=rust-invalid-timestamp");
+    assert_eq!(
+        call(&app, "GET", &bad_window, as_owner, Value::Null).await,
+        (
+            StatusCode::BAD_REQUEST,
+            json!({"error":"Validation failed","errors":[
+                {"field":"from","message":"Invalid timestamp","code":"invalid_format"}
+            ]})
+        )
+    );
+    for missing in [
+        bad_window.as_str(),
+        "/medications/rust-invalid-id/logs?from=rust-invalid-timestamp",
+    ] {
+        assert_eq!(
+            call(&app, "GET", missing, as_other, Value::Null).await,
+            (
+                StatusCode::NOT_FOUND,
+                json!({"error":"Medication not found"})
+            )
+        );
+    }
     for (method, route, body) in [
         ("GET", &path, Value::Null),
         ("PUT", &path, json!({"notes":"rust-unowned"})),
