@@ -21023,6 +21023,18 @@
           "path": "go/app/meetings_test.go",
           "case": "TestPostgreSQLMeetingHTTP",
           "receipt": "go/evidence/local-live-meeting-activity-delivery-14c95a00bd.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/meeting_typescript_test.go",
+          "case": "TestPublishedMeetingHTTPSharedPostgreSQL/typescript-schema",
+          "receipt": "go/evidence/local-live-meeting-mixed-404d8dc09b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/meeting_typescript_test.go",
+          "case": "TestPublishedMeetingHTTPSharedPostgreSQL/go-schema",
+          "receipt": "go/evidence/local-live-meeting-mixed-404d8dc09b.json"
         }
       ],
       "implementation": [
