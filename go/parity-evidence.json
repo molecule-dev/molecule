@@ -21540,16 +21540,27 @@
     ]
   },
   "@molecule/api-wearable-oura": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/wearable/oura/oura.go",
-      "go/bonds/wearable/internal/wearablewire/client.go"
+      "go/bonds/wearable/internal/wearablewire/client.go",
+      "go/bonds/wearable/oura/browser_js.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/wearable/oura/oura_test.go",
         "case": "TestOuraTokenRotationAndWearableData"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/wearable/oura/oura_test.go",
+        "case": "TestOuraTokenRotationAndWearableData/published_provider"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/wearable-oura"
       }
     ]
   },

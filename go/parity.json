@@ -26989,17 +26989,28 @@
         "@molecule/api-secrets",
         "@molecule/api-wearable"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "path": "go/bonds/wearable/oura/oura_test.go",
           "case": "TestOuraTokenRotationAndWearableData"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/wearable/oura/oura_test.go",
+          "case": "TestOuraTokenRotationAndWearableData/published_provider"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/wearable-oura"
         }
       ],
       "implementation": [
         "go/bonds/wearable/oura/oura.go",
-        "go/bonds/wearable/internal/wearablewire/client.go"
+        "go/bonds/wearable/internal/wearablewire/client.go",
+        "go/bonds/wearable/oura/browser_js.go"
       ]
     },
     "@molecule/api-weather": {
