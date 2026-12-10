@@ -4101,6 +4101,14 @@
         "receipt": "rust/evidence/playwright-ee99-ci-live.json"
       },
       {
+        "case": "Hosted Chromium for the legacy TOTP and payment contract runtime matched the independent SQLite and PostgreSQL Cloud replay",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48654734700/job/149539328119",
+        "runtimeCommit": "c0677aae46303335e657100ee3b001e7ce32ea88",
+        "url": "https://github.com/molecule-dev/mlcl/blob/b66c629d7b56097f30e8892d594455aa6f2c1454/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-b66c-ci-live.json"
+      },
+      {
         "case": "Hosted Chromium and the independent Cloud replay agreed on both databases with the native contract revisions",
         "mode": "client-e2e",
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/48641894767/job/149493407479",
