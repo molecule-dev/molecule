@@ -935,6 +935,12 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-realtime-sse@1.0.4 @molecule/api-realtime@1.0.4 @molecule/api-bond@1.0.5
           printf 'MOLECULE_TEST_SSE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Supabase authentication reference
+        run: |
+          fixture="$RUNNER_TEMP/go-supabase-auth-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-external-auth-supabase@1.0.5 @supabase/supabase-js@2.118.0
+          printf 'MOLECULE_TEST_SUPABASE_AUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published suite summary reference
         run: |
           fixture="$RUNNER_TEMP/go-ai-tools-reference"
