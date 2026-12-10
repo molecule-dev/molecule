@@ -1,5 +1,5 @@
 use std::sync::{
-    LazyLock,
+    Arc, LazyLock,
     atomic::{AtomicU64, Ordering},
 };
 
@@ -9,12 +9,13 @@ use molecule_api::{
         Formality, LanguageType, SupportedLanguage, TranslateParams, TranslatedText,
         TranslationResult, TranslationUsage, Translator,
     },
+    analytics::{BondFailure, BondFailures},
     http::HttpError,
 };
 use regex_lite::{Captures, Regex};
 use serde::{Deserialize, Serialize};
 
-use crate::{AwsCredentials, AwsJson, Config};
+use crate::{AwsCredentials, AwsJson, Config, SigningCredentials};
 
 const MAX_BYTES_PER_TEXT: usize = 10_000;
 const TRANSLATE: &str = "AWSShineFrontendService_20170701.TranslateText";
@@ -25,6 +26,7 @@ static PLACEHOLDER: LazyLock<Regex> =
 pub struct AmazonTranslate {
     client: AwsJson,
     characters_sent: AtomicU64,
+    failures: Option<Arc<BondFailures>>,
 }
 
 impl AmazonTranslate {
@@ -32,14 +34,55 @@ impl AmazonTranslate {
         Ok(Self {
             client: AwsJson::new("translate", credentials, config)?,
             characters_sent: AtomicU64::default(),
+            failures: None,
         })
     }
 
     pub fn from_env() -> Result<Self, HttpError> {
-        Self::new(
-            AwsCredentials::from_env()?,
-            Config::from_env("AWS_TRANSLATE_REGION", "AWS_TRANSLATE_ENDPOINT"),
-        )
+        Self::with_default_credentials(Config::from_env(
+            "AWS_TRANSLATE_REGION",
+            "AWS_TRANSLATE_ENDPOINT",
+        ))
+    }
+
+    /// Resolve the AWS credential chain on first use while preserving explicit endpoint settings.
+    pub fn with_default_credentials(config: Config) -> Result<Self, HttpError> {
+        Ok(Self {
+            client: AwsJson::with_credentials(
+                "translate",
+                SigningCredentials::DefaultChain(Box::default()),
+                config,
+            )?,
+            characters_sent: AtomicU64::default(),
+            failures: None,
+        })
+    }
+
+    pub fn with_failure_tracking(mut self, failures: Arc<BondFailures>) -> Self {
+        self.failures = Some(failures);
+        self
+    }
+
+    fn report_failure(&self, error: &HttpError) {
+        let Some(failures) = &self.failures else {
+            return;
+        };
+        if let HttpError::Rejected(status) = error {
+            failures.track_http(
+                "ai-translation-amazon",
+                "translate",
+                "AwsTranslateHttp",
+                *status,
+            );
+        } else {
+            failures.track(BondFailure {
+                bond: "ai-translation-amazon",
+                operation: "translate",
+                error_name: "AwsTranslateRequestFailed",
+                message: None,
+                detail: None,
+            });
+        }
     }
 
     async fn translate_one(
@@ -69,9 +112,17 @@ impl AmazonTranslate {
             source_language_code: params.source_lang.as_deref().unwrap_or("auto"),
             target_language_code: &params.target_lang,
             settings,
-            terminology_names: params.glossary_id.as_deref().map(|name| [name]),
+            terminology_names: params
+                .glossary_id
+                .as_deref()
+                .filter(|name| !name.is_empty())
+                .map(|name| [name]),
         };
-        let response: TranslateResponse = self.client.call(TRANSLATE, &request).await?;
+        let response: TranslateResponse = self
+            .client
+            .call(TRANSLATE, &request)
+            .await
+            .inspect_err(|error| self.report_failure(error))?;
         let amount = text.encode_utf16().count() as u64;
         self.characters_sent.fetch_add(amount, Ordering::Relaxed);
         Ok(TranslatedText {

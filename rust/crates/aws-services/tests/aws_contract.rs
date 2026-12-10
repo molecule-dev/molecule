@@ -142,6 +142,37 @@ fn signed(headers: &HeaderMap, service: &str, target: &str) {
     assert!(!auth.contains("rust-signing-secret"));
 }
 
+async fn published_provider(
+    module_variable: &str,
+    script: &str,
+    arguments: impl IntoIterator<Item = String>,
+) -> Value {
+    let module = std::env::var_os(module_variable).expect("the pinned published provider");
+    let script = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join(script);
+    let arguments: Vec<_> = arguments.into_iter().collect();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .arg(script)
+            .arg(module)
+            .args(arguments)
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("NO_PROXY", "127.0.0.1,localhost")
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published provider fixture failed: {}",
+        String::from_utf8_lossy(&output.stderr),
+    );
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
 #[tokio::test]
 async fn amazon_translate_preserves_order_placeholders_settings_and_usage() {
     let (url, mut calls, server) = fixture().await;
@@ -215,6 +246,85 @@ async fn amazon_translate_preserves_order_placeholders_settings_and_usage() {
     assert_eq!(rejected, HttpError::Rejected(403));
     assert!(!format!("{rejected:?}").contains("rust-credential-echo"));
     assert_eq!(provider.usage().await.unwrap().character_count, count);
+    server.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published Amazon Translate provider"]
+async fn amazon_translate_matches_published_payloads_usage_and_errors() {
+    let (endpoint, mut calls, server) = fixture().await;
+    let analytics = Arc::new(Registry::default());
+    let (reported, mut failures) = mpsc::unbounded_channel();
+    analytics.bond(ANALYTICS, Arc::new(FailureReceiver(reported)));
+    let rust = AmazonTranslate::new(credentials(), config(endpoint.clone()))
+        .unwrap()
+        .with_failure_tracking(Arc::new(BondFailures::attached(&analytics)));
+    rust.supported_languages(None).await.unwrap();
+    for _ in 0..2 {
+        assert_eq!(calls.try_recv().unwrap().0["x-amz-target"], LIST);
+    }
+    let reference = published_provider(
+        "MOLECULE_TEST_AMAZON_TRANSLATE_JS_MODULE",
+        "amazon-translate-reference.mjs",
+        [endpoint],
+    )
+    .await;
+    let languages = rust
+        .supported_languages(Some(LanguageType::Source))
+        .await
+        .unwrap();
+    let mut params = TranslateParams::new(
+        Text::Many(vec![
+            "Use rust-token twice rust-token; {{1}}.".to_owned(),
+            "Hello 🌐".to_owned(),
+        ]),
+        "de",
+    );
+    params.formality = Some(Formality::PreferMore);
+    params.glossary_id = Some("rust-glossary".to_owned());
+    params.protect = vec!["rust".to_owned(), "rust-token".to_owned()];
+    let translation = rust.translate(&params).await.unwrap();
+    let mut informal = TranslateParams::new(Text::One("rust-informal".to_owned()), "de");
+    informal.formality = Some(Formality::Less);
+    informal.source_lang = Some("en".to_owned());
+    informal.glossary_id = Some(String::new());
+    let informal = rust.translate(&informal).await.unwrap();
+    let failure = rust
+        .translate(&TranslateParams::new(
+            Text::One("rust-reject".to_owned()),
+            "de",
+        ))
+        .await
+        .unwrap_err();
+    assert_eq!(failure, HttpError::Rejected(403));
+    let invalid = rust
+        .translate(&TranslateParams::new(Text::One("ä".repeat(5_001)), "de"))
+        .await
+        .unwrap_err();
+    assert_eq!(invalid, HttpError::InvalidRequest);
+    let usage = rust.usage().await.unwrap();
+    let recorded = tokio::time::timeout(Duration::from_secs(2), failures.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(recorded.name, "bond.failure");
+    assert_eq!(
+        json!(recorded.properties),
+        json!({"bond":"ai-translation-amazon","operation":"translate","errorName":"AwsTranslateHttp403"}),
+    );
+    assert_eq!(
+        reference,
+        json!({
+            "languages":languages, "translation":translation, "informal":informal,
+            "usage":usage, "rejected":true, "invalid":true,
+        })
+    );
+    let observed: Vec<_> = std::iter::from_fn(|| calls.try_recv().ok()).collect();
+    assert_eq!(observed.len(), 10);
+    for (published, native) in observed[..5].iter().zip(&observed[5..]) {
+        assert_eq!(published.1, native.1);
+        assert_eq!(published.0["x-amz-target"], native.0["x-amz-target"]);
+    }
     server.abort();
 }
 
@@ -360,32 +470,12 @@ async fn textract_default_chain_loads_a_shared_profile_after_construction() {
 #[ignore = "requires the pinned published Textract provider"]
 async fn textract_matches_published_document_and_line_contract() {
     let (endpoint, mut calls, server) = fixture().await;
-    let module = std::env::var_os("MOLECULE_TEST_TEXTRACT_JS_MODULE")
-        .expect("the pinned published Textract provider");
-    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/textract-reference.mjs");
-    let output = tokio::task::spawn_blocking({
-        let endpoint = endpoint.clone();
-        move || {
-            Command::new("node")
-                .arg(script)
-                .arg(module)
-                .arg(endpoint)
-                .arg(STANDARD.encode(OCR_IMAGE))
-                .env_clear()
-                .env("PATH", std::env::var_os("PATH").unwrap())
-                .env("NO_PROXY", "127.0.0.1,localhost")
-                .output()
-                .unwrap()
-        }
-    })
-    .await
-    .unwrap();
-    assert!(
-        output.status.success(),
-        "published Textract fixture failed: {}",
-        String::from_utf8_lossy(&output.stderr),
-    );
-    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let reference = published_provider(
+        "MOLECULE_TEST_TEXTRACT_JS_MODULE",
+        "textract-reference.mjs",
+        [endpoint.clone(), STANDARD.encode(OCR_IMAGE)],
+    )
+    .await;
     let analytics = Arc::new(Registry::default());
     let (reported, mut failures) = mpsc::unbounded_channel();
     analytics.bond(ANALYTICS, Arc::new(FailureReceiver(reported)));
