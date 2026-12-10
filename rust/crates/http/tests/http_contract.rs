@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::{path::Path as FilePath, process::Command, sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use axum::body::{Body, to_bytes};
@@ -11,7 +11,7 @@ use molecule_api::http::{
     HTTP, HttpClient, HttpError, RedirectMode, RequestBody, RequestError, RequestOptions,
     request_url, response_json, response_text,
 };
-use molecule_api_http::{Fetch, ServiceClient, accepted, application_client, send};
+use molecule_api_http::{Fetch, ServiceClient, accepted, application_client, fetch_client, send};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
@@ -33,6 +33,119 @@ async fn redirected_request(request: Request<Body>) -> Json<Value> {
         "hasContentType": head.headers.contains_key("content-type"),
         "bodyLength": to_bytes(body, 1024).await.unwrap().len(),
     }))
+}
+
+#[tokio::test]
+#[ignore = "requires installing the exact published HTTP fetch bond"]
+async fn fetch_wire_matches_published_query_header_and_text_decoding() {
+    let module = std::env::var_os("MOLECULE_TEST_FETCH_JS_MODULE")
+        .expect("set MOLECULE_TEST_FETCH_JS_MODULE to the exact package entry");
+    let fixture = FilePath::new(env!("CARGO_MANIFEST_DIR")).join("tests/fetch-reference.mjs");
+    let router = Router::new()
+        .route(
+            "/echo",
+            any(|request: Request<Body>| async {
+                let (parts, body) = request.into_parts();
+                let body = to_bytes(body, 1024).await.unwrap();
+                Json(json!({
+                    "query": parts.uri.query(),
+                    "contentType": parts.headers.get("content-type").map(|header| header.to_str().unwrap()),
+                    "method": parts.method.as_str(),
+                    "body": String::from_utf8_lossy(&body),
+                }))
+            }),
+        )
+        .route("/text", get(|| async { b"\xef\xbb\xbfrust-text\xff".to_vec() }))
+        .route("/json", get(|| async { b"\xef\xbb\xbf{\"rust\":true}".to_vec() }))
+        .route("/empty", get(|| async { StatusCode::NO_CONTENT }))
+        .route("/binary", get(|| async { vec![0, 127, 255] }))
+        .route(
+            "/refusal",
+            get(|| async {
+                (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    [("x-rust-result", "refusal")],
+                    Json(json!({"error":"rust-fixture-refusal"})),
+                )
+            }),
+        )
+        .route(
+            "/redirect",
+            get(|| async { (StatusCode::FOUND, [("location", "/echo")]) }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let output = tokio::task::spawn_blocking({
+        let base = base.clone();
+        move || {
+            Command::new("node")
+                .arg(fixture)
+                .arg(module)
+                .arg(base)
+                .output()
+        }
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(output.status.success(), "published fetch fixture failed");
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    let registry = Registry::default();
+    let client = fetch_client(&registry).unwrap();
+    let options = || RequestOptions {
+        base_url: Some(base.clone()),
+        ..RequestOptions::default()
+    };
+    let mut post = options();
+    post.query.push(("rust name".into(), "a/b &~!'()*é".into()));
+    let echoed = client
+        .post(
+            "/echo?existing=1",
+            RequestBody::Text("rust-request".into()),
+            post,
+        )
+        .await
+        .unwrap();
+    let mut explicit = options();
+    explicit
+        .headers
+        .insert("content-type", "application/rust+json".parse().unwrap());
+    let exact_header = client.get("/echo", explicit).await.unwrap();
+    let text = client.get("/text", options()).await.unwrap();
+    let document = client.get("/json", options()).await.unwrap();
+    let empty = client.get("/empty", options()).await.unwrap();
+    let binary = client.get("/binary", options()).await.unwrap();
+    let error = client.get("/refusal", options()).await.unwrap_err();
+    let refusal = error.response().unwrap();
+    let redirect = client.get("/redirect", options()).await.unwrap();
+    let manual = client
+        .get(
+            "/redirect",
+            RequestOptions {
+                redirect: RedirectMode::Manual,
+                ..options()
+            },
+        )
+        .await
+        .unwrap_err();
+    let manual = manual.response().unwrap();
+    assert_eq!(
+        json!({
+            "echoed": response_json::<Value>(&echoed),
+            "explicit": response_json::<Value>(&exact_header),
+            "text": response_text(&text),
+            "document": response_json::<Value>(&document),
+            "empty": response_json::<Value>(&empty),
+            "binary": binary.body(),
+            "refusal": [json!(refusal.status().as_u16()), json!(refusal.headers()["x-rust-result"].to_str().unwrap()), json!(response_json::<Value>(refusal))],
+            "redirect": response_json::<Value>(&redirect),
+            "manual": [json!(manual.status().as_u16()), json!(manual.headers()["location"].to_str().unwrap())],
+        }),
+        reference
+    );
+    server.abort();
 }
 
 #[tokio::test]

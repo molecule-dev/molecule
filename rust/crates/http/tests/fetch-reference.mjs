@@ -1,0 +1,35 @@
+import { pathToFileURL } from 'node:url'
+
+const [entry, baseURL] = process.argv.slice(2)
+const { fetchClient } = await import(pathToFileURL(entry).href)
+const opts = { baseURL, timeout: 3000 }
+const echoed = await fetchClient.post('/echo?existing=1', 'rust-request', {
+  ...opts,
+  params: { 'rust name': "a/b &~!'()*é" },
+})
+const explicit = await fetchClient.get('/echo', {
+  ...opts,
+  headers: { 'content-type': 'application/rust+json' },
+})
+const text = await fetchClient.get('/text', { ...opts, responseType: 'text' })
+const document = await fetchClient.get('/json', opts)
+const empty = await fetchClient.get('/empty', opts)
+const binary = await fetchClient.get('/binary', { ...opts, responseType: 'arraybuffer' })
+const refusal = await fetchClient.get('/refusal', opts).catch((error) => error.response)
+const redirect = await fetchClient.get('/redirect', opts)
+const manual = await fetchClient
+  .get('/redirect', { ...opts, redirect: 'manual' })
+  .catch((error) => error.response)
+process.stdout.write(
+  JSON.stringify({
+    echoed: echoed.data,
+    explicit: explicit.data,
+    text: text.data,
+    document: document.data,
+    empty: empty.data,
+    binary: Array.from(new Uint8Array(binary.data)),
+    refusal: [refusal.status, refusal.headers['x-rust-result'], refusal.data],
+    redirect: redirect.data,
+    manual: [manual.status, manual.headers.location],
+  }),
+)

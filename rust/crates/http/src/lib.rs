@@ -35,6 +35,11 @@ pub fn application_client(registry: &Registry) -> Result<ApplicationClient<'_>> 
     ))
 }
 
+/// Create the published fetch-style client with shared bounded transport and registry wiring.
+pub fn fetch_client(registry: &Registry) -> Result<ApplicationClient<'_>> {
+    Ok(application_client(registry)?.with_fetch_defaults())
+}
+
 /// A fetch-style HTTP bond that accepts absolute HTTP or HTTPS addresses.
 pub struct Fetch {
     client: Client,

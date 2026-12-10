@@ -114,11 +114,28 @@ impl std::error::Error for RequestError {
 pub struct ApplicationClient<'a> {
     registry: &'a Registry,
     fallback: Arc<dyn HttpClient>,
+    wire_format: WireFormat,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WireFormat {
+    Application,
+    Fetch,
 }
 
 impl<'a> ApplicationClient<'a> {
     pub fn new(registry: &'a Registry, fallback: Arc<dyn HttpClient>) -> Self {
-        Self { registry, fallback }
+        Self {
+            registry,
+            fallback,
+            wire_format: WireFormat::Application,
+        }
+    }
+
+    /// Apply the published fetch bond's form query encoding and JSON header default.
+    pub fn with_fetch_defaults(mut self) -> Self {
+        self.wire_format = WireFormat::Fetch;
+        self
     }
 
     pub fn set_client(&self, client: Arc<dyn HttpClient>) -> Result<(), AlreadyBonded> {
@@ -147,7 +164,12 @@ impl<'a> ApplicationClient<'a> {
         body: RequestBody,
         mut options: RequestOptions,
     ) -> Result<Response<Vec<u8>>, RequestError> {
-        let url = build_url(options.base_url.as_deref(), url, &options.query)?;
+        let url = build_url(
+            options.base_url.as_deref(),
+            url,
+            &options.query,
+            self.wire_format,
+        )?;
         if matches!(method, Method::GET | Method::HEAD) && !matches!(body, RequestBody::Empty) {
             return Err(HttpError::InvalidRequest.into());
         }
@@ -160,7 +182,11 @@ impl<'a> ApplicationClient<'a> {
             ),
             RequestBody::Bytes(value) => (value, None),
         };
-        if let Some(content_type) = content_type {
+        if let Some(content_type) = if self.wire_format == WireFormat::Fetch {
+            Some("application/json")
+        } else {
+            content_type
+        } {
             options
                 .headers
                 .entry(header::CONTENT_TYPE)
@@ -236,7 +262,12 @@ impl<'a> ApplicationClient<'a> {
     }
 }
 
-fn build_url(base: Option<&str>, url: &str, query: &[(String, String)]) -> Result<Url, HttpError> {
+fn build_url(
+    base: Option<&str>,
+    url: &str,
+    query: &[(String, String)],
+    wire_format: WireFormat,
+) -> Result<Url, HttpError> {
     let mut url = if let Some(base) = base.filter(|base| !base.is_empty()) {
         let origin = Url::parse(base).map_err(|_| HttpError::InvalidRequest)?;
         let combined =
@@ -258,7 +289,12 @@ fn build_url(base: Option<&str>, url: &str, query: &[(String, String)]) -> Resul
     {
         return Err(HttpError::InvalidRequest);
     }
-    if !query.is_empty() {
+    if query.is_empty() {
+        return Ok(url);
+    }
+    if wire_format == WireFormat::Fetch {
+        url.query_pairs_mut().extend_pairs(query);
+    } else {
         let mut params = url.query().unwrap_or_default().to_owned();
         for (name, value) in query {
             if !params.is_empty() {
@@ -293,10 +329,15 @@ pub fn response_json<T: DeserializeOwned>(response: &Response<Vec<u8>>) -> Optio
     if response.status() == http::StatusCode::NO_CONTENT {
         return None;
     }
-    serde_json::from_slice(response.body()).ok().flatten()
+    serde_json::from_slice(text_bytes(response)).ok().flatten()
 }
 
 /// Read the response as UTF-8, replacing invalid bytes with the replacement character.
 pub fn response_text(response: &Response<Vec<u8>>) -> Cow<'_, str> {
-    String::from_utf8_lossy(response.body())
+    String::from_utf8_lossy(text_bytes(response))
+}
+
+fn text_bytes(response: &Response<Vec<u8>>) -> &[u8] {
+    let bytes = response.body();
+    bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes)
 }
