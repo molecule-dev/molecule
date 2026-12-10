@@ -941,6 +941,28 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-external-auth-supabase@1.0.5 @supabase/supabase-js@2.118.0
           printf 'MOLECULE_TEST_SUPABASE_AUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Compile the TypeScript Slack OAuth reference
+        run: |
+          fixture="$RUNNER_TEMP/go-slack-oauth-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            typescript@6.0.3 @molecule/api-analytics@1.1.2 @molecule/api-bond@1.0.5 \
+            @molecule/api-http@1.0.6 @molecule/api-http-fetch@1.0.4 @molecule/api-secrets@1.0.2
+          node - "$fixture" "$GITHUB_WORKSPACE/packages/api/bonds/oauth/slack/src" <<'NODE'
+          const { mkdirSync, readdirSync, readFileSync, writeFileSync } = require('node:fs')
+          const { join } = require('node:path')
+          const [fixture, source] = process.argv.slice(2)
+          const ts = require(join(fixture, 'node_modules/typescript'))
+          const output = join(fixture, 'reference')
+          mkdirSync(output, { recursive: true })
+          writeFileSync(join(output, 'package.json'), '{"type":"module"}\n')
+          for (const name of readdirSync(source).filter((name) => name.endsWith('.ts'))) {
+            const js = ts.transpileModule(readFileSync(join(source, name), 'utf8'), {
+              compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
+            }).outputText
+            writeFileSync(join(output, name.replace(/\.ts$/, '.js')), js)
+          }
+          NODE
+          printf 'MOLECULE_TEST_SLACK_OAUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published Dropbox Sign reference
         run: |
           fixture="$RUNNER_TEMP/go-hellosign-reference"

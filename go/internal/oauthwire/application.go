@@ -36,6 +36,7 @@ type ApplicationSpec struct {
 	Definitions                                             []secrets.Definition
 	Normalize                                               func(Fields) oauth.User
 	RejectGrant                                             func(int, []byte) bool
+	TokenError                                              func(int, []byte) error
 }
 
 type Application struct {
@@ -68,7 +69,7 @@ func (p *Application) connect() (Client, string, error) {
 		AuthorizeURL: cmp.Or(cfg.AuthorizeURL, deploymentAuthorize), TokenURL: cmp.Or(cfg.TokenURL, deploymentToken),
 		ProfileURL: cmp.Or(cfg.ProfileURL, deploymentProfile), Scopes: spec.Scopes,
 		DefaultRedirectURI: EnvOr(cfg.RedirectURI, "APP_ORIGIN", ""), WithoutPKCE: spec.WithoutPKCE,
-		ImplicitGrantType: spec.ImplicitGrantType, RejectGrant: rejectGrant, Timeout: 15 * time.Second,
+		ImplicitGrantType: spec.ImplicitGrantType, RejectGrant: rejectGrant, TokenError: spec.TokenError, Timeout: 15 * time.Second,
 	}
 	if cfg.Client == nil && settings.AuthorizeURL == deploymentAuthorize && settings.TokenURL == deploymentToken && settings.ProfileURL == deploymentProfile {
 		settings.ClientID = EnvOr(cfg.ClientID, clientIDKey, "")
@@ -113,7 +114,9 @@ func (p *Application) Verify(ctx context.Context, exchange oauth.Exchange) (oaut
 	token, err := wire.AccessToken(ctx, exchange)
 	if err != nil {
 		name := "OAuthTransportError"
-		if errors.Is(err, errTokenResponse) {
+		if errors.Is(err, ErrConfiguration) {
+			name = "OAuthConfigurationError"
+		} else if errors.Is(err, errTokenResponse) {
 			name = "OAuthResponseError"
 		} else if errors.Is(err, oauth.ErrRejected) {
 			name = "OAuthGrantRejected"

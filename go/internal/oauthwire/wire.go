@@ -32,6 +32,7 @@ type Config struct {
 	WithoutPKCE            bool
 	ImplicitGrantType      bool
 	RejectGrant            func(status int, body []byte) bool
+	TokenError             func(status int, body []byte) error
 	Timeout                time.Duration
 	Client                 httpclient.Client
 }
@@ -145,6 +146,11 @@ func (c Client) AccessToken(ctx context.Context, exchange oauth.Exchange) (strin
 	response, err := c.config.Client.Do(ctx, httpclient.Request{Method: http.MethodPost, URL: c.config.TokenURL, Header: header, Body: body.Encode()})
 	if ctx.Err() != nil {
 		return "", ctx.Err()
+	}
+	if c.config.TokenError != nil {
+		if tokenErr := c.config.TokenError(response.Status, response.Body); tokenErr != nil {
+			return "", tokenErr
+		}
 	}
 	if c.config.RejectGrant != nil && c.config.RejectGrant(response.Status, response.Body) {
 		return "", oauth.ErrRejected
