@@ -4904,6 +4904,14 @@
           "runtimeCommit": "bbc9553868eda73f59cc09a85cbd793c0cf15e8f",
           "url": "https://github.com/molecule-dev/mlcl/blob/e6693aa95db44361690e935247302c7fb9c8a958/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-bbc9-ci-live.json"
+        },
+        {
+          "case": "Hosted and saved Cloud Chromium matched after the Readings and PostgreSQL runtime refresh",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48475709913/job/148910626102",
+          "runtimeCommit": "33c832cd1f493359779770ce7ef8ad67649dfae8",
+          "url": "https://github.com/molecule-dev/mlcl/blob/a82a29d3e3de0157076c16f7f4e2f4f1a4b0b3fa/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-33c8-ci-live.json"
         }
       ],
       "implementation": [
