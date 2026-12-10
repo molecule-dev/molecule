@@ -3527,6 +3527,12 @@
         "case": "cron_matches_published_provider_for_timezones_and_lifecycle",
         "mode": "contract",
         "path": "rust/crates/cron/tests/cron_contract.rs",
+        "receipt": "rust/evidence/cron-node-cron-published-expired-init-contract.json"
+      },
+      {
+        "case": "cron_matches_published_provider_for_timezones_and_lifecycle",
+        "mode": "contract",
+        "path": "rust/crates/cron/tests/cron_contract.rs",
         "receipt": "rust/evidence/cron-node-cron-timezones-published-contract.json"
       },
       {
@@ -3845,6 +3851,14 @@
         "runtimeCommit": "da55e3b6c5b48166c2b8f7573462d1e184a35960",
         "url": "https://github.com/molecule-dev/mlcl/blob/38f0405e1916e2e786a097bc5b7af6a078bf3383/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-da55-ci-live.json"
+      },
+      {
+        "case": "Hosted and independent Chromium matched on SQLite and PostgreSQL with the verified core secrets runtime",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48539116831/job/149126256483",
+        "runtimeCommit": "7b1443fb6644281dcee73c5bf51a1d1f411a1937",
+        "url": "https://github.com/molecule-dev/mlcl/blob/fd9eb00341a163e4f988c40980782be4e8ff768b/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-7b14-ci-live.json"
       }
     ],
     "implementation": [
