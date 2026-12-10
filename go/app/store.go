@@ -387,6 +387,8 @@ func migratePostgreSQLResourceDefaults(ctx context.Context, tx database.Transact
 		{ResourcePaymentMethod, "payment_methods", "createdAt", timestampDefault},
 		{ResourcePaymentMethod, "payment_method_customers", "id", uuidDefault},
 		{ResourcePaymentMethod, "payment_method_customers", "createdAt", timestampDefault},
+		{ResourcePayment, "payments", "createdAt", timestampDefault},
+		{ResourcePayment, "payments", "updatedAt", timestampDefault},
 	} {
 		if !selected[field.resource] {
 			continue
