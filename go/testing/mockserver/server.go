@@ -2,6 +2,8 @@ package mockserver
 
 import (
 	"context"
+	"crypto/sha1"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"math"
@@ -241,12 +243,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	path := r.URL.EscapedPath()
 	if (r.Method == http.MethodGet || r.Method == http.MethodHead) && strings.EqualFold(strings.TrimSuffix(path, "/"), "/health") {
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		_ = json.NewEncoder(w).Encode(struct {
+		body, _ := json.Marshal(struct {
 			Status    string `json:"status"`
 			AppType   string `json:"appType"`
 			Endpoints int    `json:"endpoints"`
 		}{"ok", s.appType, len(s.routes)})
+		writeFixture(w, r, http.StatusOK, body)
 		return
 	}
 	if !strings.EqualFold(path, "/api") && !strings.HasPrefix(strings.ToLower(path), "/api/") {
@@ -272,13 +274,48 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	status, body := response(matched, r.Method, state)
-	if status == 204 || status == 304 || string(body) == "null" || body == nil {
+	writeFixture(w, r, status, body)
+}
+
+func writeFixture(w http.ResponseWriter, r *http.Request, status int, body []byte) {
+	if len(body) == 0 || string(body) == "null" {
+		w.WriteHeader(status)
+		return
+	}
+	// Express uses a weak entity tag built from the actual response bytes.
+	digest := sha1.Sum(body)
+	tag := `"` + strconv.FormatInt(int64(len(body)), 16) + "-" + base64.RawStdEncoding.EncodeToString(digest[:]) + `"`
+	w.Header().Set("ETag", "W/"+tag)
+	if status >= 200 && status < 300 && (r.Method == http.MethodGet || r.Method == http.MethodHead) && fixtureFresh(r, tag) {
+		status = http.StatusNotModified
+	}
+	if status == http.StatusNoContent || status == http.StatusNotModified {
 		w.WriteHeader(status)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	if status == http.StatusResetContent {
+		w.Header().Set("Content-Length", "0")
+		w.WriteHeader(status)
+		return
+	}
 	w.WriteHeader(status)
 	_, _ = w.Write(body)
+}
+
+func fixtureFresh(r *http.Request, tag string) bool {
+	for directive := range strings.SplitSeq(r.Header.Get("Cache-Control"), ",") {
+		if strings.EqualFold(strings.TrimSpace(directive), "no-cache") {
+			return false
+		}
+	}
+	for candidate := range strings.SplitSeq(r.Header.Get("If-None-Match"), ",") {
+		candidate = strings.TrimSpace(candidate)
+		if candidate == "*" || strings.TrimPrefix(candidate, "W/") == tag {
+			return true
+		}
+	}
+	return false
 }
 
 func response(matched *route, method string, state State) (int, []byte) {

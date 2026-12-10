@@ -65,10 +65,10 @@ const reference = 'http://' + published.host + ':' + published.port
 const headers = [
   'Access-Control-Allow-Origin', 'Access-Control-Allow-Headers',
   'Access-Control-Allow-Methods', 'Access-Control-Max-Age',
-  'X-Mock-Unmatched', 'X-Mock-Invalid-State',
+  'X-Mock-Unmatched', 'X-Mock-Invalid-State', 'ETag',
 ]
 async function read(base, method, path, options) {
-  const response = await fetch(base + path, {method, headers: options})
+  const response = await fetch(base + path, {method, headers: options, cache: 'force-cache'})
   const body = await response.text()
   return [response.status, body && JSON.parse(body), ...headers.map((key) => response.headers.get(key))]
 }
@@ -83,6 +83,7 @@ try {
     ['GET', '/api/go-document/overview'],
     ['GET', '/api/go-document'],
     ['POST', '/api/go-items'],
+    ['POST', '/api/go-items?_status=205'],
     ['DELETE', '/api/go-items/go-id'],
     ['GET', '/api/go-missing?_state=error'],
     ['GET', '/api/go-missing?_state=empty&_status=418&_delay=60000'],
@@ -93,6 +94,21 @@ try {
       read(native, method, path, options), read(reference, method, path, options),
     ])
     assert.deepEqual(goResponse, tsResponse, method + ' ' + path)
+  }
+  const tag = (await fetch(reference+'/api/go-items/count')).headers.get('ETag')
+  assert.ok(tag)
+  for (const [request, status] of [
+    [{'If-None-Match': tag}, 304],
+    [{'If-None-Match': '"go-missing", '+tag.replace(/^W\//, '')}, 304],
+    [{'If-None-Match': tag, 'Cache-Control':'no-cache'}, 200],
+    [{'If-None-Match': '*'}, 304],
+  ]) {
+    const path = '/api/go-items/count'
+    const [goResponse, tsResponse] = await Promise.all([
+      read(native, 'GET', path, request), read(reference, 'GET', path, request),
+    ])
+    assert.equal(tsResponse[0], status, 'reference conditional status')
+    assert.deepEqual(goResponse, tsResponse, 'conditional response')
   }
 } finally {
   await published.close()
