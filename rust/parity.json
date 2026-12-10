@@ -11064,6 +11064,12 @@
           "case": "cors_matches_published_providers_over_the_axum_adapter",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/cors_contract.rs",
+          "receipt": "rust/evidence/cors-hono-origin-failure-published-contract.json"
+        },
+        {
+          "case": "cors_matches_published_providers_over_the_axum_adapter",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/cors_contract.rs",
           "receipt": "rust/evidence/cors-hono-express-published-typescript-contract.json"
         },
         {
@@ -11110,8 +11116,20 @@
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "cors_matches_published_providers_over_the_axum_adapter",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/cors_contract.rs",
+          "receipt": "rust/evidence/cors-hono-origin-failure-published-contract.json"
+        },
+        {
+          "case": "portable_server_matches_published_before_parser_and_fetch_responses",
+          "mode": "contract",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "receipt": "rust/evidence/cors-hono-origin-failure-published-contract.json"
+        },
         {
           "case": "cors_matches_published_providers_over_the_axum_adapter",
           "mode": "contract",
@@ -18531,6 +18549,12 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "portable_server_matches_published_before_parser_and_fetch_responses",
+          "mode": "contract",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "receipt": "rust/evidence/cors-hono-origin-failure-published-contract.json"
+        },
         {
           "case": "portable_default_bonds_and_routes_match_the_published_hono_inventory",
           "mode": "contract",
