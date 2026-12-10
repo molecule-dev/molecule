@@ -382,7 +382,7 @@ func (p *Provider) order(ctx context.Context, session remote, id string, capture
 	var body any
 	if capture {
 		hash := sha256.Sum256([]byte(id))
-		path, method, retry = path+"/capture", http.MethodPost, "go-capture-"+hex.EncodeToString(hash[:16])
+		path, method, retry = path+"/capture", http.MethodPost, "go-capture-"+hex.EncodeToString(hash[:13])
 		body = struct{}{}
 	}
 	out, err := call[Order](ctx, p, session, method, path, retry, body)

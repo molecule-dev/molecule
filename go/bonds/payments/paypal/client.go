@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -263,6 +264,11 @@ func call[T any](ctx context.Context, p *Provider, session remote, method, path,
 		headers.Set("Content-Type", "application/json")
 	}
 	if idempotency != "" {
+		// PayPal accepts request IDs of at most 38 bytes.
+		if len(idempotency) > 38 {
+			sum := sha256.Sum256([]byte(idempotency))
+			idempotency = "go-" + hex.EncodeToString(sum[:16])
+		}
 		headers.Set("PayPal-Request-Id", idempotency)
 	}
 	if method == http.MethodPost && strings.HasPrefix(path, ordersPath) {

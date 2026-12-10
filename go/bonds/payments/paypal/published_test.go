@@ -11,6 +11,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -31,6 +33,8 @@ func TestPayPalPublishedSubscriptionQuantityAndDetails(t *testing.T) {
 		"application_context": map[string]any{"return_url": success, "cancel_url": cancel, "user_action": "SUBSCRIBE_NOW"},
 	}
 	var creates atomic.Int32
+	var mu sync.Mutex
+	var retryKeys []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v1/oauth2/token" {
 			fixtureOAuth(t, w, r, fixtureCredential, fixtureBearer)
@@ -46,9 +50,13 @@ func TestPayPalPublishedSubscriptionQuantityAndDetails(t *testing.T) {
 		case "POST " + subscriptionsPath:
 			creates.Add(1)
 			var payload map[string]any
-			if json.NewDecoder(r.Body).Decode(&payload) != nil || !reflect.DeepEqual(payload, wireOrder) || r.Header.Get("PayPal-Request-Id") != retry {
+			key := r.Header.Get("PayPal-Request-Id")
+			if json.NewDecoder(r.Body).Decode(&payload) != nil || !reflect.DeepEqual(payload, wireOrder) || key == "" || len(key) > 38 {
 				t.Error("PayPal checkout changed the buyer, quantity, approval URLs, or retry key")
 			}
+			mu.Lock()
+			retryKeys = append(retryKeys, key)
+			mu.Unlock()
 			_ = json.NewEncoder(w).Encode(Subscription{ID: id, Links: []Link{{Rel: "approve", Href: approval}}})
 		case "GET " + subscriptionsPath + "/" + id:
 			_, _ = io.WriteString(w, details)
@@ -105,6 +113,18 @@ process.stdout.write(JSON.stringify({checkout,subscription}));
 			t.Fatal("Go and the published PayPal provider disagreed on subscription checkout")
 		}
 	})
+	input := SubscriptionInput{PlanID: plan, BuyerRef: buyer, Quantity: 3,
+		SuccessURL: success, CancelURL: cancel, IdempotencyKey: "go-" + strings.Repeat("a", 60)}
+	for range 2 {
+		if _, err := provider.CreateSubscription(t.Context(), input); err != nil {
+			t.Fatal("PayPal could not retry checkout with a long application key")
+		}
+	}
+	mu.Lock()
+	if retryKeys[0] != retry || retryKeys[len(retryKeys)-1] != retryKeys[len(retryKeys)-2] || retryKeys[len(retryKeys)-1] == retry {
+		t.Error("PayPal did not preserve short keys and consistently shorten long retry keys")
+	}
+	mu.Unlock()
 }
 
 func sameObject(first, second []byte) bool {

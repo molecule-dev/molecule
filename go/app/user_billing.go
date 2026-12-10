@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -15,7 +16,6 @@ import (
 	"github.com/molecule-dev/molecule/go/core/payments"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
-	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/payment"
 )
@@ -137,9 +137,12 @@ func (h handlers) updateUserPlan(w http.ResponseWriter, r *http.Request, viewer 
 		httpmiddleware.WriteError(w, 400, "user.error.failedToUpdateSubscription", "Could not update the subscription.")
 		return
 	}
-	result, err := provider.CreateCheckout(ctx, payments.Checkout{PriceID: price, Quantity: quantity, CustomerID: savedCustomer(existing),
+	customer := savedCustomer(existing)
+	window := strconv.FormatInt(h.clock().Unix()/300, 10)
+	retry := billingKey("user-plan", plan.Platform, viewer.UserID, price, strconv.Itoa(quantity), customer, redirects.SuccessURL, redirects.CancelURL, window)
+	result, err := provider.CreateCheckout(ctx, payments.Checkout{PriceID: price, Quantity: quantity, CustomerID: customer,
 		ReferenceID: viewer.UserID, SuccessURL: redirects.SuccessURL, CancelURL: redirects.CancelURL,
-		IdempotencyKey: "go-checkout-" + uuid.New(), Metadata: map[string]string{"go-user-id": "go-" + viewer.UserID}})
+		IdempotencyKey: retry, Metadata: map[string]string{"go-user-id": "go-" + viewer.UserID}})
 	if err == nil && !safeBillingURL(result.URL) {
 		err = payments.ErrInvalidProof
 	}

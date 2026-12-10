@@ -64,6 +64,7 @@ func userBillingHTTP(t *testing.T, pool database.Pool) {
 	var user string
 	var mu sync.Mutex
 	var cancels int
+	var checkoutKeys []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -77,10 +78,12 @@ func userBillingHTTP(t *testing.T, pool database.Pool) {
 		var doc map[string]any
 		switch r.Method + " " + r.URL.Path {
 		case "POST /v1/checkout/sessions":
+			checkoutKeys = append(checkoutKeys, r.Header.Get("Idempotency-Key"))
+			quantity := r.Form.Get("line_items[0][quantity]")
 			if r.Form.Get("client_reference_id") != user || r.Form.Get("metadata[go-user-id]") != "go-"+user ||
-				r.Form.Get("line_items[0][price]") != "price_go_plan" || r.Form.Get("line_items[0][quantity]") != "3" ||
+				r.Form.Get("line_items[0][price]") != "price_go_plan" || quantity != "3" && quantity != "4" ||
 				r.Form.Get("success_url") != "https://example.test/plan-updated?provider=stripe&sessionId={CHECKOUT_SESSION_ID}" ||
-				!strings.HasPrefix(r.Header.Get("Idempotency-Key"), "go-checkout-") {
+				!strings.HasPrefix(r.Header.Get("Idempotency-Key"), "go-billing-") {
 				t.Error("checkout did not use the authorized owner, configured plan and trusted redirect")
 			}
 			doc = map[string]any{"id": "cs_go_complete", "url": "https://example.test/go-checkout"}
@@ -198,6 +201,13 @@ func userBillingHTTP(t *testing.T, pool database.Pool) {
 	if checkout.Header().Get("Cache-Control") != "no-store" || !strings.Contains(checkout.Body.String(), `"checkoutUrl":"https://example.test/go-checkout"`) {
 		t.Fatal("checkout response did not carry its trusted, private destination")
 	}
+	f.call(201, "PATCH", path+"/plan", owner, `{"planKey":"go-pro","quantity":3}`)
+	f.call(201, "PATCH", path+"/plan", owner, `{"planKey":"go-pro","quantity":4}`)
+	mu.Lock()
+	if len(checkoutKeys) != 3 || checkoutKeys[0] != checkoutKeys[1] || checkoutKeys[0] == checkoutKeys[2] {
+		t.Error("an identical checkout did not reuse its key or a changed quantity reused it")
+	}
+	mu.Unlock()
 	assertKey(f.call(403, "GET", otherPath+"/verify-payment/stripe?subscriptionId=cs_go_complete", other, "").Body.String(),
 		"user.payment.subscriptionOwnershipMismatch")
 	assertPlan(f.call(200, "GET", path+"/verify-payment/stripe?sessionId=cs_go_complete", owner, "").Body.String(), "go-pro", true)
