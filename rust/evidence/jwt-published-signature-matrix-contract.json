@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "caf5067096c104788dedad4e75f3ff1ff9e054f9",
+  "sourceTree": "208264d369d4b2d52360a5543a7f94d40b46a0eb",
+  "cases": [
+    "jwt_signatures_round_trip_with_all_published_algorithms",
+    "jwt_verification_algorithm_restrictions_match_the_published_provider"
+  ],
+  "reference": {
+    "npm": "@molecule/api-jwt-jsonwebtoken@1.0.6",
+    "fixture": "rust/crates/jwt/tests/jwt-round-trip-reference.mjs"
+  },
+  "algorithms": [
+    "HS256",
+    "HS384",
+    "HS512",
+    "RS256",
+    "RS384",
+    "RS512",
+    "PS256",
+    "PS384",
+    "PS512",
+    "ES256",
+    "ES384",
+    "ES512"
+  ],
+  "positiveCrossRuntimeSignatureVerifications": 24,
+  "scope": "Rust and the published provider signed and verified each other’s tokens with ephemeral HMAC, RSA and elliptic curve keys. Both sides agreed on header metadata, custom payload, audience, issuer, subject, token ID and issued-at, not-before and expiration. All 13 native tests and strict Clippy also passed.",
+  "tests": {
+    "passed": 15,
+    "failed": 0,
+    "ignored": 0
+  }
+}
