@@ -95,6 +95,9 @@ func TestGitLabMicrosoftAndXOAuth(t *testing.T) {
 			if fixture.name == "gitlab" {
 				want.ProfileData = oauth.NewProfileData([]byte(fixture.profile))
 			}
+			if fixture.name == "microsoft" {
+				want.ProfileData = oauth.NewProfileData([]byte(`{"id":"go-graph-id","name":"Go Microsoft","email":"go-graph@example.com"}`))
+			}
 			if err != nil || user != want {
 				t.Fatal("trusted provider identity or mailbox policy did not normalize correctly")
 			}

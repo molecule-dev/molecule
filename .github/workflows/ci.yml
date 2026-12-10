@@ -959,6 +959,12 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-oauth-gitlab@1.2.4 @molecule/api-http-fetch@1.0.4
           printf 'MOLECULE_TEST_GITLAB_OAUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Microsoft OAuth reference
+        run: |
+          fixture="$RUNNER_TEMP/go-microsoft-oauth-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-oauth-microsoft@1.0.6 @molecule/api-http-fetch@1.0.4
+          printf 'MOLECULE_TEST_MICROSOFT_OAUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Compile the TypeScript Slack OAuth reference
         run: |
           fixture="$RUNNER_TEMP/go-slack-oauth-reference"

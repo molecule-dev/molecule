@@ -3,13 +3,12 @@ package apple
 import (
 	"context"
 	"crypto/rsa"
-	"encoding/base64"
-	"math/big"
 	"net/http"
 	"sync"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/internal/oauthwire"
 )
 
 type keyCache struct {
@@ -84,23 +83,17 @@ func (c *keyCache) download(ctx context.Context) (map[string]*rsa.PublicKey, err
 	}
 	result := make(map[string]*rsa.PublicKey, len(keys.Keys))
 	for _, key := range keys.Keys {
-		if key.Kty != "RSA" || key.Use != "sig" || key.Alg != "RS256" || key.Kid == "" || len(key.Kid) > 160 || len(key.N) > 1400 || len(key.E) > 8 {
+		if key.Kty != "RSA" || key.Use != "sig" || key.Alg != "RS256" || key.Kid == "" || len(key.Kid) > 160 {
 			continue
 		}
-		n, nErr := base64.RawURLEncoding.DecodeString(key.N)
-		e, eErr := base64.RawURLEncoding.DecodeString(key.E)
-		if nErr != nil || eErr != nil || len(e) == 0 || len(e) > 4 {
-			continue
-		}
-		modulus := new(big.Int).SetBytes(n)
-		exponent := new(big.Int).SetBytes(e).Int64()
-		if modulus.BitLen() < 2048 || modulus.BitLen() > 8192 || modulus.Bit(0) == 0 || exponent <= 1 || exponent%2 == 0 || exponent > 2147483647 {
+		public, valid := oauthwire.RSAPublicKey(key.N, key.E)
+		if !valid {
 			continue
 		}
 		if _, duplicate := result[key.Kid]; duplicate {
 			return nil, ErrIdentity
 		}
-		result[key.Kid] = &rsa.PublicKey{N: modulus, E: int(exponent)}
+		result[key.Kid] = public
 	}
 	if len(result) == 0 {
 		return nil, ErrIdentity

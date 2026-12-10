@@ -81,6 +81,10 @@ func ValidEndpoint(raw string) bool {
 }
 
 func (c Client) Authorize(params oauth.Authorization) (*url.URL, error) {
+	return c.AuthorizeWithScope(params, "")
+}
+
+func (c Client) AuthorizeWithScope(params oauth.Authorization, scope string) (*url.URL, error) {
 	if c.config.ClientID == "" || c.config.ClientSecret == "" || strings.TrimSpace(params.State) == "" ||
 		!c.config.WithoutPKCE && strings.TrimSpace(params.Challenge) == "" {
 		return nil, ErrConfiguration
@@ -95,7 +99,10 @@ func (c Client) Authorize(params oauth.Authorization) (*url.URL, error) {
 	query := address.Query()
 	query.Set("client_id", c.config.ClientID)
 	query.Set("response_type", "code")
-	query.Set("scope", c.config.Scopes)
+	if scope == "" {
+		scope = c.config.Scopes
+	}
+	query.Set("scope", scope)
 	query.Set("state", params.State)
 	if c.config.WithoutPKCE {
 		query.Del("code_challenge")
@@ -111,9 +118,27 @@ func (c Client) Authorize(params oauth.Authorization) (*url.URL, error) {
 	return address, nil
 }
 
+// TokenSet holds issued credentials for callers implementing the full OAuth lifecycle.
+type TokenSet struct {
+	AccessToken  string   `json:"-"`
+	IDToken      string   `json:"-"`
+	RefreshToken string   `json:"-"`
+	TokenType    string   `json:"tokenType"`
+	ExpiresIn    *float64 `json:"expiresIn,omitempty"`
+	Scope        string   `json:"scope,omitempty"`
+}
+
+func (TokenSet) String() string     { return "OAuth tokens" }
+func (t TokenSet) GoString() string { return t.String() }
+
 func (c Client) AccessToken(ctx context.Context, exchange oauth.Exchange) (string, error) {
+	tokens, err := c.ExchangeTokens(ctx, exchange)
+	return tokens.AccessToken, err
+}
+
+func (c Client) ExchangeTokens(ctx context.Context, exchange oauth.Exchange) (TokenSet, error) {
 	if c.config.ClientID == "" || c.config.ClientSecret == "" || c.config.Client == nil {
-		return "", ErrConfiguration
+		return TokenSet{}, ErrConfiguration
 	}
 	if exchange.RedirectURI == "" {
 		exchange.RedirectURI = c.config.DefaultRedirectURI
@@ -121,9 +146,9 @@ func (c Client) AccessToken(ctx context.Context, exchange oauth.Exchange) (strin
 	if exchange.Code == "" || len(exchange.Code) > 4096 ||
 		!c.config.WithoutPKCE && (exchange.Verifier == "" || len(exchange.Verifier) > 128) ||
 		exchange.RedirectURI != "" && !ValidEndpoint(exchange.RedirectURI) {
-		return "", oauth.ErrRejected
+		return TokenSet{}, oauth.ErrRejected
 	}
-	body := url.Values{"client_id": {c.config.ClientID}, "client_secret": {c.config.ClientSecret}, "code": {exchange.Code}}
+	body := url.Values{"code": {exchange.Code}}
 	if !c.config.ImplicitGrantType {
 		body.Set("grant_type", "authorization_code")
 	}
@@ -133,6 +158,22 @@ func (c Client) AccessToken(ctx context.Context, exchange oauth.Exchange) (strin
 	if exchange.RedirectURI != "" {
 		body.Set("redirect_uri", exchange.RedirectURI)
 	}
+	return c.requestTokens(ctx, body)
+}
+
+func (c Client) RefreshTokens(ctx context.Context, refreshToken string) (TokenSet, error) {
+	if c.config.ClientID == "" || c.config.ClientSecret == "" || c.config.Client == nil {
+		return TokenSet{}, ErrConfiguration
+	}
+	if refreshToken == "" || len(refreshToken) > 32<<10 {
+		return TokenSet{}, oauth.ErrRejected
+	}
+	return c.requestTokens(ctx, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshToken}})
+}
+
+func (c Client) requestTokens(ctx context.Context, body url.Values) (TokenSet, error) {
+	body.Set("client_id", c.config.ClientID)
+	body.Set("client_secret", c.config.ClientSecret)
 	header := http.Header{"Accept": {"application/json"}, "Content-Type": {"application/x-www-form-urlencoded"}}
 	if c.config.TokenBasicAuth {
 		body.Del("client_secret")
@@ -142,50 +183,68 @@ func (c Client) AccessToken(ctx context.Context, exchange oauth.Exchange) (strin
 	type tokenBody struct {
 		AccessToken string          `json:"access_token"`
 		Error       json.RawMessage `json:"error"`
+		IDToken     json.RawMessage `json:"id_token"`
+		Refresh     json.RawMessage `json:"refresh_token"`
+		TokenType   json.RawMessage `json:"token_type"`
+		Expires     json.RawMessage `json:"expires_in"`
+		Scope       json.RawMessage `json:"scope"`
 	}
 	response, err := c.config.Client.Do(ctx, httpclient.Request{Method: http.MethodPost, URL: c.config.TokenURL, Header: header, Body: body.Encode()})
 	if ctx.Err() != nil {
-		return "", ctx.Err()
+		return TokenSet{}, ctx.Err()
 	}
 	if c.config.TokenError != nil {
 		if tokenErr := c.config.TokenError(response.Status, response.Body); tokenErr != nil {
-			return "", tokenErr
+			return TokenSet{}, tokenErr
 		}
 	}
 	if c.config.RejectGrant != nil && c.config.RejectGrant(response.Status, response.Body) {
-		return "", oauth.ErrRejected
+		return TokenSet{}, oauth.ErrRejected
 	}
 	var data tokenBody
 	if json.Unmarshal(response.Body, &data) != nil {
 		if c.config.RejectGrant != nil && err == nil && response.Status >= 200 && response.Status < 300 {
-			return "", errors.Join(ErrUpstream, errTokenResponse)
+			return TokenSet{}, errors.Join(ErrUpstream, errTokenResponse)
 		}
-		return "", ErrUpstream
+		return TokenSet{}, ErrUpstream
 	}
 	var errorCode string
 	if len(data.Error) > 0 && json.Unmarshal(data.Error, &errorCode) != nil {
-		return "", ErrUpstream
+		return TokenSet{}, ErrUpstream
 	}
 	if c.config.RejectGrant == nil && (response.Status == 200 || response.Status == 400) &&
 		(errorCode == "invalid_grant" || errorCode == "bad_verification_code") {
-		return "", oauth.ErrRejected
+		return TokenSet{}, oauth.ErrRejected
 	}
 	if err != nil || response.Status < 200 || response.Status >= 300 || errorCode != "" {
-		return "", ErrUpstream
+		return TokenSet{}, ErrUpstream
 	}
 	if data.AccessToken == "" {
 		if c.config.RejectGrant != nil {
-			return "", errors.Join(oauth.ErrRejected, errTokenResponse)
+			return TokenSet{}, errors.Join(oauth.ErrRejected, errTokenResponse)
 		}
-		return "", oauth.ErrRejected
+		return TokenSet{}, oauth.ErrRejected
 	}
-	if len(data.AccessToken) > 8192 || strings.IndexFunc(data.AccessToken, func(c rune) bool { return c <= ' ' || c >= 127 }) >= 0 {
+	if !ValidBearerToken(data.AccessToken) {
 		if c.config.RejectGrant != nil {
-			return "", errors.Join(ErrUpstream, errTokenResponse)
+			return TokenSet{}, errors.Join(ErrUpstream, errTokenResponse)
 		}
-		return "", ErrUpstream
+		return TokenSet{}, ErrUpstream
 	}
-	return data.AccessToken, nil
+	tokens := TokenSet{AccessToken: data.AccessToken}
+	_ = json.Unmarshal(data.IDToken, &tokens.IDToken)
+	_ = json.Unmarshal(data.Refresh, &tokens.RefreshToken)
+	_ = json.Unmarshal(data.TokenType, &tokens.TokenType)
+	_ = json.Unmarshal(data.Expires, &tokens.ExpiresIn)
+	_ = json.Unmarshal(data.Scope, &tokens.Scope)
+	if tokens.TokenType == "" {
+		tokens.TokenType = "Bearer"
+	}
+	return tokens, nil
+}
+
+func ValidBearerToken(value string) bool {
+	return value != "" && len(value) <= 8192 && strings.IndexFunc(value, func(char rune) bool { return char <= ' ' || char >= 127 }) < 0
 }
 
 func Profile[T any](ctx context.Context, client Client, endpoint, token string) (T, error) {
