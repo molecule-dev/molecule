@@ -18,7 +18,7 @@ use axum::{
     http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     response::{IntoResponse, Response},
 };
-use molecule_api::middleware::validation::coerce_numeric_text;
+use molecule_api::middleware::validation::{coerce_numeric_text, trim_coercion_whitespace};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::oneshot, task::JoinHandle, time};
@@ -44,7 +44,10 @@ pub enum Scenario {
 
 impl Scenario {
     pub fn parse(value: &str) -> Option<Self> {
-        match value.trim().to_ascii_lowercase().as_str() {
+        match trim_coercion_whitespace(value)
+            .to_ascii_lowercase()
+            .as_str()
+        {
             "success" => Some(Self::Success),
             "empty" => Some(Self::Empty),
             "error" => Some(Self::Error),
@@ -170,7 +173,7 @@ impl Drop for MockServer {
 }
 
 fn json_response(status: StatusCode, body: Value) -> Response {
-    if status == StatusCode::NO_CONTENT || body.is_null() {
+    if matches!(status, StatusCode::NO_CONTENT | StatusCode::NOT_MODIFIED) || body.is_null() {
         status.into_response()
     } else {
         (status, Json(body)).into_response()
@@ -181,15 +184,25 @@ async fn dispatch(State(app): State<Arc<App>>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let method = parts.method;
     let path = parts.uri.path();
-    let (request_state, invalid) = request_controls(
-        &parts.headers,
-        parts.uri.query().unwrap_or_default(),
-        lock(&app.settings).default,
-        app.default_delay,
-    );
-    let mut response = if method == Method::OPTIONS {
+    let preflight = method == Method::OPTIONS;
+    let (request_state, invalid) = if preflight {
+        (ResponseState::default(), None)
+    } else {
+        request_controls(
+            &parts.headers,
+            parts.uri.query().unwrap_or_default(),
+            lock(&app.settings).default,
+            app.default_delay,
+        )
+    };
+    let mut response = if preflight {
         StatusCode::NO_CONTENT.into_response()
-    } else if path.eq_ignore_ascii_case("/health") && method == Method::GET {
+    } else if matches!(method, Method::GET | Method::HEAD)
+        && path
+            .strip_suffix('/')
+            .unwrap_or(path)
+            .eq_ignore_ascii_case("/health")
+    {
         Json(json!({"status":"ok","appType":app.name,"endpoints":app.routes.len()})).into_response()
     } else if path
         .get(..5)

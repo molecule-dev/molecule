@@ -1134,14 +1134,16 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-error-tracking-sentry@1.0.3
           export MOLECULE_TEST_SENTRY_JS_MODULE="$fixture/node_modules/@molecule/api-error-tracking-sentry/dist/index.js"
           cargo +stable test -p molecule-api-error-tracking --locked --test tracking_contract sentry_events_match_the_published_application_contract -- --exact --ignored
-      - name: Compare native testing fixtures with the published package
+      - name: Compare native testing fixtures and HTTP dispatch with the published packages
         working-directory: rust
         run: |
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
-          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-testing@1.0.4
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-testing@1.0.4 @molecule/api-mock-server@1.2.2
           export MOLECULE_TEST_FIXTURES_JS_MODULE="$fixture/node_modules/@molecule/api-testing/dist/index.js"
+          export MOLECULE_TEST_MOCK_SERVER_JS_MODULE="$fixture/node_modules/@molecule/api-mock-server/dist/index.js"
           cargo +stable test -p molecule-api-testing --locked --test testing_contract fixtures_and_database_mocks_match_the_published_testing_contract -- --exact --ignored
+          cargo +stable test -p molecule-api-testing --locked --test mock_server_contract mock_http_dispatch_matches_the_published_server -- --exact --ignored
       - name: Compare the file audit bond with the published provider
         working-directory: rust
         run: |

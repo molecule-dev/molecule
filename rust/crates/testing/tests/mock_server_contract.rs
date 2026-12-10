@@ -2,6 +2,7 @@ use std::{
     env, fs,
     net::{Ipv4Addr, SocketAddr},
     path::PathBuf,
+    process::Command,
     time::{Duration, Instant},
 };
 
@@ -20,6 +21,62 @@ impl Drop for FixtureDirectory {
             eprintln!("Could not remove the isolated mock fixture directory: {error}");
         }
     }
+}
+
+#[tokio::test]
+#[ignore = "requires the published mock-server package"]
+async fn mock_http_dispatch_matches_the_published_server() {
+    let module =
+        env::var("MOLECULE_TEST_MOCK_SERVER_JS_MODULE").expect("configure the published package");
+    let directory = FixtureDirectory(env::temp_dir().join(format!("rust-mock-{}", Uuid::new_v4())));
+    fs::create_dir(&directory.0).unwrap();
+    fs::write(
+        directory.0.join("accounts.json"),
+        r#"[{"id":"rust-account","name":"Primary"},{"id":"rust-savings","name":"Savings"}]"#,
+    )
+    .unwrap();
+    let fixture = FixtureSet::from_directory(&directory.0, Some("rust-mock-contract"))
+        .unwrap()
+        .unwrap();
+    let server = MockServer::start(
+        Config {
+            address: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+            ..Config::default()
+        },
+        fixture,
+    )
+    .await
+    .unwrap();
+    server.set_state(
+        "GET /accounts/:id",
+        ResponseState {
+            state: Scenario::Error,
+            status: Some(StatusCode::CONFLICT),
+            delay: None,
+        },
+    );
+    let origin = format!("http://{}", server.address());
+    let reference =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/mock-server-reference.mjs");
+    let path = directory.0.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .arg(reference)
+            .arg(module)
+            .arg(path)
+            .arg(origin)
+            .output()
+            .expect("start the published Node mock-server comparison")
+    })
+    .await
+    .unwrap();
+    server.close().await.unwrap();
+    assert!(
+        result.status.success(),
+        "published mock server comparison failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(String::from_utf8_lossy(&result.stdout).trim(), "21");
 }
 
 fn fixtures() -> FixtureSet {
