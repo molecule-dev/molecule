@@ -1388,7 +1388,7 @@
     ]
   },
   "@molecule/api-ai-image-generation-openai": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/aiimage/openai/openai.go",
       "go/bonds/aiimage/internal/imagewire/wire.go"
@@ -1397,18 +1397,32 @@
       {
         "mode": "stub-server",
         "path": "go/bonds/aiimage/openai/openai_test.go",
-        "case": "TestOpenAIImageGenerationAndEdits"
+        "case": "TestOpenAIImageGenerationAndEdits",
+        "receipt": "go/evidence/stub-openai-images-431f167f5b.json"
       },
       {
         "mode": "stub-server",
         "path": "go/bonds/aiimage/openai/openai_test.go",
-        "case": "TestOpenAIImageErrorsDoNotExposeProviderBody"
+        "case": "TestOpenAIImageErrorsDoNotExposeProviderBody",
+        "receipt": "go/evidence/stub-openai-images-431f167f5b.json"
       },
       {
         "mode": "vendor-live",
         "path": "go/bonds/aiimage/openai/openai_test.go",
         "case": "TestOpenAIImagesLive",
-        "receipt": "go/evidence/vendor-live-openai-image-077a90257f.json"
+        "receipt": "go/evidence/vendor-live-openai-images-431f167f5b.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aiimage/openai/published_test.go",
+        "case": "TestPublishedOpenAIImagesWire",
+        "receipt": "go/evidence/stub-openai-images-431f167f5b.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/aiimage/openai/published_test.go",
+        "case": "TestOpenAIImageEditLive",
+        "receipt": "go/evidence/vendor-live-openai-images-431f167f5b.json"
       }
     ]
   },
