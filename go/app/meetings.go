@@ -6,30 +6,34 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/meeting"
 	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
-var meetingSchema = []string{
-	`CREATE TABLE IF NOT EXISTS "meetings" (
-		"id" UUID PRIMARY KEY NOT NULL, "owner_id" UUID NOT NULL, "title" VARCHAR(255) NOT NULL,
+func meetingSchema(pool database.Pool) []string {
+	idDefault := generatedUUIDDefault(pool)
+	return []string{
+		`CREATE TABLE IF NOT EXISTS "meetings" (
+		"id" UUID PRIMARY KEY` + idDefault + ` NOT NULL, "owner_id" UUID NOT NULL, "title" VARCHAR(255) NOT NULL,
 		"description" TEXT, "status" VARCHAR(20) NOT NULL DEFAULT 'scheduled' CHECK ("status" IN ('scheduled','in_progress','completed','cancelled')),
 		"scheduled_at" TIMESTAMPTZ, "started_at" TIMESTAMPTZ, "ended_at" TIMESTAMPTZ,
 		"duration_seconds" INTEGER NOT NULL DEFAULT 0 CHECK ("duration_seconds" >= 0), "recording_url" TEXT,
 		"transcript" TEXT, "summary" TEXT, "attendees" JSONB NOT NULL DEFAULT '[]',
 		"created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 	)`,
-	`CREATE INDEX IF NOT EXISTS "meetings_owner_id_index" ON "meetings" ("owner_id")`,
-	`CREATE INDEX IF NOT EXISTS "meetings_status_index" ON "meetings" ("status")`,
-	`CREATE INDEX IF NOT EXISTS "meetings_scheduled_at_index" ON "meetings" ("scheduled_at" DESC)`,
-	`CREATE TABLE IF NOT EXISTS "meeting_action_items" (
-		"id" UUID PRIMARY KEY NOT NULL, "meeting_id" UUID NOT NULL REFERENCES "meetings" ("id") ON DELETE CASCADE,
+		`CREATE INDEX IF NOT EXISTS "meetings_owner_id_index" ON "meetings" ("owner_id")`,
+		`CREATE INDEX IF NOT EXISTS "meetings_status_index" ON "meetings" ("status")`,
+		`CREATE INDEX IF NOT EXISTS "meetings_scheduled_at_index" ON "meetings" ("scheduled_at" DESC)`,
+		`CREATE TABLE IF NOT EXISTS "meeting_action_items" (
+		"id" UUID PRIMARY KEY` + idDefault + ` NOT NULL, "meeting_id" UUID NOT NULL REFERENCES "meetings" ("id") ON DELETE CASCADE,
 		"description" TEXT NOT NULL, "assignee" VARCHAR(255), "due_date" DATE,
 		"is_completed" BOOLEAN NOT NULL DEFAULT FALSE, "source_excerpt" TEXT,
 		"created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 	)`,
-	`CREATE INDEX IF NOT EXISTS "meeting_action_items_meeting_id_index" ON "meeting_action_items" ("meeting_id")`,
+		`CREATE INDEX IF NOT EXISTS "meeting_action_items_meeting_id_index" ON "meeting_action_items" ("meeting_id")`,
+	}
 }
 
 func (h handlers) mountMeetings(r chi.Router) {
