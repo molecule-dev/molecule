@@ -19475,7 +19475,8 @@
   "@molecule/api-shipping": {
     "status": "verified",
     "implementation": [
-      "go/core/shipping/shipping.go"
+      "go/core/shipping/shipping.go",
+      "go/app/app.go"
     ],
     "checks": [
       {
@@ -19494,6 +19495,11 @@
         "path": "go/bonds/shipping/shippo/shippo_test.go",
         "case": "TestShippoSyntheticTrackingLive",
         "receipt": "go/evidence/vendor-live-shippo-83168f0004.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/shipping_test.go",
+        "case": "TestApplicationBondsShipping"
       }
     ]
   },

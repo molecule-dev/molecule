@@ -56,6 +56,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/realtime"
 	"github.com/molecule-dev/molecule/go/core/search"
 	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/core/shipping"
 	"github.com/molecule-dev/molecule/go/core/sms"
 	"github.com/molecule-dev/molecule/go/core/translation"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
@@ -201,6 +202,8 @@ type Config struct {
 	ExternalAuth externalauth.Provider
 	// ESign supplies signature requests and webhook verification to application handlers.
 	ESign esign.Provider
+	// Shipping supplies rate quotes, label management, and tracking to application handlers.
+	Shipping shipping.Provider
 	// ModerationClassifier scores content. Moderation also manages user reports.
 	ModerationClassifier moderation.Classifier
 	Moderation           moderation.Provider
@@ -504,7 +507,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		{translation.Category, cfg.Translation}, {vectorstore.Category, cfg.VectorStore}, {aivideo.Category, cfg.Video},
 		{aiimage.Category, cfg.AIImageGeneration}, {aisummary.Category, cfg.AISummarization},
 		{codesandbox.Category, cfg.CodeSandbox}, {externalauth.Category, cfg.ExternalAuth},
-		{esign.Category, cfg.ESign},
+		{esign.Category, cfg.ESign}, {shipping.Category, cfg.Shipping},
 		{moderation.Category, cfg.Moderation}, {moderation.ClassifierCategory, cfg.ModerationClassifier},
 	} {
 		if entry.provider != nil {
