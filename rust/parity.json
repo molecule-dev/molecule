@@ -14402,6 +14402,12 @@
           "receipt": "rust/evidence/booking-event-published-calendar-local-live.json"
         },
         {
+          "case": "postgres_bookings_atomically_reserve_and_transition",
+          "mode": "local-live",
+          "path": "rust/crates/booking/tests/booking_contract.rs",
+          "receipt": "rust/evidence/resource-numeric-query-whitespace-local-live.json"
+        },
+        {
           "case": "Live booking scaffold preflight covers ownership, resource-wide overlap, lifecycle, availability and listing on both scaffold shapes and both databases",
           "mode": "client-e2e",
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/47953786478/job/147098399150",
@@ -15795,6 +15801,12 @@
           "mode": "local-live",
           "path": "rust/crates/review/tests/review_contract.rs",
           "receipt": "rust/evidence/review-published-pagination-local-live.json"
+        },
+        {
+          "case": "postgres_review_routes_preserve_rating_pagination_ownership_and_atomic_votes",
+          "mode": "local-live",
+          "path": "rust/crates/review/tests/review_contract.rs",
+          "receipt": "rust/evidence/resource-numeric-query-whitespace-local-live.json"
         },
         {
           "case": "Published-client preflight verifies public ratings and idempotent authenticated helpful votes across both scaffold shapes and databases",
