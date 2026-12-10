@@ -1,4 +1,4 @@
-package emailwire
+package vendorwire
 
 import (
 	"os"

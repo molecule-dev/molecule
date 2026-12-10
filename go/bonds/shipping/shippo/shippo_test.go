@@ -1,6 +1,7 @@
 package shippo_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,9 +15,79 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/shipping/easypost"
 	"github.com/molecule-dev/molecule/go/bonds/shipping/shippo"
+	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/shipping"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
+
+func TestShippingAmbientCredentialsStayWithDeployment(t *testing.T) {
+	const ambient = "go-ambient-shipping-fixture"
+	const explicit = "go-explicit-shipping-fixture"
+	var intended, other, custom atomic.Int32
+	setup := func(key string, count *atomic.Int32) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			count.Add(1)
+			if r.Method == http.MethodPost {
+				if username, password, ok := r.BasicAuth(); !ok || username != key || password != "" {
+					t.Error("EasyPost used a key from the wrong configuration")
+				}
+			} else if r.Header.Get("Authorization") != "ShippoToken "+key {
+				t.Error("Shippo used a key from the wrong configuration")
+			}
+			_, _ = w.Write([]byte(`{"carrier":"usps","tracking_code":"go-package","tracking_number":"go-package"}`))
+		}))
+	}
+	deployment := setup(ambient, &intended)
+	defer deployment.Close()
+	forward := setup(explicit, &other)
+	defer forward.Close()
+	transport := shippingFixtureClient(func(context.Context, httpclient.Request) (httpclient.Response, error) {
+		custom.Add(1)
+		return httpclient.Response{}, errors.New("unexpected ambient credential request")
+	})
+	for _, fixture := range []struct {
+		name, keyEnv, originEnv string
+		newProvider             func(string, string, httpclient.Client) (shipping.Provider, error)
+	}{
+		{"EasyPost", easypost.APIKeyName, easypost.APIURLName, func(key, base string, http httpclient.Client) (shipping.Provider, error) {
+			return easypost.New(easypost.Config{APIKey: key, BaseURL: base, HTTP: http})
+		}},
+		{"Shippo", "SHIPPO_API_KEY", "SHIPPO_API_URL", func(key, base string, http httpclient.Client) (shipping.Provider, error) {
+			return shippo.New(shippo.Config{APIKey: key, BaseURL: base, HTTP: http})
+		}},
+	} {
+		t.Run(fixture.name, func(t *testing.T) {
+			t.Setenv(fixture.keyEnv, ambient)
+			t.Setenv(fixture.originEnv, deployment.URL)
+			track := func(key, base string, client httpclient.Client) error {
+				provider, err := fixture.newProvider(key, base, client)
+				if err != nil {
+					return err
+				}
+				_, err = provider.TrackPackage(t.Context(), "usps", "go-package")
+				return err
+			}
+			if track("", "", nil) != nil {
+				t.Fatal("the deployment endpoint did not receive the deployment key")
+			}
+			if track("", forward.URL, nil) == nil || track("", "", transport) == nil {
+				t.Fatal("caller configuration could consume the deployment key")
+			}
+			if track(explicit, forward.URL, nil) != nil {
+				t.Fatal("the caller's own credential could not reach its endpoint")
+			}
+		})
+	}
+	if intended.Load() != 2 || other.Load() != 2 || custom.Load() != 0 {
+		t.Fatal("shipping transports transferred credentials outside the selected scope")
+	}
+}
+
+type shippingFixtureClient func(context.Context, httpclient.Request) (httpclient.Response, error)
+
+func (client shippingFixtureClient) Do(ctx context.Context, request httpclient.Request) (httpclient.Response, error) {
+	return client(ctx, request)
+}
 
 func TestShippingConfigurationsRedactCredentials(t *testing.T) {
 	const key = "go-private-shipping-config-fixture"

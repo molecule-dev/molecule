@@ -8716,6 +8716,12 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/deploy-rollout-default"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/deployrollout/defaultrollout/published_test.go",
+          "case": "TestPublishedRolloutContract",
+          "receipt": "go/evidence/stub-rollout-b18d764c48.json"
         }
       ],
       "implementation": [
@@ -9517,7 +9523,7 @@
         "go/bonds/emails/mailgun/mailgun.go",
         "go/internal/emailwire/message.go",
         "go/bonds/emails/mailgun/browser_js.go",
-        "go/internal/emailwire/credentials.go"
+        "go/internal/vendorwire/credentials.go"
       ]
     },
     "@molecule/api-emails-resend": {
@@ -9566,7 +9572,7 @@
       "implementation": [
         "go/bonds/emails/resend/resend.go",
         "go/bonds/emails/resend/browser_js.go",
-        "go/internal/emailwire/credentials.go"
+        "go/internal/vendorwire/credentials.go"
       ]
     },
     "@molecule/api-emails-sendgrid": {
@@ -9619,7 +9625,7 @@
         "go/bonds/emails/sendgrid/sendgrid.go",
         "go/internal/emailwire/message.go",
         "go/bonds/emails/sendgrid/browser_js.go",
-        "go/internal/emailwire/credentials.go"
+        "go/internal/vendorwire/credentials.go"
       ]
     },
     "@molecule/api-emails-sendmail": {
@@ -26463,13 +26469,19 @@
           "path": "go/bonds/shipping/easypost/published_test.go",
           "case": "TestEasyPostPublishedLifecycle",
           "receipt": "go/evidence/stub-easypost-lifecycle-77e7190add.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/shipping/shippo/shippo_test.go",
+          "case": "TestShippingAmbientCredentialsStayWithDeployment/EasyPost"
         }
       ],
       "implementation": [
         "go/bonds/shipping/easypost/easypost.go",
         "go/bonds/shipping/easypost/shipment.go",
         "go/bonds/shipping/easypost/tracking.go",
-        "go/bonds/shipping/easypost/browser_js.go"
+        "go/bonds/shipping/easypost/browser_js.go",
+        "go/internal/vendorwire/credentials.go"
       ]
     },
     "@molecule/api-shipping-shippo": {
@@ -26534,12 +26546,18 @@
           "path": "go/bonds/shipping/shippo/shippo_test.go",
           "case": "TestShippoSyntheticTrackingLive",
           "receipt": "go/evidence/vendor-live-shippo-9e0a2ad755.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/shipping/shippo/shippo_test.go",
+          "case": "TestShippingAmbientCredentialsStayWithDeployment/Shippo"
         }
       ],
       "implementation": [
         "go/bonds/shipping/shippo/shippo.go",
         "go/bonds/shipping/shippo/tracking.go",
-        "go/bonds/shipping/shippo/browser_js.go"
+        "go/bonds/shipping/shippo/browser_js.go",
+        "go/internal/vendorwire/credentials.go"
       ]
     },
     "@molecule/api-sitemap": {

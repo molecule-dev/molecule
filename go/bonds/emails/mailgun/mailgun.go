@@ -33,11 +33,12 @@ import (
 var domainPattern = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
 
 type Config struct {
-	APIKey          string `json:"-"`
-	Domain, BaseURL string
-	Sandbox         bool
-	Timeout         time.Duration
-	HTTP            httpclient.Client `json:"-"`
+	APIKey  string `json:"-"`
+	Domain  string
+	BaseURL string `json:"-"`
+	Sandbox bool
+	Timeout time.Duration
+	HTTP    httpclient.Client `json:"-"`
 }
 
 func (Config) String() string     { return "Mailgun email configuration" }
@@ -59,7 +60,7 @@ func New(cfg Config) (*Provider, error) {
 	} else if !strings.Contains(deployment, "://") {
 		deployment = "https://" + deployment
 	}
-	cfg.BaseURL, cfg.APIKey = emailwire.ScopedAPIKey(cfg.BaseURL, deployment, cfg.APIKey, "MAILGUN_API_KEY", cfg.HTTP != nil)
+	cfg.BaseURL, cfg.APIKey = vendorwire.ScopedAPIKey(cfg.BaseURL, deployment, cfg.APIKey, "MAILGUN_API_KEY", cfg.HTTP != nil)
 	if cfg.APIKey == "" {
 		return nil, secrets.New(nil).NotConfigured("MAILGUN_API_KEY", "email sending")
 	}

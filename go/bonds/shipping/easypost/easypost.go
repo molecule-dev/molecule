@@ -91,22 +91,16 @@ func (*Provider) ListSupportedCarriers(ctx context.Context) ([]string, error) {
 }
 
 func (p *Provider) call(ctx context.Context, method, path string, input, output any) error {
-	key := p.config.APIKey
-	if key == "" {
-		key = os.Getenv(APIKeyName)
+	deployment := os.Getenv(APIURLName)
+	if deployment == "" {
+		deployment = DefaultURL
 	}
+	base, key := vendorwire.ScopedAPIKey(p.config.BaseURL, deployment, p.config.APIKey, APIKeyName, p.config.HTTP != nil)
 	if key == "" {
 		return p.secrets.NotConfigured(APIKeyName, "shipping")
 	}
 	if strings.ContainsAny(key, "\x00\r\n:") {
 		return errors.New("easypost: invalid API key")
-	}
-	base := p.config.BaseURL
-	if base == "" {
-		base = os.Getenv(APIURLName)
-	}
-	if base == "" {
-		base = DefaultURL
 	}
 	client := p.config.HTTP
 	if client == nil {

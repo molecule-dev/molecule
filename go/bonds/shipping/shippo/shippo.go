@@ -54,17 +54,13 @@ type Provider struct {
 var _ shipping.Provider = (*Provider)(nil)
 
 func New(cfg Config) (*Provider, error) {
-	if cfg.APIKey == "" {
-		cfg.APIKey = os.Getenv("SHIPPO_API_KEY")
+	deployment := os.Getenv("SHIPPO_API_URL")
+	if deployment == "" {
+		deployment = "https://api.goshippo.com"
 	}
+	cfg.BaseURL, cfg.APIKey = vendorwire.ScopedAPIKey(cfg.BaseURL, deployment, cfg.APIKey, "SHIPPO_API_KEY", cfg.HTTP != nil)
 	if cfg.APIKey == "" || strings.ContainsAny(cfg.APIKey, "\x00\r\n") {
 		return nil, errors.New("shippo: API key is required")
-	}
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = os.Getenv("SHIPPO_API_URL")
-	}
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = "https://api.goshippo.com"
 	}
 	if cfg.HTTP == nil {
 		var err error

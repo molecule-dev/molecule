@@ -168,7 +168,7 @@ func configured(explicit, key, fallback string) string {
 
 func (p *Provider) configuration() (string, string, error) {
 	deployment := configured("", BaseURLName, DefaultBaseURL)
-	base, key := emailwire.ScopedAPIKey(p.config.BaseURL, deployment, p.config.APIKey, KeyName, p.config.HTTP != nil)
+	base, key := vendorwire.ScopedAPIKey(p.config.BaseURL, deployment, p.config.APIKey, KeyName, p.config.HTTP != nil)
 	if key == "" {
 		return "", "", p.secrets.NotConfigured(KeyName, "email sending")
 	}

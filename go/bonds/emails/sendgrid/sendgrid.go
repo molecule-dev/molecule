@@ -42,7 +42,7 @@ func New(cfg Config) (*Provider, error) {
 	if deployment == "" {
 		deployment = "https://api.sendgrid.com"
 	}
-	cfg.BaseURL, cfg.APIKey = emailwire.ScopedAPIKey(cfg.BaseURL, deployment, cfg.APIKey, "SENDGRID_API_KEY", cfg.HTTP != nil)
+	cfg.BaseURL, cfg.APIKey = vendorwire.ScopedAPIKey(cfg.BaseURL, deployment, cfg.APIKey, "SENDGRID_API_KEY", cfg.HTTP != nil)
 	if cfg.APIKey == "" {
 		return nil, secrets.New(nil).NotConfigured("SENDGRID_API_KEY", "email sending")
 	}
