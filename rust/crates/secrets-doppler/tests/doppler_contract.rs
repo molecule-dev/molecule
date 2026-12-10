@@ -39,6 +39,12 @@ struct Fixture {
     values: Arc<Mutex<BTreeMap<String, String>>>,
 }
 
+impl Fixture {
+    fn status(&self, fallback: StatusCode) -> StatusCode {
+        self.responses.lock().unwrap().pop().unwrap_or(fallback)
+    }
+}
+
 #[derive(Default)]
 struct CaptureLog(Mutex<Vec<String>>);
 
@@ -59,12 +65,7 @@ async fn read(
     let query = form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes())
         .into_owned()
         .collect::<Query>();
-    let status = fixture
-        .responses
-        .lock()
-        .unwrap()
-        .pop()
-        .unwrap_or(StatusCode::OK);
+    let status = fixture.status(StatusCode::OK);
     let response = if !status.is_success() {
         (status, Json(json!({"error":FIXTURE_TOKEN}))).into_response()
     } else if uri.path().ends_with("names") {
@@ -86,11 +87,14 @@ async fn patch(
     headers: HeaderMap,
     Json(body): Json<Value>,
 ) -> Response {
-    let changed: BTreeMap<String, String> =
-        serde_json::from_value(body["secrets"].clone()).unwrap();
-    fixture.values.lock().unwrap().extend(changed);
+    let status = fixture.status(StatusCode::NO_CONTENT);
+    if status.is_success() {
+        let changed: BTreeMap<String, String> =
+            serde_json::from_value(body["secrets"].clone()).unwrap();
+        fixture.values.lock().unwrap().extend(changed);
+    }
     fixture.calls.send(Call::Patch(headers, body)).unwrap();
-    StatusCode::NO_CONTENT.into_response()
+    status.into_response()
 }
 
 type Seen = mpsc::UnboundedReceiver<Call>;
@@ -264,6 +268,46 @@ async fn doppler_denial_discards_cache_and_blocks_environment_fallback_until_rec
         logs.iter()
             .all(|entry| !entry.contains(FIXTURE_VALUE) && !entry.contains(FIXTURE_TOKEN))
     );
+    server.abort();
+}
+
+#[tokio::test]
+async fn doppler_failed_writes_preserve_cache_only_until_explicit_denial() {
+    let statuses = [
+        StatusCode::OK,
+        StatusCode::SERVICE_UNAVAILABLE,
+        StatusCode::FORBIDDEN,
+        StatusCode::SERVICE_UNAVAILABLE,
+        StatusCode::OK,
+        StatusCode::NO_CONTENT,
+        StatusCode::OK,
+    ];
+    let (provider, mut calls, _, server) = fixture(&statuses, true).await;
+    let replacement = SecretValue::new("rust-synthetic-replacement");
+    assert!(provider.get(FIXTURE_NAME).await.unwrap().unwrap().expose() == FIXTURE_VALUE);
+    assert!(matches!(
+        provider.set(FIXTURE_NAME, &replacement).await,
+        Err(SecretError::Http(HttpError::Rejected(503)))
+    ));
+    assert!(provider.get(FIXTURE_NAME).await.unwrap().unwrap().expose() == FIXTURE_VALUE);
+    assert!(matches!(
+        provider.set(FIXTURE_NAME, &replacement).await,
+        Err(SecretError::Http(HttpError::Rejected(403)))
+    ));
+    assert!(matches!(
+        provider.get(FIXTURE_NAME).await,
+        Err(SecretError::Http(HttpError::Rejected(403)))
+    ));
+    assert!(provider.get(FIXTURE_NAME).await.unwrap().unwrap().expose() == FIXTURE_VALUE);
+    provider.set(FIXTURE_NAME, &replacement).await.unwrap();
+    assert!(provider.get(FIXTURE_NAME).await.unwrap().unwrap().expose() == replacement.expose());
+    for is_write in [false, true, true, false, false, true, false] {
+        assert_eq!(
+            matches!(calls.try_recv().unwrap(), Call::Patch(..)),
+            is_write
+        );
+    }
+    assert!(calls.try_recv().is_err());
     server.abort();
 }
 

@@ -211,9 +211,9 @@ impl Doppler {
             .client
             .request(Method::POST, &["configs", "config", "secrets"])?
             .json(&patch);
-        state.cache = None;
         let response = send(request).await.and_then(accepted);
         self.authorize(&mut state, response)?;
+        state.cache = None;
         Ok(())
     }
 
