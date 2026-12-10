@@ -22169,7 +22169,8 @@
     "status": "partial",
     "implementation": [
       "go/bonds/mediastreaming/hls/hls.go",
-      "go/bonds/mediastreaming/hls/playlist.go"
+      "go/bonds/mediastreaming/hls/playlist.go",
+      "go/bonds/mediastreaming/hls/browser_js.go"
     ],
     "checks": [
       {
@@ -22182,6 +22183,23 @@
         "path": "go/bonds/mediastreaming/hls/hls_test.go",
         "case": "TestFFmpegHLSLive",
         "receipt": "go/evidence/local-live-ffmpeg-2c491fd319.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/media-streaming-hls"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/mediastreaming/hls/hls_test.go",
+        "case": "TestFFmpegHLSLive",
+        "receipt": "go/evidence/local-live-hls-published-5bd533b157.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/mediastreaming/hls/published_typescript_test.go",
+        "case": "TestHLSSharedPublishedTypeScriptStreams",
+        "receipt": "go/evidence/local-live-hls-published-5bd533b157.json"
       }
     ]
   },
