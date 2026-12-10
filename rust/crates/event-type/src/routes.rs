@@ -8,7 +8,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use chrono::{Days, NaiveDate};
+use chrono::NaiveDate;
 use molecule_api::{
     bond::Registry,
     i18n::{TranslateOptions, translate},
@@ -16,6 +16,7 @@ use molecule_api::{
         body::JsonBody,
         validation::{Schema, ValidatedQuery, ValidationIssue},
     },
+    timestamp::{CalendarDateError, parse_iso_date_with_rollover},
 };
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
 use serde_json::{Value, json};
@@ -250,26 +251,15 @@ impl Schema for AvailabilityQuery {
         let text = value
             .and_then(Value::as_str)
             .ok_or_else(|| vec![ValidationIssue::expected("date", "string", value)])?;
-        if !matches!(text.as_bytes(),
-            [y1, y2, y3, y4, b'-', m1, m2, b'-', d1, d2]
-                if [y1, y2, y3, y4, m1, m2, d1, d2].into_iter().all(u8::is_ascii_digit))
-        {
-            return Err(vec![ValidationIssue::new(
+        match parse_iso_date_with_rollover(text) {
+            Ok(date) => Ok(Some(date)),
+            Err(CalendarDateError::OutOfRange) => Ok(None),
+            Err(CalendarDateError::InvalidFormat) => Err(vec![ValidationIssue::new(
                 "date",
                 "date must be YYYY-MM-DD",
                 "invalid_format",
-            )]);
+            )]),
         }
-        // The published ISO UTC parser rolls days 1–31 into the following
-        // month when needed. Impossible month or day values yield no slots.
-        let year = text[..4].parse().unwrap_or_default();
-        let month = text[5..7].parse().unwrap_or_default();
-        let day = text[8..].parse::<u64>().unwrap_or_default();
-        if !(1..=31).contains(&day) {
-            return Ok(None);
-        }
-        Ok(NaiveDate::from_ymd_opt(year, month, 1)
-            .and_then(|first| first.checked_add_days(Days::new(day - 1))))
     }
 }
 

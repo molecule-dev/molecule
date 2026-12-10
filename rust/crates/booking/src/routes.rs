@@ -14,6 +14,7 @@ use molecule_api::{
     data_store::{Page, query_integer},
     i18n::{Interpolation, TranslateOptions, Values, translate},
     middleware::body::JsonBody,
+    timestamp::parse_iso_date_with_rollover,
 };
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
 use serde::Deserialize;
@@ -388,6 +389,8 @@ async fn availability(
             )
         })?;
     let date = parse_time(raw)
+        .map(|time| time.date_naive())
+        .or_else(|| parse_iso_date_with_rollover(raw).ok())
         .ok_or_else(|| resource.error(Operation::Availability, StoreError::InvalidTime))?;
     let duration = query_integer(query.duration.as_deref())
         .filter(|&duration| duration > 0)
@@ -399,7 +402,7 @@ async fn availability(
                 kind: &kind,
                 id: &id,
             },
-            date.date_naive(),
+            date,
             resource.duration(duration, Operation::Availability)?,
         )
         .await

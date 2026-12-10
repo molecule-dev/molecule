@@ -209,6 +209,28 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
             })
         );
     }
+    let july = schedule.replace("2026-06-01", "2026-07-01");
+    let rollover = schedule.replace("2026-06-01", "2026-06-31");
+    let (status, slots) = call(&api, "GET", &july, owner_token, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(slots[0]["startTime"], "2026-07-01T08:00:00.000Z");
+    assert_eq!(
+        call(&api, "GET", &rollover, owner_token, Value::Null).await,
+        (status, slots)
+    );
+    for invalid in ["2026-06-00", "2026-06-32", "2026-13-01"] {
+        let invalid = schedule.replace("2026-06-01", invalid);
+        assert_eq!(
+            call(&api, "GET", &invalid, owner_token, Value::Null).await,
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                json!({
+                    "error": "Failed to check availability",
+                    "errorKey": "booking.error.availabilityFailed"
+                })
+            )
+        );
+    }
 
     let (status, wrong_transition) = call(
         &api,
