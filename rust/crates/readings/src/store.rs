@@ -41,15 +41,6 @@ pub enum AggregationDialect {
     Postgres,
 }
 
-impl AggregationDialect {
-    fn epoch(self) -> &'static str {
-        match self {
-            Self::Sqlite => "CAST(strftime('%s', recorded_at) AS BIGINT)",
-            Self::Postgres => "CAST(floor(extract(epoch FROM recorded_at)) AS BIGINT)",
-        }
-    }
-}
-
 #[derive(Clone)]
 pub struct ReadingStore {
     database: Arc<dyn Database>,
@@ -137,16 +128,38 @@ impl ReadingStore {
             .seconds()
             .ok_or_else(|| error(ErrorKind::InvalidParameters))?;
         let mut params = filters(user, options);
-        params.extend([
-            Parameter::Integer(bucket_width),
-            Parameter::Integer(i64::from(options.limit.unwrap_or(5000))),
-        ]);
-        let source = self.dialect.epoch();
+        let bucket = match self.dialect {
+            AggregationDialect::Sqlite => {
+                params.push(Parameter::Integer(bucket_width));
+                "epoch - ((epoch % $6 + $6) % $6)"
+            }
+            AggregationDialect::Postgres => match granularity {
+                Granularity::FiveMinutes => {
+                    "CAST(EXTRACT(epoch FROM (
+                    date_trunc('minute', recorded_at)
+                    - (EXTRACT(minute FROM recorded_at)::int % 5) * interval '1 minute'
+                )) AS BIGINT)"
+                }
+                Granularity::Hour => {
+                    "CAST(EXTRACT(epoch FROM date_trunc('hour', recorded_at)) AS BIGINT)"
+                }
+                Granularity::Day => {
+                    "CAST(EXTRACT(epoch FROM date_trunc('day', recorded_at)) AS BIGINT)"
+                }
+                Granularity::Raw => return Err(error(ErrorKind::InvalidParameters)),
+            },
+        };
+        params.push(Parameter::Integer(i64::from(options.limit.unwrap_or(5000))));
+        let source = match self.dialect {
+            AggregationDialect::Sqlite => "CAST(strftime('%s', recorded_at) AS BIGINT) AS epoch",
+            AggregationDialect::Postgres => "recorded_at",
+        };
+        let limit = params.len();
         let query = format!(
-            "WITH filtered AS (SELECT {source} AS epoch, metric,sensor_id,value FROM readings WHERE {FILTER})
-             SELECT epoch - ((epoch % $6 + $6) % $6) AS bucket, metric, sensor_id,
+            "WITH filtered AS (SELECT {source}, metric,sensor_id,value FROM readings WHERE {FILTER})
+             SELECT {bucket} AS bucket, metric, sensor_id,
                     MIN(value) AS min, MAX(value) AS max, AVG(value) AS avg, SUM(value) AS total, COUNT(*) AS count
-             FROM filtered GROUP BY bucket,metric,sensor_id ORDER BY bucket ASC, metric ASC, sensor_id ASC LIMIT $7"
+             FROM filtered GROUP BY bucket,metric,sensor_id ORDER BY bucket ASC, metric ASC, sensor_id ASC LIMIT ${limit}"
         );
         let response = self.database.query(&query, &params).await?;
         response.rows.iter().map(aggregate).collect()

@@ -1,14 +1,14 @@
-use std::{path::Path, process::Command, sync::Arc};
+use std::{num::NonZeroU32, path::Path, process::Command, sync::Arc};
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::Request;
 use axum::http::{StatusCode, header};
-use molecule_api::database::{Database, Parameter};
+use molecule_api::database::{Cell, Database, Parameter};
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_password_bcrypt::Bcrypt;
 use molecule_api_readings::{AggregationDialect, ReadingInput, ReadingStore, Readings};
-use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use molecule_api_sqlx::{FailureReporter, Postgres, PostgresSettings, Sqlite};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -410,6 +410,37 @@ async fn postgres_readings_persist_scoped_batches_and_compute_time_buckets() {
 
 type RouteCase<'a> = (&'a str, &'a str, Option<usize>, Value);
 
+async fn published_readings_cases(url: &str, cases: &[RouteCase<'_>]) -> Value {
+    let reading_path = std::env::var_os("MOLECULE_TEST_READINGS_JS_MODULE").unwrap();
+    let pg_path = std::env::var_os("MOLECULE_TEST_READINGS_PG_JS_MODULE").unwrap();
+    let url = url.to_owned();
+    let cases_json = serde_json::to_string(cases).unwrap();
+    let reference = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("DATABASE_URL", url)
+            .env("TZ", "Etc/UTC")
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/readings-express-reference.mjs"
+            ))
+            .arg(reading_path)
+            .arg(pg_path)
+            .arg(cases_json)
+            .arg(json!([Uuid::new_v4(), Uuid::new_v4()]).to_string())
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        reference.status.success(),
+        "published Express readings fixture failed"
+    );
+    serde_json::from_slice(&reference.stdout).unwrap()
+}
+
 async fn replay_readings_cases(
     database: Arc<dyn Database>,
     dialect: AggregationDialect,
@@ -462,8 +493,6 @@ async fn replay_readings_cases(
 #[ignore = "requires isolated PostgreSQL and the published Express readings and database packages"]
 async fn readings_lifecycle_matches_published_express_on_live_databases() {
     let _fixture = POSTGRES_FIXTURE.lock().await;
-    let reading_path = std::env::var_os("MOLECULE_TEST_READINGS_JS_MODULE").unwrap();
-    let pg_path = std::env::var_os("MOLECULE_TEST_READINGS_PG_JS_MODULE").unwrap();
     let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").unwrap();
     assert!(url::Url::parse(&url).is_ok_and(|url| url.path().starts_with("/rust-")));
     let reading = |value, time| {
@@ -534,33 +563,59 @@ async fn readings_lifecycle_matches_published_express_on_live_databases() {
             .unwrap(),
     );
     let native_sql = replay_readings_cases(sql, AggregationDialect::Sqlite, &cases).await;
-    let cases_json = serde_json::to_string(&cases).unwrap();
-    let reference = tokio::task::spawn_blocking(move || {
-        Command::new("node")
-            .env_clear()
-            .env("PATH", std::env::var_os("PATH").unwrap())
-            .env("DATABASE_URL", url)
-            .env("TZ", "Etc/UTC")
-            .arg(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/tests/readings-express-reference.mjs"
-            ))
-            .arg(reading_path)
-            .arg(pg_path)
-            .arg(cases_json)
-            .arg(json!([Uuid::new_v4(), Uuid::new_v4()]).to_string())
-            .output()
-    })
-    .await
-    .unwrap()
-    .unwrap();
-    assert!(
-        reference.status.success(),
-        "published Express readings fixture failed"
-    );
-    let reference: Value = serde_json::from_slice(&reference.stdout).unwrap();
+    let reference = published_readings_cases(&url, &cases).await;
     assert_eq!(native_pg, reference);
     assert_eq!(native_sql, reference);
     assert_eq!(reference["counts"], json!([3, 1]));
     assert_eq!(reference["responses"][9][0], 401);
+
+    let mut zoned_url = url::Url::parse(&url).unwrap();
+    zoned_url
+        .query_pairs_mut()
+        .append_pair("options", "-c TimeZone=America/St_Johns");
+    let zoned_cases = [
+        (
+            "POST",
+            "/readings",
+            Some(0),
+            reading(1.25, "2026-02-08T00:02:00Z"),
+        ),
+        ("GET", "/readings?granularity=hour", Some(0), Value::Null),
+        ("GET", "/readings?granularity=day", Some(0), Value::Null),
+    ];
+    let zoned = Arc::new(
+        Postgres::open_with_settings(
+            &url,
+            PostgresSettings {
+                max_connections: NonZeroU32::new(1).unwrap(),
+                idle_timeout: None,
+                ..Default::default()
+            },
+            FailureReporter::default(),
+        )
+        .await
+        .unwrap(),
+    );
+    let active_zone = zoned
+        .query(
+            "SELECT set_config('TimeZone', 'America/St_Johns', false) AS zone",
+            &[],
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        active_zone.rows[0]["zone"],
+        Cell::Text("America/St_Johns".into())
+    );
+    let native = replay_readings_cases(zoned, AggregationDialect::Postgres, &zoned_cases).await;
+    let expected = published_readings_cases(zoned_url.as_str(), &zoned_cases).await;
+    assert_eq!(native, expected);
+    assert_eq!(
+        native["responses"][1][1][0]["bucket_at"],
+        "2026-02-07T23:30:00.000Z"
+    );
+    assert_eq!(
+        native["responses"][2][1][0]["bucket_at"],
+        "2026-02-07T03:30:00.000Z"
+    );
 }
