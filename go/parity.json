@@ -23930,6 +23930,30 @@
           "path": "go/app/template_typescript_test.go",
           "case": "TestPublishedTemplateServiceSharesPostgreSQL",
           "receipt": "go/evidence/local-live-share-combined-bcd5fc2790.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/templates_test.go",
+          "case": "TestPostgreSQLTemplateHTTP",
+          "receipt": "go/evidence/local-live-template-http-802a99ec7f.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/template_typescript_test.go",
+          "case": "TestPublishedTemplateHTTP/Go",
+          "receipt": "go/evidence/local-live-template-http-802a99ec7f.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/template_typescript_test.go",
+          "case": "TestPublishedTemplateHTTP/Published",
+          "receipt": "go/evidence/local-live-template-http-802a99ec7f.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/templates_test.go",
+          "case": "TestSQLiteTemplateHTTP",
+          "receipt": "go/evidence/local-live-template-http-802a99ec7f.json"
         }
       ],
       "implementation": [
