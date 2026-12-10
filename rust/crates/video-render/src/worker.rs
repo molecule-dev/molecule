@@ -4,7 +4,11 @@ use std::{
     time::Duration,
 };
 
-use tokio::process::Command;
+use tokio::{
+    io::{AsyncBufReadExt, BufReader},
+    process::Command,
+    sync::watch,
+};
 use tokio_util::sync::CancellationToken;
 
 use crate::{Error, Message, build_ffmpeg_args, validate_path};
@@ -40,6 +44,15 @@ impl LocalRenderer {
         message: &Message,
         cancellation: &CancellationToken,
     ) -> Result<PathBuf, Error> {
+        self.render_with_progress(message, cancellation, None).await
+    }
+
+    pub(crate) async fn render_with_progress(
+        &self,
+        message: &Message,
+        cancellation: &CancellationToken,
+        progress: Option<&watch::Sender<f64>>,
+    ) -> Result<PathBuf, Error> {
         if cancellation.is_cancelled() {
             return Err(Error::Cancelled);
         }
@@ -48,13 +61,20 @@ impl LocalRenderer {
         }
         let output = Path::new(&message.options.output_path);
         validate_path(&message.options.output_path)?;
-        if output.components().count() != 1
-            || output.extension().and_then(|ext| ext.to_str())
+        let file = if output.is_absolute() {
+            output
+                .strip_prefix(&self.output)
+                .map_err(|_| Error::UnsafePath)?
+        } else {
+            output
+        };
+        if file.components().count() != 1
+            || file.extension().and_then(|ext| ext.to_str())
                 != Some(message.options.format.as_str())
         {
             return Err(Error::UnsafePath);
         }
-        let output = self.output.join(output);
+        let output = self.output.join(file);
         if tokio::fs::symlink_metadata(&output).await.is_ok() {
             return Err(Error::OutputExists);
         }
@@ -102,15 +122,52 @@ impl LocalRenderer {
                     vec![arg.as_str()]
                 }
             }))
-            .arg(staged.path())
             .kill_on_drop(true)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
+        if progress.is_some() {
+            command
+                .args(["-progress", "pipe:1", "-nostats"])
+                .stdout(Stdio::piped());
+        }
+        command.arg(staged.path());
+        let duration = if message.timeline.duration > 0.0 {
+            message.timeline.duration
+        } else {
+            1.0
+        };
+        let run = async {
+            let mut child = command.spawn()?;
+            let stdout = child.stdout.take();
+            let read = async {
+                if let (Some(output), Some(progress)) = (stdout, progress) {
+                    let mut lines = BufReader::new(output).lines();
+                    while let Ok(Some(line)) = lines.next_line().await {
+                        if let Some(seconds) = line
+                            .strip_prefix("out_time_us=")
+                            .and_then(|value| value.parse::<u64>().ok())
+                        {
+                            let ratio = (seconds as f64 / 1_000_000.0 / duration).min(1.0);
+                            progress.send_if_modified(|last| {
+                                if ratio > *last {
+                                    *last = ratio;
+                                    true
+                                } else {
+                                    false
+                                }
+                            });
+                        }
+                    }
+                }
+            };
+            let (exit, ()) = tokio::join!(child.wait(), read);
+            exit
+        };
         let status = tokio::select! {
             biased;
             _ = cancellation.cancelled() => return Err(Error::Cancelled),
-            result = tokio::time::timeout(self.deadline, command.status()) => result,
+            result = tokio::time::timeout(self.deadline, run) => result,
         }
         .map_err(|_| Error::TimedOut)?
         .map_err(|_| Error::ToolUnavailable)?;
@@ -131,7 +188,7 @@ impl LocalRenderer {
     }
 }
 
-async fn directory(path: &Path) -> Result<PathBuf, Error> {
+pub(crate) async fn directory(path: &Path) -> Result<PathBuf, Error> {
     let dir = tokio::fs::canonicalize(path)
         .await
         .map_err(|_| Error::UnsafePath)?;

@@ -7,8 +7,10 @@ license.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+axum.workspace = true
 chrono.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+molecule-api-auth = { path = "../auth", version = "=0.1.0" }
 serde.workspace = true
 serde_json.workspace = true
 tempfile = "=3.27.0"
@@ -18,6 +20,8 @@ uuid.workspace = true
 
 [dev-dependencies]
 molecule-api-queue = { path = "../queue", version = "=0.1.0" }
+molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
+tower.workspace = true
 
 [lints]
 workspace = true

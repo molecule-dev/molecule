@@ -1,6 +1,7 @@
 //! Typed FFmpeg video render plans and a bounded local worker.
 
 pub mod jobs;
+pub mod web;
 mod worker;
 
 pub use worker::LocalRenderer;

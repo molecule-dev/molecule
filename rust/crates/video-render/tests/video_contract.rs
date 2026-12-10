@@ -77,6 +77,10 @@ fn video_builds_the_typed_node_argv_and_rejects_out_of_range_options() {
 #[tokio::test]
 #[ignore = "requires a locally installed FFmpeg with libx264"]
 async fn video_ffmpeg_renders_local_fixture_and_preserves_completed_output() {
+    use molecule_api::queue::{QueueName, QueueProvider, ReceiveOptions};
+    use molecule_api_queue::Memory;
+    use molecule_api_video_render::jobs::{MemoryStore, State, process_render_job, render_video};
+
     let executable = PathBuf::from(std::env::var_os("MOLECULE_TEST_FFMPEG").unwrap());
     let root = tempfile::tempdir().unwrap();
     let media = root.path().join("rust-media");
@@ -133,6 +137,29 @@ async fn video_ffmpeg_renders_local_fixture_and_preserves_completed_output() {
         Err(Error::OutputExists)
     );
     assert_eq!(std::fs::read(ready).unwrap(), bytes);
+    let absolute = output.join("rust-absolute-result.mp4");
+    input.options.output_path = absolute.to_str().unwrap().to_owned();
+    let queue = Memory::default();
+    let jobs = MemoryStore::default();
+    let queued = render_video(&queue, &jobs, input.timeline.clone(), input.options.clone())
+        .await
+        .unwrap();
+    let handle = queue
+        .queue(QueueName::new(&queued.queue_name).unwrap())
+        .await
+        .unwrap();
+    let delivery = handle
+        .receive(ReceiveOptions::default())
+        .await
+        .unwrap()
+        .remove(0);
+    let envelope: Message = serde_json::from_value(delivery.body.clone()).unwrap();
+    let completed = process_render_job(&jobs, &render, &envelope).await.unwrap();
+    assert_eq!(completed.status, State::Completed);
+    assert_eq!(completed.progress, Some(1.0));
+    assert_eq!(completed.output_url.as_deref(), absolute.to_str());
+    assert_eq!(&std::fs::read(&absolute).unwrap()[4..8], b"ftyp");
+    delivery.ack().await.unwrap();
     input.options.output_path = "rust-cancelled.mp4".into();
     cancellation.cancel();
     assert_eq!(

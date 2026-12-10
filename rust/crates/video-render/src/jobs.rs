@@ -3,9 +3,10 @@
 use std::{collections::HashMap, path::PathBuf, sync::Mutex, time::Duration};
 
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::queue::{Message as QueueMessage, QueueName, QueueProvider};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
+use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -33,10 +34,25 @@ pub struct Status {
     pub output_url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_instant"
+    )]
     pub started_at: Option<DateTime<Utc>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_instant"
+    )]
     pub finished_at: Option<DateTime<Utc>>,
+}
+
+fn serialize_instant<S: Serializer>(
+    value: &Option<DateTime<Utc>>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    value
+        .map(|at| at.to_rfc3339_opts(SecondsFormat::Millis, true))
+        .serialize(serializer)
 }
 
 impl Status {
@@ -204,18 +220,16 @@ pub async fn get_render_status(store: &dyn JobStore, id: &str) -> Result<Status,
 pub async fn cancel_render(store: &dyn JobStore, id: &str) -> Result<Status, JobError> {
     job_id(id)?;
     loop {
-        let current = store.get(id).await?;
-        if let Some(
-            status @ Status {
-                status: State::Cancelled | State::Completed | State::Failed,
-                ..
-            },
-        ) = &current
-        {
-            return Ok(status.clone());
+        let Some(mut cancelled) = store.get(id).await? else {
+            return Ok(Status::failure("Unknown jobId"));
+        };
+        if matches!(
+            cancelled.status,
+            State::Cancelled | State::Completed | State::Failed
+        ) {
+            return Ok(cancelled);
         }
-        let expected = current.as_ref().map(|state| state.status);
-        let mut cancelled = current.unwrap_or_else(|| Status::new(State::Cancelled));
+        let expected = Some(cancelled.status);
         cancelled.status = State::Cancelled;
         cancelled.finished_at = Some(Utc::now());
         if store.transition(id, expected, cancelled.clone()).await? {
@@ -236,16 +250,25 @@ pub async fn process_render_job(
     let mut rendering = Status::new(State::Rendering);
     rendering.started_at = Some(started);
     rendering.progress = Some(0.0);
-    if !store.transition(id, Some(State::Queued), rendering).await? {
+    if !store
+        .transition(id, Some(State::Queued), rendering.clone())
+        .await?
+    {
         return get_render_status(store, id).await;
     }
     let cancellation = CancellationToken::new();
-    let render = renderer.render(message, &cancellation);
+    let (progress, mut incoming) = watch::channel(0.0);
+    let render = renderer.render_with_progress(message, &cancellation, Some(&progress));
     tokio::pin!(render);
+    let mut check = tokio::time::interval(Duration::from_millis(250));
     let output: Result<PathBuf, Error> = loop {
         tokio::select! {
             result = &mut render => break result,
-            _ = tokio::time::sleep(Duration::from_millis(250)) => {
+            Ok(()) = incoming.changed() => {
+                rendering.progress = Some(*incoming.borrow_and_update());
+                store.transition(id, Some(State::Rendering), rendering.clone()).await?;
+            }
+            _ = check.tick() => {
                 if get_render_status(store, id).await?.status == State::Cancelled {
                     cancellation.cancel();
                     break render.await;
@@ -259,7 +282,10 @@ pub async fn process_render_job(
             output_url: Some(path.to_string_lossy().into_owned()),
             ..Status::new(State::Completed)
         },
-        Err(error) => Status::failure(&error.to_string()),
+        Err(error) => Status {
+            progress: rendering.progress,
+            ..Status::failure(&error.to_string())
+        },
     };
     state.started_at = Some(started);
     state.finished_at = Some(Utc::now());

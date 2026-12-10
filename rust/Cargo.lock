@@ -8176,14 +8176,18 @@ name = "molecule-api-video-render"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "axum",
  "chrono",
  "molecule-api",
+ "molecule-api-auth",
  "molecule-api-queue",
+ "molecule-api-sqlx",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
  "tokio-util",
+ "tower",
  "uuid",
 ]
 
