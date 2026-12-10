@@ -187,6 +187,11 @@ func (s *Service) Presence(room string) ([]Presence, error) {
 	if err != nil {
 		return nil, err
 	}
+	if lookup, ok := provider.(interface {
+		LookupPresence(string) ([]Presence, error)
+	}); ok {
+		return lookup.LookupPresence(room)
+	}
 	return provider.Presence(room), nil
 }
 

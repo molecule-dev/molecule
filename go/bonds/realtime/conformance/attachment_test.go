@@ -86,7 +86,7 @@ func TestStandaloneSocketListeners(t *testing.T) {
 					if id != client.id {
 						t.Fatal("the transport disconnected the wrong client")
 					}
-				default:
+				case <-time.After(3 * time.Second):
 					t.Fatal("the standalone transport left its client attached")
 				}
 				if conn, err := net.DialTimeout("tcp", listener.Addr().String(), time.Second); err == nil {

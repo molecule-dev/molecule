@@ -80,6 +80,8 @@ const [nativeURL] = process.argv.slice(1)
 const http = createServer()
 const reference = createProvider({ deferAttach: true, serverOptions: { path: '/ws' } })
 const room = 'go-shared-room'
+await assert.rejects(reference.getPresence(room), /does not exist/)
+await assert.rejects(reference.leaveRoom(room, 'go-unknown-client'), /does not exist/)
 reference.onJoinRequest(({ room: name, auth, headers }) =>
   name === room && auth.token === 'go-room-access' && headers['x-go-room'] === 'go-fixture')
 reference.onMessage((room, client, event, data) => reference.sendTo(client, 'go-echo', { room, event, data }))

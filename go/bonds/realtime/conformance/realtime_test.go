@@ -362,6 +362,12 @@ func exercise(t *testing.T, provider liveProvider, path string,
 	if owner.id == "" || outsider.id == "" || owner.id == outsider.id {
 		t.Fatal("transport did not allocate independent client IDs")
 	}
+	if _, err := service.Presence(room); !errors.Is(err, realtime.ErrUnknownRoom) {
+		t.Fatal("presence of an unknown room did not report the missing room")
+	}
+	if err := service.LeaveRoom(ctx, room, owner.id); !errors.Is(err, realtime.ErrUnknownRoom) {
+		t.Fatal("a server-side leave did not report the missing room")
+	}
 	before := outbound(realtime.RoomSendEvent, map[string]any{"room": room, "event": "go-chat", "data": "go-before-join"})
 	outsider.send(before, 403)
 	join := outbound(realtime.JoinEvent, map[string]string{"room": room})
@@ -417,6 +423,9 @@ func exercise(t *testing.T, provider liveProvider, path string,
 	}
 	if err := service.LeaveRoom(ctx, managed.ID, owner.id); err != nil {
 		t.Fatal("managed room did not allow the server to release a client")
+	}
+	if empty, err := service.Presence(managed.ID); err != nil || empty == nil || len(empty) != 0 {
+		t.Fatal("a known empty room did not return an empty presence list")
 	}
 	if rooms, err := service.Rooms(); err != nil || len(rooms) != 1 {
 		t.Fatal("persistent managed room disappeared after its last client left")

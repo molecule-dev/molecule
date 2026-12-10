@@ -20,6 +20,7 @@ import (
 )
 
 const sseReference = `
+import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { createProvider } from '@molecule/api-realtime-sse'
 
@@ -31,6 +32,8 @@ const provider = createProvider({
   httpServer, path: '/go-events', keepAliveInterval: 20,
   corsOrigin: 'https://go-stream.example.test', headers: { 'X-Go-Stream': 'go-configured' },
 })
+await assert.rejects(provider.getPresence('go-unknown-room'), /does not exist/)
+await assert.rejects(provider.leaveRoom('go-unknown-room', 'go-unknown-client'), /does not exist/)
 provider.onJoinRequest(({ room, auth, headers }) =>
   ['go-first', 'go-second'].includes(room) && auth.token === 'go-stream-token' &&
   headers.cookie === 'go-stream=go-session')

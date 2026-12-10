@@ -268,6 +268,12 @@ func (h *Hub) LeaveRoom(ctx context.Context, roomID, clientID string) error {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.closed {
+		return realtime.ErrClosed
+	}
+	if h.rooms[roomID] == nil {
+		return realtime.ErrUnknownRoom
+	}
 	if socket := h.clients[clientID]; socket != nil {
 		if protocol := socket.rooms[roomID]; h.remove(roomID, clientID) && protocol {
 			h.sendPresence(roomID)
@@ -395,16 +401,23 @@ func (h *Hub) enqueue(clientID string, frame realtime.Frame) error {
 }
 
 func (h *Hub) Presence(roomID string) []realtime.Presence {
+	presence, _ := h.LookupPresence(roomID)
+	return presence
+}
+
+// LookupPresence distinguishes rooms with no members from unknown rooms.
+func (h *Hub) LookupPresence(roomID string) ([]realtime.Presence, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	entry := h.rooms[roomID]
 	result := []realtime.Presence{}
-	if entry != nil {
-		for _, id := range slices.Sorted(maps.Keys(entry.members)) {
-			result = append(result, realtime.Presence{ClientID: id, JoinedAt: entry.members[id]})
-		}
+	if entry == nil {
+		return result, realtime.ErrUnknownRoom
 	}
-	return result
+	for _, id := range slices.Sorted(maps.Keys(entry.members)) {
+		result = append(result, realtime.Presence{ClientID: id, JoinedAt: entry.members[id]})
+	}
+	return result, nil
 }
 
 func (h *Hub) Rooms() []realtime.Room {
