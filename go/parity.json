@@ -29613,7 +29613,7 @@
         "@molecule/api-uptime",
         "@molecule/api-web-content"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -29641,6 +29641,36 @@
           "path": "go/bonds/webcontent/readability/published_typescript_test.go",
           "case": "TestPublishedReadabilityExtractsSameStandaloneContent",
           "receipt": "go/evidence/local-live-published-readability-78a8ceab8f.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/webcontent/readability/published_typescript_test.go",
+          "case": "TestPublishedReadabilityExtractsSameStandaloneContent",
+          "receipt": "go/evidence/local-live-readability-transport-c5109c8819.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/webcontent/readability/published_typescript_test.go",
+          "case": "TestPublishedReadabilityExtractsSameStandaloneContent/article_fenced_code",
+          "receipt": "go/evidence/local-live-readability-transport-c5109c8819.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/webcontent/readability/published_typescript_test.go",
+          "case": "TestPublishedReadabilityExtractsSameStandaloneContent/deduped_link_cap",
+          "receipt": "go/evidence/local-live-readability-transport-c5109c8819.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/webcontent/readability/published_typescript_test.go",
+          "case": "TestPublishedReadabilityExtractsSameStandaloneContent/noscript_fallback_content",
+          "receipt": "go/evidence/local-live-readability-transport-c5109c8819.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/webcontent/readability/readability_test.go",
+          "case": "TestReadableFetchPreservesResponseAndRejectsBrowserMode/published_provider",
+          "receipt": "go/evidence/local-live-readability-transport-c5109c8819.json"
         }
       ],
       "implementation": [
