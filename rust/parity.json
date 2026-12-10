@@ -12919,6 +12919,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "stripe_subscription_updates_match_published_seat_and_proration_options",
+          "mode": "contract",
+          "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
+          "receipt": "rust/evidence/stripe-published-subscription-update-contract.json"
+        },
+        {
           "case": "stripe_off_session_charge_matches_published_settlement_and_declines",
           "mode": "contract",
           "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
