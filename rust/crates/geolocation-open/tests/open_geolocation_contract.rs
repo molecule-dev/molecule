@@ -1,9 +1,10 @@
-use std::{collections::BTreeMap, sync::Arc};
+use std::{collections::BTreeMap, path::Path, process::Command, sync::Arc, time::Duration};
 
 use axum::{
     Json, Router,
     extract::{OriginalUri, State},
-    http::{HeaderMap, header},
+    http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Response},
     routing::get,
 };
 use molecule_api::{
@@ -49,20 +50,26 @@ async fn answer(
     State(calls): State<Calls>,
     OriginalUri(uri): OriginalUri,
     headers: HeaderMap,
-) -> Json<Value> {
+) -> Response {
     let values: Parameters = form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes())
         .into_owned()
         .collect();
     let path = uri.path();
+    if path.starts_with("/nominatim/") {
+        assert_eq!(headers[header::ACCEPT], "application/json");
+        assert_eq!(headers[header::USER_AGENT], "rust-nominatim-fixture");
+    }
+    if path == "/nominatim/search" && values["q"] == "rust-denied" {
+        calls.send((path.to_owned(), values)).unwrap();
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({"error":"rust fixture limit"})),
+        )
+            .into_response();
+    }
     let answer = match path {
-        "/nominatim/search" => {
-            assert!(
-                headers
-                    .get(header::USER_AGENT)
-                    .is_some_and(|value| value == "rust-nominatim-fixture")
-            );
-            Json(json!([nominatim_place()]))
-        }
+        "/nominatim/search" if values["q"] == "rust-empty" => Json(json!([])),
+        "/nominatim/search" => Json(json!([nominatim_place()])),
         "/nominatim/reverse" if values["lat"] == "0" => Json(json!({"error":"Unable to geocode"})),
         "/nominatim/reverse" if values["lat"] == "1" => {
             let mut place = nominatim_place();
@@ -73,7 +80,7 @@ async fn answer(
         _ => Json(photon_features()),
     };
     calls.send((path.to_owned(), values)).unwrap();
-    answer
+    answer.into_response()
 }
 
 async fn fixture() -> (
@@ -93,6 +100,134 @@ const TALLINN: LatLng = LatLng {
     lat: 59.438,
     lng: 24.745,
 };
+
+#[tokio::test]
+#[ignore = "requires the exact published Nominatim provider"]
+async fn nominatim_matches_the_published_provider_against_loopback() {
+    let entry = std::env::var_os("MOLECULE_TEST_NOMINATIM_JS_MODULE")
+        .expect("set MOLECULE_TEST_NOMINATIM_JS_MODULE to the published entry point");
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/nominatim-reference.mjs");
+    let (origin, mut calls, server) = fixture().await;
+    let base_url = format!("{origin}/nominatim");
+    let output = tokio::task::spawn_blocking({
+        let base_url = base_url.clone();
+        move || {
+            Command::new("node")
+                .env_clear()
+                .env("PATH", std::env::var_os("PATH").unwrap())
+                .arg(script)
+                .arg(entry)
+                .arg(base_url)
+                .output()
+        }
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published Nominatim fixture failed"
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let mut expected_calls = Vec::new();
+    while let Ok(call) = calls.try_recv() {
+        expected_calls.push(call);
+    }
+    assert_eq!(expected_calls.len(), 8);
+
+    let provider = Nominatim::new(NominatimOptions {
+        base_url,
+        user_agent: "rust-nominatim-fixture".into(),
+        email: Some("rust-contact@example.test".into()),
+        language: Some("et".into()),
+        country_codes: vec!["EE".into(), "FI".into()],
+        limit: 12,
+        timeout: Duration::from_secs(3),
+    })
+    .unwrap();
+    let geocode = provider.geocode("Rust Tallinn & Harbor").await.unwrap();
+    let empty = provider.geocode("rust-empty").await.unwrap();
+    let reverse = provider.reverse_geocode(TALLINN).await.unwrap();
+    let missing = provider
+        .reverse_geocode(LatLng { lat: 0.0, lng: 0.0 })
+        .await
+        .unwrap();
+    let null_error = provider
+        .reverse_geocode(LatLng { lat: 1.0, lng: 0.0 })
+        .await
+        .unwrap();
+    let autocomplete = provider
+        .autocomplete(
+            "Rust addresses",
+            Some(&AutocompleteOptions {
+                location: Some(TALLINN),
+                radius: Some(3000),
+                limit: Some(4),
+                language: Some("en".into()),
+                countries: Some(vec!["DE".into()]),
+                ..AutocompleteOptions::default()
+            }),
+        )
+        .await
+        .unwrap();
+    let fallback = provider
+        .autocomplete(
+            "Rust default",
+            Some(&AutocompleteOptions {
+                language: Some(String::new()),
+                countries: Some(Vec::new()),
+                ..AutocompleteOptions::default()
+            }),
+        )
+        .await
+        .unwrap();
+    let unavailable = matches!(
+        provider.geocode("rust-denied").await,
+        Err(HttpError::Rejected(429))
+    );
+    assert!(unavailable);
+    let helsinki = LatLng {
+        lat: 60.169,
+        lng: 24.935,
+    };
+    for (index, unit) in [DistanceUnit::Km, DistanceUnit::Mi].into_iter().enumerate() {
+        let expected = reference["distance"][index].as_f64().unwrap();
+        assert!((provider.distance(TALLINN, helsinki, unit) - expected).abs() < 1e-10);
+    }
+    let mut expected = reference;
+    expected.as_object_mut().unwrap().remove("distance");
+    assert_eq!(
+        json!({
+            "geocode": geocode, "empty": empty, "reverse": reverse, "missing": missing,
+            "nullError": null_error, "autocomplete": autocomplete, "fallback": fallback,
+            "unavailable": unavailable, "timezone": provider.capabilities().timezone,
+        }),
+        expected
+    );
+
+    for (path, mut expected) in expected_calls {
+        let (actual_path, mut actual) = calls.try_recv().unwrap();
+        assert_eq!(actual_path, path);
+        if let Some(viewbox) = expected.remove("viewbox") {
+            let actual_viewbox = actual.remove("viewbox").unwrap();
+            let coordinates = |value: &str| {
+                value
+                    .split(',')
+                    .map(|part| part.parse::<f64>().unwrap())
+                    .collect::<Vec<_>>()
+            };
+            let expected = coordinates(&viewbox);
+            let actual = coordinates(&actual_viewbox);
+            assert_eq!(actual.len(), 4);
+            for (actual, expected) in actual.into_iter().zip(expected) {
+                assert!((actual - expected).abs() < 1e-12);
+            }
+        }
+        assert_eq!(actual, expected);
+    }
+    assert!(calls.try_recv().is_err());
+    server.abort();
+}
 
 #[tokio::test]
 async fn nominatim_maps_coordinates_and_address_and_biases_self_hosted_search() {
