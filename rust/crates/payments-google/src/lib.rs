@@ -1,16 +1,18 @@
 //! Google Play subscription and product checks with a scoped service-account grant.
 
+mod notification;
+
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use http::{Method, StatusCode, header};
+use http::{HeaderMap, Method, StatusCode, header};
 use molecule_api::{
     http::HttpError,
     jwt::{Algorithm, JwtProvider, SignOptions},
     payments::{
-        NormalizedSubscription, PaymentError, PaymentProvider, SubscriptionStatus,
-        VerificationFlow, VerifiedSubscription,
+        NormalizedSubscription, PaymentError, PaymentNotification, PaymentProvider,
+        SubscriptionStatus, VerificationFlow, VerifiedSubscription,
     },
 };
 use molecule_api_http::{
@@ -294,46 +296,42 @@ impl PaymentProvider for GooglePlay {
         VerificationFlow::Receipt
     }
 
+    async fn verify_notification(
+        &self,
+        _headers: &HeaderMap,
+        body: &[u8],
+    ) -> Result<Option<PaymentNotification>, PaymentError> {
+        self.verify_rtdn(body).await
+    }
+
     async fn verify_receipt(
         &self,
         receipt: &str,
         product: &str,
     ) -> Result<Option<VerifiedSubscription>, PaymentError> {
         validate_product(product)?;
-        let Some(data) = self.read_subscription(receipt).await? else {
+        let Some(mut data) = self.read_subscription(receipt).await? else {
             return Ok(None);
         };
-        let item = &data["lineItems"][0];
-        let state = data["subscriptionState"].as_str();
-        if item["productId"].as_str() != Some(product)
-            || !matches!(
-                state,
-                Some(
-                    "SUBSCRIPTION_STATE_ACTIVE"
-                        | "SUBSCRIPTION_STATE_IN_GRACE_PERIOD"
-                        | "SUBSCRIPTION_STATE_CANCELED"
-                )
-            )
-        {
+        let Some(item) = subscription_item(&data, product) else {
+            return Ok(None);
+        };
+        let expiry = item["expiryTime"].as_str();
+        if !grants_entitlement(&data, expiry) {
             return Ok(None);
         }
-        let Some(expiry) = item["expiryTime"].as_str().filter(|value| {
-            DateTime::parse_from_rfc3339(value).is_ok_and(|date| date > Utc::now())
-        }) else {
+        let Some(transaction_id) = order_id(&data, item).map(str::to_owned) else {
             return Ok(None);
         };
-        let Some(id) = item["latestSuccessfulOrderId"]
-            .as_str()
-            .filter(|value| !value.is_empty())
-        else {
-            return Ok(None);
-        };
+        let expires_at = expiry.map(str::to_owned);
+        let auto_renews = item["autoRenewingPlan"]["autoRenewEnabled"].as_bool() == Some(true);
+        data["customerId"] = value!(notification::purchase_fingerprint(receipt));
         let verified = VerifiedSubscription {
             product_id: product.to_owned(),
             price_id: None,
-            transaction_id: Some(id.to_owned()),
-            expires_at: Some(expiry.to_owned()),
-            auto_renews: item["autoRenewingPlan"]["autoRenewEnabled"].as_bool(),
+            transaction_id: Some(transaction_id),
+            expires_at,
+            auto_renews: Some(auto_renews),
             data,
         };
         if verified.data["acknowledgementState"].as_str()
@@ -343,6 +341,33 @@ impl PaymentProvider for GooglePlay {
         }
         Ok(Some(verified))
     }
+}
+
+fn subscription_item<'a>(data: &'a Value, product: &str) -> Option<&'a Value> {
+    data["lineItems"]
+        .as_array()?
+        .iter()
+        .find(|item| item["productId"].as_str() == Some(product))
+}
+
+fn order_id<'a>(data: &'a Value, item: &'a Value) -> Option<&'a str> {
+    item["latestSuccessfulOrderId"]
+        .as_str()
+        .filter(|id| !id.is_empty())
+        .or_else(|| data["latestOrderId"].as_str().filter(|id| !id.is_empty()))
+}
+
+fn grants_entitlement(data: &Value, expiry: Option<&str>) -> bool {
+    matches!(
+        data["subscriptionState"].as_str(),
+        Some(
+            "SUBSCRIPTION_STATE_ACTIVE"
+                | "SUBSCRIPTION_STATE_IN_GRACE_PERIOD"
+                | "SUBSCRIPTION_STATE_CANCELED"
+        )
+    ) && expiry.is_some_and(|value| {
+        DateTime::parse_from_rfc3339(value).is_ok_and(|expires| expires > Utc::now())
+    })
 }
 
 pub fn normalize_subscription(data: Value, product: &str) -> NormalizedSubscription {
@@ -357,13 +382,10 @@ pub fn normalize_subscription(data: Value, product: &str) -> NormalizedSubscript
         Some("SUBSCRIPTION_STATE_EXPIRED") => SubscriptionStatus::Expired,
         _ => SubscriptionStatus::Unknown,
     };
-    let item = &data["lineItems"][0];
+    let item = subscription_item(&data, product).unwrap_or(&Value::Null);
     NormalizedSubscription {
         provider: "google".to_owned(),
-        subscription_id: item["latestSuccessfulOrderId"]
-            .as_str()
-            .unwrap_or_default()
-            .to_owned(),
+        subscription_id: order_id(&data, item).unwrap_or_default().to_owned(),
         product_id: product.to_owned(),
         status,
         is_active: status.is_active(),
