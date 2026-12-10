@@ -14752,6 +14752,12 @@
   "@molecule/api-uploads-s3": {
     "checks": [
       {
+        "case": "minio_live_published_upload_lookup_and_file_ids",
+        "mode": "local-live",
+        "path": "rust/crates/s3/tests/s3_contract.rs",
+        "receipt": "rust/evidence/s3-published-upload-lookups-local-live.json"
+      },
+      {
         "case": "minio_live_retention_is_applied_to_single_and_multipart_uploads",
         "mode": "local-live",
         "path": "rust/crates/s3/tests/s3_contract.rs"
@@ -14771,7 +14777,7 @@
         "case": "s3_vendor_live_uploads_reads_and_removes_one_scoped_object",
         "mode": "vendor-live",
         "path": "rust/crates/s3/tests/s3_contract.rs",
-        "receipt": "rust/evidence/uploads-s3-configured-aws-live.json"
+        "receipt": "rust/evidence/s3-upload-lookups-aws-live.json"
       }
     ],
     "implementation": [
