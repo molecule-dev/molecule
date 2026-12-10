@@ -9828,10 +9828,17 @@
           "mode": "contract",
           "path": "rust/crates/logger-providers/tests/logger_contract.rs",
           "receipt": "rust/evidence/winston-published-stream-contract.json"
+        },
+        {
+          "case": "winston_http_matches_the_published_transport_on_loopback",
+          "mode": "stub-server",
+          "path": "rust/crates/logger-providers/tests/logger_contract.rs",
+          "receipt": "rust/evidence/winston-published-http-contract.json"
         }
       ],
       "implementation": [
-        "rust/crates/logger-providers/src/lib.rs"
+        "rust/crates/logger-providers/src/lib.rs",
+        "rust/crates/logger-providers/src/winston_http.rs"
       ]
     },
     "@molecule/api-media-streaming": {
