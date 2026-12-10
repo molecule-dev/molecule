@@ -18,10 +18,10 @@ use molecule_api::database::{
 };
 use molecule_api::process_lifecycle::{LifecycleClient, Unregister};
 use molecule_api::secrets::{Definition, Definitions, SecretValue};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use sqlx::postgres::{
     PgColumn, PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode, PgTypeInfo, PgTypeKind,
-    PgValueFormat, PgValueRef,
+    PgValueFormat, PgValueRef, types::PgInterval,
 };
 use sqlx::{
     Column, ConnectOptions, Connection as _, Either, Executor, Row as _, Statement as _, Type,
@@ -33,6 +33,7 @@ use uuid::Uuid;
 use crate::FailureReporter;
 use crate::adapter::{implement_pool, register_database_lifecycle};
 
+mod binary_array;
 mod inspection;
 mod network_array;
 mod numeric;
@@ -600,6 +601,8 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
                     "TIMETZ" if column.type_info().oid().is_some_and(|oid| oid.0 == 1266) => {
                         Cell::Text(parse_time_with_offset(raw, index)?)
                     }
+                    "INTERVAL" => Cell::Json(interval_parts(row.try_get(index)?)),
+                    "INTERVAL[]" => parse_interval_array(raw, index)?,
                     "NUMERIC" => Cell::Text(numeric::decode(raw, index)?),
                     "JSON" | "JSONB" => Cell::Json(
                         row.try_get::<sqlx::types::Json<serde_json::Value>, _>(index)?
@@ -654,6 +657,52 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
             Ok((column.name().to_owned(), cell))
         })
         .collect()
+}
+
+fn interval_parts(interval: PgInterval) -> Value {
+    let seconds = interval.microseconds / 1_000_000;
+    let mut parts: Map<String, Value> = [
+        ("years", i64::from(interval.months / 12)),
+        ("months", i64::from(interval.months % 12)),
+        ("days", i64::from(interval.days)),
+        ("hours", seconds / 3600),
+        ("minutes", seconds / 60 % 60),
+        ("seconds", seconds % 60),
+    ]
+    .into_iter()
+    .filter(|(_, value)| *value != 0)
+    .map(|(key, value)| (key.to_owned(), Value::from(value)))
+    .collect();
+    let fraction = interval.microseconds % 1_000_000;
+    if fraction != 0 {
+        let milliseconds = if fraction % 1000 == 0 {
+            Value::from(fraction / 1000)
+        } else {
+            Value::from(fraction as f64 / 1000.0)
+        };
+        parts.insert("milliseconds".to_owned(), milliseconds);
+    }
+    Value::Object(parts)
+}
+
+fn parse_interval_array(raw: PgValueRef<'_>, index: usize) -> Result<Cell, sqlx::Error> {
+    let array = raw.as_bytes().ok().and_then(|bytes| {
+        binary_array::decode(bytes, 1186, |element| {
+            let (microseconds, remaining) = element.split_first_chunk::<8>()?;
+            let (days, months) = remaining.split_first_chunk::<4>()?;
+            Some(interval_parts(PgInterval {
+                microseconds: i64::from_be_bytes(*microseconds),
+                days: i32::from_be_bytes(*days),
+                months: i32::from_be_bytes(months.try_into().ok()?),
+            }))
+        })
+    });
+    array
+        .map(|array| Cell::Json(array.elements))
+        .ok_or_else(|| sqlx::Error::ColumnDecode {
+            index: index.to_string(),
+            source: "invalid PostgreSQL interval array".into(),
+        })
 }
 
 fn parse_time(row: &PgRow, index: usize, format: PgValueFormat) -> Result<String, sqlx::Error> {

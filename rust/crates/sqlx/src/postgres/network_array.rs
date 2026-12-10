@@ -6,9 +6,10 @@ use molecule_api::database::Cell;
 use serde_json::Value;
 use sqlx::postgres::{PgValueFormat, PgValueRef};
 
-use super::{invalid_network, parse_mac_binary, parse_network_binary};
-
-const MAX_DIMENSIONS: usize = 6;
+use super::{
+    binary_array::{self, MAX_DIMENSIONS},
+    invalid_network, parse_mac_binary, parse_network_binary,
+};
 
 #[derive(Clone, Copy)]
 pub(super) enum Kind {
@@ -92,76 +93,28 @@ fn read_text_array(input: &mut &str, depth: usize) -> Option<Value> {
     }
 }
 
-fn read_binary_array(mut input: &[u8], kind: Kind) -> Option<Cell> {
-    let count = usize::try_from(read_i32(&mut input)?).ok()?;
-    if count > MAX_DIMENSIONS
-        || !matches!(read_i32(&mut input)?, 0 | 1)
-        || read_i32(&mut input)? != kind.oid()
-    {
-        return None;
-    }
-    let mut dimensions = Vec::with_capacity(count);
-    let mut elements = 1usize;
-    for _ in 0..count {
-        let length = usize::try_from(read_i32(&mut input)?).ok()?;
-        if length == 0 {
-            return None;
-        }
-        let start = read_i32(&mut input)?;
-        elements = elements.checked_mul(length)?;
-        dimensions.push((length, start));
-    }
-    let values = if dimensions.is_empty() {
-        Value::Array(Vec::new())
-    } else {
-        if elements > input.len() / 4 {
-            return None;
-        }
-        read_binary_level(&mut input, &dimensions, kind)?
-    };
-    if !input.is_empty() {
-        return None;
-    }
+fn read_binary_array(input: &[u8], kind: Kind) -> Option<Cell> {
+    let array = binary_array::decode(input, kind.oid(), |bytes| {
+        kind.element(bytes).map(Value::String)
+    })?;
     if !matches!(kind, Kind::Mac8) {
-        return Some(Cell::Json(values));
+        return Some(Cell::Json(array.elements));
     }
     let mut text = String::new();
-    if dimensions.iter().any(|(_, start)| *start != 1) {
-        for (length, start) in dimensions {
-            let end = i64::from(start) + i64::try_from(length).ok()? - 1;
+    if array
+        .dimensions
+        .iter()
+        .any(|dimension| dimension.lower_bound != 1)
+    {
+        for dimension in array.dimensions {
+            let start = dimension.lower_bound;
+            let end = i64::from(start) + i64::try_from(dimension.length).ok()? - 1;
             write!(text, "[{start}:{end}]").ok()?;
         }
         text.push('=');
     }
-    write_text_array(&values, &mut text)?;
+    write_text_array(&array.elements, &mut text)?;
     Some(Cell::Text(text))
-}
-
-fn read_binary_level(input: &mut &[u8], dimensions: &[(usize, i32)], kind: Kind) -> Option<Value> {
-    let ((length, _), rest) = dimensions.split_first()?;
-    let mut level = Vec::new();
-    for _ in 0..*length {
-        if !rest.is_empty() {
-            level.push(read_binary_level(input, rest, kind)?);
-        } else {
-            let length = read_i32(input)?;
-            if length == -1 {
-                level.push(Value::Null);
-            } else {
-                let length = usize::try_from(length).ok()?;
-                let (element, remainder) = input.split_at_checked(length)?;
-                level.push(Value::String(kind.element(element)?));
-                *input = remainder;
-            }
-        }
-    }
-    Some(Value::Array(level))
-}
-
-fn read_i32(input: &mut &[u8]) -> Option<i32> {
-    let (value, remainder) = input.split_first_chunk::<4>()?;
-    *input = remainder;
-    Some(i32::from_be_bytes(*value))
 }
 
 fn write_text_array(value: &Value, output: &mut String) -> Option<()> {

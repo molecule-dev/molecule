@@ -210,6 +210,53 @@ async fn postgres_wall_clock_values_match_published_time_fields() {
     );
 }
 
+#[tokio::test]
+#[ignore = "requires isolated PostgreSQL and the published database driver"]
+async fn postgres_intervals_match_the_published_driver_including_fractional_units() {
+    let url = test_url();
+    let db = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    let query = "SELECT INTERVAL '14 months -2 days 27:04:05.006007' AS mixed,
+                        INTERVAL '-13 months -1 day -00:00:00.000123' AS negative,
+                        INTERVAL '0' AS empty,
+                        INTERVAL '0.12 seconds' AS whole_milliseconds,
+                        INTERVAL '-27:01:02.000999' AS negative_clock,
+                        NULL::interval AS missing,
+                        ARRAY[INTERVAL '1.234567 seconds', NULL, INTERVAL '1 year'] AS intervals,
+                        ARRAY[[INTERVAL '1 day', NULL], [INTERVAL '-0.012 seconds', INTERVAL '1 month']] AS matrix,
+                        '[3:4]={\"02:00:00\",NULL}'::interval[] AS bounded,
+                        ARRAY[]::interval[] AS no_intervals,
+                        NULL::interval[] AS missing_intervals";
+    let native = db.query(query, &[]).await;
+    let bound = db
+        .query(
+            &format!("{query} WHERE $1::text = 'rust-interval'"),
+            &[Parameter::Text("rust-interval")],
+        )
+        .await;
+    db.close().await;
+    let native = wire_report(native.unwrap());
+    assert_eq!(
+        native,
+        decode_reference(published_result(url, query.to_owned()).await.unwrap())
+    );
+    assert_eq!(wire_report(bound.unwrap()), native);
+    assert_eq!(
+        native["rows"][0],
+        json!({
+          "mixed":{"years":1,"months":2,"days":-2,"hours":27,"minutes":4,"seconds":5,"milliseconds":6.007},
+          "negative":{"years":-1,"months":-1,"days":-1,"milliseconds":-0.123},
+          "empty":{}, "whole_milliseconds":{"milliseconds":120},
+          "negative_clock":{"hours":-27,"minutes":-1,"seconds":-2,"milliseconds":-0.999},
+          "missing":null,"intervals":[{"seconds":1,"milliseconds":234.567},null,{"years":1}],
+          "matrix":[[{"days":1},null],[{"milliseconds":-12},{"months":1}]],
+          "bounded":[{"hours":2},null],
+          "no_intervals":[],"missing_intervals":null
+        })
+    );
+}
+
 fn wire_report(native: QueryResult) -> Value {
     let mut rows = Vec::new();
     for row in native.rows {
