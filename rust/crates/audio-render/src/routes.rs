@@ -19,6 +19,8 @@ use crate::{
     jobs::{AudioJobs, Cancellation, RenderJob},
 };
 
+const INVALID_SESSION: &str = "session has an invalid duration, masterVolume, channel or clip";
+
 #[async_trait]
 pub trait Validator: Send + Sync {
     async fn check(&self, session: &Session, options: &Options) -> Result<(), String>;
@@ -104,14 +106,14 @@ fn request(body: &[u8]) -> Result<(Session, Options), &'static str> {
         .get("session")
         .filter(|session| session.is_object())
         .ok_or("Request body must include `session` (an AudioSession object)")?;
-    if !session["channels"].is_array() {
+    let Some(channels) = session["channels"].as_array() else {
         return Err("session.channels must be an array");
-    }
-    let defaults = Value::Object(Default::default());
-    let options = body
+    };
+    let mut options = body
         .get("options")
         .filter(|options| !options.is_null())
-        .unwrap_or(&defaults);
+        .cloned()
+        .unwrap_or_else(|| Value::Object(Default::default()));
     if !options.is_object() {
         return Err("`options` must be an object");
     }
@@ -120,11 +122,37 @@ fn request(body: &[u8]) -> Result<(Session, Options), &'static str> {
     {
         return Err("options.format must be one of: wav, mp3, flac");
     }
-    let requested = serde_json::from_value(options.clone())
+    for option in ["sampleRate", "channels"] {
+        if let Some(number) = options.get_mut(option)
+            && let Some(value) = number.as_f64()
+            && value.fract() == 0.0
+            && (0.0..=f64::from(u32::MAX)).contains(&value)
+        {
+            *number = Value::from(value as u32);
+        }
+    }
+    let requested = serde_json::from_value(options)
         .map_err(|_| "options has an invalid sampleRate, channels or bitrate")?;
-    let session = serde_json::from_value(session.clone())
-        .map_err(|_| "session has an invalid duration, masterVolume, channel or clip")?;
+    if has_null(session, &["masterVolume"])
+        || channels.iter().any(|channel| {
+            has_null(channel, &["label", "volume", "pan"])
+                || channel["clips"].as_array().is_some_and(|clips| {
+                    clips
+                        .iter()
+                        .any(|clip| has_null(clip, &["id", "sourceOffset"]))
+                })
+        })
+    {
+        return Err(INVALID_SESSION);
+    }
+    let session = serde_json::from_value(session.clone()).map_err(|_| INVALID_SESSION)?;
     Ok((session, requested))
+}
+
+fn has_null(value: &Value, fields: &[&str]) -> bool {
+    fields
+        .iter()
+        .any(|field| value.get(field).is_some_and(Value::is_null))
 }
 
 fn job_id(value: &str) -> Option<Uuid> {

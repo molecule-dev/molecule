@@ -39,10 +39,12 @@ impl Format {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Clip {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     pub audio_url: PathBuf,
     pub start_time: f64,
     pub duration: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub source_offset: Option<f64>,
 }
 
@@ -63,9 +65,12 @@ pub struct Effect {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Channel {
     pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     pub clips: Vec<Clip>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub volume: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub pan: Option<f64>,
     #[serde(default)]
     pub muted: bool,
@@ -78,6 +83,7 @@ pub struct Channel {
 pub struct Session {
     pub channels: Vec<Channel>,
     pub duration: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub master_volume: Option<f64>,
 }
 

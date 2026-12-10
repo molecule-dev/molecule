@@ -256,6 +256,139 @@ async fn audio_render_routes_enqueue_inspect_and_cancel_without_accepting_output
 }
 
 #[tokio::test]
+#[ignore = "requires the published audio render package"]
+async fn audio_http_validation_matches_published_optional_wire_fields() {
+    use axum::{
+        body::{Body, to_bytes},
+        http::Request,
+    };
+    use molecule_api_audio_render::routes::{AudioRenderRoutes, Validator};
+    use tower::ServiceExt;
+
+    struct ObserveAcceptedBody;
+
+    #[async_trait::async_trait]
+    impl Validator for ObserveAcceptedBody {
+        async fn check(&self, _session: &Session, options: &Options) -> Result<(), String> {
+            Err(format!(
+                "rust-audio-validator {} {}",
+                options.sample_rate, options.channels
+            ))
+        }
+    }
+
+    let module = std::env::var("MOLECULE_TEST_AUDIO_RENDER_JS_MODULE")
+        .expect("configure the published audio renderer");
+    let root = tempfile::Builder::new()
+        .prefix("rust-audio-")
+        .tempdir()
+        .unwrap();
+    std::fs::write(root.path().join("rust-source.wav"), wave()).unwrap();
+    let renderer = Arc::new(
+        Mixdown::new(
+            PathBuf::from("rust-never-start-ffmpeg"),
+            root.path(),
+            root.path(),
+            Duration::from_secs(2),
+        )
+        .await
+        .unwrap(),
+    );
+    let jobs = Arc::new(AudioJobs::new(
+        Arc::new(Memory::new(MemoryOptions::default())),
+        Arc::new(MemoryStore::default()),
+        renderer,
+        QueueName::new("rust-audio-validation").unwrap(),
+    ));
+    let app = AudioRenderRoutes::new(jobs)
+        .with_validator(Arc::new(ObserveAcceptedBody))
+        .router();
+    let base = json!({
+        "duration":0.5,
+        "channels":[{"id":"rust-track","clips":[{
+            "audioUrl":"rust-source.wav","startTime":0,"duration":0.5
+        }]}]
+    });
+    let mut cases = vec![
+        (
+            "typed integer options",
+            json!({"session":base,"options":{"sampleRate":16000,"channels":2}}),
+        ),
+        (
+            "integral decimal options",
+            json!({"session":base,"options":{"sampleRate":16000.0,"channels":2.0}}),
+        ),
+        (
+            "null options use defaults",
+            json!({"session":base,"options":null}),
+        ),
+        (
+            "null sample rate",
+            json!({"session":base,"options":{"sampleRate":null}}),
+        ),
+        (
+            "string options sample rate",
+            json!({"session":base,"options":{"sampleRate":"16000"}}),
+        ),
+        (
+            "unknown format",
+            json!({"session":base,"options":{"format":"unavailable"}}),
+        ),
+    ];
+    for (label, pointer, field) in [
+        ("null master volume", "/session", "masterVolume"),
+        ("null channel label", "/session/channels/0", "label"),
+        ("null channel pan", "/session/channels/0", "pan"),
+        ("null channel volume", "/session/channels/0", "volume"),
+        ("null clip ID", "/session/channels/0/clips/0", "id"),
+        (
+            "null clip offset",
+            "/session/channels/0/clips/0",
+            "sourceOffset",
+        ),
+    ] {
+        let mut request = json!({"session":base});
+        request.pointer_mut(pointer).unwrap()[field] = serde_json::Value::Null;
+        cases.push((label, request));
+    }
+    let input = root.path().join("rust-requests.json");
+    std::fs::write(&input, serde_json::to_vec(&cases).unwrap()).unwrap();
+    let reference =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/audio-http-reference.mjs");
+    let result = tokio::process::Command::new("node")
+        .arg(reference)
+        .arg(module)
+        .arg(root.path())
+        .arg(input)
+        .output()
+        .await
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "published audio validation failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let published: Vec<serde_json::Value> = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(published.len(), cases.len());
+    for ((label, body), expected) in cases.into_iter().zip(published) {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::post("/render/audio")
+                    .header("content-type", "application/json")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = response.status().as_u16();
+        let bytes = to_bytes(response.into_body(), 1024).await.unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(json!({"status":status,"body":json}), expected, "{label}");
+    }
+}
+
+#[tokio::test]
 #[ignore = "requires an installed FFmpeg and uses an isolated memory queue"]
 async fn audio_render_live_worker_completes_a_bonded_queue_delivery() {
     let media = tempfile::tempdir().unwrap();
