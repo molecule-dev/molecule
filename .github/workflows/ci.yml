@@ -941,6 +941,12 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-external-auth-supabase@1.0.5 @supabase/supabase-js@2.118.0
           printf 'MOLECULE_TEST_SUPABASE_AUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Dropbox Sign reference
+        run: |
+          fixture="$RUNNER_TEMP/go-hellosign-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-esign-hellosign@1.0.6
+          printf 'MOLECULE_TEST_HELLOSIGN_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published suite summary reference
         run: |
           fixture="$RUNNER_TEMP/go-ai-tools-reference"

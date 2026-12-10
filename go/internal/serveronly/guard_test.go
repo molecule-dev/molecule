@@ -28,6 +28,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"uploads-mirror", "bonds/uploads/mirror"},
 		{"realtime-yjs", "bonds/realtime/yjs"},
 		{"external-auth-supabase", "bonds/externalauth/supabase"},
+		{"esign-hellosign", "bonds/esign/hellosign"},
 		{"templating-handlebars", "bonds/templating/handlebars"},
 		{"templating-mjml", "bonds/templating/mjml"},
 		{"database-sqlite", "bonds/database/sqlite"}, {"database-postgresql", "bonds/database/postgresql"},

@@ -42,6 +42,9 @@ type Config struct {
 	AllowLiveRequests bool
 }
 
+func (Config) String() string   { return "Dropbox Sign e-signature configuration" }
+func (Config) GoString() string { return "Dropbox Sign e-signature configuration" }
+
 type Provider struct {
 	config  Config
 	wire    vendorwire.Transport

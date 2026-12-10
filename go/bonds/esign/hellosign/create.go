@@ -37,7 +37,7 @@ type createRequest struct {
 	File      []string      `json:"file_url,omitempty"`
 	Templates []string      `json:"template_ids,omitempty"`
 	Fields    []customField `json:"custom_fields,omitempty"`
-	Test      bool          `json:"test_mode"`
+	Test      bool          `json:"test_mode,omitempty"`
 }
 
 func validEmail(value string) bool {
@@ -72,9 +72,9 @@ func multipartDocument(request createRequest, document esign.Bytes) ([]byte, str
 	var buf bytes.Buffer
 	form := multipart.NewWriter(&buf)
 	type field struct{ key, value string }
-	fields := []field{{"title", request.Title}, {"subject", request.Subject}, {"test_mode", "0"}}
+	fields := []field{{"title", request.Title}, {"subject", request.Subject}}
 	if request.Test {
-		fields[2].value = "1"
+		fields = append(fields, field{"test_mode", "1"})
 	}
 	if request.Message != "" {
 		fields = append(fields, field{"message", request.Message})
