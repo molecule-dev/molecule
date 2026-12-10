@@ -9834,6 +9834,12 @@
           "mode": "stub-server",
           "path": "rust/crates/logger-providers/tests/logger_contract.rs",
           "receipt": "rust/evidence/winston-published-http-contract.json"
+        },
+        {
+          "case": "winston_http_batches_match_published_arrays_and_flush_on_deadline",
+          "mode": "stub-server",
+          "path": "rust/crates/logger-providers/tests/logger_contract.rs",
+          "receipt": "rust/evidence/winston-published-batch-contract.json"
         }
       ],
       "implementation": [
