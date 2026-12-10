@@ -7646,6 +7646,23 @@
           "path": "go/bonds/database/pglite/published_typescript_test.go",
           "case": "TestPGlitePublishedTypeScriptRoundTrip",
           "receipt": "go/evidence/local-live-pglite-connection-wait-d7d58a5847.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/pglite/embedded_test.go",
+          "case": "TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines",
+          "receipt": "go/evidence/local-live-pglite-extensions-3af2481b1b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/pglite/published_typescript_test.go",
+          "case": "TestPGlitePublishedTypeScriptRoundTrip",
+          "receipt": "go/evidence/local-live-pglite-extensions-3af2481b1b.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/database/pglite/embedded_test.go",
+          "case": "TestEmbeddedPGliteRejectsInvalidExtensionNames"
         }
       ],
       "implementation": [
