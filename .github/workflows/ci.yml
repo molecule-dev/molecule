@@ -853,7 +853,7 @@ jobs:
           cargo +stable test -p molecule-api-media-streaming --locked --test streaming_contract hls_live_ffmpeg_segments_and_transcodes_local_media -- --exact --ignored
           export MOLECULE_TEST_FFMPEG="$(command -v ffmpeg)"
           cargo +stable test -p molecule-api-video-render --locked --test video_contract video_ffmpeg_renders_local_fixture_and_preserves_completed_output -- --exact --ignored
-          cargo +stable test -p molecule-api-audio-render --locked --test audio_render_contract audio_render_live_mixes_synthetic_pcm_with_timeline_pan_and_atomic_output -- --exact --ignored
+          cargo +stable test -p molecule-api-audio-render --locked --test audio_render_contract -- --ignored
       - name: Transcribe synthetic speech with the pinned Whistle engine
         working-directory: rust
         timeout-minutes: 5

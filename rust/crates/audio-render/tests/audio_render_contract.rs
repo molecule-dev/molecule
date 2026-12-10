@@ -1,11 +1,18 @@
 use std::{
     path::{Path, PathBuf},
+    sync::Arc,
     time::Duration,
 };
 
-use molecule_api_audio_render::{Error, Format, Mixdown, Options, Session};
+use molecule_api::queue::{QueueName, QueueProvider, ReceiveOptions};
+use molecule_api_audio_render::{
+    Error, Format, Mixdown, Options, Session,
+    jobs::{AudioJobs, Cancellation, MemoryStore, RenderStatus},
+};
+use molecule_api_queue::{Memory, MemoryOptions};
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
 
 #[tokio::test]
 async fn audio_render_rejects_bad_filters_paths_and_cancelled_jobs_before_starting_ffmpeg() {
@@ -74,6 +81,233 @@ async fn audio_render_rejects_bad_filters_paths_and_cancelled_jobs_before_starti
         Err(Error::Cancelled)
     );
     assert!(!rendered.path().join(output).exists());
+}
+
+#[tokio::test]
+async fn audio_render_queues_a_confined_envelope_and_preserves_preflight_cancellation() {
+    let media = tempfile::tempdir().unwrap();
+    let output = tempfile::tempdir().unwrap();
+    std::fs::write(media.path().join("rust-source.wav"), wave()).unwrap();
+    let renderer = Arc::new(
+        Mixdown::new(
+            PathBuf::from("rust-never-start-ffmpeg"),
+            media.path(),
+            output.path(),
+            Duration::from_secs(2),
+        )
+        .await
+        .unwrap(),
+    );
+    let providers = Arc::new(Memory::new(MemoryOptions::default()));
+    let name = QueueName::new(format!("rust-audio-{}", Uuid::new_v4())).unwrap();
+    let jobs = AudioJobs::new(
+        providers.clone(),
+        Arc::new(MemoryStore::default()),
+        renderer,
+        name.clone(),
+    );
+    let job = jobs
+        .enqueue(fixture("rust-source.wav", "rust-channel"), wav())
+        .await
+        .unwrap();
+    assert_eq!(job.status, RenderStatus::Queued);
+    assert!(
+        job.output_path
+            .starts_with(output.path().canonicalize().unwrap())
+    );
+    let queue = providers.queue(name).await.unwrap();
+    let delivery = queue
+        .receive(ReceiveOptions::default())
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert_eq!(delivery.id, job.id.to_string());
+    assert_eq!(delivery.body["jobId"], json!(job.id));
+    assert_eq!(delivery.body["format"], "wav");
+    assert_eq!(delivery.body["outputPath"], json!(job.output_path));
+    assert!(matches!(
+        jobs.cancel(job.id).await.unwrap(),
+        Cancellation::Cancelled(_)
+    ));
+    assert_eq!(
+        jobs.process(job.id).await.unwrap().unwrap().status,
+        RenderStatus::Cancelled
+    );
+    assert!(matches!(
+        jobs.cancel(job.id).await.unwrap(),
+        Cancellation::Finished(RenderStatus::Cancelled)
+    ));
+    assert!(matches!(
+        jobs.cancel(Uuid::new_v4()).await.unwrap(),
+        Cancellation::Missing
+    ));
+    assert!(!job.output_path.exists());
+    delivery.ack().await.unwrap();
+}
+
+#[tokio::test]
+async fn audio_render_routes_enqueue_inspect_and_cancel_without_accepting_output_overrides() {
+    use axum::{
+        body::{Body, to_bytes},
+        http::{Request, StatusCode},
+    };
+    use molecule_api_audio_render::routes::AudioRenderRoutes;
+    use tower::ServiceExt;
+
+    let media = tempfile::tempdir().unwrap();
+    let output = tempfile::tempdir().unwrap();
+    std::fs::write(media.path().join("rust-source.wav"), wave()).unwrap();
+    let renderer = Arc::new(
+        Mixdown::new(
+            PathBuf::from("rust-never-start-ffmpeg"),
+            media.path(),
+            output.path(),
+            Duration::from_secs(2),
+        )
+        .await
+        .unwrap(),
+    );
+    let provider = Arc::new(Memory::new(MemoryOptions::default()));
+    let name = QueueName::new(format!("rust-audio-{}", Uuid::new_v4())).unwrap();
+    let jobs = Arc::new(AudioJobs::new(
+        provider,
+        Arc::new(MemoryStore::default()),
+        renderer,
+        name.clone(),
+    ));
+    let app = AudioRenderRoutes::new(jobs).router();
+    let run = |method: &str, path: &str, body: serde_json::Value| {
+        let app = app.clone();
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        async move {
+            let response = app.oneshot(request).await.unwrap();
+            let status = response.status();
+            let bytes = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
+            (
+                status,
+                serde_json::from_slice::<serde_json::Value>(&bytes).unwrap(),
+            )
+        }
+    };
+    for (body, message) in [
+        (json!([]), "Request body must be a JSON object"),
+        (
+            json!({}),
+            "Request body must include `session` (an AudioSession object)",
+        ),
+        (json!({"session":{}}), "session.channels must be an array"),
+        (
+            json!({"session":{"channels":[]},"options":{"format":"opus"}}),
+            "options.format must be one of: wav, mp3, flac",
+        ),
+    ] {
+        assert_eq!(
+            run("POST", "/render/audio", body).await,
+            (StatusCode::BAD_REQUEST, json!({"error":message}))
+        );
+    }
+    let (code, job) = run(
+        "POST",
+        "/render/audio",
+        json!({
+            "session":fixture("rust-source.wav","rust-channel"),
+            "options":{"format":"wav","outputPath":"rust-ignored.wav","queueName":"rust-ignored"}
+        }),
+    )
+    .await;
+    assert_eq!(code, StatusCode::ACCEPTED);
+    assert_eq!(job["status"], "queued");
+    assert_eq!(job["queueName"], name.as_str());
+    assert_eq!(job["format"], "wav");
+    assert!(job.get("session").is_none());
+    let id = job["id"].as_str().unwrap();
+    assert_eq!(
+        Path::new(job["outputPath"].as_str().unwrap())
+            .file_name()
+            .unwrap(),
+        format!("{id}.wav").as_str()
+    );
+    let path = format!("/render/jobs/{id}");
+    assert_eq!(
+        run("GET", &path, serde_json::Value::Null).await,
+        (StatusCode::OK, job)
+    );
+    let (code, cancelled) = run("DELETE", &path, serde_json::Value::Null).await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(cancelled["status"], "cancelled");
+    assert!(cancelled["finishedAt"].is_string());
+    assert_eq!(
+        run("DELETE", &path, serde_json::Value::Null).await,
+        (
+            StatusCode::CONFLICT,
+            json!({"error":"Job already cancelled"})
+        )
+    );
+    assert_eq!(
+        run("GET", "/render/jobs/rust-unknown", serde_json::Value::Null).await,
+        (StatusCode::NOT_FOUND, json!({"error":"Job not found"}))
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires an installed FFmpeg and uses an isolated memory queue"]
+async fn audio_render_live_worker_completes_a_bonded_queue_delivery() {
+    let media = tempfile::tempdir().unwrap();
+    let output = tempfile::tempdir().unwrap();
+    std::fs::write(media.path().join("rust-source.wav"), wave()).unwrap();
+    let renderer = Arc::new(
+        Mixdown::new(
+            PathBuf::from(
+                std::env::var_os("MOLECULE_TEST_FFMPEG").unwrap_or_else(|| "ffmpeg".into()),
+            ),
+            media.path(),
+            output.path(),
+            Duration::from_secs(10),
+        )
+        .await
+        .unwrap(),
+    );
+    let queue = Arc::new(Memory::new(MemoryOptions::default()));
+    let name = QueueName::new(format!("rust-audio-{}", Uuid::new_v4())).unwrap();
+    let jobs = Arc::new(AudioJobs::new(
+        queue,
+        Arc::new(MemoryStore::default()),
+        renderer,
+        name,
+    ));
+    let worker = jobs.start_worker(ReceiveOptions::default()).await.unwrap();
+    let job = jobs
+        .enqueue(fixture("rust-source.wav", "rust-channel"), wav())
+        .await
+        .unwrap();
+    let finished = tokio::time::timeout(Duration::from_secs(12), async {
+        loop {
+            let status = jobs.status(job.id).await.unwrap().unwrap();
+            if matches!(
+                status.status,
+                RenderStatus::Completed | RenderStatus::Failed
+            ) {
+                break status;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(finished.status, RenderStatus::Completed);
+    assert!(finished.started_at.is_some() && finished.finished_at.is_some());
+    assert!(
+        std::fs::read(finished.output_path)
+            .unwrap()
+            .starts_with(b"RIFF")
+    );
+    worker.unsubscribe().await;
 }
 
 #[tokio::test]

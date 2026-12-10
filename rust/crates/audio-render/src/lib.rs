@@ -1,6 +1,8 @@
 //! Bounded, cancellable mixdown of files under an application-owned media root.
 
 mod graph;
+pub mod jobs;
+pub mod routes;
 
 use std::{
     collections::BTreeMap,
@@ -176,29 +178,7 @@ impl Mixdown {
         let plan = graph::plan(session, options)?;
         let mut sources = Vec::new();
         for path in &plan.sources {
-            if !safe_relative(path) && !path.is_absolute() {
-                return Err(Error::UnsafePath);
-            }
-            if path
-                .to_str()
-                .is_none_or(|path| path.chars().any(char::is_control))
-            {
-                return Err(Error::UnsafePath);
-            }
-            if path.components().any(|part| part == Component::ParentDir) {
-                return Err(Error::UnsafePath);
-            }
-            let source = tokio::fs::canonicalize(self.media.join(path))
-                .await
-                .map_err(|_| Error::UnsafePath)?;
-            if !source.starts_with(&self.media)
-                || !tokio::fs::metadata(&source)
-                    .await
-                    .is_ok_and(|meta| meta.is_file())
-            {
-                return Err(Error::UnsafePath);
-            }
-            sources.push(source);
+            sources.push(self.source(path).await?);
         }
         let staging = tempfile::Builder::new()
             .prefix(".rust-audio-")
@@ -252,6 +232,28 @@ impl Mixdown {
             }
         })?;
         Ok(target)
+    }
+
+    async fn source(&self, path: &Path) -> Result<PathBuf, Error> {
+        if (!safe_relative(path) && !path.is_absolute())
+            || path
+                .to_str()
+                .is_none_or(|path| path.chars().any(char::is_control))
+            || path.components().any(|part| part == Component::ParentDir)
+        {
+            return Err(Error::UnsafePath);
+        }
+        let source = tokio::fs::canonicalize(self.media.join(path))
+            .await
+            .map_err(|_| Error::UnsafePath)?;
+        if !source.starts_with(&self.media)
+            || !tokio::fs::metadata(&source)
+                .await
+                .is_ok_and(|meta| meta.is_file())
+        {
+            return Err(Error::UnsafePath);
+        }
+        Ok(source)
     }
 }
 

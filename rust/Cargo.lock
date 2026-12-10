@@ -4794,11 +4794,18 @@ dependencies = [
 name = "molecule-api-audio-render"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-queue",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
  "tokio-util",
+ "tower",
+ "uuid",
 ]
 
 [[package]]
