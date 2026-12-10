@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/molecule-dev/molecule/go/core/externalauth"
+	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
@@ -100,5 +102,76 @@ func TestSupabaseRejectsPrivilegedVerificationKey(t *testing.T) {
 	}
 	if _, err := New(Config{URL: "http://auth.example.invalid", AnonKey: "go-public"}); err == nil {
 		t.Fatal("remote verification was allowed over plaintext")
+	}
+}
+
+func TestSupabaseProjectClientsKeepCredentialsScoped(t *testing.T) {
+	var calls atomic.Int64
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.URL.Path == "/rest/v1/redirect" {
+			http.Redirect(w, r, "/rest/v1/unexpected", http.StatusTemporaryRedirect)
+			return
+		}
+		if r.URL.Path != "/rest/v1/profiles" || r.URL.Query().Get("id") != "eq.go-fixture" || r.Header.Get("Apikey") == "go-override" {
+			t.Error("unexpected project client request")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		access := r.Header.Get("Apikey") + "/" + r.Header.Get("Authorization")
+		switch access {
+		case "go-public/Bearer go-public", "go-public/Bearer go-user", "go-service/Bearer go-service":
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Error("client used credentials for the wrong privilege scope")
+			w.WriteHeader(http.StatusUnauthorized)
+		}
+	}))
+	defer server.Close()
+	settings := Config{URL: server.URL, AnonKey: "go-public"}
+	provider, err := New(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if client, err := provider.ServiceClient(); client != nil || !errors.Is(err, ErrServiceRoleUnavailable) {
+		t.Fatal("a public project unexpectedly supplied a service client")
+	}
+	settings.ServiceRole = "go-service"
+	connected, err := New(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin, err := connected.ServiceClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scoped, err := admin.WithUserToken("go-user"); scoped != nil || err == nil {
+		t.Fatal("an administrative client was bound to a user token")
+	}
+	public := provider.AnonClient()
+	user, err := public.WithUserToken("go-user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httpclient.Request{URL: "/rest/v1/profiles", Query: url.Values{"id": {"eq.go-fixture"}},
+		Header: http.Header{"apikey": {"go-override"}, "AUTHORIZATION": {"Bearer go-override"}}}
+	for _, client := range []*Client{public, user, admin, public} {
+		if resp, err := client.Do(t.Context(), request); err != nil || resp.Status != http.StatusNoContent {
+			t.Fatal("project client failed in its own credential scope")
+		}
+		if output := fmt.Sprintf("%#v %v", client, client); strings.Contains(output, "go-public") || strings.Contains(output, "go-service") || strings.Contains(output, "go-user") {
+			t.Fatal("client diagnostics included a credential")
+		}
+	}
+	for _, target := range []string{server.URL + "/rest/v1/profiles", "//host/rest/v1/profiles", "/rest/v1/../profiles", "/rest/v1/%2e%2e/profiles", "/rest/v1/profiles?override=true", "/rest/v1/profiles#fragment"} {
+		if _, err := admin.Do(t.Context(), httpclient.Request{URL: target}); err == nil {
+			t.Fatal("a request outside the project API contract was accepted")
+		}
+	}
+	if response, err := admin.Do(t.Context(), httpclient.Request{URL: "/rest/v1/redirect"}); err == nil || response.Status != http.StatusTemporaryRedirect {
+		t.Fatal("the default project transport did not stop at the redirect")
+	}
+	if calls.Load() != 5 || request.Header["apikey"][0] != "go-override" || request.Header["AUTHORIZATION"][0] != "Bearer go-override" {
+		t.Fatal("project calls redirected, accepted an invalid URL, or mutated caller headers")
 	}
 }

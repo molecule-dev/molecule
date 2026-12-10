@@ -1,4 +1,4 @@
-// Package supabase verifies user access tokens against a Supabase Auth project.
+// Package supabase verifies access tokens and provides project-scoped server clients.
 package supabase
 
 import (
@@ -34,9 +34,9 @@ func (Config) String() string   { return "Supabase external authentication confi
 func (Config) GoString() string { return "Supabase external authentication configuration" }
 
 type Provider struct {
-	transport      vendorwire.Transport
-	anonKey        string
-	hasServiceRole bool
+	verification vendorwire.Transport
+	anonymous    *Client
+	service      *Client
 }
 
 var _ externalauth.Provider = (*Provider)(nil)
@@ -54,18 +54,27 @@ func New(config Config) (*Provider, error) {
 	if config.Timeout == 0 {
 		config.Timeout = defaultTimeout
 	}
-	if config.HTTPClient == nil {
-		client, err := nethttp.New(nethttp.Config{BaseURL: config.URL, Timeout: config.Timeout, MaxResponseBytes: 64 << 10})
+	verificationClient := config.HTTPClient
+	if verificationClient == nil {
+		client, err := nethttp.New(nethttp.Config{BaseURL: config.URL, Timeout: config.Timeout, MaxResponseBytes: 64 << 10, RejectRedirects: true})
 		if err != nil {
 			return nil, errors.New("supabase: invalid authentication endpoint or timeout")
 		}
-		config.HTTPClient = client
+		verificationClient = client
 	}
-	transport, err := vendorwire.New(config.URL, config.Timeout, config.HTTPClient)
+	verification, err := vendorwire.NewWithoutRedirects(config.URL, config.Timeout, verificationClient)
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{transport: transport, anonKey: config.AnonKey, hasServiceRole: config.ServiceRole != ""}, nil
+	transport, err := vendorwire.NewWithoutRedirects(config.URL, config.Timeout, config.HTTPClient)
+	if err != nil {
+		return nil, err
+	}
+	provider := &Provider{verification: verification, anonymous: &Client{transport: transport, key: config.AnonKey}}
+	if config.ServiceRole != "" {
+		provider.service = &Client{transport: transport, key: config.ServiceRole, privileged: true}
+	}
+	return provider, nil
 }
 
 func FromEnv() (*Provider, error) {
@@ -83,7 +92,18 @@ func firstEnv(names ...string) string {
 	return ""
 }
 
-func (p *Provider) HasServiceRole() bool { return p.hasServiceRole }
+func (p *Provider) HasServiceRole() bool { return p.service != nil }
+
+// AnonClient returns a client constrained by the project's Row Level Security.
+func (p *Provider) AnonClient() *Client { return p.anonymous }
+
+// ServiceClient returns a privileged client only when separately configured.
+func (p *Provider) ServiceClient() (*Client, error) {
+	if !p.HasServiceRole() {
+		return nil, ErrServiceRoleUnavailable
+	}
+	return p.service, nil
+}
 
 func validCredential(token string) bool {
 	return len(token) <= 16384 && authValue.MatchString(token)
@@ -118,9 +138,9 @@ func (p *Provider) VerifyUserToken(ctx context.Context, token string) (*external
 		Email *string `json:"email"`
 	}
 	unverified := errors.New("supabase: identity could not be verified")
-	user, _, err := vendorwire.Read[authUser](ctx, p.transport, "/auth/v1/user", nil, http.Header{
+	user, _, err := vendorwire.Read[authUser](ctx, p.verification, "/auth/v1/user", nil, http.Header{
 		"Authorization": {"Bearer " + token},
-		"Apikey":        {p.anonKey},
+		"Apikey":        {p.anonymous.key},
 	}, unverified, unverified)
 	if err != nil {
 		return nil, ctx.Err()
