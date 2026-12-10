@@ -2,12 +2,14 @@ package yjs_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	ygo "github.com/Deln0r/ygo"
 	"github.com/molecule-dev/molecule/go/bonds/realtime/yjs"
@@ -19,7 +21,8 @@ func TestYjsNodePeerConvergenceLive(t *testing.T) {
 	if engine == "" {
 		t.Skip("set MOLECULE_TEST_YJS_NODE_DIR to run the pinned Yjs clients")
 	}
-	ctx := t.Context()
+	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+	defer cancel()
 	run := func(script string, input []byte) []byte {
 		t.Helper()
 		command := exec.CommandContext(ctx, "node", "-e", script)
@@ -119,22 +122,59 @@ awareness.destroy(); left.destroy(); right.destroy();
 const fs = require('node:fs');
 const Y = require('yjs');
 const A = require('y-protocols/awareness');
+const assert = require('node:assert/strict');
 const wire = JSON.parse(fs.readFileSync(0, 'utf8'));
 const right = new Y.Doc();
 const awareness = new A.Awareness(right);
-Y.applyUpdate(right, Buffer.from(wire.state,'base64'));
-A.applyAwarenessUpdate(awareness, Buffer.from(wire.added,'base64'),'go-server');
-const present = awareness.getStates().get(1101)?.cursor?.x === 42;
-A.applyAwarenessUpdate(awareness, Buffer.from(wire.removed,'base64'),'go-server');
-process.stdout.write(JSON.stringify({text:right.getText('page').toString(),present,gone:!awareness.getStates().has(1101)}));
-awareness.destroy(); right.destroy();
+const bytes = name => Buffer.from(wire[name],'base64');
+async function replay() {
+  Y.applyUpdate(right, bytes('state'));
+  A.applyAwarenessUpdate(awareness, bytes('added'),'go-server');
+  const present = awareness.getStates().get(1101)?.cursor?.x === 42;
+  A.applyAwarenessUpdate(awareness, bytes('removed'),'go-server');
+  const gone = !awareness.getStates().has(1101);
+  const text = right.getText('page').toString();
+  const {createProvider, YJS_UPDATE_EVENT, YJS_AWARENESS_EVENT} = await import('@molecule/api-realtime-yjs');
+  const provider = createProvider();
+  try {
+    const room = await provider.createRoom('go-published-room', {persistent:true});
+    const clientId = 'go-node-alice';
+    await provider.joinRoom(room.id, clientId);
+    await provider.joinRoom(room.id, 'go-node-bob');
+    provider.pending();
+    const inbound = (event, data) => provider.applyInbound({roomId:room.id,clientId,event,data});
+    inbound(YJS_UPDATE_EVENT, bytes('state'));
+    assert.equal(provider.getDoc(room.id).getText('page').toString(), text);
+    inbound(YJS_AWARENESS_EVENT, bytes('added'));
+    const presentFromProvider = (await provider.getPresence(room.id)).find(peer => peer.clientId === clientId);
+    assert.equal(presentFromProvider.metadata.awareness.cursor.x, 42);
+    inbound(YJS_AWARENESS_EVENT, bytes('removed'));
+    assert.equal(provider.getAwareness(room.id).getStates().has(1101), false);
+    const relay = provider.pending();
+    assert.equal(relay.length, 3);
+    assert.ok(relay.every(message => message.clientId === 'go-node-bob'));
+    const document = provider.getDoc(room.id);
+    document.getText('page').insert(document.getText('page').length,'go-published ');
+    const published = Buffer.from(Y.encodeStateAsUpdate(document)).toString('base64');
+    process.stdout.write(JSON.stringify({text,present,gone,published}));
+  } finally {
+    await provider.close();
+  }
+}
+replay().finally(() => { awareness.destroy(); right.destroy(); }).catch(() => { process.exitCode = 1; });
 `
 	var result struct {
-		Text          string
-		Present, Gone bool
+		Text, Published string
+		Present, Gone   bool
 	}
 	if err := json.Unmarshal(run(replay, input), &result); err != nil || !result.Present || !result.Gone ||
 		!strings.Contains(result.Text, "go-server ") || result.Text != docText(server) {
 		t.Fatalf("pinned Node peer did not consume native document and awareness frames, %+v %v", result, err)
+	}
+	if err := p.ApplyInbound(ctx, yjs.Message{RoomID: room.ID, ClientID: "go-node-bob", Event: yjs.UpdateEvent, Data: decode(result.Published)}); err != nil {
+		t.Fatal("Go did not apply a document update from the published provider")
+	}
+	if shared := docText(p.GetDoc(room.ID)); shared != result.Text+"go-published " {
+		t.Fatalf("the shared document did not contain the published edit: %q", shared)
 	}
 }

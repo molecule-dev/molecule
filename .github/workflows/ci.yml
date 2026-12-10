@@ -935,6 +935,12 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-realtime-sse@1.0.4 @molecule/api-realtime@1.0.4 @molecule/api-bond@1.0.5
           printf 'MOLECULE_TEST_SSE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned Yjs clients and published collaboration provider
+        run: |
+          fixture="$RUNNER_TEMP/go-yjs-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-realtime-yjs@1.0.3 yjs@13.6.33 y-protocols@1.0.7
+          printf 'MOLECULE_TEST_YJS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published remote PostgreSQL query reference
         run: |
           fixture="$RUNNER_TEMP/go-remote-database-reference"
