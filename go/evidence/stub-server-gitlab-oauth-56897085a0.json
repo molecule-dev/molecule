@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "56897085a004985565edbee4c9bbcecfe1c9b104",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T13:36:49Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/oauth/gitlab/gitlab_test.go",
+      "case": "TestGitLabSelfHostedRedirectAndProfileTrust",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/oauth/gitlab/gitlab_test.go",
+      "case": "TestGitLabSelfHostedRedirectAndProfileTrust/published_provider",
+      "status": "passed"
+    }
+  ]
+}

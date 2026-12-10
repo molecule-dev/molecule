@@ -10773,6 +10773,7 @@
     "status": "partial",
     "implementation": [
       "go/bonds/oauth/gitlab/gitlab.go",
+      "go/internal/oauthwire/application.go",
       "go/internal/oauthwire/wire.go",
       "go/bonds/oauth/gitlab/browser_js.go"
     ],
@@ -10785,7 +10786,14 @@
       {
         "mode": "stub-server",
         "path": "go/bonds/oauth/gitlab/gitlab_test.go",
-        "case": "TestGitLabSelfHostedRedirectAndProfileTrust"
+        "case": "TestGitLabSelfHostedRedirectAndProfileTrust",
+        "receipt": "go/evidence/stub-server-gitlab-oauth-56897085a0.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/gitlab/gitlab_test.go",
+        "case": "TestGitLabSelfHostedRedirectAndProfileTrust/published_provider",
+        "receipt": "go/evidence/stub-server-gitlab-oauth-56897085a0.json"
       },
       {
         "mode": "contract",
