@@ -227,7 +227,9 @@ async fn subscribe(
         .get("topic")
         .and_then(Value::as_str)
         .filter(|topic| !topic.is_empty());
-    let metadata = body.get("metadata").filter(|metadata| metadata.is_object());
+    let metadata = body
+        .get("metadata")
+        .filter(|metadata| metadata.is_object() || metadata.is_array());
     let issued = app
         .store
         .issue(channel, address, topic, metadata)
@@ -250,8 +252,8 @@ async fn subscribe(
         StatusCode::CREATED,
         Json(json!({
             "subscriber": issued.subscriber,
-            "confirmToken": issued.confirm_token,
-            "unsubscribeToken": issued.unsubscribe_token,
+            "confirmToken": issued.confirm_token.expose(),
+            "unsubscribeToken": issued.unsubscribe_token.expose(),
         })),
     )
         .into_response())

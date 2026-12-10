@@ -29,12 +29,23 @@ async function checkList() {
     )
     seeded = true
     const app = express()
+    app.use(express.json())
     const userId = randomUUID()
-    app.use((_req, res, next) => {
-      res.locals.session = { userId, isAdmin: true }
+    app.use((req, res, next) => {
+      if (req.header('x-rust-subscriber-role') !== 'anonymous') {
+        res.locals.session = {
+          userId,
+          isAdmin: req.header('x-rust-subscriber-role') !== 'ordinary',
+        }
+      }
       next()
     })
+    app.post('/subscribers', requestHandlerMap.subscribe)
     app.get('/subscribers', requestHandlerMap.list)
+    app.get('/subscribers/confirm/:token', requestHandlerMap.confirm)
+    app.post('/subscribers/unsubscribe/:token', requestHandlerMap.unsubscribe)
+    app.get('/subscribers/:id', requestHandlerMap.read)
+    app.delete('/subscribers/:id', requestHandlerMap.del)
     server = app.listen(0, '127.0.0.1')
     await once(server, 'listening')
     const base = `http://127.0.0.1:${server.address().port}/subscribers?topic=${topic}`
@@ -58,23 +69,85 @@ async function checkList() {
       assert.equal(response.status, 400)
       assert.equal(response.body.errorKey, key)
     }
+    await checkLifecycle(`http://127.0.0.1:${server.address().port}`, `${topic}-lifecycle`)
   } finally {
     try {
       if (server) {
         server.closeAllConnections()
         await new Promise((resolve) => server.close(resolve))
       }
-      if (seeded) await pool.query('DELETE FROM subscribers WHERE topic = $1', [topic])
+      if (seeded)
+        await pool.query('DELETE FROM subscribers WHERE topic IN ($1, $2)', [
+          topic,
+          `${topic}-lifecycle`,
+        ])
     } finally {
       await pool.end()
     }
   }
 }
 
+async function checkLifecycle(base, topic) {
+  const metadata = ['rust-topic', { locale: 'en' }]
+  const body = JSON.stringify({
+    channel: 'email',
+    address: `${topic}@example.test`,
+    topic,
+    metadata,
+  })
+  async function call(path, method = 'GET', role = 'admin', payload) {
+    const response = await fetch(`${base}${path}`, {
+      method,
+      headers: { 'content-type': 'application/json', 'x-rust-subscriber-role': role },
+      body: payload,
+      signal: AbortSignal.timeout(3000),
+    })
+    return { status: response.status, body: response.status === 204 ? null : await response.json() }
+  }
+  assert.equal((await call('/subscribers', 'POST', 'anonymous', body)).status, 401)
+  assert.equal((await call('/subscribers', 'POST', 'ordinary', body)).status, 403)
+  const created = await call('/subscribers', 'POST', 'admin', body)
+  assert.equal(created.status, 201)
+  const { confirmToken, unsubscribeToken, subscriber } = created.body
+  assert.ok(
+    /^[\w-]{43}$/.test(confirmToken) &&
+      /^[\w-]{43}$/.test(unsubscribeToken) &&
+      confirmToken !== unsubscribeToken,
+  )
+  assert.equal(subscriber.status, 'pending')
+  assert.deepEqual(subscriber.metadata, metadata)
+  const path = `/subscribers/${subscriber.id}`
+  assert.equal((await call(path, 'GET', 'ordinary')).status, 403)
+  const read = await call(path)
+  assert.equal(read.status, 200)
+  assert.deepEqual(read.body, subscriber)
+  assert.equal((await call('/subscribers', 'POST', 'admin', body)).status, 409)
+  const confirm = `/subscribers/confirm/${confirmToken}`
+  const unsubscribe = `/subscribers/unsubscribe/${unsubscribeToken}`
+  const verified = await call(confirm, 'GET', 'anonymous')
+  assert.equal(verified.status, 200)
+  assert.equal(verified.body.status, 'confirmed')
+  assert.ok(verified.body.confirmedAt)
+  assert.deepEqual(await call(confirm), verified)
+  const removed = await call(unsubscribe, 'POST', 'anonymous')
+  assert.equal(removed.status, 200)
+  assert.equal(removed.body.status, 'unsubscribed')
+  assert.ok(removed.body.unsubscribedAt)
+  assert.deepEqual(await call(unsubscribe, 'POST'), removed)
+  assert.equal((await call(confirm)).status, 409)
+  assert.deepEqual(removed.body.metadata, metadata)
+  assert.ok(
+    !Object.hasOwn(removed.body, 'confirmToken') &&
+      !Object.hasOwn(removed.body, 'unsubscribeToken'),
+  )
+  assert.equal((await call(path, 'DELETE')).status, 204)
+  assert.equal((await call(path)).status, 404)
+}
+
 try {
   await checkList()
-  process.stdout.write('Published subscriber pagination and validation passed\n')
+  process.stdout.write('Published subscriber lifecycle, pagination and validation passed\n')
 } catch {
-  process.stderr.write('Published subscriber pagination or validation failed\n')
+  process.stderr.write('Published subscriber lifecycle, pagination or validation failed\n')
   process.exitCode = 1
 }

@@ -1,15 +1,18 @@
 use std::sync::Arc;
 
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::{
     data_store::{Comparison, DataStore, Filter, Identifier, Order, Page},
     database::{Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row},
+    secrets::SecretValue,
 };
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use url::Url;
 use uuid::Uuid;
+
+use crate::utilities::{DEFAULT_TOKEN_BYTES, generate_token, parse_metadata};
 
 pub(crate) type Record = Map<String, Value>;
 
@@ -19,15 +22,16 @@ pub enum Dialect {
     Postgres,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum Channel {
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Channel {
     Email,
     Sms,
     Webhook,
 }
 
 impl Channel {
-    pub(crate) fn parse(value: &str) -> Option<Self> {
+    pub fn parse(value: &str) -> Option<Self> {
         match value {
             "email" => Some(Self::Email),
             "sms" => Some(Self::Sms),
@@ -36,7 +40,7 @@ impl Channel {
         }
     }
 
-    fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Email => "email",
             Self::Sms => "sms",
@@ -44,7 +48,7 @@ impl Channel {
         }
     }
 
-    pub(crate) fn valid_address(self, address: &str) -> bool {
+    pub fn valid_address(self, address: &str) -> bool {
         if address.is_empty() || address.len() > 2048 || address.chars().any(char::is_whitespace) {
             return false;
         }
@@ -73,15 +77,16 @@ impl Channel {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Status {
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Status {
     Pending,
     Confirmed,
     Unsubscribed,
 }
 
 impl Status {
-    pub(crate) fn parse(value: &str) -> Option<Self> {
+    pub fn parse(value: &str) -> Option<Self> {
         match value {
             "pending" => Some(Self::Pending),
             "confirmed" => Some(Self::Confirmed),
@@ -90,7 +95,7 @@ impl Status {
         }
     }
 
-    fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Pending => "pending",
             Self::Confirmed => "confirmed",
@@ -130,8 +135,8 @@ impl Change {
 
 pub(crate) struct Issued {
     pub subscriber: Record,
-    pub confirm_token: String,
-    pub unsubscribe_token: String,
+    pub confirm_token: SecretValue,
+    pub unsubscribe_token: SecretValue,
 }
 
 #[derive(Clone)]
@@ -169,8 +174,8 @@ impl SubscriberStore {
     ) -> Result<Issued, DatabaseError> {
         let confirm_token = token()?;
         let unsubscribe_token = token()?;
-        let confirm_digest = digest(&confirm_token);
-        let unsubscribe_digest = digest(&unsubscribe_token);
+        let confirm_digest = digest(confirm_token.expose());
+        let unsubscribe_digest = digest(unsubscribe_token.expose());
         let now = Utc::now();
         let fields = [
             (identifier("id"), Parameter::Uuid(Uuid::new_v4())),
@@ -300,10 +305,8 @@ impl SubscriberStore {
     }
 }
 
-fn token() -> Result<String, DatabaseError> {
-    let mut random = [0u8; 32];
-    getrandom::fill(&mut random).map_err(|_| error(ErrorKind::Query))?;
-    Ok(URL_SAFE_NO_PAD.encode(random))
+fn token() -> Result<SecretValue, DatabaseError> {
+    generate_token(DEFAULT_TOKEN_BYTES).map_err(|_| error(ErrorKind::Query))
 }
 
 fn digest(token: &str) -> String {
@@ -345,11 +348,12 @@ fn public(mut row: Row) -> Record {
     .into_iter()
     .map(|name| {
         let value = match row.remove(name) {
-            Some(Cell::Json(value)) if name == "metadata" && value.is_object() => value,
-            Some(Cell::Text(value)) if name == "metadata" => serde_json::from_str::<Value>(&value)
-                .ok()
-                .filter(Value::is_object)
-                .unwrap_or(Value::Null),
+            Some(Cell::Json(value)) if name == "metadata" => {
+                parse_metadata(value).unwrap_or(Value::Null)
+            }
+            Some(Cell::Text(value)) if name == "metadata" => {
+                parse_metadata(Value::String(value)).unwrap_or(Value::Null)
+            }
             Some(Cell::Text(value)) if name.ends_with("At") => {
                 let timestamp = DateTime::parse_from_rfc3339(&value)
                     .map(|timestamp| timestamp.to_rfc3339_opts(SecondsFormat::Millis, true))

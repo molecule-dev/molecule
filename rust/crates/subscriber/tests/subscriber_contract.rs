@@ -1,4 +1,8 @@
-use std::{net::SocketAddr, num::NonZeroU32, sync::Arc};
+use std::{
+    net::SocketAddr,
+    num::{NonZeroU16, NonZeroU32},
+    sync::Arc,
+};
 
 use axum::{
     Extension, Router,
@@ -14,10 +18,54 @@ use molecule_api::{
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_rate_limit::Memory;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
-use molecule_api_subscriber::{Dialect, SubscriberStore, Subscribers, TrustedSubscriberClaims};
+use molecule_api_subscriber::{
+    Channel, DEFAULT_TOKEN_BYTES, Dialect, Status, SubscriberStore, Subscribers,
+    TrustedSubscriberClaims, generate_token, parse_metadata,
+};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use uuid::Uuid;
+
+#[test]
+fn typed_subscriber_utilities_keep_capabilities_redacted_and_parse_old_metadata() {
+    for (bytes, expected) in [
+        (DEFAULT_TOKEN_BYTES, 43),
+        (NonZeroU16::new(16).unwrap(), 22),
+    ] {
+        let token = generate_token(bytes).unwrap();
+        let second = generate_token(bytes).unwrap();
+        assert_eq!(token.expose().len(), expected);
+        assert!(token.expose() != second.expose());
+        assert!(
+            token
+                .expose()
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+        );
+        assert!(!format!("{token:?}").contains(token.expose()));
+    }
+    for (value, expected) in [
+        (
+            json!(r#"{"rust-opt-in":true}"#),
+            Some(json!({"rust-opt-in":true})),
+        ),
+        (
+            json!(r#"["rust-topic", {"role":"fixture"}]"#),
+            Some(json!(["rust-topic", {"role":"fixture"}])),
+        ),
+        (json!(["rust-topics"]), Some(json!(["rust-topics"]))),
+        (json!("11"), None),
+        (json!("invalid JSON"), None),
+        (Value::Null, None),
+    ] {
+        assert_eq!(parse_metadata(value), expected);
+    }
+    assert_eq!(Channel::parse("email"), Some(Channel::Email));
+    assert!(Channel::Email.valid_address("rust-topic@example.test"));
+    assert!(!Channel::Webhook.valid_address("https://user:rust-fixture@example.test/rust-hook"));
+    assert_eq!(Status::parse("confirmed"), Some(Status::Confirmed));
+    assert_eq!(Status::parse("archived"), None);
+}
 
 #[tokio::test]
 async fn sqlite_subscribers_verify_private_admin_crud_and_replay_safe_capabilities() {
@@ -84,8 +132,8 @@ async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {
     }));
 
     let address = format!("{fixture}@example.test");
-    let input =
-        json!({"channel":"email","address":address,"topic":fixture,"metadata":{"locale":"en"}});
+    let metadata = json!(["rust-topic", {"locale":"en"}]);
+    let input = json!({"channel":"email","address":address,"topic":fixture,"metadata":metadata});
     assert_eq!(
         call(&app, "POST", "/subscribers", None, input.clone())
             .await
@@ -131,7 +179,7 @@ async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {
     assert_eq!(created.0, StatusCode::CREATED);
     assert_eq!(created.1[header::CACHE_CONTROL], "no-store");
     assert_eq!(conflict.0, StatusCode::CONFLICT);
-    assert_eq!(created.2["subscriber"]["metadata"], json!({"locale":"en"}));
+    assert_eq!(created.2["subscriber"]["metadata"], metadata);
     assert_eq!(created.2["subscriber"]["status"], "pending");
     let id: Uuid = created.2["subscriber"]["id"]
         .as_str()
@@ -173,6 +221,7 @@ async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(found["status"], "pending");
+    assert_eq!(found["metadata"], metadata);
     assert!(found.get("confirmToken").is_none());
     assert!(found.get("unsubscribeToken").is_none());
 
