@@ -114,7 +114,7 @@ func TestLiveDockerComposeManagedPGlite(t *testing.T) {
 	writePGlitePackageFiles(t, configurePGliteFixture(t, project), modules)
 	writeFixture(t, filepath.Join(project, "go.mod"), `module example.test/go-compose-pglite
 
-go 1.26.11
+go 1.26.0
 
 require github.com/molecule-dev/molecule/go v0.0.0-20261210065458-3d7530707f30
 `)
