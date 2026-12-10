@@ -13786,6 +13786,12 @@
         "path": "go/infrastructure/resource/crud_test.go",
         "case": "TestPostgreSQLBaseResourceCRUD",
         "receipt": "go/evidence/local-live-resource-query-a2aa0e87fc.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/resource/query_typescript_test.go",
+        "case": "TestPublishedResourceMutationsSharePostgreSQL",
+        "receipt": "go/evidence/local-live-resource-mutations-2884ed68ec.json"
       }
     ]
   },
