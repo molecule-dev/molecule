@@ -26965,18 +26965,29 @@
         "@molecule/api-secrets",
         "@molecule/api-wearable"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "path": "go/bonds/wearable/fitbit/fitbit_test.go",
           "case": "TestFitbitPKCEAndNormalizedActivity"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/wearable/fitbit/fitbit_test.go",
+          "case": "TestFitbitPKCEAndNormalizedActivity/published_provider"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/wearable-fitbit"
         }
       ],
       "implementation": [
         "go/bonds/wearable/fitbit/fitbit.go",
         "go/bonds/wearable/fitbit/normalize.go",
-        "go/bonds/wearable/internal/wearablewire/client.go"
+        "go/bonds/wearable/internal/wearablewire/client.go",
+        "go/bonds/wearable/fitbit/browser_js.go"
       ]
     },
     "@molecule/api-wearable-oura": {
