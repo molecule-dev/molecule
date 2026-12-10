@@ -9060,6 +9060,12 @@
         "case": "llm_ocr_sends_image_language_and_model_without_tools_or_inferred_confidence",
         "mode": "contract",
         "path": "rust/crates/ai-text/tests/ocr_contract.rs"
+      },
+      {
+        "case": "llm_ocr_matches_published_transcription_and_safe_model_errors",
+        "mode": "contract",
+        "path": "rust/crates/ai-text/tests/ocr_contract.rs",
+        "receipt": "rust/evidence/ocr-llm-published-transcription-contract.json"
       }
     ],
     "implementation": [
