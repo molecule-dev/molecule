@@ -186,6 +186,7 @@ func (p *Provider) render(ctx context.Context, root *template, data map[string]a
 		return "", err
 	}
 	engine := root.value.Clone()
+	registerBuiltins(engine, helperValues)
 	engine.RegisterHelper(escapeHelper, func(options *raymond.Options) raymond.SafeString {
 		return raymond.SafeString(escapeHTML.Replace(options.Fn()))
 	})

@@ -102,6 +102,28 @@ func TestHandlebarsDynamicPartialSelection(t *testing.T) {
 	}
 }
 
+func TestHandlebarsNoImplicitTemplateLogging(t *testing.T) {
+	const sentinel = "go-template-private-fixture"
+	if os.Getenv("MOLECULE_TEST_HBS_LOG_CHILD") == "1" {
+		var provider handlebars.Provider
+		data := map[string]any{"private": sentinel}
+		source := `{{log private 2}}{{#ifGt private 2}}yes{{else}}quiet{{/ifGt}}{{#ifMatchesRegexStr "[" private}}yes{{/ifMatchesRegexStr}}`
+		if output, err := provider.Render(t.Context(), source, data, templating.RenderOptions{}); err != nil || output != "quiet" {
+			t.Fatal("template helpers did not preserve output while suppressing diagnostics")
+		}
+		return
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	child := exec.CommandContext(t.Context(), executable, "-test.run=^TestHandlebarsNoImplicitTemplateLogging$")
+	child.Env = []string{"MOLECULE_TEST_HBS_LOG_CHILD=1"}
+	if output, err := child.CombinedOutput(); err != nil || bytes.Contains(output, []byte(sentinel)) || bytes.Contains(output, []byte("failed to compile regex")) {
+		t.Fatal("template diagnostics emitted the rendered data or the child test failed")
+	}
+}
+
 func TestHandlebarsNodeCompatibilityLive(t *testing.T) {
 	directory := os.Getenv("MOLECULE_TEST_TEMPLATING_NODE_DIR")
 	if directory == "" {
@@ -170,12 +192,19 @@ func TestHandlebarsNodeCompatibilityLive(t *testing.T) {
 	if text, err := raw.Render(ctx, `{{> go-extra}}`, map[string]any{"label": "<go>"}, templating.RenderOptions{Escape: &escape}); err != nil || text != "<i>&lt;go&gt;</i>" {
 		t.Fatal("a previous raw render changed the next caller's partial escape setting")
 	}
-	input, _ := json.Marshal([]any{source, partials, data, nested})
+	const builtins = `{{#if (lookup values "off")}}on{{else}}off{{/if}}|{{#if (lookup values "empty")}}on{{else}}off{{/if}}|{{#if values.zero includeZero=true}}zero{{/if}}|{{#unless values.zero}}unless{{/unless}}|{{#with values.zero}}{{this}}{{/with}}|{{#with (lookup values "user")}}{{name}}{{/with}}|{{lookup items -1}}|{{lookup items 1}}|{{lookup text "length"}}`
+	builtinData := map[string]any{
+		"values": map[string]any{"off": false, "empty": map[string]any{}, "zero": 0, "user": map[string]any{"name": "<go>"}},
+		"items":  []int{0, 3}, "text": "🌱ä",
+	}
+	text, err = provider.Render(ctx, builtins, builtinData, templating.RenderOptions{})
+	collect("typed-builtins", text, err)
+	input, _ := json.Marshal([]any{source, partials, data, nested, builtins, builtinData})
 	command := exec.CommandContext(ctx, node, "--input-type=module", "-e", `
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createProvider} from '@molecule/api-templating-handlebars';
-const [source, partials, data, nested] = JSON.parse(readFileSync(0, 'utf8'));
+const [source, partials, data, nested, builtins, builtinData] = JSON.parse(readFileSync(0, 'utf8'));
 const engine = createProvider({partials});
 engine.registerHelper('upper', (value) => value.toUpperCase());
 const result = {};
@@ -195,6 +224,7 @@ result.metacharacters = await engine.render('{{metacharacters}} | {{{metacharact
     metacharacters: String.fromCharCode(60, 62, 38, 39, 34, 96, 61),
 });
 result['nested-whitespace'] = await engine.render(nested, {label: '<go>', person: {label: '<&>'}});
+result['typed-builtins'] = await engine.render(builtins, builtinData);
 const raw = createProvider({escape: false, partials});
 result['raw-global'] = await raw.render('{{label}}:{{> go-extra}}', {label: '<go>'}, {partials});
 result['escaped-override'] = await raw.render('{{label}}:{{> go-extra}}', {label: '<go>'}, {escape: true, partials});
