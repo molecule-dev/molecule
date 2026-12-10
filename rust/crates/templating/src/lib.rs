@@ -21,6 +21,7 @@ use serde_json::Value;
 const INTERNAL_TEMPLATE: &str = "\0molecule-template";
 const MAX_SOURCE: usize = 1024 * 1024;
 const MAX_RENDER: usize = 8 * 1024 * 1024;
+const MAX_TEMPLATE_ELEMENTS: usize = 100_000;
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 struct HelperAdapter(TemplateHelper);
@@ -203,8 +204,8 @@ fn validate_partials(root: &Template, engine: &Handlebars<'_>) -> Result<()> {
     let mut pending = vec![(root, 0)];
     let mut elements = 0;
     while let Some((template, depth)) = pending.pop() {
-        elements += template.elements.len();
-        if depth > 64 || elements > 100_000 {
+        elements += 1 + template.elements.len();
+        if depth > 64 || elements > MAX_TEMPLATE_ELEMENTS {
             return Err(TemplateError::TooLarge);
         }
         for element in &template.elements {
@@ -220,21 +221,27 @@ fn validate_partials(root: &Template, engine: &Handlebars<'_>) -> Result<()> {
                 }
                 TemplateElement::PartialExpression(partial)
                 | TemplateElement::PartialBlock(partial) => {
-                    let name = partial
-                        .name
-                        .as_name()
-                        .or_else(|| match &partial.name {
-                            Parameter::Literal(value) => value.as_str(),
-                            _ => None,
-                        })
-                        .ok_or(TemplateError::Invalid)?;
-                    pending.extend(
-                        engine
-                            .get_template(name)
-                            .into_iter()
-                            .chain(partial.template.iter())
-                            .map(|child| (child, depth + 1)),
-                    );
+                    if matches!(&partial.name, Parameter::Subexpression(_)) {
+                        // A helper can choose any registered partial. Validate all
+                        // possible branches without evaluating it during preflight.
+                        let registered = engine.get_templates();
+                        if pending.len() + elements + registered.len() > MAX_TEMPLATE_ELEMENTS {
+                            return Err(TemplateError::TooLarge);
+                        }
+                        pending.extend(registered.values().map(|child| (child, depth + 1)));
+                    } else {
+                        let name = partial
+                            .name
+                            .as_name()
+                            .or_else(|| match &partial.name {
+                                Parameter::Literal(value) => value.as_str(),
+                                _ => None,
+                            })
+                            .filter(|name| *name != INTERNAL_TEMPLATE)
+                            .ok_or(TemplateError::Invalid)?;
+                        pending.extend(engine.get_template(name).map(|child| (child, depth + 1)));
+                    }
+                    pending.extend(partial.template.iter().map(|child| (child, depth + 1)));
                 }
                 TemplateElement::DecoratorBlock(_) | TemplateElement::DecoratorExpression(_) => {
                     return Err(TemplateError::Invalid);

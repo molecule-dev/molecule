@@ -173,8 +173,12 @@ fn configured_handlebars_results() -> Value {
         .partials
         .insert("row".into(), "{{label title}}/{{title}}".into());
     let provider = Templates::handlebars_with_options(&options).unwrap();
-    let data = serde_json::from_value(json!({"title": "<>&\"'`=/", "items": ["a", "b"]})).unwrap();
+    let data = serde_json::from_value(json!({
+        "title": "<>&\"'`=/", "items": ["a", "b"], "selected": "row"
+    }))
+    .unwrap();
     let source = "{{> row}} {{#each items}}{{this}}{{#unless @last}},{{/unless}}{{/each}}";
+    let dynamic = "{{> (lookup this \"selected\")}}";
     let compiled = provider.compile(source).unwrap();
     let default = provider
         .render(source, &data, &RenderOptions::default())
@@ -191,6 +195,18 @@ fn configured_handlebars_results() -> Value {
         .insert("row".into(), "{{label title}}/{{title}}".into());
     let escaped = provider.render(source, &data, &overrides).unwrap();
     let compiled_before_update = provider.render_compiled(&compiled, &data).unwrap();
+    let dynamic_compiled = provider.compile(dynamic).unwrap();
+    let dynamic_before_update = provider.render_compiled(&dynamic_compiled, &data).unwrap();
+    let dynamic_override = provider
+        .render(
+            dynamic,
+            &data,
+            &RenderOptions {
+                partials: [("row".to_owned(), "per render".to_owned())].into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
     provider
         .register_partial("row", "replacement {{title}}")
         .unwrap();
@@ -201,6 +217,9 @@ fn configured_handlebars_results() -> Value {
         "compiledAfterUpdate": provider.render_compiled(&compiled, &data).unwrap(),
         "compiledSource": compiled.source(),
         "compiledIdsUnique": compiled.id() != provider.compile(source).unwrap().id(),
+        "dynamicBeforeUpdate": dynamic_before_update,
+        "dynamicOverride": dynamic_override,
+        "dynamicAfterUpdate": provider.render_compiled(&dynamic_compiled, &data).unwrap(),
     })
 }
 
@@ -215,6 +234,31 @@ fn handlebars_initial_bindings_and_escape_options_preserve_compiled_templates() 
     assert_eq!(results["compiledBeforeUpdate"], results["default"]);
     assert_eq!(results["compiledAfterUpdate"], "replacement <>&\"'`=/ a,b");
     assert_eq!(results["compiledIdsUnique"], true);
+    assert_eq!(results["dynamicBeforeUpdate"], "rust-<>&\"'`=//<>&\"'`=/");
+    assert_eq!(results["dynamicOverride"], "per render");
+    assert_eq!(results["dynamicAfterUpdate"], "replacement <>&\"'`=/");
+}
+
+#[test]
+fn dynamic_partial_selection_checks_all_registered_render_branches() {
+    let provider = Templates::handlebars(true);
+    provider.register_partial("row", "rendered row").unwrap();
+    provider
+        .register_partial("fallback", "{{> fallback}}")
+        .unwrap();
+    let data = serde_json::from_value(json!({"selected": "row"})).unwrap();
+    let source = "{{> (lookup this \"selected\")}}";
+    assert_eq!(
+        provider.render(source, &data, &RenderOptions::default()),
+        Err(TemplateError::TooLarge)
+    );
+    provider.register_partial("fallback", "other row").unwrap();
+    assert_eq!(
+        provider
+            .render(source, &data, &RenderOptions::default())
+            .unwrap(),
+        "rendered row"
+    );
 }
 
 #[test]
