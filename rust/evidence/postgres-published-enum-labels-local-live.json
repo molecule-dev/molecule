@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "b1a43d780f331c761f20280949706bf745f27def",
+  "sourceTree": "dee23b7c8746f418260774d508e4766675801038",
+  "reference": {
+    "npm": "@molecule/api-database-postgresql@1.4.5",
+    "fixture": "rust/crates/sqlx/tests/postgres-array-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_enums_match_published_labels_nulls_and_field_metadata",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_arrays_match_published_nullable_values_and_field_metadata",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Native SQLx and the published PostgreSQL driver read the same enum on isolated Docker PostgreSQL and returned identical Unicode labels, scalar nulls, row counts and PostgreSQL type identifiers. A separately bound text parameter selected the expected enum label. The fixture dropped its custom type. The existing nullable array comparison and strict SQLx Clippy also passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

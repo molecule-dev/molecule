@@ -4912,6 +4912,14 @@
           "runtimeCommit": "33c832cd1f493359779770ce7ef8ad67649dfae8",
           "url": "https://github.com/molecule-dev/mlcl/blob/a82a29d3e3de0157076c16f7f4e2f4f1a4b0b3fa/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-33c8-ci-live.json"
+        },
+        {
+          "case": "Hosted and saved Cloud Chromium matched after the encrypted uploads and JWT runtime refresh",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48481066247/job/148928512951",
+          "runtimeCommit": "6cbc2ae1ec3490556e9d033b7a2b93b0a78bce55",
+          "url": "https://github.com/molecule-dev/mlcl/blob/193e2f28e1ad799990714ac00dde12e9add0411d/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-6cbc-ci-live.json"
         }
       ],
       "implementation": [
@@ -5145,6 +5153,12 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "postgres_enums_match_published_labels_nulls_and_field_metadata",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "receipt": "rust/evidence/postgres-published-enum-labels-local-live.json"
+        },
         {
           "case": "simultaneous_auth_startups_share_one_postgres_schema",
           "mode": "local-live",
