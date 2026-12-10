@@ -448,7 +448,7 @@ impl MemoryQueue {
                     .unwrap_or(self.shared.options.visibility_timeout),
             )
             .ok_or(QueueError::InvalidMessage)?;
-        let exhausted = state.expire(
+        let mut exhausted = state.expire(
             now,
             self.shared.options.max_receive_count.get(),
             self.shared.fifo,
@@ -465,6 +465,10 @@ impl MemoryQueue {
                 .ready
                 .remove(position)
                 .expect("queue position exists while locked");
+            if entry.receive_count >= self.shared.options.max_receive_count.get() {
+                exhausted.push(entry);
+                continue;
+            }
             entry.receive_count += 1;
             entry.visible = visible;
             let receipt = Uuid::new_v4();
@@ -679,14 +683,11 @@ impl MemoryReceipt {
                         Disposition::Ack => {}
                         Disposition::Retry
                             if entry.expires.is_some_and(|expires| expires <= now) => {}
-                        Disposition::Retry
-                            if entry.receive_count
-                                < self.shared.options.max_receive_count.get() =>
-                        {
+                        Disposition::Retry => {
                             entry.visible = retry_visible.expect("retry visibility is available");
                             state.requeue(entry, self.shared.fifo);
                         }
-                        Disposition::Reject | Disposition::Retry => exhausted.push(entry),
+                        Disposition::Reject => exhausted.push(entry),
                     }
                 }
                 exhausted

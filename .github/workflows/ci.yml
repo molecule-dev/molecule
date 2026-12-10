@@ -856,6 +856,13 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-templating-handlebars@1.0.5
           export MOLECULE_TEST_HANDLEBARS_JS_MODULE="$fixture/node_modules/@molecule/api-templating-handlebars/dist/index.js"
           cargo +stable test -p molecule-api-templating-providers --locked --test templating_contract handlebars_matches_published_provider_for_config_and_rendering -- --exact --ignored
+      - name: Compare exhausted deliveries with the published memory queue
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-queue-memory@1.0.6 @molecule/api-queue@1.1.2 @molecule/api-logger@1.0.3
+          node crates/queue/tests/memory-dead-letter-reference.mjs "$fixture"
       - name: Compare Axum CORS with the published Hono and Express providers
         working-directory: rust
         run: |

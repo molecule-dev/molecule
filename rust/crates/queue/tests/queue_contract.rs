@@ -492,6 +492,15 @@ async fn memory_queue_preserves_creation_options_retention_and_delivery_counts()
     assert_eq!(retry.id, id);
     assert_eq!(retry.receive_count, Some(2));
     retry.nack().await.unwrap();
+    assert_eq!(queue.size().await.unwrap(), 2);
+    tokio::time::sleep(retry_delay).await;
+    assert!(
+        queue
+            .receive(ReceiveOptions::default())
+            .await
+            .unwrap()
+            .is_empty()
+    );
     assert_eq!(queue.size().await.unwrap(), 1);
 }
 
@@ -627,6 +636,13 @@ async fn memory_dead_letter_retains_payload_attributes_and_id_after_exhausted_de
         assert_eq!(delivery.receive_count, Some(count));
         delivery.nack().await.unwrap();
     }
+    assert!(
+        queue
+            .receive(ReceiveOptions::default())
+            .await
+            .unwrap()
+            .is_empty()
+    );
     assert_eq!(queue.size().await.unwrap(), 0);
     assert!(provider.list_queues().await.unwrap().contains(&dead));
     let dead_queue = provider.queue(dead).await.unwrap();
@@ -727,6 +743,13 @@ async fn memory_reports_routed_and_discarded_exhausted_deliveries_without_messag
             .pop()
             .unwrap();
         message.nack().await.unwrap();
+        assert!(
+            queue
+                .receive(ReceiveOptions::default())
+                .await
+                .unwrap()
+                .is_empty()
+        );
         assert_eq!(queue.size().await.unwrap(), 0);
     }
     assert_eq!(
@@ -806,15 +829,17 @@ async fn memory_subscriber_failures_wait_for_the_configured_retry_and_delivery_c
         }
         previous = Some(time);
     }
+    assert_eq!(dead_queue.size().await.unwrap(), 0);
     let terminal = dead_queue
         .receive(ReceiveOptions {
-            wait: Duration::from_secs(2),
+            wait: retry + Duration::from_secs(1),
             ..ReceiveOptions::default()
         })
         .await
         .unwrap()
         .pop()
         .unwrap();
+    assert!(previous.unwrap().elapsed() >= retry);
     assert_eq!(terminal.id, id);
     assert_eq!(terminal.body, "rust-subscriber-poison");
     terminal.ack().await.unwrap();
