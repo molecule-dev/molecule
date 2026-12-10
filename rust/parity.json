@@ -13419,6 +13419,18 @@
           "mode": "local-live",
           "path": "rust/crates/queue/tests/queue_contract.rs",
           "receipt": "rust/evidence/rabbitmq-tcp-recovery-docker-live.json"
+        },
+        {
+          "case": "rabbitmq_live_queue_contract",
+          "mode": "local-live",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/redis-rabbitmq-full-queue-docker-live.json"
+        },
+        {
+          "case": "rabbitmq_live_queue_contract_recovers_existing_handles_after_transport_drop",
+          "mode": "local-live",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/redis-rabbitmq-full-queue-docker-live.json"
         }
       ],
       "implementation": [
@@ -13454,6 +13466,24 @@
           "mode": "local-live",
           "path": "rust/crates/queue/tests/queue_contract.rs",
           "receipt": "rust/evidence/postgres-resources-redis-hls-hosted-live.json"
+        },
+        {
+          "case": "redis_live_queue_contract_and_independent_client_leases",
+          "mode": "local-live",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/redis-rabbitmq-full-queue-docker-live.json"
+        },
+        {
+          "case": "redis_live_batch_validates_every_message_before_writing_and_keeps_order",
+          "mode": "local-live",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/redis-rabbitmq-full-queue-docker-live.json"
+        },
+        {
+          "case": "redis_live_subscriber_backs_off_twice_then_stops_retrying",
+          "mode": "local-live",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/redis-rabbitmq-full-queue-docker-live.json"
         }
       ],
       "implementation": [
