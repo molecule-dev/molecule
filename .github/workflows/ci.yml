@@ -860,6 +860,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-middleware-cors@1.1.0 @molecule/api-middleware-cors-hono@1.0.0 @molecule/api-middleware-cors-express@1.0.6
           export MOLECULE_TEST_CORS_JS_PACKAGES="$fixture/node_modules/@molecule"
           cargo +stable test -p molecule-api --locked --test cors_contract cors_matches_published_providers_over_the_axum_adapter -- --exact --ignored
+      - name: Compare readings validation with the published resource
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-readings@1.1.0
+          export MOLECULE_TEST_READINGS_JS_MODULE="$fixture/node_modules/@molecule/api-resource-readings/dist/index.js"
+          cargo +stable test -p molecule-api-readings --locked --test readings_contract readings_http_validation_matches_the_published_schemas -- --exact --ignored
       - name: Prepare FFmpeg for media streaming tests
         timeout-minutes: 5
         run: bash scripts/prepare-ci-ffmpeg.sh

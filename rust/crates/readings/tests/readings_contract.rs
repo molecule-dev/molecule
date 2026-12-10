@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{path::Path, process::Command, sync::Arc};
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -49,7 +49,10 @@ async fn register(api: &Router) -> (Uuid, String) {
     )
 }
 
-async fn exercise(database: Arc<dyn Database>, dialect: AggregationDialect) {
+async fn fixture_app(
+    database: Arc<dyn Database>,
+    dialect: AggregationDialect,
+) -> (Router, ReadingStore) {
     let mut key = Vec::new();
     key.extend_from_slice(Uuid::new_v4().as_bytes());
     key.extend_from_slice(Uuid::new_v4().as_bytes());
@@ -65,6 +68,11 @@ async fn exercise(database: Arc<dyn Database>, dialect: AggregationDialect) {
     let app = auth
         .router()
         .merge(Readings::new(store.clone(), auth.clone()).router());
+    (app, store)
+}
+
+async fn exercise(database: Arc<dyn Database>, dialect: AggregationDialect) {
+    let (app, store) = fixture_app(database.clone(), dialect).await;
     let (user, token) = register(&app).await;
     let (other, other_token) = register(&app).await;
     let (status, body) = call(&app, "GET", "/readings", None, Value::Null).await;
@@ -287,6 +295,12 @@ async fn exercise(database: Arc<dyn Database>, dialect: AggregationDialect) {
     assert_eq!(store.count(user).await.unwrap(), 3);
     assert_eq!(store.count(other).await.unwrap(), 1);
     assert_eq!(
+        call(&app, "GET", "/readings/", Some(&token), Value::Null)
+            .await
+            .0,
+        StatusCode::OK
+    );
+    assert_eq!(
         call(
             &app,
             "GET",
@@ -297,6 +311,17 @@ async fn exercise(database: Arc<dyn Database>, dialect: AggregationDialect) {
         .await,
         (StatusCode::OK, json!([]))
     );
+    let long = json!({
+        "sensor_id":"💚".repeat(120),
+        "metric":"💚".repeat(80),
+        "value":0,
+        "unit":"💚".repeat(40),
+    });
+    let (status, record) = call(&app, "POST", "/readings/", Some(&token), long.clone()).await;
+    assert_eq!(status, StatusCode::CREATED, "{record}");
+    for field in ["sensor_id", "metric", "unit"] {
+        assert_eq!(record[field], long[field]);
+    }
     for owner in [user, other] {
         database
             .query(
@@ -313,6 +338,45 @@ async fn exercise(database: Arc<dyn Database>, dialect: AggregationDialect) {
             .await
             .unwrap();
     }
+    database.close().await;
+}
+
+#[tokio::test]
+#[ignore = "requires installing the exact published readings schema"]
+async fn readings_http_validation_matches_the_published_schemas() {
+    let module = std::env::var_os("MOLECULE_TEST_READINGS_JS_MODULE")
+        .expect("set MOLECULE_TEST_READINGS_JS_MODULE to the exact package entry");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/readings-reference.mjs");
+    let output = Command::new("node")
+        .arg(fixture)
+        .arg(module)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "published readings fixture failed");
+    let cases: Vec<Value> = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(cases.len(), 14);
+
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let (app, store) = fixture_app(database.clone(), AggregationDialect::Sqlite).await;
+    let (user, token) = register(&app).await;
+    for case in cases {
+        let path = case["path"].as_str().unwrap();
+        let (status, body) = call(
+            &app,
+            case["method"].as_str().unwrap(),
+            path,
+            Some(&token),
+            case["body"].clone(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{path}");
+        assert_eq!(body, case["expected"], "{path}");
+    }
+    assert_eq!(store.count(user).await.unwrap(), 0);
     database.close().await;
 }
 
