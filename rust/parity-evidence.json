@@ -9885,6 +9885,24 @@
   "@molecule/api-ocr-textract": {
     "checks": [
       {
+        "case": "textract_live_recognizes_synthetic_printed_text",
+        "mode": "vendor-live",
+        "path": "rust/crates/aws-services/tests/aws_contract.rs",
+        "receipt": "rust/evidence/textract-sdk-default-chain-vendor-live.json"
+      },
+      {
+        "case": "textract_default_chain_loads_a_shared_profile_after_construction",
+        "mode": "contract",
+        "path": "rust/crates/aws-services/tests/aws_contract.rs",
+        "receipt": "rust/evidence/textract-published-default-chain-contract.json"
+      },
+      {
+        "case": "textract_matches_published_document_and_line_contract",
+        "mode": "contract",
+        "path": "rust/crates/aws-services/tests/aws_contract.rs",
+        "receipt": "rust/evidence/textract-published-default-chain-contract.json"
+      },
+      {
         "case": "textract_uses_document_bytes_and_only_line_confidence",
         "mode": "stub-server",
         "path": "rust/crates/aws-services/tests/aws_contract.rs"
@@ -9899,7 +9917,7 @@
     "implementation": [
       "rust/crates/aws-services/src/textract.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-oembed": {
     "checks": [
