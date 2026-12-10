@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "e275a679d064e6d58355a318a0fb5e4749c42e07",
+  "sourceTree": "77e693e534137788ea037b0898b00eade01cbd87",
+  "reference": {
+    "npm": "@molecule/api-database-postgresql@1.4.5",
+    "fixture": "rust/crates/sqlx/tests/postgres-array-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_network_types_match_published_text_and_binary_queries",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "An isolated Docker PostgreSQL database returned the same values and PostgreSQL type IDs through native SQLx and the published driver. Rust covered text queries and binary bound queries for IPv4, IPv6, mapped and compatible addresses, CIDR masks, MAC addresses, and arrays with nulls, custom lower bounds and multiple dimensions. All four published PostgreSQL comparisons and strict Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

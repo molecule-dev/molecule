@@ -4163,6 +4163,12 @@
         "receipt": "rust/evidence/docker-postgres-published-array-contract.json"
       },
       {
+        "case": "postgres_network_types_match_published_text_and_binary_queries",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+        "receipt": "rust/evidence/postgres-published-network-types-local-live.json"
+      },
+      {
         "case": "configured_postgres_verifies_the_app_ca_and_respects_explicit_url_trust",
         "mode": "local-live",
         "path": "rust/crates/sqlx/tests/postgres_tls_contract.rs",
@@ -4478,6 +4484,7 @@
     "implementation": [
       "rust/crates/sqlx/src/postgres.rs",
       "rust/crates/sqlx/src/migrations.rs",
+      "rust/crates/sqlx/src/postgres/network_array.rs",
       "rust/crates/sqlx/src/postgres/setup.rs"
     ],
     "status": "partial"
