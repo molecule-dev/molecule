@@ -174,6 +174,12 @@ func TestHandlebarsNodeCompatibilityLive(t *testing.T) {
 	const nested = "<p>\n  {{label}}\n  {{#with person}}{{../label}}|{{label}}{{/with}}\n  {{upper \"a}}b\"}}\n</p>"
 	text, err = provider.Render(ctx, nested, map[string]any{"label": "<go>", "person": map[string]string{"label": "<&>"}}, templating.RenderOptions{})
 	collect("nested-whitespace", text, err)
+	const optionalPartial = `{{#if enabled}}{{> go-optional}}{{else}}off{{/if}}`
+	text, err = provider.Render(ctx, optionalPartial, map[string]any{"enabled": false}, templating.RenderOptions{})
+	collect("disabled-partial", text, err)
+	if _, err := provider.Render(ctx, optionalPartial, map[string]any{"enabled": true}, templating.RenderOptions{}); !errors.Is(err, handlebars.ErrTemplate) {
+		t.Fatal("an active missing partial did not cause a rendering error")
+	}
 	raw, err := handlebars.New(handlebars.Config{Escape: &noEscape, Partials: partials})
 	if err != nil {
 		t.Fatal(err)
@@ -199,12 +205,12 @@ func TestHandlebarsNodeCompatibilityLive(t *testing.T) {
 	}
 	text, err = provider.Render(ctx, builtins, builtinData, templating.RenderOptions{})
 	collect("typed-builtins", text, err)
-	input, _ := json.Marshal([]any{source, partials, data, nested, builtins, builtinData})
+	input, _ := json.Marshal([]any{source, partials, data, nested, builtins, builtinData, optionalPartial})
 	command := exec.CommandContext(ctx, node, "--input-type=module", "-e", `
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createProvider} from '@molecule/api-templating-handlebars';
-const [source, partials, data, nested, builtins, builtinData] = JSON.parse(readFileSync(0, 'utf8'));
+const [source, partials, data, nested, builtins, builtinData, optionalPartial] = JSON.parse(readFileSync(0, 'utf8'));
 const engine = createProvider({partials});
 engine.registerHelper('upper', (value) => value.toUpperCase());
 const result = {};
@@ -224,6 +230,8 @@ result.metacharacters = await engine.render('{{metacharacters}} | {{{metacharact
     metacharacters: String.fromCharCode(60, 62, 38, 39, 34, 96, 61),
 });
 result['nested-whitespace'] = await engine.render(nested, {label: '<go>', person: {label: '<&>'}});
+result['disabled-partial'] = await engine.render(optionalPartial, {enabled: false});
+await assert.rejects(engine.render(optionalPartial, {enabled: true}));
 result['typed-builtins'] = await engine.render(builtins, builtinData);
 const raw = createProvider({escape: false, partials});
 result['raw-global'] = await raw.render('{{label}}:{{> go-extra}}', {label: '<go>'}, {partials});

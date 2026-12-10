@@ -56,6 +56,7 @@ var ErrRender = errors.New("handlebars: template could not be rendered")
 var namePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_./-]{0,127}$`)
 
 const escapeHelper = "__molecule_hbs_escape"
+const missingPartialHelper = "__molecule_hbs_missing_partial"
 
 var escapeHTML = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#x27;", "`", "&#x60;", "=", "&#x3D;")
 
@@ -112,7 +113,7 @@ func (p *Provider) RenderCompiled(ctx context.Context, input templating.Compiled
 }
 
 func (p *Provider) RegisterHelper(name string, helper templating.Helper) error {
-	if !namePattern.MatchString(name) || name == escapeHelper || helper == nil {
+	if !namePattern.MatchString(name) || name == escapeHelper || name == missingPartialHelper || helper == nil {
 		return ErrTemplate
 	}
 	p.mu.Lock()
@@ -162,7 +163,7 @@ func (p *Provider) render(ctx context.Context, root *template, data map[string]a
 	}
 	p.mu.RUnlock()
 	for name, helper := range options.Helpers {
-		if !namePattern.MatchString(name) || name == escapeHelper || helper == nil {
+		if !namePattern.MatchString(name) || name == escapeHelper || name == missingPartialHelper || helper == nil {
 			return "", ErrTemplate
 		}
 		helperValues[name] = helper
@@ -177,7 +178,7 @@ func (p *Provider) render(ctx context.Context, root *template, data map[string]a
 		}
 		partialValues[name] = value
 	}
-	dependencies, err := usedPartials(root, partialValues)
+	dependencies, unregistered, err := usedPartials(root, partialValues)
 	if err != nil {
 		return "", err
 	}
@@ -206,9 +207,19 @@ func (p *Provider) render(ctx context.Context, root *template, data map[string]a
 	for name, value := range dependencies {
 		engine.RegisterPartialTemplate(name, value.value)
 	}
+	if len(unregistered) != 0 {
+		// Raymond returns error values raised during evaluation to the caller.
+		engine.RegisterHelper(missingPartialHelper, func() string { panic(ErrTemplate) })
+		for name := range unregistered {
+			engine.RegisterPartial(name, "{{"+missingPartialHelper+"}}")
+		}
+	}
 	output, err := engine.Exec(value)
 	if ctx.Err() != nil {
 		return "", ctx.Err()
+	}
+	if errors.Is(err, ErrTemplate) {
+		return "", ErrTemplate
 	}
 	if err != nil || len(output) > 4<<20 {
 		return "", ErrRender
@@ -229,7 +240,7 @@ func normalizeData(data map[string]any) (map[string]any, error) {
 }
 
 func parse(source string, escape bool) (*template, error) {
-	if len(source) > 256<<10 || strings.Contains(source, escapeHelper) {
+	if len(source) > 256<<10 || strings.Contains(source, escapeHelper) || strings.Contains(source, missingPartialHelper) {
 		return nil, ErrTemplate
 	}
 	program, err := parser.Parse(source)
@@ -324,8 +335,9 @@ func describe(program *ast.Program, imports *[]string, escapedExpressions *[]int
 	return true
 }
 
-func usedPartials(root *template, available map[string]*template) (map[string]*template, error) {
+func usedPartials(root *template, available map[string]*template) (map[string]*template, map[string]struct{}, error) {
 	used := make(map[string]*template)
+	unregistered := make(map[string]struct{})
 	var visit func(*template, int) error
 	visit = func(root *template, depth int) error {
 		if depth > 32 {
@@ -349,7 +361,10 @@ func usedPartials(root *template, available map[string]*template) (map[string]*t
 			}
 			dependency := available[name]
 			if dependency == nil {
-				return ErrTemplate
+				// A disabled branch may refer to a missing partial. Fail only
+				// if rendering actually reaches the reference.
+				unregistered[name] = struct{}{}
+				continue
 			}
 			used[name] = nil
 			if err := visit(dependency, depth+1); err != nil {
@@ -359,5 +374,5 @@ func usedPartials(root *template, available map[string]*template) (map[string]*t
 		}
 		return nil
 	}
-	return used, visit(root, 0)
+	return used, unregistered, visit(root, 0)
 }
