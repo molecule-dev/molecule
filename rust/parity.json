@@ -4423,6 +4423,12 @@
           "mode": "contract",
           "path": "rust/crates/config-env/tests/config_contract.rs",
           "receipt": "rust/evidence/config-env-json-coercion-contract.json"
+        },
+        {
+          "case": "env_config_pattern_checks_match_published_lookarounds_and_backreferences",
+          "mode": "contract",
+          "path": "rust/crates/config-env/tests/config_contract.rs",
+          "receipt": "rust/evidence/config-env-published-regex-contract.json"
         }
       ],
       "implementation": [
