@@ -14365,6 +14365,12 @@
           "mode": "local-live",
           "path": "rust/crates/realtime/tests/rooms_contract.rs",
           "receipt": "rust/evidence/realtime-rooms-databases-local-live.json"
+        },
+        {
+          "case": "rooms_share_the_native_postgresql_schema_with_the_published_service",
+          "mode": "local-live",
+          "path": "rust/crates/realtime/tests/rooms_contract.rs",
+          "receipt": "rust/evidence/realtime-rooms-shared-postgres-schema-live.json"
         }
       ],
       "implementation": [
