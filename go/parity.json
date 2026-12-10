@@ -1770,7 +1770,7 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -1782,10 +1782,29 @@
           "path": "go/bonds/ai/conformance/native_test.go",
           "case": "TestNativeVendorsLive/google",
           "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/ai/google/google_test.go",
+          "case": "TestGeminiPublishedSearchAndFunctionWire/published_provider",
+          "receipt": "go/evidence/stub-gemini-search-4636f336b3.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/ai/google/google_test.go",
+          "case": "TestGeminiRetriesAndMergesStreamUsage",
+          "receipt": "go/evidence/stub-gemini-search-4636f336b3.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/ai/google/google_test.go",
+          "case": "TestGeminiGroundedSearchLive",
+          "receipt": "go/evidence/vendor-live-gemini-search-4636f336b3.json"
         }
       ],
       "implementation": [
-        "go/bonds/ai/google/google.go"
+        "go/bonds/ai/google/google.go",
+        "go/bonds/ai/google/retry.go"
       ]
     },
     "@molecule/api-ai-image-generation": {
