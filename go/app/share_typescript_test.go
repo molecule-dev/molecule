@@ -3,10 +3,12 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"testing"
 	"time"
 
@@ -88,9 +90,9 @@ try {
   const existing = await resolveShareLink(process.env.GO_REFERENCE_SHARE_SLUG);
   assert.equal(existing.role,'viewer');
   assert.equal(existing.createdBy,owner);
-  const update = await grantShare({resourceType:kind,resourceId:id,principalType:'user',principalId:member,role:'editor'});
-  assert.equal(update.id,grantId);
-  assert.equal(update.grantedBy,owner);
+  const updatedGrant = await grantShare({resourceType:kind,resourceId:id,principalType:'user',principalId:member,role:'editor'});
+  assert.equal(updatedGrant.id,grantId);
+  assert.equal(updatedGrant.grantedBy,owner);
   const publicGrant = await grantShare({resourceType:kind,resourceId:id,principalType:'public',principalId:'*',role:'commenter',grantedBy:owner});
   assert.ok(publicGrant.id);
   assert.equal(await getEffectiveRole(kind,id,null),'commenter');
@@ -136,6 +138,16 @@ try {
 	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", script, reference, kind, id, ownerID, memberID, grant.ID)
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "TZ=UTC", "GO_REFERENCE_DATABASE_URL=" + dsn, "GO_REFERENCE_SHARE_SLUG=" + link.Slug}
 	out, err := command.Output()
+	var failed *exec.ExitError
+	if errors.As(err, &failed) {
+		if locations := regexp.MustCompile(`\[eval1\]:([0-9]+):`).FindAllSubmatch(failed.Stderr, 5); len(locations) > 0 {
+			lines := make([]string, 0, len(locations))
+			for _, location := range locations {
+				lines = append(lines, string(location[1]))
+			}
+			t.Fatalf("the published Share fixture failed at script lines %v", lines)
+		}
+	}
 	var published share.Link
 	if err != nil || json.Unmarshal(out, &published) != nil || !isID(published.ID) || len(published.Slug) != 32 {
 		t.Fatal("the published Share service did not finish the scoped database fixture")
