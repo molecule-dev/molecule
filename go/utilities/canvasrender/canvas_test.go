@@ -214,6 +214,23 @@ func TestCanvasChromiumPNGAndPDFLive(t *testing.T) {
 	if r < 0xc000 || g > 0x4000 || b > 0x4000 {
 		t.Fatal("the raster canvas did not stretch independently along each axis")
 	}
+	for _, size := range []struct {
+		options       Options
+		width, height int
+	}{
+		{Options{Format: PNG, DPI: .5}, 40, 32},
+		{Options{Format: PNG, Width: 3.6, Height: 7.2, DPI: .5}, 2, 4},
+		{Options{Format: PNG, Width: 20.3, Height: 18.4, DPI: 2.6}, 53, 48},
+	} {
+		bitmap, err := app.Render(ctx, doc, size.options)
+		if err != nil {
+			t.Fatalf("Chromium did not render %d by %d: %v", size.width, size.height, err)
+		}
+		output, err := png.Decode(bytes.NewReader(bitmap.Buffer))
+		if err != nil || output.Bounds().Dx() != size.width || output.Bounds().Dy() != size.height {
+			t.Fatalf("the raster did not round the requested size to %d by %d", size.width, size.height)
+		}
+	}
 	printed, err := app.Render(ctx, doc, Options{Format: PDF})
 	if err != nil || printed.ContentType != "application/pdf" {
 		t.Fatalf("Chromium did not print a canvas PDF: %v", err)

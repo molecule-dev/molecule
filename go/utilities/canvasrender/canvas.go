@@ -9,8 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/draw"
 	_ "image/jpeg"
-	_ "image/png"
+	"image/png"
 	"math"
 	"regexp"
 	"strconv"
@@ -19,6 +20,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/pdf"
 	"github.com/molecule-dev/molecule/go/core/screenshots"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/internal/screenshotwire"
 )
 
 type Format string
@@ -126,37 +128,16 @@ func (r *Renderer) Render(ctx context.Context, doc Document, options Options) (R
 	if options.Format != PNG && options.Format != PDF && options.Format != SVG {
 		return Result{}, ErrDocument
 	}
-	contents, err := r.svg(ctx, doc, width, height, options.Format == PNG)
+	if options.Format == PNG {
+		return r.renderPNG(ctx, doc, width, height, options.DPI)
+	}
+	contents, err := r.svg(ctx, doc, width, height, false)
 	if err != nil {
 		return Result{}, err
 	}
 	switch options.Format {
 	case SVG:
 		return Result{contents, "image/svg+xml", string(SVG)}, nil
-	case PNG:
-		dpi := options.DPI
-		if dpi == 0 {
-			dpi = 1
-		}
-		if !bounded(dpi, .25, 4) || math.Ceil(width*dpi)*math.Ceil(height*dpi) > 16<<20 {
-			return Result{}, ErrDocument
-		}
-		provider := r.config.Screenshots
-		if provider == nil {
-			provider, err = screenshots.GetProvider(r.config.Registry)
-			if err != nil {
-				return Result{}, err
-			}
-		}
-		result, err := provider.Capture(ctx, screenshots.Source{HTML: htmlPage(contents, width, height)},
-			&screenshots.Options{Format: screenshots.PNG, Width: int(math.Ceil(width)), Height: int(math.Ceil(height)), Scale: dpi})
-		if err != nil {
-			return Result{}, renderError(ctx)
-		}
-		if _, actual, err := image.DecodeConfig(bytes.NewReader(result)); err != nil || actual != "png" {
-			return Result{}, ErrRender
-		}
-		return Result{result, "image/png", string(PNG)}, nil
 	case PDF:
 		provider := r.config.PDF
 		if provider == nil {
@@ -177,6 +158,59 @@ func (r *Renderer) Render(ctx context.Context, doc Document, options Options) (R
 		return Result{result, "application/pdf", string(PDF)}, nil
 	}
 	return Result{}, ErrDocument
+}
+
+func (r *Renderer) renderPNG(ctx context.Context, doc Document, width, height, dpi float64) (Result, error) {
+	if dpi == 0 {
+		dpi = 1
+	}
+	if !bounded(dpi, .25, 4) {
+		return Result{}, ErrDocument
+	}
+	widthPixels := max(1, int(math.Round(width*dpi)))
+	heightPixels := max(1, int(math.Round(height*dpi)))
+	scale := math.Ceil(float64(max(widthPixels, heightPixels)) / screenshotwire.MaxViewport)
+	if widthPixels*heightPixels > 16<<20 || scale > 3 {
+		return Result{}, ErrDocument
+	}
+	// Use a supported viewport for even the smallest outputs and trim any overscan.
+	width, height = float64(widthPixels)/scale, float64(heightPixels)/scale
+	viewportWidth := max(screenshotwire.MinViewport, int(math.Ceil(width)))
+	viewportHeight := max(screenshotwire.MinViewport, int(math.Ceil(height)))
+	contents, err := r.svg(ctx, doc, width, height, true)
+	if err != nil {
+		return Result{}, err
+	}
+	provider := r.config.Screenshots
+	if provider == nil {
+		provider, err = screenshots.GetProvider(r.config.Registry)
+		if err != nil {
+			return Result{}, err
+		}
+	}
+	result, err := provider.Capture(ctx, screenshots.Source{HTML: htmlPage(contents, width, height)},
+		&screenshots.Options{Format: screenshots.PNG, Width: viewportWidth, Height: viewportHeight, Scale: scale})
+	if err != nil {
+		return Result{}, renderError(ctx)
+	}
+	capturedWidth, capturedHeight, actual, err := screenshotwire.ImageDimensions(result)
+	if err != nil || actual != screenshots.PNG || capturedWidth < widthPixels || capturedHeight < heightPixels {
+		return Result{}, ErrRender
+	}
+	if capturedWidth != widthPixels || capturedHeight != heightPixels {
+		captured, err := png.Decode(bytes.NewReader(result))
+		if err != nil {
+			return Result{}, ErrRender
+		}
+		cropped := image.NewNRGBA(image.Rect(0, 0, widthPixels, heightPixels))
+		draw.Draw(cropped, cropped.Bounds(), captured, captured.Bounds().Min, draw.Src)
+		var output bytes.Buffer
+		if err := png.Encode(&output, cropped); err != nil {
+			return Result{}, ErrRender
+		}
+		result = output.Bytes()
+	}
+	return Result{result, "image/png", string(PNG)}, nil
 }
 
 func renderError(ctx context.Context) error {
