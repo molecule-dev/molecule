@@ -3715,6 +3715,14 @@
         "runtimeCommit": "a5167f61eec1a527afcf4b1bd9949f34d76967ca",
         "url": "https://github.com/molecule-dev/mlcl/blob/e6840bbb6fe3b3d8e1420f17bdd84e43c41d5dc9/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-a516-ci-live.json"
+      },
+      {
+        "case": "Hosted and saved Cloud Chromium matched after the SMTP and HTTP runtime refresh",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48469623519/job/148890243919",
+        "runtimeCommit": "bbc9553868eda73f59cc09a85cbd793c0cf15e8f",
+        "url": "https://github.com/molecule-dev/mlcl/blob/e6693aa95db44361690e935247302c7fb9c8a958/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-bbc9-ci-live.json"
       }
     ],
     "implementation": [
