@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	googleuuid "github.com/google/uuid"
+
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
@@ -15,6 +17,7 @@ import (
 
 const maxUnitCents = 9_999_999_999
 const maxTotalCents = 9_007_199_254_740_991
+const LockTable = "cart_owner_locks"
 
 var (
 	ErrCartNotFound    = errors.New("cart: cart not found")
@@ -172,21 +175,23 @@ func (s *Service) UpdateQuantity(ctx context.Context, owner, item string, quanti
 	if !validQuantity(quantity) {
 		return Cart{}, ErrInvalidQuantity
 	}
-	if !uuid.Valid(item) {
-		return Cart{}, ErrItemNotFound
-	}
 	return s.withCart(ctx, owner, false, func(ctx context.Context, tx database.DataStore, id string, _ time.Time) error {
-		out, err := tx.UpdateMany(ctx, "cart_items", itemScope(id, item), database.Record{"quantity": quantity})
+		scope, err := itemScope(id, item)
+		if err != nil {
+			return err
+		}
+		out, err := tx.UpdateMany(ctx, "cart_items", scope, database.Record{"quantity": quantity})
 		return itemAffected(out, err)
 	})
 }
 
 func (s *Service) RemoveItem(ctx context.Context, owner, item string) (Cart, error) {
-	if !uuid.Valid(item) {
-		return Cart{}, ErrItemNotFound
-	}
 	return s.withCart(ctx, owner, false, func(ctx context.Context, tx database.DataStore, id string, _ time.Time) error {
-		out, err := tx.DeleteMany(ctx, "cart_items", itemScope(id, item))
+		scope, err := itemScope(id, item)
+		if err != nil {
+			return err
+		}
+		out, err := tx.DeleteMany(ctx, "cart_items", scope)
 		return itemAffected(out, err)
 	})
 }
@@ -251,17 +256,13 @@ func (s *Service) RemoveCoupon(ctx context.Context, owner string) (Cart, error) 
 type cartAction func(context.Context, database.DataStore, string, time.Time) error
 
 func (s *Service) withCart(ctx context.Context, owner string, create bool, action cartAction) (Cart, error) {
-	if !uuid.Valid(owner) {
+	if owner == "" || strings.ContainsRune(owner, 0) {
 		return Cart{}, ErrCartNotFound
 	}
 	var result Cart
 	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
-		locked, err := resourcewire.LockOwner(ctx, tx, owner)
-		if err != nil {
+		if err := lockCartOwner(ctx, tx, owner); err != nil {
 			return err
-		}
-		if !locked {
-			return ErrCartNotFound
 		}
 		now := s.clock().UTC()
 		row, err := findOrCreateCart(ctx, tx, owner, create, now)
@@ -283,6 +284,16 @@ func (s *Service) withCart(ctx context.Context, owner string, create bool, actio
 		return err
 	})
 	return result, err
+}
+
+func lockCartOwner(ctx context.Context, tx database.DataStore, owner string) error {
+	if locker, ok := tx.(database.TransactionKeyLocker); ok {
+		// This key is shared with the published PostgreSQL Cart handlers.
+		if locked, err := locker.LockKey(ctx, "cart:owner:"+owner); locked || err != nil {
+			return err
+		}
+	}
+	return resourcewire.LockShard(ctx, tx, LockTable, owner)
 }
 
 func findOrCreateCart(ctx context.Context, tx database.DataStore, owner string, create bool, now time.Time) (database.Record, error) {
@@ -325,10 +336,10 @@ func assemble(ctx context.Context, tx database.DataStore, row database.Record) (
 		if err != nil {
 			return Cart{}, err
 		}
-		item := Item{ID: resourcewire.ID(row["id"]), ProductID: text(row["productId"]), VariantID: resourcewire.OptionalString(row["variantId"]),
-			Name: text(row["name"]), Price: money(price), Quantity: quantity, Image: resourcewire.OptionalString(row["image"])}
+		item := Item{ID: resourcewire.ID(row["id"]), ProductID: text(row["productId"]), VariantID: resourcewire.OptionalID(row["variantId"]),
+			Name: text(row["name"]), Price: money(price), Quantity: quantity, Image: resourcewire.OptionalID(row["image"])}
 		meta := strings.TrimSpace(text(row["metadata"]))
-		if meta != "" && meta != "null" && json.Valid([]byte(meta)) {
+		if strings.HasPrefix(meta, "{") && json.Valid([]byte(meta)) {
 			item.Metadata = json.RawMessage(meta)
 		}
 		out.Items = append(out.Items, item)
@@ -376,8 +387,14 @@ func integer(value any) int64 {
 	}
 }
 
-func itemScope(cart, item string) []database.Condition {
-	return []database.Condition{equal("cartId", cart), equal("id", item)}
+func itemScope(cart, item string) ([]database.Condition, error) {
+	id, err := googleuuid.Parse(item)
+	if err != nil {
+		return nil, ErrItemNotFound
+	}
+	canonical := id.String()
+	return []database.Condition{equal("cartId", cart), {Field: "id", Operator: database.In,
+		Value: []string{canonical, strings.ReplaceAll(canonical, "-", "")}}}, nil
 }
 
 func itemAffected(result database.Mutation, err error) error {

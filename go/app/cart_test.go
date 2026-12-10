@@ -33,13 +33,6 @@ func TestPostgreSQLCartHTTP(t *testing.T) {
 		t.Fatal("PostgreSQL fixture could not open")
 	}
 	t.Cleanup(func() { _ = pool.Close() })
-	for _, schema := range cartSchema[:4] {
-		schema = strings.ReplaceAll(schema, `"coupon" TEXT`, `"coupon" JSONB`)
-		schema = strings.ReplaceAll(schema, `"metadata" TEXT`, `"metadata" JSONB`)
-		if _, err := pool.Exec(t.Context(), schema); err != nil {
-			t.Fatal("could not initialize the PostgreSQL JSONB cart fixture")
-		}
-	}
 	cartHTTP(t, pool)
 }
 

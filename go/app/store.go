@@ -227,7 +227,7 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 		schema = append(schema, productSchema...)
 	}
 	if selected[ResourceCart] {
-		schema = append(schema, cartSchema...)
+		schema = append(schema, cartSchema(s.db)...)
 	}
 	if selected[ResourceInventory] {
 		schema = append(schema, inventorySchema...)

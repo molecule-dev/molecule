@@ -18,24 +18,29 @@ import (
 	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
-var cartSchema = []string{
-	`CREATE TABLE IF NOT EXISTS "carts" (
-		"id" UUID PRIMARY KEY NOT NULL, "userId" TEXT NOT NULL CHECK (length("userId") > 0),
-		"coupon" TEXT, "createdAt" TIMESTAMPTZ NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL
+func cartSchema(pool database.Pool) []string {
+	idDefault := generatedUUIDDefault(pool)
+	return []string{
+		`CREATE TABLE IF NOT EXISTS "carts" (
+		"id" UUID PRIMARY KEY` + idDefault + ` NOT NULL, "userId" TEXT NOT NULL CHECK (length("userId") > 0),
+		"coupon" JSONB, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 	)`,
-	`CREATE INDEX IF NOT EXISTS "carts_userId_idx" ON "carts" ("userId")`,
-	`CREATE TABLE IF NOT EXISTS "cart_items" (
-		"id" UUID PRIMARY KEY NOT NULL, "cartId" UUID NOT NULL REFERENCES "carts" ("id") ON DELETE CASCADE,
+		`CREATE INDEX IF NOT EXISTS "carts_userId_idx" ON "carts" ("userId")`,
+		`CREATE TABLE IF NOT EXISTS "cart_items" (
+		"id" UUID PRIMARY KEY` + idDefault + ` NOT NULL, "cartId" UUID NOT NULL REFERENCES "carts" ("id") ON DELETE CASCADE,
 		"productId" TEXT NOT NULL, "variantId" TEXT, "name" TEXT NOT NULL, "price" NUMERIC(10,2) NOT NULL CHECK ("price" >= 0),
-		"quantity" INTEGER NOT NULL DEFAULT 1 CHECK ("quantity" >= 1), "image" TEXT, "metadata" TEXT, "createdAt" TIMESTAMPTZ NOT NULL
+		"quantity" INTEGER NOT NULL DEFAULT 1 CHECK ("quantity" >= 1), "image" TEXT, "metadata" JSONB,
+		"createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 	)`,
-	`CREATE INDEX IF NOT EXISTS "cart_items_cartId_idx" ON "cart_items" ("cartId", "createdAt")`,
-	`CREATE TABLE IF NOT EXISTS "coupons" (
-		"id" UUID PRIMARY KEY NOT NULL, "code" TEXT NOT NULL UNIQUE,
+		`CREATE INDEX IF NOT EXISTS "cart_items_cartId_idx" ON "cart_items" ("cartId", "createdAt")`,
+		`CREATE TABLE IF NOT EXISTS "coupons" (
+		"id" UUID PRIMARY KEY` + idDefault + ` NOT NULL, "code" TEXT NOT NULL UNIQUE CHECK (length("code") > 0),
 		"type" TEXT NOT NULL CHECK ("type" IN ('percentage','fixed')),
-		"value" NUMERIC(10,2) NOT NULL CHECK ("value" >= 0), "active" BOOLEAN NOT NULL DEFAULT TRUE,
-		CHECK ("type" <> 'percentage' OR "value" <= 100)
+		"value" NUMERIC(12,2) NOT NULL CHECK ("value" >= 0), "active" BOOLEAN NOT NULL DEFAULT TRUE
 	)`,
+		`CREATE TABLE IF NOT EXISTS "` + cart.LockTable + `" ("slot" INTEGER PRIMARY KEY NOT NULL)`,
+		resourceLockSeed(cart.LockTable),
+	}
 }
 
 func catalogCartPricing(code string) (cart.PriceResolver, error) {
