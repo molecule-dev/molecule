@@ -1,8 +1,12 @@
-use std::process::Command;
+use std::{
+    io,
+    process::{Command, Output},
+};
 
-use molecule_api::database::{Cell, Database};
+use molecule_api::database::{Cell, Database, Parameter, QueryResult};
 use molecule_api_sqlx::{FailureReporter, Postgres};
 use serde_json::{Map, Value, json};
+use uuid::Uuid;
 
 const ARRAYS: &str = r#"
     SELECT ARRAY[TRUE, NULL, FALSE] AS flags,
@@ -29,18 +33,78 @@ const ARRAYS: &str = r#"
 #[tokio::test]
 #[ignore = "requires isolated PostgreSQL and the published database driver"]
 async fn postgres_arrays_match_published_nullable_values_and_field_metadata() {
-    let module = std::env::var_os("MOLECULE_TEST_POSTGRES_ARRAY_JS_MODULE").unwrap();
-    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").unwrap();
-    assert!(
-        url.rsplit_once('/')
-            .is_some_and(|(_, name)| name.starts_with("rust-"))
-    );
+    let url = test_url();
     let db = Postgres::open(&url, FailureReporter::default())
         .await
         .unwrap();
     let native = db.query(ARRAYS, &[]).await;
     db.close().await;
-    let native = native.unwrap();
+    let native = wire_report(native.unwrap());
+    let reference = decode_reference(published_result(url, ARRAYS.to_owned()).await.unwrap());
+    assert_eq!(native, reference);
+    assert_eq!(
+        native["rows"][0]["big_values"],
+        json!(["9223372036854775807", null, "-9007199254740993"])
+    );
+    assert_eq!(native["rows"][0]["empty_values"], json!([]));
+    assert_eq!(native["rows"][0]["missing_values"], Value::Null);
+}
+
+#[tokio::test]
+#[ignore = "requires isolated PostgreSQL and the published database driver"]
+async fn postgres_enums_match_published_labels_nulls_and_field_metadata() {
+    let url = test_url();
+    let db = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    let type_name = format!("rust-enum-{}", Uuid::new_v4().simple());
+    db.query(
+        &format!("CREATE TYPE \"{type_name}\" AS ENUM ('rust-ready', 'rust-prêt,verified')"),
+        &[],
+    )
+    .await
+    .unwrap();
+
+    let query = format!(
+        "SELECT 'rust-prêt,verified'::\"{type_name}\" AS status, NULL::\"{type_name}\" AS missing"
+    );
+    let native = db.query(&query, &[]).await;
+    let bound = db
+        .query(
+            &format!("SELECT ($1::text)::\"{type_name}\" AS status"),
+            &[Parameter::Text("rust-ready")],
+        )
+        .await;
+    let reference = published_result(url, query).await;
+    db.query(&format!("DROP TYPE \"{type_name}\""), &[])
+        .await
+        .unwrap();
+    db.close().await;
+
+    let native = wire_report(native.unwrap());
+    assert_eq!(native, decode_reference(reference.unwrap()));
+    assert_eq!(native["rows"][0]["status"], "rust-prêt,verified");
+    assert_eq!(native["rows"][0]["missing"], Value::Null);
+    assert_eq!(
+        native["fields"][0]["dataTypeID"],
+        native["fields"][1]["dataTypeID"]
+    );
+    assert_eq!(
+        bound.unwrap().rows[0]["status"],
+        Cell::Text("rust-ready".into())
+    );
+}
+
+fn test_url() -> String {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").unwrap();
+    assert!(
+        url.rsplit_once('/')
+            .is_some_and(|(_, name)| name.starts_with("rust-"))
+    );
+    url
+}
+
+fn wire_report(native: QueryResult) -> Value {
     let mut rows = Vec::new();
     for row in native.rows {
         let row = row
@@ -49,8 +113,8 @@ async fn postgres_arrays_match_published_nullable_values_and_field_metadata() {
                 let json = match value {
                     Cell::Json(array) => array,
                     Cell::Null => Value::Null,
-                    Cell::Text(text) if key == "names" => Value::String(text),
-                    _ => panic!("expected an array or a scalar NULL on {key}"),
+                    Cell::Text(text) => Value::String(text),
+                    _ => panic!("expected an array, text, or a scalar NULL on {key}"),
                 };
                 (key, json)
             })
@@ -62,8 +126,12 @@ async fn postgres_arrays_match_published_nullable_values_and_field_metadata() {
         .into_iter()
         .map(|field| json!({"name": field.name, "dataTypeID": field.data_type_id}))
         .collect::<Vec<_>>();
-    let native = json!({"rows": rows, "rowCount": native.row_count, "fields": fields});
-    let reference = tokio::task::spawn_blocking(move || {
+    json!({"rows": rows, "rowCount": native.row_count, "fields": fields})
+}
+
+async fn published_result(url: String, query: String) -> io::Result<Output> {
+    let module = std::env::var_os("MOLECULE_TEST_POSTGRES_ARRAY_JS_MODULE").unwrap();
+    tokio::task::spawn_blocking(move || {
         Command::new("node")
             .env_clear()
             .env("PATH", std::env::var_os("PATH").unwrap())
@@ -74,22 +142,17 @@ async fn postgres_arrays_match_published_nullable_values_and_field_metadata() {
                 "/tests/postgres-array-reference.mjs"
             ))
             .arg(module)
-            .arg(ARRAYS)
+            .arg(query)
             .output()
     })
     .await
     .unwrap()
-    .unwrap();
+}
+
+fn decode_reference(reference: Output) -> Value {
     assert!(
         reference.status.success(),
         "published PostgreSQL reference failed"
     );
-    let reference: Value = serde_json::from_slice(&reference.stdout).unwrap();
-    assert_eq!(native, reference);
-    assert_eq!(
-        native["rows"][0]["big_values"],
-        json!(["9223372036854775807", null, "-9007199254740993"])
-    );
-    assert_eq!(native["rows"][0]["empty_values"], json!([]));
-    assert_eq!(native["rows"][0]["missing_values"], Value::Null);
+    serde_json::from_slice(&reference.stdout).unwrap()
 }

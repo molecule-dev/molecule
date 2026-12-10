@@ -19,7 +19,7 @@ use molecule_api::process_lifecycle::{LifecycleClient, Unregister};
 use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use serde_json::Value;
 use sqlx::postgres::{
-    PgColumn, PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode, PgTypeInfo,
+    PgColumn, PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode, PgTypeInfo, PgTypeKind,
 };
 use sqlx::{
     Column, ConnectOptions, Connection as _, Either, Executor, Row as _, Statement as _, Type,
@@ -535,6 +535,9 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
             let raw = row.try_get_raw(index)?;
             let cell = if raw.is_null() {
                 Cell::Null
+            } else if matches!(column.type_info().kind(), PgTypeKind::Enum(_)) {
+                // PostgreSQL's binary representation of an enum is its UTF-8 label.
+                Cell::Text(row.try_get_unchecked(index)?)
             } else {
                 match column.type_info().name() {
                     "BOOL" => Cell::Boolean(row.try_get(index)?),
