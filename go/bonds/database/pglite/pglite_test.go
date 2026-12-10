@@ -24,7 +24,7 @@ func TestPGliteSocketPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	u, err := url.Parse(configured)
-	if err != nil || u.Query().Get("pool_max_conns") != "1" || u.Query().Get("default_query_exec_mode") != "exec" ||
+	if err != nil || u.Query().Get("pool_max_conns") != "1" || u.Query().Get("default_query_exec_mode") != "describe_exec" ||
 		u.Query().Get("sslmode") != "disable" || u.Query().Get("application_name") != "go-fixture" {
 		t.Fatalf("PGlite one-session policy: %v", err)
 	}

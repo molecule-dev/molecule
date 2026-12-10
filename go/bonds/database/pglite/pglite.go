@@ -77,10 +77,10 @@ func connectionURL(raw string) (string, error) {
 		}
 	}
 	// A PGlite instance owns one PostgreSQL engine. Keep a single wire session
-	// and send parameterized statements without reusing named prepare state.
+	// and describe parameter types without reusing named prepare state.
 	options.Set("pool_min_conns", "0")
 	options.Set("pool_max_conns", "1")
-	options.Set("default_query_exec_mode", "exec")
+	options.Set("default_query_exec_mode", "describe_exec")
 	options.Set("sslmode", "disable")
 	target.RawQuery = options.Encode()
 	return target.String(), nil
