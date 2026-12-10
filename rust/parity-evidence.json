@@ -6560,6 +6560,12 @@
   "@molecule/api-instance-leadership-postgresql": {
     "checks": [
       {
+        "case": "postgres_leadership_hands_off_to_and_from_the_published_node_provider",
+        "mode": "local-live",
+        "path": "rust/crates/instance-leadership/tests/leadership_contract.rs",
+        "receipt": "rust/evidence/postgres-leadership-published-handoff-local-live.json"
+      },
+      {
         "case": "postgres_environment_factory_contends_with_a_host_owned_session",
         "mode": "local-live",
         "path": "rust/crates/instance-leadership/tests/leadership_contract.rs"

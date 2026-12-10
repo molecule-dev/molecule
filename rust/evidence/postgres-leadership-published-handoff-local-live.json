@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "099a8201fea00a4debe8f0394b5c15ef25ac902a",
+  "sourceTree": "c9cd0da8073623808382e74e4c9981d1e9a7261a",
+  "reference": {
+    "npm": "@molecule/api-instance-leadership-postgresql@1.1.3"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_leadership_hands_off_to_and_from_the_published_node_provider",
+          "path": "rust/crates/instance-leadership/tests/leadership_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "An isolated Docker PostgreSQL database held one advisory lock shared by the native Rust runtime and the published Node provider. The Node provider stayed a follower while Rust held the lock, acquired leadership after Rust released it, and kept a separate Rust session from obtaining the same lock. Node stopped and released its session, after which the Rust contender acquired and released the lock. The complete five-case Rust suite and strict Clippy also passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
