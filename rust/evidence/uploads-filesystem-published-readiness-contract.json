@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "83a4c4d580e7ee12835f8b68fa9fb182f29da191",
+  "sourceTree": "7581d97f90ed0cb1c8594c3bbd409f697b72fb25",
+  "cases": [
+    "disk_uploads_match_published_file_metadata_and_lifecycle",
+    "disk_storage_removes_cancelled_and_dropped_writes_and_reports_readiness",
+    "strict_filesystem_reads_and_deferred_readiness_keep_application_ownership"
+  ],
+  "reference": {
+    "npm": "@molecule/api-uploads-filesystem@1.2.2",
+    "fixture": "rust/crates/uploads-filesystem/tests/filesystem-reference.mjs"
+  },
+  "scope": "The published and native filesystem bonds agreed on file metadata, bytes, strict reads and deletion, upload directory Git exclusion, rejection of active file types, cancellation cleanup, and the readiness failure and recovery after temporary directory removal. Native tests also cover the deferred non-critical application readiness check, staged writes, size limits, and retained project-owned configuration. Rust uses a typed cancellation token and exposes explicit strict deletion alongside idempotent bond cleanup. All four focused tests and strict Clippy passed.",
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}

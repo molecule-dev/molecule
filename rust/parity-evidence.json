@@ -15190,13 +15190,20 @@
       {
         "case": "disk_storage_removes_cancelled_and_dropped_writes_and_reports_readiness",
         "mode": "contract",
-        "path": "rust/crates/uploads-filesystem/tests/filesystem_contract.rs"
+        "path": "rust/crates/uploads-filesystem/tests/filesystem_contract.rs",
+        "receipt": "rust/evidence/uploads-filesystem-published-readiness-contract.json"
+      },
+      {
+        "case": "disk_uploads_match_published_file_metadata_and_lifecycle",
+        "mode": "contract",
+        "path": "rust/crates/uploads-filesystem/tests/filesystem_contract.rs",
+        "receipt": "rust/evidence/uploads-filesystem-published-readiness-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/uploads-filesystem/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-uploads-mirror": {
     "checks": [
