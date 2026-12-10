@@ -88,9 +88,11 @@ impl ConfiguredPostgresPool {
                 )
             })?;
         let settings = PostgresSettings::from_config(self.config.as_ref())?;
-        let pool = Arc::new(
-            Postgres::open_with_settings(url.expose(), settings, self.reporter.clone()).await?,
-        );
+        let root = self.config.get("PGSSLROOTCERT");
+        let options =
+            connection_options_with_root(url.expose(), root.as_ref().map(SecretValue::expose))
+                .map_err(|error| self.reporter.driver(Operation::Open, error))?;
+        let pool = Arc::new(Postgres::connect(options, settings, self.reporter.clone()).await?);
         *connection = Some(pool.clone());
         Ok(pool)
     }
@@ -219,11 +221,18 @@ impl Postgres {
         settings: PostgresSettings,
         reporter: FailureReporter,
     ) -> Result<Self, DatabaseError> {
-        let options = connection_options(url)
-            .map_err(|error| reporter.driver(Operation::Open, error))?
-            .disable_statement_logging();
+        let options =
+            connection_options(url).map_err(|error| reporter.driver(Operation::Open, error))?;
+        Self::connect(options, settings, reporter).await
+    }
+
+    async fn connect(
+        options: PgConnectOptions,
+        settings: PostgresSettings,
+        reporter: FailureReporter,
+    ) -> Result<Self, DatabaseError> {
         let pool = standard_pool(settings)
-            .connect_with(options)
+            .connect_with(options.disable_statement_logging())
             .await
             .map_err(|error| reporter.driver(Operation::Open, error))?;
         Ok(Self { pool, reporter })
@@ -327,6 +336,13 @@ fn standard_pool(settings: PostgresSettings) -> PgPoolOptions {
 }
 
 fn connection_options(input: &str) -> Result<PgConnectOptions, sqlx::Error> {
+    connection_options_with_root(input, None)
+}
+
+fn connection_options_with_root(
+    input: &str,
+    app_root: Option<&str>,
+) -> Result<PgConnectOptions, sqlx::Error> {
     let mut url =
         url::Url::parse(input).map_err(|error| sqlx::Error::Configuration(Box::new(error)))?;
     let tls = url
@@ -343,7 +359,15 @@ fn connection_options(input: &str) -> Result<PgConnectOptions, sqlx::Error> {
             .extend_pairs(params)
             .append_pair("sslmode", "require");
     }
-    let options = PgConnectOptions::from_str(url.as_str())?;
+    let mut options = PgConnectOptions::from_str(url.as_str())?;
+    if let Some(root) = app_root.filter(|path| !path.is_empty()) {
+        if !url
+            .query_pairs()
+            .any(|(key, _)| key == "sslrootcert" || key == "ssl-root-cert")
+        {
+            options = options.ssl_root_cert(root);
+        }
+    }
     let host = options.get_host().trim_matches(['[', ']']);
     let local = options.get_socket().is_some()
         || host.eq_ignore_ascii_case("localhost")

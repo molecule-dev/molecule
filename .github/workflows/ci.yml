@@ -1066,6 +1066,9 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-database-postgresql@1.4.5
           export MOLECULE_TEST_POSTGRES_ARRAY_JS_MODULE="$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
           cargo +stable test -p molecule-api-sqlx --locked --test postgres_array_contract postgres_arrays_match_published_nullable_values_and_field_metadata -- --exact --ignored
+      - name: Verify the configured private CA against live PostgreSQL
+        working-directory: rust
+        run: bash scripts/test-postgres-tls.sh
           cargo +stable test -p molecule-api-reporting-database --locked --test reporting_contract postgres_reporting_contract -- --ignored --exact
       - name: Run live PostgreSQL external archive contract
         working-directory: rust
