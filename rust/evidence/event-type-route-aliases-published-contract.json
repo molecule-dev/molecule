@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "27289f2f836c09633d1b50acc1f3530a2a779f61",
+  "sourceTree": "285af59705c87bbd15ef7e43546c895f2a1794e0",
+  "cases": [
+    "sqlite_event_catalog_and_atomic_availability",
+    "postgres_event_catalog_and_atomic_availability"
+  ],
+  "reference": {
+    "npm": "@molecule/api-resource-event-type@1.1.0",
+    "routerDatabase": "Docker PostgreSQL 16"
+  },
+  "scope": "Compared successful path and UUID aliases, unchanged update timestamps, missing and repeated date validation responses, owner CRUD, public slots, and publication with the published Express router. Native SQLite and PostgreSQL also verified atomic rule replacement and rollback on a reversed interval.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "27289f2f836c09633d1b50acc1f3530a2a779f61",
+  "sourceTree": "285af59705c87bbd15ef7e43546c895f2a1794e0",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "local-live",
+  "environment": "Saved molecule Codex Cloud, native SQLite and Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "Both native database fixtures exercised route aliases, owner-only updates without changing the stored timestamp, public slots, field-specific query validation, and atomic rule replacement.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_event_catalog_and_atomic_availability",
+          "path": "rust/crates/event-type/tests/event_type_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_event_catalog_and_atomic_availability",
+          "path": "rust/crates/event-type/tests/event_type_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  }
+}
