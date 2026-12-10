@@ -43,15 +43,16 @@ for (const [value, errorCorrection] of fixtures) {
   const png = await generateQrCode(value, { ...options, format: 'png' })
   const handler = createQrCodeHandler()
   const response = {}
+  const routeOptions = {
+    ...options,
+    size: value === 'rust-café' ? '3e-8' : String(options.size),
+    margin: value === 'rust-café' ? '1e-7' : String(options.margin),
+    format: 'dataUrl',
+  }
   await handler(
     {
       params: { value: encodeURIComponent(value) },
-      query: {
-        ...options,
-        size: String(options.size),
-        margin: String(options.margin),
-        format: 'dataUrl',
-      },
+      query: routeOptions,
     },
     {
       setHeader(key, value) {
@@ -71,6 +72,8 @@ for (const [value, errorCorrection] of fixtures) {
     modules: sha(Buffer.from(modules)),
     svg: sha(svg),
     png: pngPixels(png),
+    routeSize: routeOptions.size,
+    routeMargin: routeOptions.margin,
     response,
   })
 }

@@ -8,7 +8,7 @@ use std::{borrow::Cow, fmt, fmt::Write as _};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use qrcodegen::{Mask, QrCode, QrCodeEcc, QrSegment, Version};
 
-pub use handler::{Handler, HandlerOptions, Validator};
+pub use handler::{Handler, HandlerOptions, Validator, router};
 
 pub const SVG_CONTENT_TYPE: &str = "image/svg+xml";
 pub const PNG_CONTENT_TYPE: &str = "image/png";
@@ -218,6 +218,8 @@ pub fn svg_path(matrix: &Matrix) -> String {
 
 fn svg_path_with_margin(matrix: &Matrix, margin: f64) -> String {
     let mut path = String::new();
+    let mut x = ryu_js::Buffer::new();
+    let mut y = ryu_js::Buffer::new();
     let count = matrix.module_count();
     for row in 0..count {
         let mut column = 0;
@@ -234,8 +236,8 @@ fn svg_path_with_margin(matrix: &Matrix, margin: f64) -> String {
             let _ = write!(
                 path,
                 "M{} {}h{length}v1h-{length}z",
-                f64::from(start) + margin,
-                f64::from(row) + margin
+                x.format_finite(f64::from(start) + margin),
+                y.format_finite(f64::from(row) + margin)
             );
         }
     }
@@ -257,6 +259,10 @@ fn render_svg_with_dimensions(
     let foreground = safe_fill(options.foreground)?;
     let extent = f64::from(matrix.module_count()) + margin * 2.0;
     let path = svg_path_with_margin(matrix, margin);
+    let mut size_string = ryu_js::Buffer::new();
+    let mut extent_string = ryu_js::Buffer::new();
+    let size = size_string.format_finite(size);
+    let extent = extent_string.format_finite(extent);
     Ok(format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{size}\" height=\"{size}\" viewBox=\"0 0 {extent} {extent}\" shape-rendering=\"crispEdges\"><rect x=\"0\" y=\"0\" width=\"{extent}\" height=\"{extent}\" fill=\"{background}\"/><path d=\"{path}\" fill=\"{foreground}\"/></svg>"
     ))

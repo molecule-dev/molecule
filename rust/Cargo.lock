@@ -7287,6 +7287,7 @@ name = "molecule-api-qr-code"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "axum",
  "base64 0.22.1",
  "http",
  "image",
@@ -7295,9 +7296,12 @@ dependencies = [
  "png",
  "qrcodegen",
  "rqrr",
+ "ryu-js",
  "serde_json",
  "sha2 0.10.9",
  "tokio",
+ "tower",
+ "url",
 ]
 
 [[package]]

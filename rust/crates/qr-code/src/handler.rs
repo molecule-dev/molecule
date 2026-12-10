@@ -1,6 +1,12 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use axum::{
+    Router,
+    body::Body,
+    extract::{OriginalUri, State},
+    routing::get,
+};
 use http::{HeaderValue, Response, StatusCode, header};
 use molecule_api::middleware::validation::coerce_numeric_text;
 use percent_encoding::percent_decode_str;
@@ -77,6 +83,13 @@ impl Handler {
     pub fn with_encoding(mut self, encoding: Encoding) -> Self {
         self.encoding = encoding;
         self
+    }
+
+    pub fn into_router(self) -> Router {
+        Router::new()
+            .route("/qr", get(missing))
+            .route("/qr/{value}", get(encode))
+            .with_state(Arc::new(self))
     }
 
     pub async fn handle(&self, value: Option<&str>, query: &[(&str, &str)]) -> Response<Vec<u8>> {
@@ -171,6 +184,31 @@ impl Handler {
             margin,
         })
     }
+}
+
+/// Configure the published QR route, including its legacy byte encoding.
+pub fn router(options: HandlerOptions) -> Router {
+    Handler::new(options)
+        .with_encoding(Encoding::LegacyByteMode)
+        .into_router()
+}
+
+async fn encode(
+    State(handler): State<Arc<Handler>>,
+    OriginalUri(uri): OriginalUri,
+) -> Response<Body> {
+    let value = uri.path().rsplit_once('/').map(|(_, value)| value);
+    let fields: Vec<_> =
+        url::form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes()).collect();
+    let options: Vec<_> = fields
+        .iter()
+        .map(|(key, value)| (key.as_ref(), value.as_ref()))
+        .collect();
+    handler.handle(value, &options).await.map(Body::from)
+}
+
+async fn missing(State(handler): State<Arc<Handler>>) -> Response<Body> {
+    handler.handle(None, &[]).await.map(Body::from)
 }
 
 fn decode(input: &str) -> std::borrow::Cow<'_, str> {
