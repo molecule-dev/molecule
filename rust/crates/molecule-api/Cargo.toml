@@ -21,6 +21,7 @@ http.workspace = true
 http-body.workspace = true
 http-body-util.workspace = true
 indexmap.workspace = true
+mime = "=0.3.18"
 multer.workspace = true
 percent-encoding.workspace = true
 regex-lite.workspace = true

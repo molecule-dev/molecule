@@ -864,14 +864,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-middleware-cors@1.1.0 @molecule/api-middleware-cors-hono@1.0.0 @molecule/api-middleware-cors-express@1.0.6
           export MOLECULE_TEST_CORS_JS_PACKAGES="$fixture/node_modules/@molecule"
           cargo +stable test -p molecule-api --locked --test cors_contract cors_matches_published_providers_over_the_axum_adapter -- --exact --ignored
-      - name: Compare compressed JSON with the published Express body parser
+      - name: Compare JSON decoding with the published Express body parser
         working-directory: rust
         run: |
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-middleware-body-parser-express@2.1.2 express@5.3.0
           export MOLECULE_TEST_EXPRESS_BODY_JS_MODULE="$fixture/node_modules/@molecule/api-middleware-body-parser-express/dist/index.js"
-          cargo +stable test -p molecule-api --locked --test compressed_body_contract compressed_json_matches_the_published_express_provider -- --exact --ignored
+          cargo +stable test -p molecule-api --locked --test compressed_body_contract -- --ignored
       - name: Compare vision OCR responses with the published provider
         working-directory: rust
         run: |

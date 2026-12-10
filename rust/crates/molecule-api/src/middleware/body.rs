@@ -17,6 +17,9 @@ use serde_json::{Map, Value, json};
 use crate::bond::{Category, MissingBond, Registry};
 use crate::http::body_encoding::{Coding, DecodeError};
 use crate::i18n::{TranslateOptions, translate};
+use charset::Charset;
+
+mod charset;
 
 pub const BODY_PARSER: Category<BodyParser> = Category::new("middleware:body-parser");
 pub const JSON_PARSER_FACTORY: Category<dyn JsonParserFactory> =
@@ -51,6 +54,7 @@ pub enum BodyRejection {
     UnsupportedMediaType,
     TooLarge,
     BadRequest,
+    VerificationFailed,
     HonoJsonFailure,
     InvalidField { field: String, code: &'static str },
 }
@@ -85,6 +89,11 @@ impl BodyRejection {
                 StatusCode::BAD_REQUEST,
                 "middleware.error.badRequest",
                 "Bad request.",
+            ),
+            Self::VerificationFailed => (
+                StatusCode::FORBIDDEN,
+                "middleware.error.forbidden",
+                "Request body verification failed.",
             ),
             Self::HonoJsonFailure => {
                 return (
@@ -233,6 +242,7 @@ pub struct ParsedBody {
 #[derive(Clone, Copy)]
 enum RawText {
     Utf8,
+    Utf16Le,
     FetchUtf8,
 }
 
@@ -240,11 +250,16 @@ impl ParsedBody {
     /// The global JSON parser's decoded body for consumers of the legacy rawBody contract.
     pub fn raw_body_text(&self) -> Option<Cow<'_, str>> {
         let raw = self.raw.as_deref()?;
-        let raw = match self.raw_text? {
-            RawText::Utf8 => raw,
-            RawText::FetchUtf8 => raw.strip_prefix(UTF8_BOM).unwrap_or(raw),
+        let text = self.raw_text?;
+        let raw = if matches!(text, RawText::FetchUtf8) {
+            raw.strip_prefix(UTF8_BOM).unwrap_or(raw)
+        } else {
+            raw
         };
-        (!raw.is_empty()).then(|| String::from_utf8_lossy(raw))
+        (!raw.is_empty()).then(|| match text {
+            RawText::Utf8 | RawText::FetchUtf8 => Charset::Utf8.decode(raw),
+            RawText::Utf16Le => Charset::Utf16Le.decode(raw),
+        })
     }
 }
 
@@ -288,6 +303,11 @@ async fn parse_request_body(
     let (mut parts, body) = request.into_parts();
     let (body, parsed) = match format {
         Some(format) => {
+            let charset = if !parser.hono && format == Format::Json {
+                Charset::from_headers(&parts.headers)?
+            } else {
+                Charset::Utf8
+            };
             let coding = if parser.hono {
                 None
             } else {
@@ -323,18 +343,26 @@ async fn parse_request_body(
             } else {
                 collect(body, limit).await.map_err(parser_error)?
             };
-            let value = parser.parse_wire(format, &raw).map_err(parser_error)?;
+            let raw_text = if parser.forms && format == Format::Json && !raw.is_empty() {
+                Some(match (parser.hono, charset) {
+                    (true, _) => RawText::FetchUtf8,
+                    (false, Charset::Utf8) => RawText::Utf8,
+                    (false, Charset::Utf16Le) => RawText::Utf16Le,
+                    _ => return Err(BodyRejection::VerificationFailed),
+                })
+            } else {
+                None
+            };
+            let value = parser
+                .parse_wire(format, &raw, charset)
+                .map_err(parser_error)?;
             (
                 Body::from(raw.clone()),
                 ParsedBody {
                     raw: Some(raw),
                     value,
                     format: Some(format),
-                    raw_text: (parser.forms && format == Format::Json).then_some(if parser.hono {
-                        RawText::FetchUtf8
-                    } else {
-                        RawText::Utf8
-                    }),
+                    raw_text,
                 },
             )
         }
@@ -397,28 +425,26 @@ async fn collect_compressed(
 }
 
 impl BodyParser {
-    fn parse_wire(&self, format: Format, raw: &[u8]) -> Result<Value, BodyRejection> {
-        let bytes = if self.hono {
-            raw.strip_prefix(UTF8_BOM).unwrap_or(raw)
-        } else {
-            raw
-        };
+    fn parse_wire(
+        &self,
+        format: Format,
+        raw: &[u8],
+        charset: Charset,
+    ) -> Result<Value, BodyRejection> {
         if format == Format::Form {
             return if self.hono {
+                let bytes = raw.strip_prefix(UTF8_BOM).unwrap_or(raw);
                 form_fields(String::from_utf8_lossy(bytes).as_bytes(), false)
             } else {
-                parse_form(bytes)
+                parse_form(raw)
             };
         }
-        if bytes.is_empty() {
+        let decoded = charset.decode(raw);
+        let text = decoded.strip_prefix('\u{feff}').unwrap_or(&decoded);
+        if text.is_empty() {
             return Ok(Value::Object(Map::new()));
         }
-        let value: Value = if self.hono {
-            serde_json::from_str(&String::from_utf8_lossy(bytes))
-        } else {
-            serde_json::from_slice(bytes)
-        }
-        .map_err(|_| BodyRejection::BadRequest)?;
+        let value: Value = serde_json::from_str(text).map_err(|_| BodyRejection::BadRequest)?;
         if self.json.strict && !value.is_object() && !value.is_array() {
             return Err(BodyRejection::BadRequest);
         }
