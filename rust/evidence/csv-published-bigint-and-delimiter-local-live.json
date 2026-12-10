@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "bdc01a6ac9ec4703a9a1929d8048c82165d4838d",
+  "sourceTree": "866187b97199909b33d3185c6b8f45c572eebb26",
+  "reference": {
+    "npm": ["@molecule/api-import-export-csv@1.0.5", "@molecule/api-database-postgresql@1.4.5"],
+    "fixture": "rust/crates/import-export-csv/tests/csv-export-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL and SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_import_export_and_limits",
+          "path": "rust/crates/import-export-csv/tests/import_export_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_import_export_and_limits",
+          "path": "rust/crates/import-export-csv/tests/import_export_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Native Rust and the published PostgreSQL provider preserved the full 64-bit integer 9007199254740993 as a decimal string in JSON and an explicit text cell in Excel. Native SQLite retained its integral JSON representation. The same CSV bytes were exported for the PostgreSQL value. A literal label requiring the spreadsheet-safety prefix remained correctly quoted when the delimiter was an apostrophe. The existing field order contracts and strict Clippy also passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
