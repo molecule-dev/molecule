@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -13,6 +16,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/oauth/gitlab"
 	"github.com/molecule-dev/molecule/go/core/oauth"
 	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/internal/oauthwire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
@@ -24,6 +28,7 @@ func TestGitLabSelfHostedRedirectAndProfileTrust(t *testing.T) {
 	t.Setenv("OAUTH_GITLAB_CLIENT_SECRET", "")
 	var profiles atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
 		switch r.Method + " " + r.URL.Path {
 		case "POST /go-token":
 			if r.ParseForm() != nil || r.Form.Get("client_id") != identifier || r.Form.Get("client_secret") != credential ||
@@ -38,15 +43,26 @@ func TestGitLabSelfHostedRedirectAndProfileTrust(t *testing.T) {
 				http.Redirect(w, r, "/go-unexpected", http.StatusTemporaryRedirect)
 				return
 			}
-			_, _ = fmt.Fprint(w, `{"access_token":"go-gitlab-session"}`)
-		case "GET /go-user":
-			if r.Header.Get("Authorization") != "Bearer go-gitlab-session" {
-				t.Error("GitLab profile was requested without the exchanged token")
+			if code == "go-rejected" {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = fmt.Fprint(w, `{"error":"invalid_grant"}`)
+				return
 			}
-			if profiles.Add(1) == 1 {
+			_ = json.NewEncoder(w).Encode(map[string]string{"access_token": code})
+		case "GET /go-user":
+			profiles.Add(1)
+			switch r.Header.Get("Authorization") {
+			case "Bearer go-first":
 				_, _ = fmt.Fprint(w, `{"id":"go-person","username":"go-gitlab","email":"go-fixture@example.test","confirmed_at":"invalid"}`)
-			} else {
+			case "Bearer go-second":
 				_, _ = fmt.Fprint(w, `{"id":9007199254740992,"username":"go-gitlab"}`)
+			case "Bearer go-confirmed":
+				_, _ = fmt.Fprint(w, `{"id":42,"email":"go-confirmed@example.test","confirmed_at":"2026-12-07T09:00:00.001+02:00","name":"Go GitLab","bio":"Go notes","avatar_url":"https://example.test/go-photo"}`)
+			case "Bearer go-impossible":
+				_, _ = fmt.Fprint(w, `{"id":43,"email":"go-impossible@example.test","confirmed_at":"2026-12-07T09:00:00+24:00"}`)
+			default:
+				t.Error("GitLab profile was requested without an issued token")
+				w.WriteHeader(http.StatusUnauthorized)
 			}
 		default:
 			t.Error("GitLab transport followed an unexpected location")
@@ -73,8 +89,8 @@ func TestGitLabSelfHostedRedirectAndProfileTrust(t *testing.T) {
 	if err != nil || user.Subject != "go-person" || user.EmailVerified || user.Email != "go-fixture@example.test" {
 		t.Fatal("GitLab profile lost its identity or trusted an invalid confirmation")
 	}
-	if _, err := provider.Verify(t.Context(), oauth.Exchange{Code: "go-second", Verifier: "go-verifier", RedirectURI: override}); !errors.Is(err, oauth.ErrRejected) {
-		t.Fatal("an invalid numeric GitLab subject was accepted")
+	if _, err := provider.Verify(t.Context(), oauth.Exchange{Code: "go-second", Verifier: "go-verifier", RedirectURI: override}); !errors.Is(err, oauthwire.ErrUpstream) {
+		t.Fatal("an invalid numeric GitLab subject was accepted or misclassified")
 	}
 	if _, err := provider.Verify(t.Context(), oauth.Exchange{Code: "go-redirect", Verifier: "go-verifier"}); err == nil ||
 		strings.Contains(err.Error(), credential) || profiles.Load() != 2 {
@@ -84,7 +100,54 @@ func TestGitLabSelfHostedRedirectAndProfileTrust(t *testing.T) {
 	if err != nil || strings.Contains(string(encoded), credential) || strings.Contains(fmt.Sprintf("%#v %#v", cfg, provider), credential) {
 		t.Fatal("GitLab configuration exposed its credential")
 	}
+	for _, code := range []string{"go-confirmed", "go-impossible"} {
+		profile, err := provider.Verify(t.Context(), oauth.Exchange{Code: code, Verifier: "go-verifier"})
+		if err != nil || profile.Email != code+"@example.test" || profile.EmailVerified != (code == "go-confirmed") || profile.ProfileData.JSON() == "" {
+			t.Fatal("GitLab did not verify valid timestamps and retain the private profile")
+		}
+	}
+	if _, err := provider.Verify(t.Context(), oauth.Exchange{Code: "go-rejected", Verifier: "go-verifier"}); !errors.Is(err, oauth.ErrRejected) {
+		t.Fatal("GitLab did not classify an affirmatively rejected authorization code")
+	}
+	t.Run("published_provider", func(t *testing.T) {
+		fixture := os.Getenv("MOLECULE_TEST_GITLAB_OAUTH_NODE_DIR")
+		if fixture == "" {
+			t.Skip("requires the published TypeScript GitLab OAuth package")
+		}
+		if !filepath.IsAbs(fixture) {
+			t.Fatal("configure an absolute path for the GitLab OAuth reference")
+		}
+		cmd := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", publishedGitLab)
+		cmd.Dir = fixture
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "OAUTH_GITLAB_CLIENT_ID=" + identifier,
+			"OAUTH_GITLAB_CLIENT_SECRET=" + credential, "APP_ORIGIN=" + origin, "OAUTH_GITLAB_AUTHORIZE_URL=" + cfg.AuthorizeURL,
+			"OAUTH_GITLAB_TOKEN_URL=" + cfg.TokenURL, "OAUTH_GITLAB_USER_URL=" + cfg.ProfileURL}
+		if err := cmd.Run(); err != nil {
+			t.Fatal("the published GitLab provider did not match the self-hosted wire and identity checks")
+		}
+	})
 }
+
+const publishedGitLab = `
+import assert from 'node:assert/strict';
+import { setClient } from '@molecule/api-http';
+import { provider } from '@molecule/api-http-fetch';
+import { getAuthorizeUrl, verify } from '@molecule/api-oauth-gitlab';
+setClient(provider);
+const url = new URL(getAuthorizeUrl({state:'go-state',codeChallenge:'go-challenge',redirectUri:process.env.APP_ORIGIN}));
+assert.equal(url.pathname,'/go-authorize');
+for (const [name,value] of Object.entries({state:'go-state',code_challenge:'go-challenge',code_challenge_method:'S256',scope:'read_user',client_id:process.env.OAUTH_GITLAB_CLIENT_ID,redirect_uri:process.env.APP_ORIGIN})) assert.equal(url.searchParams.get(name),value);
+assert.equal(url.searchParams.has('client_secret'),false);
+const get=(code,uri)=>verify(code,'go-verifier',uri);
+const profile=await get('go-first');
+assert.deepEqual([profile.oauthId,profile.username,profile.emailVerified],['go-person','go-gitlab@gitlab',false]);
+const confirmed=await get('go-confirmed');
+assert.deepEqual([confirmed.oauthId,confirmed.username,confirmed.name,confirmed.bio,confirmed.emailVerified],['42','42@gitlab','Go GitLab','Go notes',true]);
+assert.equal(confirmed.oauthData.id,42);
+assert.equal((await get('go-impossible')).emailVerified,false);
+await assert.rejects(get('go-second','https://example.test/go-other'));
+assert.equal(await get('go-rejected'),null);
+`
 
 func TestGitLabAmbientCredentialsStayWithConfiguredEndpoints(t *testing.T) {
 	var redirected atomic.Bool

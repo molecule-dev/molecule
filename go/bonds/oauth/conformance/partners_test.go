@@ -91,7 +91,11 @@ func TestGitLabMicrosoftAndXOAuth(t *testing.T) {
 			}
 			exchange := oauth.Exchange{Code: "go-code", Verifier: "go-verifier"}
 			user, err := provider.Verify(t.Context(), exchange)
-			if err != nil || user != fixture.want {
+			want := fixture.want
+			if fixture.name == "gitlab" {
+				want.ProfileData = oauth.NewProfileData([]byte(fixture.profile))
+			}
+			if err != nil || user != want {
 				t.Fatal("trusted provider identity or mailbox policy did not normalize correctly")
 			}
 			exchange.Code = "go-rejected"
