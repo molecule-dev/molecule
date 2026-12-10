@@ -411,7 +411,7 @@ func pageLimit(limit int) int {
 	if limit <= 0 {
 		return 50
 	}
-	return min(200, limit)
+	return min(500, limit)
 }
 
 func whole(value any) int64 {

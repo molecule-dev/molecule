@@ -373,6 +373,11 @@ func migratePostgreSQLResourceDefaults(ctx context.Context, tx database.Transact
 		{ResourceThread, "thread_messages", "createdAt", timestampDefault},
 		{ResourceThread, "thread_messages", "updatedAt", timestampDefault},
 		{ResourceThread, "thread_read_status", "updatedAt", timestampDefault},
+		{ResourceMessage, "message_threads", "id", uuidDefault},
+		{ResourceMessage, "message_threads", "createdAt", timestampDefault},
+		{ResourceMessage, "message_threads", "updatedAt", timestampDefault},
+		{ResourceMessage, "messages", "id", uuidDefault},
+		{ResourceMessage, "messages", "createdAt", timestampDefault},
 	} {
 		if !selected[field.resource] {
 			continue
