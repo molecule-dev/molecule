@@ -1223,9 +1223,21 @@ jobs:
             @molecule/api-resource-forum-thread@1.1.1 @molecule/api-database@1.4.0 \
             @molecule/api-database-postgresql@1.4.5 express@5.3.0
           printf 'MOLECULE_TEST_FORUM_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
-      - name: Install the pinned TypeScript Sharp reference
+      - name: Install pinned ImageMagick and the TypeScript Sharp reference
         run: |
           fixture="$RUNNER_TEMP/go-typescript-sharp-reference"
+          mkdir -p "$fixture/bin"
+          cd "$fixture"
+          curl --fail --silent --show-error --location --retry 4 --retry-all-errors --max-time 60 \
+            --output magick.AppImage \
+            https://github.com/ImageMagick/ImageMagick/releases/download/7.1.1-43/ImageMagick-a2d96f4-gcc-x86_64.AppImage
+          printf '%s  %s\n' 945eaba92f0d94fb4d54b45cfd67c2bdd163b987d66c6ca108d470b09049bfe0 \
+            magick.AppImage | sha256sum --check --status
+          chmod +x magick.AppImage
+          ./magick.AppImage --appimage-extract > /dev/null
+          ln -s "$fixture/squashfs-root/AppRun" "$fixture/bin/magick"
+          "$fixture/bin/magick" -version
+          printf '%s\n' "$fixture/bin" >> "$GITHUB_PATH"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-image-sharp@1.0.5
           printf 'MOLECULE_TEST_SHARP_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
