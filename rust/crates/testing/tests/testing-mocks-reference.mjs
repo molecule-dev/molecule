@@ -68,6 +68,18 @@ await cache.invalidateTag('rust-shared-tag')
 const miss = await cache.getOrSet('rust-first', async () => 20)
 const deleted = await cache.deleteMany(['rust-first', 'rust-second'])
 
+const records = createMockCache()
+await records.set('rust-null', null, { ttl: 0, tags: ['rust-old-tag'] })
+await records.close()
+const retainedNull = (await records.has('rust-null')) && (await records.get('rust-null')) === null
+await records.set('rust-null', 4, { tags: ['rust-new-tag'] })
+await records.set('rust-other', 5)
+const entries = [...records.store].map(([key, entry]) => [key, entry.value, entry.tags ?? []])
+await records.invalidateTag('rust-old-tag')
+const afterInvalidatingOldTag = [...records.store.keys()]
+await records.clear()
+const afterClearing = records.store.size
+
 const queues = createMockQueue()
 const queue = queues.queue('codex-test-rust-mock-comparison')
 const ids = await queue.sendBatch([
@@ -133,9 +145,11 @@ process.stdout.write(
       accepted: sent.accepted,
       rejected: sent.rejected,
       response: sent.response,
+      mockMessageId: /^mock-[a-f0-9-]{36}$/i.test(sent.messageId),
     },
     logger: { warnings, reset: logger.logs.length },
     cache: { batch, hit, miss, deleted },
+    cacheSemantics: { retainedNull, entries, afterInvalidatingOldTag, afterClearing },
     queue: { ids, size, remaining: remaining.body, after, reset: await queues.listQueues() },
     queueSemantics: {
       peek,

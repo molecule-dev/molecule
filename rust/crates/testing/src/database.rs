@@ -9,6 +9,7 @@ use molecule_api::database::{
     Connection, Database, DatabaseError, DatabaseFuture, ErrorKind, Parameter, QueryResult,
     Transaction,
 };
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::lock;
@@ -32,6 +33,14 @@ pub enum DatabaseEvent {
 #[derive(Clone, Default)]
 pub struct MockDatabase {
     state: Arc<Mutex<State>>,
+    allow_queries_after_close: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub struct MockPoolStats {
+    pub total: usize,
+    pub idle: usize,
+    pub waiting: usize,
 }
 
 struct State {
@@ -58,6 +67,23 @@ impl Default for State {
 }
 
 impl MockDatabase {
+    /// Create a pool whose close operation preserves the published fixture's availability.
+    pub fn published() -> Self {
+        Self {
+            allow_queries_after_close: true,
+            ..Self::default()
+        }
+    }
+
+    pub fn stats(&self) -> MockPoolStats {
+        let available = usize::from(!lock(&self.state).closed);
+        MockPoolStats {
+            total: available,
+            idle: available,
+            waiting: 0,
+        }
+    }
+
     pub fn queries(&self) -> Vec<RecordedQuery> {
         lock(&self.state).queries.clone()
     }
@@ -145,7 +171,7 @@ impl Database for MockDatabase {
     fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
         Box::pin(async move {
             let mut state = lock(&self.state);
-            if !state.closed {
+            if !self.allow_queries_after_close && !state.closed {
                 state.closed = true;
                 state.events.push(DatabaseEvent::Close);
             }

@@ -45,6 +45,11 @@ const results = [
   await pool.query('SELECT rust_fallback', []),
 ]
 const queries = [...pool.queries]
+connection.release()
+await transaction.commit()
+await pool.end()
+const afterClosing = await pool.query('SELECT rust_after_end', [])
+const stats = pool.stats()
 pool.reset()
 const afterReset = await pool.query('SELECT rust_empty', [])
 process.stdout.write(
@@ -56,6 +61,8 @@ process.stdout.write(
     batch: createMany((i) => i * 2, 3),
     results,
     queries,
+    afterClosing,
+    stats,
     afterReset,
   }),
 )

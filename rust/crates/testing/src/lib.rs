@@ -3,15 +3,17 @@
 mod database;
 mod fixtures;
 mod helpers;
+mod mock_cache;
 mod mock_queue;
 pub mod mock_server;
 mod recording;
 
-pub use database::{DatabaseEvent, MockDatabase, RecordedQuery};
+pub use database::{DatabaseEvent, MockDatabase, MockPoolStats, RecordedQuery};
 pub use fixtures::{Device, Session, User, create_many, random_email, random_string, random_uuid};
 pub use helpers::{
     Pending, Spy, SpyCall, WaitOptions, WaitTimeout, deferred, expect_error, wait, wait_for,
 };
+pub use mock_cache::{CachedValue, PublishedMockCache};
 pub use mock_queue::{MockQueueHandle, PublishedMockQueue, QueuedMessage};
 pub use recording::{MockEmail, MockLogger, RecordedLog};
 

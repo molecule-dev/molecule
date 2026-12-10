@@ -11,7 +11,10 @@ use uuid::Uuid;
 use crate::lock;
 
 #[derive(Default)]
-pub struct MockEmail(Mutex<EmailState>);
+pub struct MockEmail {
+    state: Mutex<EmailState>,
+    published_ids: bool,
+}
 
 #[derive(Default)]
 struct EmailState {
@@ -20,23 +23,31 @@ struct EmailState {
 }
 
 impl MockEmail {
+    /// Create a fixture whose delivery IDs use the published npm mock's prefix.
+    pub fn published() -> Self {
+        Self {
+            published_ids: true,
+            ..Self::default()
+        }
+    }
+
     pub fn sent(&self) -> Vec<Message> {
-        lock(&self.0).sent.clone()
+        lock(&self.state).sent.clone()
     }
 
     pub fn fail_next(&self, error: EmailError) {
-        lock(&self.0).next_failure = Some(error);
+        lock(&self.state).next_failure = Some(error);
     }
 
     pub fn reset(&self) {
-        *lock(&self.0) = EmailState::default();
+        *lock(&self.state) = EmailState::default();
     }
 }
 
 impl EmailTransport for MockEmail {
     fn send_mail(&self, message: Message) -> SendFuture<'_> {
         Box::pin(async move {
-            let mut state = lock(&self.0);
+            let mut state = lock(&self.state);
             if let Some(error) = state.next_failure.take() {
                 return Err(error);
             }
@@ -47,10 +58,15 @@ impl EmailTransport for MockEmail {
                 .map(|value| value.as_str().to_owned())
                 .collect();
             state.sent.push(message);
+            let prefix = if self.published_ids {
+                "mock"
+            } else {
+                "rust-mock"
+            };
             Ok(SendResult {
                 accepted,
                 rejected: Vec::new(),
-                message_id: Some(format!("rust-mock-{}", Uuid::new_v4())),
+                message_id: Some(format!("{prefix}-{}", Uuid::new_v4())),
                 response: Some("OK".to_owned()),
             })
         })

@@ -8,18 +8,18 @@ use std::{
 
 use chrono::Utc;
 use molecule_api::{
-    cache::{CACHE, Options},
+    cache::{CACHE, Cache, Options},
     database::{Cell, Database, ErrorKind, Parameter, QueryResult},
-    email::{EMAILS, EmailError, Message as Email},
+    email::{EMAILS, EmailError, EmailTransport, Message as Email},
     logger::{Entry, LOGGER, Level},
     queue::{
         CreateOptions, Message, QUEUE, Queue, QueueError, QueueName, QueueProvider, ReceiveOptions,
     },
 };
 use molecule_api_testing::{
-    DatabaseEvent, Device, MockDatabase, PublishedMockQueue, Session, Spy, TestBonds, User,
-    WaitOptions, create_many, deferred, expect_error, random_email, random_string, random_uuid,
-    wait, wait_for,
+    DatabaseEvent, Device, MockDatabase, MockEmail, PublishedMockCache, PublishedMockQueue,
+    Session, Spy, TestBonds, User, WaitOptions, create_many, deferred, expect_error, random_email,
+    random_string, random_uuid, wait, wait_for,
 };
 use serde_json::{Map, Value, json};
 use tokio::time::{Instant, sleep};
@@ -84,18 +84,20 @@ async fn helpers_and_mock_providers_match_the_published_testing_contract() {
         "subject": "rust-message",
     }))
     .unwrap();
-    let email = bonds.registry.require(EMAILS).unwrap();
-    bonds.email.fail_next(EmailError::SendFailed);
+    let email = MockEmail::published();
+    email.fail_next(EmailError::SendFailed);
     let failed_once = matches!(
         email.send_mail(message.clone()).await,
         Err(EmailError::SendFailed)
     );
     let sent = email.send_mail(message).await.unwrap();
-    let count = bonds.email.sent().len();
-    bonds.email.reset();
+    let count = email.sent().len();
+    email.reset();
     let email = json!({
-        "failedOnce": failed_once, "count": count, "reset": bonds.email.sent().len(),
+        "failedOnce": failed_once, "count": count, "reset": email.sent().len(),
         "accepted": sent.accepted, "rejected": sent.rejected, "response": sent.response,
+        "mockMessageId": sent.message_id.as_deref().and_then(|id| id.strip_prefix("mock-"))
+            .and_then(|id| uuid::Uuid::parse_str(id).ok()).is_some(),
     });
 
     let logger = bonds.registry.require(LOGGER).unwrap();
@@ -208,8 +210,54 @@ async fn helpers_and_mock_providers_match_the_published_testing_contract() {
         json!({
             "helpers":helpers, "email":email, "logger":logger, "cache":cache,
             "queue":queue, "queueSemantics":published_queue_fixture().await,
+            "cacheSemantics":published_cache_fixture().await,
         })
     );
+}
+
+async fn published_cache_fixture() -> Value {
+    let records = PublishedMockCache::default();
+    records
+        .set(
+            "rust-null",
+            Value::Null,
+            Options {
+                tags: vec!["rust-old-tag".to_owned()],
+                ttl: Some(Duration::ZERO),
+            },
+        )
+        .await
+        .unwrap();
+    records.close().await.unwrap();
+    let retained_null = records.has("rust-null").await.unwrap()
+        && records.get("rust-null").await.unwrap() == Some(Value::Null);
+    records
+        .set(
+            "rust-null",
+            json!(4),
+            Options {
+                tags: vec!["rust-new-tag".to_owned()],
+                ..Options::default()
+            },
+        )
+        .await
+        .unwrap();
+    records
+        .set("rust-other", json!(5), Options::default())
+        .await
+        .unwrap();
+    let entries: Vec<_> = records
+        .entries()
+        .into_iter()
+        .map(|(key, entry)| (key, entry.value, entry.tags))
+        .collect();
+    records.invalidate_tag("rust-old-tag").await.unwrap();
+    let after_invalidating_old_tag: Vec<_> = records.entries().into_keys().collect();
+    records.clear().await.unwrap();
+    json!({
+        "retainedNull":retained_null, "entries":entries,
+        "afterInvalidatingOldTag":after_invalidating_old_tag, "afterClearing":records.entries().len(),
+    })
 }
 
 async fn published_queue_fixture() -> Value {
@@ -374,7 +422,7 @@ async fn fixtures_and_database_mocks_match_the_published_testing_contract() {
         })
     });
 
-    let pool = MockDatabase::default();
+    let pool = MockDatabase::published();
     let result = |number| QueryResult {
         rows: vec![BTreeMap::from([("value".into(), Cell::Integer(number))])],
         row_count: Some(1),
@@ -418,11 +466,20 @@ async fn fixtures_and_database_mocks_match_the_published_testing_contract() {
         .iter()
         .map(|item| json!({"text": item.sql,"values": item.values}))
         .collect();
+    drop(connection);
+    transaction.commit().await.unwrap();
+    pool.close().await;
+    let after_closing = normalize(pool.query("SELECT rust_after_end", &[]).await.unwrap());
+    let stats = pool.stats();
     pool.reset();
     let empty = pool.query("SELECT rust_empty", &[]).await.unwrap();
     let after_reset = normalize(empty);
     assert_eq!(
-        json!({"user":user,"device":device,"session":session,"milliseconds":milliseconds,"batch":create_many(3, |index| index*2),"results":results,"queries":queries,"afterReset":after_reset}),
+        json!({
+            "user":user, "device":device, "session":session, "milliseconds":milliseconds,
+            "batch":create_many(3, |index| index*2), "results":results, "queries":queries,
+            "afterClosing":after_closing, "stats":stats, "afterReset":after_reset,
+        }),
         reference
     );
 }
