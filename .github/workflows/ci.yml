@@ -1221,8 +1221,8 @@ jobs:
             @molecule/api-canvas-render@1.0.6
           npm install --prefix "$fixture/pdfkit" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-pdf-pdfkit@1.0.4
-          npm install --prefix "$fixture/puppeteer-pdf" --ignore-scripts --no-audit --no-fund --save-exact \
-            @molecule/api-pdf-puppeteer@1.1.1
+          npm install --prefix "$fixture/puppeteer" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-pdf-puppeteer@1.1.1 @molecule/api-screenshots-puppeteer@1.2.0
           printf 'MOLECULE_TEST_PDFKIT_NODE_DIR=%s\n' "$fixture/pdfkit" >> "$GITHUB_ENV"
           PLAYWRIGHT_BROWSERS_PATH="$fixture/browsers" "$fixture/node_modules/.bin/playwright" install chromium --only-shell
           if ! command -v pdftoppm >/dev/null || ! command -v pdftotext >/dev/null; then
@@ -1233,9 +1233,10 @@ jobs:
           test -x "$chromium"
           MOLECULE_TEST_CHROMIUM_EXECUTABLE="$chromium" MOLECULE_TEST_CHROMIUM_NO_SANDBOX=1 \
             MOLECULE_TEST_CANVAS_NODE_DIR="$fixture/canvas" \
-            MOLECULE_TEST_PUPPETEER_PDF_NODE_DIR="$fixture/puppeteer-pdf" \
+            MOLECULE_TEST_PUPPETEER_PDF_NODE_DIR="$fixture/puppeteer" \
+            MOLECULE_TEST_PUPPETEER_SCREENSHOT_NODE_DIR="$fixture/puppeteer" \
             go test -race -count=1 -v \
-              -run '^Test(Chromium(LiveScreenshot(PNGJPEGEgress|FullPageLimits)|PopplerPDFLive|PDFMatchesPublishedProvider)|Canvas(ChromiumPNGAndPDFLive|HTTPContract|PortablePDF))$' \
+              -run '^Test(Chromium(LiveScreenshot(PNGJPEGEgress|FullPageLimits)|PopplerPDFLive|PDFMatchesPublishedProvider|ScreenshotsMatchPublishedProvider)|Canvas(ChromiumPNGAndPDFLive|HTTPContract|PortablePDF))$' \
               ./bonds/screenshots/puppeteer ./bonds/pdf/puppeteer ./utilities/canvasrender
       - name: Prepare the TypeScript fixture client
         run: |

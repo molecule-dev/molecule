@@ -8,6 +8,7 @@ import (
 	_ "image/png"
 	"math"
 	"net/url"
+	"strings"
 	"unicode/utf16"
 
 	"github.com/molecule-dev/molecule/go/core/screenshots"
@@ -39,10 +40,11 @@ func Prepare(source screenshots.Source, options *screenshots.Options, hosted boo
 		return plan, ErrInvalid
 	}
 	if source.URL != "" {
-		if !withinUTF16(source.URL, maxURLUnits) {
+		rawURL := strings.TrimSpace(source.URL)
+		if !withinUTF16(rawURL, maxURLUnits) {
 			return plan, ErrInvalid
 		}
-		address, err := url.Parse(source.URL)
+		address, err := url.Parse(rawURL)
 		if err != nil || address.User != nil || address.Hostname() == "" || address.Opaque != "" || (address.Scheme != "http" && address.Scheme != "https") {
 			return plan, ErrInvalid
 		}
