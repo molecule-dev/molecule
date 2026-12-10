@@ -1844,18 +1844,31 @@
         "@molecule/api-bond",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "path": "go/bonds/aiimage/minimax/minimax_test.go",
-          "case": "TestMiniMaxImageReferencesAndPartialOutcomes"
+          "case": "TestMiniMaxImageReferencesAndPartialOutcomes",
+          "receipt": "go/evidence/stub-minimax-image-wire-62da382042.json"
         },
         {
           "mode": "vendor-live",
           "path": "go/bonds/aiimage/minimax/minimax_test.go",
           "case": "TestMiniMaxImagesLive",
-          "receipt": "go/evidence/vendor-live-minimax-images-e02536f5fa.json"
+          "receipt": "go/evidence/vendor-live-minimax-images-62da382042.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aiimage/minimax/published_test.go",
+          "case": "TestMiniMaxImageLateConfigurationAndPublishedWire/published_provider",
+          "receipt": "go/evidence/stub-minimax-image-wire-62da382042.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/aiimage/minimax/published_test.go",
+          "case": "TestMiniMaxImageEditLive",
+          "receipt": "go/evidence/vendor-live-minimax-images-62da382042.json"
         }
       ],
       "implementation": [
