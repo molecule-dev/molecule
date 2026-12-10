@@ -82,7 +82,15 @@ func (p *Provider) Upsert(ctx context.Context, collection string, records []vect
 			return err
 		}
 		for field, value := range record.Metadata {
-			if field == "" || field == contentKey || strings.HasPrefix(field, "$") || !validMetadata(value) {
+			// The published provider also accepts the legacy _content metadata field.
+			// An explicit Content value takes precedence over that field on the wire.
+			if field == contentKey {
+				if _, ok := value.(string); !ok && record.Content == nil {
+					return errInvalidRecord
+				}
+				continue
+			}
+			if field == "" || strings.HasPrefix(field, "$") || !validMetadata(value) {
 				return errInvalidRecord
 			}
 		}

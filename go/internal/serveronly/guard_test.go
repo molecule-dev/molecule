@@ -143,6 +143,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ai-vector-store-memory", "bonds/vectorstore/memory"},
 		{"ai-vector-store-chroma", "bonds/vectorstore/chroma"},
 		{"ai-vector-store-pgvector", "bonds/vectorstore/pgvector"},
+		{"ai-vector-store-pinecone", "bonds/vectorstore/pinecone"},
 		{"notification-center-database", "bonds/notificationcenter/database"},
 		{"process-lifecycle-express", "bonds/processlifecycle/nethttp"},
 		{"instance-leadership-postgresql", "bonds/instanceleadership/postgresql"},

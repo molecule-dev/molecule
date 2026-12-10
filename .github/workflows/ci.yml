@@ -1063,6 +1063,12 @@ jobs:
             @molecule/api-uploads-encrypted@1.1.4 @molecule/api-uploads-filesystem@1.2.2 \
             @molecule/api-encryption-aes@1.1.2
           printf 'MOLECULE_TEST_ENCRYPTED_UPLOADS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Pinecone reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-pinecone-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-ai-vector-store-pinecone@1.0.3 @pinecone-database/pinecone@8.1.0
+          printf 'MOLECULE_TEST_PINECONE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the pinned TypeScript firmware reference
         run: |
           fixture="$RUNNER_TEMP/go-typescript-firmware-reference"
