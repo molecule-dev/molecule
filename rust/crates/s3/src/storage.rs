@@ -1,14 +1,20 @@
+use std::sync::{Arc, Mutex};
+
 use aws_sdk_s3::Client;
-use aws_sdk_s3::error::ProvideErrorMetadata;
+use aws_sdk_s3::error::{ProvideErrorMetadata, SdkError};
 use aws_sdk_s3::operation::get_object::GetObjectOutput;
 use aws_sdk_s3::operation::head_object::HeadObjectOutput;
+use aws_sdk_s3::operation::put_object::{
+    PutObjectError, PutObjectOutput, builders::PutObjectFluentBuilder,
+};
 use aws_sdk_s3::primitives::{ByteStream, DateTime};
 use aws_sdk_s3::types::{
     ChecksumAlgorithm, Delete, ObjectIdentifier, ObjectLockMode, StorageClass,
 };
 use bytes::Bytes;
+use url::Url;
 
-use crate::{Result, S3Error};
+use crate::{Result, S3Error, http_url};
 
 pub(crate) struct Storage {
     pub(crate) client: Client,
@@ -65,11 +71,40 @@ impl Storage {
     }
 
     pub(crate) async fn put_new(&self, key: &str, object: Object<'_>) -> Result<()> {
+        put_outcome(self.put_request(key, object)?.send().await)
+    }
+
+    pub(crate) async fn put_new_with_location(
+        &self,
+        key: &str,
+        object: Object<'_>,
+    ) -> Result<Option<String>> {
+        let location = Arc::new(Mutex::new(None));
+        let captured = Arc::clone(&location);
+        let result = self
+            .put_request(key, object)?
+            .customize()
+            .mutate_request(move |request| {
+                *captured.lock().expect("upload location lock") =
+                    Url::parse(request.uri()).ok().and_then(|mut address| {
+                        // The resolved request may contain operation parameters. Return
+                        // the object address without the request's query string.
+                        address.set_query(None);
+                        http_url(&address).then(|| address.to_string())
+                    });
+            })
+            .send()
+            .await;
+        put_outcome(result)?;
+        Ok(location.lock().expect("upload location lock").take())
+    }
+
+    fn put_request(&self, key: &str, object: Object<'_>) -> Result<PutObjectFluentBuilder> {
         self.check(key)?;
         let (mode, until) = object.retention.map_or((None, None), |retention| {
             (Some(retention.mode), Some(retention.until))
         });
-        let result = self
+        Ok(self
             .client
             .put_object()
             .bucket(&self.bucket)
@@ -82,20 +117,7 @@ impl Storage {
             .set_storage_class(object.storage_class)
             .set_checksum_algorithm(mode.as_ref().map(|_| ChecksumAlgorithm::Crc32))
             .set_object_lock_mode(mode)
-            .set_object_lock_retain_until_date(until)
-            .send()
-            .await;
-        match result {
-            Ok(_) => Ok(()),
-            Err(error)
-                if error
-                    .raw_response()
-                    .is_some_and(|response| matches!(response.status().as_u16(), 409 | 412)) =>
-            {
-                Err(S3Error::Conflict)
-            }
-            Err(_) => Err(S3Error::Unavailable),
-        }
+            .set_object_lock_retain_until_date(until))
     }
 
     pub(crate) async fn get(&self, key: &str) -> Result<Option<GetObjectOutput>> {
@@ -232,6 +254,22 @@ impl Storage {
             .await
             .map_err(|_| S3Error::Unavailable)?;
         Ok(())
+    }
+}
+
+fn put_outcome(
+    result: std::result::Result<PutObjectOutput, SdkError<PutObjectError>>,
+) -> Result<()> {
+    match result {
+        Ok(_) => Ok(()),
+        Err(error)
+            if error
+                .raw_response()
+                .is_some_and(|response| matches!(response.status().as_u16(), 409 | 412)) =>
+        {
+            Err(S3Error::Conflict)
+        }
+        Err(_) => Err(S3Error::Unavailable),
     }
 }
 

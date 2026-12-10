@@ -17,11 +17,12 @@ use molecule_api::uploads::{
     FileStream, Upload, UploadError, UploadProvider, UploadedFile, is_active_type,
 };
 use tokio::io::AsyncReadExt;
+use url::Url;
 use uuid::{Uuid, Variant};
 
 use crate::bucket;
 use crate::storage::{AppliedRetention, Object, Storage};
-use crate::{Connection, ConnectionOptions, Result, S3Error, credentials, endpoint, env};
+use crate::{Connection, ConnectionOptions, Result, S3Error, credentials, endpoint, env, http_url};
 
 const MIN_PART_BYTES: usize = 5 * 1024 * 1024;
 const MAX_PART_BYTES: u64 = 5 * 1024 * 1024 * 1024;
@@ -186,7 +187,7 @@ impl Uploads {
         first: Vec<u8>,
         upload: &mut Upload,
         retention: Option<AppliedRetention>,
-    ) -> std::result::Result<u64, UploadError> {
+    ) -> std::result::Result<(u64, Option<String>), UploadError> {
         self.storage.check(id).map_err(upload_error)?;
         let (mode, until) = retention.map_or((None, None), |retention| {
             (Some(retention.mode), Some(retention.until))
@@ -256,8 +257,13 @@ impl Uploads {
         if cancelled {
             return Err(UploadError::Aborted);
         }
-        completed.map_err(|_| UploadError::Unavailable)?;
-        Ok(total)
+        let completed = completed.map_err(|_| UploadError::Unavailable)?;
+        let location = completed
+            .location()
+            .and_then(|address| Url::parse(address).ok())
+            .filter(http_url)
+            .map(|address| address.to_string());
+        Ok((total, location))
     }
 
     async fn write_parts(
@@ -435,13 +441,13 @@ impl UploadProvider for Uploads {
             return Err(UploadError::Aborted);
         }
         let id = self.storage.key(&Uuid::new_v4().to_string());
-        let size = if bytes.len() > self.part_size {
+        let (size, location) = if bytes.len() > self.part_size {
             self.put_multipart(&id, &mime, bytes, &mut upload, retention)
                 .await?
         } else {
             let result = self
                 .storage
-                .put_new(
+                .put_new_with_location(
                     &id,
                     Object {
                         body: Bytes::from(bytes),
@@ -463,8 +469,7 @@ impl UploadProvider for Uploads {
             if cancelled {
                 return Err(UploadError::Aborted);
             }
-            result.map_err(upload_error)?;
-            size
+            (size, result.map_err(upload_error)?)
         };
         Ok(UploadedFile {
             id,
@@ -474,7 +479,7 @@ impl UploadProvider for Uploads {
             mimetype: mime,
             size,
             uploaded: true,
-            location: None,
+            location,
         })
     }
 

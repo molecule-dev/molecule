@@ -305,6 +305,10 @@ async fn minio_live_published_upload_lookup_and_file_ids() {
             .upload(upload(b"rust-native-upload", "text/plain"))
             .await
             .unwrap();
+        assert_eq!(
+            saved.location.as_deref(),
+            Some(fixture.public_url.join(&saved.id).unwrap().as_str())
+        );
         let head = store.head_file(&saved.id).await.unwrap().unwrap();
         assert!(store.get_file(&invalid).await.unwrap().is_none());
         assert!(store.head_file(&invalid).await.unwrap().is_none());
@@ -343,6 +347,10 @@ async fn minio_live_published_upload_lookup_and_file_ids() {
         );
         assert!(store.head_file(&saved.id).await.unwrap().is_none());
         let published_id = published["id"].as_str().unwrap();
+        assert_eq!(
+            published["location"].as_str(),
+            Some(fixture.public_url.join(published_id).unwrap().as_str())
+        );
         let mut body = store.get_file(published_id).await.unwrap().unwrap();
         let mut contents = Vec::new();
         body.read_to_end(&mut contents).await.unwrap();
@@ -470,6 +478,10 @@ async fn multipart_upload_contract(fixture: &Fixture) {
     let bytes = vec![b'r'; limit];
     let saved = store.upload(upload(&bytes, "text/plain")).await.unwrap();
     assert!(saved.id.starts_with(&fixture.prefix));
+    assert_eq!(
+        saved.location.as_deref(),
+        Some(fixture.public_url.join(&saved.id).unwrap().as_str())
+    );
     let metadata = store.head_file(&saved.id).await.unwrap().unwrap();
     let object = fixture
         .client
@@ -1122,6 +1134,12 @@ async fn s3_vendor_live_uploads_reads_and_removes_one_scoped_object() {
     );
     let verification = AssertUnwindSafe(async {
         assert_eq!(saved.size, body.len() as u64);
+        let location = Url::parse(saved.location.as_deref().expect("upload object address"))
+            .unwrap_or_else(|_| panic!("invalid upload object address"));
+        assert_eq!(location.scheme(), "https");
+        assert!(location.path().ends_with(&saved.id));
+        assert!(location.username().is_empty() && location.password().is_none());
+        assert!(location.query().is_none() && location.fragment().is_none());
         let head = store.head_file(&saved.id).await.unwrap().unwrap();
         assert_eq!(head.bytes, saved.size);
         let mut stream = store.get_file(&saved.id).await.unwrap().unwrap();
