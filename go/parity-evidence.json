@@ -22369,6 +22369,18 @@
         "path": "go/testing/mockserver/discovery_test.go",
         "case": "TestWorkspaceFixtureDefaultsAndInitialStatesLive",
         "receipt": "go/evidence/local-live-mock-boundaries-4b549d6578.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/testing/mockserver/server_test.go",
+        "case": "TestFixtureServerStatesOverHTTP",
+        "receipt": "go/evidence/local-live-published-mock-http-85641fc972.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/testing/mockserver/published_test.go",
+        "case": "TestPublishedMockServerHTTP",
+        "receipt": "go/evidence/local-live-published-mock-http-85641fc972.json"
       }
     ]
   },
