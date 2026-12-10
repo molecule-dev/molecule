@@ -9344,7 +9344,8 @@
       {
         "case": "slack_matches_the_typescript_provider_against_loopback",
         "mode": "stub-server",
-        "path": "rust/crates/oauth-external/tests/slack_contract.rs"
+        "path": "rust/crates/oauth-external/tests/slack_contract.rs",
+        "receipt": "rust/evidence/slack-oauth-upstream-oidc-stub.json"
       }
     ],
     "implementation": ["rust/crates/oauth-external/src/lib.rs"],
