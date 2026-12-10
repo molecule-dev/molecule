@@ -2,72 +2,42 @@
 package google
 
 import (
-	"context"
-	"net/url"
+	"cmp"
 	"strings"
 
-	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/oauth"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/oauthwire"
 )
 
-type Config struct {
-	ClientID                           string
-	ClientSecret                       string `json:"-"`
-	AuthorizeURL, TokenURL, ProfileURL string
-	RedirectURI                        string
-	Client                             httpclient.Client `json:"-"`
-}
+const Name = "google"
 
-type Provider struct{ wire oauthwire.Client }
-
-var _ oauth.Provider = (*Provider)(nil)
+type Config = oauthwire.ApplicationConfig
+type Provider = oauthwire.Application
 
 func New(config Config) (*Provider, error) {
-	wire, err := oauthwire.New(oauthwire.Config{
-		ClientID: oauthwire.EnvOr(config.ClientID, "OAUTH_GOOGLE_CLIENT_ID", ""), ClientSecret: oauthwire.EnvOr(config.ClientSecret, "OAUTH_GOOGLE_CLIENT_SECRET", ""),
-		AuthorizeURL:       oauthwire.EnvOr(config.AuthorizeURL, "OAUTH_GOOGLE_AUTHORIZE_URL", "https://accounts.google.com/o/oauth2/v2/auth"),
-		TokenURL:           oauthwire.EnvOr(config.TokenURL, "OAUTH_GOOGLE_TOKEN_URL", "https://www.googleapis.com/oauth2/v4/token"),
-		ProfileURL:         oauthwire.EnvOr(config.ProfileURL, "OAUTH_GOOGLE_USER_URL", "https://www.googleapis.com/oauth2/v3/userinfo"),
-		DefaultRedirectURI: oauthwire.EnvOr(config.RedirectURI, "APP_ORIGIN", ""),
-		Scopes:             "openid email profile", Client: config.Client,
+	return oauthwire.NewApplication(config, oauthwire.ApplicationSpec{
+		Name: Name, Label: "Google", Scopes: "openid email profile",
+		AuthorizeURL: "https://accounts.google.com/o/oauth2/v2/auth", TokenURL: "https://www.googleapis.com/oauth2/v4/token",
+		ProfileURL: "https://www.googleapis.com/oauth2/v3/userinfo", Definitions: SecretDefinitions(), Normalize: normalize,
 	})
-	if err != nil {
-		return nil, err
-	}
-	return &Provider{wire: wire}, nil
 }
 
-func (Config) String() string        { return "Google OAuth configuration" }
-func (c Config) GoString() string    { return c.String() }
-func (*Provider) String() string     { return "Google OAuth provider" }
-func (p *Provider) GoString() string { return p.String() }
-
-func (p *Provider) Authorize(params oauth.Authorization) (*url.URL, error) {
-	return p.wire.Authorize(params)
+func normalize(profile oauthwire.Fields) oauth.User {
+	subject, email := profile.Text("sub"), profile.Text("email")
+	name := cmp.Or(profile.Text("name"), strings.TrimSpace(profile.Text("given_name")+" "+profile.Text("family_name")))
+	return oauth.User{Subject: subject, Username: cmp.Or(email, subject) + "@" + Name, Name: name,
+		Avatar: profile.Text("picture"), Email: email,
+		EmailVerified: email != "" && (profile.True("email_verified") || profile.True("verified_email"))}
 }
 
-func (p *Provider) Verify(ctx context.Context, exchange oauth.Exchange) (oauth.User, error) {
-	token, err := p.wire.AccessToken(ctx, exchange)
-	if err != nil {
-		return oauth.User{}, err
+func SecretDefinitions() []secrets.Definition {
+	required := true
+	const help = "https://console.cloud.google.com/apis/credentials"
+	return []secrets.Definition{
+		{Key: "OAUTH_GOOGLE_CLIENT_ID", Required: &required, HelpURL: help, Example: "1234567890-abc.apps.googleusercontent.com",
+			Description: "Google OAuth client ID — Google Cloud Console → APIs & Services → Credentials → Create OAuth 2.0 Client ID (Web application); add your app origin as an authorized JavaScript origin, and the app origin plus each page path that starts OAuth (e.g. {appUrl}/login) as authorized redirect URIs."},
+		{Key: "OAUTH_GOOGLE_CLIENT_SECRET", Required: &required, HelpURL: help, Example: "GOCSPX-...",
+			Description: "Google OAuth client secret — Shown when creating the OAuth 2.0 Client ID in Google Cloud Console."},
 	}
-	type profile struct {
-		Sub, Name, Email, Picture string
-		EmailVerified             bool `json:"email_verified"`
-		VerifiedEmail             bool `json:"verified_email"`
-	}
-	data, err := oauthwire.Profile[profile](ctx, p.wire, "", token)
-	if err != nil {
-		return oauth.User{}, err
-	}
-	if data.Sub == "" {
-		return oauth.User{}, oauth.ErrRejected
-	}
-	handle, _, _ := strings.Cut(data.Email, "@")
-	if handle == "" {
-		handle = data.Sub
-	}
-	return oauth.User{Subject: data.Sub, Username: handle + "@google", Name: data.Name, Avatar: data.Picture, Email: data.Email,
-		EmailVerified: data.Email != "" && (data.EmailVerified || data.VerifiedEmail)}, nil
 }

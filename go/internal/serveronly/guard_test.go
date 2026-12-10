@@ -96,6 +96,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"emails-resend", "bonds/emails/resend"},
 		{"oauth-discord", "bonds/oauth/discord"},
 		{"oauth-facebook", "bonds/oauth/facebook"},
+		{"oauth-google", "bonds/oauth/google"},
 		{"oauth-linkedin", "bonds/oauth/linkedin"},
 		{"oauth-slack", "bonds/oauth/slack"},
 		{"emails-sendgrid", "bonds/emails/sendgrid"},

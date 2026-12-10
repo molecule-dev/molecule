@@ -92,13 +92,17 @@ func TestSlackOAuthApplication(t *testing.T) {
 	}
 	exchange := oauth.Exchange{Code: "go-approved", Verifier: "go-verifier"}
 	approved, err := provider.Verify(t.Context(), exchange)
-	if err != nil || approved != (oauth.User{Subject: "go-slack-subject", Username: "go-slack@example.test@slack", Name: "Go Slack Member",
+	approvedPrivate := approved.ProfileData
+	approved.ProfileData = oauth.ProfileData{}
+	if err != nil || approvedPrivate.JSON() == "" || approved != (oauth.User{Subject: "go-slack-subject", Username: "go-slack@example.test@slack", Name: "Go Slack Member",
 		Avatar: "https://go.example.test/go-picture", Email: "go-slack@example.test", EmailVerified: true}) {
 		t.Fatal("the Slack identity lost its verified subject, email or profile fields")
 	}
 	exchange.Code = "go-alternate"
 	alternate, err := provider.Verify(t.Context(), exchange)
-	if err != nil || alternate != (oauth.User{Subject: "go-slack-secondary", Username: "Go Alternate@slack", Name: "Go Alternate",
+	alternatePrivate := alternate.ProfileData
+	alternate.ProfileData = oauth.ProfileData{}
+	if err != nil || alternatePrivate.JSON() == "" || alternate != (oauth.User{Subject: "go-slack-secondary", Username: "Go Alternate@slack", Name: "Go Alternate",
 		Avatar: "https://go.example.test/go-fallback"}) {
 		t.Fatal("Slack fallback fields treated a missing mailbox as verified")
 	}
@@ -131,7 +135,8 @@ func TestSlackOAuthApplication(t *testing.T) {
 		for key := range arguments {
 			query[key] = arguments.Get(key)
 		}
-		local, err := json.Marshal(map[string]any{"query": query, "secrets": SecretDefinitions(), "users": []oauth.User{approved, alternate}})
+		local, err := json.Marshal(map[string]any{"query": query, "secrets": SecretDefinitions(), "users": []oauth.User{approved, alternate},
+			"profiles": []json.RawMessage{json.RawMessage(approvedPrivate.JSON()), json.RawMessage(alternatePrivate.JSON())}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -156,12 +161,14 @@ import {getAuthorizeUrl, verify, oauthSlackSecretDefinitions as secrets} from '.
 setClient(provider);
 const query=Object.fromEntries(new URL(getAuthorizeUrl({state:'go-state',codeChallenge:'go-challenge',redirectUri:process.env.APP_ORIGIN})).searchParams);
 const users=[];
+const profiles=[];
 for (const code of ['go-approved','go-alternate']) {
   const user=await verify(code,'go-verifier',process.env.APP_ORIGIN);
   assert.ok(user && user.oauthServer==='slack');
   users.push({Subject:user.oauthId,Username:user.username,Name:user.name??'',Bio:'',Avatar:user.avatar??'',Email:user.email??'',EmailVerified:user.emailVerified});
+  profiles.push(user.oauthData);
 }
 for (const rejected of ['go-denied','go-used','go-refused-token']) assert.equal(await verify(rejected,'go-verifier'),null);
 await assert.rejects(verify('go-client-error','go-verifier'),error=>!String(error).includes(process.env.OAUTH_SLACK_CLIENT_SECRET));
-process.stdout.write(JSON.stringify({query,secrets,users}));
+process.stdout.write(JSON.stringify({query,secrets,users,profiles}));
 `

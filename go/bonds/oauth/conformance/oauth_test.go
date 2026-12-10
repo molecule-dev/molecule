@@ -87,7 +87,11 @@ func TestOAuthVendorProtocols(t *testing.T) {
 			}
 			request := oauth.Exchange{Code: "go-code", Verifier: "go-verifier"}
 			user, err := provider.Verify(t.Context(), request)
-			if err != nil || user.Subject == "" || !user.EmailVerified || user.Email != "go-user@example.test" || user.Username != "go-user@"+fixture.name {
+			wantUsername := "go-user@github"
+			if fixture.name == "google" {
+				wantUsername = "go-user@example.test@google"
+			}
+			if err != nil || user.Subject == "" || !user.EmailVerified || user.Email != "go-user@example.test" || user.Username != wantUsername || user.ProfileData.JSON() == "" {
 				t.Fatalf("OAuth verification lost the stable subject or verified mailbox: %v", err)
 			}
 			request.Code = "go-rejected"

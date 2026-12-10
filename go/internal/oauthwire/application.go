@@ -124,16 +124,22 @@ func (p *Application) Verify(ctx context.Context, exchange oauth.Exchange) (oaut
 		p.track(ctx, exchangeOperation, name)
 		return oauth.User{}, err
 	}
-	fields, err := Profile[Fields](ctx, wire, "", token)
+	raw, err := Profile[json.RawMessage](ctx, wire, "", token)
 	if err != nil {
 		p.track(ctx, profileOperation, "OAuthTransportError")
 		return oauth.User{}, err
+	}
+	var fields Fields
+	if json.Unmarshal(raw, &fields) != nil {
+		p.track(ctx, profileOperation, "OAuthResponseError")
+		return oauth.User{}, ErrUpstream
 	}
 	user := p.spec.Normalize(fields)
 	if strings.TrimSpace(user.Subject) == "" {
 		p.track(ctx, profileOperation, "OAuthResponseError")
 		return oauth.User{}, ErrUpstream
 	}
+	user.ProfileData = oauth.NewProfileData(raw)
 	return user, nil
 }
 

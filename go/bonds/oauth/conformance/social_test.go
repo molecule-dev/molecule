@@ -135,8 +135,11 @@ func TestDiscordFacebookAndLinkedInOAuth(t *testing.T) {
 			}
 			exchange := oauth.Exchange{Code: "go-approved", Verifier: "go-verifier"}
 			for _, want := range []oauth.User{provider.want, provider.wantAlternate} {
-				if user, err := app.Verify(t.Context(), exchange); err != nil || user != want {
-					t.Fatal("provider profile lost its identity, optional fields or verified mailbox policy")
+				user, err := app.Verify(t.Context(), exchange)
+				private := user.ProfileData
+				user.ProfileData = oauth.ProfileData{}
+				if err != nil || user != want || private.JSON() == "" {
+					t.Fatal("provider profile lost its identity, private data, optional fields or verified mailbox policy")
 				}
 			}
 			if _, err := app.Verify(t.Context(), exchange); !errors.Is(err, oauthwire.ErrUpstream) || profileCalls.Load() != 3 {

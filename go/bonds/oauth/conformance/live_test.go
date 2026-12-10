@@ -14,6 +14,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/bonds/oauth/github"
 	"github.com/molecule-dev/molecule/go/bonds/oauth/gitlab"
+	"github.com/molecule-dev/molecule/go/bonds/oauth/google"
 	"github.com/molecule-dev/molecule/go/bonds/oauth/twitter"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/oauth"
@@ -22,6 +23,7 @@ import (
 const (
 	githubTokenURL  = "https://github.com/login/oauth/access_token"
 	gitlabTokenURL  = "https://gitlab.com/oauth/token"
+	googleTokenURL  = "https://www.googleapis.com/oauth2/v4/token"
 	twitterTokenURL = "https://api.twitter.com/2/oauth2/token"
 )
 
@@ -73,6 +75,10 @@ func TestOAuthClientCredentialsLive(t *testing.T) {
 		{"gitlab", "OAUTH_GITLAB", gitlabTokenURL, "http://127.0.0.1:41239/go-oauth-fixture", oauthRejection{400, "invalid_grant"}, oauthRejection{401, "invalid_client"},
 			func(id, secret string, client httpclient.Client) (oauth.Provider, error) {
 				return gitlab.New(gitlab.Config{ClientID: id, ClientSecret: secret, TokenURL: gitlabTokenURL, Client: client})
+			}},
+		{"google", "OAUTH_GOOGLE", googleTokenURL, "http://127.0.0.1:41239/go-oauth-fixture", oauthRejection{400, "invalid_grant"}, oauthRejection{401, "invalid_client"},
+			func(id, secret string, client httpclient.Client) (oauth.Provider, error) {
+				return google.New(google.Config{ClientID: id, ClientSecret: secret, TokenURL: googleTokenURL, Client: client})
 			}},
 		{"twitter", "OAUTH_TWITTER", twitterTokenURL, "http://127.0.0.1:41239/go-oauth-fixture", oauthRejection{400, "invalid_request"}, oauthRejection{401, "unauthorized_client"},
 			func(id, secret string, client httpclient.Client) (oauth.Provider, error) {
