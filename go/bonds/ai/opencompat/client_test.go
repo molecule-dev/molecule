@@ -247,6 +247,25 @@ func TestInterruptedChatRetainsUsage(t *testing.T) {
 	}
 }
 
+func TestProfileConfigurationUsesApplicationSettings(t *testing.T) {
+	t.Setenv("MOONSHOT_API_KEY", "go-process-key")
+	t.Setenv("MOONSHOT_BASE_URL", "http://127.0.0.1:12345")
+	t.Setenv("MOONSHOT_COMPLETIONS_PATH", "")
+	settings := map[string]string{
+		"MOONSHOT_API_KEY":          "go-application-key",
+		"MOONSHOT_BASE_URL":         "http://127.0.0.1:12345/v1/",
+		"MOONSHOT_COMPLETIONS_PATH": "/go-chat",
+	}
+	config, err := opencompat.ConfigurationWithLookup("moonshot", func(name string) string { return settings[name] })
+	if err != nil || config.APIKey != "go-application-key" || config.Endpoint != "http://127.0.0.1:12345/v1/go-chat" {
+		t.Fatal("the profile missed the application's credential or endpoint")
+	}
+	processConfig, err := opencompat.Configuration("moonshot")
+	if err != nil || processConfig.APIKey != "go-process-key" {
+		t.Fatal("reading application settings changed process-wide configuration")
+	}
+}
+
 func TestCompatibleVendorsLive(t *testing.T) {
 	if os.Getenv("MOLECULE_TEST_LIVE_AI") != "1" {
 		t.Skip("set MOLECULE_TEST_LIVE_AI=1 for one bounded chat per configured compatible provider")

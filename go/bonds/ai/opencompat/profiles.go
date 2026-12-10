@@ -47,21 +47,29 @@ func Profiles() []Profile {
 
 // Configuration resolves one named profile and its configured environment bindings.
 func Configuration(name string) (Config, error) {
+	return ConfigurationWithLookup(name, os.Getenv)
+}
+
+// ConfigurationWithLookup resolves a profile through application-owned settings.
+func ConfigurationWithLookup(name string, lookup func(string) string) (Config, error) {
+	if lookup == nil {
+		lookup = os.Getenv
+	}
 	for _, profile := range Profiles() {
 		if profile.Name != name {
 			continue
 		}
 		var key string
 		for _, binding := range profile.KeyBindings {
-			if key = os.Getenv(binding); key != "" {
+			if key = lookup(binding); key != "" {
 				break
 			}
 		}
 		base := profile.BaseURL
-		if configured := os.Getenv(profile.URLBinding); configured != "" {
+		if configured := lookup(profile.URLBinding); configured != "" {
 			base = configured
 		} else if name == "local" {
-			if configured = os.Getenv("OLLAMA_BASE_URL"); configured != "" {
+			if configured = lookup("OLLAMA_BASE_URL"); configured != "" {
 				base = configured
 			}
 		}
@@ -77,15 +85,17 @@ func Configuration(name string) (Config, error) {
 				api, path = Responses, "/v1/responses"
 			}
 		}
-		if configured := os.Getenv(profile.PathBinding); configured != "" {
-			path = configured
+		if profile.PathBinding != "" {
+			if configured := lookup(profile.PathBinding); configured != "" {
+				path = configured
+			}
 		}
 		if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || strings.ContainsAny(path, "?#") {
 			return Config{}, errors.New("ai: invalid completion path")
 		}
 		model := profile.DefaultModel
 		if name == "local" {
-			if configured := os.Getenv("LOCAL_AI_MODEL"); configured != "" {
+			if configured := lookup("LOCAL_AI_MODEL"); configured != "" {
 				model = configured
 			}
 		}
