@@ -94,11 +94,17 @@ func (s *Service) EffectiveRole(ctx context.Context, ref Ref, actor string, team
 }
 
 func (s *Service) RequireRole(ctx context.Context, ref Ref, required Role, actor string, teams []string) error {
-	actual, err := s.EffectiveRole(ctx, ref, actor, teams)
-	if err == nil && !RoleSatisfies(actual, required) {
+	ok, err := s.CanAccess(ctx, ref, required, actor, teams)
+	if err == nil && !ok {
 		return ErrForbidden
 	}
 	return err
+}
+
+// CanAccess reports whether the actor's strongest active role meets the required role.
+func (s *Service) CanAccess(ctx context.Context, ref Ref, required Role, actor string, teams []string) (bool, error) {
+	actual, err := s.EffectiveRole(ctx, ref, actor, teams)
+	return RoleSatisfies(actual, required), err
 }
 
 func (s *Service) ListGrantsForUser(ctx context.Context, actor string) ([]Grant, error) {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
@@ -50,7 +51,7 @@ func shareHTTP(t *testing.T, pool database.Pool) {
 	f := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser, ResourceShare}, Clock: clock,
 		ShareOwners: map[string]resource.AccessPolicy{parentKind: func(_ context.Context, _ database.DataStore, query resource.AccessRequest) (bool, error) {
 			return !revoked.Load() && query.ViewerID == ownerID && query.Action == resource.Moderate &&
-				(query.ResourceID == parentID || query.ResourceID == "go-other-doc"), nil
+				(query.ResourceID == parentID || query.ResourceID == "go-other-doc" || query.ResourceID == "go-nested/leaf"), nil
 		}},
 		ShareTeams: func(_ context.Context, actor string) ([]string, error) {
 			if actor == memberID {
@@ -124,6 +125,9 @@ func shareHTTP(t *testing.T, pool database.Pool) {
 	}
 	if err := service.RequireRole(ctx, ref, share.EditorRole, outsiderID, nil); !errors.Is(err, share.ErrForbidden) {
 		t.Fatal("lower public role was treated as an editor")
+	}
+	if allowed, err := service.CanAccess(ctx, ref, share.EditorRole, memberID, []string{staffTeam}); err != nil || !allowed {
+		t.Fatal("share access predicate ignored the strongest trusted membership")
 	}
 	if got, err := service.ListGrantsForUser(ctx, memberID); err != nil || len(got) != 1 || got[0].ID != replaced.ID {
 		t.Fatal("direct shares for a user included an unrelated principal")
@@ -247,8 +251,94 @@ func shareHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("the editor could not revoke an existing compact link")
 	}
 	f.call(404, "GET", legacyURL, "", "")
+	verifyShareMutations(t, f, owner, ownerID, outsider, memberID)
 	revoked.Store(true)
 	if _, err := editor.CreateLink(ctx, share.Viewer, nil); !errors.Is(err, share.ErrForbidden) {
 		t.Fatal("previously issued editor bypassed resource policy revocation")
 	}
+}
+
+func verifyShareMutations(t *testing.T, f resourceFixture, owner, ownerID, outsider, memberID string) {
+	t.Helper()
+	mutations, err := f.runtime.ShareMutations()
+	if err != nil {
+		t.Fatal("could not bind the explicit share mutation handlers")
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /go-shares", mutations.Grant)
+	mux.HandleFunc("PATCH /go-shares/{id}", mutations.Update)
+	mux.HandleFunc("DELETE /go-shares/{id}", mutations.Revoke)
+	mux.HandleFunc("POST /go-links", mutations.CreateLink)
+	mux.HandleFunc("DELETE /go-links/{id}", mutations.RevokeLink)
+	mux.HandleFunc("DELETE /go-missing-link-id", mutations.RevokeLink)
+	call := func(status int, method, path, token, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		request := httptest.NewRequest(method, path, strings.NewReader(body))
+		request.Header.Set("Content-Type", "application/json")
+		if token != "" {
+			request.Header.Set("Authorization", "Bearer "+token)
+		}
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, request)
+		if response.Code != status || response.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("share mutation %s returned %d, expected %d with no-store", method, response.Code, status)
+		}
+		return response
+	}
+	const ref = `"resourceType":"go-document","resourceId":"go-nested/leaf"`
+	grantBody := fmt.Sprintf(`{%s,"principalType":"user","principalId":%q,"role":"viewer","grantedBy":"go-untrusted"}`, ref, memberID)
+	call(401, "POST", "/go-shares", "", grantBody)
+	call(403, "POST", "/go-shares", outsider, grantBody)
+	validation := call(400, "POST", "/go-shares", owner, `{`+ref+`,"principalType":"bad","principalId":"","role":false,"expiresAt":"2026-01-01T00:00:00+01:00"}`)
+	if !strings.Contains(validation.Body.String(), `"errorKey":"share.error.validationFailed"`) || !strings.Contains(validation.Body.String(), "expiresAt: Invalid ISO datetime") {
+		t.Fatal("grant validation did not report the malformed fields")
+	}
+	var grant share.Grant
+	if json.Unmarshal(call(201, "POST", "/go-shares", owner, grantBody).Body.Bytes(), &grant) != nil ||
+		!isID(grant.ID) || grant.GrantedBy == nil || *grant.GrantedBy != ownerID || grant.Role != share.Viewer {
+		t.Fatal("the HTTP grant did not persist the trusted author")
+	}
+	var repeated share.Grant
+	if json.Unmarshal(call(201, "POST", "/go-shares", owner, grantBody).Body.Bytes(), &repeated) != nil || repeated.ID != grant.ID {
+		t.Fatal("repeating the HTTP grant created a different record")
+	}
+	grantURL := "/go-shares/" + grant.ID
+	call(403, "PATCH", grantURL, outsider, `{"role":"owner"}`)
+	call(403, "DELETE", grantURL, outsider, "")
+	var updated share.Grant
+	if json.Unmarshal(call(200, "PATCH", grantURL, owner, `{"role":"editor","expiresAt":"2030-01-01T00:00:00Z"}`).Body.Bytes(), &updated) != nil ||
+		updated.Role != share.EditorRole || updated.ExpiresAt == nil {
+		t.Fatal("the HTTP patch did not update the role and expiry")
+	}
+	if json.Unmarshal(call(200, "PATCH", grantURL, owner, `{"expiresAt":null}`).Body.Bytes(), &updated) != nil || updated.ExpiresAt != nil {
+		t.Fatal("an explicit null did not clear the expiry")
+	}
+	var page share.Page
+	if json.Unmarshal(f.call(200, "GET", "/api/resource-shares/go-document/go-nested%2Fleaf", owner, "").Body.Bytes(), &page) != nil ||
+		len(page.Data) != 1 || page.Data[0].ID != grant.ID {
+		t.Fatal("the mounted read route did not resolve the encoded resource reference")
+	}
+	if call(204, "DELETE", grantURL, owner, "").Body.Len() != 0 {
+		t.Fatal("revoking a grant returned a payload")
+	}
+	call(404, "DELETE", grantURL, owner, "")
+	linkBody := `{` + ref + `,"role":"commenter"}`
+	call(403, "POST", "/go-links", outsider, linkBody)
+	var link share.Link
+	if json.Unmarshal(call(201, "POST", "/go-links", owner, linkBody).Body.Bytes(), &link) != nil || !isID(link.ID) ||
+		link.CreatedBy == nil || *link.CreatedBy != ownerID || len(link.Slug) != 32 {
+		t.Fatal("the HTTP link creation did not return the owner's new capability")
+	}
+	resolve := "/api/resource-share-links/resolve/" + link.Slug
+	f.call(200, "GET", resolve, "", "")
+	linkURL := "/go-links/" + link.ID
+	call(403, "DELETE", linkURL, outsider, "")
+	var first, retry share.Link
+	if json.Unmarshal(call(200, "DELETE", linkURL, owner, "").Body.Bytes(), &first) != nil || first.RevokedAt == nil ||
+		json.Unmarshal(call(200, "DELETE", linkURL, owner, "").Body.Bytes(), &retry) != nil || retry.RevokedAt == nil || *first.RevokedAt != *retry.RevokedAt {
+		t.Fatal("HTTP link revocation did not preserve the first revocation timestamp")
+	}
+	call(400, "DELETE", "/go-missing-link-id", owner, "")
+	call(404, "DELETE", "/go-links/"+uuid.New(), owner, "")
+	f.call(404, "GET", resolve, "", "")
 }

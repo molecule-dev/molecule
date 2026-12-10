@@ -7,9 +7,23 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/share"
 )
+
+// ShareMutations returns handlers for application-owned routes using Molecule sessions.
+// Configure ShareOwners to authorize mutations on the relevant resources.
+func (a *Application) ShareMutations() (*share.MutationHandlers, error) {
+	service, ok := bond.Get[*share.Service](a.Registry(), share.Category)
+	if !ok || a.sessions == nil {
+		return nil, errors.New("app: share mutations require the share and user resources")
+	}
+	return share.NewMutationHandlers(service, func(r *http.Request) string {
+		actor, _ := a.AuthenticateAccount(r)
+		return actor.UserID
+	})
+}
 
 func shareSchema(pool database.Pool) []string {
 	idDefault := generatedUUIDDefault(pool)
@@ -45,11 +59,17 @@ func (h handlers) mountShares(r chi.Router) {
 	r.Get("/resource-shares/{resourceType}/{resourceId}", require(h.listShares))
 	r.Get("/resource-shares/{resourceType}/{resourceId}/role", require(h.effectiveShareRole))
 	r.Get("/resource-share-links/{resourceType}/{resourceId}", require(h.listShareLinks))
-	r.Get("/resource-share-links/resolve/{slug}", h.limiter.wrap("share:resolve-link", 60, h.resolveShareLink))
+	resolve := h.limiter.wrap("share:resolve-link", 60, h.resolveShareLink)
+	r.Get("/resource-share-links/resolve/{slug}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		resolve(w, r)
+	})
 }
 
 func shareRef(r *http.Request) share.Ref {
-	return share.Ref{Type: chi.URLParam(r, "resourceType"), ID: chi.URLParam(r, "resourceId")}
+	kind, id := resourceReference(r)
+	return share.Ref{Type: kind, ID: id}
 }
 
 func (h handlers) listShares(w http.ResponseWriter, r *http.Request, viewer identity) {
@@ -86,8 +106,7 @@ func (h handlers) listShareLinks(w http.ResponseWriter, r *http.Request, viewer 
 }
 
 func (h handlers) resolveShareLink(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Referrer-Policy", "no-referrer")
-	result, err := h.shares.ResolveLink(r.Context(), chi.URLParam(r, "slug"))
+	result, err := h.shares.ResolveLink(r.Context(), resourcePathParameter(r, "slug"))
 	shareResponse(w, result, err, "linkResolveFailed", "Failed to resolve share link")
 }
 

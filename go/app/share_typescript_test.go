@@ -70,10 +70,19 @@ const [fixture,kind,id,owner,member,grantId] = process.argv.slice(1);
 const load = name => import(pathToFileURL(join(fixture,'node_modules','@molecule',name,'dist','index.js')));
 const {setPool,setStore} = await load('api-database');
 const {createPool,createStore} = await load('api-database-postgresql');
-const {getEffectiveRole,grantShare,resolveShareLink,createShareLink,revokeShareLink} = await load('api-resource-share');
+const {create,createLink,del,getEffectiveRole,grantShare,resolveShareLink,createShareLink,revokeLink,revokeShareLink,setShareAdminAuthorizer,update} = await load('api-resource-share');
 const pool = createPool({connectionString:process.env.GO_REFERENCE_DATABASE_URL});
 setPool(pool);
 setStore(createStore(pool));
+const run = async (handler,userId,body,id) => {
+  const capture = {code:200,locals:{session:{userId}},headers:{},
+    status(code){ this.code=code; return this; },
+    json(payload){ this.payload=payload; return this; },
+    setHeader(key,value){ this.headers[key.toLowerCase()]=value; return this; },
+    end(){ return this; }};
+  await handler({body,params:{id}},capture);
+  return capture;
+};
 try {
   assert.equal(await getEffectiveRole(kind,id,member),'viewer');
   const existing = await resolveShareLink(process.env.GO_REFERENCE_SHARE_SLUG);
@@ -89,6 +98,34 @@ try {
   assert.equal(await resolveShareLink(process.env.GO_REFERENCE_SHARE_SLUG),null);
   const next = await createShareLink({resourceType:kind,resourceId:id,role:'commenter',createdBy:owner});
   assert.match(next.slug,/^[a-f0-9]{32}$/);
+  const target={resourceType:kind,resourceId:id};
+  const body={...target,principalType:'team',principalId:'go-reference-team',role:'commenter',grantedBy:member};
+  assert.equal((await run(create,'',body)).code,401);
+  assert.equal((await run(create,owner,body)).code,403);
+  setShareAdminAuthorizer((kindArg,idArg,actor) => kindArg===kind && idArg===id && actor===owner);
+  const granted=await run(create,owner,body);
+  assert.equal(granted.code,201);
+  assert.equal(granted.headers['cache-control'],'no-store');
+  assert.equal(granted.payload.grantedBy,owner);
+  assert.equal((await run(create,owner,body)).payload.id,granted.payload.id);
+  assert.equal((await run(update,member,{role:'owner'},granted.payload.id)).payload.errorKey,'share.error.forbidden');
+  assert.equal((await run(update,owner,{expiresAt:'2030-01-01T00:00:00+01:00'},granted.payload.id)).payload.errorKey,'share.error.validationFailed');
+  assert.equal((await run(update,owner,{expiresAt:'2030-01-01T00:00Z'},granted.payload.id)).payload.errorKey,'share.error.validationFailed');
+  const patched=await run(update,owner,{role:'editor',expiresAt:'2030-01-01T00:00:00Z'},granted.payload.id);
+  assert.equal(patched.code,200);
+  assert.equal(patched.payload.role,'editor');
+  assert.ok(patched.payload.expiresAt);
+  assert.equal((await run(update,owner,{expiresAt:null},granted.payload.id)).payload.expiresAt,null);
+  assert.equal((await run(del,owner,undefined,granted.payload.id)).code,204);
+  assert.equal((await run(del,owner,undefined,granted.payload.id)).payload.errorKey,'share.error.notFound');
+  const createdLink=await run(createLink,owner,{...target,role:'commenter'});
+  assert.equal(createdLink.code,201);
+  assert.equal(createdLink.payload.createdBy,owner);
+  assert.equal((await run(revokeLink,member,undefined,createdLink.payload.id)).code,403);
+  const revokedLink=await run(revokeLink,owner,undefined,createdLink.payload.id);
+  assert.equal(revokedLink.code,200);
+  assert.ok(revokedLink.payload.revokedAt);
+  assert.equal((await run(revokeLink,owner,undefined,createdLink.payload.id)).payload.revokedAt,revokedLink.payload.revokedAt);
   process.stdout.write(JSON.stringify({id:next.id,slug:next.slug}));
 } finally {
   await pool.end();
