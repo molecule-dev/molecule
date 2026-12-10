@@ -1,6 +1,7 @@
 //! Native PostgreSQL queries, SQLSTATE errors and transactional connection leases.
 
-use std::net::IpAddr;
+use std::fmt::Write as _;
+use std::net::{IpAddr, Ipv4Addr};
 use std::num::NonZeroU32;
 #[cfg(unix)]
 use std::path::Path;
@@ -554,6 +555,10 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
                     "FLOAT8" => Cell::Float(row.try_get(index)?),
                     "BYTEA" => Cell::Bytes(row.try_get(index)?),
                     "UUID" => Cell::Text(row.try_get::<Uuid, _>(index)?.to_string()),
+                    "INET" => Cell::Text(parse_network(raw, index, false)?),
+                    "CIDR" => Cell::Text(parse_network(raw, index, true)?),
+                    "MACADDR" => Cell::Text(parse_mac_address(raw, index, 6)?),
+                    "MACADDR8" => Cell::Text(parse_mac_address(raw, index, 8)?),
                     "TIMESTAMPTZ" => Cell::Text(
                         row.try_get::<DateTime<Utc>, _>(index)?
                             .to_rfc3339_opts(SecondsFormat::Millis, true),
@@ -630,6 +635,84 @@ fn parse_time(row: &PgRow, index: usize, format: PgValueFormat) -> Result<String
         return row.try_get_unchecked(index);
     }
     format_clock(row.try_get_unchecked(index)?, index)
+}
+
+fn parse_network(raw: PgValueRef<'_>, index: usize, cidr: bool) -> Result<String, sqlx::Error> {
+    if matches!(raw.format(), PgValueFormat::Text) {
+        return raw
+            .as_str()
+            .map(str::to_owned)
+            .map_err(|_| invalid_network(index));
+    }
+    let bytes = raw.as_bytes().map_err(|_| invalid_network(index))?;
+    let (header, octets) = bytes
+        .split_first_chunk::<4>()
+        .ok_or_else(|| invalid_network(index))?;
+    let (address, mask_bits) = match (header[0], header[3]) {
+        (2, 4) => {
+            let octets: [u8; 4] = octets.try_into().map_err(|_| invalid_network(index))?;
+            (IpAddr::from(octets), 32)
+        }
+        (3, 16) => {
+            let octets: [u8; 16] = octets.try_into().map_err(|_| invalid_network(index))?;
+            (IpAddr::from(octets), 128)
+        }
+        _ => return Err(invalid_network(index)),
+    };
+    let prefix = header[1];
+    if prefix > mask_bits {
+        return Err(invalid_network(index));
+    }
+    let rendered = match address {
+        IpAddr::V6(ipv6) if ipv6.segments()[..6] == [0; 6] && ipv6.segments()[6] != 0 => {
+            // PostgreSQL's text output uses a dotted IPv4 tail for compatible addresses.
+            let octets = ipv6.octets();
+            let tail = Ipv4Addr::new(octets[12], octets[13], octets[14], octets[15]);
+            format!("::{tail}")
+        }
+        _ => address.to_string(),
+    };
+    Ok(if cidr || prefix < mask_bits {
+        format!("{rendered}/{prefix}")
+    } else {
+        rendered
+    })
+}
+
+fn parse_mac_address(
+    raw: PgValueRef<'_>,
+    index: usize,
+    length: usize,
+) -> Result<String, sqlx::Error> {
+    if matches!(raw.format(), PgValueFormat::Text) {
+        return raw
+            .as_str()
+            .map(str::to_owned)
+            .map_err(|_| invalid_network(index));
+    }
+    let octets = raw.as_bytes().map_err(|_| invalid_network(index))?;
+    if octets.len() != length {
+        return Err(invalid_network(index));
+    }
+    let mut address = String::with_capacity(length * 3 - 1);
+    for (position, byte) in octets.iter().enumerate() {
+        if position != 0 {
+            address.push(':');
+        }
+        write!(address, "{byte:02x}").expect("writing a MAC address to a string cannot fail");
+    }
+    Ok(address)
+}
+
+fn invalid_network(index: usize) -> sqlx::Error {
+    sqlx::Error::ColumnDecode {
+        index: index.to_string(),
+        source: std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "invalid PostgreSQL network address",
+        )
+        .into(),
+    }
 }
 
 fn parse_time_with_offset(raw: PgValueRef<'_>, index: usize) -> Result<String, sqlx::Error> {

@@ -30,6 +30,55 @@ const ARRAYS: &str = r#"
            NULL::text[] AS missing_values
 "#;
 
+const NETWORK_TYPES: &str = r#"
+    SELECT '192.0.2.13'::inet AS ipv4,
+           '192.0.2.13/25'::inet AS ipv4_prefix,
+           '2001:db8:abcd::1'::inet AS ipv6,
+           '2001:db8:abcd::1/48'::inet AS ipv6_prefix,
+           '::192.0.2.13'::inet AS compatible_ipv6,
+           '::0.0.0.13'::inet AS short_ipv6,
+           '::ffff:192.0.2.13'::inet AS mapped_ipv6,
+           '192.0.2.0/24'::cidr AS ipv4_network,
+           '2001:db8:abcd::/48'::cidr AS ipv6_network,
+           '::192.0.2.0/120'::cidr AS compatible_network,
+           '192.0.2.13/32'::cidr AS host_network,
+           '02-00-00-00-00-01'::macaddr AS mac,
+           '02-00-00-00-00-01'::macaddr8 AS extended_mac,
+           NULL::inet AS missing
+"#;
+
+#[tokio::test]
+#[ignore = "requires isolated PostgreSQL and the published database driver"]
+async fn postgres_network_types_match_published_text_and_binary_queries() {
+    let url = test_url();
+    let db = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    let text = db.query(NETWORK_TYPES, &[]).await;
+    let binary = db
+        .query(
+            &format!("{NETWORK_TYPES} WHERE $1::text = 'rust-network'"),
+            &[Parameter::Text("rust-network")],
+        )
+        .await;
+    let reference = published_result(url, NETWORK_TYPES.to_owned()).await;
+    db.close().await;
+    let expected = decode_reference(reference.unwrap());
+    assert_eq!(wire_report(text.unwrap()), expected);
+    assert_eq!(wire_report(binary.unwrap()), expected);
+    assert_eq!(
+        expected["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|field| field["dataTypeID"].as_u64().unwrap())
+            .collect::<Vec<_>>(),
+        [
+            869, 869, 869, 869, 869, 869, 869, 650, 650, 650, 650, 829, 774, 869
+        ]
+    );
+}
+
 #[tokio::test]
 #[ignore = "requires isolated PostgreSQL and the published database driver"]
 async fn postgres_arrays_match_published_nullable_values_and_field_metadata() {
