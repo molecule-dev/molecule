@@ -7775,6 +7775,30 @@
           "path": "go/utilities/databaseremote/published_postgresql_test.go",
           "case": "TestPublishedRemotePostgreSQLSharesQueryResults",
           "receipt": "go/evidence/local-live-remote-db-json-100df66747.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/published_sqlite_test.go",
+          "case": "TestPublishedRemoteSQLiteSharesQueryResults",
+          "receipt": "go/evidence/local-live-remote-sqlite-json-f2a49e4c0b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/published_postgresql_test.go",
+          "case": "TestPublishedRemotePostgreSQLSharesQueryResults",
+          "receipt": "go/evidence/local-live-remote-sqlite-json-f2a49e4c0b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/published_mysql_test.go",
+          "case": "TestPublishedRemoteMySQLSharesQueryResults",
+          "receipt": "go/evidence/local-live-remote-sqlite-json-f2a49e4c0b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/remote_test.go",
+          "case": "TestRemoteSQLiteContract",
+          "receipt": "go/evidence/local-live-remote-sqlite-json-f2a49e4c0b.json"
         }
       ],
       "implementation": [
