@@ -30,6 +30,7 @@ use crate::uploads::{
 pub const DEFAULT_MAX_FILE_BYTES: u64 = 10 * 1024 * 1024;
 pub const DEFAULT_MAX_FIELDS: usize = 20;
 pub const DEFAULT_MAX_FIELD_BYTES: u64 = 64 * 1024;
+const PART_HEADER_ALLOWANCE: u64 = 16 * 1024;
 pub const UPLOAD_PARSER_FACTORY: Category<dyn UploadParserFactory> =
     Category::new("middleware:body-parser:upload-factory");
 
@@ -60,7 +61,6 @@ impl UploadOptions {
     }
 
     fn wire_limit(&self) -> u64 {
-        const PART_HEADER_ALLOWANCE: u64 = 16 * 1024;
         let files = self
             .max_file_bytes
             .saturating_add(PART_HEADER_ALLOWANCE)
@@ -512,6 +512,9 @@ async fn receive(
     let mut file_count = 0;
     while let Some(mut part) = multipart.next_field().await.map_err(parse_failure)? {
         let name = part.name().ok_or(Failure::Malformed)?.to_owned();
+        if name.len() as u64 > PART_HEADER_ALLOWANCE {
+            return Err(Failure::Malformed.into());
+        }
         let mime = part
             .content_type()
             .map(|value| value.essence_str().to_owned());
@@ -534,7 +537,7 @@ async fn receive(
             store_file(part, name, mime, options, Arc::clone(batch)).await?;
             file_count += 1;
         } else {
-            if text_count >= options.max_fields || name.len() as u64 > options.max_field_bytes {
+            if text_count >= options.max_fields {
                 return Err(Failure::PayloadTooLarge.into());
             }
             let mut field = Vec::new();

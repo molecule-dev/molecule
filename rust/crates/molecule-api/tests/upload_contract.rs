@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::io::Cursor;
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -24,6 +25,7 @@ use molecule_api::uploads::{
     blocked_type_refusal, discard_uploads, get_provider, get_uploads, has_provider,
     receive_uploads, send_upload, set_provider,
 };
+use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::io::AsyncReadExt;
 use tokio::sync::Notify;
@@ -142,6 +144,78 @@ async fn read(response: Response) -> (StatusCode, Value) {
     let status = response.status();
     let bytes = to_bytes(response.into_body(), 4096).await.unwrap();
     (status, serde_json::from_slice(&bytes).unwrap())
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PublishedMultipartCase {
+    required: bool,
+    content_type: String,
+    input: String,
+    status: u16,
+    value: Value,
+}
+
+#[tokio::test]
+#[ignore = "requires MOLECULE_TEST_EXPRESS_BODY_JS_MODULE pointing to the published Express provider"]
+async fn multipart_contract_matches_the_published_express_provider() {
+    let module = std::env::var_os("MOLECULE_TEST_EXPRESS_BODY_JS_MODULE")
+        .expect("configure the published Express body parser entrypoint");
+    let output = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/express-multipart-reference.mjs"
+        ))
+        .arg(module)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "published Express multipart fixture failed"
+    );
+    let cases: Vec<PublishedMultipartCase> = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(cases.len(), 11);
+    for (index, case) in cases.into_iter().enumerate() {
+        let app = mounted(
+            Router::new().route(
+                "/file",
+                post(
+                    |Extension(files): Extension<ParsedUploads>,
+                     Extension(fields): Extension<UploadFields>| async move {
+                        let files = files.files().into_iter().map(|file| {
+                        json!({"name":file.filename,"mime":file.mimetype,"size":file.size})
+                    }).collect::<Vec<_>>();
+                        (
+                            StatusCode::CREATED,
+                            Json(json!({"files":files,"fields":fields.0})),
+                        )
+                    },
+                ),
+            ),
+            Arc::new(Storage::default()),
+            UploadOptions {
+                max_file_bytes: 5,
+                max_fields: 2,
+                max_field_bytes: 5,
+                types: vec!["text/*".to_owned()],
+                required: case.required,
+                ..UploadOptions::new("photo")
+            },
+        );
+        let request = Request::post("/file")
+            .header(header::CONTENT_TYPE, case.content_type)
+            .body(Body::from(case.input))
+            .unwrap();
+        let (status, value) = read(app.oneshot(request).await.unwrap()).await;
+        assert_eq!(
+            status.as_u16(),
+            case.status,
+            "published multipart case {index}"
+        );
+        assert_eq!(value, case.value, "published multipart case {index}");
+    }
 }
 
 #[tokio::test]
