@@ -12736,6 +12736,12 @@
           "case": "proxy_agent_authenticates_http_requests_and_honors_socket_pooling",
           "mode": "stub-server",
           "path": "rust/crates/http/tests/proxy_agent_contract.rs"
+        },
+        {
+          "case": "proxy_resolution_and_pool_options_match_the_published_provider",
+          "mode": "contract",
+          "path": "rust/crates/http/tests/proxy_agent_contract.rs",
+          "receipt": "rust/evidence/proxy-agent-published-selection-contract.json"
         }
       ],
       "implementation": [
