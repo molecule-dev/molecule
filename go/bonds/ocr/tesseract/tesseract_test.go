@@ -21,14 +21,14 @@ import (
 func TestTesseractTSVConfidenceUsesOnlyFirstPageWords(t *testing.T) {
 	header := "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
 	content := header +
-		"5\t1\t1\t1\t1\t1\t1\t1\t1\t1\t90\tgo-first\n" +
-		"5\t1\t1\t1\t1\t2\t1\t1\t1\t1\t70\tgo-second\n" +
+		"5\t1\t1\t1\t1\t1\t1\t1\t1\t1\t90.975\tgo-first\n" +
+		"5\t1\t1\t1\t1\t2\t1\t1\t1\t1\t70.8\tgo-second\n" +
 		"4\t1\t1\t1\t2\t0\t1\t1\t1\t1\t-1\t\n" +
-		"5\t1\t1\t1\t2\t1\t1\t1\t1\t1\t80\tgo-third\n" +
+		"5\t1\t1\t1\t2\t1\t1\t1\t1\t1\t81.9\tgo-third\n" +
 		"5\t2\t1\t1\t1\t1\t1\t1\t1\t1\t40\tgo-next-page\n"
 	confidence, err := tsvConfidence([]byte(content))
 	if err != nil || confidence != .8 {
-		t.Fatal("native confidence incorporated rows outside the first page's recognized words")
+		t.Fatal("native confidence did not use the first page's integer mean word confidence")
 	}
 }
 

@@ -200,15 +200,16 @@ func boundedOutput(name string) ([]byte, error) {
 func tsvConfidence(data []byte) (float64, error) {
 	scanner := bufio.NewScanner(bytes.NewReader(data))
 	scanner.Buffer(make([]byte, 8192), 1<<20)
-	var total float64
-	var count int
+	var total, count int
 	for scanner.Scan() {
 		row := strings.SplitN(scanner.Text(), "\t", 12)
 		if len(row) != 12 || row[0] != "5" || row[1] != "1" || strings.TrimSpace(row[11]) == "" {
 			continue
 		}
 		if confidence, err := strconv.ParseFloat(row[10], 64); err == nil && confidence >= 0 && confidence <= 100 {
-			total += confidence
+			// Tesseract's MeanTextConf truncates each word's confidence and
+			// computes an integer mean before its client scales the result.
+			total += int(confidence)
 			count++
 		}
 	}
@@ -218,5 +219,5 @@ func tsvConfidence(data []byte) (float64, error) {
 	if count == 0 {
 		return 0, nil
 	}
-	return total / float64(count) / 100, nil
+	return float64(total/count) / 100, nil
 }

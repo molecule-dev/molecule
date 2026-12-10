@@ -8,7 +8,6 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
-	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -58,8 +57,8 @@ func TestPublishedTesseractWithSharedTrainedData(t *testing.T) {
 		actual.Pages[0].Text != actual.Text || actual.Text != reference.Text || actual.Pages[0].Confidence == nil {
 		t.Fatalf("native and published OCR differed on the synthetic page: native %q, published %q (%v)", actual.Text, reference.Text, err)
 	}
-	if delta := math.Abs(*actual.Pages[0].Confidence - *reference.Pages[0].Confidence); delta > .12 {
-		t.Fatalf("native and published OCR confidence differed by %g", delta)
+	if native, published := *actual.Pages[0].Confidence, *reference.Pages[0].Confidence; native != published {
+		t.Fatalf("native OCR confidence %g differs from the published provider's %g", native, published)
 	}
 }
 
