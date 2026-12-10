@@ -47,19 +47,24 @@ type responsesFrame struct {
 }
 
 type responsesState struct {
-	meta       ai.Meta
-	emit       ai.Emit
-	model      string
-	user       string
-	calls      map[string]responsesItem
-	completed  map[string]struct{}
-	replay     []json.RawMessage
-	replaySize int
-	searches   int
+	meta         ai.Meta
+	emit         ai.Emit
+	model        string
+	user         string
+	calls        map[string]responsesItem
+	completed    map[string]struct{}
+	replay       []json.RawMessage
+	replaySize   int
+	searches     int
+	replayPrefix string
 }
 
-func newResponsesState(input ai.Chat, model string, meta ai.Meta, emit ai.Emit) *responsesState {
-	return &responsesState{meta: meta, emit: emit, model: model, user: input.EndUserID.Value(),
+func newResponsesState(input ai.Chat, model string, meta ai.Meta, emit ai.Emit, moonshot bool) *responsesState {
+	prefix := responseReplayPrefix
+	if moonshot {
+		prefix = moonshotResponseReplayPrefix
+	}
+	return &responsesState{meta: meta, emit: emit, model: model, user: input.EndUserID.Value(), replayPrefix: prefix,
 		calls: make(map[string]responsesItem), completed: make(map[string]struct{})}
 }
 
@@ -214,7 +219,7 @@ func (s *responsesState) finishItem(item responsesItem, raw json.RawMessage) err
 				return ai.ErrProvider
 			}
 			s.replay, s.replaySize = nil, 0
-			signature = responseReplayPrefix + string(encoded)
+			signature = s.replayPrefix + string(encoded)
 		}
 		return s.emit(ai.Event{Type: "tool_use", ID: item.CallID, Name: item.Name,
 			Input: json.RawMessage(item.Arguments), Signature: signature})

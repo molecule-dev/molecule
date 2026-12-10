@@ -9,9 +9,14 @@ import (
 )
 
 const responseReplayPrefix = "openai-responses-items:v1:"
+const moonshotResponseReplayPrefix = "moonshot-responses-items:v1:"
 
-func responsesBody(input ai.Chat, model string) (map[string]any, error) {
-	messages, err := responsesHistory(input, model)
+func responsesBody(input ai.Chat, model string, moonshot bool) (map[string]any, error) {
+	var instructions string
+	if moonshot {
+		instructions, input.System = input.System, ""
+	}
+	messages, err := responsesHistory(input, model, moonshot)
 	if err != nil {
 		return nil, err
 	}
@@ -28,18 +33,26 @@ func responsesBody(input ai.Chat, model string) (map[string]any, error) {
 		body[key] = value
 	}
 	body["model"], body["input"], body["store"] = model, messages, false
-	body["include"] = []string{"reasoning.encrypted_content"}
+	if moonshot {
+		if instructions != "" {
+			body["instructions"] = instructions
+		}
+	} else {
+		body["include"] = []string{"reasoning.encrypted_content"}
+	}
 	if !input.NonStreaming {
 		body["stream"] = true
 	}
 	if input.MaxTokens > 0 {
 		body["max_output_tokens"] = input.MaxTokens
 	}
-	if input.Temperature != nil {
+	if input.Temperature != nil && !moonshot {
 		body["temperature"] = *input.Temperature
 	}
-	if input.Thinking != nil && input.Thinking.Effort != "" {
-		body["reasoning"] = map[string]string{"effort": input.Thinking.Effort}
+	if input.Thinking != nil {
+		if effort := input.Thinking.Effort; effort != "" && (!moonshot || effort == "low" || effort == "high" || effort == "max") {
+			body["reasoning"] = map[string]string{"effort": effort}
+		}
 	}
 	if id := input.EndUserID.Value(); id != "" {
 		body["safety_identifier"] = id
@@ -51,7 +64,7 @@ func responsesBody(input ai.Chat, model string) (map[string]any, error) {
 	if len(tools) > 0 {
 		body["tools"] = tools
 	}
-	if choice := input.ToolChoice; choice != nil {
+	if choice := input.ToolChoice; choice != nil && !moonshot {
 		if !(choice.Mode == ai.ToolRequired && choice.Name == "" && len(tools) > 0) {
 			if err := choice.Validate(input.Tools); err != nil {
 				return nil, err
@@ -86,7 +99,7 @@ func responsesTools(input ai.Chat) ([]map[string]any, error) {
 	return tools, nil
 }
 
-func responsesHistory(input ai.Chat, model string) ([]any, error) {
+func responsesHistory(input ai.Chat, model string, moonshot bool) ([]any, error) {
 	result := make([]any, 0, len(input.Messages)+1)
 	if input.System != "" {
 		result = append(result, map[string]any{"role": "developer", "content": input.System})
@@ -117,7 +130,7 @@ func responsesHistory(input ai.Chat, model string) ([]any, error) {
 				if arguments == "" {
 					arguments = "{}"
 				}
-				for _, item := range responsesReplay(block.Signature, model) {
+				for _, item := range responsesReplay(block.Signature, model, moonshot) {
 					result = append(result, item)
 				}
 				result = append(result, map[string]any{"type": "function_call", "call_id": block.ID,
@@ -173,8 +186,12 @@ type replayItems struct {
 	Items []json.RawMessage `json:"items"`
 }
 
-func responsesReplay(signature, model string) []json.RawMessage {
-	payload, found := strings.CutPrefix(signature, responseReplayPrefix)
+func responsesReplay(signature, model string, moonshot bool) []json.RawMessage {
+	prefix := responseReplayPrefix
+	if moonshot {
+		prefix = moonshotResponseReplayPrefix
+	}
+	payload, found := strings.CutPrefix(signature, prefix)
 	if !found || len(payload) > 2<<20 {
 		return nil
 	}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"maps"
 	"mime"
 	"net/http"
@@ -51,10 +52,11 @@ type Config struct {
 
 // Provider implements one OpenAI-compatible chat endpoint.
 type Provider struct {
-	cfg            Config
-	client         httpclient.StreamingClient
-	host           string
-	nativeDeepSeek bool
+	cfg               Config
+	client            httpclient.StreamingClient
+	host              string
+	nativeDeepSeek    bool
+	moonshotResponses string
 }
 
 var _ ai.Provider = (*Provider)(nil)
@@ -112,7 +114,7 @@ func New(cfg Config) (*Provider, error) {
 	}
 	if cfg.Client == nil {
 		cfg.Client, err = nethttp.New(nethttp.Config{BaseURL: address.Scheme + "://" + address.Host,
-			Timeout: cfg.Timeout, MaxResponseBytes: 16 << 20, RejectRedirects: cfg.API == Responses || cfg.localContract})
+			Timeout: cfg.Timeout, MaxResponseBytes: 16 << 20, RejectRedirects: cfg.API == Responses || cfg.localContract || cfg.Name == "moonshot"})
 		if err != nil {
 			return nil, err
 		}
@@ -120,7 +122,13 @@ func New(cfg Config) (*Provider, error) {
 	cfg.ModelAliases = maps.Clone(cfg.ModelAliases)
 	nativeDeepSeek := cfg.API == ChatCompletions && cfg.Name == "deepseek" && address.Scheme == "https" && strings.EqualFold(address.Hostname(), "api.deepseek.com") &&
 		(address.Port() == "" || address.Port() == "443") && (address.EscapedPath() == "/chat/completions" || address.EscapedPath() == "/v1/chat/completions")
-	return &Provider{cfg: cfg, client: cfg.Client, host: address.Hostname(), nativeDeepSeek: nativeDeepSeek}, nil
+	var moonshotResponses string
+	moonshotHost := strings.ToLower(strings.TrimSuffix(address.Hostname(), "."))
+	if cfg.Name == "moonshot" && address.Scheme == "https" && (address.Port() == "" || address.Port() == "443") &&
+		(moonshotHost == "api.moonshot.ai" || moonshotHost == "api.moonshot.cn") {
+		moonshotResponses = (&url.URL{Scheme: "https", Host: address.Host, Path: "/v1/responses"}).String()
+	}
+	return &Provider{cfg: cfg, client: cfg.Client, host: address.Hostname(), nativeDeepSeek: nativeDeepSeek, moonshotResponses: moonshotResponses}, nil
 }
 
 // Name identifies the registered service.
@@ -164,6 +172,16 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	}
 	if p.cfg.Retry.UntilAborted && ctx.Done() == nil {
 		return errors.New("ai: Moonshot unlimited retries require a cancelable context")
+	}
+	if p.cfg.Name == "moonshot" && p.cfg.API == ChatCompletions && len(input.ServerTools) > 0 {
+		if p.moonshotResponses == "" {
+			slog.Warn("Moonshot server tools are unavailable on this endpoint")
+			input.ServerTools = nil
+		} else {
+			active := *p
+			active.cfg.API, active.cfg.Endpoint = Responses, p.moonshotResponses
+			p = &active
+		}
 	}
 	if input.RequestID == "" {
 		input.RequestID = uuid.New()
@@ -256,7 +274,7 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 		consumer = func(event ai.Event) error { return watch.deliver(event, emit) }
 	}
 	if p.cfg.API == Responses {
-		state := newResponsesState(input, model, metadata, consumer)
+		state := newResponsesState(input, model, metadata, consumer, p.cfg.Name == "moonshot")
 		err = state.read(response.Body)
 	} else {
 		state := streamState{meta: metadata, emit: consumer, tools: make(map[int]*toolState), reasoningFirst: p.cfg.Name == "moonshot"}
@@ -277,7 +295,7 @@ func (p *Provider) complete(decoded json.RawMessage, input ai.Chat, model string
 		if json.Unmarshal(decoded, &response) != nil {
 			return ai.ErrProvider
 		}
-		state := newResponsesState(input, model, metadata, emit)
+		state := newResponsesState(input, model, metadata, emit, p.cfg.Name == "moonshot")
 		return state.complete(response)
 	}
 	var response chunk
@@ -311,7 +329,7 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 		return httpclient.Request{}, errors.New("ai: invalid request identity")
 	}
 	if p.cfg.API == Responses {
-		body, err := responsesBody(input, model)
+		body, err := responsesBody(input, model, p.cfg.Name == "moonshot")
 		if err != nil {
 			return httpclient.Request{}, err
 		}
