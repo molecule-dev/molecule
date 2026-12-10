@@ -3,16 +3,20 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/bonds/permissions/custom"
+	"github.com/molecule-dev/molecule/go/bonds/ratelimit/memory"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/permissions"
+	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/resources/cart"
@@ -40,7 +44,12 @@ func cartHTTP(t *testing.T, pool database.Pool) {
 	const entries = "/api/cart"
 	const catalog = "/api/products"
 	access := custom.New(custom.Config{})
-	f := newResourceFixture(t, Config{Database: pool, Permissions: access, Resources: []Resource{ResourceUser, ResourceProduct, ResourceCart}})
+	limiter, err := memory.New(memory.Config{Options: ratelimit.Options{Limits: ratelimit.Limits{Max: 3, Window: time.Minute}}})
+	if err != nil {
+		t.Fatal("could not configure Cart coupon rate limits")
+	}
+	f := newResourceFixture(t, Config{Database: pool, Permissions: access, RateLimiter: limiter,
+		Resources: []Resource{ResourceUser, ResourceProduct, ResourceCart}})
 	owner, id := f.signup("go-cart-owner")
 	outsider, foreignID := f.signup("go-cart-outsider")
 	role, err := access.CreateRole(t.Context(), permissions.CreateRole{Name: "go-cart-catalog-managers",
@@ -70,7 +79,9 @@ func cartHTTP(t *testing.T, pool database.Pool) {
 		return read(f.call(200, "GET", entries, token, "").Body.Bytes())
 	}
 	store := pool.(database.Stores).DataStore().(database.TransactionalDataStore)
-	f.call(401, "GET", entries, "", "")
+	if anonymous := f.call(401, "GET", entries, "", ""); !strings.Contains(anonymous.Body.String(), `"errorKey":"resource.error.unauthorized"`) {
+		t.Fatal("Cart omitted the standard resource authentication error")
+	}
 	if empty := f.call(200, "GET", entries+"/summary", outsider, ""); empty.Body.String() != `{"itemCount":0,"uniqueItems":0,"subtotal":0,"total":0}` {
 		t.Fatal("cart summary did not return its empty snapshot")
 	}
@@ -126,9 +137,20 @@ func cartHTTP(t *testing.T, pool database.Pool) {
 		"type": "percentage", "value": "20.00", "active": true}); err != nil {
 		t.Fatal("trusted coupon fixture could not initialize")
 	}
-	discount := read(f.call(200, "POST", entries+"/coupon", owner, `{"code":"go-twenty","value":100}`).Body.Bytes())
+	coupon := f.call(http.StatusOK, "POST", entries+"/coupon", owner, `{"code":"go-twenty","value":100}`)
+	if headers := coupon.Header(); headers.Get("RateLimit-Limit") != "3" || headers.Get("RateLimit-Remaining") != "0" || headers.Get("RateLimit-Reset") == "" {
+		t.Fatal("Cart did not return the configured coupon budget")
+	}
+	discount := read(coupon.Body.Bytes())
 	if discount.Coupon == nil || discount.Coupon.Value != 20 || discount.Discount != 13 || discount.Total != 51.98 {
 		t.Fatal("cart did not round and apply only the trusted coupon value")
+	}
+	throttled := f.call(http.StatusTooManyRequests, "POST", entries+"/coupon", owner, `{"code":"go-twenty"}`)
+	if throttled.Header().Get("Retry-After") == "" || !strings.Contains(throttled.Body.String(), `"errorKey":"rateLimit.error.tooManyRequests"`) {
+		t.Fatal("Cart did not report the standard rate-limit rejection")
+	}
+	if independent := f.call(http.StatusNotFound, "POST", entries+"/coupon", outsider, `{"code":"go-invalid"}`); independent.Header().Get("RateLimit-Remaining") != "2" {
+		t.Fatal("one Cart owner exhausted another owner's coupon budget")
 	}
 	if reverted := read(f.call(200, "DELETE", entries+"/coupon", owner, "").Body.Bytes()); reverted.Coupon != nil || reverted.Total != 64.98 {
 		t.Fatal("removing the coupon did not restore the normal total")

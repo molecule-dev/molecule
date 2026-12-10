@@ -12,6 +12,7 @@ import (
 	"golang.org/x/text/currency"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/cart"
 	"github.com/molecule-dev/molecule/go/resources/product"
@@ -88,7 +89,7 @@ func catalogCartPricing(code string) (cart.PriceResolver, error) {
 func (h handlers) mountCart(r chi.Router) {
 	require := func(next authenticatedHandler) http.HandlerFunc {
 		return h.auth.requireWithError(next, func(w http.ResponseWriter) {
-			httpmiddleware.WriteError(w, 401, "cart.error.unauthorized", "Unauthorized")
+			httpmiddleware.WriteError(w, http.StatusUnauthorized, "resource.error.unauthorized", "Unauthorized.")
 		})
 	}
 	r.Get("/cart", require(h.getCart))
@@ -175,7 +176,12 @@ func (h handlers) clearCart(w http.ResponseWriter, r *http.Request, viewer ident
 }
 
 func (h handlers) applyCartCoupon(w http.ResponseWriter, r *http.Request, viewer identity) {
-	if !h.limiter.allow(w, r, "cart:coupon", viewer.UserID, 30) {
+	limit, err := h.limiter.provider.Consume(r.Context(), "resource:cart:coupon:actor:"+viewer.UserID, 1, ratelimit.Override{})
+	if err != nil {
+		httpmiddleware.WriteError(w, http.StatusServiceUnavailable, "config.notConfigured", "Cart coupon redemption is temporarily unavailable")
+		return
+	}
+	if !writeResourceRateLimit(w, limit) {
 		return
 	}
 	var body map[string]json.RawMessage

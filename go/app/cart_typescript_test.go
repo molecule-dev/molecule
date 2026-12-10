@@ -202,6 +202,7 @@ func verifySharedCartLock(t *testing.T, pool database.Pool, store database.Trans
 const publishedCartProbe = `
 import assert from 'node:assert/strict'
 import express from 'express'
+import { bond, unbond } from '@molecule/api-bond'
 import { setPool, setStore } from '@molecule/api-database'
 import { createPool, createStore } from '@molecule/api-database-postgresql'
 import { requestHandlerMap, routes } from '@molecule/api-resource-cart'
@@ -211,13 +212,22 @@ connection.searchParams.set('application_name', 'go-cart-typescript')
 const db = createPool({ connectionString: connection.href })
 setPool(db)
 setStore(createStore(db))
+const limit = 2
+const uses = new Map()
+bond('rate-limit', { async consume(key) {
+  assert.ok([owner,buyer].some(id => key === 'resource:cart:coupon:actor:' + id))
+  const used = (uses.get(key) ?? 0) + 1
+  uses.set(key, used)
+  return { allowed: used <= limit, total: limit, remaining: Math.max(0, limit - used),
+    resetAt: new Date('2040-01-01T00:00:20.000Z'), retryAfter: 20 }
+} })
 const api = express()
 api.use(express.json())
 api.use((req, res, next) => {
   if ([owner, buyer].includes(req.headers['x-go-fixture-user'])) res.locals.session = { userId: req.headers['x-go-fixture-user'] }
   next()
 })
-for (const route of routes) api[route.method]('/api' + route.path, requestHandlerMap[route.handler])
+for (const route of routes) api[route.method]('/api' + route.path, ...route.middlewares.map(name=>requestHandlerMap[name]), requestHandlerMap[route.handler])
 const server = await new Promise((resolve) => {
   const listener = api.listen(0, '127.0.0.1', () => resolve(listener))
 })
@@ -228,6 +238,12 @@ async function call(status, viewer, method, path, payload) {
     ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
   })
   assert.equal(response.status, status, method + ' ' + path)
+  if (method === 'POST' && path === '/coupon') {
+    assert.equal(response.headers.get('RateLimit-Limit'), String(limit))
+    assert.equal(response.headers.get('RateLimit-Remaining'), String(Math.max(0, limit - uses.get('resource:cart:coupon:actor:' + viewer))))
+    assert.equal(response.headers.get('RateLimit-Reset'), String(Date.parse('2040-01-01T00:00:20Z') / 1000))
+    if (status === 429) assert.equal(response.headers.get('Retry-After'), '20')
+  }
   return status === 204 ? undefined : response.json()
 }
 try {
@@ -235,7 +251,7 @@ try {
     const initial = await call(200, owner, 'GET', '')
     assert.equal(initial.items[0].id, itemId)
     assert.deepEqual(initial.items[0].metadata, { note: 'go–fixture' })
-    assert.equal((await call(401, '', 'GET', '')).errorKey, 'cart.error.unauthorized')
+    assert.equal((await call(401, '', 'GET', '')).errorKey, 'resource.error.unauthorized')
     await call(200, buyer, 'GET', '')
     assert.equal((await call(404, buyer, 'DELETE', '/items/' + itemId)).errorKey, 'cart.error.itemNotFound')
     assert.equal((await call(400, owner, 'PUT', '/items/' + itemId, { quantity: 0 })).errorKey, 'cart.error.invalidQuantity')
@@ -246,6 +262,8 @@ try {
     assert.equal((await call(404, owner, 'POST', '/coupon', { code: 'go-missing' })).errorKey, 'cart.error.couponNotFound')
     const discount = await call(200, owner, 'POST', '/coupon', { code: 'go-shared-twenty', value: 99 })
     assert.equal(discount.discount, 19.99)
+    assert.equal((await call(429, owner, 'POST', '/coupon', { code: 'go-missing' })).errorKey, 'rateLimit.error.tooManyRequests')
+    assert.equal((await call(404, buyer, 'POST', '/coupon', { code: 'go-missing' })).errorKey, 'cart.error.couponNotFound')
     const summary = await call(200, owner, 'GET', '/summary')
     const created = await call(201, buyer, 'POST', '/items', { productId, name, price: 19.99, quantity: 2,
       metadata: { source: 'go-typescript' } })
@@ -263,6 +281,7 @@ try {
     process.stdout.write('true')
   }
 } finally {
+  unbond('rate-limit')
   await new Promise((resolve) => server.close(resolve))
   await db.end()
 }
