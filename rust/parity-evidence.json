@@ -14757,6 +14757,12 @@
         "mode": "vendor-live",
         "path": "rust/crates/video-rooms/tests/provider_contract.rs",
         "receipt": "rust/evidence/livekit-video-rooms-live.json"
+      },
+      {
+        "case": "livekit_live_room_and_signed_join_claims_match_the_published_provider",
+        "mode": "vendor-live",
+        "path": "rust/crates/video-rooms/tests/provider_contract.rs",
+        "receipt": "rust/evidence/livekit-published-room-cloud-live.json"
       }
     ],
     "implementation": [
