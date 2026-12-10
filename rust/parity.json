@@ -12644,6 +12644,12 @@
           "path": "rust/crates/project-archive-duckdb/tests/duckdb_state_contract.rs",
           "case": "duckdb_archive_reopens_with_the_real_pinned_engine",
           "receipt": "rust/evidence/hosted-socketio-duckdb-video-live.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "rust/crates/project-archive-duckdb/tests/duckdb_state_contract.rs",
+          "case": "duckdb_archive_reopens_with_the_real_pinned_engine",
+          "receipt": "rust/evidence/duckdb-published-archive-round-trip-local-live.json"
         }
       ],
       "implementation": [

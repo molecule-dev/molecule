@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "b050fa9c0483739c2dce39727fbce14544542e54",
+  "sourceTree": "96e283dfec3c51f71f366d2c161ffffe4d140b33",
+  "reference": {
+    "npm": "@molecule/api-project-archive-external-state-duckdb@1.1.0",
+    "fixture": "rust/crates/project-archive-duckdb/tests/duckdb-fixture.mjs"
+  },
+  "services": {
+    "DuckDB": {
+      "version": "2.0.0-r.1",
+      "cases": [
+        {
+          "case": "duckdb_archive_reopens_with_the_real_pinned_engine",
+          "path": "rust/crates/project-archive-duckdb/tests/duckdb_state_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The native and published bonds produced identical checkpointed DuckDB bytes, artifact metadata and external records. Each consumed the other's archive, and the pinned engine reopened both restored databases and returned the original rows. The native WAL, input limits and regular-file tests also passed, along with strict Clippy.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
