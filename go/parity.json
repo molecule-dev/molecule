@@ -17257,6 +17257,18 @@
           "path": "go/app/payment_methods_stripe_test.go",
           "case": "TestPaymentMethodHTTPWithStripeSandbox/SQLite",
           "receipt": "go/evidence/vendor-live-saved-card-479882a4f4.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/app/payment_methods_stripe_test.go",
+          "case": "TestPaymentMethodHTTPWithStripeSandbox/PostgreSQL",
+          "receipt": "go/evidence/vendor-live-saved-card-6323561948.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/app/payment_methods_stripe_test.go",
+          "case": "TestPaymentMethodHTTPWithStripeSandbox/SQLite",
+          "receipt": "go/evidence/vendor-live-saved-card-6323561948.json"
         }
       ],
       "implementation": [
@@ -23083,6 +23095,42 @@
           "path": "go/app/payment_methods_stripe_test.go",
           "case": "TestPaymentMethodHTTPWithStripeSandbox/SQLite",
           "receipt": "go/evidence/vendor-live-saved-card-479882a4f4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/payment_methods_test.go",
+          "case": "TestPaymentMethodsSetupWithoutProvider",
+          "receipt": "go/evidence/local-live-share-saved-cards-6323561948.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/payment_methods_test.go",
+          "case": "TestPostgreSQLPaymentMethodsHTTP",
+          "receipt": "go/evidence/local-live-share-saved-cards-6323561948.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/payment_methods_typescript_test.go",
+          "case": "TestPublishedPaymentMethodsSharePostgreSQL",
+          "receipt": "go/evidence/local-live-share-saved-cards-6323561948.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/payment_methods_test.go",
+          "case": "TestSQLitePaymentMethodsHTTP",
+          "receipt": "go/evidence/local-live-share-saved-cards-6323561948.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/app/payment_methods_stripe_test.go",
+          "case": "TestPaymentMethodHTTPWithStripeSandbox/PostgreSQL",
+          "receipt": "go/evidence/vendor-live-saved-card-6323561948.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/app/payment_methods_stripe_test.go",
+          "case": "TestPaymentMethodHTTPWithStripeSandbox/SQLite",
+          "receipt": "go/evidence/vendor-live-saved-card-6323561948.json"
         }
       ],
       "implementation": [
@@ -23641,7 +23689,7 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -23704,6 +23752,24 @@
           "path": "go/app/shares_test.go",
           "case": "TestSQLiteShareHTTP",
           "receipt": "go/evidence/local-live-share-combined-bcd5fc2790.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/shares_test.go",
+          "case": "TestPostgreSQLShareHTTP",
+          "receipt": "go/evidence/local-live-share-saved-cards-6323561948.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/share_typescript_test.go",
+          "case": "TestPublishedShareServiceSharesPostgreSQL",
+          "receipt": "go/evidence/local-live-share-saved-cards-6323561948.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/shares_test.go",
+          "case": "TestSQLiteShareHTTP",
+          "receipt": "go/evidence/local-live-share-saved-cards-6323561948.json"
         }
       ],
       "implementation": [
@@ -23713,7 +23779,9 @@
         "go/resources/share/links.go",
         "go/app/shares.go",
         "go/resources/share/browser_js.go",
-        "go/internal/uuid/uuid.go"
+        "go/internal/uuid/uuid.go",
+        "go/resources/share/mutations.go",
+        "go/resources/share/mutation_body.go"
       ]
     },
     "@molecule/api-resource-status-page": {
