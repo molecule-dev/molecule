@@ -2445,10 +2445,17 @@
         "case": "animation_snapshot_applies_ordered_tracks_transforms_and_nested_groups",
         "mode": "contract",
         "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      },
+      {
+        "case": "lottie_matches_the_published_animation_serializer",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/lottie_contract.rs",
+        "receipt": "rust/evidence/animation-lottie-published-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/utilities/src/animation.rs",
+      "rust/crates/utilities/src/animation/lottie.rs",
       "rust/crates/utilities/data/contract.json"
     ],
     "status": "partial"

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "85a6fd408a976a8458c4bc38cd1d5f0cf08b3261",
+  "sourceTree": "3115a4e3ef47bf35618428307b781947e3aca578",
+  "cases": [
+    "lottie_matches_the_published_animation_serializer",
+    "lottie_encodes_ordered_shapes_easing_and_frame_units"
+  ],
+  "reference": {
+    "npm": "@molecule/api-animation-renderer@1.0.7",
+    "fixture": "rust/crates/utilities/tests/lottie-reference.mjs"
+  },
+  "scope": "The two Lottie documents matched every JSON field emitted by the published serializer. They cover all seven shape codes, layer order, custom dimensions, frame rounding, minimum duration, easing, absent and empty tracks, differing position track lengths, and scalar defaults. The native contract and strict Clippy passed. Rendering queues and raster encoding remain outside this receipt.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
