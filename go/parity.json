@@ -9420,6 +9420,30 @@
           "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
           "case": "TestPublishedPDFTextWire/text-matrix-lines",
           "receipt": "go/evidence/local-live-pdf-line-layout-520c18bc91.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/aes256-password",
+          "receipt": "go/evidence/local-live-pdf-text-aes256-63e701a1cc.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/aes256-owner",
+          "receipt": "go/evidence/local-live-pdf-text-aes256-63e701a1cc.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/aes256-wrong-password",
+          "receipt": "go/evidence/local-live-pdf-text-aes256-63e701a1cc.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/aes256-missing-password",
+          "receipt": "go/evidence/local-live-pdf-text-aes256-63e701a1cc.json"
         }
       ],
       "implementation": [
