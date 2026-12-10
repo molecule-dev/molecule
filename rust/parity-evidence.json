@@ -11938,7 +11938,7 @@
         "case": "postgres_medications_preserve_schedules_dose_history_ownership_and_adherence",
         "mode": "local-live",
         "path": "rust/crates/medication/tests/medication_contract.rs",
-        "receipt": "rust/evidence/medication-wire-databases-local-live.json"
+        "receipt": "rust/evidence/medication-published-owner-filter-local-live.json"
       },
       {
         "case": "Scaffold injection passes owner-isolated medication and dose history CRUD with adherence on SQLite and PostgreSQL",

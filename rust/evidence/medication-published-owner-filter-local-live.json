@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "4e1493e0b22f2cbcea12d83f567005833764669c",
+  "sourceTree": "d5020e9946a61b40552b1087edd84e6fefcc7276",
+  "reference": {
+    "npm": ["@molecule/api-resource-medication@1.1.0", "@molecule/api-database-postgresql@1.4.5"],
+    "fixture": "rust/crates/medication/tests/medication-owner-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL and SQLite": {
+      "cases": [
+        {
+          "case": "postgres_medications_preserve_schedules_dose_history_ownership_and_adherence",
+          "path": "rust/crates/medication/tests/medication_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_medications_preserve_schedules_dose_history_ownership_and_adherence",
+          "path": "rust/crates/medication/tests/medication_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Published Express against Docker PostgreSQL and native Axum against Docker PostgreSQL and SQLite returned 404 with the same error body when another user queried an existing medication's logs using an invalid date filter. Rust returned a typed 400 field error to the owner. Published Express returned 500 for that owner request. The fixture used synthetic records and deleted its own data. Strict Clippy passed for the Rust resource.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
