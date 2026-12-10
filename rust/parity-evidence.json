@@ -12952,6 +12952,12 @@
   "@molecule/api-scheduler-cloudflare": {
     "checks": [
       {
+        "case": "cloudflare_scheduler_matches_published_trigger_gating_and_status",
+        "mode": "contract",
+        "path": "rust/crates/scheduler/tests/cloudflare_contract.rs",
+        "receipt": "rust/evidence/cloudflare-scheduler-published-contract.json"
+      },
+      {
         "case": "cloudflare_scheduler_only_runs_on_triggers_and_records_sequential_task_status",
         "mode": "contract",
         "path": "rust/crates/scheduler/tests/cloudflare_contract.rs"
@@ -12968,9 +12974,10 @@
       }
     ],
     "implementation": [
-      "rust/crates/scheduler/src/cloudflare.rs"
+      "rust/crates/scheduler/src/cloudflare.rs",
+      "rust/crates/scheduler/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-scheduler-default": {
     "checks": [
