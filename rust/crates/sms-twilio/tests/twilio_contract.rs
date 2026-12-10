@@ -5,7 +5,10 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
-use molecule_api::sms::{Message, SendOptions, SmsError, SmsProvider, Status};
+use molecule_api::{
+    secrets::{ConfigNotConfigured, Definitions},
+    sms::{Message, SendOptions, SmsError, SmsProvider, Status},
+};
 use molecule_api_sms_twilio::{Options, Twilio};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::mpsc};
@@ -70,7 +73,7 @@ async fn twilio_encodes_scheduling_and_callback_options_and_normalizes_delivery(
         },
     )
     .unwrap();
-    let when = "2026-03-07T23:00:00Z".parse::<DateTime<Utc>>().unwrap();
+    let when = "2026-03-07T23:00:00.456Z".parse::<DateTime<Utc>>().unwrap();
     let options = SendOptions {
         from: Some("rust-override".to_owned()),
         scheduled_at: Some(when),
@@ -86,7 +89,7 @@ async fn twilio_encodes_scheduling_and_callback_options_and_normalizes_delivery(
     assert_eq!(fields["To"], "rust-destination");
     assert_eq!(fields["From"], "rust-override");
     assert_eq!(fields["Body"], "rust + test");
-    assert_eq!(fields["SendAt"], "2026-03-07T23:00:00.000Z");
+    assert_eq!(fields["SendAt"], "2026-03-07T23:00:00Z");
     assert_eq!(fields["ScheduleType"], "fixed");
     assert_eq!(
         fields["StatusCallback"],
@@ -97,7 +100,10 @@ async fn twilio_encodes_scheduling_and_callback_options_and_normalizes_delivery(
             Message {
                 to: "rust-first".to_owned(),
                 message: "rust works".to_owned(),
-                options: None,
+                options: Some(SendOptions {
+                    callback_url: Some(String::new()),
+                    ..SendOptions::default()
+                }),
             },
             Message {
                 to: "rust-second".to_owned(),
@@ -111,6 +117,8 @@ async fn twilio_encodes_scheduling_and_callback_options_and_normalizes_delivery(
         (results.total, results.successful, results.failed),
         (2, 1, 1)
     );
+    let (_, first) = requests.try_recv().unwrap();
+    assert!(!first.contains_key("StatusCallback"));
     let success = provider.status("rust-delivered").await.unwrap();
     assert_eq!(success.status, Status::Delivered);
     assert!(success.delivered_at.is_some());
@@ -120,6 +128,49 @@ async fn twilio_encodes_scheduling_and_callback_options_and_normalizes_delivery(
     assert_eq!(failed.error.as_deref(), Some("rust failure"));
     assert!(provider.status("rust-missing").await.is_err());
     server.abort();
+}
+
+#[tokio::test]
+async fn twilio_registers_credentials_and_defers_missing_settings_to_first_use() {
+    let definitions = Definitions::default();
+    Twilio::register_definitions(&definitions);
+    let required = |key| SmsError::NotConfigured(ConfigNotConfigured::new(key, Some("Twilio SMS")));
+    for (key, help) in [
+        ("TWILIO_ACCOUNT_SID", "https://console.twilio.com/"),
+        ("TWILIO_AUTH_TOKEN", "https://console.twilio.com/"),
+        (
+            "TWILIO_FROM_NUMBER",
+            "https://console.twilio.com/us1/develop/phone-numbers/manage/incoming",
+        ),
+    ] {
+        let definition = definitions.get(key).unwrap();
+        assert!(definition.required);
+        assert_eq!(definition.help_url.as_deref(), Some(help));
+        assert!(definition.default.is_none());
+    }
+    let absent = Twilio::new(None, None, Options::default()).unwrap();
+    assert_eq!(
+        absent.status("rust-sms").await.unwrap_err(),
+        required("TWILIO_ACCOUNT_SID")
+    );
+    let missing_token = Twilio::new(Some("rust-account"), None, Options::default()).unwrap();
+    assert_eq!(
+        missing_token.status("rust-sms").await.unwrap_err(),
+        required("TWILIO_AUTH_TOKEN")
+    );
+    let missing_sender = Twilio::new(
+        Some("rust-account"),
+        Some("rust-fixture"),
+        Options::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        missing_sender
+            .send("rust-destination", "rust-fixture", None)
+            .await
+            .unwrap_err(),
+        required("TWILIO_FROM_NUMBER")
+    );
 }
 
 #[tokio::test]

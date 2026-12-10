@@ -6,11 +6,18 @@ use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use chrono::{DateTime, SecondsFormat, Utc};
 use http::{Method, header};
-use molecule_api::sms::{DeliveryStatus, SendOptions, SendResult, SmsError, SmsProvider, Status};
+use molecule_api::{
+    secrets::{ConfigNotConfigured, Definition, Definitions},
+    sms::{DeliveryStatus, SendOptions, SendResult, SmsError, SmsProvider, Status},
+};
 use molecule_api_http::ai_transport::secure_endpoint;
 use molecule_api_http::{ServiceClient, json, send};
 use serde_json::Value;
 use url::{Url, form_urlencoded};
+
+const ACCOUNT_SID: &str = "TWILIO_ACCOUNT_SID";
+const AUTH_TOKEN: &str = "TWILIO_AUTH_TOKEN";
+const FROM_NUMBER: &str = "TWILIO_FROM_NUMBER";
 
 pub struct Options {
     pub base_url: String,
@@ -29,7 +36,7 @@ impl Default for Options {
 }
 
 pub struct Twilio {
-    http: Option<ServiceClient>,
+    http: Result<ServiceClient, ConfigNotConfigured>,
     account_sid: String,
     from: Option<String>,
 }
@@ -45,9 +52,13 @@ impl Twilio {
             return Err(SmsError::Unavailable);
         }
         let account_sid = account_sid.unwrap_or_default().to_owned();
-        let http = token
-            .filter(|value| !value.is_empty() && !account_sid.is_empty())
-            .map(|value| {
+        let http = match (
+            account_sid.is_empty(),
+            token.filter(|value| !value.is_empty()),
+        ) {
+            (true, _) => Err(not_configured(ACCOUNT_SID)),
+            (false, None) => Err(not_configured(AUTH_TOKEN)),
+            (false, Some(value)) => {
                 let credential = Some((
                     header::AUTHORIZATION,
                     format!(
@@ -55,10 +66,12 @@ impl Twilio {
                         STANDARD.encode(format!("{account_sid}:{value}"))
                     ),
                 ));
-                ServiceClient::new(endpoint.as_str(), credential, options.timeout)
-            })
-            .transpose()
-            .map_err(|_| SmsError::Unavailable)?;
+                Ok(
+                    ServiceClient::new(endpoint.as_str(), credential, options.timeout)
+                        .map_err(|_| SmsError::Unavailable)?,
+                )
+            }
+        };
         Ok(Self {
             http,
             account_sid,
@@ -67,13 +80,48 @@ impl Twilio {
     }
 
     pub fn from_env() -> Result<Self, SmsError> {
-        let account = std::env::var("TWILIO_ACCOUNT_SID").ok();
-        let token = std::env::var("TWILIO_AUTH_TOKEN").ok();
+        let account = std::env::var(ACCOUNT_SID).ok();
+        let token = std::env::var(AUTH_TOKEN).ok();
         let options = Options {
-            from: std::env::var("TWILIO_FROM_NUMBER").ok(),
+            from: std::env::var(FROM_NUMBER).ok(),
             ..Options::default()
         };
         Self::new(account.as_deref(), token.as_deref(), options)
+    }
+
+    /// Register the provider's startup requirements without accessing their values.
+    pub fn register_definitions(definitions: &Definitions) {
+        for (key, description, example) in [
+            (
+                ACCOUNT_SID,
+                "Twilio account SID — Copy the Account SID from the Twilio Console dashboard.",
+                Some("AC..."),
+            ),
+            (
+                AUTH_TOKEN,
+                "Twilio auth token — Copy the Auth Token from the Twilio Console dashboard.",
+                None,
+            ),
+        ] {
+            let mut definition = Definition::required(key, description);
+            definition.help_url = Some("https://console.twilio.com/".to_owned());
+            definition.example = example.map(str::to_owned);
+            definitions.register(definition);
+        }
+        let mut from = Definition::required(
+            FROM_NUMBER,
+            "Twilio from number — Buy or verify a phone number in Twilio and use it in E.164 format.",
+        );
+        from.help_url =
+            Some("https://console.twilio.com/us1/develop/phone-numbers/manage/incoming".to_owned());
+        from.example = Some("+12025550100".to_owned());
+        definitions.register(from);
+    }
+
+    fn client(&self) -> Result<&ServiceClient, SmsError> {
+        self.http
+            .as_ref()
+            .map_err(|error| SmsError::NotConfigured(*error))
     }
 
     /// Validate the installed credentials against the read-only Twilio Account resource.
@@ -95,8 +143,8 @@ impl Twilio {
         path: &[&str],
         body: Option<String>,
     ) -> Result<Value, SmsError> {
-        let http = self.http.as_ref().ok_or(SmsError::Unavailable)?;
-        let mut request = http
+        let mut request = self
+            .client()?
             .request(method, path)
             .map_err(|_| SmsError::Unavailable)?;
         if let Some(body) = body {
@@ -125,11 +173,12 @@ impl SmsProvider for Twilio {
         message: &str,
         options: Option<&SendOptions>,
     ) -> Result<SendResult, SmsError> {
+        self.client()?;
         let from = options
             .and_then(|options| options.from.as_deref())
             .or(self.from.as_deref())
             .filter(|from| !from.is_empty())
-            .ok_or(SmsError::InvalidMessage)?;
+            .ok_or_else(|| SmsError::NotConfigured(not_configured(FROM_NUMBER)))?;
         if to.is_empty() || message.is_empty() {
             return Err(SmsError::InvalidMessage);
         }
@@ -149,6 +198,7 @@ impl SmsProvider for Twilio {
     }
 
     async fn status(&self, id: &str) -> Result<DeliveryStatus, SmsError> {
+        self.client()?;
         if id.is_empty() {
             return Err(SmsError::UnknownMessage);
         }
@@ -178,6 +228,10 @@ impl SmsProvider for Twilio {
     }
 }
 
+fn not_configured(key: &'static str) -> ConfigNotConfigured {
+    ConfigNotConfigured::new(key, Some("Twilio SMS"))
+}
+
 fn send_form(to: &str, from: &str, message: &str, options: Option<&SendOptions>) -> String {
     let mut form = form_urlencoded::Serializer::new(String::new());
     form.append_pair("To", to)
@@ -185,10 +239,14 @@ fn send_form(to: &str, from: &str, message: &str, options: Option<&SendOptions>)
         .append_pair("Body", message);
     if let Some(options) = options {
         if let Some(at) = options.scheduled_at {
-            form.append_pair("SendAt", &at.to_rfc3339_opts(SecondsFormat::Millis, true))
+            form.append_pair("SendAt", &at.to_rfc3339_opts(SecondsFormat::Secs, true))
                 .append_pair("ScheduleType", "fixed");
         }
-        if let Some(callback) = options.callback_url.as_deref() {
+        if let Some(callback) = options
+            .callback_url
+            .as_deref()
+            .filter(|value| !value.is_empty())
+        {
             form.append_pair("StatusCallback", callback);
         }
     }

@@ -868,13 +868,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ocr-llm@1.1.2
           export MOLECULE_TEST_LLM_OCR_JS_MODULE="$fixture/node_modules/@molecule/api-ocr-llm/dist/index.js"
           cargo +stable test -p molecule-api-ai-text --locked --test ocr_contract llm_ocr_matches_published_transcription_and_safe_model_errors -- --exact --ignored
-      - name: Compare Vonage request and batch handling with the published provider
+      - name: Compare SMS request and delivery handling with the published providers
         working-directory: rust
         run: |
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
-          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-sms-vonage@1.0.3 nock@14.0.12
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-sms-vonage@1.0.3 @molecule/api-sms-twilio@1.0.3 nock@14.0.12
           timeout 30s node crates/sms-vonage/tests/vonage-reference.mjs "$fixture/node_modules/@molecule/api-sms-vonage/dist/index.js"
+          timeout 30s node crates/sms-twilio/tests/twilio-reference.mjs "$fixture/node_modules/@molecule/api-sms-twilio/dist/index.js"
       - name: Compare readings validation and live routes with the published resource
         working-directory: rust
         env:
