@@ -12439,7 +12439,7 @@
         "@molecule/api-kyc",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -12462,11 +12462,42 @@
           "path": "go/bonds/kyc/stripeidentity/stripeidentity_test.go",
           "case": "TestStripeIdentityConfiguredWebhookLive",
           "receipt": "go/evidence/local-live-stripe-identity-026eff2b0e.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/kyc/stripeidentity/stripeidentity_test.go",
+          "case": "TestStripeIdentityProtocol",
+          "receipt": "go/evidence/stub-stripe-identity-published-33c6618f74.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/kyc/stripeidentity/published_test.go",
+          "case": "TestPublishedStripeIdentityProjection",
+          "receipt": "go/evidence/stub-stripe-identity-published-33c6618f74.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/kyc/stripeidentity/stripeidentity_test.go",
+          "case": "TestStripeIdentityConfiguredWebhookLive",
+          "receipt": "go/evidence/local-live-stripe-identity-33c6618f74.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/kyc/stripeidentity/stripeidentity_test.go",
+          "case": "TestStripeIdentitySandboxLive",
+          "receipt": "go/evidence/vendor-live-stripe-identity-33c6618f74.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/kyc-stripe-identity"
         }
       ],
       "implementation": [
         "go/bonds/kyc/stripeidentity/stripeidentity.go",
-        "go/internal/stripewire/signature.go"
+        "go/internal/stripewire/signature.go",
+        "go/bonds/kyc/stripeidentity/browser_js.go",
+        "go/internal/stripewire/secrets.go"
       ]
     },
     "@molecule/api-leaderboard": {
