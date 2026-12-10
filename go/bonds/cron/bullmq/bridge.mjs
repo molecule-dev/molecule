@@ -29,7 +29,8 @@ async function init(config) {
   if (queue) throw new Error('already configured')
   queueName = config.queue
   prefix = config.prefix
-  const connectionError = (source) => config.reportConnectionErrors ? reportConnectionError(source) : () => {}
+  const connectionError = (source) =>
+    config.reportConnectionErrors ? reportConnectionError(source) : () => {}
   connection = new Redis(config.redis, { maxRetriesPerRequest: null, connectTimeout: 5000 })
   connection.on('error', connectionError('redis_connection'))
   await connection.ping()
