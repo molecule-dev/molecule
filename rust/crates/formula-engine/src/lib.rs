@@ -8,6 +8,7 @@ mod sheet;
 use std::{cmp::Ordering, fmt};
 
 use chrono::{DateTime, SecondsFormat, Utc};
+use molecule_api::middleware::validation::{coerce_numeric_text, trim_coercion_whitespace};
 
 pub use evaluator::{EvaluateOptions, evaluate};
 pub use parser::{Ast, Binary, ParseError, Unary, parse_formula};
@@ -62,13 +63,10 @@ impl Value {
             Self::Empty => Ok(0.0),
             Self::Number(n) if n.is_finite() => Ok(*n),
             Self::Number(_) => Err(Error::Number),
-            Self::Text(text) if text.trim().is_empty() => Ok(0.0),
-            Self::Text(text) => text
-                .trim()
-                .parse::<f64>()
-                .ok()
-                .filter(|n| n.is_finite())
-                .ok_or(Error::Value),
+            Self::Text(text) => {
+                let number = coerce_numeric_text(text);
+                number.is_finite().then_some(number).ok_or(Error::Value)
+            }
             Self::Boolean(flag) => Ok(f64::from(u8::from(*flag))),
             Self::Date(date) => Ok(date_to_serial(*date)),
             Self::Error(error) => Err(*error),
@@ -79,7 +77,7 @@ impl Value {
         match self {
             Self::Empty => Ok(String::new()),
             Self::Number(n) if n.is_finite() => {
-                Ok(if *n == 0.0 { "0".into() } else { n.to_string() })
+                Ok(ryu_js::Buffer::new().format_finite(*n).to_owned())
             }
             Self::Number(_) => Err(Error::Number),
             Self::Text(text) => Ok(text.clone()),
@@ -94,8 +92,11 @@ impl Value {
             Self::Empty => Ok(false),
             Self::Boolean(value) => Ok(*value),
             Self::Number(n) if n.is_finite() => Ok(*n != 0.0),
-            Self::Text(value) if value.trim().eq_ignore_ascii_case("true") => Ok(true),
-            Self::Text(value) if value.trim().eq_ignore_ascii_case("false") => Ok(false),
+            Self::Text(value) => match trim_coercion_whitespace(&value.to_uppercase()) {
+                "TRUE" => Ok(true),
+                "FALSE" => Ok(false),
+                _ => Err(Error::Value),
+            },
             Self::Error(error) => Err(*error),
             _ => Err(Error::Value),
         }

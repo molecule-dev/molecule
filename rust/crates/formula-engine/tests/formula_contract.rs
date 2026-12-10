@@ -48,6 +48,44 @@ fn formula_parses_a1_arithmetic_precedence_coercion_and_excel_errors() {
 }
 
 #[test]
+fn formula_scalar_coercion_uses_published_number_and_text_rules() {
+    for (text, number) in [
+        ("0x16", 22.0),
+        ("0B101", 5.0),
+        ("0o17", 15.0),
+        ("\u{feff} -1.5e2 \u{00a0}", -150.0),
+        ("\u{feff}\u{2028}", 0.0),
+    ] {
+        assert_eq!(Value::Text(text.into()).number(), Ok(number), "{text:?}");
+    }
+    for text in ["-0x3", "0b2", "0x", "1_000", "Infinity", "\u{0085}12"] {
+        assert_eq!(
+            Value::Text(text.into()).number(),
+            Err(Error::Value),
+            "{text:?}"
+        );
+    }
+    for (number, text) in [
+        (-0.0, "0"),
+        (1e-7, "1e-7"),
+        (1e-6, "0.000001"),
+        (1e20, "100000000000000000000"),
+        (1e21, "1e+21"),
+    ] {
+        assert_eq!(Value::Number(number).text().as_deref(), Ok(text));
+    }
+    assert_eq!(Value::Number(f64::INFINITY).text(), Err(Error::Number));
+    for (text, expected) in [
+        ("\u{feff}TrUe", Ok(true)),
+        ("falſe\u{3000}", Ok(false)),
+        ("false\u{0085}", Err(Error::Value)),
+        ("0", Err(Error::Value)),
+    ] {
+        assert_eq!(Value::Text(text.into()).boolean(), expected, "{text:?}");
+    }
+}
+
+#[test]
 fn formula_sheet_recomputes_transitive_values_and_clears_cyclic_dependencies() {
     let options = EvaluateOptions::default();
     let mut sheet = Sheet::new(Config {

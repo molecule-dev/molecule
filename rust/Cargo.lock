@@ -5853,7 +5853,9 @@ name = "molecule-api-formula-engine"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "molecule-api",
  "regex-lite",
+ "ryu-js",
 ]
 
 [[package]]
