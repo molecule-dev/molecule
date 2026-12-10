@@ -24,14 +24,14 @@ func TestDuckDBResourceCompatibilityPreflight(t *testing.T) {
 	for _, text := range []string{
 		"CREATE TABLE go_fk(id INT REFERENCES go_root(id) ON DELETE CASCADE)",
 		"CREATE TABLE go_fk(id INT REFERENCES go_root(id) ON UPDATE SET NULL)",
-		"CREATE UNIQUE INDEX go_unique ON go_root(id) WHERE enabled",
+		"CREATE UNIQUE INDEX go_unique ON go_root(id) INCLUDE(extra) WHERE enabled",
 	} {
 		if _, err := TranslateMigration(text); !errors.Is(err, ErrUnsupported) {
 			t.Fatalf("compatibility failed to reject a constraint it cannot preserve: %v", err)
 		}
 	}
-	if _, err := TranslateMigration("BEGIN; SELECT 1; COMMIT"); !errors.Is(err, database.ErrTransactionSQL) {
-		t.Fatalf("migration accepted its own open transaction controls: %v", err)
+	if _, err := TranslateMigration("BEGIN; SELECT 1; COMMIT; SELECT 2"); !errors.Is(err, database.ErrTransactionSQL) {
+		t.Fatalf("migration accepted transaction commands inside its statements: %v", err)
 	}
 	if _, _, err := databaseConfig(Config{Path: "go-data?invalid"}); !errors.Is(err, ErrConfig) {
 		t.Fatal("filesystem path was treated as connection settings")
