@@ -100,16 +100,24 @@ func Open(config Config) (*Provider, error) {
 	return &Provider{config: config, root: root, owned: owned, paths: make(map[string]string)}, nil
 }
 
-func (p *Provider) options(options mediastreaming.StreamOptions) (float64, string, error) {
+func (p *Provider) segmentDuration(options mediastreaming.StreamOptions) (float64, error) {
 	if options.Protocol != "" && options.Protocol != mediastreaming.HLS {
-		return 0, "", errors.New("hls: unsupported streaming protocol")
+		return 0, errors.New("hls: unsupported streaming protocol")
 	}
 	duration := options.SegmentDuration
 	if duration == 0 {
 		duration = p.config.SegmentDuration
 	}
 	if !validDuration(duration) || duration < 1 || duration > 120 {
-		return 0, "", errors.New("hls: invalid target segment duration")
+		return 0, errors.New("hls: invalid target segment duration")
+	}
+	return duration, nil
+}
+
+func (p *Provider) options(options mediastreaming.StreamOptions) (float64, string, error) {
+	duration, err := p.segmentDuration(options)
+	if err != nil {
+		return 0, "", err
 	}
 	output, err := ResolveWithinBase(p.config.OutputBasePath, options.OutputPath)
 	if err != nil {
@@ -324,7 +332,7 @@ func (p *Provider) publish(ctx context.Context, stage, media, output, id string)
 }
 
 func (p *Provider) GenerateManifest(segments []mediastreaming.Segment, opts mediastreaming.StreamOptions) (string, error) {
-	target, _, err := p.options(opts)
+	target, err := p.segmentDuration(opts)
 	if err != nil {
 		return "", err
 	}

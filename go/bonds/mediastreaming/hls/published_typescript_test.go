@@ -55,6 +55,8 @@ func TestHLSSharedPublishedTypeScriptStreams(t *testing.T) {
 		Variants       []mediastreaming.Variant
 		MasterPlaylist string
 		MediaPlaylist  string
+		CustomMedia    string
+		EventPlaylist  string
 		SegmentHash    string
 		PathComponents []bool
 		SegmentIndexes []bool
@@ -97,6 +99,18 @@ func TestHLSSharedPublishedTypeScriptStreams(t *testing.T) {
 	media, err := provider.GenerateManifest(manifest.Segments, mediastreaming.StreamOptions{})
 	if err != nil || media != reference.MediaPlaylist {
 		t.Fatal("Go and TypeScript produced different VOD playlists from the same segment metadata")
+	}
+	customManifest, err := provider.GenerateManifest(manifest.Segments, mediastreaming.StreamOptions{
+		SegmentDuration: 3, OutputPath: base + "-sibling",
+	})
+	if err != nil || customManifest != reference.CustomMedia {
+		t.Fatal("standalone manifest generation differed with an overridden target duration")
+	}
+	event, err := hls.GenerateMediaPlaylist(manifest.Segments, hls.PlaylistOptions{
+		Version: 7, PlaylistType: "event", MediaSequence: 40, TargetDuration: 3,
+	})
+	if err != nil || event != reference.EventPlaylist {
+		t.Fatal("Go and TypeScript produced different event playlists with explicit options")
 	}
 	rgbProfile := mediastreaming.Profile{Name: "go-low", Width: 32, Height: 24, VideoBitrate: 60_000, AudioBitrate: 24_000, Codec: "libx264rgb"}
 	adaptive, err := provider.Transcode(ctx, mediastreaming.Input{Path: video}, []mediastreaming.Profile{rgbProfile})
@@ -148,7 +162,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { assertSafePathComponent, assertSegmentIndex, createProvider, resolveWithinBase } from '@molecule/api-media-streaming-hls'
+import { assertSafePathComponent, assertSegmentIndex, createProvider, generateMediaPlaylist, resolveWithinBase } from '@molecule/api-media-streaming-hls'
 const [ffmpegPath, video, outputBasePath, goDigest] = process.argv.slice(1)
 const native = JSON.parse(readFileSync(0, 'utf8'))
 const provider = createProvider({ ffmpegPath, outputBasePath, segmentDuration: 1 })
@@ -169,5 +183,8 @@ const outputPaths = ['.', 'go-segments', '../go-sibling', join(outputBasePath, '
 const result = await provider.transcode(video, [{ name: 'go-low', width: 32, height: 24, videoBitrate: 60000, audioBitrate: 24000, codec: 'libx264rgb' }])
 process.stdout.write(JSON.stringify({ manifest, variants: result.variants,
     masterPlaylist: readFileSync(join(outputBasePath, result.masterManifestUri), 'utf8'),
-    mediaPlaylist: provider.generateManifest(native.segments), segmentHash: digest(fromDisk), pathComponents, segmentIndexes, outputPaths }))
+    mediaPlaylist: provider.generateManifest(native.segments),
+    customMedia: provider.generateManifest(native.segments, { segmentDuration: 3, outputPath: outputBasePath+'-sibling' }),
+    eventPlaylist: generateMediaPlaylist(native.segments, { version: 7, playlistType: 'event', mediaSequence: 40, targetDuration: 3 }),
+    segmentHash: digest(fromDisk), pathComponents, segmentIndexes, outputPaths }))
 `
