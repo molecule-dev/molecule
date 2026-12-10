@@ -190,7 +190,14 @@ func (p *Provider) CreateLabel(ctx context.Context, id string, selected shipping
 		return shipping.Label{}, ErrResponse
 	}
 	if bought.Selected != nil {
-		actual, err = bought.Selected.normalized()
+		confirmed := *bought.Selected
+		if confirmed.ID == "" {
+			confirmed.ID = actual.RateID
+		}
+		if confirmed.ID != actual.RateID {
+			return shipping.Label{}, ErrResponse
+		}
+		actual, err = confirmed.normalized()
 		if err != nil {
 			return shipping.Label{}, err
 		}
