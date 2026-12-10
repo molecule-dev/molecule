@@ -8,7 +8,7 @@ use std::{
 };
 
 use async_trait::async_trait;
-use chrono::{DateTime, Datelike, FixedOffset, TimeDelta, Utc};
+use chrono::{DateTime, Datelike, FixedOffset, Local, TimeDelta, Utc};
 use chrono_tz::{TZ_VARIANTS, Tz};
 use croner::{
     Cron,
@@ -29,6 +29,7 @@ const MAX_CLOCK_WAIT: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy)]
 enum Zone {
+    Host,
     Iana(Tz),
     Offset(FixedOffset),
 }
@@ -68,7 +69,7 @@ impl Default for TokioCron {
     fn default() -> Self {
         Self {
             jobs: Mutex::default(),
-            timezone: Zone::Iana(Tz::UTC),
+            timezone: Zone::Host,
             logger: Arc::new(Console),
         }
     }
@@ -117,6 +118,11 @@ impl ScheduledJob {
             .unwrap_or(now);
         let include_start = search_from > now && search_from.timestamp_subsec_nanos() == 0;
         let next = match self.timezone {
+            Zone::Host => self
+                .rules
+                .find_next_occurrence(&search_from.with_timezone(&Local), include_start)
+                .ok()?
+                .with_timezone(&Utc),
             Zone::Iana(zone) => self
                 .rules
                 .find_next_occurrence(&search_from.with_timezone(&zone), include_start)

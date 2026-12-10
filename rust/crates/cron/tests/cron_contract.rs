@@ -346,6 +346,15 @@ async fn cron_matches_published_provider_for_timezones_and_lifecycle() {
     }
     let remaining = provider.list().await.len();
     provider.close().await;
+    let host_timezone_provider = TokioCron::default();
+    host_timezone_provider
+        .schedule("rust-host-zone", "0 0 1 JAN *", noop(), Options::default())
+        .await
+        .unwrap();
+    let host_timezone_next = host_timezone_provider.list().await[0]
+        .next_run
+        .map(|time| time.format("%m-%dT%H:%M:%S%.3fZ").to_string());
+    host_timezone_provider.close().await;
     assert_eq!(
         json!({
             "initialized": initialized,
@@ -361,6 +370,7 @@ async fn cron_matches_published_provider_for_timezones_and_lifecycle() {
             "nicknames": nicknames,
             "invalidNicknames": invalid_nicknames,
             "wrappedRanges": wrapped_ranges,
+            "hostTimezoneNext": host_timezone_next,
             "remaining": remaining,
             "calls": calls.load(Ordering::SeqCst),
         }),

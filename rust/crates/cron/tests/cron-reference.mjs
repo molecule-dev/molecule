@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url'
 
 const { createProvider } = await import(pathToFileURL(process.argv[2]).href)
 const provider = createProvider({ timezone: 'America/New_York' })
+const hostTimezoneProvider = createProvider()
 let calls = 0
 async function rejected(action) {
   try {
@@ -120,6 +121,9 @@ try {
     await provider.cancel(id)
   }
   const remaining = (await provider.list()).length
+  await hostTimezoneProvider.schedule('rust-host-zone', '0 0 1 JAN *', async () => {})
+  const [hostTimezoneJob] = await hostTimezoneProvider.list()
+  const hostTimezoneNext = hostTimezoneJob.nextRun?.toISOString().slice(5) ?? null
   process.stdout.write(
     JSON.stringify({
       initialized,
@@ -135,10 +139,12 @@ try {
       nicknames,
       invalidNicknames,
       wrappedRanges,
+      hostTimezoneNext,
       remaining,
       calls,
     }),
   )
 } finally {
   await provider.close()
+  await hostTimezoneProvider.close()
 }
