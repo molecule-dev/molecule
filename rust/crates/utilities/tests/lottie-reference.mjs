@@ -6,6 +6,10 @@ const { createAnimationRenderer, makeStandardRunner, snapshotAtTime, toLottie } 
   pathToFileURL(module)
 )
 for (const { doc, options, actual } of JSON.parse(payload)) {
+  if (mode === 'sampling') {
+    assert.deepEqual(snapshotAtTime(doc, options.time), actual)
+    continue
+  }
   if (mode === 'runner') {
     const encode = (format) => async (frames, settings) => {
       assert.deepEqual(settings, { fps: 2, width: 320, height: 200 })

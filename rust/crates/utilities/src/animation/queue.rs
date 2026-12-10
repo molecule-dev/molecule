@@ -15,8 +15,8 @@ use tokio::{runtime::Handle, sync::oneshot};
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    AnimationDocument, AnimationFormat, RenderError, RenderOptions, RenderResult,
-    ResolvedRenderOptions, StandardRunner,
+    AnimationDocument, AnimationFormat, CanvasAdapter, EncoderAdapter, RenderError, RenderOptions,
+    RenderResult, ResolvedRenderOptions, StandardRunner,
 };
 
 /// Application-owned renderer used by the in-process queue.
@@ -42,6 +42,48 @@ impl AnimationRunner for StandardRunner<'_> {
     ) -> Result<RenderResult, RenderError> {
         self.render_resolved(document, options, cancellation, progress)
             .await
+    }
+}
+
+/// App-scoped defaults for the standard animation renderer.
+pub struct RendererConfig {
+    pub concurrency: NonZeroUsize,
+    pub capacity: NonZeroUsize,
+    pub canvas: Option<Arc<dyn CanvasAdapter>>,
+    pub encoder: Option<Arc<dyn EncoderAdapter>>,
+}
+
+impl Default for RendererConfig {
+    fn default() -> Self {
+        Self {
+            concurrency: NonZeroUsize::MIN,
+            capacity: NonZeroUsize::new(64).expect("animation queue capacity is nonzero"),
+            canvas: None,
+            encoder: None,
+        }
+    }
+}
+
+struct ApplicationRunner {
+    canvas: Option<Arc<dyn CanvasAdapter>>,
+    encoder: Option<Arc<dyn EncoderAdapter>>,
+}
+
+#[async_trait]
+impl AnimationRunner for ApplicationRunner {
+    async fn run(
+        &self,
+        document: &AnimationDocument,
+        options: &ResolvedRenderOptions,
+        cancellation: &CancellationToken,
+        progress: &mut (dyn FnMut(f64) + Send),
+    ) -> Result<RenderResult, RenderError> {
+        StandardRunner {
+            canvas: self.canvas.as_deref(),
+            encoder: self.encoder.as_deref(),
+        }
+        .run(document, options, cancellation, progress)
+        .await
     }
 }
 
@@ -120,6 +162,15 @@ impl RenderJob {
 pub struct RenderQueue(Arc<Queue>);
 
 impl RenderQueue {
+    /// Configure the standard runner for one application, with Lottie available by default.
+    pub fn standard(config: RendererConfig) -> Result<Self, JobError> {
+        let runner = ApplicationRunner {
+            canvas: config.canvas,
+            encoder: config.encoder,
+        };
+        Self::new(Arc::new(runner), config.concurrency, config.capacity)
+    }
+
     /// Use explicit concurrency and retention limits for this application's jobs.
     pub fn new(
         runner: Arc<dyn AnimationRunner>,

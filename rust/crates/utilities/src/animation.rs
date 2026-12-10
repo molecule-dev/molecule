@@ -16,6 +16,7 @@ pub use handler::{AnimationHandlers, AnimationValidator};
 pub use lottie::{LottieDocument, LottieOptions, to_lottie};
 pub use queue::{
     AnimationRunner, JobError, RenderJob, RenderJobSnapshot, RenderJobStatus, RenderQueue,
+    RendererConfig,
 };
 pub use render::{
     AnimationFormat, RenderOptionError, RenderOptions, Resolution, ResolvedRenderOptions,

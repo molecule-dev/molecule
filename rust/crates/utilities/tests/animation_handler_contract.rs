@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use http::{Response, StatusCode, header};
 use molecule_api_utilities::animation::{
     AnimationDocument, AnimationHandlers, AnimationRunner, AnimationValidator, RenderError,
-    RenderOptions, RenderQueue, RenderResult, ResolvedRenderOptions, StandardRunner,
+    RenderOptions, RenderQueue, RenderResult, RendererConfig, ResolvedRenderOptions,
 };
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
@@ -116,12 +116,7 @@ async fn animation_handlers_commit_valid_jobs_and_distinguish_cancel_outcomes() 
 #[tokio::test]
 #[ignore = "requires the pinned published animation renderer"]
 async fn animation_handlers_match_published_http_responses() {
-    let queue = RenderQueue::new(
-        Arc::new(StandardRunner::default()),
-        NonZeroUsize::MIN,
-        NonZeroUsize::MIN,
-    )
-    .unwrap();
+    let queue = RenderQueue::standard(RendererConfig::default()).unwrap();
     let handlers = AnimationHandlers::new(queue.clone()).with_validator(Arc::new(Validator));
     let invalid = cases();
     let mut actual = Vec::new();

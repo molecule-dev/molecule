@@ -2,7 +2,8 @@ use std::{path::Path, process::Command};
 
 use molecule_api_utilities::animation::{
     AnimationDocument, AnimationFormat, CanvasAdapter, EncoderAdapter, LottieOptions, RasterFormat,
-    RenderError, RenderOptionError, RenderOptions, Resolution, Snapshot, StandardRunner, to_lottie,
+    RenderError, RenderOptionError, RenderOptions, Resolution, Snapshot, StandardRunner,
+    snapshot_at_time, to_lottie,
 };
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
@@ -359,6 +360,50 @@ async fn standard_animation_runner_matches_published_adapter_protocol() {
     assert!(
         output.status.success(),
         "published synthetic animation adapter failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+#[ignore = "requires the pinned published animation renderer"]
+fn animation_sampling_matches_published_nested_transforms() {
+    let module = std::env::var_os("MOLECULE_TEST_ANIMATION_JS_MODULE").unwrap();
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/lottie-reference.mjs");
+    let doc = json!({
+        "width":320,"height":200,"duration":1,"fps":2,"background":"#fff",
+        "layers":[{
+            "id":"rust-group","kind":"group","shape":{"rotation":5},
+            "transform":{"opacity":0.75},
+            "tracks":{"transform.rotation":[{"time":0,"value":5,"easing":"ease-out"},{"time":1,"value":25}]},
+            "children":[{
+                "id":"rust-rect","kind":"rect","shape":{"x":5,"width":15,"text":"left"},
+                "transform":{"x":10,"scaleX":1.5},
+                "tracks":{
+                    "transform.x":[{"time":0,"value":10,"easing":"ease-in"},{"time":1,"value":42}],
+                    "fill":[{"time":0,"value":"#fff"},{"time":1,"value":"#00000000"}],
+                    "text":[{"time":0,"value":"left"},{"time":1,"value":"right"}],
+                    "width":[]
+                }
+            }]
+        }]
+    });
+    let document: AnimationDocument = serde_json::from_value(doc.clone()).unwrap();
+    let cases: Vec<_> = [-1.0, 0.0, 0.25, 0.5, 1.0, 2.0]
+        .into_iter()
+        .map(|time| json!({"doc":doc,"options":{"time":time},"actual":snapshot_at_time(&document,time)}))
+        .collect();
+    let output = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(script)
+        .arg(module)
+        .arg(serde_json::to_string(&cases).unwrap())
+        .arg("sampling")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "published synthetic animation sampling failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
 }
