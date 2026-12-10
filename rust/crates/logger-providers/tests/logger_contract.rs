@@ -488,6 +488,101 @@ fn pino_uses_the_explicit_destination_and_preserves_instance_and_target_levels()
 }
 
 #[test]
+#[ignore = "requires installing the exact published Pino provider"]
+fn pino_matches_published_json_records_and_destination_precedence() {
+    let captured = Arc::new(Capture::default());
+    let unused = Arc::new(Capture::default());
+    let scoped = StructuredLogger::with_pino_options(PinoOptions {
+        name: Some("rust-pino".to_owned()),
+        minimum: Some(Level::Warn),
+        pretty: true,
+        transports: vec![Transport {
+            destination: unused.clone(),
+            minimum: None,
+        }],
+        destination: Some(captured.clone()),
+    });
+    let passthrough = StructuredLogger::with_pino_options(PinoOptions {
+        destination: Some(captured.clone()),
+        ..Default::default()
+    });
+    for (logger, level, message, fields) in [
+        (&scoped, Level::Info, "rust-suppressed", json!({})),
+        (
+            &scoped,
+            Level::Warn,
+            "rust-attempt 7",
+            json!({"region": "rust-region"}),
+        ),
+        (
+            &scoped,
+            Level::Error,
+            "rust-lookup",
+            json!({"phase": "rust-fixture"}),
+        ),
+        (
+            &passthrough,
+            Level::Trace,
+            "rust-trace",
+            json!({"nested": {"valid": true}}),
+        ),
+        (&passthrough, Level::Debug, "rust-debug", json!({})),
+        (&passthrough, Level::Info, "rust-info", json!({})),
+        (
+            &passthrough,
+            Level::Error,
+            "rust-error",
+            json!({"error": {
+                "type": "Error",
+                "message": "rust-synthetic-error",
+                "stack": "Error: rust-synthetic-error"
+            }}),
+        ),
+    ] {
+        logger.emit(Entry {
+            level,
+            message,
+            fields: &object(fields),
+        });
+    }
+    assert!(unused.records.lock().unwrap().is_empty());
+    let native: Vec<Value> = captured
+        .records
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(_, line)| {
+            let mut record = object(serde_json::from_str(line).unwrap());
+            assert!(record.remove("time").unwrap().as_u64().unwrap() > 0);
+            assert_eq!(record.remove("pid").unwrap(), std::process::id());
+            assert!(
+                !record
+                    .remove("hostname")
+                    .unwrap()
+                    .as_str()
+                    .unwrap()
+                    .is_empty()
+            );
+            Value::Object(record)
+        })
+        .collect();
+    let published = std::env::var_os("MOLECULE_TEST_PINO_JS_MODULE").unwrap();
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/pino-stream-reference.mjs");
+    let output = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(script)
+        .arg(published)
+        .output()
+        .expect("run the isolated published Pino fixture");
+    assert!(output.status.success(), "published Pino fixture failed");
+    assert_eq!(
+        native,
+        serde_json::from_slice::<Vec<Value>>(&output.stdout).unwrap()
+    );
+}
+
+#[test]
 fn pino_pretty_renders_named_color_labels_and_excludes_process_fields() {
     let destination = Arc::new(Capture::default());
     let logger = StructuredLogger::new(Options {
