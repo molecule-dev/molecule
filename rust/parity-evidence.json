@@ -5862,6 +5862,12 @@
         "mode": "contract",
         "path": "rust/crates/formula-engine/tests/formula_contract.rs",
         "receipt": "rust/evidence/formula-engine-references-published-contract.json"
+      },
+      {
+        "case": "formula_scalar_coercion_uses_published_number_and_text_rules",
+        "mode": "contract",
+        "path": "rust/crates/formula-engine/tests/formula_contract.rs",
+        "receipt": "rust/evidence/formula-engine-scalar-coercion-published-contract.json"
       }
     ],
     "implementation": [
