@@ -718,6 +718,9 @@ async fn minio_live_static_deployment_origin_matches_published_bond() {
     let prefix = format!("///{scoped}///");
     let site = Id::new("rust-site").unwrap();
     let release = Id::new("rust-addresses").unwrap();
+    let name = Id::new("rust-static-fixture").unwrap();
+    let routing =
+        json!({"basePath":"\u{feff} /rust-docs/// \u{feff}","unmatchedPaths":"serve-index"});
     let extensions = [
         "HTML",
         "htm",
@@ -781,6 +784,8 @@ async fn minio_live_static_deployment_origin_matches_published_bond() {
         })
         .collect::<Vec<_>>();
     let expectations = json!({
+        "name": name,
+        "routing": routing,
         "prefix": prefix,
         "publicBaseUrl": public.as_str(),
         "files": inputs.iter().map(|(path, content_type)| {
@@ -822,10 +827,11 @@ async fn minio_live_static_deployment_origin_matches_published_bond() {
         prefix,
         public,
     )
-    .unwrap();
+    .unwrap()
+    .with_name(name);
     let result = AssertUnwindSafe(async {
         let mut deploy = request(&site, &release, &files);
-        deploy.routing.base_path = None;
+        deploy.routing = serde_json::from_value(routing).unwrap();
         let deployed = target.deploy(deploy).await.unwrap();
         let manifest_key = format!(
             "{scoped}/{}/{}/manifest.json",
@@ -843,7 +849,13 @@ async fn minio_live_static_deployment_origin_matches_published_bond() {
         let content = object.body.collect().await.unwrap().into_bytes();
         let manifest: Manifest = serde_json::from_slice(&content).unwrap();
         assert_eq!(
-            json!({"origin": deployed.origin, "files": manifest.files}),
+            json!({
+                "target": deployed.target,
+                "origin": deployed.origin,
+                "routing": deployed.routing,
+                "manifestRouting": manifest.routing,
+                "files": manifest.files,
+            }),
             expected
         );
     })

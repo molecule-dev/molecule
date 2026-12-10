@@ -21,6 +21,7 @@ const client = {
 const target = createS3DeployTarget({
   client,
   bucket: 'rust-reference-s3',
+  name: fixture.name,
   keyPrefix: fixture.prefix,
   publicBaseUrl: fixture.publicBaseUrl,
 })
@@ -28,6 +29,14 @@ const release = await target.deploy({
   siteId: 'rust-site',
   releaseId: 'rust-addresses',
   files: fixture.files.map((file) => ({ ...file, body: Buffer.from('rust-public-file') })),
-  routing: { basePath: null, unmatchedPaths: 'serve-index' },
+  routing: fixture.routing,
 })
-process.stdout.write(JSON.stringify({ origin: release.origin, files: manifest.files }))
+process.stdout.write(
+  JSON.stringify({
+    target: release.target,
+    origin: release.origin,
+    routing: release.routing,
+    manifestRouting: manifest.routing,
+    files: manifest.files,
+  }),
+)

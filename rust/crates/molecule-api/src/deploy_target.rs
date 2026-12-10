@@ -11,7 +11,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use bytes::Bytes;
 use indexmap::IndexMap;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use tokio_util::sync::CancellationToken;
 
 use crate::bond::{AlreadyBonded, Category, MissingBond, Registry};
@@ -170,8 +170,28 @@ pub enum UnmatchedPaths {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Routing {
+    #[serde(default, deserialize_with = "deserialize_base_path")]
     pub base_path: Option<SitePath>,
     pub unmatched_paths: UnmatchedPaths,
+}
+
+fn deserialize_base_path<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<SitePath>, D::Error> {
+    let Some(input) = Option::<String>::deserialize(deserializer)? else {
+        return Ok(None);
+    };
+    let path = input
+        .trim_matches(|character: char| {
+            character == '\u{feff}' || (character != '\u{0085}' && character.is_whitespace())
+        })
+        .trim_end_matches('/');
+    if path.is_empty() {
+        return Ok(None);
+    }
+    SitePath::new(path)
+        .map(Some)
+        .map_err(serde::de::Error::custom)
 }
 
 /// How a published release reaches the edge that serves it.

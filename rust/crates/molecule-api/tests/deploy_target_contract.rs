@@ -16,6 +16,41 @@ struct Target {
     hosts: Hosts,
 }
 
+#[test]
+fn deployment_routing_normalizes_base_path_without_rewriting_segments() {
+    for (input, expected) in [
+        (None, None),
+        (Some("/"), None),
+        (Some("\u{feff} /rust-docs/// \u{feff}"), Some("/rust-docs")),
+        (Some("/rust-docs/plan"), Some("/rust-docs/plan")),
+    ] {
+        let routing: Routing = serde_json::from_value(serde_json::json!({
+            "basePath": input,
+            "unmatchedPaths": "serve-index",
+        }))
+        .unwrap();
+        assert_eq!(
+            routing.base_path.as_ref().map(|path| path.as_str()),
+            expected
+        );
+        assert_eq!(routing.unmatched_paths, UnmatchedPaths::ServeIndex);
+    }
+    for invalid in [
+        "rust-docs",
+        "/rust-docs//plan",
+        "/rust-docs/../plan",
+        "/rust-docs/\\plan",
+    ] {
+        assert!(
+            serde_json::from_value::<Routing>(serde_json::json!({
+                "basePath": invalid,
+                "unmatchedPaths": "not-found",
+            }))
+            .is_err()
+        );
+    }
+}
+
 #[async_trait]
 impl DeployTarget for Target {
     fn name(&self) -> &str {

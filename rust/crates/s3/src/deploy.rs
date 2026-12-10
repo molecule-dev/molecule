@@ -36,6 +36,7 @@ pub struct StaticSite {
     storage: Storage,
     public_url: Url,
     upload_concurrency: NonZeroUsize,
+    name: Id,
 }
 
 impl StaticSite {
@@ -54,12 +55,19 @@ impl StaticSite {
             storage: Storage::new(client, bucket, prefix)?,
             public_url,
             upload_concurrency: NonZeroUsize::new(16).expect("positive upload concurrency"),
+            name: Id::new("s3").expect("valid S3 target name"),
         })
     }
 
     /// Set the maximum number of asset uploads in flight per release.
     pub fn with_upload_concurrency(mut self, limit: NonZeroUsize) -> Self {
         self.upload_concurrency = limit;
+        self
+    }
+
+    /// Set the target identifier recorded on published releases.
+    pub fn with_name(mut self, name: Id) -> Self {
+        self.name = name;
         self
     }
 
@@ -200,7 +208,7 @@ impl StaticSite {
 #[async_trait]
 impl DeployTarget for StaticSite {
     fn name(&self) -> &str {
-        "s3"
+        self.name.as_str()
     }
 
     fn hosts(&self) -> Hosts {
