@@ -1056,6 +1056,13 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-error-tracking-sentry@1.0.3 @sentry/node@10.69.0
           printf 'MOLECULE_TEST_SENTRY_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript encrypted upload reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-encrypted-upload-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-uploads-encrypted@1.1.4 @molecule/api-uploads-filesystem@1.2.2 \
+            @molecule/api-encryption-aes@1.1.2
+          printf 'MOLECULE_TEST_ENCRYPTED_UPLOADS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the pinned TypeScript firmware reference
         run: |
           fixture="$RUNNER_TEMP/go-typescript-firmware-reference"
