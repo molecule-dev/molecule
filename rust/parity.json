@@ -5144,6 +5144,12 @@
           "receipt": "rust/evidence/docker-postgres-published-array-contract.json"
         },
         {
+          "case": "configured_postgres_verifies_the_app_ca_and_respects_explicit_url_trust",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/postgres_tls_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-private-ca-local-live.json"
+        },
+        {
           "case": "postgres_declares_connection_metadata_without_exposing_values_in_debug",
           "mode": "contract",
           "path": "rust/crates/sqlx/tests/database_contract.rs",

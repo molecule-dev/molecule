@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "d955d13a3615b20abc223586aa067f1c59e05785",
+  "sourceTree": "49c3a96ca2dba371b43ba2f20573b9c95235ba2a",
+  "services": {
+    "PostgreSQL": {
+      "image": "pgvector/pgvector:pg16",
+      "cases": [
+        {
+          "case": "configured_postgres_verifies_the_app_ca_and_respects_explicit_url_trust",
+          "path": "rust/crates/sqlx/tests/postgres_tls_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "An isolated PostgreSQL 16 listener used a temporary private CA and a certificate for the loopback address. The application-configured CA succeeded under hostname verification and PostgreSQL confirmed the session was encrypted. An unrelated app CA and an explicitly supplied unrelated URL CA each failed. The container and temporary keys were removed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
