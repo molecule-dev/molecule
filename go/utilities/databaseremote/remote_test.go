@@ -1,10 +1,12 @@
 package databaseremote
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/netip"
 	"net/url"
 	"os"
@@ -41,6 +43,12 @@ func TestRemoteConnectionPolicy(t *testing.T) {
 	}
 	if strings.Contains(fmt.Sprintf("%+v %#v", input, input), "go-mock-fixture") {
 		t.Fatal("formatting a connection leaked its fixture password")
+	}
+	var serialized bytes.Buffer
+	slog.New(slog.NewJSONHandler(&serialized, nil)).Info("go-remote fixture", "connection", input)
+	if !strings.Contains(serialized.String(), `"type":"postgresql"`) ||
+		strings.Contains(serialized.String(), "go-mock-fixture") || strings.Contains(serialized.String(), "db.example.com") {
+		t.Fatal("structured connection logging did not preserve its type and redact the endpoint")
 	}
 
 	root, outside := t.TempDir(), t.TempDir()
@@ -144,7 +152,7 @@ func checkRemoteDatabase(t *testing.T, input Connection, policy Options, schema,
 	}
 	for _, query := range []string{
 		`CREATE TABLE parent_rows (a INTEGER NOT NULL, b INTEGER NOT NULL, PRIMARY KEY (a,b))`,
-		`CREATE TABLE child_rows (id INTEGER PRIMARY KEY, x INTEGER NOT NULL, y INTEGER NOT NULL,
+		`CREATE TABLE child_rows (id INTEGER NOT NULL PRIMARY KEY, x INTEGER NOT NULL, y INTEGER NOT NULL,
 			flag VARCHAR(25) DEFAULT 'go-default', CONSTRAINT test_pair FOREIGN KEY (x,y) REFERENCES parent_rows(a,b))`,
 		`CREATE UNIQUE INDEX child_pair ON child_rows(x,y)`,
 		`CREATE VIEW child_preview AS SELECT id FROM child_rows`,

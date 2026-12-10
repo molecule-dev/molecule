@@ -18,8 +18,7 @@ var catalogs = map[Engine]catalog{
 		schemas: `SELECT 'main'`,
 		tables: `SELECT ?, name, type FROM main.sqlite_schema
 			WHERE type IN ('table', 'view') AND substr(name, 1, 7) <> 'sqlite_' ORDER BY name`,
-		columns: `SELECT name, type, NOT ("notnull" OR pk > 0 AND NOT EXISTS (
-				SELECT 1 FROM pragma_index_list(?1, 'main') WHERE origin = 'pk')), pk > 0, dflt_value
+		columns: `SELECT name, type, NOT "notnull", pk > 0, dflt_value
 			FROM pragma_table_info(?1, 'main')
 			WHERE EXISTS (SELECT 1 FROM main.sqlite_schema WHERE name = ?1 AND type IN ('table', 'view')) ORDER BY cid`,
 		indexes: `SELECT l.name, i.name, l."unique" FROM pragma_index_list(?1, 'main') l

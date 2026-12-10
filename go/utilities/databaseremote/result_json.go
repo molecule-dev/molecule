@@ -5,6 +5,8 @@ import (
 	"math"
 	"strconv"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // MarshalJSON uses the published drivers' wire shapes while retaining native
@@ -19,11 +21,22 @@ func (r QueryResult) MarshalJSON() ([]byte, error) {
 	for _, column := range r.Columns {
 		types[column.Name] = column.DataType
 	}
+	var postgres *pgtype.Map
+	if r.engine == PostgreSQL {
+		postgres = pgtype.NewMap()
+	}
 	result.Rows = make([]map[string]any, len(r.Rows))
 	for i, row := range r.Rows {
 		encoded := make(map[string]any, len(row))
 		for name, value := range row {
-			encoded[name] = resultValue(r.engine, types[name], value)
+			dataType := types[name]
+			if text, ok := value.(string); ok && postgres != nil {
+				if normalized, decoded := postgresJSON(postgres, dataType, text); decoded {
+					encoded[name] = normalized
+					continue
+				}
+			}
+			encoded[name] = resultValue(r.engine, dataType, value)
 		}
 		result.Rows[i] = encoded
 	}

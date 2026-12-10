@@ -25,7 +25,7 @@ func TestPublishedRemoteSQLiteSharesQueryResults(t *testing.T) {
 			t.Fatalf("creating the isolated SQLite fixture failed: %v", err)
 		}
 	}
-	reference := publishedDatabaseResult(t, fixture, input, read)
+	reference := publishedDatabaseResult(t, fixture, input, "main", read)
 	results, err := db.RunQuery(t.Context(), read, []any{0}, QueryOptions{MaxRows: 1})
 	if err != nil || results.RowCount != 1 || !results.Truncated || len(results.Rows) != 1 || results.Rows[0]["flag"] != "go-published" {
 		t.Fatal("Go did not read the published SQLite update with the expected row cap")
@@ -36,5 +36,5 @@ func TestPublishedRemoteSQLiteSharesQueryResults(t *testing.T) {
 	if row["active"] != true || !isReal || !math.IsInf(amount, 1) || !isBlob || !bytes.Equal(storage, []byte{0x55}) {
 		t.Fatal("Go query values did not preserve the SQLite storage classes or Boolean type")
 	}
-	assertPublishedDatabaseResult(t, results, reference)
+	assertPublishedDatabaseResult(t, db, "main", results, reference)
 }

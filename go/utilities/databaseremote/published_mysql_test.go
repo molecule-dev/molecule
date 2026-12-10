@@ -4,7 +4,7 @@ import "testing"
 
 func TestPublishedRemoteMySQLSharesQueryResults(t *testing.T) {
 	fixture := publishedDatabaseFixture(t)
-	address, _ := remoteMySQLFixture(t)
+	address, schema := remoteMySQLFixture(t)
 	const read = `SELECT id, flag, active, amount, notes, payload, bytes, updated_at FROM go_remote_results WHERE id > ? ORDER BY id`
 	input := Connection{Type: MySQL, URL: address}
 	db, err := Connect(t.Context(), input, Options{AllowPrivateNetworks: true})
@@ -20,10 +20,10 @@ func TestPublishedRemoteMySQLSharesQueryResults(t *testing.T) {
 			t.Fatalf("creating the isolated results fixture failed: %v", err)
 		}
 	}
-	reference := publishedDatabaseResult(t, fixture, input, read)
+	reference := publishedDatabaseResult(t, fixture, input, schema, read)
 	results, err := db.RunQuery(t.Context(), read, []any{0}, QueryOptions{MaxRows: 1})
 	if err != nil || results.RowCount != 1 || !results.Truncated || len(results.Rows) != 1 || results.Rows[0]["flag"] != "go-published" {
 		t.Fatal("Go did not read the published update with the expected row cap")
 	}
-	assertPublishedDatabaseResult(t, results, reference)
+	assertPublishedDatabaseResult(t, db, schema, results, reference)
 }

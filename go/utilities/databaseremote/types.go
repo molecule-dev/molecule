@@ -4,6 +4,7 @@ package databaseremote
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/netip"
 	"time"
 )
@@ -48,6 +49,11 @@ type Connection struct {
 
 func (Connection) String() string     { return "remote database configuration" }
 func (c Connection) GoString() string { return c.String() }
+
+// LogValue describes the connection without exposing the URL or its credentials.
+func (c Connection) LogValue() slog.Value {
+	return slog.GroupValue(slog.String("type", string(c.Type)), slog.Bool("readonly", c.ReadOnly), slog.Int("poolSize", c.PoolSize))
+}
 
 type Resolver interface {
 	LookupNetIP(context.Context, string, string) ([]netip.Addr, error)
