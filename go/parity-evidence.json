@@ -22883,16 +22883,27 @@
     ]
   },
   "@molecule/api-ai-vector-store-pinecone": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/vectorstore/pinecone/pinecone.go",
-      "go/bonds/vectorstore/pinecone/vectors.go"
+      "go/bonds/vectorstore/pinecone/vectors.go",
+      "go/bonds/vectorstore/pinecone/browser_js.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/vectorstore/pinecone/pinecone_test.go",
         "case": "TestPineconeServerlessVectorWire"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/vectorstore/pinecone/published_typescript_test.go",
+        "case": "TestPineconePublishedTypeScriptInterchange"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ai-vector-store-pinecone"
       }
     ]
   },
