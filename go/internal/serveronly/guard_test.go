@@ -294,7 +294,7 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 				if name == "logger-axiom" {
 					guarded = guarded || strings.Contains(string(output), "molecule logger-console is server-only")
 				}
-				if name == "rate-limit-redis" || name == "rate-limit-memory" || name == "wallet-pass" || name == "resource" ||
+				if name == "rate-limit-redis" || name == "rate-limit-memory" || name == "wallet-pass" || name == "resource" || name == "mock-server" ||
 					name == "realtime-sse" || name == "realtime-ws" || name == "realtime-socketio" {
 					// These packages initialize server-only HTTP middleware first.
 					guarded = guarded || strings.Contains(string(output), "molecule http-middleware is server-only")
