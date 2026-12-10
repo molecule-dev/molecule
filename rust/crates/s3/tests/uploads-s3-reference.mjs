@@ -32,11 +32,15 @@ const uploaded = store.upload(
   'file',
   Readable.from([Buffer.from('rust-published-upload')]),
   { filename: 'rust-fixture.txt', encoding: 'binary', mimeType: 'text/plain' },
-  (error) => { throw error },
+  (error) => {
+    throw error
+  },
 )
 await uploaded.uploadPromise
 assert.ok(uploaded.uploaded)
 assert.ok(uploaded.id.startsWith(prefix))
 assert.equal(uploaded.size, Buffer.byteLength('rust-published-upload'))
 await store.deleteFile(saved)
-process.stdout.write(JSON.stringify({ bytes, etag, lastModified, id: uploaded.id, location: uploaded.location }))
+process.stdout.write(
+  JSON.stringify({ bytes, etag, lastModified, id: uploaded.id, location: uploaded.location }),
+)

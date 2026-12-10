@@ -9,12 +9,8 @@ async function compareAvailability() {
   const published = pathToFileURL(process.argv[2])
   const express = createRequire(published)('express')
   const { checkAvailability } = await import(published)
-  const { setPool, setStore } = await import(
-    new URL('../../api-database/dist/index.js', published)
-  )
-  const { createPool, createStore } = await import(
-    pathToFileURL(process.argv[3])
-  )
+  const { setPool, setStore } = await import(new URL('../../api-database/dist/index.js', published))
+  const { createPool, createStore } = await import(pathToFileURL(process.argv[3]))
   const connectionString = process.env.MOLECULE_TEST_POSTGRESQL_URL
   assert.ok(new URL(connectionString).pathname.startsWith('/rust-'))
   const pool = createPool({ connectionString })
@@ -22,12 +18,7 @@ async function compareAvailability() {
   try {
     setPool(pool)
     setStore(createStore(pool))
-    await pool.query(
-      await readFile(
-        new URL('../src/__setup__/bookings.sql', published),
-        'utf8',
-      ),
-    )
+    await pool.query(await readFile(new URL('../src/__setup__/bookings.sql', published), 'utf8'))
     const app = express()
     const owner = randomUUID()
     app.get('/bookings/availability/:resourceType/:resourceId', (req, res) => {
@@ -89,8 +80,6 @@ try {
   await compareAvailability()
   process.stdout.write('Published booking availability durations passed\n')
 } catch {
-  process.stderr.write(
-    'Published booking availability duration verification failed\n',
-  )
+  process.stderr.write('Published booking availability duration verification failed\n')
   process.exitCode = 1
 }

@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 
-const { createChildLogger, createLogger, provider } = await import(
-  pathToFileURL(process.argv[2])
-)
+const { createChildLogger, createLogger, provider } = await import(pathToFileURL(process.argv[2]))
 if (process.argv[3] === 'pretty') {
   assert.equal(new Date().getTimezoneOffset(), -330)
   createLogger({ name: 'rust-pino', pretty: true }).warn('rust-pretty', {
