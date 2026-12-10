@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "f78e844f79672df6a00b5f42991bb9e7ba6ec539",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T04:31:50Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/database/duckdb/published_typescript_test.go",
+      "case": "TestPublishedDuckDBSharesFilesAndMigrationLedger/go",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/duckdb/published_typescript_test.go",
+      "case": "TestPublishedDuckDBSharesFilesAndMigrationLedger/typescript",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/duckdb/published_typescript_test.go",
+      "case": "TestPublishedDuckDBSharesFilesAndMigrationLedger/legacy-go",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/duckdb/duckdb_test.go",
+      "case": "TestLiveDuckDBPoolAndDataStore",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/projectarchive/duckdb/duckdb_test.go",
+      "case": "TestDuckDBWalReplayLive/PublishedTypeScriptRoundTrip",
+      "status": "passed"
+    },
+    {
+      "path": "go/internal/serveronly/guard_test.go",
+      "case": "TestBrowserImportGuard/database-duckdb",
+      "status": "passed"
+    }
+  ]
+}
