@@ -1043,6 +1043,13 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --omit=optional --save-exact \
             @molecule/api-document-text-pdfjs@1.1.2 @molecule/api-document-text@1.1.0 pdfjs-dist@6.5.438 unpdf@2.2.2
           printf 'MOLECULE_TEST_PDF_TEXT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install pinned TypeScript templating references
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-templating-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-templating-mjml@1.0.6 @molecule/api-templating-handlebars@1.0.5 \
+            handlebars@4.7.10 mjml@5.4.1
+          printf 'MOLECULE_TEST_TEMPLATING_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the pinned TypeScript firmware reference
         run: |
           fixture="$RUNNER_TEMP/go-typescript-firmware-reference"
