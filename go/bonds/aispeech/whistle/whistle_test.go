@@ -107,7 +107,6 @@ func TestWhistleStreamCleanupAndAppendOnly(t *testing.T) {
 	})
 	want := []aispeech.StreamEvent{
 		{Type: aispeech.TranscriptDelta, Text: "go-stable"},
-		{Type: aispeech.PartialTranscript, Text: "go-draft"},
 		{Type: aispeech.TranscriptDelta, Text: "go-tail"},
 		{Type: aispeech.FinalTranscript, Text: "go-stable go-tail"},
 	}

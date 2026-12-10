@@ -53,12 +53,14 @@ func TestFloatBlocksKeepsSubSamplePrecisionAcrossPCMChunks(t *testing.T) {
 	input <- []byte{255, 128}
 	close(input)
 	var got [][]float32
-	err := FloatBlocks(t.Context(), input, 8000, 2, func(block []float32) error {
+	var tail []bool
+	err := FloatBlocks(t.Context(), input, 8000, 2, func(block []float32, flushing bool) error {
 		got = append(got, append([]float32(nil), block...))
+		tail = append(tail, flushing)
 		return nil
 	})
 	want := [][]float32{{0, 0.5 / 32768}, {1.0 / 32768, 0}, {-1.0 / 32768}}
-	if err != nil || !reflect.DeepEqual(got, want) {
+	if err != nil || !reflect.DeepEqual(got, want) || !reflect.DeepEqual(tail, []bool{false, false, true}) {
 		t.Fatalf("float PCM16 resampling differed across odd chunk boundaries: %v, %v", got, err)
 	}
 }

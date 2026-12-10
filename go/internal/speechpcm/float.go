@@ -67,7 +67,8 @@ func floatSample(data []byte, format int) float64 {
 
 // FloatBlocks resamples PCM16 into bounded 16 kHz float blocks without rounding
 // interpolated values to integers. An incomplete last PCM16 sample is ignored.
-func FloatBlocks(ctx context.Context, audio <-chan []byte, sourceRate, blockSamples int, send func([]float32) error) error {
+// The callback receives true for blocks emitted when the input closes.
+func FloatBlocks(ctx context.Context, audio <-chan []byte, sourceRate, blockSamples int, send func([]float32, bool) error) error {
 	if audio == nil || send == nil || blockSamples < 1 || blockSamples > MaxChunk/2 {
 		return ErrPCM
 	}

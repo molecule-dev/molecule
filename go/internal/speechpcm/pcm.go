@@ -133,15 +133,15 @@ func Blocks(ctx context.Context, audio <-chan []byte, sourceRate, blockBytes int
 	if err != nil {
 		return err
 	}
-	return writeBlocks(ctx, audio, blockBytes, resampler.Push, resampler.Flush, send)
+	return writeBlocks(ctx, audio, blockBytes, resampler.Push, resampler.Flush, func(data []byte, _ bool) error { return send(data) })
 }
 
-func writeBlocks[T any](ctx context.Context, audio <-chan []byte, blockSize int, push func([]byte) ([]T, error), flush func() ([]T, error), send func([]T) error) error {
+func writeBlocks[T any](ctx context.Context, audio <-chan []byte, blockSize int, push func([]byte) ([]T, error), flush func() ([]T, error), send func([]T, bool) error) error {
 	var buffer []T
-	writeFull := func(data []T) error {
+	writeFull := func(data []T, flushing bool) error {
 		buffer = append(buffer, data...)
 		for len(buffer) >= blockSize {
-			if err := send(buffer[:blockSize]); err != nil {
+			if err := send(buffer[:blockSize], flushing); err != nil {
 				return err
 			}
 			buffer = buffer[blockSize:]
@@ -158,11 +158,11 @@ func writeBlocks[T any](ctx context.Context, audio <-chan []byte, blockSize int,
 				if err != nil {
 					return err
 				}
-				if err := writeFull(tail); err != nil {
+				if err := writeFull(tail, true); err != nil {
 					return err
 				}
 				if len(buffer) != 0 {
-					return send(buffer)
+					return send(buffer, true)
 				}
 				return nil
 			}
@@ -170,7 +170,7 @@ func writeBlocks[T any](ctx context.Context, audio <-chan []byte, blockSize int,
 			if err != nil {
 				return err
 			}
-			if err := writeFull(converted); err != nil {
+			if err := writeFull(converted, false); err != nil {
 				return err
 			}
 		}

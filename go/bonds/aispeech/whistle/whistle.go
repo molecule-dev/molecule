@@ -266,7 +266,7 @@ func (p *Provider) Stream(ctx context.Context, audio <-chan []byte, input aispee
 		}
 		return emit(aispeech.StreamEvent{Type: aispeech.TranscriptDelta, Text: text})
 	}
-	err = speechpcm.FloatBlocks(ctx, audio, input.SampleRate, speechpcm.TargetRate, func(frame []float32) error {
+	err = speechpcm.FloatBlocks(ctx, audio, input.SampleRate, speechpcm.TargetRate, func(frame []float32, flushing bool) error {
 		if !started {
 			if err := p.runtime.acquire(ctx); err != nil {
 				return err
@@ -279,6 +279,9 @@ func (p *Provider) Stream(ctx context.Context, audio <-chan []byte, input aispee
 		}
 		if err := delta(part.Text); err != nil {
 			return err
+		}
+		if flushing {
+			return nil
 		}
 		next := strings.TrimSpace(part.Pending)
 		if len(next) > maxTranscriptBytes {
