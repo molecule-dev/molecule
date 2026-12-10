@@ -3883,6 +3883,14 @@
         "runtimeCommit": "7b1443fb6644281dcee73c5bf51a1d1f411a1937",
         "url": "https://github.com/molecule-dev/mlcl/blob/fd9eb00341a163e4f988c40980782be4e8ff768b/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-7b14-ci-live.json"
+      },
+      {
+        "case": "Hosted and independent Chromium matched on SQLite and PostgreSQL with the shared Slack and Google scaffolds",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48556578237/job/149187674193",
+        "runtimeCommit": "059345da36911b91f043b616f1deaf03f16e8f75",
+        "url": "https://github.com/molecule-dev/mlcl/blob/3763b434b9d9f4371b160db5e65c18dc245048df/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-0593-ci-live.json"
       }
     ],
     "implementation": [
