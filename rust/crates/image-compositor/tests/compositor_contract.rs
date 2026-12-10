@@ -15,7 +15,6 @@ use serde_json::{Value, json};
 #[test]
 #[ignore = "requires the pinned published image compositor"]
 fn rgba_composites_match_the_published_pixel_output() {
-    let fixture = std::env::var_os("MOLECULE_TEST_COMPOSITOR_PACKAGE_DIR").unwrap();
     let mut documents = vec![
         json!({"width":3,"height":2,"layers":[
             {"kind":"fill","color":"#ef0401","position":{"x":0.49999999999999994,"y":-0.5,"width":2,"height":2}}
@@ -42,12 +41,25 @@ fn rgba_composites_match_the_published_pixel_output() {
         ]}));
     }
 
+    let reference = published_compositor("pixels", &json!(&documents));
+    assert_eq!(reference.len(), documents.len());
+    for (index, (input, expected)) in documents.into_iter().zip(reference).enumerate() {
+        let doc: Document = serde_json::from_value(input).unwrap();
+        let image = composite_rgba(&doc, &NativeRasterCodec).unwrap();
+        let actual = json!({"width":image.width(),"height":image.height(),"bytes":image.as_raw()});
+        assert_eq!(actual, expected, "compositor fixture {index}");
+    }
+}
+
+fn published_compositor(mode: &str, payload: &Value) -> Vec<Value> {
+    let fixture = std::env::var_os("MOLECULE_TEST_COMPOSITOR_PACKAGE_DIR").unwrap();
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/compositor-reference.mjs");
     let mut process = Command::new("node")
         .env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap())
         .arg(script)
         .arg(fixture)
+        .arg(mode)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -56,17 +68,91 @@ fn rgba_composites_match_the_published_pixel_output() {
         .stdin
         .take()
         .unwrap()
-        .write_all(&serde_json::to_vec(&documents).unwrap())
+        .write_all(&serde_json::to_vec(payload).unwrap())
         .unwrap();
     let output = process.wait_with_output().unwrap();
     assert!(output.status.success());
-    let reference: Vec<Value> = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(reference.len(), documents.len());
-    for (index, (input, expected)) in documents.into_iter().zip(reference).enumerate() {
-        let doc: Document = serde_json::from_value(input).unwrap();
-        let image = composite_rgba(&doc, &NativeRasterCodec).unwrap();
-        let actual = json!({"width":image.width(),"height":image.height(),"bytes":image.as_raw()});
-        assert_eq!(actual, expected, "compositor fixture {index}");
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published image compositor"]
+async fn compositor_http_parsing_and_attachments_match_the_published_handler() {
+    use std::sync::Arc;
+
+    use axum::{
+        body::{Body, to_bytes},
+        http::Request,
+    };
+    use molecule_api_image_compositor::{RASTER, http::CompositeRoute};
+    use tower::ServiceExt;
+
+    let inputs = [
+        "[]",
+        r#"{"doc":[]}"#,
+        r##"{"document":{"width":2.0,"height":1e0,"layers":[{"kind":"fill","color":"#bca","position":{"x":0,"y":0,"width":1.5,"height":1.0}}]},"options":{"quality":90.0,"format":"webp"}}"##,
+        r##"{"doc":{"width":1,"height":1,"layers":[{"kind":"fill","color":"#bca","opacity":null,"position":{"x":0,"y":0}}]}}"##,
+        r##"{"doc":{"width":1,"height":1,"layers":[{"kind":"fill","color":"#bca","position":{"x":0,"y":0,"width":null}}]}}"##,
+        r#"{"doc":{"width":1,"height":1,"layers":[]},"options":{"quality":null}}"#,
+        r#"{"doc":{"width":1,"height":1,"layers":[]},"options":{"resize":null}}"#,
+        r#"{"doc":{"width":1,"height":1,"layers":[]},"options":{"resize":{"width":null}}}"#,
+        r#"{"doc":{"width":1,"height":1,"layers":[]},"options":{"format":"gif"}}"#,
+    ];
+    let reference = published_compositor("http", &json!(inputs));
+    assert_eq!(reference.len(), inputs.len());
+    let bonds = Arc::new(Registry::default());
+    bonds.bond(RASTER, Arc::new(RawResponseCodec));
+    let router = CompositeRoute::new(bonds)
+        .with_filename("rust-composite")
+        .unwrap()
+        .router();
+    for (index, (body, expected)) in inputs.into_iter().zip(reference).enumerate() {
+        let response = router
+            .clone()
+            .oneshot(
+                Request::post("/image/composite")
+                    .header("content-type", "application/json")
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = response.status();
+        let header = |name| {
+            response
+                .headers()
+                .get(name)
+                .map(|value| value.to_str().unwrap().to_owned())
+        };
+        let content_type = header("content-type");
+        let disposition = header("content-disposition");
+        let length = header("content-length");
+        let bytes = to_bytes(response.into_body(), 1024).await.unwrap();
+        let actual = if status.is_success() {
+            json!({"status":status.as_u16(), "contentType":content_type,
+                "disposition":disposition, "length":length, "bytes":bytes.as_ref()})
+        } else {
+            json!({"status":status.as_u16(), "contentType":content_type,
+                "body":serde_json::from_slice::<Value>(&bytes).unwrap()})
+        };
+        assert_eq!(actual, expected, "compositor HTTP fixture {index}");
+    }
+}
+
+struct RawResponseCodec;
+
+impl RasterCodec for RawResponseCodec {
+    fn decode(&self, _input: &[u8]) -> Result<image::RgbaImage, Error> {
+        Err(Error::InvalidImage)
+    }
+
+    fn encode(
+        &self,
+        image: &image::RgbaImage,
+        _format: Format,
+        _quality: Option<u8>,
+    ) -> Result<Vec<u8>, Error> {
+        Ok(image.as_raw().clone())
     }
 }
 

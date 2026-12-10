@@ -135,15 +135,21 @@ fn invalid(reason: &str) -> Response {
 }
 
 fn request(body: Value) -> Result<(Document, Options), &'static str> {
-    let Value::Object(mut body) = body else {
-        return Err("Request body must be a JSON object");
+    const DOCUMENT_REQUIRED: &str = "Request body must contain `doc` (the layered-image document)";
+    const OPTIONS_INVALID: &str = "options has an invalid quality or resize";
+    let mut body = match body {
+        Value::Object(body) => body,
+        Value::Array(_) => return Err(DOCUMENT_REQUIRED),
+        _ => return Err("Request body must be a JSON object"),
     };
     let document = body
         .remove("doc")
         .filter(|value| !value.is_null())
         .or_else(|| body.remove("document"));
-    let Some(Value::Object(mut document)) = document else {
-        return Err("Request body must contain `doc` (the layered-image document)");
+    let mut document = match document {
+        Some(Value::Object(document)) => document,
+        Some(Value::Array(_)) => return Err("doc.layers must be an array"),
+        _ => return Err(DOCUMENT_REQUIRED),
     };
     let Some(Value::Array(layers)) = document.remove("layers") else {
         return Err("doc.layers must be an array");
@@ -154,7 +160,7 @@ fn request(body: Value) -> Result<(Document, Options), &'static str> {
     {
         return Err("doc.width and doc.height must be numbers");
     }
-    let options = body
+    let mut options = body
         .remove("options")
         .and_then(|value| value.as_object().cloned())
         .unwrap_or_default();
@@ -168,8 +174,8 @@ fn request(body: Value) -> Result<(Document, Options), &'static str> {
     let dimensions = |name| {
         document
             .get(name)
-            .and_then(Value::as_u64)
-            .and_then(|value| u32::try_from(value).ok())
+            .and_then(Value::as_f64)
+            .and_then(unsigned_integer)
     };
     let (Some(width), Some(height)) = (dimensions("width"), dimensions("height")) else {
         return Err("doc has invalid dimensions or background");
@@ -188,8 +194,12 @@ fn request(body: Value) -> Result<(Document, Options), &'static str> {
         .map(layer)
         .collect::<Option<Vec<_>>>()
         .ok_or("doc.layers contains a malformed layer")?;
-    let options = serde_json::from_value(Value::Object(options))
-        .map_err(|_| "options has an invalid quality or resize")?;
+    normalize_integer(&mut options, "quality", false).ok_or(OPTIONS_INVALID)?;
+    if let Some(resize) = options.get_mut("resize") {
+        normalize_dimensions(resize.as_object_mut().ok_or(OPTIONS_INVALID)?, false)
+            .ok_or(OPTIONS_INVALID)?;
+    }
+    let options = serde_json::from_value(Value::Object(options)).map_err(|_| OPTIONS_INVALID)?;
     Ok((
         Document {
             width,
@@ -205,11 +215,18 @@ fn layer(value: Value) -> Option<Layer> {
     let Value::Object(mut layer) = value else {
         return None;
     };
-    if layer.get("kind").and_then(Value::as_str) == Some("image") {
+    let image = layer.get("kind").and_then(Value::as_str) == Some("image");
+    if layer.get("opacity").is_some_and(|value| !value.is_number()) {
+        return None;
+    }
+    normalize_dimensions(layer.get_mut("position")?.as_object_mut()?, !image)?;
+    if image {
         buffer(&mut layer, "src")?;
     }
     if let Some(value) = layer.get_mut("mask") {
-        buffer(value.as_object_mut()?, "data")?;
+        let mask = value.as_object_mut()?;
+        normalize_dimensions(mask, false)?;
+        buffer(mask, "data")?;
     }
     serde_json::from_value(Value::Object(layer)).ok()
 }
@@ -221,10 +238,31 @@ fn buffer(object: &mut Map<String, Value>, key: &str) -> Option<()> {
     if value.remove("type")?.as_str() != Some("Buffer") {
         return None;
     }
-    let data = value.remove("data")?;
-    if !data.is_array() {
+    let Value::Array(mut data) = value.remove("data")? else {
         return None;
+    };
+    for byte in &mut data {
+        let number = u8::try_from(unsigned_integer(byte.as_f64()?)?).ok()?;
+        *byte = Value::from(number);
     }
-    object.insert(key.into(), data);
+    object.insert(key.into(), Value::Array(data));
     Some(())
+}
+
+fn unsigned_integer(value: f64) -> Option<u32> {
+    (value.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(&value)).then_some(value as u32)
+}
+
+fn normalize_integer(object: &mut Map<String, Value>, key: &str, floor: bool) -> Option<()> {
+    if let Some(field) = object.get_mut(key) {
+        let value = field.as_f64()?;
+        let value = if floor { value.floor().max(0.0) } else { value };
+        *field = Value::from(unsigned_integer(value)?);
+    }
+    Some(())
+}
+
+fn normalize_dimensions(object: &mut Map<String, Value>, floor: bool) -> Option<()> {
+    normalize_integer(object, "width", floor)?;
+    normalize_integer(object, "height", floor)
 }

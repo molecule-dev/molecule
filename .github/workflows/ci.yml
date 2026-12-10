@@ -992,7 +992,7 @@ jobs:
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-image-compositor@1.0.5
-          MOLECULE_TEST_COMPOSITOR_PACKAGE_DIR="$fixture" cargo +stable test -p molecule-api-image-compositor --locked --test compositor_contract rgba_composites_match_the_published_pixel_output -- --exact --ignored
+          MOLECULE_TEST_COMPOSITOR_PACKAGE_DIR="$fixture" cargo +stable test -p molecule-api-image-compositor --locked --test compositor_contract -- --ignored
       - name: Compare rendering and job state with the published animation renderer
         working-directory: rust
         run: |
