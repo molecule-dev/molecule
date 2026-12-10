@@ -194,7 +194,7 @@ impl Storage {
             b.timestamp
                 .timestamp_millis()
                 .cmp(&a.timestamp.timestamp_millis())
-                .then_with(|| b.id.cmp(&a.id))
+                .then_with(|| b.id.encode_utf16().cmp(a.id.encode_utf16()))
         });
         Ok(records)
     }

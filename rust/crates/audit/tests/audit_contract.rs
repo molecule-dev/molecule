@@ -1,7 +1,8 @@
 use std::{
     fs,
     num::{NonZeroU32, NonZeroU64},
-    path::PathBuf,
+    path::{Path, PathBuf},
+    process::Command,
     sync::Arc,
 };
 
@@ -13,7 +14,7 @@ use molecule_api::{
 };
 use molecule_api_audit_providers::{DatabaseAudit, FileAudit, FileOptions};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
-use serde_json::json;
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 #[tokio::test]
@@ -273,6 +274,81 @@ async fn file_audit_rotates_and_reads_existing_ndjson_without_losing_concurrent_
             }
         }
     }
+}
+
+#[tokio::test]
+#[ignore = "requires installing the exact published file audit provider"]
+async fn file_audit_and_published_provider_share_ndjson_and_exports() {
+    let module = std::env::var_os("MOLECULE_TEST_AUDIT_FILE_JS_MODULE")
+        .expect("set MOLECULE_TEST_AUDIT_FILE_JS_MODULE to the published provider entry");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/file-audit-reference.mjs");
+    let directory = Scratch::new();
+    const RESOURCE: &str = "rust-audit-interop";
+    let legacy = ["rust-tie-🧪", "rust-tie-\u{e000}"].map(|id| {
+        json!({"id": id, "actor":"rust-legacy", "resource": RESOURCE, "action":"read", "timestamp":"2020-01-01T00:00:00.000Z"}).to_string()
+    });
+    fs::write(
+        directory.0.join("rust-audit-2020-01-01.ndjson"),
+        format!("{}\n{{bad line}}\n{}\n", legacy[0], legacy[1]),
+    )
+    .unwrap();
+    let audit = FileAudit::new(FileOptions {
+        directory: directory.0.clone(),
+        max_file_size: NonZeroU64::MIN,
+        prefix: "rust-audit".to_owned(),
+    })
+    .unwrap();
+    audit
+        .log(AuditEntry {
+            user_agent: Some("Rust fixture, version \"one\"".into()),
+            ..event(RESOURCE, "rust-native", "create")
+        })
+        .await
+        .unwrap();
+    let reference = Command::new("node")
+        .arg(fixture)
+        .arg(module)
+        .arg(&directory.0)
+        .output()
+        .unwrap();
+    assert!(
+        reference.status.success(),
+        "published file audit fixture failed"
+    );
+    let reference: Value = serde_json::from_slice(&reference.stdout).unwrap();
+
+    let query = AuditQuery {
+        resource: Some(RESOURCE.into()),
+        ..AuditQuery::default()
+    };
+    let full = audit.query(query.clone()).await.unwrap();
+    assert_eq!(full.total, 4);
+    assert!(
+        full.data
+            .iter()
+            .any(|record| record.entry.actor == "rust-node")
+    );
+    let page = audit
+        .query(AuditQuery {
+            page: NonZeroU32::new(2),
+            per_page: NonZeroU32::new(2),
+            ..query.clone()
+        })
+        .await
+        .unwrap();
+    let json_export: Value = serde_json::from_slice(
+        &audit
+            .export(query.clone(), ExportFormat::Json)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    let csv_export =
+        String::from_utf8(audit.export(query, ExportFormat::Csv).await.unwrap()).unwrap();
+    assert_eq!(
+        json!({"full": full, "page": page, "jsonExport": json_export, "csvExport": csv_export}),
+        reference
+    );
 }
 
 #[tokio::test]
