@@ -2,10 +2,14 @@ package oura
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"os/exec"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -152,6 +156,10 @@ func TestOuraTokenRotationAndWearableData(t *testing.T) {
 	if err != nil || rotated == nil || rotated.RefreshToken != "go-rotated-next" || len(rotated.Scopes) != 2 || refreshes.Load() != 1 {
 		t.Fatal("concurrent data refresh did not persist one rotation and keep scopes")
 	}
+	activity, err := active.GetDailyActivity(ctx, userID, date)
+	if err != nil {
+		t.Fatal(err)
+	}
 	sleep, err := active.GetDailySleep(ctx, userID, date)
 	if err != nil || len(sleep) != 2 || !sleep[0].IsMainSleep || sleep[0].TimeInBedMinutes != 360 || len(sleep[0].Segments) != 5 ||
 		sleep[0].Segments[0].Stage != wearable.Deep || sleep[0].Segments[0].DurationSeconds != 600 || sleep[0].Segments[0].Start != "2026-12-06T22:00:00.000Z" {
@@ -161,7 +169,8 @@ func TestOuraTokenRotationAndWearableData(t *testing.T) {
 	if err != nil || heart.RestingHeartRate == nil || *heart.RestingHeartRate != 48 || heart.Zones != nil {
 		t.Fatal("Oura heart-rate summary did not retain the minimum positive sample")
 	}
-	if weight, err := active.GetWeight(ctx, userID, wearable.DateRange{}); err != nil || weight == nil || len(weight) != 0 {
+	weight, err := active.GetWeight(ctx, userID, wearable.DateRange{})
+	if err != nil || weight == nil || len(weight) != 0 {
 		t.Fatal("Oura's unsupported weigh-in query did not produce an empty collection")
 	}
 	if _, err := active.GetDailySleep(ctx, userID, "2026-02-31"); !errors.Is(err, wearable.ErrDate) {
@@ -173,4 +182,72 @@ func TestOuraTokenRotationAndWearableData(t *testing.T) {
 	if _, err := active.GetDailyActivity(ctx, userID, date); !errors.Is(err, wearable.ErrNotConnected) {
 		t.Fatal("an upstream revoke failure left a usable local credential")
 	}
+	t.Run("published provider", func(t *testing.T) {
+		fixture := os.Getenv("MOLECULE_TEST_OURA_NODE_DIR")
+		if fixture == "" {
+			t.Skip("set MOLECULE_TEST_OURA_NODE_DIR to the pinned npm fixture")
+		}
+		want := publishedReadings{activity, sleep, heart, weight}
+		command := exec.CommandContext(t.Context(), "node", "--input-type=module", "-e", publishedOuraScript, server.URL)
+		command.Dir = fixture
+		command.Env = []string{"PATH=" + os.Getenv("PATH")}
+		output, err := command.Output()
+		var got publishedReadings
+		if err != nil || json.Unmarshal(output, &got) != nil || !reflect.DeepEqual(got, want) {
+			t.Fatal("published Oura readings or OAuth lifecycle differed from Go")
+		}
+		if refreshes.Load() != 2 || revocations.Load() != 2 {
+			t.Fatal("the published provider did not rotate and revoke the same configured fixture grants")
+		}
+	})
 }
+
+type publishedReadings struct {
+	Activity wearable.DailyActivity
+	Sleep    []wearable.SleepSession
+	Heart    wearable.HeartRateSummary
+	Weight   []wearable.WeightEntry
+}
+
+const publishedOuraScript = `
+import assert from 'node:assert/strict'
+import { createProvider } from '@molecule/api-wearable-oura'
+const [origin] = process.argv.slice(1)
+const user = 'go-oura-account'
+const date = '2026-12-07'
+const clock = Date.parse(date + 'T23:00:00Z')
+let connection
+const provider = createProvider({
+  clientId: 'go-client',
+  clientSecret: 'go-test-client',
+  redirectUri: 'https://app.example.invalid/go-oura',
+  apiBaseUrl: origin + '/v2',
+  authorizeUrl: origin + '/oauth/authorize',
+  tokenUrl: origin + '/oauth/token',
+  revokeUrl: origin + '/oauth/revoke',
+  now: () => clock,
+  credentialsStore: {
+    read: async (id, name) => id === user && name === 'oura' ? connection ?? null : null,
+    write: async (name, next) => { assert.equal(name, 'oura'); connection = { ...next } },
+    remove: async (id, name) => { assert.equal(id, user); assert.equal(name, 'oura'); connection = undefined },
+  },
+})
+const authorize = provider.startAuthorize()
+const url = new URL(authorize.url)
+assert.equal(url.searchParams.get('state'), authorize.state)
+assert.equal(url.searchParams.get('scope'), 'daily heartrate personal session')
+assert.equal(url.searchParams.has('client_secret'), false)
+await provider.connect(user, 'go-authorization')
+assert.equal(connection.connectedAt, clock)
+assert.equal(connection.expiresAt, clock + 120_000)
+const Activity = await provider.getDailyActivity(user, date)
+assert.equal(connection.refreshToken, 'go-rotated-next')
+assert.deepEqual(connection.scopes, ['daily', 'heartrate'])
+const Sleep = await provider.getDailySleep(user, date)
+const Heart = await provider.getDailyHeartRate(user, date)
+const Weight = await provider.getWeight(user, { start: date, end: date })
+await provider.disconnect(user)
+assert.equal(connection, undefined)
+await assert.rejects(provider.getDailyActivity(user, date), /connection not found/)
+process.stdout.write(JSON.stringify({ Activity, Sleep, Heart, Weight }))
+`
