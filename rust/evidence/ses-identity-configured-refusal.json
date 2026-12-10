@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "refused",
+  "environment": "molecule",
+  "verifiedAt": "2026-12-10T00:34:30Z",
+  "referenceReceipt": "rust/evidence/ses-account-configured-refusal.json",
+  "client": "botocore 1.44.19",
+  "credentialNameCount": 2,
+  "operations": [
+    {
+      "name": "GetAccount",
+      "httpStatus": 403
+    },
+    {
+      "name": "ListEmailIdentities",
+      "httpStatus": 403
+    }
+  ],
+  "outboundEmails": 0,
+  "scope": "Signed read-only requests to AWS SES in the configured region. Both operations were denied before any account or identity data could be read."
+}
