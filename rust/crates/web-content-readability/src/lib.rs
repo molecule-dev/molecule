@@ -5,6 +5,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use molecule_api::{
     http::HttpError,
+    middleware::validation::trim_coercion_whitespace,
     web_content::{
         Format, Html, MAX_HTML_CHARS, MAX_URL_CHARS, Mode, Options, ReadError, ReadableContent,
         WebContentProvider,
@@ -73,7 +74,7 @@ impl WebContentProvider for Readability {
         options: Option<&Options>,
     ) -> Result<ReadableContent, ReadError> {
         let plan = Plan::new(options)?;
-        let input = input.trim();
+        let input = trim_coercion_whitespace(input);
         parse_http_url(input)?;
         let page = self.transport.read_page(input).await.map_err(fetch_error)?;
         let bytes = page.body.len() as u64;

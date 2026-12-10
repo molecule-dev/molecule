@@ -1,4 +1,11 @@
-use std::{fmt::Write, net::SocketAddr, time::Duration};
+use std::{
+    fmt::Write,
+    io::Write as _,
+    net::SocketAddr,
+    path::Path,
+    process::{Command, Stdio},
+    time::Duration,
+};
 
 use axum::{
     Router,
@@ -25,6 +32,71 @@ to exercise the reader's scoring logic and render a useful paragraph.</p>
 <a href="./guide">Duplicate link</a><a href="mailto:rust@example.test">Email</a>
 <pre><code>let rust = true;</code></pre>
 </article><script>rustScriptSentinel()</script></body></html>"#;
+
+const WHITESPACE: &str = "<title>\u{feff} Rust fixtures \u{feff}</title>\
+<meta name=\"description\" content=\"\u{feff} Rust description \u{feff}\">\
+<a href=\"/rust-bom\">\u{feff}Rust\t guide\u{feff}</a>\
+<a href=\"/rust-nel\">\u{0085}Rust next line\u{0085}</a>";
+
+#[tokio::test]
+async fn readability_uses_javascript_whitespace_at_metadata_and_link_boundaries() {
+    let summary = whitespace_metadata(&Readability::new(Config::default()).unwrap()).await;
+    assert_eq!(summary["description"], "Rust description");
+    assert_eq!(summary["links"][0]["text"], "Rust guide");
+    assert_eq!(
+        summary["links"][1]["text"],
+        "\u{0085}Rust next line\u{0085}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires installing the exact published Readability provider"]
+async fn readability_matches_published_metadata_and_link_whitespace() {
+    let module = std::env::var_os("MOLECULE_TEST_READABILITY_JS_MODULE")
+        .expect("set the installed published Readability module path");
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/readability-reference.mjs");
+    let mut child = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        .arg(script)
+        .arg(module)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(WHITESPACE.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(
+        output.status.success(),
+        "published Readability metadata fixture failed"
+    );
+    let published: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let native = whitespace_metadata(&Readability::new(Config::default()).unwrap()).await;
+    assert_eq!(published, native);
+}
+
+async fn whitespace_metadata(reader: &Readability) -> serde_json::Value {
+    let summary = reader
+        .extract(
+            &Html {
+                html: WHITESPACE.to_owned(),
+                base_url: Some("https://rust-fixture.example.test/article".to_owned()),
+            },
+            Some(&Options {
+                include_links: Some(true),
+                format: Some(Format::Text),
+                ..Options::default()
+            }),
+        )
+        .await
+        .unwrap();
+    serde_json::json!({"description":summary.description,"links":summary.links})
+}
 
 #[tokio::test]
 async fn readability_extracts_metadata_article_markdown_text_and_original_links() {

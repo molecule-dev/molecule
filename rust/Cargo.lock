@@ -8108,6 +8108,7 @@ dependencies = [
  "htmd",
  "molecule-api",
  "molecule-api-page-metadata",
+ "serde_json",
  "tokio",
  "url",
 ]

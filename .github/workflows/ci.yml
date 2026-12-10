@@ -887,6 +887,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-emails-ses@1.0.12 @molecule/api-emails@1.0.4 @molecule/api-bond@1.0.5 @molecule/api-secrets@1.0.2
           export MOLECULE_TEST_SES_JS_MODULE="$fixture/node_modules/@molecule/api-emails-ses/dist/index.js"
           cargo +stable test -p molecule-api-aws-services --locked --test ses_contract ses_matches_the_published_provider_for_mime_and_delivery_envelopes -- --exact --ignored
+      - name: Compare metadata and links with the published Readability provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-web-content-readability@1.2.0 @molecule/api-web-content@1.1.1
+          export MOLECULE_TEST_READABILITY_JS_MODULE="$fixture/node_modules/@molecule/api-web-content-readability/dist/index.js"
+          cargo +stable test -p molecule-api-web-content-readability --locked --test readability_contract readability_matches_published_metadata_and_link_whitespace -- --exact --ignored
       - name: Compare Axum CORS with the published Hono and Express providers
         working-directory: rust
         run: |
