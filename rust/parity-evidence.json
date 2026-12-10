@@ -3793,6 +3793,14 @@
         "runtimeCommit": "8ffabc2b1ddcf12aebd138119f50557702a72670",
         "url": "https://github.com/molecule-dev/mlcl/blob/0c9e6767b7ef54eaded4d6f23c1cbf9ce8a8bafe/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-8ffa-ci-live.json"
+      },
+      {
+        "case": "Hosted and saved Cloud Chromium matched with file audit enabled on both database scaffolds",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48504323083/job/149006208000",
+        "runtimeCommit": "097e39801bcbed22f12853a4a296ce11445437b8",
+        "url": "https://github.com/molecule-dev/mlcl/blob/67bb79e648a7cddf058414f5e02f1f6d5675e94e/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-097e-ci-live.json"
       }
     ],
     "implementation": [
