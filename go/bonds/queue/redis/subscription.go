@@ -43,7 +43,13 @@ func subscribe(parent, lifetime context.Context, source queue.Queue, options que
 		defer close(done)
 		defer cancel()
 		defer stop()
-		done <- <-worker.Done
+		err := <-worker.Done
+		if lifetime.Err() != nil {
+			// The client can close during settlement before AfterFunc runs.
+			cancel()
+			err = ctx.Err()
+		}
+		done <- err
 	}()
 	return queue.Subscription{Stop: cancel, Done: done}, nil
 }
