@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "b529b8036059985122da7c75e32e3fd7f8b807df",
+  "sourceTree": "26c7467823cd1d94b2a030e794714ca9d84ef76c",
+  "cases": [
+    "apple_bond_projects_only_verified_current_subscription_updates",
+    "apple_v2_verifies_outer_nested_and_renewal_signatures",
+    "apple_v2_rejects_untrusted_keys_modified_payloads_and_cross_app_replay"
+  ],
+  "scope": "Generated test certificates signed nested App Store V2 notifications in process. The Apple bond accepted a current renewal and verified refund, rejected cross-environment and future-dated events, and skipped early expiry, revoked renewal, and consumption requests. The scope covers signed synthetic fixtures and excludes a live App Store purchase.",
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

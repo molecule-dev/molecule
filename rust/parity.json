@@ -12636,6 +12636,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "apple_bond_projects_only_verified_current_subscription_updates",
+          "mode": "contract",
+          "path": "rust/crates/payments-apple/src/notifications/tests.rs",
+          "receipt": "rust/evidence/apple-signed-notification-dispatch-contract.json"
+        },
+        {
           "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
           "mode": "local-live",
           "path": "rust/crates/payment-resource/tests/verification_contract.rs",
@@ -12724,6 +12730,12 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "apple_bond_projects_only_verified_current_subscription_updates",
+          "mode": "contract",
+          "path": "rust/crates/payments-apple/src/notifications/tests.rs",
+          "receipt": "rust/evidence/apple-signed-notification-dispatch-contract.json"
+        },
         {
           "case": "apple_receipt_protocol_normalizes_latest_and_denies_unentitled_purchases",
           "mode": "stub-server",
@@ -16991,6 +17003,12 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "apple_bond_projects_only_verified_current_subscription_updates",
+          "mode": "contract",
+          "path": "rust/crates/payments-apple/src/notifications/tests.rs",
+          "receipt": "rust/evidence/apple-signed-notification-dispatch-contract.json"
+        },
         {
           "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
           "mode": "local-live",
