@@ -23,11 +23,11 @@ const defaultTimeout = 8 * time.Second
 var authValue = regexp.MustCompile(`^[A-Za-z0-9._~+/=-]+$`)
 
 type Config struct {
-	URL         string
-	AnonKey     string
-	ServiceRole string
+	URL         string `json:"-"`
+	AnonKey     string `json:"-"`
+	ServiceRole string `json:"-"`
 	Timeout     time.Duration
-	HTTPClient  httpclient.Client
+	HTTPClient  httpclient.Client `json:"-"`
 }
 
 func (Config) String() string   { return "Supabase external authentication configuration" }
@@ -130,12 +130,12 @@ func serviceCredential(key string) bool {
 }
 
 func (p *Provider) VerifyUserToken(ctx context.Context, token string) (*externalauth.User, error) {
-	if !validCredential(token) {
+	if !validCredential(token) || serviceCredential(token) {
 		return nil, nil
 	}
 	type authUser struct {
-		ID    string  `json:"id"`
-		Email *string `json:"email"`
+		ID    string          `json:"id"`
+		Email json.RawMessage `json:"email"`
 	}
 	unverified := errors.New("supabase: identity could not be verified")
 	user, _, err := vendorwire.Read[authUser](ctx, p.verification, "/auth/v1/user", nil, http.Header{
@@ -148,5 +148,9 @@ func (p *Provider) VerifyUserToken(ctx context.Context, token string) (*external
 	if user.ID == "" || user.ID != strings.TrimSpace(user.ID) || strings.ContainsAny(user.ID, "\r\n") {
 		return nil, nil
 	}
-	return &externalauth.User{UserID: user.ID, Email: user.Email}, nil
+	var email *string
+	if len(user.Email) > 0 && json.Unmarshal(user.Email, &email) != nil {
+		email = nil
+	}
+	return &externalauth.User{UserID: user.ID, Email: email}, nil
 }

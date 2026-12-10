@@ -39,6 +39,8 @@ func TestPublishedSupabaseUserVerificationMatchesGo(t *testing.T) {
 			_, _ = w.Write([]byte(`{"id":"go-verified-user","email":"go-user@example.invalid","role":"authenticated"}`))
 		case "Bearer go-no-email":
 			_, _ = w.Write([]byte(`{"id":"go-without-email","email":null}`))
+		case "Bearer go-malformed-email":
+			_, _ = w.Write([]byte(`{"id":"go-verified-phone-user","email":42}`))
 		case "Bearer go-invalid":
 			w.WriteHeader(http.StatusUnauthorized)
 			_, _ = w.Write([]byte(`{"code":"bad_jwt","message":"fixture authorization failed"}`))
@@ -53,7 +55,7 @@ func TestPublishedSupabaseUserVerificationMatchesGo(t *testing.T) {
 		t.Fatal("a public verification key should work without a service role")
 	}
 	var got []*externalauth.User
-	for _, token := range []string{"go-good", "go-no-email", "go-invalid", ""} {
+	for _, token := range []string{"go-good", "go-no-email", "go-malformed-email", "go-invalid", ""} {
 		user, err := provider.VerifyUserToken(t.Context(), token)
 		if err != nil {
 			t.Fatal("Go verification returned a transport error")
@@ -68,7 +70,8 @@ func TestPublishedSupabaseUserVerificationMatchesGo(t *testing.T) {
 	if err != nil || json.Unmarshal(stdout, &reference) != nil || !reflect.DeepEqual(got, reference) {
 		t.Fatal("Go and the published Supabase provider verified different users")
 	}
-	if calls.Load() != 6 || got[0] == nil || got[0].UserID != "go-verified-user" || got[1] == nil || got[1].Email != nil || got[2] != nil || got[3] != nil {
+	if calls.Load() != 8 || got[0] == nil || got[0].UserID != "go-verified-user" || got[1] == nil || got[1].Email != nil ||
+		got[2] == nil || got[2].UserID != "go-verified-phone-user" || got[2].Email != nil || got[3] != nil || got[4] != nil {
 		t.Fatal("the providers did not distinguish verified, anonymous and invalid identities")
 	}
 }
@@ -78,7 +81,7 @@ import {configureSupabase,hasServiceRole,provider} from '@molecule/api-external-
 configureSupabase({url:process.argv[1],anonKey:'go-public-fixture'});
 if (hasServiceRole()) throw Error('unexpected service role');
 const users=[];
-for (const token of ['go-good','go-no-email','go-invalid','']) users.push(await provider.verifyUserToken(token));
+for (const token of ['go-good','go-no-email','go-malformed-email','go-invalid','']) users.push(await provider.verifyUserToken(token));
 process.stdout.write(JSON.stringify(users));
 `
 

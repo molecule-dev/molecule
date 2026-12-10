@@ -3,6 +3,7 @@ package supabase
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -62,6 +63,11 @@ func TestSupabaseExternalAuthContract(t *testing.T) {
 	if output := fmt.Sprintf("%#v %v", config, provider); strings.Contains(output, config.ServiceRole) || strings.Contains(output, config.AnonKey) {
 		t.Fatal("diagnostic output contained Supabase credentials")
 	}
+	settings, err := json.Marshal(Config{URL: "https://go-endpoint.example.invalid?key=" + config.ServiceRole,
+		AnonKey: config.AnonKey, ServiceRole: config.ServiceRole})
+	if err != nil || strings.Contains(string(settings), config.ServiceRole) || strings.Contains(string(settings), config.AnonKey) {
+		t.Fatal("serializing Supabase settings exposed credential values")
+	}
 	registry := new(bond.Registry)
 	ctx := t.Context()
 	if _, err := externalauth.VerifyUserToken(ctx, registry, "go-live-identity"); !errors.Is(err, externalauth.ErrUnbonded) {
@@ -78,7 +84,7 @@ func TestSupabaseExternalAuthContract(t *testing.T) {
 	if err != nil || missingEmail == nil || missingEmail.Email != nil {
 		t.Fatal("optional email could not be omitted")
 	}
-	for _, token := range []string{"go-expired", "go-limited", "go-invalid-record", "go-redirect", "go-bad-json", "", "go malformed"} {
+	for _, token := range []string{"go-expired", "go-limited", "go-invalid-record", "go-redirect", "go-bad-json", "", "go malformed", config.ServiceRole} {
 		if user, err := provider.VerifyUserToken(ctx, token); user != nil || err != nil {
 			t.Fatal("unverified token produced a user or leaked an upstream failure")
 		}
