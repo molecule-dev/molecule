@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "4809eaaa11cbb92ee65313b1648a8384435a3f01",
+  "sourceTree": "e5c9899e29dce0de01faba42198b3ea73091f049",
+  "reference": {
+    "resource": "@molecule/api-resource-version-history@1.0.11",
+    "database": "@molecule/api-database-postgresql@1.4.5",
+    "express": "5.3.0",
+    "fixture": "rust/crates/version-history/tests/version-history-reference.mjs"
+  },
+  "scope": "The startup path installed the PostgreSQL identifier and creation-time defaults on a legacy Rust table while retaining its existing version. A direct published-style insert used both defaults and the Rust resource read it back. In a disposable Docker database the native PostgreSQL test set up the current schema first and the pinned Express fixture then passed against the same schema. Both native PostgreSQL cases, the native SQLite route contract and strict Clippy passed.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_history_backfills_legacy_defaults_for_published_clients",
+          "path": "rust/crates/version-history/tests/version_history_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

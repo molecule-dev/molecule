@@ -13891,6 +13891,12 @@
         "receipt": "rust/evidence/version-history-published-selectors-local-live.json"
       },
       {
+        "case": "postgres_history_backfills_legacy_defaults_for_published_clients",
+        "mode": "local-live",
+        "path": "rust/crates/version-history/tests/version_history_contract.rs",
+        "receipt": "rust/evidence/version-history-postgres-schema-upgrade-live.json"
+      },
+      {
         "case": "sqlite_history_serializes_appends_and_enforces_parent_ownership",
         "mode": "contract",
         "path": "rust/crates/version-history/tests/version_history_contract.rs",
