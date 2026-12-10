@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -55,9 +56,33 @@ func TestHLSSharedPublishedTypeScriptStreams(t *testing.T) {
 		MasterPlaylist string
 		MediaPlaylist  string
 		SegmentHash    string
+		PathComponents []bool
+		SegmentIndexes []bool
+		OutputPaths    []bool
 	}
 	if err != nil || json.Unmarshal(output, &reference) != nil {
 		t.Fatal("the published TypeScript FFmpeg streaming contract did not complete")
+	}
+	components := []string{"go-stream", "go.segment_1", "", ".", "..", "go stream", "nested/stream"}
+	indexes := []int{0, 1, 100_000, -1}
+	paths := []string{".", "go-segments", "../go-sibling", filepath.Join(base, "go-absolute"), base + "-sibling"}
+	if len(reference.PathComponents) != len(components) || len(reference.SegmentIndexes) != len(indexes) || len(reference.OutputPaths) != len(paths) {
+		t.Fatal("the published HLS fixture did not cover the path validation helpers")
+	}
+	for i, component := range components {
+		if (hls.ValidatePathComponent(component) == nil) != reference.PathComponents[i] {
+			t.Fatalf("path component validation differs in case %d", i)
+		}
+	}
+	for i, index := range indexes {
+		if (hls.ValidateSegmentIndex(index) == nil) != reference.SegmentIndexes[i] {
+			t.Fatalf("segment index validation differs in case %d", i)
+		}
+	}
+	for i, path := range paths {
+		if _, err := hls.ResolveWithinBase(base, path); (err == nil) != reference.OutputPaths[i] {
+			t.Fatalf("output path validation differs in case %d", i)
+		}
 	}
 	if reference.Manifest.ID == manifest.ID || reference.Manifest.Duration != manifest.Duration ||
 		len(reference.Manifest.Segments) != len(manifest.Segments) || reference.Manifest.Protocol != manifest.Protocol {
@@ -97,6 +122,21 @@ func TestHLSSharedPublishedTypeScriptStreams(t *testing.T) {
 	if err != nil || hex.EncodeToString(actualHash[:]) != reference.SegmentHash {
 		t.Fatal("Go could not recover the exact original MPEG transport segment published by TypeScript")
 	}
+	override := filepath.Join(base, "go-segments")
+	custom, err := provider.CreateStream(ctx, mediastreaming.Input{Path: video}, mediastreaming.StreamOptions{OutputPath: override})
+	if err != nil {
+		t.Fatal("Go could not write a stream to a configured directory inside the provider base")
+	}
+	other, err := provider.GetSegment(ctx, custom.ID, 0)
+	if err != nil || !bytes.Equal(other, segment) {
+		t.Fatal("Go could not find a segment written to the per-call output directory")
+	}
+	if _, err := provider.CreateStream(ctx, mediastreaming.Input{Path: video}, mediastreaming.StreamOptions{OutputPath: base + "-sibling"}); err == nil {
+		t.Fatal("Go accepted an output directory outside the provider base")
+	}
+	if _, err := provider.GetSegment(ctx, "../go-other", 0); !errors.Is(err, hls.ErrSegment) {
+		t.Fatal("Go accepted an invalid stream name")
+	}
 	decode(t, ffmpeg, filepath.Join(base, reference.Manifest.ID, "index.m3u8"))
 	for _, variant := range reference.Variants {
 		decode(t, ffmpeg, filepath.Join(base, variant.URI))
@@ -108,7 +148,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createProvider } from '@molecule/api-media-streaming-hls'
+import { assertSafePathComponent, assertSegmentIndex, createProvider, resolveWithinBase } from '@molecule/api-media-streaming-hls'
 const [ffmpegPath, video, outputBasePath, goDigest] = process.argv.slice(1)
 const native = JSON.parse(readFileSync(0, 'utf8'))
 const provider = createProvider({ ffmpegPath, outputBasePath, segmentDuration: 1 })
@@ -118,8 +158,16 @@ const manifest = await provider.createStream(await readFileSync(video))
 const reopened = createProvider({ ffmpegPath, outputBasePath, segmentDuration: 1 })
 const fromDisk = await reopened.getSegment(manifest.id, 0)
 assert.deepEqual(fromDisk, await provider.getSegment(manifest.id, 0))
+const allowed = (fn) => {
+  try { fn(); return true } catch { return false }
+}
+const pathComponents = ['go-stream', 'go.segment_1', '', '.', '..', 'go stream', 'nested/stream']
+  .map((value) => allowed(() => assertSafePathComponent(value, 'stream id')))
+const segmentIndexes = [0, 1, 100000, -1].map((value) => allowed(() => assertSegmentIndex(value)))
+const outputPaths = ['.', 'go-segments', '../go-sibling', join(outputBasePath, 'go-absolute'), outputBasePath + '-sibling']
+  .map((value) => allowed(() => resolveWithinBase(outputBasePath, value)))
 const result = await provider.transcode(video, [{ name: 'go-low', width: 32, height: 24, videoBitrate: 60000, audioBitrate: 24000, codec: 'libx264rgb' }])
 process.stdout.write(JSON.stringify({ manifest, variants: result.variants,
     masterPlaylist: readFileSync(join(outputBasePath, result.masterManifestUri), 'utf8'),
-    mediaPlaylist: provider.generateManifest(native.segments), segmentHash: digest(fromDisk) }))
+    mediaPlaylist: provider.generateManifest(native.segments), segmentHash: digest(fromDisk), pathComponents, segmentIndexes, outputPaths }))
 `

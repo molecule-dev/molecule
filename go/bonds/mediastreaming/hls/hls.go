@@ -111,16 +111,13 @@ func (p *Provider) options(options mediastreaming.StreamOptions) (float64, strin
 	if !validDuration(duration) || duration < 1 || duration > 120 {
 		return 0, "", errors.New("hls: invalid target segment duration")
 	}
-	output := options.OutputPath
-	if filepath.IsAbs(output) {
-		var err error
-		output, err = filepath.Rel(p.config.OutputBasePath, output)
-		if err != nil || !filepath.IsLocal(output) {
-			return 0, "", errors.New("hls: output must stay inside the provider base directory")
-		}
+	output, err := ResolveWithinBase(p.config.OutputBasePath, options.OutputPath)
+	if err != nil {
+		return 0, "", err
 	}
-	if output != "" && output != "." && !filepath.IsLocal(output) {
-		return 0, "", errors.New("hls: output must stay inside the provider base directory")
+	output, err = filepath.Rel(p.config.OutputBasePath, output)
+	if err != nil {
+		return 0, "", err
 	}
 	return duration, output, nil
 }
@@ -178,7 +175,7 @@ func (p *Provider) Transcode(ctx context.Context, input mediastreaming.Input, pr
 	encoders := make(map[string]string, len(profiles))
 	for _, profile := range profiles {
 		encoder := videoEncoder(profile.Codec)
-		if !validComponent(profile.Name) || encoders[profile.Name] != "" || encoder == "" ||
+		if ValidatePathComponent(profile.Name) != nil || encoders[profile.Name] != "" || encoder == "" ||
 			profile.Width < 2 || profile.Width > 7680 || profile.Height < 2 || profile.Height > 4320 ||
 			profile.Width%2 != 0 || profile.Height%2 != 0 ||
 			profile.VideoBitrate < 1 || profile.VideoBitrate > 300_000_000 || profile.AudioBitrate < 1 || profile.AudioBitrate > 2_000_000 {
@@ -335,7 +332,7 @@ func (p *Provider) GenerateManifest(segments []mediastreaming.Segment, opts medi
 }
 
 func (p *Provider) GetSegment(ctx context.Context, streamID string, index int) ([]byte, error) {
-	if !validComponent(streamID) || !strings.HasPrefix(streamID, "hls-") || index < 0 || index >= 100_000 {
+	if ValidatePathComponent(streamID) != nil || ValidateSegmentIndex(index) != nil {
 		return nil, ErrSegment
 	}
 	if err := ctx.Err(); err != nil {

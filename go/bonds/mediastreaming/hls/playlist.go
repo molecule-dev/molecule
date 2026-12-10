@@ -23,11 +23,6 @@ type PlaylistOptions struct {
 }
 
 var segmentFile = regexp.MustCompile(`^seg-[0-9]{3,8}\.ts$`)
-var component = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
-
-func validComponent(part string) bool {
-	return component.MatchString(part) && part != "." && part != ".."
-}
 
 func validURI(raw string) bool {
 	if len(raw) == 0 || len(raw) > 8192 || strings.HasPrefix(raw, "#") || strings.ContainsRune(raw, '\\') || strings.IndexFunc(raw, unicode.IsSpace) >= 0 || strings.IndexFunc(raw, unicode.IsControl) >= 0 {
@@ -75,7 +70,7 @@ func GenerateMasterPlaylist(variants []mediastreaming.Variant) (string, error) {
 	var playlist strings.Builder
 	playlist.WriteString("#EXTM3U\n")
 	for _, variant := range variants {
-		if !validComponent(variant.Profile) || !validURI(variant.URI) || variant.Width < 1 || variant.Height < 1 || variant.Bitrate < 1 {
+		if ValidatePathComponent(variant.Profile) != nil || !validURI(variant.URI) || variant.Width < 1 || variant.Height < 1 || variant.Bitrate < 1 {
 			return "", errors.New("hls: invalid adaptive variant")
 		}
 		fmt.Fprintf(&playlist, "#EXT-X-STREAM-INF:BANDWIDTH=%d,RESOLUTION=%dx%d,NAME=\"%s\"\n%s\n",
