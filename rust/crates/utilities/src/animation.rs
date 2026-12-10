@@ -7,8 +7,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 mod lottie;
+mod render;
 
 pub use lottie::{LottieDocument, LottieOptions, to_lottie};
+pub use render::{
+    AnimationFormat, RenderOptionError, RenderOptions, Resolution, ResolvedRenderOptions,
+};
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]

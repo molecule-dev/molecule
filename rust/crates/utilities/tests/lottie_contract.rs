@@ -1,6 +1,8 @@
 use std::{path::Path, process::Command};
 
-use molecule_api_utilities::animation::{AnimationDocument, LottieOptions, to_lottie};
+use molecule_api_utilities::animation::{
+    AnimationDocument, AnimationFormat, LottieOptions, RenderOptionError, RenderOptions, to_lottie,
+};
 use serde_json::{Value, json};
 
 fn document() -> Value {
@@ -95,6 +97,97 @@ fn lottie_matches_the_published_animation_serializer() {
     assert!(
         output.status.success(),
         "published synthetic Lottie fixture failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn animation_render_options_validate_geometry_and_bound_raster_frames() {
+    let mut doc: AnimationDocument = serde_json::from_value(document()).unwrap();
+    doc.fps = None;
+    let defaults = RenderOptions::default().resolve(&doc).unwrap();
+    assert_eq!(defaults.format, AnimationFormat::Lottie);
+    assert_eq!((defaults.fps, defaults.total_frames), (30.0, 54.0));
+    assert_eq!((defaults.width, defaults.height), (800.0, 600.0));
+    let options: RenderOptions = serde_json::from_value(json!({
+        "format": "mp4", "fps": 2, "resolution": {"width": 100, "height": 90}, "jobId": "rust-render"
+    }))
+    .unwrap();
+    let overrides = options.resolve(&doc).unwrap();
+    assert_eq!(overrides.format, AnimationFormat::Mp4);
+    assert_eq!(
+        (
+            overrides.fps,
+            overrides.total_frames,
+            overrides.width,
+            overrides.height
+        ),
+        (2.0, 3.0, 100.0, 90.0)
+    );
+    assert_eq!(overrides.job_id.as_deref(), Some("rust-render"));
+    assert_eq!(Some(overrides.lottie_options().fps), Some(2.0));
+    let bad_fps = RenderOptions {
+        fps: Some(0.0),
+        ..RenderOptions::default()
+    };
+    assert_eq!(
+        bad_fps.resolve(&doc).unwrap_err(),
+        RenderOptionError::NonPositiveFrameRate
+    );
+    doc.duration = 20_000.0;
+    let raster = RenderOptions {
+        format: Some(AnimationFormat::Gif),
+        ..RenderOptions::default()
+    };
+    assert_eq!(
+        raster.resolve(&doc).unwrap_err(),
+        RenderOptionError::InvalidRasterDimensionsOrFrameCount
+    );
+    assert!(RenderOptions::default().resolve(&doc).is_ok());
+    doc.width = f64::INFINITY;
+    assert_eq!(
+        RenderOptions::default().resolve(&doc).unwrap_err(),
+        RenderOptionError::InvalidGeometry
+    );
+}
+
+#[test]
+#[ignore = "requires the pinned published animation renderer"]
+fn render_options_match_published_defaults_and_rejections() {
+    let module = std::env::var_os("MOLECULE_TEST_ANIMATION_JS_MODULE").unwrap();
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/lottie-reference.mjs");
+    let mut doc = document();
+    doc.as_object_mut().unwrap().remove("fps");
+    let mut cases = Vec::new();
+    for options in [
+        json!({}),
+        json!({"resolution":{"width":90.5,"height":87},"fps":4,"jobId":"rust-overrides"}),
+        json!({"fps":0}),
+        json!({"format":"gif","resolution":{"width":90.5,"height":87}}),
+        json!({"format":"mp4","fps":10_000}),
+        json!({"format":"mp4","fps":2}),
+        json!({"fps":1.7e308}),
+    ] {
+        let document: AnimationDocument = serde_json::from_value(doc.clone()).unwrap();
+        let decoded: RenderOptions = serde_json::from_value(options.clone()).unwrap();
+        let actual = match decoded.resolve(&document) {
+            Ok(resolved) => json!({"options":resolved}),
+            Err(error) => json!({"error":error.to_string()}),
+        };
+        cases.push(json!({"doc":doc,"options":options,"actual":actual}));
+    }
+    let output = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(script)
+        .arg(module)
+        .arg(serde_json::to_string(&cases).unwrap())
+        .arg("options")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "published synthetic animation options failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
 }
