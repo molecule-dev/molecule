@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "380d9c633c93337497b9d65bbdf9bbebad3302b6",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T14:05:35Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/opencompat/xai_responses_test.go",
+      "case": "TestXaiNativeResponsesAndCompletionUsage",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/xai_responses_test.go",
+      "case": "TestXaiNativeResponsesAndCompletionUsage/published_provider",
+      "status": "passed"
+    }
+  ]
+}
