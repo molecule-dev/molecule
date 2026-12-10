@@ -3,17 +3,20 @@ use std::{num::NonZeroU32, sync::Arc};
 use async_trait::async_trait;
 use axum::{
     Extension, Json, Router,
-    extract::{Path, Query, State, rejection::JsonRejection},
+    extract::{Path, RawQuery, State, rejection::JsonRejection},
     http::StatusCode,
     middleware,
     routing::{get, post},
 };
 use molecule_api::{
     bond::{Category, Registry},
-    data_store::Page,
+    data_store::{Page, query_integer},
     database::DatabaseError,
     i18n::{TranslateOptions, translate},
-    middleware::body::{BodyRejection, JsonBody},
+    middleware::{
+        body::{BodyRejection, JsonBody},
+        validation::query_values,
+    },
     resource::Error,
 };
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
@@ -167,12 +170,6 @@ struct NumberPath {
     version: String,
 }
 
-#[derive(Deserialize)]
-struct ListQuery {
-    limit: Option<String>,
-    offset: Option<String>,
-}
-
 #[derive(Serialize)]
 struct Count {
     total: u64,
@@ -227,12 +224,17 @@ async fn list(
     Path(parent): Path<Parent>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     admin: Admin,
-    Query(query): Query<ListQuery>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<VersionPage>, Error> {
     app.require_parent(&parent, user, admin).await?;
+    let query = query_values(query.as_deref().unwrap_or_default());
+    let first = |key| match query.get(key) {
+        Some(Value::Array(values)) => values.first().and_then(Value::as_str),
+        value => value.and_then(Value::as_str),
+    };
     let page = Page::from_query(
-        query.limit.as_deref(),
-        query.offset.as_deref(),
+        first("limit"),
+        first("offset"),
         NonZeroU32::new(20).unwrap(),
         NonZeroU32::new(500).unwrap(),
     );
@@ -275,13 +277,19 @@ async fn by_number(
         resource_id: path.resource_id,
     };
     app.require_parent(&parent, user, admin).await?;
-    let number = path.version.parse().map_err(|_| {
-        app.error(
-            StatusCode::BAD_REQUEST,
-            "versionHistory.error.invalidVersion",
-            "Version number must be a positive integer",
-        )
-    })?;
+    let number = query_integer(Some(&path.version))
+        .filter(|number| *number > 0)
+        .ok_or_else(|| {
+            app.error(
+                StatusCode::BAD_REQUEST,
+                "versionHistory.error.invalidVersion",
+                "Version number must be a positive integer",
+            )
+        })?;
+    let number = u32::try_from(number)
+        .ok()
+        .and_then(NonZeroU32::new)
+        .ok_or_else(|| app.missing())?;
     let result = app
         .store
         .get_version_by_number(&parent.resource_type, &parent.resource_id, number)

@@ -155,6 +155,31 @@ async fn contract(database: Arc<dyn Database>) {
             .1,
         first
     );
+    for selector in ["01draft", "1.99", "%EF%BB%BF%2B1draft"] {
+        assert_eq!(
+            call(
+                &app,
+                "GET",
+                &format!("{path}/{selector}"),
+                Some(&token),
+                Value::Null
+            )
+            .await,
+            (StatusCode::OK, first.clone())
+        );
+    }
+    assert_eq!(
+        call(
+            &app,
+            "GET",
+            &format!("{path}/2draft"),
+            Some(&other_token),
+            Value::Null
+        )
+        .await
+        .1["errorKey"],
+        missing
+    );
     let page = call(
         &app,
         "GET",
@@ -167,6 +192,17 @@ async fn contract(database: Arc<dyn Database>) {
     assert_eq!(
         page,
         json!({"data":[first.clone()],"total":2,"limit":1,"offset":1})
+    );
+    assert_eq!(
+        call(
+            &app,
+            "GET",
+            &format!("{path}?limit=1draft&limit=2&offset=%EF%BB%BF1draft&offset=0"),
+            Some(&token),
+            Value::Null,
+        )
+        .await,
+        (StatusCode::OK, page)
     );
 
     let restore = format!("{single}/restore");
