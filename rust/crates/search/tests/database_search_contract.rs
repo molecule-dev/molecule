@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeSet,
     ffi::OsStr,
     future::Future,
     io::Write,
@@ -9,9 +10,12 @@ use std::{
         Arc,
         atomic::{AtomicUsize, Ordering},
     },
+    time::Duration,
 };
 
+use async_trait::async_trait;
 use molecule_api::{
+    analytics::{ANALYTICS, Analytics, AnalyticsError, BondFailures, Event, PageView, User},
     bond::{Configure, Registry},
     database::{
         Cell, Connection, DATABASE, Database, DatabaseError, DatabaseFuture, ErrorKind, Parameter,
@@ -25,6 +29,7 @@ use molecule_api::{
 use molecule_api_search::database::{DatabaseSearch, PostgresSearchOptions};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite, SqliteSettings};
 use serde_json::{Value, json};
+use tokio::sync::mpsc;
 use uuid::Uuid;
 
 #[tokio::test]
@@ -109,6 +114,94 @@ impl Database for CountedSqlite {
 
     fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
         Database::close(&self.pool)
+    }
+}
+
+#[tokio::test]
+async fn sqlite_search_reports_operation_failures_without_index_or_document_data() {
+    let registry = Arc::new(Registry::default());
+    let (sender, mut events) = mpsc::unbounded_channel();
+    registry.bond(ANALYTICS, Arc::new(CapturedSearchFailures(sender)));
+    let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    let provider = DatabaseSearch::sqlite(Arc::new(database))
+        .with_sqlite_failure_tracking(Arc::new(BondFailures::attached(&registry)));
+    let index = "rust-unpublished-index";
+    let id = "rust-unpublished-document";
+    let document = object(json!({"title":"rust-unpublished-content"}));
+    assert!(provider.create_index("", None).await.is_err());
+    assert!(provider.delete_index("").await.is_err());
+    assert!(provider.index(index, id, &document).await.is_err());
+    let batch = [IndexDocument {
+        id: id.to_owned(),
+        document,
+    }];
+    assert_eq!(provider.bulk_index(index, &batch).await.unwrap().failed, 1);
+    assert!(
+        provider
+            .search(index, &SearchQuery::default())
+            .await
+            .is_err()
+    );
+    assert!(
+        provider
+            .suggest(index, "unpublished", &SuggestOptions::default())
+            .await
+            .is_err()
+    );
+    assert!(provider.get_document(index, id).await.is_err());
+    assert!(provider.delete(index, id).await.is_err());
+    assert!(provider.bulk_delete(index, &[id.to_owned()]).await.is_err());
+
+    let expected = BTreeSet::from([
+        "createIndex",
+        "deleteIndex",
+        "index",
+        "bulkIndex",
+        "search",
+        "suggest",
+        "getDocument",
+        "delete",
+        "bulkDelete",
+    ]);
+    let mut observed = BTreeSet::new();
+    for _ in &expected {
+        let event = tokio::time::timeout(Duration::from_secs(2), events.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(event.name, "bond.failure");
+        let fields = event.properties.unwrap();
+        assert_eq!(fields.len(), 3);
+        assert_eq!(fields["bond"], "search-sqlite");
+        let operation = fields["operation"].as_str().unwrap();
+        let expected_error = if matches!(operation, "createIndex" | "deleteIndex") {
+            "InvalidSqliteSearchRequest"
+        } else {
+            "SqliteSearchFailed"
+        };
+        assert_eq!(fields["errorName"], expected_error);
+        observed.insert(operation.to_owned());
+    }
+    assert_eq!(observed, expected.into_iter().map(str::to_owned).collect());
+}
+
+struct CapturedSearchFailures(mpsc::UnboundedSender<Event>);
+
+#[async_trait]
+impl Analytics for CapturedSearchFailures {
+    async fn identify(&self, _user: User) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+
+    async fn track(&self, event: Event) -> Result<(), AnalyticsError> {
+        self.0.send(event).unwrap();
+        Ok(())
+    }
+
+    async fn page(&self, _page: PageView) -> Result<(), AnalyticsError> {
+        Ok(())
     }
 }
 

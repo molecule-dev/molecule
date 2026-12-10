@@ -12,6 +12,7 @@ use std::{
 
 use async_trait::async_trait;
 use molecule_api::{
+    analytics::{BondFailure, BondFailures},
     bond::Registry,
     database::{
         Cell, DATABASE, Database, DatabaseError, ErrorKind, Parameter, QueryResult, Row,
@@ -63,6 +64,7 @@ pub struct DatabaseSearchBinding<'a> {
     access: Access<'a>,
     backend: Backend,
     sqlite_indexes: Option<Arc<Mutex<BTreeSet<String>>>>,
+    sqlite_failures: Option<Arc<BondFailures>>,
 }
 
 impl DatabaseSearch {
@@ -82,6 +84,7 @@ impl DatabaseSearch {
             access: Access::Pool(database),
             backend: Backend::Sqlite,
             sqlite_indexes: Some(Arc::default()),
+            sqlite_failures: None,
         }
     }
 
@@ -107,6 +110,7 @@ impl DatabaseSearch {
             access: Access::Transaction(Arc::new(Mutex::new(transaction))),
             backend: Backend::Sqlite,
             sqlite_indexes: None,
+            sqlite_failures: None,
         })
     }
 
@@ -129,11 +133,30 @@ impl DatabaseSearch {
             access: Access::Pool(database),
             backend: Backend::Postgres(options),
             sqlite_indexes: None,
+            sqlite_failures: None,
         })
     }
 }
 
 impl DatabaseSearchBinding<'_> {
+    /// Forward SQLite search failures to application analytics with redacted classifications.
+    pub fn with_sqlite_failure_tracking(mut self, failures: Arc<BondFailures>) -> Self {
+        if matches!(self.backend, Backend::Sqlite) {
+            self.sqlite_failures = Some(failures);
+        }
+        self
+    }
+
+    fn observe<T>(
+        &self,
+        operation: &'static str,
+        result: Result<T, SearchError>,
+    ) -> Result<T, SearchError> {
+        result.inspect_err(|error| {
+            observe_sqlite_failure(self.sqlite_failures.as_deref(), operation, error)
+        })
+    }
+
     async fn query(
         &self,
         text: &str,
@@ -176,24 +199,35 @@ impl DatabaseSearchBinding<'_> {
 
     /// Delete SQLite documents and their search entries in one statement.
     pub async fn bulk_delete(&self, name: &str, ids: &[String]) -> Result<(), SearchError> {
+        self.sqlite_delete(name, ids, "bulkDelete").await
+    }
+
+    async fn sqlite_delete(
+        &self,
+        name: &str,
+        ids: &[String],
+        operation: &'static str,
+    ) -> Result<(), SearchError> {
         if !matches!(self.backend, Backend::Sqlite) {
             return Err(SearchError::InvalidConfiguration);
         }
         if ids.is_empty() {
             return Ok(());
         }
-        let tables = self.tables(name)?;
+        let tables = self.observe(operation, self.tables(name))?;
         let values = json!(ids);
-        self.query(
-            &format!(
-                r#"DELETE FROM "{}" WHERE id IN (SELECT value FROM json_each($1))"#,
-                tables.docs
-            ),
-            &[Parameter::Json(&values)],
-        )
-        .await
-        .map_err(|error| SearchFailure::from(error).error())?;
-        Ok(())
+        let result = self
+            .query(
+                &format!(
+                    r#"DELETE FROM "{}" WHERE id IN (SELECT value FROM json_each($1))"#,
+                    tables.docs
+                ),
+                &[Parameter::Json(&values)],
+            )
+            .await
+            .map(|_| ())
+            .map_err(|error| SearchFailure::from(error).error());
+        self.observe(operation, result)
     }
 
     fn tables(&self, name: &str) -> Result<Tables, SearchError> {
@@ -348,8 +382,8 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
         name: &str,
         schema: Option<&IndexSchema>,
     ) -> Result<(), SearchError> {
-        let tables = self.tables(name)?;
-        match &self.backend {
+        let tables = self.observe("createIndex", self.tables(name))?;
+        let result = match &self.backend {
             Backend::Sqlite => {
                 let mut ready = match &self.sqlite_indexes {
                     Some(indexes) => Some(indexes.lock().await),
@@ -390,11 +424,12 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
                 .await
             }
         }
-        .map_err(SearchFailure::error)
+        .map_err(SearchFailure::error);
+        self.observe("createIndex", result)
     }
 
     async fn delete_index(&self, name: &str) -> Result<(), SearchError> {
-        let tables = self.tables(name)?;
+        let tables = self.observe("deleteIndex", self.tables(name))?;
         let _sqlite_indexes = match &self.sqlite_indexes {
             Some(indexes) => {
                 let mut indexes = indexes.lock().await;
@@ -403,44 +438,46 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
             }
             None => None,
         };
-        self.in_transaction(|transaction| {
-            Box::pin(async move {
-                transaction
-                    .query(&format!("DROP TABLE IF EXISTS \"{}\"", tables.docs), &[])
-                    .await?;
-                if let Some(meta) = tables.meta {
-                    let exists = transaction
-                        .query(
-                            "SELECT to_regclass($1)::text AS relation",
-                            &[Parameter::Text(&format!("\"{meta}\""))],
-                        )
+        let result = self
+            .in_transaction(|transaction| {
+                Box::pin(async move {
+                    transaction
+                        .query(&format!("DROP TABLE IF EXISTS \"{}\"", tables.docs), &[])
                         .await?;
-                    if exists
-                        .rows
-                        .first()
-                        .is_some_and(|row| matches!(row.get("relation"), Some(Cell::Text(_))))
-                    {
-                        transaction
+                    if let Some(meta) = tables.meta {
+                        let exists = transaction
                             .query(
-                                &format!("DELETE FROM \"{meta}\" WHERE table_name=$1"),
-                                &[Parameter::Text(&tables.docs)],
+                                "SELECT to_regclass($1)::text AS relation",
+                                &[Parameter::Text(&format!("\"{meta}\""))],
                             )
                             .await?;
+                        if exists
+                            .rows
+                            .first()
+                            .is_some_and(|row| matches!(row.get("relation"), Some(Cell::Text(_))))
+                        {
+                            transaction
+                                .query(
+                                    &format!("DELETE FROM \"{meta}\" WHERE table_name=$1"),
+                                    &[Parameter::Text(&tables.docs)],
+                                )
+                                .await?;
+                        }
+                    } else {
+                        transaction
+                            .query(&format!("DROP TABLE IF EXISTS \"{}\"", tables.fts), &[])
+                            .await?;
                     }
-                } else {
-                    transaction
-                        .query(&format!("DROP TABLE IF EXISTS \"{}\"", tables.fts), &[])
-                        .await?;
-                }
-                Ok::<_, SearchFailure>(())
+                    Ok::<_, SearchFailure>(())
+                })
             })
-        })
-        .await
-        .map_err(SearchFailure::error)
+            .await
+            .map_err(SearchFailure::error);
+        self.observe("deleteIndex", result)
     }
 
     async fn index(&self, name: &str, id: &str, document: &Document) -> Result<(), SearchError> {
-        let tables = self.tables(name)?;
+        let tables = self.observe("index", self.tables(name))?;
         let serialized = Value::Object(document.clone());
         let (sql, parameters) = match &self.backend {
             Backend::Sqlite => (
@@ -460,10 +497,12 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
                 return Ok(());
             }
         };
-        self.query(&sql, &parameters)
+        let result = self
+            .query(&sql, &parameters)
             .await
-            .map_err(|error| SearchFailure::from(error).error())?;
-        Ok(())
+            .map(|_| ())
+            .map_err(|error| SearchFailure::from(error).error());
+        self.observe("index", result)
     }
 
     async fn bulk_index(
@@ -471,7 +510,7 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
         name: &str,
         documents: &[IndexDocument],
     ) -> Result<BulkIndexResult, SearchError> {
-        let tables = self.tables(name)?;
+        let tables = self.observe("bulkIndex", self.tables(name))?;
         let mut result = BulkIndexResult::default();
         if documents.is_empty() {
             return Ok(result);
@@ -482,21 +521,27 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
                 .iter()
                 .map(|entry| (entry.id.clone(), Value::Object(entry.document.clone())))
                 .collect();
-            return self
+            let failures = self.sqlite_failures.clone();
+            let outcome = self
                 .in_transaction(|transaction| {
                     Box::pin(async move {
                         for (id, document) in documents {
-                            if transaction
+                            match transaction
                                 .query(&sql, &[Parameter::Text(&id), Parameter::Json(&document)])
                                 .await
-                                .is_ok()
                             {
-                                result.indexed += 1;
-                            } else {
-                                result.failed += 1;
-                                result
-                                    .errors
-                                    .insert(id, "SQLite rejected the document.".into());
+                                Ok(_) => result.indexed += 1,
+                                Err(error) => {
+                                    observe_sqlite_failure(
+                                        failures.as_deref(),
+                                        "bulkIndex",
+                                        &SearchFailure::from(error).error(),
+                                    );
+                                    result.failed += 1;
+                                    result
+                                        .errors
+                                        .insert(id, "SQLite rejected the document.".into());
+                                }
                             }
                         }
                         Ok(result)
@@ -504,6 +549,7 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
                 })
                 .await
                 .map_err(SearchFailure::error);
+            return self.observe("bulkIndex", outcome);
         }
         if let Backend::Postgres(options) = &self.backend
             && documents.iter().all(|entry| valid_document_id(&entry.id))
@@ -550,13 +596,18 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
     }
 
     async fn search(&self, name: &str, query: &SearchQuery) -> Result<SearchResult, SearchError> {
-        let tables = self.tables(name)?;
-        self.search_page(tables, query)
+        let tables = self.observe("search", self.tables(name))?;
+        let result = self
+            .search_page(tables, query)
             .await
-            .map_err(SearchFailure::error)
+            .map_err(SearchFailure::error);
+        self.observe("search", result)
     }
 
     async fn delete(&self, name: &str, id: &str) -> Result<(), SearchError> {
+        if matches!(self.backend, Backend::Sqlite) {
+            return self.sqlite_delete(name, &[id.to_owned()], "delete").await;
+        }
         let tables = self.tables(name)?;
         self.query(
             &format!("DELETE FROM \"{}\" WHERE id=$1", tables.docs),
@@ -573,28 +624,33 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
         text: &str,
         options: &SuggestOptions,
     ) -> Result<Vec<Suggestion>, SearchError> {
-        let tables = self.tables(name)?;
-        self.suggestions(tables, text, options)
+        let tables = self.observe("suggest", self.tables(name))?;
+        let result = self
+            .suggestions(tables, text, options)
             .await
-            .map_err(SearchFailure::error)
+            .map_err(SearchFailure::error);
+        self.observe("suggest", result)
     }
 
     async fn get_document(&self, name: &str, id: &str) -> Result<Option<Document>, SearchError> {
-        let tables = self.tables(name)?;
+        let tables = self.observe("getDocument", self.tables(name))?;
         let result = self
             .query(
                 &format!("SELECT document FROM \"{}\" WHERE id=$1", tables.docs),
                 &[Parameter::Text(id)],
             )
             .await
-            .map_err(|error| SearchFailure::from(error).error())?;
-        result
-            .rows
-            .into_iter()
-            .next()
-            .map(parse_document)
-            .transpose()
-            .map_err(SearchFailure::error)
+            .map_err(SearchFailure::from)
+            .and_then(|result| {
+                result
+                    .rows
+                    .into_iter()
+                    .next()
+                    .map(parse_document)
+                    .transpose()
+            })
+            .map_err(SearchFailure::error);
+        self.observe("getDocument", result)
     }
 }
 
@@ -603,6 +659,29 @@ fn sqlite_upsert(table: &str) -> String {
         r#"INSERT INTO "{table}" (id,document) VALUES ($1,$2)
         ON CONFLICT(id) DO UPDATE SET document=excluded.document"#
     )
+}
+
+fn observe_sqlite_failure(
+    failures: Option<&BondFailures>,
+    operation: &'static str,
+    error: &SearchError,
+) {
+    if let Some(failures) = failures {
+        let error_name = match error {
+            SearchError::InvalidConfiguration => "SqliteSearchNotConfigured",
+            SearchError::InvalidInput => "InvalidSqliteSearchRequest",
+            SearchError::Unavailable => "SqliteSearchUnavailable",
+            SearchError::InvalidResponse => "InvalidSqliteSearchResponse",
+            _ => "SqliteSearchFailed",
+        };
+        failures.track(BondFailure {
+            bond: "search-sqlite",
+            operation,
+            error_name,
+            message: None,
+            detail: None,
+        });
+    }
 }
 
 fn account_for_index(result: &mut BulkIndexResult, id: &str, outcome: Result<(), SearchError>) {
