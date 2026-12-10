@@ -10119,6 +10119,24 @@
   "@molecule/api-payments": {
     "checks": [
       {
+        "case": "stripe_billing_changes_only_owned_paid_subscriptions_and_uses_same_origin_links",
+        "mode": "stub-server",
+        "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
+        "receipt": "rust/evidence/stripe-checkout-seat-quantity-loopback.json"
+      },
+      {
+        "case": "sqlite_verification_binds_customer_and_grants_verified_prices",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+        "receipt": "rust/evidence/checkout-return-and-plan-changes-sqlite-postgres-live.json"
+      },
+      {
+        "case": "postgres_verification_binds_customer_and_grants_verified_prices",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+        "receipt": "rust/evidence/checkout-return-and-plan-changes-sqlite-postgres-live.json"
+      },
+      {
         "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
         "mode": "local-live",
         "path": "rust/crates/payment-resource/tests/verification_contract.rs",
@@ -10414,6 +10432,12 @@
   },
   "@molecule/api-payments-stripe": {
     "checks": [
+      {
+        "case": "stripe_billing_changes_only_owned_paid_subscriptions_and_uses_same_origin_links",
+        "mode": "stub-server",
+        "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
+        "receipt": "rust/evidence/stripe-checkout-seat-quantity-loopback.json"
+      },
       {
         "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
         "mode": "local-live",
@@ -13124,6 +13148,18 @@
   "@molecule/api-resource-payment": {
     "checks": [
       {
+        "case": "sqlite_verification_binds_customer_and_grants_verified_prices",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+        "receipt": "rust/evidence/checkout-return-and-plan-changes-sqlite-postgres-live.json"
+      },
+      {
+        "case": "postgres_verification_binds_customer_and_grants_verified_prices",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+        "receipt": "rust/evidence/checkout-return-and-plan-changes-sqlite-postgres-live.json"
+      },
+      {
         "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
         "mode": "local-live",
         "path": "rust/crates/payment-resource/tests/verification_contract.rs",
@@ -13198,7 +13234,8 @@
       "rust/crates/payment-resource/src/plans.rs",
       "rust/crates/payment-resource/src/records.rs",
       "rust/crates/payment-resource/src/verification.rs",
-      "rust/crates/payment-resource/src/notification.rs"
+      "rust/crates/payment-resource/src/notification.rs",
+      "rust/crates/payment-resource/src/subscription.rs"
     ],
     "status": "partial"
   },
@@ -13745,6 +13782,18 @@
   "@molecule/api-resource-user": {
     "checks": [
       {
+        "case": "sqlite_verification_binds_customer_and_grants_verified_prices",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+        "receipt": "rust/evidence/checkout-return-and-plan-changes-sqlite-postgres-live.json"
+      },
+      {
+        "case": "postgres_verification_binds_customer_and_grants_verified_prices",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+        "receipt": "rust/evidence/checkout-return-and-plan-changes-sqlite-postgres-live.json"
+      },
+      {
         "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
         "mode": "local-live",
         "path": "rust/crates/payment-resource/tests/verification_contract.rs",
@@ -14179,7 +14228,8 @@
       "rust/crates/auth/src/oauth_store.rs",
       "rust/crates/auth/src/password_reset_route.rs",
       "rust/crates/auth/src/password_reset_store.rs",
-      "rust/crates/payment-resource/src/notification.rs"
+      "rust/crates/payment-resource/src/notification.rs",
+      "rust/crates/payment-resource/src/subscription.rs"
     ],
     "status": "partial"
   },
