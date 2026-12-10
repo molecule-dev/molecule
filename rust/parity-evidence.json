@@ -10111,6 +10111,12 @@
   "@molecule/api-payments": {
     "checks": [
       {
+        "case": "google_play_rtdn_rechecks_subscription_and_product_against_the_publisher",
+        "mode": "stub-server",
+        "path": "rust/crates/payments-google/tests/google_play_contract.rs",
+        "receipt": "rust/evidence/google-play-rtdn-publisher-loopback.json"
+      },
+      {
         "case": "apple_bond_projects_only_verified_current_subscription_updates",
         "mode": "contract",
         "path": "rust/crates/payments-apple/src/notifications/tests.rs",
@@ -10281,6 +10287,12 @@
   "@molecule/api-payments-google": {
     "checks": [
       {
+        "case": "google_play_rtdn_rechecks_subscription_and_product_against_the_publisher",
+        "mode": "stub-server",
+        "path": "rust/crates/payments-google/tests/google_play_contract.rs",
+        "receipt": "rust/evidence/google-play-rtdn-publisher-loopback.json"
+      },
+      {
         "case": "google_play_protocol_verifies_receipts_refreshes_auth_and_acknowledges",
         "mode": "stub-server",
         "path": "rust/crates/payments-google/tests/google_play_contract.rs"
@@ -10312,7 +10324,8 @@
       }
     ],
     "implementation": [
-      "rust/crates/payments-google/src/lib.rs"
+      "rust/crates/payments-google/src/lib.rs",
+      "rust/crates/payments-google/src/notification.rs"
     ],
     "status": "partial"
   },
