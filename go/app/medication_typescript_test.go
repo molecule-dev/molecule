@@ -114,8 +114,8 @@ try {
   await call(404, 'PUT', path, {is_active: false}, 'outsider');
   const before = await call(200, 'GET', path);
   assert.equal(before.owner_id, owner);
-  assert.equal(before.start_date.slice(0,10), '2026-12-05');
-  assert.equal(before.end_date.slice(0,10), '2026-12-09');
+  assert.equal(before.start_date, '2026-12-05T00:00:00.000Z');
+  assert.equal(before.end_date, '2026-12-09T00:00:00.000Z');
   assert.deepEqual(before.times_of_day, ['08:00','20:00']);
   assert.equal((await call(200, 'GET', path + '/logs'))[0].status, 'taken');
   const updated = await call(200, 'PUT', path, {notes:'Go reference updated', is_active:false});
@@ -123,12 +123,8 @@ try {
   const created = await call(201, 'POST', '', {name:'Go reference schedule', dosage:'go-synthetic', start_date:'2026-12-06', end_date:'2026-12-10'});
   assert.equal(created.frequency,'daily');
   assert.deepEqual(created.times_of_day,[]);
-  // PostgreSQL's Node driver serializes DATE columns as local-midnight
-  // timestamps. Compare the calendar date in UTC with the native API.
-  assert.equal(created.start_date.slice(0,10), '2026-12-06');
-  assert.equal(created.end_date.slice(0,10), '2026-12-10');
-  created.start_date = created.start_date.slice(0,10);
-  created.end_date = created.end_date.slice(0,10);
+  assert.equal(created.start_date, '2026-12-06T00:00:00.000Z');
+  assert.equal(created.end_date, '2026-12-10T00:00:00.000Z');
   const logged = await call(201, 'POST', '/' + created.id + '/logs',
     {status:'late',taken_at:'2026-12-07T16:00:00Z'});
   const bounds = '?from=2026-12-07T00%3A00%3A00Z&to=2026-12-07T23%3A59%3A59Z';

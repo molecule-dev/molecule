@@ -57,7 +57,11 @@ func (h handlers) mountMedications(r chi.Router) {
 
 func (h handlers) listMedications(w http.ResponseWriter, r *http.Request, viewer identity) {
 	result, err := h.medications.List(r.Context(), viewer.UserID, true)
-	medicationResponse(w, http.StatusOK, result, err)
+	response := make([]medicationSchedule, len(result))
+	for i, schedule := range result {
+		response[i] = scheduleResponse(schedule)
+	}
+	medicationResponse(w, http.StatusOK, response, err)
 }
 
 func (h handlers) createMedication(w http.ResponseWriter, r *http.Request, viewer identity) {
@@ -66,12 +70,12 @@ func (h handlers) createMedication(w http.ResponseWriter, r *http.Request, viewe
 		return
 	}
 	result, err := h.medications.Create(r.Context(), viewer.UserID, input)
-	medicationResponse(w, http.StatusCreated, result, err)
+	medicationResponse(w, http.StatusCreated, scheduleResponse(result), err)
 }
 
 func (h handlers) readMedication(w http.ResponseWriter, r *http.Request, viewer identity) {
 	result, err := h.medications.Read(r.Context(), viewer.UserID, chi.URLParam(r, "id"))
-	medicationResponse(w, http.StatusOK, result, err)
+	medicationResponse(w, http.StatusOK, scheduleResponse(result), err)
 }
 
 func (h handlers) updateMedication(w http.ResponseWriter, r *http.Request, viewer identity) {
@@ -80,7 +84,30 @@ func (h handlers) updateMedication(w http.ResponseWriter, r *http.Request, viewe
 		return
 	}
 	result, err := h.medications.Update(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input)
-	medicationResponse(w, http.StatusOK, result, err)
+	medicationResponse(w, http.StatusOK, scheduleResponse(result), err)
+}
+
+type medicationSchedule struct {
+	medication.Medication
+	StartDate *string `json:"start_date"`
+	EndDate   *string `json:"end_date"`
+}
+
+func scheduleResponse(value medication.Medication) medicationSchedule {
+	return medicationSchedule{
+		Medication: value,
+		StartDate:  medicationWireDate(value.StartDate),
+		EndDate:    medicationWireDate(value.EndDate),
+	}
+}
+
+// The published API emits a JavaScript Date for a SQL calendar date.
+func medicationWireDate(date *string) *string {
+	if date == nil {
+		return nil
+	}
+	value := *date + "T00:00:00.000Z"
+	return &value
 }
 
 func parseMedicationSchedule(w http.ResponseWriter, r *http.Request, create bool) (medication.Input, bool) {

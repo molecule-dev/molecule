@@ -73,7 +73,7 @@ func medicationHTTP(t *testing.T, pool database.Pool) {
 	response := f.call(201, "POST", root, owner, `{"owner_id":"`+foreignID+`","name":"Go logged item","dosage":"go-synthetic",`+
 		`"is_active":false,"generic_name":"`+glyphs+`","start_date":"2026-12-05","times_of_day":["09:00","17:30"],"notes":"Go private schedule"}`)
 	if json.Unmarshal(response.Body.Bytes(), &first) != nil || !isID(first.ID) || first.OwnerID != ownerID || first.StartDate == nil ||
-		*first.StartDate != "2026-12-05" || !first.IsActive || first.Frequency != medication.Daily || len(first.TimesOfDay) != 2 ||
+		*first.StartDate != "2026-12-05T00:00:00.000Z" || !first.IsActive || first.Frequency != medication.Daily || len(first.TimesOfDay) != 2 ||
 		first.Notes == nil || first.GenericName == nil || *first.GenericName != glyphs || first.CreatedAt == "" {
 		t.Fatal("schedule did not retain private scope, canonical date, defaults and local clock times")
 	}
@@ -107,7 +107,7 @@ func medicationHTTP(t *testing.T, pool database.Pool) {
 	response = f.call(200, "PUT", ownPath, owner, `{"name":"Go renamed","is_active":false,"unit":null,`+
 		`"end_date":"2026-12-31","times_of_day":[],"notes":null,"frequency":"as_needed","owner_id":"`+foreignID+`"}`)
 	if json.Unmarshal(response.Body.Bytes(), &modified) != nil || modified.OwnerID != ownerID || modified.IsActive ||
-		modified.Notes != nil || modified.Unit != nil || modified.EndDate == nil || *modified.EndDate != "2026-12-31" ||
+		modified.Notes != nil || modified.Unit != nil || modified.EndDate == nil || *modified.EndDate != "2026-12-31T00:00:00.000Z" ||
 		modified.TimesOfDay == nil || len(modified.TimesOfDay) != 0 || modified.Dosage != first.Dosage || modified.Frequency != medication.AsNeeded {
 		t.Fatal("schedule patch did not preserve nullable fields or trusted ownership")
 	}
