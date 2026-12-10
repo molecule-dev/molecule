@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "mode": "local-live",
+  "revision": "32ae5b26671e205071cd36379eb2b157fca60e61",
+  "run": 48506307568,
+  "job": 149013122102,
+  "attempt": 1,
+  "jobLogSHA256": "88c0b681d628a4645c57bbc368f6dfb5b90206ef5cd67e6aff3e215d72152e3f",
+  "checks": [
+    {
+      "path": "go/staging/dockercompose/managed_database_test.go",
+      "case": "TestLiveDockerComposeManagedPGlite",
+      "status": "passed"
+    },
+    {
+      "path": "go/staging/dockercompose/managed_database_test.go",
+      "case": "TestLiveDockerComposeManagedPGliteConfig",
+      "status": "passed"
+    }
+  ]
+}

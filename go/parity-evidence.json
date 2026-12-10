@@ -4830,6 +4830,18 @@
         "path": "go/staging/dockercompose/managed_database_test.go",
         "case": "TestLiveDockerComposeManagedPGliteConfig",
         "receipt": "go/evidence/local-live-pglite-compose-d4b2632897.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/staging/dockercompose/managed_database_test.go",
+        "case": "TestLiveDockerComposeManagedPGlite",
+        "receipt": "go/evidence/local-live-pglite-compose-official-32ae5b2667.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/staging/dockercompose/managed_database_test.go",
+        "case": "TestLiveDockerComposeManagedPGliteConfig",
+        "receipt": "go/evidence/local-live-pglite-compose-official-32ae5b2667.json"
       }
     ]
   },
@@ -20574,6 +20586,18 @@
         "path": "go/staging/dockercompose/managed_database_test.go",
         "case": "TestLiveDockerComposeManagedPGliteConfig",
         "receipt": "go/evidence/local-live-pglite-compose-d4b2632897.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/staging/dockercompose/managed_database_test.go",
+        "case": "TestLiveDockerComposeManagedPGlite",
+        "receipt": "go/evidence/local-live-pglite-compose-official-32ae5b2667.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/staging/dockercompose/managed_database_test.go",
+        "case": "TestLiveDockerComposeManagedPGliteConfig",
+        "receipt": "go/evidence/local-live-pglite-compose-official-32ae5b2667.json"
       }
     ]
   },
