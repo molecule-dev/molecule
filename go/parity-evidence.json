@@ -3975,7 +3975,7 @@
     ]
   },
   "@molecule/api-channel-messenger": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/channel/messenger/messenger.go",
       "go/bonds/channel/messenger/browser_js.go"
@@ -3995,6 +3995,12 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/channel-messenger"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/channel/conformance/published_meta_test.go",
+        "case": "TestPublishedMetaChannels/messenger",
+        "receipt": "go/evidence/stub-meta-channels-1360903aa4.json"
       }
     ]
   },
@@ -4102,7 +4108,7 @@
     ]
   },
   "@molecule/api-channel-whatsapp": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/channel/whatsapp/whatsapp.go",
       "go/bonds/channel/whatsapp/browser_js.go"
@@ -4122,6 +4128,12 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/channel-whatsapp"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/channel/conformance/published_meta_test.go",
+        "case": "TestPublishedMetaChannels/whatsapp",
+        "receipt": "go/evidence/stub-meta-channels-1360903aa4.json"
       }
     ]
   },
