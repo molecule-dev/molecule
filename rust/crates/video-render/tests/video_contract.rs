@@ -78,6 +78,7 @@ fn video_builds_the_typed_node_argv_and_rejects_out_of_range_options() {
 #[tokio::test]
 #[ignore = "requires a locally installed FFmpeg with libx264"]
 async fn video_ffmpeg_renders_local_fixture_and_preserves_completed_output() {
+    use molecule_api::queue::{QueueName, QueueProvider};
     use molecule_api_queue::Memory;
     use molecule_api_video_render::jobs::{
         MemoryStore, State, get_render_status, render_video, start_worker,
@@ -156,12 +157,18 @@ async fn video_ffmpeg_renders_local_fixture_and_preserves_completed_output() {
     )
     .await
     .unwrap();
+    let active = queue
+        .queue(QueueName::new(&queued.queue_name).unwrap())
+        .await
+        .unwrap();
     let completed = tokio::time::timeout(Duration::from_secs(10), async {
         loop {
             let status = get_render_status(jobs.as_ref(), &queued.job_id)
                 .await
                 .unwrap();
-            if matches!(status.status, State::Completed | State::Failed) {
+            if matches!(status.status, State::Completed | State::Failed)
+                && active.size().await.unwrap() == 0
+            {
                 break status;
             }
             tokio::time::sleep(Duration::from_millis(25)).await;
