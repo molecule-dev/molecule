@@ -85,7 +85,7 @@ func (s *Service) DeleteReply(ctx context.Context, user, id string) error {
 		if reply.Deleted {
 			return nil
 		}
-		_, err := tx.UpdateByID(ctx, replies, id, database.Record{"body": "[deleted]", "is_deleted": true, "updated_at": s.clock().UTC()})
+		_, err := tx.UpdateByID(ctx, replies, id, database.Record{"body": "[deleted]", "is_deleted": true})
 		return err
 	})
 }

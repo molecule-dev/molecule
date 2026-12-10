@@ -123,6 +123,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"image-molecule", "bonds/image/molecule"},
 		{"ocr-molecule", "bonds/ocr/molecule"},
 		{"pdf-molecule", "bonds/pdf/molecule"},
+		{"pdf-pdfkit", "bonds/pdf/pdfkit"},
 		{"pdf-puppeteer", "bonds/pdf/puppeteer"},
 		{"screenshots-molecule", "bonds/screenshots/molecule"},
 		{"screenshots-puppeteer", "bonds/screenshots/puppeteer"},

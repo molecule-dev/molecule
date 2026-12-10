@@ -351,6 +351,15 @@ func migratePostgreSQLResourceDefaults(ctx context.Context, tx database.Transact
 		{ResourceActivityFeed, "activities", "id", uuidDefault},
 		{ResourceActivityFeed, "activities", "createdAt", timestampDefault},
 		{ResourceActivityFeed, "activity_seen_status", "updatedAt", timestampDefault},
+		{ResourceForumThread, "forum_threads", "id", uuidDefault},
+		{ResourceForumThread, "forum_threads", "last_activity_at", timestampDefault},
+		{ResourceForumThread, "forum_threads", "created_at", timestampDefault},
+		{ResourceForumThread, "forum_threads", "updated_at", timestampDefault},
+		{ResourceForumThread, "forum_replies", "id", uuidDefault},
+		{ResourceForumThread, "forum_replies", "created_at", timestampDefault},
+		{ResourceForumThread, "forum_replies", "updated_at", timestampDefault},
+		{ResourceForumThread, "forum_votes", "id", uuidDefault},
+		{ResourceForumThread, "forum_votes", "created_at", timestampDefault},
 	} {
 		if !selected[field.resource] {
 			continue

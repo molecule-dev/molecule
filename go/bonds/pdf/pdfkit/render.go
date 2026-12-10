@@ -143,7 +143,7 @@ func newDocument(options *pdf.Options) (*fpdf.Fpdf, error) {
 	if !ok {
 		size = pageSizes[pdf.A4]
 	}
-	if options.Width != "" || options.Height != "" {
+	if options.Width != "" && options.Height != "" {
 		size = fpdf.SizeType{Wd: units(options.Width, 0), Ht: units(options.Height, 0)}
 	} else if options.Landscape {
 		size.Wd, size.Ht = size.Ht, size.Wd

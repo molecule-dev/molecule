@@ -21,8 +21,11 @@ import (
 const maxDocumentBytes = 32 << 20
 const maxMergedBytes = 64 << 20
 
-func (*Provider) Merge(ctx context.Context, documents [][]byte) ([]byte, error) {
-	if len(documents) == 0 || len(documents) > 100 {
+func (p *Provider) Merge(ctx context.Context, documents [][]byte) ([]byte, error) {
+	if len(documents) == 0 {
+		return p.FromHTML(ctx, "", nil)
+	}
+	if len(documents) > 100 {
 		return nil, pdf.ErrDocument
 	}
 	sources := make([]io.ReadSeeker, 0, len(documents))

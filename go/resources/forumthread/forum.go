@@ -137,7 +137,6 @@ func (s *Service) Update(ctx context.Context, user, id string, input UpdateThrea
 			out = decodeThread(row)
 			return nil
 		}
-		values["updated_at"] = s.clock().UTC()
 		updated, err := tx.UpdateByID(ctx, threads, id, values)
 		out = decodeThread(updated.Data)
 		return err
