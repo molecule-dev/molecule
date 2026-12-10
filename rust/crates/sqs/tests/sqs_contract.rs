@@ -489,3 +489,63 @@ async fn sqs_live_dedicated_batch_attributes_and_purge() {
     }
     provider.close().await.unwrap();
 }
+
+#[tokio::test]
+#[ignore = "requires configured AWS SQS credentials for a dedicated codex-test-rust-*.fifo queue"]
+async fn sqs_live_fifo_orders_a_group_and_suppresses_retries() {
+    let name = QueueName::new(format!("{}.fifo", name().as_str())).unwrap();
+    let provider = Sqs::from_environment(SqsOptions {
+        auto_create: false,
+        ..policy(&name)
+    })
+    .unwrap();
+    let outcome = AssertUnwindSafe(async {
+        let queue = QueueProvider::create_queue(
+            &provider,
+            name.clone(),
+            CreateOptions {
+                fifo: Some(true),
+                visibility_timeout: Some(20),
+                message_retention_seconds: Some(3600),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(queue.name(), &name);
+        let message = |index| Message {
+            group_id: Some("rust-fifo-fixture".to_owned()),
+            deduplication_id: Some(format!("rust-fifo-message-{index}")),
+            ..Message::new(json!({"step": index}))
+        };
+        let first_id = queue.send(message(1)).await.unwrap();
+        assert_eq!(queue.send(message(1)).await.unwrap(), first_id);
+        let next_id = queue.send(message(2)).await.unwrap();
+        assert_ne!(first_id, next_id);
+        let first = receive(queue.as_ref()).await;
+        assert_eq!(first.id, first_id);
+        assert_eq!(first.body, json!({"step": 1}));
+
+        let wait = ReceiveOptions {
+            wait: Duration::from_secs(1),
+            ..Default::default()
+        };
+        assert!(queue.receive(wait).await.unwrap().is_empty());
+        first.ack().await.unwrap();
+        let next = receive(queue.as_ref()).await;
+        assert_eq!(next.id, next_id);
+        assert_eq!(next.body, json!({"step": 2}));
+        next.ack().await.unwrap();
+        assert!(queue.receive(wait).await.unwrap().is_empty());
+    })
+    .catch_unwind()
+    .await;
+    assert!(
+        provider.delete_queue(name).await.is_ok(),
+        "dedicated FIFO queue cleanup failed"
+    );
+    provider.close().await.unwrap();
+    if let Err(failure) = outcome {
+        resume_unwind(failure);
+    }
+}
