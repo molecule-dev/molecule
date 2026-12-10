@@ -8,7 +8,6 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/core/database"
-	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/activityfeed"
 )
@@ -70,7 +69,7 @@ func (h handlers) activityFeed(w http.ResponseWriter, r *http.Request, viewer id
 
 func (h handlers) activityTimeline(w http.ResponseWriter, r *http.Request, viewer identity) {
 	kind, id := resourceReference(r)
-	if !resourcewire.ReferenceSegment(kind) || !resourcewire.ReferenceSegment(id) {
+	if kind == "" || id == "" {
 		httpmiddleware.WriteError(w, 400, "activityFeed.error.missingResource", "Resource type and ID are required")
 		return
 	}

@@ -169,8 +169,8 @@ func (s *Service) list(ctx context.Context, viewer string, options Pagination, w
 	if options.Limit == 0 {
 		options.Limit = 20
 	}
-	limit, offset := min(500, max(1, options.Limit)), max(0, options.Offset)
-	rows, err := s.store.FindMany(ctx, activities, database.FindOptions{Where: where, Order: latest, Limit: &limit, Offset: offset})
+	limit := min(500, max(1, options.Limit))
+	rows, err := s.store.FindMany(ctx, activities, database.FindOptions{Where: where, Order: latest, Limit: &limit, Offset: max(0, options.Offset)})
 	if err != nil {
 		return Page{}, err
 	}
@@ -178,7 +178,7 @@ func (s *Service) list(ctx context.Context, viewer string, options Pagination, w
 	if err != nil {
 		return Page{}, err
 	}
-	page := Page{Data: make([]Activity, len(rows)), Total: total, Limit: limit, Offset: offset}
+	page := Page{Data: make([]Activity, len(rows)), Total: total, Limit: limit, Offset: options.Offset}
 	for i, row := range rows {
 		page.Data[i] = fromRecord(row)
 	}

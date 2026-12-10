@@ -87,8 +87,8 @@ func exercisePublishedActivityFeed(t *testing.T, pool database.Pool, dsn, refere
 		t.Fatal("the published activity result disagreed with Go identity or validation")
 	}
 	var timeline activityfeed.Page
-	if json.Unmarshal(fixture.call(200, "GET", timelinePath+"?limit=2rows", viewerToken, "").Body.Bytes(), &timeline) != nil ||
-		timeline.Limit != 2 || timeline.Total != 2 || len(timeline.Data) != 2 || timeline.Data[0].ID != result.Created.ID ||
+	if json.Unmarshal(fixture.call(200, "GET", timelinePath+"?limit=2rows&offset=-1row", viewerToken, "").Body.Bytes(), &timeline) != nil ||
+		timeline.Limit != 2 || timeline.Offset != -1 || timeline.Total != 2 || len(timeline.Data) != 2 || timeline.Data[0].ID != result.Created.ID ||
 		timeline.Data[0].CreatedAt != result.Created.CreatedAt || timeline.Data[0].Metadata["marker"] != "go-published" || timeline.Data[1].ID != entry.ID {
 		t.Fatal("Go lost the published timeline order, timestamps, or activity metadata")
 	}
@@ -138,9 +138,9 @@ try {
   }
   const timelinePath = '/go-article/' + encodeURIComponent('go-doc/go-release')
   assert.equal((await call(401,'GET',timelinePath,undefined,'anonymous')).errorKey,'auth.unauthorized')
-  const timeline = await call(200,'GET',timelinePath+'?limit=1row')
+  const timeline = await call(200,'GET',timelinePath+'?limit=1row&offset=-1row')
   assert.deepEqual(timeline,{data:[{id:first,actorId:author,action:'go-created',resourceType:'go-article',resourceId:'go-doc/go-release',
-    metadata:{marker:'go-native'},createdAt:timestamp}],total:1,limit:1,offset:0})
+    metadata:{marker:'go-native'},createdAt:timestamp}],total:1,limit:1,offset:-1})
   assert.deepEqual(await call(200,'GET','/unseen'),{count:1})
   await call(204,'POST','/seen',JSON.stringify({upToId:first,userId:author}))
   assert.deepEqual(await call(200,'GET','/unseen'),{count:0})

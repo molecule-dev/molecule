@@ -103,6 +103,9 @@ func activityFeedHTTP(t *testing.T, pool database.Pool) {
 	if got := page(path+"/feed?limit="+url.QueryEscape("\ufeff1row")+"&offset=1result", viewer); got.Total != 2 || got.Limit != 1 || got.Offset != 1 || len(got.Data) != 1 || got.Data[0].ID != first.ID {
 		t.Fatal("pagination did not recognize the TypeScript decimal prefix")
 	}
+	if got := page(path+"/feed?limit=1&offset=-1", viewer); got.Total != 2 || got.Offset != -1 || len(got.Data) != 1 || got.Data[0].ID != second.ID {
+		t.Fatal("the activity page did not echo the offset while safely querying from the beginning")
+	}
 	if got := page(path+"/feed?action=go-edited", author); got.Total != 1 || got.Data[0].ID != second.ID {
 		t.Fatal("action did not filter the activity feed")
 	}
@@ -159,5 +162,9 @@ func activityFeedHTTP(t *testing.T, pool database.Pool) {
 	encodedPath := path + "/go-article/" + url.PathEscape(escaped.ResourceID)
 	if result := page(encodedPath, viewer); result.Total != 1 || len(result.Data) != 1 || result.Data[0].ID != escaped.ID {
 		t.Fatal("the timeline did not decode exactly one layer of a resource reference")
+	}
+	wideID := log(author, fmt.Sprintf(`{"action":"go-wide","resourceType":"go-article","resourceId":%q}`, strings.Repeat("🧪", 255)))
+	if result := page(path+"/go-article/"+url.PathEscape(wideID.ResourceID), viewer); result.Total != 1 || len(result.Data) != 1 || result.Data[0].ID != wideID.ID {
+		t.Fatal("the timeline could not retrieve a resource reference accepted at creation")
 	}
 }
