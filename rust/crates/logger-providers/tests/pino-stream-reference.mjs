@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 
-const { createLogger } = await import(pathToFileURL(process.argv[2]))
+const { createChildLogger, createLogger, provider } = await import(
+  pathToFileURL(process.argv[2])
+)
 if (process.argv[3] === 'pretty') {
   assert.equal(new Date().getTimezoneOffset(), -330)
   createLogger({ name: 'rust-pino', pretty: true }).warn('rust-pretty', {
@@ -10,6 +12,29 @@ if (process.argv[3] === 'pretty') {
     hostname: 'rust-host',
     pid: 42,
   })
+} else if (process.argv[3] === 'transports') {
+  const [all, errors] = process.argv.slice(4)
+  const logger = createLogger({
+    transport: {
+      targets: [
+        { target: 'pino/file', level: 'trace', options: { destination: all } },
+        {
+          target: 'pino/file',
+          level: 'error',
+          options: { destination: errors },
+        },
+      ],
+    },
+  })
+  logger.trace('rust-transport-trace')
+  logger.info('rust-transport-info')
+  logger.error('rust-transport-error')
+} else if (process.argv[3] === 'shared') {
+  process.env.NODE_ENV = 'production'
+  const child = createChildLogger({ request: 'rust-pino-request' })
+  process.env.NODE_ENV = 'development'
+  child.trace('rust-pino-child')
+  provider.error('rust-pino-provider')
 } else {
   compareJson()
 }

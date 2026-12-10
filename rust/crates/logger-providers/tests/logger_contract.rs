@@ -568,7 +568,7 @@ fn pino_matches_published_json_records_and_destination_precedence() {
         .collect();
     assert_eq!(
         native,
-        serde_json::from_str::<Vec<Value>>(&published_pino("json")).unwrap()
+        serde_json::from_str::<Vec<Value>>(&published_pino("json", &[])).unwrap()
     );
 
     let pretty = Arc::new(Capture::default());
@@ -582,7 +582,7 @@ fn pino_matches_published_json_records_and_destination_precedence() {
         message: "rust-pretty",
         fields: &fields,
     });
-    let published = published_pino("pretty");
+    let published = published_pino("pretty", &[]);
     let after = chrono::Utc::now();
     let records = pretty.records.lock().unwrap();
     let check_time = |line: &str| {
@@ -604,7 +604,7 @@ fn pino_matches_published_json_records_and_destination_precedence() {
     assert_eq!(native, published);
 }
 
-fn published_pino(format: &str) -> String {
+fn published_pino(format: &str, arguments: &[&Path]) -> String {
     let published = std::env::var_os("MOLECULE_TEST_PINO_JS_MODULE").unwrap();
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/pino-stream-reference.mjs");
     let output = Command::new("node")
@@ -614,10 +614,75 @@ fn published_pino(format: &str) -> String {
         .arg(script)
         .arg(published)
         .arg(format)
+        .args(arguments)
         .output()
         .expect("run the isolated published Pino fixture");
     assert!(output.status.success(), "published Pino fixture failed");
     String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+#[ignore = "requires installing the exact published Pino provider"]
+fn pino_matches_published_file_targets_and_initialized_children() {
+    let directory = tempfile::tempdir().unwrap();
+    let [native_all, native_errors, published_all, published_errors] = [
+        "rust-native-all.ndjson",
+        "rust-native-errors.ndjson",
+        "rust-published-all.ndjson",
+        "rust-published-errors.ndjson",
+    ]
+    .map(|name| directory.path().join(name));
+    let logger = StructuredLogger::with_pino_options(PinoOptions {
+        transports: vec![
+            Transport {
+                destination: Arc::new(Stream::append(&native_all).unwrap()),
+                minimum: Some(Level::Trace),
+            },
+            Transport {
+                destination: Arc::new(Stream::append(&native_errors).unwrap()),
+                minimum: Some(Level::Error),
+            },
+        ],
+        ..Default::default()
+    });
+    for (level, message) in [
+        (Level::Trace, "rust-transport-trace"),
+        (Level::Info, "rust-transport-info"),
+        (Level::Error, "rust-transport-error"),
+    ] {
+        logger
+            .try_emit(Entry {
+                level,
+                message,
+                fields: &Map::new(),
+            })
+            .unwrap();
+    }
+    assert!(published_pino("transports", &[&published_all, &published_errors]).is_empty());
+    let records = |output: &str| {
+        output
+            .lines()
+            .filter(|line| line.starts_with('{'))
+            .map(|line| {
+                let mut fields = object(serde_json::from_str(line).unwrap());
+                for name in ["time", "hostname", "pid"] {
+                    assert!(fields.remove(name).is_some());
+                }
+                fields
+            })
+            .collect::<Vec<_>>()
+    };
+    for (native, published, count) in [
+        (native_all, published_all, 3),
+        (native_errors, published_errors, 1),
+    ] {
+        let expected = records(&fs::read_to_string(published).unwrap());
+        assert_eq!(expected.len(), count);
+        assert_eq!(records(&fs::read_to_string(native).unwrap()), expected);
+    }
+    let expected = records(&published_pino("shared", &[]));
+    assert_eq!(expected.len(), 2);
+    assert_eq!(records(&native_pino_default("production")), expected);
 }
 
 #[test]
@@ -654,7 +719,6 @@ fn pino_pretty_renders_named_color_labels_and_excludes_process_fields() {
 
 #[test]
 fn pino_default_resolves_application_mode_once_for_the_provider_and_children() {
-    const CHILD: &str = "MOLECULE_RUST_PINO_CONTRACT_CHILD";
     struct Mode(AtomicBool);
 
     impl ConfigProvider for Mode {
@@ -673,7 +737,7 @@ fn pino_default_resolves_application_mode_once_for_the_provider_and_children() {
         }
     }
 
-    if let Some(mode) = std::env::var_os(CHILD) {
+    if let Some(mode) = std::env::var_os(PINO_CONTRACT_CHILD) {
         let config = Arc::new(Mode(AtomicBool::new(false)));
         let provider = Pino::new(config.clone());
         config.0.store(mode == "production", Ordering::Relaxed);
@@ -693,18 +757,7 @@ fn pino_default_resolves_application_mode_once_for_the_provider_and_children() {
     }
 
     for mode in ["production", "development"] {
-        let child = Command::new(std::env::current_exe().unwrap())
-            .args([
-                "--exact",
-                "pino_default_resolves_application_mode_once_for_the_provider_and_children",
-                "--nocapture",
-            ])
-            .env(CHILD, mode)
-            .output()
-            .unwrap();
-        assert!(child.status.success());
-        assert!(child.stderr.is_empty());
-        let output = String::from_utf8(child.stdout).unwrap();
+        let output = native_pino_default(mode);
         if mode == "production" {
             let records = output
                 .lines()
@@ -722,6 +775,24 @@ fn pino_default_resolves_application_mode_once_for_the_provider_and_children() {
             assert!(output.contains("\x1b[31mERROR\x1b[39m: \x1b[36mrust-pino-provider\x1b[39m"));
         }
     }
+}
+
+const PINO_CONTRACT_CHILD: &str = "MOLECULE_RUST_PINO_CONTRACT_CHILD";
+
+fn native_pino_default(mode: &str) -> String {
+    let child = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "pino_default_resolves_application_mode_once_for_the_provider_and_children",
+            "--nocapture",
+        ])
+        .env_clear()
+        .env(PINO_CONTRACT_CHILD, mode)
+        .output()
+        .unwrap();
+    assert!(child.status.success());
+    assert!(child.stderr.is_empty());
+    String::from_utf8(child.stdout).unwrap()
 }
 
 #[test]

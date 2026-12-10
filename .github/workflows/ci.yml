@@ -963,7 +963,7 @@ jobs:
           export MOLECULE_TEST_WINSTON_JS_MODULE="$fixture/node_modules/@molecule/api-logger-winston/dist/index.js"
           export MOLECULE_TEST_PINO_JS_MODULE="$fixture/node_modules/@molecule/api-logger-pino/dist/index.js"
           cargo +stable test -p molecule-api-logger-providers --locked --test logger_contract winston -- --ignored
-          cargo +stable test -p molecule-api-logger-providers --locked --test logger_contract pino_matches_published_json_records_and_destination_precedence -- --exact --ignored
+          cargo +stable test -p molecule-api-logger-providers --locked --test logger_contract pino_matches_published -- --ignored
       - name: Compare environment regex validation with the published provider
         working-directory: rust
         run: |
