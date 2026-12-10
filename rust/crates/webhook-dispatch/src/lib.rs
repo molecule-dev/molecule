@@ -190,35 +190,16 @@ impl Http {
         Ok(WireOutcome { status, duration })
     }
 
-    fn record(
-        &self,
-        endpoint: &Endpoint,
-        event: &str,
-        payload: Arc<Payload>,
-        stable_id: Arc<str>,
-        id: String,
-        outcome: WireOutcome,
-    ) -> DeliveryResult {
-        let returned = DeliveryResult {
-            webhook_id: endpoint.id.clone(),
-            delivery_id: id.clone(),
-            status: outcome.status,
-            success: outcome.is_success(),
-            duration: outcome.duration,
-        };
-        let report = Attempt {
-            result: returned.clone(),
-            event: event.to_owned(),
-            payload,
-            stable_id,
-            created_at: Utc::now(),
-        };
+    fn record(&self, attempt: Attempt) -> DeliveryResult {
+        let result = attempt.result.clone();
         let mut state = self.state.write().expect("webhook state lock poisoned");
-        state.attempts.insert(id, Arc::new(report));
+        state
+            .attempts
+            .insert(result.delivery_id.clone(), Arc::new(attempt));
         if state.attempts.len() > self.options.max_attempt_records.get() {
             state.attempts.shift_remove_index(0);
         }
-        returned
+        result
     }
 
     async fn deliver(
@@ -232,14 +213,13 @@ impl Http {
         let outcome = self
             .transmit(endpoint, event_header, &payload, &stable_id)
             .await?;
-        Ok(self.record(
-            endpoint,
-            event,
+        Ok(self.record(Attempt {
+            result: outcome.report(endpoint, Uuid::new_v4().to_string()),
+            event: event.to_owned(),
             payload,
             stable_id,
-            Uuid::new_v4().to_string(),
-            outcome,
-        ))
+            created_at: Utc::now(),
+        }))
     }
 
     fn matching(&self, event: &str) -> Vec<Arc<Endpoint>> {
@@ -437,6 +417,16 @@ struct WireOutcome {
 impl WireOutcome {
     fn is_success(&self) -> bool {
         (200..300).contains(&self.status)
+    }
+
+    fn report(&self, endpoint: &Endpoint, id: String) -> DeliveryResult {
+        DeliveryResult {
+            webhook_id: endpoint.id.clone(),
+            delivery_id: id,
+            status: self.status,
+            success: self.is_success(),
+            duration: self.duration,
+        }
     }
 }
 

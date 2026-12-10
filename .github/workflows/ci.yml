@@ -1119,6 +1119,15 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-audit-file@1.0.4
           export MOLECULE_TEST_AUDIT_FILE_JS_MODULE="$fixture/node_modules/@molecule/api-audit-file/dist/index.js"
           cargo +stable test -p molecule-api-audit-providers --locked --test audit_contract file_audit_and_published_provider_share_ndjson_and_exports -- --exact --ignored
+      - name: Compare queued webhook scheduling with the published provider
+        working-directory: rust
+        timeout-minutes: 3
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-webhook-queue@1.0.5
+          timeout 15s node crates/webhook-dispatch/tests/queue-reference.mjs \
+            "$fixture/node_modules/@molecule/api-webhook-queue/dist/index.js"
       - name: Compare Markdown front matter and directories with the published provider
         working-directory: rust
         run: |

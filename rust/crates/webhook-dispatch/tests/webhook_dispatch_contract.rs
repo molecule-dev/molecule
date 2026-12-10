@@ -1,6 +1,7 @@
+use chrono::Utc;
 use std::{
     net::SocketAddr,
-    num::NonZeroUsize,
+    num::{NonZeroU16, NonZeroUsize},
     sync::{
         Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
@@ -253,6 +254,101 @@ async fn queued_webhook_acceptance_is_distinct_from_the_final_delivery_and_recor
             .all(|attempt| attempt == &accepted[0].delivery_id)
     );
     server.abort();
+}
+
+#[tokio::test]
+async fn queued_webhook_holds_its_worker_through_retry_backoff() {
+    let fixture = Arc::new(Receiver::new(1));
+    let (address, server) = receiver(fixture.clone()).await;
+    let queue = Queue::new(
+        Options {
+            max_concurrent: NonZeroU16::MIN,
+            ..loopback(address)
+        },
+        QueueOptions {
+            base_delay: Duration::from_millis(200),
+            ..QueueOptions::default()
+        },
+    )
+    .unwrap();
+    let registered = queue
+        .register(
+            &format!("http://{address}/rust-delayed"),
+            vec![EVENT.into()],
+            RegistrationOptions {
+                retry_count: Some(1),
+                ..options()
+            },
+        )
+        .await
+        .unwrap();
+    let payload = json!({"kind":"rust-fixture","version":1});
+    let first = queue.dispatch(EVENT, &payload).await.unwrap().remove(0);
+    wait_for_first_request(&fixture).await;
+    let second = queue.dispatch(EVENT, &payload).await.unwrap().remove(0);
+    fixture.open.notify_one();
+    for accepted in [&first, &second] {
+        let delivered = find_final(&queue, &registered.id, &accepted.delivery_id).await;
+        assert!(delivered.success);
+    }
+    assert_eq!(
+        *fixture.ids.lock().unwrap(),
+        [
+            first.delivery_id.clone(),
+            first.delivery_id,
+            second.delivery_id,
+        ]
+    );
+    server.abort();
+}
+
+#[tokio::test]
+async fn queued_webhook_uses_enqueue_time_and_paginates_out_of_order_completions() {
+    let fixture = Arc::new(Receiver::new(0));
+    let (address, server) = receiver(fixture.clone()).await;
+    let queue = Queue::new(loopback(address), QueueOptions::default()).unwrap();
+    let registered = queue
+        .register(
+            &format!("http://{address}/rust-delayed"),
+            vec![EVENT.into()],
+            options(),
+        )
+        .await
+        .unwrap();
+    let payload = json!({"kind":"rust-fixture","version":1});
+    let first = queue.dispatch(EVENT, &payload).await.unwrap().remove(0);
+    let first_accepted_at = Utc::now();
+    wait_for_first_request(&fixture).await;
+    sleep(Duration::from_millis(5)).await;
+    let second = queue.dispatch(EVENT, &payload).await.unwrap().remove(0);
+    let later = find_final(&queue, &registered.id, &second.delivery_id).await;
+    fixture.open.notify_one();
+    let earlier = find_final(&queue, &registered.id, &first.delivery_id).await;
+    assert!(earlier.created_at <= first_accepted_at);
+    assert!(later.created_at > first_accepted_at);
+    let second_page = queue
+        .delivery_log(
+            &registered.id,
+            Page {
+                limit: Some(1),
+                offset: Some(1),
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(second_page.len(), 1);
+    assert_eq!(second_page[0].id, first.delivery_id);
+    server.abort();
+}
+
+async fn wait_for_first_request(fixture: &Receiver) {
+    timeout(Duration::from_secs(3), async {
+        while fixture.pending.load(Ordering::Relaxed) == 0 {
+            sleep(Duration::from_millis(1)).await;
+        }
+    })
+    .await
+    .unwrap();
 }
 
 async fn find_final(provider: &Queue, hook: &str, id: &str) -> molecule_api::webhook::Delivery {

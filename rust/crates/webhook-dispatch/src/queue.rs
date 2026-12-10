@@ -1,6 +1,7 @@
-use std::{num::NonZeroUsize, sync::Arc, time::Duration};
+use std::{cmp::Reverse, num::NonZeroUsize, sync::Arc, time::Duration};
 
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 use http::HeaderValue;
 use molecule_api::webhook::{
     Delivery, DeliveryResult, Page, Registration, RegistrationOptions, WebhookError,
@@ -13,7 +14,7 @@ use tokio::{
 };
 use uuid::Uuid;
 
-use super::{Endpoint, Http, Options, Payload, WireOutcome, header_event};
+use super::{Attempt, Endpoint, Http, Options, Payload, WireOutcome, header_event};
 
 pub struct QueueOptions {
     pub base_delay: Duration,
@@ -34,6 +35,7 @@ impl Default for QueueOptions {
 pub struct Queue {
     http: Arc<Http>,
     pending: Arc<Semaphore>,
+    workers: Arc<Semaphore>,
     options: QueueOptions,
 }
 
@@ -42,9 +44,11 @@ impl Queue {
         if queue.max_jobs.get() > Semaphore::MAX_PERMITS {
             return Err(WebhookError::InvalidInput);
         }
+        let workers = usize::from(http.max_concurrent.get());
         Ok(Self {
             http: Arc::new(Http::new(http)?),
             pending: Arc::new(Semaphore::new(queue.max_jobs.get())),
+            workers: Arc::new(Semaphore::new(workers)),
             options: queue,
         })
     }
@@ -92,12 +96,17 @@ impl Queue {
             payload,
             stable_id,
             id,
+            created_at: Utc::now(),
         };
         let base_delay = self.options.base_delay;
         let max_delay = self.options.max_delay;
         let http = self.http.clone();
+        let workers = self.workers.clone();
         tokio::spawn(async move {
             let _permit = permit;
+            let Ok(_worker) = workers.acquire().await else {
+                return;
+            };
             execution.run(&http, base_delay, max_delay).await;
         });
         acceptance
@@ -156,7 +165,19 @@ impl WebhookProvider for Queue {
     }
 
     async fn delivery_log(&self, id: &str, page: Page) -> Result<Vec<Delivery>, WebhookError> {
-        self.http.delivery_log(id, page).await
+        let state = self.http.state.read().expect("webhook state lock poisoned");
+        let mut entries = state
+            .attempts
+            .values()
+            .filter(|attempt| attempt.result.webhook_id == id)
+            .collect::<Vec<_>>();
+        entries.sort_by_key(|attempt| Reverse(attempt.created_at.timestamp_millis()));
+        Ok(entries
+            .into_iter()
+            .skip(page.offset.unwrap_or(0) as usize)
+            .take(page.limit.unwrap_or(50) as usize)
+            .map(|attempt| attempt.report())
+            .collect())
     }
 
     async fn retry(&self, id: &str) -> Result<DeliveryResult, WebhookError> {
@@ -181,6 +202,7 @@ struct Job {
     payload: Arc<Payload>,
     stable_id: Arc<str>,
     id: String,
+    created_at: DateTime<Utc>,
 }
 
 impl Job {
@@ -195,6 +217,7 @@ impl Job {
                 .registered
                 .contains_key(&self.endpoint.id);
             if !still_registered {
+                outcome = WireOutcome::default();
                 break;
             }
             outcome = http
@@ -212,13 +235,12 @@ impl Job {
             sleep(delay).await;
             delay = delay.saturating_mul(2).min(cap);
         }
-        http.record(
-            &self.endpoint,
-            &self.event,
-            self.payload,
-            self.stable_id,
-            self.id,
-            outcome,
-        );
+        http.record(Attempt {
+            result: outcome.report(&self.endpoint, self.id),
+            event: self.event.to_string(),
+            payload: self.payload,
+            stable_id: self.stable_id,
+            created_at: self.created_at,
+        });
     }
 }
