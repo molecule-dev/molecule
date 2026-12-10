@@ -37,6 +37,26 @@ const cases = [
     },
     options: { format: 'png', width: 18, height: 14, dpi: 1 },
   },
+  {
+    document: {
+      width: 32,
+      height: 16,
+      background: '#111',
+      layers: [
+        { kind: 'rect', x: 0, y: 0, width: 11, height: 8, radius: 3, fill: '#3a4' },
+        {
+          kind: 'group',
+          x: 14,
+          opacity: 0,
+          children: [
+            { kind: 'rect', x: 0, y: 0, width: 6, height: 9, fill: '#bad' },
+            { kind: 'rect', x: 1, y: 2, width: 4, height: 4, fill: '#d38', opacity: 1 },
+          ],
+        },
+      ],
+    },
+    options: { format: 'png', dpi: 2 },
+  },
 ]
 
 const results = []

@@ -29,13 +29,23 @@ pub(super) fn render(
         svg.push_str("/>");
     }
     for layer in &document.layers {
-        draw(&mut svg, layer, 0, options.format == Format::Png)?;
+        draw(
+            &mut svg,
+            layer,
+            0,
+            (options.format == Format::Png).then_some(1.0),
+        )?;
     }
     svg.push_str("</svg>");
     Ok(svg)
 }
 
-fn draw(svg: &mut String, layer: &Layer, depth: usize, raster: bool) -> Result<(), RenderError> {
+fn draw(
+    svg: &mut String,
+    layer: &Layer,
+    depth: usize,
+    raster_opacity: Option<f64>,
+) -> Result<(), RenderError> {
     if depth >= 32 {
         return Err(RenderError::Nesting);
     }
@@ -49,13 +59,14 @@ fn draw(svg: &mut String, layer: &Layer, depth: usize, raster: bool) -> Result<(
             affine,
             style,
         } => {
-            svg.push_str("<rect");
-            box_attrs(svg, *x, *y, *width, *height)?;
-            if let Some(radius) = radius.filter(|radius| *radius > 0.0) {
-                numeric(svg, &[("rx", radius), ("ry", radius)])?;
-            }
+            rectangle(
+                svg,
+                [*x, *y, *width, *height],
+                *radius,
+                raster_opacity.is_some(),
+            )?;
             shape(svg, style, true)?;
-            transform(svg, positioned(*x, *y, *affine))?;
+            paint_transform(svg, positioned(*x, *y, *affine), raster_opacity)?;
             svg.push_str("/>");
         }
         Layer::Ellipse {
@@ -74,7 +85,7 @@ fn draw(svg: &mut String, layer: &Layer, depth: usize, raster: bool) -> Result<(
                 &[("cx", x + rx), ("cy", y + ry), ("rx", rx), ("ry", ry)],
             )?;
             shape(svg, style, true)?;
-            transform(svg, positioned(*x, *y, *affine))?;
+            paint_transform(svg, positioned(*x, *y, *affine), raster_opacity)?;
             svg.push_str("/>");
         }
         Layer::Line {
@@ -88,7 +99,7 @@ fn draw(svg: &mut String, layer: &Layer, depth: usize, raster: bool) -> Result<(
             svg.push_str("<line");
             numeric(svg, &[("x1", *x1), ("y1", *y1), ("x2", *x2), ("y2", *y2)])?;
             shape(svg, style, false)?;
-            transform(svg, *position)?;
+            paint_transform(svg, *position, raster_opacity)?;
             svg.push_str("/>");
         }
         Layer::Path {
@@ -99,7 +110,7 @@ fn draw(svg: &mut String, layer: &Layer, depth: usize, raster: bool) -> Result<(
             svg.push_str("<path");
             attr(svg, "d", d);
             shape(svg, style, true)?;
-            transform(svg, *position)?;
+            paint_transform(svg, *position, raster_opacity)?;
             svg.push_str("/>");
         }
         Layer::Text {
@@ -152,7 +163,7 @@ fn draw(svg: &mut String, layer: &Layer, depth: usize, raster: bool) -> Result<(
                     TextBaseline::Bottom => "text-after-edge",
                 },
             );
-            transform(svg, positioned(*x, *y, *affine))?;
+            paint_transform(svg, positioned(*x, *y, *affine), raster_opacity)?;
             svg.push('>');
             escape(svg, text, false);
             svg.push_str("</text>");
@@ -183,10 +194,12 @@ fn draw(svg: &mut String, layer: &Layer, depth: usize, raster: bool) -> Result<(
                     ),
                 ),
             }
-            if raster {
+            let mut position = positioned(*x, *y, *affine);
+            if let Some(inherited) = raster_opacity {
                 attr(svg, "preserveAspectRatio", "none");
+                position.affine.opacity = Some(canvas_opacity(position.affine.opacity, inherited));
             }
-            transform(svg, positioned(*x, *y, *affine))?;
+            transform(svg, position)?;
             svg.push_str("/>");
         }
         Layer::Group {
@@ -194,15 +207,85 @@ fn draw(svg: &mut String, layer: &Layer, depth: usize, raster: bool) -> Result<(
             transform: position,
         } => {
             svg.push_str("<g");
-            transform(svg, *position)?;
+            let mut position = *position;
+            let opacity = raster_opacity
+                .map(|inherited| canvas_opacity(position.affine.opacity.take(), inherited));
+            transform(svg, position)?;
             svg.push('>');
             for child in children {
-                draw(svg, child, depth + 1, raster)?;
+                draw(svg, child, depth + 1, opacity)?;
             }
             svg.push_str("</g>");
         }
     }
     Ok(())
+}
+
+fn rectangle(
+    svg: &mut String,
+    [x, y, width, height]: [f64; 4],
+    radius: Option<f64>,
+    raster: bool,
+) -> Result<(), RenderError> {
+    let radius = radius.filter(|radius| *radius > 0.0);
+    if let Some(radius) = radius.filter(|_| raster) {
+        let right = x + width;
+        let bottom = y + height;
+        let r = radius.min(width / 2.0).min(height / 2.0);
+        let points = [
+            (x + r, y),
+            (right - r, y),
+            (right, y + r),
+            (right, bottom - r),
+            (right - r, bottom),
+            (x + r, bottom),
+            (x, bottom - r),
+            (x, y + r),
+        ];
+        if !points
+            .iter()
+            .all(|(px, py)| px.is_finite() && py.is_finite())
+        {
+            return Err(RenderError::Geometry);
+        }
+        let mut path = format!("M{},{}", num(points[0].0), num(points[0].1));
+        for (px, py) in points.into_iter().skip(1) {
+            write!(path, "L{},{}", num(px), num(py)).expect("write to String");
+        }
+        path.push('Z');
+        svg.push_str("<path");
+        attr(svg, "d", &path);
+    } else {
+        svg.push_str("<rect");
+        box_attrs(svg, x, y, width, height)?;
+        if let Some(radius) = radius {
+            numeric(svg, &[("rx", radius), ("ry", radius)])?;
+        }
+    }
+    Ok(())
+}
+
+fn canvas_opacity(value: Option<f64>, inherited: f64) -> f64 {
+    value
+        .filter(|opacity| (0.0..=1.0).contains(opacity))
+        .unwrap_or(inherited)
+}
+
+fn paint_transform(
+    svg: &mut String,
+    mut position: Transform,
+    raster_opacity: Option<f64>,
+) -> Result<(), RenderError> {
+    if let Some(inherited) = raster_opacity {
+        let opacity = canvas_opacity(position.affine.opacity.take(), inherited);
+        if opacity != 1.0 {
+            numeric(
+                svg,
+                &[("fill-opacity", opacity), ("stroke-opacity", opacity)],
+            )?;
+        }
+    }
+    transform(svg, position)
 }
 
 fn positioned(x: f64, y: f64, affine: Affine) -> Transform {
