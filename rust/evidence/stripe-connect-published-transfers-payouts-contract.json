@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "751995709ac93ca305d0aa1243d0955b4dc1179f",
+  "sourceTree": "e0732783bb6ad5cfd7b40f838540fc85dcfb2fb0",
+  "cases": [
+    "stripe_connect_money_requests_match_published_account_scoping"
+  ],
+  "reference": {
+    "npm": "@molecule/api-payments-stripe@1.2.14",
+    "fixture": "rust/crates/payments-stripe/tests/connect-money-reference.mjs"
+  },
+  "requestsCompared": 4,
+  "scope": "Both providers sent matching form fields and idempotency keys to the same loopback gateway for two transfer and two payout cases. Payouts used the selected account header, transfers normalized string and expanded destinations, and the standard and instant payout requests and projections matched. Native tests and strict Clippy passed.",
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}
