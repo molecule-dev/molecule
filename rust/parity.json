@@ -2882,6 +2882,12 @@
           "mode": "vendor-live",
           "path": "rust/crates/ai-openai/tests/xai_contract.rs",
           "receipt": "rust/evidence/xai-responses-live-rejection-recheck.json"
+        },
+        {
+          "case": "optional_xai_reports_only_a_local_configuration_error_when_used",
+          "mode": "contract",
+          "path": "rust/crates/ai-openai/src/xai.rs",
+          "receipt": "rust/evidence/xai-optional-startup-contract.json"
         }
       ],
       "implementation": [
