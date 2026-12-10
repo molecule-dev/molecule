@@ -179,6 +179,29 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     );
     assert_eq!(slots[5]["end"], "2026-05-13T12:00:00.000Z");
     assert_eq!(open["duration_minutes"], 30);
+    let (status, rolled) = call(
+        &api,
+        "GET",
+        &format!("{by_slug}/availability?date=2026-06-31"),
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(rolled["slots"][0]["start"], "2026-07-01T09:00:00.000Z");
+    for date in ["2026-06-00", "2026-06-32", "2026-13-01"] {
+        assert_eq!(
+            call(
+                &api,
+                "GET",
+                &format!("{by_slug}/availability?date={date}"),
+                None,
+                Value::Null,
+            )
+            .await,
+            (StatusCode::OK, json!({"slots": [], "duration_minutes": 30}))
+        );
+    }
     for (query, code, message) in [
         (
             "",

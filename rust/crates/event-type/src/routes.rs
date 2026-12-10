@@ -8,7 +8,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use chrono::NaiveDate;
+use chrono::{Days, NaiveDate};
 use molecule_api::{
     bond::Registry,
     i18n::{TranslateOptions, translate},
@@ -243,25 +243,33 @@ async fn read_public(State(resource): State<Resource>, Path(slug): Path<String>)
 struct AvailabilityQuery;
 
 impl Schema for AvailabilityQuery {
-    type Output = NaiveDate;
+    type Output = Option<NaiveDate>;
 
     fn parse(input: Value) -> Result<Self::Output, Vec<ValidationIssue>> {
         let value = input.get("date");
         let text = value
             .and_then(Value::as_str)
             .ok_or_else(|| vec![ValidationIssue::expected("date", "string", value)])?;
-        if matches!(text.as_bytes(),
+        if !matches!(text.as_bytes(),
             [y1, y2, y3, y4, b'-', m1, m2, b'-', d1, d2]
                 if [y1, y2, y3, y4, m1, m2, d1, d2].into_iter().all(u8::is_ascii_digit))
-            && let Ok(date) = text.parse()
         {
-            return Ok(date);
+            return Err(vec![ValidationIssue::new(
+                "date",
+                "date must be YYYY-MM-DD",
+                "invalid_format",
+            )]);
         }
-        Err(vec![ValidationIssue::new(
-            "date",
-            "date must be YYYY-MM-DD",
-            "invalid_format",
-        )])
+        // The published ISO UTC parser rolls days 1–31 into the following
+        // month when needed. Impossible month or day values yield no slots.
+        let year = text[..4].parse().unwrap_or_default();
+        let month = text[5..7].parse().unwrap_or_default();
+        let day = text[8..].parse::<u64>().unwrap_or_default();
+        if !(1..=31).contains(&day) {
+            return Ok(None);
+        }
+        Ok(NaiveDate::from_ymd_opt(year, month, 1)
+            .and_then(|first| first.checked_add_days(Days::new(day - 1))))
     }
 }
 
@@ -276,13 +284,15 @@ async fn availability(
         .await?
         .ok_or_else(|| resource.missing())?;
     let rules = resource.store.list_rules(event_type.owner_id).await?;
-    let slots = generate_slots(
-        date,
-        event_type.duration_minutes,
-        event_type.buffer_before_minutes,
-        event_type.buffer_after_minutes,
-        rules.into_iter().map(|stored| stored.rule),
-    );
+    let slots = date.map_or_else(Vec::new, |date| {
+        generate_slots(
+            date,
+            event_type.duration_minutes,
+            event_type.buffer_before_minutes,
+            event_type.buffer_after_minutes,
+            rules.into_iter().map(|stored| stored.rule),
+        )
+    });
     Ok(
         Json(json!({ "slots": slots, "duration_minutes": event_type.duration_minutes }))
             .into_response(),
