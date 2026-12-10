@@ -2,12 +2,12 @@
 
 use std::future::Future;
 use std::io;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
 use std::sync::Arc;
 
 use axum::body::Body;
-use axum::extract::{Extension, OriginalUri, Request, State};
+use axum::extract::{ConnectInfo, Extension, OriginalUri, Request, State};
 use axum::http::{HeaderName, HeaderValue, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -26,6 +26,25 @@ use crate::process_lifecycle::{self, PROCESS_LIFECYCLE};
 /// Application-specific check for accepting new requests.
 pub trait Readiness: Send + Sync {
     fn is_ready(&self) -> Pin<Box<dyn Future<Output = bool> + Send + '_>>;
+}
+
+/// Install an address reported by the hosting runtime before resource middleware runs.
+/// The resolver must authenticate the address source. If the host has no address,
+/// this keeps the socket peer supplied by Axum.
+pub fn with_trusted_client_address(
+    router: Router,
+    resolve: impl Fn(&Request) -> Option<IpAddr> + Clone + Send + Sync + 'static,
+) -> Router {
+    router.layer(middleware::from_fn(
+        move |mut request: Request, next: middleware::Next| {
+            if let Some(address) = resolve(&request) {
+                request
+                    .extensions_mut()
+                    .insert(ConnectInfo(SocketAddr::new(address, 0)));
+            }
+            next.run(request)
+        },
+    ))
 }
 
 /// Compose project routes under `/api` with health checks and bonded state.

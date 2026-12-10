@@ -20,6 +20,8 @@ const app = await createServer({
       env: { APP_ORIGIN: origin, JWT_HMAC_SECRET: randomBytes(32).toString('hex') },
     }),
   production: true,
+  clientAddress: (request) =>
+    new URL(request.url).pathname.includes('/rust-address') ? '192.0.2.20' : undefined,
   beforeBodyParser(root) {
     root.post('/rust-webhook', async (context) => {
       const body = await context.req.raw.text()
@@ -41,6 +43,14 @@ const app = await createServer({
     router.get('/rust-empty', (_request, response) => {
       response.status(204).end()
     })
+    router.get('/rust-address', (request, response) => {
+      response.json({ address: request.ip })
+    })
+    router.get('/rust-error', (_request, response, next) => {
+      response.setHeader('Authorization', 'Bearer rust-synthetic')
+      response.setHeader('Set-Cookie', 'rust-synthetic=discard')
+      next({ statusCode: 409, errorKey: 'rust.fixture.conflict', message: 'Conflict' })
+    })
   },
 })
 const results = []
@@ -53,6 +63,8 @@ for (const [method, path, body] of [
   ['POST', '/rust-webhook', '{"rust":malformed'],
   ['GET', '/api/rust-empty'],
   ['GET', '/api/rust-missing'],
+  ['GET', '/api/rust-address'],
+  ['GET', '/api/rust-error'],
   ['PUT', '/api/rust-json'],
 ]) {
   const response = await app.request(path, {
@@ -73,13 +85,17 @@ for (const [method, path, body] of [
     security: response.headers.get('content-security-policy'),
     hsts: response.headers.get('strict-transport-security'),
     sample: response.headers.get('x-rust-sample'),
+    authorization: response.headers.get('authorization'),
+    cookie: response.headers.get('set-cookie'),
     body:
       path === '/health'
         ? {
             status: JSON.parse(content).status,
             millis: /[.][0-9]{3}Z$/.test(JSON.parse(content).timestamp),
           }
-        : content,
+        : path === '/api/rust-error'
+          ? JSON.parse(content)
+          : content,
   })
 }
 process.stdout.write(JSON.stringify({ unconfiguredRejected, results }))

@@ -1,12 +1,13 @@
 use std::{
-    collections::BTreeMap, future::Future, path::Path, pin::Pin, process::Command, sync::Arc,
+    collections::BTreeMap, future::Future, net::SocketAddr, path::Path, pin::Pin, process::Command,
+    sync::Arc,
 };
 
 use async_trait::async_trait;
 use axum::{
     Json, Router,
     body::{Body, Bytes, to_bytes},
-    extract::{OriginalUri, Path as RoutePath, Query},
+    extract::{ConnectInfo, OriginalUri, Path as RoutePath, Query},
     http::{Request, StatusCode, header},
     routing::{get, post},
 };
@@ -29,7 +30,7 @@ use molecule_api::{
     payments::PAYMENT_RECORDS,
     rate_limit::{Limiter, Options as RateLimitOptions, RATE_LIMIT},
     secrets::{SECRETS, SecretValue},
-    server::Readiness,
+    server::{Readiness, with_trusted_client_address},
     two_factor::TWO_FACTOR,
 };
 use molecule_api_auth::{AuthConfig, DEVICE};
@@ -137,7 +138,23 @@ async fn portable_server_matches_published_before_parser_and_fetch_responses() {
             "/rust-json",
             post(|body: JsonBody<Value>| async move { Json(json!({"body":body.value})) }),
         )
-        .route("/rust-empty", get(|| async { StatusCode::NO_CONTENT }));
+        .route("/rust-empty", get(|| async { StatusCode::NO_CONTENT }))
+        .route(
+            "/rust-address",
+            get(|ConnectInfo(address): ConnectInfo<SocketAddr>| async move {
+                Json(json!({"address":address.ip()}))
+            }),
+        )
+        .route(
+            "/rust-error",
+            get(|| async {
+                molecule_api::resource::Error::new(
+                    StatusCode::CONFLICT,
+                    "rust.fixture.conflict",
+                    "Conflict",
+                )
+            }),
+        );
     let root =
         Router::new().route(
             "/rust-webhook",
@@ -148,8 +165,11 @@ async fn portable_server_matches_published_before_parser_and_fetch_responses() {
     let router = app
         .router_with_root_routes(api, root, readiness, true)
         .unwrap();
+    let router = with_trusted_client_address(router, |request| {
+        (request.uri().path() == "/api/rust-address").then(|| "192.0.2.20".parse().unwrap())
+    });
     let expected = reference["results"].as_array().unwrap();
-    assert_eq!(expected.len(), 9);
+    assert_eq!(expected.len(), 11);
     for entry in expected {
         let method = entry["method"].as_str().unwrap();
         let path = entry["path"].as_str().unwrap();
@@ -161,7 +181,8 @@ async fn portable_server_matches_published_before_parser_and_fetch_responses() {
         let mut request = Request::builder()
             .method(method)
             .uri(path)
-            .header(header::ORIGIN, "https://app.example.test");
+            .header(header::ORIGIN, "https://app.example.test")
+            .header("x-forwarded-for", "198.51.100.10");
         if incoming.is_some() {
             request = request.header(header::CONTENT_TYPE, "application/json");
         }
@@ -186,6 +207,8 @@ async fn portable_server_matches_published_before_parser_and_fetch_responses() {
             let health: Value = serde_json::from_slice(&body).unwrap();
             let time = health["timestamp"].as_str().unwrap();
             json!({"status":health["status"], "millis":time.len() == 24 && time.ends_with('Z')})
+        } else if path == "/api/rust-error" {
+            serde_json::from_slice::<Value>(&body).unwrap()
         } else {
             json!(std::str::from_utf8(&body).unwrap())
         };
@@ -198,6 +221,8 @@ async fn portable_server_matches_published_before_parser_and_fetch_responses() {
                 "security":header("content-security-policy"),
                 "hsts":header("strict-transport-security"),
                 "sample":header("x-rust-sample"),
+                "authorization":header("authorization"),
+                "cookie":header("set-cookie"),
                 "body":body,
             })
         );
