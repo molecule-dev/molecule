@@ -597,9 +597,10 @@
     ]
   },
   "@molecule/api-ai-anthropic": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/ai/anthropic/anthropic.go"
+      "go/bonds/ai/anthropic/anthropic.go",
+      "go/bonds/ai/internal/retry/retry.go"
     ],
     "checks": [
       {
@@ -617,6 +618,24 @@
         "path": "go/bonds/ai/conformance/native_test.go",
         "case": "TestNativeVendorsLive/anthropic",
         "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/anthropic/protocol_test.go",
+        "case": "TestPublishedAnthropicMessages/published_provider",
+        "receipt": "go/evidence/stub-anthropic-messages-9a3ca76923.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/anthropic/protocol_test.go",
+        "case": "TestAnthropicRejectsForeignStreamIdentity",
+        "receipt": "go/evidence/stub-anthropic-messages-9a3ca76923.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/anthropic/protocol_test.go",
+        "case": "TestAnthropicWebSearchLive",
+        "receipt": "go/evidence/vendor-live-anthropic-search-9a3ca76923.json"
       }
     ]
   },

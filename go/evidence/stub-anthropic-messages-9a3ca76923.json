@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "9a3ca76923df820bc7f02f268e1c243f654f8b9b",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T15:27:41Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/anthropic/protocol_test.go",
+      "case": "TestAnthropicRejectsForeignStreamIdentity",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/anthropic/protocol_test.go",
+      "case": "TestPublishedAnthropicMessages/published_provider",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/conformance/native_test.go",
+      "case": "TestAnthropicNativeProtocol",
+      "status": "passed"
+    }
+  ]
+}
