@@ -22242,13 +22242,13 @@
           "mode": "local-live",
           "path": "go/app/medications_test.go",
           "case": "TestSQLiteMedicationHTTP",
-          "receipt": "go/evidence/local-live-medication-5f3abd7db3.json"
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/medications_test.go",
           "case": "TestPostgreSQLMedicationHTTP",
-          "receipt": "go/evidence/local-live-medication-5f3abd7db3.json"
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         },
         {
           "mode": "client-e2e",
@@ -22269,13 +22269,13 @@
           "mode": "local-live",
           "path": "go/app/medications_test.go",
           "case": "TestSQLiteMedicationHTTP",
-          "receipt": "go/evidence/local-live-medication-wire-2899717994.json"
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/medications_test.go",
           "case": "TestPostgreSQLMedicationHTTP",
-          "receipt": "go/evidence/local-live-medication-wire-2899717994.json"
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         },
         {
           "mode": "contract",
@@ -22286,25 +22286,25 @@
           "mode": "local-live",
           "path": "go/app/medications_test.go",
           "case": "TestSQLiteMedicationHTTP",
-          "receipt": "go/evidence/local-live-medication-project-schema-266802e7e2.json"
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/medications_test.go",
           "case": "TestPostgreSQLMedicationHTTP",
-          "receipt": "go/evidence/local-live-medication-project-schema-266802e7e2.json"
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/medications_test.go",
           "case": "TestSQLiteMedicationHTTP",
-          "receipt": "go/evidence/local-live-forum-medication-string-schema-073e76a295.json"
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/medications_test.go",
           "case": "TestPostgreSQLMedicationHTTP",
-          "receipt": "go/evidence/local-live-forum-medication-string-schema-073e76a295.json"
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         },
         {
           "mode": "local-live",
@@ -22316,13 +22316,25 @@
           "mode": "local-live",
           "path": "go/app/medications_test.go",
           "case": "TestSQLiteMedicationHTTP",
-          "receipt": "go/evidence/local-live-medication-reference-0b313ec067.json"
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/medications_test.go",
           "case": "TestPostgreSQLMedicationHTTP",
-          "receipt": "go/evidence/local-live-medication-reference-0b313ec067.json"
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/medication_typescript_test.go",
+          "case": "TestPublishedTypeScriptMedicationSharedPostgreSQL/legacy-go-schema",
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/medication_typescript_test.go",
+          "case": "TestPublishedTypeScriptMedicationSharedPostgreSQL/published-schema",
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         }
       ],
       "implementation": [
@@ -22862,7 +22874,7 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -22873,7 +22885,7 @@
           "mode": "local-live",
           "path": "go/app/projects_test.go",
           "case": "TestPostgreSQLProjectsHTTP",
-          "receipt": "go/evidence/local-live-369b0b9d75.json"
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         },
         {
           "mode": "contract",
@@ -22884,13 +22896,13 @@
           "mode": "local-live",
           "path": "go/app/projects_test.go",
           "case": "TestSQLiteProjectsHTTP",
-          "receipt": "go/evidence/local-live-medication-project-schema-266802e7e2.json"
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/projects_test.go",
           "case": "TestPostgreSQLProjectsHTTP",
-          "receipt": "go/evidence/local-live-medication-project-schema-266802e7e2.json"
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         },
         {
           "mode": "contract",
@@ -22901,7 +22913,7 @@
           "mode": "local-live",
           "path": "go/app/projects_test.go",
           "case": "TestPostgreSQLProjectsHTTP",
-          "receipt": "go/evidence/local-live-project-bd873ccd79.json"
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         },
         {
           "mode": "local-live",
@@ -22913,13 +22925,13 @@
           "mode": "local-live",
           "path": "go/app/projects_test.go",
           "case": "TestSQLiteProjectsHTTP",
-          "receipt": "go/evidence/local-live-project-bd873ccd79.json"
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/projects_test.go",
           "case": "TestPostgreSQLProjectsHTTP",
-          "receipt": "go/evidence/local-live-project-http-wire-9aeb5f300c.json"
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         },
         {
           "mode": "local-live",
@@ -22937,13 +22949,25 @@
           "mode": "local-live",
           "path": "go/app/projects_test.go",
           "case": "TestSQLiteProjectsHTTP",
-          "receipt": "go/evidence/local-live-project-http-wire-9aeb5f300c.json"
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/project_typescript_test.go",
           "case": "TestPublishedProjectHandlersSharePostgreSQL",
           "receipt": "go/evidence/local-live-share-combined-bcd5fc2790.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/project_typescript_test.go",
+          "case": "TestPublishedProjectHandlersSharePostgreSQL/typescript-schema",
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/project_typescript_test.go",
+          "case": "TestPublishedProjectHandlersSharePostgreSQL/go-schema",
+          "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
         }
       ],
       "implementation": [
