@@ -9854,7 +9854,7 @@
       "source": "packages/api/utilities/export-pptx",
       "version": "2.0.0",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -9870,6 +9870,24 @@
           "mode": "contract",
           "path": "go/utilities/exportpptx/pptx_test.go",
           "case": "TestHTTPContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/exportpptx/published_typescript_test.go",
+          "case": "TestPublishedPowerPointHandlerContract",
+          "receipt": "go/evidence/local-live-pptx-6279c3ee89.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/exportpptx/pptx_test.go",
+          "case": "TestOfficeLive",
+          "receipt": "go/evidence/local-live-pptx-6279c3ee89.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/exportpptx/pptx_test.go",
+          "case": "TestOfficeSVGVectorLive",
+          "receipt": "go/evidence/local-live-pptx-6279c3ee89.json"
         },
         {
           "mode": "local-live",

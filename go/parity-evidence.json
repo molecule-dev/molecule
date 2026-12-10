@@ -24196,7 +24196,7 @@
     ]
   },
   "@molecule/api-export-pptx": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/utilities/exportpptx/pptx.go",
       "go/utilities/exportpptx/document.go",
@@ -24222,6 +24222,24 @@
         "mode": "contract",
         "path": "go/utilities/exportpptx/pptx_test.go",
         "case": "TestHTTPContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/exportpptx/published_typescript_test.go",
+        "case": "TestPublishedPowerPointHandlerContract",
+        "receipt": "go/evidence/local-live-pptx-6279c3ee89.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/exportpptx/pptx_test.go",
+        "case": "TestOfficeLive",
+        "receipt": "go/evidence/local-live-pptx-6279c3ee89.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/exportpptx/pptx_test.go",
+        "case": "TestOfficeSVGVectorLive",
+        "receipt": "go/evidence/local-live-pptx-6279c3ee89.json"
       },
       {
         "mode": "local-live",
