@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "723bd40eedb254d5706ecda8ed461d706d930206",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T10:48:05Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/queue/redis/redis_test.go",
+      "case": "TestRedisQueueLifecycleLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/databaseremote/published_postgresql_test.go",
+      "case": "TestPublishedRemotePostgreSQLSharesQueryResults",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/databaseremote/remote_test.go",
+      "case": "TestRemoteMySQLLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/databaseremote/remote_test.go",
+      "case": "TestRemotePostgreSQLLive",
+      "status": "passed"
+    }
+  ]
+}

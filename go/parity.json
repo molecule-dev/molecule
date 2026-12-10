@@ -7704,6 +7704,24 @@
           "path": "go/utilities/databaseremote/remote_test.go",
           "case": "TestRemoteMySQLLive",
           "receipt": "go/evidence/local-live-mysql-rabbit-c23f71c6e2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/published_postgresql_test.go",
+          "case": "TestPublishedRemotePostgreSQLSharesQueryResults",
+          "receipt": "go/evidence/local-live-remote-database-and-redis-723bd40eed.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/remote_test.go",
+          "case": "TestRemoteMySQLLive",
+          "receipt": "go/evidence/local-live-remote-database-and-redis-723bd40eed.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/remote_test.go",
+          "case": "TestRemotePostgreSQLLive",
+          "receipt": "go/evidence/local-live-remote-database-and-redis-723bd40eed.json"
         }
       ],
       "implementation": [
@@ -17920,6 +17938,17 @@
           "mode": "contract",
           "path": "go/bonds/queue/redis/bullmq_test.go",
           "case": "TestBullMQQueueStartupFailsWithoutLoggingCredentials"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/redis/redis_test.go",
+          "case": "TestRedisQueueLifecycleLive",
+          "receipt": "go/evidence/local-live-remote-database-and-redis-723bd40eed.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/queue/redis/subscription_test.go",
+          "case": "TestSubscriptionReportsCancellationWhenCloseInterruptsSettlement"
         }
       ],
       "implementation": [
