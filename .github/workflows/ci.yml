@@ -920,6 +920,14 @@ jobs:
           trap 'rm -rf "$fixture"' EXIT
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-analytics-posthog@1.0.4 posthog-node@5.57.1 @posthog/core@1.72.1 @molecule/api-analytics@1.1.2 @molecule/api-secrets@1.0.2
           timeout 25s node crates/analytics-posthog/tests/posthog-retry-reference.mjs "$fixture/node_modules/@molecule/api-analytics-posthog/dist/index.js"
+      - name: Compare Molecule vault behavior with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-secrets-molecule@1.0.5
+          export MOLECULE_TEST_PUBLISHED_VAULT_MODULE="$fixture/node_modules/@molecule/api-secrets-molecule/dist/index.js"
+          cargo +stable test -p molecule-api-secrets-molecule --locked --test vault_contract -- --ignored
       - name: Compare QR encoding with the published provider
         working-directory: rust
         run: |

@@ -6,10 +6,15 @@ use std::{
 };
 
 use async_trait::async_trait;
-use http::{HeaderValue, Method, header::AUTHORIZATION};
+use http::{
+    HeaderValue, Method,
+    header::{AUTHORIZATION, CONTENT_TYPE},
+};
 use indexmap::IndexMap;
 use molecule_api::{
+    analytics::{BondFailure, BondFailures},
     http::HttpError,
+    logger::{Console, Entry, Level, Logger},
     secrets::{
         Definition, Definitions, SecretError, SecretValue, SecretValues, SecretsProvider,
         environment,
@@ -50,6 +55,8 @@ pub struct Vault {
     options: Options,
     state: Mutex<State>,
     fallback: Environment,
+    failures: Option<Arc<BondFailures>>,
+    logger: Arc<dyn Logger>,
 }
 
 #[derive(Default)]
@@ -111,6 +118,49 @@ impl Vault {
             options,
             state: Mutex::new(State::default()),
             fallback,
+            failures: None,
+            logger: Arc::new(Console),
+        })
+    }
+
+    pub fn with_failure_tracking(mut self, failures: Arc<BondFailures>) -> Self {
+        self.failures = Some(failures);
+        self
+    }
+
+    pub fn with_logger(mut self, logger: Arc<dyn Logger>) -> Self {
+        self.logger = logger;
+        self
+    }
+
+    fn observe<T>(
+        &self,
+        operation: &'static str,
+        result: Result<T, SecretError>,
+    ) -> Result<T, SecretError> {
+        result.inspect_err(|error| {
+            let Some(failures) = &self.failures else {
+                return;
+            };
+            let bond = "secrets-molecule";
+            let error_name = match error {
+                SecretError::Http(HttpError::Rejected(401 | 403)) => "VaultAccessDenied",
+                SecretError::Http(HttpError::Rejected(status)) => {
+                    failures.track_http(bond, operation, "Http", *status);
+                    return;
+                }
+                SecretError::Http(HttpError::InvalidConfiguration) => "VaultNotConfigured",
+                SecretError::Http(HttpError::InvalidRequest) => "InvalidVaultRequest",
+                SecretError::Http(HttpError::InvalidResponse) => "InvalidVaultResponse",
+                _ => "VaultUnavailable",
+            };
+            failures.track(BondFailure {
+                bond,
+                operation,
+                error_name,
+                message: None,
+                detail: None,
+            });
         })
     }
 
@@ -130,7 +180,10 @@ impl Vault {
         if !self.authenticated {
             return Err(HttpError::InvalidConfiguration.into());
         }
-        let mut request = self.client.request(method, path)?;
+        let mut request = self
+            .client
+            .request(method, path)?
+            .header(CONTENT_TYPE, "application/json");
         if let Some(app) = &self.app {
             request = request.header("x-molecule-app-id", app.clone());
         }
@@ -190,17 +243,19 @@ impl Vault {
         state.cache.clear();
         Ok(())
     }
-}
-
-#[async_trait]
-impl SecretsProvider for Vault {
-    fn name(&self) -> &'static str {
-        "molecule"
-    }
-
-    async fn get_many(&self, keys: &[String]) -> Result<SecretValues, SecretError> {
+    async fn read_keys(
+        &self,
+        keys: &[String],
+        operation: &'static str,
+    ) -> Result<SecretValues, SecretError> {
         if keys.is_empty() {
             return Ok(SecretValues::new());
+        }
+        if keys
+            .iter()
+            .any(|key| key.is_empty() || key.contains([',', '\0']))
+        {
+            return Err(HttpError::InvalidRequest.into());
         }
         let mut state = self.state.lock().await;
         if keys.iter().all(|key| {
@@ -214,7 +269,7 @@ impl SecretsProvider for Vault {
                 .map(|key| (key.clone(), state.cache[key].value.clone()))
                 .collect());
         }
-        match self.keys(&mut state, keys).await {
+        match self.observe(operation, self.keys(&mut state, keys).await) {
             Ok(values) => {
                 let written = Instant::now();
                 for (key, value) in &values {
@@ -238,7 +293,7 @@ impl SecretsProvider for Vault {
             Err(_) => {
                 let serve_stale = self.options.stale_while_error
                     && keys.iter().any(|key| state.cache.contains_key(key));
-                Ok(keys
+                let values = keys
                     .iter()
                     .map(|key| {
                         let value = if serve_stale {
@@ -252,38 +307,70 @@ impl SecretsProvider for Vault {
                         };
                         (key.clone(), value)
                     })
-                    .collect())
+                    .collect();
+                drop(state);
+                self.logger.emit(Entry {
+                    level: Level::Warn,
+                    message: if serve_stale {
+                        "Molecule vault lookup failed. Using cached secrets."
+                    } else {
+                        "Molecule vault lookup failed. Using the configured environment."
+                    },
+                    fields: &Map::new(),
+                });
+                Ok(values)
             }
         }
     }
 
-    async fn is_available(&self) -> bool {
-        let Ok(request) = self.request(Method::GET, &["secrets"]) else {
-            return false;
-        };
+    async fn probe(&self) -> Result<Response, SecretError> {
+        let request = self.request(Method::GET, &["secrets"])?;
         let mut state = self.state.lock().await;
-        self.send(request, &mut state).await.is_ok()
+        self.send(request, &mut state).await
+    }
+}
+
+#[async_trait]
+impl SecretsProvider for Vault {
+    fn name(&self) -> &'static str {
+        "molecule"
+    }
+
+    async fn get(&self, key: &str) -> Result<Option<SecretValue>, SecretError> {
+        let mut values = self.read_keys(&[key.to_owned()], "get").await?;
+        Ok(values.remove(key).flatten())
+    }
+
+    async fn get_many(&self, keys: &[String]) -> Result<SecretValues, SecretError> {
+        self.read_keys(keys, "getMany").await
+    }
+
+    async fn is_available(&self) -> bool {
+        self.observe("isAvailable", self.probe().await).is_ok()
     }
 
     async fn set(&self, key: &str, value: &SecretValue) -> Result<(), SecretError> {
-        self.update(Method::PUT, key, Some(value)).await
+        self.observe("set", self.update(Method::PUT, key, Some(value)).await)
     }
 
     async fn delete(&self, key: &str) -> Result<(), SecretError> {
-        self.update(Method::DELETE, key, None).await
+        self.observe("delete", self.update(Method::DELETE, key, None).await)
     }
 }
 
 pub fn register_secrets(definitions: &Definitions) {
     definitions.register(Definition::required(
         "MOLECULE_VAULT_TOKEN",
-        "Bootstrap token scoped to one application's Molecule vault",
+        "molecule.dev vault token Provisioned automatically in molecule.dev sandboxes.",
     ));
     definitions.register(Definition::required(
         "MOLECULE_APP_ID",
-        "Application identifier provisioned for the Molecule vault",
+        "molecule.dev app ID Provisioned automatically in molecule.dev sandboxes.",
     ));
-    let mut endpoint = Definition::required("MOLECULE_VAULT_URL", "Molecule vault URL");
+    let mut endpoint = Definition::required(
+        "MOLECULE_VAULT_URL",
+        "molecule.dev vault URL Provisioned automatically in molecule.dev sandboxes.",
+    );
     endpoint.required = false;
     endpoint.default = Some(SecretValue::new(DEFAULT_VAULT_URL));
     definitions.register(endpoint);
