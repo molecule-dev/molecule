@@ -3,6 +3,7 @@ package pglite
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -42,7 +43,8 @@ func TestPGliteSocketPolicy(t *testing.T) {
 	}
 	const marker = "go-private-auth-fixture"
 	secret := Config{URL: "postgres://go-user:" + marker + "@127.0.0.1:9000/go-pglite"}
-	if strings.Contains(fmt.Sprintf("%v %+v %#v", secret, secret, secret), marker) {
+	encoded, err := json.Marshal(secret)
+	if err != nil || strings.Contains(string(encoded), marker) || strings.Contains(fmt.Sprintf("%v %+v %#v", secret, secret, secret), marker) {
 		t.Fatal("formatting PGlite settings exposed the socket credentials")
 	}
 	definitions := SecretDefinitions()

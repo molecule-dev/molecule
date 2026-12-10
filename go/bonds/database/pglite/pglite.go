@@ -18,8 +18,8 @@ import (
 var ErrConfig = errors.New("pglite: configure a local PGlite PostgreSQL socket URL")
 
 type Config struct {
-	URL            string
-	ObserveFailure database.Observer
+	URL            string            `json:"-"`
+	ObserveFailure database.Observer `json:"-"`
 }
 
 func (Config) String() string     { return "pglite socket configuration" }
