@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "4f4a960d607f16ee355d5cd32d50bfdddaf15e36",
+  "sourceTree": "3a6999181c9ff4b2031d9f00c39ec466e540fa7d",
+  "reference": {
+    "npm": "@molecule/api-mock-server@1.2.2",
+    "fixture": "rust/crates/testing/tests/mock-server-reference.mjs"
+  },
+  "servers": [
+    "axum",
+    "express"
+  ],
+  "httpCases": 21,
+  "scope": "Two live loopback fixture servers loaded the same isolated directory. Status, JSON bodies, media type, CORS, unmatched, and invalid-state headers matched across directory CRUD, case and slash handling, endpoint overrides, duplicate query values, ECMAScript whitespace, preflight, and empty responses. Three other native tests and strict Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "services": {
+    "loopback HTTP": {
+      "cases": [
+        {
+          "case": "mock_http_dispatch_matches_the_published_server",
+          "path": "rust/crates/testing/tests/mock_server_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  }
+}

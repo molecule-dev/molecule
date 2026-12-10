@@ -11183,6 +11183,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "mock_http_dispatch_matches_the_published_server",
+          "mode": "local-live",
+          "path": "rust/crates/testing/tests/mock_server_contract.rs",
+          "receipt": "rust/evidence/mock-server-published-http-dispatch-local-live.json"
+        },
+        {
           "case": "mock_routes_prioritize_static_markers_and_decode_express_parameters",
           "mode": "contract",
           "path": "rust/crates/testing/tests/mock_server_contract.rs"
