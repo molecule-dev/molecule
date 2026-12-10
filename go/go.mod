@@ -143,4 +143,5 @@ require (
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0
+	mvdan.cc/sh/v3 v3.14.0
 )
