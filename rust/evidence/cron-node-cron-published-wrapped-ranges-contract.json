@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "1b7c8b2cce101c35e6b5d6a56189f80e12b25aff",
+  "sourceTree": "0650de534034d04f7a9566431f6e473cbe3c3ec9",
+  "cases": [
+    "cron_application_facade_controls_a_live_job_and_preserves_the_wire_shape",
+    "cron_validates_expressions_timezones_and_date_windows",
+    "manual_cron_run_and_init_share_a_concurrent_execution_cap",
+    "cron_matches_published_provider_for_timezones_and_lifecycle",
+    "live_cron_tick_recovers_and_honors_pause_resume_and_cancel",
+    "overlapping_natural_ticks_are_skipped_when_requested"
+  ],
+  "reference": {
+    "npm": "@molecule/api-cron-node-cron@1.0.5",
+    "fixture": "rust/crates/cron/tests/cron-reference.mjs"
+  },
+  "scope": "The published provider and Rust accepted eight ranges that cross field boundaries, including stepped seconds, minutes, hours and day-of-month, long and short month names, wrapped weekdays, and numeric Sunday as 7. Both retained the original expression when listing each job and produced a next occurrence in the expected field values. Six native cases and strict cron Clippy passed.",
+  "tests": {
+    "passed": 6,
+    "failed": 0,
+    "ignored": 0
+  }
+}
