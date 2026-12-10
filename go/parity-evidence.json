@@ -15934,6 +15934,16 @@
         "case": "TestSQLiteOrdersHTTP"
       },
       {
+        "mode": "contract",
+        "path": "go/app/orders_typescript_test.go",
+        "case": "TestPublishedOrdersSharePostgreSQL/Go"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/orders_typescript_test.go",
+        "case": "TestPublishedOrdersSharePostgreSQL/Published"
+      },
+      {
         "mode": "local-live",
         "path": "go/app/orders_test.go",
         "case": "TestPostgreSQLOrdersHTTP",

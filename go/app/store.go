@@ -360,6 +360,12 @@ func migratePostgreSQLResourceDefaults(ctx context.Context, tx database.Transact
 		{ResourceForumThread, "forum_replies", "updated_at", timestampDefault},
 		{ResourceForumThread, "forum_votes", "id", uuidDefault},
 		{ResourceForumThread, "forum_votes", "created_at", timestampDefault},
+		{ResourceOrder, "orders", "id", uuidDefault},
+		{ResourceOrder, "orders", "createdAt", timestampDefault},
+		{ResourceOrder, "orders", "updatedAt", timestampDefault},
+		{ResourceOrder, "order_items", "id", uuidDefault},
+		{ResourceOrder, "order_events", "id", uuidDefault},
+		{ResourceOrder, "order_events", "createdAt", timestampDefault},
 	} {
 		if !selected[field.resource] {
 			continue

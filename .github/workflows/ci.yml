@@ -1210,9 +1210,9 @@ jobs:
             @molecule/api-resource-template@1.1.1 @molecule/api-resource-project@1.0.15 \
             @molecule/api-resource-share@1.0.12 @molecule/api-resource-meeting@1.1.1 \
             @molecule/api-resource-article@1.10.1 @molecule/api-resource-reaction@1.1.2 \
-            @molecule/api-resource-cart@1.0.7 @molecule/api-resource@1.6.0 \
+            @molecule/api-resource-cart@1.0.7 @molecule/api-resource-order@1.1.10 @molecule/api-resource@1.6.0 \
             @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5 express@5.3.0 zod@4.6.7
-          for reference in TEMPLATE PROJECT SHARE MEETING ARTICLE CART BASE_RESOURCE; do
+          for reference in TEMPLATE PROJECT SHARE MEETING ARTICLE CART ORDER BASE_RESOURCE; do
             printf 'MOLECULE_TEST_%s_NODE_DIR=%s\n' "$reference" "$fixture" >> "$GITHUB_ENV"
           done
       - name: Install the pinned TypeScript forum reference
