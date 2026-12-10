@@ -24243,9 +24243,10 @@
     ]
   },
   "@molecule/api-ai-embeddings-local": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/embeddings/local/local.go",
+      "go/bonds/embeddings/local/browser_js.go",
       "go/internal/localembedding/worker.go",
       "go/internal/localembedding/batch.go",
       "go/internal/localembedding/worker.mjs"
@@ -24262,6 +24263,17 @@
         "case": "TestNodeWorkerReuseAndCancellation"
       },
       {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ai-embeddings-local"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/embeddings/local/published_typescript_test.go",
+        "case": "TestPublishedLocalEmbeddingsOffline",
+        "receipt": "go/evidence/local-live-embeddings-afa1fbaf77.json"
+      },
+      {
         "mode": "local-live",
         "path": "go/bonds/embeddings/local/local_test.go",
         "case": "TestLocalONNXLive",
@@ -24273,6 +24285,7 @@
     "status": "partial",
     "implementation": [
       "go/bonds/embeddings/embeddinggemma/embeddinggemma.go",
+      "go/bonds/embeddings/embeddinggemma/browser_js.go",
       "go/internal/localembedding/worker.go",
       "go/internal/localembedding/batch.go",
       "go/internal/localembedding/worker.mjs"
@@ -24292,6 +24305,11 @@
         "mode": "contract",
         "path": "go/internal/localembedding/worker_test.go",
         "case": "TestNodeWorkerReuseAndCancellation"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ai-embeddings-embeddinggemma"
       },
       {
         "mode": "local-live",
