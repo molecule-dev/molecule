@@ -14458,6 +14458,12 @@
   "@molecule/api-uploads-encrypted": {
     "checks": [
       {
+        "case": "encrypted_objects_are_readable_in_both_native_and_published_providers",
+        "mode": "credential-live",
+        "path": "rust/crates/uploads-encrypted/tests/encrypted_contract.rs",
+        "receipt": "rust/evidence/encrypted-uploads-configured-key-cross-runtime-live.json"
+      },
+      {
         "case": "encrypted_uploads_stream_through_aes_and_validate_context_and_tampering",
         "mode": "contract",
         "path": "rust/crates/uploads-encrypted/tests/encrypted_contract.rs"

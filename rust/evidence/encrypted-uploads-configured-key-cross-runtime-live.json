@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "case": "encrypted_objects_are_readable_in_both_native_and_published_providers",
+  "mode": "credential-live",
+  "result": "passed",
+  "runtimeCommit": "01a608dfb212ba0568105ca866db9361e87d675e",
+  "sourceTree": "b9b7f008840bbf69d699dd37285eb8196b215e92",
+  "reference": {
+    "npm": [
+      "@molecule/api-uploads-encrypted@1.1.4",
+      "@molecule/api-uploads-filesystem@1.2.2",
+      "@molecule/api-encryption-aes@1.1.2"
+    ],
+    "fixture": "rust/crates/uploads-encrypted/tests/encrypted-uploads-reference.mjs"
+  },
+  "bindings": {
+    "configured": 1,
+    "externalRequests": 0
+  },
+  "scope": "The configured AES key authenticated encrypted multi-chunk filesystem objects in both directions between native Rust and the three published Node providers. Both portable encrypted IDs resolved in the other runtime. The fixture rejected a mismatched context, compared the synthetic UTF-8 payloads, and confirmed both files were deleted. The synthetic-key CI path passed independently. The fixture emitted neither key material nor ciphertext.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
