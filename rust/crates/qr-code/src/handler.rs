@@ -1,13 +1,8 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use axum::{
-    Router,
-    body::Body,
-    extract::{OriginalUri, State},
-    routing::get,
-};
-use http::{HeaderValue, Response, StatusCode, header};
+use axum::{Router, body::Body, extract::State, routing::get};
+use http::{HeaderValue, Response, StatusCode, Uri, header};
 use molecule_api::middleware::validation::coerce_numeric_text;
 use percent_encoding::percent_decode_str;
 use serde_json::json;
@@ -193,10 +188,7 @@ pub fn router(options: HandlerOptions) -> Router {
         .into_router()
 }
 
-async fn encode(
-    State(handler): State<Arc<Handler>>,
-    OriginalUri(uri): OriginalUri,
-) -> Response<Body> {
+async fn encode(State(handler): State<Arc<Handler>>, uri: Uri) -> Response<Body> {
     let value = uri.path().rsplit_once('/').map(|(_, value)| value);
     let fields: Vec<_> =
         url::form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes()).collect();

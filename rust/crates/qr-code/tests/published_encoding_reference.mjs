@@ -10,6 +10,8 @@ const fixtures = [
   ['rust-東京', 'M'],
   ['rust-🦀🧪', 'Q'],
   ['rust-Я̆\u0000', 'H'],
+  ['rust-nested/fixture=%2F', 'M'],
+  ['rust-malformed-%XX-%2F', 'H'],
 ]
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex')
 

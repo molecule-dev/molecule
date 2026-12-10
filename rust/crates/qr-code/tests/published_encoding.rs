@@ -3,6 +3,7 @@ use std::{io::Cursor, process::Command};
 use axum::{
     Router,
     body::{Body, to_bytes},
+    extract::OriginalUri,
     http::{Request, header},
 };
 use molecule_api_qr_code::{
@@ -26,7 +27,7 @@ async fn legacy_byte_mode_matches_published_qr_modules_svgs_pixels_and_route() {
         .expect("published QR comparison launches");
     assert!(output.status.success(), "published QR fixture failed");
     let entries: Vec<Value> = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(entries.len(), 4);
+    assert_eq!(entries.len(), 6);
     let app = Router::new().nest("/api", router(HandlerOptions::default()));
     for entry in entries {
         let value = entry["value"].as_str().unwrap();
@@ -78,6 +79,9 @@ async fn legacy_byte_mode_matches_published_qr_modules_svgs_pixels_and_route() {
             .clone()
             .oneshot(
                 Request::get(format!("/api/qr/{encoded}?{query}"))
+                    .extension(OriginalUri(
+                        format!("/api/qr/{encoded}/?{query}").parse().unwrap(),
+                    ))
                     .body(Body::empty())
                     .unwrap(),
             )
