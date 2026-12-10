@@ -18,6 +18,7 @@ const LOGOS = [
   'GoogleLogo',
   'LinkedInLogo',
   'MicrosoftLogo',
+  'SlackLogo',
   'TwitterLogo',
   'XLogo',
 ]
@@ -41,6 +42,7 @@ const PROVIDERS = [
   'microsoft',
   'linkedin',
   'discord',
+  'slack',
 ]
 
 /** The dispatcher for every provider id, an unknown id with and without a fallback. */

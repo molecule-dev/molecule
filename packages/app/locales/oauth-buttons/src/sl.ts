@@ -14,5 +14,6 @@ export const sl: OAuthButtonsTranslations = {
   'oauthButtons.provider.microsoft': 'Microsoft',
   'oauthButtons.provider.linkedin': 'LinkedIn',
   'oauthButtons.provider.discord': 'Discord',
+  'oauthButtons.provider.slack': 'Slack',
   'oauthButtons.provider.fallback': '{{provider}}',
 }

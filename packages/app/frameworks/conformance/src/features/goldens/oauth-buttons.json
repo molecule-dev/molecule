@@ -52,6 +52,10 @@
    "discord": {
     "background": "#5865f2",
     "color": "#ffffff"
+   },
+   "slack": {
+    "background": "#4a154b",
+    "color": "#ffffff"
    }
   },
   "PROVIDER_LABELS": {
@@ -94,6 +98,10 @@
    "discord": {
     "key": "oauthButtons.provider.discord",
     "default": "Discord"
+   },
+   "slack": {
+    "key": "oauthButtons.provider.slack",
+    "default": "Slack"
    }
   },
   "getProviderLabel": [

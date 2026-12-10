@@ -8,6 +8,7 @@ import { GitLabLogo } from './GitLabLogo.jsx'
 import { GoogleLogo } from './GoogleLogo.jsx'
 import { LinkedInLogo } from './LinkedInLogo.jsx'
 import { MicrosoftLogo } from './MicrosoftLogo.jsx'
+import { SlackLogo } from './SlackLogo.jsx'
 import { TwitterLogo } from './TwitterLogo.jsx'
 import type { OAuthLogoProps, OAuthProviderId } from './types.js'
 
@@ -64,6 +65,9 @@ export const OAuthProviderLogo: Component<OAuthProviderLogoProps> = (props) => {
       </Match>
       <Match when={props.provider === 'discord'}>
         <DiscordLogo {...rest} />
+      </Match>
+      <Match when={props.provider === 'slack'}>
+        <SlackLogo {...rest} />
       </Match>
     </Switch>
   )

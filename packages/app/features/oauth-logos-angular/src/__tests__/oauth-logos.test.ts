@@ -20,6 +20,7 @@ import {
   LinkedInLogo,
   MicrosoftLogo,
   OAuthProviderLogo,
+  SlackLogo,
   TwitterLogo,
 } from '../index.js'
 import { renderFixture } from './render.js'
@@ -36,6 +37,7 @@ const LOGOS = [
   ['MicrosoftLogo', MicrosoftLogo, 'Microsoft'],
   ['LinkedInLogo', LinkedInLogo, 'LinkedIn'],
   ['DiscordLogo', DiscordLogo, 'Discord'],
+  ['SlackLogo', SlackLogo, 'Slack'],
 ] as const
 
 /** The host attribute of a component whose selector is `svg[mol-x-logo]`. */
@@ -170,6 +172,7 @@ describe('OAuthProviderLogo dispatcher', () => {
     ['microsoft', 'Microsoft'],
     ['linkedin', 'LinkedIn'],
     ['discord', 'Discord'],
+    ['slack', 'Slack'],
   ] as const)('dispatches "%s" to the logo with default label "%s"', async (provider, label) => {
     const { host, destroy } = await renderFixture(
       `<mol-oauth-provider-logo [provider]="p['provider']" />`,
@@ -187,6 +190,7 @@ describe('OAuthProviderLogo dispatcher', () => {
     ['twitter', 'X (Twitter)'],
     ['apple', 'Apple'],
     ['discord', 'Discord'],
+    ['slack', 'Slack'],
   ] as const)('dispatches "%s" with translate="no" on the root <svg>', async (provider, label) => {
     const { host, destroy } = await renderFixture(
       `<mol-oauth-provider-logo [provider]="p['provider']" />`,

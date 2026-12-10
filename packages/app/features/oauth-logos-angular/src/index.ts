@@ -16,7 +16,7 @@
  * - `OAuthProviderLogo` (`provider="github"|"google"|...`) — dispatcher.
  * - Individual logos: `GitHubLogo`, `GoogleLogo`, `GitLabLogo`,
  *   `TwitterLogo` / `XLogo`, `AppleLogo`, `FacebookLogo`,
- *   `MicrosoftLogo`, `LinkedInLogo`, `DiscordLogo`.
+ *   `MicrosoftLogo`, `LinkedInLogo`, `DiscordLogo`, `SlackLogo`.
  * - `OAuthProviderId`, `OAuthLogoProps` types.
  *
  * Every logo component's host names the native element React renders at its
@@ -61,5 +61,6 @@ export * from './google-logo.component.js'
 export * from './linkedin-logo.component.js'
 export * from './microsoft-logo.component.js'
 export * from './oauth-provider-logo.component.js'
+export * from './slack-logo.component.js'
 export * from './twitter-logo.component.js'
 export * from './types.js'

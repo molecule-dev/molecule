@@ -1,5 +1,11 @@
 # @molecule/app-oauth-buttons-solid
 
+## 1.3.0
+
+### Minor Changes
+
+- Add Slack OAuth provider support, logo, brand styling, and translations.
+
 ## 1.2.1
 
 ### Patch Changes

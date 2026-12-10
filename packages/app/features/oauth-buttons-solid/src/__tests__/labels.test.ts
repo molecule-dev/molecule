@@ -15,6 +15,7 @@ describe('PROVIDER_LABELS', () => {
       'microsoft',
       'linkedin',
       'discord',
+      'slack',
     ] as const
     for (const id of expected) {
       expect(PROVIDER_LABELS[id]).toBeDefined()

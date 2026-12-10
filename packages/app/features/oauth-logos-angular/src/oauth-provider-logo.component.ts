@@ -15,6 +15,7 @@ import { GitLabLogo } from './gitlab-logo.component.js'
 import { GoogleLogo } from './google-logo.component.js'
 import { LinkedInLogo } from './linkedin-logo.component.js'
 import { MicrosoftLogo } from './microsoft-logo.component.js'
+import { SlackLogo } from './slack-logo.component.js'
 import { TwitterLogo } from './twitter-logo.component.js'
 import type { OAuthLogoProps, OAuthProviderId } from './types.js'
 
@@ -60,6 +61,7 @@ export interface OAuthProviderLogoProps extends OAuthLogoProps {
     GoogleLogo,
     LinkedInLogo,
     MicrosoftLogo,
+    SlackLogo,
     TwitterLogo,
   ],
   inputs: ['provider', 'size', 'className', 'mode', 'ariaLabel', 'title'],
@@ -153,6 +155,16 @@ export interface OAuthProviderLogoProps extends OAuthLogoProps {
     @case ('discord') {
       <svg
         mol-discord-logo
+        [size]="size"
+        [className]="className"
+        [mode]="mode"
+        [ariaLabel]="ariaLabel"
+        [title]="title"
+      />
+    }
+    @case ('slack') {
+      <svg
+        mol-slack-logo
         [size]="size"
         [className]="className"
         [mode]="mode"

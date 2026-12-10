@@ -16,7 +16,7 @@
  * - `<OAuthProviderLogo provider="github"|"google"|... />` — dispatcher.
  * - Individual logos: `<GitHubLogo/>`, `<GoogleLogo/>`, `<GitLabLogo/>`,
  *   `<TwitterLogo/>` / `<XLogo/>`, `<AppleLogo/>`, `<FacebookLogo/>`,
- *   `<MicrosoftLogo/>`, `<LinkedInLogo/>`, `<DiscordLogo/>`.
+ *   `<MicrosoftLogo/>`, `<LinkedInLogo/>`, `<DiscordLogo/>`, `<SlackLogo/>`.
  * - `OAuthProviderId`, `OAuthLogoProps` types.
  *
  * @example
@@ -41,5 +41,6 @@ export * from './GoogleLogo.jsx'
 export * from './LinkedInLogo.jsx'
 export * from './MicrosoftLogo.jsx'
 export * from './OAuthProviderLogo.jsx'
+export * from './SlackLogo.jsx'
 export * from './TwitterLogo.jsx'
 export * from './types.js'
