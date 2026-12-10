@@ -207,6 +207,15 @@ type PeriodCancellationProvider interface {
 	ScheduleCancellation(ctx context.Context, subscriptionID, customerID string) (Subscription, error)
 }
 
+// SubscriptionOwner binds a provider subscription to its application account.
+type SubscriptionOwner struct {
+	SubscriptionID, CustomerID, BuyerID string
+}
+
+type OwnedCancellationProvider interface {
+	CancelOwnedSubscription(context.Context, SubscriptionOwner) (Subscription, error)
+}
+
 type SubscriptionChange struct {
 	SubscriptionID, CustomerID, PriceID, IdempotencyKey string
 	Quantity                                            int

@@ -49,8 +49,8 @@ func verifyPayPalPlanRevision(t *testing.T, pool database.Pool) {
 	periodEnd := now.Add(31 * 24 * time.Hour).Format(time.RFC3339)
 	var owner atomic.Value
 	owner.Store("")
-	var wrongOwner, immediate, changed atomic.Bool
-	var revisions, checkouts atomic.Int32
+	var wrongOwner, immediate, changed, canceled atomic.Bool
+	var revisions, checkouts, cancellations atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/v1/oauth2/token" {
@@ -68,14 +68,17 @@ func verifyPayPalPlanRevision(t *testing.T, pool database.Pool) {
 		}
 		switch r.Method + " " + r.URL.Path {
 		case "GET /v1/billing/subscriptions/" + subscription:
-			plan, customer := previous, payer
+			plan, customer, status := previous, payer, "ACTIVE"
 			if changed.Load() {
 				plan = next
 			}
 			if wrongOwner.Load() {
 				customer = "go-unrelated-payer"
 			}
-			_, _ = fmt.Fprintf(w, `{"id":%q,"status":"ACTIVE","plan_id":%q,"custom_id":%q,"subscriber":{"payer_id":%q},"billing_info":{"next_billing_time":%q}}`, subscription, plan, owner.Load(), customer, periodEnd)
+			if canceled.Load() {
+				status = "CANCELLED"
+			}
+			_, _ = fmt.Fprintf(w, `{"id":%q,"status":%q,"plan_id":%q,"custom_id":%q,"subscriber":{"payer_id":%q},"billing_info":{"next_billing_time":%q}}`, subscription, status, plan, owner.Load(), customer, periodEnd)
 		case "GET /v1/billing/plans/" + previous:
 			_, _ = fmt.Fprintf(w, `{"id":%q,"product_id":"PROD-go-original"}`, previous)
 		case "GET /v1/billing/plans/" + next:
@@ -95,6 +98,10 @@ func verifyPayPalPlanRevision(t *testing.T, pool database.Pool) {
 				return
 			}
 			_, _ = fmt.Fprintf(w, `{"id":%q,"links":[{"rel":"approve","href":%q}]}`, subscription, approval)
+		case "POST /v1/billing/subscriptions/" + subscription + "/cancel":
+			cancellations.Add(1)
+			canceled.Store(true)
+			w.WriteHeader(http.StatusNoContent)
 		case "POST /v1/billing/subscriptions":
 			checkouts.Add(1)
 			w.WriteHeader(http.StatusConflict)
@@ -151,5 +158,17 @@ func verifyPayPalPlanRevision(t *testing.T, pool database.Pool) {
 	checkPlan(f.call(200, "GET", path, token, "").Body.String(), "go-next")
 	if revisions.Load() != 3 || checkouts.Load() != 0 {
 		t.Fatal("changing the plan created a second subscription")
+	}
+	f.call(400, "POST", "/api/billing/cancel", other, "")
+	wrongOwner.Store(true)
+	f.call(502, "POST", "/api/billing/cancel", token, "")
+	wrongOwner.Store(false)
+	if cancellations.Load() != 0 {
+		t.Fatal("another buyer's subscription was sent for cancellation")
+	}
+	f.call(200, "POST", "/api/billing/cancel", token, "")
+	f.call(400, "POST", "/api/billing/cancel", token, "")
+	if !strings.Contains(f.call(200, "PATCH", path+"/plan", token, `{"planKey":""}`).Body.String(), `"planAutoRenews":false`) || cancellations.Load() != 1 {
+		t.Fatal("a repeated cancellation made another upstream mutation")
 	}
 }

@@ -14,6 +14,7 @@ var (
 	_ payments.CheckoutProvider                 = (*Provider)(nil)
 	_ payments.Verifier                         = (*Provider)(nil)
 	_ payments.CancellationProvider             = (*Provider)(nil)
+	_ payments.OwnedCancellationProvider        = (*Provider)(nil)
 	_ payments.HostedSubscriptionChangeProvider = (*Provider)(nil)
 )
 
@@ -117,20 +118,8 @@ func (p *Provider) ChangeHostedSubscription(ctx context.Context, input payments.
 	if err != nil {
 		return result, err
 	}
-	lookup := func() (Subscription, error) {
-		row, err := p.getSubscription(ctx, session, input.SubscriptionID)
-		if err != nil {
-			if notFound(err) {
-				return Subscription{}, payments.ErrSubscriptionEnded
-			}
-			return Subscription{}, err
-		}
-		if row.Buyer != input.BuyerID || row.Subscriber.PayerID != input.CustomerID {
-			return Subscription{}, payments.ErrInvalidProof
-		}
-		return row, nil
-	}
-	row, err := lookup()
+	owner := payments.SubscriptionOwner{SubscriptionID: input.SubscriptionID, CustomerID: input.CustomerID, BuyerID: input.BuyerID}
+	row, err := p.getOwnedSubscription(ctx, session, owner)
 	if err != nil {
 		return result, err
 	}
@@ -146,7 +135,7 @@ func (p *Provider) ChangeHostedSubscription(ctx context.Context, input payments.
 		if err != nil || revised.URL != "" {
 			return payments.HostedSubscriptionResult{CheckoutURL: revised.URL}, err
 		}
-		row, err = lookup()
+		row, err = p.getOwnedSubscription(ctx, session, owner)
 		if errors.Is(err, payments.ErrSubscriptionEnded) {
 			return result, payments.ErrInvalidProof
 		}
@@ -168,6 +157,39 @@ func (p *Provider) ChangeHostedSubscription(ctx context.Context, input payments.
 	return result, nil
 }
 
+func (p *Provider) getOwnedSubscription(ctx context.Context, session remote, owner payments.SubscriptionOwner) (Subscription, error) {
+	row, err := p.getSubscription(ctx, session, owner.SubscriptionID)
+	if err != nil {
+		if notFound(err) {
+			return Subscription{}, payments.ErrSubscriptionEnded
+		}
+		return Subscription{}, err
+	}
+	if row.Buyer != owner.BuyerID || row.Subscriber.PayerID != owner.CustomerID {
+		return Subscription{}, payments.ErrInvalidProof
+	}
+	return row, nil
+}
+
+// CancelOwnedSubscription verifies the buyer binding before immediate PayPal cancellation.
+func (p *Provider) CancelOwnedSubscription(ctx context.Context, owner payments.SubscriptionOwner) (payments.Subscription, error) {
+	if !validID(owner.SubscriptionID, "I-") || !validID(owner.CustomerID, "") || owner.BuyerID == "" {
+		return payments.Subscription{}, payments.ErrInvalidProof
+	}
+	session, err := p.connect()
+	if err != nil {
+		return payments.Subscription{}, err
+	}
+	row, err := p.getOwnedSubscription(ctx, session, owner)
+	if err != nil {
+		return payments.Subscription{}, err
+	}
+	if state := NormalizeStatus(row.Status); state == payments.Canceled || state == payments.Expired {
+		return payments.Subscription{}, payments.ErrSubscriptionEnded
+	}
+	return p.cancelSubscription(ctx, session, row)
+}
+
 func (p *Provider) CancelSubscription(ctx context.Context, id string) (payments.Subscription, error) {
 	session, err := p.connect()
 	if err != nil {
@@ -177,6 +199,10 @@ func (p *Provider) CancelSubscription(ctx context.Context, id string) (payments.
 	if err != nil {
 		return payments.Subscription{}, err
 	}
+	return p.cancelSubscription(ctx, session, row)
+}
+
+func (p *Provider) cancelSubscription(ctx context.Context, session remote, row Subscription) (payments.Subscription, error) {
 	plan, err := p.planOrFallback(ctx, session, row.PlanID)
 	if err != nil {
 		return payments.Subscription{}, err
@@ -185,7 +211,7 @@ func (p *Provider) CancelSubscription(ctx context.Context, id string) (payments.
 	if state == payments.Canceled || state == payments.Expired {
 		return NormalizeSubscription(row, plan), nil
 	}
-	_, err = call[struct{}](ctx, p, session, http.MethodPost, subscriptionsPath+"/"+id+"/cancel", "",
+	_, err = call[struct{}](ctx, p, session, http.MethodPost, subscriptionsPath+"/"+row.ID+"/cancel", "",
 		map[string]string{"reason": "Canceled by the subscriber"})
 	if err != nil {
 		return payments.Subscription{}, err

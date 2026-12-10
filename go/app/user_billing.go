@@ -218,7 +218,16 @@ func (h handlers) downgradeUserPlan(ctx context.Context, user string) (object, e
 					return payments.ErrInvalidProof
 				}
 				call, cancel := context.WithTimeout(ctx, 10*time.Second)
-				_, err = canceler.CancelSubscription(call, previous.TransactionID)
+				if owned, ok := canceler.(payments.OwnedCancellationProvider); ok {
+					_, err = owned.CancelOwnedSubscription(call, payments.SubscriptionOwner{
+						SubscriptionID: previous.TransactionID, CustomerID: savedCustomer(previous), BuyerID: user,
+					})
+					if errors.Is(err, payments.ErrSubscriptionEnded) {
+						err = nil
+					}
+				} else {
+					_, err = canceler.CancelSubscription(call, previous.TransactionID)
+				}
 				cancel()
 				if err != nil {
 					return err

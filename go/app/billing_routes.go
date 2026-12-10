@@ -107,6 +107,20 @@ func (h handlers) billingRouteProvider(platform string, native payments.Verifier
 			}
 			return err == nil && value.ID == record.TransactionID && !value.WillRenew, err
 		}
+	} else if canceller, ok := native.(payments.OwnedCancellationProvider); ok {
+		billing.CancelSubscription = func(ctx context.Context, user string) (bool, error) {
+			record, err := h.billing.ledger.FindByUser(ctx, user, platform)
+			if err != nil || record == nil || record.TransactionID == "" || savedCustomer(record) == "" {
+				return false, err
+			}
+			value, err := canceller.CancelOwnedSubscription(ctx, payments.SubscriptionOwner{
+				SubscriptionID: record.TransactionID, CustomerID: savedCustomer(record), BuyerID: user,
+			})
+			if errors.Is(err, payments.ErrSubscriptionEnded) {
+				return false, nil
+			}
+			return err == nil && value.ID == record.TransactionID && value.Status == payments.Canceled, err
+		}
 	}
 	if portal, ok := native.(payments.PortalProvider); ok {
 		billing.Portal = func(ctx context.Context, user, returnURL string) (string, error) {
