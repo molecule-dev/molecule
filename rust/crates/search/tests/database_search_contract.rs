@@ -643,6 +643,68 @@ async fn postgres_search_contract() {
 
 #[tokio::test]
 #[ignore = "requires MOLECULE_TEST_POSTGRESQL_URL pointing to a rust-prefixed database"]
+async fn postgres_index_schema_changes_use_the_published_advisory_lock() {
+    let database = postgres_database().await;
+    let unique = Uuid::new_v4().simple().to_string();
+    let prefix = format!("rust_search_{}_", &unique[..12]);
+    let metadata = format!("{prefix}schema_meta");
+    let provider = DatabaseSearch::postgres(
+        database.clone(),
+        PostgresSearchOptions {
+            table_prefix: prefix,
+            ..PostgresSearchOptions::default()
+        },
+    )
+    .unwrap();
+    let index = "rust-locked";
+
+    for create in [true, false] {
+        let mut holder = database.begin().await.unwrap();
+        holder
+            .query(
+                "SELECT 1 FROM pg_advisory_xact_lock(hashtext(current_schema()), hashtext($1))",
+                &[Parameter::Text(&metadata)],
+            )
+            .await
+            .unwrap();
+        let worker = provider.clone();
+        let operation = tokio::spawn(async move {
+            if create {
+                worker.create_index(index, None).await
+            } else {
+                worker.delete_index(index).await
+            }
+        });
+        let wait = tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                let row = database.query(
+                    "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype='advisory' AND NOT granted \
+                    AND database=(SELECT oid FROM pg_database WHERE datname=current_database()) \
+                    AND classid=hashtext(current_schema())::oid AND objid=hashtext($1)::oid AND objsubid=2) AS waiting",
+                    &[Parameter::Text(&metadata)],
+                ).await.unwrap();
+                if matches!(row.rows.first().and_then(|row| row.get("waiting")), Some(Cell::Boolean(true))) {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        }).await;
+        holder.rollback().await.unwrap();
+        assert!(
+            wait.is_ok(),
+            "index operation did not wait for the published lock"
+        );
+        tokio::time::timeout(Duration::from_secs(3), operation)
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+    }
+    assert!(provider.get_document(index, "rust-absent").await.is_err());
+}
+
+#[tokio::test]
+#[ignore = "requires MOLECULE_TEST_POSTGRESQL_URL pointing to a rust-prefixed database"]
 async fn postgres_preserves_legacy_metadata_and_optional_text_index() {
     let database = postgres_database().await;
     let nonce = Uuid::new_v4().simple().to_string();

@@ -310,6 +310,7 @@ impl DatabaseSearchBinding<'_> {
     ) -> Result<(), SearchFailure> {
         let docs = tables.docs;
         let meta = tables.meta.expect("PostgreSQL search metadata table");
+        Self::lock_postgres_indexes(transaction, &meta).await?;
         for statement in [
             format!(
                 "CREATE TABLE IF NOT EXISTS \"{docs}\" (id TEXT PRIMARY KEY, document JSONB NOT NULL, search_vector TSVECTOR, content TEXT NOT NULL DEFAULT '')"
@@ -338,6 +339,19 @@ impl DatabaseSearchBinding<'_> {
                 &[Parameter::Text(&docs),Parameter::Json(&schema)],
             ).await?;
         }
+        Ok(())
+    }
+
+    async fn lock_postgres_indexes(
+        transaction: &mut dyn Transaction,
+        metadata_table: &str,
+    ) -> Result<(), DatabaseError> {
+        transaction
+            .query(
+                "SELECT 1 FROM pg_advisory_xact_lock(hashtext(current_schema()), hashtext($1))",
+                &[Parameter::Text(metadata_table)],
+            )
+            .await?;
         Ok(())
     }
 
@@ -441,6 +455,9 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
         let result = self
             .in_transaction(|transaction| {
                 Box::pin(async move {
+                    if let Some(meta) = &tables.meta {
+                        Self::lock_postgres_indexes(transaction, meta).await?;
+                    }
                     transaction
                         .query(&format!("DROP TABLE IF EXISTS \"{}\"", tables.docs), &[])
                         .await?;
