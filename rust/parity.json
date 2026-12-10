@@ -4567,6 +4567,12 @@
           "receipt": "rust/evidence/content-markdown-unicode-directories-published-contract.json"
         },
         {
+          "case": "directory_scan_matches_published_unicode_extensions_and_duplicate_paths",
+          "mode": "contract",
+          "path": "rust/crates/content-markdown/tests/content_contract.rs",
+          "receipt": "rust/evidence/content-markdown-published-utf8-contract.json"
+        },
+        {
           "case": "content_records_and_validation_errors_match_the_public_markdown_contract",
           "mode": "contract",
           "path": "rust/crates/content-markdown/tests/content_contract.rs"
