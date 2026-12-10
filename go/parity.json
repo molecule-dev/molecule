@@ -10987,12 +10987,13 @@
         "@molecule/api-hotels",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "path": "go/bonds/hotels/amadeus/amadeus_test.go",
-          "case": "TestAmadeusHotelBatchesOffersAndBookingRefusal"
+          "case": "TestAmadeusHotelBatchesOffersAndBookingRefusal",
+          "receipt": "go/evidence/stub-server-amadeus-hotels-travel-790e590cf7.json"
         },
         {
           "mode": "contract",
@@ -11008,6 +11009,12 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/hotels-amadeus"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/hotels/amadeus/published_typescript_test.go",
+          "case": "TestPublishedAmadeusHotelRatesAndBookingMatchGo",
+          "receipt": "go/evidence/stub-server-amadeus-hotels-travel-790e590cf7.json"
         }
       ],
       "implementation": [
@@ -27069,12 +27076,13 @@
         "@molecule/api-secrets",
         "@molecule/api-travel"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "path": "go/bonds/travel/amadeus/amadeus_test.go",
-          "case": "TestAmadeusTripAggregationAndGeographicActivities"
+          "case": "TestAmadeusTripAggregationAndGeographicActivities",
+          "receipt": "go/evidence/stub-server-amadeus-hotels-travel-790e590cf7.json"
         },
         {
           "mode": "contract",
@@ -27090,6 +27098,12 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/travel-amadeus"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/travel/amadeus/published_typescript_test.go",
+          "case": "TestPublishedAmadeusTripAndActivitiesMatchGo",
+          "receipt": "go/evidence/stub-server-amadeus-hotels-travel-790e590cf7.json"
         }
       ],
       "implementation": [
