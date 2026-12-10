@@ -59,6 +59,7 @@ export const OAuthButtons = defineComponent({
   props: {
     providers: { type: Array as PropType<string[]>, default: () => [] },
     layout: { type: String as PropType<'horizontal' | 'vertical' | 'grid'>, default: 'horizontal' },
+    columns: Number,
     iconSize: { type: Number, default: 30 },
     iconMode: { type: String as PropType<'brand' | 'mono'>, default: 'brand' },
     brandButtons: { type: Boolean, default: false },
@@ -113,7 +114,10 @@ export const OAuthButtons = defineComponent({
       const ordered = dedupeProviders(props.providers)
       if (ordered.length === 0) return null
 
-      const wrapperStyle = getLayoutStyle(props.layout, ordered.length)
+      const wrapperStyle = getLayoutStyle(props.layout, ordered.length, {
+        showLabels: props.showLabels,
+        columns: props.columns,
+      })
       const buttonStyle = getButtonLayoutStyle(props.layout)
 
       return h(

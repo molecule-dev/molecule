@@ -9,6 +9,7 @@ import type { FeatureCases } from '../spec.js'
 
 const two = ['github', 'google']
 const five = ['github', 'google', 'apple', 'microsoft', 'discord']
+const eight = ['google', 'github', 'apple', 'microsoft', 'discord', 'slack', 'gitlab', 'twitter']
 
 /** `@molecule/app-oauth-buttons-react`. */
 export const oauthButtonsFeature: FeatureCases = {
@@ -33,6 +34,16 @@ export const oauthButtonsFeature: FeatureCases = {
         },
         { name: 'vertical layout', props: { providers: two, layout: 'vertical' } },
         { name: 'grid of five', props: { providers: five, layout: 'grid' } },
+        {
+          name: 'grid of five with labels',
+          props: { providers: five, layout: 'grid', showLabels: true },
+        },
+        { name: 'grid of eight icon only', props: { providers: eight, layout: 'grid' } },
+        { name: 'horizontal wraps above four', props: { providers: eight } },
+        {
+          name: 'grid with explicit columns',
+          props: { providers: five, layout: 'grid', columns: 3 },
+        },
         {
           name: 'grid of three',
           props: { providers: ['github', 'google', 'apple'], layout: 'grid' },
