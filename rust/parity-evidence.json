@@ -8999,6 +8999,12 @@
   "@molecule/api-mock-server": {
     "checks": [
       {
+        "case": "mock_seed_matches_published_deterministic_fixture_primitives",
+        "mode": "contract",
+        "path": "rust/crates/testing/tests/mock_server_contract.rs",
+        "receipt": "rust/evidence/mock-server-published-seed-contract.json"
+      },
+      {
         "case": "mock_http_dispatch_matches_the_published_server",
         "mode": "local-live",
         "path": "rust/crates/testing/tests/mock_server_contract.rs",
