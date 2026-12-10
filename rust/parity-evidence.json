@@ -4018,6 +4018,14 @@
         "runtimeCommit": "af0d998854fe8f861873462c5778ba7df2176736",
         "url": "https://github.com/molecule-dev/mlcl/blob/06a59dc30c91627cd81a4ea0ccfe8a3e7c1baaf0/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-af0d-ci-live.json"
+      },
+      {
+        "case": "Hosted and independent Chromium passed the exact scoped-secrets CLI and runtime on SQLite and PostgreSQL",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48592069811/job/149314430841",
+        "runtimeCommit": "d2157a3e8cf21ace3963d47053c7cbe83a603b20",
+        "url": "https://github.com/molecule-dev/mlcl/blob/e226484060ed73ffe2096c73ba62b0575a2cfc4a/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-d215-ci-live.json"
       }
     ],
     "implementation": [
