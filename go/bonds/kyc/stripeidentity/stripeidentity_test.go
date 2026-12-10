@@ -17,6 +17,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/kyc/stripeidentity"
 	"github.com/molecule-dev/molecule/go/core/kyc"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
@@ -46,6 +47,9 @@ func TestStripeIdentityProtocol(t *testing.T) {
 			} else {
 				_, _ = w.Write([]byte(`{"id":"vs_go_fixture","status":"requires_action","type":"document","last_error":{"code":"document_expired","reason":"Provider reason go-fixture"}}`))
 			}
+		case "GET /v1/identity/verification_sessions/vs_go_refused":
+			w.WriteHeader(http.StatusPaymentRequired)
+			_, _ = w.Write([]byte(`{"error":{"code":"session_refused","message":"go-private-response-fixture"}}`))
 		case "POST /v1/identity/verification_sessions/vs_go_fixture/cancel":
 			if r.Header.Get("Idempotency-Key") != "go-identity-cancel-vs_go_fixture" {
 				t.Error("cancellation did not send a stable idempotency key")
@@ -64,6 +68,10 @@ func TestStripeIdentityProtocol(t *testing.T) {
 	p, err := stripeidentity.New(stripeidentity.Config{APIKey: "go-fixture", BaseURL: server.URL, MetadataNamespace: "go-"})
 	if err != nil || p.Probe(t.Context()) != nil {
 		t.Fatal("could not initialize or probe Stripe Identity")
+	}
+	definitions := secrets.New(nil)
+	if err := definitions.Register(stripeidentity.SecretDefinitions()...); err != nil || len(definitions.Definitions(nil)) != 2 {
+		t.Fatal("Stripe Identity requires typed declarations for both credentials")
 	}
 	registry := new(bond.Registry)
 	if _, err := kyc.GetProvider(registry); !errors.Is(err, kyc.ErrUnbonded) {
@@ -89,6 +97,12 @@ func TestStripeIdentityProtocol(t *testing.T) {
 	status, err := kyc.GetVerificationStatus(t.Context(), registry, created.SessionID)
 	if err != nil || status.Status != kyc.RequiresInput || status.LastErrorCode != "document_expired" || strings.Contains(status.LastErrorReason, "go-fixture") {
 		t.Fatal("Stripe Identity status mapping or secret-free error projection failed")
+	}
+	_, err = kyc.GetVerificationStatus(t.Context(), registry, "vs_go_refused")
+	var refusal *stripeidentity.APIError
+	if !errors.As(err, &refusal) || refusal.Status != http.StatusPaymentRequired || refusal.Code != "session_refused" ||
+		strings.Contains(err.Error(), "go-private-response-fixture") {
+		t.Fatal("Stripe Identity did not preserve the sanitized vendor error code")
 	}
 	for range 2 {
 		status, err := kyc.CancelVerificationSession(t.Context(), registry, created.SessionID)

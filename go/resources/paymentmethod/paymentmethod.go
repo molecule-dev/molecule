@@ -16,6 +16,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/payments"
 	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
+	"github.com/molecule-dev/molecule/go/internal/stripewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
@@ -62,14 +63,7 @@ type Service struct {
 
 // SecretDefinitions describes the saved-card provider configuration for an app.
 func SecretDefinitions() []secrets.Definition {
-	required := true
-	return []secrets.Definition{{
-		Key:         "STRIPE_SECRET_KEY",
-		Description: "Stripe secret key — Stripe Dashboard → Developers → API keys; use the sk_test_ key in test mode, sk_live_ in production.",
-		HelpURL:     "https://dashboard.stripe.com/apikeys",
-		Required:    &required,
-		Example:     "sk_test_...",
-	}}
+	return []secrets.Definition{stripewire.SecretKeyDefinition()}
 }
 
 func New(store database.TransactionalDataStore, provider payments.MethodProvider, clock func() time.Time) *Service {

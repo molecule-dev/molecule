@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/url"
@@ -16,6 +17,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/kyc"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/stripewire"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
@@ -55,6 +57,34 @@ type Provider struct {
 }
 
 var _ kyc.Provider = (*Provider)(nil)
+
+// SecretDefinitions declares the credentials used for Stripe Identity.
+func SecretDefinitions() []secrets.Definition {
+	required := true
+	return []secrets.Definition{stripewire.SecretKeyDefinition(), {
+		Key:         "STRIPE_IDENTITY_WEBHOOK_SECRET",
+		Description: "Stripe Identity webhook signing secret — Add a webhook endpoint for Identity events in the Stripe Dashboard and copy its signing secret.",
+		HelpURL:     "https://dashboard.stripe.com/webhooks",
+		Required:    &required,
+		Example:     "whsec_...",
+	}}
+}
+
+// APIError retains the status and a provider error code with no response body.
+type APIError struct {
+	Status int
+	Code   string
+	cause  error
+}
+
+func (e *APIError) Error() string {
+	if e.Code == "" {
+		return fmt.Sprintf("stripe identity request failed (HTTP %d)", e.Status)
+	}
+	return fmt.Sprintf("stripe identity request failed (HTTP %d, code %s)", e.Status, e.Code)
+}
+
+func (e *APIError) Unwrap() error { return e.cause }
 
 func New(cfg Config) (*Provider, error) {
 	if cfg.APIKey == "" {
@@ -194,6 +224,16 @@ func (p *Provider) call(ctx context.Context, method, path string, query, form ur
 		request.Header.Set("Idempotency-Key", key)
 	}
 	response, err := p.wire.Do(ctx, request)
+	var failure *vendorwire.Failure
+	if errors.As(err, &failure) && failure.Status >= 400 {
+		var body struct{ Error struct{ Code string } }
+		_ = json.Unmarshal(response.Body, &body)
+		code := body.Error.Code
+		if !safeCode.MatchString(code) || strings.Contains(code, p.key) || p.webhook != "" && strings.Contains(code, p.webhook) {
+			code = ""
+		}
+		return &APIError{Status: failure.Status, Code: code, cause: failure}
+	}
 	if err == nil && output != nil && json.Unmarshal(response.Body, output) != nil {
 		return ErrResponse
 	}

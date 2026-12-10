@@ -23,6 +23,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"payments-stripe", "bonds/payments/stripe"},
 		{"payments-paypal", "bonds/payments/paypal"},
 		{"payments-capture", "bonds/payments/capture"},
+		{"kyc-stripe-identity", "bonds/kyc/stripeidentity"},
 		{"deploy-target-s3", "bonds/deploytarget/s3"},
 		{"deploy-rollout-default", "bonds/deployrollout/defaultrollout"},
 		{"uploads-encrypted", "bonds/uploads/encrypted"},
