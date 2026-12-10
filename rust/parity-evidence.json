@@ -3904,6 +3904,12 @@
   "@molecule/api-database-postgresql": {
     "checks": [
       {
+        "case": "simultaneous_auth_startups_share_one_postgres_schema",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/concurrent_schema_contract.rs",
+        "receipt": "rust/evidence/docker-postgres-concurrent-auth-bootstrap.json"
+      },
+      {
         "case": "postgres_arrays_match_published_nullable_values_and_field_metadata",
         "mode": "local-live",
         "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
@@ -12611,6 +12617,12 @@
   },
   "@molecule/api-resource-user": {
     "checks": [
+      {
+        "case": "simultaneous_auth_startups_share_one_postgres_schema",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/concurrent_schema_contract.rs",
+        "receipt": "rust/evidence/docker-postgres-concurrent-auth-bootstrap.json"
+      },
       {
         "case": "sqlite_auth_contract",
         "mode": "contract",
