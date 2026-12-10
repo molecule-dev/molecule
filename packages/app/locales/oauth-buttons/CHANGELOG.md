@@ -1,5 +1,11 @@
 # @molecule/app-locales-oauth-buttons
 
+## 1.2.0
+
+### Minor Changes
+
+- Add Slack OAuth provider support, logo, brand styling, and translations.
+
 ## 1.1.0
 
 ### Minor Changes
