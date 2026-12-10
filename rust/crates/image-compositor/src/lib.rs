@@ -131,13 +131,15 @@ impl Gradient {
     fn sample(&self, x: f64, y: f64, width: f64, height: f64) -> f64 {
         let offset = match *self {
             Self::Linear { x0, y0, x1, y1, .. } => {
-                let dx = (x1 - x0) * width;
-                let dy = (y1 - y0) * height;
+                let x0 = x0 * width;
+                let y0 = y0 * height;
+                let dx = x1 * width - x0;
+                let dy = y1 * height - y0;
                 let length = dx * dx + dy * dy;
                 if length == 0.0 {
                     0.0
                 } else {
-                    ((x - x0 * width) * dx + (y - y0 * height) * dy) / length
+                    ((x - x0) * dx + (y - y0) * dy) / length
                 }
             }
             Self::Radial { cx, cy, r, .. } => {
@@ -289,8 +291,8 @@ pub fn composite_rgba(doc: &Document, codec: &dyn RasterCodec) -> Result<RgbaIma
             (LayerContent::Gradient { gradient }, _) => raster_gradient(width, height, gradient)?,
             _ => return Err(Error::InvalidImage),
         };
-        let dx = (position.x + 0.5).floor() as i64;
-        let dy = (position.y + 0.5).floor() as i64;
+        let dx = round_position(position.x);
+        let dy = round_position(position.y);
         let end_x = i64::from(doc.width).min(dx.saturating_add(i64::from(source.width())));
         let end_y = i64::from(doc.height).min(dy.saturating_add(i64::from(source.height())));
         for y in dy.max(0)..end_y {
@@ -310,6 +312,16 @@ pub fn composite_rgba(doc: &Document, codec: &dyn RasterCodec) -> Result<RgbaIma
     Ok(result)
 }
 
+fn round_position(position: f64) -> i64 {
+    let below = position.floor();
+    let rounded = if position - below < 0.5 {
+        below
+    } else {
+        below + 1.0
+    };
+    rounded as i64
+}
+
 fn raster_gradient(width: u32, height: u32, gradient: &Gradient) -> Result<RgbaImage, Error> {
     let stops = gradient.stops();
     if stops.len() > 256 {
@@ -321,31 +333,32 @@ fn raster_gradient(width: u32, height: u32, gradient: &Gradient) -> Result<RgbaI
             if !stop.offset.is_finite() {
                 return Err(Error::InvalidLayer);
             }
-            Ok((
-                stop.offset.clamp(0.0, 1.0),
-                parse_css_color(&stop.color).unwrap_or([0; 4]),
-            ))
+            Ok((stop.offset, parse_css_color(&stop.color).unwrap_or([0; 4])))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    stops.sort_by(|(a, _), (b, _)| a.total_cmp(b));
+    stops.sort_by(|(a, _), (b, _)| a.partial_cmp(b).expect("gradient stops are finite"));
+    for (offset, _) in &mut stops {
+        *offset = offset.clamp(0.0, 1.0);
+    }
+    let Some(&(start, first)) = stops.first() else {
+        return Ok(RgbaImage::new(width, height));
+    };
+    let &(end, last) = stops.last().expect("at least one gradient stop");
     Ok(RgbaImage::from_fn(width, height, |x, y| {
         let t = gradient.sample(x.into(), y.into(), width.into(), height.into());
+        if t <= start {
+            return Rgba(first);
+        }
+        if t >= end {
+            return Rgba(last);
+        }
         let upper = stops.partition_point(|(offset, _)| *offset < t);
-        let color = match (
-            upper.checked_sub(1).and_then(|i| stops.get(i)),
-            stops.get(upper),
-        ) {
-            (Some((a, from)), Some((b, to))) => {
-                let fraction = (t - a) / (b - a);
-                std::array::from_fn(|i| {
-                    (f64::from(from[i]) + (f64::from(to[i]) - f64::from(from[i])) * fraction)
-                        .round() as u8
-                })
-            }
-            (Some((_, color)), None) | (None, Some((_, color))) => *color,
-            _ => [0; 4],
-        };
-        Rgba(color)
+        let (a, from) = stops[upper - 1];
+        let (b, to) = stops[upper];
+        let fraction = (t - a) / (b - a);
+        Rgba(std::array::from_fn(|i| {
+            (f64::from(from[i]) + (f64::from(to[i]) - f64::from(from[i])) * fraction).round() as u8
+        }))
     }))
 }
 

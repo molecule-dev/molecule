@@ -1,10 +1,74 @@
+use std::{
+    io::Write,
+    path::Path,
+    process::{Command, Stdio},
+};
+
 use image::Rgba;
 use molecule_api::bond::Registry;
 use molecule_api_image_compositor::{
     BlendMode, Document, Error, Format, NativeRasterCodec, Options, RasterCodec, Resize,
     blend_channel, composite_image, composite_rgba, composite_with_bonds, parse_css_color,
 };
-use serde_json::json;
+use serde_json::{Value, json};
+
+#[test]
+#[ignore = "requires the pinned published image compositor"]
+fn rgba_composites_match_the_published_pixel_output() {
+    let fixture = std::env::var_os("MOLECULE_TEST_COMPOSITOR_PACKAGE_DIR").unwrap();
+    let mut documents = vec![
+        json!({"width":3,"height":2,"layers":[
+            {"kind":"fill","color":"#ef0401","position":{"x":0.49999999999999994,"y":-0.5,"width":2,"height":2}}
+        ]}),
+        json!({"width":3,"height":2,"layers":[
+            {"kind":"gradient","position":{"x":0,"y":0,"width":3,"height":2},
+             "gradient":{"type":"radial","cx":0,"cy":0,"r":0,
+                 "stops":[{"offset":1,"color":"#ff0000"},{"offset":0,"color":"#000000"},{"offset":1,"color":"#0000ff"}]}}
+        ]}),
+        json!({"width":3,"height":2,"layers":[
+            {"kind":"gradient","position":{"x":0,"y":0,"width":3,"height":2},
+             "gradient":{"type":"linear","x0":0,"y0":0,"x1":1,"y1":0,
+                 "stops":[{"offset":-0.2,"color":"#0000ff"},{"offset":-0.4,"color":"#ff0000"},{"offset":1,"color":"white"}]}}
+        ]}),
+    ];
+    for mode in ["normal", "multiply", "screen", "overlay"] {
+        documents.push(json!({"width":4,"height":3,"background":"#46382a99","layers":[
+            {"kind":"fill","color":"rgba(100% 25% 40% / 40%)","opacity":0.63,"blendMode":mode,
+             "position":{"x":-1,"y":-0.5,"width":4,"height":2},
+             "mask":{"width":2,"height":3,"data":[255,67,1,140,191,0]}},
+            {"kind":"gradient","position":{"x":1,"y":0,"width":5,"height":3},
+             "opacity":0.67,"blendMode":mode,"gradient":{"type":"linear","x0":0.15,"y0":0.2,"x1":0.85,"y1":0.9,
+                 "stops":[{"offset":0,"color":"#190f3059"},{"offset":0.67,"color":"#02c4fbe1"},{"offset":1,"color":"transparent"}]}}
+        ]}));
+    }
+
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/compositor-reference.mjs");
+    let mut process = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(script)
+        .arg(fixture)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    process
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(&serde_json::to_vec(&documents).unwrap())
+        .unwrap();
+    let output = process.wait_with_output().unwrap();
+    assert!(output.status.success());
+    let reference: Vec<Value> = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(reference.len(), documents.len());
+    for (index, (input, expected)) in documents.into_iter().zip(reference).enumerate() {
+        let doc: Document = serde_json::from_value(input).unwrap();
+        let image = composite_rgba(&doc, &NativeRasterCodec).unwrap();
+        let actual = json!({"width":image.width(),"height":image.height(),"bytes":image.as_raw()});
+        assert_eq!(actual, expected, "compositor fixture {index}");
+    }
+}
 
 #[test]
 fn compositor_preserves_gradient_blending_nearest_masks_and_negative_clipping() {
