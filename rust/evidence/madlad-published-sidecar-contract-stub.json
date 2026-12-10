@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "79d81c81716c25cad37d23721c28fcccf3719729",
+  "sourceTree": "21e06449fd737218af9856ace91a02540d379bea",
+  "cases": [
+    "madlad_caches_languages_retries_and_preserves_protected_text_through_all_passes",
+    "madlad_refuses_unsupported_targets_and_inconsistent_sidecar_results",
+    "madlad_matches_published_language_catalog_batches_and_unicode_protection"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-translation-madlad@1.1.2",
+    "fixture": "rust/crates/translation-madlad/tests/madlad_reference.mjs",
+    "vocabularySha256": "c327551ce3ca6efc7b437e11a267f79979893332dda8a1d146e2c950815193f8"
+  },
+  "scope": "The native and published providers agreed on the pinned sidecar vocabulary's 493 target codes and English labels, request batches, transient retry and caching, invalid targets and terminal HTTP status, output order, UTF-16 usage, all three protected literal forms and separate-segment fallback. Two native sidecar protocol tests and two Bergamot regression tests passed. A loopback stub supplied synthetic model output. All-target, all-feature Clippy and the offline catalog drift check passed.",
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

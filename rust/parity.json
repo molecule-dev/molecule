@@ -2532,22 +2532,31 @@
       "dependencies": [
         "@molecule/api-ai-translation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "madlad_caches_languages_retries_and_preserves_protected_text_through_all_passes",
           "mode": "stub-server",
-          "path": "rust/crates/translation-madlad/tests/madlad_contract.rs"
+          "path": "rust/crates/translation-madlad/tests/madlad_contract.rs",
+          "receipt": "rust/evidence/madlad-published-sidecar-contract-stub.json"
         },
         {
           "case": "madlad_refuses_unsupported_targets_and_inconsistent_sidecar_results",
           "mode": "stub-server",
-          "path": "rust/crates/translation-madlad/tests/madlad_contract.rs"
+          "path": "rust/crates/translation-madlad/tests/madlad_contract.rs",
+          "receipt": "rust/evidence/madlad-published-sidecar-contract-stub.json"
+        },
+        {
+          "case": "madlad_matches_published_language_catalog_batches_and_unicode_protection",
+          "mode": "stub-server",
+          "path": "rust/crates/translation-madlad/tests/madlad_contract.rs",
+          "receipt": "rust/evidence/madlad-published-sidecar-contract-stub.json"
         }
       ],
       "implementation": [
         "rust/crates/translation-madlad/src/lib.rs",
-        "rust/crates/translation-madlad/src/protect.rs"
+        "rust/crates/translation-madlad/src/protect.rs",
+        "rust/crates/translation-madlad/src/language_names.json"
       ]
     },
     "@molecule/api-ai-translation-molecule": {
