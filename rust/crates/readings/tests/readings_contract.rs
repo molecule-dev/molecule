@@ -550,6 +550,9 @@ async fn readings_lifecycle_matches_published_express_on_live_databases() {
             Value::Null,
         ),
         ("GET", "/readings/", None, Value::Null),
+        ("POST", "/readings", None, json!({})),
+        ("POST", "/readings/bulk", None, json!({"readings": []})),
+        ("GET", "/readings?limit=invalid", None, Value::Null),
     ];
     let pg = Arc::new(
         Postgres::open(&url, FailureReporter::default())
@@ -568,6 +571,13 @@ async fn readings_lifecycle_matches_published_express_on_live_databases() {
     assert_eq!(native_sql, reference);
     assert_eq!(reference["counts"], json!([3, 1]));
     assert_eq!(reference["responses"][9][0], 401);
+    for index in 10..13 {
+        assert_eq!(reference["responses"][index][0], 400);
+        assert_eq!(
+            reference["responses"][index][1]["error"],
+            "Validation failed"
+        );
+    }
 
     let mut zoned_url = url::Url::parse(&url).unwrap();
     zoned_url

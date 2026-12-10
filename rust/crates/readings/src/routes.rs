@@ -1,21 +1,23 @@
 //! Axum routes for authenticated sensor ingestion and queries.
 
-use axum::extract::{Request, State};
-use axum::http::StatusCode;
-use axum::middleware::{self, Next};
+use axum::Json;
+use axum::Router;
+use axum::extract::State;
+use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::{Extension, Json, Router};
 use molecule_api::database::DatabaseError;
 use molecule_api::middleware::validation::{ValidatedBody, ValidatedQuery};
 use molecule_api::resource::Error;
-use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
+use molecule_api_auth::{Auth, AuthenticationError};
 use serde_json::json;
+use uuid::Uuid;
 
 use crate::validation::{BulkSchema, QuerySchema, ReadingSchema};
 use crate::{Granularity, ReadingStore};
 
 /// Routes mounted under the Molecule API prefix.
+#[derive(Clone)]
 pub struct Readings {
     auth: Auth,
     store: ReadingStore,
@@ -32,29 +34,29 @@ impl Readings {
             .route("/readings/", get(list).post(ingest))
             .route("/readings/bulk", post(ingest_bulk))
             .route("/readings/bulk/", post(ingest_bulk))
-            .route_layer(middleware::from_fn_with_state(
-                self.auth.clone(),
-                authenticate_readings,
-            ))
-            .with_state(self.store.clone())
+            .with_state(self.clone())
     }
 }
 
-async fn authenticate_readings(state: State<Auth>, request: Request, next: Next) -> Response {
-    match authenticate_resource(state, request, next).await {
-        Ok(response) => response,
-        Err(error) => {
-            let response = error.into_response();
-            if response.status() == StatusCode::UNAUTHORIZED {
-                return (
-                    StatusCode::UNAUTHORIZED,
-                    Json(json!({"error":"Unauthorized."})),
-                )
-                    .into_response();
+async fn authenticate_readings(
+    auth: &Auth,
+    headers: &HeaderMap,
+    method: &Method,
+) -> Result<Uuid, Response> {
+    auth.verify_resource_session(headers, method)
+        .await
+        .map(|claims| claims.user())
+        .map_err(|error| match error {
+            AuthenticationError::Unauthorized => (
+                StatusCode::UNAUTHORIZED,
+                Json(json!({"error":"Unauthorized."})),
+            )
+                .into_response(),
+            AuthenticationError::Unavailable => {
+                Error::failed("resource.error.unknownError", "Something went wrong.")
+                    .into_response()
             }
-            response
-        }
-    }
+        })
 }
 
 fn storage_failed(_: DatabaseError) -> Response {
@@ -62,11 +64,14 @@ fn storage_failed(_: DatabaseError) -> Response {
 }
 
 async fn ingest(
-    State(store): State<ReadingStore>,
-    Extension(ResourceUser(owner)): Extension<ResourceUser>,
+    State(readings): State<Readings>,
+    headers: HeaderMap,
+    method: Method,
     ValidatedBody(reading): ValidatedBody<ReadingSchema>,
 ) -> Result<Response, Response> {
-    let row = store
+    let owner = authenticate_readings(&readings.auth, &headers, &method).await?;
+    let row = readings
+        .store
         .ingest(owner, &reading)
         .await
         .map_err(storage_failed)?;
@@ -74,30 +79,37 @@ async fn ingest(
 }
 
 async fn ingest_bulk(
-    State(store): State<ReadingStore>,
-    Extension(ResourceUser(owner)): Extension<ResourceUser>,
-    ValidatedBody(readings): ValidatedBody<BulkSchema>,
+    State(readings): State<Readings>,
+    headers: HeaderMap,
+    method: Method,
+    ValidatedBody(batch): ValidatedBody<BulkSchema>,
 ) -> Result<Response, Response> {
-    let inserted = store
-        .ingest_bulk(owner, &readings)
+    let owner = authenticate_readings(&readings.auth, &headers, &method).await?;
+    let inserted = readings
+        .store
+        .ingest_bulk(owner, &batch)
         .await
         .map_err(storage_failed)?;
     Ok((StatusCode::CREATED, Json(json!({"inserted":inserted}))).into_response())
 }
 
 async fn list(
-    State(store): State<ReadingStore>,
-    Extension(ResourceUser(owner)): Extension<ResourceUser>,
+    State(readings): State<Readings>,
+    headers: HeaderMap,
+    method: Method,
     ValidatedQuery((granularity, query)): ValidatedQuery<QuerySchema>,
 ) -> Result<Response, Response> {
+    let owner = authenticate_readings(&readings.auth, &headers, &method).await?;
     if granularity == Granularity::Raw {
-        let data = store
+        let data = readings
+            .store
             .list_raw(owner, &query)
             .await
             .map_err(storage_failed)?;
         return Ok(Json(data).into_response());
     }
-    let data = store
+    let data = readings
+        .store
         .list_aggregated(owner, granularity, &query)
         .await
         .map_err(storage_failed)?;
