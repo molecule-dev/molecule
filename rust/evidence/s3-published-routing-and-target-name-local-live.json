@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "602bdef599f698807b5b78df0c34fa870655472f",
+  "sourceTree": "8974ffb4f29991aab624e041b40c3731e4197787",
+  "reference": {
+    "npm": "@molecule/api-deploy-target-s3@1.1.3",
+    "fixture": "rust/crates/s3/tests/deploy-s3-reference.mjs"
+  },
+  "services": {
+    "MinIO": {
+      "cases": [
+        {
+          "case": "minio_live_static_deployment_origin_matches_published_bond",
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The Rust target on Docker MinIO and the published S3 target returned the same custom target name, encoded origins, normalized route base and manifest file metadata. The tested route base includes whitespace, a byte order mark and trailing slashes. Both core deploy-target tests passed, including rejection of unsafe path segments. Strict deploy-target and S3 Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

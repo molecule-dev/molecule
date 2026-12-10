@@ -4732,6 +4732,12 @@
         "mode": "local-live",
         "path": "rust/crates/s3/tests/s3_contract.rs",
         "receipt": "rust/evidence/s3-published-release-manifest-local-live.json"
+      },
+      {
+        "case": "minio_live_static_deployment_origin_matches_published_bond",
+        "mode": "local-live",
+        "path": "rust/crates/s3/tests/s3_contract.rs",
+        "receipt": "rust/evidence/s3-published-routing-and-target-name-local-live.json"
       }
     ],
     "implementation": [
