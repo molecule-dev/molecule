@@ -43,6 +43,29 @@ try {
   await provider.cancel(id)
   const missing = await rejected(() => provider.pause(id))
   const invalid = await rejected(() => provider.schedule('rust-invalid', 'invalid', async () => {}))
+  const zones = []
+  for (const timezone of [
+    'america/new_york',
+    'US/Eastern',
+    'zulu',
+    '+05',
+    '+0500',
+    '+05:30',
+    '-03:30',
+  ]) {
+    const id = await provider.schedule('rust-zone', '0 0 1 JAN *', async () => {}, { timezone })
+    const job = (await provider.list()).find((entry) => entry.id === id)
+    zones.push(job.nextRun?.toISOString().slice(5) ?? null)
+    await provider.cancel(id)
+  }
+  const invalidZones = []
+  for (const timezone of ['+0', '+2400', '+05:60', '+05:', 'UTC+05:00', ' utc ']) {
+    invalidZones.push(
+      await rejected(() =>
+        provider.schedule('rust-zone', '0 0 1 JAN *', async () => {}, { timezone }),
+      ),
+    )
+  }
   const remaining = (await provider.list()).length
   process.stdout.write(
     JSON.stringify({
@@ -54,6 +77,8 @@ try {
       resumed,
       missing,
       invalid,
+      zones,
+      invalidZones,
       remaining,
       calls,
     }),

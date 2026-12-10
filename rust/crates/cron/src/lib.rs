@@ -7,8 +7,8 @@ use std::{
 };
 
 use async_trait::async_trait;
-use chrono::{DateTime, Datelike, TimeDelta, Utc};
-use chrono_tz::Tz;
+use chrono::{DateTime, Datelike, FixedOffset, TimeDelta, Utc};
+use chrono_tz::{TZ_VARIANTS, Tz};
 use croner::{
     Cron,
     parser::{CronParser, Seconds},
@@ -26,9 +26,15 @@ use uuid::Uuid;
 
 const MAX_CLOCK_WAIT: Duration = Duration::from_secs(60);
 
+#[derive(Clone, Copy)]
+enum Zone {
+    Iana(Tz),
+    Offset(FixedOffset),
+}
+
 pub struct TokioCron {
     jobs: Mutex<IndexMap<Uuid, Arc<ScheduledJob>>>,
-    timezone: Tz,
+    timezone: Zone,
     logger: Arc<dyn Logger>,
 }
 
@@ -61,7 +67,7 @@ impl Default for TokioCron {
     fn default() -> Self {
         Self {
             jobs: Mutex::default(),
-            timezone: Tz::UTC,
+            timezone: Zone::Iana(Tz::UTC),
             logger: Arc::new(Console),
         }
     }
@@ -78,7 +84,7 @@ struct ScheduledJob {
     name: String,
     text: String,
     rules: Cron,
-    timezone: Tz,
+    timezone: Zone,
     options: Options,
     handler: Handler,
     state: Mutex<JobState>,
@@ -109,11 +115,18 @@ impl ScheduledJob {
             .filter(|start| *start > now)
             .unwrap_or(now);
         let include_start = search_from > now && search_from.timestamp_subsec_nanos() == 0;
-        let next = self
-            .rules
-            .find_next_occurrence(&search_from.with_timezone(&self.timezone), include_start)
-            .ok()?
-            .with_timezone(&Utc);
+        let next = match self.timezone {
+            Zone::Iana(zone) => self
+                .rules
+                .find_next_occurrence(&search_from.with_timezone(&zone), include_start)
+                .ok()?
+                .with_timezone(&Utc),
+            Zone::Offset(zone) => self
+                .rules
+                .find_next_occurrence(&search_from.with_timezone(&zone), include_start)
+                .ok()?
+                .with_timezone(&Utc),
+        };
         self.options
             .end_date
             .is_none_or(|end| next <= end)
@@ -361,8 +374,42 @@ async fn run_scheduled(job: &ScheduledJob, running: Running, logger: &dyn Logger
     }
 }
 
-fn parse_timezone(value: &str) -> Result<Tz, CronError> {
-    value.parse().map_err(|_| CronError::InvalidTimezone)
+fn parse_timezone(value: &str) -> Result<Zone, CronError> {
+    if matches!(value.as_bytes().first(), Some(b'+' | b'-')) {
+        return parse_offset(value)
+            .map(Zone::Offset)
+            .ok_or(CronError::InvalidTimezone);
+    }
+    TZ_VARIANTS
+        .iter()
+        .copied()
+        .find(|zone| zone.name().eq_ignore_ascii_case(value))
+        .map(Zone::Iana)
+        .ok_or(CronError::InvalidTimezone)
+}
+
+fn parse_offset(value: &str) -> Option<FixedOffset> {
+    let (sign, body) = value.split_at_checked(1)?;
+    let (hour, tail) = body.split_at_checked(2)?;
+    let hour = offset_digits(hour)?;
+    let minute = if tail.is_empty() {
+        0
+    } else {
+        offset_digits(tail.strip_prefix(':').unwrap_or(tail))?
+    };
+    if minute >= 60 {
+        return None;
+    }
+    let seconds = hour * 3600 + minute * 60;
+    FixedOffset::east_opt(if sign == "+" { seconds } else { -seconds })
+}
+
+fn offset_digits(value: &str) -> Option<i32> {
+    if value.len() == 2 && value.bytes().all(|digit| digit.is_ascii_digit()) {
+        value.parse().ok()
+    } else {
+        None
+    }
 }
 
 fn validate_window(options: &Options) -> Result<(), CronError> {

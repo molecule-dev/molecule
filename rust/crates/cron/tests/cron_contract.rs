@@ -207,6 +207,50 @@ async fn cron_matches_published_provider_for_timezones_and_lifecycle() {
     let invalid = provider
         .schedule("rust-invalid", "invalid", noop(), Options::default())
         .await;
+    let mut zones = Vec::new();
+    for zone in [
+        "america/new_york",
+        "US/Eastern",
+        "zulu",
+        "+05",
+        "+0500",
+        "+05:30",
+        "-03:30",
+    ] {
+        let id = provider
+            .schedule(
+                "rust-zone",
+                "0 0 1 JAN *",
+                noop(),
+                Options {
+                    timezone: Some(zone.to_owned()),
+                    ..Options::default()
+                },
+            )
+            .await
+            .unwrap();
+        zones.push(
+            provider.list().await[0]
+                .next_run
+                .map(|time| time.format("%m-%dT%H:%M:%S%.3fZ").to_string()),
+        );
+        provider.cancel(id).await.unwrap();
+    }
+    let mut invalid_zones = Vec::new();
+    for zone in ["+0", "+2400", "+05:60", "+05:", "UTC+05:00", " utc "] {
+        let scheduled = provider
+            .schedule(
+                "rust-zone",
+                "0 0 1 JAN *",
+                noop(),
+                Options {
+                    timezone: Some(zone.to_owned()),
+                    ..Options::default()
+                },
+            )
+            .await;
+        invalid_zones.push(scheduled == Err(CronError::InvalidTimezone));
+    }
     let remaining = provider.list().await.len();
     provider.close().await;
     assert_eq!(
@@ -219,6 +263,8 @@ async fn cron_matches_published_provider_for_timezones_and_lifecycle() {
             "resumed": resumed,
             "missing": missing == Err(CronError::JobNotFound(id)),
             "invalid": invalid == Err(CronError::InvalidExpression),
+            "zones": zones,
+            "invalidZones": invalid_zones,
             "remaining": remaining,
             "calls": calls.load(Ordering::SeqCst),
         }),
