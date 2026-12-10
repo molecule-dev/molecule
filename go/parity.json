@@ -3054,6 +3054,17 @@
           "mode": "contract",
           "path": "go/core/aitools/project_write_test.go",
           "case": "TestEditExcerptUsesUTF16AndNamesOmittedRanges"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/core/aitools/suite_summary_test.go",
+          "case": "TestPublishedSuiteTallyMatchesGo",
+          "receipt": "go/evidence/local-live-suite-summary-a74b27ae9f.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/aitools/suite_summary_test.go",
+          "case": "TestSuiteSummaryDistinguishesCompletedAndCutRuns"
         }
       ],
       "implementation": [
@@ -3068,7 +3079,8 @@
         "go/core/aitools/playwright_last_run.go",
         "go/core/aitools/edit_excerpt.go",
         "go/core/aitools/edit_text.go",
-        "go/core/aitools/project_write.go"
+        "go/core/aitools/project_write.go",
+        "go/core/aitools/suite_summary.go"
       ]
     },
     "@molecule/api-ai-translation": {
@@ -19298,6 +19310,24 @@
           "mode": "contract",
           "path": "go/internal/realtimehub/hub_test.go",
           "case": "TestRoomJoinWithoutGuardsRequiresExplicitOptIn"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/socketio_typescript_test.go",
+          "case": "TestPublishedMoleculeSocketIOClientLive",
+          "receipt": "go/evidence/local-live-realtime-auth-and-yjs-3d19696d1d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSocketIOPolling",
+          "receipt": "go/evidence/local-live-realtime-auth-and-yjs-3d19696d1d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSocketIOProtocol",
+          "receipt": "go/evidence/local-live-realtime-auth-and-yjs-3d19696d1d.json"
         }
       ],
       "implementation": [
@@ -19535,12 +19565,24 @@
           "path": "go/bonds/realtime/yjs/node_test.go",
           "case": "TestYjsNodePeerConvergenceLive",
           "receipt": "go/evidence/local-live-yjs-node-d2fb6dc835.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/yjs/node_test.go",
+          "case": "TestYjsNodePeerConvergenceLive",
+          "receipt": "go/evidence/local-live-realtime-auth-and-yjs-3d19696d1d.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/realtime-yjs"
         }
       ],
       "implementation": [
         "go/bonds/realtime/yjs/yjs.go",
         "go/bonds/realtime/yjs/events.go",
-        "go/bonds/realtime/yjs/awareness.go"
+        "go/bonds/realtime/yjs/awareness.go",
+        "go/bonds/realtime/yjs/browser_js.go"
       ]
     },
     "@molecule/api-recurring-schedule": {

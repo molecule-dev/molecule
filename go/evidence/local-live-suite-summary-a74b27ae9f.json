@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "a74b27ae9fa0e3df255652dec9dfd71239978187",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T11:00:38Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/core/aitools/suite_summary_test.go",
+      "case": "TestPublishedSuiteTallyMatchesGo",
+      "status": "passed"
+    }
+  ]
+}
