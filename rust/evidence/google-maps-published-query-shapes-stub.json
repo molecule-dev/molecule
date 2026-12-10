@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "d2495ab7d9ecbf764f077555a5779a25ecc8a75f",
+  "sourceTree": "248d5d2f9c1ef584758d1bfa74f64c7177adab59",
+  "cases": [
+    "google_maps_matches_published_queries_and_response_shapes"
+  ],
+  "reference": {
+    "npm": [
+      "@molecule/api-geolocation-google@1.0.3",
+      "@molecule/api-secrets@1.0.2"
+    ],
+    "requestCasesPerProvider": 6,
+    "fixture": "rust/crates/geolocation-google/tests/google-reference.mjs"
+  },
+  "scope": "The exact published and Rust Google Maps providers issued matching query parameters for six requests to an isolated loopback HTTP fixture. Full forward, reverse, empty, autocomplete, and timezone results matched along with a local distance calculation. The Rust provider mapped a denied query to a typed 403 without copying the vendor error body. Two additional native tests and strict Clippy passed. This receipt uses a synthetic key against loopback.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

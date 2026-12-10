@@ -5980,6 +5980,17 @@
         "case": "google_maps_preserves_location_bias_and_normalizes_all_provider_responses",
         "mode": "stub-server",
         "path": "rust/crates/geolocation-google/tests/google_contract.rs"
+      },
+      {
+        "case": "google_maps_declares_the_required_credential_without_a_default_value",
+        "mode": "contract",
+        "path": "rust/crates/geolocation-google/tests/google_contract.rs"
+      },
+      {
+        "case": "google_maps_matches_published_queries_and_response_shapes",
+        "mode": "stub-server",
+        "path": "rust/crates/geolocation-google/tests/google_contract.rs",
+        "receipt": "rust/evidence/google-maps-published-query-shapes-stub.json"
       }
     ],
     "implementation": [
