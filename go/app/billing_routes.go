@@ -129,13 +129,26 @@ func (h handlers) billingRouteCheckout(ctx context.Context, native payments.Veri
 	}
 	window := strconv.FormatInt(h.clock().Unix()/300, 10)
 	if record != nil && record.TransactionID != "" {
-		changer, ok := native.(payments.SubscriptionChangeProvider)
-		if !ok || savedCustomer(record) == "" {
+		customer := savedCustomer(record)
+		if customer == "" {
 			return result, payments.ErrInvalidProof
 		}
-		updated, err := changer.ChangeSubscription(ctx, payments.SubscriptionChange{SubscriptionID: record.TransactionID,
-			CustomerID: savedCustomer(record), PriceID: price, Quantity: 1,
-			IdempotencyKey: billingKey("change", platform, user, record.TransactionID, price, window)})
+		input := payments.SubscriptionChange{SubscriptionID: record.TransactionID, CustomerID: customer, PriceID: price,
+			Quantity: 1, IdempotencyKey: billingKey("change", platform, user, record.TransactionID, price, window)}
+		var updated payments.Subscription
+		switch changer := native.(type) {
+		case payments.HostedSubscriptionChangeProvider:
+			var revised payments.HostedSubscriptionResult
+			revised, err = changer.ChangeHostedSubscription(ctx, payments.HostedSubscriptionChange{SubscriptionChange: input, BuyerID: user})
+			if err == nil && revised.CheckoutURL != "" {
+				return billingroutes.SubscriptionUpdate{CheckoutURL: revised.CheckoutURL}, nil
+			}
+			updated = revised.Subscription
+		case payments.SubscriptionChangeProvider:
+			updated, err = changer.ChangeSubscription(ctx, input)
+		default:
+			return result, payments.ErrInvalidProof
+		}
 		if err == nil {
 			state := &billingroutes.SubscriptionState{AutoRenews: updated.WillRenew}
 			if updated.CurrentPeriodEnd != nil {

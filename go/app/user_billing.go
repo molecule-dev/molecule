@@ -139,6 +139,15 @@ func (h handlers) updateUserPlan(w http.ResponseWriter, r *http.Request, viewer 
 	}
 	customer := savedCustomer(existing)
 	window := strconv.FormatInt(h.clock().Unix()/300, 10)
+	if change, ok := provider.(payments.HostedSubscriptionChangeProvider); ok && existing != nil && existing.TransactionID != "" {
+		input := payments.SubscriptionChange{SubscriptionID: existing.TransactionID, CustomerID: customer, PriceID: price,
+			Quantity: quantity, IdempotencyKey: billingKey("user-plan-change", plan.Platform, viewer.UserID, existing.TransactionID, price, strconv.Itoa(quantity), window)}
+		revised, err := change.ChangeHostedSubscription(ctx, payments.HostedSubscriptionChange{SubscriptionChange: input, BuyerID: viewer.UserID})
+		if !errors.Is(err, payments.ErrSubscriptionEnded) {
+			h.finishHostedPlanChange(w, r, viewer, plan, input, revised, err)
+			return
+		}
+	}
 	retry := billingKey("user-plan", plan.Platform, viewer.UserID, price, strconv.Itoa(quantity), customer, redirects.SuccessURL, redirects.CancelURL, window)
 	result, err := provider.CreateCheckout(ctx, payments.Checkout{PriceID: price, Quantity: quantity, CustomerID: customer,
 		ReferenceID: viewer.UserID, SuccessURL: redirects.SuccessURL, CancelURL: redirects.CancelURL,
@@ -147,6 +156,41 @@ func (h handlers) updateUserPlan(w http.ResponseWriter, r *http.Request, viewer 
 		err = payments.ErrInvalidProof
 	}
 	billingResult(w, err, 201, object{"checkoutUrl": result.URL}, "user.error.failedToUpdateSubscription", "Could not update the subscription.")
+}
+
+func (h handlers) finishHostedPlanChange(w http.ResponseWriter, r *http.Request, viewer identity, plan payments.Plan,
+	input payments.SubscriptionChange, result payments.HostedSubscriptionResult, err error) {
+	const key, message = "user.error.failedToUpdateSubscription", "Could not update the subscription."
+	if err != nil || result.CheckoutURL != "" {
+		if err == nil && !safeBillingURL(result.CheckoutURL) {
+			err = payments.ErrInvalidProof
+		}
+		billingResult(w, err, 201, object{"checkoutUrl": result.CheckoutURL}, key, message)
+		return
+	}
+	current := result.Subscription
+	if !current.Active || current.ID != input.SubscriptionID || input.CustomerID == "" {
+		billingResult(w, payments.ErrInvalidProof, 400, nil, key, message)
+		return
+	}
+	verified := payments.Verified{TransactionID: current.ID, BuyerRef: viewer.UserID, CustomerID: input.CustomerID,
+		AutoRenews: &current.WillRenew, ProductID: current.ProductID, PriceID: input.PriceID}
+	if current.CurrentPeriodEnd != nil {
+		expires := time.UnixMilli(*current.CurrentPeriodEnd).UTC()
+		if !expires.After(h.clock()) {
+			billingResult(w, payments.ErrInvalidProof, 400, nil, key, message)
+			return
+		}
+		verified.ExpiresAt = &expires
+	}
+	ctx := r.Context()
+	err = h.applyVerifiedPlan(ctx, viewer.UserID, plan.Platform, payments.HostedSubscription, plan, verified, nil)
+	var props object
+	if err == nil {
+		h.invalidatePlan(viewer.UserID)
+		props, err = h.store.user(ctx, viewer.UserID)
+	}
+	billingResult(w, err, 200, object{"props": props}, key, message)
 }
 
 func (h handlers) downgradeUserPlan(ctx context.Context, user string) (object, error) {

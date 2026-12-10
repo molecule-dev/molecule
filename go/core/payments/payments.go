@@ -216,6 +216,23 @@ type SubscriptionChangeProvider interface {
 	ChangeSubscription(context.Context, SubscriptionChange) (Subscription, error)
 }
 
+// HostedSubscriptionChange scopes a plan change to an authenticated buyer.
+type HostedSubscriptionChange struct {
+	SubscriptionChange
+	BuyerID string
+}
+
+// HostedSubscriptionResult returns the authoritative subscription when applied,
+// or the buyer approval URL while the change is pending.
+type HostedSubscriptionResult struct {
+	Subscription Subscription
+	CheckoutURL  string
+}
+
+type HostedSubscriptionChangeProvider interface {
+	ChangeHostedSubscription(context.Context, HostedSubscriptionChange) (HostedSubscriptionResult, error)
+}
+
 type Notification struct {
 	ID            string
 	TransactionID string

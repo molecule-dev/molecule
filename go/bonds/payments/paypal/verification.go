@@ -2,6 +2,7 @@ package paypal
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -10,9 +11,10 @@ import (
 )
 
 var (
-	_ payments.CheckoutProvider     = (*Provider)(nil)
-	_ payments.Verifier             = (*Provider)(nil)
-	_ payments.CancellationProvider = (*Provider)(nil)
+	_ payments.CheckoutProvider                 = (*Provider)(nil)
+	_ payments.Verifier                         = (*Provider)(nil)
+	_ payments.CancellationProvider             = (*Provider)(nil)
+	_ payments.HostedSubscriptionChangeProvider = (*Provider)(nil)
 )
 
 func (*Provider) VerificationFlow() payments.VerificationFlow { return payments.HostedSubscription }
@@ -95,6 +97,75 @@ func (p *Provider) Subscription(ctx context.Context, id string) (payments.Subscr
 		return payments.Subscription{}, err
 	}
 	return NormalizeSubscription(row, plan), nil
+}
+
+// ChangeHostedSubscription asks PayPal to revise an existing buyer-owned
+// subscription. Approval links never change local entitlements.
+func (p *Provider) ChangeHostedSubscription(ctx context.Context, input payments.HostedSubscriptionChange) (payments.HostedSubscriptionResult, error) {
+	var result payments.HostedSubscriptionResult
+	if input.BuyerID == "" || !validID(input.CustomerID, "") || !validID(input.PriceID, "P-") {
+		return result, payments.ErrInvalidProof
+	}
+	if !validID(input.SubscriptionID, "I-") {
+		// An order's capture ID is not a recurring subscription.
+		if validID(input.SubscriptionID, "") && !strings.HasPrefix(input.SubscriptionID, "I-") {
+			return result, payments.ErrSubscriptionEnded
+		}
+		return result, payments.ErrInvalidProof
+	}
+	session, err := p.connect()
+	if err != nil {
+		return result, err
+	}
+	lookup := func() (Subscription, error) {
+		row, err := p.getSubscription(ctx, session, input.SubscriptionID)
+		if err != nil {
+			if notFound(err) {
+				return Subscription{}, payments.ErrSubscriptionEnded
+			}
+			return Subscription{}, err
+		}
+		if row.Buyer != input.BuyerID || row.Subscriber.PayerID != input.CustomerID {
+			return Subscription{}, payments.ErrInvalidProof
+		}
+		return row, nil
+	}
+	row, err := lookup()
+	if err != nil {
+		return result, err
+	}
+	state := NormalizeStatus(row.Status)
+	if state == payments.Canceled || state == payments.Expired {
+		return result, payments.ErrSubscriptionEnded
+	}
+	if state != payments.Active && (state != payments.PastDue || row.PlanID == input.PriceID) {
+		return result, payments.ErrInvalidProof
+	}
+	if row.PlanID != input.PriceID {
+		revised, err := p.reviseSubscription(ctx, session, row.ID, input.PriceID, input.IdempotencyKey)
+		if err != nil || revised.URL != "" {
+			return payments.HostedSubscriptionResult{CheckoutURL: revised.URL}, err
+		}
+		row, err = lookup()
+		if errors.Is(err, payments.ErrSubscriptionEnded) {
+			return result, payments.ErrInvalidProof
+		}
+		if err != nil {
+			return result, err
+		}
+		if row.PlanID != input.PriceID || NormalizeStatus(row.Status) != payments.Active {
+			return result, payments.ErrInvalidProof
+		}
+	}
+	if end := parseTime(row.Billing.NextBilling); end == nil || !end.After(p.config.Now()) {
+		return result, payments.ErrInvalidProof
+	}
+	plan, err := p.planOrFallback(ctx, session, row.PlanID)
+	if err != nil {
+		return result, err
+	}
+	result.Subscription = NormalizeSubscription(row, plan)
+	return result, nil
 }
 
 func (p *Provider) CancelSubscription(ctx context.Context, id string) (payments.Subscription, error) {

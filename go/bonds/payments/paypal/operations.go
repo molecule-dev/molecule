@@ -314,12 +314,16 @@ func (p *Provider) getSubscription(ctx context.Context, session remote, id strin
 }
 
 func (p *Provider) ReviseSubscription(ctx context.Context, id, planID, idempotency string) (payments.HostedSession, error) {
-	if !validID(id, "I-") || !validID(planID, "P-") {
-		return payments.HostedSession{}, ErrInput
-	}
 	session, err := p.connect()
 	if err != nil {
 		return payments.HostedSession{}, err
+	}
+	return p.reviseSubscription(ctx, session, id, planID, idempotency)
+}
+
+func (p *Provider) reviseSubscription(ctx context.Context, session remote, id, planID, idempotency string) (payments.HostedSession, error) {
+	if !validID(id, "I-") || !validID(planID, "P-") {
+		return payments.HostedSession{}, ErrInput
 	}
 	out, err := call[Subscription](ctx, p, session, http.MethodPost, subscriptionsPath+"/"+id+"/revise", idempotency, map[string]string{"plan_id": planID})
 	if err != nil {
@@ -328,7 +332,13 @@ func (p *Provider) ReviseSubscription(ctx context.Context, id, planID, idempoten
 	if out.ID != id {
 		return payments.HostedSession{}, ErrResponse
 	}
-	return payments.HostedSession{ID: id, URL: approval(out.Links, session)}, nil
+	location := approval(out.Links, session)
+	if location == "" && slices.ContainsFunc(out.Links, func(link Link) bool {
+		return link.Rel == "approve" || link.Rel == "payer-action"
+	}) {
+		return payments.HostedSession{}, ErrResponse
+	}
+	return payments.HostedSession{ID: id, URL: location}, nil
 }
 
 func (p *Provider) CreateOrder(ctx context.Context, input OrderInput) (payments.HostedSession, error) {
