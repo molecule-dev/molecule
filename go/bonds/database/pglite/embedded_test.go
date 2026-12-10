@@ -65,7 +65,9 @@ func TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines(t *testing.T) {
 		}
 	})
 	t.Run("memory", func(t *testing.T) {
-		config := EmbeddedConfig{DataDir: MemoryDirectory, ModulesDir: modules}
+		t.Setenv(DataDirectoryKey, MemoryDirectory)
+		t.Setenv(ModulesDirectoryKey, modules)
+		config := EmbeddedConfig{}
 		first, err := OpenEmbedded(ctx, config)
 		if err != nil {
 			t.Fatalf("could not start the in-memory engine: %v", err)

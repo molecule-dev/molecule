@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/url"
@@ -37,6 +38,25 @@ func TestPGliteSocketPolicy(t *testing.T) {
 	} {
 		if _, err := connectionURL(raw); !errors.Is(err, ErrConfig) {
 			t.Fatalf("unsafe or implicit socket endpoint was accepted: %v", err)
+		}
+	}
+	const marker = "go-private-auth-fixture"
+	secret := Config{URL: "postgres://go-user:" + marker + "@127.0.0.1:9000/go-pglite"}
+	if strings.Contains(fmt.Sprintf("%v %+v %#v", secret, secret, secret), marker) {
+		t.Fatal("formatting PGlite settings exposed the socket credentials")
+	}
+	definitions := SecretDefinitions()
+	if len(definitions) != 3 || definitions[0].Key != DataDirectoryKey || definitions[0].Default == nil || *definitions[0].Default != defaultDataDir {
+		t.Fatal("PGlite omitted its local data directory declaration")
+	}
+	for _, item := range definitions {
+		if item.Required == nil || *item.Required {
+			t.Fatal("PGlite requires an operator secret for its local defaults")
+		}
+	}
+	for _, feature := range []database.SQLFeature{database.ForeignKeyAction, database.PartialIndex, database.UniquePartialIndex} {
+		if declared := (&Pool{}).SQLCapabilities()[feature]; declared.Support != database.SQLNative || !strings.Contains(declared.Note, "PGlite") {
+			t.Errorf("PGlite did not declare native support for %s", feature)
 		}
 	}
 }

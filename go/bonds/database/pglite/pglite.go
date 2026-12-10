@@ -22,6 +22,9 @@ type Config struct {
 	ObserveFailure database.Observer
 }
 
+func (Config) String() string     { return "pglite socket configuration" }
+func (c Config) GoString() string { return c.String() }
+
 type Pool struct{ *postgresql.Pool }
 
 var (
@@ -35,7 +38,7 @@ func Open(ctx context.Context, address string) (database.Pool, error) {
 
 func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 	if cfg.URL == "" {
-		cfg.URL = os.Getenv("PGLITE_URL")
+		cfg.URL = os.Getenv(SocketURLKey)
 	}
 	address, err := connectionURL(cfg.URL)
 	if err != nil {

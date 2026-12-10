@@ -83,7 +83,7 @@ func TestPGlitePublishedTypeScriptRoundTrip(t *testing.T) {
 
 const publishedPGliteFixture = `
 import assert from 'node:assert/strict'
-import { applyMigrations, createPool, createStore } from '@molecule/api-database-pglite'
+import { applyMigrations, createPool, createStore, databasePgliteSecretDefinitions, sqlCapabilities } from '@molecule/api-database-pglite'
 import { create, setPool, setStore, withTransaction } from '@molecule/api-database'
 
 const table = 'go_pglite_records'
@@ -93,6 +93,12 @@ setPool(pool)
 setStore(store)
 const when = '2026-12-09T13:14:15.123Z'
 try {
+  const dataDir = databasePgliteSecretDefinitions.find(({ key }) => key === 'PGLITE_DATA_DIR')
+  assert.equal(dataDir.required, false)
+  assert.equal(dataDir.default, './data/pglite')
+  for (const feature of ['fk-referential-action', 'partial-index', 'unique-partial-index']) {
+    assert.equal(sqlCapabilities[feature].support, 'native')
+  }
   await applyMigrations(pool, [
     { name: '0001_create.sql', sql: 'SELECT go_should_not_replay' },
     { name: '0002_seed.sql', sql: "INSERT INTO go_pglite_records (id, label) VALUES ('go-type-seed', 'go-typescript')" },

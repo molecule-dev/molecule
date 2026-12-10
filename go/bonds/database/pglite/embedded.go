@@ -64,16 +64,16 @@ func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error
 		cfg.StartupTimeout = 20 * time.Second
 	}
 	if cfg.ModulesDir == "" {
-		cfg.ModulesDir = os.Getenv("PGLITE_NODE_DIR")
+		cfg.ModulesDir = os.Getenv(ModulesDirectoryKey)
 	}
 	if cfg.ModulesDir == "" {
 		cfg.ModulesDir = "."
 	}
 	if cfg.DataDir == "" {
-		cfg.DataDir = os.Getenv("PGLITE_DATA_DIR")
+		cfg.DataDir = os.Getenv(DataDirectoryKey)
 	}
 	if cfg.DataDir == "" {
-		cfg.DataDir = filepath.Join("data", "pglite")
+		cfg.DataDir = defaultDataDir
 	}
 	startup, cancel := context.WithTimeout(ctx, cfg.StartupTimeout)
 	defer cancel()
