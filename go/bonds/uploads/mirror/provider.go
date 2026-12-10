@@ -137,13 +137,13 @@ type writeResult struct {
 	err  error
 }
 
-func uploadCopy(ctx context.Context, provider uploads.Provider, input uploads.Input) (file uploads.File, err error) {
+func callTarget[T any](operation string, call func() (T, error)) (value T, err error) {
 	defer func() {
 		if recover() != nil {
-			err = errors.New("uploads mirror: target upload failed")
+			err = fmt.Errorf("uploads mirror: target %s failed", operation)
 		}
 	}()
-	return provider.Upload(ctx, input)
+	return call()
 }
 
 func (p *Provider) Upload(ctx context.Context, input uploads.Input) (uploads.File, error) {
@@ -168,7 +168,7 @@ func (p *Provider) Upload(ctx context.Context, input uploads.Input) (uploads.Fil
 		writes.Go(func() {
 			input := input
 			input.Body = io.NewSectionReader(source, 0, size)
-			file, err := uploadCopy(ctxWrite, target.Storage, input)
+			file, err := callTarget("upload", func() (uploads.File, error) { return target.Storage.Upload(ctxWrite, input) })
 			if err == nil && (!file.Uploaded || !validID(file.ID)) {
 				err = ErrNotCommitted
 			}
@@ -241,7 +241,7 @@ func (p *Provider) Get(ctx context.Context, id string) (io.ReadCloser, error) {
 		var read io.ReadCloser
 		err := ErrUnknownTarget
 		if ok {
-			read, err = target.Storage.Get(ctx, copy.ID)
+			read, err = callTarget("get", func() (io.ReadCloser, error) { return target.Storage.Get(ctx, copy.ID) })
 		}
 		if err == nil && read != nil {
 			return read, nil
@@ -346,16 +346,26 @@ func (p *Provider) Locate(ctx context.Context, id string) ([]Location, error) {
 		return nil, err
 	}
 	locations := make([]Location, len(copies))
+	failures := make([]error, len(copies))
+	var lookups sync.WaitGroup
 	for i, copy := range copies {
 		locations[i].Copy = copy
 		target, _ := p.target(copy.Target)
 		if inspector, ok := target.Storage.(uploads.Inspector); ok {
-			present, err := inspector.Exists(ctx, copy.ID)
-			if err != nil {
-				_ = p.report(copy.Target, "head", err)
-			} else {
-				locations[i].Present = &present
-			}
+			lookups.Go(func() {
+				present, err := callTarget("head", func() (bool, error) { return inspector.Exists(ctx, copy.ID) })
+				if err != nil {
+					failures[i] = err
+				} else {
+					locations[i].Present = &present
+				}
+			})
+		}
+	}
+	lookups.Wait()
+	for i, failure := range failures {
+		if failure != nil {
+			p.report(copies[i].Target, "head", failure)
 		}
 	}
 	return locations, ctx.Err()

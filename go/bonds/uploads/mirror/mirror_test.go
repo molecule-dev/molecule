@@ -22,6 +22,16 @@ type overrideUpload struct {
 	write func(context.Context, uploads.Input) (uploads.File, error)
 }
 
+type unavailableReader struct{ uploads.Provider }
+
+func (unavailableReader) Get(context.Context, string) (io.ReadCloser, error) {
+	panic("go-target-private-fixture")
+}
+
+func (unavailableReader) Exists(context.Context, string) (bool, error) {
+	panic("go-target-private-fixture")
+}
+
 func (p overrideUpload) Upload(ctx context.Context, input uploads.Input) (uploads.File, error) {
 	return p.write(ctx, input)
 }
@@ -51,6 +61,43 @@ func localStorage(t *testing.T) (*filesystem.Provider, string) {
 	}
 	t.Cleanup(func() { _ = provider.Close() })
 	return provider, root
+}
+
+func TestMirrorFallsBackAndReportsUnknownWhenAReaderFails(t *testing.T) {
+	primary, _ := localStorage(t)
+	backup, _ := localStorage(t)
+	var events []mirror.Failure
+	provider, err := mirror.New(mirror.Config{
+		Targets: []mirror.Target{{Name: "go-primary", Storage: unavailableReader{primary}}, {Name: "go-backup", Storage: backup}},
+		TempDir: t.TempDir(), OnTargetFailure: func(failure mirror.Failure) { events = append(events, failure) },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	const contents = "go-backup-copy"
+	file, err := provider.Upload(ctx, uploads.Input{Body: strings.NewReader(contents), MIMEType: "text/plain"})
+	if err != nil {
+		t.Fatal("could not stage the mirror fixture")
+	}
+	reader, err := provider.Get(ctx, file.ID)
+	if err != nil {
+		t.Fatal("the mirror did not attempt its backup copy")
+	}
+	data, err := io.ReadAll(reader)
+	_ = reader.Close()
+	if err != nil || string(data) != contents {
+		t.Fatal("the backup copy did not preserve the file")
+	}
+	locations, err := provider.Locate(ctx, file.ID)
+	if err != nil || len(locations) != 2 || locations[0].Target != "go-primary" || locations[0].Present != nil ||
+		locations[1].Target != "go-backup" || locations[1].Present == nil || !*locations[1].Present {
+		t.Fatal("the failed inspection hid a healthy copy or reported an unverified absence")
+	}
+	if len(events) != 2 || events[0].Operation != "get" || events[1].Operation != "head" ||
+		strings.Contains(events[0].Error()+events[1].Error(), "go-target-private-fixture") {
+		t.Fatal("the target diagnostics were missing or exposed private information")
+	}
 }
 
 func TestMirrorRequiredRollbackSurvivesObserverPanic(t *testing.T) {
