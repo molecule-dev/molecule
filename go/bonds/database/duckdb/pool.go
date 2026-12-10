@@ -260,7 +260,7 @@ func (p *Pool) Ping(ctx context.Context) error {
 	return normalizeError(ctx, conn.PingContext(ctx))
 }
 
-func (p *Pool) DataStore() database.DataStore { return sqlstore.New(p, "") }
+func (p *Pool) DataStore() database.DataStore { return sqlstore.NewDuckDB(p) }
 
 // DuckDB serializes resource writes on one database connection per file.
 func (*Pool) ForUpdateClause() string { return "" }

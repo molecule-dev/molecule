@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/molecule-dev/molecule/go/bonds/database/internal/sqlcode"
 	"github.com/molecule-dev/molecule/go/bonds/database/internal/transaction"
 	"github.com/molecule-dev/molecule/go/core/database"
 )
@@ -26,8 +27,28 @@ type executor struct {
 	pool *Pool
 }
 
-func (e executor) Exec(ctx context.Context, statement string, params ...any) (int64, error) {
+// ErrBoundStatements prevents a preceding statement from writing before binding fails.
+var ErrBoundStatements = errors.New("duckdb: bind parameters to a single statement")
+
+func checkStatement(statement string, params []any) error {
 	if err := transaction.CheckSQL(statement); err != nil {
+		return err
+	}
+	if len(params) == 0 {
+		return nil
+	}
+	first := true
+	for range sqlcode.Statements(statement) {
+		if !first {
+			return ErrBoundStatements
+		}
+		first = false
+	}
+	return nil
+}
+
+func (e executor) Exec(ctx context.Context, statement string, params ...any) (int64, error) {
+	if err := checkStatement(statement, params); err != nil {
 		return 0, err
 	}
 	result, err := e.sql.ExecContext(ctx, statement, params...)
@@ -41,7 +62,7 @@ func (e executor) Exec(ctx context.Context, statement string, params ...any) (in
 }
 
 func (e executor) Query(ctx context.Context, statement string, params ...any) (result database.Rows, err error) {
-	if err := transaction.CheckSQL(statement); err != nil {
+	if err := checkStatement(statement, params); err != nil {
 		return database.Rows{}, err
 	}
 	rows, err := e.sql.QueryContext(ctx, statement, params...)

@@ -23,6 +23,7 @@ type Store struct {
 	offsetWithoutLimit string
 	needsGeneratedID   func(context.Context, database.Executor, string) (bool, error)
 	mysql              bool
+	duckdb             bool
 }
 
 var _ database.TransactionalDataStore = (*Store)(nil)
@@ -97,8 +98,9 @@ func (s *Store) identifiers(fields []string) ([]string, error) {
 }
 
 type statement struct {
-	args  []any
-	store *Store
+	jsonColumns map[string]bool
+	args        []any
+	store       *Store
 }
 
 func (s *statement) bind(value any) string {
@@ -305,6 +307,16 @@ func (s *Store) FindMany(ctx context.Context, table string, options database.Fin
 		sql += " OFFSET " + stmt.bind(options.Offset)
 	}
 	executor := transaction.Executor(ctx, s.db)
+	var jsonColumns map[string]bool
+	if s.duckdb {
+		jsonColumns, err = duckdbJSONColumns(ctx, executor, table)
+		if err != nil {
+			return nil, err
+		}
+		for _, field := range options.AsText {
+			delete(jsonColumns, field)
+		}
+	}
 	rows, err := executor.Query(ctx, sql, stmt.args...)
 	if err != nil {
 		return nil, err
@@ -312,7 +324,8 @@ func (s *Store) FindMany(ctx context.Context, table string, options database.Fin
 	if s.mysql {
 		return mysqlReadRecords(ctx, executor, table, rows)
 	}
-	return records(rows), nil
+	result := records(rows)
+	return result, duckdbDecodeJSON(result, jsonColumns)
 }
 
 // Count counts records matching the filters.
@@ -365,6 +378,16 @@ func (s *Store) Create(ctx context.Context, table string, data database.Record) 
 		}
 	}
 	stmt := statement{store: s}
+	if s.duckdb {
+		stmt.jsonColumns, err = duckdbJSONColumns(ctx, transaction.Executor(ctx, s.db), table)
+		if err != nil {
+			return database.Mutation{}, err
+		}
+		data, err = duckdbEncodeJSON(data, stmt.jsonColumns)
+		if err != nil {
+			return database.Mutation{}, err
+		}
+	}
 	columns, values, err := stmt.values(data)
 	if err != nil {
 		return database.Mutation{}, err
@@ -434,6 +457,16 @@ func (s *Store) update(ctx context.Context, table string, where []database.Condi
 			return "", stmt, err
 		}
 	}
+	if s.duckdb {
+		stmt.jsonColumns, err = duckdbJSONColumns(ctx, transaction.Executor(ctx, s.db), table)
+		if err != nil {
+			return "", stmt, err
+		}
+		data, err = duckdbEncodeJSON(data, stmt.jsonColumns)
+		if err != nil {
+			return "", stmt, err
+		}
+	}
 	columns, values, err := stmt.values(data)
 	if err != nil || len(columns) == 0 {
 		return "", stmt, errors.New("data store: update must supply valid fields")
@@ -457,7 +490,11 @@ func (s *Store) returning(ctx context.Context, stmt statement, sql string) (data
 	if len(rows.Values) != 1 {
 		return database.Mutation{}, errors.New("data store: single-record operation returned multiple rows")
 	}
-	return database.Mutation{Affected: 1, Data: records(rows)[0]}, nil
+	result := records(rows)
+	if err := duckdbDecodeJSON(result, stmt.jsonColumns); err != nil {
+		return database.Mutation{}, err
+	}
+	return database.Mutation{Affected: 1, Data: result[0]}, nil
 }
 
 // DeleteByID removes a row with the supplied id.

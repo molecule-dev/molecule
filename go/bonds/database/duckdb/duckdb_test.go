@@ -86,6 +86,19 @@ CREATE TABLE "go-related" (id VARCHAR PRIMARY KEY, item VARCHAR REFERENCES "go-i
 		!reflect.DeepEqual(rows.Values[0], []any{"go-second", "go-first", "9007199254740999", `{"source":"go-test"}`}) {
 		t.Fatalf("raw DuckDB order, precision and JSON: %+v %v", rows, err)
 	}
+	const partialWrite = `INSERT INTO "go-items" (id,title) VALUES ('go-unwanted','go-unwanted'); SELECT $1::INT`
+	if _, err := pool.Exec(ctx, partialWrite, 1); !errors.Is(err, ErrBoundStatements) {
+		t.Fatal("a multi-statement Exec with parameters reached the driver")
+	}
+	if _, err := pool.Query(ctx, partialWrite, 1); !errors.Is(err, ErrBoundStatements) {
+		t.Fatal("a multi-statement Query with parameters reached the driver")
+	}
+	if item, err := pool.DataStore().FindByID(ctx, "go-items", "go-unwanted"); err != nil || item != nil {
+		t.Fatal("rejecting a multi-statement bind still committed its first write")
+	}
+	if multi, err := pool.Query(ctx, `SELECT 1; SELECT 2`); err != nil || len(multi.Values) != 1 || multi.Values[0][0] != int32(2) {
+		t.Fatalf("an unbound multi-statement query did not return its last result: %+v %v", multi, err)
+	}
 	forcedRollback := errors.New("go-artificial-abort")
 	err = pool.WithinTransaction(ctx, func(ctx context.Context, tx database.Transaction) error {
 		if _, err := pool.Query(ctx, "SELECT 1"); !errors.Is(err, database.ErrTransactionContext) {
@@ -129,5 +142,21 @@ CREATE TABLE "go-related" (id VARCHAR PRIMARY KEY, item VARCHAR REFERENCES "go-i
 	}
 	if row, err := second.DataStore().FindByID(ctx, "go-items", "go-item-1"); row["title"] != "go-updated" || err != nil {
 		t.Fatalf("closing one pool closed a file still in use: %+v %v", row, err)
+	}
+	if err := second.Close(); err != nil {
+		t.Fatal(err)
+	}
+	readOnly := defaults
+	readOnly.ReadOnly = true
+	reader, err := OpenConfig(ctx, readOnly)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	if item, err := reader.DataStore().FindByID(ctx, "go-items", "go-item-1"); err != nil || item["title"] != "go-updated" {
+		t.Fatal("read-only DuckDB could not read the original row")
+	}
+	if _, err := reader.Exec(ctx, `DELETE FROM "go-items"`); err == nil {
+		t.Fatal("a read-only DuckDB pool accepted a write")
 	}
 }

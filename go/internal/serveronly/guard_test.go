@@ -30,6 +30,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"templating-mjml", "bonds/templating/mjml"},
 		{"database-sqlite", "bonds/database/sqlite"}, {"database-postgresql", "bonds/database/postgresql"},
 		{"database-mysql", "bonds/database/mysql"},
+		{"database-duckdb", "bonds/database/duckdb"},
 		{"project-archive-external-state-sqlite", "bonds/projectarchive/sqlite"},
 		{"database-d1", "bonds/database/d1"},
 		{"reporting-database", "bonds/reporting/database"},

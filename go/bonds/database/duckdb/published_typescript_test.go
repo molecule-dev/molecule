@@ -10,8 +10,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/molecule-dev/molecule/go/core/database"
 )
 
 func TestPublishedDuckDBSharesFilesAndMigrationLedger(t *testing.T) {
@@ -39,18 +42,26 @@ func verifySharedDatabase(t *testing.T, reference, origin string) {
 	if origin == "legacy-go" {
 		namespace = ""
 	}
-	const first = `CREATE TABLE go_shared(id VARCHAR PRIMARY KEY, payload JSONB);
-INSERT INTO go_shared VALUES ('go-base', '{"source":"go-initial"}');
+	const first = `CREATE TABLE go_shared(id VARCHAR PRIMARY KEY, payload JSONB, note VARCHAR DEFAULT '{"ordinary":true}');
+INSERT INTO go_shared (id,payload) VALUES ('go-base', '{"source":"go-initial"}');
 CREATE TABLE go_index_rows (id VARCHAR PRIMARY KEY, owner VARCHAR, scope VARCHAR, enabled BOOLEAN);
 CREATE UNIQUE INDEX "go-partial-where" ON go_index_rows USING btree (owner, lower(scope))
   WHERE enabled IS TRUE AND scope NOT LIKE 'go-ignore,%';
 CREATE INDEX "go-covering" ON go_index_rows USING btree (scope) WHERE enabled IS TRUE;
 INSERT INTO go_index_rows VALUES ('go-off-a','go-owner','go-scope',false),
   ('go-off-b','go-owner','go-scope',false),('go-on','go-owner','go-scope',true);`
-	const second = `INSERT INTO go_shared VALUES ('go-ts', '{"source":"go-typescript"}');`
+	const second = `INSERT INTO go_shared (id,payload) VALUES ('go-ts', '{"source":"go-typescript"}');`
 	const third = `BEGIN WORK;
-INSERT INTO go_shared VALUES ('go-native', '{"source":"go-native"}');
+INSERT INTO go_shared (id,payload) VALUES ('go-native', '{"source":"go-native"}');
 COMMIT WORK;`
+	for name, data := range map[string]string{
+		"go-events.csv":  "event,visits\ngo-landing,3\ngo-signup,2\n",
+		"go-events.json": `[{"event":"go-landing","visits":3},{"event":"go-signup","visits":2}]`,
+	} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	write := func(name, sql string) {
 		t.Helper()
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(sql), 0600); err != nil {
@@ -61,6 +72,7 @@ COMMIT WORK;`
 	const node = `
 import assert from 'node:assert/strict';
 import {applyMigrations,createPool,createStore} from '@molecule/api-database-duckdb';
+import {dirname,join} from 'node:path';
 const [path,dir,namespace,expectedCount] = process.argv.slice(1);
 console.log = () => {};
 const pool = createPool({path,threads:1,memoryLimit:'256MB'});
@@ -76,6 +88,14 @@ try {
   const [unconstrained] = (await pool.query('SELECT count(*) AS count FROM go_index_rows WHERE enabled IS FALSE')).rows;
   assert.equal(unconstrained.count,2);
   await assert.rejects(pool.query("INSERT INTO go_index_rows VALUES ('go-conflict','go-owner','GO-SCOPE',true)"), /duplicate key/i);
+  for (const [reader,file,total] of [['read_csv_auto','go-events.csv',5],['read_json_auto','go-events.json',5]]) {
+    const [value] = (await pool.query('SELECT sum(visits)::BIGINT AS total FROM '+reader+'($1)',[join(dirname(path),file)])).rows;
+    assert.equal(value.total,total);
+  }
+  if (Number(expectedCount) === 3) {
+    const {rows:parquet} = await pool.query('SELECT id FROM read_parquet($1) ORDER BY id',[join(dirname(path),'go-shared.parquet')]);
+    assert.deepEqual(parquet.map(row=>row.id),rows.map(row=>row.id));
+  }
   process.stdout.write(JSON.stringify(rows.map(({id,source})=>[id,source])));
 } finally { await pool.end(); }
 `
@@ -160,6 +180,48 @@ try {
 		want := [][]string{{"go-base", "go-initial"}, {"go-native", "go-native"}, {"go-ts", "go-typescript"}}
 		if !reflect.DeepEqual(rows, want) {
 			t.Fatal("Go did not preserve the shared rows")
+		}
+		for _, source := range []struct{ reader, file string }{{"read_csv_auto", "go-events.csv"}, {"read_json_auto", "go-events.json"}} {
+			values, err := pool.Query(t.Context(), `SELECT CAST(sum(visits) AS VARCHAR) FROM `+source.reader+`($1)`, filepath.Join(root, source.file))
+			if err != nil || !reflect.DeepEqual(values.Values, [][]any{{"5"}}) {
+				t.Fatal("Go could not aggregate the shared analytical file")
+			}
+		}
+		parquet := strings.ReplaceAll(filepath.Join(root, "go-shared.parquet"), "'", "''")
+		if _, err := pool.Exec(t.Context(), `COPY go_shared TO '`+parquet+`' (FORMAT PARQUET)`); err != nil {
+			t.Fatal("Go could not export the shared Parquet fixture")
+		}
+		store := pool.DataStore()
+		row, err := store.FindByID(t.Context(), "go_shared", "go-ts")
+		if err != nil || !reflect.DeepEqual(row["payload"], map[string]any{"source": "go-typescript"}) || row["note"] != `{"ordinary":true}` {
+			t.Fatal("the store did not distinguish JSON columns from ordinary text")
+		}
+		asText, err := store.FindMany(t.Context(), "go_shared", database.FindOptions{Select: []string{"payload"}, AsText: []string{"payload"}})
+		if err != nil || len(asText) != 3 {
+			t.Fatal("could not project JSON columns as text")
+		}
+		for _, row := range asText {
+			if _, ok := row["payload"].(string); !ok {
+				t.Fatal("the store decoded an explicit text projection")
+			}
+		}
+		txStore := store.(database.TransactionalDataStore)
+		err = txStore.WithinTransaction(t.Context(), func(ctx context.Context, tx database.DataStore) error {
+			const temporary = "go-temporary"
+			payload := map[string]any{"source": "go-typed"}
+			created, err := tx.Create(ctx, "go_shared", database.Record{"id": temporary, "payload": payload})
+			if err != nil || !reflect.DeepEqual(created.Data["payload"], payload) {
+				return errors.New("create did not return its typed JSON value")
+			}
+			updated, err := tx.UpdateByID(ctx, "go_shared", temporary, database.Record{"payload": []any{"go-updated"}})
+			if err != nil || !reflect.DeepEqual(updated.Data["payload"], []any{"go-updated"}) {
+				return errors.New("update did not return its typed JSON value")
+			}
+			_, err = tx.DeleteByID(ctx, "go_shared", temporary)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
 		write("003_go.sql", third+" -- go-drift")
 		if err := pool.MigrateNamespace(t.Context(), os.DirFS(root), "go-migrations", namespace); !errors.Is(err, ErrDrift) {
