@@ -6583,6 +6583,23 @@
           "path": "rust/crates/email/tests/http_email_contract.rs"
         },
         {
+          "case": "mailgun_matches_published_acceptance_and_sandbox_behavior",
+          "mode": "stub-server",
+          "path": "rust/crates/email/tests/http_email_contract.rs",
+          "receipt": "rust/evidence/mailgun-published-acceptance-and-sandbox-stub.json"
+        },
+        {
+          "case": "mailgun_resolves_scoped_configuration_and_preserves_an_explicit_transport",
+          "mode": "contract",
+          "path": "rust/crates/email/tests/http_email_contract.rs"
+        },
+        {
+          "case": "mailgun_live_rust_sandbox_test_mode",
+          "mode": "vendor-live",
+          "path": "rust/crates/email/tests/http_email_contract.rs",
+          "receipt": "rust/evidence/mailgun-configured-test-mode-recipient-policy-live.json"
+        },
+        {
           "case": "mailgun_live_domain_read_accepts_configured_credential",
           "mode": "vendor-live",
           "path": "rust/crates/email/tests/http_email_contract.rs",

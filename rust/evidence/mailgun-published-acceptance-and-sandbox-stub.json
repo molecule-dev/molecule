@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "9612895d964807059ca2dc0ef0276fc15a6215b6",
+  "sourceTree": "34984f47e6a5297a07f74219de8a5c59b53778ec",
+  "cases": ["mailgun_matches_published_acceptance_and_sandbox_behavior"],
+  "reference": {
+    "package": "@molecule/api-emails-mailgun@1.0.12",
+    "fixture": "rust/crates/email/tests/mailgun-reference.mjs"
+  },
+  "scope": "The published provider and Rust Mailgun agreed on accepted and rejected recipient lists, the message ID and response for an accepted request, the sandbox-only fallback for a recipient restriction, and rejection of a multiline subject. The fixture checked Basic authentication, provider-enforced test mode, named addresses, CC, BCC, Reply-To and attachment filenames on both multipart requests. Native configuration and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}
