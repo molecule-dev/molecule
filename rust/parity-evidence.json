@@ -14307,6 +14307,12 @@
         "path": "rust/crates/search/tests/database_search_contract.rs"
       },
       {
+        "case": "sqlite_search_coalesces_index_creation_and_retries_after_failures",
+        "mode": "local-live",
+        "path": "rust/crates/search/tests/database_search_contract.rs",
+        "receipt": "rust/evidence/sqlite-search-index-creation-live.json"
+      },
+      {
         "case": "sqlite_search_keeps_combining_marks_and_private_use_letters_in_prefixes",
         "mode": "contract",
         "path": "rust/crates/search/tests/database_search_contract.rs"
