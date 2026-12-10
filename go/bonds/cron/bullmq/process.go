@@ -25,8 +25,8 @@ type cronResult struct {
 type response = bullmqbridge.Reply[cronResult]
 type bridge = bullmqbridge.Process[cronResult]
 
-func startBridge(life context.Context, dir string, onTick func(string, string)) (*bridge, error) {
-	process, err := bullmqbridge.Start[cronResult](life, dir, bridgeScript, 16<<10, 64<<10, onTick)
+func startBridge(life context.Context, dir string, onTick func(string, string), onError func(string)) (*bridge, error) {
+	process, err := bullmqbridge.Start[cronResult](life, dir, bridgeScript, 16<<10, 64<<10, onTick, onError)
 	if err != nil {
 		return nil, errBridge
 	}

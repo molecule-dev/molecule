@@ -38,7 +38,7 @@ type Process[T any] struct {
 	waiting    map[uint64]chan Reply[T]
 }
 
-func Start[T any](life context.Context, dir, script string, maxRequest, maxReply int, onTick func(string, string)) (*Process[T], error) {
+func Start[T any](life context.Context, dir, script string, maxRequest, maxReply int, onTick func(string, string), onError func(string)) (*Process[T], error) {
 	command := exec.CommandContext(life, "node", "--input-type=module", "-e", script)
 	command.Dir = dir
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "LANG=C", "NODE_NO_WARNINGS=1"}
@@ -60,13 +60,13 @@ func Start[T any](life context.Context, dir, script string, maxRequest, maxReply
 	_ = input.Close()
 	process := &Process[T]{command: command, input: childInput, done: make(chan struct{}), maxRequest: maxRequest,
 		maxReply: maxReply, writeLock: make(chan struct{}, 1), waiting: make(map[uint64]chan Reply[T])}
-	go process.read(output, onTick)
+	go process.read(output, onTick, onError)
 	return process, nil
 }
 
 func (p *Process[T]) Done() <-chan struct{} { return p.done }
 
-func (p *Process[T]) read(output io.ReadCloser, onTick func(string, string)) {
+func (p *Process[T]) read(output io.ReadCloser, onTick func(string, string), onError func(string)) {
 	defer close(p.done)
 	defer func() { _ = p.command.Wait() }()
 	defer p.input.Close()
@@ -81,6 +81,10 @@ func (p *Process[T]) read(output io.ReadCloser, onTick func(string, string)) {
 		}
 		if reply.Tick != "" && onTick != nil {
 			onTick(reply.Tick, reply.Name)
+			continue
+		}
+		if reply.ID == 0 && reply.Code != "" && onError != nil {
+			onError(reply.Code)
 			continue
 		}
 		p.mu.Lock()

@@ -29,6 +29,8 @@ type Config struct {
 	Concurrency    int
 	RequestTimeout time.Duration
 	HandlerTimeout time.Duration
+	// OnError receives sanitized Redis connection diagnostics from the async worker.
+	OnError func(error) `json:"-"`
 }
 
 func (Config) String() string       { return "BullMQ cron configuration" }
@@ -42,16 +44,17 @@ type registered struct {
 }
 
 type Provider struct {
-	remote         *bridge
-	life           context.Context
-	stop           context.CancelFunc
-	zone           string
-	requestTimeout time.Duration
-	handlerTimeout time.Duration
-	ops            sync.Mutex
-	mu             sync.Mutex
-	jobs           map[string]*registered
-	closed         bool
+	remote           *bridge
+	life             context.Context
+	stop             context.CancelFunc
+	zone             string
+	connectionErrors chan error
+	requestTimeout   time.Duration
+	handlerTimeout   time.Duration
+	ops              sync.Mutex
+	mu               sync.Mutex
+	jobs             map[string]*registered
+	closed           bool
 }
 
 var _ cron.Provider = (*Provider)(nil)
@@ -100,7 +103,11 @@ func New(ctx context.Context, cfg Config) (*Provider, error) {
 	life, stop := context.WithCancel(context.Background())
 	provider := &Provider{life: life, stop: stop, zone: cfg.Timezone, requestTimeout: cfg.RequestTimeout, handlerTimeout: cfg.HandlerTimeout,
 		jobs: make(map[string]*registered)}
-	remote, err := startBridge(life, directory, provider.onTick)
+	if cfg.OnError != nil {
+		provider.connectionErrors = make(chan error, 3)
+		go provider.watchConnectionErrors(cfg.OnError)
+	}
+	remote, err := startBridge(life, directory, provider.onTick, provider.onConnectionError)
 	if err != nil {
 		stop()
 		return nil, err
@@ -109,12 +116,44 @@ func New(ctx context.Context, cfg Config) (*Provider, error) {
 	provider.remote = remote
 	provider.mu.Unlock()
 	config := map[string]any{"redis": cfg.RedisURL, "queue": cfg.QueueName, "prefix": cfg.Prefix, "concurrency": cfg.Concurrency,
-		"handlerTimeout": max(1, cfg.HandlerTimeout.Milliseconds())}
+		"handlerTimeout": max(1, cfg.HandlerTimeout.Milliseconds()), "reportConnectionErrors": cfg.OnError != nil}
 	if _, err := provider.request(ctx, map[string]any{"op": "init", "config": config}); err != nil {
 		stop()
 		return nil, err
 	}
 	return provider, nil
+}
+
+func (p *Provider) onConnectionError(source string) {
+	var err error
+	switch source {
+	case "redis_connection":
+		err = errors.New("bullmq cron: Redis connection is unavailable")
+	case "redis_queue":
+		err = errors.New("bullmq cron: Redis queue is unavailable")
+	case "redis_worker":
+		err = errors.New("bullmq cron: Redis worker is unavailable")
+	default:
+		return
+	}
+	select {
+	case p.connectionErrors <- err:
+	default:
+	}
+}
+
+func (p *Provider) watchConnectionErrors(report func(error)) {
+	for {
+		select {
+		case <-p.life.Done():
+			return
+		case err := <-p.connectionErrors:
+			func() {
+				defer func() { _ = recover() }()
+				report(err)
+			}()
+		}
+	}
 }
 
 func (p *Provider) request(ctx context.Context, fields map[string]any) (response, error) {

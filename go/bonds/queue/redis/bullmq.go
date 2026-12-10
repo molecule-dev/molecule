@@ -128,7 +128,7 @@ func OpenBullMQ(ctx context.Context, config BullMQConfig) (*BullMQProvider, erro
 		config.RequestTimeout = 5 * time.Second
 	}
 	lifetime, stop := context.WithCancel(context.Background())
-	process, err := bullmqbridge.Start[bullMQReply](lifetime, directory, bullMQWorker, bullMQMaxPacket, bullMQMaxPacket, nil)
+	process, err := bullmqbridge.Start[bullMQReply](lifetime, directory, bullMQWorker, bullMQMaxPacket, bullMQMaxPacket, nil, nil)
 	if err != nil {
 		stop()
 		return nil, errBullMQ

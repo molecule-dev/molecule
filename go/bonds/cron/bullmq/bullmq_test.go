@@ -3,6 +3,7 @@ package bullmq
 import (
 	"context"
 	"errors"
+	"net"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -23,6 +24,47 @@ func TestBullMQOptionsRejectMalformedInputs(t *testing.T) {
 	}
 	if err := invoke(t.Context(), func(context.Context) error { panic("go-fixture-panic") }); err == nil || strings.Contains(err.Error(), "go-fixture") {
 		t.Fatal("job panic was not handled without exposing its contents")
+	}
+}
+
+func TestBullMQReportsSanitizedConnectionFailure(t *testing.T) {
+	directory := os.Getenv("MOLECULE_TEST_BULLMQ_NODE_DIR")
+	if directory == "" {
+		t.Skip("requires the pinned BullMQ runtime")
+	}
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal("could not start the isolated Redis transport fixture")
+	}
+	defer listener.Close()
+	go func() {
+		for {
+			connection, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			_ = connection.Close()
+		}
+	}()
+	const credential = "go-redis-setup-fixture"
+	errorsSeen := make(chan error, 1)
+	_, err = New(t.Context(), Config{RedisURL: "redis://go-test:" + credential + "@" + listener.Addr().String(),
+		NodeDir: directory, QueueName: "go-cron-diagnostic", RequestTimeout: 3 * time.Second, OnError: func(err error) {
+			select {
+			case errorsSeen <- err:
+			default:
+			}
+		}})
+	if err == nil || strings.Contains(err.Error(), credential) {
+		t.Fatal("unavailable Redis accepted startup or exposed its settings")
+	}
+	select {
+	case observed := <-errorsSeen:
+		if observed.Error() != "bullmq cron: Redis connection is unavailable" {
+			t.Fatal("the error callback received a diagnostic outside the documented Redis error")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the BullMQ worker did not report its Redis connection problem")
 	}
 }
 
@@ -115,5 +157,40 @@ func TestBullMQRedisLive(t *testing.T) {
 	}
 	if err := restarted.Cancel(id); !errors.Is(err, cron.ErrNotFound) {
 		t.Fatalf("deleted scheduler was found again: %v", err)
+	}
+	const privateFailure = "go-private-handler-failure"
+	var failures atomic.Int32
+	failureID, err := restarted.Schedule(t.Context(), "go-failed-worker", "*/1 * * * * *", func(context.Context) error {
+		failures.Add(1)
+		return errors.New(privateFailure)
+	}, cron.Options{})
+	if err != nil {
+		t.Fatal("could not schedule the Redis failure fixture")
+	}
+	defer restarted.Cancel(failureID)
+	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
+	defer cancel()
+	ticker := time.NewTicker(25 * time.Millisecond)
+	defer ticker.Stop()
+	base := prefix + ":go-cron-fixture:"
+	for {
+		failed, err := client.ZRange(ctx, base+"failed", 0, -1).Result()
+		if err != nil {
+			t.Fatal("could not read the isolated Redis failure state")
+		}
+		if len(failed) >= 2 && failures.Load() >= 2 {
+			for _, job := range failed {
+				reason, err := client.HGet(ctx, base+job, "failedReason").Result()
+				if err != nil || reason != "The scheduled cron handler failed." {
+					t.Fatal("BullMQ exposed handler details or lost the published failure message")
+				}
+			}
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal("a scheduled failure did not reach Redis or prevented future ticks")
+		case <-ticker.C:
+		}
 	}
 }

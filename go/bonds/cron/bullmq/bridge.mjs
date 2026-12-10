@@ -10,6 +10,15 @@ let nextTick = 0
 const running = new Map()
 const registered = new Set()
 const send = (value) => process.stdout.write(`${JSON.stringify(value)}\n`)
+const reportConnectionError = (source) => {
+  let lastReport = -Infinity
+  return () => {
+    const now = Date.now()
+    if (now - lastReport < 2_000) return
+    lastReport = now
+    send({ code: source })
+  }
+}
 const pauseKeys = (name) => {
   const oldKey = `${prefix}:${queueName}:cron-paused:${name}`
   return prefix === 'bull' ? [`${queueName}:cron-paused:${name}`, oldKey] : [oldKey]
@@ -20,11 +29,12 @@ async function init(config) {
   if (queue) throw new Error('already configured')
   queueName = config.queue
   prefix = config.prefix
+  const connectionError = (source) => config.reportConnectionErrors ? reportConnectionError(source) : () => {}
   connection = new Redis(config.redis, { maxRetriesPerRequest: null, connectTimeout: 5000 })
-  connection.on('error', () => {})
+  connection.on('error', connectionError('redis_connection'))
   await connection.ping()
   queue = new Queue(queueName, { connection, prefix })
-  queue.on('error', () => {})
+  queue.on('error', connectionError('redis_queue'))
   worker = new Worker(
     queueName,
     async (job) => {
@@ -38,14 +48,14 @@ async function init(config) {
         running.set(id, (ok) => {
           clearTimeout(timer)
           if (ok) resolve()
-          else reject(new Error('cron handler failed'))
+          else reject(new Error('The scheduled cron handler failed.'))
         })
         send({ tick: id, name: job.name })
       })
     },
     { connection, prefix, concurrency: config.concurrency },
   )
-  worker.on('error', () => {})
+  worker.on('error', connectionError('redis_worker'))
   await Promise.all([queue.waitUntilReady(), worker.waitUntilReady()])
 }
 
