@@ -23,6 +23,9 @@ type responsesUsage struct {
 	ServerTools struct {
 		WebSearchCalls int `json:"web_search_calls"`
 	} `json:"server_side_tool_usage_details"`
+	AlibabaTools struct {
+		WebSearch struct{ Count *int } `json:"web_search"`
+	} `json:"x_tools"`
 }
 
 type responsesEnvelope struct {
@@ -31,7 +34,15 @@ type responsesEnvelope struct {
 	RequestID               string `json:"request_id"`
 	Output                  []json.RawMessage
 	Usage                   responsesUsage
-	Error                   *struct{}
+	Metadata                struct {
+		RequestID string `json:"mol_request_id"`
+	}
+	ToolUsage struct {
+		WebSearch struct {
+			Requests *int `json:"num_requests"`
+		} `json:"web_search"`
+	} `json:"tool_usage"`
+	Error *struct{}
 }
 
 type responsesItem struct {
@@ -60,17 +71,22 @@ type responsesState struct {
 	replaySize   int
 	searches     int
 	replayPrefix string
-	xai          bool
+	provider     string
+	reportSearch bool
 }
 
 func newResponsesState(input ai.Chat, model string, meta ai.Meta, emit ai.Emit, provider string) *responsesState {
-	return &responsesState{meta: meta, emit: emit, model: model, user: input.EndUserID.Value(), replayPrefix: replayPrefixFor(provider), xai: provider == "xai",
+	return &responsesState{meta: meta, emit: emit, model: model, user: input.EndUserID.Value(), replayPrefix: replayPrefixFor(provider),
+		provider: provider, reportSearch: len(input.ServerTools) > 0,
 		calls: make(map[string]responsesItem), completed: make(map[string]struct{})}
 }
 
 func (s *responsesState) checkIdentity(response responsesEnvelope, requestID string) error {
 	if requestID == "" {
 		requestID = response.RequestID
+	}
+	if s.provider == "minimax" && response.Metadata.RequestID != "" && response.Metadata.RequestID != s.meta.RequestID {
+		return ai.ErrProvider
 	}
 	if requestID != "" && requestID != s.meta.RequestID ||
 		s.user != "" && (response.User != "" && response.User != s.user || response.SafetyID != "" && response.SafetyID != s.user) ||
@@ -111,7 +127,7 @@ func (s *responsesState) complete(response responsesEnvelope) error {
 				}
 			}
 		case "web_search_call":
-			if !s.xai {
+			if s.provider != "xai" {
 				s.searches++
 			}
 			fallthrough
@@ -121,7 +137,7 @@ func (s *responsesState) complete(response responsesEnvelope) error {
 			}
 		}
 	}
-	return s.done(response.Usage)
+	return s.done(response)
 }
 
 func (s *responsesState) read(source io.Reader) error {
@@ -167,8 +183,11 @@ func (s *responsesState) accept(frame responsesFrame) (bool, error) {
 		if frame.Type == "response.output_item.done" {
 			return false, s.finishItem(item, frame.Item)
 		}
-		if item.Type == "web_search_call" && !s.xai {
+		if item.Type == "web_search_call" && s.provider != "xai" {
 			s.searches++
+			if s.provider == "alibaba" && !s.reportSearch {
+				return false, nil
+			}
 			return false, s.emit(ai.Event{Type: "usage", Usage: &ai.Usage{WebSearchRequests: s.searches}})
 		}
 		if item.Type == "function_call" {
@@ -186,7 +205,7 @@ func (s *responsesState) accept(frame responsesFrame) (bool, error) {
 		if len(s.calls) > 0 {
 			return false, ai.ErrIncomplete
 		}
-		return true, s.done(frame.Response.Usage)
+		return true, s.done(frame.Response)
 	case "response.failed", "error":
 		return false, ai.ErrProvider
 	}
@@ -204,6 +223,9 @@ func utf16Length(value string) int {
 func (s *responsesState) finishItem(item responsesItem, raw json.RawMessage) error {
 	switch item.Type {
 	case "web_search_call", "reasoning":
+		if s.replayPrefix == "" {
+			return nil
+		}
 		if s.replaySize+len(raw) > 1<<20 {
 			return errors.New("ai: reasoning replay exceeded size limit")
 		}
@@ -233,11 +255,21 @@ func (s *responsesState) finishItem(item responsesItem, raw json.RawMessage) err
 	return nil
 }
 
-func (s *responsesState) done(current responsesUsage) error {
+func (s *responsesState) done(response responsesEnvelope) error {
+	current := response.Usage
 	cached, written := max(0, current.Prompt.Cached), max(0, current.Prompt.Written)
 	searches := s.searches
-	if s.xai {
+	switch s.provider {
+	case "xai":
 		searches = max(0, current.ServerTools.WebSearchCalls)
+	case "alibaba":
+		if !s.reportSearch {
+			searches = 0
+		} else if count := response.ToolUsage.WebSearch.Requests; count != nil {
+			searches = max(0, *count)
+		} else if count := current.AlibabaTools.WebSearch.Count; count != nil {
+			searches = max(0, *count)
+		}
 	}
 	usage := ai.Usage{InputTokens: ai.UncachedInputTokens(current.Input, cached, written), OutputTokens: max(0, current.Output),
 		CachedTokens: cached, CacheCreationTokens: written, ReasoningTokens: max(0, current.Completion.Reasoning), WebSearchRequests: searches}

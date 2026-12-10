@@ -14,6 +14,8 @@ import (
 
 type chunk struct {
 	ID, Model, User string
+	RequestID       string `json:"request_id"`
+	RequestIDAlt    string `json:"requestId"`
 	Error           json.RawMessage
 	Choices         []struct {
 		Index          int
@@ -33,8 +35,10 @@ type usage struct {
 		Searches *int `json:"tool_search"`
 	} `json:"server_tool_use"`
 	PromptDetails struct {
-		CachedTokens int `json:"cached_tokens"`
-		Written      int `json:"cache_creation_tokens"`
+		CachedTokens   int  `json:"cached_tokens"`
+		Written        int  `json:"cache_creation_tokens"`
+		AlibabaCreated *int `json:"cache_creation_input_tokens"`
+		AlibabaWritten int  `json:"cache_write_tokens"`
 	} `json:"prompt_tokens_details"`
 	CompletionDetails struct {
 		ReasoningTokens int `json:"reasoning_tokens"`
@@ -82,6 +86,8 @@ type streamState struct {
 	tools          map[int]*toolState
 	finished, seen bool
 	reasoningFirst bool
+	checkIdentity  bool
+	alibaba        bool
 	xai            bool
 	user           string
 }
@@ -124,7 +130,8 @@ func (s *streamState) frame(data string) (bool, error) {
 }
 
 func (s *streamState) accept(input chunk) error {
-	if s.xai && s.user != "" && input.User != "" && input.User != s.user {
+	if s.checkIdentity && (s.user != "" && input.User != "" && input.User != s.user ||
+		input.RequestID != "" && input.RequestID != s.meta.RequestID || input.RequestID == "" && input.RequestIDAlt != "" && input.RequestIDAlt != s.meta.RequestID) {
 		return ai.ErrProvider
 	}
 	if len(input.Error) > 0 && string(input.Error) != "null" {
@@ -214,6 +221,13 @@ func (s *streamState) accept(input chunk) error {
 		}
 	}
 	if input.Usage != nil {
+		if s.alibaba {
+			written := input.Usage.PromptDetails.AlibabaWritten
+			if created := input.Usage.PromptDetails.AlibabaCreated; created != nil {
+				written = *created
+			}
+			input.Usage.PromptDetails.Written = max(0, written)
+		}
 		s.usage = input.Usage.normalized()
 		if s.xai && s.usage.ReasoningTokens > 0 {
 			metered := s.usage.OutputTokens

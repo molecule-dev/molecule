@@ -108,7 +108,7 @@ func ConfigurationWithLookup(name string, lookup func(string) string) (Config, e
 			configured.Retry.MaxRetries = 3
 			configured.StreamTimeouts = StreamTimeouts{FirstContent: 45 * time.Second, BetweenChunks: 45 * time.Second}
 		}
-		if name == "xai" {
+		if name == "xai" || name == "alibaba" || name == "minimax" {
 			configured.Timeout = 5 * time.Minute
 			configured.Retry = RetryPolicy{MaxRetries: 3, BaseDelay: time.Second, MaxDelay: 30 * time.Second}
 		}

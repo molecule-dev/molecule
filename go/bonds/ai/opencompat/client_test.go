@@ -160,7 +160,7 @@ func TestCompatibleChatProtocols(t *testing.T) {
 	for _, profile := range opencompat.Profiles() {
 		t.Run(profile.Name, func(t *testing.T) {
 			correlationHeader := "X-Client-Request-Id"
-			if profile.Name == "moonshot" || profile.Name == "xai" {
+			if profile.Name == "moonshot" || profile.Name == "xai" || profile.Name == "alibaba" || profile.Name == "minimax" {
 				correlationHeader = "X-Mol-Request-Id"
 			}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -208,7 +208,7 @@ func TestCompatibleChatProtocols(t *testing.T) {
 				types[i] = event.Type
 			}
 			expected := []string{"keep_alive", "text", "thinking", "tool_use_start", "tool_input_delta", "tool_input_delta", "usage", "tool_use", "done"}
-			if profile.Name == "moonshot" || profile.Name == "xai" {
+			if profile.Name == "moonshot" || profile.Name == "xai" || profile.Name == "alibaba" || profile.Name == "minimax" {
 				expected[1], expected[2] = expected[2], expected[1]
 			}
 			if !slices.Equal(types, expected) {

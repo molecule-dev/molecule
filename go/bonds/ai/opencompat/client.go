@@ -75,13 +75,7 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.API != ChatCompletions && (cfg.API != Responses || cfg.localContract) || cfg.MaxTokens < 0 {
 		return nil, ai.ErrProviderConfig
 	}
-	if cfg.Name == "moonshot" {
-		cfg.UseCompletionTokenLimit = true
-		if cfg.MaxTokens == 0 {
-			cfg.MaxTokens = 4096
-		}
-	}
-	if cfg.Name == "xai" {
+	if usesToolResponses(cfg.Name) {
 		cfg.UseCompletionTokenLimit = true
 		if cfg.MaxTokens == 0 {
 			cfg.MaxTokens = 4096
@@ -96,8 +90,11 @@ func New(cfg Config) (*Provider, error) {
 		if cfg.Name == "moonshot" {
 			cfg.QuotaSemantics = MoonshotQuota
 		}
+		if cfg.Name == "alibaba" && canUseToolResponsesHost(cfg.Name, host) {
+			cfg.QuotaSemantics = AlibabaQuota
+		}
 	}
-	if cfg.QuotaSemantics != OpenAIQuota && cfg.QuotaSemantics != MoonshotQuota && cfg.QuotaSemantics != RetryableQuota {
+	if cfg.QuotaSemantics != OpenAIQuota && cfg.QuotaSemantics != MoonshotQuota && cfg.QuotaSemantics != AlibabaQuota && cfg.QuotaSemantics != RetryableQuota {
 		return nil, ai.ErrProviderConfig
 	}
 	if cfg.API == Responses {
@@ -132,7 +129,14 @@ func New(cfg Config) (*Provider, error) {
 		toolResponses: toolResponsesEndpoint(cfg.Name, address)}, nil
 }
 
-func usesToolResponses(name string) bool { return name == "moonshot" || name == "xai" }
+func usesToolResponses(name string) bool {
+	switch name {
+	case "moonshot", "xai", "alibaba", "minimax":
+		return true
+	default:
+		return false
+	}
+}
 
 func toolResponsesEndpoint(name string, endpoint *url.URL) string {
 	if endpoint.Scheme != "https" || endpoint.Port() != "" && endpoint.Port() != "443" {
@@ -145,9 +149,9 @@ func toolResponsesEndpoint(name string, endpoint *url.URL) string {
 		if host != "api.moonshot.ai" && host != "api.moonshot.cn" {
 			return ""
 		}
-	case "xai":
+	case "xai", "alibaba", "minimax":
 		const completionsPath = "/v1/chat/completions"
-		if host != "api.x.ai" || !strings.HasSuffix(endpoint.Path, completionsPath) {
+		if !canUseToolResponsesHost(name, host) || !strings.HasSuffix(endpoint.Path, completionsPath) {
 			return ""
 		}
 		path = strings.TrimSuffix(endpoint.Path, completionsPath) + path
@@ -155,6 +159,23 @@ func toolResponsesEndpoint(name string, endpoint *url.URL) string {
 		return ""
 	}
 	return (&url.URL{Scheme: "https", Host: endpoint.Host, Path: path}).String()
+}
+
+func canUseToolResponsesHost(name, host string) bool {
+	switch name {
+	case "xai":
+		return host == "api.x.ai"
+	case "minimax":
+		return host == "api.minimax.io" || host == "api.minimaxi.com"
+	case "alibaba":
+		switch host {
+		case "dashscope.aliyuncs.com", "cn-hongkong.dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com", "dashscope-us.aliyuncs.com":
+			return true
+		}
+		return strings.HasSuffix(host, ".maas.aliyuncs.com")
+	default:
+		return false
+	}
 }
 
 // Name identifies the registered service.
@@ -303,8 +324,7 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 		state := newResponsesState(input, model, metadata, consumer, p.cfg.Name)
 		err = state.read(response.Body)
 	} else {
-		state := streamState{meta: metadata, emit: consumer, tools: make(map[int]*toolState), reasoningFirst: p.cfg.Name == "moonshot" || p.cfg.Name == "xai",
-			xai: p.cfg.Name == "xai", user: input.EndUserID.Value()}
+		state := p.chatStream(input, metadata, consumer)
 		err = state.read(response.Body)
 	}
 	if watch != nil {
@@ -329,8 +349,7 @@ func (p *Provider) complete(decoded json.RawMessage, input ai.Chat, model string
 	if json.Unmarshal(decoded, &response) != nil {
 		return ai.ErrProvider
 	}
-	state := streamState{meta: metadata, emit: emit, tools: make(map[int]*toolState), reasoningFirst: p.cfg.Name == "moonshot" || p.cfg.Name == "xai",
-		xai: p.cfg.Name == "xai", user: input.EndUserID.Value()}
+	state := p.chatStream(input, metadata, emit)
 	if err := state.accept(response); err != nil {
 		return err
 	}
@@ -349,6 +368,11 @@ func traceID(header http.Header) string {
 	return ""
 }
 
+func (p *Provider) chatStream(input ai.Chat, meta ai.Meta, emit ai.Emit) streamState {
+	return streamState{meta: meta, emit: emit, tools: make(map[int]*toolState), reasoningFirst: usesToolResponses(p.cfg.Name),
+		checkIdentity: usesToolResponses(p.cfg.Name), alibaba: p.cfg.Name == "alibaba", xai: p.cfg.Name == "xai", user: input.EndUserID.Value()}
+}
+
 func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, error) {
 	if input.MaxTokens < 0 || strings.TrimSpace(model) != model || model == "" {
 		return httpclient.Request{}, errors.New("ai: invalid model or token limit")
@@ -364,12 +388,24 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 		return p.postRequest(input, body), nil
 	}
 	moonshot := p.cfg.Name == "moonshot"
-	messages, err := history(input.Messages, p.cfg.localContract, moonshot)
+	line := miniMaxText
+	if p.cfg.Name == "minimax" {
+		var err error
+		line, err = miniMaxModelLine(input.Model)
+		if err != nil {
+			return httpclient.Request{}, err
+		}
+	}
+	messages, err := p.history(input.Messages, line)
 	if err != nil {
 		return httpclient.Request{}, err
 	}
 	if input.System != "" {
-		messages = append([]map[string]any{{"role": ai.System, "content": input.System}}, messages...)
+		var content any = input.System
+		if input.CachePrompt && (p.cfg.Name == "alibaba" || p.cfg.Name == "minimax") {
+			content = []map[string]any{{"type": "text", "text": input.System, "cache_control": map[string]string{"type": "ephemeral"}}}
+		}
+		messages = append([]map[string]any{{"role": ai.System, "content": content}}, messages...)
 	}
 	payload := make(map[string]any, len(input.ExtraBody)+8)
 	for key, value := range input.ExtraBody {
@@ -390,11 +426,15 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 		}
 		payload[field] = input.MaxTokens
 	}
-	if input.Temperature != nil && (p.cfg.Name != "xai" || input.Thinking == nil) {
+	if input.Temperature != nil && (input.Thinking == nil || p.cfg.Name != "xai" && p.cfg.Name != "alibaba" && p.cfg.Name != "minimax") {
 		payload["temperature"] = *input.Temperature
 	}
 	if moonshot {
 		applyMoonshotReasoning(payload, input)
+	} else if p.cfg.Name == "alibaba" {
+		applyAlibabaThinking(payload, input)
+	} else if p.cfg.Name == "minimax" {
+		applyMiniMaxThinking(payload, input.Thinking, line)
 	} else if p.cfg.Name == "xai" && input.Thinking != nil {
 		effort := input.Thinking.Effort
 		if effort == "" {
@@ -461,11 +501,65 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 		}
 		if choice.Mode == ai.ToolNamed {
 			payload["tool_choice"] = map[string]any{"type": "function", "function": map[string]string{"name": choice.Name}}
-		} else if !p.cfg.localContract && !moonshot || choice.Mode == ai.ToolRequired {
+		} else if !p.cfg.localContract && !usesToolResponses(p.cfg.Name) || choice.Mode == ai.ToolRequired {
 			payload["tool_choice"] = choice.Mode
 		}
 	}
 	return p.postRequest(input, payload), nil
+}
+
+func applyAlibabaThinking(payload map[string]any, input ai.Chat) {
+	if input.Thinking != nil {
+		payload["enable_thinking"], payload["thinking_budget"] = true, input.Thinking.BudgetTokens
+		return
+	}
+	choice := input.ToolChoice
+	if len(input.Tools) > 0 && choice != nil && (choice.Mode == ai.ToolRequired || choice.Mode == ai.ToolNamed) {
+		payload["enable_thinking"] = false
+		payload["chat_template_kwargs"] = map[string]bool{"enable_thinking": false}
+	}
+}
+
+type miniMaxLine uint8
+
+const (
+	miniMaxText miniMaxLine = iota
+	miniMaxAdaptive
+	miniMaxEffort
+)
+
+func miniMaxModelLine(canonicalModel string) (miniMaxLine, error) {
+	model := strings.ToLower(canonicalModel)
+	switch {
+	case strings.HasPrefix(model, "minimax-m4"), strings.HasPrefix(model, "minimax-m3.1"):
+		return miniMaxEffort, nil
+	case strings.HasPrefix(model, "minimax-m3"):
+		return miniMaxAdaptive, nil
+	case strings.HasPrefix(model, "minimax-m2"):
+		return miniMaxText, nil
+	}
+	if suffix, found := strings.CutPrefix(model, "minimax-m"); found && len(suffix) > 0 && suffix[0] >= '0' && suffix[0] <= '9' {
+		return miniMaxText, errors.New("ai: MiniMax model line needs an explicit capability mapping")
+	}
+	return miniMaxText, nil
+}
+
+func applyMiniMaxThinking(payload map[string]any, thinking *ai.Thinking, line miniMaxLine) {
+	payload["reasoning_split"] = true
+	switch line {
+	case miniMaxEffort:
+		payload["thinking"] = map[string]string{"type": "adaptive"}
+		if thinking != nil && thinking.Effort != "" {
+			payload["reasoning_effort"] = thinking.Effort
+		}
+	case miniMaxAdaptive:
+		mode := "adaptive"
+		if thinking == nil {
+			mode = "disabled"
+			payload["chat_template_kwargs"] = map[string]bool{"enable_thinking": false}
+		}
+		payload["thinking"] = map[string]string{"type": mode}
+	}
 }
 
 func (p *Provider) postRequest(input ai.Chat, payload map[string]any) httpclient.Request {
@@ -474,7 +568,7 @@ func (p *Provider) postRequest(input ai.Chat, payload map[string]any) httpclient
 		header.Set("Authorization", "Bearer "+p.cfg.APIKey)
 	}
 	if input.RequestID != "" {
-		if p.cfg.localContract || p.cfg.Name == "moonshot" || p.cfg.Name == "xai" {
+		if p.cfg.localContract || usesToolResponses(p.cfg.Name) {
 			header.Set("X-Mol-Request-Id", input.RequestID)
 		} else {
 			header.Set("X-Client-Request-Id", input.RequestID)
@@ -519,7 +613,10 @@ func applyMoonshotReasoning(payload map[string]any, input ai.Chat) {
 	}
 }
 
-func history(input []ai.Message, local, moonshot bool) ([]map[string]any, error) {
+func (p *Provider) history(input []ai.Message, line miniMaxLine) ([]map[string]any, error) {
+	local, moonshot := p.cfg.localContract, p.cfg.Name == "moonshot"
+	attachments := moonshot || p.cfg.Name == "alibaba" || p.cfg.Name == "minimax"
+	textOnly := p.cfg.Name == "minimax" && line == miniMaxText
 	if local {
 		input = localMessages(input)
 	}
@@ -546,12 +643,15 @@ func history(input []ai.Message, local, moonshot bool) ([]map[string]any, error)
 			case "text":
 				content = append(content, map[string]any{"type": "text", "text": part.Text})
 			case "image":
+				if textOnly {
+					continue
+				}
 				if part.MediaType != "image/png" && part.MediaType != "image/jpeg" && part.MediaType != "image/webp" && part.MediaType != "image/gif" {
 					return nil, errors.New("ai: unsupported image content type")
 				}
 				content = append(content, map[string]any{"type": "image_url", "image_url": map[string]string{"url": "data:" + part.MediaType + ";base64," + part.Data}})
 			case "document", "audio", "video":
-				if !moonshot {
+				if !attachments {
 					return nil, errors.New("ai: unsupported rich content block")
 				}
 				content = append(content, map[string]any{"type": "text", "text": unsupportedAttachment(part)})
@@ -576,17 +676,17 @@ func history(input []ai.Message, local, moonshot bool) ([]map[string]any, error)
 				return nil, errors.New("ai: unsupported rich content block")
 			}
 		}
-		if local || moonshot {
+		if local || attachments {
 			result = append(result, results...)
 		}
 		if len(content) > 0 || len(calls) > 0 || len(results) == 0 {
 			message["content"] = content
-			if (local || moonshot) && len(content) == 1 && content[0]["type"] == "text" && len(calls) == 0 && len(results) == 0 {
+			if (local || attachments) && len(content) == 1 && content[0]["type"] == "text" && len(calls) == 0 && len(results) == 0 {
 				message["content"] = content[0]["text"]
 			}
 			if len(calls) > 0 {
 				message["tool_calls"] = calls
-				if (local || moonshot) && len(content) == 0 {
+				if (local || attachments) && len(content) == 0 {
 					message["content"] = nil
 				}
 				if moonshot {
@@ -595,7 +695,7 @@ func history(input []ai.Message, local, moonshot bool) ([]map[string]any, error)
 			}
 			result = append(result, message)
 		}
-		if !local && !moonshot {
+		if !local && !attachments {
 			result = append(result, results...)
 		}
 	}

@@ -13,8 +13,10 @@ const moonshotResponseReplayPrefix = "moonshot-responses-items:v1:"
 
 func responsesBody(input ai.Chat, model, provider string) (map[string]any, error) {
 	moonshot, xai := provider == "moonshot", provider == "xai"
+	alibaba, minimax := provider == "alibaba", provider == "minimax"
+	vendorUser := xai || alibaba || minimax
 	var instructions string
-	if moonshot || xai {
+	if moonshot || vendorUser {
 		instructions, input.System = input.System, ""
 	}
 	messages, err := responsesHistory(input, model, provider)
@@ -34,7 +36,7 @@ func responsesBody(input ai.Chat, model, provider string) (map[string]any, error
 		body[key] = value
 	}
 	body["model"], body["input"], body["store"] = model, messages, false
-	if moonshot || xai {
+	if moonshot || vendorUser {
 		if instructions != "" {
 			body["instructions"] = instructions
 		}
@@ -47,7 +49,7 @@ func responsesBody(input ai.Chat, model, provider string) (map[string]any, error
 	if input.MaxTokens > 0 {
 		body["max_output_tokens"] = input.MaxTokens
 	}
-	if input.Temperature != nil && !moonshot {
+	if input.Temperature != nil && !moonshot && !minimax {
 		body["temperature"] = *input.Temperature
 	}
 	if input.Thinking != nil {
@@ -56,11 +58,20 @@ func responsesBody(input ai.Chat, model, provider string) (map[string]any, error
 		}
 	}
 	if id := input.EndUserID.Value(); id != "" {
-		if xai {
+		if vendorUser {
 			body["user"] = id
 		} else {
 			body["safety_identifier"] = id
 		}
+	}
+	if minimax {
+		metadata := map[string]json.RawMessage{}
+		_ = json.Unmarshal(input.ExtraBody["metadata"], &metadata)
+		if metadata == nil {
+			metadata = map[string]json.RawMessage{}
+		}
+		metadata["mol_request_id"], _ = json.Marshal(input.RequestID)
+		body["metadata"] = metadata
 	}
 	tools, err := responsesTools(input)
 	if err != nil {
@@ -201,6 +212,10 @@ func replayPrefixFor(provider string) string {
 		return moonshotResponseReplayPrefix
 	case "xai":
 		return "xai-responses-items:v1:"
+	case "alibaba":
+		return "alibaba-responses-items:v1:"
+	case "minimax":
+		return ""
 	default:
 		return responseReplayPrefix
 	}
@@ -208,6 +223,9 @@ func replayPrefixFor(provider string) string {
 
 func responsesReplay(signature, model, provider string) []json.RawMessage {
 	prefix := replayPrefixFor(provider)
+	if prefix == "" {
+		return nil
+	}
 	payload, found := strings.CutPrefix(signature, prefix)
 	if !found || len(payload) > 2<<20 {
 		return nil

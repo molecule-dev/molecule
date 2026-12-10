@@ -20,6 +20,7 @@ type QuotaSemantics string
 const (
 	OpenAIQuota    QuotaSemantics = "openai"
 	MoonshotQuota  QuotaSemantics = "moonshot"
+	AlibabaQuota   QuotaSemantics = "alibaba"
 	RetryableQuota QuotaSemantics = "retryable"
 )
 
@@ -34,7 +35,7 @@ func openAIHost(host string) bool {
 
 func (p *Provider) quotaStatus(status int) bool {
 	switch p.cfg.QuotaSemantics {
-	case OpenAIQuota:
+	case OpenAIQuota, AlibabaQuota:
 		return status == http.StatusTooManyRequests
 	case MoonshotQuota:
 		return status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable
@@ -44,14 +45,22 @@ func (p *Provider) quotaStatus(status int) bool {
 }
 
 func (p *Provider) quotaExhausted(body []byte) bool {
+	if len(body) > maxQuotaBody {
+		return false
+	}
 	if p.cfg.QuotaSemantics == OpenAIQuota {
 		return openAIQuotaExhausted(body)
 	}
-	if p.cfg.QuotaSemantics != MoonshotQuota || len(body) > maxQuotaBody {
-		return false
+	if p.cfg.QuotaSemantics == AlibabaQuota {
+		var problem struct {
+			Code  string
+			Error struct{ Type, Code string }
+		}
+		return json.Unmarshal(body, &problem) == nil && (problem.Code == "BudgetLimitExceeded" ||
+			problem.Error.Type == "BudgetLimitExceeded" || problem.Error.Code == "BudgetLimitExceeded")
 	}
 	var problem struct{ Error struct{ Type string } }
-	return json.Unmarshal(body, &problem) == nil && problem.Error.Type == "exceeded_current_quota_error"
+	return p.cfg.QuotaSemantics == MoonshotQuota && json.Unmarshal(body, &problem) == nil && problem.Error.Type == "exceeded_current_quota_error"
 }
 
 func openAIQuotaExhausted(body []byte) bool {
@@ -102,13 +111,14 @@ func (p *Provider) retry(ctx context.Context, input ai.Chat, model string,
 	request func() (status int, headers http.Header, discard func(), err error),
 ) error {
 	policy := p.cfg.Retry
+	vendorBackoff := usesToolResponses(p.cfg.Name) && p.cfg.Name != "moonshot"
 	backoff := policy.BaseDelay
 	for attempt := 1; ; attempt++ {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		status, headers, discard, err := request()
-		if status != 429 && status != 503 && (status != 529 || p.cfg.localContract || p.cfg.Name == "moonshot" || p.cfg.Name == "xai") {
+		if status != 429 && status != 503 && (status != 529 || p.cfg.localContract || usesToolResponses(p.cfg.Name)) {
 			return err
 		}
 		event := ai.RateLimitEvent{Provider: p.cfg.Name, Model: model, Status: status, Attempt: attempt}
@@ -125,7 +135,7 @@ func (p *Provider) retry(ctx context.Context, input ai.Chat, model string,
 			seconds := retryAfter.Seconds()
 			event.RetryAfterSeconds = &seconds
 			delay = max(delay, *retryAfter)
-			if p.cfg.Name == "xai" {
+			if vendorBackoff {
 				limit = time.Minute
 				delay = min(*retryAfter, limit)
 			}
@@ -136,7 +146,7 @@ func (p *Provider) retry(ctx context.Context, input ai.Chat, model string,
 		hasBudget := policy.UntilAborted || !errors.Is(err, ErrQuotaExhausted) && attempt <= policy.MaxRetries
 		event.WillRetry = hasBudget && delay <= limit && ctx.Err() == nil
 		if event.WillRetry {
-			if p.cfg.localContract || p.cfg.Name == "xai" {
+			if p.cfg.localContract || vendorBackoff {
 				delay += time.Duration(rand.Int64N(int64(500 * time.Millisecond)))
 			}
 			event.RetryInMS = delay.Milliseconds()

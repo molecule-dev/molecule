@@ -976,6 +976,12 @@ jobs:
           fixture="$RUNNER_TEMP/go-xai-chat-reference"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-xai@1.1.0
           printf 'MOLECULE_TEST_XAI_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Alibaba and MiniMax chat references
+        run: |
+          fixture="$RUNNER_TEMP/go-hosted-tool-responses-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-ai-alibaba@1.3.1 @molecule/api-ai-minimax@1.4.0
+          printf 'MOLECULE_TEST_HOSTED_TOOL_RESPONSES_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Compile the TypeScript Slack OAuth reference
         run: |
           fixture="$RUNNER_TEMP/go-slack-oauth-reference"
