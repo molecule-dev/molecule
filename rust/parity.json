@@ -17711,6 +17711,12 @@
           "case": "postgres_bulk_upserts_once_and_retries_failed_batches_in_order",
           "mode": "local-live",
           "path": "rust/crates/search/tests/database_search_contract.rs"
+        },
+        {
+          "case": "postgres_index_schema_changes_use_the_published_advisory_lock",
+          "mode": "local-live",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "receipt": "rust/evidence/postgres-search-schema-lock-live.json"
         }
       ],
       "implementation": [
