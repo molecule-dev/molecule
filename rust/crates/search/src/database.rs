@@ -347,7 +347,7 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
         let tables = self.tables(name)?;
         match &self.backend {
             Backend::Sqlite => {
-                let fields = schema.map(|schema| schema.searchable_fields.clone());
+                let fields = schema.and_then(|schema| schema.searchable_fields.clone());
                 self.in_transaction(|transaction| {
                     Box::pin(DatabaseSearch::ensure_sqlite(transaction, tables, fields))
                 })

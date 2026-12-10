@@ -67,6 +67,23 @@ async fn sqlite_search_shares_fts_and_numeric_queries_with_the_published_provide
         )
         .await
         .unwrap();
+
+    for (suffix, schema) in [
+        ("default-fields", json!({"fields":{"title":"text"}})),
+        ("empty-fields", json!({"searchableFields":[]})),
+    ] {
+        let name = format!("{index}-{suffix}");
+        let schema: IndexSchema = serde_json::from_value(schema).unwrap();
+        search.create_index(&name, Some(&schema)).await.unwrap();
+        search
+            .index(
+                &name,
+                "rust-schema",
+                &object(json!({"title":"Rust schema"})),
+            )
+            .await
+            .unwrap();
+    }
     search
         .index(
             index,
@@ -106,11 +123,29 @@ async fn sqlite_search_shares_fts_and_numeric_queries_with_the_published_provide
         .await
         .unwrap();
     assert_eq!(blank.total, 3);
+    let mut searchable_fields = Vec::new();
+    let schema_query = SearchQuery {
+        text: "rust sche".into(),
+        ..SearchQuery::default()
+    };
+    for suffix in ["default-fields", "empty-fields"] {
+        searchable_fields.push(stable(json!(
+            search
+                .search(&format!("{index}-{suffix}"), &schema_query)
+                .await
+                .unwrap()
+        )));
+    }
+    assert_eq!(searchable_fields[0]["total"], 1);
+    assert_eq!(searchable_fields[1]["total"], 0);
     let native = json!({
         "numeric": stable(json!(numeric)),
         "blank": stable(json!(blank)),
         "prefix": stable(json!(search.search(index, &prefix).await.unwrap())),
-        "suggestions": search.suggest(index, "rust appl", &SuggestOptions {fields:vec!["title".into()],..SuggestOptions::default()}).await.unwrap(),
+        "suggestions": search.suggest(index, "rust appl", &SuggestOptions {fields:Some(vec!["title".into()]),..SuggestOptions::default()}).await.unwrap(),
+        "zeroSuggestions": search.suggest(index, "rust appl", &serde_json::from_value(json!({"limit":0})).unwrap()).await.unwrap(),
+        "noSuggestionFields": search.suggest(index, "rust appl", &serde_json::from_value(json!({"fields":[]})).unwrap()).await.unwrap(),
+        "searchableFields": searchable_fields,
         "fromRust": search.get_document(index, "rust-native").await.unwrap(),
     });
     published_sqlite_search(&fixture, &file, index, "compare", Some(&native));
@@ -668,7 +703,7 @@ async fn contract(database_search: Arc<dyn SearchProvider>, index: &str) {
     );
 
     let options = SuggestOptions {
-        fields: vec!["missing".into(), "title".into()],
+        fields: Some(vec!["missing".into(), "title".into()]),
         ..SuggestOptions::default()
     };
     let hints = provider

@@ -38,8 +38,9 @@ pub enum FieldType {
 #[serde(default, rename_all = "camelCase")]
 pub struct IndexSchema {
     pub fields: BTreeMap<String, FieldType>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub searchable_fields: Vec<String>,
+    /// Omission lets the provider choose the searchable fields.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub searchable_fields: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub filterable_fields: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -159,16 +160,19 @@ pub struct SearchResult {
 #[derive(Deserialize, Serialize)]
 #[serde(default)]
 pub struct SuggestOptions {
-    pub limit: NonZeroU32,
-    pub fields: Vec<String>,
+    /// Zero requests no suggestions.
+    pub limit: u32,
+    /// Omission uses the provider's default fields.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fields: Option<Vec<String>>,
     pub fuzzy: bool,
 }
 
 impl Default for SuggestOptions {
     fn default() -> Self {
         Self {
-            limit: NonZeroU32::new(10).expect("positive suggestion limit"),
-            fields: Vec::new(),
+            limit: 10,
+            fields: None,
             fuzzy: false,
         }
     }

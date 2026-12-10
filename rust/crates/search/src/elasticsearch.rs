@@ -366,13 +366,13 @@ impl SearchProvider for Elasticsearch {
         } else {
             value!({"query":text,"type":"phrase_prefix"})
         };
-        if !options.fields.is_empty() {
-            for name in &options.fields {
+        if let Some(fields) = &options.fields {
+            for name in fields {
                 field(name)?;
             }
-            selector["fields"] = value!(options.fields);
+            selector["fields"] = value!(fields);
         }
-        let payload = value!({"query":{"multi_match":selector},"size":options.limit.get()});
+        let payload = value!({"query":{"multi_match":selector},"size":options.limit});
         let response = accepted(
             self.read(|| {
                 Ok(self
@@ -388,7 +388,10 @@ impl SearchProvider for Elasticsearch {
             .hits
             .into_iter()
             .map(|entry| Suggestion {
-                text: suggestion(&entry.source.unwrap_or_default(), &options.fields),
+                text: suggestion(
+                    &entry.source.unwrap_or_default(),
+                    options.fields.as_deref().unwrap_or_default(),
+                ),
                 score: entry.score.unwrap_or_default(),
                 highlighted: None,
             })

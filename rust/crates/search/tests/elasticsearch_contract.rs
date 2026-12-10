@@ -1,9 +1,6 @@
-use std::{
-    num::NonZeroU32,
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicUsize, Ordering},
-    },
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicUsize, Ordering},
 };
 
 use axum::{
@@ -158,8 +155,8 @@ async fn elasticsearch_search_protocol_preserves_browse_facets_highlights_and_au
             "records",
             "ru",
             &SuggestOptions {
-                limit: NonZeroU32::new(2).unwrap(),
-                fields: vec!["title".into()],
+                limit: 2,
+                fields: Some(vec!["title".into()]),
                 fuzzy: true,
             },
         )

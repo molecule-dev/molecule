@@ -302,8 +302,15 @@ impl DatabaseSearchBinding<'_> {
         input: &str,
         options: &SuggestOptions,
     ) -> Result<Vec<Suggestion>, SearchFailure> {
-        if input.len() > 4096 || options.fields.len() > 32 {
+        let fields = options.fields.as_deref().unwrap_or_default();
+        if input.len() > 4096 || fields.len() > 32 {
             return Err(SearchError::InvalidInput.into());
+        }
+        if options.limit == 0
+            || (matches!(self.backend, Backend::Sqlite)
+                && options.fields.as_ref().is_some_and(Vec::is_empty))
+        {
+            return Ok(Vec::new());
         }
         let matching = match &self.backend {
             Backend::Sqlite => SQLITE_WORD.is_match(input),
@@ -313,10 +320,10 @@ impl DatabaseSearchBinding<'_> {
             return Ok(Vec::new());
         }
         let mut sql = MatchSql::new(&tables, &self.backend, input);
-        let label = label(&mut sql.bindings, &self.backend, &options.fields)?;
+        let label = label(&mut sql.bindings, &self.backend, fields)?;
         sql.predicate.push(format!("({label}) IS NOT NULL"));
         let from = sql.filtered_from();
-        let limit = sql.bindings.integer(options.limit.get().min(1000));
+        let limit = sql.bindings.integer(options.limit.min(1000));
         let query = format!(
             "SELECT {label} AS text,{} AS score {from} ORDER BY score DESC,d.id ASC LIMIT {limit}",
             sql.rank

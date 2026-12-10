@@ -172,9 +172,14 @@ impl Typesense {
         &self,
         name: &str,
         mut params: Vec<(&str, String)>,
-        fields: &[String],
+        fields: Option<&[String]>,
     ) -> Result<Response> {
-        let fields = if fields.is_empty() {
+        let fields = if let Some(fields) = fields {
+            for name in fields {
+                field(name)?;
+            }
+            fields.join(",")
+        } else {
             let response = self
                 .send_request(true, |http| {
                     Ok(http.request(Method::GET, &["collections", name])?)
@@ -188,11 +193,6 @@ impl Typesense {
                 .map(|field| field.name)
                 .collect::<Vec<_>>()
                 .join(",")
-        } else {
-            for name in fields {
-                field(name)?;
-            }
-            fields.join(",")
         };
         params.push(("query_by", fields));
         let response = self
@@ -423,7 +423,7 @@ impl SearchProvider for Typesense {
         if query.highlight {
             params.push(("highlight_full_fields", "*".into()));
         }
-        let response = self.lookup(name, params, &[]).await?;
+        let response = self.lookup(name, params, None).await?;
         let mut result = page(query, start);
         result.total = response.found;
         result.hits = response
@@ -491,12 +491,12 @@ impl SearchProvider for Typesense {
         if options.fuzzy {
             params.push(("num_typos", "2".into()));
         }
-        let response = self.lookup(name, params, &options.fields).await?;
+        let response = self.lookup(name, params, options.fields.as_deref()).await?;
         Ok(response
             .hits
             .into_iter()
             .map(|hit| Suggestion {
-                text: suggestion(&hit.document, &options.fields),
+                text: suggestion(&hit.document, options.fields.as_deref().unwrap_or_default()),
                 score: hit.text_match,
                 highlighted: None,
             })

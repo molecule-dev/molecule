@@ -237,9 +237,12 @@ impl SearchProvider for Meilisearch {
         let mut settings = Document::new();
         if let Some(schema) = schema {
             for (key, fields) in [
-                ("searchableAttributes", &schema.searchable_fields),
-                ("filterableAttributes", &schema.filterable_fields),
-                ("sortableAttributes", &schema.sortable_fields),
+                (
+                    "searchableAttributes",
+                    schema.searchable_fields.as_deref().unwrap_or_default(),
+                ),
+                ("filterableAttributes", schema.filterable_fields.as_slice()),
+                ("sortableAttributes", schema.sortable_fields.as_slice()),
             ] {
                 if !fields.is_empty() {
                     settings.insert(key.to_owned(), json!(fields));
@@ -389,8 +392,8 @@ impl SearchProvider for Meilisearch {
         options: &SuggestOptions,
     ) -> Result<Vec<Suggestion>> {
         let mut params = json!({ "q": text, "limit": options.limit, "showRankingScore": true });
-        if !options.fields.is_empty() {
-            params["attributesToSearchOn"] = json!(options.fields);
+        if let Some(fields) = &options.fields {
+            params["attributesToSearchOn"] = json!(fields);
         }
         let response = self.lookup(name, &params).await?;
         Ok(response
@@ -398,7 +401,7 @@ impl SearchProvider for Meilisearch {
             .unwrap_or_default()
             .into_iter()
             .map(|document| Suggestion {
-                text: suggestion_text(&document, &options.fields),
+                text: suggestion_text(&document, options.fields.as_deref().unwrap_or_default()),
                 score: document
                     .get("_rankingScore")
                     .and_then(Value::as_f64)

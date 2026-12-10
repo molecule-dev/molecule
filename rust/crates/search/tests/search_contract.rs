@@ -23,7 +23,7 @@ async fn search_contract(provider: &dyn SearchProvider) {
             ("category".into(), FieldType::Keyword),
             ("rank".into(), FieldType::Number),
         ]),
-        searchable_fields: vec!["title".into()],
+        searchable_fields: Some(vec!["title".into()]),
         sortable_fields: vec!["rank".into()],
         filterable_fields: vec!["category".into()],
     };
@@ -98,7 +98,7 @@ async fn search_contract(provider: &dyn SearchProvider) {
             &name,
             "app",
             &SuggestOptions {
-                fields: vec!["title".into()],
+                fields: Some(vec!["title".into()]),
                 ..SuggestOptions::default()
             },
         )

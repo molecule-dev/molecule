@@ -13,8 +13,8 @@ const pool = createPool({ path: database })
 setPool(pool)
 const provider = createProvider()
 
-async function stableResult(query) {
-  const result = await provider.search(index, query)
+async function stableResult(query, name = index) {
+  const result = await provider.search(name, query)
   assert.ok(Number.isFinite(result.processingTimeMs) && result.processingTimeMs >= 0)
   delete result.processingTimeMs
   return result
@@ -28,6 +28,14 @@ try {
       popularity: 5,
       active: true,
     })
+    for (const [suffix, schema] of [
+      ['default-fields', { fields: { title: 'text' } }],
+      ['empty-fields', { searchableFields: [] }],
+    ]) {
+      const name = `${index}-reference-${suffix}`
+      await provider.createIndex(name, schema)
+      await provider.index(name, 'rust-schema', { title: 'Rust schema' })
+    }
   } else {
     assert.equal(phase, 'compare')
     const native = JSON.parse(await text(process.stdin))
@@ -36,6 +44,12 @@ try {
       blank: await stableResult({ text: '\uFEFF' }),
       prefix: await stableResult({ text: 'rust appl', highlight: true, facets: ['active'] }),
       suggestions: await provider.suggest(index, 'rust appl', { fields: ['title'] }),
+      zeroSuggestions: await provider.suggest(index, 'rust appl', { limit: 0 }),
+      noSuggestionFields: await provider.suggest(index, 'rust appl', { fields: [] }),
+      searchableFields: [
+        await stableResult({ text: 'rust sche' }, `${index}-reference-default-fields`),
+        await stableResult({ text: 'rust sche' }, `${index}-reference-empty-fields`),
+      ],
       fromRust: await provider.getDocument(index, 'rust-native'),
     }
     assert.deepEqual(native, JSON.parse(JSON.stringify(reference)))
