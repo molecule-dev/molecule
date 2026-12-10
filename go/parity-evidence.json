@@ -22040,7 +22040,7 @@
     ]
   },
   "@molecule/api-compliance-gdpr": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/compliance/gdpr/gdpr.go",
       "go/bonds/compliance/gdpr/browser_js.go"
@@ -22055,25 +22055,25 @@
         "mode": "local-live",
         "path": "go/bonds/compliance/gdpr/gdpr_test.go",
         "case": "TestGDPRSQLiteLive",
-        "receipt": "go/evidence/local-live-gdpr-published-55b320cf88.json"
+        "receipt": "go/evidence/local-live-gdpr-complete-050164c579.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/compliance/gdpr/gdpr_test.go",
         "case": "TestGDPRPostgreSQLLive",
-        "receipt": "go/evidence/local-live-gdpr-published-55b320cf88.json"
+        "receipt": "go/evidence/local-live-gdpr-complete-050164c579.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/compliance/gdpr/published_typescript_test.go",
         "case": "TestGDPRMatchesPublishedConsentAndErasure",
-        "receipt": "go/evidence/local-live-gdpr-published-55b320cf88.json"
+        "receipt": "go/evidence/local-live-gdpr-complete-050164c579.json"
       },
       {
         "mode": "local-live",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/compliance-gdpr",
-        "receipt": "go/evidence/local-live-gdpr-published-55b320cf88.json"
+        "receipt": "go/evidence/local-live-gdpr-complete-050164c579.json"
       }
     ]
   },
@@ -22587,6 +22587,12 @@
         "mode": "contract",
         "path": "go/bonds/image/jimp/jimp_test.go",
         "case": "TestJimpTransformsPreserveBMPInputFormat"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/image/jimp/published_typescript_test.go",
+        "case": "TestJimpMatchesPublishedRasterOperations",
+        "receipt": "go/evidence/local-live-jimp-published-050164c579.json"
       }
     ]
   },
