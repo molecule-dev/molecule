@@ -39,6 +39,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/encryption"
 	"github.com/molecule-dev/molecule/go/core/entitlements"
 	"github.com/molecule-dev/molecule/go/core/errortracking"
+	"github.com/molecule-dev/molecule/go/core/esign"
 	"github.com/molecule-dev/molecule/go/core/externalauth"
 	"github.com/molecule-dev/molecule/go/core/featureflags"
 	"github.com/molecule-dev/molecule/go/core/i18n"
@@ -197,6 +198,8 @@ type Config struct {
 	LocaleCatalogs []string
 	// ExternalAuth verifies identities for application handlers through the scoped registry.
 	ExternalAuth externalauth.Provider
+	// ESign supplies signature requests and webhook verification to application handlers.
+	ESign esign.Provider
 	// ErrorTracking supplies scoped error reporting for application code.
 	ErrorTracking errortracking.Provider
 	// Encryption protects bodies written by resources that support encryption at rest.
@@ -497,6 +500,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		{translation.Category, cfg.Translation}, {vectorstore.Category, cfg.VectorStore}, {aivideo.Category, cfg.Video},
 		{aiimage.Category, cfg.AIImageGeneration}, {aisummary.Category, cfg.AISummarization},
 		{codesandbox.Category, cfg.CodeSandbox}, {externalauth.Category, cfg.ExternalAuth},
+		{esign.Category, cfg.ESign},
 	} {
 		if entry.provider != nil {
 			if err = bond.Register(registry, entry.category, entry.provider); err != nil {
