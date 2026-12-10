@@ -12911,6 +12911,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "stripe_usage_overage_matches_published_idempotent_invoice_items",
+          "mode": "contract",
+          "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
+          "receipt": "rust/evidence/stripe-published-usage-invoice-contract.json"
+        },
+        {
           "case": "stripe_connect_money_requests_match_published_account_scoping",
           "mode": "contract",
           "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
@@ -12972,6 +12978,7 @@
         "rust/crates/payments-stripe/src/lib.rs",
         "rust/crates/payments-stripe/src/webhook.rs",
         "rust/crates/payments-stripe/src/connect.rs",
+        "rust/crates/payments-stripe/src/collection.rs",
         "rust/crates/payments-stripe/src/subscription.rs",
         "rust/crates/payments-stripe/src/billing.rs"
       ]

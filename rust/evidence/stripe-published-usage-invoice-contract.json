@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "ff061f5ef92a80ee388d352857acd3d1241af7ea",
+  "sourceTree": "251bffeb16d82251db8eac849f0d5537672dc052",
+  "cases": [
+    "stripe_usage_overage_matches_published_idempotent_invoice_items"
+  ],
+  "reference": {
+    "npm": "@molecule/api-payments-stripe@1.2.14",
+    "fixture": "rust/crates/payments-stripe/tests/usage-overage-reference.mjs"
+  },
+  "requestsCompared": 2,
+  "scope": "Native Rust and the published Stripe SDK used the same invoice item requests and result fields for customer-only and subscription-attached usage. Both sent the supplied idempotency keys, selected the currency, and kept the price identifier in the reserved metadata field. All requests used an isolated loopback gateway. Native tests and strict Clippy passed.",
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}
