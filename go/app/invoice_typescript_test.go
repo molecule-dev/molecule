@@ -33,6 +33,7 @@ func TestPublishedInvoiceWritersSharePostgreSQLLocks(t *testing.T) {
 	}
 	fixture := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser, ResourceInvoice}})
 	token, owner := fixture.signup("go-cross-runtime-invoice")
+	otherToken, other := fixture.signup("go-cross-runtime-invoice-outsider")
 	service, ok := bond.Get[*invoice.Service](fixture.runtime.Registry(), invoice.Category)
 	if !ok {
 		t.Fatal("the native app did not expose its invoice service")
@@ -50,7 +51,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { pathToFileURL } from 'node:url';
-const [dir, owner, initial, writers] = process.argv.slice(1);
+	const [dir, owner, other, initial, writers] = process.argv.slice(1);
 const load = name => import(pathToFileURL(join(dir,'node_modules','@molecule',name,'dist','index.js')));
 const {default:express} = await import(pathToFileURL(join(dir,'node_modules','express','index.js')));
 const {setPool,setStore} = await load('api-database');
@@ -60,27 +61,60 @@ const {
   recordPayment, updateInvoiceForUser,
 } = await load('api-resource-invoice');
 const app = express();
-app.use(express.json());
+app.use(express.json(),(req,res,next)=>{
+  const userId = req.get('X-Go-Fixture-User');
+  if (userId) res.locals.session={userId};
+  next();
+});
 app.use('/invoices',createInvoiceRouter());
+const pool = createPool({connectionString:process.env.GO_REFERENCE_DATABASE_URL});
+setPool(pool);
+setStore(createStore(pool));
 const server = app.listen(0,'127.0.0.1');
 await once(server,'listening');
-const anonymous = 'http://127.0.0.1:'+server.address().port+'/invoices';
+const base = 'http://127.0.0.1:'+server.address().port+'/invoices';
+const call = async(method,path,user,body,status)=>{
+  const headers={'Content-Type':'application/json'};
+  if (user) headers['X-Go-Fixture-User']=user;
+  const response=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
+  assert.equal(response.status,status);
+  if (status===204) {
+    assert.equal(await response.text(),'');
+    return undefined;
+  }
+  return response.json();
+};
 try {
   for (const [body, status, keys] of [
     [{},400,['error','errors']],
     [{client_id:'go-anonymous',items:[{description:'go-line',quantity:1,unit_price:1}]},401,['error']],
   ]) {
-    const response = await fetch(anonymous,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    assert.equal(response.status,status);
-    assert.deepEqual(Object.keys(await response.json()).sort(),keys);
+    assert.deepEqual(Object.keys(await call('POST','',null,body,status)).sort(),keys);
   }
-} finally {
-  server.close();
-}
-const pool = createPool({connectionString:process.env.GO_REFERENCE_DATABASE_URL});
-setPool(pool);
-setStore(createStore(pool));
-try {
+  const initialPath='/'+initial;
+  assert.equal((await call('GET',initialPath,owner,undefined,200)).total,0.8);
+  const forbidden=await call('GET',initialPath,other,undefined,404);
+  const input={client_id:'go-reference-http',items:[{description:'go-http-line',quantity:2,unit_price:1.25}]};
+  const inserted=await call('POST','',owner,input,201);
+  assert.equal(inserted.user_id,owner);
+  assert.equal(inserted.total,2.5);
+  const path='/'+inserted.id;
+  const changed=await call('PUT',path,owner,{status:'sent',notes:'go-http-update'},200);
+  assert.equal(changed.status,'sent');
+  assert.equal(changed.notes,'go-http-update');
+  const paid=await call('POST',path+'/payment',owner,{amount:1.25},200);
+  assert.equal(paid.amount_paid,1.25);
+  assert.equal(paid.status,'partial');
+  const paidOff=await call('POST',path+'/payment',owner,{amount:1.25},200);
+  assert.equal(paidOff.amount_paid,2.5);
+  assert.equal(paidOff.status,'paid');
+  assert.ok(paidOff.paid_at);
+  const listed=await call('GET','?client_id=go-reference-http&limit=0x20',owner,undefined,200);
+  assert.equal(listed.limit,32);
+  assert.deepEqual(listed.data.map(row=>row.id),[inserted.id]);
+  await call('DELETE',path,other,undefined,404);
+  await call('DELETE',path,owner,undefined,204);
+  await call('GET',path,owner,undefined,404);
   const current = await getInvoiceForUser(initial,owner);
   assert.equal(current.total,0.8);
   const past = '2026-01-01T00:00:00.000Z';
@@ -91,14 +125,14 @@ try {
   const wide = await listInvoicesForUser(owner,{page:1,limit:1200});
   assert.equal(wide.limit,1200);
   assert.deepEqual(wide.data.map(row=>row.id),[initial]);
-  const input = {client_id:'go-reference-delete',items:[{description:'go-delete',quantity:1,unit_price:1}]};
-  const deleted = await createInvoiceForUser(owner,input);
+	const reuse = {client_id:'go-reference-delete',items:[{description:'go-delete',quantity:1,unit_price:1}]};
+	const deleted = await createInvoiceForUser(owner,reuse);
   assert.ok(await deleteInvoiceForUser(deleted.id,owner));
-  const reissued = await createInvoiceForUser(owner,input);
+	const reissued = await createInvoiceForUser(owner,reuse);
   assert.equal(reissued.number,deleted.number);
   assert.notEqual(reissued.id,deleted.id);
   assert.ok(await deleteInvoiceForUser(reissued.id,owner));
-  process.stdout.write('go-ready\n');
+	process.stdout.write(JSON.stringify({forbidden,deletedId:inserted.id})+'\n');
   const ready = once(process.stdin,'end');
   process.stdin.resume();
   await ready;
@@ -111,12 +145,13 @@ try {
   }));
   process.stdout.write('go-done');
 } finally {
+  await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
   await pool.end();
 }
 `
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", program, reference, owner, first.ID, strconv.Itoa(writers))
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", program, reference, owner, other, first.ID, strconv.Itoa(writers))
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "TZ=UTC", "GO_REFERENCE_DATABASE_URL=" + dsn}
 	stdout, err := command.StdoutPipe()
 	if err != nil {
@@ -137,9 +172,19 @@ try {
 		}
 	}()
 	replies := bufio.NewReader(stdout)
-	if started, err := replies.ReadString('\n'); err != nil || started != "go-ready\n" {
+	var contract struct {
+		Forbidden struct{ Error string }
+		DeletedID string
+	}
+	if started, err := replies.ReadBytes('\n'); err != nil || json.Unmarshal(started, &contract) != nil ||
+		contract.Forbidden.Error == "" || !isID(contract.DeletedID) {
 		t.Fatal("TypeScript did not read the invoice written by Go")
 	}
+	if forbidden := fixture.call(404, "GET", root+"/"+first.ID, otherToken, ""); forbidden.Body.String() !=
+		`{"error":`+strconv.Quote(contract.Forbidden.Error)+`}` {
+		t.Fatal("the invoice routes returned different owner-scoped errors")
+	}
+	fixture.call(404, "GET", root+"/"+contract.DeletedID, token, "")
 	start := make(chan struct{})
 	results := make(chan error, writers)
 	for range writers {
