@@ -43,7 +43,7 @@ env:
 
 jobs:
   python-parity:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     services:
       rabbitmq:
         image: rabbitmq:4.2-alpine
@@ -232,11 +232,8 @@ jobs:
           3dabd69c0a36e9a8771ad82030dde74daa5a0e02b7047a5d3f3382b1137bab89 onnx/vision_encoder_quantized.onnx_data
           MODEL_FILES
       - name: Install Tesseract OCR and English traineddata
-        run: |
-          if ! command -v tesseract >/dev/null || ! tesseract --list-langs | rg -qx eng; then
-            sudo apt-get update
-            sudo apt-get install -y tesseract-ocr tesseract-ocr-eng
-          fi
+        timeout-minutes: 5
+        run: bash scripts/install-tesseract-ci.sh
       - name: Prepare FFmpeg for media streaming tests
         timeout-minutes: 5
         run: bash scripts/prepare-ci-ffmpeg.sh
@@ -749,7 +746,7 @@ jobs:
           detect --source=/repo --no-git --redact --verbose
 
   rust-parity:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     env:
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_DEV_DEBUG: '0'
@@ -1256,10 +1253,7 @@ jobs:
       - name: Run native Tesseract OCR contract
         working-directory: rust
         run: |
-          if ! command -v tesseract >/dev/null || ! tesseract --list-langs 2>/dev/null | grep -qx eng; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
-          fi
+          bash ../scripts/install-tesseract-ci.sh
           cargo +stable test -p molecule-api-ocr-tesseract --locked --test tesseract_contract tesseract_recognizes_a_real_local_png -- --exact --ignored
           ocr_fixture="$(mktemp -d)"
           trap 'rm -rf "$ocr_fixture"' EXIT
