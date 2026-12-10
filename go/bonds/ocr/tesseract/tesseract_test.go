@@ -18,7 +18,7 @@ import (
 	"golang.org/x/image/tiff"
 )
 
-func TestTesseractTSVPreservesReadingOrderAndConfidence(t *testing.T) {
+func TestTesseractTSVConfidenceUsesOnlyFirstPageWords(t *testing.T) {
 	header := "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
 	content := header +
 		"5\t1\t1\t1\t1\t1\t1\t1\t1\t1\t90\tgo-first\n" +
@@ -26,10 +26,9 @@ func TestTesseractTSVPreservesReadingOrderAndConfidence(t *testing.T) {
 		"4\t1\t1\t1\t2\t0\t1\t1\t1\t1\t-1\t\n" +
 		"5\t1\t1\t1\t2\t1\t1\t1\t1\t1\t80\tgo-third\n" +
 		"5\t2\t1\t1\t1\t1\t1\t1\t1\t1\t40\tgo-next-page\n"
-	out, err := fromTSV([]byte(content))
-	if err != nil || len(out.Pages) != 1 || out.Pages[0].PageNumber != 1 || out.Text != "go-first go-second\ngo-third" ||
-		out.Pages[0].Confidence == nil || *out.Pages[0].Confidence != .8 {
-		t.Fatal("native result lost line breaks, page number or known confidence values")
+	confidence, err := tsvConfidence([]byte(content))
+	if err != nil || confidence != .8 {
+		t.Fatal("native confidence incorporated rows outside the first page's recognized words")
 	}
 }
 
@@ -100,7 +99,8 @@ func TestTesseractDisposeCancelsAndRestartsRecognition(t *testing.T) {
 	const fixture = `#!/bin/sh
 directory=${0%/*}
 if [ -f "$directory/go-release" ]; then
-    printf '5\t1\t1\t1\t1\t1\t1\t1\t1\t1\t100\tgo-restart\n'
+    printf 'go-restart\n' > "$2.txt"
+    printf '5\t1\t1\t1\t1\t1\t1\t1\t1\t1\t100\tgo-restart\n' > "$2.tsv"
     exit 0
 fi
 : > "$directory/go-started"
@@ -143,7 +143,7 @@ exec /bin/sleep 30
 		t.Fatal(err)
 	}
 	result, err := client.Recognize(t.Context(), picture, ocr.Options{})
-	if err != nil || result.Text != "go-restart" {
+	if err != nil || result.Text != "go-restart\n" {
 		t.Fatalf("disposed provider did not start new work: %v", err)
 	}
 }

@@ -892,6 +892,19 @@ jobs:
           test -f "$pglite_archive"
           printf 'MOLECULE_TEST_PGLITE_NODE_DIR=%s\nMOLECULE_TEST_PGLITE_ARCHIVE_TS_ENTRY=%s\n' \
             "$MOLECULE_TEST_PGLITE_NODE_DIR" "$pglite_archive" >> "$GITHUB_ENV"
+      - name: Install the published Tesseract provider and shared language model
+        run: |
+          if ! command -v tesseract >/dev/null || ! dpkg-query -L tesseract-ocr-eng 2>/dev/null | rg -q '/eng\.traineddata$'; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
+          fi
+          data=$(dpkg-query -L tesseract-ocr-eng | sed -n 's,/eng\.traineddata$,,p')
+          test -r "$data/eng.traineddata"
+          fixture="$RUNNER_TEMP/go-tesseract"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-ocr-tesseract@1.1.2 @molecule/api-ocr@1.1.1
+          printf 'MOLECULE_TEST_TESSERACT_NODE_DIR=%s\nMOLECULE_TEST_TESSERACT_DATA_DIR=%s\n' \
+            "$fixture" "$data" >> "$GITHUB_ENV"
       - name: Install published DuckDB database and archive references
         run: |
           fixture="$RUNNER_TEMP/go-duckdb-archive"

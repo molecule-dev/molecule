@@ -5,13 +5,14 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"errors"
 	"image"
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -131,24 +132,41 @@ func (p *Provider) Recognize(ctx context.Context, input ocr.Input, options ocr.O
 	case <-ctx.Done():
 		return ocr.Result{}, ctx.Err()
 	}
-	args := []string{"stdin", "stdout", "-l", language, "--oem", "1", "-c", "tessedit_page_number=0"}
+	directory, err := os.MkdirTemp("", "go-tesseract-")
+	if err != nil {
+		return ocr.Result{}, ocr.ErrFailed
+	}
+	defer os.RemoveAll(directory)
+	output := filepath.Join(directory, "recognition")
+	args := []string{"stdin", output, "-l", language, "--oem", "1", "--psm", "6", "-c", "tessedit_page_number=0"}
 	if p.config.TessdataDir != "" {
 		args = append(args, "--tessdata-dir", p.config.TessdataDir)
 	}
-	args = append(args, "tsv")
+	args = append(args, "txt", "tsv")
 	cmd := exec.CommandContext(ctx, p.config.Binary, args...)
 	cmd.WaitDelay = time.Second
 	cmd.Env = []string{"OMP_THREAD_LIMIT=1", "LANG=C.UTF-8"}
 	cmd.Stdin = bytes.NewReader(input.Data)
-	out := new(limitedBuffer)
-	cmd.Stdout, cmd.Stderr = out, io.Discard
+	cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
 			return ocr.Result{}, ctx.Err()
 		}
 		return ocr.Result{}, ocr.ErrFailed
 	}
-	return fromTSV(out.Bytes())
+	text, err := boundedOutput(output + ".txt")
+	if err != nil {
+		return ocr.Result{}, err
+	}
+	tsv, err := boundedOutput(output + ".tsv")
+	if err != nil {
+		return ocr.Result{}, err
+	}
+	confidence, err := tsvConfidence(tsv)
+	if err != nil {
+		return ocr.Result{}, err
+	}
+	return ocr.SinglePage(string(text), &confidence), nil
 }
 
 func supportedInput(format, mime string) bool {
@@ -166,53 +184,39 @@ func supportedInput(format, mime string) bool {
 	}
 }
 
-type limitedBuffer struct{ bytes.Buffer }
-
-func (b *limitedBuffer) Write(value []byte) (int, error) {
-	if len(value) > maxOutput-b.Len() {
-		return 0, errors.New("tesseract: oversized subprocess output")
+func boundedOutput(name string) ([]byte, error) {
+	file, err := os.Open(name)
+	if err != nil {
+		return nil, ocr.ErrFailed
 	}
-	return b.Buffer.Write(value)
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, maxOutput+1))
+	if err != nil || len(data) > maxOutput {
+		return nil, ocr.ErrFailed
+	}
+	return data, nil
 }
 
-func fromTSV(data []byte) (ocr.Result, error) {
+func tsvConfidence(data []byte) (float64, error) {
 	scanner := bufio.NewScanner(bytes.NewReader(data))
 	scanner.Buffer(make([]byte, 8192), 1<<20)
-	var text strings.Builder
-	var last string
 	var total float64
 	var count int
 	for scanner.Scan() {
 		row := strings.SplitN(scanner.Text(), "\t", 12)
-		if len(row) != 12 || row[0] != "5" || row[1] != "1" {
+		if len(row) != 12 || row[0] != "5" || row[1] != "1" || strings.TrimSpace(row[11]) == "" {
 			continue
 		}
-		word := strings.TrimSpace(row[11])
-		if word == "" {
-			continue
-		}
-		line := strings.Join(row[1:5], "/")
-		if text.Len() > 0 {
-			if last != line {
-				text.WriteByte('\n')
-			} else {
-				text.WriteByte(' ')
-			}
-		}
-		text.WriteString(word)
-		last = line
 		if confidence, err := strconv.ParseFloat(row[10], 64); err == nil && confidence >= 0 && confidence <= 100 {
 			total += confidence
 			count++
 		}
 	}
 	if scanner.Err() != nil {
-		return ocr.Result{}, ocr.ErrFailed
+		return 0, ocr.ErrFailed
 	}
-	var confidence *float64
-	if count > 0 {
-		value := total / float64(count) / 100
-		confidence = &value
+	if count == 0 {
+		return 0, nil
 	}
-	return ocr.SinglePage(text.String(), confidence), nil
+	return total / float64(count) / 100, nil
 }

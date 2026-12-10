@@ -10726,7 +10726,7 @@
       {
         "mode": "contract",
         "path": "go/bonds/ocr/tesseract/tesseract_test.go",
-        "case": "TestTesseractTSVPreservesReadingOrderAndConfidence"
+        "case": "TestTesseractTSVConfidenceUsesOnlyFirstPageWords"
       },
       {
         "mode": "local-live",
