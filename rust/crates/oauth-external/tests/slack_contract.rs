@@ -219,16 +219,11 @@ async fn slack_oauth_uses_scoped_oidc_claims_and_rejects_invalid_callbacks() {
 }
 
 #[tokio::test]
-#[ignore = "requires pinned npm dependencies for the upstream Slack OAuth source"]
+#[ignore = "requires the pinned published Slack OAuth provider"]
 async fn slack_matches_the_typescript_provider_against_loopback() {
-    let dependencies = std::env::var_os("MOLECULE_TEST_SLACK_OAUTH_FIXTURE")
-        .expect("set MOLECULE_TEST_SLACK_OAUTH_FIXTURE to the npm installation prefix");
+    let module = std::env::var_os("MOLECULE_TEST_SLACK_OAUTH_JS_MODULE")
+        .expect("set MOLECULE_TEST_SLACK_OAUTH_JS_MODULE to the published provider entry point");
     let crate_root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let source = crate_root
-        .ancestors()
-        .nth(3)
-        .unwrap()
-        .join("packages/api/bonds/oauth/slack/src");
     let script = crate_root.join("tests/slack-reference.mjs");
     let (base, redirects, server) = fixture().await;
     let output = tokio::task::spawn_blocking({
@@ -237,11 +232,8 @@ async fn slack_matches_the_typescript_provider_against_loopback() {
             Command::new("node")
                 .env_clear()
                 .env("PATH", std::env::var_os("PATH").unwrap())
-                .args([
-                    script.as_os_str(),
-                    dependencies.as_os_str(),
-                    source.as_os_str(),
-                ])
+                .arg(script)
+                .arg(module)
                 .arg(base)
                 .output()
         }
@@ -251,7 +243,7 @@ async fn slack_matches_the_typescript_provider_against_loopback() {
     .unwrap();
     assert!(
         output.status.success(),
-        "upstream Slack OAuth fixture did not complete"
+        "published Slack OAuth fixture did not complete"
     );
     let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(rust_result(&base).await, reference);
