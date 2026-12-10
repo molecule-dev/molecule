@@ -366,6 +366,13 @@ func migratePostgreSQLResourceDefaults(ctx context.Context, tx database.Transact
 		{ResourceOrder, "order_items", "id", uuidDefault},
 		{ResourceOrder, "order_events", "id", uuidDefault},
 		{ResourceOrder, "order_events", "createdAt", timestampDefault},
+		{ResourceThread, "threads", "id", uuidDefault},
+		{ResourceThread, "threads", "createdAt", timestampDefault},
+		{ResourceThread, "threads", "updatedAt", timestampDefault},
+		{ResourceThread, "thread_messages", "id", uuidDefault},
+		{ResourceThread, "thread_messages", "createdAt", timestampDefault},
+		{ResourceThread, "thread_messages", "updatedAt", timestampDefault},
+		{ResourceThread, "thread_read_status", "updatedAt", timestampDefault},
 	} {
 		if !selected[field.resource] {
 			continue

@@ -51,18 +51,18 @@ func (s *Service) List(ctx context.Context, user string, query Query) (Page[Thre
 	if !uuid.Valid(user) {
 		return Page[Thread]{}, ErrUnauthorized
 	}
-	limit, offset := pageLimits(query.Limit, query.Offset, 20)
+	limit := pageLimit(query.Limit, 20)
 	where := []database.Condition{equal("creatorId", user)}
-	if query.ResourceType != "" {
-		where = append(where, equal("resourceType", query.ResourceType))
+	if query.ResourceType != nil {
+		where = append(where, equal("resourceType", *query.ResourceType))
 	}
-	if query.ResourceID != "" {
-		where = append(where, equal("resourceId", query.ResourceID))
+	if query.ResourceID != nil {
+		where = append(where, equal("resourceId", *query.ResourceID))
 	}
 	if query.Closed != nil {
 		where = append(where, equal("closed", *query.Closed))
 	}
-	return page(ctx, s.store, threads, where, []database.Order{{Field: "updatedAt", Descending: true, Chronological: true}, {Field: "id"}}, limit, offset, fromThread)
+	return page(ctx, s.store, threads, where, []database.Order{{Field: "updatedAt", Descending: true, Chronological: true}, {Field: "id"}}, limit, query.Offset, fromThread)
 }
 
 func (s *Service) Update(ctx context.Context, user, id string, input Update) (Thread, error) {
@@ -131,7 +131,7 @@ func (s *Service) AddMessage(ctx context.Context, user, id, body string) (Messag
 
 func (s *Service) Messages(ctx context.Context, user, id string, limit, offset int) (Page[Message], error) {
 	var result Page[Message]
-	limit, offset = pageLimits(limit, offset, 50)
+	limit = pageLimit(limit, 50)
 	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
 		if _, err := ownedThread(ctx, tx, user, id); err != nil {
 			return err
@@ -303,7 +303,7 @@ func affected(result database.Mutation, err error) error {
 
 func page[T any](ctx context.Context, store database.DataStore, table string, where []database.Condition, order []database.Order,
 	limit, offset int, decode func(database.Record) T) (Page[T], error) {
-	rows, err := store.FindMany(ctx, table, database.FindOptions{Where: where, Order: order, Limit: &limit, Offset: offset})
+	rows, err := store.FindMany(ctx, table, database.FindOptions{Where: where, Order: order, Limit: &limit, Offset: max(0, offset)})
 	if err != nil {
 		return Page[T]{}, err
 	}
@@ -318,11 +318,11 @@ func page[T any](ctx context.Context, store database.DataStore, table string, wh
 	return result, nil
 }
 
-func pageLimits(limit, offset, fallback int) (int, int) {
+func pageLimit(limit, fallback int) int {
 	if limit == 0 {
 		limit = fallback
 	}
-	return min(100, max(1, limit)), max(0, offset)
+	return min(500, max(1, limit))
 }
 
 func after(now time.Time, previous string) time.Time {

@@ -42,8 +42,8 @@ type Update struct {
 }
 
 type Query struct {
-	ResourceType  string
-	ResourceID    string
+	ResourceType  *string
+	ResourceID    *string
 	Closed        *bool
 	Limit, Offset int
 }

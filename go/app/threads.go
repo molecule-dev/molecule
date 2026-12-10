@@ -68,8 +68,16 @@ func (h handlers) createThread(w http.ResponseWriter, r *http.Request, viewer id
 
 func (h handlers) listThreads(w http.ResponseWriter, r *http.Request, viewer identity) {
 	query := r.URL.Query()
-	limit, offset := queryLimitOffset(r)
-	filters := thread.Query{Limit: limit, Offset: offset, ResourceType: query.Get("resourceType"), ResourceID: query.Get("resourceId")}
+	limit, offset := queryDecimalBounds(r)
+	filters := thread.Query{Limit: limit, Offset: offset}
+	if query.Has("resourceType") {
+		value := query.Get("resourceType")
+		filters.ResourceType = &value
+	}
+	if query.Has("resourceId") {
+		value := query.Get("resourceId")
+		filters.ResourceID = &value
+	}
 	if raw := query.Get("closed"); raw == "true" || raw == "false" {
 		value := raw == "true"
 		filters.Closed = &value
@@ -103,7 +111,7 @@ func (h handlers) deleteThread(w http.ResponseWriter, r *http.Request, viewer id
 }
 
 func (h handlers) listThreadMessages(w http.ResponseWriter, r *http.Request, viewer identity) {
-	limit, offset := queryLimitOffset(r)
+	limit, offset := queryDecimalBounds(r)
 	out, err := h.threads.Messages(r.Context(), viewer.UserID, chi.URLParam(r, "threadId"), limit, offset)
 	threadResponse(w, 200, out, err, "messagesFailed", "Failed to list messages")
 }
