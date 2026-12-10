@@ -13862,6 +13862,18 @@
         "path": "rust/crates/templating/tests/templating_contract.rs"
       },
       {
+        "case": "handlebars_initial_bindings_and_escape_options_preserve_compiled_templates",
+        "mode": "contract",
+        "path": "rust/crates/templating/tests/templating_contract.rs",
+        "receipt": "rust/evidence/handlebars-config-published-typescript-contract.json"
+      },
+      {
+        "case": "handlebars_matches_published_provider_for_config_and_rendering",
+        "mode": "contract",
+        "path": "rust/crates/templating/tests/templating_contract.rs",
+        "receipt": "rust/evidence/handlebars-config-published-typescript-contract.json"
+      },
+      {
         "case": "templates_limit_source_and_streamed_html_output",
         "mode": "contract",
         "path": "rust/crates/templating/tests/templating_contract.rs"
@@ -13869,7 +13881,8 @@
       {
         "case": "cyclic_partials_stop_before_rendering",
         "mode": "contract",
-        "path": "rust/crates/templating/tests/templating_contract.rs"
+        "path": "rust/crates/templating/tests/templating_contract.rs",
+        "receipt": "rust/evidence/handlebars-config-published-typescript-contract.json"
       }
     ],
     "implementation": [
