@@ -47,12 +47,21 @@ impl Meetings {
             .route("/meetings", get(list).post(create))
             .route("/meetings/", get(list).post(create))
             .route("/meetings/{id}", get(read).put(update).delete(remove))
+            .route("/meetings/{id}/", get(read).put(update).delete(remove))
             .route(
                 "/meetings/{id}/action-items",
                 get(actions).post(create_action),
             )
             .route(
+                "/meetings/{id}/action-items/",
+                get(actions).post(create_action),
+            )
+            .route(
                 "/meetings/{id}/action-items/{item_id}",
+                axum::routing::put(update_action).delete(remove_action),
+            )
+            .route(
+                "/meetings/{id}/action-items/{item_id}/",
                 axum::routing::put(update_action).delete(remove_action),
             )
             .route_layer(from_fn_with_state(
@@ -139,14 +148,21 @@ impl Resource {
     }
 
     fn meeting_id(&self, raw: &str) -> Result<Uuid, Failure> {
-        Uuid::parse_str(raw).map_err(|_| self.missing_meeting())
+        parse_route_id(raw).ok_or_else(|| self.missing_meeting())
     }
 
     fn action_ids(&self, meeting: &str, action: &str) -> Result<(Uuid, Uuid), Failure> {
-        Uuid::parse_str(meeting)
-            .ok()
-            .zip(Uuid::parse_str(action).ok())
+        parse_route_id(meeting)
+            .zip(parse_route_id(action))
             .ok_or_else(|| self.missing_action())
+    }
+}
+
+fn parse_route_id(raw: &str) -> Option<Uuid> {
+    if raw.len() == uuid::fmt::Hyphenated::LENGTH {
+        Uuid::parse_str(raw).ok()
+    } else {
+        None
     }
 }
 

@@ -200,6 +200,27 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     let parent = format!("{root}/{parent_id}");
     let actions = format!("{parent}/action-items");
 
+    for (route, body, field) in [
+        (
+            root,
+            json!({"title":"rust-invalid", "scheduled_at":"rust-invalid-date"}),
+            "scheduled_at",
+        ),
+        (
+            actions.as_str(),
+            json!({"description":"rust-invalid", "due_date":"rust-invalid-date"}),
+            "due_date",
+        ),
+    ] {
+        let (status, response) = call(&api, "POST", route, owner_token, body).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(response["errors"][0]["field"], field);
+    }
+
+    assert_eq!(
+        call(&api, "GET", &format!("{parent}/"), owner_token, Value::Null).await,
+        (StatusCode::OK, meeting.clone())
+    );
     let (_, found) = call(
         &api,
         "GET",
@@ -238,11 +259,22 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(repeated["total"], 2);
-    assert_eq!(repeated["data"].as_array().unwrap().len(), 2);
+    assert_eq!(repeated["data"], json!([past, meeting]));
     let (_, stranger) = call(&api, "GET", root, stranger_token, Value::Null).await;
     assert_eq!(stranger, json!({"data":[],"total":0}));
 
     let meeting_missing = (StatusCode::NOT_FOUND, json!({"error":"Meeting not found"}));
+    assert_eq!(
+        call(
+            &api,
+            "GET",
+            &format!("{root}/{}", parent_id.simple()),
+            owner_token,
+            Value::Null
+        )
+        .await,
+        meeting_missing
+    );
     for (method, input) in [
         ("GET", Value::Null),
         ("PUT", json!({"status":"cancelled"})),
@@ -290,6 +322,17 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
             .1,
         json!([action])
     );
+    assert_eq!(
+        call(
+            &api,
+            "GET",
+            &format!("{actions}/"),
+            owner_token,
+            Value::Null
+        )
+        .await,
+        (StatusCode::OK, json!([action]))
+    );
     let action_id = action["id"].as_str().unwrap();
     let single = format!("{actions}/{action_id}");
     let wrong_parent = format!(
@@ -299,6 +342,17 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     let missing_action = (
         StatusCode::NOT_FOUND,
         json!({"error":"Action item not found"}),
+    );
+    assert_eq!(
+        call(
+            &api,
+            "DELETE",
+            &format!("{actions}/{}", action_id.replace('-', "")),
+            owner_token,
+            Value::Null
+        )
+        .await,
+        missing_action
     );
     assert_eq!(
         call(
@@ -318,7 +372,7 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     let (status, updated) = call(
         &api,
         "PUT",
-        &single,
+        &format!("{single}/"),
         owner_token,
         json!({
             "is_completed":true, "assignee":null, "due_date":null
@@ -329,6 +383,7 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     assert_eq!(updated["is_completed"], true);
     assert!(updated["assignee"].is_null());
     assert!(updated["due_date"].is_null());
+    assert_eq!(updated["updated_at"], action["updated_at"]);
 
     let (started, ended) = tokio::join!(
         call(
@@ -356,6 +411,7 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(updated["duration_seconds"], 91);
     assert_eq!(updated["summary"], "rust-actual summary");
+    assert_eq!(updated["updated_at"], meeting["updated_at"]);
     assert_eq!(
         updated["recording_url"],
         "https://example.test/rust-recording"

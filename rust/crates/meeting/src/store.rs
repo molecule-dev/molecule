@@ -78,20 +78,27 @@ impl MeetingStore {
     }
 
     pub async fn list(&self, owner: Uuid, status: Option<&str>, page: Page) -> Result<MeetingPage> {
-        let filters = meeting_filters(owner, status);
-        let (rows, total) = self
-            .data()
-            .find_many_with_count(
-                &column("meetings"),
-                &filters,
-                &[order("scheduled_at", true), order("id", false)],
-                page,
+        // Both databases use PostgreSQL's descending null order for unscheduled meetings.
+        let status = status.filter(|value| !value.is_empty());
+        let rows = self
+            .database
+            .query(
+                "SELECT * FROM meetings WHERE owner_id = $1 AND status = COALESCE($2, status) \
+                 ORDER BY scheduled_at DESC NULLS FIRST, id ASC LIMIT $3 OFFSET $4",
+                &[
+                    Parameter::Uuid(owner),
+                    status.map_or(Parameter::Null(ParameterType::Text), Parameter::Text),
+                    Parameter::Integer(i64::from(page.limit.get())),
+                    Parameter::Integer(i64::from(page.offset)),
+                ],
             )
             .await?;
         let data = rows
+            .rows
             .into_iter()
             .map(decode)
             .collect::<std::result::Result<Vec<_>, _>>()?;
+        let total = self.count(owner, status).await?;
         Ok(MeetingPage { data, total })
     }
 
@@ -202,7 +209,6 @@ impl MeetingStore {
                 fields.push((column("duration_seconds"), Parameter::Integer(duration)));
             }
         }
-        fields.push((column("updated_at"), Parameter::Timestamp(Utc::now())));
         let mut rows = data
             .update_where(&table, &filters, &fields)
             .await?
@@ -299,7 +305,6 @@ impl MeetingStore {
         let row = if fields.is_empty() {
             data.find_one(&table, &filters).await?
         } else {
-            fields.push((column("updated_at"), Parameter::Timestamp(Utc::now())));
             data.update_where(&table, &filters, &fields)
                 .await?
                 .into_iter()

@@ -1,5 +1,6 @@
 use std::sync::LazyLock;
 
+use chrono::NaiveDate;
 use molecule_api::middleware::validation::{Schema, SerdeSchema, ValidationIssue};
 use regex::Regex;
 use serde::de::DeserializeOwned;
@@ -185,9 +186,23 @@ fn validate_action(fields: &Map<String, Value>, issues: &mut Issues, create: boo
         Some((1, 2000)),
         issues,
     );
-    for field in ["assignee", "due_date", "source_excerpt"] {
-        text(fields.get(field), field, Nullable, None, issues);
+    text(fields.get("assignee"), "assignee", Nullable, None, issues);
+    if text(fields.get("due_date"), "due_date", Nullable, None, issues)
+        .is_some_and(|value| value.parse::<NaiveDate>().is_err())
+    {
+        issues.push(ValidationIssue::new(
+            "due_date",
+            "Invalid date",
+            "invalid_format",
+        ));
     }
+    text(
+        fields.get("source_excerpt"),
+        "source_excerpt",
+        Nullable,
+        None,
+        issues,
+    );
     if !create
         && let Some(completed) = fields.get("is_completed")
         && !completed.is_boolean()
