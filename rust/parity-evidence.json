@@ -15056,6 +15056,12 @@
         "case": "portable_server_preserves_hono_fallbacks_and_empty_response_semantics",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/server_contract.rs"
+      },
+      {
+        "case": "portable_server_matches_published_before_parser_and_fetch_responses",
+        "mode": "contract",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+        "receipt": "rust/evidence/default-hono-server-published-fetch-contract.json"
       }
     ],
     "implementation": [

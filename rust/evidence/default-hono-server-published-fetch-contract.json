@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "b589a443e8eb53e2f80bcca615c74bfa7cc68aa8",
+  "sourceTree": "a9f98b0cf9973612a3768b0e06cefdaa362ef6c7",
+  "mode": "contract",
+  "cases": [
+    "portable_server_matches_published_before_parser_and_fetch_responses"
+  ],
+  "reference": {
+    "npm": "@molecule/api-server-default-hono@1.0.1",
+    "fixture": "rust/crates/runtime-defaults/tests/default-server-reference.mjs"
+  },
+  "scope": "The published Fetch server and the Rust Axum server with SQLite matched nine response cases for raw webhook bytes, JSON parsing, CORS, production security headers, route parameters, trailing slashes, HEAD, no-content responses, missing routes, and the health timestamp format. Both reject unconfigured middleware.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
