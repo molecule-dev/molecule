@@ -7,8 +7,10 @@ use std::{
 };
 
 use axum::http::StatusCode;
+use chrono::SecondsFormat;
 use molecule_api_testing::mock_server::{
     Config, FixtureSet, MockServer, ResponseState, Routes, Scenario,
+    seed::{self, FIXTURE_NOW, FixtureRandom},
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -20,6 +22,78 @@ impl Drop for FixtureDirectory {
         if let Err(error) = fs::remove_dir_all(&self.0) {
             eprintln!("Could not remove the isolated mock fixture directory: {error}");
         }
+    }
+}
+
+#[test]
+fn mock_seed_default_values_are_bounded_and_repeatable() {
+    let mut first = FixtureRandom::new(42);
+    let mut second = FixtureRandom::new(42);
+    for _ in 0..128 {
+        assert_eq!(first.uuid(), second.uuid());
+        let sample = first.unit();
+        assert!((0.0..1.0).contains(&sample));
+        assert_eq!(sample, second.unit());
+    }
+    assert_eq!(first.integer(5, 2), None);
+    assert_eq!(first.dollars(0.0, f64::INFINITY), None);
+    assert_eq!(first.recent_date(0), Some(FIXTURE_NOW));
+    assert_eq!(first.future_date(0), Some(FIXTURE_NOW));
+    assert!(first.pick::<i32>(&[]).is_none());
+    assert_ne!(
+        seed::from_path("rust-store", "/a"),
+        seed::from_path("rust-store", "/b")
+    );
+}
+
+#[test]
+#[ignore = "requires the published mock-server package"]
+fn mock_seed_matches_published_deterministic_fixture_primitives() {
+    let module =
+        env::var("MOLECULE_TEST_MOCK_SERVER_JS_MODULE").expect("configure the published package");
+    let reference = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/mock-seed-reference.mjs");
+    let result = Command::new("node")
+        .arg(reference)
+        .arg(module)
+        .output()
+        .expect("start the published Node fixture generator");
+    assert!(
+        result.status.success(),
+        "published fixture generation failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let expected: Value = serde_json::from_slice(&result.stdout).unwrap();
+    let reports = expected.as_array().unwrap();
+    assert_eq!(reports.len(), 8);
+    for report in reports {
+        let app = report["app"].as_str().unwrap();
+        let path = report["path"].as_str().unwrap();
+        let hash = seed::from_path(app, path);
+        assert_eq!(report["hash"], hash);
+        let initial = report["seed"].as_u64().unwrap().try_into().unwrap();
+        let mut random = FixtureRandom::new(initial);
+        let samples: Vec<u32> = (0..32)
+            .map(|_| (random.unit() * 4_294_967_296.0) as u32)
+            .collect();
+        let format = |date: Option<chrono::DateTime<chrono::Utc>>| {
+            date.unwrap().to_rfc3339_opts(SecondsFormat::Millis, true)
+        };
+        let observations = json!({
+            "samples": samples,
+            "missing": random.pick::<i32>(&[]),
+            "choice": random.pick(&["rust-one", "rust-two", "rust-three"]),
+            "integer": random.integer(-82, 914),
+            "fixed": random.integer(9, 9),
+            "cents": (random.dollars(-12.8, 71.4).unwrap() * 100.0).round() as i32,
+            "before": format(random.recent_date(90)),
+            "after": format(random.future_date(365)),
+            "ids": [random.uuid(), random.uuid()],
+            "fixedNow": format(Some(FIXTURE_NOW)),
+        });
+        assert_eq!(
+            report["observations"], observations,
+            "fixture seed {initial}"
+        );
     }
 }
 

@@ -1143,7 +1143,7 @@ jobs:
           export MOLECULE_TEST_FIXTURES_JS_MODULE="$fixture/node_modules/@molecule/api-testing/dist/index.js"
           export MOLECULE_TEST_MOCK_SERVER_JS_MODULE="$fixture/node_modules/@molecule/api-mock-server/dist/index.js"
           cargo +stable test -p molecule-api-testing --locked --test testing_contract fixtures_and_database_mocks_match_the_published_testing_contract -- --exact --ignored
-          cargo +stable test -p molecule-api-testing --locked --test mock_server_contract mock_http_dispatch_matches_the_published_server -- --exact --ignored
+          cargo +stable test -p molecule-api-testing --locked --test mock_server_contract -- --ignored
       - name: Compare the file audit bond with the published provider
         working-directory: rust
         run: |

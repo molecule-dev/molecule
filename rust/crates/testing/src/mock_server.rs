@@ -2,6 +2,7 @@
 
 mod directory;
 mod fixtures;
+pub mod seed;
 
 use std::{
     collections::BTreeMap,

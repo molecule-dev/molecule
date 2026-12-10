@@ -4,7 +4,7 @@ use indexmap::IndexMap;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{Endpoint, Fixture, FixtureSet};
+use super::{Endpoint, Fixture, FixtureSet, seed::round};
 
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -131,7 +131,7 @@ fn cart_fixtures(fixtures: &mut Fixtures, records: Vec<Value>) {
         sum + quantity * price
     });
     let shipping = if subtotal > 0.0 { 500 } else { 0 };
-    let tax = js_round(subtotal * 0.08);
+    let tax = round(subtotal * 0.08);
     let cart = json!({
         "items": records,
         "subtotal": subtotal,
@@ -144,19 +144,10 @@ fn cart_fixtures(fixtures: &mut Fixtures, records: Vec<Value>) {
     insert(fixtures, "POST", "/api/cart", cart.clone(), cart.clone());
     let mut promo = cart.clone();
     promo["promoApplied"] = json!(true);
-    promo["discount"] = json!(js_round(subtotal * 0.1));
+    promo["discount"] = json!(round(subtotal * 0.1));
     insert(fixtures, "POST", "/api/cart/promo", promo, cart).error_response =
         json!({"error":"Invalid promo code"});
     insert(fixtures, "DELETE", "/api/cart/:id", empty.clone(), empty);
-}
-
-fn js_round(value: f64) -> f64 {
-    let floor = value.floor();
-    if value - floor < 0.5 {
-        floor
-    } else {
-        floor + 1.0
-    }
 }
 
 fn insert<'a>(
