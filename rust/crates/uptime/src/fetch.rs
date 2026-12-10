@@ -76,12 +76,18 @@ impl FetchUptime {
         self
     }
 
-    async fn dial(&self, target: &Url) -> std::result::Result<Client, &'static str> {
+    async fn dial(&self, target: &Url) -> std::result::Result<Client, String> {
         validate_url(target).map_err(|_| "Target URL was refused.")?;
         let port = target
             .port_or_known_default()
             .ok_or("Target port was refused.")?;
         let host = target.host().ok_or("Target host was refused.")?;
+        let refused = || {
+            format!(
+                "\"{}\" does not resolve to a public address — refused.",
+                target.host_str().unwrap_or_default()
+            )
+        };
         let addresses = match host {
             Host::Ipv4(ip) => vec![SocketAddr::new(IpAddr::V4(ip), port)],
             Host::Ipv6(ip) => vec![SocketAddr::new(IpAddr::V6(ip), port)],
@@ -96,7 +102,7 @@ impl FetchUptime {
                         .await
                         .map(Iterator::collect),
                 };
-                resolved.map_err(|_| "Target does not resolve to a public address — refused.")?
+                resolved.map_err(|_| refused())?
             }
         };
         if addresses.is_empty()
@@ -104,7 +110,7 @@ impl FetchUptime {
                 !is_public_address(address.ip()) && !self.trusted_sockets.contains(address)
             })
         {
-            return Err("Target does not resolve to a public address — refused.");
+            return Err(refused());
         }
         let mut builder = Client::builder()
             .no_proxy()
@@ -119,7 +125,7 @@ impl FetchUptime {
         }
         builder
             .build()
-            .map_err(|_| "HTTP transport is unavailable.")
+            .map_err(|_| "HTTP transport is unavailable.".to_owned())
     }
 
     async fn observe(
@@ -127,7 +133,7 @@ impl FetchUptime {
         spec: &ValidatedSpec<'_>,
         progress: &mut Progress,
         started: Instant,
-    ) -> std::result::Result<FinalHop, &'static str> {
+    ) -> std::result::Result<FinalHop, String> {
         loop {
             let client = self.dial(&progress.target).await?;
             let response = client
@@ -219,7 +225,7 @@ impl UptimeProvider for FetchUptime {
         };
         match observation {
             Err(_) => result.message = Some(format!("Timed out after {}ms.", spec.timeout_ms)),
-            Ok(Err(failure)) => result.message = Some(failure.to_owned()),
+            Ok(Err(failure)) => result.message = Some(failure),
             Ok(Ok(hop)) => {
                 (result.status, result.message) = verdict(
                     Observation {

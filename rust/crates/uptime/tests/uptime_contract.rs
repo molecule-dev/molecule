@@ -254,8 +254,10 @@ async fn fetch_uptime_uses_scoped_dns_without_trusting_unapproved_answers() {
         assert_eq!(result.status, Status::Down);
         assert!(result.http_status.is_none());
         assert_eq!(
-            result.message.as_deref(),
-            Some("Target does not resolve to a public address — refused.")
+            result.message,
+            Some(format!(
+                "\"{host}\" does not resolve to a public address — refused."
+            ))
         );
     }
     assert_eq!(
@@ -385,6 +387,126 @@ async fn fetch_uptime_revalidates_redirects_and_bounds_the_whole_probe() {
         .unwrap();
     assert_eq!(result.status, Status::Down);
     assert_eq!(result.message.as_deref(), Some("Timed out after 1000ms."));
+}
+
+#[tokio::test]
+#[ignore = "requires the exact published in-process uptime provider"]
+async fn fetch_uptime_matches_the_published_probe_reports() {
+    let listener = Listener::start(
+        Router::new()
+            .route(
+                "/rust-ready",
+                get(|headers: HeaderMap| async move {
+                    assert_eq!(headers[header::USER_AGENT], "rust-uptime-contract");
+                    "Rust ready"
+                }),
+            )
+            .route(
+                "/rust-unavailable",
+                get(|| async { (StatusCode::SERVICE_UNAVAILABLE, "Rust temporary failure") }),
+            )
+            .route(
+                "/rust-redirect",
+                get(|| async { Redirect::temporary("/rust-ready") }),
+            )
+            .route(
+                "/rust-head-redirect",
+                get(|| async { Redirect::to("/rust-ready") }),
+            )
+            .route(
+                "/rust-hop/{step}",
+                get(|Path(step): Path<u8>| async move {
+                    Redirect::temporary(&format!("/rust-hop/{}", step + 1))
+                }),
+            )
+            .route(
+                "/rust-large",
+                get(|| async { format!("{}Rust past the cap", "x".repeat(MAX_BODY_BYTES)) }),
+            ),
+    )
+    .await;
+    let provider = FetchUptime::new(FetchOptions {
+        user_agent: "rust-uptime-contract".to_owned(),
+        trusted_sockets: vec![listener.socket],
+    })
+    .unwrap();
+    let requests = [
+        ProbeSpec {
+            expect_text: Some("Rust ready".into()),
+            ..spec(listener.url("/rust-ready"))
+        },
+        ProbeSpec {
+            expect_text: Some("Rust absent".into()),
+            ..spec(listener.url("/rust-ready"))
+        },
+        ProbeSpec {
+            method: Some(ProbeMethod::Head),
+            ..spec(listener.url("/rust-ready"))
+        },
+        ProbeSpec {
+            expect_status: Some(201),
+            ..spec(listener.url("/rust-ready"))
+        },
+        spec(listener.url("/rust-unavailable")),
+        ProbeSpec {
+            expect_status: Some(503),
+            ..spec(listener.url("/rust-unavailable"))
+        },
+        ProbeSpec {
+            expect_text: Some("Rust ready".into()),
+            ..spec(listener.url("/rust-redirect"))
+        },
+        ProbeSpec {
+            method: Some(ProbeMethod::Head),
+            ..spec(listener.url("/rust-head-redirect"))
+        },
+        spec(listener.url("/rust-hop/0")),
+        ProbeSpec {
+            expect_text: Some("Rust past the cap".into()),
+            ..spec(listener.url("/rust-large"))
+        },
+    ];
+    let mut native = Vec::new();
+    for request in requests {
+        native.push(json!(provider.probe(&request).await.unwrap()));
+    }
+    let public = FetchUptime::new(FetchOptions::default()).unwrap();
+    native.push(json!(
+        public
+            .probe(&spec(listener.url("/rust-ready")))
+            .await
+            .unwrap()
+    ));
+    for result in &mut native {
+        let fields = result.as_object_mut().unwrap();
+        assert!(fields.remove("checkedAt").unwrap().is_string());
+        fields.remove("latencyMs");
+    }
+    let module = std::env::var_os("MOLECULE_TEST_UPTIME_FETCH_JS_MODULE").unwrap();
+    let root = listener.url("");
+    let referenced = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/fetch-reference.mjs"
+            ))
+            .args([module, root.into()])
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert!(
+        referenced.status.success(),
+        "published uptime fixture failed"
+    );
+    let expected = serde_json::from_slice::<Vec<Value>>(&referenced.stdout).unwrap();
+    for (index, (obtained, expected)) in native.iter().zip(&expected).enumerate() {
+        assert_eq!(obtained, expected, "probe case {index}");
+    }
+    assert_eq!(native.len(), expected.len());
 }
 
 fn monitor() -> Value {

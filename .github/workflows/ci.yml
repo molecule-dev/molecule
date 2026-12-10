@@ -871,6 +871,15 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-uptime-molecule@1.2.0 @molecule/api-uptime@1.1.0 @molecule/api-secrets@1.0.2
           export MOLECULE_TEST_UPTIME_HOSTED_JS_MODULE="$fixture/node_modules/@molecule/api-uptime-molecule/dist/index.js"
           cargo +stable test -p molecule-api-uptime-providers --locked --test uptime_contract hosted_uptime_matches_published_monitor_and_service_error_contracts -- --exact --ignored
+      - name: Compare in-process uptime reports with the published provider
+        working-directory: rust
+        timeout-minutes: 3
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-uptime-fetch@1.1.1 @molecule/api-uptime@1.1.0
+          export MOLECULE_TEST_UPTIME_FETCH_JS_MODULE="$fixture/node_modules/@molecule/api-uptime-fetch/dist/index.js"
+          cargo +stable test -p molecule-api-uptime-providers --locked --test uptime_contract fetch_uptime_matches_the_published_probe_reports -- --exact --ignored
       - name: Compare push capture with the published provider
         working-directory: rust
         run: |
