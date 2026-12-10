@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, Query, Request, State},
+    extract::{Path, Request, State},
     http::StatusCode,
     middleware::{Next, from_fn_with_state},
     response::{IntoResponse, Response},
@@ -12,15 +12,17 @@ use chrono::NaiveDate;
 use molecule_api::{
     bond::Registry,
     i18n::{TranslateOptions, translate},
-    middleware::body::JsonBody,
+    middleware::{
+        body::JsonBody,
+        validation::{Schema, ValidatedQuery, ValidationIssue},
+    },
 };
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
-use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::{
-    CreateEventType, EventTypePatch, EventTypeStore, Issue, StoreError, WeeklyRule, generate_slots,
+    CreateEventType, EventTypePatch, EventTypeStore, StoreError, WeeklyRule, generate_slots,
 };
 
 #[derive(Clone)]
@@ -50,18 +52,29 @@ impl EventTypes {
                 "/event-types/availability/rules",
                 get(list_rules).put(replace_rules),
             )
+            .route(
+                "/event-types/availability/rules/",
+                get(list_rules).put(replace_rules),
+            )
             .route("/event-types/{id}", get(read).put(update).delete(remove))
+            .route("/event-types/{id}/", get(read).put(update).delete(remove))
             .route_layer(from_fn_with_state(
                 (self.auth.clone(), self.resource.bonds.clone()),
                 authorize,
             ));
         Router::new()
             .route("/event-types/by-slug/{slug}", get(read_public))
+            .route("/event-types/by-slug/{slug}/", get(read_public))
             .route(
                 "/event-types/by-slug/{slug}/availability",
                 get(availability),
             )
+            .route(
+                "/event-types/by-slug/{slug}/availability/",
+                get(availability),
+            )
             .merge(protected)
+            .layer(Extension(self.resource.bonds.clone()))
             .with_state(self.resource.clone())
     }
 }
@@ -227,36 +240,36 @@ async fn read_public(State(resource): State<Resource>, Path(slug): Path<String>)
     Ok(Json(json!({ "eventType": event_type })).into_response())
 }
 
-#[derive(Deserialize)]
-struct AvailabilityQuery {
-    date: Option<String>,
+struct AvailabilityQuery;
+
+impl Schema for AvailabilityQuery {
+    type Output = NaiveDate;
+
+    fn parse(input: Value) -> Result<Self::Output, Vec<ValidationIssue>> {
+        let value = input.get("date");
+        let text = value
+            .and_then(Value::as_str)
+            .ok_or_else(|| vec![ValidationIssue::expected("date", "string", value)])?;
+        if matches!(text.as_bytes(),
+            [y1, y2, y3, y4, b'-', m1, m2, b'-', d1, d2]
+                if [y1, y2, y3, y4, m1, m2, d1, d2].into_iter().all(u8::is_ascii_digit))
+            && let Ok(date) = text.parse()
+        {
+            return Ok(date);
+        }
+        Err(vec![ValidationIssue::new(
+            "date",
+            "date must be YYYY-MM-DD",
+            "invalid_format",
+        )])
+    }
 }
 
 async fn availability(
     State(resource): State<Resource>,
     Path(slug): Path<String>,
-    Query(query): Query<AvailabilityQuery>,
+    ValidatedQuery(date): ValidatedQuery<AvailabilityQuery>,
 ) -> ApiResult {
-    let date = query
-        .date
-        .as_deref()
-        .filter(|date| date.len() == 10)
-        .and_then(|date| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok())
-        .ok_or_else(|| {
-            StoreError::Validation(vec![Issue {
-                field: "date".to_owned(),
-                code: if query.date.is_none() {
-                    "invalid_type"
-                } else {
-                    "invalid_format"
-                },
-                message: if query.date.is_none() {
-                    "Invalid input: expected string, received undefined".to_owned()
-                } else {
-                    "date must be YYYY-MM-DD".to_owned()
-                },
-            }])
-        })?;
     let event_type = resource
         .store
         .by_slug(&slug)

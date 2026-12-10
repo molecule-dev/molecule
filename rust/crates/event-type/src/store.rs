@@ -159,7 +159,6 @@ impl EventTypeStore {
         if fields.is_empty() {
             return self.get(id, owner_id).await;
         }
-        fields.push((column("updated_at"), Parameter::Timestamp(Utc::now())));
         let rows = self
             .data()
             .update_where(&column("event_types"), &owned_event(id, owner_id), &fields)

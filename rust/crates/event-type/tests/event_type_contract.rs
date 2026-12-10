@@ -129,12 +129,20 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     assert_eq!(event["max_per_day"], 3);
     assert!(event["created_at"].as_str().unwrap().ends_with('Z'));
     let path = format!("{root}/{}", event["id"].as_str().unwrap());
+    let path_alias = format!("{path}/");
     let by_slug = format!("{root}/by-slug/{slug}");
     let availability = format!("{by_slug}/availability?date=2026-05-13");
     assert_eq!(
-        call(&api, "GET", &by_slug, None, Value::Null).await,
+        call(&api, "GET", &format!("{by_slug}/"), None, Value::Null).await,
         (StatusCode::OK, json!({ "eventType": event }))
     );
+    let compact = format!("{root}/{}", event["id"].as_str().unwrap().replace('-', ""));
+    for alias in [&path_alias, &compact] {
+        assert_eq!(
+            call(&api, "GET", alias, as_owner, Value::Null).await,
+            (StatusCode::OK, event.clone())
+        );
+    }
     for (method, input) in [
         ("GET", Value::Null),
         ("PUT", json!({ "name": "rust-denied" })),
@@ -154,7 +162,8 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     );
 
     let window = json!([{ "day_of_week":3, "start_minute":540, "end_minute":720, "timezone":"America/Toronto" }]);
-    let (status, saved) = call(&api, "PUT", rules, as_owner, window.clone()).await;
+    let rules_alias = format!("{rules}/");
+    let (status, saved) = call(&api, "PUT", &rules_alias, as_owner, window.clone()).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(saved[0]["user_id"], owner.to_string());
     assert_eq!(saved[0]["timezone"], "America/Toronto");
@@ -170,29 +179,50 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     );
     assert_eq!(slots[5]["end"], "2026-05-13T12:00:00.000Z");
     assert_eq!(open["duration_minutes"], 30);
-    assert_eq!(
-        call(
-            &api,
-            "GET",
-            &format!("{by_slug}/availability"),
-            None,
-            Value::Null
-        )
-        .await
-        .0,
-        StatusCode::BAD_REQUEST
-    );
+    for (query, code, message) in [
+        (
+            "",
+            "invalid_type",
+            "Invalid input: expected string, received undefined",
+        ),
+        (
+            "?date=2026-05-13&date=2026-05-14",
+            "invalid_type",
+            "Invalid input: expected string, received array",
+        ),
+        (
+            "?date=2026-05-1a",
+            "invalid_format",
+            "date must be YYYY-MM-DD",
+        ),
+    ] {
+        assert_eq!(
+            call(
+                &api,
+                "GET",
+                &format!("{by_slug}/availability/{query}"),
+                None,
+                Value::Null
+            )
+            .await,
+            (
+                StatusCode::BAD_REQUEST,
+                json!({"error":"Validation failed","errors":[{"field":"date","code":code,"message":message}]}),
+            )
+        );
+    }
     assert_eq!(
         call(&api, "GET", rules, as_other, Value::Null).await.1,
         json!([])
     );
 
-    let (status, updated) = call(&api, "PUT", &path, as_owner, json!({
+    let (status, updated) = call(&api, "PUT", &path_alias, as_owner, json!({
         "buffer_after_minutes": 15, "description": null, "location_value": null, "max_per_day": null
     })).await;
     assert_eq!(status, StatusCode::OK);
     assert!(updated["location_value"].is_null());
     assert!(updated["max_per_day"].is_null());
+    assert_eq!(updated["updated_at"], event["updated_at"]);
     let (_, open) = call(&api, "GET", &availability, None, Value::Null).await;
     assert_eq!(open["slots"].as_array().unwrap().len(), 4);
     assert_eq!(open["slots"][1]["start"], "2026-05-13T09:45:00.000Z");
