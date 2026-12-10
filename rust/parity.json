@@ -3078,12 +3078,18 @@
         "@molecule/api-analytics",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "mixpanel_normalizes_events_profiles_and_groups",
           "mode": "stub-server",
           "path": "rust/crates/analytics-mixpanel/tests/mixpanel_contract.rs"
+        },
+        {
+          "case": "mixpanel_matches_published_event_and_profile_operations",
+          "mode": "stub-server",
+          "path": "rust/crates/analytics-mixpanel/tests/mixpanel_contract.rs",
+          "receipt": "rust/evidence/mixpanel-published-operations-stub.json"
         },
         {
           "case": "mixpanel_live_rust_sandbox_event",

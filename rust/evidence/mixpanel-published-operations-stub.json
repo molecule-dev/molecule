@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "7714a27f543afc2802ec859518fb9abb9767daaa",
+  "sourceTree": "d0114fbaa6d88e09c2af427c90311c97cb7d5d04",
+  "cases": ["mixpanel_matches_published_event_and_profile_operations"],
+  "reference": {
+    "package": "@molecule/api-analytics-mixpanel@1.0.5",
+    "fixture": "rust/crates/analytics-mixpanel/tests/mixpanel-reference.mjs",
+    "requestCasesPerProvider": 6
+  },
+  "scope": "The installed published provider matched native identify, track, page and group fields, project token precedence, timestamp rounding to seconds, profile modifiers, rejected ingest behavior, immediate delivery, and the missing-token no-op. Rust uses the vendor-supported JSON POST endpoint to keep the project token in the request body and emits redacted diagnostics. The existing configured-sandbox receipt verifies actual event ingestion.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

@@ -2349,6 +2349,12 @@
         "path": "rust/crates/analytics-mixpanel/tests/mixpanel_contract.rs"
       },
       {
+        "case": "mixpanel_matches_published_event_and_profile_operations",
+        "mode": "stub-server",
+        "path": "rust/crates/analytics-mixpanel/tests/mixpanel_contract.rs",
+        "receipt": "rust/evidence/mixpanel-published-operations-stub.json"
+      },
+      {
         "case": "mixpanel_live_rust_sandbox_event",
         "mode": "vendor-live",
         "path": "rust/crates/analytics-mixpanel/tests/mixpanel_contract.rs",
@@ -2376,7 +2382,7 @@
     "implementation": [
       "rust/crates/analytics-mixpanel/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-analytics-posthog": {
     "checks": [
