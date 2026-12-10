@@ -15,7 +15,9 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
+	"github.com/molecule-dev/molecule/go/bonds/ratelimit/memory"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
@@ -48,7 +50,11 @@ func shareHTTP(t *testing.T, pool database.Pool) {
 	var revoked atomic.Bool
 	now := time.Date(2026, 12, 7, 16, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
-	f := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser, ResourceShare}, Clock: clock,
+	limiter, err := memory.New(memory.Config{Options: ratelimit.Options{Limits: ratelimit.Limits{Max: 10, Window: time.Minute}}})
+	if err != nil {
+		t.Fatal("could not configure the Share rate-limit fixture")
+	}
+	f := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser, ResourceShare}, Clock: clock, RateLimiter: limiter,
 		ShareOwners: map[string]resource.AccessPolicy{parentKind: func(_ context.Context, _ database.DataStore, query resource.AccessRequest) (bool, error) {
 			return !revoked.Load() && query.ViewerID == ownerID && query.Action == resource.Moderate &&
 				(query.ResourceID == parentID || query.ResourceID == "go-other-doc" || query.ResourceID == "go-nested/leaf"), nil
@@ -252,6 +258,20 @@ func shareHTTP(t *testing.T, pool database.Pool) {
 	}
 	f.call(404, "GET", legacyURL, "", "")
 	verifyShareMutations(t, f, owner, ownerID, outsider, memberID)
+	for requestIndex := range 11 {
+		request := httptest.NewRequest("GET", "/api/resource-share-links/resolve/go-missing-share", nil)
+		request.RemoteAddr = "192.0.2.17:4000"
+		response := httptest.NewRecorder()
+		f.runtime.ServeHTTP(response, request)
+		if requestIndex < 10 && response.Code != http.StatusNotFound {
+			t.Fatal("the Share resolver blocked a request within the configured budget")
+		}
+		if requestIndex == 10 && (response.Code != http.StatusTooManyRequests || response.Header().Get("Retry-After") == "" ||
+			response.Header().Get("RateLimit-Limit") != "10" || response.Header().Get("Cache-Control") != "no-store" ||
+			!strings.Contains(response.Body.String(), `"errorKey":"rateLimit.error.tooManyRequests"`)) {
+			t.Fatal("the Share resolver did not return the standard throttled response")
+		}
+	}
 	revoked.Store(true)
 	if _, err := editor.CreateLink(ctx, share.Viewer, nil); !errors.Is(err, share.ErrForbidden) {
 		t.Fatal("previously issued editor bypassed resource policy revocation")

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strconv"
 
 	"github.com/go-chi/chi/v5"
 
@@ -66,12 +65,7 @@ func (h handlers) createPaymentMethodSetup(w http.ResponseWriter, r *http.Reques
 		httpmiddleware.WriteError(w, 503, "config.notConfigured", "Payment method setup is temporarily unavailable")
 		return
 	}
-	w.Header().Set("RateLimit-Limit", strconv.FormatInt(result.Total, 10))
-	w.Header().Set("RateLimit-Remaining", strconv.FormatInt(result.Remaining, 10))
-	w.Header().Set("RateLimit-Reset", strconv.FormatInt((result.ResetAt.UnixMilli()+999)/1000, 10))
-	if !result.Allowed {
-		w.Header().Set("Retry-After", strconv.FormatInt(max(1, result.RetryAfter), 10))
-		httpmiddleware.WriteError(w, 429, "rateLimit.error.tooManyRequests", "Too many requests. Please try again later.")
+	if !writeResourceRateLimit(w, result) {
 		return
 	}
 	intent, err := h.paymentMethods.CreateSetup(r.Context(), viewer.UserID)

@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/share"
@@ -59,12 +60,7 @@ func (h handlers) mountShares(r chi.Router) {
 	r.Get("/resource-shares/{resourceType}/{resourceId}", require(h.listShares))
 	r.Get("/resource-shares/{resourceType}/{resourceId}/role", require(h.effectiveShareRole))
 	r.Get("/resource-share-links/{resourceType}/{resourceId}", require(h.listShareLinks))
-	resolve := h.limiter.wrap("share:resolve-link", 60, h.resolveShareLink)
-	r.Get("/resource-share-links/resolve/{slug}", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Referrer-Policy", "no-referrer")
-		resolve(w, r)
-	})
+	r.Get("/resource-share-links/resolve/{slug}", h.resolveShareLink)
 }
 
 func shareRef(r *http.Request) share.Ref {
@@ -106,6 +102,16 @@ func (h handlers) listShareLinks(w http.ResponseWriter, r *http.Request, viewer 
 }
 
 func (h handlers) resolveShareLink(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	limit, err := h.limiter.provider.Consume(r.Context(), "resource:share:resolve-link:ip:"+ratelimit.Peer(r), 1, ratelimit.Override{})
+	if err != nil {
+		httpmiddleware.WriteError(w, http.StatusServiceUnavailable, "config.notConfigured", "Share link resolution is temporarily unavailable")
+		return
+	}
+	if !writeResourceRateLimit(w, limit) {
+		return
+	}
 	result, err := h.shares.ResolveLink(r.Context(), resourcePathParameter(r, "slug"))
 	shareResponse(w, result, err, "linkResolveFailed", "Failed to resolve share link")
 }

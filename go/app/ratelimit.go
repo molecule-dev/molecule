@@ -2,12 +2,25 @@ package app
 
 import (
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/logger"
 	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
+
+// writeResourceRateLimit writes the shared rate-limit headers and rejection envelope.
+func writeResourceRateLimit(w http.ResponseWriter, result ratelimit.Result) bool {
+	w.Header().Set("RateLimit-Limit", strconv.FormatInt(result.Total, 10))
+	w.Header().Set("RateLimit-Remaining", strconv.FormatInt(result.Remaining, 10))
+	w.Header().Set("RateLimit-Reset", strconv.FormatInt((result.ResetAt.UnixMilli()+999)/1000, 10))
+	if !result.Allowed {
+		w.Header().Set("Retry-After", strconv.FormatInt(max(1, result.RetryAfter), 10))
+		httpmiddleware.WriteError(w, http.StatusTooManyRequests, "rateLimit.error.tooManyRequests", "Too many requests. Please try again later.")
+	}
+	return result.Allowed
+}
 
 type accountLimiter struct {
 	provider ratelimit.Provider
