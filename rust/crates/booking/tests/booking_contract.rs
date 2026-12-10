@@ -183,6 +183,32 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     assert_eq!(slots[2]["available"], false);
     assert_eq!(slots[3]["available"], true);
     assert!(slots[1].get("userId").is_none());
+    for (duration, end) in [
+        ("%2015.9%20minutes", "08:15"),
+        ("%2B45rest", "08:45"),
+        ("-15", "09:00"),
+        ("unparseable", "09:00"),
+        ("0x10", "09:00"),
+    ] {
+        let (status, alternatives) = call(
+            &api,
+            "GET",
+            &format!("{schedule}&duration={duration}"),
+            owner_token,
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(alternatives.as_array().unwrap().len(), 12);
+        assert_eq!(
+            alternatives[0],
+            json!({
+                "startTime": "2026-06-01T08:00:00.000Z",
+                "endTime": format!("2026-06-01T{end}:00.000Z"),
+                "available": true
+            })
+        );
+    }
 
     let (status, wrong_transition) = call(
         &api,

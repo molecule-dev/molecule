@@ -11,7 +11,7 @@ use axum::{
 };
 use molecule_api::{
     bond::Registry,
-    data_store::Page,
+    data_store::{Page, query_integer},
     i18n::{Interpolation, TranslateOptions, Values, translate},
     middleware::body::JsonBody,
 };
@@ -369,7 +369,7 @@ async fn list(
 #[derive(Deserialize)]
 struct AvailabilityQuery {
     date: Option<String>,
-    duration: Option<i64>,
+    duration: Option<String>,
 }
 
 async fn availability(
@@ -389,8 +389,7 @@ async fn availability(
         })?;
     let date = parse_time(raw)
         .ok_or_else(|| resource.error(Operation::Availability, StoreError::InvalidTime))?;
-    let duration = query
-        .duration
+    let duration = query_integer(query.duration.as_deref())
         .filter(|&duration| duration > 0)
         .unwrap_or(60);
     let slots = resource
