@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "environment": "molecule-cloud",
+  "runtimeCommit": "216e41e329f74ba83e602f592a2e25b17c89085d",
+  "packages": [
+    "@molecule/api-cache-memcached"
+  ],
+  "services": {
+    "Memcached": {
+      "image": "memcached:1.6-alpine",
+      "servers": 2,
+      "cases": [
+        {
+          "case": "memcached_live_contract",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "memcached_live_ambient_settings_and_lifecycle_stay_application_scoped",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "memcached_live_typescript_namespace_and_tags_share_the_wire_layout",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "memcached_live_typescript_published_package_interoperates",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "memcached_live_typescript_ketama_interoperates_across_two_servers",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "reference": {
+    "package": "@molecule/api-cache-memcached",
+    "version": "1.1.3"
+  },
+  "command": "cargo +stable test -p molecule-api-cache --locked --test cache_contract memcached -- --ignored",
+  "verified": [
+    "Each of 48 isolated Rust keys was stored on exactly one server, with keys on both servers.",
+    "The published TypeScript provider batch-read the exact Rust values and invalidated all of them by tag.",
+    "Rust batch-read a TypeScript object and a present null value and invalidated both by tag.",
+    "Rust advanced the shared namespace without flushing either service.",
+    "The published TypeScript provider observed the new generation, and Rust read and deleted its new key.",
+    "The existing one-server interoperability and application-scoped lifecycle tests still passed."
+  ],
+  "result": "passed",
+  "sourceTree": "0665d2aa31f316186bf1d6e3332949044568b3fe",
+  "isolationPrefix": "rust-",
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -3710,6 +3710,12 @@
           "receipt": "rust/evidence/memcached-typescript-interop-docker-live.json"
         },
         {
+          "case": "memcached_live_typescript_ketama_interoperates_across_two_servers",
+          "mode": "local-live",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "receipt": "rust/evidence/memcached-ketama-two-server-docker-live.json"
+        },
+        {
           "case": "The hosted Rust scaffold job swapped to Docker Memcached and passed cache read, write, tag invalidation and application readiness before the Chromium matrix",
           "mode": "client-e2e",
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/48382239199/job/148583089635",
