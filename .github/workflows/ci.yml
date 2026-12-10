@@ -997,6 +997,11 @@ jobs:
           fixture="$RUNNER_TEMP/go-minimax-image-reference"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-image-generation-minimax@1.1.2
           printf 'MOLECULE_TEST_MINIMAX_IMAGES_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published OpenAI chat reference
+        run: |
+          fixture="$RUNNER_TEMP/go-openai-chat-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-openai@1.5.5
+          printf 'MOLECULE_TEST_OPENAI_CHAT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published OpenAI image reference
         run: |
           fixture="$RUNNER_TEMP/go-openai-image-reference"

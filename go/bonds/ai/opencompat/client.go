@@ -668,6 +668,9 @@ func (p *Provider) postRequest(input ai.Chat, payload map[string]any) httpclient
 			header.Set("X-Mol-Request-Id", input.RequestID)
 		} else {
 			header.Set("X-Client-Request-Id", input.RequestID)
+			if p.cfg.Name == "openai" {
+				header.Set("X-Mol-Request-Id", input.RequestID)
+			}
 		}
 	}
 	if !input.NonStreaming {
