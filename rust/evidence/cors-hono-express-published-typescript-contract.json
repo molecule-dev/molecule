@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "6e3ef376abd3515979e1f77eb80733038c0bf538",
+  "sourceTree": "f4bbdcc013c28f5eba59bbc55635c5de11a1c8c5",
+  "cases": [
+    "credentialed_cors_accepts_exact_origins_and_exposes_authorization",
+    "hono_default_cors_policy_matches_portable_origin_and_header_configuration",
+    "cors_factory_configures_methods_header_policy_and_preflight_continuation",
+    "cors_factory_refuses_wildcard_credentials_and_accepts_public_preflight",
+    "cors_factory_does_not_apply_headers_when_the_origin_predicate_fails",
+    "cors_matches_published_providers_over_the_axum_adapter"
+  ],
+  "reference": {
+    "npm": [
+      "@molecule/api-middleware-cors@1.1.0",
+      "@molecule/api-middleware-cors-hono@1.0.0",
+      "@molecule/api-middleware-cors-express@1.0.6"
+    ],
+    "requestCasesPerProvider": 90
+  },
+  "scope": "Compared Axum request handling with both exact published CORS providers across disabled, wildcard, reflected, fixed, allowlisted, regex, continued preflight, synchronous predicate, asynchronous predicate, and default policies. Compared status, allowed origin, credentials, methods, requested or fixed headers, exposed headers, max age and shared-cache behavior. Rust retains Vary on predicate denials for cache safety and leaves empty-body HTTP framing to Axum. Regex verification covers the portable pattern used in the fixture.",
+  "tests": {
+    "passed": 11,
+    "failed": 0,
+    "ignored": 0
+  }
+}
