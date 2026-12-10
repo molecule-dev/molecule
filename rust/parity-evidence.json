@@ -13576,6 +13576,18 @@
   "@molecule/api-resource-user": {
     "checks": [
       {
+        "case": "sqlite_auth_contract",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs",
+        "receipt": "rust/evidence/totp-legacy-auth-sqlite-postgres-local-live.json"
+      },
+      {
+        "case": "postgres_auth_contract",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs",
+        "receipt": "rust/evidence/totp-legacy-auth-sqlite-postgres-local-live.json"
+      },
+      {
         "case": "simultaneous_auth_startups_share_one_postgres_schema",
         "mode": "local-live",
         "path": "rust/crates/auth/tests/concurrent_schema_contract.rs",
@@ -15369,6 +15381,24 @@
   "@molecule/api-two-factor": {
     "checks": [
       {
+        "case": "totp_legacy_verification_matches_the_upstream_provider",
+        "mode": "contract",
+        "path": "rust/crates/two-factor/tests/totp_contract.rs",
+        "receipt": "rust/evidence/totp-legacy-upstream-contract.json"
+      },
+      {
+        "case": "sqlite_auth_contract",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs",
+        "receipt": "rust/evidence/totp-legacy-auth-sqlite-postgres-local-live.json"
+      },
+      {
+        "case": "postgres_auth_contract",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs",
+        "receipt": "rust/evidence/totp-legacy-auth-sqlite-postgres-local-live.json"
+      },
+      {
         "case": "totp_enrollment_encodes_reference_uri_and_redacts_enrollment_material",
         "mode": "contract",
         "path": "rust/crates/two-factor/tests/totp_contract.rs"
@@ -15404,6 +15434,24 @@
   },
   "@molecule/api-two-factor-otplib": {
     "checks": [
+      {
+        "case": "totp_legacy_verification_matches_the_upstream_provider",
+        "mode": "contract",
+        "path": "rust/crates/two-factor/tests/totp_contract.rs",
+        "receipt": "rust/evidence/totp-legacy-upstream-contract.json"
+      },
+      {
+        "case": "sqlite_auth_contract",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs",
+        "receipt": "rust/evidence/totp-legacy-auth-sqlite-postgres-local-live.json"
+      },
+      {
+        "case": "postgres_auth_contract",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs",
+        "receipt": "rust/evidence/totp-legacy-auth-sqlite-postgres-local-live.json"
+      },
       {
         "case": "totp_enrollment_encodes_reference_uri_and_redacts_enrollment_material",
         "mode": "contract",

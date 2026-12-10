@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "b3db7576bcb8d4edb85d0af0235a5d9485cdfa0b",
+  "sourceTree": "1e195a7d34e2a75a9fbb151852ff94438eb003c0",
+  "mode": "local-live",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_auth_contract",
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_auth_contract",
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Both Axum auth suites enrolled a new 160-bit secret, then seeded a migrated 80-bit credential and the prior cursor into the isolated account. The first valid login persisted the new step and issued a session. The repeated code returned the published replay error, and logout revoked the session. PostgreSQL used an isolated rust-prefixed database. Strict Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
