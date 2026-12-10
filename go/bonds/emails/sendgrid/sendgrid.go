@@ -20,7 +20,7 @@ import (
 
 type Config struct {
 	APIKey  string `json:"-"`
-	BaseURL string
+	BaseURL string `json:"-"`
 	Sandbox bool
 	Timeout time.Duration
 	HTTP    httpclient.Client `json:"-"`
@@ -37,6 +37,15 @@ type Provider struct {
 
 var _ emails.Transport = (*Provider)(nil)
 
+// SecretDefinitions describes the SendGrid Mail Send key for configuration reports.
+func SecretDefinitions() []secrets.Definition {
+	required := true
+	return []secrets.Definition{{
+		Key: "SENDGRID_API_KEY", Required: &required, HelpURL: "https://app.sendgrid.com/settings/api_keys", Example: "SG....",
+		Description: "SendGrid API key — SendGrid → Settings → API Keys → Create API Key with Mail Send permission.",
+	}}
+}
+
 func New(cfg Config) (*Provider, error) {
 	deployment := os.Getenv("SENDGRID_BASE_URL")
 	if deployment == "" {
@@ -44,7 +53,11 @@ func New(cfg Config) (*Provider, error) {
 	}
 	cfg.BaseURL, cfg.APIKey = vendorwire.ScopedAPIKey(cfg.BaseURL, deployment, cfg.APIKey, "SENDGRID_API_KEY", cfg.HTTP != nil)
 	if cfg.APIKey == "" {
-		return nil, secrets.New(nil).NotConfigured("SENDGRID_API_KEY", "email sending")
+		service := secrets.New(nil)
+		if err := service.Register(SecretDefinitions()...); err != nil {
+			return nil, err
+		}
+		return nil, service.NotConfigured("SENDGRID_API_KEY", "email sending")
 	}
 	if !emailwire.OneLine(cfg.APIKey) {
 		return nil, errors.New("sendgrid: invalid provider configuration")

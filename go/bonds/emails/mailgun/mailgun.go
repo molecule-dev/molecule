@@ -53,6 +53,17 @@ type Provider struct {
 
 var _ emails.Transport = (*Provider)(nil)
 
+// SecretDefinitions describes the account key and sending domain for configuration reports.
+func SecretDefinitions() []secrets.Definition {
+	required := true
+	return []secrets.Definition{
+		{Key: "MAILGUN_API_KEY", Required: &required, HelpURL: "https://app.mailgun.com/settings/api_security",
+			Description: "Mailgun API key — Mailgun dashboard → Settings → API Security → create/copy a sending API key."},
+		{Key: "MAILGUN_DOMAIN", Required: &required, HelpURL: "https://app.mailgun.com/mg/sending/domains", Example: "mg.example.com",
+			Description: "Mailgun sending domain — Add and verify a sending domain in Mailgun (sandbox domains work for testing to authorized recipients)."},
+	}
+}
+
 func New(cfg Config) (*Provider, error) {
 	deployment := os.Getenv("MAILGUN_API_HOST")
 	if deployment == "" {
@@ -61,14 +72,18 @@ func New(cfg Config) (*Provider, error) {
 		deployment = "https://" + deployment
 	}
 	cfg.BaseURL, cfg.APIKey = vendorwire.ScopedAPIKey(cfg.BaseURL, deployment, cfg.APIKey, "MAILGUN_API_KEY", cfg.HTTP != nil)
-	if cfg.APIKey == "" {
-		return nil, secrets.New(nil).NotConfigured("MAILGUN_API_KEY", "email sending")
-	}
 	if cfg.Domain == "" {
 		cfg.Domain = os.Getenv("MAILGUN_DOMAIN")
 	}
-	if cfg.Domain == "" {
-		return nil, secrets.New(nil).NotConfigured("MAILGUN_DOMAIN", "email sending")
+	if cfg.APIKey == "" || cfg.Domain == "" {
+		service := secrets.New(nil)
+		if err := service.Register(SecretDefinitions()...); err != nil {
+			return nil, err
+		}
+		if cfg.APIKey == "" {
+			return nil, service.NotConfigured("MAILGUN_API_KEY", "email sending")
+		}
+		return nil, service.NotConfigured("MAILGUN_DOMAIN", "email sending")
 	}
 	if !domainPattern.MatchString(cfg.Domain) || strings.Contains(cfg.Domain, "..") || !emailwire.OneLine(cfg.APIKey) {
 		return nil, errors.New("mailgun: invalid provider configuration")
@@ -131,7 +146,7 @@ func (p *Provider) Probe(ctx context.Context) error {
 func multipartMessage(message emails.Message, sandbox bool) ([]byte, string, error) {
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
-	for _, field := range []struct{ name, value string }{{"from", message.From.String()}, {"subject", message.Subject}, {"text", message.Text}, {"html", message.HTML}} {
+	for _, field := range []struct{ name, value string }{{"from", formatMailbox(message.From)}, {"subject", message.Subject}, {"text", message.Text}, {"html", message.HTML}} {
 		if field.value == "" && field.name != "subject" {
 			continue
 		}
@@ -144,13 +159,13 @@ func multipartMessage(message emails.Message, sandbox bool) ([]byte, string, err
 		values []mail.Address
 	}{{"to", message.To}, {"cc", message.CC}, {"bcc", message.BCC}} {
 		for _, value := range field.values {
-			if err := writer.WriteField(field.name, value.String()); err != nil {
+			if err := writer.WriteField(field.name, formatMailbox(value)); err != nil {
 				return nil, "", err
 			}
 		}
 	}
 	if message.ReplyTo != nil {
-		if err := writer.WriteField("h:Reply-To", message.ReplyTo.String()); err != nil {
+		if err := writer.WriteField("h:Reply-To", formatMailbox(*message.ReplyTo)); err != nil {
 			return nil, "", err
 		}
 	}
@@ -173,6 +188,13 @@ func multipartMessage(message emails.Message, sandbox bool) ([]byte, string, err
 		return nil, "", err
 	}
 	return body.Bytes(), writer.FormDataContentType(), nil
+}
+
+func formatMailbox(address mail.Address) string {
+	if address.Name == "" {
+		return address.Address
+	}
+	return address.String()
 }
 
 func writeAttachment(writer *multipart.Writer, attachment emails.Attachment) error {

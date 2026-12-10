@@ -2,6 +2,7 @@ package conformance_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/emails/sendgrid"
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/emails"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 )
 
 func exampleMessage() emails.Message {
@@ -85,10 +87,36 @@ func TestEmailVendorCredentialsStayScoped(t *testing.T) {
 	if requests.Load() != 2 {
 		t.Fatal("configuration checks contacted an unexpected endpoint")
 	}
-	for _, config := range []any{mailgun.Config{APIKey: key}, sendgrid.Config{APIKey: key}} {
+	for _, config := range []any{
+		mailgun.Config{APIKey: key, BaseURL: "https://go-user:" + key + "@example.invalid"},
+		sendgrid.Config{APIKey: key, BaseURL: "https://go-user:" + key + "@example.invalid"},
+	} {
 		serialized, err := json.Marshal(config)
 		if err != nil || strings.Contains(string(serialized), key) || strings.Contains(fmt.Sprintf("%v %#v", config, config), key) {
 			t.Fatal("email diagnostics exposed a configured credential")
+		}
+	}
+}
+
+func TestEmailVendorMissingConfigurationIncludesSetup(t *testing.T) {
+	t.Setenv("MAILGUN_API_KEY", "")
+	t.Setenv("MAILGUN_DOMAIN", "")
+	t.Setenv("SENDGRID_API_KEY", "")
+	_, noMailgunKey := mailgun.New(mailgun.Config{})
+	_, noMailgunDomain := mailgun.New(mailgun.Config{APIKey: "go-fixture"})
+	_, noSendGridKey := sendgrid.New(sendgrid.Config{})
+	for _, test := range []struct {
+		err       error
+		key, help string
+	}{
+		{noMailgunKey, "MAILGUN_API_KEY", "https://app.mailgun.com/settings/api_security"},
+		{noMailgunDomain, "MAILGUN_DOMAIN", "https://app.mailgun.com/mg/sending/domains"},
+		{noSendGridKey, "SENDGRID_API_KEY", "https://app.sendgrid.com/settings/api_keys"},
+	} {
+		var setup *secrets.ConfigError
+		if !errors.As(test.err, &setup) || setup.StatusCode() != http.StatusServiceUnavailable ||
+			setup.ErrorKey() != "config.notConfigured" || !strings.Contains(setup.Error(), test.key) || !strings.Contains(setup.Error(), test.help) {
+			t.Errorf("the %s diagnostic did not identify its missing setting and setup link", test.key)
 		}
 	}
 }

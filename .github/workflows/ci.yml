@@ -1028,6 +1028,9 @@ jobs:
           fixture="$RUNNER_TEMP/go-ses-reference"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-emails-ses@1.0.12
           printf 'MOLECULE_TEST_SES_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-emails-mailgun@1.0.12 @molecule/api-emails-sendgrid@1.0.9
+          printf 'MOLECULE_TEST_EMAIL_DELIVERY_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published EasyPost and Shippo shipping references
         run: |
           fixture="$RUNNER_TEMP/go-shipping-reference"
