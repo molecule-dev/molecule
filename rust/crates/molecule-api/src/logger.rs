@@ -77,24 +77,45 @@ pub struct Entry<'a> {
 /// Thread-safe destination for application logs.
 pub trait Logger: Send + Sync {
     fn emit(&self, entry: Entry<'_>);
+
+    /// Report a destination failure when the caller has a fallback.
+    fn try_emit(&self, entry: Entry<'_>) -> Result<(), LogUnavailable> {
+        self.emit(entry);
+        Ok(())
+    }
 }
+
+/// A logging destination could not accept the event.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct LogUnavailable;
+
+impl std::fmt::Display for LogUnavailable {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("log destination unavailable")
+    }
+}
+
+impl std::error::Error for LogUnavailable {}
 
 /// A console logger that emits one JSON line per event.
 pub struct Console;
 
 impl Logger for Console {
     fn emit(&self, entry: Entry<'_>) {
+        let _ = self.try_emit(entry);
+    }
+
+    fn try_emit(&self, entry: Entry<'_>) -> Result<(), LogUnavailable> {
         if entry.level == Level::Silent {
-            return;
+            return Ok(());
         }
-        let Ok(line) = serde_json::to_string(&entry) else {
-            return;
-        };
+        let line = serde_json::to_string(&entry).map_err(|_| LogUnavailable)?;
         if entry.level >= Level::Warn {
-            let _ = writeln!(io::stderr().lock(), "{line}");
+            writeln!(io::stderr().lock(), "{line}")
         } else {
-            let _ = writeln!(io::stdout().lock(), "{line}");
+            writeln!(io::stdout().lock(), "{line}")
         }
+        .map_err(|_| LogUnavailable)
     }
 }
 
@@ -174,13 +195,18 @@ impl Log {
 
     /// Emit one event if it meets the current threshold.
     pub fn emit(&self, entry: Entry<'_>) {
+        let _ = self.try_emit(entry);
+    }
+
+    /// Emit one eligible event and report a destination failure to the caller.
+    pub fn try_emit(&self, entry: Entry<'_>) -> Result<(), LogUnavailable> {
         if entry.level == Level::Silent || entry.level < self.level() {
-            return;
+            return Ok(());
         }
         if let Some(provider) = self.registry.get(LOGGER) {
-            provider.emit(entry);
+            provider.try_emit(entry)
         } else {
-            Console.emit(entry);
+            Console.try_emit(entry)
         }
     }
 }

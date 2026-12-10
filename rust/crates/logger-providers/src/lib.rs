@@ -17,7 +17,7 @@ use std::{
 use chrono::{SecondsFormat, Utc};
 use molecule_api::{
     config::ConfigProvider,
-    logger::{Entry, Level, Logger},
+    logger::{Entry, Level, LogUnavailable, Logger},
 };
 use serde_json::{Map, Value, json};
 
@@ -73,14 +73,18 @@ impl Default for Console {
 
 impl Logger for Console {
     fn emit(&self, entry: Entry<'_>) {
+        let _ = self.try_emit(entry);
+    }
+
+    fn try_emit(&self, entry: Entry<'_>) -> Result<(), LogUnavailable> {
         if entry.level == Level::Silent {
-            return;
+            return Ok(());
         }
         let mut fields = entry.fields.clone();
         redact_fields(&mut fields);
-        let _ = self
-            .destination
-            .write_line(entry.level, &console_line(entry, fields, true));
+        self.destination
+            .write_line(entry.level, &console_line(entry, fields, true))
+            .map_err(|_| LogUnavailable)
     }
 }
 
@@ -222,6 +226,10 @@ impl Pino {
 impl Logger for Pino {
     fn emit(&self, entry: Entry<'_>) {
         self.provider().emit(entry);
+    }
+
+    fn try_emit(&self, entry: Entry<'_>) -> Result<(), LogUnavailable> {
+        self.provider().try_emit(entry)
     }
 }
 
@@ -419,8 +427,12 @@ impl StructuredLogger {
 
 impl Logger for StructuredLogger {
     fn emit(&self, entry: Entry<'_>) {
+        let _ = self.try_emit(entry);
+    }
+
+    fn try_emit(&self, entry: Entry<'_>) -> Result<(), LogUnavailable> {
         if entry.level == Level::Silent {
-            return;
+            return Ok(());
         }
         let minimum = self.level();
         if minimum == Level::Silent
@@ -430,7 +442,7 @@ impl Logger for StructuredLogger {
                     Format::PinoJson | Format::PinoPretty
                 ))
         {
-            return;
+            return Ok(());
         }
         let transports = self
             .configuration
@@ -439,7 +451,7 @@ impl Logger for StructuredLogger {
             .filter(|transport| entry.level >= transport.minimum.unwrap_or(minimum));
         let mut destinations = transports.peekable();
         if destinations.peek().is_none() {
-            return;
+            return Ok(());
         }
         let mut fields = self.context.clone();
         fields.extend(entry.fields.clone());
@@ -450,9 +462,17 @@ impl Logger for StructuredLogger {
             entry,
             fields,
         );
+        let mut result = Ok(());
         for transport in destinations {
-            let _ = transport.destination.write_line(entry.level, &record);
+            if transport
+                .destination
+                .write_line(entry.level, &record)
+                .is_err()
+            {
+                result = Err(LogUnavailable);
+            }
         }
+        result
     }
 }
 

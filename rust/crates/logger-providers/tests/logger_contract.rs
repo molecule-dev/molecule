@@ -1,5 +1,6 @@
 use std::{
     fs, io,
+    path::Path,
     process::Command,
     sync::{
         Arc, Mutex,
@@ -8,7 +9,7 @@ use std::{
 };
 
 use molecule_api::{
-    activity::{ActivityEvent, ActivitySink, ActivityStatus, ActivityType},
+    activity::{self, ActivityEvent, ActivitySink, ActivityStatus, ActivityType},
     bond::Registry,
     config::{ConfigProvider, Values},
     logger::{Entry, LOGGER, Level, Log, Logger},
@@ -537,7 +538,112 @@ async fn console_activity_prints_outcomes_without_recipients_or_sensitive_payloa
     }));
     registry.bond(LOGGER, provider);
     let sink = ConsoleActivity::new(Arc::new(Log::new(registry, Level::Info)));
-    sink.record(ActivityEvent {
+    sink.record(activity_fixture()).await.unwrap();
+    let records = captured.records.lock().unwrap();
+    assert_eq!(records.len(), 1);
+    let line = &records[0].1;
+    assert!(!line.contains("synthetic") && !line.contains("example.test"));
+    let value: Value = serde_json::from_str(line).unwrap();
+    assert_eq!(value["message"], "[activity] webhook delivered");
+    assert_eq!(
+        value["fields"],
+        json!({"id":"rust-webhook-record","type":"webhook","status":"delivered","timestamp":"2026-12-08T06:00:00.000+01:00"})
+    );
+}
+
+#[tokio::test]
+async fn console_activity_falls_back_when_the_current_logger_cannot_write() {
+    const CHILD: &str = "MOLECULE_RUST_ACTIVITY_CONTRACT_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        let registry = Arc::new(Registry::default());
+        let captured = Arc::new(Capture::default());
+        registry.bond(LOGGER, Arc::new(Console::new(captured.clone())));
+        activity::set_sink(
+            &registry,
+            Arc::new(ConsoleActivity::for_application(&registry)),
+        )
+        .unwrap();
+        registry.bond(LOGGER, Arc::new(Console::new(Arc::new(Unavailable))));
+        activity::record(&registry, activity_fixture()).await;
+        assert!(captured.records.lock().unwrap().is_empty());
+        let ownership = Arc::downgrade(&registry);
+        drop(registry);
+        assert!(ownership.upgrade().is_none());
+        return;
+    }
+    let child = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "console_activity_falls_back_when_the_current_logger_cannot_write",
+            "--nocapture",
+        ])
+        .env(CHILD, "1")
+        .env("LOG_LEVEL", "info")
+        .output()
+        .unwrap();
+    assert!(child.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&child.stderr),
+        "Activity logger failed.\n"
+    );
+    let stdout = String::from_utf8_lossy(&child.stdout);
+    assert_eq!(stdout.matches("[activity] webhook delivered").count(), 1);
+    assert!(!stdout.contains("synthetic") && !stdout.contains("rust-webhook-record"));
+}
+
+#[tokio::test]
+#[ignore = "requires installing the exact published console activity bond"]
+async fn console_activity_matches_the_published_metadata_contract() {
+    let modules = std::env::var_os("MOLECULE_TEST_ACTIVITY_JS_PACKAGES")
+        .expect("set MOLECULE_TEST_ACTIVITY_JS_PACKAGES to the package directory");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/activity-reference.mjs");
+    let output = Command::new("node")
+        .arg(fixture)
+        .arg(modules)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "published activity fixture failed");
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    let registry = Arc::new(Registry::default());
+    let captured = Arc::new(Capture::default());
+    registry.bond(LOGGER, Arc::new(Console::new(captured.clone())));
+    let log = Arc::new(Log::new(registry, Level::Info));
+    let sink = ConsoleActivity::new(log.clone());
+    sink.record(activity_fixture()).await.unwrap();
+    let mut sparse = activity_fixture();
+    sparse.id = "rust-email-record".into();
+    sparse.category = ActivityType::Email;
+    sparse.status = ActivityStatus::Captured;
+    sparse.recipient = None;
+    sparse.summary = None;
+    sparse.payload = None;
+    sparse.result = None;
+    sink.record(sparse).await.unwrap();
+    log.set_level(Level::Warn);
+    sink.record(activity_fixture()).await.unwrap();
+
+    let actual: Vec<Value> = captured
+        .records
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(level, line)| {
+            assert_eq!(*level, Level::Info);
+            let record: Value = serde_json::from_str(line).unwrap();
+            json!([record["message"], record["fields"]])
+        })
+        .collect();
+    assert_eq!(json!(actual), reference["received"]);
+    assert_eq!(
+        reference["fallback"],
+        json!(["Activity logger failed.", "[activity] webhook delivered"])
+    );
+    assert_eq!(reference["brokenConsole"], "resolved");
+}
+
+fn activity_fixture() -> ActivityEvent {
+    ActivityEvent {
         id: "rust-webhook-record".into(),
         category: ActivityType::Webhook,
         status: ActivityStatus::Delivered,
@@ -545,19 +651,16 @@ async fn console_activity_prints_outcomes_without_recipients_or_sensitive_payloa
         summary: Some("synthetic-description-with-private-information".into()),
         payload: Some(json!({"code":"synthetic-code"})),
         result: Some(json!({"value":"synthetic-provider-result"})),
-        timestamp: "2026-12-08T05:00:00Z".into(),
-    })
-    .await
-    .unwrap();
-    let records = captured.records.lock().unwrap();
-    assert_eq!(records.len(), 1);
-    let line = &records[0].1;
-    assert!(!line.contains("synthetic") && !line.contains("example.test"));
-    let value: Value = serde_json::from_str(line).unwrap();
-    assert_eq!(value["message"], "[activity] webhook delivered");
-    assert_eq!(value["fields"]["type"], "webhook");
-    assert_eq!(value["fields"]["status"], "delivered");
-    assert!(value["fields"]["timestamp"].is_string());
+        timestamp: "2026-12-08T06:00:00.000+01:00".into(),
+    }
+}
+
+struct Unavailable;
+
+impl Destination for Unavailable {
+    fn write_line(&self, _level: Level, _record: &str) -> io::Result<()> {
+        Err(io::Error::other("synthetic-private-destination-details"))
+    }
 }
 
 #[derive(Default)]
