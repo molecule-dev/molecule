@@ -10707,10 +10707,13 @@
     ]
   },
   "@molecule/api-oauth-github": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/oauth/github/github.go",
-      "go/bonds/oauth/github/browser_js.go"
+      "go/bonds/oauth/github/browser_js.go",
+      "go/bonds/oauth/github/secrets.go",
+      "go/core/oauth/profile.go",
+      "go/app/oauth_store.go"
     ],
     "checks": [
       {
@@ -10733,7 +10736,20 @@
       {
         "mode": "stub-server",
         "path": "go/bonds/oauth/github/github_test.go",
-        "case": "TestGitHubCallbackAndMailboxDiscovery"
+        "case": "TestGitHubCallbackAndMailboxDiscovery",
+        "receipt": "go/evidence/stub-server-github-oauth-ec3f06ce60.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/github/github_test.go",
+        "case": "TestGitHubCallbackAndMailboxDiscovery/published_provider",
+        "receipt": "go/evidence/stub-server-github-oauth-ec3f06ce60.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
+        "case": "TestPostgreSQLOAuthHTTP/typescript-jsonb",
+        "receipt": "go/evidence/local-live-oauth-profile-ec3f06ce60.json"
       },
       {
         "mode": "contract",
@@ -10744,7 +10760,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/oauth/conformance/live_test.go",
         "case": "TestOAuthClientCredentialsLive/github",
-        "receipt": "go/evidence/vendor-live-github-live-2da4ba9c26.json"
+        "receipt": "go/evidence/vendor-live-github-oauth-ec3f06ce60.json"
       },
       {
         "mode": "stub-server",
@@ -17333,6 +17349,24 @@
         "case": "Sign-up, sign-in, self profile, refresh, sign-out, and TOTP"
       },
       {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
+        "case": "TestSQLiteOAuthHTTP",
+        "receipt": "go/evidence/local-live-oauth-profile-ec3f06ce60.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
+        "case": "TestPostgreSQLOAuthHTTP/go-schema",
+        "receipt": "go/evidence/local-live-oauth-profile-ec3f06ce60.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
+        "case": "TestPostgreSQLOAuthHTTP/typescript-jsonb",
+        "receipt": "go/evidence/local-live-oauth-profile-ec3f06ce60.json"
+      },
+      {
         "mode": "contract",
         "path": "go/app/oauth_test.go",
         "case": "TestSQLiteOAuthHTTP"
@@ -20289,6 +20323,7 @@
     "status": "partial",
     "implementation": [
       "go/bonds/webcontent/readability/readability.go",
+      "go/bonds/webcontent/readability/table.go",
       "go/internal/webfetch/fetch.go",
       "go/bonds/webcontent/readability/browser_js.go"
     ],
@@ -20312,7 +20347,13 @@
         "mode": "local-live",
         "path": "go/bonds/webcontent/readability/readability_test.go",
         "case": "TestReadableFetchPreservesResponseAndRejectsBrowserMode/published_provider",
-        "receipt": "go/evidence/local-live-workspace-invoice-readability-0e2a4b2811.json"
+        "receipt": "go/evidence/local-live-published-readability-78a8ceab8f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/webcontent/readability/published_typescript_test.go",
+        "case": "TestPublishedReadabilityExtractsSameStandaloneContent",
+        "receipt": "go/evidence/local-live-published-readability-78a8ceab8f.json"
       }
     ]
   },

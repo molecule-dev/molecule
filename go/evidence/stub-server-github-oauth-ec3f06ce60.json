@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "ec3f06ce6046900eec470c9d551bf5310d668da0",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T13:21:01Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/oauth/github/github_test.go",
+      "case": "TestGitHubCallbackAndMailboxDiscovery",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/oauth/github/github_test.go",
+      "case": "TestGitHubCallbackAndMailboxDiscovery/published_provider",
+      "status": "passed"
+    }
+  ]
+}
