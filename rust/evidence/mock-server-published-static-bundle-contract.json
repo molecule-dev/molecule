@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "7ac722c29e625e63aa04ef444ec62da1695de837",
+  "sourceTree": "3b7ff1728891ea5df8df5cc4b70eb19bf2df586e",
+  "cases": [
+    "mock_directory_bundle_matches_the_published_static_fixture_contract"
+  ],
+  "reference": {
+    "npm": "@molecule/api-mock-server@1.2.2",
+    "fixture": "rust/crates/testing/tests/mock-static-reference.mjs"
+  },
+  "fixtureFiles": 12,
+  "scope": "Rust and the published builder produced the same ordered static bundle for twelve fixture files, including canonical numeric names, null and empty resources, admin, storefront, reports, and cart. The published browser fixture fetch consumed the Rust bundle in a separate compatibility test and passed its demo session and account CRUD with network calls disabled. Native and published mock-server tests and strict Clippy passed.",
+  "tests": {
+    "passed": 7,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -11183,6 +11183,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "mock_directory_bundle_matches_the_published_static_fixture_contract",
+          "mode": "contract",
+          "path": "rust/crates/testing/tests/mock_server_contract.rs",
+          "receipt": "rust/evidence/mock-server-published-static-bundle-contract.json"
+        },
+        {
           "case": "mock_seed_matches_published_deterministic_fixture_primitives",
           "mode": "contract",
           "path": "rust/crates/testing/tests/mock_server_contract.rs",
