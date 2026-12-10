@@ -16058,7 +16058,7 @@
     ]
   },
   "@molecule/api-resource-invoice": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/resources/invoice/types.go",
       "go/resources/invoice/catalog.go",
@@ -16193,6 +16193,36 @@
         "mode": "contract",
         "path": "go/resources/invoice/request_test.go",
         "case": "TestInvoicePagePreservesWireLimitAndBoundsRead"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/invoices_test.go",
+        "case": "TestPostgreSQLInvoiceHTTP",
+        "receipt": "go/evidence/local-live-invoice-and-share-analytics-a2e53fa4fc.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/invoice_typescript_test.go",
+        "case": "TestPublishedInvoiceWritersSharePostgreSQLLocks",
+        "receipt": "go/evidence/local-live-invoice-and-share-analytics-a2e53fa4fc.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/invoices_test.go",
+        "case": "TestSQLiteInvoiceHTTP",
+        "receipt": "go/evidence/local-live-invoice-and-share-analytics-a2e53fa4fc.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/resources/invoice/money_test.go",
+        "case": "TestPublishedInvoiceDecimalTotals",
+        "receipt": "go/evidence/local-live-invoice-and-share-analytics-a2e53fa4fc.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/resources/invoice/request_test.go",
+        "case": "TestPublishedInvoiceValidationWire",
+        "receipt": "go/evidence/local-live-invoice-and-share-analytics-a2e53fa4fc.json"
       }
     ]
   },
@@ -17439,6 +17469,12 @@
         "path": "go/app/shares_test.go",
         "case": "TestSQLiteShareHTTP",
         "receipt": "go/evidence/local-live-share-saved-cards-6323561948.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/analytics_test.go",
+        "case": "TestAppAnalyticsKeepsShareBearerPathsPrivate",
+        "receipt": "go/evidence/local-live-invoice-and-share-analytics-a2e53fa4fc.json"
       }
     ]
   },
