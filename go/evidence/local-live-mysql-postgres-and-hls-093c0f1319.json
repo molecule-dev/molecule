@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "093c0f13193af9e45f840e902fd29df776f02e0a",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T11:05:26Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/mediastreaming/hls/hls_test.go",
+      "case": "TestFFmpegHLSLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/mediastreaming/hls/published_typescript_test.go",
+      "case": "TestHLSSharedPublishedTypeScriptStreams",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/databaseremote/published_mysql_test.go",
+      "case": "TestPublishedRemoteMySQLSharesQueryResults",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/databaseremote/published_postgresql_test.go",
+      "case": "TestPublishedRemotePostgreSQLSharesQueryResults",
+      "status": "passed"
+    }
+  ]
+}

@@ -7734,6 +7734,18 @@
           "path": "go/utilities/databaseremote/remote_test.go",
           "case": "TestRemotePostgreSQLLive",
           "receipt": "go/evidence/local-live-remote-database-and-redis-723bd40eed.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/published_mysql_test.go",
+          "case": "TestPublishedRemoteMySQLSharesQueryResults",
+          "receipt": "go/evidence/local-live-mysql-postgres-and-hls-093c0f1319.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/published_postgresql_test.go",
+          "case": "TestPublishedRemotePostgreSQLSharesQueryResults",
+          "receipt": "go/evidence/local-live-mysql-postgres-and-hls-093c0f1319.json"
         }
       ],
       "implementation": [
@@ -13032,6 +13044,18 @@
           "path": "go/bonds/mediastreaming/hls/published_typescript_test.go",
           "case": "TestHLSSharedPublishedTypeScriptStreams",
           "receipt": "go/evidence/local-live-media-ffmpeg-f67062ec88.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/mediastreaming/hls/hls_test.go",
+          "case": "TestFFmpegHLSLive",
+          "receipt": "go/evidence/local-live-mysql-postgres-and-hls-093c0f1319.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/mediastreaming/hls/published_typescript_test.go",
+          "case": "TestHLSSharedPublishedTypeScriptStreams",
+          "receipt": "go/evidence/local-live-mysql-postgres-and-hls-093c0f1319.json"
         }
       ],
       "implementation": [
