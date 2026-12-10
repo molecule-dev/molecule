@@ -1069,6 +1069,12 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-ai-vector-store-pinecone@1.0.3 @pinecone-database/pinecone@8.1.0
           printf 'MOLECULE_TEST_PINECONE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Slack reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-slack-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-channel-slack@1.0.4 @slack/web-api@8.2.0
+          printf 'MOLECULE_TEST_SLACK_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the pinned TypeScript firmware reference
         run: |
           fixture="$RUNNER_TEMP/go-typescript-firmware-reference"

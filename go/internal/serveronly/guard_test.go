@@ -107,6 +107,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"push-notifications-web-push", "bonds/pushnotifications/webpush"},
 		{"push-notifications-molecule", "bonds/pushnotifications/molecule"},
 		{"channel-capture", "bonds/channel/capture"}, {"webhook-capture", "bonds/webhook/capture"},
+		{"channel-slack", "bonds/channel/slack"},
 		{"channel-messenger", "bonds/channel/messenger"}, {"channel-whatsapp", "bonds/channel/whatsapp"},
 		{"webhook-http", "bonds/webhook/http"},
 		{"webhook-queue", "bonds/webhook/queue"},

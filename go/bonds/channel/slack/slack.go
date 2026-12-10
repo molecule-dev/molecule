@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -39,6 +40,12 @@ var _ channel.Provider = (*Provider)(nil)
 func New(config Config) (*Provider, error) {
 	if config.BaseURL == "" {
 		config.BaseURL = "https://slack.com/api"
+		if config.BotToken == "" && config.Client == nil {
+			config.BotToken = os.Getenv("SLACK_BOT_TOKEN")
+		}
+	}
+	if config.SigningSecret == "" {
+		config.SigningSecret = os.Getenv("SLACK_SIGNING_SECRET")
 	}
 	if config.SignatureTolerance < 0 {
 		return nil, errors.New("slack channel: invalid signature tolerance")
@@ -49,7 +56,7 @@ func New(config Config) (*Provider, error) {
 	if config.Clock == nil {
 		config.Clock = time.Now
 	}
-	wire, err := vendorwire.New(config.BaseURL, config.Timeout, config.Client)
+	wire, err := vendorwire.NewWithoutRedirects(config.BaseURL, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +78,7 @@ func (p *Provider) SendMessage(ctx context.Context, to string, message channel.O
 		return channel.SendResult{}, channel.ErrInvalidMessage
 	}
 	args := map[string]any{"channel": to}
-	if message.Text != "" {
+	if message.Text != "" || message.Kind == channel.Text {
 		args["text"] = message.Text
 	}
 	if message.ThreadID != "" {
@@ -142,8 +149,10 @@ func text(kind, value string) map[string]string {
 func (p *Provider) VerifyWebhookSignature(headers http.Header, body []byte) bool {
 	signature := channelwire.Header(headers, "X-Slack-Signature")
 	stamp := channelwire.Header(headers, "X-Slack-Request-Timestamp")
-	if len(p.secret) == 0 || !strings.HasPrefix(signature, "v0=") || len(body) > channel.MaxInboundBytes ||
-		!channelwire.Fresh(p.clock, stamp, p.tolerance) {
+	if len(p.secret) == 0 || !strings.HasPrefix(signature, "v0=") || strings.ToLower(signature) != signature ||
+		len(body) > channel.MaxInboundBytes || len(stamp) > 20 ||
+		strings.ContainsFunc(stamp, func(r rune) bool { return r < '0' || r > '9' }) ||
+		!channelwire.Fresh(func() time.Time { return p.clock().Truncate(time.Second) }, stamp, p.tolerance) {
 		return false
 	}
 	basestring := append([]byte("v0:"+stamp+":"), body...)
@@ -156,46 +165,44 @@ func (p *Provider) ParseInbound(raw []byte) (channel.Inbound, error) {
 	}
 	if !bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{")) {
 		form, err := url.ParseQuery(string(raw))
-		if err != nil || form.Get("command") == "" && form.Get("user_id") == "" {
+		if err != nil || !form.Has("command") && !form.Has("user_id") && !form.Has("text") {
 			return channel.Inbound{}, channel.ErrInvalidMessage
 		}
-		return p.slash(form.Get("command"), form.Get("user_id"), form.Get("text"), string(raw)), nil
-	}
-	var body struct {
-		Type    string
-		User    string `json:"user_id"`
-		Command string
-		Text    string
-		Event   *struct {
-			Text, User, TS string
-			Thread         string `json:"thread_ts"`
+		fields := make(map[string]any, len(form))
+		for key, values := range form {
+			fields[key] = values[len(values)-1]
 		}
+		return p.slash(fields, string(raw)), nil
 	}
+	var body map[string]any
 	if err := channelwire.ParseObject(raw, &body); err != nil {
 		return channel.Inbound{}, err
 	}
 	payload := json.RawMessage(bytes.Clone(raw))
-	if body.Command != "" && body.User != "" {
-		return p.slash(body.Command, body.User, body.Text, payload), nil
+	if _, command := body["command"].(string); command {
+		if _, user := body["user_id"].(string); user {
+			return p.slash(body, payload), nil
+		}
 	}
-	if body.Type != "event_callback" || body.Event == nil {
+	event, ok := body["event"].(map[string]any)
+	if body["type"] != "event_callback" || !ok {
 		return channel.Inbound{}, channel.ErrInvalidMessage
 	}
-	user := body.Event.User
-	if user == "" {
-		user = "unknown"
-	}
-	return channel.Inbound{From: user, Channel: p.Name(), Text: body.Event.Text, ThreadID: body.Event.Thread, Payload: payload,
-		ReceivedAt: channelwire.UnixSeconds(body.Event.TS, p.clock())}, nil
+	return channel.Inbound{From: stringField(event, "user", "unknown"), Channel: p.Name(),
+		Text: stringField(event, "text", ""), ThreadID: stringField(event, "thread_ts", ""), Payload: payload,
+		ReceivedAt: channelwire.UnixSeconds(stringField(event, "ts", ""), p.clock())}, nil
 }
 
-func (p *Provider) slash(command, user, value string, payload any) channel.Inbound {
-	if command == "" {
-		command = "/unknown"
+func stringField(fields map[string]any, field, fallback string) string {
+	if value, ok := fields[field].(string); ok {
+		return value
 	}
-	if user == "" {
-		user = "unknown"
-	}
-	return channel.Inbound{From: user, Channel: p.Name(), Text: strings.TrimSpace(command + " " + value),
-		Payload: payload, ReceivedAt: p.clock().UTC()}
+	return fallback
+}
+
+func (p *Provider) slash(fields map[string]any, payload any) channel.Inbound {
+	command := stringField(fields, "command", "/unknown")
+	value := stringField(fields, "text", "")
+	return channel.Inbound{From: stringField(fields, "user_id", "unknown"), Channel: p.Name(),
+		Text: strings.TrimSpace(command + " " + value), Payload: payload, ReceivedAt: p.clock().UTC()}
 }
