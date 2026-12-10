@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "00aa7715494fccfc1853a0560eea046e47bc9e0b",
+  "sourceTree": "ab2698eea3e218a7613fd0ab41e0bb7921e68ca5",
+  "cases": [
+    "helpers_and_mock_providers_match_the_published_testing_contract"
+  ],
+  "reference": {
+    "npm": "@molecule/api-testing@1.0.4",
+    "fixture": "rust/crates/testing/tests/testing-mocks-reference.mjs"
+  },
+  "scope": "Compared fulfilled and rejected deferred results, wait polling, spy capture and reset, random fixture shapes, one-shot mail failure and message tracking, severity selection, cache batch and tag behavior, and queue batch acknowledgement, requeue, and reset. The Rust queue simulator keeps generation-based leases and retires stale handles when reset.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

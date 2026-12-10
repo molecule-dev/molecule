@@ -19171,6 +19171,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "helpers_and_mock_providers_match_the_published_testing_contract",
+          "mode": "contract",
+          "path": "rust/crates/testing/tests/testing_contract.rs",
+          "receipt": "rust/evidence/testing-published-helpers-and-mocks-contract.json"
+        },
+        {
           "case": "fixtures_are_independent_and_support_typed_overrides_and_indexed_batches",
           "mode": "contract",
           "path": "rust/crates/testing/tests/testing_contract.rs"
