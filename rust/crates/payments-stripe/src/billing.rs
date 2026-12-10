@@ -108,6 +108,7 @@ impl Stripe {
         &self,
         subscription: &Subscription,
         price: &str,
+        quantity: NonZeroU32,
     ) -> Result<SubscriptionChange> {
         let [item] = subscription.items.data.as_slice() else {
             return Ok(SubscriptionChange::Unchanged);
@@ -119,7 +120,7 @@ impl Stripe {
                     items: vec![UpdatedItem {
                         id: item.id.clone(),
                         price_id: price.to_owned(),
-                        quantity: Some(1),
+                        quantity: Some(quantity.get()),
                     }],
                     proration: Some(ProrationBehavior::AlwaysInvoice),
                     payment: Some(SubscriptionPaymentBehavior::ErrorIfIncomplete),
@@ -146,6 +147,15 @@ impl Stripe {
 #[async_trait]
 impl BillingCheckout for Stripe {
     async fn checkout(&self, user: Uuid, product: &str) -> Result<SubscriptionChange> {
+        self.checkout_quantity(user, product, NonZeroU32::MIN).await
+    }
+
+    async fn checkout_quantity(
+        &self,
+        user: Uuid,
+        product: &str,
+        quantity: NonZeroU32,
+    ) -> Result<SubscriptionChange> {
         validate_id(product, "price_")?;
         let config = self.config()?;
         let account = config.accounts.lookup(user).await?;
@@ -153,7 +163,7 @@ impl BillingCheckout for Stripe {
             if let Some(subscription) = self.owned_subscription(account).await? {
                 match subscription.status.as_str() {
                     "active" | "trialing" => {
-                        return self.change_price(&subscription, product).await;
+                        return self.change_price(&subscription, product, quantity).await;
                     }
                     "canceled" | "incomplete_expired" => {}
                     _ => return Ok(SubscriptionChange::Unchanged),
@@ -163,12 +173,12 @@ impl BillingCheckout for Stripe {
         let user = user.to_string();
         let time_window = Utc::now().timestamp().div_euclid(300);
         let key = hex::encode(Sha256::digest(format!(
-            "checkout:{user}:{product}:1:{time_window}"
+            "checkout:{user}:{product}:{quantity}:{time_window}"
         )));
         let session = self
             .checkout(CheckoutOptions {
                 price_id: product.to_owned(),
-                quantity: NonZeroU32::MIN,
+                quantity,
                 success_url: config.success_url.clone(),
                 cancel_url: config.cancel_url.clone(),
                 customer_id: account.map(|account| account.customer_id),

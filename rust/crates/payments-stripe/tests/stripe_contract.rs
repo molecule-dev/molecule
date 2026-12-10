@@ -621,6 +621,16 @@ async fn stripe_billing_changes_only_owned_paid_subscriptions_and_uses_same_orig
     assert_eq!(new.fields["cancel_url"], "https://app.example/billing");
     assert_eq!(new.fields["client_reference_id"], new_user.to_string());
     assert_eq!(new.key.as_ref().map(String::len), Some(64));
+    assert!(matches!(
+        checkout
+            .checkout_quantity(new_user, price, NonZeroU32::new(4).unwrap())
+            .await
+            .unwrap(),
+        SubscriptionChange::Checkout { .. }
+    ));
+    let seats = requests.try_recv().unwrap();
+    assert_eq!(seats.fields["line_items[0][quantity]"], "4");
+    assert_ne!(seats.key, new.key);
     assert!(
         matches!(checkout.checkout(active, price).await.unwrap(), SubscriptionChange::Updated { subscription: Some(update) } if update.auto_renews == Some(true) && update.expires_at.is_some())
     );
@@ -631,6 +641,18 @@ async fn stripe_billing_changes_only_owned_paid_subscriptions_and_uses_same_orig
     assert_eq!(changed.fields["payment_behavior"], "error_if_incomplete");
     assert_eq!(changed.fields["items[0][price]"], price);
     assert_eq!(changed.fields["items[0][quantity]"], "1");
+    assert!(matches!(
+        checkout
+            .checkout_quantity(active, price, NonZeroU32::new(3).unwrap())
+            .await
+            .unwrap(),
+        SubscriptionChange::Updated { .. }
+    ));
+    assert_eq!(requests.try_recv().unwrap().method, Method::GET);
+    assert_eq!(
+        requests.try_recv().unwrap().fields["items[0][quantity]"],
+        "3"
+    );
     assert!(matches!(
         checkout.checkout(unpaid, price).await.unwrap(),
         SubscriptionChange::Unchanged

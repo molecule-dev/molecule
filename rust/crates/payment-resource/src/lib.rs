@@ -3,6 +3,7 @@
 mod notification;
 mod plans;
 mod records;
+mod subscription;
 mod verification;
 
 pub use plans::{Plans, period_time, period_time_at};

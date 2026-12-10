@@ -154,6 +154,15 @@ pub struct PortalSession {
 pub trait BillingCheckout: Send + Sync {
     async fn checkout(&self, user: Uuid, product: &str)
     -> Result<SubscriptionChange, PaymentError>;
+
+    async fn checkout_quantity(
+        &self,
+        user: Uuid,
+        product: &str,
+        _quantity: std::num::NonZeroU32,
+    ) -> Result<SubscriptionChange, PaymentError> {
+        self.checkout(user, product).await
+    }
 }
 
 /// Subscription cancellation capability.

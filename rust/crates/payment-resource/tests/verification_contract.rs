@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::num::NonZeroU32;
 use std::sync::{Arc, RwLock};
 
 use async_trait::async_trait;
@@ -11,8 +12,10 @@ use molecule_api::config::{CONFIG, ConfigProvider, Values};
 use molecule_api::database::{Cell, Database, Parameter};
 use molecule_api::http::HttpError;
 use molecule_api::payments::{
-    NotificationEntitlement, PAYMENTS, PLANS, PaymentError, PaymentNotification, PaymentProvider,
-    Plan, RecurringReceipt, VerificationFlow, VerifiedSubscription, sign_stripe_signature,
+    BillingCancellation, BillingCheckout, BillingOperations, NotificationEntitlement, PAYMENTS,
+    PLANS, PaymentError, PaymentNotification, PaymentProvider, Plan, RecurringReceipt,
+    SubscriptionChange, UpdatedSubscription, VerificationFlow, VerifiedSubscription,
+    sign_stripe_signature,
 };
 use molecule_api::secrets::SecretValue;
 use molecule_api_auth::{Auth, AuthConfig};
@@ -504,6 +507,70 @@ struct Proof {
 #[derive(Default)]
 struct Payments(RwLock<BTreeMap<&'static str, Proof>>);
 
+#[derive(Default)]
+struct PlanPayments(RwLock<Vec<(Uuid, String, u32)>>);
+
+#[async_trait]
+impl PaymentProvider for PlanPayments {
+    fn provider_name(&self) -> &'static str {
+        "rust-plans"
+    }
+
+    fn billing(&self) -> BillingOperations<'_> {
+        BillingOperations {
+            checkout: Some(self),
+            cancellation: Some(self),
+            portal: None,
+        }
+    }
+}
+
+#[async_trait]
+impl BillingCheckout for PlanPayments {
+    async fn checkout(
+        &self,
+        user: Uuid,
+        product: &str,
+    ) -> Result<SubscriptionChange, PaymentError> {
+        self.checkout_quantity(user, product, NonZeroU32::MIN).await
+    }
+
+    async fn checkout_quantity(
+        &self,
+        user: Uuid,
+        product: &str,
+        quantity: NonZeroU32,
+    ) -> Result<SubscriptionChange, PaymentError> {
+        self.0
+            .write()
+            .unwrap()
+            .push((user, product.to_owned(), quantity.get()));
+        Ok(match product {
+            "rust-plan-checkout" => SubscriptionChange::Checkout {
+                url: "https://example.test/rust-plan-checkout".to_owned(),
+            },
+            "rust-plan-updated" => SubscriptionChange::Updated {
+                subscription: Some(UpdatedSubscription {
+                    expires_at: Some("2099-02-01T00:00:00.000Z".to_owned()),
+                    auto_renews: Some(true),
+                }),
+            },
+            _ => SubscriptionChange::Unchanged,
+        })
+    }
+}
+
+#[async_trait]
+impl BillingCancellation for PlanPayments {
+    async fn cancel(&self, user: Uuid) -> Result<bool, PaymentError> {
+        self.0
+            .write()
+            .unwrap()
+            .push((user, "rust-plan-canceled".to_owned(), 0));
+        Ok(true)
+    }
+}
+
 struct ReceiptPayments(String);
 struct AccountReceiptPayments(String);
 
@@ -811,12 +878,31 @@ async fn verification_contract(database: Arc<dyn Database>) {
     let auth = Auth::new(database.clone(), &key, AuthConfig::default())
         .await
         .unwrap();
-    let plans = Plans::new(vec![Plan {
-        plan_key: "rust-premium".to_owned(),
-        platform_key: "rust-verified".to_owned(),
-        platform_price_ids: vec!["rust-purchase-price".to_owned()],
-        ..Plan::default()
-    }]);
+    let plans = Plans::new(vec![
+        Plan::default(),
+        Plan {
+            plan_key: "rust-premium".to_owned(),
+            platform_key: "rust-verified".to_owned(),
+            platform_price_ids: vec!["rust-purchase-price".to_owned()],
+            ..Plan::default()
+        },
+        Plan {
+            plan_key: "rust-paid-checkout".to_owned(),
+            platform_key: "rust-plans".to_owned(),
+            platform_product_id: "rust-plan-checkout".to_owned(),
+            ..Plan::default()
+        },
+        Plan {
+            plan_key: "rust-paid-update".to_owned(),
+            platform_key: "rust-plans".to_owned(),
+            platform_product_id: "rust-plan-updated".to_owned(),
+            ..Plan::default()
+        },
+        Plan {
+            plan_key: "rust-unattached".to_owned(),
+            ..Plan::default()
+        },
+    ]);
     let records = Arc::new(PaymentRecords::open(database.clone()).await.unwrap());
     let bonds = Arc::new(Registry::default());
     let reader = Arc::new(DatabasePlanReader::new(database.clone()));
@@ -826,12 +912,14 @@ async fn verification_contract(database: Arc<dyn Database>) {
     other_app_cache.register_invalidator(&other_bonds).unwrap();
     cache.register_invalidator(&bonds).unwrap();
     let provider = Arc::new(Payments::default());
+    let plan_payments = Arc::new(PlanPayments::default());
     bonds.bond(PLANS, Arc::new(plans));
     bonds.bond_named(
         PAYMENTS,
         "rust-verified",
         Arc::clone(&provider) as Arc<dyn PaymentProvider>,
     );
+    bonds.bond_named(PAYMENTS, "rust-plans", plan_payments.clone());
     let app = auth.router().merge(
         verification_router(auth, bonds, records.clone())
             .await
@@ -906,15 +994,31 @@ async fn verification_contract(database: Arc<dyn Database>) {
         StatusCode::NOT_FOUND
     );
     assert_eq!(cache.len(), 2);
-    let (status, body) = request(
-        &app,
-        "POST",
-        &format!("{owner_url}?subscription_id=rust-cs-owner"),
-        Some(&owner_token),
-        Value::Null,
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
+    let checkout_return = format!("{owner_url}?subscription_id=rust-cs-owner");
+    for (credential, expected) in [
+        (None, StatusCode::UNAUTHORIZED),
+        (Some(other_token.as_str()), StatusCode::NOT_FOUND),
+    ] {
+        assert_eq!(
+            request(&app, "GET", &checkout_return, credential, Value::Null)
+                .await
+                .0,
+            expected
+        );
+    }
+    let response = app
+        .clone()
+        .oneshot(
+            Request::get(checkout_return.as_str())
+                .header(header::COOKIE, format!("__Host-token={owner_token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let raw = to_bytes(response.into_body(), 32 * 1024).await.unwrap();
+    let body: Value = serde_json::from_slice(&raw).unwrap();
     assert_eq!(body["props"]["planKey"], "rust-premium");
     assert_eq!(body["props"]["planExpiresAt"], "2099-01-01T00:00:00.000Z");
     assert_eq!(body["props"]["planAutoRenews"], true);
@@ -968,6 +1072,98 @@ async fn verification_contract(database: Arc<dyn Database>) {
             .1["user"]["planKey"]
             .is_null()
     );
+    let plan_url = format!("/users/{other}/plan");
+    for (credential, body, expected, key) in [
+        (
+            None,
+            json!({"planKey":"rust-paid-update"}),
+            StatusCode::UNAUTHORIZED,
+            "resource.error.unauthorized",
+        ),
+        (
+            Some(owner_token.as_str()),
+            json!({"planKey":"rust-paid-update"}),
+            StatusCode::NOT_FOUND,
+            "resource.error.notFound",
+        ),
+        (
+            Some(other_token.as_str()),
+            json!({}),
+            StatusCode::BAD_REQUEST,
+            "user.error.planKeyRequired",
+        ),
+        (
+            Some(other_token.as_str()),
+            json!({"planKey":"rust-missing-plan"}),
+            StatusCode::BAD_REQUEST,
+            "user.error.invalidPlan",
+        ),
+        (
+            Some(other_token.as_str()),
+            json!({"planKey":"rust-unattached"}),
+            StatusCode::BAD_REQUEST,
+            "user.error.subscriptionActivationRequiresVerification",
+        ),
+    ] {
+        let (status, error) = request(&app, "PATCH", &plan_url, credential, body).await;
+        assert_eq!(status, expected);
+        assert_eq!(error["errorKey"], key);
+    }
+    assert!(plan_payments.0.read().unwrap().is_empty());
+    let (status, checkout) = request(
+        &app,
+        "PATCH",
+        &plan_url,
+        Some(&other_token),
+        json!({"planKey":"rust-paid-checkout","quantity":10000}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(
+        checkout,
+        json!({"checkoutUrl":"https://example.test/rust-plan-checkout"})
+    );
+    assert_eq!(
+        read_notification_plan(database.as_ref(), other).await.0,
+        None
+    );
+    let (status, updated) = request(
+        &app,
+        "PATCH",
+        &plan_url,
+        Some(&other_token),
+        json!({"planKey":"rust-paid-update","quantity":"3.75"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(updated["props"]["planKey"], "rust-paid-update");
+    assert_eq!(
+        updated["props"]["planExpiresAt"],
+        "2099-02-01T00:00:00.000Z"
+    );
+    assert_eq!(
+        cache.get_key(&other_id).await.unwrap().as_deref(),
+        Some("rust-paid-update")
+    );
+    let (status, cancelled) = request(
+        &app,
+        "PATCH",
+        &plan_url,
+        Some(&other_token),
+        json!({"planKey":""}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(cancelled["props"]["planKey"], "rust-paid-update");
+    assert_eq!(cancelled["props"]["planAutoRenews"], false);
+    assert_eq!(
+        plan_payments.0.read().unwrap().as_slice(),
+        &[
+            (other, "rust-plan-checkout".to_owned(), 1000),
+            (other, "rust-plan-updated".to_owned(), 3),
+            (other, "rust-plan-canceled".to_owned(), 0),
+        ],
+    );
     records.delete_by_user(owner).await.unwrap();
     for user in [owner, other] {
         database
@@ -1003,9 +1199,14 @@ async fn request(
     if let Some(token) = token {
         request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
     }
+    let body = if method == "GET" && body.is_null() {
+        Body::empty()
+    } else {
+        Body::from(body.to_string())
+    };
     let response = app
         .clone()
-        .oneshot(request.body(Body::from(body.to_string())).unwrap())
+        .oneshot(request.body(body).unwrap())
         .await
         .unwrap();
     let status = response.status();

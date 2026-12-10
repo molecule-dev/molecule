@@ -4,7 +4,7 @@ use axum::extract::rejection::JsonRejection;
 use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::StatusCode;
 use axum::middleware;
-use axum::routing::post;
+use axum::routing::{get, patch, post};
 use axum::{Extension, Json, Router};
 use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::bond::Registry;
@@ -64,7 +64,11 @@ pub async fn verification_router(
         .schema_query("payment-notification-cursors", crate::notification::CURSORS)
         .await?;
     Ok(Router::new()
-        .route("/users/{id}/verify-payment/{provider}", post(verify))
+        .route(
+            "/users/{id}/verify-payment/{provider}",
+            get(verify).post(verify),
+        )
+        .route("/users/{id}/plan", patch(crate::subscription::update))
         .route_layer(middleware::from_fn_with_state(auth, authenticate_resource))
         .route(
             "/users/payment-notification/{provider}",
