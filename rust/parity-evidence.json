@@ -3985,6 +3985,14 @@
         "runtimeCommit": "936110f3a77886b2177502197eaf90f3dae0ada7",
         "url": "https://github.com/molecule-dev/mlcl/blob/3d32610a936281fdb12161076902fed3d8ad9744/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-d891-ci-live.json"
+      },
+      {
+        "case": "Live Playwright Chromium on SQLite and PostgreSQL for the exact MLCL and Rust heads with local service-backed journeys",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48580283225/job/149271822968",
+        "runtimeCommit": "af0d998854fe8f861873462c5778ba7df2176736",
+        "url": "https://github.com/molecule-dev/mlcl/blob/06a59dc30c91627cd81a4ea0ccfe8a3e7c1baaf0/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-af0d-ci-live.json"
       }
     ],
     "implementation": [
