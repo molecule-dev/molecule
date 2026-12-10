@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{process::Command, sync::Arc};
 
 use molecule_api::bond::Registry;
 use molecule_api::i18n::{
@@ -597,8 +597,9 @@ fn localized_numbers_and_lists_match_intl_examples() {
         "España, Suiza e Italia"
     );
     assert_eq!(
-        en.format_number(f64::NAN, NumberOptions::default()),
-        Err(FormatError::NonFiniteNumber)
+        en.format_number(f64::NAN, NumberOptions::default())
+            .unwrap(),
+        "NaN"
     );
     assert_eq!(
         en.format_number(
@@ -610,6 +611,81 @@ fn localized_numbers_and_lists_match_intl_examples() {
             }
         ),
         Err(FormatError::FractionDigits)
+    );
+}
+
+#[test]
+#[ignore = "requires the pinned published core and simple i18n providers"]
+fn special_numbers_match_published_intl_formatting() {
+    #[derive(serde::Deserialize)]
+    struct Case {
+        locale: String,
+        style: String,
+        kind: String,
+        expected: String,
+    }
+    let module_env = [
+        "MOLECULE_TEST_I18N_CORE_JS_MODULE",
+        "MOLECULE_TEST_I18N_SIMPLE_JS_MODULE",
+    ];
+    let mut command = Command::new("node");
+    command
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").expect("node is in PATH"));
+    for variable in module_env {
+        command.env(
+            variable,
+            std::env::var_os(variable).expect("set the published i18n module path"),
+        );
+    }
+    let output = command
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/number-reference.mjs"
+        ))
+        .output()
+        .expect("the published i18n fixture starts");
+    assert!(
+        output.status.success(),
+        "published i18n number fixture failed"
+    );
+    let cases: Vec<Case> = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(cases.len() >= 14_000);
+    let mut mismatches = Vec::new();
+    for case in cases {
+        let style = match case.style.as_str() {
+            "decimal" => NumberStyle::Decimal,
+            "percent" => NumberStyle::Percent,
+            style if style.starts_with("currency:") => {
+                NumberStyle::Currency(style["currency:".len()..].parse().unwrap())
+            }
+            style if style.starts_with("unit:") => {
+                NumberStyle::Unit(style["unit:".len()..].parse().unwrap())
+            }
+            _ => panic!("unsupported fixture style"),
+        };
+        let value = match case.kind.as_str() {
+            "nan" => f64::NAN,
+            "positive" => f64::INFINITY,
+            "negative" => f64::NEG_INFINITY,
+            _ => panic!("unknown fixture number"),
+        };
+        let options = NumberOptions {
+            style,
+            minimum_fraction_digits: Some(2),
+            maximum_fraction_digits: Some(5),
+            use_grouping: Some(false),
+        };
+        let native = Simple::new(&case.locale, Vec::new()).format_number(value, options);
+        if native.as_ref() != Ok(&case.expected) {
+            mismatches.push((case.locale, case.style, case.kind, native, case.expected));
+        }
+    }
+    assert!(
+        mismatches.is_empty(),
+        "{} special number mismatches: {:?}",
+        mismatches.len(),
+        &mismatches[..mismatches.len().min(18)]
     );
 }
 

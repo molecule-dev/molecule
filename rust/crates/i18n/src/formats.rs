@@ -1,3 +1,5 @@
+use std::{collections::BTreeMap, sync::LazyLock};
+
 use fixed_decimal::{Decimal, Sign, SignedRoundingMode, UnsignedRoundingMode};
 use icu_decimal::{
     DecimalFormatter,
@@ -11,6 +13,8 @@ use icu_experimental::{
 };
 use icu_list::{ListFormatter, options::ListFormatterOptions};
 use icu_locale_core::Locale;
+use icu_plurals::{PluralCategory, PluralRules};
+use serde::Deserialize;
 use writeable::Writeable;
 
 use super::{
@@ -67,10 +71,6 @@ impl Simple {
     /// Format numbers using the current locale and the requested decimal precision.
     pub fn format_number(&self, value: f64, options: NumberOptions) -> Result<String, FormatError> {
         let locale = self.format_locale()?;
-        let mut decimal: Decimal = value
-            .to_string()
-            .parse()
-            .map_err(|_| FormatError::NonFiniteNumber)?;
         let (minimum, maximum) = digits(options)?;
         let grouping = match options.use_grouping {
             Some(false) => GroupingStrategy::Never,
@@ -80,6 +80,13 @@ impl Simple {
         let formatter =
             DecimalFormatter::try_new((&locale).into(), DecimalFormatterOptions::from(grouping))
                 .map_err(|_| FormatError::LocaleData)?;
+        if !value.is_finite() {
+            return format_nonfinite(locale, formatter, options.style, value);
+        }
+        let mut decimal: Decimal = value
+            .to_string()
+            .parse()
+            .map_err(|_| FormatError::NonFiniteNumber)?;
         if options.style == NumberStyle::Percent {
             decimal.multiply_pow10(2);
         }
@@ -90,20 +97,7 @@ impl Simple {
         decimal.trim_start();
         decimal.trim_end();
         decimal.pad_end(-i16::from(minimum));
-        match options.style {
-            NumberStyle::Decimal => Ok(formatter.format_to_string(&decimal)),
-            NumberStyle::Percent => {
-                let format = PercentFormatter::try_new_with_decimal_formatter(
-                    locale.into(),
-                    formatter,
-                    Default::default(),
-                )
-                .map_err(|_| FormatError::LocaleData)?;
-                Ok(format.format(&decimal).write_to_string().into_owned())
-            }
-            NumberStyle::Currency(code) => format_currency(locale, &decimal, &formatter, code),
-            NumberStyle::Unit(unit) => format_unit(locale, &decimal, &formatter, unit),
-        }
+        format_decimal(locale, &decimal, formatter, options.style)
     }
 
     /// Format list conjunctions, disjunctions or units using the active locale.
@@ -159,6 +153,114 @@ impl Simple {
     fn format_locale(&self) -> Result<Locale, FormatError> {
         self.locale().parse().map_err(|_| FormatError::LocaleData)
     }
+}
+
+fn format_decimal(
+    locale: Locale,
+    decimal: &Decimal,
+    formatter: DecimalFormatter,
+    style: NumberStyle,
+) -> Result<String, FormatError> {
+    match style {
+        NumberStyle::Decimal => Ok(formatter.format_to_string(decimal)),
+        NumberStyle::Percent => {
+            let format = PercentFormatter::try_new_with_decimal_formatter(
+                locale.into(),
+                formatter,
+                Default::default(),
+            )
+            .map_err(|_| FormatError::LocaleData)?;
+            Ok(format.format(decimal).write_to_string().into_owned())
+        }
+        NumberStyle::Currency(code) => format_currency(locale, decimal, &formatter, code),
+        NumberStyle::Unit(unit) => format_unit(locale, decimal, &formatter, unit),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NumberSymbols {
+    nan: String,
+    infinity: String,
+    decimal: [String; 3],
+    percent: [String; 3],
+    currency_template: [String; 3],
+    currency_symbols: BTreeMap<String, String>,
+    currency_variants: BTreeMap<String, [String; 3]>,
+    units: BTreeMap<String, [String; 3]>,
+}
+
+static NUMBER_SYMBOLS: LazyLock<BTreeMap<String, NumberSymbols>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("number_symbols.json"))
+        .expect("bundled locale number symbols")
+});
+
+fn format_nonfinite(
+    locale: Locale,
+    formatter: DecimalFormatter,
+    style: NumberStyle,
+    value: f64,
+) -> Result<String, FormatError> {
+    let symbols = NUMBER_SYMBOLS
+        .get(&locale.id.to_string())
+        .or_else(|| NUMBER_SYMBOLS.get(locale.id.language.as_str()))
+        .unwrap_or_else(|| &NUMBER_SYMBOLS["en"]);
+    let kind = if value.is_nan() {
+        0
+    } else if value.is_sign_negative() {
+        2
+    } else {
+        1
+    };
+    match style {
+        NumberStyle::Decimal => return Ok(symbols.decimal[kind].clone()),
+        NumberStyle::Percent => return Ok(symbols.percent[kind].clone()),
+        NumberStyle::Currency(code) => {
+            let code = code.as_str();
+            let formatted = symbols.currency_variants.get(code).map_or_else(
+                || {
+                    let symbol = symbols
+                        .currency_symbols
+                        .get(code)
+                        .map_or(code, String::as_str);
+                    symbols.currency_template[kind].replacen("{currency}", symbol, 1)
+                },
+                |variants| variants[kind].clone(),
+            );
+            return Ok(formatted);
+        }
+        NumberStyle::Unit(unit) => {
+            if let Some(formats) = symbols.units.get(unit.identifier().as_ref()) {
+                return Ok(formats[kind].clone());
+            }
+        }
+    }
+
+    // Recover the unit's surrounding pattern from a sample in the CLDR
+    // category used for nonfinite values.
+    let mut sample = PluralRules::try_new_cardinal(locale.clone().into())
+        .ok()
+        .and_then(|rules| {
+            [0, 2, 3, 5, 11, 100, 1_002]
+                .into_iter()
+                .map(Decimal::from)
+                .find(|candidate| rules.category_for(candidate) == PluralCategory::Other)
+        })
+        .unwrap_or_else(|| Decimal::from(0));
+    let numeric = formatter.format_to_string(&sample);
+    if kind == 2 {
+        sample.set_sign(Sign::Negative);
+    }
+    let formatted = format_decimal(locale, &sample, formatter, style)?;
+    let (prefix, suffix) = formatted
+        .split_once(&numeric)
+        .ok_or(FormatError::LocaleData)?;
+    let token = if kind == 0 {
+        &symbols.nan
+    } else {
+        &symbols.infinity
+    };
+    Ok(format!("{prefix}{token}{suffix}"))
 }
 
 fn digits(options: NumberOptions) -> Result<(u8, u8), FormatError> {

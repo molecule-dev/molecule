@@ -20,10 +20,8 @@ indexmap.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 molecule-api-catalogs = { path = "../catalogs", version = "=0.1.0" }
 serde.workspace = true
-writeable = "=0.6.4"
-
-[dev-dependencies]
 serde_json.workspace = true
+writeable = "=0.6.4"
 
 [lints]
 workspace = true
