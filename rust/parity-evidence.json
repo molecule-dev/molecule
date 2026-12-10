@@ -7889,6 +7889,12 @@
   "@molecule/api-logger-pino": {
     "checks": [
       {
+        "case": "pino_matches_published_json_records_and_destination_precedence",
+        "mode": "contract",
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs",
+        "receipt": "rust/evidence/pino-published-output-contract.json"
+      },
+      {
         "case": "pino_child_and_winston_transports_preserve_context_and_redact_sensitive_fields",
         "mode": "contract",
         "path": "rust/crates/logger-providers/tests/logger_contract.rs"
