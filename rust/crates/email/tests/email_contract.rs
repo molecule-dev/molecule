@@ -282,3 +282,187 @@ async fn mailpit_captures_smtp_delivery_with_mime_and_recipients() {
     client.disconnect().await;
     assert_eq!(client.verify().await, Err(EmailError::Disconnected));
 }
+
+#[tokio::test]
+#[ignore = "requires the published SMTP package and isolated Mailpit ports"]
+async fn live_smtp_delivery_matches_published_mailbox_and_mime_shapes() {
+    let port = std::env::var("MOLECULE_TEST_SMTP_PORT")
+        .unwrap()
+        .parse::<u16>()
+        .unwrap();
+    let dashboard = std::env::var("MOLECULE_TEST_MAILPIT_PORT")
+        .unwrap()
+        .parse::<u16>()
+        .unwrap();
+    let module = std::env::var_os("MOLECULE_TEST_SMTP_JS_MODULE").unwrap();
+    let client = Smtp::new(SmtpConfig {
+        host: "127.0.0.1".to_owned(),
+        port,
+        security: Security::PlaintextLoopback,
+        auth: None,
+        timeout: Duration::from_secs(5),
+    })
+    .unwrap();
+    client.verify().await.unwrap();
+    let batch = format!("rust-smtp-{}", Uuid::new_v4());
+    let attachment =
+        json!({"filename": "rust.txt", "content": "rust document", "contentType": "text/plain"});
+    let text = "Rust plain body";
+    let html = "<p>Rust HTML body</p>";
+    let cases = [
+        (Some(text), None, vec![], "text/plain"),
+        (None, Some(html), vec![], "text/html"),
+        (Some(text), Some(html), vec![], "multipart/alternative"),
+        (
+            Some(text),
+            Some(html),
+            vec![attachment.clone()],
+            "multipart/mixed",
+        ),
+        (None, None, vec![attachment], "text/plain"),
+    ];
+    let mut rust_reports = Vec::new();
+    let mut reference_messages = Vec::new();
+    for (index, (text, html, attachments, _)) in cases.iter().enumerate() {
+        let mut outgoing = json!({
+            "from": {"name": "Rust Sender", "address": "rust-sender@example.test"},
+            "to": [{"name": "Rust Reader", "address": "rust-recipient@example.test"}],
+            "cc": "rust-cc@example.test",
+            "bcc": "rust-bcc@example.test",
+            "replyTo": "rust-reply@example.test",
+            "subject": format!("{batch}-native-{index}"),
+            "attachments": attachments,
+        });
+        if let Some(text) = text {
+            outgoing["text"] = json!(text);
+        }
+        if let Some(html) = html {
+            outgoing["html"] = json!(html);
+        }
+        let mut headers = http::HeaderMap::new();
+        headers.insert("x-rust-differential", "mime-fixture".parse().unwrap());
+        let sent = client
+            .send_detailed(serde_json::from_value(outgoing.clone()).unwrap(), &headers)
+            .await
+            .unwrap();
+        rust_reports.push(json!({
+            "accepted": sent.accepted,
+            "rejected": sent.rejected,
+            "status": sent.response.as_deref().unwrap().split_whitespace().next().unwrap(),
+            "hasMessageId": sent.message_id.is_some(),
+        }));
+        outgoing["subject"] = json!(format!("{batch}-reference-{index}"));
+        outgoing["headers"] = json!({"X-Rust-Differential": "mime-fixture"});
+        reference_messages.push(outgoing);
+    }
+    client.disconnect().await;
+    client.disconnect().await;
+    let after_disconnect = client.verify().await.unwrap_err().to_string();
+
+    let node = tokio::process::Command::new("node")
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/smtp-reference.mjs"
+        ))
+        .arg(module)
+        .arg(port.to_string())
+        .arg(serde_json::to_string(&reference_messages).unwrap())
+        .output()
+        .await
+        .unwrap();
+    assert!(
+        node.status.success(),
+        "published SMTP reference exited with {}",
+        node.status
+    );
+    let reference: Value = serde_json::from_slice(&node.stdout).unwrap();
+    assert_eq!(
+        reference,
+        json!({"reports": rust_reports, "afterDisconnect": after_disconnect})
+    );
+
+    let mailbox = reqwest::Client::new();
+    let origin = format!("http://127.0.0.1:{dashboard}/api/v1");
+    for (index, (text, html, attachments, content_type)) in cases.iter().enumerate() {
+        let native = mailpit_mime(&mailbox, &origin, &format!("{batch}-native-{index}")).await;
+        let reference =
+            mailpit_mime(&mailbox, &origin, &format!("{batch}-reference-{index}")).await;
+        assert_eq!(
+            native, reference,
+            "Mailpit MIME for {content_type} at case {index}"
+        );
+        assert_eq!(native["contentType"], *content_type);
+        assert_eq!(native["count"], attachments.len());
+        if let Some(text) = text {
+            assert_eq!(native["text"], *text);
+        }
+        if let Some(html) = html {
+            assert_eq!(native["html"], *html);
+        }
+    }
+}
+
+async fn mailpit_mime(mailbox: &reqwest::Client, origin: &str, subject: &str) -> Value {
+    let search: Value = mailbox
+        .get(format!("{origin}/search"))
+        .query(&[("query", format!("subject:{subject}"))])
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let entry = search["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["Subject"] == subject)
+        .unwrap();
+    let path = format!("{origin}/message/{}", entry["ID"].as_str().unwrap());
+    let detail: Value = mailbox
+        .get(&path)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let raw = mailbox
+        .get(format!("{path}/raw"))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    let top = raw
+        .lines()
+        .take_while(|line| !line.is_empty())
+        .map(str::to_ascii_lowercase)
+        .collect::<Vec<_>>();
+    assert!(
+        top.iter()
+            .any(|line| line == "x-rust-differential: mime-fixture")
+    );
+    let mime = top
+        .iter()
+        .find_map(|line| line.strip_prefix("content-type: "))
+        .unwrap();
+    json!({
+        "contentType": mime.split(';').next().unwrap(),
+        "count": entry["Attachments"],
+        "from": detail["From"],
+        "to": detail["To"],
+        "cc": detail["Cc"],
+        "bcc": detail["Bcc"],
+        "replyTo": detail["ReplyTo"],
+        "text": detail["Text"].as_str().unwrap().trim(),
+        "html": detail["HTML"].as_str().unwrap().trim(),
+    })
+}

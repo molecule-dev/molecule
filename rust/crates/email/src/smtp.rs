@@ -5,7 +5,9 @@ use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use lettre::message::{Attachment, Mailbox, MultiPart, SinglePart, header::ContentType};
+use lettre::message::{
+    Attachment, Mailbox, MessageBuilder, MultiPart, SinglePart, header::ContentType,
+};
 use lettre::transport::smtp::authentication::{Credentials, Mechanism};
 use lettre::transport::smtp::client::{Tls, TlsParameters};
 use lettre::{AsyncSmtpTransport, AsyncTransport, Tokio1Executor};
@@ -314,16 +316,50 @@ pub(crate) fn mime_message(
     if let Some(reply) = message.reply_to {
         builder = builder.reply_to(address(&reply)?);
     }
-    let mut parts = MultiPart::mixed().build();
-    match (message.text, message.html) {
-        (Some(text), Some(html)) => {
-            parts = parts.multipart(MultiPart::alternative_plain_html(text, html))
-        }
-        (Some(text), None) => parts = parts.singlepart(SinglePart::plain(text)),
-        (None, Some(html)) => parts = parts.singlepart(SinglePart::html(html)),
-        (None, None) => parts = parts.singlepart(SinglePart::plain(String::new())),
+    build_body(builder, message.text, message.html, message.attachments)
+}
+
+fn build_body(
+    builder: MessageBuilder,
+    text: Option<String>,
+    html: Option<String>,
+    mut attachments: Vec<EmailAttachment>,
+) -> Result<lettre::Message, EmailError> {
+    let text = text.filter(|body| !body.is_empty());
+    let html = html.filter(|body| !body.is_empty());
+    if text.is_none()
+        && html.is_none()
+        && attachments.len() == 1
+        && let Some(attachment) = attachments.pop()
+    {
+        return builder
+            .singlepart(encode_attachment(attachment)?)
+            .map_err(|_| EmailError::InvalidMessage);
     }
-    for attachment in message.attachments {
+    let mut parts = match (text, html) {
+        (Some(text), Some(html)) => {
+            let alternative = MultiPart::alternative_plain_html(text, html);
+            if attachments.is_empty() {
+                return builder
+                    .multipart(alternative)
+                    .map_err(|_| EmailError::InvalidMessage);
+            }
+            MultiPart::mixed().multipart(alternative)
+        }
+        (text, html) => {
+            let body = text
+                .map(SinglePart::plain)
+                .or_else(|| html.map(SinglePart::html));
+            if attachments.is_empty() {
+                return builder
+                    .singlepart(body.unwrap_or_else(|| SinglePart::plain(String::new())))
+                    .map_err(|_| EmailError::InvalidMessage);
+            }
+            body.into_iter()
+                .fold(MultiPart::mixed().build(), MultiPart::singlepart)
+        }
+    };
+    for attachment in attachments {
         parts = parts.singlepart(encode_attachment(attachment)?);
     }
     builder

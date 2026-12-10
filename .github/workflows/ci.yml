@@ -1218,6 +1218,10 @@ jobs:
           MOLECULE_TEST_MAILPIT_PORT: ${{ job.services.mailpit.ports[8025] }}
           MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}
         run: |
+          smtp_fixture="$(mktemp -d)"
+          trap 'rm -rf "$smtp_fixture"' EXIT
+          npm install --prefix "$smtp_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-smtp@1.0.7
+          export MOLECULE_TEST_SMTP_JS_MODULE="$smtp_fixture/node_modules/@molecule/api-smtp/dist/index.js"
           cargo +stable test -p molecule-api-email --locked --test email_contract -- --ignored
           cargo +stable test -p molecule-api-auth --locked --test password_reset_contract postgres_and_mailpit_deliver_password_reset_and_revoke_the_live_session -- --ignored --exact
           cargo +stable test -p molecule-api-notification-preferences --locked --test preferences_contract mailpit_delivery_applies_preferences_and_keeps_critical_email_enabled -- --ignored --exact
