@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "ae4ee9e415023cf89d025f1403611e5e1a3ceb98",
+  "sourceTree": "08f81ed8899ff9550926ece3f1c284732623ea20",
+  "cases": ["formula_serial_dates_match_the_published_epoch_and_millisecond_clipping"],
+  "reference": {
+    "npm": "@molecule/api-formula-engine@1.0.4",
+    "matchedDateConversions": 13,
+    "rejectedInvalidSerials": 2
+  },
+  "scope": "The published engine and Rust agreed on the Excel epoch, adjacent milliseconds, signed dates near the Unix epoch, and truncation of submillisecond serials. Rust represents invalid serials with a typed number error. Strict Clippy also passed.",
+  "tests": { "passed": 9, "failed": 0, "ignored": 0 }
+}

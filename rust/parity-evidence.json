@@ -5868,6 +5868,12 @@
         "mode": "contract",
         "path": "rust/crates/formula-engine/tests/formula_contract.rs",
         "receipt": "rust/evidence/formula-engine-scalar-coercion-published-contract.json"
+      },
+      {
+        "case": "formula_serial_dates_match_the_published_epoch_and_millisecond_clipping",
+        "mode": "contract",
+        "path": "rust/crates/formula-engine/tests/formula_contract.rs",
+        "receipt": "rust/evidence/formula-engine-serial-dates-published-contract.json"
       }
     ],
     "implementation": [
