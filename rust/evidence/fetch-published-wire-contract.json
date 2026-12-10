@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "d93de81e7fe7824f52f4b9cb336b40e597f2960d",
+  "sourceTree": "488cff7affa5e479cf939cd7d766480d5aef4d1b",
+  "cases": ["fetch_wire_matches_published_query_header_and_text_decoding"],
+  "reference": {
+    "npm": "@molecule/api-http-fetch@1.0.4"
+  },
+  "scope": "Compared the published Node fetch bond and the Rust bond against the same live loopback HTTP server for form-style query encoding, default and explicit content type, UTF-8 replacement and BOM handling, JSON, empty and binary bodies, rejection metadata, and manual and followed redirects. The Rust transport suite also enforced cross-origin credential redaction, smoke-tested the provider facade, and exercised cancellation.",
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

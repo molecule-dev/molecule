@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "refused",
+  "environment": "Saved molecule Codex Cloud",
+  "verifiedAt": "2026-12-10T02:25:56Z",
+  "credentialNameCount": 2,
+  "operations": [
+    {
+      "name": "CreateTopic",
+      "httpStatus": 403,
+      "providerCode": "AuthorizationError"
+    }
+  ],
+  "topicPrefix": "rust-ses-inbound-capability-",
+  "topicsCreated": 0,
+  "queuesCreated": 0,
+  "scope": "Attempted to provision one isolated AWS SNS topic for live signature verification through a dedicated codex-test-rust queue. AWS denied the topic operation before provisioning."
+}

@@ -7772,6 +7772,12 @@
           "case": "application_redirects_preserve_methods_and_do_not_forward_credentials_across_origins",
           "mode": "contract",
           "path": "rust/crates/http/tests/http_contract.rs"
+        },
+        {
+          "case": "fetch_wire_matches_published_query_header_and_text_decoding",
+          "mode": "contract",
+          "path": "rust/crates/http/tests/http_contract.rs",
+          "receipt": "rust/evidence/fetch-published-wire-contract.json"
         }
       ],
       "implementation": [
