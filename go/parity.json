@@ -15737,6 +15737,44 @@
         "go/internal/oauthwire/wire.go"
       ]
     },
+    "@molecule/api-oauth-slack": {
+      "group": "bonds",
+      "source": "packages/api/bonds/oauth/slack",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-http",
+        "@molecule/api-oauth",
+        "@molecule/api-secrets"
+      ],
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/oauth/slack/slack_test.go",
+          "case": "TestSlackOAuthApplication",
+          "receipt": "go/evidence/stub-server-slack-oauth-886eca8346.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/oauth/slack/slack_test.go",
+          "case": "TestSlackOAuthApplication/typescript_reference",
+          "receipt": "go/evidence/stub-server-slack-oauth-886eca8346.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/oauth-slack"
+        }
+      ],
+      "implementation": [
+        "go/bonds/oauth/slack/slack.go",
+        "go/bonds/oauth/slack/browser_js.go",
+        "go/internal/oauthwire/application.go",
+        "go/internal/oauthwire/wire.go"
+      ]
+    },
     "@molecule/api-oauth-twitter": {
       "group": "bonds",
       "source": "packages/api/bonds/oauth/twitter",
