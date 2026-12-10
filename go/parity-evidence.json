@@ -7154,6 +7154,12 @@
         "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
         "case": "TestPublishedPDFTextWire/aes256-missing-password",
         "receipt": "go/evidence/local-live-pdf-text-aes256-63e701a1cc.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+        "case": "TestPublishedPDFTextWire/kerning-and-word-spacing",
+        "receipt": "go/evidence/local-live-pdf-word-spacing-ed76bc9375.json"
       }
     ]
   },
