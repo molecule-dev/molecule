@@ -53,7 +53,7 @@ pub struct Intercepted {
 
 impl Intercepted {
     pub fn new(config: Config) -> Result<Self> {
-        let transport = Arc::new(Fetch::new(config.timeout)?);
+        let transport = Arc::new(Fetch::following_origin_redirects(config.timeout)?);
         Self::with_transport(transport, config)
     }
 

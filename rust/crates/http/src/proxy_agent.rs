@@ -205,6 +205,7 @@ impl Agents {
             timeout: self.timeout,
             redirects: 0,
             decode_content: false,
+            restrict_redirect_origin: false,
         });
         cache.insert(key, fetch.clone());
         Ok(Some(fetch))

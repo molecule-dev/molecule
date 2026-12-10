@@ -26,6 +26,7 @@ pub use reqwest::Response as Incoming;
 
 const MAX_RESPONSE: usize = 16 * 1024 * 1024;
 const MAX_FETCH_REDIRECTS: usize = 20;
+const MAX_INTERCEPTED_REDIRECTS: usize = 21;
 type Result<T> = std::result::Result<T, HttpError>;
 
 /// Use the application's HTTP bond with a bounded fetch client as the default.
@@ -51,6 +52,7 @@ pub struct Fetch {
     timeout: Duration,
     redirects: usize,
     decode_content: bool,
+    restrict_redirect_origin: bool,
 }
 
 impl Fetch {
@@ -61,6 +63,7 @@ impl Fetch {
             timeout,
             redirects: 0,
             decode_content: false,
+            restrict_redirect_origin: false,
         })
     }
 
@@ -68,6 +71,14 @@ impl Fetch {
     pub fn following_redirects(timeout: Duration) -> Result<Self> {
         Ok(Self {
             redirects: MAX_FETCH_REDIRECTS,
+            ..Self::new(timeout)?
+        })
+    }
+
+    pub(crate) fn following_origin_redirects(timeout: Duration) -> Result<Self> {
+        Ok(Self {
+            redirects: MAX_INTERCEPTED_REDIRECTS,
+            restrict_redirect_origin: true,
             ..Self::new(timeout)?
         })
     }
@@ -145,6 +156,9 @@ impl Fetch {
                 }
             }
             if destination.origin() != url.origin() {
+                if self.restrict_redirect_origin {
+                    return Err(HttpError::InvalidResponse);
+                }
                 retain_cross_origin_redirect_headers(&mut headers);
             }
             url = destination;

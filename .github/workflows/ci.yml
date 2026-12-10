@@ -948,6 +948,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-config-env@1.1.0
           export MOLECULE_TEST_CONFIG_ENV_JS_MODULE="$fixture/node_modules/@molecule/api-config-env/dist/index.js"
           cargo +stable test -p molecule-api-config-env --locked --test config_contract env_config_pattern_checks_match_published_lookarounds_and_backreferences -- --exact --ignored
+      - name: Compare intercepted HTTP requests with the published Axios bond
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-http-axios@1.0.6
+          export MOLECULE_TEST_AXIOS_JS_MODULE="$fixture/node_modules/@molecule/api-http-axios/dist/index.js"
+          cargo +stable test -p molecule-api-http --locked --test interceptors_contract intercepted_client_matches_published_axios_hooks_and_same_origin_redirects -- --exact --ignored
       - name: Prepare FFmpeg for media streaming tests
         timeout-minutes: 5
         run: bash scripts/prepare-ci-ffmpeg.sh
