@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "c23f71c6e2be07056b9849b629536f4ef56fa71d",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T02:31:22Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/database/mysql/mysql_test.go",
+      "case": "TestMySQLApplicationLifecycleLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/mysql/mysql_test.go",
+      "case": "TestMySQLConformance",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/mysql/store_test.go",
+      "case": "TestMySQLDataStoreLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/mysql/migrate_test.go",
+      "case": "TestMySQLLiveMigrationLedger",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/mysql/store_test.go",
+      "case": "TestMySQLLiveTypedWireAndIdentifiers",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+      "case": "TestRabbitMQDelayedInteropLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+      "case": "TestRabbitMQDelayedLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+      "case": "TestRabbitMQLifecycleLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+      "case": "TestRabbitMQLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+      "case": "TestRabbitMQSubscriptionRecoveryLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/databaseremote/remote_test.go",
+      "case": "TestRemoteMySQLLive",
+      "status": "passed"
+    }
+  ]
+}

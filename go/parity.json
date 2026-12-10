@@ -6692,6 +6692,36 @@
           "path": "go/bonds/database/mysql/store_test.go",
           "case": "TestMySQLLiveTypedWireAndIdentifiers",
           "receipt": "go/evidence/local-live-saved-data-services-7fab605992.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/mysql/mysql_test.go",
+          "case": "TestMySQLApplicationLifecycleLive",
+          "receipt": "go/evidence/local-live-mysql-rabbit-c23f71c6e2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/mysql/mysql_test.go",
+          "case": "TestMySQLConformance",
+          "receipt": "go/evidence/local-live-mysql-rabbit-c23f71c6e2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/mysql/store_test.go",
+          "case": "TestMySQLDataStoreLive",
+          "receipt": "go/evidence/local-live-mysql-rabbit-c23f71c6e2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/mysql/migrate_test.go",
+          "case": "TestMySQLLiveMigrationLedger",
+          "receipt": "go/evidence/local-live-mysql-rabbit-c23f71c6e2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/mysql/store_test.go",
+          "case": "TestMySQLLiveTypedWireAndIdentifiers",
+          "receipt": "go/evidence/local-live-mysql-rabbit-c23f71c6e2.json"
         }
       ],
       "implementation": [
@@ -7345,6 +7375,12 @@
           "path": "go/utilities/databaseremote/remote_test.go",
           "case": "TestRemoteMySQLLive",
           "receipt": "go/evidence/local-live-remote-inventory-fd3d3c41bc.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/remote_test.go",
+          "case": "TestRemoteMySQLLive",
+          "receipt": "go/evidence/local-live-mysql-rabbit-c23f71c6e2.json"
         }
       ],
       "implementation": [
@@ -17135,6 +17171,36 @@
           "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
           "case": "TestRabbitMQSubscriptionRecoveryLive",
           "receipt": "go/evidence/local-live-rabbitmq-reference-25832a287b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQDelayedInteropLive",
+          "receipt": "go/evidence/local-live-mysql-rabbit-c23f71c6e2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQDelayedLive",
+          "receipt": "go/evidence/local-live-mysql-rabbit-c23f71c6e2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQLifecycleLive",
+          "receipt": "go/evidence/local-live-mysql-rabbit-c23f71c6e2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQLive",
+          "receipt": "go/evidence/local-live-mysql-rabbit-c23f71c6e2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQSubscriptionRecoveryLive",
+          "receipt": "go/evidence/local-live-mysql-rabbit-c23f71c6e2.json"
         }
       ],
       "implementation": [
@@ -21304,6 +21370,24 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/resource-project"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/projects_test.go",
+          "case": "TestPostgreSQLProjectsHTTP",
+          "receipt": "go/evidence/local-live-project-bd873ccd79.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/project_typescript_test.go",
+          "case": "TestPublishedProjectHandlersSharePostgreSQL",
+          "receipt": "go/evidence/local-live-project-bd873ccd79.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/projects_test.go",
+          "case": "TestSQLiteProjectsHTTP",
+          "receipt": "go/evidence/local-live-project-bd873ccd79.json"
         }
       ],
       "implementation": [
@@ -24790,6 +24874,18 @@
           "path": "go/bonds/sms/twilio/twilio_test.go",
           "case": "TestTwilioSMSCredentialsLive",
           "receipt": "go/evidence/vendor-live-twilio-readonly-8eb4737ec1.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/sms/twilio/twilio_test.go",
+          "case": "TestTwilioConfiguredSenderLive",
+          "receipt": "go/evidence/vendor-live-twilio-sender-c6dfc05352.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/sms/twilio/twilio_test.go",
+          "case": "TestTwilioSMSCredentialsLive",
+          "receipt": "go/evidence/vendor-live-twilio-sender-c6dfc05352.json"
         }
       ],
       "implementation": [
