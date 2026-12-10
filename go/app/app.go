@@ -45,6 +45,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/i18n"
 	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/core/logger"
+	"github.com/molecule-dev/molecule/go/core/moderation"
 	"github.com/molecule-dev/molecule/go/core/notificationcenter"
 	"github.com/molecule-dev/molecule/go/core/oauth"
 	"github.com/molecule-dev/molecule/go/core/password"
@@ -200,6 +201,9 @@ type Config struct {
 	ExternalAuth externalauth.Provider
 	// ESign supplies signature requests and webhook verification to application handlers.
 	ESign esign.Provider
+	// ModerationClassifier scores content. Moderation also manages user reports.
+	ModerationClassifier moderation.Classifier
+	Moderation           moderation.Provider
 	// ErrorTracking supplies scoped error reporting for application code.
 	ErrorTracking errortracking.Provider
 	// Encryption protects bodies written by resources that support encryption at rest.
@@ -501,6 +505,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		{aiimage.Category, cfg.AIImageGeneration}, {aisummary.Category, cfg.AISummarization},
 		{codesandbox.Category, cfg.CodeSandbox}, {externalauth.Category, cfg.ExternalAuth},
 		{esign.Category, cfg.ESign},
+		{moderation.Category, cfg.Moderation}, {moderation.ClassifierCategory, cfg.ModerationClassifier},
 	} {
 		if entry.provider != nil {
 			if err = bond.Register(registry, entry.category, entry.provider); err != nil {

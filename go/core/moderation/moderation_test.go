@@ -3,6 +3,7 @@ package moderation
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -31,29 +32,32 @@ func (testReporter) ResolveReport(context.Context, string, Resolution) error { r
 
 func TestClassifierAndReportBondsAreIndependent(t *testing.T) {
 	var registry bond.Registry
-	if _, ok := bond.Get[Classifier](&registry, ClassifierCategory); ok {
+	if HasClassifier(&registry) || HasProvider(&registry) {
 		t.Fatal("an absent optional classifier appeared configured")
 	}
-	if _, err := bond.Require[Provider](&registry, Category); err == nil {
+	if _, err := RequireProvider(&registry); err == nil || errors.Unwrap(err) == nil || !strings.Contains(err.Error(), "Content moderation provider not configured") {
 		t.Fatal("required unconfigured reporting provider did not fail")
 	}
-	if err := bond.Register[Classifier](&registry, ClassifierCategory, testClassifier{"go-classifier"}); err != nil {
+	if _, err := RequireClassifier(&registry); err == nil || errors.Unwrap(err) == nil || !strings.Contains(err.Error(), "Content classifier not configured") {
+		t.Fatal("required unconfigured classifier did not fail")
+	}
+	if err := SetClassifier(&registry, testClassifier{"go-classifier"}); err != nil || !HasClassifier(&registry) {
 		t.Fatal(err)
 	}
-	if _, ok := bond.Get[Provider](&registry, Category); ok {
+	if _, ok := GetProvider(&registry); ok {
 		t.Fatal("classifier was mistaken for a full moderation provider")
 	}
-	if err := bond.Register[Provider](&registry, Category, testReporter{testClassifier{"go-reports"}}); err != nil {
+	if err := SetProvider(&registry, testReporter{testClassifier{"go-reports"}}); err != nil || !HasProvider(&registry) {
 		t.Fatal(err)
 	}
-	if err := bond.Replace[Provider](&registry, Category, testReporter{testClassifier{"go-replacement"}}); err != nil {
+	if err := SetProvider(&registry, testReporter{testClassifier{"go-replacement"}}); err != nil {
 		t.Fatal(err)
 	}
-	classifier, err := bond.Require[Classifier](&registry, ClassifierCategory)
+	classifier, err := RequireClassifier(&registry)
 	if err != nil || classifier.Name() != "go-classifier" {
 		t.Fatal("changing the full provider affected the classifier")
 	}
-	provider, err := bond.Require[Provider](&registry, Category)
+	provider, err := RequireProvider(&registry)
 	if err != nil || provider.Name() != "go-replacement" {
 		t.Fatal("registry did not expose the selected reporting provider")
 	}

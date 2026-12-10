@@ -29,6 +29,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"realtime-yjs", "bonds/realtime/yjs"},
 		{"external-auth-supabase", "bonds/externalauth/supabase"},
 		{"esign-hellosign", "bonds/esign/hellosign"},
+		{"content-moderation", "core/moderation"},
 		{"templating-handlebars", "bonds/templating/handlebars"},
 		{"templating-mjml", "bonds/templating/mjml"},
 		{"database-sqlite", "bonds/database/sqlite"}, {"database-postgresql", "bonds/database/postgresql"},
@@ -305,6 +306,9 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 				}
 				if name == "payments-stripe" || name == "payments-capture" || name == "resource-payment" || name == "resource-payment-method" {
 					guarded = guarded || strings.Contains(string(output), "molecule payments is server-only")
+				}
+				if name == "content-moderation-molecule" || name == "content-moderation-openai" {
+					guarded = guarded || strings.Contains(string(output), "molecule content-moderation is server-only")
 				}
 				if name == "wearable-oura" || name == "wearable-fitbit" {
 					// The shared OAuth client can reject browser use before the provider initializes.
