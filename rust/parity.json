@@ -5252,6 +5252,14 @@
           "runtimeCommit": "4326260be3a6b982c5e7143fc4c31a09ba812d5b",
           "url": "https://github.com/molecule-dev/mlcl/blob/231d3d517b1657808f2b48c816483a493ddfbd73/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-231d-ci-live.json"
+        },
+        {
+          "case": "Hosted Chromium and the independent Cloud replay passed both databases with native search scaffold selection",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48625955921/job/149436593308",
+          "runtimeCommit": "a8616667b4cf08d51126cde6ece063fe06635fd1",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ff7fd8e5e599df73fa7ce2169f9f39392db46f14/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-ff7f-ci-live.json"
         }
       ],
       "implementation": [
