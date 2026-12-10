@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
+use std::io::Write;
 use std::num::NonZeroU32;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -17,7 +18,9 @@ use molecule_api::payments::{
     AppOrigin, CustomerPayment, PaymentAccountLookup, PaymentError, PaymentProvider,
     SetupIntentParams, SubscriptionChange, SubscriptionStatus,
 };
-use molecule_api_payments_stripe::{CheckoutOptions, Stripe, Subscription, status, verify_webhook};
+use molecule_api_payments_stripe::{
+    CheckoutOptions, Stripe, Subscription, status, verify_connect_webhook, verify_webhook,
+};
 use serde_json::{Value, json};
 use sha2::Sha256;
 use tokio::net::TcpListener;
@@ -523,6 +526,82 @@ fn stripe_status_and_webhook_contract() {
         ),
         Err(PaymentError::InvalidSignature)
     ));
+}
+
+#[test]
+#[ignore = "requires the published Stripe package"]
+fn stripe_connect_signed_event_normalization_matches_the_published_provider() {
+    let module = std::env::var("MOLECULE_TEST_STRIPE_JS_MODULE")
+        .expect("configure the published Stripe provider");
+    let reference =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/connect-events-reference.mjs");
+    let secret = b"rust-connect-event-fixture-signing-key";
+    let now = 1_767_225_624;
+    let tolerance = Duration::from_secs(300);
+    let mut inputs = Vec::new();
+    let mut native = Vec::new();
+    for (kind, object, routing) in [
+        (
+            "account.updated",
+            json!({"id":"rust-account-fixture","details_submitted":true}),
+            None,
+        ),
+        (
+            "payout.created",
+            json!({"id":"rust-payout-fixture","account":"acct_rust_source","amount":500}),
+            None,
+        ),
+        (
+            "transfer.created",
+            json!({"id":"rust-transfer-fixture","account":"acct_rust_source"}),
+            Some("acct_rust_route"),
+        ),
+        (
+            "application_fee.refunded",
+            json!({"id":"rust-fee-fixture","refunded":true}),
+            None,
+        ),
+        ("customer.subscription.updated", json!({"account":42}), None),
+        ("balance.available", json!(null), None),
+    ] {
+        let raw =
+            json!({"id":"rust-event-fixture","type":kind,"data":{"object":object}}).to_string();
+        let mut mac = Hmac::<Sha256>::new_from_slice(secret).unwrap();
+        mac.update(format!("{now}.").as_bytes());
+        mac.update(raw.as_bytes());
+        let signature = format!("t={now},v1={}", hex::encode(mac.finalize().into_bytes()));
+        native.push(json!(
+            verify_connect_webhook(secret, raw.as_bytes(), &signature, routing, now, tolerance)
+                .unwrap()
+        ));
+        inputs.push(json!({"body":raw,"signature":signature,"routing":routing}));
+    }
+    let mut process = Command::new("node")
+        .env_remove("STRIPE_SECRET_KEY")
+        .env_remove("STRIPE_WEBHOOK_SECRET")
+        .arg(reference)
+        .arg(module)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let input = json!({"secret":std::str::from_utf8(secret).unwrap(),"now":now,"cases":inputs});
+    process
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.to_string().as_bytes())
+        .unwrap();
+    let result = process.wait_with_output().unwrap();
+    assert!(
+        result.status.success(),
+        "published Connect event fixture failed"
+    );
+    assert_eq!(
+        native,
+        serde_json::from_slice::<Vec<Value>>(&result.stdout).unwrap()
+    );
 }
 
 #[tokio::test]

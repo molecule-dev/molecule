@@ -1,9 +1,12 @@
-//! Stripe Connect account eligibility and onboarding requirements.
+//! Stripe Connect account eligibility and webhook events.
+
+use std::time::Duration;
 
 use molecule_api::payments::PaymentError;
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
-use crate::{Result, Stripe, validate_id};
+use crate::{Result, Stripe, validate_id, verify_webhook};
 
 /// The account fields applications need to decide whether to continue onboarding.
 #[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -16,6 +19,71 @@ pub struct AccountStatus {
     #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
     pub account_type: Option<String>,
     pub currently_due: Vec<String>,
+}
+
+#[derive(Debug, Eq, PartialEq, Serialize)]
+pub enum ConnectEventType {
+    #[serde(rename = "account.updated")]
+    AccountUpdated,
+    #[serde(rename = "payout.created")]
+    PayoutCreated,
+    #[serde(rename = "transfer.created")]
+    TransferCreated,
+    #[serde(rename = "application_fee.refunded")]
+    ApplicationFeeRefunded,
+    #[serde(rename = "unknown")]
+    Unknown,
+}
+
+#[derive(PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectWebhookEvent {
+    #[serde(rename = "type")]
+    pub kind: ConnectEventType,
+    pub raw_type: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resource_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<String>,
+    pub data: Map<String, Value>,
+}
+
+/// Verify a raw Stripe request and dispatch its Connect event.
+///
+/// Supply an account override only from trusted application routing. Use
+/// `None` to derive the account from the signed event data.
+pub fn verify_connect_webhook(
+    secret: &[u8],
+    payload: &[u8],
+    signature: &str,
+    trusted_account: Option<&str>,
+    now_unix: i64,
+    tolerance: Duration,
+) -> Result<ConnectWebhookEvent> {
+    let verified = verify_webhook(secret, payload, signature, now_unix, tolerance)?;
+    let kind = match verified.kind.as_str() {
+        "account.updated" => ConnectEventType::AccountUpdated,
+        "payout.created" => ConnectEventType::PayoutCreated,
+        "transfer.created" => ConnectEventType::TransferCreated,
+        "application_fee.refunded" => ConnectEventType::ApplicationFeeRefunded,
+        _ => ConnectEventType::Unknown,
+    };
+    let data = match verified.data.object {
+        Value::Object(map) => map,
+        _ => Map::new(),
+    };
+    let resource_id = data.get("id").and_then(Value::as_str).map(str::to_owned);
+    let account_id = trusted_account.or_else(|| data.get("account").and_then(Value::as_str));
+    if let Some(account) = trusted_account {
+        validate_id(account, "acct_")?;
+    }
+    Ok(ConnectWebhookEvent {
+        kind,
+        raw_type: verified.kind,
+        resource_id,
+        account_id: account_id.map(str::to_owned),
+        data,
+    })
 }
 
 #[derive(Deserialize)]

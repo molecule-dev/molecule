@@ -24,7 +24,7 @@ use url::Url;
 use uuid::Uuid;
 
 pub use billing::{BillingAccounts, StripeAccount};
-pub use connect::AccountStatus;
+pub use connect::{AccountStatus, ConnectEventType, ConnectWebhookEvent, verify_connect_webhook};
 pub use subscription::{Price, Subscription, SubscriptionItem, SubscriptionItems, status};
 pub use webhook::{WebhookData, WebhookEvent, verify_webhook};
 
