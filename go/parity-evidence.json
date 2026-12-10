@@ -23579,7 +23579,7 @@
     ]
   },
   "@molecule/api-uploads-mirror": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/uploads/mirror/id.go",
       "go/bonds/uploads/mirror/provider.go",
@@ -23693,6 +23693,24 @@
         "path": "go/bonds/uploads/mirror/published_typescript_test.go",
         "case": "TestMirrorReadsAndDeletesPublishedCopiesLive",
         "receipt": "go/evidence/local-live-mirror-fallback-6beaa36510.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/mirror/mirror_test.go",
+        "case": "TestMirrorMinIOAndFilesystemLive",
+        "receipt": "go/evidence/local-live-mirror-incomplete-source-1640ee4337.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/mirror/published_typescript_test.go",
+        "case": "TestMirrorReadsAndDeletesPublishedCopiesLive",
+        "receipt": "go/evidence/local-live-mirror-incomplete-source-1640ee4337.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/mirror/mirror_test.go",
+        "case": "TestMirrorRejectsIncompleteSourcesBeforeWritingTargets",
+        "receipt": "go/evidence/local-live-mirror-incomplete-source-1640ee4337.json"
       }
     ]
   },

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "1640ee433739125fab79748edc71e7c6ac1928cc",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T18:54:45Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/uploads/mirror/mirror_test.go",
+      "case": "TestMirrorMinIOAndFilesystemLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/uploads/mirror/published_typescript_test.go",
+      "case": "TestMirrorReadsAndDeletesPublishedCopiesLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/uploads/mirror/mirror_test.go",
+      "case": "TestMirrorRejectsIncompleteSourcesBeforeWritingTargets",
+      "status": "passed"
+    }
+  ]
+}
