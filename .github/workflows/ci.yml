@@ -1239,6 +1239,15 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-jwt-jsonwebtoken@1.0.6
           export MOLECULE_TEST_JWT_JS_MODULE="$fixture/node_modules/@molecule/api-jwt-jsonwebtoken/dist/index.js"
           cargo +stable test -p molecule-api-jwt-jsonwebtoken --locked --test jwt_contract -- --ignored
+      - name: Compare legacy TOTP verification with the TypeScript provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock otplib@13.5.0 qrcode@1.5.4
+          cp ../packages/api/bonds/two-factor/otplib/src/provider.ts "$fixture/provider.mts"
+          export MOLECULE_TEST_LEGACY_TOTP_JS_MODULE="$fixture/provider.mts"
+          cargo +stable test -p molecule-api-two-factor --locked --test totp_contract totp_legacy_verification_matches_the_upstream_provider -- --exact --ignored
       - name: Compare Stripe Connect account status with the published provider
         working-directory: rust
         run: |

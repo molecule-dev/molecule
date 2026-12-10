@@ -969,6 +969,7 @@ async fn browser_session_contract(database: Arc<dyn Database>) {
     let secret = Secret::Encoded(setup["secret"].as_str().unwrap().to_owned())
         .to_bytes()
         .unwrap();
+    assert_eq!(secret.len(), 20);
     let totp = TOTP::new(Algorithm::SHA1, 6, 0, 30, secret, None, username).unwrap();
     let code = totp.generate(Utc::now().timestamp() as u64);
     let (status, _, enabled) = call(
@@ -1012,7 +1013,44 @@ async fn browser_session_contract(database: Arc<dyn Database>) {
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(denied["errorKey"], "user.error.invalidTwoFactorToken");
 
-    let access = accepted["accessToken"].as_str().unwrap();
+    let legacy_bytes = vec![42; 10];
+    let legacy_secret = Secret::Raw(legacy_bytes.clone()).to_encoded().to_string();
+    let legacy = TOTP::new_unchecked(Algorithm::SHA1, 6, 0, 30, legacy_bytes, None, String::new());
+    let epoch = u64::try_from(Utc::now().timestamp()).unwrap();
+    let step = i64::try_from(epoch / 30).unwrap();
+    database
+        .query(
+            r#"UPDATE "usersSecrets" SET "twoFactorSecret" = $2, "lastTwoFactorTimeStep" = $3 WHERE id = $1"#,
+            &[
+                Parameter::Text(user),
+                Parameter::Text(&legacy_secret),
+                Parameter::Integer(step - 1),
+            ],
+        )
+        .await
+        .unwrap();
+    let code = legacy.generate(epoch);
+    let legacy_request = json!({ "email": email, "password": password, "twoFactorToken": code });
+    let (status, _, legacy_login) =
+        call(&app, "POST", "/users/log-in", None, legacy_request.clone()).await;
+    assert_eq!(status, StatusCode::OK);
+    let saved = database
+        .query(
+            r#"SELECT "lastTwoFactorTimeStep" FROM "usersSecrets" WHERE id = $1"#,
+            &[Parameter::Text(user)],
+        )
+        .await
+        .unwrap();
+    assert!(matches!(
+        saved.rows[0].get("lastTwoFactorTimeStep"),
+        Some(Cell::Integer(saved_step)) if *saved_step == step
+    ));
+    let (status, _, denied) = call(&app, "POST", "/users/log-in", None, legacy_request).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(denied["errorKey"], "user.error.invalidTwoFactorToken");
+    assert!(accepted["accessToken"].is_string());
+
+    let access = legacy_login["accessToken"].as_str().unwrap();
     let (status, _, _) = call(&app, "POST", "/users/logout", Some(access), Value::Null).await;
     assert_eq!(status, StatusCode::OK);
     let (status, _, _) = call(&app, "GET", "/users/me", Some(access), Value::Null).await;
