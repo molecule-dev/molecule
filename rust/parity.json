@@ -8407,6 +8407,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "special_numbers_match_published_intl_formatting",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs",
+          "receipt": "rust/evidence/i18n-published-special-numbers-contract.json"
+        },
+        {
           "case": "registering_locale_metadata_preserves_each_provider_translation_contract",
           "mode": "contract",
           "path": "rust/crates/i18n/tests/i18n_contract.rs"
@@ -8490,6 +8496,12 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "special_numbers_match_published_intl_formatting",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs",
+          "receipt": "rust/evidence/i18n-published-special-numbers-contract.json"
+        },
         {
           "case": "measurement_units_match_the_published_localized_number_formatter",
           "mode": "contract",
