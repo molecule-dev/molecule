@@ -368,7 +368,7 @@ func (h *handle) SendBatch(ctx context.Context, messages []queue.Message) ([]str
 func (h *handle) Receive(ctx context.Context, options queue.ReceiveOptions) ([]queue.Delivery, error) {
 	limit := options.Limit
 	if limit == 0 {
-		limit = 1
+		limit = 10
 	}
 	if limit < 1 || limit > 100 || options.Wait < 0 || options.Visibility < 0 {
 		return nil, errors.New("rabbitmq: invalid receive options")

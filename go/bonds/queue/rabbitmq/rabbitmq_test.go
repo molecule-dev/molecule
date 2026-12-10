@@ -102,9 +102,9 @@ func TestRabbitMQLive(t *testing.T) {
 	if size, err := q.Size(ctx); err != nil || size != 2 {
 		t.Fatal("broker did not report both messages")
 	}
-	deliveries, err := q.Receive(ctx, queue.ReceiveOptions{Limit: 2, Visibility: 2 * time.Second})
+	deliveries, err := q.Receive(ctx, queue.ReceiveOptions{Visibility: 2 * time.Second})
 	if err != nil || len(deliveries) != 2 {
-		t.Fatal("broker did not deliver the sent batch")
+		t.Fatal("the default pull did not deliver the sent batch")
 	}
 	delivered := deliveries[0].Message()
 	if delivered.ID != first.ID || string(delivered.Body) != string(first.Body) || delivered.Attributes["enabled"] != true ||
@@ -211,7 +211,7 @@ func TestRabbitMQDelayedLive(t *testing.T) {
 		t.Fatal("delayed messages became available immediately")
 	}
 	for _, want := range []string{"go-shorter", "go-longer"} {
-		items, err := q.Receive(ctx, queue.ReceiveOptions{Wait: 2 * time.Second})
+		items, err := q.Receive(ctx, queue.ReceiveOptions{Limit: 1, Wait: 2 * time.Second})
 		if err != nil || len(items) != 1 || items[0].Message().ID != want || items[0].Ack(ctx) != nil {
 			t.Fatal("delayed deliveries did not arrive in expiry order")
 		}
@@ -264,7 +264,7 @@ func TestRabbitMQDelayedInteropLive(t *testing.T) {
 	}
 	want := map[string]string{"go-interop-typescript": `{"source":"typescript"}`, "go-interop-native": `{"source":"go"}`}
 	for range 2 {
-		items, err := target.Receive(ctx, queue.ReceiveOptions{Wait: 2 * time.Second})
+		items, err := target.Receive(ctx, queue.ReceiveOptions{Limit: 1, Wait: 2 * time.Second})
 		if err != nil || len(items) != 1 {
 			t.Fatal("both parked messages did not reach the shared destination")
 		}
