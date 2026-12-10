@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -19,10 +20,13 @@ import (
 
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/modelhosting"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
 const managedLabel = "molecule-model-hosting"
+const defaultSocketPath = "/var/run/docker.sock"
+const defaultPublicHost = "localhost"
 
 type Config struct {
 	Scope       string
@@ -65,7 +69,7 @@ func New(config Config) (*Provider, error) {
 		config.PublicHost = os.Getenv("MODEL_HOST_PUBLIC_HOST")
 	}
 	if config.PublicHost == "" {
-		config.PublicHost = "localhost"
+		config.PublicHost = defaultPublicHost
 	}
 	if config.GPUs == 0 {
 		config.GPUs = 1
@@ -95,7 +99,7 @@ func New(config Config) (*Provider, error) {
 			config.SocketPath = os.Getenv("DOCKER_SOCKET")
 		}
 		if config.SocketPath == "" {
-			config.SocketPath = "/var/run/docker.sock"
+			config.SocketPath = defaultSocketPath
 		}
 		config.Engine, err = socketClient(config.SocketPath)
 		if err != nil {
@@ -113,12 +117,22 @@ func (*Provider) Name() string { return "docker" }
 
 func (*Provider) Capabilities() modelhosting.Capabilities {
 	return modelhosting.Capabilities{Accelerators: []string{"cpu", "nvidia"}, Regions: []string{"local", "us", "eu"},
-		IdleTimeoutRange: [2]int{0, 86400}, ColdStartHint: "no cold start while running; image pull and model load on deploy"}
+		IdleTimeoutRange: [2]int{0, 86400}, ColdStartHint: "no cold start while running; image pull + model load on deploy"}
+}
+
+// SecretDefinitions declares the optional Docker engine and endpoint settings.
+func SecretDefinitions() []secrets.Definition {
+	return []secrets.Definition{
+		{Key: "DOCKER_SOCKET", Description: "Docker engine socket — Path to the engine socket the model containers run on. Defaults to /var/run/docker.sock.",
+			HelpURL: "https://docs.docker.com/engine/security/protect-access/", Required: new(bool), Example: defaultSocketPath},
+		{Key: "MODEL_HOST_PUBLIC_HOST", Description: "Model host name — The host name endpoint URLs use (the machine running the containers). Defaults to localhost.",
+			HelpURL: "https://docs.docker.com/engine/network/", Required: new(bool), Example: "gpu-box.internal"},
+	}
 }
 
 func (p *Provider) createBody(spec modelhosting.Spec) map[string]any {
 	port := strconv.Itoa(spec.Port) + "/tcp"
-	var environment []string
+	environment := make([]string, 0, len(spec.Env)+len(spec.SecretEnv))
 	for _, name := range slices.Sorted(maps.Keys(spec.Env)) {
 		environment = append(environment, name+"="+spec.Env[name])
 	}
@@ -132,7 +146,7 @@ func (p *Provider) createBody(spec modelhosting.Spec) map[string]any {
 		"SecurityOpt": []string{"no-new-privileges"}, "PidsLimit": 256,
 	}
 	if spec.CPU > 0 {
-		config["NanoCpus"] = int64(spec.CPU * 1e9)
+		config["NanoCpus"] = int64(math.Round(spec.CPU * 1e9))
 	}
 	if spec.MemoryMB > 0 {
 		config["Memory"] = spec.MemoryMB << 20

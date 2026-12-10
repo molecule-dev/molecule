@@ -38,6 +38,27 @@ func TestRoomQueueAndDefaultJoinPolicy(t *testing.T) {
 	}
 }
 
+func TestRoomJoinWithoutGuardsRequiresExplicitOptIn(t *testing.T) {
+	hub, err := New(Config{AllowUnrestrictedJoins: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hub.Close()
+	client, frames, err := hub.Connect("go-owner", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := hub.ProtocolJoin(t.Context(), client, "go-open-room"); err != nil {
+		t.Fatal(err)
+	}
+	if first := <-frames; first.Event != realtime.JoinedEvent {
+		t.Fatal("explicitly unrestricted joins did not admit a client")
+	}
+	if presence, err := hub.LookupPresence("go-open-room"); err != nil || len(presence) != 1 || presence[0].ClientID != client {
+		t.Fatal("the unrestricted join did not retain the client's presence")
+	}
+}
+
 func TestGuardDisconnectDuringJoin(t *testing.T) {
 	hub, err := New(Config{})
 	if err != nil {

@@ -21,8 +21,9 @@ type Config struct {
 	Path                                               string
 	AllowedOrigins                                     []string
 	MaxClients, MaxRooms, MaxRoomsPerClient, QueueSize int
-	AllowUnrestrictedJoins                             bool
-	Authenticate                                       func(*http.Request) (string, bool)
+	// AllowUnrestrictedJoins permits client room joins without an authorization guard.
+	AllowUnrestrictedJoins bool
+	Authenticate           func(*http.Request) (string, bool)
 }
 
 type Provider struct {

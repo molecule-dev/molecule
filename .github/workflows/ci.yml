@@ -977,6 +977,10 @@ jobs:
         env:
           MOLECULE_TEST_DOCKER_SANDBOX: '1'
         run: go test -race -count=1 -v -run '^TestLiveDocker(Sandbox|Volumes)$' ./bonds/codesandbox/docker
+      - name: Verify live local Docker model hosting
+        env:
+          MOLECULE_TEST_DOCKER_MODEL: '1'
+        run: go test -race -count=1 -v -run '^TestLiveDockerModelEndpointLifecycle$' ./bonds/modelhosting/docker
       - name: Verify live standalone and full-stack Compose staging
         env:
           MOLECULE_TEST_STAGING_DOCKER: '1'
@@ -1188,6 +1192,12 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-queue-rabbitmq@1.1.4
           printf 'MOLECULE_TEST_RABBITMQ_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Docker model reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-docker-model-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-model-hosting-docker@1.0.4
+          printf 'MOLECULE_TEST_DOCKER_MODEL_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the pinned TypeScript resource references
         run: |
           fixture="$RUNNER_TEMP/go-typescript-template-reference"

@@ -24,7 +24,8 @@ type Config struct {
 	AllowedOrigins                                     []string
 	KeepAlive                                          time.Duration
 	MaxClients, MaxRooms, MaxRoomsPerClient, QueueSize int
-	AllowUnrestrictedJoins                             bool
+	// AllowUnrestrictedJoins permits client room joins without an authorization guard.
+	AllowUnrestrictedJoins bool
 	// Headers adds response headers to streams without changing their framing or CORS policy.
 	Headers http.Header
 	// Authenticate binds stream operations to an application-verified account.

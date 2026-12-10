@@ -40,7 +40,7 @@ func TestDockerModelRequestContract(t *testing.T) {
 
 func TestLiveDockerModelEndpointLifecycle(t *testing.T) {
 	if os.Getenv("MOLECULE_TEST_DOCKER_MODEL") != "1" {
-		t.Skip("requires a local Docker Engine and cached alpine:3.22")
+		t.Skip("requires a local Docker Engine and the pinned Alpine fixture")
 	}
 	scope := "go-model-" + uuid.New()[:10]
 	provider, err := New(Config{Scope: scope, SkipPull: true, PollInterval: 30 * time.Millisecond})
@@ -48,7 +48,7 @@ func TestLiveDockerModelEndpointLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := t.Context()
-	spec := modelhosting.Spec{Name: "go-fixture", Image: "alpine:3.22", Port: 8080, HealthPath: "/health", Region: "local",
+	spec := modelhosting.Spec{Name: "go-fixture", Image: "alpine@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f", Port: 8080, HealthPath: "/health", Region: "local",
 		Accelerator: modelhosting.Accelerator{Kind: modelhosting.CPU}, Scaling: modelhosting.Scaling{MinInstances: 1, MaxInstances: 1},
 		Access:  modelhosting.Public,
 		Command: []string{"/bin/sh", "-c", localModelFixture},

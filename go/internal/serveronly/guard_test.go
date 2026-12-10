@@ -130,6 +130,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ocr-tesseract", "bonds/ocr/tesseract"},
 		{"ocr-llm", "bonds/ocr/llm"},
 		{"ocr-teleocr", "bonds/ocr/teleocr"},
+		{"model-hosting-docker", "bonds/modelhosting/docker"},
 		{"content-moderation-openai", "bonds/moderation/openai"},
 		{"ai-embeddings-openai", "bonds/embeddings/openai"},
 		{"ai-embeddings-gemini", "bonds/embeddings/gemini"},
@@ -148,6 +149,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ai-vector-store-pgvector", "bonds/vectorstore/pgvector"},
 		{"ai-vector-store-pinecone", "bonds/vectorstore/pinecone"},
 		{"realtime-ws", "bonds/realtime/ws"},
+		{"realtime-socketio", "bonds/realtime/socketio"},
 		{"oauth-client-generic", "bonds/oauthclient/generic"},
 		{"video-meetings-zoom", "bonds/videomeetings/zoom"},
 		{"video-rooms-daily-co", "bonds/videorooms/daily"},
@@ -275,7 +277,7 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 					guarded = guarded || strings.Contains(string(output), "molecule logger-console is server-only")
 				}
 				if name == "rate-limit-redis" || name == "rate-limit-memory" || name == "wallet-pass" || name == "resource" ||
-					name == "realtime-sse" || name == "realtime-ws" {
+					name == "realtime-sse" || name == "realtime-ws" || name == "realtime-socketio" {
 					// These packages initialize server-only HTTP middleware first.
 					guarded = guarded || strings.Contains(string(output), "molecule http-middleware is server-only")
 				}
