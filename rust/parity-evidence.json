@@ -7733,6 +7733,12 @@
         "case": "pino_child_and_winston_transports_preserve_context_and_redact_sensitive_fields",
         "mode": "contract",
         "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+      },
+      {
+        "case": "winston_matches_published_stream_formats_and_level_overrides",
+        "mode": "contract",
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs",
+        "receipt": "rust/evidence/winston-published-stream-contract.json"
       }
     ],
     "implementation": [
