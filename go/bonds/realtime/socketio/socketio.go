@@ -4,6 +4,7 @@ package socketio
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -257,6 +258,11 @@ func (p *Provider) Close() error {
 
 func (p *Provider) AttachHTTPServer(ctx context.Context, server *http.Server) error {
 	return p.attachment.Bind(ctx, server, p.cfg.Path, true, p)
+}
+
+// Serve runs Socket.IO on an explicitly supplied standalone listener.
+func (p *Provider) Serve(ctx context.Context, listener net.Listener) error {
+	return p.attachment.Serve(ctx, listener, p.cfg.Path, true, p)
 }
 
 func validPath(path string) bool {

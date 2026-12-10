@@ -4,6 +4,7 @@ package ws
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -57,6 +58,11 @@ func New(cfg Config) (*Provider, error) {
 
 func (p *Provider) AttachHTTPServer(ctx context.Context, server *http.Server) error {
 	return p.attachment.Bind(ctx, server, p.cfg.Path, false, p)
+}
+
+// Serve runs the WebSocket transport on an explicitly supplied standalone listener.
+func (p *Provider) Serve(ctx context.Context, listener net.Listener) error {
+	return p.attachment.Serve(ctx, listener, p.cfg.Path, false, p)
 }
 
 func (p *Provider) Close() error {

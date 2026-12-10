@@ -23,6 +23,81 @@ type attachingProvider interface {
 	realtime.HTTPAttacher
 }
 
+type standaloneProvider interface {
+	realtime.Provider
+	Serve(context.Context, net.Listener) error
+}
+
+func TestStandaloneSocketListeners(t *testing.T) {
+	for _, fixture := range []struct {
+		name, path string
+		open       func() (standaloneProvider, error)
+		dial       func(*testing.T, context.Context, string, string, <-chan string) connection
+	}{
+		{"ws", "/go-ws", func() (standaloneProvider, error) {
+			return ws.New(ws.Config{Path: "/go-ws", Authenticate: authenticate})
+		}, socketClient},
+		{"socketio", "/go-socket.io/", func() (standaloneProvider, error) {
+			return socketio.New(socketio.Config{Path: "/go-socket.io", Authenticate: authenticate})
+		}, socketIOClient},
+	} {
+		for _, trigger := range []string{"Close", "Cancel"} {
+			t.Run(fixture.name+"/"+trigger, func(t *testing.T) {
+				provider, err := fixture.open()
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer provider.Close()
+				listener, err := net.Listen("tcp", "127.0.0.1:0")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer listener.Close()
+				ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+				defer cancel()
+				opened, closed := make(chan string, 1), make(chan string, 1)
+				provider.OnConnection(func(client string) { opened <- client })
+				provider.OnDisconnection(func(client, _ string) { closed <- client })
+				done := make(chan error, 1)
+				go func() { done <- provider.Serve(ctx, listener) }()
+				address := "http://" + listener.Addr().String() + fixture.path
+				client := fixture.dial(t, ctx, address+"?marker=go-join", "go-owner", opened)
+				defer client.close()
+				if client.id == "" {
+					t.Fatal("the standalone transport did not accept the authenticated client")
+				}
+				if trigger == "Close" {
+					if err := provider.Close(); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					cancel()
+				}
+				select {
+				case err := <-done:
+					if err != nil {
+						t.Fatal(err)
+					}
+				case <-time.After(3 * time.Second):
+					t.Fatal("the standalone listener did not stop")
+				}
+				select {
+				case id := <-closed:
+					if id != client.id {
+						t.Fatal("the transport disconnected the wrong client")
+					}
+				default:
+					t.Fatal("the standalone transport left its client attached")
+				}
+				if conn, err := net.DialTimeout("tcp", listener.Addr().String(), time.Second); err == nil {
+					_ = conn.Close()
+					t.Fatal("the standalone port remained reachable after shutdown")
+				}
+			})
+		}
+	}
+}
+
 func TestBondedRealtimeSharesLiveAPIPort(t *testing.T) {
 	for _, fixture := range []struct {
 		name, path string
