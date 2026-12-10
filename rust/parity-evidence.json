@@ -9956,7 +9956,8 @@
       {
         "case": "qr_matrix_svg_data_url_and_png_preserve_geometry_and_color",
         "mode": "contract",
-        "path": "rust/crates/qr-code/tests/qr_contract.rs"
+        "path": "rust/crates/qr-code/tests/qr_contract.rs",
+        "receipt": "rust/evidence/qr-code-published-typescript-contract.json"
       },
       {
         "case": "rendered_qr_codes_round_trip_ascii_and_utf8_with_an_independent_decoder",
@@ -9966,7 +9967,8 @@
       {
         "case": "qr_handler_validates_route_values_and_keeps_response_formats_and_bounds",
         "mode": "contract",
-        "path": "rust/crates/qr-code/tests/qr_contract.rs"
+        "path": "rust/crates/qr-code/tests/qr_contract.rs",
+        "receipt": "rust/evidence/qr-code-published-typescript-contract.json"
       },
       {
         "case": "ascii_qr_modules_match_the_pinned_browser_encoder_at_every_correction_level",
@@ -9976,6 +9978,7 @@
     ],
     "implementation": [
       "rust/crates/qr-code/src/lib.rs",
+      "rust/crates/qr-code/src/handler.rs",
       "rust/crates/qr-code/src/mask.rs"
     ],
     "status": "partial"
