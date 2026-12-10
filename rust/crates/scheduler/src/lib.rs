@@ -252,7 +252,14 @@ async fn run_timer(
             tokio::spawn(async move {
                 let _guard = guard;
                 if !cancellation.is_cancelled() {
-                    run_task(current, run_lock, cancellation, logger).await;
+                    run_task(
+                        current,
+                        run_lock,
+                        cancellation,
+                        logger,
+                        FailureDetail::Message,
+                    )
+                    .await;
                 }
             });
         } else {
@@ -268,11 +275,17 @@ async fn run_timer(
     }
 }
 
+enum FailureDetail {
+    Message,
+    Kind,
+}
+
 async fn run_task(
     entry: Arc<Entry>,
     run_lock: Option<Arc<dyn RunLock>>,
     cancellation: CancellationToken,
     logger: Arc<dyn Logger>,
+    failure_detail: FailureDetail,
 ) {
     lock(&entry.status).is_running = true;
     let running = Running(&entry.status);
@@ -305,7 +318,10 @@ async fn run_task(
         status.last_run_at = Some(finished);
         status.duration_ms = Some(started.elapsed().as_millis().try_into().unwrap_or(u64::MAX));
         status.total_runs = status.total_runs.saturating_add(1);
-        status.last_error = result.err();
+        status.last_error = result.err().map(|error| match failure_detail {
+            FailureDetail::Message => error,
+            FailureDetail::Kind => "Error".to_owned(),
+        });
         if status.last_error.is_some() {
             status.total_failures = status.total_failures.saturating_add(1);
         } else {

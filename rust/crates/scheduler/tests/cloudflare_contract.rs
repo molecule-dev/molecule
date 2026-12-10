@@ -1,5 +1,7 @@
 use std::{
     future::pending,
+    path::Path,
+    process::Command,
     sync::{
         Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
@@ -10,9 +12,10 @@ use std::{
 use molecule_api::{
     bond::Registry,
     logger::{Entry, Level, Logger},
-    scheduler::{SCHEDULER, ScheduledTask, SchedulerProvider, TaskResult},
+    scheduler::{SCHEDULER, ScheduledTask, SchedulerProvider, TaskResult, TaskStatus},
 };
 use molecule_api_scheduler_default::{CloudflareScheduler, TriggerOptions};
+use serde_json::{Value, json};
 use tokio::sync::Notify;
 
 #[tokio::test]
@@ -54,10 +57,7 @@ async fn cloudflare_scheduler_only_runs_on_triggers_and_records_sequential_task_
     assert_eq!(statuses.len(), 3);
     assert_eq!(statuses[0].total_runs, 1);
     assert_eq!(statuses[0].total_failures, 1);
-    assert_eq!(
-        statuses[0].last_error.as_deref(),
-        Some("rust fixture failure")
-    );
+    assert_eq!(statuses[0].last_error.as_deref(), Some("Error"));
     assert!(statuses[0].last_success_at.is_none());
     assert!(statuses[1].last_success_at.is_some());
     assert!(statuses[0].last_run_at.is_some() && statuses[0].duration_ms.is_some());
@@ -142,6 +142,98 @@ async fn cloudflare_scheduler_skips_overlapping_sweeps_and_releases_dropped_runs
     assert!(!scheduler.get_status("rust-blocking").unwrap().is_running);
     assert_eq!(scheduler.run_due_tasks().await[0].total_runs, 1);
     assert_eq!(executions.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+#[ignore = "requires installing the exact published Cloudflare scheduler"]
+async fn cloudflare_scheduler_matches_published_trigger_gating_and_status() {
+    let module = std::env::var_os("MOLECULE_TEST_CLOUDFLARE_SCHEDULER_JS_MODULE")
+        .expect("set MOLECULE_TEST_CLOUDFLARE_SCHEDULER_JS_MODULE to the pinned package");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cloudflare-reference.mjs");
+    let output = Command::new("node")
+        .arg(fixture)
+        .arg(module)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "published Cloudflare scheduler failed"
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    let scheduler = Arc::new(CloudflareScheduler::new(TriggerOptions::default()));
+    let entered = Arc::new(Notify::new());
+    let release = Arc::new(Notify::new());
+    let attempts = Arc::new(AtomicUsize::new(0));
+    for name in ["rust-blocking", "rust-following", "rust-disabled"] {
+        let (entered, release) = (entered.clone(), release.clone());
+        let attempts = attempts.clone();
+        scheduler.schedule(
+            ScheduledTask::new(name, Duration::from_secs(3600), move || {
+                let (entered, release) = (entered.clone(), release.clone());
+                let attempts = attempts.clone();
+                async move {
+                    if name == "rust-blocking" && attempts.fetch_add(1, Ordering::SeqCst) == 0 {
+                        entered.notify_one();
+                        release.notified().await;
+                        return Err("rust-private-error".into());
+                    }
+                    Ok(())
+                }
+            })
+            .unwrap()
+            .enabled(name != "rust-disabled"),
+        );
+    }
+    let report = |statuses: Vec<TaskStatus>| {
+        statuses
+            .into_iter()
+            .map(|status| {
+                json!({
+                    "name": status.name,
+                    "isRunning": status.is_running,
+                    "enabled": status.enabled,
+                    "nextRunAt": status.next_run_at,
+                    "lastError": status.last_error,
+                    "totalRuns": status.total_runs,
+                    "totalFailures": status.total_failures,
+                    "hasLastRun": status.last_run_at.is_some(),
+                    "hasDuration": status.duration_ms.is_some(),
+                    "hasLastSuccess": status.last_success_at.is_some(),
+                })
+            })
+            .collect::<Vec<_>>()
+    };
+    let inactive = report(scheduler.run_due_tasks().await);
+    scheduler.start();
+    let active = tokio::spawn({
+        let scheduler = scheduler.clone();
+        async move { scheduler.run_due_tasks().await }
+    });
+    tokio::time::timeout(Duration::from_secs(3), entered.notified())
+        .await
+        .unwrap();
+    let overlapping = report(scheduler.run_due_tasks().await);
+    scheduler.stop();
+    let stopped = report(scheduler.run_due_tasks().await);
+    release.notify_one();
+    let completed = report(active.await.unwrap());
+    scheduler.start();
+    let resumed = report(scheduler.run_due_tasks().await);
+    assert!(scheduler.unschedule("rust-blocking"));
+    assert!(!scheduler.unschedule("rust-blocking"));
+    assert!(scheduler.get_status("rust-blocking").is_none());
+    scheduler.stop();
+    assert_eq!(
+        json!({
+            "inactive": inactive,
+            "overlapping": overlapping,
+            "stopped": stopped,
+            "completed": completed,
+            "resumed": resumed,
+        }),
+        reference
+    );
 }
 
 #[derive(Default)]

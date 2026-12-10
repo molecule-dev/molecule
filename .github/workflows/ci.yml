@@ -876,6 +876,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-cron-node-cron@1.0.5
           export MOLECULE_TEST_NODE_CRON_JS_MODULE="$fixture/node_modules/@molecule/api-cron-node-cron/dist/index.js"
           cargo +stable test -p molecule-api-cron-tokio --locked --test cron_contract cron_matches_published_provider_for_timezones_and_lifecycle -- --exact --ignored
+      - name: Compare Cloudflare trigger gating with the published scheduler
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-scheduler-cloudflare@1.0.6
+          export MOLECULE_TEST_CLOUDFLARE_SCHEDULER_JS_MODULE="$fixture/node_modules/@molecule/api-scheduler-cloudflare/dist/index.js"
+          cargo +stable test -p molecule-api-scheduler-default --locked --test cloudflare_contract cloudflare_scheduler_matches_published_trigger_gating_and_status -- --exact --ignored
       - name: Prepare FFmpeg for media streaming tests
         timeout-minutes: 5
         run: bash scripts/prepare-ci-ffmpeg.sh

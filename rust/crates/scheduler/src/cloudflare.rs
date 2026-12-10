@@ -9,7 +9,7 @@ use molecule_api::{
 use tokio::sync::Mutex as AsyncMutex;
 use tokio_util::sync::CancellationToken;
 
-use crate::{Entry, chrono_delta, lock, log, run_task};
+use crate::{Entry, FailureDetail, chrono_delta, lock, log, run_task};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TriggerOptions {
@@ -48,37 +48,38 @@ impl CloudflareScheduler {
 
     /// Await this operation within the Worker scheduled handler or its wait-until scope.
     pub async fn run_due_tasks(&self) -> Vec<TaskStatus> {
-        let Ok(_sweep) = self.sweep.try_lock() else {
-            log(
-                self.logger.as_ref(),
-                Level::Warn,
-                "Cloudflare scheduler skipped an overlapping trigger",
-            );
-            return self.get_all_statuses();
-        };
-        let tasks = {
+        let (_sweep, tasks) = {
             let state = lock(&self.state);
-            state
-                .started
-                .then(|| state.tasks.values().cloned().collect::<Vec<_>>())
-        };
-        let Some(tasks) = tasks else {
-            log(
-                self.logger.as_ref(),
-                Level::Warn,
-                "Cloudflare scheduler trigger arrived before start",
-            );
-            return Vec::new();
+            if !state.started {
+                drop(state);
+                log(
+                    self.logger.as_ref(),
+                    Level::Warn,
+                    "Cloudflare scheduler trigger arrived before start",
+                );
+                return Vec::new();
+            }
+            let Ok(sweep) = self.sweep.try_lock() else {
+                drop(state);
+                return self.get_all_statuses();
+            };
+            (sweep, state.tasks.values().cloned().collect::<Vec<_>>())
         };
         let now = Utc::now();
         for task in tasks {
             if !task.definition.is_enabled() {
                 continue;
             }
-            let present = lock(&self.state)
-                .tasks
-                .get(task.definition.name())
-                .is_some_and(|registered| Arc::ptr_eq(&task, registered));
+            let present = {
+                let state = lock(&self.state);
+                if !state.started {
+                    break;
+                }
+                state
+                    .tasks
+                    .get(task.definition.name())
+                    .is_some_and(|registered| Arc::ptr_eq(&task, registered))
+            };
             if !present {
                 continue;
             }
@@ -89,7 +90,14 @@ impl CloudflareScheduler {
             {
                 continue;
             }
-            run_task(task, None, CancellationToken::new(), self.logger.clone()).await;
+            run_task(
+                task,
+                None,
+                CancellationToken::new(),
+                self.logger.clone(),
+                FailureDetail::Kind,
+            )
+            .await;
         }
         self.get_all_statuses()
     }
