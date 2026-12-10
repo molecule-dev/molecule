@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "dc2617e5ef95a6fe2ac1824180f9f52a527a0d81",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T17:04:02Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/opencompat/openai_search_test.go",
+      "case": "TestOpenAIPublishedResponsesWire/published_provider",
+      "status": "passed"
+    }
+  ]
+}

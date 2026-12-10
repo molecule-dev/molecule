@@ -1759,7 +1759,7 @@
     ]
   },
   "@molecule/api-ai-openai": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/ai/opencompat/client.go",
       "go/bonds/ai/opencompat/stream.go",
@@ -1805,6 +1805,18 @@
         "mode": "stub-server",
         "path": "go/bonds/ai/opencompat/retry_test.go",
         "case": "TestOpenAIQuotaClassification"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/openai_search_test.go",
+        "case": "TestOpenAIPublishedResponsesWire/published_provider",
+        "receipt": "go/evidence/stub-openai-responses-dc2617e5ef.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/openai_search_test.go",
+        "case": "TestOpenAIResponsesWebSearchLive",
+        "receipt": "go/evidence/vendor-live-openai-search-dc2617e5ef.json"
       }
     ]
   },
