@@ -7,7 +7,7 @@ use axum::{
 };
 use molecule_api::{
     bond::Registry,
-    database::{Database, Parameter},
+    database::{Cell, Database, Parameter},
 };
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_review::{ReviewRoutes, Reviews};
@@ -45,7 +45,11 @@ async fn postgres_review_routes_preserve_rating_pagination_ownership_and_atomic_
     let check = {
         let database = database.clone();
         let prefix = prefix.clone();
-        tokio::spawn(async move { review_contract(database, &prefix).await }).await
+        tokio::spawn(async move {
+            review_contract(database.clone(), &prefix).await;
+            check_postgres_defaults(database.as_ref(), &prefix).await;
+        })
+        .await
     };
     database
         .query(
@@ -62,6 +66,37 @@ async fn postgres_review_routes_preserve_rating_pagination_ownership_and_atomic_
         .await
         .unwrap();
     check.unwrap();
+}
+
+async fn check_postgres_defaults(database: &dyn Database, resource_id: &str) {
+    let user_id = Uuid::new_v4();
+    let result = database
+        .query(
+            r#"INSERT INTO reviews ("resourceType", "resourceId", "userId", rating, title, body)
+           VALUES ('rust-product', $1, $2, 5, 'Rust fixture', 'Rust fixture')
+           RETURNING id, "createdAt", "updatedAt""#,
+            &[Parameter::Text(resource_id), Parameter::Uuid(user_id)],
+        )
+        .await
+        .unwrap();
+    let [row] = result.rows.as_slice() else {
+        panic!("one review must be created")
+    };
+    let Cell::Text(id) = &row["id"] else {
+        panic!("the database must generate the review ID")
+    };
+    let review_id = id.parse().unwrap();
+    for column in ["createdAt", "updatedAt"] {
+        let Cell::Text(timestamp) = &row[column] else {
+            panic!("the database must generate {column}")
+        };
+        chrono::DateTime::parse_from_rfc3339(timestamp).unwrap();
+    }
+    let vote = database.query(
+        r#"INSERT INTO review_helpful ("reviewId", "userId") VALUES ($1, $2) RETURNING "createdAt""#,
+        &[Parameter::Uuid(review_id), Parameter::Uuid(user_id)],
+    ).await.unwrap();
+    assert!(matches!(&vote.rows[0]["createdAt"], Cell::Text(_)));
 }
 
 async fn review_contract(database: Arc<dyn Database>, prefix: &str) {

@@ -3,7 +3,10 @@ use std::{collections::BTreeMap, sync::Arc};
 use chrono::Utc;
 use molecule_api::{
     data_store::{Comparison, DataStore, Filter, Identifier, Order, Page},
-    database::{Cell, Database, DatabaseError, ErrorKind, Parameter, Row, with_transaction},
+    database::{
+        Cell, Database, DatabaseError, ErrorKind, Parameter, Row, SqlDialect, Transaction,
+        with_transaction,
+    },
 };
 use uuid::Uuid;
 
@@ -16,19 +19,18 @@ pub struct Reviews {
 
 impl Reviews {
     pub async fn open(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
-        with_transaction(database.as_ref(), |transaction| {
-            Box::pin(async move {
-                for sql in include_str!("../schema/reviews.sql")
-                    .split(';')
-                    .map(str::trim)
-                    .filter(|sql| !sql.is_empty())
-                {
-                    transaction.query(sql, &[]).await?;
-                }
-                Ok::<_, DatabaseError>(())
-            })
-        })
-        .await?;
+        let mut transaction = database.begin_schema("molecule.reviews.schema").await?;
+        for sql in include_str!("../schema/reviews.sql")
+            .split(';')
+            .map(str::trim)
+            .filter(|sql| !sql.is_empty())
+        {
+            transaction.query(sql, &[]).await?;
+        }
+        if database.sql_dialect() == SqlDialect::Postgres {
+            ensure_postgres_defaults(transaction.as_mut()).await?;
+        }
+        transaction.commit().await?;
         Ok(Self { database })
     }
 
@@ -200,6 +202,30 @@ impl Reviews {
     fn data(&self) -> DataStore<'static> {
         DataStore::new(self.database.clone())
     }
+}
+
+async fn ensure_postgres_defaults(transaction: &mut dyn Transaction) -> Result<(), DatabaseError> {
+    const MISSING_DEFAULT: &str = "SELECT 1 FROM pg_catalog.pg_attribute
+        WHERE attrelid = to_regclass($1) AND attname = $2 AND NOT atthasdef";
+    for (table, column, default) in [
+        ("reviews", "id", "gen_random_uuid()"),
+        ("reviews", "createdAt", "now()"),
+        ("reviews", "updatedAt", "now()"),
+        ("review_helpful", "createdAt", "now()"),
+    ] {
+        let missing = transaction
+            .query(
+                MISSING_DEFAULT,
+                &[Parameter::Text(table), Parameter::Text(column)],
+            )
+            .await?;
+        if !missing.rows.is_empty() {
+            let statement =
+                format!(r#"ALTER TABLE "{table}" ALTER COLUMN "{column}" SET DEFAULT {default}"#);
+            transaction.query(&statement, &[]).await?;
+        }
+    }
+    Ok(())
 }
 
 fn target<'a>(resource_type: &'a str, resource_id: &'a str) -> [Filter<'a>; 2] {
