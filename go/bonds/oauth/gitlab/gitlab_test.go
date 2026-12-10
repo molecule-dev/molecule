@@ -1,6 +1,7 @@
 package gitlab_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,8 +13,11 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/bonds/oauth/gitlab"
+	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/oauth"
 	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/oauthwire"
@@ -185,4 +189,66 @@ func TestGitLabAmbientCredentialsStayWithConfiguredEndpoints(t *testing.T) {
 			t.Fatal("a GitLab endpoint override received ambient credentials")
 		}
 	}
+}
+
+func TestGitLabOAuthApplicationLive(t *testing.T) {
+	clientID, secret := os.Getenv("OAUTH_GITLAB_CLIENT_ID"), os.Getenv("OAUTH_GITLAB_CLIENT_SECRET")
+	if os.Getenv("MOLECULE_TEST_GITLAB_OAUTH") != "1" || clientID == "" || secret == "" {
+		t.Skip("requires explicitly enabled GitLab application credentials")
+	}
+	const base = "https://gitlab.com"
+	transport, err := nethttp.New(nethttp.Config{BaseURL: base, Timeout: 20 * time.Second, RejectRedirects: true})
+	if err != nil {
+		t.Fatal("could not configure the official GitLab endpoint")
+	}
+	for _, probe := range []struct {
+		name, secret, code string
+		want               error
+	}{
+		{"unissued_grant", secret, "invalid_grant", oauth.ErrRejected},
+		{"invalid_client_control", uuid.New(), "invalid_client", oauthwire.ErrUpstream},
+	} {
+		t.Run(probe.name, func(t *testing.T) {
+			observed := &gitLabTokenObservation{Client: transport}
+			provider, err := gitlab.New(gitlab.Config{ClientID: clientID, ClientSecret: probe.secret, Client: observed,
+				AuthorizeURL: base + "/oauth/authorize", TokenURL: base + "/oauth/token", ProfileURL: base + "/api/v4/user"})
+			if err != nil {
+				t.Fatal("could not initialize the GitLab application check")
+			}
+			_, err = provider.Verify(t.Context(), oauth.Exchange{
+				Code: "go-" + uuid.New(), Verifier: uuid.New() + uuid.New(), RedirectURI: "https://example.invalid/go-gitlab-oauth",
+			})
+			if !errors.Is(err, probe.want) || observed.calls != 1 || observed.code != probe.code ||
+				observed.status != http.StatusBadRequest && observed.status != http.StatusUnauthorized {
+				reported := "UNCLASSIFIED"
+				switch observed.code {
+				case "invalid_client", "invalid_grant":
+					reported = strings.ToUpper(observed.code)
+				}
+				t.Fatalf("GitLab did not distinguish an unissued grant from an invalid OAuth client (HTTP %d %s)", observed.status, reported)
+			}
+		})
+	}
+}
+
+type gitLabTokenObservation struct {
+	httpclient.Client
+	calls, status int
+	code          string
+}
+
+func (o *gitLabTokenObservation) Do(ctx context.Context, request httpclient.Request) (httpclient.Response, error) {
+	if request.Method != http.MethodPost || request.URL != "https://gitlab.com/oauth/token" {
+		return httpclient.Response{}, errors.New("GitLab probe is limited to the official token endpoint")
+	}
+	o.calls++
+	response, err := o.Client.Do(ctx, request)
+	o.status = response.Status
+	var result struct {
+		Code string `json:"error"`
+	}
+	if json.Unmarshal(response.Body, &result) == nil {
+		o.code = result.Code
+	}
+	return response, err
 }
