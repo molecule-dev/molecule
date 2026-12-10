@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "25266f953b47ce292e761828ecaa8b78a9411469",
+  "sourceTree": "5bbed118030a46915e3d7af2155f1ae3ffb4db10",
+  "reference": {
+    "npm": "@molecule/api-audio-render@2.0.5",
+    "fixture": "rust/crates/audio-render/tests/audio-pcm-reference.mjs"
+  },
+  "ffmpegVersion": "7.1.5",
+  "stereoFramesCompared": 18000,
+  "services": {
+    "local FFmpeg": {
+      "cases": [
+        {
+          "case": "audio_render_matches_published_ffmpeg_pcm_frames",
+          "path": "rust/crates/audio-render/tests/audio_render_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "audio_render_live_mixes_synthetic_pcm_with_timeline_pan_and_atomic_output",
+          "path": "rust/crates/audio-render/tests/audio_render_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "audio_render_live_worker_completes_a_bonded_queue_delivery",
+          "path": "rust/crates/audio-render/tests/audio_render_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The compiled Rust renderer and installed TypeScript package ran the same FFmpeg binary on synthetic inputs. All sixteen-bit PCM samples matched in silence, single-track stereo mix, and overlapping delayed and trimmed tracks, including pan, per-track gain, and master volume. Native output persistence and the isolated queue worker passed separately, alongside strict Clippy.",
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}
