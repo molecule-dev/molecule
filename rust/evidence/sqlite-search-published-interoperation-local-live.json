@@ -26,7 +26,8 @@
   "localRechecks": [
     "rust/evidence/search-optional-fields-live.json",
     "rust/evidence/sqlite-search-bulk-published-live.json",
-    "rust/evidence/sqlite-search-mixed-facets-live.json"
+    "rust/evidence/sqlite-search-mixed-facets-live.json",
+    "rust/evidence/sqlite-search-public-option-ranges-live.json"
   ],
   "tests": {
     "passed": 1,

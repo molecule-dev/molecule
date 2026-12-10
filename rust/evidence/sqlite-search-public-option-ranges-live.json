@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "c3670d964ff55687510f4f82cb63e6b6e1c424ee",
+  "sourceTree": "8b319e22618a9eeda8089b56b2dd7f25add21ebc",
+  "scope": "Both providers queried the same local SQLite indexes and agreed on a page size of 2,500, search text of 5,000 characters, a 165-character prefixed index name and 41 ordered autocomplete fields. The test also passed the prior typed JSON and bulk-write comparisons. Six native SQLite contracts, four native Docker PostgreSQL contracts, the published PostgreSQL index comparison and strict Clippy passed.",
+  "services": {
+    "SQLite FTS5": {
+      "cases": [
+        {
+          "case": "sqlite_search_shares_fts_and_numeric_queries_with_the_published_provider",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
