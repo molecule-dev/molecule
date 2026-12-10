@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -35,6 +36,7 @@ type Config struct {
 
 type Provider struct {
 	config    Config
+	baseURL   string
 	transport vendorwire.Transport
 }
 
@@ -57,30 +59,25 @@ func (e *Failure) Error() string {
 func (e *Failure) Unwrap() error { return e.Cause }
 
 func New(cfg Config) (*Provider, error) {
-	if cfg.APIKey == "" {
-		cfg.APIKey = os.Getenv("MINIMAX_API_KEY")
-	}
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = os.Getenv("MINIMAX_BASE_URL")
-	}
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = "https://api.minimax.io"
-	}
-	cfg.BaseURL = strings.TrimSuffix(strings.TrimRight(cfg.BaseURL, "/"), "/v1")
-	if cfg.DefaultModel == "" {
-		cfg.DefaultModel = os.Getenv("MINIMAX_IMAGE_MODEL")
-	}
-	if cfg.DefaultModel == "" {
-		cfg.DefaultModel = DefaultModel
-	}
 	if cfg.Timeout == 0 {
 		cfg.Timeout = 610 * time.Second
 	}
-	transport, err := imagewire.Transport(cfg.BaseURL, cfg.Timeout, cfg.Client)
+	baseURL := configuredBaseURL(cfg.BaseURL)
+	transport, err := imagewire.Transport(baseURL, cfg.Timeout, cfg.Client)
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{cfg, transport}, nil
+	return &Provider{cfg, baseURL, transport}, nil
+}
+
+func configuredBaseURL(configured string) string {
+	if configured == "" {
+		configured = os.Getenv("MINIMAX_BASE_URL")
+	}
+	if configured == "" {
+		configured = "https://api.minimax.io"
+	}
+	return strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(configured), "/"), "/v1")
 }
 
 func (*Provider) Name() string { return "minimax" }
@@ -102,6 +99,12 @@ type request struct {
 func (p *Provider) params(model, prompt, size string, n int, format aiimage.ResponseFormat) (request, error) {
 	if model == "" {
 		model = p.config.DefaultModel
+	}
+	if model == "" {
+		model = os.Getenv("MINIMAX_IMAGE_MODEL")
+	}
+	if model == "" {
+		model = DefaultModel
 	}
 	if (model != DefaultModel && model != HighspeedModel) || !imagewire.ValidPrompt(prompt) || n < 0 || n > 10 || !imagewire.ValidResponseFormat(format) {
 		return request{}, &Failure{Status: 400, Cause: aiimage.ErrInput}
@@ -140,26 +143,57 @@ func (p *Provider) Edit(ctx context.Context, input aiimage.Edit) (aiimage.Result
 	}
 	total := 0
 	for _, image := range append([]aiimage.Reference{input.Image}, input.Images...) {
-		if image.URL != "" {
-			if len(image.Data) > 0 || image.Base64 != "" || !imagewire.PublicHTTPS(image.URL) {
-				return aiimage.Result{}, &Failure{Status: 400, Cause: aiimage.ErrInput}
-			}
-			value.Images = append(value.Images, reference{URL: image.URL})
-			continue
-		}
-		data, mime, err := imagewire.Decode(image)
-		total += len(data)
+		address, size, err := referenceURL(image)
+		total += size
 		if err != nil || total > maxTotalImageBytes {
 			return aiimage.Result{}, &Failure{Status: 400, Cause: aiimage.ErrInput}
 		}
-		value.Images = append(value.Images, reference{URL: "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data)})
+		value.Images = append(value.Images, reference{URL: address})
 	}
 	return p.send(ctx, "/v1/images/edits", value)
 }
 
+var fileID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,254}$`)
+
+func referenceURL(image aiimage.Reference) (string, int, error) {
+	var declared string
+	if image.URL != "" {
+		if len(image.Data) > 0 || image.Base64 != "" {
+			return "", 0, aiimage.ErrInput
+		}
+		address := strings.TrimSpace(image.URL)
+		if id, ok := strings.CutPrefix(address, "mm_file://"); ok && fileID.MatchString(id) || imagewire.PublicHTTPS(address) {
+			return address, 0, nil
+		}
+		mediaType, encoded, ok := strings.Cut(address, ";base64,")
+		declared = strings.TrimPrefix(mediaType, "data:")
+		if !ok || declared == "" || declared == mediaType {
+			return "", 0, aiimage.ErrInput
+		}
+		image = aiimage.Reference{Base64: encoded}
+	}
+	data, mime, err := imagewire.Decode(image)
+	if err != nil || declared != "" && mime != declared {
+		return "", 0, aiimage.ErrInput
+	}
+	return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data), len(data), nil
+}
+
 func (p *Provider) send(ctx context.Context, path string, body request) (aiimage.Result, error) {
-	if strings.TrimSpace(p.config.APIKey) == "" {
+	key := p.config.APIKey
+	if key == "" {
+		key = os.Getenv("MINIMAX_API_KEY")
+	}
+	if strings.TrimSpace(key) == "" {
 		return aiimage.Result{}, &Failure{Status: 401, Cause: aiimage.ErrCredentials}
+	}
+	transport := p.transport
+	if baseURL := configuredBaseURL(p.config.BaseURL); baseURL != p.baseURL {
+		var err error
+		transport, err = imagewire.Transport(baseURL, p.config.Timeout, p.config.Client)
+		if err != nil {
+			return aiimage.Result{}, &Failure{Status: 400, Cause: aiimage.ErrInput}
+		}
 	}
 	var wire struct {
 		Data  []imagewire.WireImage `json:"data"`
@@ -168,8 +202,8 @@ func (p *Provider) send(ctx context.Context, path string, body request) (aiimage
 			Type string `json:"type"`
 		} `json:"error"`
 	}
-	response, err := p.transport.Do(ctx, httpclient.Request{Method: http.MethodPost, URL: path, Body: body,
-		Header: http.Header{"Authorization": {"Bearer " + p.config.APIKey}, "Content-Type": {"application/json"}, "Accept": {"application/json"}}})
+	response, err := transport.Do(ctx, httpclient.Request{Method: http.MethodPost, URL: path, Body: body,
+		Header: http.Header{"Authorization": {"Bearer " + key}, "Content-Type": {"application/json"}, "Accept": {"application/json"}}})
 	if ctx.Err() != nil {
 		return aiimage.Result{}, ctx.Err()
 	}
