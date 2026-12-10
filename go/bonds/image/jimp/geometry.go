@@ -36,7 +36,7 @@ func (p *Provider) Resize(ctx context.Context, input []byte, options bondimage.R
 		return nil, err
 	}
 	if options.Width == 0 && options.Height == 0 {
-		return p.encode(ctx, pixels, outputFormat(format), 0)
+		return encode(ctx, pixels, outputFormat(format), 0)
 	}
 	box, scaled, source, err := geometry(pixels.Bounds(), options)
 	if err != nil {
@@ -47,7 +47,7 @@ func (p *Provider) Resize(ctx context.Context, input []byte, options bondimage.R
 		draw.Draw(result, box, image.NewUniform(background), image.Point{}, draw.Src)
 	}
 	resample.CatmullRom.Scale(result, scaled, pixels, source, draw.Over, nil)
-	return p.encode(ctx, result, outputFormat(format), 0)
+	return encode(ctx, result, outputFormat(format), 0)
 }
 
 func geometry(source image.Rectangle, options bondimage.ResizeOptions) (box, scaled, from image.Rectangle, err error) {

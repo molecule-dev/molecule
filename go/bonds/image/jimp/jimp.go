@@ -85,6 +85,12 @@ func decode(ctx context.Context, input []byte) (image.Image, bondimage.Format, e
 	} else if pixels.Bounds().Dx() != config.Width || pixels.Bounds().Dy() != config.Height {
 		return nil, "", bondimage.ErrInput
 	}
+	if format == string(bondimage.JPEG) {
+		pixels, err = orient(ctx, pixels, jpegOrientation(input))
+		if err != nil {
+			return nil, "", err
+		}
+	}
 	return pixels, bondimage.Format(format), ctx.Err()
 }
 
@@ -92,17 +98,14 @@ func dimensions(width, height int) bool {
 	return width > 0 && height > 0 && width <= maxDimension && height <= maxDimension && height <= maxPixels/width
 }
 
-func (p *Provider) encode(ctx context.Context, input image.Image, format bondimage.Format, quality int) ([]byte, error) {
+func encode(ctx context.Context, input image.Image, format bondimage.Format, quality int) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	var output bytes.Buffer
 	var err error
 	if quality == 0 {
-		quality = p.quality
-	}
-	if quality == 0 {
-		quality = 80
+		quality = 100
 	}
 	switch format {
 	case bondimage.JPEG:
@@ -145,7 +148,7 @@ func (p *Provider) Convert(ctx context.Context, input []byte, format bondimage.F
 	if err != nil {
 		return nil, err
 	}
-	return p.encode(ctx, pixels, format, quality)
+	return encode(ctx, pixels, format, quality)
 }
 
 func (p *Provider) Optimize(ctx context.Context, input []byte, options bondimage.OptimizeOptions) ([]byte, error) {
@@ -162,7 +165,14 @@ func (p *Provider) Optimize(ctx context.Context, input []byte, options bondimage
 	if options.Format != "" {
 		format = options.Format
 	}
-	return p.encode(ctx, pixels, outputFormat(format), options.Quality)
+	quality := options.Quality
+	if quality == 0 {
+		quality = p.quality
+	}
+	if quality == 0 {
+		quality = 80
+	}
+	return encode(ctx, pixels, outputFormat(format), quality)
 }
 
 func (*Provider) GetMetadata(ctx context.Context, input []byte) (bondimage.Metadata, error) {
@@ -191,7 +201,7 @@ func (p *Provider) Crop(ctx context.Context, input []byte, options bondimage.Cro
 	}
 	result := image.NewNRGBA(image.Rect(0, 0, options.Width, options.Height))
 	draw.Draw(result, result.Bounds(), pixels, bounds.Min.Add(image.Pt(options.Left, options.Top)), draw.Src)
-	return p.encode(ctx, result, outputFormat(format), 0)
+	return encode(ctx, result, outputFormat(format), 0)
 }
 
 func (p *Provider) Thumbnail(ctx context.Context, input []byte, size int) ([]byte, error) {
@@ -201,36 +211,23 @@ func (p *Provider) Thumbnail(ctx context.Context, input []byte, size int) ([]byt
 	return p.Resize(ctx, input, bondimage.ResizeOptions{Width: size, Height: size, Fit: bondimage.Cover})
 }
 
-func (p *Provider) Flip(ctx context.Context, input []byte) ([]byte, error) {
-	return p.flip(ctx, input, false)
+func (*Provider) Flip(ctx context.Context, input []byte) ([]byte, error) {
+	return flip(ctx, input, 4)
 }
-func (p *Provider) Flop(ctx context.Context, input []byte) ([]byte, error) {
-	return p.flip(ctx, input, true)
+func (*Provider) Flop(ctx context.Context, input []byte) ([]byte, error) {
+	return flip(ctx, input, 2)
 }
 
-func (p *Provider) flip(ctx context.Context, input []byte, horizontal bool) ([]byte, error) {
+func flip(ctx context.Context, input []byte, orientation uint16) ([]byte, error) {
 	pixels, format, err := decode(ctx, input)
 	if err != nil {
 		return nil, err
 	}
-	bounds := pixels.Bounds()
-	width, height := bounds.Dx(), bounds.Dy()
-	result := image.NewNRGBA(image.Rect(0, 0, width, height))
-	for y := range height {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		for x := range width {
-			sx, sy := x, y
-			if horizontal {
-				sx = width - 1 - x
-			} else {
-				sy = height - 1 - y
-			}
-			result.Set(x, y, pixels.At(bounds.Min.X+sx, bounds.Min.Y+sy))
-		}
+	result, err := orient(ctx, pixels, orientation)
+	if err != nil {
+		return nil, err
 	}
-	return p.encode(ctx, result, outputFormat(format), 0)
+	return encode(ctx, result, outputFormat(format), 0)
 }
 
 func (p *Provider) Rotate(ctx context.Context, input []byte, options bondimage.RotateOptions) ([]byte, error) {
@@ -249,5 +246,5 @@ func (p *Provider) Rotate(ctx context.Context, input []byte, options bondimage.R
 	if err != nil {
 		return nil, err
 	}
-	return p.encode(ctx, result, outputFormat(format), 0)
+	return encode(ctx, result, outputFormat(format), 0)
 }
