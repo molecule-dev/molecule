@@ -10043,9 +10043,11 @@
     ]
   },
   "@molecule/api-model-hosting-koyeb": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/modelhosting/koyeb/koyeb.go"
+      "go/bonds/modelhosting/koyeb/koyeb.go",
+      "go/bonds/modelhosting/koyeb/browser_js.go",
+      "go/bonds/modelhosting/koyeb/settings.go"
     ],
     "checks": [
       {
@@ -10057,13 +10059,26 @@
         "mode": "stub-server",
         "path": "go/bonds/modelhosting/koyeb/koyeb_test.go",
         "case": "TestKoyebRejectsUnsafeRequests"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/model-hosting-koyeb"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/modelhosting/conformance/settings_test.go",
+        "case": "TestPublishedModelHostingSecretDefinitions/koyeb",
+        "receipt": "go/evidence/local-live-model-hosting-settings-42d9013feb.json"
       }
     ]
   },
   "@molecule/api-model-hosting-runpod": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/modelhosting/runpod/runpod.go"
+      "go/bonds/modelhosting/runpod/runpod.go",
+      "go/bonds/modelhosting/runpod/browser_js.go",
+      "go/bonds/modelhosting/runpod/settings.go"
     ],
     "checks": [
       {
@@ -10075,6 +10090,17 @@
         "mode": "stub-server",
         "path": "go/bonds/modelhosting/runpod/runpod_test.go",
         "case": "TestRunPodRejectsInvalidTargetsAndRedactsVendorErrors"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/model-hosting-runpod"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/modelhosting/conformance/settings_test.go",
+        "case": "TestPublishedModelHostingSecretDefinitions/runpod",
+        "receipt": "go/evidence/local-live-model-hosting-settings-42d9013feb.json"
       }
     ]
   },
@@ -24071,11 +24097,13 @@
     ]
   },
   "@molecule/api-model-hosting-cloud-run": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/modelhosting/cloudrun/cloudrun.go",
       "go/bonds/modelhosting/cloudrun/service.go",
-      "go/bonds/modelhosting/cloudrun/token.go"
+      "go/bonds/modelhosting/cloudrun/token.go",
+      "go/bonds/modelhosting/cloudrun/browser_js.go",
+      "go/bonds/modelhosting/cloudrun/settings.go"
     ],
     "checks": [
       {
@@ -24087,6 +24115,17 @@
         "mode": "contract",
         "path": "go/bonds/modelhosting/cloudrun/cloudrun_test.go",
         "case": "TestCloudRunRejectsInlineSecretsAndUnavailableGPUs"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/model-hosting-cloud-run"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/modelhosting/conformance/settings_test.go",
+        "case": "TestPublishedModelHostingSecretDefinitions/cloud-run",
+        "receipt": "go/evidence/local-live-model-hosting-settings-42d9013feb.json"
       }
     ]
   },
@@ -24251,12 +24290,14 @@
     ]
   },
   "@molecule/api-model-hosting-modal": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/modelhosting/modal/modal.go",
       "go/bonds/modelhosting/modal/client.go",
       "go/bonds/modelhosting/modal/source.go",
-      "go/bonds/modelhosting/modal/pricing.go"
+      "go/bonds/modelhosting/modal/pricing.go",
+      "go/bonds/modelhosting/modal/browser_js.go",
+      "go/bonds/modelhosting/modal/settings.go"
     ],
     "checks": [
       {
@@ -24273,6 +24314,17 @@
         "mode": "contract",
         "path": "go/bonds/modelhosting/modal/modal_test.go",
         "case": "TestModalDatedPricing"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/model-hosting-modal"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/modelhosting/conformance/settings_test.go",
+        "case": "TestPublishedModelHostingSecretDefinitions/modal",
+        "receipt": "go/evidence/local-live-model-hosting-settings-42d9013feb.json"
       }
     ]
   },
