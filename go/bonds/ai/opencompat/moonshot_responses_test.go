@@ -45,9 +45,9 @@ func TestMoonshotNativeResponsesLive(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not initialize the native Moonshot provider")
 	}
-	question := "Use the web search tool before answering. Find the latest published European Central Bank EUR-to-USD reference rate. Report its publication date, rate, and the ECB source URL. Do not estimate."
-	request := ai.Chat{RequestID: "go-moonshot-native-search", Model: "kimi-k3.1-pro", NonStreaming: true,
-		Messages: []ai.Message{{Role: ai.User, Text: &question}}, Thinking: &ai.Thinking{Effort: "low"}, MaxTokens: 800,
+	question := "Run one web_search for the latest published European Central Bank EUR-to-USD reference rate. Use the live source to report the publication date, rate, and ECB URL. If the live source is unavailable, say so."
+	request := ai.Chat{RequestID: "go-moonshot-native-stream-search", Model: "kimi-k3.1-pro",
+		Messages: []ai.Message{{Role: ai.User, Text: &question}}, Thinking: &ai.Thinking{Effort: "low"}, MaxTokens: 1200,
 		ServerTools: []ai.ServerTool{{Type: "web_search", Name: "go-public-search"}}}
 	var done *ai.Usage
 	var answer strings.Builder
