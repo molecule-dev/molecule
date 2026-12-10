@@ -100,6 +100,118 @@ async fn git_workspace_discovers_bare_repositories_and_verifies_local_bundle_ref
     );
 }
 
+#[tokio::test]
+#[ignore = "requires the published Molecule git-workspace module"]
+async fn workspace_bundle_integrity_matches_published_restore_verification() {
+    let temporary = tempfile::tempdir().unwrap();
+    let root = temporary.path();
+    let working = root.join("rust-audit-history");
+    fs::create_dir(&working).unwrap();
+    git(&working, &["init", "-b", "rust-main"]);
+    fs::write(
+        working.join("rust-note.txt"),
+        b"rust archive restore fixture\n",
+    )
+    .unwrap();
+    git(&working, &["add", "rust-note.txt"]);
+    git(&working, &["commit", "-m", "Rust restore fixture"]);
+    let parent = String::from_utf8(git(&working, &["rev-parse", "HEAD"])).unwrap();
+    let found = discover(root, Options::default()).await.unwrap();
+    let provider = Git::new("/usr/bin/git".into(), Duration::from_secs(5)).unwrap();
+    let complete = root.join("rust-complete.bundle");
+    provider
+        .bundle_repo(&found.repositories[0], &complete)
+        .await
+        .unwrap();
+    let data = fs::read(&complete).unwrap();
+    let truncated = root.join("rust-truncated.bundle");
+    fs::write(&truncated, &data[..data.len() - 16]).unwrap();
+    git(
+        &working,
+        &["commit", "--allow-empty", "-m", "Rust incremental fixture"],
+    );
+    let incremental = root.join("rust-incremental.bundle");
+    git(
+        &working,
+        &[
+            "bundle",
+            "create",
+            incremental.to_str().unwrap(),
+            "refs/heads/rust-main",
+            &format!("^{}", parent.trim()),
+        ],
+    );
+    let invalid = root.join("rust-invalid.bundle");
+    fs::write(&invalid, b"rust invalid fixture\n").unwrap();
+    let native = [
+        provider.verify_bundle_restorable(&complete).await,
+        provider.verify_bundle_restorable(&truncated).await,
+        provider.verify_bundle_restorable(&incremental).await,
+        provider.verify_bundle_restorable(&invalid).await,
+    ];
+    assert_eq!(
+        native,
+        [
+            Ok(()),
+            Err(Error::InvalidBundle),
+            Err(Error::InvalidBundle),
+            Err(Error::InvalidBundle)
+        ]
+    );
+
+    let module = std::env::var_os("MOLECULE_TEST_GIT_WORKSPACE_JS_MODULE").unwrap();
+    let output = tokio::process::Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/discovery-reference.mjs"
+        ))
+        .arg(module)
+        .arg(root)
+        .arg("bundles")
+        .output()
+        .await
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "published Git bundle fixture failed"
+    );
+    let expected = serde_json::from_slice::<Vec<serde_json::Value>>(&output.stdout).unwrap();
+    assert_eq!(expected[0]["header"], true);
+    assert_eq!(expected[1]["header"], true);
+    assert_eq!(expected[2]["header"], false);
+    assert_eq!(expected[3]["header"], false);
+    let restored = expected
+        .iter()
+        .map(|entry| entry["restorable"].as_bool().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(restored, native.map(|result| result.is_ok()));
+}
+
+#[tokio::test]
+async fn workspace_bundle_restores_sha256_object_format() {
+    let root = tempfile::tempdir().unwrap();
+    let repository = root.path().join("rust-sha256");
+    fs::create_dir(&repository).unwrap();
+    git(
+        &repository,
+        &["init", "--object-format=sha256", "-b", "rust-main"],
+    );
+    git(
+        &repository,
+        &["commit", "--allow-empty", "-m", "Rust SHA-256 fixture"],
+    );
+    let found = discover(root.path(), Options::default()).await.unwrap();
+    let provider = Git::new("/usr/bin/git".into(), Duration::from_secs(5)).unwrap();
+    let bundle = root.path().join("rust-sha256.bundle");
+    provider
+        .bundle_repo(&found.repositories[0], &bundle)
+        .await
+        .unwrap();
+    provider.verify_bundle_restorable(&bundle).await.unwrap();
+}
+
 #[cfg(unix)]
 #[tokio::test]
 #[ignore = "requires the published Molecule git-workspace module"]

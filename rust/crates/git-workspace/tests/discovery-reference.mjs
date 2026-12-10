@@ -1,8 +1,11 @@
 import { execFile } from 'node:child_process'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const [modulePath, root] = process.argv.slice(2)
-const { discoverRepos } = await import(pathToFileURL(modulePath))
+const [modulePath, root, mode] = process.argv.slice(2)
+const { discoverRepos, verifyBundle, verifyBundleRestorable } = await import(
+  pathToFileURL(modulePath)
+)
 const git = (args, { cwd = root } = {}) =>
   new Promise((resolve, reject) => {
     execFile(
@@ -16,7 +19,7 @@ const git = (args, { cwd = root } = {}) =>
           GIT_CONFIG_GLOBAL: '/dev/null',
           GIT_CONFIG_NOSYSTEM: '1',
           GIT_TERMINAL_PROMPT: '0',
-          GIT_ALLOW_PROTOCOL: '',
+          GIT_ALLOW_PROTOCOL: mode === 'bundles' ? 'file' : '',
         },
       },
       (error, stdout, stderr) => {
@@ -29,10 +32,22 @@ const git = (args, { cwd = root } = {}) =>
     )
   })
 
-const { repos, unreadable } = await discoverRepos(git, root)
-process.stdout.write(
-  JSON.stringify({
-    repositories: repos.map(({ path, bare }) => ({ path, bare })),
-    unreadable: unreadable.map(({ path }) => path),
-  }),
-)
+if (mode === 'bundles') {
+  const evidence = []
+  for (const fixture of ['rust-complete', 'rust-truncated', 'rust-incremental', 'rust-invalid']) {
+    const bundle = join(root, `${fixture}.bundle`)
+    evidence.push({
+      header: await verifyBundle(git, bundle, join(root, `${fixture}-header.git`)),
+      restorable: await verifyBundleRestorable(git, bundle, join(root, `${fixture}-restored`)),
+    })
+  }
+  process.stdout.write(JSON.stringify(evidence))
+} else {
+  const { repos, unreadable } = await discoverRepos(git, root)
+  process.stdout.write(
+    JSON.stringify({
+      repositories: repos.map(({ path, bare }) => ({ path, bare })),
+      unreadable: unreadable.map(({ path }) => path),
+    }),
+  )
+}

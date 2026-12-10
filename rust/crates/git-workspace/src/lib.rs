@@ -301,7 +301,7 @@ impl Git {
         })
     }
 
-    /// Create a bundle of every reachable ref, verifying it before publication.
+    /// Create a standalone bundle of every reachable ref and verify its pack before publication.
     pub async fn bundle_repo(
         &self,
         repository: &Repository,
@@ -348,16 +348,7 @@ impl Git {
         if !output.success || !staged.is_file() {
             return Err(Error::Unavailable);
         }
-        let verify = self
-            .run(
-                repository,
-                &["bundle", "verify", "--quiet", "--"],
-                Some((&staged, "")),
-            )
-            .await?;
-        if !verify.success {
-            return Err(Error::InvalidBundle);
-        }
+        self.verify_bundle_restorable(&staged).await?;
         fs::hard_link(&staged, destination).map_err(|error| {
             if error.kind() == io::ErrorKind::AlreadyExists {
                 Error::ExistingBundle
@@ -368,33 +359,42 @@ impl Git {
         Ok(())
     }
 
+    /// Verify a standalone bundle by restoring its objects and refs in a private bare repository.
+    pub async fn verify_bundle_restorable(&self, bundle: &Path) -> Result<(), Error> {
+        if !bundle.is_absolute() {
+            return Err(Error::UnsafeMetadata);
+        }
+        if !bundle
+            .symlink_metadata()
+            .is_ok_and(|metadata| metadata.is_file())
+        {
+            return Err(Error::InvalidBundle);
+        }
+        let scratch = tempfile::Builder::new()
+            .prefix("rust-git-verify-")
+            .tempdir()
+            .map_err(|_| Error::Unavailable)?;
+        let mut command = self.command(scratch.path());
+        command
+            .env("GIT_ALLOW_PROTOCOL", "file")
+            .args(["clone", "--bare", "--no-local", "--quiet", "--"])
+            .arg(bundle)
+            .arg(scratch.path().join("restored.git"));
+        self.run_command(command)
+            .await?
+            .success
+            .then_some(())
+            .ok_or(Error::InvalidBundle)
+    }
+
     async fn run(
         &self,
         repo: &Repository,
         args: &[&str],
         trailing: Option<(&Path, &str)>,
     ) -> Result<ProcessOutput, Error> {
-        let mut command = Command::new(&self.executable);
-        command
-            .env_clear()
-            .env("PATH", "/usr/bin:/bin")
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env("GIT_TERMINAL_PROMPT", "0")
-            .env("GIT_ALLOW_PROTOCOL", "")
-            .env("GIT_NO_LAZY_FETCH", "1")
-            .env("GIT_NO_REPLACE_OBJECTS", "1")
-            .current_dir(&repo.directory)
-            .arg("--git-dir")
-            .arg(&repo.git_directory)
-            .args([
-                "-c",
-                "core.hooksPath=/dev/null",
-                "-c",
-                "core.fsmonitor=false",
-                "-c",
-                "gc.auto=0",
-            ]);
+        let mut command = self.command(&repo.directory);
+        command.arg("--git-dir").arg(&repo.git_directory);
         if !repo.bare {
             command.arg("--work-tree").arg(&repo.directory);
         }
@@ -405,6 +405,33 @@ impl Git {
                 command.arg(flag);
             }
         }
+        self.run_command(command).await
+    }
+
+    fn command(&self, directory: &Path) -> Command {
+        let mut command = Command::new(&self.executable);
+        command
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .env("GIT_ALLOW_PROTOCOL", "")
+            .env("GIT_NO_LAZY_FETCH", "1")
+            .env("GIT_NO_REPLACE_OBJECTS", "1")
+            .current_dir(directory)
+            .args([
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "core.fsmonitor=false",
+                "-c",
+                "gc.auto=0",
+            ]);
+        command
+    }
+
+    async fn run_command(&self, mut command: Command) -> Result<ProcessOutput, Error> {
         command
             .kill_on_drop(true)
             .stdin(Stdio::null())
