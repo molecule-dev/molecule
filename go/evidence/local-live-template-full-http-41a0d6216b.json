@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "41a0d6216b5ea65439459f5700cd67594087b126",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T19:16:40Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/templates_test.go",
+      "case": "TestPostgreSQLTemplateHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/template_typescript_test.go",
+      "case": "TestPublishedTemplateHTTP/Go",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/template_typescript_test.go",
+      "case": "TestPublishedTemplateHTTP/Published",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/template_typescript_test.go",
+      "case": "TestPublishedTemplateServiceSharesPostgreSQL",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/templates_test.go",
+      "case": "TestSQLiteTemplateHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/resources/template/substitute_test.go",
+      "case": "TestTemplateMissingVariablesFollowPublishedOrder/published_instantiator",
+      "status": "passed"
+    }
+  ]
+}
