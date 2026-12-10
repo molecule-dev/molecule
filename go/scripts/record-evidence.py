@@ -53,6 +53,9 @@ def run_checks(root, checks):
     packages = sorted({"." + package.removeprefix(MODULE) for package, _ in checks})
     names = sorted({name.split("/", 1)[0] for _, name in checks})
     selector = "^(" + "|".join(re.escape(name) for name in names) + ")$"
+    if len(checks) == 1:
+        (_, case), = checks
+        selector = "/".join(f"^{re.escape(part)}$" for part in case.split("/"))
     command = ["go", "test", "-race", "-count=1", "-json", "-timeout=8m", "-run", selector, *packages]
     results = {}
     with subprocess.Popen(command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as test:

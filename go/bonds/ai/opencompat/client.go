@@ -10,6 +10,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -72,14 +73,23 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.API != ChatCompletions && (cfg.API != Responses || cfg.localContract) || cfg.MaxTokens < 0 {
 		return nil, ai.ErrProviderConfig
 	}
+	if cfg.Name == "moonshot" {
+		cfg.UseCompletionTokenLimit = true
+		if cfg.MaxTokens == 0 {
+			cfg.MaxTokens = 4096
+		}
+	}
 	if cfg.QuotaSemantics == "" {
 		cfg.QuotaSemantics = RetryableQuota
 		host := strings.ToLower(strings.TrimSuffix(address.Hostname(), "."))
 		if cfg.Name == "openai" && (openAIHost(host) || strings.HasSuffix(host, ".openai.azure.com")) {
 			cfg.QuotaSemantics = OpenAIQuota
 		}
+		if cfg.Name == "moonshot" {
+			cfg.QuotaSemantics = MoonshotQuota
+		}
 	}
-	if cfg.QuotaSemantics != OpenAIQuota && cfg.QuotaSemantics != RetryableQuota {
+	if cfg.QuotaSemantics != OpenAIQuota && cfg.QuotaSemantics != MoonshotQuota && cfg.QuotaSemantics != RetryableQuota {
 		return nil, ai.ErrProviderConfig
 	}
 	if cfg.API == Responses {
@@ -96,7 +106,7 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.Timeout < 0 || cfg.StreamTimeouts.FirstContent < 0 || cfg.StreamTimeouts.BetweenChunks < 0 {
 		return nil, ai.ErrProviderConfig
 	}
-	cfg.Retry, err = cfg.Retry.withDefaults()
+	cfg.Retry, err = cfg.Retry.withDefaults(cfg.Name == "moonshot")
 	if err != nil {
 		return nil, err
 	}
@@ -152,6 +162,9 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	if emit == nil {
 		return errors.New("ai: event consumer is required")
 	}
+	if p.cfg.Retry.UntilAborted && ctx.Done() == nil {
+		return errors.New("ai: Moonshot unlimited retries require a cancelable context")
+	}
 	if input.RequestID == "" {
 		input.RequestID = uuid.New()
 	}
@@ -164,8 +177,11 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, p.cfg.Timeout)
-	defer cancel()
+	if !p.cfg.Retry.UntilAborted {
+		bounded, cancel := context.WithTimeout(ctx, p.cfg.Timeout)
+		defer cancel()
+		ctx = bounded
+	}
 	if p.cfg.localContract && p.cfg.API == ChatCompletions {
 		return p.chatLocal(ctx, input, model, request, emit)
 	}
@@ -176,7 +192,7 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 		err := p.retry(ctx, input, model, func() (int, http.Header, func(), error) {
 			value, reply, err := httpclient.JSON[json.RawMessage](ctx, p.client, request)
 			decoded, response = value, reply
-			if p.quotaStatus(reply.Status) && openAIQuotaExhausted(reply.Body) {
+			if p.quotaStatus(reply.Status) && p.quotaExhausted(reply.Body) {
 				err = errors.Join(ErrQuotaExhausted, &httpclient.Error{Code: "UPSTREAM_STATUS", Status: reply.Status})
 			}
 			return reply.Status, reply.Header, nil, err
@@ -201,7 +217,7 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 		response = reply
 		if p.quotaStatus(reply.Status) && reply.Body != nil {
 			payload, readErr := io.ReadAll(io.LimitReader(reply.Body, maxQuotaBody+1))
-			if readErr == nil && openAIQuotaExhausted(payload) {
+			if readErr == nil && p.quotaExhausted(payload) {
 				err = errors.Join(ErrQuotaExhausted, &httpclient.Error{Code: "UPSTREAM_STATUS", Status: reply.Status})
 			}
 		}
@@ -243,7 +259,7 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 		state := newResponsesState(input, model, metadata, consumer)
 		err = state.read(response.Body)
 	} else {
-		state := streamState{meta: metadata, emit: consumer, tools: make(map[int]*toolState)}
+		state := streamState{meta: metadata, emit: consumer, tools: make(map[int]*toolState), reasoningFirst: p.cfg.Name == "moonshot"}
 		err = state.read(response.Body)
 	}
 	if watch != nil {
@@ -268,7 +284,7 @@ func (p *Provider) complete(decoded json.RawMessage, input ai.Chat, model string
 	if json.Unmarshal(decoded, &response) != nil {
 		return ai.ErrProvider
 	}
-	state := streamState{meta: metadata, emit: emit, tools: make(map[int]*toolState)}
+	state := streamState{meta: metadata, emit: emit, tools: make(map[int]*toolState), reasoningFirst: p.cfg.Name == "moonshot"}
 	if err := state.accept(response); err != nil {
 		return err
 	}
@@ -301,7 +317,8 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 		}
 		return p.postRequest(input, body), nil
 	}
-	messages, err := history(input.Messages, p.cfg.localContract)
+	moonshot := p.cfg.Name == "moonshot"
+	messages, err := history(input.Messages, p.cfg.localContract, moonshot)
 	if err != nil {
 		return httpclient.Request{}, err
 	}
@@ -330,7 +347,9 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 	if input.Temperature != nil {
 		payload["temperature"] = *input.Temperature
 	}
-	if input.Thinking != nil && input.Thinking.Effort != "" {
+	if moonshot {
+		applyMoonshotReasoning(payload, input)
+	} else if input.Thinking != nil && input.Thinking.Effort != "" {
 		payload["reasoning_effort"] = input.Thinking.Effort
 	}
 	if id := input.EndUserID.Value(); id != "" {
@@ -387,7 +406,7 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 		}
 		if choice.Mode == ai.ToolNamed {
 			payload["tool_choice"] = map[string]any{"type": "function", "function": map[string]string{"name": choice.Name}}
-		} else if !p.cfg.localContract || choice.Mode == ai.ToolRequired {
+		} else if !p.cfg.localContract && !moonshot || choice.Mode == ai.ToolRequired {
 			payload["tool_choice"] = choice.Mode
 		}
 	}
@@ -400,7 +419,7 @@ func (p *Provider) postRequest(input ai.Chat, payload map[string]any) httpclient
 		header.Set("Authorization", "Bearer "+p.cfg.APIKey)
 	}
 	if input.RequestID != "" {
-		if p.cfg.localContract {
+		if p.cfg.localContract || p.cfg.Name == "moonshot" {
 			header.Set("X-Mol-Request-Id", input.RequestID)
 		} else {
 			header.Set("X-Client-Request-Id", input.RequestID)
@@ -412,7 +431,40 @@ func (p *Provider) postRequest(input ai.Chat, payload map[string]any) httpclient
 	return httpclient.Request{URL: p.cfg.Endpoint, Method: http.MethodPost, Body: payload, Header: header, Timeout: p.cfg.Timeout}
 }
 
-func history(input []ai.Message, local bool) ([]map[string]any, error) {
+func applyMoonshotReasoning(payload map[string]any, input ai.Chat) {
+	// Model aliases only affect the outbound ID. Apply capability rules to the catalog model.
+	delete(payload, "thinking")
+	delete(payload, "reasoning_effort")
+	effort := ""
+	if input.Thinking != nil {
+		effort = input.Thinking.Effort
+	}
+	switch {
+	case strings.HasPrefix(input.Model, "kimi-k3"):
+		if effort == "low" || effort == "high" || effort == "max" {
+			payload["reasoning_effort"] = effort
+		}
+	case strings.HasPrefix(input.Model, "kimi-k2.7-code"):
+		// This family always reasons and accepts neither thinking control.
+	case input.Thinking != nil:
+		if effort == "" {
+			effort = "low"
+			if input.Thinking.BudgetTokens >= 8000 {
+				effort = "high"
+			}
+		}
+		payload["reasoning_effort"] = effort
+	default:
+		switch effort = strings.ToLower(os.Getenv("KIMI_REASONING_EFFORT")); effort {
+		case "minimal", "low", "medium", "high":
+			payload["reasoning_effort"] = effort
+		default:
+			payload["thinking"] = map[string]string{"type": "disabled"}
+		}
+	}
+}
+
+func history(input []ai.Message, local, moonshot bool) ([]map[string]any, error) {
 	if local {
 		input = localMessages(input)
 	}
@@ -464,23 +516,26 @@ func history(input []ai.Message, local bool) ([]map[string]any, error) {
 				return nil, errors.New("ai: unsupported rich content block")
 			}
 		}
-		if local {
+		if local || moonshot {
 			result = append(result, results...)
 		}
 		if len(content) > 0 || len(calls) > 0 || len(results) == 0 {
 			message["content"] = content
-			if local && len(content) == 1 && content[0]["type"] == "text" && len(calls) == 0 && len(results) == 0 {
+			if (local || moonshot) && len(content) == 1 && content[0]["type"] == "text" && len(calls) == 0 && len(results) == 0 {
 				message["content"] = content[0]["text"]
 			}
 			if len(calls) > 0 {
 				message["tool_calls"] = calls
-				if local && len(content) == 0 {
+				if (local || moonshot) && len(content) == 0 {
 					message["content"] = nil
+				}
+				if moonshot {
+					message["reasoning_content"] = item.Reasoning
 				}
 			}
 			result = append(result, message)
 		}
-		if !local {
+		if !local && !moonshot {
 			result = append(result, results...)
 		}
 	}

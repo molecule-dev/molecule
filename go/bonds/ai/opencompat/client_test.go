@@ -159,9 +159,13 @@ func TestCompatibleChatProtocols(t *testing.T) {
 	const prompt = "go chat protocol fixture"
 	for _, profile := range opencompat.Profiles() {
 		t.Run(profile.Name, func(t *testing.T) {
+			correlationHeader := "X-Client-Request-Id"
+			if profile.Name == "moonshot" {
+				correlationHeader = "X-Mol-Request-Id"
+			}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path != profile.Path || r.Header.Get("Authorization") != "Bearer go-fixture-key" ||
-					r.Header.Get("X-Client-Request-Id") != "go-fixture-request" {
+					r.Header.Get(correlationHeader) != "go-fixture-request" {
 					t.Error("chat transport used the wrong endpoint, credentials, or request correlation")
 				}
 				var body struct {
@@ -203,7 +207,11 @@ func TestCompatibleChatProtocols(t *testing.T) {
 			for i, event := range events {
 				types[i] = event.Type
 			}
-			if !slices.Equal(types, []string{"keep_alive", "text", "thinking", "tool_use_start", "tool_input_delta", "tool_input_delta", "usage", "tool_use", "done"}) {
+			expected := []string{"keep_alive", "text", "thinking", "tool_use_start", "tool_input_delta", "tool_input_delta", "usage", "tool_use", "done"}
+			if profile.Name == "moonshot" {
+				expected[1], expected[2] = expected[2], expected[1]
+			}
+			if !slices.Equal(types, expected) {
 				t.Fatalf("unexpected normalized event sequence: %v", types)
 			}
 			last := events[len(events)-1]

@@ -19,6 +19,7 @@ type QuotaSemantics string
 
 const (
 	OpenAIQuota    QuotaSemantics = "openai"
+	MoonshotQuota  QuotaSemantics = "moonshot"
 	RetryableQuota QuotaSemantics = "retryable"
 )
 
@@ -32,7 +33,25 @@ func openAIHost(host string) bool {
 }
 
 func (p *Provider) quotaStatus(status int) bool {
-	return status == http.StatusTooManyRequests && p.cfg.QuotaSemantics == OpenAIQuota
+	switch p.cfg.QuotaSemantics {
+	case OpenAIQuota:
+		return status == http.StatusTooManyRequests
+	case MoonshotQuota:
+		return status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable
+	default:
+		return false
+	}
+}
+
+func (p *Provider) quotaExhausted(body []byte) bool {
+	if p.cfg.QuotaSemantics == OpenAIQuota {
+		return openAIQuotaExhausted(body)
+	}
+	if p.cfg.QuotaSemantics != MoonshotQuota || len(body) > maxQuotaBody {
+		return false
+	}
+	var problem struct{ Error struct{ Type string } }
+	return json.Unmarshal(body, &problem) == nil && problem.Error.Type == "exceeded_current_quota_error"
 }
 
 func openAIQuotaExhausted(body []byte) bool {
@@ -56,21 +75,24 @@ func openAIQuotaExhausted(body []byte) bool {
 	}
 }
 
-// RetryPolicy retries confirmed rate-limit and overload responses at most three times.
+// RetryPolicy replays a request only after a confirmed rate-limit or overload response.
 type RetryPolicy struct {
 	MaxRetries int
 	BaseDelay  time.Duration
 	MaxDelay   time.Duration
+	// UntilAborted is supported by the Moonshot profile and requires a cancelable chat context.
+	UntilAborted bool
 }
 
-func (r RetryPolicy) withDefaults() (RetryPolicy, error) {
+func (r RetryPolicy) withDefaults(moonshot bool) (RetryPolicy, error) {
 	if r.BaseDelay == 0 {
 		r.BaseDelay = 250 * time.Millisecond
 	}
 	if r.MaxDelay == 0 {
 		r.MaxDelay = 5 * time.Second
 	}
-	if r.MaxRetries < 0 || r.MaxRetries > 3 || r.BaseDelay < 0 || r.MaxDelay < r.BaseDelay || r.MaxDelay > time.Minute {
+	if r.MaxRetries < 0 || !moonshot && (r.MaxRetries > 3 || r.UntilAborted) ||
+		r.BaseDelay < 0 || r.MaxDelay < r.BaseDelay || r.MaxDelay > time.Minute {
 		return RetryPolicy{}, ai.ErrProviderConfig
 	}
 	return r, nil
@@ -80,16 +102,18 @@ func (p *Provider) retry(ctx context.Context, input ai.Chat, model string,
 	request func() (status int, headers http.Header, discard func(), err error),
 ) error {
 	policy := p.cfg.Retry
+	backoff := policy.BaseDelay
 	for attempt := 1; ; attempt++ {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		status, headers, discard, err := request()
-		if status != 429 && status != 503 && (status != 529 || p.cfg.localContract) {
+		if status != 429 && status != 503 && (status != 529 || p.cfg.localContract || p.cfg.Name == "moonshot") {
 			return err
 		}
 		event := ai.RateLimitEvent{Provider: p.cfg.Name, Model: model, Status: status, Attempt: attempt}
-		delay := min(policy.BaseDelay<<(attempt-1), policy.MaxDelay)
+		delay := backoff
+		backoff = min(backoff*2, policy.MaxDelay)
 		retryHeader := headers.Get("Retry-After")
 		if p.cfg.localContract {
 			if seconds, err := strconv.ParseUint(strings.TrimSpace(retryHeader), 10, 64); err == nil {
@@ -101,7 +125,11 @@ func (p *Provider) retry(ctx context.Context, input ai.Chat, model string,
 			event.RetryAfterSeconds = &seconds
 			delay = max(delay, *retryAfter)
 		}
-		event.WillRetry = !errors.Is(err, ErrQuotaExhausted) && attempt <= policy.MaxRetries && delay <= policy.MaxDelay && ctx.Err() == nil
+		if policy.UntilAborted && delay > policy.MaxDelay {
+			delay = policy.MaxDelay
+		}
+		hasBudget := policy.UntilAborted || !errors.Is(err, ErrQuotaExhausted) && attempt <= policy.MaxRetries
+		event.WillRetry = hasBudget && delay <= policy.MaxDelay && ctx.Err() == nil
 		if event.WillRetry {
 			if p.cfg.localContract {
 				delay += time.Duration(rand.Int64N(int64(500 * time.Millisecond)))

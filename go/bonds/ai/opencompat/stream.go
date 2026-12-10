@@ -80,6 +80,7 @@ type streamState struct {
 	emit           ai.Emit
 	tools          map[int]*toolState
 	finished, seen bool
+	reasoningFirst bool
 }
 
 func (s *streamState) read(source io.Reader) error {
@@ -153,17 +154,19 @@ func (s *streamState) accept(input chunk) error {
 		if part == nil {
 			continue
 		}
-		if content := part.Content; content != "" {
-			if err := emit(ai.Event{Type: "text", Content: content}); err != nil {
-				return err
-			}
-		}
 		reasoning := part.ReasoningContent
 		if reasoning == "" {
 			reasoning = part.Reasoning
 		}
-		if reasoning != "" {
-			if err := emit(ai.Event{Type: "thinking", Content: reasoning}); err != nil {
+		content := []ai.Event{{Type: "text", Content: part.Content}, {Type: "thinking", Content: reasoning}}
+		if s.reasoningFirst {
+			content[0], content[1] = content[1], content[0]
+		}
+		for _, event := range content {
+			if event.Content == "" {
+				continue
+			}
+			if err := emit(event); err != nil {
 				return err
 			}
 		}

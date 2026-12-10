@@ -857,6 +857,12 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-emails-mailgun@1.0.12
           printf 'MOLECULE_TEST_MAILGUN_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Moonshot reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-moonshot-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-ai-moonshot@1.4.0
+          printf 'MOLECULE_TEST_MOONSHOT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Prepare the pinned offline Go and TypeScript embeddings reference
         timeout-minutes: 5
         run: |
