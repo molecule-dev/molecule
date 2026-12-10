@@ -1,10 +1,15 @@
 package minimax
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
 	"io"
 	"math"
 	"net/http"
@@ -282,12 +287,36 @@ func TestMiniMaxVideoLive(t *testing.T) {
 	if os.Getenv("MOLECULE_TEST_MINIMAX_VIDEO") != "1" || os.Getenv("MINIMAX_API_KEY") == "" {
 		t.Skip("requires an explicitly enabled MiniMax video credential")
 	}
+	duration := 4.0
+	verifyLiveVideo(t, aivideo.GenerateParams{Prompt: "A single blue circle glides left to right across a plain white background. Static camera. Simple abstract animation.",
+		Model: LiteModel, Width: 640, Height: 480, DurationSeconds: &duration})
+}
+
+func TestMiniMaxVideoFirstFrameLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_MINIMAX_VIDEO_FIRST_FRAME") != "1" || os.Getenv("MINIMAX_API_KEY") == "" {
+		t.Skip("requires an explicitly enabled MiniMax first-frame video credential")
+	}
+	frame := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	draw.Draw(frame, frame.Bounds(), image.NewUniform(color.RGBA{R: 244, G: 239, B: 214, A: 255}), image.Point{}, draw.Src)
+	draw.Draw(frame, image.Rect(70, 165, 220, 315), image.NewUniform(color.RGBA{R: 38, G: 93, B: 181, A: 255}), image.Point{}, draw.Src)
+	var data bytes.Buffer
+	if err := png.Encode(&data, frame); err != nil {
+		t.Fatal("could not construct the generated first-frame fixture")
+	}
+	duration := 4.0
+	verifyLiveVideo(t, aivideo.GenerateParams{
+		Prompt: "The blue square slowly slides toward the right. Fixed camera, plain background, no text.",
+		Model:  HighspeedModel, Width: 640, Height: 480, DurationSeconds: &duration,
+		Image: &aivideo.Media{Data: data.Bytes()},
+	})
+}
+
+func verifyLiveVideo(t *testing.T, parameters aivideo.GenerateParams) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 	defer cancel()
 	provider := New(Config{BaseURL: DefaultBaseURL, Timeout: 30 * time.Second})
-	duration := 4.0
-	job, err := provider.Generate(ctx, aivideo.GenerateParams{Prompt: "A single blue circle glides left to right across a plain white background. Static camera. Simple abstract animation.",
-		Model: LiteModel, Width: 640, Height: 480, DurationSeconds: &duration})
+	job, err := provider.Generate(ctx, parameters)
 	if err != nil {
 		t.Fatal(err)
 	}
