@@ -62,7 +62,7 @@ func verifyPublishedMedication(t *testing.T, reference string, publishedSchema b
 	}
 	const root = "/api/medications"
 	token, owner := fixture.signup("go-medication-reference-owner")
-	_, outsider := fixture.signup("go-medication-reference-outsider")
+	outsiderToken, outsider := fixture.signup("go-medication-reference-outsider")
 	created := fixture.call(201, "POST", root, token,
 		`{"name":"Go interoperability schedule","dosage":"go-synthetic","times_of_day":["08:00","20:00"],"frequency":"twice_daily","start_date":"2026-12-05","end_date":"2026-12-09"}`)
 	var original medication.Medication
@@ -109,8 +109,8 @@ try {
     return status === 204 ? undefined : response.json();
   };
   const path = '/' + original;
-  await call(401, 'GET', '', undefined, 'anonymous');
-  await call(404, 'GET', path, undefined, 'outsider');
+  const unauthorized = await call(401, 'GET', '', undefined, 'anonymous');
+  const notFound = await call(404, 'GET', path, undefined, 'outsider');
   await call(404, 'PUT', path, {is_active: false}, 'outsider');
   const before = await call(200, 'GET', path);
   assert.equal(before.owner_id, owner);
@@ -120,6 +120,7 @@ try {
   assert.equal((await call(200, 'GET', path + '/logs'))[0].status, 'taken');
   const updated = await call(200, 'PUT', path, {notes:'Go reference updated', is_active:false});
   assert.equal(updated.is_active, false);
+  assert.equal(updated.notes, 'Go reference updated');
   const created = await call(201, 'POST', '', {name:'Go reference schedule', dosage:'go-synthetic', start_date:'2026-12-06', end_date:'2026-12-10'});
   assert.equal(created.frequency,'daily');
   assert.deepEqual(created.times_of_day,[]);
@@ -130,9 +131,10 @@ try {
   const bounds = '?from=2026-12-07T00%3A00%3A00Z&to=2026-12-07T23%3A59%3A59Z';
   assert.deepEqual(await call(200, 'GET', '/adherence' + bounds), {taken:1,total:2,rate:0.5});
   assert.equal((await call(200, 'GET', '')).length,2);
-  assert.equal((await call(400, 'POST', '', {name:[] })).errors[0].code,'invalid_type');
+  const invalid = await call(400, 'POST', '', {name:[]});
+  assert.equal(invalid.errors[0].code, 'invalid_type');
   await call(204, 'DELETE', path);
-  process.stdout.write(JSON.stringify({created, logged, updated}));
+  process.stdout.write(JSON.stringify({id:created.id, created, logs:[logged], unauthorized, notFound, invalid}));
 } finally {
   server.closeAllConnections();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
@@ -148,25 +150,29 @@ try {
 		t.Fatalf("published Express medication routes failed: %v", err)
 	}
 	var result struct {
-		Created medication.Medication
-		Logged  medication.Log
-		Updated medication.Medication
+		ID                                             string
+		Created, Logs, Unauthorized, NotFound, Invalid json.RawMessage
 	}
-	if json.Unmarshal(output, &result) != nil || result.Created.ID == "" || result.Logged.ID == "" ||
-		result.Updated.Notes == nil || *result.Updated.Notes != "Go reference updated" {
+	if json.Unmarshal(output, &result) != nil || result.ID == "" {
 		t.Fatal("published Express did not return the shared PostgreSQL rows")
 	}
-	fixture.call(404, "GET", originalPath, token, "")
-	referencePath := root + "/" + result.Created.ID
-	var persisted medication.Medication
-	if json.Unmarshal(fixture.call(200, "GET", referencePath, token, "").Body.Bytes(), &persisted) != nil ||
-		!reflect.DeepEqual(persisted, result.Created) {
-		t.Fatal("Go and Express returned different shapes for the same schedule")
-	}
-	var logs []medication.Log
-	if json.Unmarshal(fixture.call(200, "GET", referencePath+"/logs", token, "").Body.Bytes(), &logs) != nil ||
-		len(logs) != 1 || !reflect.DeepEqual(logs[0], result.Logged) {
-		t.Fatal("Go and Express returned different shapes for the same dose log")
+	referencePath := root + "/" + result.ID
+	for _, check := range []struct {
+		name string
+		got  []byte
+		want json.RawMessage
+	}{
+		{"deleted schedule", fixture.call(404, "GET", originalPath, token, "").Body.Bytes(), result.NotFound},
+		{"foreign schedule", fixture.call(404, "GET", referencePath, outsiderToken, "").Body.Bytes(), result.NotFound},
+		{"anonymous list", fixture.call(401, "GET", root, "", "").Body.Bytes(), result.Unauthorized},
+		{"invalid schedule", fixture.call(400, "POST", root, token, `{"name":[]}`).Body.Bytes(), result.Invalid},
+		{"schedule", fixture.call(200, "GET", referencePath, token, "").Body.Bytes(), result.Created},
+		{"dose logs", fixture.call(200, "GET", referencePath+"/logs", token, "").Body.Bytes(), result.Logs},
+	} {
+		var actual, expected any
+		if json.Unmarshal(check.got, &actual) != nil || json.Unmarshal(check.want, &expected) != nil || !reflect.DeepEqual(actual, expected) {
+			t.Fatalf("Go and Express returned different response JSON for %s", check.name)
+		}
 	}
 	if response := fixture.call(200, "GET", root+"/adherence?from=2026-12-07&to=2026-12-08", token, ""); response.Body.String() != `{"taken":0,"total":1,"rate":0}` {
 		t.Fatal("Go adherence did not reflect the shared deletion and cascade")
