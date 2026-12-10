@@ -190,7 +190,7 @@ async fn subscription(headers: HeaderMap, request: Request<axum::body::Body>) ->
                     "autoRenewingPlan":{"autoRenewEnabled":true}}]
     });
     if receipt == "rust-legacy-order" {
-        purchase["latestOrderId"] = json!("rust-order-legacy");
+        purchase["latestOrderId"] = json!("rust-order-legacy..2");
         purchase["lineItems"].as_array_mut().unwrap().insert(
             0,
             json!({"productId":"rust-unrelated","latestSuccessfulOrderId":"rust-unrelated"}),
@@ -347,10 +347,13 @@ async fn google_play_rtdn_rechecks_subscription_and_product_against_the_publishe
         .unwrap();
     assert_eq!(renewal.id, "rust-message");
     assert_eq!(renewal.created_at, now);
-    assert_eq!(renewal.transaction_id, "rust-order-legacy");
+    assert_eq!(renewal.transaction_id, "rust-order-legacy..2");
     assert_eq!(renewal.event_type, "renewed");
     let hash = format!("{:x}", Sha256::digest(b"rust-legacy-order"));
     assert_eq!(renewal.customer_id.as_deref(), Some(hash.as_str()));
+    let identity = renewal.recurring_receipt.as_ref().unwrap();
+    assert_eq!(identity.reference, "rust-order-legacy");
+    assert_eq!(identity.fingerprint, hash);
     assert!(matches!(
         renewal.entitlement,
         NotificationEntitlement::Renew {
@@ -363,7 +366,15 @@ async fn google_play_rtdn_rechecks_subscription_and_product_against_the_publishe
         .unwrap()
         .unwrap();
     assert_eq!(proof.data["customerId"], hash);
-    assert_eq!(proof.transaction_id.as_deref(), Some("rust-order-legacy"));
+    assert_eq!(
+        proof.transaction_id.as_deref(),
+        Some("rust-order-legacy..2")
+    );
+    let owner = provider
+        .recurring_receipt("rust-legacy-order", &proof)
+        .unwrap();
+    assert_eq!(owner.reference, identity.reference);
+    assert_eq!(owner.fingerprint, identity.fingerprint);
     for (package, payload) in [
         ("com.rust.other", subscribe(2, "rust-ok", "rust-product")),
         (
@@ -437,17 +448,18 @@ async fn google_play_rtdn_rechecks_subscription_and_product_against_the_publishe
         }
     }
     assert_eq!(local.fixture.acknowledgements.load(Ordering::SeqCst), 2);
-    let refund = |token, refund_type| {
+    let refund = |token, refund_type, product_type| {
         push(
             "com.rust.fixture",
             json!({"voidedPurchaseNotification":{
                 "orderId":"rust-voided-order","purchaseToken":token,"refundType":refund_type,
+                "productType":product_type,
             }}),
             true,
         )
     };
     let verified = provider
-        .verify_notification(&headers, &refund("rust-voided-token", 1))
+        .verify_notification(&headers, &refund("rust-voided-token", 1, 2))
         .await
         .unwrap()
         .unwrap();
@@ -458,16 +470,20 @@ async fn google_play_rtdn_rechecks_subscription_and_product_against_the_publishe
         NotificationEntitlement::Revoke
     ));
     assert_eq!(local.fixture.voided_requests.load(Ordering::SeqCst), 2);
-    for (token, refund_type) in [("rust-forged-token", 1), ("rust-voided-token", 2)] {
+    for (token, refund_type, product_type) in [
+        ("rust-forged-token", 1, 2),
+        ("rust-voided-token", 2, 2),
+        ("rust-voided-token", 1, 1),
+    ] {
         assert!(
             provider
-                .verify_notification(&headers, &refund(token, refund_type))
+                .verify_notification(&headers, &refund(token, refund_type, product_type))
                 .await
                 .unwrap()
                 .is_none()
         );
     }
-    assert_eq!(local.fixture.voided_requests.load(Ordering::SeqCst), 4);
+    assert_eq!(local.fixture.voided_requests.load(Ordering::SeqCst), 6);
 }
 
 #[tokio::test]

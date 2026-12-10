@@ -188,6 +188,7 @@ pub(crate) fn payment_notification(
         event_type: event.kind,
         transaction_id,
         customer_id: Some(customer_id),
+        recurring_receipt: None,
         entitlement,
     }))
 }

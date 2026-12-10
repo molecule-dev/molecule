@@ -175,6 +175,7 @@ impl NotificationVerifier {
             event_type: notification.event_type,
             transaction_id: notification.transaction_id,
             customer_id: None,
+            recurring_receipt: None,
             entitlement,
         }))
     }

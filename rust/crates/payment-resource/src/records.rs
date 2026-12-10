@@ -8,8 +8,12 @@ use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier, Order,
 use molecule_api::database::{
     Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, Transaction,
 };
-use molecule_api::payments::{CustomerPayment, PaymentAccountLookup, PaymentError};
+use molecule_api::payments::{
+    CustomerPayment, PaymentAccountLookup, PaymentError, RecurringReceipt,
+};
+use molecule_api_auth::constant_time_equal;
 use serde_json::{Map, Value};
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 const SCHEMA: &str = r#"CREATE TABLE IF NOT EXISTS payments (
@@ -29,6 +33,20 @@ const INDEXES: [&str; 3] = [
     r#"CREATE INDEX IF NOT EXISTS "payments_userId_index" ON payments ("userId", "platformKey", "updatedAt" DESC)"#,
     r#"CREATE INDEX IF NOT EXISTS "payments_productId_index" ON payments ("productId")"#,
 ];
+
+const RECEIPT_OWNERS: &str = r#"CREATE TABLE IF NOT EXISTS "paymentReceiptOwners" (
+    "platformKey" TEXT NOT NULL,
+    "reference" TEXT NOT NULL,
+    "userId" UUID NOT NULL,
+    "fingerprint" TEXT NOT NULL,
+    PRIMARY KEY ("platformKey", "reference")
+)"#;
+
+pub(crate) struct ReceiptPayment<'a> {
+    pub(crate) user: Uuid,
+    pub(crate) transaction: &'a str,
+    pub(crate) product: &'a str,
+}
 
 /// A provider-verified transaction to bind to one account.
 pub struct NewRecord<'a> {
@@ -96,6 +114,7 @@ impl PaymentRecords {
     pub async fn open(database: Arc<dyn Database>) -> Result<Self, RecordError> {
         let mut transaction = database.begin_schema("payments").await?;
         transaction.query(SCHEMA, &[]).await?;
+        transaction.query(RECEIPT_OWNERS, &[]).await?;
         for index in INDEXES {
             transaction.query(index, &[]).await?;
         }
@@ -164,6 +183,57 @@ impl PaymentRecords {
             Some(_) => Err(RecordError::AlreadyClaimed),
             None => Err(invalid_row().into()),
         }
+    }
+
+    pub(crate) async fn claim_recurring_receipt_in(
+        &self,
+        transaction: &mut dyn Transaction,
+        platform: &str,
+        user: Uuid,
+        identity: &RecurringReceipt,
+    ) -> Result<(), RecordError> {
+        if identity.reference.is_empty() || identity.fingerprint.is_empty() {
+            return Err(RecordError::InvalidRecord);
+        }
+        transaction
+            .query(
+                r#"INSERT INTO "paymentReceiptOwners" ("platformKey", "reference", "userId", "fingerprint")
+                   VALUES ($1, $2, $3, $4) ON CONFLICT ("platformKey", "reference") DO NOTHING"#,
+                &[
+                    Parameter::Text(platform),
+                    Parameter::Text(&identity.reference),
+                    Parameter::Uuid(user),
+                    Parameter::Text(&identity.fingerprint),
+                ],
+            )
+            .await?;
+        let owner = transaction
+            .query(
+                r#"SELECT "userId", "fingerprint" FROM "paymentReceiptOwners"
+                   WHERE "platformKey" = $1 AND "reference" = $2"#,
+                &[
+                    Parameter::Text(platform),
+                    Parameter::Text(&identity.reference),
+                ],
+            )
+            .await?;
+        let owner = owner.rows.first().ok_or(RecordError::InvalidRecord)?;
+        if user_id(owner)? != user
+            || !matches!(owner.get("fingerprint"), Some(Cell::Text(value))
+                if constant_time_equal(value, &identity.fingerprint))
+        {
+            return Err(RecordError::AlreadyClaimed);
+        }
+        // Earlier versions recorded the provider order and receipt together.
+        // Respect that ownership when the buyer first verifies a renewal.
+        let existing = recurring_receipt_rows(transaction, platform, identity).await?;
+        for row in &existing {
+            let payment = read_payment_target(row)?;
+            if order_matches(payment.transaction, &identity.reference) && payment.user != user {
+                return Err(RecordError::AlreadyClaimed);
+            }
+        }
+        Ok(())
     }
 
     pub async fn find_by_transaction(
@@ -252,10 +322,94 @@ impl PaymentRecords {
     }
 
     pub async fn delete_by_user(&self, user: Uuid) -> Result<u64, RecordError> {
-        Ok(DataStore::new(self.database.clone())
-            .delete_count(&self.table, &[equals("userId", Parameter::Uuid(user))])
-            .await?)
+        let mut transaction = self.database.begin().await?;
+        let store = DataStore::in_transaction(transaction.as_mut());
+        let filter = [equals("userId", Parameter::Uuid(user))];
+        store
+            .delete_count(&name("paymentReceiptOwners"), &filter)
+            .await?;
+        let deleted = store.delete_count(&self.table, &filter).await?;
+        transaction.commit().await?;
+        Ok(deleted)
     }
+}
+
+pub(crate) async fn recurring_receipt_rows(
+    transaction: &mut dyn Transaction,
+    platform: &str,
+    identity: &RecurringReceipt,
+) -> Result<Vec<Row>, RecordError> {
+    let prefix = format!("{}..", identity.reference);
+    Ok(transaction
+        .query(
+            r#"SELECT "userId", "productId", "transactionId", receipt,
+                      data ->> $4 AS fingerprint
+               FROM payments WHERE "platformKey" = $1
+                 AND ("transactionId" = $2 OR substr("transactionId", 1, length($3)) = $3)
+               ORDER BY "updatedAt" DESC, "transactionId""#,
+            &[
+                Parameter::Text(platform),
+                Parameter::Text(&identity.reference),
+                Parameter::Text(&prefix),
+                Parameter::Text("customerId"),
+            ],
+        )
+        .await?
+        .rows)
+}
+
+pub(crate) fn receipt_payment<'a>(
+    rows: &'a [Row],
+    identity: &RecurringReceipt,
+) -> Result<Option<ReceiptPayment<'a>>, RecordError> {
+    let mut selected: Option<ReceiptPayment<'a>> = None;
+    for row in rows {
+        let payment = read_payment_target(row)?;
+        if !order_matches(payment.transaction, &identity.reference) {
+            continue;
+        }
+        let matches = match row.get("fingerprint") {
+            Some(Cell::Text(fingerprint)) => {
+                constant_time_equal(fingerprint, &identity.fingerprint)
+            }
+            _ => matches!(row.get("receipt"), Some(Cell::Text(raw))
+                if constant_time_equal(&format!("{:x}", Sha256::digest(raw.as_bytes())), &identity.fingerprint)),
+        };
+        if !matches {
+            continue;
+        }
+        if let Some(previous) = &selected {
+            if previous.user != payment.user {
+                return Err(RecordError::AlreadyClaimed);
+            }
+        } else {
+            selected = Some(payment);
+        }
+    }
+    Ok(selected)
+}
+
+fn order_matches(order: &str, reference: &str) -> bool {
+    order == reference
+        || order
+            .strip_prefix(reference)
+            .and_then(|suffix| suffix.strip_prefix(".."))
+            .is_some_and(|suffix| {
+                !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit())
+            })
+}
+
+pub(crate) fn read_payment_target(row: &Row) -> Result<ReceiptPayment<'_>, RecordError> {
+    let (Some(Cell::Text(transaction)), Some(Cell::Text(product))) =
+        (row.get("transactionId"), row.get("productId"))
+    else {
+        return Err(RecordError::InvalidRecord);
+    };
+    Ok(ReceiptPayment {
+        user: user_id(row)?,
+        transaction,
+        product,
+    })
 }
 
 fn name(value: &str) -> Identifier {

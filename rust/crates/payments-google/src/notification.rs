@@ -8,7 +8,7 @@ use chrono::{DateTime, Duration, SecondsFormat, Utc};
 use http::Method;
 use molecule_api::{
     http::HttpError,
-    payments::{NotificationEntitlement, PaymentError, PaymentNotification},
+    payments::{NotificationEntitlement, PaymentError, PaymentNotification, RecurringReceipt},
 };
 use molecule_api_http::{accepted, json};
 use serde::Deserialize;
@@ -66,6 +66,7 @@ struct Product {
 struct VoidedPurchase {
     purchase_token: String,
     order_id: String,
+    product_type: Option<u16>,
     refund_type: Option<u16>,
 }
 
@@ -185,6 +186,7 @@ impl GooglePlay {
             event_type: event.to_owned(),
             transaction_id: transaction.to_owned(),
             customer_id: Some(purchase_fingerprint(&request.purchase_token)),
+            recurring_receipt: Some(recurring_receipt(transaction, &request.purchase_token)),
             entitlement,
         }))
     }
@@ -223,6 +225,7 @@ impl GooglePlay {
             event_type: event_type.to_owned(),
             transaction_id: transaction.to_owned(),
             customer_id: Some(purchase_fingerprint(&request.purchase_token)),
+            recurring_receipt: None,
             entitlement,
         }))
     }
@@ -277,12 +280,27 @@ impl GooglePlay {
                 })
             });
             if verified {
+                let is_subscription = request.product_type == Some(1);
+                if is_subscription
+                    && let Some(current) = self.read_subscription(&request.purchase_token).await?
+                    && current["lineItems"].as_array().is_some_and(|lines| {
+                        lines.iter().any(|line| {
+                            order_id(&current, line).is_some_and(|id| id != request.order_id)
+                                && grants_entitlement(&current, line["expiryTime"].as_str())
+                        })
+                    })
+                {
+                    return Ok(None);
+                }
+                let recurring_receipt = is_subscription
+                    .then(|| recurring_receipt(&request.order_id, &request.purchase_token));
                 return Ok(Some(PaymentNotification {
                     id,
                     created_at,
                     event_type: "refund".to_owned(),
                     transaction_id: request.order_id,
                     customer_id: Some(purchase_fingerprint(&request.purchase_token)),
+                    recurring_receipt,
                     entitlement: NotificationEntitlement::Revoke,
                 }));
             }
@@ -300,4 +318,19 @@ impl GooglePlay {
 
 pub(crate) fn purchase_fingerprint(token: &str) -> String {
     format!("{:x}", Sha256::digest(token.as_bytes()))
+}
+
+pub(crate) fn recurring_receipt(order: &str, token: &str) -> RecurringReceipt {
+    let reference = order
+        .rsplit_once("..")
+        .filter(|(base, suffix)| {
+            !base.is_empty()
+                && !suffix.is_empty()
+                && suffix.bytes().all(|byte| byte.is_ascii_digit())
+        })
+        .map_or(order, |(base, _)| base);
+    RecurringReceipt {
+        reference: reference.to_owned(),
+        fingerprint: purchase_fingerprint(token),
+    }
 }

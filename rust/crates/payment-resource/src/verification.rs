@@ -208,6 +208,22 @@ async fn verify(
         .begin()
         .await
         .map_err(|_| verification_failed(name, StatusCode::INTERNAL_SERVER_ERROR))?;
+    let claim_failed = |error| match error {
+        RecordError::AlreadyClaimed => Error::new(
+            StatusCode::FORBIDDEN,
+            "user.payment.transactionAlreadyClaimed",
+            "This purchase is already associated with another account.",
+        ),
+        _ => verification_failed(name, StatusCode::INTERNAL_SERVER_ERROR),
+    };
+    if let Some((receipt, _)) = &receipt
+        && let Some(identity) = provider.recurring_receipt(receipt, &verified)
+    {
+        records
+            .claim_recurring_receipt_in(transaction.as_mut(), name, user, &identity)
+            .await
+            .map_err(claim_failed)?;
+    }
     records
         .claim_in(
             transaction.as_mut(),
@@ -221,14 +237,7 @@ async fn verify(
             },
         )
         .await
-        .map_err(|error| match error {
-            RecordError::AlreadyClaimed => Error::new(
-                StatusCode::FORBIDDEN,
-                "user.payment.transactionAlreadyClaimed",
-                "This purchase is already associated with another account.",
-            ),
-            _ => verification_failed(name, StatusCode::INTERNAL_SERVER_ERROR),
-        })?;
+        .map_err(claim_failed)?;
     let stamp = now.to_rfc3339_opts(SecondsFormat::Millis, true);
     let mut values = vec![
         (name_of("planKey"), Parameter::Text(&plan.plan_key)),

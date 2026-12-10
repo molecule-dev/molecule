@@ -246,7 +246,14 @@ pub struct PaymentNotification {
     pub event_type: String,
     pub transaction_id: String,
     pub customer_id: Option<String>,
+    pub recurring_receipt: Option<RecurringReceipt>,
     pub entitlement: NotificationEntitlement,
+}
+
+/// A verified recurring purchase whose provider order changes after renewal.
+pub struct RecurringReceipt {
+    pub reference: String,
+    pub fingerprint: String,
 }
 
 /// How the public notification route authenticates requests for a provider.
@@ -284,6 +291,15 @@ pub trait PaymentProvider: Send + Sync {
 
     fn notification_authentication(&self) -> NotificationAuthentication {
         NotificationAuthentication::SharedSecret
+    }
+
+    /// Resolve a stable receipt identity from an already verified mobile purchase.
+    fn recurring_receipt(
+        &self,
+        _receipt: &str,
+        _verified: &VerifiedSubscription,
+    ) -> Option<RecurringReceipt> {
+        None
     }
 
     /// Authenticate the original request before deriving any entitlement change.

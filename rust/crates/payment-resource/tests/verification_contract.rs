@@ -12,7 +12,7 @@ use molecule_api::database::{Cell, Database, Parameter};
 use molecule_api::http::HttpError;
 use molecule_api::payments::{
     NotificationEntitlement, PAYMENTS, PLANS, PaymentError, PaymentNotification, PaymentProvider,
-    Plan, VerificationFlow, VerifiedSubscription, sign_stripe_signature,
+    Plan, RecurringReceipt, VerificationFlow, VerifiedSubscription, sign_stripe_signature,
 };
 use molecule_api::secrets::SecretValue;
 use molecule_api_auth::{Auth, AuthConfig};
@@ -21,6 +21,7 @@ use molecule_api_payment_resource::{NewRecord, PaymentRecords, Plans, verificati
 use molecule_api_payments_stripe::Stripe;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use tower::ServiceExt;
 use uuid::Uuid;
 
@@ -139,8 +140,8 @@ async fn signed_notification_contract(database: Arc<dyn Database>) {
             assert_eq!(body["errorKey"], "user.error.webhookUnauthorized");
         }
     }
-    let (owner, _) = account(&app).await;
-    let (outsider, _) = account(&app).await;
+    let (owner, owner_token) = account(&app).await;
+    let (outsider, outsider_token) = account(&app).await;
     let owner_id = owner.to_string();
     assert_eq!(cache.get_key(&owner_id).await.unwrap(), None);
     let owner_before = read_notification_plan(database.as_ref(), owner).await;
@@ -301,20 +302,22 @@ async fn signed_notification_contract(database: Arc<dyn Database>) {
         (StatusCode::OK, StatusCode::OK)
     );
     assert_eq!(cache.get_key(&owner_id).await.unwrap().as_deref(), Some(""));
+    let store_first_order = format!("{store_transaction}..0");
     records
         .claim(NewRecord {
             user: outsider,
             platform: "rust-receipt-notification",
-            transaction: &store_transaction,
+            transaction: &store_first_order,
             product: "rust-store-product",
             data: None,
-            receipt: None,
+            receipt: Some(RECURRING_FIXTURE),
         })
         .await
         .unwrap();
     for (body, expected) in [
         ("invalid", StatusCode::OK),
         ("unavailable", StatusCode::SERVICE_UNAVAILABLE),
+        ("wrong-fingerprint", StatusCode::OK),
         ("renew", StatusCode::OK),
     ] {
         let response = app
@@ -335,6 +338,44 @@ async fn signed_notification_contract(database: Arc<dyn Database>) {
             assert_eq!(plan, outsider_before);
         }
     }
+    let submit = |user| format!("/users/{user}/verify-payment/rust-receipt-notification");
+    let body = json!({"receipt":RECURRING_FIXTURE,"planKey":"rust-server-plan"});
+    let (status, failure) = request(
+        &app,
+        "POST",
+        &submit(owner),
+        Some(&owner_token),
+        body.clone(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(
+        failure["errorKey"],
+        "user.payment.transactionAlreadyClaimed"
+    );
+    let (status, success) =
+        request(&app, "POST", &submit(outsider), Some(&outsider_token), body).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(success["props"]["planKey"], "rust-server-plan");
+    assert_eq!(
+        records
+            .find_by_transaction(
+                "rust-receipt-notification",
+                &format!("{store_transaction}..1")
+            )
+            .await
+            .unwrap(),
+        Some(outsider)
+    );
+    assert_eq!(records.delete_by_user(outsider).await.unwrap(), 2);
+    let ownership = database
+        .query(
+            r#"SELECT COUNT(*) AS total FROM "paymentReceiptOwners" WHERE "reference" = $1"#,
+            &[Parameter::Text(&store_transaction)],
+        )
+        .await
+        .unwrap();
+    assert_eq!(ownership.rows[0].get("total"), Some(&Cell::Integer(0)));
     let outsider_id = outsider.to_string();
     database
         .query(
@@ -359,10 +400,49 @@ impl ConfigProvider for NotificationConfig {
 
 struct NotificationPayments(String);
 
+const RECURRING_FIXTURE: &str = "rust-recurring-receipt-fixture";
+
+impl NotificationPayments {
+    fn identity(&self, receipt: &str) -> RecurringReceipt {
+        RecurringReceipt {
+            reference: self.0.clone(),
+            fingerprint: format!("{:x}", Sha256::digest(receipt.as_bytes())),
+        }
+    }
+}
+
 #[async_trait]
 impl PaymentProvider for NotificationPayments {
     fn provider_name(&self) -> &'static str {
         "rust-receipt-notification"
+    }
+
+    fn verification_flow(&self) -> VerificationFlow {
+        VerificationFlow::Receipt
+    }
+
+    fn recurring_receipt(
+        &self,
+        receipt: &str,
+        _verified: &VerifiedSubscription,
+    ) -> Option<RecurringReceipt> {
+        Some(self.identity(receipt))
+    }
+
+    async fn verify_receipt(
+        &self,
+        receipt: &str,
+        product: &str,
+    ) -> Result<Option<VerifiedSubscription>, PaymentError> {
+        assert_eq!(receipt, RECURRING_FIXTURE);
+        Ok(Some(VerifiedSubscription {
+            product_id: product.to_owned(),
+            price_id: None,
+            transaction_id: Some(format!("{}..1", self.0)),
+            expires_at: Some("2099-01-01T00:00:00.000Z".to_owned()),
+            auto_renews: Some(true),
+            data: json!({"customerId":self.identity(receipt).fingerprint}),
+        }))
     }
 
     async fn verify_notification(
@@ -372,12 +452,17 @@ impl PaymentProvider for NotificationPayments {
     ) -> Result<Option<PaymentNotification>, PaymentError> {
         match body {
             b"unavailable" => Err(HttpError::Unavailable.into()),
-            b"renew" => Ok(Some(PaymentNotification {
+            b"renew" | b"wrong-fingerprint" => Ok(Some(PaymentNotification {
                 id: "rust-server-event".to_owned(),
                 created_at: Utc::now().timestamp_millis(),
                 event_type: "renewed".to_owned(),
-                transaction_id: self.0.clone(),
+                transaction_id: format!("{}..1", self.0),
                 customer_id: None,
+                recurring_receipt: Some(self.identity(if body == b"renew" {
+                    RECURRING_FIXTURE
+                } else {
+                    "rust-forged-receipt-fixture"
+                })),
                 entitlement: NotificationEntitlement::Renew {
                     product_id: Some("rust-store-product".to_owned()),
                     price_id: None,

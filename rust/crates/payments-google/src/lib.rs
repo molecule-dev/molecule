@@ -12,7 +12,7 @@ use molecule_api::{
     jwt::{Algorithm, JwtProvider, SignOptions},
     payments::{
         NormalizedSubscription, PaymentError, PaymentNotification, PaymentProvider,
-        SubscriptionStatus, VerificationFlow, VerifiedSubscription,
+        RecurringReceipt, SubscriptionStatus, VerificationFlow, VerifiedSubscription,
     },
 };
 use molecule_api_http::{
@@ -294,6 +294,17 @@ impl PaymentProvider for GooglePlay {
 
     fn verification_flow(&self) -> VerificationFlow {
         VerificationFlow::Receipt
+    }
+
+    fn recurring_receipt(
+        &self,
+        receipt: &str,
+        purchase: &VerifiedSubscription,
+    ) -> Option<RecurringReceipt> {
+        purchase
+            .transaction_id
+            .as_deref()
+            .map(|order| notification::recurring_receipt(order, receipt))
     }
 
     async fn verify_notification(
