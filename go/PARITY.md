@@ -12,11 +12,11 @@ Run `python3 go/scripts/parity.py` from the repository root to regenerate this s
 | infrastructure | 6 | 2 | 4 | 0 |
 | locales | 37 | 37 | 0 | 0 |
 | middleware | 7 | 7 | 0 | 0 |
-| resources | 51 | 32 | 19 | 0 |
+| resources | 51 | 33 | 18 | 0 |
 | staging | 1 | 1 | 0 | 0 |
 | testing | 2 | 1 | 1 | 0 |
 | utilities | 34 | 28 | 6 | 0 |
-| **All packages** | 527 | 398 | 129 | 0 |
+| **All packages** | 527 | 399 | 128 | 0 |
 
 Evidence modes count packages and may overlap.
 

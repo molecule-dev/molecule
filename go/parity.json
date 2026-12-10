@@ -19493,7 +19493,7 @@
         "@molecule/api-search",
         "@molecule/api-slug"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -19599,6 +19599,18 @@
           "path": "go/app/articles_test.go",
           "case": "TestPostgreSQLArticleWireHTTP",
           "receipt": "go/evidence/local-live-article-d1-reporting-search-d66c675c71.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/article_typescript_test.go",
+          "case": "TestPublishedArticlesAndReactionsSharePostgreSQL/typescript-schema",
+          "receipt": "go/evidence/local-live-article-mixed-7ab80ccbd2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/article_typescript_test.go",
+          "case": "TestPublishedArticlesAndReactionsSharePostgreSQL/go-schema",
+          "receipt": "go/evidence/local-live-article-mixed-7ab80ccbd2.json"
         }
       ],
       "implementation": [
@@ -21653,6 +21665,18 @@
           "mode": "contract",
           "path": "go/app/resource_routes_test.go",
           "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-reaction"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/article_typescript_test.go",
+          "case": "TestPublishedArticlesAndReactionsSharePostgreSQL/typescript-schema",
+          "receipt": "go/evidence/local-live-article-mixed-7ab80ccbd2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/article_typescript_test.go",
+          "case": "TestPublishedArticlesAndReactionsSharePostgreSQL/go-schema",
+          "receipt": "go/evidence/local-live-article-mixed-7ab80ccbd2.json"
         }
       ],
       "implementation": [
