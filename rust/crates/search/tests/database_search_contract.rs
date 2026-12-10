@@ -125,13 +125,26 @@ async fn sqlite_search_reports_operation_failures_without_index_or_document_data
     let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
         .await
         .unwrap();
+    let conflicting = "rust-unpublished-ddl-index";
+    let encoded = conflicting
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    database
+        .query(
+            &format!("CREATE VIEW molecule_search_docs_{encoded} AS SELECT 1"),
+            &[],
+        )
+        .await
+        .unwrap();
     let provider = DatabaseSearch::sqlite(Arc::new(database))
         .with_sqlite_failure_tracking(Arc::new(BondFailures::attached(&registry)));
     let index = "rust-unpublished-index";
     let id = "rust-unpublished-document";
     let document = object(json!({"title":"rust-unpublished-content"}));
-    assert!(provider.create_index("", None).await.is_err());
-    assert!(provider.delete_index("").await.is_err());
+    assert!(provider.create_index(conflicting, None).await.is_err());
+    assert!(provider.delete_index(conflicting).await.is_err());
     assert!(provider.index(index, id, &document).await.is_err());
     let batch = [IndexDocument {
         id: id.to_owned(),
@@ -176,12 +189,7 @@ async fn sqlite_search_reports_operation_failures_without_index_or_document_data
         assert_eq!(fields.len(), 3);
         assert_eq!(fields["bond"], "search-sqlite");
         let operation = fields["operation"].as_str().unwrap();
-        let expected_error = if matches!(operation, "createIndex" | "deleteIndex") {
-            "InvalidSqliteSearchRequest"
-        } else {
-            "SqliteSearchFailed"
-        };
-        assert_eq!(fields["errorName"], expected_error);
+        assert_eq!(fields["errorName"], "SqliteSearchFailed");
         observed.insert(operation.to_owned());
     }
     assert_eq!(observed, expected.into_iter().map(str::to_owned).collect());
@@ -321,6 +329,31 @@ async fn sqlite_search_shares_fts_and_numeric_queries_with_the_published_provide
     }
     assert_eq!(searchable_fields[0]["total"], 1);
     assert_eq!(searchable_fields[1]["total"], 0);
+    let long_index = format!("rust-{}", "long".repeat(40));
+    search.create_index(&long_index, None).await.unwrap();
+    search
+        .index(
+            &long_index,
+            "rust-long-index",
+            &object(json!({"title":"Rust long index"})),
+        )
+        .await
+        .unwrap();
+    let wide_page = SearchQuery {
+        per_page: 2_500,
+        ..SearchQuery::default()
+    };
+    let large_input = SearchQuery {
+        text: "a".repeat(5_000),
+        ..SearchQuery::default()
+    };
+    let mut preferred_fields: Vec<_> = (0..40).map(|number| format!("missing_{number}")).collect();
+    preferred_fields.push("title".into());
+    let suggestions = SuggestOptions {
+        limit: 2_500,
+        fields: Some(preferred_fields),
+        ..SuggestOptions::default()
+    };
     let write_index = format!("{index}-write");
     let batch: Vec<IndexDocument> = serde_json::from_value(json!([
         {"id":"rust-accepted","document":{"title":"First"}},
@@ -344,6 +377,10 @@ async fn sqlite_search_shares_fts_and_numeric_queries_with_the_published_provide
         "zeroSuggestions": search.suggest(index, "rust appl", &serde_json::from_value(json!({"limit":0})).unwrap()).await.unwrap(),
         "noSuggestionFields": search.suggest(index, "rust appl", &serde_json::from_value(json!({"fields":[]})).unwrap()).await.unwrap(),
         "searchableFields": searchable_fields,
+        "widePage": stable(json!(search.search(index, &wide_page).await.unwrap())),
+        "largeInput": stable(json!(search.search(index, &large_input).await.unwrap())),
+        "longIndex": stable(json!(search.search(&long_index, &SearchQuery::default()).await.unwrap())),
+        "preferredFields": search.suggest(index, "rust appl", &suggestions).await.unwrap(),
         "bulk": bulk,
         "emptyId": search.get_document(&write_index, "").await.unwrap(),
         "accepted": search.get_document(&write_index, "rust-accepted").await.unwrap(),

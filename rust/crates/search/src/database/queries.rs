@@ -21,6 +21,7 @@ use super::{Backend, DatabaseSearchBinding, SearchFailure, Tables, parse_documen
 static SQLITE_WORD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"[\p{L}\p{N}\p{Co}][\p{L}\p{N}\p{M}\p{Co}]*").expect("valid Unicode word pattern")
 });
+const MAX_SAFE_OFFSET: u64 = (1 << 53) - 1;
 
 #[derive(Clone)]
 enum Binding {
@@ -92,17 +93,21 @@ impl MatchSql {
                 .collect(),
             Backend::Postgres(_) => words(text).into_iter().collect(),
         };
-        if terms.is_empty() {
+        if terms.is_empty() && matches!(backend, Backend::Postgres(_)) {
             result.predicate.push("1=0".into());
             return result;
         }
         match backend {
             Backend::Sqlite => {
-                let terms = terms
-                    .into_iter()
-                    .map(|word| format!("\"{word}\"*"))
-                    .collect::<Vec<_>>()
-                    .join(" ");
+                let terms = if terms.is_empty() {
+                    "\"\"".into()
+                } else {
+                    terms
+                        .into_iter()
+                        .map(|word| format!("\"{word}\"*"))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                };
                 let slot = result.bindings.text(terms);
                 result.from.push_str(&format!(
                     " JOIN {} ON {}.rowid=d.rowid",
@@ -192,17 +197,27 @@ impl DatabaseSearchBinding<'_> {
         tables: Tables,
         query: &SearchQuery,
     ) -> Result<SearchResult, SearchFailure> {
-        if query.text.len() > 4096
-            || query.filters.len() > 64
-            || query.facets.len() > 32
-            || query.sort.len() > 16
+        let sqlite = matches!(self.backend, Backend::Sqlite);
+        if !sqlite
+            && (query.text.len() > 4096
+                || query.filters.len() > 64
+                || query.facets.len() > 32
+                || query.sort.len() > 16)
         {
             return Err(SearchError::InvalidInput.into());
         }
         let began = Instant::now();
         let page = query.page;
-        let per_page = query.per_page.min(1000);
-        let offset = (i64::from(page.get()) - 1) * i64::from(per_page);
+        let per_page = if sqlite {
+            query.per_page
+        } else {
+            query.per_page.min(1000)
+        };
+        let offset = u64::from(page.get() - 1) * u64::from(per_page);
+        if offset > MAX_SAFE_OFFSET {
+            return Err(SearchError::InvalidInput.into());
+        }
+        let offset = i64::try_from(offset).map_err(|_| SearchError::InvalidInput)?;
         let backend = self.backend.clone();
         let types = self.field_types(&tables).await?;
         let mut where_sql = MatchSql::new(&tables, &backend, &query.text);
@@ -321,18 +336,16 @@ impl DatabaseSearchBinding<'_> {
         input: &str,
         options: &SuggestOptions,
     ) -> Result<Vec<Suggestion>, SearchFailure> {
-        let fields = options.fields.as_deref().unwrap_or_default();
-        if input.len() > 4096 || fields.len() > 32 {
+        let fields = options.fields.as_deref();
+        let sqlite = matches!(self.backend, Backend::Sqlite);
+        if !sqlite && (input.len() > 4096 || fields.is_some_and(|value| value.len() > 32)) {
             return Err(SearchError::InvalidInput.into());
         }
-        if options.limit == 0
-            || (matches!(self.backend, Backend::Sqlite)
-                && options.fields.as_ref().is_some_and(Vec::is_empty))
-        {
+        if options.limit == 0 {
             return Ok(Vec::new());
         }
         let matching = match &self.backend {
-            Backend::Sqlite => SQLITE_WORD.is_match(input),
+            Backend::Sqlite => !trim_coercion_whitespace(input).is_empty(),
             Backend::Postgres(_) => !words(input).is_empty(),
         };
         if !matching {
@@ -342,7 +355,11 @@ impl DatabaseSearchBinding<'_> {
         let label = label(&mut sql.bindings, &self.backend, fields)?;
         sql.predicate.push(format!("({label}) IS NOT NULL"));
         let from = sql.filtered_from();
-        let limit = sql.bindings.integer(options.limit.min(1000));
+        let limit = sql.bindings.integer(if sqlite {
+            options.limit
+        } else {
+            options.limit.min(1000)
+        });
         let query = format!(
             "SELECT {label} AS text,{} AS score {from} ORDER BY score DESC,d.id ASC LIMIT {limit}",
             sql.rank
@@ -391,29 +408,28 @@ fn sort_field(
 fn label(
     bindings: &mut Bindings,
     backend: &Backend,
-    fields: &[String],
+    fields: Option<&[String]>,
 ) -> Result<String, SearchFailure> {
-    if !fields.is_empty() {
-        let mut ordered = Vec::new();
-        for field in fields {
-            ordered.push(match backend {
-                Backend::Sqlite=>{
-                    let slot=bindings.text(path(field)?);
-                    format!("CASE WHEN json_type(d.document,{slot})='text' THEN json_extract(d.document,{slot}) END")
-                }
-                Backend::Postgres(_)=>{
-                    let slot=bindings.text(field);
-                    format!("CASE WHEN jsonb_typeof(d.document -> {slot}::text)='string' THEN d.document ->> {slot}::text END")
-                }
-            });
+    let label = match (backend, fields) {
+        (Backend::Sqlite, Some(fields)) => {
+            let fields = serde_json::to_string(fields).map_err(|_| SearchError::InvalidInput)?;
+            let preferred = bindings.text(fields);
+            format!("(SELECT field.value FROM json_each(d.document) AS field \
+                JOIN json_each({preferred}) AS preferred ON preferred.value=field.key \
+                WHERE field.type='text' ORDER BY preferred.key LIMIT 1)")
         }
-        ordered.push("NULL".into());
-        return Ok(format!("coalesce({})", ordered.join(", ")));
-    }
-    Ok(match backend {
-        Backend::Sqlite=>"(SELECT field.value FROM json_each(d.document) AS field WHERE field.type='text' AND field.key <> 'id' ORDER BY field.id LIMIT 1)".into(),
-        Backend::Postgres(_)=>"(SELECT field.value #>> '{}' FROM jsonb_each(d.document) AS field WHERE jsonb_typeof(field.value)='string' AND field.key <> 'id' ORDER BY field.key LIMIT 1)".into(),
-    })
+        (Backend::Sqlite, None) => "(SELECT field.value FROM json_each(d.document) AS field WHERE field.type='text' AND field.key <> 'id' ORDER BY field.id LIMIT 1)".into(),
+        (Backend::Postgres(_), Some(fields)) if !fields.is_empty() => {
+            let mut ordered: Vec<_> = fields.iter().map(|field| {
+                let slot = bindings.text(field);
+                format!("CASE WHEN jsonb_typeof(d.document -> {slot}::text)='string' THEN d.document ->> {slot}::text END")
+            }).collect();
+            ordered.push("NULL".into());
+            format!("coalesce({})", ordered.join(", "))
+        }
+        (Backend::Postgres(_), _) => "(SELECT field.value #>> '{}' FROM jsonb_each(d.document) AS field WHERE jsonb_typeof(field.value)='string' AND field.key <> 'id' ORDER BY field.key LIMIT 1)".into(),
+    };
+    Ok(label)
 }
 
 async fn facet_counts(

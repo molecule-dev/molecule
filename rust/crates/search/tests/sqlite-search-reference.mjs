@@ -58,6 +58,13 @@ try {
         await stableResult({ text: 'rust sche' }, `${index}-reference-default-fields`),
         await stableResult({ text: 'rust sche' }, `${index}-reference-empty-fields`),
       ],
+      widePage: await stableResult({ text: '', perPage: 2500 }),
+      largeInput: await stableResult({ text: 'a'.repeat(5000) }),
+      longIndex: await stableResult({ text: '' }, `rust-${'long'.repeat(40)}`),
+      preferredFields: await provider.suggest(index, 'rust appl', {
+        limit: 2500,
+        fields: [...Array.from({ length: 40 }, (_, number) => `missing_${number}`), 'title'],
+      }),
       bulk: await provider.bulkIndex(writeIndex, [
         { id: 'rust-accepted', document: { title: 'First' } },
         { id: 'rust-rejected', document: { title: 'Rejected' } },

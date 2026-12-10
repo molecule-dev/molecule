@@ -231,9 +231,6 @@ impl DatabaseSearchBinding<'_> {
     }
 
     fn tables(&self, name: &str) -> Result<Tables, SearchError> {
-        if name.is_empty() || name.len() > 128 {
-            return Err(SearchError::InvalidInput);
-        }
         match &self.backend {
             Backend::Sqlite => {
                 let mut encoded = String::new();
@@ -248,6 +245,9 @@ impl DatabaseSearchBinding<'_> {
                 })
             }
             Backend::Postgres(options) => {
+                if name.is_empty() || name.len() > 128 {
+                    return Err(SearchError::InvalidInput);
+                }
                 let docs = sanitize(&format!("{}{name}", options.table_prefix));
                 if docs.len() > 51
                     || docs == sanitize(&format!("{}schema_meta", options.table_prefix))
