@@ -73,12 +73,19 @@ const batch = await provider.transcribe({audio,language:'en',timestampGranularit
 const {samples} = decodeWavToMono16k(audio);
 const pcm = Buffer.alloc(samples.length*2);
 for (let i=0;i<samples.length;i++) pcm.writeInt16LE(Math.round(samples[i]*32768),i*2);
-async function* chunks() {
-  for (let i=0;i<pcm.length;i+=7111) yield pcm.subarray(i,i+7111);
+async function stream(raw, sampleRate) {
+  async function* chunks() {
+    for (let i=0;i<raw.length;i+=7111) yield raw.subarray(i,i+7111);
+  }
+  const events = [];
+  for await (const event of provider.transcribeStream(chunks(), {language:'en',sampleRate})) events.push(event);
+  return events;
 }
-const events = [];
-for await (const event of provider.transcribeStream(chunks(),{language:'en',sampleRate:16000})) events.push(event);
-process.stdout.write(JSON.stringify({batch,events}));
+const reduced = Buffer.alloc(Math.ceil(samples.length/2)*2);
+for (let i=0; i<samples.length; i+=2) reduced.writeInt16LE(pcm.readInt16LE(i*2),i);
+const events = await stream(pcm, 16000);
+const events8Khz = await stream(reduced, 8000);
+process.stdout.write(JSON.stringify({batch,events,events8Khz}));
 `
 	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 	defer cancel()
@@ -87,12 +94,13 @@ process.stdout.write(JSON.stringify({batch,events}));
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "LANG=C", "NODE_NO_WARNINGS=1"}
 	out, err := command.Output()
 	var reference struct {
-		Batch  aispeech.Transcript
-		Events []aispeech.StreamEvent
+		Batch      aispeech.Transcript
+		Events     []aispeech.StreamEvent
+		Events8Khz []aispeech.StreamEvent
 	}
 	const text = "The little red fox jumps over the lazy dog."
 	if err != nil || json.Unmarshal(out, &reference) != nil || reference.Batch.Text != text ||
-		len(reference.Batch.Words) != 9 || len(reference.Events) < 3 {
+		len(reference.Batch.Words) != 9 || len(reference.Events) < 3 || len(reference.Events8Khz) < 3 {
 		t.Fatal("the published provider did not transcribe the synthetic audio in both modes")
 	}
 	result, err := provider.Transcribe(ctx, aispeech.Transcription{
@@ -106,21 +114,32 @@ process.stdout.write(JSON.stringify({batch,events}));
 		t.Fatal("could not decode the synthetic speech fixture")
 	}
 	pcm := make([]byte, 0, len(samples)*2)
-	for _, sample := range samples {
-		pcm = binary.LittleEndian.AppendUint16(pcm, uint16(int16(math.Round(float64(sample)*32768))))
+	reduced := make([]byte, 0, len(samples)+1)
+	for i, sample := range samples {
+		value := uint16(int16(math.Round(float64(sample) * 32768)))
+		pcm = binary.LittleEndian.AppendUint16(pcm, value)
+		if i%2 == 0 {
+			reduced = binary.LittleEndian.AppendUint16(reduced, value)
+		}
 	}
-	const chunkSize = 7111
-	chunks := make(chan []byte, (len(pcm)+chunkSize-1)/chunkSize)
-	for pos := 0; pos < len(pcm); pos += chunkSize {
-		chunks <- pcm[pos:min(pos+chunkSize, len(pcm))]
-	}
-	close(chunks)
-	var events []aispeech.StreamEvent
-	if err := provider.Stream(ctx, chunks, aispeech.StreamOptions{Language: "en", SampleRate: 16000}, func(event aispeech.StreamEvent) error {
-		events = append(events, event)
-		return nil
-	}); err != nil || !reflect.DeepEqual(events, reference.Events) {
-		t.Fatal("Go streaming did not match the published append-only transcription events")
+	for _, fixture := range []struct {
+		rate   int
+		audio  []byte
+		events []aispeech.StreamEvent
+	}{{16000, pcm, reference.Events}, {8000, reduced, reference.Events8Khz}} {
+		const chunkSize = 7111
+		chunks := make(chan []byte, (len(fixture.audio)+chunkSize-1)/chunkSize)
+		for pos := 0; pos < len(fixture.audio); pos += chunkSize {
+			chunks <- fixture.audio[pos:min(pos+chunkSize, len(fixture.audio))]
+		}
+		close(chunks)
+		var events []aispeech.StreamEvent
+		if err := provider.Stream(ctx, chunks, aispeech.StreamOptions{Language: "en", SampleRate: fixture.rate}, func(event aispeech.StreamEvent) error {
+			events = append(events, event)
+			return nil
+		}); err != nil || !reflect.DeepEqual(events, fixture.events) {
+			t.Errorf("streaming at %d Hz differed from the published append-only transcription", fixture.rate)
+		}
 	}
 	if err := engine.Close(); err != nil {
 		t.Fatal("could not stop the local Needle process")

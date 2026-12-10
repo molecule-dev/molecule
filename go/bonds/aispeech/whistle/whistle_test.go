@@ -68,7 +68,7 @@ func TestWhistleBatchWindowsAndWordOffsets(t *testing.T) {
 		AudioInput: aispeech.AudioInput{Audio: clip}, TimestampGranularity: "both",
 	})
 	if err != nil || !reflect.DeepEqual(engine.batchSizes, []int{30 * speechpcm.TargetRate, speechpcm.TargetRate}) ||
-		len(engine.batchOptions) != 2 || engine.batchOptions[0] != (Options{Language: "de", Keywords: "go-first\ngo-second", WordTimestamps: true}) {
+		len(engine.batchOptions) != 2 || engine.batchOptions[0] != (Options{Language: "de", Keywords: " go-first \n\ngo-second", WordTimestamps: true}) {
 		t.Fatalf("batch inputs or options: %+v %v", engine.batchSizes, err)
 	}
 	if out.Duration == nil || *out.Duration != 31 || out.Language != "de" || out.Text != "go-window go-window" ||
@@ -112,7 +112,7 @@ func TestWhistleStreamCleanupAndAppendOnly(t *testing.T) {
 		{Type: aispeech.FinalTranscript, Text: "go-stable go-tail"},
 	}
 	if err != nil || engine.started || engine.stops != 2 || engine.streamSamples != 3 ||
-		engine.streamOptions != (Options{Language: "en", Keywords: "go-a\ngo-b"}) || !reflect.DeepEqual(actual, want) || !provider.AppendOnly() {
+		engine.streamOptions != (Options{Language: "en", Keywords: " go-a\n\n go-b "}) || !reflect.DeepEqual(actual, want) || !provider.AppendOnly() {
 		t.Fatalf("resumed session carried stale audio or lost timing/text: %+v %v", actual, err)
 	}
 }

@@ -133,14 +133,18 @@ func Blocks(ctx context.Context, audio <-chan []byte, sourceRate, blockBytes int
 	if err != nil {
 		return err
 	}
-	var buffer []byte
-	writeFull := func(data []byte) error {
+	return writeBlocks(ctx, audio, blockBytes, resampler.Push, resampler.Flush, send)
+}
+
+func writeBlocks[T any](ctx context.Context, audio <-chan []byte, blockSize int, push func([]byte) ([]T, error), flush func() ([]T, error), send func([]T) error) error {
+	var buffer []T
+	writeFull := func(data []T) error {
 		buffer = append(buffer, data...)
-		for len(buffer) >= blockBytes {
-			if err := send(buffer[:blockBytes]); err != nil {
+		for len(buffer) >= blockSize {
+			if err := send(buffer[:blockSize]); err != nil {
 				return err
 			}
-			buffer = buffer[blockBytes:]
+			buffer = buffer[blockSize:]
 		}
 		return nil
 	}
@@ -150,7 +154,7 @@ func Blocks(ctx context.Context, audio <-chan []byte, sourceRate, blockBytes int
 			return ctx.Err()
 		case chunk, open := <-audio:
 			if !open {
-				tail, err := resampler.Flush()
+				tail, err := flush()
 				if err != nil {
 					return err
 				}
@@ -162,7 +166,7 @@ func Blocks(ctx context.Context, audio <-chan []byte, sourceRate, blockBytes int
 				}
 				return nil
 			}
-			converted, err := resampler.Push(chunk)
+			converted, err := push(chunk)
 			if err != nil {
 				return err
 			}
@@ -209,6 +213,14 @@ func NewResampler(source, target int) (*Resampler, error) {
 }
 
 func (r *Resampler) Push(chunk []byte) ([]byte, error) {
+	input, err := r.input(chunk)
+	if err != nil {
+		return nil, err
+	}
+	return encode(r.samples(input)), nil
+}
+
+func (r *Resampler) input(chunk []byte) ([]int16, error) {
 	if len(chunk) > MaxChunk {
 		return nil, ErrPCM
 	}
@@ -224,7 +236,7 @@ func (r *Resampler) Push(chunk []byte) ([]byte, error) {
 	for i := range input {
 		input[i] = int16(binary.LittleEndian.Uint16(chunk[i*2:]))
 	}
-	return encode(r.samples(input)), nil
+	return input, nil
 }
 
 func (r *Resampler) Flush() ([]byte, error) {
@@ -238,16 +250,20 @@ func (r *Resampler) samples(samples []int16) []int16 {
 	if r.src == r.dst {
 		return samples
 	}
+	return interpolate(r, samples, rounded)
+}
+
+func interpolate[T any](r *Resampler, samples []int16, convert func(int64, int64) T) []T {
 	in := append(append([]int16(nil), r.tail...), samples...)
 	if len(in) == 0 {
 		return nil
 	}
-	out := make([]int16, 0)
+	out := make([]T, 0)
 	for r.position/r.dst+1 < int64(len(in)) {
 		index := r.position / r.dst
 		fraction := r.position % r.dst
 		weighted := int64(in[index])*(r.dst-fraction) + int64(in[index+1])*fraction
-		out = append(out, rounded(weighted, r.dst))
+		out = append(out, convert(weighted, r.dst))
 		r.position += r.src
 	}
 	drop := min(r.position/r.dst, int64(len(in)-1))

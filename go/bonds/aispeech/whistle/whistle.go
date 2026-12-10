@@ -115,8 +115,8 @@ func New(config Config) (*Provider, error) {
 	if err != nil {
 		return nil, err
 	}
-	keywords := NormalizeKeywords(strings.Join(config.DefaultKeywords, "\n"))
-	if len(keywords) > maxKeywordBytes {
+	keywords := strings.Join(config.DefaultKeywords, "\n")
+	if len(keywords) > maxKeywordBytes || strings.ContainsRune(keywords, 0) {
 		return nil, ErrInput
 	}
 	return &Provider{runtime: config.Runtime, language: language, keywords: keywords}, nil
@@ -135,6 +135,8 @@ func Language(input string) (string, error) {
 	}
 }
 
+// NormalizeKeywords trims each line in a human-entered keyword list.
+// The provider itself forwards explicitly supplied keyword text verbatim.
 func NormalizeKeywords(input string) string {
 	raw := strings.Split(input, "\n")
 	items := make([]string, 0, len(raw))
@@ -156,7 +158,7 @@ func (p *Provider) options(language, prompt string, words bool) (Options, error)
 	}
 	keywords := p.keywords
 	if prompt != "" {
-		keywords = NormalizeKeywords(prompt)
+		keywords = prompt
 	}
 	return Options{Language: normalized, Keywords: keywords, WordTimestamps: words}, nil
 }
@@ -264,14 +266,14 @@ func (p *Provider) Stream(ctx context.Context, audio <-chan []byte, input aispee
 		}
 		return emit(aispeech.StreamEvent{Type: aispeech.TranscriptDelta, Text: text})
 	}
-	err = speechpcm.Blocks(ctx, audio, input.SampleRate, speechpcm.TargetRate*2, func(frame []byte) error {
+	err = speechpcm.FloatBlocks(ctx, audio, input.SampleRate, speechpcm.TargetRate, func(frame []float32) error {
 		if !started {
 			if err := p.runtime.acquire(ctx); err != nil {
 				return err
 			}
 			started = true
 		}
-		part, err := p.runtime.engine.StreamProcess(ctx, speechpcm.FloatPCM16(frame), options)
+		part, err := p.runtime.engine.StreamProcess(ctx, frame, options)
 		if err != nil {
 			return err
 		}

@@ -1,6 +1,7 @@
 package speechpcm
 
 import (
+	"context"
 	"encoding/binary"
 	"math"
 )
@@ -64,11 +65,36 @@ func floatSample(data []byte, format int) float64 {
 	}
 }
 
-// FloatPCM16 converts an even-length frame of PCM16 little-endian bytes to normalized samples.
-func FloatPCM16(data []byte) []float32 {
-	out := make([]float32, len(data)/2)
-	for i := range out {
-		out[i] = float32(int16(binary.LittleEndian.Uint16(data[2*i:]))) / 32768
+// FloatBlocks resamples PCM16 into bounded 16 kHz float blocks without rounding
+// interpolated values to integers. An incomplete last PCM16 sample is ignored.
+func FloatBlocks(ctx context.Context, audio <-chan []byte, sourceRate, blockSamples int, send func([]float32) error) error {
+	if audio == nil || send == nil || blockSamples < 1 || blockSamples > MaxChunk/2 {
+		return ErrPCM
 	}
-	return out
+	r, err := NewResampler(sourceRate, TargetRate)
+	if err != nil {
+		return err
+	}
+	push := func(chunk []byte) ([]float32, error) {
+		input, err := r.input(chunk)
+		if err != nil {
+			return nil, err
+		}
+		if sourceRate == TargetRate {
+			return normalizeSamples(input), nil
+		}
+		return interpolate(r, input, func(weighted, rangeSize int64) float32 {
+			return float32(float64(weighted) / float64(rangeSize*32768))
+		}), nil
+	}
+	flush := func() ([]float32, error) { return normalizeSamples(r.finish()), nil }
+	return writeBlocks(ctx, audio, blockSamples, push, flush, send)
+}
+
+func normalizeSamples(input []int16) []float32 {
+	converted := make([]float32, len(input))
+	for i, sample := range input {
+		converted[i] = float32(sample) / 32768
+	}
+	return converted
 }

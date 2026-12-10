@@ -45,3 +45,20 @@ func TestFloatWAVPreservesFloatAndIntegerSamples(t *testing.T) {
 		t.Fatalf("integer PCM WAV was not normalized: %v %v", converted, err)
 	}
 }
+
+func TestFloatBlocksKeepsSubSamplePrecisionAcrossPCMChunks(t *testing.T) {
+	input := make(chan []byte, 3)
+	input <- []byte{0}
+	input <- []byte{0, 1, 0, 255}
+	input <- []byte{255, 128}
+	close(input)
+	var got [][]float32
+	err := FloatBlocks(t.Context(), input, 8000, 2, func(block []float32) error {
+		got = append(got, append([]float32(nil), block...))
+		return nil
+	})
+	want := [][]float32{{0, 0.5 / 32768}, {1.0 / 32768, 0}, {-1.0 / 32768}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("float PCM16 resampling differed across odd chunk boundaries: %v, %v", got, err)
+	}
+}
