@@ -6149,6 +6149,12 @@
         "path": "rust/crates/geolocation-open/tests/open_geolocation_contract.rs"
       },
       {
+        "case": "nominatim_matches_the_published_provider_against_loopback",
+        "mode": "stub-server",
+        "path": "rust/crates/geolocation-open/tests/open_geolocation_contract.rs",
+        "receipt": "rust/evidence/nominatim-published-geolocation-stub.json"
+      },
+      {
         "case": "nominatim_live_locates_public_city",
         "mode": "vendor-live",
         "path": "rust/crates/geolocation-open/tests/open_geolocation_contract.rs",
