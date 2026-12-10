@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "045b46c3687b8c0ab056b574ec8a21ca90160a1c",
+  "sourceTree": "14c6c39a7f4767902c812a7ab7e749a136d1611c",
+  "mode": "local-live",
+  "cases": [
+    "portable_server_matches_published_before_parser_and_fetch_responses",
+    "portable_default_bonds_and_routes_match_the_published_hono_inventory",
+    "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+    "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks"
+  ],
+  "reference": {
+    "npm": [
+      "@molecule/api-server-default-hono@1.0.1",
+      "@molecule/api-bonds-default-hono@1.0.0"
+    ],
+    "fixture": "rust/crates/runtime-defaults/tests/default-server-reference.mjs"
+  },
+  "scope": "The pinned Fetch server and Axum matched setup failure and sixteen wire responses, including raw-body callbacks, trailing-slash paths, repeated query values, credentialed CORS, security headers, HEAD, streamed data, health, missing routes, and typed or sanitized failures. Rust emitted two fixed error reports with method-only context. Native SQLite and isolated Docker PostgreSQL passed the portable auth cookie, payment guard, account recovery and readiness checks, with Redis-independent cryptographic cases. The published default bonds comparator also verified 23 public route registrations.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  },
+  "isolationPrefix": "rust-",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "fullContractSuite": {
+    "passed": 13,
+    "failed": 0,
+    "ignored": 0
+  }
+}

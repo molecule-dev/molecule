@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "result": "passed",
-  "runtimeCommit": "822f21e8aeae7e3f93e31f7695bfb5dcd1f9bda2",
-  "sourceTree": "4bf908c1c9caa087a9e40b919b695122081753cc",
+  "runtimeCommit": "045b46c3687b8c0ab056b574ec8a21ca90160a1c",
+  "sourceTree": "14c6c39a7f4767902c812a7ab7e749a136d1611c",
   "mode": "contract",
   "cases": [
     "portable_server_matches_published_before_parser_and_fetch_responses"
@@ -11,7 +11,7 @@
     "npm": "@molecule/api-server-default-hono@1.0.1",
     "fixture": "rust/crates/runtime-defaults/tests/default-server-reference.mjs"
   },
-  "scope": "The published Fetch server and Rust Axum server with SQLite matched eleven response cases for raw webhook bytes, JSON parsing, CORS, production security headers, route parameters, trailing slashes, HEAD, no-content responses, missing routes, health, and a typed conflict response that omitted credentials. Both reject unconfigured middleware. The explicit hosting callback supplied a trusted IP even when a competing forwarding header was present.",
+  "scope": "The exact published Fetch server and Rust Axum matched sixteen response cases for raw callbacks, JSON, repeated queries, CORS, security headers, trailing slashes, HEAD, streaming, health, client addresses, and typed and redacted failures. Ruled-out credential headers were absent and the Rust error tracker received method-only fixed diagnostics.",
   "tests": {
     "passed": 1,
     "failed": 0,

@@ -18547,8 +18547,20 @@
         "@molecule/api-middleware-cors",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "mode": "local-live",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "receipt": "rust/evidence/default-hono-server-sqlite-postgres-published-contract.json"
+        },
+        {
+          "case": "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "mode": "local-live",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "receipt": "rust/evidence/default-hono-server-sqlite-postgres-published-contract.json"
+        },
         {
           "case": "portable_server_matches_published_before_parser_and_fetch_responses",
           "mode": "contract",
@@ -18603,7 +18615,8 @@
       ],
       "implementation": [
         "rust/crates/runtime-defaults/src/lib.rs",
-        "rust/crates/molecule-api/src/server.rs"
+        "rust/crates/molecule-api/src/server.rs",
+        "rust/crates/molecule-api/src/resource.rs"
       ]
     },
     "@molecule/api-shipping": {
