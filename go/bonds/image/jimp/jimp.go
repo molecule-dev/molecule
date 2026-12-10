@@ -208,7 +208,23 @@ func (p *Provider) Thumbnail(ctx context.Context, input []byte, size int) ([]byt
 	if !dimensions(size, size) {
 		return nil, bondimage.ErrInput
 	}
-	return p.Resize(ctx, input, bondimage.ResizeOptions{Width: size, Height: size, Fit: bondimage.Cover})
+	pixels, format, err := decode(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	bounds := pixels.Bounds()
+	scale := float64(size) / float64(min(bounds.Dx(), bounds.Dy()))
+	width, height := scaledDimension(bounds.Dx(), scale), scaledDimension(bounds.Dy(), scale)
+	if !dimensions(width, height) {
+		// Extreme aspect ratios can exceed the image limit before the center crop.
+		return p.Resize(ctx, input, bondimage.ResizeOptions{Width: size, Height: size, Fit: bondimage.Cover})
+	}
+	resized, err := resizeJimp(ctx, pixels, width, height)
+	if err != nil {
+		return nil, err
+	}
+	x, y := (width-size+1)/2, (height-size+1)/2
+	return encode(ctx, resized.SubImage(image.Rect(x, y, x+size, y+size)), outputFormat(format), 0)
 }
 
 func (*Provider) Flip(ctx context.Context, input []byte) ([]byte, error) {
@@ -242,7 +258,12 @@ func (p *Provider) Rotate(ctx context.Context, input []byte, options bondimage.R
 	if err != nil {
 		return nil, err
 	}
-	result, err := rotate(ctx, pixels, options.Angle, background)
+	var result image.Image
+	if options.Background == "" {
+		result, err = rotateJimp(ctx, pixels, options.Angle)
+	} else {
+		result, err = rotate(ctx, pixels, options.Angle, background)
+	}
 	if err != nil {
 		return nil, err
 	}

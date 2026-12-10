@@ -35,6 +35,7 @@ func TestJimpMatchesPublishedRasterOperations(t *testing.T) {
 		}
 	}
 	fixture.SetNRGBA(1, 1, color.NRGBA{R: 40, G: 70, B: 50, A: 127})
+	fixture.SetNRGBA(5, 0, color.NRGBA{R: 240, G: 70, B: 50, A: 0})
 	var input bytes.Buffer
 	if err := png.Encode(&input, fixture); err != nil {
 		t.Fatal(err)
@@ -51,9 +52,16 @@ const results = {
   flip: await p.flip(data),
   flop: await p.flop(data),
   rotateClockwise: await p.rotate(data,{angle:-90}),
+  rotateArbitrary: await p.rotate(data,{angle:-27}),
+  rotateNegative: await p.rotate(data,{angle:31}),
+  rotateOdd: await p.rotate(await p.crop(data,{left:0,top:0,width:5,height:3}),{angle:-22}),
   resizeWidth: await p.resize(data,{width:3}),
   resizeHeight: await p.resize(data,{height:2}),
   resizeFill: await p.resize(data,{width:4,height:3}),
+  resizeMixed: await p.resize(data,{width:9,height:2}),
+  resizeStretch: await p.resize(data,{width:11,height:7}),
+  resizeWidthOnlyPass: await p.resize(data,{width:4,height:4}),
+  resizeToOne: await p.resize(data,{width:1,height:1}),
   thumbnail: await p.thumbnail(data,2),
   optimized: await p.optimize(data,{format:'jpeg',quality:70}),
 };
@@ -107,16 +115,41 @@ process.stdout.write(JSON.stringify({formats,metadata:await p.getMetadata(data),
 		{"rotateClockwise", bondimage.PNG, true, func() ([]byte, error) {
 			return p.Rotate(ctx, data, bondimage.RotateOptions{Angle: 90})
 		}},
-		{"resizeWidth", bondimage.PNG, false, func() ([]byte, error) {
+		{"rotateArbitrary", bondimage.PNG, true, func() ([]byte, error) {
+			return p.Rotate(ctx, data, bondimage.RotateOptions{Angle: 27})
+		}},
+		{"rotateNegative", bondimage.PNG, true, func() ([]byte, error) {
+			return p.Rotate(ctx, data, bondimage.RotateOptions{Angle: -31})
+		}},
+		{"rotateOdd", bondimage.PNG, true, func() ([]byte, error) {
+			odd, err := p.Crop(ctx, data, bondimage.CropOptions{Width: 5, Height: 3})
+			if err != nil {
+				return nil, err
+			}
+			return p.Rotate(ctx, odd, bondimage.RotateOptions{Angle: 22})
+		}},
+		{"resizeWidth", bondimage.PNG, true, func() ([]byte, error) {
 			return p.Resize(ctx, data, bondimage.ResizeOptions{Width: 3})
 		}},
-		{"resizeHeight", bondimage.PNG, false, func() ([]byte, error) {
+		{"resizeHeight", bondimage.PNG, true, func() ([]byte, error) {
 			return p.Resize(ctx, data, bondimage.ResizeOptions{Height: 2})
 		}},
-		{"resizeFill", bondimage.PNG, false, func() ([]byte, error) {
+		{"resizeFill", bondimage.PNG, true, func() ([]byte, error) {
 			return p.Resize(ctx, data, bondimage.ResizeOptions{Width: 4, Height: 3})
 		}},
-		{"thumbnail", bondimage.PNG, false, func() ([]byte, error) { return p.Thumbnail(ctx, data, 2) }},
+		{"resizeMixed", bondimage.PNG, true, func() ([]byte, error) {
+			return p.Resize(ctx, data, bondimage.ResizeOptions{Width: 9, Height: 2})
+		}},
+		{"resizeStretch", bondimage.PNG, true, func() ([]byte, error) {
+			return p.Resize(ctx, data, bondimage.ResizeOptions{Width: 11, Height: 7})
+		}},
+		{"resizeWidthOnlyPass", bondimage.PNG, true, func() ([]byte, error) {
+			return p.Resize(ctx, data, bondimage.ResizeOptions{Width: 4, Height: 4})
+		}},
+		{"resizeToOne", bondimage.PNG, true, func() ([]byte, error) {
+			return p.Resize(ctx, data, bondimage.ResizeOptions{Width: 1, Height: 1})
+		}},
+		{"thumbnail", bondimage.PNG, true, func() ([]byte, error) { return p.Thumbnail(ctx, data, 2) }},
 		{"optimized", bondimage.JPEG, false, func() ([]byte, error) {
 			return p.Optimize(ctx, data, bondimage.OptimizeOptions{Format: bondimage.JPEG, Quality: 70})
 		}},

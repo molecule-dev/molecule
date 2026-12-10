@@ -42,6 +42,13 @@ func (p *Provider) Resize(ctx context.Context, input []byte, options bondimage.R
 	if err != nil {
 		return nil, err
 	}
+	if options.Fit == bondimage.Fill {
+		result, err := resizeJimp(ctx, pixels, box.Dx(), box.Dy())
+		if err != nil {
+			return nil, err
+		}
+		return encode(ctx, result, outputFormat(format), 0)
+	}
 	result := image.NewNRGBA(box)
 	if options.Fit == bondimage.Contain {
 		draw.Draw(result, box, image.NewUniform(background), image.Point{}, draw.Src)
@@ -119,6 +126,56 @@ func rotate(ctx context.Context, source image.Image, angle float64, background c
 	draw.Draw(result, result.Bounds(), image.NewUniform(background), image.Point{}, draw.Src)
 	resample.BiLinear.Transform(result, transform, source, bounds, draw.Over, nil)
 	return result, ctx.Err()
+}
+
+func rotateJimp(ctx context.Context, source image.Image, angle float64) (image.Image, error) {
+	angle = math.Mod(angle, 360)
+	switch angle {
+	case 0:
+		return source, ctx.Err()
+	case 90, -270:
+		return orient(ctx, source, 6)
+	case -90, 270:
+		return orient(ctx, source, 8)
+	case 180, -180:
+		return orient(ctx, source, 3)
+	}
+	bounds := source.Bounds()
+	sine, cosine := math.Sincos(-angle * math.Pi / 180)
+	width := int(math.Ceil(math.Abs(float64(bounds.Dx())*cosine)+math.Abs(float64(bounds.Dy())*sine))) + 1
+	height := int(math.Ceil(math.Abs(float64(bounds.Dx())*sine)+math.Abs(float64(bounds.Dy())*cosine))) + 1
+	width, height = width+width%2, height+height%2
+	if !dimensions(width, height) {
+		return rotate(ctx, source, angle, color.Transparent)
+	}
+	// The reference rotates an image centered on a square, then crops its output.
+	side := max(width, height, bounds.Dx(), bounds.Dy())
+	left, top := (side-bounds.Dx()+1)/2, (side-bounds.Dy()+1)/2
+	cropX, cropY := (side-width+1)/2, (side-height+1)/2
+	center := float64(side) / 2
+	result := image.NewNRGBA(image.Rect(0, 0, width, height))
+	for y := range height {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		dy := float64(y+cropY+1) - center
+		for x := range width {
+			dx := float64(x+cropX+1) - center
+			sourceX := cosine*dx - sine*dy + center + 0.5
+			sourceY := cosine*dy + sine*dx + center + 0.5
+			if sourceX < 0 || sourceX >= float64(side) || sourceY < 0 || sourceY >= float64(side) {
+				continue
+			}
+			point := image.Pt(int(sourceX)-left, int(sourceY)-top).Add(bounds.Min)
+			if point.In(bounds) {
+				pixel := color.NRGBAModel.Convert(source.At(point.X, point.Y)).(color.NRGBA)
+				if pixel.A != 0 {
+					result.SetNRGBA(x, y, pixel)
+				}
+			}
+		}
+	}
+	return result, nil
 }
 
 func parseColor(raw string) (color.Color, error) {
