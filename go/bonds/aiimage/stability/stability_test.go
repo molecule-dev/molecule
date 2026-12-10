@@ -6,8 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -22,9 +26,20 @@ func TestStabilityImageOperationsFollowMultipartContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	type capturedRequest struct {
+		Path   string
+		Values map[string][]string
+		Image  bool
+	}
+	requests := make(chan capturedRequest, 4)
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		call := calls.Add(1)
+		if call > 5 {
+			t.Error("unexpected additional Stability request")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
 		if r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer go-fixture" || r.Header.Get("Accept") != "application/json" {
 			t.Error("authorization or accept header differs from the Stability contract")
 		}
@@ -46,6 +61,7 @@ func TestStabilityImageOperationsFollowMultipartContract(t *testing.T) {
 			w.WriteHeader(http.StatusTooManyRequests)
 			return
 		}
+		requests <- capturedRequest{Path: r.URL.Path, Values: maps.Clone(r.MultipartForm.Value), Image: len(r.MultipartForm.File["image"]) > 0}
 		switch r.URL.Path {
 		case imagePath + "/generate/core":
 			seed := "0"
@@ -109,6 +125,26 @@ func TestStabilityImageOperationsFollowMultipartContract(t *testing.T) {
 	if !errors.Is(err, aiimage.ErrInput) || calls.Load() != 5 {
 		t.Fatal("unsupported model reached the vendor")
 	}
+	t.Run("published_provider", func(t *testing.T) {
+		directory := os.Getenv("MOLECULE_TEST_STABILITY_NODE_DIR")
+		if directory == "" {
+			t.Skip("requires the published TypeScript Stability provider")
+		}
+		if !filepath.IsAbs(directory) {
+			t.Fatal("configure an absolute path for the Stability reference")
+		}
+		wire := []capturedRequest{<-requests, <-requests, <-requests, <-requests}
+		requestData, err := json.Marshal(wire)
+		if err != nil {
+			t.Fatal("could not marshal synthetic multipart fields")
+		}
+		command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", publishedStabilityFixture)
+		command.Dir = directory
+		command.Env = []string{"PATH=" + os.Getenv("PATH"), "GO_STABILITY_REQUESTS=" + string(requestData), "GO_STABILITY_IMAGE=" + encoded}
+		if err := command.Run(); err != nil {
+			t.Fatal("the published Stability provider disagreed with the Go operations")
+		}
+	})
 }
 
 func TestStabilityRejectsMalformedAndRefusedImages(t *testing.T) {
@@ -138,3 +174,45 @@ func TestStabilityRejectsMalformedAndRefusedImages(t *testing.T) {
 		t.Fatal("refusal exposed an upstream message or was retried")
 	}
 }
+
+const publishedStabilityFixture = `
+import assert from 'node:assert/strict';
+import {createProvider} from '@molecule/api-ai-image-generation-stability';
+const requests=JSON.parse(process.env.GO_STABILITY_REQUESTS);
+const encoded=process.env.GO_STABILITY_IMAGE;
+const image=Buffer.from(encoded,'base64');
+let index=0;
+globalThis.fetch=async(url, options)=>{
+  const expected=requests[index++];
+  assert.equal(new URL(url).pathname,expected.Path);
+  assert.equal(new Headers(options.headers).get('authorization'),'Bearer go-fixture');
+  assert.equal(new Headers(options.headers).get('accept'),'application/json');
+  const fields={};
+  for(const [key,value] of options.body){
+    if(key==='image'){
+      assert.equal(expected.Image,true);
+      assert.deepEqual(Buffer.from(await value.arrayBuffer()),image);
+    } else {
+      (fields[key]??=[]).push(value);
+    }
+  }
+  assert.equal(options.body.has('image'),expected.Image);
+  assert.deepEqual(fields,expected.Values);
+  if(index<=2) return Response.json({image:encoded,seed:index-1});
+  return new Response(image,{headers:{'content-type':'image/png','x-seed':'8'}});
+};
+const provider=createProvider({apiKey:'go-fixture'});
+const generated=await provider.generate({prompt:'go-square',model:'core',count:2,width:1600,height:900,
+  stylePreset:'photographic',seed:0,guidanceScale:3});
+assert.equal(generated.model,'core');
+assert.deepEqual(generated.images.map(({seed,mimeType,base64})=>[seed,mimeType,base64]),[
+  [0,'image/png',encoded],[1,'image/png',encoded]
+]);
+const transformed=await provider.imageToImage({prompt:'go-transform',negativePrompt:'go-background',image,strength:.4});
+assert.equal(transformed.model,'sd3.5-large');
+assert.deepEqual(transformed.images[0],{data:image,mimeType:'image/png',seed:8});
+const upscaled=await provider.upscale({image,prompt:'go-detail',width:1200,height:900});
+assert.equal(upscaled.model,'upscale-conservative');
+assert.deepEqual(upscaled.images[0],transformed.images[0]);
+assert.equal(index,requests.length);
+`

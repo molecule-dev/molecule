@@ -1002,6 +1002,11 @@ jobs:
           fixture="$RUNNER_TEMP/go-openai-image-reference"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-image-generation-openai@1.0.4
           printf 'MOLECULE_TEST_OPENAI_IMAGES_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Stability image reference
+        run: |
+          fixture="$RUNNER_TEMP/go-stability-image-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-image-generation-stability@1.0.5
+          printf 'MOLECULE_TEST_STABILITY_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published Gemini chat reference
         run: |
           fixture="$RUNNER_TEMP/go-gemini-chat-reference"
