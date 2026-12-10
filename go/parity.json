@@ -26113,6 +26113,18 @@
           "receipt": "go/evidence/browser-e2e-427b27a2dc.json"
         },
         {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/e9b364d27ba850a1fe26ec4883ca511658be21ce/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on SQLite",
+          "receipt": "go/evidence/browser-e2e-e9b364d27b.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/e9b364d27ba850a1fe26ec4883ca511658be21ce/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on PostgreSQL",
+          "receipt": "go/evidence/browser-e2e-e9b364d27b.json"
+        },
+        {
           "mode": "local-live",
           "path": "go/app/mysql_test.go",
           "case": "TestMySQLHTTPContract",
