@@ -4620,9 +4620,16 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "cron_matches_published_provider_for_timezones_and_lifecycle",
+          "mode": "contract",
+          "path": "rust/crates/cron/tests/cron_contract.rs",
+          "receipt": "rust/evidence/cron-node-cron-published-contract.json"
+        },
+        {
           "case": "manual_cron_run_and_init_share_a_concurrent_execution_cap",
           "mode": "contract",
-          "path": "rust/crates/cron/tests/cron_contract.rs"
+          "path": "rust/crates/cron/tests/cron_contract.rs",
+          "receipt": "rust/evidence/cron-node-cron-published-contract.json"
         },
         {
           "case": "cron_validates_expressions_timezones_and_date_windows",
