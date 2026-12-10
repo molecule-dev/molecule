@@ -766,6 +766,10 @@ jobs:
         image: memcached:1.6-alpine
         ports:
           - 11211/tcp
+      memcached-secondary:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211/tcp
       mailpit:
         image: axllent/mailpit:v1.24.0
         ports:
@@ -1295,6 +1299,7 @@ jobs:
         env:
           REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
           MEMCACHED_SERVERS: 127.0.0.1:${{ job.services.memcached.ports[11211] }}
+          MOLECULE_TEST_MEMCACHED_SECONDARY: 127.0.0.1:${{ job.services.memcached-secondary.ports[11211] }}
         run: |
           cache_fixture="$(mktemp -d)"
           trap 'rm -rf "$cache_fixture"' EXIT

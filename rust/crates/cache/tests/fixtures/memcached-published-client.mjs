@@ -31,6 +31,32 @@ try {
     await cache.clear()
     step = 28
     await cache.set('rust-after-clear', ['node', 2], { ttl: 30 })
+  } else if (phase === 'cluster-exchange') {
+    const entries = Array.from({ length: 48 }, (_, index) => [
+      `rust-batch-${index}`,
+      { index, text: '雪' },
+    ])
+    const keys = entries.map(([key]) => key)
+    step = 31
+    assert.deepEqual(Object.fromEntries(await cache.getMany(keys)), Object.fromEntries(entries))
+    step = 32
+    await cache.invalidateTag('rust-batch-tag')
+    assert.equal((await cache.getMany(keys)).size, 0)
+    step = 33
+    await cache.setMany(
+      [
+        ['rust-node-object', { writer: 'node' }],
+        ['rust-node-null', null],
+      ],
+      { ...options, tags: ['rust-node-tag'] },
+    )
+  } else if (phase === 'cluster-after-clear') {
+    step = 41
+    assert.equal(await cache.has('rust-keep'), false)
+    assert.equal(await cache.has('rust-node-object'), false)
+    assert.equal(await cache.has('rust-node-null'), false)
+    step = 42
+    await cache.set('rust-after-clear', ['node', 2], { ttl: 30 })
   } else {
     throw new Error('Unknown Memcached fixture phase')
   }

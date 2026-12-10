@@ -4,6 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use md5::{Digest, Md5};
 use memcache::{Client, CommandError, MemcacheError};
 use molecule_api::cache::CacheError;
 use serde_json::Value;
@@ -11,6 +12,71 @@ use serde_json::Value;
 use super::GET_BATCH_SIZE;
 
 const VERSION_TTL: Duration = Duration::from_secs(30);
+
+pub(super) struct Clients {
+    connections: Vec<Client>,
+    ring: Vec<(u32, usize)>,
+}
+
+impl Clients {
+    pub(super) fn single(client: Client) -> Self {
+        Self {
+            connections: vec![client],
+            ring: Vec::new(),
+        }
+    }
+
+    pub(super) fn sharded(connections: Vec<Client>, labels: &[&str]) -> Self {
+        // node-memcached 2.2 uses the default Ketama ring. MD5 is only for routing.
+        let mut ring = Vec::with_capacity(labels.len() * 160);
+        for (index, label) in labels.iter().enumerate() {
+            for point in 0..40 {
+                let digest = Md5::digest(format!("{label}-{point}"));
+                for word in digest.chunks_exact(4) {
+                    ring.push((hash_word(word), index));
+                }
+            }
+        }
+        ring.sort_by_key(|&(point, _)| point);
+        Self { connections, ring }
+    }
+
+    fn node(&self, key: &str) -> usize {
+        if self.ring.is_empty() {
+            return 0;
+        }
+        let hash = hash_word(&Md5::digest(key.as_bytes())[..4]);
+        let index = self.ring.partition_point(|&(point, _)| point < hash);
+        self.ring[index % self.ring.len()].1
+    }
+
+    fn for_key(&self, key: &str) -> &Client {
+        &self.connections[self.node(key)]
+    }
+
+    fn gets(&self, keys: &[&str]) -> Result<HashMap<String, Vec<u8>>, CacheError> {
+        let mut by_node: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        for &key in keys {
+            by_node.entry(self.node(key)).or_default().push(key);
+        }
+        let mut values = HashMap::new();
+        for (node, keys) in by_node {
+            values.extend(self.connections[node].gets(&keys).map_err(unavailable)?);
+        }
+        Ok(values)
+    }
+
+    pub(super) fn ping(&self) -> Result<(), CacheError> {
+        for client in &self.connections {
+            client.version().map_err(unavailable)?;
+        }
+        Ok(())
+    }
+}
+
+fn hash_word(word: &[u8]) -> u32 {
+    u32::from_le_bytes([word[0], word[1], word[2], word[3]])
+}
 
 pub(super) struct Namespace {
     key_prefix: String,
@@ -32,7 +98,7 @@ impl Namespace {
 
     fn version(
         &self,
-        client: &Client,
+        clients: &Clients,
         cached: &mut Option<(u64, Instant)>,
     ) -> Result<u64, CacheError> {
         let now = Instant::now();
@@ -41,6 +107,7 @@ impl Namespace {
         {
             return Ok(version);
         }
+        let client = clients.for_key(&self.version_key);
         let stored = client
             .get::<String>(&self.version_key)
             .map_err(unavailable)?;
@@ -64,18 +131,18 @@ impl Namespace {
         Ok(version)
     }
 
-    fn prefix(&self, client: &Client) -> Result<String, CacheError> {
+    fn prefix(&self, clients: &Clients) -> Result<String, CacheError> {
         let mut cached = self.version.lock().map_err(|_| CacheError::Unavailable)?;
-        let version = self.version(client, &mut cached)?;
+        let version = self.version(clients, &mut cached)?;
         Ok(format!("{}v{version}:", self.key_prefix))
     }
 
     pub(super) fn read(
         &self,
-        client: &Client,
+        clients: &Clients,
         keys: Vec<String>,
     ) -> Result<BTreeMap<String, Value>, CacheError> {
-        let prefix = self.prefix(client)?;
+        let prefix = self.prefix(clients)?;
         let physical_keys = keys
             .iter()
             .map(|key| data_key(&prefix, key))
@@ -83,7 +150,7 @@ impl Namespace {
         let physical_keys = physical_keys.iter().map(String::as_str).collect::<Vec<_>>();
         let mut raw = HashMap::new();
         for batch in physical_keys.chunks(GET_BATCH_SIZE) {
-            raw.extend(client.gets::<Vec<u8>>(batch).map_err(unavailable)?);
+            raw.extend(clients.gets(batch)?);
         }
         Ok(keys
             .into_iter()
@@ -100,13 +167,13 @@ impl Namespace {
 
     pub(super) fn set(
         &self,
-        client: &Client,
+        clients: &Clients,
         key: &str,
         value: &Value,
         tags: &[String],
         ttl: u32,
     ) -> Result<(), CacheError> {
-        let prefix = self.prefix(client)?;
+        let prefix = self.prefix(clients)?;
         let full_key = data_key(&prefix, key)?;
         let index = tag_index(&prefix, key)?;
         let tag_keys = tags
@@ -114,14 +181,18 @@ impl Namespace {
             .map(|tag| tag_log(&prefix, tag))
             .collect::<Result<Vec<_>, _>>()?;
         let body = serde_json::to_string(value).map_err(|_| CacheError::InvalidEncoding)?;
-        detach(client, &prefix, &full_key, &index)?;
-        client.set(&full_key, body, ttl).map_err(unavailable)?;
+        detach(clients, &prefix, &full_key, &index)?;
+        clients
+            .for_key(&full_key)
+            .set(&full_key, body, ttl)
+            .map_err(unavailable)?;
         if !tags.is_empty() {
             let member = format!("{full_key}{WIRE_LINE_END}");
             for tag_key in tag_keys {
-                append_member(client, &tag_key, &member)?;
+                append_member(clients.for_key(&tag_key), &tag_key, &member)?;
             }
-            client
+            clients
+                .for_key(&index)
                 .set(
                     &index,
                     format!("{}{WIRE_LINE_END}", tags.join(WIRE_LINE_END)),
@@ -132,23 +203,30 @@ impl Namespace {
         Ok(())
     }
 
-    pub(super) fn delete(&self, client: &Client, key: &str) -> Result<bool, CacheError> {
-        let prefix = self.prefix(client)?;
+    pub(super) fn delete(&self, clients: &Clients, key: &str) -> Result<bool, CacheError> {
+        let prefix = self.prefix(clients)?;
         let full_key = data_key(&prefix, key)?;
-        detach(client, &prefix, &full_key, &tag_index(&prefix, key)?)?;
-        client.delete(&full_key).map_err(unavailable)
+        detach(clients, &prefix, &full_key, &tag_index(&prefix, key)?)?;
+        clients
+            .for_key(&full_key)
+            .delete(&full_key)
+            .map_err(unavailable)
     }
 
-    pub(super) fn invalidate(&self, client: &Client, tag: &str) -> Result<(), CacheError> {
-        let prefix = self.prefix(client)?;
+    pub(super) fn invalidate(&self, clients: &Clients, tag: &str) -> Result<(), CacheError> {
+        let prefix = self.prefix(clients)?;
         let tag_key = tag_log(&prefix, tag)?;
+        let client = clients.for_key(&tag_key);
         if let Some(log) = client.get::<String>(&tag_key).map_err(unavailable)? {
             for member in wire_lines(&log) {
                 if member
                     .strip_prefix(&prefix)
                     .is_some_and(|key| data_key(&prefix, key).is_ok())
                 {
-                    client.delete(member).map_err(unavailable)?;
+                    clients
+                        .for_key(member)
+                        .delete(member)
+                        .map_err(unavailable)?;
                 }
             }
         }
@@ -156,9 +234,10 @@ impl Namespace {
         Ok(())
     }
 
-    pub(super) fn clear(&self, client: &Client) -> Result<(), CacheError> {
+    pub(super) fn clear(&self, clients: &Clients) -> Result<(), CacheError> {
         let mut cached = self.version.lock().map_err(|_| CacheError::Unavailable)?;
-        let previous = self.version(client, &mut cached)?;
+        let previous = self.version(clients, &mut cached)?;
+        let client = clients.for_key(&self.version_key);
         for _ in 0..8 {
             let stored = client
                 .get::<(u64, u32, Option<u64>)>(&self.version_key)
@@ -246,10 +325,12 @@ fn append_member(client: &Client, tag_key: &str, member: &str) -> Result<(), Cac
     }
 }
 
-fn detach(client: &Client, prefix: &str, full_key: &str, index: &str) -> Result<(), CacheError> {
+fn detach(clients: &Clients, prefix: &str, full_key: &str, index: &str) -> Result<(), CacheError> {
+    let client = clients.for_key(index);
     if let Some(tags) = client.get::<String>(index).map_err(unavailable)? {
         for tag in wire_lines(&tags).filter(|tag| !tag.is_empty()) {
-            prune(client, &tag_log(prefix, tag)?, full_key)?;
+            let key = tag_log(prefix, tag)?;
+            prune(clients.for_key(&key), &key, full_key)?;
         }
         client.delete(index).map_err(unavailable)?;
     }

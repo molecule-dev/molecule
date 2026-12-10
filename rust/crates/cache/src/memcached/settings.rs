@@ -1,7 +1,9 @@
 use std::{net::Ipv6Addr, num::NonZeroU16, time::Duration};
 
-use memcache::Client;
+use memcache::{Client, ClientBuilder};
 use molecule_api::{cache::CacheError, secrets::SecretValue};
+
+use super::typescript::Clients;
 
 /// Explicit servers take precedence over a host and port, which override the ambient server list.
 #[derive(Clone, Default)]
@@ -52,12 +54,14 @@ impl MemcachedOptions {
 
 impl Settings {
     pub(super) fn require_shared_layout_support(&self) -> Result<(), CacheError> {
-        if self.servers.len() != 1
-            || self.servers.iter().any(|server| {
-                server.expose().split_once('?').is_some_and(|(_, query)| {
-                    query.split('&').any(|option| option == "protocol=ascii")
-                })
-            })
+        if self.servers.len() > 1 {
+            self.servers
+                .iter()
+                .try_for_each(|server| typescript_ring_label(server.expose().trim()).map(|_| ()))?;
+        } else if self.servers[0]
+            .expose()
+            .split_once('?')
+            .is_some_and(|(_, query)| query.split('&').any(|option| option == "protocol=ascii"))
         {
             return Err(CacheError::InvalidNamespace);
         }
@@ -65,25 +69,67 @@ impl Settings {
     }
 
     pub(super) fn connect(self) -> Result<Client, CacheError> {
-        let mut builder = Client::builder()
-            .with_connection_timeout(self.connection_timeout)
-            .with_read_timeout(self.read_timeout)
-            .with_write_timeout(self.write_timeout);
+        let mut builder = self.builder();
         for server in &self.servers {
-            let raw = server.expose().trim();
-            let url = if raw.contains("://") {
-                SecretValue::new(raw)
-            } else {
-                SecretValue::new(format!("memcache://{raw}"))
-            };
-            builder = builder
-                .add_server(url.expose())
-                .map_err(|_| CacheError::Unavailable)?;
+            builder = add_server(builder, server.expose().trim())?;
         }
         builder.build().map_err(|_| CacheError::Unavailable)
     }
+
+    pub(super) fn connect_typescript(self) -> Result<Clients, CacheError> {
+        if self.servers.len() == 1 {
+            return self.connect().map(Clients::single);
+        }
+        let mut labels = Vec::with_capacity(self.servers.len());
+        let mut clients = Vec::with_capacity(self.servers.len());
+        for server in &self.servers {
+            let address = server.expose().trim();
+            labels.push(typescript_ring_label(address)?);
+            let client = add_server(self.builder(), address)?
+                .build()
+                .map_err(|_| CacheError::Unavailable)?;
+            clients.push(client);
+        }
+        Ok(Clients::sharded(clients, &labels))
+    }
+
+    fn builder(&self) -> ClientBuilder {
+        Client::builder()
+            .with_connection_timeout(self.connection_timeout)
+            .with_read_timeout(self.read_timeout)
+            .with_write_timeout(self.write_timeout)
+    }
 }
 
+fn add_server(builder: ClientBuilder, raw: &str) -> Result<ClientBuilder, CacheError> {
+    let url = if raw.contains("://") {
+        SecretValue::new(raw)
+    } else {
+        SecretValue::new(format!("memcache://{raw}"))
+    };
+    builder
+        .add_server(url.expose())
+        .map_err(|_| CacheError::Unavailable)
+}
+
+fn typescript_ring_label(address: &str) -> Result<&str, CacheError> {
+    let (host, port) = address
+        .split_once(':')
+        .ok_or(CacheError::InvalidNamespace)?;
+    if host.is_empty()
+        || !host
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
+        || !port.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        return Err(CacheError::InvalidNamespace);
+    }
+    let port = port
+        .parse::<NonZeroU16>()
+        .map_err(|_| CacheError::InvalidNamespace)?;
+    // The Node client's default Ketama configuration hashes the host alone on port 11211.
+    Ok(if port.get() == 11211 { host } else { address })
+}
 fn address(
     host: Option<String>,
     port: Option<NonZeroU16>,

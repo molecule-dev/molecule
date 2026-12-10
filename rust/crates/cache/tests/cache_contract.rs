@@ -935,42 +935,13 @@ async fn memcached_live_typescript_namespace_and_tags_share_the_wire_layout() {
 #[tokio::test]
 #[ignore = "requires live Memcached and MOLECULE_TEST_MEMCACHED_JS_MODULE pointing to the published bond"]
 async fn memcached_live_typescript_published_package_interoperates() {
-    let module = std::env::var_os("MOLECULE_TEST_MEMCACHED_JS_MODULE")
-        .expect("set the published Memcached entrypoint path");
     let endpoint = std::env::var("MEMCACHED_SERVERS").expect("set the isolated Memcached server");
-    let fixture = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/memcached-published-client.mjs"
-    );
     let prefix = format!("rust-{}:", Uuid::new_v4());
-    let node = |phase: &'static str| {
-        let mut command = tokio::process::Command::new("node");
-        command
-            .env_clear()
-            .env("PATH", std::env::var_os("PATH").unwrap_or_default())
-            .env("MEMCACHED_SERVERS", &endpoint)
-            .arg(fixture)
-            .arg(&module)
-            .arg(&prefix)
-            .arg(phase)
-            .kill_on_drop(true);
-        async move {
-            let output = tokio::time::timeout(Duration::from_secs(8), command.output())
-                .await
-                .expect("published Memcached client timed out")
-                .expect("could not start the published Memcached client");
-            assert!(
-                output.status.success(),
-                "published Memcached client phase {phase} failed with status {}",
-                output.status
-            );
-        }
-    };
     let native = || {
         Memcached::lazy_typescript(MemcachedOptions::default(), &prefix, &Registry::default())
             .unwrap()
     };
-    node("seed").await;
+    run_memcached_published_fixture(&endpoint, &prefix, "seed").await;
     let cache = native();
     assert_eq!(
         cache.get("rust-node").await.unwrap(),
@@ -999,7 +970,7 @@ async fn memcached_live_typescript_published_package_interoperates() {
         .await
         .unwrap();
 
-    node("verify").await;
+    run_memcached_published_fixture(&endpoint, &prefix, "verify").await;
     assert!(!cache.has("rust-native").await.unwrap());
     assert!(!cache.has("rust-node").await.unwrap());
     let fresh = native();
@@ -1014,6 +985,125 @@ async fn memcached_live_typescript_published_package_interoperates() {
     cache.close().await.unwrap();
     let raw = memcache::Client::connect(format!("memcache://{endpoint}")).unwrap();
     raw.delete(&format!("{prefix}__version__")).unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires two live Memcached servers and the published Memcached bond"]
+async fn memcached_live_typescript_ketama_interoperates_across_two_servers() {
+    let primary = std::env::var("MEMCACHED_SERVERS").expect("set the isolated Memcached server");
+    let secondary = std::env::var("MOLECULE_TEST_MEMCACHED_SECONDARY")
+        .expect("set a distinct secondary Memcached server");
+    assert_ne!(primary, secondary);
+    let endpoints = format!("{primary},{secondary}");
+    let prefix = format!("rust-{}:", Uuid::new_v4());
+    let native = || {
+        Memcached::lazy_typescript(
+            MemcachedOptions {
+                servers: Some(
+                    [&primary, &secondary]
+                        .into_iter()
+                        .map(SecretValue::new)
+                        .collect(),
+                ),
+                ..MemcachedOptions::default()
+            },
+            &prefix,
+            &Registry::default(),
+        )
+        .unwrap()
+    };
+    let cache = native();
+    cache.ping().await.unwrap();
+    let keys = (0..48)
+        .map(|index| format!("rust-batch-{index}"))
+        .collect::<Vec<_>>();
+    for (index, key) in keys.iter().enumerate() {
+        cache
+            .set(
+                key,
+                json!({"index":index,"text":"雪"}),
+                Options {
+                    tags: vec!["rust-batch-tag".into()],
+                    ttl: Some(Duration::from_secs(60)),
+                },
+            )
+            .await
+            .unwrap();
+    }
+    cache
+        .set("rust-keep", json!(true), Options::default())
+        .await
+        .unwrap();
+    let direct = [&primary, &secondary]
+        .map(|server| memcache::Client::connect(format!("memcache://{server}")).unwrap());
+    let physical = keys
+        .iter()
+        .map(|key| format!("{prefix}v1:{key}"))
+        .collect::<Vec<_>>();
+    let physical_refs = physical.iter().map(String::as_str).collect::<Vec<_>>();
+    let [first, second] = direct
+        .each_ref()
+        .map(|client| client.gets::<Vec<u8>>(&physical_refs).unwrap());
+    assert!(!first.is_empty() && !second.is_empty());
+    assert_eq!(first.len() + second.len(), keys.len());
+    assert!(first.keys().all(|key| !second.contains_key(key)));
+    assert_eq!(cache.get_many(&keys).await.unwrap().len(), keys.len());
+
+    run_memcached_published_fixture(&endpoints, &prefix, "cluster-exchange").await;
+    assert!(cache.get_many(&keys).await.unwrap().is_empty());
+    let node_keys = ["rust-node-object".to_owned(), "rust-node-null".to_owned()];
+    let entries = cache.get_many(&node_keys).await.unwrap();
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries["rust-node-object"], json!({"writer":"node"}));
+    assert_eq!(entries["rust-node-null"], Value::Null);
+    cache.invalidate_tag("rust-node-tag").await.unwrap();
+    assert!(cache.get_many(&node_keys).await.unwrap().is_empty());
+    assert_eq!(cache.get("rust-keep").await.unwrap(), Some(json!(true)));
+    cache.clear().await.unwrap();
+
+    run_memcached_published_fixture(&endpoints, &prefix, "cluster-after-clear").await;
+    let fresh = native();
+    assert_eq!(
+        fresh.get("rust-after-clear").await.unwrap(),
+        Some(json!(["node", 2]))
+    );
+    assert!(fresh.delete("rust-after-clear").await.unwrap());
+    fresh.close().await.unwrap();
+    cache.close().await.unwrap();
+    let version_key = format!("{prefix}__version__");
+    let previous_value = format!("{prefix}v1:rust-keep");
+    for client in direct {
+        client.delete(&version_key).unwrap();
+        client.delete(&previous_value).unwrap();
+    }
+}
+
+async fn run_memcached_published_fixture(endpoints: &str, prefix: &str, phase: &str) {
+    let module = std::env::var_os("MOLECULE_TEST_MEMCACHED_JS_MODULE")
+        .expect("set the published Memcached entrypoint path");
+    let fixture = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/memcached-published-client.mjs"
+    );
+    let mut command = tokio::process::Command::new("node");
+    command
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        .env("MEMCACHED_SERVERS", endpoints)
+        .arg(fixture)
+        .arg(module)
+        .arg(prefix)
+        .arg(phase)
+        .kill_on_drop(true);
+    let output = tokio::time::timeout(Duration::from_secs(8), command.output())
+        .await
+        .expect("published Memcached client timed out")
+        .expect("could not start the published Memcached client");
+    assert!(
+        output.status.success(),
+        "published Memcached client phase {phase} failed with status {}",
+        output.status
+    );
 }
 
 struct FixtureConfig(ConfigValues);

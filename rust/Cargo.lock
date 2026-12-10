@@ -5077,6 +5077,7 @@ name = "molecule-api-cache"
 version = "0.1.0"
 dependencies = [
  "lru 0.16.2",
+ "md-5 0.10.6",
  "memcache",
  "molecule-api",
  "molecule-api-process-lifecycle-axum",

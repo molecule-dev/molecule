@@ -48,8 +48,14 @@ enum Namespace {
 
 enum Connection {
     Pending(Settings),
-    Ready(Client),
+    Ready(Connected),
     Closed,
+}
+
+#[derive(Clone)]
+enum Connected {
+    Native(Client, String),
+    Typescript(Arc<typescript::Clients>, Arc<typescript::Namespace>),
 }
 
 impl Memcached {
@@ -88,8 +94,8 @@ impl Memcached {
         }
     }
 
-    /// Share data, version counters and tag logs with the TypeScript bond on one server.
-    /// Use Memcached's binary protocol for the Rust client on that server.
+    /// Share data, version counters and tag logs with the TypeScript Memcached bond.
+    /// Use binary connections and the default TypeScript hash ring for a host:port list.
     /// Logical keys beginning with `_tag:` or `_tags:` are reserved.
     pub fn lazy_typescript(
         options: MemcachedOptions,
@@ -144,34 +150,40 @@ impl Memcached {
         if keys.is_empty() {
             return Ok(BTreeMap::new());
         }
-        self.run(move |client, namespace| match namespace {
-            Namespace::Native(namespace) => read_entries(&client, &namespace, keys),
-            Namespace::Typescript(namespace) => namespace.read(&client, keys),
+        self.run(move |connection| match connection {
+            Connected::Native(client, namespace) => read_entries(&client, &namespace, keys),
+            Connected::Typescript(clients, namespace) => namespace.read(&clients, keys),
         })
         .await
     }
 
-    async fn client(&self) -> Result<Client, CacheError> {
+    async fn client(&self) -> Result<Connected, CacheError> {
         let mut state = self.client.lock().await;
         let settings = match &*state {
             Connection::Ready(client) => return Ok(client.clone()),
             Connection::Closed => return Err(CacheError::Unavailable),
             Connection::Pending(settings) => settings.clone(),
         };
-        let ready = tokio::task::spawn_blocking(move || settings.connect())
-            .await
-            .map_err(|_| CacheError::Unavailable)??;
+        let namespace = self.namespace.clone();
+        let ready = tokio::task::spawn_blocking(move || match namespace {
+            Namespace::Native(namespace) => Ok(Connected::Native(settings.connect()?, namespace)),
+            Namespace::Typescript(namespace) => Ok(Connected::Typescript(
+                Arc::new(settings.connect_typescript()?),
+                namespace,
+            )),
+        })
+        .await
+        .map_err(|_| CacheError::Unavailable)??;
         *state = Connection::Ready(ready.clone());
         Ok(ready)
     }
 
     async fn run<T: Send + 'static>(
         &self,
-        operation: impl FnOnce(Client, Namespace) -> Result<T, CacheError> + Send + 'static,
+        operation: impl FnOnce(Connected) -> Result<T, CacheError> + Send + 'static,
     ) -> Result<T, CacheError> {
         let client = self.client().await?;
-        let namespace = self.namespace.clone();
-        tokio::task::spawn_blocking(move || operation(client, namespace))
+        tokio::task::spawn_blocking(move || operation(client))
             .await
             .map_err(|_| CacheError::Unavailable)?
     }
@@ -213,12 +225,12 @@ impl Cache for Memcached {
     fn set<'a>(&'a self, key: &'a str, value: Value, options: Options) -> CacheFuture<'a, ()> {
         Box::pin(async move {
             let key = key.to_owned();
-            self.run(move |client, namespace| {
+            self.run(move |connection| {
                 let ttl = expiration(options.ttl)?;
-                let namespace = match namespace {
-                    Namespace::Native(namespace) => namespace,
-                    Namespace::Typescript(namespace) => {
-                        return namespace.set(&client, &key, &value, &options.tags, ttl);
+                let (client, namespace) = match connection {
+                    Connected::Native(client, namespace) => (client, namespace),
+                    Connected::Typescript(clients, namespace) => {
+                        return namespace.set(&clients, &key, &value, &options.tags, ttl);
                     }
                 };
                 let key = digest(&key);
@@ -250,10 +262,12 @@ impl Cache for Memcached {
         Box::pin(async move {
             let key = key.to_owned();
             let result = self
-                .run(move |client, namespace| {
-                    let namespace = match namespace {
-                        Namespace::Native(namespace) => namespace,
-                        Namespace::Typescript(namespace) => return namespace.delete(&client, &key),
+                .run(move |connection| {
+                    let (client, namespace) = match connection {
+                        Connected::Native(client, namespace) => (client, namespace),
+                        Connected::Typescript(clients, namespace) => {
+                            return namespace.delete(&clients, &key);
+                        }
                     };
                     let key = digest(&key);
                     let epoch = generation(&client, &format!("{namespace}epoch"))?;
@@ -276,11 +290,11 @@ impl Cache for Memcached {
         Box::pin(async move {
             let tag = tag.to_owned();
             let result = self
-                .run(move |client, namespace| {
-                    let namespace = match namespace {
-                        Namespace::Native(namespace) => namespace,
-                        Namespace::Typescript(namespace) => {
-                            return namespace.invalidate(&client, &tag);
+                .run(move |connection| {
+                    let (client, namespace) = match connection {
+                        Connected::Native(client, namespace) => (client, namespace),
+                        Connected::Typescript(clients, namespace) => {
+                            return namespace.invalidate(&clients, &tag);
                         }
                     };
                     let tag = digest(&tag);
@@ -309,10 +323,10 @@ impl Cache for Memcached {
 
     fn clear(&self) -> CacheFuture<'_, ()> {
         Box::pin(async {
-            self.run(|client, namespace| {
-                let namespace = match namespace {
-                    Namespace::Native(namespace) => namespace,
-                    Namespace::Typescript(namespace) => return namespace.clear(&client),
+            self.run(|connection| {
+                let (client, namespace) = match connection {
+                    Connected::Native(client, namespace) => (client, namespace),
+                    Connected::Typescript(clients, namespace) => return namespace.clear(&clients),
                 };
                 client
                     .set(
@@ -328,11 +342,12 @@ impl Cache for Memcached {
 
     fn ping(&self) -> CacheFuture<'_, ()> {
         Box::pin(async {
-            self.run(|client, _| {
-                client
+            self.run(|connection| match connection {
+                Connected::Native(client, _) => client
                     .version()
                     .map(|_| ())
-                    .map_err(|_| CacheError::Unavailable)
+                    .map_err(|_| CacheError::Unavailable),
+                Connected::Typescript(clients, _) => clients.ping(),
             })
             .await
         })
