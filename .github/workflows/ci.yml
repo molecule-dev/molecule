@@ -1125,6 +1125,15 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-webhook-queue@1.0.5
           timeout 15s node crates/webhook-dispatch/tests/queue-reference.mjs \
             "$fixture/node_modules/@molecule/api-webhook-queue/dist/index.js"
+      - name: Compare firmware report cache headers with the published resource
+        working-directory: rust
+        timeout-minutes: 3
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-firmware@1.1.1 express@5.3.0
+          timeout 15s node crates/firmware/tests/firmware-http-reference.mjs \
+            "$fixture/node_modules/@molecule/api-resource-firmware/dist/index.js"
       - name: Compare Markdown front matter and directories with the published provider
         working-directory: rust
         run: |

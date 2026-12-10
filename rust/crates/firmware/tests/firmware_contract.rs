@@ -335,6 +335,18 @@ async fn exercise(fixture: Fixture) {
     let second_device = format!("{rollouts}/{rollout}/devices/{second}/status");
     let completed = json!({"status":"completed"});
     assert_eq!(
+        call(
+            &app,
+            "POST",
+            &device,
+            Some(&device_token),
+            json!({"status":"rust-invalid-state"}),
+        )
+        .await
+        .0,
+        400
+    );
+    assert_eq!(
         call(&app, "POST", &device, Some(owner), completed.clone())
             .await
             .0,
@@ -470,6 +482,9 @@ async fn call(
         .oneshot(request.body(body).unwrap())
         .await
         .unwrap();
+    if method == "POST" && path.starts_with("/firmware/rollouts/") && path.ends_with("/status") {
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+    }
     let status = response.status();
     let bytes = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
     (

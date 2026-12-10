@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use axum::{
     Extension, Json, Router,
     extract::{ConnectInfo, FromRequest, Path, Query, Request, State},
-    http::{HeaderMap, StatusCode},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -79,7 +79,9 @@ impl FirmwareRoutes {
             .route_layer(middleware::from_fn_with_state(self.clone(), authenticate))
             .route(
                 &format!("{base}/rollouts/{{rollout_id}}/devices/{{device_id}}/status"),
-                post(report).route_layer(middleware::from_fn_with_state(limiter, throttle)),
+                post(report)
+                    .route_layer(middleware::from_fn_with_state(limiter, throttle))
+                    .route_layer(middleware::from_fn(device_report_no_store)),
             )
             .with_state(self.clone())
     }
@@ -346,6 +348,14 @@ async fn authenticate(
         .extensions_mut()
         .insert(ResourceUser(session.user_id));
     Ok(next.run(request).await)
+}
+
+async fn device_report_no_store(request: Request, next: Next) -> Response {
+    let mut response = next.run(request).await;
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
 }
 
 fn pagination(page: Option<u32>, limit: Option<u32>) -> Result<Page, ValidationIssue> {
