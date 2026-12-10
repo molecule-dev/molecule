@@ -24404,7 +24404,7 @@
     ]
   },
   "@molecule/api-media-streaming-hls": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/mediastreaming/hls/hls.go",
       "go/bonds/mediastreaming/hls/playlist.go",
@@ -24481,6 +24481,18 @@
         "path": "go/bonds/mediastreaming/hls/published_typescript_test.go",
         "case": "TestHLSSharedPublishedTypeScriptStreams",
         "receipt": "go/evidence/local-live-hls-path-contract-9f85185fb4.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/mediastreaming/hls/hls_test.go",
+        "case": "TestFFmpegHLSLive",
+        "receipt": "go/evidence/local-live-hls-options-478f53c173.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/mediastreaming/hls/published_typescript_test.go",
+        "case": "TestHLSSharedPublishedTypeScriptStreams",
+        "receipt": "go/evidence/local-live-hls-aac-0847d7c95b.json"
       }
     ]
   },
