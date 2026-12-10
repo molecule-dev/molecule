@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "234f5901b628bd883b41fc309d49b9022971c7f5",
+  "sourceTree": "cd4ba1c6b2343ba5b54aed336edbc84e0351aeeb",
+  "cases": [
+    "front_matter_calendar_and_whitespace_match_the_published_provider"
+  ],
+  "reference": {
+    "npm": "@molecule/api-content-markdown@1.0.3",
+    "fixture": "rust/crates/content-markdown/tests/markdown-calendar-reference.mjs"
+  },
+  "scope": "The native and published providers agreed on ISO date-times with short-month rollover, offsets with and without colons, local and UTC minute precision, midnight at 24:00, fractional-second truncation, and rejection of invalid leap seconds and offsets. The published comparison ran in UTC and Europe/Tallinn. Four native cases, both published cases in each timezone, and strict Clippy passed.",
+  "tests": {
+    "passed": 8,
+    "failed": 0,
+    "ignored": 0
+  }
+}

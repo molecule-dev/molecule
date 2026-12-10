@@ -4637,6 +4637,12 @@
           "case": "front_matter_calendar_and_whitespace_match_the_published_provider",
           "mode": "contract",
           "path": "rust/crates/content-markdown/tests/content_contract.rs",
+          "receipt": "rust/evidence/content-markdown-published-iso-date-time-contract.json"
+        },
+        {
+          "case": "front_matter_calendar_and_whitespace_match_the_published_provider",
+          "mode": "contract",
+          "path": "rust/crates/content-markdown/tests/content_contract.rs",
           "receipt": "rust/evidence/content-markdown-published-calendar-and-whitespace-contract.json"
         },
         {
