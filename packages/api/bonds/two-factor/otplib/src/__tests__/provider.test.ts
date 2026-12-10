@@ -1,11 +1,17 @@
-const { mockGenerateSecret, mockGenerateURI, mockVerifySync, mockToDataURL } = vi.hoisted(() => ({
-  mockGenerateSecret: vi.fn(),
-  mockGenerateURI: vi.fn(),
-  mockVerifySync: vi.fn(),
-  mockToDataURL: vi.fn(),
-}))
+const { mockCreateGuardrails, mockGenerateSecret, mockGenerateURI, mockVerifySync, mockToDataURL } =
+  vi.hoisted(() => {
+    const mockVerifyGuardrails = { MIN_SECRET_BYTES: 10 }
+    return {
+      mockCreateGuardrails: vi.fn(() => mockVerifyGuardrails),
+      mockGenerateSecret: vi.fn(),
+      mockGenerateURI: vi.fn(),
+      mockVerifySync: vi.fn(),
+      mockToDataURL: vi.fn(),
+    }
+  })
 
 vi.mock('otplib', () => ({
+  createGuardrails: mockCreateGuardrails,
   generateSecret: mockGenerateSecret,
   generateURI: mockGenerateURI,
   verifySync: mockVerifySync,
@@ -94,6 +100,7 @@ describe('@molecule/api-two-factor-otplib', () => {
         secret: 'JBSWY3DPEHPK3PXP',
         token: '123456',
         epochTolerance: [60, 30],
+        guardrails: { MIN_SECRET_BYTES: 10 },
       })
       // The matched time step is surfaced so the caller can persist it for replay protection.
       expect(result).toEqual({ valid: true, timeStep: 57600000 })
@@ -116,6 +123,7 @@ describe('@molecule/api-two-factor-otplib', () => {
         secret: 'JBSWY3DPEHPK3PXP',
         token: '123456',
         epochTolerance: [60, 30],
+        guardrails: { MIN_SECRET_BYTES: 10 },
       })
       expect(result).toEqual({ valid: true, timeStep: 57600001 })
     })
@@ -136,6 +144,7 @@ describe('@molecule/api-two-factor-otplib', () => {
         secret: 'JBSWY3DPEHPK3PXP',
         token: '123456',
         epochTolerance: [60, 30],
+        guardrails: { MIN_SECRET_BYTES: 10 },
       })
       expect(result).toEqual({ valid: true, timeStep: 57600002 })
     })
@@ -151,6 +160,7 @@ describe('@molecule/api-two-factor-otplib', () => {
         secret: 'JBSWY3DPEHPK3PXP',
         token: '123456',
         epochTolerance: [60, 30],
+        guardrails: { MIN_SECRET_BYTES: 10 },
       })
       expect(result).toEqual({ valid: true, timeStep: 57600003 })
     })
@@ -192,6 +202,7 @@ describe('@molecule/api-two-factor-otplib', () => {
         secret: 'JBSWY3DPEHPK3PXP',
         token: '123456',
         epochTolerance: [60, 30],
+        guardrails: { MIN_SECRET_BYTES: 10 },
         afterTimeStep: 57600000,
       })
       // The token is wrong/expired outright (fails even without the replay guard —
@@ -219,6 +230,7 @@ describe('@molecule/api-two-factor-otplib', () => {
         secret: 'JBSWY3DPEHPK3PXP',
         token: '123456',
         epochTolerance: [60, 30],
+        guardrails: { MIN_SECRET_BYTES: 10 },
       })
     })
 
@@ -242,6 +254,7 @@ describe('@molecule/api-two-factor-otplib', () => {
         secret: 'JBSWY3DPEHPK3PXP',
         token: '123456',
         epochTolerance: [60, 30],
+        guardrails: { MIN_SECRET_BYTES: 10 },
       })
       expect(mockVerifySync).toHaveBeenCalledTimes(1)
       expect(result).toEqual({ valid: false, reason: 'replay' })
@@ -278,13 +291,17 @@ describe('@molecule/api-two-factor-otplib', () => {
       })
     })
 
-    it('REGRESSION: an otplib Secret*Error (missing/too-short secret) is also rewrapped', async () => {
-      const rawError = new Error('Secret must be at least 16 bytes (128 bits), got 2 bytes')
+    it('REGRESSION: an otplib Secret*Error (missing/too-short secret) is also rewrapped with the right cause', async () => {
+      const rawError = new Error('Secret must be at least 10 bytes (80 bits), got 2 bytes')
       rawError.name = 'SecretTooShortError'
       mockVerifySync.mockImplementation(() => {
         throw rawError
       })
 
+      await expect(provider.verify({ secret: 'AAAA', token: '123456' })).rejects.toMatchObject({
+        message: expect.stringContaining('too short'),
+        cause: rawError,
+      })
       await expect(provider.verify({ secret: 'AAAA', token: '123456' })).rejects.toMatchObject({
         message: expect.stringContaining('re-run setup'),
         cause: rawError,
@@ -315,6 +332,7 @@ describe('@molecule/api-two-factor-otplib', () => {
         secret: 'JBSWY3DPEHPK3PXP',
         token: '123456',
         epochTolerance: [30, 0],
+        guardrails: { MIN_SECRET_BYTES: 10 },
       })
     })
   })

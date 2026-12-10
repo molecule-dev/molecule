@@ -228,7 +228,7 @@
     "@molecule/app-notifications-page-react": "4.3.1",
     "@molecule/app-now-playing-bar-react": "4.1.2",
     "@molecule/app-nps-distribution-react": "4.1.1",
-    "@molecule/app-oauth-buttons-react": "4.3.0",
+    "@molecule/app-oauth-buttons-react": "4.4.0",
     "@molecule/app-oauth-logos-react": "1.3.0",
     "@molecule/app-onboarding-modal-react": "4.1.1",
     "@molecule/app-order-timeline-react": "4.1.1",

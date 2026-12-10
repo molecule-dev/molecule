@@ -90,7 +90,10 @@ export const OAuthButtons: Component<OAuthButtonsProps> = (props) => {
         aria-label={t('oauthButtons.groupLabel', undefined, {
           defaultValue: 'Continue with another account',
         })}
-        style={getLayoutStyle(props.layout ?? 'horizontal', ordered().length)}
+        style={getLayoutStyle(props.layout ?? 'horizontal', ordered().length, {
+          showLabels: props.showLabels,
+          columns: props.columns,
+        })}
         data-mol-id="oauth-buttons"
         data-layout={props.layout ?? 'horizontal'}
       >

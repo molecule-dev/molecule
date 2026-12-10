@@ -16,7 +16,26 @@
  * @module
  */
 
-import type { OAuthButtonsLayout } from './types.js'
+import type { OAuthButtonsLayout, OAuthLayoutOptions } from './types.js'
+
+/**
+ * Resolves the grid column count for a given provider count and layout options.
+ * Icon-only rows pack up to 4 columns (2×4 for 8 providers); labeled rows cap
+ * at 2 columns so provider names stay readable inside narrow auth forms.
+ *
+ * @param providerCount - Number of rendered provider buttons.
+ * @param options - Optional label/column overrides.
+ * @returns Positive integer column count clamped to `providerCount`.
+ */
+function resolveGridColumns(providerCount: number, options?: OAuthLayoutOptions): number {
+  const maxColumns =
+    options?.columns !== undefined && Number.isFinite(options.columns) && options.columns >= 1
+      ? Math.floor(options.columns)
+      : options?.showLabels
+        ? 2
+        : 4
+  return Math.max(1, Math.min(providerCount, maxColumns))
+}
 
 /**
  * Returns the inline `style` attribute value applied on top of
@@ -25,18 +44,27 @@ import type { OAuthButtonsLayout } from './types.js'
  *
  * @param layout - Selected layout variant.
  * @param providerCount - Number of buttons rendered (drives grid columns).
+ * @param options - Optional label/column overrides for grid wrapping.
  * @returns CSS declarations for the wrapper element's `style` attribute.
  */
-export function getLayoutStyle(layout: OAuthButtonsLayout, providerCount: number): string {
+export function getLayoutStyle(
+  layout: OAuthButtonsLayout,
+  providerCount: number,
+  options?: OAuthLayoutOptions,
+): string {
   switch (layout) {
     case 'vertical':
       return 'flex-direction: column; flex-wrap: nowrap'
     case 'grid': {
-      const columns = providerCount > 4 ? 2 : Math.min(providerCount, 4)
+      const columns = resolveGridColumns(providerCount, options)
       return `display: grid; grid-template-columns: repeat(${columns}, minmax(0, 1fr))`
     }
     case 'horizontal':
     default:
+      if (providerCount > 4) {
+        const columns = resolveGridColumns(providerCount, options)
+        return `display: grid; grid-template-columns: repeat(${columns}, minmax(0, 1fr))`
+      }
       return ''
   }
 }

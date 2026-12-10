@@ -13,8 +13,10 @@
  * - `onSelect(provider)` initiates the OAuth flow. Host apps typically
  *   pass `redirect` from `useOAuth(config)` or `signInWithProvider`
  *   from their auth bond.
- * - `layout` toggles `'horizontal' | 'vertical' | 'grid'` — the grid
- *   variant auto-paginates into a 2-column layout above 4 providers.
+ * - `layout` toggles `'horizontal' | 'vertical' | 'grid'` — icon-only
+ *   buttons pack up to 4 columns (2×4 for 8 providers, including
+ *   horizontal overflow past 4), while `showLabels` uses 2 columns (or
+ *   pass `columns` to override).
  * - `brandButtons` opt-in paints each button with its provider's exact
  *   brand-spec background (`#fff` for Google, `#24292f` for GitHub,
  *   etc.) via the inline `style` attribute — those are provider-mandated

@@ -129,13 +129,47 @@ describe('<OAuthButtons />', () => {
     expect(group.style.display).not.toBe('grid')
   })
 
-  it('switches to grid layout with 2 columns when >4 providers', () => {
+  it('renders icon-only grid with 4 columns when >4 providers (2x4 for 8)', () => {
     const { container } = render(
-      <OAuthButtons providers={['google', 'github', 'gitlab', 'twitter', 'apple']} layout="grid" />,
+      <OAuthButtons
+        providers={[
+          'google',
+          'github',
+          'apple',
+          'microsoft',
+          'discord',
+          'slack',
+          'gitlab',
+          'twitter',
+        ]}
+        layout="grid"
+      />,
+    )
+    const group = container.querySelector('[data-mol-id="oauth-buttons"]') as HTMLElement
+    expect(group.style.display).toBe('grid')
+    expect(group.style.gridTemplateColumns).toContain('repeat(4,')
+  })
+
+  it('uses 2 columns in grid layout when showLabels is true and honours columns override', () => {
+    const { container, rerender } = render(
+      <OAuthButtons
+        providers={['google', 'github', 'gitlab', 'twitter', 'apple']}
+        layout="grid"
+        showLabels
+      />,
     )
     const group = container.querySelector('[data-mol-id="oauth-buttons"]') as HTMLElement
     expect(group.style.display).toBe('grid')
     expect(group.style.gridTemplateColumns).toContain('repeat(2,')
+
+    rerender(
+      <OAuthButtons
+        providers={['google', 'github', 'gitlab', 'twitter', 'apple']}
+        layout="grid"
+        columns={3}
+      />,
+    )
+    expect(group.style.gridTemplateColumns).toContain('repeat(3,')
   })
 
   it('switches to column flex direction in vertical layout', () => {

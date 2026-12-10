@@ -188,16 +188,48 @@ describe('<OAuthButtons />', () => {
     expect(group.style.display).not.toBe('grid')
   })
 
-  it('switches to grid layout with 2 columns when >4 providers', () => {
+  it('renders icon-only grid with 4 columns when >4 providers (2x4 for 8)', () => {
     const container = mount(() =>
       createComponent(OAuthButtons, {
-        providers: ['google', 'github', 'gitlab', 'twitter', 'apple'],
+        providers: [
+          'google',
+          'github',
+          'apple',
+          'microsoft',
+          'discord',
+          'slack',
+          'gitlab',
+          'twitter',
+        ],
         layout: 'grid',
       }),
     )
     const group = container.querySelector('[data-mol-id="oauth-buttons"]') as HTMLElement
     expect(group.style.display).toBe('grid')
-    expect(group.style.gridTemplateColumns).toContain('repeat(2,')
+    expect(group.style.gridTemplateColumns).toContain('repeat(4,')
+  })
+
+  it('uses 2 columns in grid layout when showLabels is true and honours columns override', () => {
+    const labeled = mount(() =>
+      createComponent(OAuthButtons, {
+        providers: ['google', 'github', 'gitlab', 'twitter', 'apple'],
+        layout: 'grid',
+        showLabels: true,
+      }),
+    )
+    const labeledGroup = labeled.querySelector('[data-mol-id="oauth-buttons"]') as HTMLElement
+    expect(labeledGroup.style.display).toBe('grid')
+    expect(labeledGroup.style.gridTemplateColumns).toContain('repeat(2,')
+
+    const custom = mount(() =>
+      createComponent(OAuthButtons, {
+        providers: ['google', 'github', 'gitlab', 'twitter', 'apple'],
+        layout: 'grid',
+        columns: 3,
+      }),
+    )
+    const customGroup = custom.querySelector('[data-mol-id="oauth-buttons"]') as HTMLElement
+    expect(customGroup.style.gridTemplateColumns).toContain('repeat(3,')
   })
 
   it('switches to column flex direction in vertical layout', () => {
