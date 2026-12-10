@@ -149,10 +149,29 @@ impl MatchSql {
                     self.predicate.push(comparison);
                 }
                 Backend::Postgres(_) => {
-                    let value = self
-                        .bindings
-                        .json(Value::Object(Map::from_iter([(field.clone(), value)])));
-                    self.predicate.push(format!("d.document @> {value}"));
+                    let text = match value {
+                        Value::String(text) => text,
+                        Value::Bool(value) => value.to_string(),
+                        Value::Number(value) => value
+                            .as_f64()
+                            .map(|value| ryu_js::Buffer::new().format_finite(value).to_owned())
+                            .ok_or(SearchError::InvalidInput)?,
+                        Value::Null => {
+                            self.predicate.push("1=0".into());
+                            continue;
+                        }
+                        value => {
+                            let value = self
+                                .bindings
+                                .json(Value::Object(Map::from_iter([(field.clone(), value)])));
+                            self.predicate.push(format!("d.document @> {value}"));
+                            continue;
+                        }
+                    };
+                    let field = self.bindings.text(field);
+                    let value = self.bindings.text(text);
+                    self.predicate
+                        .push(format!("d.document ->> {field}::text = {value}"));
                 }
             }
         }
@@ -358,15 +377,13 @@ fn sort_field(
         }
         Backend::Postgres(_) => {
             let slot = bindings.text(field);
-            Ok(match kind {
-                Some(FieldType::Number) => format!(
-                    "CASE WHEN jsonb_typeof(d.document -> {slot}::text)='number' THEN (d.document ->> {slot}::text)::numeric END"
-                ),
-                Some(FieldType::Boolean) => format!(
-                    "CASE WHEN jsonb_typeof(d.document -> {slot}::text)='boolean' THEN (d.document ->> {slot}::text)::boolean END"
-                ),
-                _ => format!("d.document ->> {slot}::text"),
-            })
+            let cast = match kind {
+                Some(FieldType::Number) => "::double precision",
+                Some(FieldType::Date) => "::timestamptz",
+                Some(FieldType::Boolean) => "::boolean",
+                _ => "",
+            };
+            Ok(format!("(d.document ->> {slot}::text){cast}"))
         }
     }
 }
@@ -416,28 +433,26 @@ async fn facet_counts(
             }
             Backend::Postgres(_) => {
                 let slot = parameters.text(&field);
-                format!("(d.document -> {slot}::text)::text")
+                format!("d.document ->> {slot}::text")
             }
         };
-        let bucket_value = match backend {
-            Backend::Sqlite => {
-                "CASE json_type(bucket) WHEN 'text' THEN json_extract(bucket,'$') ELSE bucket END"
-            }
-            Backend::Postgres(_) => "bucket",
+        let (bucket_value, excludes_null) = match backend {
+            Backend::Sqlite => (
+                "CASE json_type(bucket) WHEN 'text' THEN json_extract(bucket,'$') ELSE bucket END",
+                "WHERE bucket IS NOT NULL AND bucket <> 'null'",
+            ),
+            Backend::Postgres(_) => ("bucket", ""),
         };
         let sql=format!("SELECT {bucket_value} AS value,count(*) AS count FROM (SELECT {expression} AS bucket {from}) AS facets
-            WHERE bucket IS NOT NULL AND bucket <> 'null' GROUP BY value ORDER BY count DESC,value ASC LIMIT 100");
+            {excludes_null} GROUP BY value ORDER BY count DESC,value ASC LIMIT 100");
         let buckets = transaction
             .query(&sql, &parameters.parameters())
             .await?
             .rows
             .into_iter()
+            .filter(|row| !matches!(row.get("value"), Some(Cell::Null)))
             .map(|mut row| {
                 let value = text(&mut row, "value")?;
-                let value = match backend {
-                    Backend::Sqlite => value,
-                    Backend::Postgres(_) => serde_json::from_str::<String>(&value).unwrap_or(value),
-                };
                 Ok(FacetCount {
                     value,
                     count: count(&mut row, "count")?,

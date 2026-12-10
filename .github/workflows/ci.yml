@@ -1314,7 +1314,8 @@ jobs:
           cargo +stable test -p molecule-api-import-export-csv --locked --test import_export_contract postgres_import_export_and_limits -- --ignored --exact
           postgres_fixture="$(mktemp -d)"
           trap 'rm -rf "$postgres_fixture"' EXIT
-          npm install --prefix "$postgres_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-import-export-csv@1.0.5 @molecule/api-database-postgresql@1.4.5 @molecule/api-instance-leadership-postgresql@1.1.3 @molecule/api-scheduler-postgresql@1.1.5 @molecule/api-ai-vector-store-pgvector@1.0.5
+          npm install --prefix "$postgres_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-import-export-csv@1.0.5 @molecule/api-database-postgresql@1.4.5 @molecule/api-instance-leadership-postgresql@1.1.3 @molecule/api-scheduler-postgresql@1.1.5 @molecule/api-ai-vector-store-pgvector@1.0.5 @molecule/api-search-postgres@1.0.5 @molecule/api-database@1.4.0
+          MOLECULE_TEST_SEARCH_POSTGRES_PACKAGE_DIR="$postgres_fixture" cargo +stable test -p molecule-api-search --locked --test database_search_contract searches_existing_indexes_with_the_published_pg_provider -- --exact --ignored
           timeout 30s node crates/import-export-csv/tests/csv-export-reference.mjs \
             "$postgres_fixture/node_modules/@molecule/api-import-export-csv/dist/index.js" \
             "$postgres_fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"

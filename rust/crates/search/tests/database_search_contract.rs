@@ -642,6 +642,121 @@ async fn postgres_search_contract() {
 }
 
 #[tokio::test]
+#[ignore = "requires the published search package and a disposable local PostgreSQL database"]
+async fn searches_existing_indexes_with_the_published_pg_provider() {
+    let fixture = std::env::var_os("MOLECULE_TEST_SEARCH_POSTGRES_PACKAGE_DIR").unwrap();
+    let address = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").unwrap();
+    let unique = Uuid::new_v4().simple().to_string();
+    let prefix = format!("rust_search_{}_", &unique[..12]);
+    published_postgres_search(&fixture, &address, &prefix, "seed", None);
+    let database = postgres_database().await;
+    let search = DatabaseSearch::postgres(
+        database.clone(),
+        PostgresSearchOptions {
+            table_prefix: prefix.clone(),
+            ..PostgresSearchOptions::default()
+        },
+    )
+    .unwrap();
+    let index = "rust-cross-runtime";
+    assert_eq!(
+        search
+            .get_document(index, "rust-published")
+            .await
+            .unwrap()
+            .unwrap()["title"],
+        "Published search"
+    );
+    search.create_index(index, None).await.unwrap();
+    search
+        .index(
+            index,
+            "rust-native",
+            &object(json!({
+                "title":"Native search", "rank":2, "observedAt":"2024-12-31T23:00:00Z",
+                "visible":"5", "active":false, "nullable":"null"
+            })),
+        )
+        .await
+        .unwrap();
+
+    let mut wire = serde_json::Map::new();
+    for (case, query) in [
+        (
+            "ranks",
+            json!({"filters":{"visible":5},"sort":[{"field":"rank","direction":"asc"}],"facets":["visible","nullable"]}),
+        ),
+        (
+            "dates",
+            json!({"sort":[{"field":"observedAt","direction":"asc"}]}),
+        ),
+        (
+            "active",
+            json!({"filters":{"active":false},"sort":[{"field":"active","direction":"asc"}]}),
+        ),
+        ("nullFilter", json!({"filters":{"nullable":null}})),
+    ] {
+        let query: SearchQuery = serde_json::from_value(query).unwrap();
+        let result = search.search(index, &query).await.unwrap();
+        let mut response = serde_json::to_value(result).unwrap();
+        response.as_object_mut().unwrap().remove("processingTimeMs");
+        wire.insert(case.to_owned(), response);
+    }
+    wire.insert(
+        "fromRust".into(),
+        json!(search.get_document(index, "rust-native").await.unwrap()),
+    );
+    published_postgres_search(
+        &fixture,
+        &address,
+        &prefix,
+        "compare",
+        Some(&Value::Object(wire)),
+    );
+    assert!(search.get_document(index, "rust-published").await.is_err());
+    database
+        .query(
+            &format!("DROP TABLE IF EXISTS \"{prefix}schema_meta\""),
+            &[],
+        )
+        .await
+        .unwrap();
+}
+
+fn published_postgres_search(
+    fixture: &OsStr,
+    address: &str,
+    prefix: &str,
+    phase: &str,
+    payload: Option<&Value>,
+) {
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/postgres-search-reference.mjs");
+    let mut child = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .env("DATABASE_URL", address)
+        .arg(script)
+        .arg(fixture)
+        .args([prefix, phase])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    if let Some(value) = payload {
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(&serde_json::to_vec(value).unwrap())
+            .unwrap();
+    }
+    assert!(
+        child.wait().unwrap().success(),
+        "published PostgreSQL search fixture failed in {phase}"
+    );
+}
+
+#[tokio::test]
 #[ignore = "requires MOLECULE_TEST_POSTGRESQL_URL pointing to a rust-prefixed database"]
 async fn postgres_index_schema_changes_use_the_published_advisory_lock() {
     let database = postgres_database().await;

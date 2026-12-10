@@ -7628,6 +7628,7 @@ dependencies = [
  "molecule-api-sqlx",
  "regex",
  "reqwest 0.13.5",
+ "ryu-js",
  "serde",
  "serde_json",
  "tempfile",
