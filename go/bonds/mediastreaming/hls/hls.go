@@ -27,7 +27,7 @@ var (
 	ErrSize      = errors.New("hls: media exceeds the configured size limit")
 )
 
-const allowedFormats = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,mpegts,mpeg,avi,mp3,flac,wav,ogg"
+const allowedFormats = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,mpegts,mpeg,avi,aac,mp3,flac,wav,ogg"
 
 type Config struct {
 	FFmpegPath      string

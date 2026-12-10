@@ -25,6 +25,11 @@ func TestHLSSharedPublishedTypeScriptStreams(t *testing.T) {
 		t.Fatal("the published HLS contract requires local FFmpeg and an absolute fixture directory")
 	}
 	video := syntheticVideo(t, ffmpeg, "2.2")
+	audio := filepath.Join(t.TempDir(), "go-sine.aac")
+	if err := exec.CommandContext(t.Context(), ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+		"-i", "sine=frequency=440:sample_rate=44100", "-t", "1.3", "-c:a", "aac", "-f", "adts", audio).Run(); err != nil {
+		t.Fatal("could not generate the synthetic AAC input")
+	}
 	base := t.TempDir()
 	provider, err := hls.Open(hls.Config{FFmpegPath: ffmpeg, OutputBasePath: base, SegmentDuration: 1})
 	if err != nil {
@@ -45,13 +50,14 @@ func TestHLSSharedPublishedTypeScriptStreams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	command := exec.CommandContext(ctx, "node", "--input-type=module", "-e", publishedHLS, ffmpeg, video, base, hex.EncodeToString(segmentHash[:]))
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "-e", publishedHLS, ffmpeg, video, audio, base, hex.EncodeToString(segmentHash[:]))
 	command.Dir = modules
 	command.Env = []string{"PATH=" + os.Getenv("PATH")}
 	command.Stdin = bytes.NewReader(manifestInput)
 	output, err := command.Output()
 	var reference struct {
 		Manifest       mediastreaming.Manifest
+		Audio          mediastreaming.Manifest
 		Variants       []mediastreaming.Variant
 		MasterPlaylist string
 		MediaPlaylist  string
@@ -65,6 +71,13 @@ func TestHLSSharedPublishedTypeScriptStreams(t *testing.T) {
 	if err != nil || json.Unmarshal(output, &reference) != nil {
 		t.Fatal("the published TypeScript FFmpeg streaming contract did not complete")
 	}
+	nativeAudio, err := provider.CreateStream(ctx, mediastreaming.Input{Path: audio}, mediastreaming.StreamOptions{})
+	if err != nil || nativeAudio.Protocol != reference.Audio.Protocol || nativeAudio.Duration != reference.Audio.Duration ||
+		len(nativeAudio.Segments) != len(reference.Audio.Segments) || len(nativeAudio.Segments) == 0 {
+		t.Fatal("Go and TypeScript did not both publish the synthetic AAC audio stream")
+	}
+	decode(t, ffmpeg, filepath.Join(base, nativeAudio.ID, "index.m3u8"))
+	decode(t, ffmpeg, filepath.Join(base, reference.Audio.ID, "index.m3u8"))
 	components := []string{"go-stream", "go.segment_1", "", ".", "..", "go stream", "nested/stream"}
 	indexes := []int{0, 1, 100_000, -1}
 	paths := []string{".", "go-segments", "../go-sibling", filepath.Join(base, "go-absolute"), base + "-sibling"}
@@ -163,12 +176,13 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { assertSafePathComponent, assertSegmentIndex, createProvider, generateMediaPlaylist, resolveWithinBase } from '@molecule/api-media-streaming-hls'
-const [ffmpegPath, video, outputBasePath, goDigest] = process.argv.slice(1)
+const [ffmpegPath, video, audio, outputBasePath, goDigest] = process.argv.slice(1)
 const native = JSON.parse(readFileSync(0, 'utf8'))
 const provider = createProvider({ ffmpegPath, outputBasePath, segmentDuration: 1 })
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
 assert.equal(digest(await provider.getSegment(native.id, 0)), goDigest)
 const manifest = await provider.createStream(await readFileSync(video))
+const audioManifest = await provider.createStream(audio)
 const reopened = createProvider({ ffmpegPath, outputBasePath, segmentDuration: 1 })
 const fromDisk = await reopened.getSegment(manifest.id, 0)
 assert.deepEqual(fromDisk, await provider.getSegment(manifest.id, 0))
@@ -181,7 +195,7 @@ const segmentIndexes = [0, 1, 100000, -1].map((value) => allowed(() => assertSeg
 const outputPaths = ['.', 'go-segments', '../go-sibling', join(outputBasePath, 'go-absolute'), outputBasePath + '-sibling']
   .map((value) => allowed(() => resolveWithinBase(outputBasePath, value)))
 const result = await provider.transcode(video, [{ name: 'go-low', width: 32, height: 24, videoBitrate: 60000, audioBitrate: 24000, codec: 'libx264rgb' }])
-process.stdout.write(JSON.stringify({ manifest, variants: result.variants,
+process.stdout.write(JSON.stringify({ manifest, audio: audioManifest, variants: result.variants,
     masterPlaylist: readFileSync(join(outputBasePath, result.masterManifestUri), 'utf8'),
     mediaPlaylist: provider.generateManifest(native.segments),
     customMedia: provider.generateManifest(native.segments, { segmentDuration: 3, outputPath: outputBasePath+'-sibling' }),
