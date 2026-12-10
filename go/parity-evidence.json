@@ -1774,12 +1774,14 @@
       {
         "mode": "stub-server",
         "path": "go/bonds/ai/opencompat/moonshot_test.go",
-        "case": "TestMoonshotQuotaAndCallerCancellation"
+        "case": "TestMoonshotQuotaAndCallerCancellation",
+        "receipt": "go/evidence/stub-server-moonshot-published-2c7a71930e.json"
       },
       {
         "mode": "stub-server",
         "path": "go/bonds/ai/opencompat/moonshot_typescript_test.go",
-        "case": "TestMoonshotMatchesPublishedChatCompletions"
+        "case": "TestMoonshotMatchesPublishedChatCompletions",
+        "receipt": "go/evidence/stub-server-moonshot-published-2c7a71930e.json"
       },
       {
         "mode": "stub-server",
@@ -1787,10 +1789,16 @@
         "case": "TestMoonshotNativeResponsesSearchAndReplay"
       },
       {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/moonshot_responses_test.go",
+        "case": "TestMoonshotNativeResponsesSearchAndReplay/published_provider",
+        "receipt": "go/evidence/stub-server-moonshot-published-2c7a71930e.json"
+      },
+      {
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/moonshot_responses_test.go",
         "case": "TestMoonshotNativeResponsesLive/authenticated_responses",
-        "receipt": "go/evidence/vendor-live-moonshot-responses-05282452ad.json"
+        "receipt": "go/evidence/vendor-live-moonshot-native-search-2c7a71930e.json"
       },
       {
         "mode": "vendor-live",
