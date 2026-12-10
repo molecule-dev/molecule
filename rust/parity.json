@@ -13184,6 +13184,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "redis_live_batch_validates_every_message_before_writing_and_keeps_order",
+          "mode": "local-live",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/redis-queue-published-batch-local-live.json"
+        },
+        {
           "case": "redis_live_queue_contract_and_independent_client_leases",
           "mode": "local-live",
           "path": "rust/crates/queue/tests/queue_contract.rs",

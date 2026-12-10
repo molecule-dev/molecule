@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "b42c1b6cc5dff8515da6137da28a7023cf6688ad",
+  "sourceTree": "c07318d56d526af76ce2b8aaa4ad84578f050d0f",
+  "reference": {
+    "npm": "@molecule/api-queue-redis@1.1.4",
+    "fixture": "rust/crates/queue/tests/redis-batch-reference.mjs"
+  },
+  "services": {
+    "Redis": {
+      "cases": [
+        {
+          "case": "redis_live_batch_validates_every_message_before_writing_and_keeps_order",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "redis_live_queue_contract_and_independent_client_leases",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Native Rust and the published BullMQ provider used isolated namespaces on live Docker Redis. Both returned IDs in input order for a batch with duplicates, retained the original payload for the duplicate ID, and acknowledged the two stored messages. The native test also verified from an independent connection that an invalid final message left no earlier messages in Redis. Native batch writes use one Redis command after local validation. The two native Redis tests and strict Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
