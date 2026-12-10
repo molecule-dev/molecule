@@ -11682,13 +11682,14 @@
       {
         "case": "sqlite_meetings_scope_records_and_action_items",
         "mode": "contract",
-        "path": "rust/crates/meeting/tests/meeting_contract.rs"
+        "path": "rust/crates/meeting/tests/meeting_contract.rs",
+        "receipt": "rust/evidence/meeting-published-typescript-contract.json"
       },
       {
         "case": "postgres_meetings_scope_records_and_action_items",
         "mode": "local-live",
         "path": "rust/crates/meeting/tests/meeting_contract.rs",
-        "receipt": "rust/evidence/postgres-resource-and-mysql-config-hosted-live.json"
+        "receipt": "rust/evidence/meeting-databases-local-live.json"
       },
       {
         "case": "Live meeting scaffold preflight covers owner-scoped CRUD, nested action items and duration totals on both scaffold shapes and both databases",

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "45211309c83fa232e70db0cb08312e08c01a0458",
+  "sourceTree": "2e6518541756b87227a8782a782e51e40562cc9e",
+  "cases": [
+    "sqlite_meetings_scope_records_and_action_items",
+    "postgres_meetings_scope_records_and_action_items"
+  ],
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  },
+  "reference": {
+    "npm": "@molecule/api-resource-meeting@1.1.1"
+  },
+  "scope": "The published Express router and Rust exercised nine HTTP operations, nested validation, pagination, owner and parent isolation, timestamp and calendar-date serialization, duration rounding, and cascade deletion. Rust now accepts trailing slashes, checks hyphenated UUIDs at the same route boundaries, preserves the published update timestamps, and lists unscheduled meetings first on both databases. Invalid timestamp and due-date strings produce a field-specific HTTP 400 in Rust and reach a PostgreSQL date error in the published router."
+}

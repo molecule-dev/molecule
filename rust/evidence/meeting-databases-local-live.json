@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "45211309c83fa232e70db0cb08312e08c01a0458",
+  "sourceTree": "2e6518541756b87227a8782a782e51e40562cc9e",
+  "environment": "Saved molecule Codex Cloud, native SQLite and Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "Both databases passed owner-scoped meeting and action-item contracts, with committed effects for concurrent duration changes and cascading deletion.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_meetings_scope_records_and_action_items",
+          "path": "rust/crates/meeting/tests/meeting_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_meetings_scope_records_and_action_items",
+          "path": "rust/crates/meeting/tests/meeting_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
