@@ -4,8 +4,12 @@ import { pathToFileURL } from 'node:url'
 const { createProvider } = await import(pathToFileURL(process.argv[2]).href)
 const provider = createProvider()
 let begin, unblock
-const entered = new Promise((resolve) => { begin = resolve })
-const release = new Promise((resolve) => { unblock = resolve })
+const entered = new Promise((resolve) => {
+  begin = resolve
+})
+const release = new Promise((resolve) => {
+  unblock = resolve
+})
 const intervalMs = 3_600_000
 let attempts = 0
 

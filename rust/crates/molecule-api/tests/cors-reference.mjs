@@ -88,7 +88,11 @@ for (const backend of ['hono', 'express']) {
           Promise.resolve(result).catch(reject)
         })
         if (headers.vary) {
-          headers.vary = headers.vary.split(',').map((value) => value.trim()).sort().join(', ')
+          headers.vary = headers.vary
+            .split(',')
+            .map((value) => value.trim())
+            .sort()
+            .join(', ')
         }
         delete headers['content-length']
         results[name].push({ method, origin, status, headers })

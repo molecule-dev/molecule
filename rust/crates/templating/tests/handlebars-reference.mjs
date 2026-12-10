@@ -18,11 +18,13 @@ const escaped = await provider.render(source, data, {
 })
 const compiledBeforeUpdate = await provider.renderCompiled(compiled, data)
 provider.registerPartial('row', 'replacement {{title}}')
-process.stdout.write(JSON.stringify({
-  default: fallback,
-  escaped,
-  compiledBeforeUpdate,
-  compiledAfterUpdate: await provider.renderCompiled(compiled, data),
-  compiledSource: compiled.source,
-  compiledIdsUnique: compiled.id !== (await provider.compile(source)).id,
-}))
+process.stdout.write(
+  JSON.stringify({
+    default: fallback,
+    escaped,
+    compiledBeforeUpdate,
+    compiledAfterUpdate: await provider.renderCompiled(compiled, data),
+    compiledSource: compiled.source,
+    compiledIdsUnique: compiled.id !== (await provider.compile(source)).id,
+  }),
+)

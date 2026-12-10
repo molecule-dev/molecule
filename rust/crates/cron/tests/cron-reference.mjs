@@ -44,9 +44,20 @@ try {
   const missing = await rejected(() => provider.pause(id))
   const invalid = await rejected(() => provider.schedule('rust-invalid', 'invalid', async () => {}))
   const remaining = (await provider.list()).length
-  process.stdout.write(JSON.stringify({
-    initialized, handlerFailed, completed, paused, capped, resumed, missing, invalid, remaining, calls,
-  }))
+  process.stdout.write(
+    JSON.stringify({
+      initialized,
+      handlerFailed,
+      completed,
+      paused,
+      capped,
+      resumed,
+      missing,
+      invalid,
+      remaining,
+      calls,
+    }),
+  )
 } finally {
   await provider.close()
 }
