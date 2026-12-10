@@ -14,11 +14,19 @@ FIELDS = {
     "schemaVersion", "database", "browser", "browserVersion", "checks", "pageErrors",
     "unexpectedApi5xx", "command", "rateLimiter", "redisLifecycle",
 }
+PROVENANCE_FIELDS = {"runtime", "unchangedClient", "mlclCheck"}
+MODULE_CHECKSUM = re.compile(r"h1:[A-Za-z0-9+/]{43}=")
+MODULE_VERSION = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?")
 REPOSITORY = "molecule-dev/mlcl"
 
 
-def verify_run(result, database):
-    if not isinstance(result, dict) or result.keys() != FIELDS:
+def verify_run(result, database, runtime, module_provenance):
+    fields = set(FIELDS)
+    if module_provenance:
+        fields.update(PROVENANCE_FIELDS)
+        if database == "postgresql":
+            fields.add("databaseSwap")
+    if not isinstance(result, dict) or result.keys() != fields:
         raise ValueError(f"{database}: unexpected browser receipt fields")
     if type(result["schemaVersion"]) is not int or result["schemaVersion"] != 1 or result["database"] != database:
         raise ValueError(f"{database}: unexpected browser receipt revision or database")
@@ -33,6 +41,25 @@ def verify_run(result, database):
     checks = result["checks"]
     if not isinstance(checks, dict) or checks.keys() != JOURNEY or any(value is not True for value in checks.values()):
         raise ValueError(f"{database}: one or more browser journey checks are absent or did not pass")
+    if module_provenance:
+        verify_module_provenance(result, database, runtime)
+
+
+def verify_module_provenance(result, database, runtime):
+    if result["unchangedClient"] != "passed" or result["mlclCheck"] != "passed":
+        raise ValueError(f"{database}: unchanged client or mlcl check did not pass")
+    if database == "postgresql" and result["databaseSwap"] != "sqlite-to-postgresql":
+        raise ValueError("PostgreSQL: missing SQLite-to-PostgreSQL swap")
+    module = result["runtime"]
+    if (not isinstance(module, dict) or module.keys() != {"source", "version", "checksum", "goModChecksum"}
+            or module["source"] != "go-module" or not isinstance(module["version"], str)
+            or not MODULE_VERSION.fullmatch(module["version"])):
+        raise ValueError(f"{database}: expected a public Go module in CI")
+    if any(not isinstance(module[key], str) or not MODULE_CHECKSUM.fullmatch(module[key]) for key in ("checksum", "goModChecksum")):
+        raise ValueError(f"{database}: invalid Go module checksum")
+    pseudo = re.search(r"-[0-9]{14}-([0-9a-f]{12})$", module["version"])
+    if pseudo and not runtime.startswith(pseudo[1]):
+        raise ValueError(f"{database}: public module version does not match the runtime revision")
 
 
 def receipt(revision, runtime, run, job, artifact, digest, results):
@@ -45,8 +72,9 @@ def receipt(revision, runtime, run, job, artifact, digest, results):
         raise ValueError("The downloaded archive SHA-256 is required")
     if not isinstance(results, dict) or results.keys() != DATABASES.keys():
         raise ValueError("Both SQLite and PostgreSQL browser results are required")
+    module_provenance = any(isinstance(result, dict) and "runtime" in result for result in results.values())
     for database in DATABASES:
-        verify_run(results[database], database)
+        verify_run(results[database], database, runtime, module_provenance)
     source = f"https://github.com/{REPOSITORY}/blob/{revision}/scripts/verify-go-backend.mjs"
     return {
         "schemaVersion": 1,
