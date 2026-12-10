@@ -5260,6 +5260,14 @@
           "runtimeCommit": "a8616667b4cf08d51126cde6ece063fe06635fd1",
           "url": "https://github.com/molecule-dev/mlcl/blob/ff7fd8e5e599df73fa7ce2169f9f39392db46f14/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-ff7f-ci-live.json"
+        },
+        {
+          "case": "Hosted Chromium and the independent Cloud replay passed on both databases with the exact Version History PostgreSQL interoperability runtime",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48632311036/job/149459250511",
+          "runtimeCommit": "d1ba63a29ae3b0806934d4b925f694d522535966",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ee99f84bb5716a5a58f1543a6d060b137aa746ce/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-ee99-ci-live.json"
         }
       ],
       "implementation": [
