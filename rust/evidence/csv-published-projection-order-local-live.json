@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "42df1de05378538df573f3034715b0ae526682d3",
+  "sourceTree": "fcfba17386a6dd8d15ada9eeafae5da52e87e5ef",
+  "reference": {
+    "npm": ["@molecule/api-import-export-csv@1.0.5", "@molecule/api-database-postgresql@1.4.5"],
+    "fixture": "rust/crates/import-export-csv/tests/csv-export-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL and SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_import_export_and_limits",
+          "path": "rust/crates/import-export-csv/tests/import_export_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_import_export_and_limits",
+          "path": "rust/crates/import-export-csv/tests/import_export_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The native SQLite and Docker PostgreSQL providers preserved database field order in default CSV and Excel exports. The published provider matched the default CSV bytes and Excel header on Docker PostgreSQL. Its explicit CSV projection retained the requested order. Three existing SQLite and PostgreSQL store tests also passed, including declared SQLite JSON types, and the Rust CSV provider passed strict Clippy.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -8284,7 +8284,8 @@
         {
           "case": "postgres_import_export_and_limits",
           "mode": "local-live",
-          "path": "rust/crates/import-export-csv/tests/import_export_contract.rs"
+          "path": "rust/crates/import-export-csv/tests/import_export_contract.rs",
+          "receipt": "rust/evidence/csv-published-projection-order-local-live.json"
         }
       ],
       "implementation": [
