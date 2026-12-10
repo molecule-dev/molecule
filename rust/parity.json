@@ -15739,7 +15739,14 @@
         {
           "case": "postgres_journal_scopes_crud_and_preserves_encryption_mood_streaks_and_exports",
           "mode": "local-live",
-          "path": "rust/crates/journal-entry/tests/journal_contract.rs"
+          "path": "rust/crates/journal-entry/tests/journal_contract.rs",
+          "receipt": "rust/evidence/journal-published-http-local-live.json"
+        },
+        {
+          "case": "postgres_journal_matches_published_http_lifecycle_and_exports",
+          "mode": "local-live",
+          "path": "rust/crates/journal-entry/tests/journal_contract.rs",
+          "receipt": "rust/evidence/journal-published-http-local-live.json"
         },
         {
           "case": "Injected journal passes the authenticated CRUD, streak and export probes on SQLite and PostgreSQL scaffolds",

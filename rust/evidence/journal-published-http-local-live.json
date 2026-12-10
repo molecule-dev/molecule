@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "02e1a52f7bbe6aaa572eec09188ef3c99f692b77",
+  "sourceTree": "73ef374656298d0833ecfcbe545a057d62de9b8d",
+  "reference": {
+    "npm": "@molecule/api-resource-journal-entry@1.1.0",
+    "fixture": "rust/crates/journal-entry/tests/journal-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_journal_matches_published_http_lifecycle_and_exports",
+          "path": "rust/crates/journal-entry/tests/journal_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_journal_scopes_crud_and_preserves_encryption_mood_streaks_and_exports",
+          "path": "rust/crates/journal-entry/tests/journal_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "An isolated Docker PostgreSQL database backed both the published Express journal and the Axum journal with separate fixture owners. Both returned the same HTTP status and JSON for unauthenticated access, invalid input, owner and outsider reads, create, update, delete, and streak calculation. Radix and repeated query limits and Unicode whitespace matched. JSON, CSV, and text exports matched the content types, attachment names, and records after normalizing generated UUIDs and export timestamps. The native encrypted storage contract passed independently on SQLite and PostgreSQL, and strict Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
