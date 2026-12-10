@@ -3,6 +3,7 @@ package readability
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,12 +31,20 @@ func TestPublishedReadabilityExtractsSameStandaloneContent(t *testing.T) {
 		MaxContentChars *int              `json:"maxContentChars,omitempty"`
 	}
 	capacity := 7
+	var links strings.Builder
+	links.WriteString(`<nav>`)
+	for index := range webcontent.MaxLinks + 20 {
+		_, _ = fmt.Fprintf(&links, `<a href="/go-link-%d">Go link %d</a> `, index, index)
+		_, _ = fmt.Fprintf(&links, `<a href="/go-link-%d">Repeated</a> `, index)
+	}
+	links.WriteString(`</nav>`)
 	examples := []example{
 		{Name: "article markdown and links", HTML: articleHTML(), BaseURL: "https://docs.example.test/go-original", IncludeLinks: true},
 		{Name: "article text", HTML: articleHTML(), BaseURL: "https://docs.example.test/go-original", Format: webcontent.Text},
 		{Name: "bound text without an origin", HTML: `<p>Go note with an <a href="./go-relative">unresolved link</a> and <a href="https://example.test/go-related">a public link</a>.</p>`, Format: webcontent.Text, IncludeLinks: true, MaxContentChars: &capacity},
 		{Name: "noscript fallback content", HTML: `<html><head><title>Go app</title></head><body><div id="root"></div><noscript><p>Go <strong>requires</strong> scripts.</p></noscript></body></html>`, BaseURL: "https://app.example.test/", Format: webcontent.Text},
 		{Name: "article fenced code", HTML: strings.Replace(articleHTML(), "<table>", "<pre><code class=\"language-go\">fmt.Println(\"go fixture\")\n</code></pre><table>", 1), BaseURL: "https://docs.example.test/"},
+		{Name: "deduped link cap", HTML: links.String(), BaseURL: "https://docs.example.test/", Format: webcontent.Text, IncludeLinks: true, MaxContentChars: &capacity},
 	}
 	input, err := json.Marshal(examples)
 	if err != nil {

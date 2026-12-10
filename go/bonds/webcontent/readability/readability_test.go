@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -72,7 +73,9 @@ func TestReadableArticleMarkdownTextAndLinks(t *testing.T) {
 }
 
 func TestReadableFetchPreservesResponseAndRejectsBrowserMode(t *testing.T) {
+	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
 		if r.Header.Get("User-Agent") != "go-readability-fixture" {
 			t.Error("configured reading user agent was not sent")
 		}
@@ -171,6 +174,12 @@ func TestReadableFetchPreservesResponseAndRejectsBrowserMode(t *testing.T) {
 	_, err = client.Fetch(t.Context(), webcontent.Source{URL: server.URL + "/go-compressed-large"}, webcontent.Options{})
 	if !errors.As(err, &response) || response.Code != webfetch.ResponseSize {
 		t.Fatal("the decoded response exceeded the parser's size limit")
+	}
+	before := requests.Load()
+	markup := `<article><p>Go reads this offline.</p><img src="` + server.URL + `/go-image"><script src="` + server.URL + `/go-script"></script></article>`
+	if result, err := client.Extract(t.Context(), webcontent.Source{HTML: markup, BaseURL: server.URL}, webcontent.Options{}); err != nil ||
+		!strings.Contains(result.Content, "Go reads this offline.") || requests.Load() != before {
+		t.Fatal("HTML extraction requested a linked resource or omitted the article")
 	}
 	t.Run("published_provider", func(t *testing.T) {
 		verifyPublishedReadability(t, server.URL)
