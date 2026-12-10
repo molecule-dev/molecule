@@ -16988,6 +16988,18 @@
       },
       {
         "mode": "local-live",
+        "path": "go/app/threads_typescript_test.go",
+        "case": "TestPublishedThreadsSharePostgreSQL/Go",
+        "receipt": "go/evidence/local-live-thread-c871538ac6.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/threads_typescript_test.go",
+        "case": "TestPublishedThreadsSharePostgreSQL/Published",
+        "receipt": "go/evidence/local-live-thread-c871538ac6.json"
+      },
+      {
+        "mode": "local-live",
         "path": "go/app/threads_test.go",
         "case": "TestPostgreSQLThreadsHTTP",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
