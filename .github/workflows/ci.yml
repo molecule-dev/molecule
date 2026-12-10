@@ -1235,6 +1235,13 @@ jobs:
           printf 'MOLECULE_TEST_MEDICATION_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_INVOICE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_SOCKETIO_APP_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published resource template HTTP reference
+        run: |
+          fixture="$RUNNER_TEMP/go-template-http-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-resource-template@1.1.1 @molecule/api-database@1.4.0 \
+            @molecule/api-database-postgresql@1.4.5 express@5.3.0
+          printf 'MOLECULE_TEST_TEMPLATE_HTTP_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published comment and activity resource references
         run: |
           fixture="$RUNNER_TEMP/go-comments"
