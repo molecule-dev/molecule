@@ -7,7 +7,7 @@ use std::{num::NonZeroU32, sync::Arc};
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, Query, Request, State},
+    extract::{Path, RawQuery, Request, State},
     http::StatusCode,
     middleware::{self, Next},
     response::Response,
@@ -15,13 +15,13 @@ use axum::{
 };
 use molecule_api::{
     bond::Registry,
-    data_store::Page,
+    data_store::{Page, query_integer},
     i18n::{TranslateOptions, translate},
-    middleware::body::JsonBody,
+    middleware::{body::JsonBody, validation::query_values},
     resource::Error,
 };
 use molecule_api_auth::{Auth, AuthenticationError, ResourceUser};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -134,34 +134,42 @@ struct Target {
     resource_id: String,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ListQuery {
-    limit: Option<String>,
-    offset: Option<String>,
-    sort_by: Option<String>,
-    sort_direction: Option<String>,
+#[derive(Serialize)]
+struct ListResponse {
+    data: Vec<Review>,
+    total: u64,
+    limit: NonZeroU32,
+    offset: i64,
 }
 
-impl From<ListQuery> for ReviewQuery {
-    fn from(query: ListQuery) -> Self {
-        let page = Page::from_query(
-            query.limit.as_deref(),
-            query.offset.as_deref(),
-            NonZeroU32::new(20).unwrap(),
-            NonZeroU32::new(500).unwrap(),
-        );
-        Self {
+fn list_query(raw: &str) -> (ReviewQuery, i64) {
+    let query = query_values(raw);
+    let number = |name: &str| match query.get(name) {
+        // Express passes repeated parameters as an array. parseInt sees the first item.
+        Some(Value::Array(values)) => values.first().and_then(Value::as_str),
+        value => value.and_then(Value::as_str),
+    };
+    let sort_value = |name: &str| query.get(name).and_then(Value::as_str);
+    let offset = number("offset");
+    let page = Page::from_query(
+        number("limit"),
+        offset,
+        NonZeroU32::new(20).unwrap(),
+        NonZeroU32::new(500).unwrap(),
+    );
+    (
+        ReviewQuery {
             limit: page.limit,
             offset: page.offset,
-            sort: match query.sort_by.as_deref() {
+            sort: match sort_value("sortBy") {
                 Some("rating") => Sort::Rating,
                 Some("helpful") => Sort::Helpful,
                 _ => Sort::Created,
             },
-            ascending: query.sort_direction.as_deref() == Some("asc"),
-        }
-    }
+            ascending: sort_value("sortDirection") == Some("asc"),
+        },
+        query_integer(offset).unwrap_or_default(),
+    )
 }
 
 async fn create(
@@ -183,14 +191,22 @@ async fn create(
 async fn list(
     State(app): State<ReviewRoutes>,
     Path(target): Path<Target>,
-    Query(query): Query<ListQuery>,
-) -> Result<Json<ReviewPage>, Error> {
+    RawQuery(query): RawQuery,
+) -> Result<Json<ListResponse>, Error> {
     app.validate_target(&target)?;
-    app.reviews
-        .list(&target.resource_type, &target.resource_id, query.into())
+    let (query, offset) = list_query(query.as_deref().unwrap_or_default());
+    let page = app
+        .reviews
+        .list(&target.resource_type, &target.resource_id, query)
         .await
-        .map(Json)
-        .map_err(|_| app.internal("review.error.listFailed", "Failed to list reviews"))
+        .map_err(|_| app.internal("review.error.listFailed", "Failed to list reviews"))?;
+    // The public envelope echoes the requested offset while the store reads with safe bounds.
+    Ok(Json(ListResponse {
+        data: page.data,
+        total: page.total,
+        limit: page.limit,
+        offset,
+    }))
 }
 
 async fn rating(

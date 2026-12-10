@@ -119,6 +119,7 @@ async fn review_contract(database: Arc<dyn Database>, prefix: &str) {
         );
     let low = request(&app, "POST", &root, Some(&reader), payload(2)).await;
     assert_eq!(low.status, StatusCode::CREATED);
+    verify_legacy_list_query(&app, &root).await;
 
     let detail = format!("/reviews/{}", original.body["id"].as_str().unwrap());
     assert_eq!(
@@ -134,6 +135,19 @@ async fn review_contract(database: Arc<dyn Database>, prefix: &str) {
     request(&app, "PUT", &detail, Some(&writer), json!({"rating":2.5}))
         .await
         .error(StatusCode::BAD_REQUEST, "review.error.validationFailed");
+    let invalid_unicode = request(
+        &app,
+        "POST",
+        &root,
+        Some(&reader),
+        json!({"rating":2.5,"title":"雪".repeat(201),"body":"rust review text"}),
+    )
+    .await;
+    invalid_unicode.error(StatusCode::BAD_REQUEST, "review.error.validationFailed");
+    assert_eq!(
+        invalid_unicode.body["error"],
+        "rating: Invalid input: expected int, received number, title: Too big: expected string to have <=200 characters"
+    );
     let updated = request(
         &app,
         "PUT",
@@ -180,6 +194,49 @@ async fn review_contract(database: Arc<dyn Database>, prefix: &str) {
     request(&app, "GET", &detail, None, Value::Null)
         .await
         .error(StatusCode::NOT_FOUND, "resource.error.notFound");
+}
+
+async fn verify_legacy_list_query(app: &Router, root: &str) {
+    let default = request(app, "GET", root, None, Value::Null).await;
+    assert_eq!(default.status, StatusCode::OK);
+    let default_rows = default.body["data"].as_array().unwrap();
+    assert_eq!(default_rows.len(), 2);
+
+    for (query, limit, offset, expected) in [
+        ("limit=0&offset=-7rest", 20, -7, default_rows.as_slice()),
+        (
+            "limit=1&limit=2&offset=1&offset=-7",
+            1,
+            1,
+            &default_rows[1..],
+        ),
+        (
+            "limit=900&sortBy=rating&sortBy=helpful",
+            500,
+            0,
+            default_rows.as_slice(),
+        ),
+    ] {
+        let page = request(app, "GET", &format!("{root}?{query}"), None, Value::Null).await;
+        assert_eq!(page.status, StatusCode::OK, "query {query}");
+        assert_eq!(
+            page.body,
+            json!({"data":expected,"total":2,"limit":limit,"offset":offset})
+        );
+    }
+
+    let sorted = request(
+        app,
+        "GET",
+        &format!("{root}?limit=15.5&sortBy=rating&sortDirection=desc"),
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(sorted.status, StatusCode::OK);
+    assert_eq!(sorted.body["limit"], 15);
+    assert_eq!(sorted.body["data"][0]["rating"], 5);
+    assert_eq!(sorted.body["data"][1]["rating"], 2);
 }
 
 async fn verify_votes(app: &Router, detail: &str, reader: &Actor, third: &Actor) {
