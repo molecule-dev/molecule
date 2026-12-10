@@ -8158,7 +8158,7 @@
       "dependencies": [
         "@molecule/api-uptime"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -8300,6 +8300,24 @@
           "path": "go/utilities/databaseremote/remote_test.go",
           "case": "TestRemoteSQLiteContract",
           "receipt": "go/evidence/local-live-remote-sqlite-json-f2a49e4c0b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/published_postgresql_test.go",
+          "case": "TestPublishedRemotePostgreSQLSharesQueryResults",
+          "receipt": "go/evidence/local-live-remote-db-catalog-cb3e57c627.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/published_mysql_test.go",
+          "case": "TestPublishedRemoteMySQLSharesQueryResults",
+          "receipt": "go/evidence/local-live-remote-db-catalog-cb3e57c627.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/published_sqlite_test.go",
+          "case": "TestPublishedRemoteSQLiteSharesQueryResults",
+          "receipt": "go/evidence/local-live-remote-db-catalog-cb3e57c627.json"
         }
       ],
       "implementation": [
@@ -8308,6 +8326,7 @@
         "go/utilities/databaseremote/open.go",
         "go/utilities/databaseremote/query.go",
         "go/utilities/databaseremote/result_json.go",
+        "go/utilities/databaseremote/postgres_json.go",
         "go/utilities/databaseremote/catalog.go",
         "go/utilities/databaseremote/browser_js.go"
       ]
