@@ -9,7 +9,7 @@ use std::{
     time::Duration,
 };
 
-use chrono::{Datelike, TimeDelta, Timelike, Utc};
+use chrono::{DateTime, Datelike, TimeDelta, Timelike, Utc};
 use molecule_api::{
     bond::Registry,
     cron::{self, CRON, CronError, CronProvider, Handler, Job, Options, Status},
@@ -302,6 +302,48 @@ async fn cron_matches_published_provider_for_timezones_and_lifecycle() {
                 == Err(CronError::InvalidExpression),
         );
     }
+    type CalendarField = fn(DateTime<Utc>) -> u32;
+    let ranges: [(&str, CalendarField, &[u32]); 8] = [
+        ("59-1/2 * * * * *", |date| date.second(), &[59, 1]),
+        ("55-5/5 * * * *", |date| date.minute(), &[55, 0, 5]),
+        ("0 22-2/2 * * *", |date| date.hour(), &[22, 0, 2]),
+        ("0 0 29-3/2 * *", |date| date.day(), &[29, 31, 2]),
+        ("0 0 1 DEC-FEB *", |date| date.month(), &[12, 1, 2]),
+        ("0 0 1 NOVEMBER-FEBRUARY/2 *", |date| date.month(), &[11, 1]),
+        (
+            "0 0 * * FRI-MON/2",
+            |date| date.weekday().num_days_from_sunday(),
+            &[5, 0],
+        ),
+        (
+            "0 0 * * 6-7",
+            |date| date.weekday().num_days_from_sunday(),
+            &[6, 0],
+        ),
+    ];
+    let mut wrapped_ranges = Vec::new();
+    for (expression, read, allowed) in ranges {
+        let id = provider
+            .schedule(
+                "rust-wrapped-range",
+                expression,
+                noop(),
+                Options {
+                    timezone: Some("UTC".to_owned()),
+                    ..Options::default()
+                },
+            )
+            .await
+            .unwrap();
+        let job = provider.list().await.remove(0);
+        let next = read(job.next_run.unwrap());
+        assert!(
+            allowed.contains(&next),
+            "next occurrence for {expression} selected {next}"
+        );
+        wrapped_ranges.push(json!({"expression": job.cron}));
+        provider.cancel(id).await.unwrap();
+    }
     let remaining = provider.list().await.len();
     provider.close().await;
     assert_eq!(
@@ -318,6 +360,7 @@ async fn cron_matches_published_provider_for_timezones_and_lifecycle() {
             "invalidZones": invalid_zones,
             "nicknames": nicknames,
             "invalidNicknames": invalid_nicknames,
+            "wrappedRanges": wrapped_ranges,
             "remaining": remaining,
             "calls": calls.load(Ordering::SeqCst),
         }),

@@ -1,6 +1,7 @@
 //! In-process cron scheduling with IANA timezones and bounded execution counts.
 
 use std::{
+    borrow::Cow,
     panic::AssertUnwindSafe,
     sync::{Arc, Mutex},
     time::Duration,
@@ -245,7 +246,7 @@ impl CronProvider for TokioCron {
             .seconds(Seconds::Optional)
             .dom_and_dow(true)
             .build()
-            .parse(expression)
+            .parse(&expression)
             .map_err(|_| CronError::InvalidExpression)?;
         let timezone = options
             .timezone
@@ -324,23 +325,114 @@ impl CronProvider for TokioCron {
     }
 }
 
-fn normalize_expression(input: &str) -> Result<&str, CronError> {
+fn normalize_expression(input: &str) -> Result<Cow<'_, str>, CronError> {
     let trimmed = input.trim();
     if trimmed.starts_with('@') {
-        return match trimmed.to_ascii_lowercase().as_str() {
-            "@yearly" | "@annually" => Ok("0 0 1 1 *"),
-            "@monthly" => Ok("0 0 1 * *"),
-            "@weekly" => Ok("0 0 * * 0"),
-            "@daily" | "@midnight" => Ok("0 0 * * *"),
-            "@hourly" => Ok("0 * * * *"),
-            _ => Err(CronError::InvalidExpression),
+        let nickname = match trimmed.to_ascii_lowercase().as_str() {
+            "@yearly" | "@annually" => "0 0 1 1 *",
+            "@monthly" => "0 0 1 * *",
+            "@weekly" => "0 0 * * 0",
+            "@daily" | "@midnight" => "0 0 * * *",
+            "@hourly" => "0 * * * *",
+            _ => return Err(CronError::InvalidExpression),
         };
+        return Ok(Cow::Borrowed(nickname));
     }
-    if matches!(trimmed.split_whitespace().count(), 5 | 6) {
-        Ok(trimmed)
-    } else {
-        Err(CronError::InvalidExpression)
+    let fields: Vec<_> = trimmed.split_whitespace().collect();
+    if !matches!(fields.len(), 5 | 6) {
+        return Err(CronError::InvalidExpression);
     }
+    if !trimmed.contains('-') {
+        return Ok(Cow::Borrowed(trimmed));
+    }
+    let offset = 6 - fields.len();
+    let fields = fields
+        .into_iter()
+        .enumerate()
+        .map(|(index, field)| {
+            field
+                .split(',')
+                .map(|token| normalize_range(token, index + offset))
+                .collect::<Vec<_>>()
+                .join(",")
+        })
+        .collect::<Vec<_>>();
+    Ok(Cow::Owned(fields.join(" ")))
+}
+
+fn normalize_range(token: &str, position: usize) -> Cow<'_, str> {
+    const BOUNDS: [(usize, usize); 6] = [(0, 59), (0, 59), (0, 23), (1, 31), (1, 12), (0, 6)];
+    let (range, step) = token.split_once('/').unwrap_or((token, "1"));
+    let Some((first, last)) = range.split_once('-') else {
+        return Cow::Borrowed(token);
+    };
+    let (low, high) = BOUNDS[position];
+    let (Some(start), Some(end), Ok(step)) = (
+        range_bound(first, position),
+        range_bound(last, position),
+        step.parse::<usize>(),
+    ) else {
+        return Cow::Borrowed(token);
+    };
+    // Preserve malformed input for the parser. Valid ranges may wrap within a field.
+    if step == 0 || !(low..=high).contains(&start) || !(low..=high).contains(&end) {
+        return Cow::Borrowed(token);
+    }
+    let width = high - low + 1;
+    let distance = (end + width - start) % width;
+    Cow::Owned(
+        (0..=distance)
+            .step_by(step)
+            .map(|advance| (low + (start - low + advance) % width).to_string())
+            .collect::<Vec<_>>()
+            .join(","),
+    )
+}
+
+fn range_bound(value: &str, position: usize) -> Option<usize> {
+    if let Ok(number) = value.parse() {
+        return Some(if position == 5 && number == 7 {
+            0
+        } else {
+            number
+        });
+    }
+    let (names, minimum): (&[&str], usize) = match position {
+        4 => (
+            &[
+                "January",
+                "February",
+                "March",
+                "April",
+                "May",
+                "June",
+                "July",
+                "August",
+                "September",
+                "October",
+                "November",
+                "December",
+            ],
+            1,
+        ),
+        5 => (
+            &[
+                "Sunday",
+                "Monday",
+                "Tuesday",
+                "Wednesday",
+                "Thursday",
+                "Friday",
+                "Saturday",
+            ],
+            0,
+        ),
+        _ => return None,
+    };
+    names
+        .iter()
+        .position(|name| name.eq_ignore_ascii_case(value) || name[..3].eq_ignore_ascii_case(value))
+        .map(|index| index + minimum)
 }
 
 async fn run_timer(job: Arc<ScheduledJob>, logger: Arc<dyn Logger>) {

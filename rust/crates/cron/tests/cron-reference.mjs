@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 
 const { createProvider } = await import(pathToFileURL(process.argv[2]).href)
@@ -99,6 +100,25 @@ try {
       await rejected(() => provider.schedule('rust-nickname', expression, async () => {})),
     )
   }
+  const wrappedRanges = []
+  for (const [expression, read, allowed] of [
+    ['59-1/2 * * * * *', (date) => date.getUTCSeconds(), [59, 1]],
+    ['55-5/5 * * * *', (date) => date.getUTCMinutes(), [55, 0, 5]],
+    ['0 22-2/2 * * *', (date) => date.getUTCHours(), [22, 0, 2]],
+    ['0 0 29-3/2 * *', (date) => date.getUTCDate(), [29, 31, 2]],
+    ['0 0 1 DEC-FEB *', (date) => date.getUTCMonth() + 1, [12, 1, 2]],
+    ['0 0 1 NOVEMBER-FEBRUARY/2 *', (date) => date.getUTCMonth() + 1, [11, 1]],
+    ['0 0 * * FRI-MON/2', (date) => date.getUTCDay(), [5, 0]],
+    ['0 0 * * 6-7', (date) => date.getUTCDay(), [6, 0]],
+  ]) {
+    const id = await provider.schedule('rust-wrapped-range', expression, async () => {}, {
+      timezone: 'UTC',
+    })
+    const [job] = await provider.list()
+    assert.ok(allowed.includes(read(job.nextRun)), `Invalid next occurrence for ${expression}`)
+    wrappedRanges.push({ expression: job.cron })
+    await provider.cancel(id)
+  }
   const remaining = (await provider.list()).length
   process.stdout.write(
     JSON.stringify({
@@ -114,6 +134,7 @@ try {
       invalidZones,
       nicknames,
       invalidNicknames,
+      wrappedRanges,
       remaining,
       calls,
     }),
