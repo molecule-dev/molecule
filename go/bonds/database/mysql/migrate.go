@@ -24,6 +24,7 @@ const maxMigrationBytes = 8 << 20
 var migrationNamespace = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 
 var _ database.MigrationProvider = (*Pool)(nil)
+var _ database.StartupSchema = (*Pool)(nil)
 
 // ErrIncompleteMigration indicates a previous attempt started a file but could
 // not record completion. MySQL DDL commits independently of the ledger.
@@ -60,18 +61,11 @@ func (p *Pool) RunMigrations(ctx context.Context, files fs.FS, dir string, optio
 	if len(names) == 0 {
 		return nil
 	}
-	conn, err := p.Connect(ctx)
+	conn, err := p.lockMigrationConnection(ctx)
 	if err != nil {
-		return migrationError("could not reserve a migration connection", err)
+		return err
 	}
 	defer conn.Close()
-	locked, err := conn.Query(ctx, `SELECT GET_LOCK(CONCAT('mol-migrate:', LEFT(SHA2(DATABASE(), 256), 48)), 15)`)
-	if err != nil || len(locked.Values) != 1 || len(locked.Values[0]) != 1 || locked.Values[0][0] != int64(1) {
-		return migrationError("could not lock the selected database", err)
-	}
-	if _, err = conn.Exec(ctx, `SET SESSION sql_mode = CONCAT_WS(',', NULLIF(@@sql_mode, ''), 'ANSI_QUOTES', 'NO_BACKSLASH_ESCAPES')`); err != nil {
-		return migrationError("could not set the migration SQL mode", err)
-	}
 	if err = prepareMigrationLedger(ctx, conn); err != nil {
 		return migrationError("could not prepare the migration ledger", err)
 	}
@@ -81,6 +75,53 @@ func (p *Pool) RunMigrations(ctx context.Context, files fs.FS, dir string, optio
 		}
 	}
 	return nil
+}
+
+func (p *Pool) lockMigrationConnection(ctx context.Context) (database.Connection, error) {
+	conn, err := p.Connect(ctx)
+	if err != nil {
+		return nil, migrationError("could not reserve a migration connection", err)
+	}
+	locked, err := conn.Query(ctx, `SELECT GET_LOCK(CONCAT('mol-migrate:', LEFT(SHA2(DATABASE(), 256), 48)), 15)`)
+	if err != nil || len(locked.Values) != 1 || len(locked.Values[0]) != 1 || locked.Values[0][0] != int64(1) {
+		_ = conn.Close()
+		return nil, migrationError("could not lock the selected database", err)
+	}
+	if _, err = conn.Exec(ctx, `SET SESSION sql_mode = CONCAT_WS(',', NULLIF(@@sql_mode, ''), 'ANSI_QUOTES', 'NO_BACKSLASH_ESCAPES')`); err != nil {
+		_ = conn.Close()
+		return nil, migrationError("could not set the migration SQL mode", err)
+	}
+	return conn, nil
+}
+
+// ApplyStartupSchema runs the application's idempotent DDL outside a data
+// transaction under the same database lock as file migrations.
+func (p *Pool) ApplyStartupSchema(ctx context.Context, schema []string) error {
+	var statements []migrationStatement
+	for _, source := range schema {
+		utcTimestamps := mapDDL(source, func(code string) string {
+			return timeTypeDDL.ReplaceAllString(code, "DATETIME(6)")
+		})
+		compiled, err := compileMySQLMigration(utcTimestamps)
+		if err != nil {
+			return migrationError("could not compile startup DDL", err)
+		}
+		for _, statement := range compiled {
+			if !strings.HasPrefix(strings.ToUpper(statement.sql), "CREATE TABLE IF NOT EXISTS ") && statement.skipError != 1061 {
+				return migrationError("startup DDL must be repeatable", ErrUnsupportedDDL)
+			}
+			statements = append(statements, statement)
+		}
+	}
+	if len(statements) == 0 {
+		return nil
+	}
+	conn, err := p.lockMigrationConnection(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	return executeMigrationDDL(ctx, conn, statements)
 }
 
 func migrationError(detail string, cause error) error {
@@ -185,6 +226,14 @@ func applyMySQLMigration(ctx context.Context, conn database.Connection, files fs
 		VALUES ($1, UTC_TIMESTAMP(), $2, TRUE)`, key, opts.Namespace); err != nil {
 		return err
 	}
+	if err := executeMigrationDDL(ctx, conn, statements); err != nil {
+		return err
+	}
+	_, err = conn.Exec(ctx, `UPDATE `+migrationLedger+` SET applied_at = UTC_TIMESTAMP(), pending = FALSE WHERE BINARY file = $1`, key)
+	return err
+}
+
+func executeMigrationDDL(ctx context.Context, conn database.Connection, statements []migrationStatement) error {
 	for _, stmt := range statements {
 		if _, err := conn.Exec(ctx, stmt.sql); err != nil {
 			var dbError *native.MySQLError
@@ -193,6 +242,5 @@ func applyMySQLMigration(ctx context.Context, conn database.Connection, files fs
 			}
 		}
 	}
-	_, err = conn.Exec(ctx, `UPDATE `+migrationLedger+` SET applied_at = UTC_TIMESTAMP(), pending = FALSE WHERE BINARY file = $1`, key)
-	return err
+	return nil
 }

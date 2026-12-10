@@ -36,7 +36,13 @@ func (s tokenStore) fields() string {
 }
 
 func (s tokenStore) Insert(ctx context.Context, value secrettoken.Token) (secrettoken.Token, error) {
-	return s.insert(ctx, s.store.db, value)
+	var result secrettoken.Token
+	err := s.store.atomic(ctx, func(tx database.Transaction) error {
+		var err error
+		result, err = s.insert(ctx, tx, value)
+		return err
+	})
+	return result, err
 }
 
 func (s tokenStore) insert(ctx context.Context, db database.Executor, value secrettoken.Token) (secrettoken.Token, error) {
@@ -52,8 +58,11 @@ func (s tokenStore) insert(ctx context.Context, db database.Executor, value secr
 		values = append(values, "$9")
 		parameters = append(parameters, value.Name)
 	}
-	statement := `INSERT INTO "` + s.table + `" (` + columns + `) VALUES (` + strings.Join(values, ",") + `) RETURNING ` + s.fields()
-	row, err := readOne(ctx, db, statement, parameters...)
+	statement := `INSERT INTO "` + s.table + `" (` + columns + `) VALUES (` + strings.Join(values, ",") + `)`
+	if _, err := db.Exec(ctx, statement, parameters...); err != nil {
+		return secrettoken.Token{}, err
+	}
+	row, err := readOne(ctx, db, `SELECT `+s.fields()+` FROM "`+s.table+`" WHERE "id" = $1`, value.ID)
 	if err != nil {
 		return secrettoken.Token{}, err
 	}
@@ -109,10 +118,14 @@ func (s tokenStore) Rotate(ctx context.Context, owner, id string, next secrettok
 	var result secrettoken.Token
 	succeeded := false
 	err := s.store.atomic(ctx, func(tx database.Transaction) error {
-		row, err := readOne(ctx, tx, `UPDATE "`+s.table+`" SET "revoked_at" = $1
+		count, err := tx.Exec(ctx, `UPDATE "`+s.table+`" SET "revoked_at" = $1
 			WHERE "id" = $2 AND "`+s.owner+`" = $3 AND "revoked_at" IS NULL
-			AND ("expires_at" IS NULL OR "expires_at" > $1) RETURNING `+s.fields(), next.CreatedAt, id, owner)
-		if err != nil || row == nil {
+			AND ("expires_at" IS NULL OR "expires_at" > $1)`, next.CreatedAt, id, owner)
+		if err != nil || count == 0 {
+			return err
+		}
+		row, err := readOne(ctx, tx, `SELECT `+s.fields()+` FROM "`+s.table+`" WHERE "id" = $1`, id)
+		if err != nil {
 			return err
 		}
 		previous, err := decodeToken(row)

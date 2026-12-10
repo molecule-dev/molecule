@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/url"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -56,6 +57,24 @@ func OpenConfig(ctx context.Context, settings Config) (*Pool, error) {
 	if err != nil {
 		return nil, err
 	}
+	return openNative(ctx, cfg, settings.ObserveFailure)
+}
+
+// OpenApplication configures quoted Molecule SQL identifiers and UTC timestamps
+// on every connection, including connections opened after a server restart.
+func OpenApplication(ctx context.Context, address string) (database.Pool, error) {
+	cfg, err := config(address)
+	if err != nil {
+		return nil, err
+	}
+	cfg.Params = map[string]string{
+		"sql_mode":  "CONCAT_WS(',', NULLIF(@@SESSION.sql_mode, ''), 'ANSI_QUOTES', 'NO_BACKSLASH_ESCAPES')",
+		"time_zone": "'+00:00'",
+	}
+	return openNative(ctx, cfg, nil)
+}
+
+func openNative(ctx context.Context, cfg *native.Config, observe database.Observer) (*Pool, error) {
 	connector, err := native.NewConnector(cfg)
 	if err != nil {
 		return nil, errors.New("mysql: invalid driver configuration")
@@ -64,7 +83,7 @@ func OpenConfig(ctx context.Context, settings Config) (*Pool, error) {
 	db.SetMaxOpenConns(20)
 	db.SetMaxIdleConns(5)
 	db.SetConnMaxLifetime(5 * time.Minute)
-	p := &Pool{db: db, observe: settings.ObserveFailure}
+	p := &Pool{db: db, observe: observe}
 	var version string
 	if err = db.QueryRowContext(ctx, "SELECT VERSION()").Scan(&version); err != nil {
 		p.track("connect", err)
@@ -123,6 +142,17 @@ func (p *Pool) Close() error { return p.db.Close() }
 
 // DataStore returns a transactional CRUD adapter over this pool.
 func (p *Pool) DataStore() database.DataStore { return sqlstore.NewMySQL(p) }
+
+// ForUpdateClause locks the selected row for an active transaction.
+func (*Pool) ForUpdateClause() string { return " FOR UPDATE" }
+
+// UUIDDefaultExpression provides the native SQL default for generated IDs.
+func (*Pool) UUIDDefaultExpression() string { return "(UUID())" }
+
+// IndexedTextType preserves exact UTF-8 bytes in MySQL indexes.
+func (*Pool) IndexedTextType(maxBytes int) string {
+	return "VARBINARY(" + strconv.Itoa(maxBytes) + ")"
+}
 
 // RegisterLifecycle attaches an app-scoped readiness check and ordered shutdown hook for this pool.
 func (p *Pool) RegisterLifecycle(bindings *processlifecycle.Bindings) (func(), error) {
@@ -208,13 +238,19 @@ func (p *Pool) track(operation string, err error) {
 	p.observe(database.Failure{Bond: "database-mysql", Operation: operation, Code: code})
 }
 
+var uniqueKey = regexp.MustCompile(` for key '(?:[A-Za-z0-9_-]+\.)?([A-Za-z0-9_-]+)'$`)
+
 func normalize(err error) error {
 	if errors.Is(err, sql.ErrTxDone) {
 		return errors.Join(database.ErrTransactionFinished, err)
 	}
 	var sqlError *native.MySQLError
 	if errors.As(err, &sqlError) && sqlError.Number == 1062 {
-		return &database.UniqueViolation{Cause: err}
+		violation := &database.UniqueViolation{Cause: err}
+		if key := uniqueKey.FindStringSubmatch(sqlError.Message); key != nil {
+			violation.Constraint = key[1]
+		}
+		return violation
 	}
 	return err
 }

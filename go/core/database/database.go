@@ -61,6 +61,18 @@ type SchemaInspector interface {
 	TableColumns(ctx context.Context, table string) ([]string, error)
 }
 
+// StartupSchema applies the application's repeatable schema statements on bonds
+// whose DDL cannot run inside an application transaction.
+type StartupSchema interface {
+	ApplyStartupSchema(context.Context, []string) error
+}
+
+// IndexedTextSQL supplies a case-sensitive type for text keys on bonds that
+// require a maximum byte length for indexed values.
+type IndexedTextSQL interface {
+	IndexedTextType(maxBytes int) string
+}
+
 // Pool owns database connections. Parameters use PostgreSQL-style $N
 // placeholders. Implementations may additionally support native binding.
 type Pool interface {

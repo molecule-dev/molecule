@@ -118,6 +118,19 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 	if selected[ResourceDeviceAuthToken] {
 		schema = append(schema, deviceTokenSchema, `CREATE INDEX IF NOT EXISTS "device_auth_tokens_device_created_index" ON "device_auth_tokens" ("device_id", "created_at" DESC)`)
 	}
+	if dialect, ok := s.db.(database.IndexedTextSQL); ok {
+		keys := strings.NewReplacer(
+			`"username" TEXT`, `"username" `+dialect.IndexedTextType(255),
+			`"email" TEXT`, `"email" `+dialect.IndexedTextType(1023),
+			`"oauthServer" TEXT`, `"oauthServer" `+dialect.IndexedTextType(255),
+			`"oauthId" TEXT`, `"oauthId" `+dialect.IndexedTextType(2048),
+			`"passwordResetToken" TEXT`, `"passwordResetToken" `+dialect.IndexedTextType(128),
+			`"hashed_token" TEXT`, `"hashed_token" `+dialect.IndexedTextType(128),
+		)
+		for i, statement := range schema {
+			schema[i] = keys.Replace(statement)
+		}
+	}
 	if selected[ResourceBookmark] {
 		schema = append(schema, bookmarkSchema...)
 	}
@@ -251,7 +264,18 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 		schema = append(schema, notificationPreferencesSchema)
 	}
 	if withOAuth {
-		schema = append(schema, oauthSchema...)
+		if dialect, ok := s.db.(database.IndexedTextSQL); ok {
+			flow := strings.Replace(oauthSchema[0], `"state_digest" TEXT`, `"state_digest" `+dialect.IndexedTextType(128), 1)
+			schema = append(schema, flow, oauthSchema[1])
+		} else {
+			schema = append(schema, oauthSchema...)
+		}
+	}
+	if provider, ok := s.db.(database.StartupSchema); ok {
+		if err := provider.ApplyStartupSchema(ctx, schema); err != nil {
+			return err
+		}
+		schema = nil
 	}
 	return s.atomic(ctx, func(tx database.Transaction) error {
 		for _, sql := range schema {
@@ -376,11 +400,13 @@ type accountInput = userresource.CreateAccountInput
 func (s store) createUser(ctx context.Context, id, device, hash string, now time.Time, input accountInput) (object, error) {
 	var user object
 	err := s.atomic(ctx, func(tx database.Transaction) error {
-		var err error
-		user, err = readOne(ctx, tx, `INSERT INTO "users"
+		if _, err := tx.Exec(ctx, `INSERT INTO "users"
 			("id", "createdAt", "updatedAt", "username", "name", "email")
-			VALUES ($1, $2, $2, $3, $4, $5) RETURNING `+userColumns,
-			id, now, input.Username, input.Name, input.Email)
+			VALUES ($1, $2, $2, $3, $4, $5)`, id, now, input.Username, input.Name, input.Email); err != nil {
+			return err
+		}
+		var err error
+		user, err = readOne(ctx, tx, `SELECT `+userColumns+` FROM "users" WHERE "id" = $1`, id)
 		if err != nil {
 			return err
 		}
@@ -495,28 +521,38 @@ type dateFilter struct {
 // updateOwned generates SQL from a closed set of column names supplied by the
 // application. Request fields and values are never used as SQL syntax.
 func (s store) updateOwned(ctx context.Context, table, columns, id, userID string, fields object) (object, error) {
-	return updateRecord(ctx, s.db, table, columns, id, userID, fields)
+	var result object
+	err := s.atomic(ctx, func(tx database.Transaction) error {
+		var err error
+		result, err = updateRecord(ctx, tx, table, columns, id, userID, fields)
+		return err
+	})
+	return result, err
 }
 
-func updateRecord(ctx context.Context, db database.Executor, table, columns, id, userID string, fields object) (object, error) {
+func updateRecord(ctx context.Context, tx database.Transaction, table, columns, id, userID string, fields object) (object, error) {
 	names := make([]string, 0, len(fields))
 	for name := range fields {
 		names = append(names, name)
 	}
 	slices.Sort(names)
-	args := []any{id}
+	keys := []any{id}
 	owned := `"id" = $1`
 	if userID != "" {
 		owned += ` AND "userId" = $2`
-		args = append(args, userID)
+		keys = append(keys, userID)
 	}
+	args := slices.Clone(keys)
 	assignments := make([]string, 0, len(names))
 	for _, name := range names {
 		args = append(args, fields[name])
 		assignments = append(assignments, fmt.Sprintf(`"%s" = $%d`, name, len(args)))
 	}
-	sql := `UPDATE "` + table + `" SET ` + strings.Join(assignments, ", ") + ` WHERE ` + owned + ` RETURNING ` + columns
-	return readOne(ctx, db, sql, args...)
+	count, err := tx.Exec(ctx, `UPDATE "`+table+`" SET `+strings.Join(assignments, ", ")+` WHERE `+owned, args...)
+	if err != nil || count == 0 {
+		return nil, err
+	}
+	return readOne(ctx, tx, `SELECT `+columns+` FROM "`+table+`" WHERE `+owned, keys...)
 }
 
 func (s store) setPendingTOTP(ctx context.Context, userID, secret string) error {
