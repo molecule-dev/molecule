@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, path::Path, process::Command};
 
 use axum::extract::{OriginalUri, State};
 use axum::routing::get;
@@ -6,6 +6,7 @@ use axum::{Json, Router};
 use chrono::Utc;
 use molecule_api::geolocation::{AutocompleteOptions, DistanceUnit, GeolocationProvider, LatLng};
 use molecule_api::http::HttpError;
+use molecule_api::secrets::Definitions;
 use molecule_api_geolocation_google::{GoogleMaps, Options};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -19,6 +20,25 @@ const BERLIN: LatLng = LatLng {
 };
 
 type Query = BTreeMap<String, String>;
+type Requests = mpsc::UnboundedReceiver<(String, Query)>;
+
+#[test]
+fn google_maps_declares_the_required_credential_without_a_default_value() {
+    let definitions = Definitions::default();
+    GoogleMaps::register_secrets(&definitions);
+    GoogleMaps::register_secrets(&definitions);
+    let definition = definitions.get("GOOGLE_MAPS_API_KEY").unwrap();
+    assert!(definition.required);
+    assert!(definition.default.is_none());
+    assert_eq!(definition.example.as_deref(), Some("AIza..."));
+    assert_eq!(
+        definition.help_url.as_deref(),
+        Some("https://console.cloud.google.com/google/maps-apis/credentials")
+    );
+    for service in ["Geocoding API", "Places API", "Time Zone API"] {
+        assert!(definition.description.contains(service));
+    }
+}
 
 async fn reply(
     State(observed): State<mpsc::UnboundedSender<(String, Query)>>,
@@ -54,7 +74,7 @@ async fn reply(
                 {"long_name":"10117","short_name":"10117","types":["postal_code"]}
             ],
             "formatted_address":"Berlin, Germany","place_id":"rust-berlin",
-            "geometry":{"location":{"lat":52.52,"lng":13.405},"viewport":{"northeast":{"lat":53.0,"lng":14.0},"southwest":{"lat":52.0,"lng":13.0}}}
+            "geometry":{"location":{"lat":52.52,"lng":13.405},"viewport":{"northeast":{"lat":53.25,"lng":14.25},"southwest":{"lat":52.25,"lng":13.25}}}
         }]}),
         "/maps/api/place/autocomplete/json" => json!({"status":"OK","predictions":[
             {"place_id":"rust-place-one","description":"Berlin, Germany","structured_formatting":{"main_text":"Berlin","secondary_text":"Germany"}},
@@ -69,9 +89,8 @@ async fn reply(
     Json(reply)
 }
 
-#[tokio::test]
-async fn google_maps_preserves_location_bias_and_normalizes_all_provider_responses() {
-    let (observed, mut requests) = mpsc::unbounded_channel();
+async fn fixture_server() -> (String, Requests, tokio::task::JoinHandle<()>) {
+    let (observed, requests) = mpsc::unbounded_channel();
     let app = Router::new()
         .route("/maps/api/geocode/json", get(reply))
         .route("/maps/api/place/autocomplete/json", get(reply))
@@ -80,6 +99,12 @@ async fn google_maps_preserves_location_bias_and_normalizes_all_provider_respons
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base_url = format!("http://{}/rust-path-prefix", listener.local_addr().unwrap());
     let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (base_url, requests, task)
+}
+
+#[tokio::test]
+async fn google_maps_preserves_location_bias_and_normalizes_all_provider_responses() {
+    let (base_url, mut requests, task) = fixture_server().await;
     let provider = GoogleMaps::new(
         "rust-maps-fixture",
         Options {
@@ -101,8 +126,8 @@ async fn google_maps_preserves_location_bias_and_normalizes_all_provider_respons
     assert_eq!(
         result[0].bounds.as_ref().unwrap().northeast,
         LatLng {
-            lat: 53.0,
-            lng: 14.0
+            lat: 53.25,
+            lng: 14.25
         }
     );
     let (path, queries) = requests.try_recv().unwrap();
@@ -167,6 +192,98 @@ async fn google_maps_preserves_location_bias_and_normalizes_all_provider_respons
             .await,
         Err(HttpError::InvalidRequest)
     );
+    assert!(requests.try_recv().is_err());
+    task.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires installing the exact published Google Maps provider"]
+async fn google_maps_matches_published_queries_and_response_shapes() {
+    let module = std::env::var_os("MOLECULE_TEST_GOOGLE_MAPS_JS_MODULE")
+        .expect("set the path to the published Google Maps module");
+    let (base_url, mut requests, task) = fixture_server().await;
+    let provider = GoogleMaps::new(
+        "rust-maps-fixture",
+        Options {
+            base_url: base_url.clone(),
+            language: Some("en".into()),
+            region: Some("de".into()),
+            ..Options::default()
+        },
+    )
+    .unwrap();
+    let forward = provider.geocode("Rust & Berlin").await.unwrap();
+    let reverse = provider.reverse_geocode(BERLIN).await.unwrap();
+    let empty = provider.geocode("rust-unknown").await.unwrap();
+    assert_eq!(
+        provider.geocode("rust-denied").await,
+        Err(HttpError::Rejected(403))
+    );
+    let suggestions = provider
+        .autocomplete(
+            "Ber",
+            Some(&AutocompleteOptions {
+                location: Some(BERLIN),
+                radius: Some(500),
+                countries: Some(vec!["de".into(), "at".into()]),
+                language: Some("de".into()),
+                limit: Some(1),
+                session_token: Some("rust-session".into()),
+            }),
+        )
+        .await
+        .unwrap();
+    let timezone = provider.timezone(BERLIN).await.unwrap();
+    let distance = provider.distance(
+        BERLIN,
+        LatLng {
+            lng: BERLIN.lng + 1.0,
+            ..BERLIN
+        },
+        DistanceUnit::Mi,
+    );
+
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/google-reference.mjs");
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .arg(fixture)
+            .arg(module)
+            .arg(base_url)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published Google Maps fixture failed"
+    );
+    let mut published: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let published_distance = published
+        .as_object_mut()
+        .unwrap()
+        .remove("distance")
+        .unwrap()
+        .as_f64()
+        .unwrap();
+    assert!((published_distance - distance).abs() < 1e-9);
+    assert_eq!(
+        published,
+        json!({"forward":forward,"reverse":reverse,"empty":empty,"suggestions":suggestions,"timezone":timezone})
+    );
+
+    // The only dynamic query value is the current whole-second timezone timestamp.
+    let mut observed = || {
+        let (path, mut parameters) = requests.try_recv().unwrap();
+        if path == "/maps/api/timezone/json" {
+            let seconds: i64 = parameters.remove("timestamp").unwrap().parse().unwrap();
+            assert!((Utc::now().timestamp() - 30..=Utc::now().timestamp()).contains(&seconds));
+        }
+        (path, parameters)
+    };
+    let native = std::array::from_fn::<_, 6, _>(|_| observed());
+    let published = std::array::from_fn::<_, 6, _>(|_| observed());
+    assert_eq!(native, published);
     assert!(requests.try_recv().is_err());
     task.abort();
 }

@@ -11,12 +11,15 @@ use molecule_api::geolocation::{
     AutocompleteOptions, GeoResult, GeolocationProvider, LatLng, PlaceSuggestion, Timezone,
 };
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definition, Definitions, SecretValue, environment};
 use molecule_api_http::ai_transport::secure_endpoint;
 use molecule_api_http::{ServiceClient, accepted, json, send};
 use serde::de::DeserializeOwned;
 use url::Url;
 
 use wire::{Geocoded, Predictions, Reply, TimezoneReply};
+
+const API_KEY: &str = "GOOGLE_MAPS_API_KEY";
 
 #[derive(Clone, Debug)]
 pub struct Options {
@@ -39,11 +42,23 @@ impl Default for Options {
 
 pub struct GoogleMaps {
     client: ServiceClient,
-    key: String,
+    key: SecretValue,
     options: Options,
 }
 
 impl GoogleMaps {
+    /// Register the Maps credential and setup information for value-free configuration reports.
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut definition = Definition::required(
+            API_KEY,
+            "Google Maps API key — Enable the Geocoding API, Places API, and Time Zone API in Google Cloud Console and create an API key restricted to those three APIs.",
+        );
+        definition.help_url =
+            Some("https://console.cloud.google.com/google/maps-apis/credentials".into());
+        definition.example = Some("AIza...".into());
+        definitions.register(definition);
+    }
+
     pub fn new(key: &str, options: Options) -> Result<Self, HttpError> {
         let mut endpoint =
             Url::parse(&options.base_url).map_err(|_| HttpError::InvalidConfiguration)?;
@@ -54,19 +69,18 @@ impl GoogleMaps {
         let client = ServiceClient::new(endpoint.as_str(), None, options.timeout)?;
         Ok(Self {
             client,
-            key: key.to_owned(),
+            key: SecretValue::new(key),
             options,
         })
     }
 
     pub fn from_environment() -> Result<Self, HttpError> {
-        let key =
-            std::env::var("GOOGLE_MAPS_API_KEY").map_err(|_| HttpError::InvalidConfiguration)?;
+        let key = environment(API_KEY).ok_or(HttpError::InvalidConfiguration)?;
         let mut options = Options::default();
         if let Ok(url) = std::env::var("GOOGLE_MAPS_BASE_URL") {
             options.base_url = url;
         }
-        Self::new(&key, options)
+        Self::new(key.expose(), options)
     }
 
     async fn get<T: DeserializeOwned>(
@@ -75,7 +89,7 @@ impl GoogleMaps {
         query: &[(&str, String)],
         language: Option<&str>,
     ) -> Result<Reply<T>, HttpError> {
-        let mut params = vec![("key", self.key.as_str())];
+        let mut params = vec![("key", self.key.expose())];
         if let Some(language) = language
             .or(self.options.language.as_deref())
             .filter(|value| !value.is_empty())
