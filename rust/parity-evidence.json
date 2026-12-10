@@ -4055,6 +4055,14 @@
         "runtimeCommit": "6dc8f80952f6430f1b1c0c4556f1c048851aca5e",
         "url": "https://github.com/molecule-dev/mlcl/blob/2eeb792e802b80fe4321cd8826f3172a9f2ae2e7/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-6dc8-ci-live.json"
+      },
+      {
+        "case": "Hosted Chromium and the independent Cloud replay passed the uptime CLI and its exact Rust runtime on SQLite and PostgreSQL",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48611337146/job/149384200380",
+        "runtimeCommit": "6dc8f80952f6430f1b1c0c4556f1c048851aca5e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/6ec360f4ef7f5b17cdad2990a25c33c0ba23956e/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-6ec3-ci-live.json"
       }
     ],
     "implementation": [
