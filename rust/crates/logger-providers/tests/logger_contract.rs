@@ -566,20 +566,58 @@ fn pino_matches_published_json_records_and_destination_precedence() {
             Value::Object(record)
         })
         .collect();
+    assert_eq!(
+        native,
+        serde_json::from_str::<Vec<Value>>(&published_pino("json")).unwrap()
+    );
+
+    let pretty = Arc::new(Capture::default());
+    let logger = StructuredLogger::pino(Some("rust-pino".to_owned()), true, pretty.clone());
+    let fields = object(json!({
+        "nested": {"count": 2}, "phase": "rust-phase", "hostname": "rust-host", "pid": 42
+    }));
+    let before = chrono::Utc::now();
+    logger.emit(Entry {
+        level: Level::Warn,
+        message: "rust-pretty",
+        fields: &fields,
+    });
+    let published = published_pino("pretty");
+    let after = chrono::Utc::now();
+    let records = pretty.records.lock().unwrap();
+    let check_time = |line: &str| {
+        let time =
+            chrono::NaiveTime::parse_from_str(line.strip_prefix('[').unwrap(), "%H:%M:%S").unwrap();
+        assert!(
+            [before.date_naive(), after.date_naive()]
+                .into_iter()
+                .any(|day| {
+                    (before.timestamp()..=after.timestamp())
+                        .contains(&day.and_time(time).and_utc().timestamp())
+                })
+        );
+    };
+    let (native_time, native) = records[0].1.split_once("] ").unwrap();
+    let (published_time, published) = published.trim_end_matches('\n').split_once("] ").unwrap();
+    check_time(native_time);
+    check_time(published_time);
+    assert_eq!(native, published);
+}
+
+fn published_pino(format: &str) -> String {
     let published = std::env::var_os("MOLECULE_TEST_PINO_JS_MODULE").unwrap();
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/pino-stream-reference.mjs");
     let output = Command::new("node")
         .env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap())
+        .env("TZ", "Asia/Kolkata")
         .arg(script)
         .arg(published)
+        .arg(format)
         .output()
         .expect("run the isolated published Pino fixture");
     assert!(output.status.success(), "published Pino fixture failed");
-    assert_eq!(
-        native,
-        serde_json::from_slice::<Vec<Value>>(&output.stdout).unwrap()
-    );
+    String::from_utf8(output.stdout).unwrap()
 }
 
 #[test]
