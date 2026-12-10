@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "6f936cf64c02868e8bfffd784793256e8db8c92b",
+  "sourceTree": "718936f510cb629d8ba59ae1b3e96c84efa56134",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "stub-server",
+  "cases": [
+    "openweather_matches_the_published_one_call_contract_and_setup_metadata"
+  ],
+  "reference": {
+    "npm": "@molecule/api-weather-openweather@1.0.3",
+    "fixture": "rust/crates/weather/tests/openweather-reference.mjs"
+  },
+  "scope": "Both providers made the same ten requests to a loopback Axum fixture, including exact coordinate strings, One Call filters, sparse-hourly fallback, default and supplied limits, zero signed coordinates, and missing or unauthorized responses. The result JSON, canonical setup metadata, and all 1,001 fixture condition codes and summaries matched the published package. No live credential was used in the fixture. Strict Clippy passed."
+}

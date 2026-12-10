@@ -19799,6 +19799,18 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "openweather_matches_the_published_one_call_contract_and_setup_metadata",
+          "mode": "stub-server",
+          "path": "rust/crates/weather/tests/openweather_contract.rs",
+          "receipt": "rust/evidence/openweather-published-onecall-contract-stub.json"
+        },
+        {
+          "case": "openweather_live_current_v25_accepts_configured_key",
+          "mode": "vendor-live",
+          "path": "rust/crates/weather/tests/openweather_contract.rs",
+          "receipt": "rust/evidence/openweather-v25-scoped-provider-live.json"
+        },
+        {
           "case": "openweather_normalizes_current_hourly_and_daily_weather_into_metric_units",
           "mode": "stub-server",
           "path": "rust/crates/weather/tests/openweather_contract.rs"
