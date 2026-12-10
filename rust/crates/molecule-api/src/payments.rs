@@ -239,6 +239,36 @@ pub enum VerificationFlow {
     Receipt,
 }
 
+/// A signed notification and the provider identity it applies to.
+pub struct PaymentNotification {
+    pub id: String,
+    pub created_at: i64,
+    pub event_type: String,
+    pub transaction_id: String,
+    pub customer_id: Option<String>,
+    pub entitlement: NotificationEntitlement,
+}
+
+/// How the public notification route authenticates requests for a provider.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum NotificationAuthentication {
+    #[default]
+    SharedSecret,
+    SignedWebhook,
+}
+
+/// The effect of a provider's verified notification on an existing payment.
+pub enum NotificationEntitlement {
+    Renew {
+        product_id: Option<String>,
+        price_id: Option<String>,
+        expires_at: Option<String>,
+        auto_renews: bool,
+    },
+    Revoke,
+    Observe,
+}
+
 /// Swappable verification and stored-card operations for payment providers.
 #[async_trait]
 pub trait PaymentProvider: Send + Sync {
@@ -250,6 +280,19 @@ pub trait PaymentProvider: Send + Sync {
 
     fn billing(&self) -> BillingOperations<'_> {
         BillingOperations::default()
+    }
+
+    fn notification_authentication(&self) -> NotificationAuthentication {
+        NotificationAuthentication::SharedSecret
+    }
+
+    /// Authenticate the original request before deriving any entitlement change.
+    async fn verify_notification(
+        &self,
+        _headers: &http::HeaderMap,
+        _body: &[u8],
+    ) -> Result<Option<PaymentNotification>, PaymentError> {
+        Err(PaymentError::Unsupported)
     }
 
     async fn verify_subscription(

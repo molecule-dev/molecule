@@ -5,18 +5,331 @@ use async_trait::async_trait;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
+use chrono::Utc;
 use molecule_api::bond::Registry;
-use molecule_api::database::{Database, Parameter};
+use molecule_api::config::{CONFIG, ConfigProvider, Values};
+use molecule_api::database::{Cell, Database, Parameter};
 use molecule_api::payments::{
     PAYMENTS, PLANS, PaymentError, PaymentProvider, Plan, VerificationFlow, VerifiedSubscription,
+    sign_stripe_signature,
 };
+use molecule_api::secrets::SecretValue;
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_entitlements::{CacheOptions, DatabasePlanReader, PlanCache};
-use molecule_api_payment_resource::{PaymentRecords, Plans, verification_router};
+use molecule_api_payment_resource::{NewRecord, PaymentRecords, Plans, verification_router};
+use molecule_api_payments_stripe::Stripe;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use uuid::Uuid;
+
+#[tokio::test]
+async fn sqlite_signed_payment_notifications_are_ordered_and_account_scoped() {
+    let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    signed_notification_contract(Arc::new(database)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated rust-* PostgreSQL database"]
+async fn postgres_signed_payment_notifications_are_ordered_and_account_scoped() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL")
+        .expect("configure the PostgreSQL fixture URL");
+    assert!(url.split('?').next().is_some_and(|url| {
+        url.rsplit('/')
+            .next()
+            .is_some_and(|db| db.starts_with("rust-"))
+    }));
+    let database = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap_or_else(|_| panic!("could not open PostgreSQL fixture"));
+    signed_notification_contract(Arc::new(database)).await;
+}
+
+async fn signed_notification_contract(database: Arc<dyn Database>) {
+    let key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database.clone(), &key, AuthConfig::default())
+        .await
+        .unwrap();
+    let records = Arc::new(PaymentRecords::open(database.clone()).await.unwrap());
+    let bonds = Arc::new(Registry::default());
+    let cache = Arc::new(PlanCache::new(
+        Arc::new(DatabasePlanReader::new(database.clone())),
+        CacheOptions::default(),
+    ));
+    cache.register_invalidator(&bonds).unwrap();
+    let shared_secret = "rust-notification-fixture-only";
+    let config = BTreeMap::from([(
+        "PAYMENT_NOTIFICATION_SECRET".to_owned(),
+        SecretValue::new(shared_secret),
+    )]);
+    bonds.bond(CONFIG, Arc::new(NotificationConfig(config)));
+    bonds.bond(
+        PLANS,
+        Arc::new(Plans::new(vec![
+            Plan {
+                plan_key: "rust-webhook-plan".to_owned(),
+                platform_key: "stripe".to_owned(),
+                platform_product_id: "price_rust_plan".to_owned(),
+                ..Plan::default()
+            },
+            Plan {
+                plan_key: "rust-webhook-upgrade".to_owned(),
+                platform_key: "stripe".to_owned(),
+                platform_product_id: "price_rust_upgrade".to_owned(),
+                ..Plan::default()
+            },
+        ])),
+    );
+    let secret = "rust-signing-fixture-only";
+    bonds.bond_named(
+        PAYMENTS,
+        "stripe",
+        Arc::new(
+            Stripe::with_endpoint("sk_test_rust_fixture", "http://127.0.0.1:1")
+                .unwrap()
+                .with_webhook_secret(SecretValue::new(secret))
+                .unwrap(),
+        ),
+    );
+    let app = auth.router().merge(
+        verification_router(auth, bonds, records.clone())
+            .await
+            .unwrap(),
+    );
+    let notification = "/users/payment-notification/rust-unconfigured";
+    let with_query = format!("{notification}?secret={shared_secret}");
+    for (path, supplied_secret, expected) in [
+        (notification, None, StatusCode::UNAUTHORIZED),
+        (notification, Some(shared_secret), StatusCode::OK),
+        (with_query.as_str(), None, StatusCode::OK),
+        (
+            with_query.as_str(),
+            Some("rust-wrong-fixture"),
+            StatusCode::UNAUTHORIZED,
+        ),
+    ] {
+        let mut request = Request::post(path);
+        if let Some(secret) = supplied_secret {
+            request = request.header("x-payment-notification-secret", secret);
+        }
+        let response = app
+            .clone()
+            .oneshot(request.body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), expected);
+        if expected == StatusCode::UNAUTHORIZED {
+            let body = to_bytes(response.into_body(), 512).await.unwrap();
+            let body = serde_json::from_slice::<Value>(&body).unwrap();
+            assert_eq!(body["errorKey"], "user.error.webhookUnauthorized");
+        }
+    }
+    let (owner, _) = account(&app).await;
+    let (outsider, _) = account(&app).await;
+    let owner_id = owner.to_string();
+    assert_eq!(cache.get_key(&owner_id).await.unwrap(), None);
+    let owner_before = read_notification_plan(database.as_ref(), owner).await;
+    let outsider_before = read_notification_plan(database.as_ref(), outsider).await;
+    let transaction = format!("sub_rust_{}", Uuid::new_v4().simple());
+    let customer = format!("cus_rust_{}", Uuid::new_v4().simple());
+    records
+        .claim(NewRecord {
+            user: owner,
+            platform: "stripe",
+            transaction: &transaction,
+            product: "price_rust_plan",
+            data: Some(&json!({ "customerId": customer })),
+            receipt: None,
+        })
+        .await
+        .unwrap();
+    let now = Utc::now().timestamp();
+    let cutoff = now + 86_400;
+    let send = |body: Value, signed: bool| {
+        let app = app.clone();
+        async move {
+            let body = body.to_string();
+            let signature = sign_stripe_signature(
+                if signed {
+                    secret.as_bytes()
+                } else {
+                    b"rust-other-fixture"
+                },
+                body.as_bytes(),
+                now,
+            )
+            .unwrap();
+            app.oneshot(
+                Request::post("/users/payment-notification/stripe")
+                    .header("stripe-signature", signature)
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+        }
+    };
+    let event = |id, kind, subscription_status, created, expiry| {
+        json!({
+            "id":id,"created":created,"type":kind,
+            "data":{"object":{
+                "id":transaction,"customer":customer,"status":subscription_status,
+                "items":{"data":[{"id":"si_rust_fixture",
+                    "current_period_end":expiry,
+                    "price":{"id":"price_rust_plan","product":"prod_rust_alias"}}]},
+            }}
+        })
+    };
+    let updated = "customer.subscription.updated";
+    let active = event("rust-active", updated, "active", now - 5, cutoff);
+    let forged = send(active.clone(), false).await;
+    assert_eq!(forged.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        serde_json::from_slice::<Value>(&to_bytes(forged.into_body(), 512).await.unwrap()).unwrap(),
+        json!({"error":"Invalid webhook event"})
+    );
+    let mut wrong_owner = active.clone();
+    wrong_owner["data"]["object"]["customer"] = json!("cus_rust_outsider");
+    assert_eq!(send(wrong_owner, true).await.status(), StatusCode::OK);
+    assert_eq!(
+        read_notification_plan(database.as_ref(), owner).await,
+        owner_before
+    );
+    let grant = send(active.clone(), true).await;
+    assert_eq!(grant.status(), StatusCode::OK);
+    assert_eq!(&to_bytes(grant.into_body(), 16).await.unwrap()[..], b"OK");
+    let granted = read_notification_plan(database.as_ref(), owner).await;
+    assert_eq!(granted.0.as_deref(), Some("rust-webhook-plan"));
+    assert!(granted.1.is_some());
+    assert_eq!(
+        cache.get_key(&owner_id).await.unwrap().as_deref(),
+        Some("rust-webhook-plan")
+    );
+    assert_eq!(send(active.clone(), true).await.status(), StatusCode::OK);
+    let inactive = event("rust-inactive", updated, "past_due", now - 4, cutoff + 20);
+    assert_eq!(send(inactive, true).await.status(), StatusCode::OK);
+    assert_eq!(
+        read_notification_plan(database.as_ref(), owner).await,
+        granted
+    );
+    let canceled = event(
+        "rust-canceled",
+        "customer.subscription.deleted",
+        "canceled",
+        now - 3,
+        cutoff,
+    );
+    let tied = event("rust-tied", updated, "active", now - 3, cutoff + 20);
+    let (first, second) = tokio::join!(send(canceled, true), send(tied, true));
+    assert_eq!(
+        (first.status(), second.status()),
+        (StatusCode::OK, StatusCode::OK)
+    );
+    assert_eq!(send(active, true).await.status(), StatusCode::OK);
+    assert_eq!(
+        read_notification_plan(database.as_ref(), owner)
+            .await
+            .0
+            .as_deref(),
+        Some("")
+    );
+    assert_eq!(cache.get_key(&owner_id).await.unwrap().as_deref(), Some(""));
+    assert_eq!(
+        read_notification_plan(database.as_ref(), outsider).await,
+        outsider_before
+    );
+    let resumed = event("rust-resumed", updated, "trialing", now - 2, cutoff + 30);
+    assert_eq!(send(resumed, true).await.status(), StatusCode::OK);
+    let restored = read_notification_plan(database.as_ref(), owner).await;
+    assert_eq!(restored.0.as_deref(), Some("rust-webhook-plan"));
+    assert_ne!(restored.1, granted.1);
+    let mut upgrade = event("rust-upgrade", updated, "active", now - 1, cutoff + 40);
+    upgrade["data"]["object"]["items"]["data"][0]["price"]["id"] = json!("price_rust_upgrade");
+    assert_eq!(send(upgrade, true).await.status(), StatusCode::OK);
+    assert_eq!(
+        read_notification_plan(database.as_ref(), owner)
+            .await
+            .0
+            .as_deref(),
+        Some("rust-webhook-upgrade")
+    );
+    let canceled = event(
+        "rust-canceled-upgrade",
+        "customer.subscription.deleted",
+        "canceled",
+        now,
+        cutoff + 40,
+    );
+    assert_eq!(send(canceled, true).await.status(), StatusCode::OK);
+    assert_eq!(
+        read_notification_plan(database.as_ref(), owner)
+            .await
+            .0
+            .as_deref(),
+        Some("")
+    );
+    let mut concurrent_upgrade =
+        event("rust-late-upgrade", updated, "active", now + 1, cutoff + 50);
+    concurrent_upgrade["data"]["object"]["items"]["data"][0]["price"]["id"] =
+        json!("price_rust_plan");
+    let later_cancel = event(
+        "rust-later-cancel",
+        "customer.subscription.deleted",
+        "canceled",
+        now + 2,
+        cutoff + 50,
+    );
+    let (first, second) = tokio::join!(send(concurrent_upgrade, true), send(later_cancel, true));
+    assert_eq!(
+        (first.status(), second.status()),
+        (StatusCode::OK, StatusCode::OK)
+    );
+    assert_eq!(cache.get_key(&owner_id).await.unwrap().as_deref(), Some(""));
+    let outsider_id = outsider.to_string();
+    database
+        .query(
+            "DELETE FROM users WHERE id IN ($1, $2)",
+            &[Parameter::Text(&owner_id), Parameter::Text(&outsider_id)],
+        )
+        .await
+        .unwrap();
+}
+
+struct NotificationConfig(Values);
+
+impl ConfigProvider for NotificationConfig {
+    fn get(&self, key: &str) -> Option<SecretValue> {
+        self.0.get(key).cloned()
+    }
+
+    fn get_all(&self) -> Values {
+        self.0.clone()
+    }
+}
+
+async fn read_notification_plan(
+    database: &dyn Database,
+    user: Uuid,
+) -> (Option<String>, Option<String>) {
+    let user = user.to_string();
+    let row = database
+        .query(
+            r#"SELECT "planKey", "planExpiresAt" FROM users WHERE id = $1"#,
+            &[Parameter::Text(&user)],
+        )
+        .await
+        .unwrap();
+    let row = &row.rows[0];
+    let read = |column| match row.get(column) {
+        Some(Cell::Text(value)) => Some(value.clone()),
+        Some(Cell::Null) | None => None,
+        other => panic!("unexpected plan field {other:?}"),
+    };
+    (read("planKey"), read("planExpiresAt"))
+}
 
 struct Proof {
     user: Option<Uuid>,

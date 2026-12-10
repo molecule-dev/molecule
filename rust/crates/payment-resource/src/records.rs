@@ -94,7 +94,7 @@ pub struct PaymentRecords {
 
 impl PaymentRecords {
     pub async fn open(database: Arc<dyn Database>) -> Result<Self, RecordError> {
-        let mut transaction = database.begin().await?;
+        let mut transaction = database.begin_schema("payments").await?;
         transaction.query(SCHEMA, &[]).await?;
         for index in INDEXES {
             transaction.query(index, &[]).await?;
@@ -273,7 +273,7 @@ fn invalid_row() -> DatabaseError {
     DatabaseError::new(ErrorKind::Decode, None, None)
 }
 
-fn user_id(row: &Row) -> Result<Uuid, RecordError> {
+pub(crate) fn user_id(row: &Row) -> Result<Uuid, RecordError> {
     match row.get("userId") {
         Some(Cell::Text(user)) => Uuid::parse_str(user).map_err(|_| invalid_row().into()),
         _ => Err(invalid_row().into()),

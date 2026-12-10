@@ -1,5 +1,6 @@
 //! Provider-verified payment records and application-scoped subscription plans.
 
+mod notification;
 mod plans;
 mod records;
 mod verification;

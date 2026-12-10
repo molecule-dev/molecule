@@ -1,11 +1,14 @@
 use std::time::Duration;
 
 use chrono::{DateTime, SecondsFormat};
-use molecule_api::payments::{PaymentError, SubscriptionStatus, verify_stripe_signature};
+use molecule_api::payments::{
+    NotificationEntitlement, PaymentError, PaymentNotification, SubscriptionStatus,
+    verify_stripe_signature,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Id, SubscriptionItems, status};
+use crate::{Id, SubscriptionItems, status, validate_id};
 
 /// A parsed Stripe event whose raw body passed signature verification.
 #[derive(Debug, Deserialize, Serialize)]
@@ -55,6 +58,23 @@ struct SubscriptionWire {
     canceled_at: Option<i64>,
     #[serde(default)]
     cancel_at_period_end: bool,
+}
+
+#[derive(Deserialize)]
+struct NotificationIdentity {
+    id: String,
+    created: i64,
+    data: IdentityData,
+}
+
+#[derive(Deserialize)]
+struct IdentityData {
+    object: IdentifiedSubscription,
+}
+
+#[derive(Deserialize)]
+struct IdentifiedSubscription {
+    id: String,
 }
 
 /// Verify an unmodified body against Stripe's timestamp and any valid v1 signature.
@@ -125,4 +145,49 @@ pub fn verify_subscription_webhook(
             is_active: status.is_active(),
         }),
     })
+}
+
+pub(crate) fn payment_notification(
+    secret: &[u8],
+    body: &[u8],
+    signature: &str,
+    now: i64,
+) -> Result<Option<PaymentNotification>, PaymentError> {
+    let tolerance = Duration::from_secs(300);
+    let event = verify_subscription_webhook(secret, body, signature, now, tolerance)?;
+    let Some(subscription) = event.subscription else {
+        return Ok(None);
+    };
+    let Some(customer_id) = subscription.customer_id else {
+        return Ok(None);
+    };
+    let identity: NotificationIdentity =
+        serde_json::from_slice(body).map_err(|_| PaymentError::InvalidEvent)?;
+    let transaction_id = identity.data.object.id;
+    validate_id(&customer_id, "cus_").map_err(|_| PaymentError::InvalidEvent)?;
+    validate_id(&transaction_id, "sub_").map_err(|_| PaymentError::InvalidEvent)?;
+    if identity.id.is_empty()
+        || identity.id.len() > 128
+        || !(1..=now.saturating_add(300)).contains(&identity.created)
+    {
+        return Err(PaymentError::InvalidEvent);
+    }
+    let entitlement = match event.kind.as_str() {
+        "canceled" | "expired" | "refund" | "revoked" => NotificationEntitlement::Revoke,
+        _ if subscription.is_active => NotificationEntitlement::Renew {
+            product_id: subscription.product_id,
+            price_id: subscription.price_id,
+            expires_at: subscription.expires_at,
+            auto_renews: subscription.auto_renews,
+        },
+        _ => NotificationEntitlement::Observe,
+    };
+    Ok(Some(PaymentNotification {
+        id: identity.id,
+        created_at: identity.created,
+        event_type: event.kind,
+        transaction_id,
+        customer_id: Some(customer_id),
+        entitlement,
+    }))
 }

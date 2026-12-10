@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use axum::extract::rejection::JsonRejection;
-use axum::extract::{Path, Query, State};
+use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::StatusCode;
 use axum::middleware;
 use axum::routing::post;
@@ -22,9 +22,9 @@ use uuid::Uuid;
 
 use crate::{NewRecord, PaymentRecords, RecordError};
 
-struct Verification {
-    bonds: Arc<Registry>,
-    records: Arc<PaymentRecords>,
+pub(crate) struct Verification {
+    pub(crate) bonds: Arc<Registry>,
+    pub(crate) records: Arc<PaymentRecords>,
 }
 
 /// Mount subscription checkout verification alongside user routes in the API.
@@ -59,9 +59,17 @@ pub async fn verification_router(
             }
         }
     }
+    records
+        .database
+        .schema_query("payment-notification-cursors", crate::notification::CURSORS)
+        .await?;
     Ok(Router::new()
         .route("/users/{id}/verify-payment/{provider}", post(verify))
         .route_layer(middleware::from_fn_with_state(auth, authenticate_resource))
+        .route(
+            "/users/payment-notification/{provider}",
+            post(crate::notification::receive).layer(DefaultBodyLimit::max(256 * 1024)),
+        )
         .with_state(Arc::new(Verification { bonds, records })))
 }
 

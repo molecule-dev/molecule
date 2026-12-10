@@ -15,9 +15,11 @@ use async_trait::async_trait;
 use http::{HeaderValue, Method, header};
 use molecule_api::http::HttpError;
 use molecule_api::payments::{
-    BillingOperations, PaymentAccountLookup, PaymentError, PaymentMethod, PaymentProvider,
-    SetupIntent, SetupIntentParams, VerifiedSubscription,
+    BillingOperations, NotificationAuthentication, PaymentAccountLookup, PaymentError,
+    PaymentMethod, PaymentNotification, PaymentProvider, SetupIntent, SetupIntentParams,
+    VerifiedSubscription,
 };
+use molecule_api::secrets::SecretValue;
 use molecule_api_http::{Incoming, ServiceClient, accepted, json, send};
 use serde::{Deserialize, Serialize};
 use serde_json::json as value;
@@ -50,6 +52,7 @@ type Result<T> = std::result::Result<T, PaymentError>;
 pub struct Stripe {
     client: ServiceClient,
     billing: Option<billing::Config>,
+    webhook_secret: Option<SecretValue>,
 }
 
 /// Fields required for a subscription checkout session.
@@ -91,7 +94,13 @@ impl Stripe {
     pub fn from_env() -> Result<Self> {
         let key =
             std::env::var("STRIPE_SECRET_KEY").map_err(|_| HttpError::InvalidConfiguration)?;
-        Self::new(&key)
+        let provider = Self::new(&key)?;
+        match std::env::var("STRIPE_WEBHOOK_SECRET") {
+            Ok(secret) if !secret.is_empty() => {
+                provider.with_webhook_secret(SecretValue::new(secret))
+            }
+            _ => Ok(provider),
+        }
     }
 
     /// Override the service origin, with HTTP accepted only on loopback for tests.
@@ -114,7 +123,17 @@ impl Stripe {
                 TIMEOUT,
             )?,
             billing: None,
+            webhook_secret: None,
         })
+    }
+
+    /// Enable signed Stripe notifications using the endpoint's signing secret.
+    pub fn with_webhook_secret(mut self, secret: SecretValue) -> Result<Self> {
+        if secret.expose().trim().is_empty() {
+            return Err(HttpError::InvalidConfiguration.into());
+        }
+        self.webhook_secret = Some(secret);
+        Ok(self)
     }
 
     /// Enable authenticated billing using the application's verified customer records.
@@ -327,6 +346,32 @@ impl PaymentProvider for Stripe {
             cancellation: Some(self),
             portal: Some(self),
         }
+    }
+
+    fn notification_authentication(&self) -> NotificationAuthentication {
+        NotificationAuthentication::SignedWebhook
+    }
+
+    async fn verify_notification(
+        &self,
+        headers: &http::HeaderMap,
+        body: &[u8],
+    ) -> Result<Option<PaymentNotification>> {
+        let secret = self
+            .webhook_secret
+            .as_ref()
+            .ok_or(PaymentError::InvalidSignature)?;
+        let signature = headers
+            .get("stripe-signature")
+            .and_then(|value| value.to_str().ok())
+            .filter(|value| !value.is_empty())
+            .ok_or(PaymentError::InvalidSignature)?;
+        webhook::payment_notification(
+            secret.expose().as_bytes(),
+            body,
+            signature,
+            chrono::Utc::now().timestamp(),
+        )
     }
 
     async fn verify_subscription(&self, id: &str) -> Result<Option<VerifiedSubscription>> {

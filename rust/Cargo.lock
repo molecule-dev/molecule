@@ -6906,6 +6906,7 @@ dependencies = [
  "molecule-api",
  "molecule-api-auth",
  "molecule-api-entitlements",
+ "molecule-api-payments-stripe",
  "molecule-api-sqlx",
  "serde",
  "serde_json",
