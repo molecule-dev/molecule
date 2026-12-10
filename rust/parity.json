@@ -19180,8 +19180,20 @@
         "@molecule/api-logger",
         "@molecule/api-queue"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "helpers_and_mock_providers_match_the_published_testing_contract",
+          "mode": "contract",
+          "path": "rust/crates/testing/tests/testing_contract.rs",
+          "receipt": "rust/evidence/testing-published-mock-lifecycle-contract.json"
+        },
+        {
+          "case": "fixtures_and_database_mocks_match_the_published_testing_contract",
+          "mode": "contract",
+          "path": "rust/crates/testing/tests/testing_contract.rs",
+          "receipt": "rust/evidence/testing-published-mock-lifecycle-contract.json"
+        },
         {
           "case": "helpers_and_mock_providers_match_the_published_testing_contract",
           "mode": "contract",
@@ -19225,7 +19237,9 @@
         "rust/crates/testing/src/database.rs",
         "rust/crates/testing/src/fixtures.rs",
         "rust/crates/testing/src/helpers.rs",
-        "rust/crates/testing/src/recording.rs"
+        "rust/crates/testing/src/recording.rs",
+        "rust/crates/testing/src/mock_cache.rs",
+        "rust/crates/testing/src/mock_queue.rs"
       ]
     },
     "@molecule/api-text-provenance": {

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "b4fbce339766530211d95d1ac19201b4b6d54b8c",
+  "sourceTree": "f85d21dfe9d1f07011b2163caead822e659e0fe2",
+  "cases": [
+    "helpers_and_mock_providers_match_the_published_testing_contract",
+    "fixtures_and_database_mocks_match_the_published_testing_contract"
+  ],
+  "reference": {
+    "npm": "@molecule/api-testing@1.0.4",
+    "fixtures": [
+      "rust/crates/testing/tests/testing-mocks-reference.mjs",
+      "rust/crates/testing/tests/testing-reference.mjs"
+    ]
+  },
+  "scope": "The published fixtures and native suite matched user, device, and session payloads, wait and deferred helpers, spy tracking, email outcome and IDs, logger levels, and shared query result ordering. The published mock variants additionally matched queue peeks, subscriber events, acknowledgements, detached handles, cache snapshots, tag indexing and TTL handling, and pool close and statistics. Rust test bundles have independent state and still provide lease simulation when testing production queue behavior.",
+  "tests": {
+    "passed": 7,
+    "failed": 0,
+    "ignored": 0
+  }
+}
