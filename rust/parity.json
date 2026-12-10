@@ -5157,7 +5157,7 @@
           "case": "postgres_enums_match_published_labels_nulls_and_field_metadata",
           "mode": "local-live",
           "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
-          "receipt": "rust/evidence/postgres-published-enum-labels-local-live.json"
+          "receipt": "rust/evidence/postgres-published-enum-arrays-local-live.json"
         },
         {
           "case": "simultaneous_auth_startups_share_one_postgres_schema",
