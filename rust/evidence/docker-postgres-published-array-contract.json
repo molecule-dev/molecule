@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "2e566d6354b6242c01206f50df9ac6ad7d701532",
+  "sourceTree": "6559db09d574bd0799883c23eb66bc175df19f3f",
+  "reference": {
+    "npm": "@molecule/api-database-postgresql@1.4.5"
+  },
+  "services": {
+    "PostgreSQL": {
+      "version": "16",
+      "cases": [
+        {
+          "case": "postgres_arrays_match_published_nullable_values_and_field_metadata",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Against the same isolated rust-prefixed Docker database, the native and published drivers returned identical values, row count and OIDs for 19 columns. Coverage includes nullable one-dimensional arrays of booleans, integers, decimals, floats, textual values, UUIDs, UTC dates and timestamps, JSON and JSONB. It also checks bigint precision, PostgreSQL quoting for NAME arrays, empty arrays and SQL NULL.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

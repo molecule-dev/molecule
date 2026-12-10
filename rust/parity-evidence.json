@@ -3896,6 +3896,12 @@
   "@molecule/api-database-postgresql": {
     "checks": [
       {
+        "case": "postgres_arrays_match_published_nullable_values_and_field_metadata",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+        "receipt": "rust/evidence/docker-postgres-published-array-contract.json"
+      },
+      {
         "case": "postgres_declares_connection_metadata_without_exposing_values_in_debug",
         "mode": "contract",
         "path": "rust/crates/sqlx/tests/database_contract.rs",
