@@ -19084,6 +19084,24 @@
           "path": "go/bonds/realtime/conformance/sse_published_test.go",
           "case": "TestSSEWireContract/Published",
           "receipt": "go/evidence/local-live-sse-published-de07c223bc.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/sse_standalone_test.go",
+          "case": "TestSSEStandaloneListenerLifecycle",
+          "receipt": "go/evidence/local-live-sse-standalone-39a4ea907c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/sse_published_test.go",
+          "case": "TestSSEWireContract/Published",
+          "receipt": "go/evidence/local-live-sse-standalone-39a4ea907c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/attachment_test.go",
+          "case": "TestBondedRealtimeSharesLiveAPIPort/sse",
+          "receipt": "go/evidence/local-live-sse-standalone-39a4ea907c.json"
         }
       ],
       "implementation": [
