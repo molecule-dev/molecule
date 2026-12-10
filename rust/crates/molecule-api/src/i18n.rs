@@ -4,7 +4,8 @@ mod types;
 
 pub use types::{
     CurrencyCode, DateOptions, DateStyle, DateTimeOptions, DateValue, Direction, FormatError,
-    ListKind, LocaleConfig, NumberOptions, NumberStyle, RelativeUnit, TimeStyle, UnknownLocale,
+    ListKind, LocaleConfig, NumberOptions, NumberStyle, NumberUnit, RelativeUnit, TimeStyle,
+    UnknownLocale,
 };
 
 use std::collections::BTreeMap;

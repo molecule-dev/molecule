@@ -1,4 +1,4 @@
-use std::{fmt, str::FromStr};
+use std::{borrow::Cow, fmt, str::FromStr};
 
 use chrono::{DateTime, TimeZone};
 use serde::{Deserialize, Serialize};
@@ -50,6 +50,95 @@ pub enum NumberStyle {
     Decimal,
     Percent,
     Currency(CurrencyCode),
+    Unit(NumberUnit),
+}
+
+/// A sanctioned Intl unit identifier, including a unit per another unit.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct NumberUnit {
+    numerator: &'static str,
+    denominator: Option<&'static str>,
+}
+
+impl NumberUnit {
+    pub fn identifier(self) -> Cow<'static, str> {
+        self.denominator.map_or_else(
+            || self.numerator.into(),
+            |denominator| format!("{}-per-{denominator}", self.numerator).into(),
+        )
+    }
+}
+
+impl FromStr for NumberUnit {
+    type Err = FormatError;
+
+    fn from_str(value: &str) -> Result<Self, FormatError> {
+        let (numerator, denominator) = value
+            .split_once("-per-")
+            .map_or((value, None), |(numerator, denominator)| {
+                (numerator, Some(denominator))
+            });
+        Ok(Self {
+            numerator: sanctioned_unit(numerator)?,
+            denominator: denominator.map(sanctioned_unit).transpose()?,
+        })
+    }
+}
+
+fn sanctioned_unit(unit: &str) -> Result<&'static str, FormatError> {
+    // ECMA-402 sanctioned simple unit identifiers used by Intl.NumberFormat.
+    const UNITS: &[&str] = &[
+        "acre",
+        "bit",
+        "byte",
+        "celsius",
+        "centimeter",
+        "day",
+        "degree",
+        "fahrenheit",
+        "fluid-ounce",
+        "foot",
+        "gallon",
+        "gigabit",
+        "gigabyte",
+        "gram",
+        "hectare",
+        "hour",
+        "inch",
+        "kilobit",
+        "kilobyte",
+        "kilogram",
+        "kilometer",
+        "liter",
+        "megabit",
+        "megabyte",
+        "meter",
+        "microsecond",
+        "mile",
+        "mile-scandinavian",
+        "milliliter",
+        "millimeter",
+        "millisecond",
+        "minute",
+        "month",
+        "nanosecond",
+        "ounce",
+        "percent",
+        "petabyte",
+        "pound",
+        "second",
+        "stone",
+        "terabit",
+        "terabyte",
+        "week",
+        "yard",
+        "year",
+    ];
+    UNITS
+        .iter()
+        .copied()
+        .find(|candidate| *candidate == unit)
+        .ok_or(FormatError::InvalidUnit)
 }
 
 /// A case-normalized three-letter currency code.
@@ -105,6 +194,7 @@ pub enum FormatError {
     FractionDigits,
     InvalidDate,
     InvalidCurrency,
+    InvalidUnit,
 }
 
 impl fmt::Display for FormatError {
@@ -115,6 +205,7 @@ impl fmt::Display for FormatError {
             Self::FractionDigits => "Number formatting received invalid fraction digits.",
             Self::InvalidDate => "Date formatting received an invalid timestamp.",
             Self::InvalidCurrency => "Currency formatting requires a three-letter currency code.",
+            Self::InvalidUnit => "Unit formatting requires a sanctioned unit identifier.",
         })
     }
 }

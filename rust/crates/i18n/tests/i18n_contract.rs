@@ -8,7 +8,7 @@ use molecule_api::i18n::{
 use molecule_api_catalogs::{locale_catalog, locale_packages};
 use molecule_api_i18n_simple::{
     DateOptions, DateStyle, DateTimeOptions, Direction, FormatError, ListKind, LocaleConfig,
-    LocaleSupportRequired, NumberOptions, NumberStyle, RelativeUnit, Simple, TimeStyle,
+    LocaleSupportRequired, NumberOptions, NumberStyle, NumberUnit, RelativeUnit, Simple, TimeStyle,
     application_provider, format_calendar_date, plural_category, with_locale_provider,
 };
 
@@ -611,6 +611,41 @@ fn localized_numbers_and_lists_match_intl_examples() {
         ),
         Err(FormatError::FractionDigits)
     );
+}
+
+#[test]
+fn measurement_units_match_the_published_localized_number_formatter() {
+    for (locale, value, unit, use_grouping, expected) in [
+        ("en-US", 12345.6789, "meter", true, "12,345.679 m"),
+        ("de-DE", 12345.6789, "meter", false, "12345,679 m"),
+        (
+            "fr-FR",
+            18.5,
+            "kilometer-per-hour",
+            true,
+            "18,5\u{202f}km/h",
+        ),
+        ("ar-EG", 2.0, "hour", true, "٢ س"),
+        ("en-US", -1.025, "liter", false, "-1.025 L"),
+    ] {
+        let provider = Simple::new(locale, Vec::new());
+        let options = NumberOptions {
+            style: NumberStyle::Unit(unit.parse().unwrap()),
+            use_grouping: Some(use_grouping),
+            ..NumberOptions::default()
+        };
+        assert_eq!(provider.format_number(value, options).unwrap(), expected);
+    }
+    assert_eq!(
+        "meter-per-second"
+            .parse::<NumberUnit>()
+            .unwrap()
+            .identifier(),
+        "meter-per-second"
+    );
+    for invalid in ["", "Meter", "furlong", "meter-per-hour-per-second"] {
+        assert_eq!(invalid.parse::<NumberUnit>(), Err(FormatError::InvalidUnit));
+    }
 }
 
 #[test]

@@ -6,6 +6,7 @@ use icu_decimal::{
 use icu_experimental::{
     dimension::currency::{CurrencyCode as IcuCurrency, formatter::CurrencyFormatter},
     dimension::percent::formatter::PercentFormatter,
+    dimension::units::formatter::UnitsFormatter,
     relativetime::{RelativeTimeFormatter, RelativeTimeFormatterOptions, options::Numeric},
 };
 use icu_list::{ListFormatter, options::ListFormatterOptions};
@@ -13,7 +14,7 @@ use icu_locale_core::Locale;
 use writeable::Writeable;
 
 use super::{
-    CurrencyCode, FormatError, ListKind, NumberOptions, NumberStyle, ProviderContract,
+    CurrencyCode, FormatError, ListKind, NumberOptions, NumberStyle, NumberUnit, ProviderContract,
     RelativeUnit, Simple,
 };
 
@@ -101,6 +102,7 @@ impl Simple {
                 Ok(format.format(&decimal).write_to_string().into_owned())
             }
             NumberStyle::Currency(code) => format_currency(locale, &decimal, &formatter, code),
+            NumberStyle::Unit(unit) => format_unit(locale, &decimal, &formatter, unit),
         }
     }
 
@@ -161,7 +163,7 @@ impl Simple {
 
 fn digits(options: NumberOptions) -> Result<(u8, u8), FormatError> {
     let (default_minimum, default_maximum) = match options.style {
-        NumberStyle::Decimal => (0, 3),
+        NumberStyle::Decimal | NumberStyle::Unit(_) => (0, 3),
         NumberStyle::Percent => (0, 0),
         NumberStyle::Currency(code) => {
             let minor_units = currency_minor_units(code);
@@ -226,6 +228,29 @@ fn format_currency(
     let signed = numbers.format_to_string(value);
     let (prefix, suffix) = signed.split_once(&numeric).ok_or(FormatError::LocaleData)?;
     Ok(format!("{prefix}{formatted}{suffix}"))
+}
+
+fn format_unit(
+    locale: Locale,
+    value: &Decimal,
+    numbers: &DecimalFormatter,
+    unit: NumberUnit,
+) -> Result<String, FormatError> {
+    let default_numbers = DecimalFormatter::try_new((&locale).into(), Default::default())
+        .map_err(|_| FormatError::LocaleData)?;
+    let units = UnitsFormatter::try_new(locale.into(), &unit.identifier(), Default::default())
+        .map_err(|_| FormatError::LocaleData)?;
+    let formatted = units
+        .format_fixed_decimal(value)
+        .write_to_string()
+        .into_owned();
+    let original_number = default_numbers.format_to_string(value);
+    let requested_number = numbers.format_to_string(value);
+    if original_number == requested_number {
+        Ok(formatted)
+    } else {
+        Ok(formatted.replacen(&original_number, &requested_number, 1))
+    }
 }
 
 fn round(value: i64, unit: i64) -> i64 {
