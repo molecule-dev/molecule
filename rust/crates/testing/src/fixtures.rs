@@ -1,4 +1,5 @@
-use chrono::{DateTime, Duration, SecondsFormat, Utc};
+use chrono::{DateTime, Duration, Utc};
+use molecule_api::timestamp::serialize_iso_millis;
 use serde::{Deserialize, Serialize, Serializer};
 use uuid::Uuid;
 
@@ -84,12 +85,11 @@ fn serialize_timestamp<S: Serializer>(
     timestamp: &DateTime<Utc>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
-    let precision = if timestamp.timestamp_subsec_nanos() % 1_000_000 == 0 {
-        SecondsFormat::Millis
+    if timestamp.timestamp_subsec_nanos() % 1_000_000 == 0 {
+        serialize_iso_millis(timestamp, serializer)
     } else {
-        SecondsFormat::AutoSi
-    };
-    serializer.serialize_str(&timestamp.to_rfc3339_opts(precision, true))
+        timestamp.serialize(serializer)
+    }
 }
 
 pub fn create_many<T>(count: usize, factory: impl FnMut(usize) -> T) -> Vec<T> {

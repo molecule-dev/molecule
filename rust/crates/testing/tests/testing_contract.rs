@@ -46,6 +46,14 @@ fn fixtures_are_independent_and_support_typed_overrides_and_indexed_batches() {
             .ends_with("@test.molecule.dev")
     );
     assert_eq!(user.created_at, user.updated_at);
+    let precise = User {
+        created_at: "2026-12-08T15:40:00.000000001Z".parse().unwrap(),
+        ..user.clone()
+    };
+    assert_eq!(
+        json!(precise)["createdAt"],
+        "2026-12-08T15:40:00.000000001Z"
+    );
     assert_eq!(device.platform, "web");
     assert!(session.token.starts_with("rust-test-token-"));
     let remaining = session.expires_at.signed_duration_since(Utc::now());
