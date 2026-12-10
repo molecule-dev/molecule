@@ -155,4 +155,9 @@ func activityFeedHTTP(t *testing.T, pool database.Pool) {
 	mark(viewer, strings.Repeat("g", 32), 400)
 	mark(viewer, legacyID, 204)
 	count(viewer, 0)
+	escaped := log(author, `{"action":"go-encoded","resourceType":"go-article","resourceId":"go-parent/go-child%2Fleaf"}`)
+	encodedPath := path + "/go-article/" + url.PathEscape(escaped.ResourceID)
+	if result := page(encodedPath, viewer); result.Total != 1 || len(result.Data) != 1 || result.Data[0].ID != escaped.ID {
+		t.Fatal("the timeline did not decode exactly one layer of a resource reference")
+	}
 }

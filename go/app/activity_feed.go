@@ -69,7 +69,7 @@ func (h handlers) activityFeed(w http.ResponseWriter, r *http.Request, viewer id
 }
 
 func (h handlers) activityTimeline(w http.ResponseWriter, r *http.Request, viewer identity) {
-	kind, id := chi.URLParam(r, "resourceType"), chi.URLParam(r, "resourceId")
+	kind, id := resourceReference(r)
 	if !resourcewire.ReferenceSegment(kind) || !resourcewire.ReferenceSegment(id) {
 		httpmiddleware.WriteError(w, 400, "activityFeed.error.missingResource", "Resource type and ID are required")
 		return

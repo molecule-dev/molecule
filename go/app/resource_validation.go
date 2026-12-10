@@ -3,12 +3,23 @@ package app
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	validationmiddleware "github.com/molecule-dev/molecule/go/middleware/validation"
 	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
+
+func resourceReference(r *http.Request) (kind, id string) {
+	kind, id = chi.URLParam(r, "resourceType"), chi.URLParam(r, "resourceId")
+	if r.URL.RawPath != "" {
+		kind, _ = url.PathUnescape(kind)
+		id, _ = url.PathUnescape(id)
+	}
+	return kind, id
+}
 
 func parseResourceBody[T any](w http.ResponseWriter, r *http.Request, key string, decode func(json.RawMessage) (T, []validation.Issue)) (T, bool) {
 	var raw json.RawMessage

@@ -54,11 +54,12 @@ func TestPublishedTypeScriptActivityFeedSharesPostgreSQL(t *testing.T) {
 func exercisePublishedActivityFeed(t *testing.T, pool database.Pool, dsn, reference string) {
 	t.Helper()
 	const root = "/api/activities"
+	const timelinePath = root + "/go-article/go-doc%2Fgo-release"
 	fixture := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser, ResourceActivityFeed}})
 	authorToken, author := fixture.signup("go-activity-reference-author")
 	viewerToken, viewer := fixture.signup("go-activity-reference-viewer")
 	created := fixture.call(201, "POST", root, authorToken,
-		fmt.Sprintf(`{"actorId":%q,"action":"go-created","resourceType":"go-article","resourceId":"go-doc","metadata":{"marker":"go-native"}}`, viewer))
+		fmt.Sprintf(`{"actorId":%q,"action":"go-created","resourceType":"go-article","resourceId":"go-doc/go-release","metadata":{"marker":"go-native"}}`, viewer))
 	var entry activityfeed.Activity
 	if err := json.Unmarshal(created.Body.Bytes(), &entry); err != nil || entry.ID == "" || entry.ActorID != author {
 		t.Fatal("Go did not write the expected authenticated activity")
@@ -86,7 +87,7 @@ func exercisePublishedActivityFeed(t *testing.T, pool database.Pool, dsn, refere
 		t.Fatal("the published activity result disagreed with Go identity or validation")
 	}
 	var timeline activityfeed.Page
-	if json.Unmarshal(fixture.call(200, "GET", root+"/go-article/go-doc?limit=2rows", viewerToken, "").Body.Bytes(), &timeline) != nil ||
+	if json.Unmarshal(fixture.call(200, "GET", timelinePath+"?limit=2rows", viewerToken, "").Body.Bytes(), &timeline) != nil ||
 		timeline.Limit != 2 || timeline.Total != 2 || len(timeline.Data) != 2 || timeline.Data[0].ID != result.Created.ID ||
 		timeline.Data[0].CreatedAt != result.Created.CreatedAt || timeline.Data[0].Metadata["marker"] != "go-published" || timeline.Data[1].ID != entry.ID {
 		t.Fatal("Go lost the published timeline order, timestamps, or activity metadata")
@@ -135,15 +136,16 @@ try {
     assert.equal(response.status,status,method + ' activity fixture')
     return status === 204 ? undefined : response.json()
   }
-  assert.equal((await call(401,'GET','/go-article/go-doc',undefined,'anonymous')).errorKey,'auth.unauthorized')
-  const timeline = await call(200,'GET','/go-article/go-doc?limit=1row')
-  assert.deepEqual(timeline,{data:[{id:first,actorId:author,action:'go-created',resourceType:'go-article',resourceId:'go-doc',
+  const timelinePath = '/go-article/' + encodeURIComponent('go-doc/go-release')
+  assert.equal((await call(401,'GET',timelinePath,undefined,'anonymous')).errorKey,'auth.unauthorized')
+  const timeline = await call(200,'GET',timelinePath+'?limit=1row')
+  assert.deepEqual(timeline,{data:[{id:first,actorId:author,action:'go-created',resourceType:'go-article',resourceId:'go-doc/go-release',
     metadata:{marker:'go-native'},createdAt:timestamp}],total:1,limit:1,offset:0})
   assert.deepEqual(await call(200,'GET','/unseen'),{count:1})
   await call(204,'POST','/seen',JSON.stringify({upToId:first,userId:author}))
   assert.deepEqual(await call(200,'GET','/unseen'),{count:0})
   const invalid = await call(400,'POST','',validation)
-  const created = await call(201,'POST','',JSON.stringify({actorId:author,action:'go-edited',resourceType:'go-article',resourceId:'go-doc',metadata:{marker:'go-published'}}))
+  const created = await call(201,'POST','',JSON.stringify({actorId:author,action:'go-edited',resourceType:'go-article',resourceId:'go-doc/go-release',metadata:{marker:'go-published'}}))
   assert.equal(created.actorId,viewer)
   assert.deepEqual(await call(200,'GET','/unseen'),{count:1})
   // The published driver converts timestamps to JavaScript Date values. Use

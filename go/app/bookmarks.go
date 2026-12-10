@@ -3,10 +3,8 @@ package app
 import (
 	"encoding/json"
 	"net/http"
-	"net/url"
 	"strings"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/bookmark"
 )
@@ -64,7 +62,7 @@ func (h handlers) bookmarkFolders(w http.ResponseWriter, r *http.Request, viewer
 }
 
 func (h handlers) checkBookmark(w http.ResponseWriter, r *http.Request, viewer identity) {
-	kind, id := bookmarkReference(r)
+	kind, id := resourceReference(r)
 	if kind == "" || id == "" {
 		bookmarkError(w, http.StatusBadRequest, "missingResource", "Resource type and ID are required")
 		return
@@ -78,7 +76,7 @@ func (h handlers) checkBookmark(w http.ResponseWriter, r *http.Request, viewer i
 }
 
 func (h handlers) deleteBookmark(w http.ResponseWriter, r *http.Request, viewer identity) {
-	kind, id := bookmarkReference(r)
+	kind, id := resourceReference(r)
 	if kind == "" || id == "" {
 		bookmarkError(w, http.StatusBadRequest, "missingResource", "Resource type and ID are required")
 		return
@@ -88,13 +86,4 @@ func (h handlers) deleteBookmark(w http.ResponseWriter, r *http.Request, viewer 
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-func bookmarkReference(r *http.Request) (kind, id string) {
-	kind, id = chi.URLParam(r, "resourceType"), chi.URLParam(r, "resourceId")
-	if r.URL.RawPath != "" {
-		kind, _ = url.PathUnescape(kind)
-		id, _ = url.PathUnescape(id)
-	}
-	return kind, id
 }
