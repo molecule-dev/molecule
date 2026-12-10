@@ -1,6 +1,7 @@
 //! Authenticated Axum handlers for video render jobs.
 
 use std::{
+    collections::HashMap,
     future::Future,
     path::{Path, PathBuf},
     pin::Pin,
@@ -8,7 +9,7 @@ use std::{
 };
 
 use axum::{
-    Json, Router,
+    Extension, Json, Router,
     extract::{DefaultBodyLimit, Path as RoutePath, State, rejection::JsonRejection},
     http::StatusCode,
     middleware,
@@ -16,9 +17,10 @@ use axum::{
     routing::{get, post},
 };
 use molecule_api::queue::QueueProvider;
-use molecule_api_auth::{Auth, authenticate_resource};
+use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use tokio::sync::RwLock;
 use uuid::Uuid;
 
 use crate::{
@@ -44,6 +46,7 @@ pub struct RenderHttp {
     media_root: PathBuf,
     output_dir: PathBuf,
     validate: Option<Arc<EnqueueValidator>>,
+    owners: RwLock<HashMap<String, Uuid>>,
 }
 
 impl RenderHttp {
@@ -59,6 +62,7 @@ impl RenderHttp {
             media_root: directory(media_root).await?,
             output_dir: directory(output_dir).await?,
             validate: None,
+            owners: RwLock::default(),
         })
     }
 
@@ -91,6 +95,7 @@ struct ClientOptions {
 
 async fn enqueue(
     State(settings): State<Arc<RenderHttp>>,
+    Extension(ResourceUser(user)): Extension<ResourceUser>,
     payload: Result<Json<Value>, JsonRejection>,
 ) -> Response {
     let Ok(Json(Value::Object(mut body))) = payload else {
@@ -154,7 +159,14 @@ async fn enqueue(
     )
     .await
     {
-        Ok(job) => (StatusCode::ACCEPTED, Json(job)).into_response(),
+        Ok(job) => {
+            settings
+                .owners
+                .write()
+                .await
+                .insert(job.job_id.clone(), user);
+            (StatusCode::ACCEPTED, Json(job)).into_response()
+        }
         Err(error) => bad_request(error.to_string()),
     }
 }
@@ -196,16 +208,32 @@ async fn resolve_media_source(source: &str, root: &Path, label: &str) -> Result<
 
 async fn status(
     State(settings): State<Arc<RenderHttp>>,
+    Extension(ResourceUser(user)): Extension<ResourceUser>,
     RoutePath(id): RoutePath<String>,
 ) -> Response {
+    if settings.owners.read().await.get(&id) != Some(&user) {
+        return unknown();
+    }
     job_response(get_render_status(settings.jobs.as_ref(), &id).await)
 }
 
 async fn cancel(
     State(settings): State<Arc<RenderHttp>>,
+    Extension(ResourceUser(user)): Extension<ResourceUser>,
     RoutePath(id): RoutePath<String>,
 ) -> Response {
+    if settings.owners.read().await.get(&id) != Some(&user) {
+        return unknown();
+    }
     job_response(cancel_render(settings.jobs.as_ref(), &id).await)
+}
+
+fn unknown() -> Response {
+    (
+        StatusCode::NOT_FOUND,
+        Json(json!({"status":"failed","error":"Unknown jobId"})),
+    )
+        .into_response()
 }
 
 fn job_response(result: Result<Status, JobError>) -> Response {

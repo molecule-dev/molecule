@@ -1,10 +1,18 @@
 //! Queue delivery and conditional job-state transitions for video renders.
 
-use std::{collections::HashMap, path::PathBuf, sync::Mutex, time::Duration};
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use async_trait::async_trait;
 use chrono::{DateTime, SecondsFormat, Utc};
-use molecule_api::queue::{Message as QueueMessage, QueueName, QueueProvider};
+use molecule_api::queue::{
+    Message as QueueMessage, QueueError, QueueName, QueueProvider, ReceiveOptions, Subscription,
+    subscribe,
+};
 use serde::{Deserialize, Serialize, Serializer};
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
@@ -236,6 +244,32 @@ pub async fn cancel_render(store: &dyn JobStore, id: &str) -> Result<Status, Job
             return Ok(cancelled);
         }
     }
+}
+
+/// Start one local renderer consuming the default queue until the handle is closed.
+pub async fn start_worker(
+    provider: &dyn QueueProvider,
+    store: Arc<dyn JobStore>,
+    renderer: Arc<LocalRenderer>,
+) -> Result<Subscription, QueueError> {
+    let queue = provider.queue(QueueName::new(DEFAULT_QUEUE_NAME)?).await?;
+    let options = ReceiveOptions {
+        max_messages: 1,
+        ..ReceiveOptions::default()
+    };
+    Ok(subscribe(queue, options, move |delivery| {
+        let store = store.clone();
+        let renderer = renderer.clone();
+        Box::pin(async move {
+            let Ok(message) = serde_json::from_value(delivery.body.clone()) else {
+                return Ok(());
+            };
+            match process_render_job(store.as_ref(), &renderer, &message).await {
+                Ok(_) | Err(JobError::InvalidId | JobError::InvalidRender(_)) => Ok(()),
+                Err(_) => Err(QueueError::Unavailable),
+            }
+        })
+    }))
 }
 
 /// Process one queue delivery. Other consumers cannot claim the same job concurrently.

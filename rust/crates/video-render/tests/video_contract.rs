@@ -1,6 +1,7 @@
 use std::{
     path::PathBuf,
     process::{Command, Stdio},
+    sync::Arc,
     time::Duration,
 };
 
@@ -77,9 +78,10 @@ fn video_builds_the_typed_node_argv_and_rejects_out_of_range_options() {
 #[tokio::test]
 #[ignore = "requires a locally installed FFmpeg with libx264"]
 async fn video_ffmpeg_renders_local_fixture_and_preserves_completed_output() {
-    use molecule_api::queue::{QueueName, QueueProvider, ReceiveOptions};
     use molecule_api_queue::Memory;
-    use molecule_api_video_render::jobs::{MemoryStore, State, process_render_job, render_video};
+    use molecule_api_video_render::jobs::{
+        MemoryStore, State, get_render_status, render_video, start_worker,
+    };
 
     let executable = PathBuf::from(std::env::var_os("MOLECULE_TEST_FFMPEG").unwrap());
     let root = tempfile::tempdir().unwrap();
@@ -113,9 +115,11 @@ async fn video_ffmpeg_renders_local_fixture_and_preserves_completed_output() {
         .status()
         .unwrap();
     assert!(status.success());
-    let render = LocalRenderer::new(executable.clone(), &media, &output, Duration::from_secs(10))
-        .await
-        .unwrap();
+    let render = Arc::new(
+        LocalRenderer::new(executable.clone(), &media, &output, Duration::from_secs(10))
+            .await
+            .unwrap(),
+    );
     let cancellation = CancellationToken::new();
     let mut input = message();
     let ready = render.render(&input, &cancellation).await.unwrap();
@@ -140,26 +144,36 @@ async fn video_ffmpeg_renders_local_fixture_and_preserves_completed_output() {
     let absolute = output.join("rust-absolute-result.mp4");
     input.options.output_path = absolute.to_str().unwrap().to_owned();
     let queue = Memory::default();
-    let jobs = MemoryStore::default();
-    let queued = render_video(&queue, &jobs, input.timeline.clone(), input.options.clone())
+    let jobs = Arc::new(MemoryStore::default());
+    let worker = start_worker(&queue, jobs.clone(), render.clone())
         .await
         .unwrap();
-    let handle = queue
-        .queue(QueueName::new(&queued.queue_name).unwrap())
-        .await
-        .unwrap();
-    let delivery = handle
-        .receive(ReceiveOptions::default())
-        .await
-        .unwrap()
-        .remove(0);
-    let envelope: Message = serde_json::from_value(delivery.body.clone()).unwrap();
-    let completed = process_render_job(&jobs, &render, &envelope).await.unwrap();
+    let queued = render_video(
+        &queue,
+        jobs.as_ref(),
+        input.timeline.clone(),
+        input.options.clone(),
+    )
+    .await
+    .unwrap();
+    let completed = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let status = get_render_status(jobs.as_ref(), &queued.job_id)
+                .await
+                .unwrap();
+            if matches!(status.status, State::Completed | State::Failed) {
+                break status;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+    })
+    .await
+    .unwrap();
+    worker.unsubscribe().await;
     assert_eq!(completed.status, State::Completed);
     assert_eq!(completed.progress, Some(1.0));
     assert_eq!(completed.output_url.as_deref(), absolute.to_str());
     assert_eq!(&std::fs::read(&absolute).unwrap()[4..8], b"ftyp");
-    delivery.ack().await.unwrap();
     input.options.output_path = "rust-cancelled.mp4".into();
     cancellation.cancel();
     assert_eq!(

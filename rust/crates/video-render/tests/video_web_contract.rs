@@ -161,6 +161,26 @@ async fn video_http_confines_inputs_and_matches_the_status_contract() {
     assert!(Uuid::parse_str(path.file_stem().unwrap().to_str().unwrap()).is_ok());
     delivery.ack().await.unwrap();
     let path = format!("/render/jobs/{id}");
+    let (created, other) = request(
+        &app,
+        "POST",
+        "/users",
+        None,
+        &json!({"username":format!("rust-{}",Uuid::new_v4()),"password":Uuid::new_v4().to_string()}),
+    )
+    .await;
+    assert_eq!(created, StatusCode::CREATED);
+    for method in ["GET", "DELETE"] {
+        let other_token = other["accessToken"].as_str();
+        assert!(other_token.is_some());
+        assert_eq!(
+            request(&app, method, &path, other_token, &Value::Null).await,
+            (
+                StatusCode::NOT_FOUND,
+                json!({"status":"failed","error":"Unknown jobId"})
+            )
+        );
+    }
     let queued = request(&app, "GET", &path, token, &Value::Null).await;
     assert_eq!(queued, (StatusCode::OK, json!({"status":"queued"})));
     let (status, cancelled) = request(&app, "DELETE", &path, token, &Value::Null).await;
