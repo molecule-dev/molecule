@@ -211,7 +211,8 @@
       "go/core/aitools/edit_text.go",
       "go/core/aitools/project_write.go",
       "go/core/aitools/suite_summary.go",
-      "go/core/aitools/cut_run.go"
+      "go/core/aitools/cut_run.go",
+      "go/core/aitools/no_test_run.go"
     ],
     "checks": [
       {
@@ -321,6 +322,18 @@
         "mode": "contract",
         "path": "go/core/aitools/cut_run_test.go",
         "case": "TestCutRunRejectsPipedSuccessAndRequiresSafeDiagnosticText"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/core/aitools/no_test_run_test.go",
+        "case": "TestCommandRunsNoTestsParsesInvocationsWithoutExecutingThem",
+        "receipt": "go/evidence/local-live-informational-test-commands-df4c29309a.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/core/aitools/no_test_run_test.go",
+        "case": "TestPublishedInformationalCommandsMatchGo",
+        "receipt": "go/evidence/local-live-informational-test-commands-df4c29309a.json"
       }
     ]
   },
@@ -11671,9 +11684,10 @@
     ]
   },
   "@molecule/api-ocr-textract": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/ocr/textract/textract.go"
+      "go/bonds/ocr/textract/textract.go",
+      "go/bonds/ocr/textract/browser_js.go"
     ],
     "checks": [
       {
@@ -11686,6 +11700,35 @@
         "path": "go/bonds/ocr/textract/textract_test.go",
         "case": "TestTextractLive",
         "receipt": "go/evidence/vendor-live-ocr-58cf7bf2d2.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ocr-textract"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ocr/textract/textract_test.go",
+        "case": "TestTextractAcceptsJPEGAliasAndEmptyResult",
+        "receipt": "go/evidence/stub-textract-published-0c79df550f.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ocr/textract/textract_test.go",
+        "case": "TestTextractLateSettingsAndPublishedResult/published",
+        "receipt": "go/evidence/stub-textract-published-0c79df550f.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ocr/textract/textract_test.go",
+        "case": "TestTextractSendsSignedDocumentAndUsesOnlyLineBlocks",
+        "receipt": "go/evidence/stub-textract-published-0c79df550f.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ocr/textract/textract_test.go",
+        "case": "TestTextractLive",
+        "receipt": "go/evidence/vendor-live-textract-0c79df550f.json"
       }
     ]
   },
