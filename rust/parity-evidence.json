@@ -13945,7 +13945,8 @@
       {
         "case": "service_provisioners_are_application_scoped_and_find_declared_secret_owners",
         "mode": "contract",
-        "path": "rust/crates/molecule-api/tests/secrets_core_contract.rs"
+        "path": "rust/crates/molecule-api/tests/secrets_core_contract.rs",
+        "receipt": "rust/evidence/secrets-registry-published-contract.json"
       },
       {
         "case": "secret_presence_report_logs_only_failure_kind_for_provider_lookup_errors",
@@ -13962,13 +13963,26 @@
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/secrets_core_contract.rs",
         "receipt": "rust/evidence/secrets-startup-typescript-contract.json"
+      },
+      {
+        "case": "secrets_default_and_dynamic_metadata_follow_the_published_registry",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/secrets_core_contract.rs",
+        "receipt": "rust/evidence/secrets-registry-published-contract.json"
+      },
+      {
+        "case": "secrets_match_published_validation_and_actionable_metadata",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/secrets_core_contract.rs",
+        "receipt": "rust/evidence/secrets-registry-published-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/molecule-api/src/secrets.rs",
-      "rust/crates/molecule-api/src/secrets/provision.rs"
+      "rust/crates/molecule-api/src/secrets/provision.rs",
+      "rust/crates/molecule-api/src/config.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-secrets-doppler": {
     "checks": [
