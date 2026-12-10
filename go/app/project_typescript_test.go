@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -93,7 +94,12 @@ try {
     assert.equal(denied.status,403);
     assert.equal(denied.body.errorKey,'project.error.forbidden');
   }
-  assert.equal((await call('read',null,id)).status,401);
+  const unauthorized = await call('read',null,id);
+  assert.equal(unauthorized.status,401);
+  const missingType = await call('create',owner,null,{name:'Go No Type'});
+  const unsupportedType = await call('create',owner,null,{name:'Go Bad Type',projectType:'go-invalid'});
+  assert.equal(missingType.status,400);
+  assert.equal(unsupportedType.status,400);
   assert.deepEqual((await call('list',outsider)).body,[]);
   const shared = await call('read',owner,id);
   assert.equal(shared.status,200);
@@ -110,7 +116,8 @@ try {
   assert.ok(created.body.createdAt && created.body.updatedAt);
   assert.equal((await call('del',owner,id)).status,204);
   assert.deepEqual((await call('list',owner)).body.map(row=>row.id),[created.body.id]);
-  process.stdout.write(JSON.stringify({id:created.body.id}));
+  process.stdout.write(JSON.stringify({id:created.body.id,project:created.body,
+    errors:[unauthorized.body,deniedRead.body,missingType.body,unsupportedType.body]}));
 } finally {
   await pool.end();
 }
@@ -120,15 +127,38 @@ try {
 	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", script, reference, ownerID, outsiderID, created.ID)
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "TZ=UTC", "GO_REFERENCE_DATABASE_URL=" + dsn}
 	output, err := command.Output()
-	var result struct{ ID string }
+	var result struct {
+		ID      string
+		Project map[string]any
+		Errors  []map[string]any
+	}
 	if err != nil || json.Unmarshal(output, &result) != nil || !isID(result.ID) {
 		t.Fatal("the published project handlers did not finish the shared database fixture")
 	}
 	f.call(403, "GET", entry+"/"+created.ID, owner, "")
 	path := entry + "/" + result.ID
-	f.call(403, "GET", path, outsider, "")
+	responses := [][]byte{
+		f.call(401, "GET", path, "", "").Body.Bytes(),
+		f.call(403, "GET", path, outsider, "").Body.Bytes(),
+		f.call(400, "POST", entry, owner, `{"name":"Go No Type"}`).Body.Bytes(),
+		f.call(400, "POST", entry, owner, `{"name":"Go Bad Type","projectType":"go-invalid"}`).Body.Bytes(),
+	}
+	if len(result.Errors) != len(responses) {
+		t.Fatal("the published project error fixture was incomplete")
+	}
+	for i, response := range responses {
+		var object map[string]any
+		if json.Unmarshal(response, &object) != nil || !reflect.DeepEqual(object, result.Errors[i]) {
+			t.Fatalf("Go project error %d differed from the published HTTP body", i+1)
+		}
+	}
+	goProject := f.call(200, "GET", path, owner, "").Body.Bytes()
+	var wire map[string]any
+	if json.Unmarshal(goProject, &wire) != nil || !reflect.DeepEqual(wire, result.Project) {
+		t.Fatal("Go project reads differed from the published row representation")
+	}
 	var published project.Project
-	if json.Unmarshal(f.call(200, "GET", path, owner, "").Body.Bytes(), &published) != nil ||
+	if json.Unmarshal(goProject, &published) != nil ||
 		published.Slug != "go-shared-project-2" || published.CreatedAt == "" ||
 		len(published.Packages) != 1 || published.Packages[0] != "go-reference" {
 		t.Fatal("Go could not read the project created by the published handlers")

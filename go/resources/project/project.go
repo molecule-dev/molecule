@@ -58,7 +58,7 @@ type Project struct {
 	EnvVars          map[string]string          `json:"envVars"`
 	SandboxID        *string                    `json:"sandboxId"`
 	SandboxStatus    string                     `json:"sandboxStatus"`
-	ProductionRegion *string                    `json:"productionRegion,omitempty"`
+	ProductionRegion *string                    `json:"productionRegion"`
 	LastActiveAt     *string                    `json:"lastActiveAt"`
 	Settings         map[string]json.RawMessage `json:"settings"`
 	CreatedAt        string                     `json:"createdAt"`

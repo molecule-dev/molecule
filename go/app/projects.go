@@ -112,9 +112,9 @@ func projectResponse(w http.ResponseWriter, status int, result any, err error, c
 	case errors.Is(err, project.ErrForbidden):
 		httpmiddleware.WriteError(w, 403, "project.error.forbidden", "Access denied")
 	case errors.Is(err, project.ErrRequired):
-		httpmiddleware.WriteError(w, 400, "project.error.nameAndTypeRequired", "Name and project type are required")
+		httpmiddleware.WriteError(w, 400, "project.error.nameAndTypeRequired", "name and projectType are required")
 	case errors.Is(err, project.ErrType):
-		httpmiddleware.WriteError(w, 400, "project.error.invalidType", "Unsupported projectType. Expected one of api, app, full-stack, static, status-page, status-page-edge")
+		httpmiddleware.WriteError(w, 400, "project.error.invalidType", "Unsupported projectType; expected one of: api, app, full-stack, static, status-page, status-page-edge")
 	case errors.Is(err, project.ErrInput):
 		httpmiddleware.WriteError(w, 400, "project.error.validationFailed", "Project fields are invalid")
 	case err != nil:
