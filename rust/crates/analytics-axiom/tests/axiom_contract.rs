@@ -31,6 +31,113 @@ struct Fixture {
 #[derive(Default)]
 struct LocalLogs(Mutex<Vec<(Level, String)>>);
 
+fn raw_record(value: Value) -> Properties {
+    serde_json::from_value(value).unwrap()
+}
+
+fn counters(stats: IngestStats) -> Value {
+    json!({"queued":stats.queued,"sent":stats.sent,"dropped":stats.dropped,"pending":stats.pending})
+}
+
+#[tokio::test]
+#[ignore = "requires the exact published Axiom ingester"]
+async fn axiom_raw_ingest_matches_published_stamping_filter_and_counters() {
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let app = Router::new().route(
+        "/v1/ingest/rust-raw-events",
+        post(move |headers: HeaderMap, body: String| {
+            let observed = observed.clone();
+            async move {
+                assert_eq!(headers[header::AUTHORIZATION], "Bearer rust-fixture-token");
+                assert_eq!(headers[header::CONTENT_TYPE], "application/x-ndjson");
+                let rows: Vec<Value> = body
+                    .lines()
+                    .map(|row| serde_json::from_str(row).unwrap())
+                    .collect();
+                assert_eq!(rows.len(), 2);
+                observed.send(rows).unwrap();
+                Json(json!({"ingested": 2, "failed": 0}))
+            }
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let (provider, worker) = Axiom::start(Options {
+        token: "rust-fixture-token".into(),
+        dataset: "rust-raw-events".into(),
+        edge_endpoint: Some(endpoint.clone()),
+        stamp: raw_record(json!({"env":"rust-stamp","service":"rust-api"})),
+        flush_interval: Duration::from_secs(60),
+        ..Options::default()
+    })
+    .unwrap();
+    let provider = provider.with_event_transform(|mut record| {
+        if record.get("skip").and_then(Value::as_bool) == Some(true) {
+            return None;
+        }
+        assert_eq!(record["service"], "rust-api");
+        assert!(record["_time"].is_string());
+        record.insert("value".into(), "[redacted]".into());
+        Some(record)
+    });
+    provider.ingest(raw_record(json!({
+        "event":"rust-explicit-time","_time":"2026-01-02T03:04:05.000Z",
+        "env":"rust-event","empty":"","value":"rust-placeholder"
+    })));
+    provider.ingest(raw_record(
+        json!({"event":"rust-generated-time","value":"rust-placeholder"}),
+    ));
+    provider.ingest(raw_record(json!({"event":"rust-filtered","skip":true})));
+    provider.flush().await.unwrap();
+    let after_flush = counters(provider.stats());
+    provider.shutdown(Duration::from_secs(2)).await.unwrap();
+    provider.ingest(raw_record(json!({"event":"rust-closed"})));
+    let actual = json!({"afterFlush":after_flush,"afterClose":counters(provider.stats())});
+    worker.unwrap().await.unwrap().unwrap();
+
+    let published = tokio::task::spawn_blocking(move || {
+        let module = std::env::var_os("MOLECULE_TEST_AXIOM_JS_MODULE").unwrap();
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/raw-records-reference.mjs");
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(fixture)
+            .arg(module)
+            .arg(endpoint)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert!(
+        published.status.success(),
+        "published raw Axiom fixture failed"
+    );
+    assert_eq!(
+        actual,
+        serde_json::from_slice::<Value>(&published.stdout).unwrap()
+    );
+    assert_eq!(
+        actual["afterFlush"],
+        json!({"queued":2,"sent":2,"dropped":0,"pending":0})
+    );
+    assert_eq!(actual["afterClose"]["dropped"], 1);
+    let normalized = |mut rows: Vec<Value>| {
+        let generated = rows[1].as_object_mut().unwrap().remove("_time").unwrap();
+        assert!(chrono::DateTime::parse_from_rfc3339(generated.as_str().unwrap()).is_ok());
+        rows
+    };
+    let native = normalized(requests.try_recv().unwrap());
+    assert_eq!(native, normalized(requests.try_recv().unwrap()));
+    assert_eq!(native[0]["empty"], "");
+    assert_eq!(native[0]["env"], "rust-event");
+    assert_eq!(native[0]["_time"], "2026-01-02T03:04:05.000Z");
+    assert_eq!(native[0]["value"], "[redacted]");
+    assert!(requests.try_recv().is_err());
+    server.abort();
+}
+
 #[tokio::test]
 #[ignore = "requires the exact published Axiom analytics provider"]
 async fn axiom_matches_published_rejected_record_counts_on_loopback() {

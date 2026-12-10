@@ -1036,6 +1036,7 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-analytics-axiom@1.0.4
           export MOLECULE_TEST_AXIOM_JS_MODULE="$fixture/node_modules/@molecule/api-analytics-axiom/dist/index.js"
           cargo +stable test -p molecule-api-analytics-axiom --locked --test axiom_contract axiom_matches_published_rejected_record_counts_on_loopback -- --exact --ignored
+          cargo +stable test -p molecule-api-analytics-axiom --locked --test axiom_contract axiom_raw_ingest_matches_published_stamping_filter_and_counters -- --exact --ignored
       - name: Compare Sentry event delivery with the published provider
         working-directory: rust
         run: |

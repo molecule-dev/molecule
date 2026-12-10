@@ -113,7 +113,10 @@ pub struct Axiom {
     lifecycle: Option<IngestLifecycle>,
     bytes: Arc<ByteBudget>,
     dataset: Option<String>,
+    transform: Option<Box<EventTransform>>,
 }
+
+type EventTransform = dyn Fn(Properties) -> Option<Properties> + Send + Sync;
 
 /// Cumulative ingestion outcomes and the number of events waiting for delivery.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -234,6 +237,7 @@ impl Axiom {
                     lifecycle: None,
                     bytes,
                     dataset: None,
+                    transform: None,
                 },
                 None,
             ));
@@ -280,6 +284,7 @@ impl Axiom {
                 lifecycle: Some(lifecycle),
                 bytes,
                 dataset,
+                transform: None,
             },
             Some(worker),
         ))
@@ -303,6 +308,22 @@ impl Axiom {
             dropped: self.bytes.dropped.load(Ordering::Relaxed),
             pending: self.bytes.pending_events.load(Ordering::Relaxed),
         }
+    }
+
+    /// Transform the fully stamped event before it can be serialized or queued.
+    /// Return `None` to omit it deliberately.
+    pub fn with_event_transform(
+        mut self,
+        transform: impl Fn(Properties) -> Option<Properties> + Send + Sync + 'static,
+    ) -> Self {
+        self.transform = Some(Box::new(transform));
+        self
+    }
+
+    /// Submit a raw Axiom record without waiting for delivery.
+    /// Ingestion outcomes are reported through `stats` and the worker lifecycle.
+    pub fn ingest(&self, fields: Properties) {
+        let _ = self.queue_record(fields);
     }
 
     /// Stop accepting remote events and drain the worker within the requested deadline.
@@ -331,7 +352,12 @@ impl Axiom {
         }
     }
 
-    fn emit(&self, fields: Properties) -> Result<(), AnalyticsError> {
+    fn emit(&self, mut fields: Properties) -> Result<(), AnalyticsError> {
+        fields.retain(|_, field| !field.as_str().is_some_and(str::is_empty));
+        self.queue_record(fields)
+    }
+
+    fn queue_record(&self, fields: Properties) -> Result<(), AnalyticsError> {
         let Some(records) = &self.records else {
             return Ok(());
         };
@@ -344,12 +370,21 @@ impl Axiom {
             return Ok(());
         }
         let mut record = self.stamp.clone();
-        record.extend(
-            fields
-                .into_iter()
-                .filter(|(_, field)| !field.as_str().is_some_and(str::is_empty)),
-        );
+        record.extend(fields);
+        record.entry("_time").or_insert_with(|| now().into());
         let enqueue = || {
+            let record = match &self.transform {
+                Some(transform) => {
+                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        transform(record)
+                    })) {
+                        Ok(Some(document)) => document,
+                        Ok(None) => return Ok(()),
+                        Err(_) => return Err(AnalyticsError::Transport(HttpError::InvalidRequest)),
+                    }
+                }
+                None => record,
+            };
             let event = serde_json::to_string(&record)
                 .map_err(|_| AnalyticsError::Transport(HttpError::InvalidRequest))?;
             let bytes = event.len() + 1;
