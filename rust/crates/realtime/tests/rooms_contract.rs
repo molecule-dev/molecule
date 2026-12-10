@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::{ffi::OsStr, path::Path, process::Command, sync::Arc, time::Duration};
 
 use chrono::{TimeZone, Utc};
 use futures_util::{SinkExt, StreamExt};
@@ -42,6 +42,75 @@ async fn postgres_rooms_guard_the_real_websocket_and_serialize_membership() {
         .await
         .unwrap();
     contract(Arc::new(database)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published room provider and a rust-prefixed local PostgreSQL database"]
+async fn rooms_share_the_native_postgresql_schema_with_the_published_service() {
+    let fixture = std::env::var_os("MOLECULE_TEST_ROOMS_PACKAGE_DIR").unwrap();
+    let address = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").unwrap();
+    assert!(
+        address
+            .rsplit_once('/')
+            .is_some_and(|(_, name)| name.starts_with("rust-"))
+    );
+    let database = Postgres::open(&address, FailureReporter::default())
+        .await
+        .unwrap();
+    let realtime = Arc::new(Realtime::new(Arc::new(Registry::default())));
+    let rooms = Rooms::open(
+        Arc::new(database),
+        realtime,
+        Arc::new(|_| Box::pin(async { Ok(None) })),
+    )
+    .await
+    .unwrap();
+
+    let owner = Uuid::new_v4();
+    let guest = Uuid::new_v4();
+    let seeded = published_rooms(&fixture, &address, &["seed", &owner.to_string()]);
+    let payload: Value = serde_json::from_slice(&seeded).unwrap();
+    let room = Uuid::parse_str(payload["id"].as_str().unwrap()).unwrap();
+    let host = rooms
+        .assert_can_act(room, owner, Some(Role::Host))
+        .await
+        .unwrap();
+    assert_eq!(host.room_id, room);
+    let joined = rooms.join_room(room, guest, None).await.unwrap();
+    assert_eq!(joined.role, Role::Guest);
+    assert_eq!(rooms.list_members(room, owner).await.unwrap().len(), 2);
+    published_rooms(
+        &fixture,
+        &address,
+        &[
+            "verify",
+            &owner.to_string(),
+            &room.to_string(),
+            &guest.to_string(),
+        ],
+    );
+    assert!(
+        matches!(rooms.join_room(room, guest, None).await, Err(Error::NotFound(id)) if id == room)
+    );
+}
+
+fn published_rooms(fixture: &OsStr, address: &str, arguments: &[&str]) -> Vec<u8> {
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/rooms-reference.mjs");
+    let output = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .env("DATABASE_URL", address)
+        .arg(script)
+        .arg(fixture)
+        .args(arguments)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "published room fixture failed during {}",
+        arguments[0]
+    );
+    output.stdout
 }
 
 async fn contract(database: Arc<dyn Database>) {

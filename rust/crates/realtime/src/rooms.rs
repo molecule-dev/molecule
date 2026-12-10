@@ -9,7 +9,8 @@ use std::{
 use chrono::{DateTime, SecondsFormat, Utc};
 use futures_util::future::BoxFuture;
 use molecule_api::database::{
-    Cell, Database, DatabaseError, Parameter, ParameterType, Row, Transaction, with_transaction,
+    Cell, Database, DatabaseError, Parameter, ParameterType, Row, SqlDialect, Transaction,
+    with_transaction,
 };
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{Value, json};
@@ -181,6 +182,7 @@ impl Rooms {
         realtime: Arc<Realtime>,
         identify: RoomIdentity,
     ) -> Result<Self, Error> {
+        let mut schema = database.begin_schema("realtime_rooms").await?;
         for statement in [
             "CREATE TABLE IF NOT EXISTS realtime_rooms (id UUID PRIMARY KEY,kind VARCHAR(64) NOT NULL,owner_id UUID NOT NULL,capacity INTEGER,join_code VARCHAR(64),is_public BOOLEAN NOT NULL,created_at TIMESTAMPTZ NOT NULL)",
             "CREATE TABLE IF NOT EXISTS realtime_room_members (room_id UUID NOT NULL REFERENCES realtime_rooms(id) ON DELETE CASCADE,user_id UUID NOT NULL,role VARCHAR(16) NOT NULL CHECK(role IN ('host','guest')),joined_at TIMESTAMPTZ NOT NULL,PRIMARY KEY(room_id,user_id))",
@@ -189,8 +191,12 @@ impl Rooms {
             "CREATE INDEX IF NOT EXISTS idx_realtime_room_members_room ON realtime_room_members(room_id)",
             "CREATE INDEX IF NOT EXISTS idx_realtime_room_members_user ON realtime_room_members(user_id)",
         ] {
-            database.query(statement, &[]).await?;
+            schema.query(statement, &[]).await?;
         }
+        if schema.sql_dialect() == SqlDialect::Postgres {
+            ensure_postgres_room_defaults(schema.as_mut()).await?;
+        }
+        schema.commit().await?;
 
         let membership_database = Arc::downgrade(&database);
         realtime.on_join_request(Arc::new(move |request| {
@@ -460,6 +466,46 @@ impl Rooms {
             user,
         })
     }
+}
+
+async fn ensure_postgres_room_defaults(
+    transaction: &mut dyn Transaction,
+) -> Result<(), DatabaseError> {
+    let columns = transaction
+        .query(
+            "SELECT attname::text AS name FROM pg_attribute WHERE NOT atthasdef AND \
+        ((attrelid='realtime_rooms'::regclass AND attname IN ('id','is_public','created_at')) \
+        OR (attrelid='realtime_room_members'::regclass AND attname='joined_at'))",
+            &[],
+        )
+        .await?;
+    for (column, statement) in [
+        (
+            "id",
+            "ALTER TABLE realtime_rooms ALTER COLUMN id SET DEFAULT gen_random_uuid()",
+        ),
+        (
+            "is_public",
+            "ALTER TABLE realtime_rooms ALTER COLUMN is_public SET DEFAULT TRUE",
+        ),
+        (
+            "created_at",
+            "ALTER TABLE realtime_rooms ALTER COLUMN created_at SET DEFAULT now()",
+        ),
+        (
+            "joined_at",
+            "ALTER TABLE realtime_room_members ALTER COLUMN joined_at SET DEFAULT now()",
+        ),
+    ] {
+        if columns
+            .rows
+            .iter()
+            .any(|row| matches!(row.get("name"), Some(Cell::Text(name)) if name == column))
+        {
+            transaction.query(statement, &[]).await?;
+        }
+    }
+    Ok(())
 }
 
 /// Drops the receiver and releases the channel after its last subscription.

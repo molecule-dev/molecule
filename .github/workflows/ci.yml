@@ -1466,6 +1466,12 @@ jobs:
           cargo +stable test -p molecule-api-runtime-defaults --locked --test defaults_contract postgres_configured_es512_keys_sign_and_restore_sessions -- --ignored --exact
           cargo +stable test -p molecule-api-review --locked --test review_contract postgres -- --ignored
           cargo +stable test -p molecule-api-realtime --locked --test rooms_contract postgres_rooms_guard_the_real_websocket_and_serialize_membership -- --exact --ignored
+          (
+            fixture="$(mktemp -d)"
+            trap 'rm -rf "$fixture"' EXIT
+            npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-realtime-rooms@1.0.5 @molecule/api-realtime@1.0.4 @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5
+            MOLECULE_TEST_ROOMS_PACKAGE_DIR="$fixture" cargo +stable test -p molecule-api-realtime --locked --test rooms_contract rooms_share_the_native_postgresql_schema_with_the_published_service -- --exact --ignored
+          )
           cargo +stable test -p molecule-api-room-type --locked --test room_type_contract postgres -- --ignored
           cargo +stable test -p molecule-api-status-page --locked --test status_contract postgres -- --ignored
           cargo +stable test -p molecule-api-streak --locked --test streak_contract postgres -- --ignored
