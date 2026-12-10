@@ -77,7 +77,7 @@ func New(config Config) (*Provider, error) {
 	default:
 		return nil, errors.New("messenger channel: unsupported messaging type")
 	}
-	wire, err := vendorwire.New(base, config.Timeout, config.Client)
+	wire, err := vendorwire.NewWithoutRedirects(base, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err
 	}

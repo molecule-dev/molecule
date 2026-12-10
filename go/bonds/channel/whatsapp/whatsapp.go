@@ -85,7 +85,7 @@ func New(config Config) (*Provider, error) {
 		}
 		phone = api + "/" + id
 	}
-	wire, err := vendorwire.New(base, config.Timeout, config.Client)
+	wire, err := vendorwire.NewWithoutRedirects(base, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err
 	}
@@ -115,10 +115,7 @@ func (p *Provider) SendMessage(ctx context.Context, to string, message channel.O
 	}
 	if message.Kind == channel.Media && len(message.Attachments) > 0 && message.Attachments[0].URL != "" {
 		attachment := message.Attachments[0]
-		kind := channelwire.MediaType(attachment, "document")
-		if strings.EqualFold(attachment.ContentType, "image/webp") || strings.EqualFold(filepath.Ext(attachment.Filename), ".webp") {
-			kind = "sticker"
-		}
+		kind := outboundMediaType(attachment)
 		content := map[string]string{"link": attachment.URL}
 		caption := attachment.Caption
 		if caption == "" {
@@ -136,6 +133,31 @@ func (p *Provider) SendMessage(ctx context.Context, to string, message channel.O
 		return channel.SendResult{}, channel.ErrInvalidMessage
 	}
 	return p.send(ctx, to, "text", map[string]string{"body": message.Text})
+}
+
+func outboundMediaType(file channel.Attachment) string {
+	switch {
+	case file.ContentType == "image/webp":
+		return "sticker"
+	case strings.HasPrefix(file.ContentType, "image/"):
+		return "image"
+	case strings.HasPrefix(file.ContentType, "audio/"):
+		return "audio"
+	case strings.HasPrefix(file.ContentType, "video/"):
+		return "video"
+	}
+	switch strings.ToLower(filepath.Ext(file.Filename)) {
+	case ".png", ".jpg", ".jpeg", ".gif":
+		return "image"
+	case ".webp":
+		return "sticker"
+	case ".mp3", ".ogg", ".amr", ".aac", ".m4a":
+		return "audio"
+	case ".mp4", ".3gp", ".mov":
+		return "video"
+	default:
+		return "document"
+	}
 }
 
 // SendTemplate sends a Meta-approved message template with optional parameters.
@@ -187,7 +209,7 @@ func (p *Provider) VerifyWebhookSignature(headers http.Header, raw []byte) bool 
 	return channelwire.VerifyMeta(headers, raw, p.secret)
 }
 
-type reply struct{ ID, Title string }
+type reply struct{ ID, Title *string }
 type media struct {
 	Filename, Caption string
 	MIME              string `json:"mime_type"`
@@ -196,7 +218,7 @@ type media struct {
 type inbound struct {
 	From, Timestamp, Type string
 	Text                  struct{ Body string }
-	Button                struct{ Payload, Text string }
+	Button                struct{ Payload, Text *string }
 	Interactive           struct {
 		Button reply `json:"button_reply"`
 		List   reply `json:"list_reply"`
@@ -245,8 +267,14 @@ func (p *Provider) ParseInbound(raw []byte) (channel.Inbound, error) {
 	case "location":
 		if item.Location != nil {
 			address := item.Location
-			result.Text = strings.TrimSpace(strconv.FormatFloat(address.Latitude, 'f', -1, 64) + "," +
-				strconv.FormatFloat(address.Longitude, 'f', -1, 64) + " " + strings.TrimSpace(address.Name+" "+address.Address))
+			parts := []string{strconv.FormatFloat(address.Latitude, 'f', -1, 64) + "," + strconv.FormatFloat(address.Longitude, 'f', -1, 64)}
+			if address.Name != "" {
+				parts = append(parts, address.Name)
+			}
+			if address.Address != "" {
+				parts = append(parts, address.Address)
+			}
+			result.Text = strings.Join(parts, " ")
 		}
 	default:
 		files := map[string]*media{"image": item.Image, "video": item.Video, "audio": item.Audio, "document": item.Document, "sticker": item.Sticker}
@@ -258,10 +286,10 @@ func (p *Provider) ParseInbound(raw []byte) (channel.Inbound, error) {
 	return result, nil
 }
 
-func first(values ...string) string {
+func first(values ...*string) string {
 	for _, value := range values {
-		if value != "" {
-			return value
+		if value != nil {
+			return *value
 		}
 	}
 	return ""
