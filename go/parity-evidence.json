@@ -565,7 +565,10 @@
     "implementation": [
       "go/bonds/ai/opencompat/client.go",
       "go/bonds/ai/opencompat/stream.go",
-      "go/bonds/ai/opencompat/profiles.go"
+      "go/bonds/ai/opencompat/profiles.go",
+      "go/bonds/ai/opencompat/responses_request.go",
+      "go/bonds/ai/opencompat/responses_stream.go",
+      "go/bonds/ai/opencompat/retry.go"
     ],
     "checks": [
       {
@@ -577,7 +580,19 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/alibaba",
-        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
+        "receipt": "go/evidence/vendor-live-alibaba-chat-b6932921d3.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/hosted_tool_responses_test.go",
+        "case": "TestAlibabaAndMiniMaxChatCompletions",
+        "receipt": "go/evidence/stub-hosted-tool-responses-b6932921d3.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/hosted_tool_responses_test.go",
+        "case": "TestAlibabaAndMiniMaxNativeToolResponses/alibaba/published_provider",
+        "receipt": "go/evidence/stub-hosted-tool-responses-b6932921d3.json"
       }
     ]
   },
@@ -1473,7 +1488,10 @@
     "implementation": [
       "go/bonds/ai/opencompat/client.go",
       "go/bonds/ai/opencompat/stream.go",
-      "go/bonds/ai/opencompat/profiles.go"
+      "go/bonds/ai/opencompat/profiles.go",
+      "go/bonds/ai/opencompat/responses_request.go",
+      "go/bonds/ai/opencompat/responses_stream.go",
+      "go/bonds/ai/opencompat/retry.go"
     ],
     "checks": [
       {
@@ -1486,6 +1504,24 @@
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/minimax",
         "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/hosted_tool_responses_test.go",
+        "case": "TestAlibabaAndMiniMaxChatCompletions",
+        "receipt": "go/evidence/stub-hosted-tool-responses-b6932921d3.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/hosted_tool_responses_test.go",
+        "case": "TestAlibabaAndMiniMaxNativeToolResponses/minimax/published_provider",
+        "receipt": "go/evidence/stub-hosted-tool-responses-b6932921d3.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/hosted_tool_responses_test.go",
+        "case": "TestAlibabaAndMiniMaxNativeToolResponsesLive/minimax/metered_search",
+        "receipt": "go/evidence/vendor-live-minimax-tool-responses-b6932921d3.json"
       }
     ]
   },
