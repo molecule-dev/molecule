@@ -1,6 +1,6 @@
 use std::{
     fs, io,
-    num::NonZeroUsize,
+    num::{NonZeroU64, NonZeroUsize},
     path::Path,
     process::Command,
     sync::{
@@ -21,11 +21,114 @@ use molecule_api::{
 };
 use molecule_api_logger_providers::{
     Console, ConsoleActivity, Destination, Format, InvalidLoggerName, Loglevel, Options, Pino,
-    PinoOptions, Stream, StructuredLogger, Transport, WinstonHttp, WinstonHttpBatch,
+    PinoOptions, Stream, StructuredLogger, Transport, WinstonFile, WinstonHttp, WinstonHttpBatch,
     WinstonHttpOptions, WinstonOptions, loglevel_number,
 };
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
+
+#[test]
+fn winston_tailable_file_preserves_records_and_bounds_retention() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("rust.log");
+    let writer = WinstonFile::tailable(path.clone(), NonZeroU64::new(8).unwrap(), 3).unwrap();
+    for line in ["rust-first", "rust-second"] {
+        writer.write_line(Level::Info, line).unwrap();
+    }
+    let oldest = directory.path().join("rust2.log");
+    fs::create_dir(&oldest).unwrap();
+    assert_eq!(
+        writer
+            .write_line(Level::Info, "rust-third")
+            .unwrap_err()
+            .kind(),
+        io::ErrorKind::InvalidInput
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), "rust-second\n");
+    fs::remove_dir(&oldest).unwrap();
+    for line in ["rust-third", "rust-fourth"] {
+        writer.write_line(Level::Info, line).unwrap();
+    }
+    assert_eq!(fs::read_to_string(path).unwrap(), "rust-fourth\n");
+    assert_eq!(
+        fs::read_to_string(directory.path().join("rust1.log")).unwrap(),
+        "rust-third\n"
+    );
+    assert_eq!(
+        fs::read_to_string(directory.path().join("rust2.log")).unwrap(),
+        "rust-second\n"
+    );
+    assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 3);
+}
+
+#[test]
+#[ignore = "requires installing the exact published Winston provider"]
+fn winston_tailable_retention_matches_the_published_file_transport() {
+    let module = std::env::var_os("MOLECULE_TEST_WINSTON_JS_MODULE").unwrap();
+    let local = tempfile::tempdir().unwrap();
+    let published = tempfile::tempdir().unwrap();
+    let first = "rust-full-record-".repeat(40);
+    let names = ["rust.log", "rust1.log", "rust2.log"];
+    for dir in [local.path(), published.path()] {
+        for (name, message) in names
+            .iter()
+            .zip([first.as_str(), "rust-archive", "rust-expired"])
+        {
+            fs::write(dir.join(name), format!("{}\n", json!({"message": message}))).unwrap();
+        }
+    }
+    let logger = StructuredLogger::with_winston_options(WinstonOptions {
+        transports: Some(vec![Transport {
+            destination: Arc::new(
+                WinstonFile::tailable(
+                    local.path().join(names[0]),
+                    NonZeroU64::new(512).unwrap(),
+                    3,
+                )
+                .unwrap(),
+            ),
+            minimum: None,
+        }]),
+        ..Default::default()
+    });
+    logger
+        .try_emit(Entry {
+            level: Level::Info,
+            message: "rust-new-record",
+            fields: &Map::new(),
+        })
+        .unwrap();
+    let native = names.map(|name| {
+        fs::read_to_string(local.path().join(name))
+            .unwrap()
+            .lines()
+            .map(|line| {
+                let row: Value = serde_json::from_str(line).unwrap();
+                row["message"].as_str().unwrap().to_owned()
+            })
+            .collect::<Vec<_>>()
+    });
+    let output = Command::new("node")
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/winston-file-reference.mjs"
+        ))
+        .arg(module)
+        .arg(published.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "published Winston file transport exited with {}",
+        output.status
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json!(native), reference);
+    assert_eq!(
+        reference,
+        json!([["rust-new-record"], [first], ["rust-archive"]])
+    );
+}
 
 #[test]
 fn console_forwards_every_enabled_level_with_structured_fields_and_trace_stack() {

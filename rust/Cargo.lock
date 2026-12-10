@@ -6134,6 +6134,7 @@ dependencies = [
  "molecule-api",
  "molecule-api-http",
  "serde_json",
+ "tempfile",
  "tokio",
  "url",
  "uuid",

@@ -1,6 +1,7 @@
 //! Structured console, Pino-style, and Winston-style logging destinations.
 
 mod activity;
+mod winston_file;
 mod winston_http;
 
 use std::{
@@ -23,6 +24,7 @@ use molecule_api::{
 use serde_json::{Map, Value, json};
 
 pub use activity::ConsoleActivity;
+pub use winston_file::WinstonFile;
 pub use winston_http::{WinstonHttp, WinstonHttpBatch, WinstonHttpOptions};
 
 static PINO_HOST: LazyLock<Option<String>> = LazyLock::new(|| {
@@ -125,15 +127,19 @@ impl<W: Write + Send> Destination for Stream<W> {
 impl Stream<File> {
     /// Open an append-only file and default to private permissions for a newly created file.
     pub fn append(path: impl AsRef<Path>) -> io::Result<Self> {
-        let mut options = OpenOptions::new();
-        options.create(true).append(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt as _;
-            options.mode(0o600);
-        }
-        options.open(path).map(Self::new)
+        append_log(path.as_ref()).map(Self::new)
     }
+}
+
+fn append_log(path: &Path) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.create(true).append(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        options.mode(0o600);
+    }
+    options.open(path)
 }
 
 #[derive(Clone)]

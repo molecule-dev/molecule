@@ -932,7 +932,7 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-audit-file@1.0.4
           export MOLECULE_TEST_AUDIT_FILE_JS_MODULE="$fixture/node_modules/@molecule/api-audit-file/dist/index.js"
           cargo +stable test -p molecule-api-audit-providers --locked --test audit_contract file_audit_and_published_provider_share_ndjson_and_exports -- --exact --ignored
-      - name: Compare Winston stream and HTTP transports with the published provider
+      - name: Compare Winston stream, file and HTTP transports with the published provider
         working-directory: rust
         run: |
           fixture="$(mktemp -d)"

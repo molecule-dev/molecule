@@ -17,6 +17,7 @@ url.workspace = true
 
 [dev-dependencies]
 axum.workspace = true
+tempfile = "=3.27.0"
 uuid.workspace = true
 
 [lints]
