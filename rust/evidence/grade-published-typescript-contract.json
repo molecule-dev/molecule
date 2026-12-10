@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "ad59cd3fa7195c114be8780ba52dab42f11cf0e0",
+  "sourceTree": "ab49c08570e15caa7a28c7c1203d234158a02db3",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "contract",
+  "cases": [
+    "sqlite_grades_scope_records_and_preserve_academic_wire_shapes",
+    "postgres_grades_scope_records_and_preserve_academic_wire_shapes"
+  ],
+  "reference": {
+    "npm": "@molecule/api-resource-grade@1.0.9",
+    "framework": "@molecule/api-server-default-express@1.2.11"
+  },
+  "scope": "The published Express handlers and Rust matched eight routes using synthetic students and operator claims, including duplicate HTTP 409, invalid enrollment HTTP 400, GPA, transcript, and one persisted grade after concurrent conflicting writes. The canonical Express error handler separately produced a plain 401 and generic 500 when grade middleware forwarded unauthenticated and forbidden strings. Rust produces structured 401 and 403 responses."
+}

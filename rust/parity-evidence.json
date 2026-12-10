@@ -11511,6 +11511,30 @@
         "runtimeCommit": "85652ef5bcf2bcf1c6801a5bef6c926bebc629de",
         "url": "https://github.com/molecule-dev/mlcl/blob/079846d2d49548e53ebdfb6ce93d6b0bc8bdac64/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-grade-history-trash-live.json"
+      },
+      {
+        "case": "sqlite_grades_scope_records_and_preserve_academic_wire_shapes",
+        "mode": "contract",
+        "path": "rust/crates/grade/tests/grade_contract.rs",
+        "receipt": "rust/evidence/grade-published-typescript-contract.json"
+      },
+      {
+        "case": "sqlite_grades_scope_records_and_preserve_academic_wire_shapes",
+        "mode": "local-live",
+        "path": "rust/crates/grade/tests/grade_contract.rs",
+        "receipt": "rust/evidence/grade-enrollment-databases-local-live.json"
+      },
+      {
+        "case": "postgres_grades_scope_records_and_preserve_academic_wire_shapes",
+        "mode": "contract",
+        "path": "rust/crates/grade/tests/grade_contract.rs",
+        "receipt": "rust/evidence/grade-published-typescript-contract.json"
+      },
+      {
+        "case": "postgres_grades_scope_records_and_preserve_academic_wire_shapes",
+        "mode": "local-live",
+        "path": "rust/crates/grade/tests/grade_contract.rs",
+        "receipt": "rust/evidence/grade-enrollment-databases-local-live.json"
       }
     ],
     "implementation": [
