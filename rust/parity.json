@@ -3211,11 +3211,18 @@
           "mode": "contract",
           "path": "rust/crates/utilities/tests/lottie_contract.rs",
           "receipt": "rust/evidence/animation-adapter-published-contract.json"
+        },
+        {
+          "case": "animation_queue_matches_published_snapshots_and_results",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/animation_queue_contract.rs",
+          "receipt": "rust/evidence/animation-queue-published-contract.json"
         }
       ],
       "implementation": [
         "rust/crates/utilities/src/animation.rs",
         "rust/crates/utilities/src/animation/lottie.rs",
+        "rust/crates/utilities/src/animation/queue.rs",
         "rust/crates/utilities/src/animation/render.rs",
         "rust/crates/utilities/src/animation/runner.rs",
         "rust/crates/utilities/data/contract.json"

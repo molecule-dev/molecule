@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "edc55e5317b66f9456a6a0cac1f7361ae7d2e782",
+  "sourceTree": "ce4541c4a5ea1ce8d400324f6b4136d2bdb83bf5",
+  "cases": [
+    "animation_queue_matches_published_snapshots_and_results",
+    "animation_queue_preserves_slot_order_and_cancelled_job_identity",
+    "animation_queue_recovers_a_slot_after_a_failed_worker"
+  ],
+  "reference": {
+    "npm": "@molecule/api-animation-renderer@1.0.7",
+    "fixture": "rust/crates/utilities/tests/animation-queue-reference.mjs"
+  },
+  "scope": "Published and native queues produced the same state snapshots, progress, queued cancellation result, delivery metadata and retained bytes. Native checks also exercised FIFO dispatch, duplicate IDs, an explicit capacity, cancelling in-flight work, reuse after forgetting the job, and releasing a slot after a worker panic. The three focused tests and strict Clippy passed.",
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}
