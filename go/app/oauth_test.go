@@ -31,15 +31,23 @@ func TestSQLiteOAuthHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not open isolated SQLite database")
 	}
-	oauthHTTP(t, pool)
+	oauthHTTP(t, pool, false)
 }
 
 func TestPostgreSQLOAuthHTTP(t *testing.T) {
-	pool, err := postgresql.Open(t.Context(), dbtest.PostgreSQLURL(t))
-	if err != nil {
-		t.Fatal("could not open isolated PostgreSQL database")
+	for _, legacy := range []bool{false, true} {
+		name := "go-schema"
+		if legacy {
+			name = "typescript-jsonb"
+		}
+		t.Run(name, func(t *testing.T) {
+			pool, err := postgresql.Open(t.Context(), dbtest.PostgreSQLURL(t))
+			if err != nil {
+				t.Fatal("could not open isolated PostgreSQL database")
+			}
+			oauthHTTP(t, pool, legacy)
+		})
 	}
-	oauthHTTP(t, pool)
 }
 
 type oauthFixture struct {
@@ -62,19 +70,25 @@ func (p *oauthFixture) Verify(_ context.Context, exchange oauth.Exchange) (oauth
 	}
 	switch exchange.Code {
 	case "go-verified-claim":
-		return oauth.User{Subject: "go-verified-subject", Username: "go-provider@fixture", Name: "Go Person", Email: " GO-OWNER@Example.Test ", EmailVerified: true}, nil
+		return oauth.User{Subject: "go-verified-subject", Username: "go-provider@fixture", Name: "Go Person", Email: " GO-OWNER@Example.Test ", EmailVerified: true,
+			ProfileData: oauth.NewProfileData(json.RawMessage(`{"team":"go-owner-team","access_token":"go-credential"}`))}, nil
 	case "go-unverified-claim":
 		return oauth.User{Subject: "go-unverified-subject", Username: "go-outsider@fixture", Email: "go-owner@example.test"}, nil
 	case "go-second-verified-identity":
 		return oauth.User{Subject: "go-other-verified", Username: "go-outsider@fixture", Email: "go-owner@example.test", EmailVerified: true}, nil
-	case "go-new-user":
-		return oauth.User{Subject: "go-new-subject", Username: "go-new@fixture", Email: "go-new@example.test", EmailVerified: true}, nil
+	case "go-new-user", "go-profile-update":
+		team := `{"team":"go-initial-team"}`
+		if exchange.Code == "go-profile-update" {
+			team = `{"team":"go-updated-team","nested":[{"clientSecret":"go-credential"}]}`
+		}
+		return oauth.User{Subject: "go-new-subject", Username: "go-new@fixture", Email: "go-new@example.test", EmailVerified: true,
+			ProfileData: oauth.NewProfileData(json.RawMessage(team))}, nil
 	default:
 		return oauth.User{}, oauth.ErrRejected
 	}
 }
 
-func oauthHTTP(t *testing.T, pool database.Pool) {
+func oauthHTTP(t *testing.T, pool database.Pool, legacyJSONB bool) {
 	t.Helper()
 	clock := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	provider := &oauthFixture{t: t}
@@ -95,6 +109,11 @@ func oauthHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal(err)
 	}
 	defer application.Close()
+	if legacyJSONB {
+		if _, err := pool.Exec(t.Context(), `ALTER TABLE "users" ALTER COLUMN "oauthData" TYPE JSONB USING "oauthData"::JSONB`); err != nil {
+			t.Fatal("could not use the published PostgreSQL OAuth profile column type")
+		}
+	}
 	call := func(method, path, body, token string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
 		request := httptest.NewRequest(method, "https://app.example.test"+path, strings.NewReader(body))
 		if token != "" {
@@ -136,6 +155,18 @@ func oauthHTTP(t *testing.T, pool database.Pool) {
 			t.Fatal("OAuth session response is missing authorization or user props")
 		}
 		return data
+	}
+	verifyProfileData := func(response *httptest.ResponseRecorder, userID, team string) {
+		t.Helper()
+		row, err := readOne(t.Context(), pool, `SELECT CAST("oauthData" AS TEXT) AS "oauthData" FROM "users" WHERE "id" = $1`, userID)
+		content, _ := row["oauthData"].(string)
+		var data map[string]any
+		if err != nil || json.Unmarshal([]byte(content), &data) != nil || data["team"] != team || strings.Contains(content, "go-credential") {
+			t.Fatal("OAuth did not store the private profile with credentials removed")
+		}
+		if text := response.Body.String(); strings.Contains(text, "oauthData") || strings.Contains(text, team) {
+			t.Fatal("OAuth included private profile data in its public session response")
+		}
 	}
 	start := func(redirect string) (string, []*http.Cookie) {
 		t.Helper()
@@ -196,6 +227,7 @@ func oauthHTTP(t *testing.T, pool database.Pool) {
 	if current.Props.ID != prior.Props.ID || !current.Props.EmailVerified || current.Props.Email != "go-owner@example.test" {
 		t.Fatal("provider-verified mailbox owner did not claim the unverified account")
 	}
+	verifyProfileData(owner, current.Props.ID, "go-owner-team")
 	must(callback("go-verified-claim", state, cookies...), 403, "user.error.oauthStateMismatch")
 	must(call("GET", "/api/users/me", "", prior.AccessToken), 401, "resource.error.unauthorized")
 	must(call("POST", "/api/users/log-in", `{"username":"go-old","password":"go-fixture-passphrase"}`, ""), 403, "user.error.invalidCredentials")
@@ -213,12 +245,14 @@ func oauthHTTP(t *testing.T, pool database.Pool) {
 	if fresh.Props.ID == current.Props.ID || fresh.Props.Username != "go-new" || !fresh.Props.EmailVerified {
 		t.Fatal("new OAuth account did not use the provider's canonical identity")
 	}
+	verifyProfileData(created, fresh.Props.ID, "go-initial-team")
 	state, cookies = start("/login?next=1")
-	repeat := callback("go-new-user", state, cookies...)
+	repeat := callback("go-profile-update", state, cookies...)
 	must(repeat, 200, "")
 	if identity(repeat).Props.ID != fresh.Props.ID {
 		t.Fatal("same provider subject created a duplicate account")
 	}
+	verifyProfileData(repeat, fresh.Props.ID, "go-updated-team")
 	state, cookies = start("/login?next=1")
 	must(callback("go-second-verified-identity", state, cookies...), 409, "user.error.oauthEmailCollision")
 	state, cookies = start("/login?next=1")

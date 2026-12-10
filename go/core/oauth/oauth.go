@@ -46,6 +46,7 @@ type User struct {
 	Avatar        string
 	Email         string
 	EmailVerified bool
+	ProfileData   ProfileData `json:"-"`
 }
 
 // Provider builds an authorization URL and exchanges its code. Providers

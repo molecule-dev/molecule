@@ -1,19 +1,26 @@
 package github_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/bonds/oauth/github"
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/oauth"
 	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 func TestGitHubAmbientCredentialsStayWithConfiguredEndpoints(t *testing.T) {
@@ -78,11 +85,20 @@ func TestGitHubCallbackAndMailboxDiscovery(t *testing.T) {
 	t.Setenv("OAUTH_GITHUB_CLIENT_ID", "")
 	t.Setenv("OAUTH_GITHUB_CLIENT_SECRET", "")
 	t.Setenv("OAUTH_GITHUB_EMAILS_URL", "https://example.test/go-deployment-emails")
+	registry := new(bond.Registry)
+	telemetry := make(githubTelemetry, 3)
+	if err := analytics.SetProvider(registry, telemetry); err != nil {
+		t.Fatal(err)
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method + " " + r.URL.Path {
 		case "POST /go-token":
 			if r.ParseForm() != nil || r.Form.Get("redirect_uri") != origin || r.Form.Get("client_secret") != credential || r.Form.Get("code_verifier") != "go-verifier" {
 				t.Error("authorized exchange lost its configured callback or verifier")
+			}
+			if r.Form.Get("code") == "go-rejected" {
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": "bad_verification_code"})
+				return
 			}
 			_ = json.NewEncoder(w).Encode(map[string]string{"access_token": r.Form.Get("code")})
 		case "GET /go-user":
@@ -122,7 +138,7 @@ func TestGitHubCallbackAndMailboxDiscovery(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	cfg := github.Config{AuthorizeURL: srv.URL + "/go-authorize", TokenURL: srv.URL + "/go-token", ProfileURL: srv.URL + "/go-user?view=go-private"}
+	cfg := github.Config{AuthorizeURL: srv.URL + "/go-authorize", TokenURL: srv.URL + "/go-token", ProfileURL: srv.URL + "/go-user?view=go-private", Registry: registry}
 	unauthorized, err := github.New(cfg)
 	if err != nil {
 		t.Fatal("could not configure the GitHub fixture")
@@ -151,12 +167,96 @@ func TestGitHubCallbackAndMailboxDiscovery(t *testing.T) {
 		fallback.Bio != "Go bio" || fallback.Avatar != "" || !fallback.EmailVerified || fallback.Email != "go-primary@example.test" {
 		t.Fatal("GitHub did not fall back to the provider subject and skip malformed optional fields")
 	}
+	var providerData map[string]any
+	public, err := json.Marshal(fallback)
+	if err != nil || json.Unmarshal([]byte(fallback.ProfileData.JSON()), &providerData) != nil || providerData["id"] != float64(42) ||
+		providerData["login"] != false || strings.Contains(string(public), "ProfileData") || strings.Contains(fmt.Sprintf("%#v", fallback), `"login"`) {
+		t.Fatal("GitHub did not preserve its private raw profile or exposed it in JSON or logs")
+	}
 	if _, err := provider.Verify(t.Context(), oauth.Exchange{Code: "go-broken-profile", Verifier: "go-verifier"}); err == nil || errors.Is(err, oauth.ErrRejected) {
 		t.Fatal("GitHub classified a malformed upstream profile as a rejected grant")
 	}
+	if _, err := provider.Verify(t.Context(), oauth.Exchange{Code: "go-rejected", Verifier: "go-verifier"}); !errors.Is(err, oauth.ErrRejected) {
+		t.Fatal("GitHub did not classify the refused code as a rejected grant")
+	}
+	want := map[string]string{"getEmails": "Error", "getUserInfo": "OAuthResponseError", "exchangeCodeForTokens": "OAuthGrantRejected"}
+	deadline := time.After(2 * time.Second)
+	for len(want) > 0 {
+		select {
+		case event := <-telemetry:
+			operation, _ := event.Properties["operation"].(string)
+			if event.Name != "bond.failure" || event.Properties["bond"] != "oauth-github" ||
+				want[operation] == "" || event.Properties["errorName"] != want[operation] || len(event.Properties) != 3 {
+				t.Fatal("GitHub failure diagnostics lost their classification or included private details")
+			}
+			delete(want, operation)
+		case <-deadline:
+			t.Fatal("GitHub did not report every failed operation")
+		}
+	}
+	t.Run("published_provider", func(t *testing.T) {
+		fixture := os.Getenv("MOLECULE_TEST_GITHUB_OAUTH_NODE_DIR")
+		if fixture == "" {
+			t.Skip("requires the published TypeScript GitHub OAuth package")
+		}
+		if !filepath.IsAbs(fixture) {
+			t.Fatal("configure an absolute path for the GitHub OAuth reference")
+		}
+		cmd := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", publishedGitHubOAuth)
+		cmd.Dir = fixture
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "OAUTH_GITHUB_CLIENT_ID=" + cfg.ClientID,
+			"OAUTH_GITHUB_CLIENT_SECRET=" + credential, "OAUTH_GITHUB_AUTHORIZE_URL=" + cfg.AuthorizeURL,
+			"OAUTH_GITHUB_TOKEN_URL=" + cfg.TokenURL, "OAUTH_GITHUB_USER_URL=" + cfg.ProfileURL,
+			"OAUTH_GITHUB_EMAILS_URL=" + srv.URL + "/go-user/emails?view=go-private", "APP_ORIGIN=" + origin}
+		if err := cmd.Run(); err != nil {
+			t.Fatal("the published GitHub OAuth package did not match the authorization and callback fixture")
+		}
+	})
 	cfg.EmailURL = "https://example.test/go-protected?api_key=" + credential
 	encoded, err := json.Marshal(cfg)
 	if err != nil || strings.Contains(string(encoded), credential) || strings.Contains(fmt.Sprintf("%#v %#v", cfg, provider), credential) {
 		t.Fatal("GitHub configuration exposed its credential")
 	}
 }
+
+type githubTelemetry chan analytics.Event
+
+func (githubTelemetry) Identify(context.Context, analytics.User) error { return nil }
+func (githubTelemetry) Page(context.Context, analytics.PageView) error { return nil }
+func (events githubTelemetry) Track(_ context.Context, event analytics.Event) error {
+	events <- event
+	return nil
+}
+
+const publishedGitHubOAuth = `
+import assert from 'node:assert/strict';
+import {bond} from '@molecule/api-bond';
+import {provider as transport} from '@molecule/api-http-fetch';
+import {getAuthorizeUrl, oauthGithubSecretDefinitions, verify} from '@molecule/api-oauth-github';
+
+bond('http', transport);
+const url = new URL(getAuthorizeUrl({state: 'go-state', codeChallenge: 'go-challenge', redirectUri: process.env.APP_ORIGIN}));
+assert.equal(url.pathname, '/go-authorize');
+assert.equal(url.searchParams.get('state'), 'go-state');
+assert.equal(url.searchParams.get('code_challenge'), 'go-challenge');
+assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
+assert.equal(url.searchParams.get('scope'), 'read:user user:email');
+assert.equal(url.searchParams.get('client_id'), process.env.OAUTH_GITHUB_CLIENT_ID);
+assert.equal(url.searchParams.get('redirect_uri'), process.env.APP_ORIGIN);
+assert.equal(url.searchParams.has('client_secret'), false);
+assert.deepEqual(oauthGithubSecretDefinitions.map(({key}) => key), ['OAUTH_GITHUB_CLIENT_ID', 'OAUTH_GITHUB_CLIENT_SECRET']);
+
+const lookup = (code) => verify(code, 'go-verifier');
+for (const [code, subject, email, username, bio] of [
+  ['go-private', 'go-person', 'go-verified@example.test', 'go-account@github', undefined],
+  ['go-legacy', '37', 'go-public@example.test', 'go-account@github', undefined],
+  ['go-subject-fallback', '42', 'go-primary@example.test', '42@github', 'Go bio'],
+]) {
+  const user = await lookup(code);
+  assert.deepEqual([user.oauthServer, user.oauthId, user.email, user.emailVerified, user.username, user.bio],
+    ['github', subject, email, true, username, bio]);
+  assert.equal(String(user.oauthData.id), subject);
+}
+await assert.rejects(() => lookup('go-broken-profile'));
+assert.equal(await lookup('go-rejected'), null);
+`

@@ -941,6 +941,12 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-external-auth-supabase@1.0.5 @supabase/supabase-js@2.118.0
           printf 'MOLECULE_TEST_SUPABASE_AUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published GitHub OAuth reference
+        run: |
+          fixture="$RUNNER_TEMP/go-github-oauth-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-oauth-github@1.2.5 @molecule/api-http-fetch@1.0.4
+          printf 'MOLECULE_TEST_GITHUB_OAUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Compile the TypeScript Slack OAuth reference
         run: |
           fixture="$RUNNER_TEMP/go-slack-oauth-reference"

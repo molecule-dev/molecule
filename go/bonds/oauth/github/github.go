@@ -10,8 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/oauth"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/oauthwire"
 )
 
@@ -28,12 +30,14 @@ type Config struct {
 	EmailURL     string            `json:"-"`
 	RedirectURI  string            `json:"-"`
 	Client       httpclient.Client `json:"-"`
+	Registry     *bond.Registry    `json:"-"`
 }
 
 type Provider struct {
 	wire       oauthwire.Client
 	emails     string
 	missingKey string
+	registry   *bond.Registry
 }
 
 var _ oauth.Provider = (*Provider)(nil)
@@ -83,7 +87,7 @@ func New(config Config) (*Provider, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{wire: wire, emails: emails, missingKey: missing}, nil
+	return &Provider{wire: wire, emails: emails, missingKey: missing, registry: config.Registry}, nil
 }
 
 func (Config) String() string        { return "GitHub OAuth configuration" }
@@ -99,23 +103,37 @@ func (p *Provider) Authorize(params oauth.Authorization) (*url.URL, error) {
 }
 
 func (p *Provider) Verify(ctx context.Context, exchange oauth.Exchange) (oauth.User, error) {
+	const exchangeOperation, profileOperation = "exchangeCodeForTokens", "getUserInfo"
 	if p.missingKey != "" {
+		p.trackFailure(ctx, exchangeOperation, "OAuthConfigurationError")
 		return oauth.User{}, oauthwire.NotConfigured(p.missingKey, "GitHub OAuth", SecretDefinitions())
 	}
 	token, err := p.wire.AccessToken(ctx, exchange)
 	if err != nil {
+		class := "OAuthTransportError"
+		if errors.Is(err, oauth.ErrRejected) {
+			class = "OAuthGrantRejected"
+		}
+		p.trackFailure(ctx, exchangeOperation, class)
 		return oauth.User{}, err
 	}
 	type profile struct {
 		ID, Login, Name, Bio, Email json.RawMessage
 		Avatar                      json.RawMessage `json:"avatar_url"`
 	}
-	data, err := oauthwire.Profile[profile](ctx, p.wire, "", token)
+	raw, err := oauthwire.Profile[json.RawMessage](ctx, p.wire, "", token)
 	if err != nil {
+		p.trackFailure(ctx, profileOperation, "OAuthTransportError")
 		return oauth.User{}, err
+	}
+	var data profile
+	if json.Unmarshal(raw, &data) != nil {
+		p.trackFailure(ctx, profileOperation, "OAuthResponseError")
+		return oauth.User{}, oauthwire.ErrUpstream
 	}
 	subject := oauthwire.Subject(data.ID)
 	if subject == "" {
+		p.trackFailure(ctx, profileOperation, "OAuthResponseError")
 		return oauth.User{}, oauthwire.ErrUpstream
 	}
 	login := textField(data.Login)
@@ -124,7 +142,7 @@ func (p *Provider) Verify(ctx context.Context, exchange oauth.Exchange) (oauth.U
 	}
 	publicEmail := textField(data.Email)
 	user := oauth.User{Subject: subject, Username: login + "@" + Name, Name: textField(data.Name), Bio: textField(data.Bio),
-		Avatar: textField(data.Avatar), Email: publicEmail, EmailVerified: publicEmail != ""}
+		Avatar: textField(data.Avatar), Email: publicEmail, EmailVerified: publicEmail != "", ProfileData: oauth.NewProfileData(raw)}
 	type address struct {
 		Email, Primary, Verified json.RawMessage
 	}
@@ -149,8 +167,14 @@ func (p *Provider) Verify(ctx context.Context, exchange oauth.Exchange) (oauth.U
 		if preferred != "" {
 			user.Email, user.EmailVerified = preferred, true
 		}
+	} else {
+		p.trackFailure(ctx, "getEmails", "Error")
 	}
 	return user, nil
+}
+
+func (p *Provider) trackFailure(ctx context.Context, operation, class string) {
+	analytics.TrackBondFailure(ctx, p.registry, analytics.BondFailure{Bond: "oauth-github", Operation: operation, ErrorName: class})
 }
 
 func textField(raw json.RawMessage) string {

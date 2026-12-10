@@ -63,6 +63,14 @@ func oauthText(input string, count int) *string {
 	return &value
 }
 
+func oauthProfileJSON(profile oauth.User) *string {
+	value := profile.ProfileData.JSON()
+	if value == "" {
+		return nil
+	}
+	return &value
+}
+
 func oauthUsername(user oauth.User, id string) string {
 	handle, _, _ := strings.Cut(user.Username, "@")
 	for _, value := range []string{handle, user.Subject} {
@@ -95,12 +103,12 @@ func (s store) oauthLogin(ctx context.Context, server string, profile oauth.User
 	claimed := false
 	err := s.atomic(ctx, func(tx database.Transaction) error {
 		var err error
-		user, err = oauthExistingUser(ctx, tx, server, profile.Subject, email, verified, name, bio, avatar, now)
+		user, err = oauthExistingUser(ctx, tx, server, profile, email, verified, name, bio, avatar, now)
 		if err != nil {
 			return err
 		}
 		if user == nil && email != nil && verified {
-			user, err = oauthClaimEmail(ctx, tx, server, profile.Subject, *email, name, bio, avatar, now, revokeAPI)
+			user, err = oauthClaimEmail(ctx, tx, server, profile, *email, name, bio, avatar, now, revokeAPI)
 			if err != nil {
 				return err
 			}
@@ -125,20 +133,20 @@ func (s store) oauthLogin(ctx context.Context, server string, profile oauth.User
 	return user, err
 }
 
-func oauthExistingUser(ctx context.Context, tx database.Executor, server, subject string, email *string, verified bool, name, bio, avatar *string, now time.Time) (object, error) {
+func oauthExistingUser(ctx context.Context, tx database.Executor, server string, profile oauth.User, email *string, verified bool, name, bio, avatar *string, now time.Time) (object, error) {
 	return readOne(ctx, tx, `UPDATE "users" AS account SET
 		"name" = COALESCE(NULLIF(account."name", ''), $3), "bio" = COALESCE(NULLIF(account."bio", ''), $4), "updatedAt" = $5,
-		"avatar" = COALESCE(NULLIF(account."avatar", ''), $8),
+		"avatar" = COALESCE(NULLIF(account."avatar", ''), $8), "oauthData" = COALESCE($9, account."oauthData"),
 		"email" = CASE WHEN $7 AND account."email" IS NULL AND NOT EXISTS (SELECT 1 FROM "users" WHERE "email" = $6) THEN $6 ELSE account."email" END,
 		"emailVerified" = CASE WHEN $7 AND (account."email" = $6 OR (account."email" IS NULL AND NOT EXISTS (SELECT 1 FROM "users" WHERE "email" = $6))) THEN TRUE ELSE account."emailVerified" END
-		WHERE account."oauthServer" = $1 AND account."oauthId" = $2 RETURNING `+userColumns, server, subject, name, bio, now, email, verified, avatar)
+		WHERE account."oauthServer" = $1 AND account."oauthId" = $2 RETURNING `+userColumns, server, profile.Subject, name, bio, now, email, verified, avatar, oauthProfileJSON(profile))
 }
 
-func oauthClaimEmail(ctx context.Context, tx database.Executor, server, subject, email string, name, bio, avatar *string, now time.Time, revokeAPI bool) (object, error) {
+func oauthClaimEmail(ctx context.Context, tx database.Executor, server string, profile oauth.User, email string, name, bio, avatar *string, now time.Time, revokeAPI bool) (object, error) {
 	user, err := readOne(ctx, tx, `UPDATE "users" SET "oauthServer" = $1, "oauthId" = $2, "emailVerified" = TRUE,
 		"twoFactorEnabled" = FALSE, "name" = COALESCE(NULLIF("name", ''), $4), "bio" = COALESCE(NULLIF("bio", ''), $5), "updatedAt" = $6,
-		"avatar" = COALESCE(NULLIF("avatar", ''), $7)
-		WHERE "email" = $3 AND "emailVerified" = FALSE AND "oauthServer" IS NULL RETURNING `+userColumns, server, subject, email, name, bio, now, avatar)
+		"avatar" = COALESCE(NULLIF("avatar", ''), $7), "oauthData" = $8
+		WHERE "email" = $3 AND "emailVerified" = FALSE AND "oauthServer" IS NULL RETURNING `+userColumns, server, profile.Subject, email, name, bio, now, avatar, oauthProfileJSON(profile))
 	if err != nil || user == nil {
 		return user, err
 	}
@@ -170,9 +178,9 @@ func oauthCreateUser(ctx context.Context, tx database.Executor, server string, p
 			}
 			username = base[:min(len(base), 255-len(suffix))] + suffix
 		}
-		user, err := readOne(ctx, tx, `INSERT INTO "users" ("id", "createdAt", "updatedAt", "username", "name", "email", "emailVerified", "bio", "oauthServer", "oauthId", "avatar")
-			VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT DO NOTHING RETURNING `+userColumns,
-			id, now, username, name, email, verified, bio, server, profile.Subject, avatar)
+		user, err := readOne(ctx, tx, `INSERT INTO "users" ("id", "createdAt", "updatedAt", "username", "name", "email", "emailVerified", "bio", "oauthServer", "oauthId", "avatar", "oauthData")
+			VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT DO NOTHING RETURNING `+userColumns,
+			id, now, username, name, email, verified, bio, server, profile.Subject, avatar, oauthProfileJSON(profile))
 		if err != nil {
 			return nil, err
 		}
@@ -180,7 +188,7 @@ func oauthCreateUser(ctx context.Context, tx database.Executor, server string, p
 			_, err = tx.Exec(ctx, `INSERT INTO "usersSecrets" ("id") VALUES ($1)`, id)
 			return user, err
 		}
-		user, err = oauthExistingUser(ctx, tx, server, profile.Subject, email, verified, name, bio, avatar, now)
+		user, err = oauthExistingUser(ctx, tx, server, profile, email, verified, name, bio, avatar, now)
 		if err != nil || user != nil {
 			return user, err
 		}
