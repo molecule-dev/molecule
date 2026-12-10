@@ -118,22 +118,38 @@ async fn contract(database: Arc<dyn Database>) {
     assert_eq!(grade["courseId"], json!(course));
     assert_eq!(grade["postedAt"], grade["createdAt"]);
     let path = format!("/grades/{}", grade["id"].as_str().unwrap());
+    let duplicate = call(
+        &operator,
+        "POST",
+        "/grades",
+        Some(&admin_token),
+        input.clone(),
+    )
+    .await;
     assert_eq!(
-        call(
-            &operator,
-            "POST",
-            "/grades",
-            Some(&admin_token),
-            input.clone()
-        )
-        .await
-        .1["errorKey"],
-        "grade.error.createFailed"
+        (duplicate.0, duplicate.1["errorKey"].as_str()),
+        (StatusCode::CONFLICT, Some("grade.error.duplicate"))
     );
 
     input["assignmentId"] = json!(Uuid::new_v4());
     input["userId"] = json!(other);
     input["scorePoints"] = json!(0.0);
+    let conflicting = call(
+        &operator,
+        "POST",
+        "/grades",
+        Some(&admin_token),
+        input.clone(),
+    )
+    .await;
+    assert_eq!(
+        (conflicting.0, conflicting.1["errorKey"].as_str()),
+        (
+            StatusCode::BAD_REQUEST,
+            Some("grade.error.invalidEnrollment")
+        )
+    );
+    input["enrollmentId"] = json!(Uuid::new_v4());
     let (status, other_grade) = call(&operator, "POST", "/grades", Some(&admin_token), input).await;
     assert_eq!(status, 201);
     let other_path = format!("/grades/{}", other_grade["id"].as_str().unwrap());
@@ -287,7 +303,7 @@ async fn contract(database: Arc<dyn Database>) {
         )
         .await
         .0,
-        403
+        404
     );
     assert_eq!(
         call(
@@ -307,6 +323,52 @@ async fn contract(database: Arc<dyn Database>) {
             .1["errorKey"],
         "grade.error.noGrades"
     );
+
+    let enrollment = Uuid::new_v4();
+    let input = |user| {
+        json!({
+            "enrollmentId": enrollment, "assignmentId": Uuid::new_v4(), "userId": user,
+            "courseId": course, "scorePoints": 50, "maxPoints": 100,
+        })
+    };
+    let (first, second) = tokio::join!(
+        call(
+            &operator,
+            "POST",
+            "/grades",
+            Some(&admin_token),
+            input(student)
+        ),
+        call(
+            &operator,
+            "POST",
+            "/grades",
+            Some(&admin_token),
+            input(other)
+        ),
+    );
+    let [accepted, rejected] = if first.0 == 201 {
+        [first, second]
+    } else {
+        [second, first]
+    };
+    assert_eq!(accepted.0, 201);
+    assert_eq!(
+        (rejected.0, rejected.1["errorKey"].as_str()),
+        (
+            StatusCode::BAD_REQUEST,
+            Some("grade.error.invalidEnrollment")
+        )
+    );
+    let list = call(
+        &operator,
+        "GET",
+        &format!("/grades?enrollmentId={enrollment}"),
+        Some(&admin_token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(list.1["data"], json!([accepted.1]));
 }
 
 async fn register(app: &Router, label: &str) -> (Uuid, String) {

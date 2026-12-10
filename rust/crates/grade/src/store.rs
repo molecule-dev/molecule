@@ -3,7 +3,8 @@ use std::{fmt, sync::Arc};
 use chrono::Utc;
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier, Order, Page};
 use molecule_api::database::{
-    Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, with_transaction,
+    Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, SqlDialect,
+    Transaction, with_transaction,
 };
 use serde_json::Value;
 use uuid::Uuid;
@@ -54,6 +55,8 @@ pub enum GradeError {
     ScoreNumeric,
     MaxPointsPositive,
     ScoreOutOfRange,
+    InvalidEnrollment,
+    Duplicate,
     NotFound,
     Database(DatabaseError),
 }
@@ -65,6 +68,10 @@ impl fmt::Display for GradeError {
             Self::ScoreNumeric => "scorePoints and maxPoints must be numbers",
             Self::MaxPointsPositive => "maxPoints must be greater than zero",
             Self::ScoreOutOfRange => "scorePoints must be between 0 and maxPoints",
+            Self::InvalidEnrollment => {
+                "Enrollment is already associated with a different student or course"
+            }
+            Self::Duplicate => "This assignment already has a grade for the enrollment",
             Self::NotFound => "Grade not found",
             Self::Database(_) => "grade storage operation failed",
         })
@@ -119,31 +126,62 @@ impl Grades {
             return Err(GradeError::ForeignKeysRequired);
         };
         let (score, max) = checked_points(input.score_points, input.max_points)?;
-        let now = Parameter::Timestamp(Utc::now());
-        let letter = input.scale.as_ref().and_then(|scale| {
-            to_percent(score, max).and_then(|percent| resolve_letter(percent, scale))
-        });
-        let values = [
-            (column("id"), Parameter::Uuid(Uuid::new_v4())),
-            (column("enrollmentId"), Parameter::Uuid(enrollment)),
-            (column("assignmentId"), Parameter::Uuid(assignment)),
-            (column("userId"), Parameter::Uuid(user)),
-            (column("courseId"), Parameter::Uuid(course)),
-            (column("scorePoints"), Parameter::Float(score)),
-            (column("maxPoints"), Parameter::Float(max)),
-            (column("letter"), nullable(letter)),
-            (column("comment"), nullable(input.comment.as_deref())),
-            (column("postedAt"), now),
-            (column("createdAt"), now),
-            (column("updatedAt"), now),
-        ];
-        decode(
-            self.data
-                .create(&column("grades"), &values, &[])
-                .await?
-                .ok_or_else(corrupt)?,
-        )
-        .map_err(Into::into)
+        with_transaction(self.database.as_ref(), |transaction| {
+            Box::pin(async move {
+                lock_enrollment(transaction, enrollment).await?;
+                let has_conflict = !transaction
+                    .query(
+                        r#"SELECT id FROM grades WHERE "enrollmentId" = $1
+                            AND ("userId" <> $2 OR "courseId" <> $3) LIMIT 1"#,
+                        &[
+                            Parameter::Uuid(enrollment),
+                            Parameter::Uuid(user),
+                            Parameter::Uuid(course),
+                        ],
+                    )
+                    .await?
+                    .rows
+                    .is_empty();
+                if has_conflict {
+                    return Err(GradeError::InvalidEnrollment);
+                }
+                let data = DataStore::in_transaction(transaction);
+                let table = column("grades");
+                let filters = GradeFilter {
+                    enrollment_id: Some(enrollment),
+                    assignment_id: Some(assignment),
+                    ..GradeFilter::default()
+                };
+                if data.find_one(&table, &filters.clauses()).await?.is_some() {
+                    return Err(GradeError::Duplicate);
+                }
+                let now = Parameter::Timestamp(Utc::now());
+                let letter = input.scale.as_ref().and_then(|scale| {
+                    to_percent(score, max).and_then(|percent| resolve_letter(percent, scale))
+                });
+                let values = [
+                    (column("id"), Parameter::Uuid(Uuid::new_v4())),
+                    (column("enrollmentId"), Parameter::Uuid(enrollment)),
+                    (column("assignmentId"), Parameter::Uuid(assignment)),
+                    (column("userId"), Parameter::Uuid(user)),
+                    (column("courseId"), Parameter::Uuid(course)),
+                    (column("scorePoints"), Parameter::Float(score)),
+                    (column("maxPoints"), Parameter::Float(max)),
+                    (column("letter"), nullable(letter)),
+                    (column("comment"), nullable(input.comment.as_deref())),
+                    (column("postedAt"), now),
+                    (column("createdAt"), now),
+                    (column("updatedAt"), now),
+                ];
+                decode(
+                    data.create(&table, &values, &[])
+                        .await?
+                        .ok_or_else(corrupt)?,
+                )
+                .map_err(Into::into)
+            })
+        })
+        .await
     }
 
     pub async fn get(&self, id: Uuid) -> Result<Option<Grade>, DatabaseError> {
@@ -290,6 +328,29 @@ impl Grades {
                 .await?,
         )
     }
+}
+
+async fn lock_enrollment(
+    transaction: &mut dyn Transaction,
+    enrollment: Uuid,
+) -> Result<(), DatabaseError> {
+    if transaction.sql_dialect() == SqlDialect::Postgres {
+        let key = format!("molecule-grade-enrollment:{enrollment}");
+        transaction
+            .query(
+                "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended($1, 0))",
+                &[Parameter::Text(&key)],
+            )
+            .await?;
+    } else {
+        transaction
+            .query(
+                r#"UPDATE grades SET "updatedAt" = "updatedAt" WHERE 0"#,
+                &[],
+            )
+            .await?;
+    }
+    Ok(())
 }
 
 pub(crate) enum AverageError {

@@ -147,6 +147,17 @@ impl GradeRoutes {
         let (key, label) = match error {
             GradeError::NotFound => return self.missing(),
             GradeError::Database(_) => return self.failed(key, fallback),
+            GradeError::Duplicate => {
+                return self.error(
+                    StatusCode::CONFLICT,
+                    "grade.error.duplicate",
+                    "This assignment already has a grade for the enrollment",
+                );
+            }
+            GradeError::InvalidEnrollment => (
+                "grade.error.invalidEnrollment",
+                "Enrollment is already associated with a different student or course",
+            ),
             GradeError::ForeignKeysRequired => (
                 "grade.error.foreignKeysRequired",
                 "enrollmentId, assignmentId, userId, and courseId are required",
