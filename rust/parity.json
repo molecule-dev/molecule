@@ -5216,6 +5216,14 @@
           "runtimeCommit": "d2157a3e8cf21ace3963d47053c7cbe83a603b20",
           "url": "https://github.com/molecule-dev/mlcl/blob/e226484060ed73ffe2096c73ba62b0575a2cfc4a/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-d215-ci-live.json"
+        },
+        {
+          "case": "Hosted Chromium and the independent Cloud replay passed the exact native MADLAD release on SQLite and PostgreSQL",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48600957060/job/149346915091",
+          "runtimeCommit": "6dc8f80952f6430f1b1c0c4556f1c048851aca5e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/2eeb792e802b80fe4321cd8826f3172a9f2ae2e7/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-6dc8-ci-live.json"
         }
       ],
       "implementation": [
