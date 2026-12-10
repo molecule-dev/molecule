@@ -11389,7 +11389,7 @@
         "case": "postgres_bookings_atomically_reserve_and_transition",
         "mode": "local-live",
         "path": "rust/crates/booking/tests/booking_contract.rs",
-        "receipt": "rust/evidence/docker-postgres-booking-meeting-entitlements-live.json"
+        "receipt": "rust/evidence/booking-published-duration-local-live.json"
       },
       {
         "case": "Live booking scaffold preflight covers ownership, resource-wide overlap, lifecycle, availability and listing on both scaffold shapes and both databases",
