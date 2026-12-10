@@ -17682,6 +17682,12 @@
           "case": "resetting_one_registry_retires_queue_handles_and_clears_only_that_fixture",
           "mode": "contract",
           "path": "rust/crates/testing/tests/testing_contract.rs"
+        },
+        {
+          "case": "fixtures_and_database_mocks_match_the_published_testing_contract",
+          "mode": "contract",
+          "path": "rust/crates/testing/tests/testing_contract.rs",
+          "receipt": "rust/evidence/testing-fixtures-published-contract.json"
         }
       ],
       "implementation": [

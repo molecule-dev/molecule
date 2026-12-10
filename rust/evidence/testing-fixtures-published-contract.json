@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "3f2c195e33d3596642d1e5fdbd527bc5204d1a75",
+  "sourceTree": "1925d4b14618b81db6aacff2ee5e024681f8fc38",
+  "cases": ["fixtures_and_database_mocks_match_the_published_testing_contract"],
+  "reference": {
+    "npm": "@molecule/api-testing@1.0.4"
+  },
+  "scope": "The published Node fixtures and typed Rust fixtures produced identical user, device and session JSON for the supplied values and the same millisecond precision for default timestamps. They produced the same indexed batch, one-shot query results in invocation order across the pool, connection and transaction, persistent fallback, recorded arguments and empty post-reset response.",
+  "tests": {
+    "passed": 6,
+    "failed": 0,
+    "ignored": 0
+  }
+}
