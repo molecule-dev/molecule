@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "c68edf3dc6ac73798624f48e95767c63a8a652bf",
+  "sourceTree": "feec09a39d2c29c3edaa412859fa564f3fa9aae9",
+  "cases": [
+    "sqlite_rooms_guard_the_real_websocket_and_serialize_membership",
+    "postgres_rooms_guard_the_real_websocket_and_serialize_membership"
+  ],
+  "reference": {
+    "npm": "@molecule/api-realtime-rooms@1.0.5"
+  },
+  "scope": "The installed published service used Docker PostgreSQL for lifecycle, membership, join-code and role checks, and verified its transport event envelope and subscription behavior. Native Rust ran the parallel cases over a real Axum WebSocket on both databases and matched empty public join codes and millisecond JSON dates. Rust requires membership and roles at the operation boundary and serializes concurrent admissions."
+}

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "c68edf3dc6ac73798624f48e95767c63a8a652bf",
+  "sourceTree": "feec09a39d2c29c3edaa412859fa564f3fa9aae9",
+  "environment": "Saved molecule Codex Cloud, native SQLite and Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "A real Axum WebSocket delivered wrapped and raw room events. Both databases enforced roles, serialized concurrent admissions, used published empty-code semantics and emitted millisecond timestamps.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_rooms_guard_the_real_websocket_and_serialize_membership",
+          "path": "rust/crates/realtime/tests/rooms_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_rooms_guard_the_real_websocket_and_serialize_membership",
+          "path": "rust/crates/realtime/tests/rooms_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

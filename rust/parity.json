@@ -13305,13 +13305,14 @@
         {
           "case": "sqlite_rooms_guard_the_real_websocket_and_serialize_membership",
           "mode": "contract",
-          "path": "rust/crates/realtime/tests/rooms_contract.rs"
+          "path": "rust/crates/realtime/tests/rooms_contract.rs",
+          "receipt": "rust/evidence/realtime-rooms-published-typescript-contract.json"
         },
         {
           "case": "postgres_rooms_guard_the_real_websocket_and_serialize_membership",
           "mode": "local-live",
           "path": "rust/crates/realtime/tests/rooms_contract.rs",
-          "receipt": "rust/evidence/hosted-d1-and-postgres-rooms.json"
+          "receipt": "rust/evidence/realtime-rooms-databases-local-live.json"
         }
       ],
       "implementation": [
