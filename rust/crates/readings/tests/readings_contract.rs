@@ -13,6 +13,9 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 use uuid::Uuid;
 
+// Both live tests initialize the same configured PostgreSQL fixture schema.
+static POSTGRES_FIXTURE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 async fn call(
     router: &Router,
     method: &str,
@@ -391,6 +394,7 @@ async fn sqlite_readings_persist_scoped_batches_and_compute_time_buckets() {
 #[tokio::test]
 #[ignore = "requires a disposable PostgreSQL database named rust-* in MOLECULE_TEST_POSTGRESQL_URL"]
 async fn postgres_readings_persist_scoped_batches_and_compute_time_buckets() {
+    let _fixture = POSTGRES_FIXTURE.lock().await;
     let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL")
         .expect("set the disposable PostgreSQL database URL");
     let parsed = url::Url::parse(&url).unwrap_or_else(|_| panic!("Invalid PostgreSQL fixture URL"));
@@ -402,4 +406,161 @@ async fn postgres_readings_persist_scoped_batches_and_compute_time_buckets() {
         .await
         .unwrap();
     exercise(Arc::new(database), AggregationDialect::Postgres).await;
+}
+
+type RouteCase<'a> = (&'a str, &'a str, Option<usize>, Value);
+
+async fn replay_readings_cases(
+    database: Arc<dyn Database>,
+    dialect: AggregationDialect,
+    cases: &[RouteCase<'_>],
+) -> Value {
+    let (app, store) = fixture_app(database.clone(), dialect).await;
+    let users = [register(&app).await, register(&app).await];
+    let mut responses = Vec::new();
+    for (method, path, principal, input) in cases {
+        let token = principal.map(|index| users[index].1.as_str());
+        let (status, mut body) = call(&app, method, path, token, input.clone()).await;
+        if status == StatusCode::CREATED && !path.ends_with("/bulk") {
+            let index = principal.unwrap();
+            assert_eq!(body["owner_id"], json!(users[index].0));
+            let record = body.as_object_mut().unwrap();
+            let id = record.remove("id").unwrap();
+            assert!(
+                id.as_str()
+                    .is_some_and(|value| Uuid::parse_str(value).is_ok())
+            );
+            record.insert("owner_id".to_owned(), json!(index));
+        }
+        responses.push(json!([status.as_u16(), body]));
+    }
+    let counts = [
+        store.count(users[0].0).await.unwrap(),
+        store.count(users[1].0).await.unwrap(),
+    ];
+    for (owner, _) in users {
+        database
+            .query(
+                "DELETE FROM readings WHERE owner_id = $1",
+                &[Parameter::Uuid(owner)],
+            )
+            .await
+            .unwrap();
+        database
+            .query(
+                "DELETE FROM users WHERE id = $1",
+                &[Parameter::Text(&owner.to_string())],
+            )
+            .await
+            .unwrap();
+    }
+    database.close().await;
+    json!({"responses": responses, "counts": counts})
+}
+
+#[tokio::test]
+#[ignore = "requires isolated PostgreSQL and the published Express readings and database packages"]
+async fn readings_lifecycle_matches_published_express_on_live_databases() {
+    let _fixture = POSTGRES_FIXTURE.lock().await;
+    let reading_path = std::env::var_os("MOLECULE_TEST_READINGS_JS_MODULE").unwrap();
+    let pg_path = std::env::var_os("MOLECULE_TEST_READINGS_PG_JS_MODULE").unwrap();
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").unwrap();
+    assert!(url::Url::parse(&url).is_ok_and(|url| url.path().starts_with("/rust-")));
+    let reading = |value, time| {
+        json!({
+            "sensor_id": "rust-meter", "metric": "rust-energy", "value": value,
+            "unit": "kwh", "recorded_at": time,
+            "metadata": {"source": "rust-reference"}, "owner_id": "rust-input-owner",
+        })
+    };
+    let cases = [
+        (
+            "POST",
+            "/readings/",
+            Some(0),
+            reading(1.25, "2026-02-08T00:02:00Z"),
+        ),
+        (
+            "POST",
+            "/readings/bulk",
+            Some(0),
+            json!({"readings": [
+                reading(2.5, "2026-02-08T00:04:00Z"), reading(5.125, "2026-02-08T00:07:00Z")
+            ]}),
+        ),
+        (
+            "POST",
+            "/readings",
+            Some(1),
+            reading(98.75, "2026-02-08T00:03:00Z"),
+        ),
+        (
+            "GET",
+            "/readings?granularity=raw&sensor_id=rust-meter&from=2026-02-08&to=2026-02-08T00%3A04%3A00Z",
+            Some(0),
+            Value::Null,
+        ),
+        (
+            "GET",
+            "/readings?granularity=5min&metric=rust-energy",
+            Some(0),
+            Value::Null,
+        ),
+        (
+            "GET",
+            "/readings?granularity=hour&limit=1",
+            Some(0),
+            Value::Null,
+        ),
+        ("GET", "/readings?granularity=day", Some(0), Value::Null),
+        ("GET", "/readings/", Some(1), Value::Null),
+        (
+            "GET",
+            "/readings?sensor_id=rust-missing",
+            Some(0),
+            Value::Null,
+        ),
+        ("GET", "/readings/", None, Value::Null),
+    ];
+    let pg = Arc::new(
+        Postgres::open(&url, FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let native_pg = replay_readings_cases(pg, AggregationDialect::Postgres, &cases).await;
+    let sql = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let native_sql = replay_readings_cases(sql, AggregationDialect::Sqlite, &cases).await;
+    let cases_json = serde_json::to_string(&cases).unwrap();
+    let reference = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("DATABASE_URL", url)
+            .env("TZ", "Etc/UTC")
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/readings-express-reference.mjs"
+            ))
+            .arg(reading_path)
+            .arg(pg_path)
+            .arg(cases_json)
+            .arg(json!([Uuid::new_v4(), Uuid::new_v4()]).to_string())
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        reference.status.success(),
+        "published Express readings fixture failed"
+    );
+    let reference: Value = serde_json::from_slice(&reference.stdout).unwrap();
+    assert_eq!(native_pg, reference);
+    assert_eq!(native_sql, reference);
+    assert_eq!(reference["counts"], json!([3, 1]));
+    assert_eq!(reference["responses"][9][0], 401);
 }
