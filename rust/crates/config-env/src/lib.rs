@@ -6,6 +6,7 @@ use std::{
     sync::{Arc, RwLock, Weak},
 };
 
+use fancy_regex::RegexBuilder;
 use molecule_api::{
     bond::Registry,
     config::{
@@ -126,6 +127,20 @@ fn number_string(value: f64) -> String {
     ryu_js::Buffer::new().format(value).to_owned()
 }
 
+fn matches_pattern(pattern: &str, value: &str) -> Option<bool> {
+    if let Ok(regex) = Regex::new(pattern) {
+        return Some(regex.is_match(value));
+    }
+    // Lookarounds and backreferences require the bounded backtracking engine.
+    RegexBuilder::new(pattern)
+        .backtrack_limit(100_000)
+        .delegate_size_limit(256 * 1024)
+        .build()
+        .ok()?
+        .is_match(value)
+        .ok()
+}
+
 impl ConfigProvider for Env {
     fn get(&self, key: &str) -> Option<SecretValue> {
         self.overrides
@@ -243,9 +258,9 @@ impl ConfigProvider for Env {
                 .as_deref()
                 .filter(|pattern| !pattern.is_empty())
             {
-                let regex =
-                    Regex::new(pattern).map_err(|_| ConfigError::InvalidPattern(key.clone()))?;
-                if !regex.is_match(value) {
+                let matches = matches_pattern(pattern, value)
+                    .ok_or_else(|| ConfigError::InvalidPattern(key.clone()))?;
+                if !matches {
                     let display = if field.secret { "[REDACTED]" } else { pattern };
                     issue(
                         "config.error.patternMismatch",

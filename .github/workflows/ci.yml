@@ -940,6 +940,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-logger-winston@1.0.5
           export MOLECULE_TEST_WINSTON_JS_MODULE="$fixture/node_modules/@molecule/api-logger-winston/dist/index.js"
           cargo +stable test -p molecule-api-logger-providers --locked --test logger_contract winston -- --ignored
+      - name: Compare environment regex validation with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-config-env@1.1.0
+          export MOLECULE_TEST_CONFIG_ENV_JS_MODULE="$fixture/node_modules/@molecule/api-config-env/dist/index.js"
+          cargo +stable test -p molecule-api-config-env --locked --test config_contract env_config_pattern_checks_match_published_lookarounds_and_backreferences -- --exact --ignored
       - name: Prepare FFmpeg for media streaming tests
         timeout-minutes: 5
         run: bash scripts/prepare-ci-ffmpeg.sh

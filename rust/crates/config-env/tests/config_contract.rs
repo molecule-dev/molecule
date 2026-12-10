@@ -1,4 +1,4 @@
-use std::{process::Command, sync::Arc};
+use std::{path::Path, process::Command, sync::Arc};
 
 use molecule_api::{
     bond::Registry,
@@ -10,6 +10,52 @@ use molecule_api_config_env::Env;
 use serde_json::{Value, json};
 
 struct ConfigTranslations(&'static str);
+
+#[test]
+#[ignore = "requires installing the exact published environment configuration bond"]
+fn env_config_pattern_checks_match_published_lookarounds_and_backreferences() {
+    let module = std::env::var_os("MOLECULE_TEST_CONFIG_ENV_JS_MODULE")
+        .expect("set MOLECULE_TEST_CONFIG_ENV_JS_MODULE to the published entry");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/config-env-reference.mjs");
+    let cases = [
+        (r"^[a-z]+-\d{2}$", "rust-42"),
+        (r"^[a-z]+-\d{2}$", "rust-text"),
+        (r"^(?=rust-)(?!.*-staging$)[a-z-]+$", "rust-production"),
+        (r"^(?=rust-)(?!.*-staging$)[a-z-]+$", "rust-staging"),
+        (r"(?<=rust-)(?<region>[a-z]+)-\k<region>$", "rust-west-west"),
+        (r"(?<=rust-)(?<region>[a-z]+)-\k<region>$", "rust-west-east"),
+        ("[", "rust-invalid-pattern-fixture"),
+    ];
+    let output = Command::new("node")
+        .arg(fixture)
+        .arg(module)
+        .arg(serde_json::to_string(&cases).unwrap())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "published environment validation fixture failed"
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let actual = cases.map(|(pattern, value)| {
+        let provider =
+            Env::from_values([("RUST_PATTERN".into(), SecretValue::new(value))].into()).unwrap();
+        let schema = Schema {
+            key: "RUST_PATTERN".into(),
+            pattern: Some(pattern.to_owned()),
+            ..Schema::default()
+        };
+        match provider.validate(&[schema]) {
+            Ok(validation) => json!(validation),
+            Err(ConfigError::InvalidPattern(key)) => {
+                assert_eq!(key, "RUST_PATTERN");
+                json!({"invalidPattern": true})
+            }
+            Err(error) => panic!("unexpected validation failure: {error}"),
+        }
+    });
+    assert_eq!(json!(actual), reference);
+}
 
 impl Translator for ConfigTranslations {
     fn translate(&self, key: &str, values: Option<&Values>, _: TranslateOptions<'_>) -> String {

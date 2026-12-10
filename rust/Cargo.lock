@@ -5130,6 +5130,7 @@ dependencies = [
 name = "molecule-api-config-env"
 version = "0.1.0"
 dependencies = [
+ "fancy-regex",
  "molecule-api",
  "regex-lite",
  "ryu-js",
