@@ -1390,10 +1390,12 @@ jobs:
           cargo +stable test -p molecule-api-journal-entry --locked --test journal_contract postgres_journal_scopes_crud_and_preserves_encryption_mood_streaks_and_exports -- --exact --ignored
           journal_fixture="$(mktemp -d)"
           trap 'rm -rf "$journal_fixture"' EXIT
-          npm install --prefix "$journal_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-journal-entry@1.1.0 @molecule/api-database-postgresql@1.4.5 express@5.3.0
+          npm install --prefix "$journal_fixture" --no-audit --no-fund --no-package-lock @molecule/api-resource-journal-entry@1.1.0 @molecule/api-database-postgresql@1.4.5 @molecule/api-database-sqlite@1.5.0 express@5.3.0
           export MOLECULE_TEST_JOURNAL_JS_MODULE="$journal_fixture/node_modules/@molecule/api-resource-journal-entry/dist/index.js"
           export MOLECULE_TEST_JOURNAL_PG_JS_MODULE="$journal_fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          export MOLECULE_TEST_JOURNAL_SQLITE_JS_MODULE="$journal_fixture/node_modules/@molecule/api-database-sqlite/dist/index.js"
           cargo +stable test -p molecule-api-journal-entry --locked --test journal_contract postgres_journal_matches_published_http_lifecycle_and_exports -- --exact --ignored
+          cargo +stable test -p molecule-api-journal-entry --locked --test journal_contract sqlite_journal_matches_published_http_lifecycle_and_exports -- --exact --ignored
           cargo +stable test -p molecule-api-medication --locked --test medication_contract postgres -- --ignored
           cargo +stable test -p molecule-api-meeting --locked --test meeting_contract postgres -- --ignored
           cargo +stable test -p molecule-api-message --locked --test message_contract postgres -- --ignored

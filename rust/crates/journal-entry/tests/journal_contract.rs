@@ -93,6 +93,45 @@ async fn postgres_journal_matches_published_http_lifecycle_and_exports() {
             .await
             .unwrap(),
     );
+    compare_journal_http(
+        database,
+        "postgresql",
+        url,
+        "MOLECULE_TEST_JOURNAL_PG_JS_MODULE",
+    )
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published journal and SQLite driver"]
+async fn sqlite_journal_matches_published_http_lifecycle_and_exports() {
+    let directory = tempfile::Builder::new()
+        .prefix("rust-journal-")
+        .tempdir()
+        .unwrap();
+    let path = directory.path().join("rust-journal.sqlite3");
+    let file_url = Url::from_file_path(&path).unwrap();
+    let connection = format!("sqlite://{}?mode=rwc", file_url.path());
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open(&connection, FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    compare_journal_http(
+        database,
+        "sqlite",
+        path.to_str().unwrap().to_owned(),
+        "MOLECULE_TEST_JOURNAL_SQLITE_JS_MODULE",
+    )
+    .await;
+}
+
+async fn compare_journal_http(
+    database: Arc<dyn Database>,
+    database_name: &'static str,
+    target: String,
+    driver_module_env: &'static str,
+) {
     let store = JournalStore::open(database.clone(), Arc::new(Registry::default()))
         .await
         .unwrap();
@@ -119,14 +158,14 @@ async fn postgres_journal_matches_published_http_lifecycle_and_exports() {
         Command::new("node")
             .env_clear()
             .env("PATH", std::env::var_os("PATH").expect("node is in PATH"))
-            .env("MOLECULE_TEST_POSTGRESQL_URL", url)
+            .env("MOLECULE_TEST_JOURNAL_TARGET", target)
             .env(
                 "MOLECULE_TEST_JOURNAL_JS_MODULE",
                 module_path("MOLECULE_TEST_JOURNAL_JS_MODULE"),
             )
             .env(
-                "MOLECULE_TEST_JOURNAL_PG_JS_MODULE",
-                module_path("MOLECULE_TEST_JOURNAL_PG_JS_MODULE"),
+                "MOLECULE_TEST_JOURNAL_DRIVER_MODULE",
+                module_path(driver_module_env),
             )
             .env("MOLECULE_TEST_JOURNAL_OWNER_TOKEN", owner)
             .env("MOLECULE_TEST_JOURNAL_OUTSIDER_TOKEN", outsider)
@@ -135,6 +174,7 @@ async fn postgres_journal_matches_published_http_lifecycle_and_exports() {
                 "/tests/journal-reference.mjs"
             ))
             .arg(endpoint)
+            .arg(database_name)
             .output()
             .expect("the published journal fixture starts")
     })

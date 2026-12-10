@@ -2,19 +2,23 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createRequire } from 'node:module'
+import { basename } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const native = new URL(process.argv[2])
 assert.equal(native.hostname, '127.0.0.1')
+const database = process.argv[3]
+assert.ok(database === 'sqlite' || database === 'postgresql')
 const module = pathToFileURL(process.env.MOLECULE_TEST_JOURNAL_JS_MODULE)
-const driver = pathToFileURL(process.env.MOLECULE_TEST_JOURNAL_PG_JS_MODULE)
-const url = process.env.MOLECULE_TEST_POSTGRESQL_URL
-assert.match(new URL(url).pathname, /^\/rust-/)
+const driver = pathToFileURL(process.env.MOLECULE_TEST_JOURNAL_DRIVER_MODULE)
+const target = process.env.MOLECULE_TEST_JOURNAL_TARGET
+if (database === 'sqlite') assert.match(basename(target), /^rust-/)
+else assert.match(new URL(target).pathname, /^\/rust-/)
 const express = createRequire(module)('express')
 const { createJournalEntryRouter } = await import(module)
 const { setPool, setStore } = await import(new URL('../../api-database/dist/index.js', module))
 const { createPool, createStore } = await import(driver)
-const pool = createPool({ connectionString: url })
+const pool = createPool(database === 'sqlite' ? { path: target } : { connectionString: target })
 const owner = randomUUID()
 const outsider = randomUUID()
 const today = new Date().toISOString().slice(0, 10)
