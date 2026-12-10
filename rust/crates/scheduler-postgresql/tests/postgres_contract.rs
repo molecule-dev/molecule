@@ -1,11 +1,18 @@
-use std::{net::TcpListener, num::NonZeroU16, sync::Arc, time::Duration};
+use std::{
+    net::TcpListener, num::NonZeroU16, path::Path, process::Stdio, sync::Arc, time::Duration,
+};
 
 use molecule_api::scheduler::{RunLock, RunOutcome, TaskFuture};
 use molecule_api_scheduler_postgresql::{
     DEFAULT_LOCK_CLASS, LockErrorPolicy, Options, PostgresRunLock, advisory_key,
 };
 use sqlx::{Connection, PgConnection, postgres::PgConnectOptions};
-use tokio::{sync::Notify, time::timeout};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    process::Command,
+    sync::Notify,
+    time::timeout,
+};
 use tokio_util::sync::CancellationToken;
 
 #[test]
@@ -195,6 +202,66 @@ async fn postgres_live_lock_releases_failed_runs_and_drops_held_windows_on_close
             .await,
         RunOutcome::Skipped,
     );
+}
+
+#[tokio::test]
+#[ignore = "requires a rust-prefixed live PostgreSQL database and the published Node scheduler"]
+async fn postgres_live_lock_interoperates_with_the_published_node_scheduler() {
+    let module = std::env::var_os("MOLECULE_TEST_POSTGRES_SCHEDULER_JS_MODULE")
+        .expect("set MOLECULE_TEST_POSTGRES_SCHEDULER_JS_MODULE to the published scheduler entry");
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/postgres-scheduler-reference.mjs");
+    let lock = PostgresRunLock::new(live_options(), Options::default());
+    let name = "rust-published-scheduler-coordination";
+    let mut node = Command::new("node")
+        .arg(fixture)
+        .arg(module)
+        .arg(name)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    let mut commands = node.stdin.take().unwrap();
+    let mut replies = BufReader::new(node.stdout.take().unwrap()).lines();
+
+    timeout(Duration::from_secs(15), async {
+        commands.write_all(b"hold\n").await.unwrap();
+        assert_eq!(replies.next_line().await.unwrap().as_deref(), Some("held"));
+        assert_eq!(
+            lock.run_exclusive(name, never_run(), Duration::ZERO, CancellationToken::new())
+                .await,
+            RunOutcome::Skipped,
+        );
+        commands.write_all(b"release\n").await.unwrap();
+        assert_eq!(
+            replies.next_line().await.unwrap().as_deref(),
+            Some("released")
+        );
+
+        let cancellation = CancellationToken::new();
+        let hold = Duration::from_secs(60);
+        assert_eq!(
+            lock.run_exclusive(name, succeeds(), hold, cancellation.clone())
+                .await,
+            RunOutcome::Ran(Ok(())),
+        );
+        commands.write_all(b"attempt\n").await.unwrap();
+        assert_eq!(
+            replies.next_line().await.unwrap().as_deref(),
+            Some("skipped")
+        );
+
+        cancellation.cancel();
+        lock.close().await;
+        commands.write_all(b"attempt\n").await.unwrap();
+        assert_eq!(replies.next_line().await.unwrap().as_deref(), Some("ran"));
+        drop(commands);
+        assert!(node.wait().await.unwrap().success());
+    })
+    .await
+    .expect("published scheduler completed the isolated lock exchange");
 }
 
 fn live_options() -> PgConnectOptions {
