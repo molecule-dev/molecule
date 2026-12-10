@@ -20,7 +20,7 @@ use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use serde_json::Value;
 use sqlx::postgres::{
     PgColumn, PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode, PgTypeInfo, PgTypeKind,
-    PgValueFormat,
+    PgValueFormat, PgValueRef,
 };
 use sqlx::{
     Column, ConnectOptions, Connection as _, Either, Executor, Row as _, Statement as _, Type,
@@ -563,6 +563,9 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
                     "TIME" if column.type_info().oid().is_some_and(|oid| oid.0 == 1083) => {
                         Cell::Text(parse_time(row, index, raw.format())?)
                     }
+                    "TIMETZ" if column.type_info().oid().is_some_and(|oid| oid.0 == 1266) => {
+                        Cell::Text(parse_time_with_offset(raw, index)?)
+                    }
                     "NUMERIC" => Cell::Text(
                         row.try_get::<sqlx::types::BigDecimal, _>(index)?
                             .to_string(),
@@ -626,14 +629,45 @@ fn parse_time(row: &PgRow, index: usize, format: PgValueFormat) -> Result<String
     if matches!(format, PgValueFormat::Text) {
         return row.try_get_unchecked(index);
     }
+    format_clock(row.try_get_unchecked(index)?, index)
+}
+
+fn parse_time_with_offset(raw: PgValueRef<'_>, index: usize) -> Result<String, sqlx::Error> {
+    if matches!(raw.format(), PgValueFormat::Text) {
+        return raw
+            .as_str()
+            .map(str::to_owned)
+            .map_err(|_| invalid_clock(index));
+    }
+    let bytes = raw.as_bytes().map_err(|_| invalid_clock(index))?;
+    let (micros, offset) = bytes
+        .split_first_chunk::<8>()
+        .ok_or_else(|| invalid_clock(index))?;
+    let offset: [u8; 4] = offset.try_into().map_err(|_| invalid_clock(index))?;
+    let west = i32::from_be_bytes(offset);
+    let seconds = west.unsigned_abs();
+    if seconds >= 16 * 3600 {
+        return Err(invalid_clock(index));
+    }
+    let mut clock = format_clock(i64::from_be_bytes(*micros), index)?;
+    let sign = if west > 0 { '-' } else { '+' };
+    let hours = seconds / 3600;
+    let minutes = seconds / 60 % 60;
+    let remainder = seconds % 60;
+    clock.push_str(&format!("{sign}{hours:02}"));
+    if minutes != 0 || remainder != 0 {
+        clock.push_str(&format!(":{minutes:02}"));
+    }
+    if remainder != 0 {
+        clock.push_str(&format!(":{remainder:02}"));
+    }
+    Ok(clock)
+}
+
+fn format_clock(micros: i64, index: usize) -> Result<String, sqlx::Error> {
     const MICROS_PER_SECOND: i64 = 1_000_000;
-    let micros = row.try_get_unchecked::<i64, _>(index)?;
     if !(0..=86_400 * MICROS_PER_SECOND).contains(&micros) {
-        return Err(sqlx::Error::ColumnDecode {
-            index: index.to_string(),
-            source: std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid PostgreSQL time")
-                .into(),
-        });
+        return Err(invalid_clock(index));
     }
     let seconds = micros / MICROS_PER_SECOND;
     let mut clock = format!(
@@ -649,6 +683,14 @@ fn parse_time(row: &PgRow, index: usize, format: PgValueFormat) -> Result<String
         clock.push_str(fraction.trim_end_matches('0'));
     }
     Ok(clock)
+}
+
+fn invalid_clock(index: usize) -> sqlx::Error {
+    sqlx::Error::ColumnDecode {
+        index: index.to_string(),
+        source: std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid PostgreSQL time")
+            .into(),
+    }
 }
 
 // The published pg driver returns text for NAME[] and custom enum arrays.

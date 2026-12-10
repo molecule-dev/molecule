@@ -127,7 +127,12 @@ async fn postgres_wall_clock_values_match_published_time_fields() {
                         TIME '07:08:09.120000' AS fraction,
                         TIME '23:59:59.000001' AS microsecond,
                         TIME '24:00:00' AS day_boundary,
-                        NULL::time AS missing";
+                        NULL::time AS missing,
+                        TIMETZ '07:08:09.120000+05:30' AS offset_minutes,
+                        TIMETZ '23:10:05-04' AS offset_hours,
+                        TIMETZ '08:09:10.000001-03:02:01' AS offset_seconds,
+                        TIMETZ '24:00:00+00' AS offset_day_boundary,
+                        NULL::timetz AS missing_offset";
     let native = db.query(query, &[]).await;
     db.close().await;
     let native = wire_report(native.unwrap());
@@ -139,7 +144,10 @@ async fn postgres_wall_clock_values_match_published_time_fields() {
         native["rows"][0],
         json!({
             "midnight":"00:00:00", "fraction":"07:08:09.12", "microsecond":"23:59:59.000001",
-            "day_boundary":"24:00:00", "missing":null
+            "day_boundary":"24:00:00", "missing":null,
+            "offset_minutes":"07:08:09.12+05:30", "offset_hours":"23:10:05-04",
+            "offset_seconds":"08:09:10.000001-03:02:01", "offset_day_boundary":"24:00:00+00",
+            "missing_offset":null
         })
     );
 }
