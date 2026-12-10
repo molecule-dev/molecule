@@ -11456,7 +11456,8 @@
       {
         "case": "postgres_reporting_contract",
         "mode": "local-live",
-        "path": "rust/crates/reporting-database/tests/reporting_contract.rs"
+        "path": "rust/crates/reporting-database/tests/reporting_contract.rs",
+        "receipt": "rust/evidence/reporting-database-postgres-local-live.json"
       }
     ],
     "implementation": [
@@ -15122,6 +15123,12 @@
         "mode": "contract",
         "path": "rust/crates/uploads-filesystem/tests/filesystem_contract.rs",
         "receipt": "rust/evidence/uploads-filesystem-published-lifecycle-contract.json"
+      },
+      {
+        "case": "disk_uploads_match_published_file_metadata_and_lifecycle",
+        "mode": "contract",
+        "path": "rust/crates/uploads-filesystem/tests/filesystem_contract.rs",
+        "receipt": "rust/evidence/uploads-filesystem-published-deletion-contract.json"
       },
       {
         "case": "strict_filesystem_reads_and_deferred_readiness_keep_application_ownership",

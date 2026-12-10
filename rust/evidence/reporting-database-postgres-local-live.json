@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "d8916d7037765d9df4d4fabb57fb2364500e1b9a",
+  "sourceTree": "d2b2d3385857dc52c58152006ea506c11f9f9906",
+  "runDate": "2026-12-10",
+  "environment": "Saved molecule Codex Cloud",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_reporting_contract",
+          "path": "rust/crates/reporting-database/tests/reporting_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The CI invocation passed against Docker PostgreSQL 16 in a dedicated rust-feature-prefixed database. The contract exercised reporting queries, schedule persistence and update, and export serialization. The disposable database was removed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

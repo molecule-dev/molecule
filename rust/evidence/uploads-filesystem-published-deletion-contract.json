@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "88e74832e3076d325dadbcfb3135dd4900fe25af",
+  "sourceTree": "79299d244d6e235f2800ba79ca219659021ffe72",
+  "cases": [
+    "disk_uploads_match_published_file_metadata_and_lifecycle",
+    "strict_filesystem_reads_and_deferred_readiness_keep_application_ownership"
+  ],
+  "reference": {
+    "npm": "@molecule/api-uploads-filesystem@1.2.2"
+  },
+  "scope": "The strict Rust deletion operation matched the published provider for an existing upload, a missing canonical ID, an invalid ID, a symlink, and a directory. Both kept the outside fixture intact. Native tests also checked two concurrent strict deletions, idempotent cleanup through the common bond, stream metadata, size limits, and cancellation. Strict Clippy passed.",
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}
