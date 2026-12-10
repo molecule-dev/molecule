@@ -2,7 +2,6 @@
 package readability
 
 import (
-	"bytes"
 	"context"
 	"net/url"
 	"strings"
@@ -21,7 +20,11 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/wiretext"
 )
 
-const DefaultUserAgent = "molecule-web-content/1.0 (+https://www.molecule.dev)"
+const (
+	DefaultUserAgent     = "molecule-web-content/1.0 (+https://www.molecule.dev)"
+	DefaultMaxFetchBytes = 3 << 20
+	DefaultMaxRedirects  = 20
+)
 
 type Config struct {
 	Timeout              time.Duration
@@ -37,6 +40,16 @@ type ExtractOptions struct {
 	MaxContentChars *int
 }
 
+// ExtractedContent is the standalone article, without HTTP or input metadata.
+type ExtractedContent struct {
+	Title       string             `json:"title,omitempty"`
+	Description string             `json:"description,omitempty"`
+	Content     string             `json:"content"`
+	Format      webcontent.Format  `json:"format"`
+	Links       *[]webcontent.Link `json:"links,omitempty"`
+	Truncated   bool               `json:"truncated"`
+}
+
 type Provider struct{ wire *webfetch.Client }
 
 var _ webcontent.Provider = (*Provider)(nil)
@@ -46,12 +59,12 @@ func New(config Config) (*Provider, error) {
 		config.Timeout = 30 * time.Second
 	}
 	if config.MaxFetchBytes == 0 {
-		config.MaxFetchBytes = 3 << 20
+		config.MaxFetchBytes = DefaultMaxFetchBytes
 	}
 	if config.UserAgent == "" {
 		config.UserAgent = DefaultUserAgent
 	}
-	redirects := 20
+	redirects := DefaultMaxRedirects
 	wire, err := webfetch.New(webfetch.Config{Timeout: config.Timeout, MaxBodyBytes: config.MaxFetchBytes, MaxRedirects: &redirects,
 		UserAgent: config.UserAgent, AllowPrivate: config.AllowPrivateNetworks})
 	if err != nil {
@@ -97,20 +110,25 @@ func (p *Provider) Extract(ctx context.Context, source webcontent.Source, option
 }
 
 // ExtractReadable reads a supplied document without starting a browser or making requests.
-func ExtractReadable(ctx context.Context, source string, options ExtractOptions) (webcontent.Result, error) {
+func ExtractReadable(ctx context.Context, source string, options ExtractOptions) (ExtractedContent, error) {
 	maxChars := webcontent.MaxContentChars
 	if options.MaxContentChars != nil {
 		maxChars = *options.MaxContentChars
 	}
 	if maxChars < 0 || maxChars > webcontent.MaxContentChars {
-		return webcontent.Result{}, webcontent.ErrInput
+		return ExtractedContent{}, webcontent.ErrInput
 	}
 	settings := webcontent.Options{Format: options.Format, IncludeLinks: &options.IncludeLinks}
 	plan, err := webcontent.Validate(webcontent.Source{HTML: source, BaseURL: options.BaseURL}, settings, false)
 	if err != nil {
-		return webcontent.Result{}, err
+		return ExtractedContent{}, err
 	}
-	return extract(ctx, plan.HTML, plan.BaseURL, settings, maxChars)
+	result, err := extract(ctx, plan.HTML, plan.BaseURL, settings, maxChars)
+	if err != nil {
+		return ExtractedContent{}, err
+	}
+	return ExtractedContent{Title: result.Title, Description: result.Description, Content: result.Content,
+		Format: result.Format, Links: result.Links, Truncated: result.Truncated}, nil
 }
 
 func extract(ctx context.Context, source, resourceURL string, options webcontent.Options, maxChars int) (webcontent.Result, error) {
@@ -151,8 +169,12 @@ func extract(ctx context.Context, source, resourceURL string, options webcontent
 		result.Content = plain(article.Node)
 		if format == webcontent.Markdown {
 			trustedLinks(article.Node, baseURL)
-			convert := converter.NewConverter(converter.WithPlugins(base.NewBasePlugin(), commonmark.NewCommonmarkPlugin(),
-				table.NewTablePlugin(), strikethrough.NewStrikethroughPlugin()))
+			convert := converter.NewConverter(converter.WithPlugins(base.NewBasePlugin(), commonmark.NewCommonmarkPlugin(
+				commonmark.WithEmDelimiter("_"), commonmark.WithBulletListMarker("*"), commonmark.WithHorizontalRule("* * *"),
+				commonmark.WithListEndComment(false), commonmark.WithLinkEmptyHrefBehavior("skip")),
+				table.NewTablePlugin(table.WithCellPaddingBehavior(table.CellPaddingBehaviorMinimal)),
+				strikethrough.NewStrikethroughPlugin(strikethrough.WithDelimiter("~"))))
+			convert.Register.RendererFor("table", converter.TagTypeBlock, renderMarkdownTable, converter.PriorityEarly)
 			markdown, err := convert.ConvertNode(article.Node)
 			if err != nil {
 				return webcontent.Result{}, webcontent.ErrHTML
@@ -225,7 +247,7 @@ func attribute(node *html.Node, key string) string {
 }
 
 func plain(root *html.Node) string {
-	var out bytes.Buffer
+	var out strings.Builder
 	var appendText func(*html.Node)
 	appendText = func(node *html.Node) {
 		if skipped(node) {
@@ -235,17 +257,14 @@ func plain(root *html.Node) string {
 			out.WriteString(node.Data)
 			return
 		}
-		switch node.Data {
-		case "div", "p", "section", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "br":
-			out.WriteByte(' ')
-			defer out.WriteByte(' ')
-		}
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
 			appendText(child)
 		}
 	}
 	appendText(root)
-	return strings.Join(strings.Fields(out.String()), " ")
+	return strings.Join(strings.FieldsFunc(strings.TrimSpace(out.String()), func(char rune) bool {
+		return strings.ContainsRune(" \t\r\n\f", char)
+	}), " ")
 }
 
 func skipped(node *html.Node) bool {
@@ -267,8 +286,14 @@ func trustedLinks(root *html.Node, base string) {
 			continue
 		}
 		for index := range node.Attr {
-			if node.Attr[index].Key == "href" || node.Attr[index].Key == "src" {
-				node.Attr[index].Val = webfetch.ResolveLink(node.Attr[index].Val, base)
+			attr := &node.Attr[index]
+			if attr.Key == "href" && node.Data == "a" {
+				if target, err := url.Parse(attr.Val); err == nil && target.Scheme == "mailto" && target.Opaque != "" {
+					continue
+				}
+			}
+			if attr.Key == "href" || attr.Key == "src" {
+				attr.Val = webfetch.ResolveLink(attr.Val, base)
 			}
 		}
 	}
