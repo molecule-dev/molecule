@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "ee7f3da99661c5b1826b1fca66b8f34448090e97",
+  "sourceTree": "f9be5ccea740a635fac13fd4fd71fabc0d596d21",
+  "cases": ["rgba_composites_match_the_published_pixel_output"],
+  "reference": {
+    "npm": "@molecule/api-image-compositor@1.0.5",
+    "fixture": "rust/crates/image-compositor/tests/compositor-reference.mjs"
+  },
+  "scope": "All RGBA bytes matched the pinned compositor for seven layered documents covering near-half-pixel placement, negative clipping, repeated and out-of-range gradient stops, masks, opacity, and normal, multiply, screen and overlay blending. Four additional native tests passed, including image codec output and the binary HTTP response, and strict Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

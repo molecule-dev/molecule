@@ -8685,6 +8685,12 @@
           "case": "compositor_route_reads_node_buffers_and_returns_binary_attachment",
           "mode": "contract",
           "path": "rust/crates/image-compositor/tests/compositor_contract.rs"
+        },
+        {
+          "case": "rgba_composites_match_the_published_pixel_output",
+          "mode": "contract",
+          "path": "rust/crates/image-compositor/tests/compositor_contract.rs",
+          "receipt": "rust/evidence/image-compositor-published-pixels-contract.json"
         }
       ],
       "implementation": [
