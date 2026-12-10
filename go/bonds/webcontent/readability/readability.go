@@ -85,7 +85,7 @@ func (p *Provider) Fetch(ctx context.Context, source webcontent.Source, options 
 	}
 	page, err := p.wire.Get(ctx, plan.URL, webfetch.Request{
 		AcceptHeader: "text/html,application/xhtml+xml,text/*;q=0.9,*/*;q=0.1",
-		AllowMissing: true, AllowHTTPError: true,
+		AllowMissing: true, AllowHTTPError: true, Decompress: true, AllRedirectStatuses: true,
 	})
 	if err != nil {
 		return webcontent.Result{}, err
@@ -135,7 +135,7 @@ func extract(ctx context.Context, source, resourceURL string, options webcontent
 	if err := ctx.Err(); err != nil {
 		return webcontent.Result{}, err
 	}
-	doc, err := html.Parse(strings.NewReader(source))
+	doc, err := html.ParseWithOptions(strings.NewReader(source), html.ParseOptionEnableScripting(false))
 	if err != nil {
 		return webcontent.Result{}, webcontent.ErrHTML
 	}

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/molecule-dev/molecule/go/core/webcontent"
@@ -33,6 +34,8 @@ func TestPublishedReadabilityExtractsSameStandaloneContent(t *testing.T) {
 		{Name: "article markdown and links", HTML: articleHTML(), BaseURL: "https://docs.example.test/go-original", IncludeLinks: true},
 		{Name: "article text", HTML: articleHTML(), BaseURL: "https://docs.example.test/go-original", Format: webcontent.Text},
 		{Name: "bound text without an origin", HTML: `<p>Go note with an <a href="./go-relative">unresolved link</a> and <a href="https://example.test/go-related">a public link</a>.</p>`, Format: webcontent.Text, IncludeLinks: true, MaxContentChars: &capacity},
+		{Name: "noscript fallback content", HTML: `<html><head><title>Go app</title></head><body><div id="root"></div><noscript><p>Go <strong>requires</strong> scripts.</p></noscript></body></html>`, BaseURL: "https://app.example.test/", Format: webcontent.Text},
+		{Name: "article fenced code", HTML: strings.Replace(articleHTML(), "<table>", "<pre><code class=\"language-go\">fmt.Println(\"go fixture\")\n</code></pre><table>", 1), BaseURL: "https://docs.example.test/"},
 	}
 	input, err := json.Marshal(examples)
 	if err != nil {

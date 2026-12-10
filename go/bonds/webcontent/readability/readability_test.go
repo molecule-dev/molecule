@@ -1,9 +1,12 @@
 package readability
 
 import (
+	"compress/gzip"
+	"compress/zlib"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +15,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/andybalholm/brotli"
 
 	"github.com/molecule-dev/molecule/go/core/webcontent"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
@@ -77,6 +82,26 @@ func TestReadableFetchPreservesResponseAndRejectsBrowserMode(t *testing.T) {
 		switch r.URL.Path {
 		case "/go-source":
 			http.Redirect(w, r, "/go-note", http.StatusFound)
+		case "/go-choice":
+			http.Redirect(w, r, "/go-note", http.StatusMultipleChoices)
+		case "/go-compressed":
+			w.Header().Set("Content-Encoding", "gzip, br")
+			w.Header().Set("Content-Type", "text/html")
+			outer := brotli.NewWriter(w)
+			inner := gzip.NewWriter(outer)
+			_, _ = io.WriteString(inner, "<p>Go compressed content</p>")
+			innerErr, outerErr := inner.Close(), outer.Close()
+			if innerErr != nil || outerErr != nil {
+				t.Error("could not end the compressed page fixture")
+			}
+		case "/go-compressed-large":
+			w.Header().Set("Content-Encoding", "deflate")
+			w.Header().Set("Content-Type", "text/html")
+			writer := zlib.NewWriter(w)
+			_, _ = io.WriteString(writer, strings.Repeat("go-expanded ", 300))
+			if writer.Close() != nil {
+				t.Error("could not end the oversized page fixture")
+			}
 		case "/go-note":
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -130,10 +155,22 @@ func TestReadableFetchPreservesResponseAndRejectsBrowserMode(t *testing.T) {
 	if err != nil || result.ContentType != "application/json" || !strings.Contains(result.Content, "go structured notice") {
 		t.Fatal("bounded extraction must preserve readable content from non-HTML responses")
 	}
+	result, err = client.Fetch(t.Context(), webcontent.Source{URL: server.URL + "/go-choice"}, webcontent.Options{})
+	if err != nil || result.FinalURL != server.URL+"/go-note" || result.StatusCode != http.StatusServiceUnavailable {
+		t.Fatal("a published Readability redirect status did not reach its final response")
+	}
+	result, err = client.Fetch(t.Context(), webcontent.Source{URL: server.URL + "/go-compressed"}, webcontent.Options{})
+	if err != nil || result.Content != "Go compressed content" || result.Bytes != len("<p>Go compressed content</p>") {
+		t.Fatal("content encoding changed the extracted article or its recorded byte count")
+	}
 	_, err = client.Fetch(t.Context(), webcontent.Source{URL: server.URL + "/go-large"}, webcontent.Options{})
 	var response *webfetch.Failure
 	if !errors.As(err, &response) || response.Code != webfetch.ResponseSize {
 		t.Fatal("too large HTTP body reached the parser")
+	}
+	_, err = client.Fetch(t.Context(), webcontent.Source{URL: server.URL + "/go-compressed-large"}, webcontent.Options{})
+	if !errors.As(err, &response) || response.Code != webfetch.ResponseSize {
+		t.Fatal("the decoded response exceeded the parser's size limit")
 	}
 	t.Run("published_provider", func(t *testing.T) {
 		verifyPublishedReadability(t, server.URL)
@@ -170,7 +207,14 @@ assert.match(nonHTML.content,/go structured notice/);
 const noRedirect = await provider.fetch({url:address+'/go-missing-location'});
 assert.equal(noRedirect.statusCode,302);
 assert.equal(noRedirect.finalUrl,address+'/go-missing-location');
+const choice = await provider.fetch({url:address+'/go-choice'});
+assert.equal(choice.statusCode,503);
+assert.equal(choice.finalUrl,address+'/go-note');
+const encoded = await provider.fetch({url:address+'/go-compressed'});
+assert.equal(encoded.content,'Go compressed content');
+assert.equal(encoded.bytes,Buffer.byteLength('<p>Go compressed content</p>'));
 await assert.rejects(provider.fetch({url:address+'/go-large'}),/refused rather than read into memory/);
+await assert.rejects(provider.fetch({url:address+'/go-compressed-large'}),/refused rather than read into memory/);
 for(const options of [{mode:'browser'},{settleMs:1}]) {
   await assert.rejects(provider.fetch(source,options),/never executes|never runs/);
   await assert.rejects(provider.extract({html:'<p>go note</p>'},options),/never executes|never runs/);

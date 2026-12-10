@@ -2,6 +2,8 @@
 package webfetch
 
 import (
+	"compress/gzip"
+	"compress/zlib"
 	"context"
 	"errors"
 	"fmt"
@@ -13,6 +15,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/andybalholm/brotli"
 
 	"github.com/molecule-dev/molecule/go/internal/publicnet"
 )
@@ -53,12 +57,14 @@ type Config struct {
 }
 
 type Request struct {
-	Accept         []string
-	AcceptHeader   string
-	AcceptLanguage string
-	AllowMissing   bool
-	AllowTruncate  bool
-	AllowHTTPError bool
+	Accept              []string
+	AcceptHeader        string
+	AcceptLanguage      string
+	AllowMissing        bool
+	AllowTruncate       bool
+	AllowHTTPError      bool
+	Decompress          bool
+	AllRedirectStatuses bool
 }
 
 type Response struct {
@@ -170,6 +176,9 @@ func (c *Client) Get(ctx context.Context, target string, request Request) (Respo
 		if request.AcceptLanguage != "" {
 			req.Header.Set("Accept-Language", request.AcceptLanguage)
 		}
+		if request.Decompress {
+			req.Header.Set("Accept-Encoding", "gzip, deflate, br")
+		}
 		if c.config.UserAgent != "" {
 			req.Header.Set("User-Agent", c.config.UserAgent)
 		}
@@ -177,24 +186,33 @@ func (c *Client) Get(ctx context.Context, target string, request Request) (Respo
 		if err != nil {
 			return Response{}, classify(ctx, err)
 		}
-		switch res.StatusCode {
-		case 301, 302, 303, 307, 308:
-			location, err := res.Location()
-			if errors.Is(err, http.ErrNoLocation) && request.AllowHTTPError {
-				return c.read(ctx, res, address, request)
-			}
-			res.Body.Close()
-			if hop >= *c.config.MaxRedirects {
-				return Response{}, &Failure{Code: Redirects, Status: res.StatusCode}
-			}
-			if err != nil {
-				return Response{}, &Failure{Code: HTTPStatus, Status: res.StatusCode}
-			}
-			target = address.ResolveReference(location).String()
-			continue
-		default:
+		if !redirectStatus(res.StatusCode, request.AllRedirectStatuses) {
 			return c.read(ctx, res, address, request)
 		}
+		location, err := res.Location()
+		if errors.Is(err, http.ErrNoLocation) && request.AllowHTTPError {
+			return c.read(ctx, res, address, request)
+		}
+		res.Body.Close()
+		if hop >= *c.config.MaxRedirects {
+			return Response{}, &Failure{Code: Redirects, Status: res.StatusCode}
+		}
+		if err != nil {
+			return Response{}, &Failure{Code: HTTPStatus, Status: res.StatusCode}
+		}
+		target = address.ResolveReference(location).String()
+	}
+}
+
+func redirectStatus(status int, all bool) bool {
+	if all {
+		return status >= 300 && status < 400
+	}
+	switch status {
+	case 301, 302, 303, 307, 308:
+		return true
+	default:
+		return false
 	}
 }
 
@@ -208,7 +226,37 @@ func (c *Client) read(ctx context.Context, response *http.Response, address *url
 	if !acceptable(mimeType, request) {
 		return Response{}, &Failure{Code: ContentType, Status: response.StatusCode}
 	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, c.config.MaxBodyBytes+1))
+	var source io.Reader = response.Body
+	if request.Decompress {
+		encodings := strings.Split(strings.Join(response.Header.Values("Content-Encoding"), ","), ",")
+		if len(encodings) > 4 {
+			return Response{}, &Failure{Code: Fetch, Status: response.StatusCode}
+		}
+		for i := len(encodings) - 1; i >= 0; i-- {
+			coding := strings.ToLower(strings.TrimSpace(encodings[i]))
+			var decoded io.ReadCloser
+			var err error
+			switch coding {
+			case "", "identity":
+				continue
+			case "gzip", "x-gzip":
+				decoded, err = gzip.NewReader(source)
+			case "deflate":
+				decoded, err = zlib.NewReader(source)
+			case "br":
+				source = brotli.NewReader(source)
+				continue
+			default:
+				return Response{}, &Failure{Code: Fetch, Status: response.StatusCode}
+			}
+			if err != nil {
+				return Response{}, classify(ctx, err)
+			}
+			defer decoded.Close()
+			source = decoded
+		}
+	}
+	body, err := io.ReadAll(io.LimitReader(source, c.config.MaxBodyBytes+1))
 	if err != nil {
 		return Response{}, classify(ctx, err)
 	}
