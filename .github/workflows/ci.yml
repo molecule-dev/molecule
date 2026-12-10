@@ -1473,7 +1473,7 @@ jobs:
           cargo +stable test -p molecule-api-tag --locked --test tag_contract postgres -- --ignored
           cargo +stable test -p molecule-api-thread --locked --test thread_contract postgres_thread_contract -- --ignored --exact
           cargo +stable test -p molecule-api-trash --locked --test trash_contract postgres_trash_covers_restore_rollback_and_ownership -- --ignored --exact
-          cargo +stable test -p molecule-api-version-history --locked --test version_history_contract postgres_history_serializes_appends_and_enforces_parent_ownership -- --ignored --exact
+          cargo +stable test -p molecule-api-version-history --locked --test version_history_contract postgres_history_ -- --ignored
           (
             fixture="$(mktemp -d)"
             trap 'rm -rf "$fixture"' EXIT

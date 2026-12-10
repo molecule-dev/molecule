@@ -8,7 +8,7 @@ use axum::{
 };
 use molecule_api::{
     bond::Registry,
-    database::{Database, DatabaseError},
+    database::{Cell, Database, DatabaseError, Parameter},
 };
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
@@ -42,6 +42,88 @@ async fn postgres_history_serializes_appends_and_enforces_parent_ownership() {
         .await
         .unwrap();
     contract(Arc::new(database)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires MOLECULE_TEST_POSTGRESQL_URL pointing to a rust-prefixed database"]
+async fn postgres_history_backfills_legacy_defaults_for_published_clients() {
+    let address = std::env::var("MOLECULE_TEST_POSTGRESQL_URL")
+        .expect("configure the isolated version-history database");
+    assert!(
+        address
+            .rsplit_once('/')
+            .is_some_and(|(_, name)| name.starts_with("rust-"))
+    );
+    let base = Postgres::open(&address, FailureReporter::default())
+        .await
+        .unwrap();
+    let schema = format!("rust_versions_{}", Uuid::new_v4().simple());
+    base.query(&format!("CREATE SCHEMA {schema}"), &[])
+        .await
+        .unwrap();
+    let separator = if address.contains('?') { '&' } else { '?' };
+    let scoped_address = format!("{address}{separator}options=-csearch_path%3D{schema}");
+    let database = Arc::new(
+        Postgres::open(&scoped_address, FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let scope = database
+        .query("SELECT current_schema()::text AS name", &[])
+        .await
+        .unwrap();
+    assert_eq!(scope.rows[0].get("name"), Some(&Cell::Text(schema.clone())));
+    database.query(r#"CREATE TABLE versions (
+        id UUID PRIMARY KEY NOT NULL, "resourceType" VARCHAR(255) NOT NULL, "resourceId" VARCHAR(255) NOT NULL,
+        version INTEGER NOT NULL CHECK (version >= 1), "userId" UUID, snapshot JSONB NOT NULL,
+        changes JSONB, reason TEXT, "createdAt" TIMESTAMPTZ NOT NULL,
+        CONSTRAINT uq_versions_resource_version UNIQUE ("resourceType", "resourceId", version)
+    )"#, &[]).await.unwrap();
+    let id = Uuid::new_v4();
+    let resource = format!("rust-version-defaults-{}", Uuid::new_v4().simple());
+    database
+        .query(
+            r#"INSERT INTO versions (id,"resourceType","resourceId",version,snapshot,"createdAt")
+        VALUES ($1,'document',$2,1,'{"title":"Original"}','2024-01-01T00:00:00Z')"#,
+            &[Parameter::Uuid(id), Parameter::Text(&resource)],
+        )
+        .await
+        .unwrap();
+
+    let versions = Versions::open(database.clone()).await.unwrap();
+    assert_eq!(
+        versions
+            .get_version_by_id(id)
+            .await
+            .unwrap()
+            .unwrap()
+            .snapshot,
+        json!({"title":"Original"})
+    );
+    let inserted = database
+        .query(
+            r#"INSERT INTO versions ("resourceType","resourceId",version,snapshot)
+        VALUES ('document',$1,2,'{"title":"Published insert"}') RETURNING id::text AS id"#,
+            &[Parameter::Text(&resource)],
+        )
+        .await
+        .unwrap();
+    let Some(Cell::Text(inserted_id)) = inserted.rows[0].get("id") else {
+        panic!("expected the database-assigned identifier");
+    };
+    let latest = versions
+        .get_latest_version("document", &resource)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(latest.id, Uuid::parse_str(inserted_id).unwrap());
+    assert_eq!(latest.version.get(), 2);
+    assert_eq!(latest.snapshot, json!({"title":"Published insert"}));
+    drop(versions);
+    Database::close(database.as_ref()).await;
+    base.query(&format!("DROP SCHEMA {schema} CASCADE"), &[])
+        .await
+        .unwrap();
 }
 
 async fn contract(database: Arc<dyn Database>) {

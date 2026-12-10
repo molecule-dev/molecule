@@ -3,8 +3,8 @@ use std::{num::NonZeroU32, sync::Arc};
 use chrono::Utc;
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier, Order, Page};
 use molecule_api::database::{
-    Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, Transaction,
-    with_transaction,
+    Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, SqlDialect,
+    Transaction, with_transaction,
 };
 use serde_json::Value;
 use uuid::Uuid;
@@ -32,15 +32,14 @@ pub struct Versions {
 
 impl Versions {
     pub async fn open(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
-        with_transaction(database.as_ref(), |transaction| {
-            Box::pin(async move {
-                for statement in SCHEMA {
-                    transaction.query(statement, &[]).await?;
-                }
-                Ok(())
-            })
-        })
-        .await?;
+        let mut transaction = database.begin_schema("versions").await?;
+        for statement in SCHEMA {
+            transaction.query(statement, &[]).await?;
+        }
+        if transaction.sql_dialect() == SqlDialect::Postgres {
+            ensure_postgres_defaults(transaction.as_mut()).await?;
+        }
+        transaction.commit().await?;
         Ok(Self {
             database: database.clone(),
             data: DataStore::new(database),
@@ -197,6 +196,35 @@ impl Versions {
         })
         .await
     }
+}
+
+async fn ensure_postgres_defaults(transaction: &mut dyn Transaction) -> Result<(), DatabaseError> {
+    let columns = transaction
+        .query(
+            "SELECT attname::text AS name FROM pg_attribute WHERE attrelid = 'versions'::regclass \
+        AND attname IN ('id', 'createdAt') AND NOT atthasdef",
+            &[],
+        )
+        .await?;
+    for (column, statement) in [
+        (
+            "id",
+            "ALTER TABLE versions ALTER COLUMN id SET DEFAULT gen_random_uuid()",
+        ),
+        (
+            "createdAt",
+            r#"ALTER TABLE versions ALTER COLUMN "createdAt" SET DEFAULT now()"#,
+        ),
+    ] {
+        if columns
+            .rows
+            .iter()
+            .any(|row| matches!(row.get("name"), Some(Cell::Text(name)) if name == column))
+        {
+            transaction.query(statement, &[]).await?;
+        }
+    }
+    Ok(())
 }
 
 async fn lock_parent(
