@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"math"
 	"mime"
 	"mime/multipart"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -69,6 +71,13 @@ func New(cfg Config) (*Provider, error) {
 	}
 	if !domainPattern.MatchString(cfg.Domain) || strings.Contains(cfg.Domain, "..") || !emailwire.OneLine(cfg.APIKey) {
 		return nil, errors.New("mailgun: invalid provider configuration")
+	}
+	if cfg.Timeout == 0 {
+		cfg.Timeout = 10 * time.Second
+		ms, err := strconv.ParseFloat(strings.TrimSpace(os.Getenv("MAILGUN_TIMEOUT_MS")), 64)
+		if err == nil && ms > 0 && ms <= float64(math.MaxInt64/int64(time.Millisecond)) {
+			cfg.Timeout = max(time.Millisecond, time.Duration(ms*float64(time.Millisecond)))
+		}
 	}
 	if cfg.HTTP == nil {
 		var err error

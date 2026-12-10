@@ -863,6 +863,12 @@ jobs:
           npm install --prefix "$MOLECULE_TEST_PARACRINE_NODE_DIR" --ignore-scripts --no-audit \
             --no-fund --save-exact @molecule/api-paracrine-file@1.3.3 @molecule/api-paracrine@1.1.0
           printf 'MOLECULE_TEST_PARACRINE_NODE_DIR=%s\n' "$MOLECULE_TEST_PARACRINE_NODE_DIR" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Mailgun reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-mailgun-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-emails-mailgun@1.0.12
+          printf 'MOLECULE_TEST_MAILGUN_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install pinned SQLite archive interoperability fixtures
         run: |
           fixture="$RUNNER_TEMP/go-sqlite-archive"
