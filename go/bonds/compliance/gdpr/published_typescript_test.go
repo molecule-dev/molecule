@@ -3,6 +3,7 @@ package gdpr_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -52,8 +53,18 @@ const initial = reduceExport(await p.exportUserData(user,'csv'));
 const deleted = reduceDeletion(await p.deleteUserData(user));
 const failed = reduceDeletion(await p.deleteUserData(user,{categories:['content']}));
 const final = reduceExport(await p.exportUserData(user));
+const retained = reduceDeletion(await p.deleteUserData(user,{categories:['billing']}));
+const completed = reduceDeletion(await p.deleteUserData(user,{categories:['billing'],retainLegalObligations:false}));
+assert.equal(data.billing,undefined);
 const log = (await p.getDataProcessingLog(user)).map(({userId,activity,category,legalBasis,processor})=>[userId,activity,category,legalBasis,processor]);
-process.stdout.write(JSON.stringify({initial,deleted,failed,final,log}));
+const defaults = createProvider();
+const initialConsent = await defaults.getConsent(user);
+assert.equal(initialConsent.userId,user);
+assert.ok(initialConsent.updatedAt instanceof Date);
+assert.deepEqual(initialConsent.consents,[]);
+const defaultExport = reduceExport(await defaults.exportUserData(user));
+const defaultBasis = (await defaults.getDataProcessingLog(user))[0].legalBasis;
+process.stdout.write(JSON.stringify({initial,deleted,failed,final,retained,completed,log,defaultExport,defaultBasis}));
 `
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
@@ -71,9 +82,10 @@ process.stdout.write(JSON.stringify({initial,deleted,failed,final,log}));
 		Consents   []compliance.ConsentUpdate
 	}
 	type workflow struct {
-		Initial, Final  exportWire
-		Deleted, Failed deletionWire
-		Log             [][]string
+		Initial, Final, DefaultExport        exportWire
+		Deleted, Failed, Retained, Completed deletionWire
+		DefaultBasis                         compliance.LegalBasis
+		Log                                  [][]string
 	}
 	var published workflow
 	if json.Unmarshal(output, &published) != nil || published.Deleted.Status != compliance.Partial || published.Failed.Status != compliance.Failed {
@@ -150,12 +162,39 @@ process.stdout.write(JSON.stringify({initial,deleted,failed,final,log}));
 	actual.Deleted = remove(compliance.DeletionOptions{})
 	actual.Failed = remove(compliance.DeletionOptions{Categories: []compliance.DataCategory{compliance.Content}})
 	actual.Final = export("")
+	actual.Retained = remove(compliance.DeletionOptions{Categories: []compliance.DataCategory{compliance.Billing}})
+	retainLegal := false
+	actual.Completed = remove(compliance.DeletionOptions{Categories: []compliance.DataCategory{compliance.Billing}, RetainLegalObligations: &retainLegal})
+	if _, present := data[compliance.Billing]; present {
+		t.Fatal("the opted-in billing erasure did not reach the collector")
+	}
 	log, err := p.GetDataProcessingLog(ctx, user)
 	if err != nil {
 		t.Fatal("could not read the fixture processing log")
 	}
 	for _, entry := range log {
 		actual.Log = append(actual.Log, []string{entry.UserID, entry.Activity, string(entry.Category), string(entry.LegalBasis), entry.Processor})
+	}
+	defaults, err := gdpr.New(gdpr.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty, err := defaults.GetConsent(ctx, user)
+	if err != nil || empty.UserID != user || empty.UpdatedAt.IsZero() || empty.Consents == nil || len(empty.Consents) != 0 {
+		t.Fatal("unexpected initial consent for a new subject")
+	}
+	defaultExport, err := defaults.ExportUserData(ctx, user, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultLog, err := defaults.GetDataProcessingLog(ctx, user)
+	if err != nil || len(defaultLog) != 1 {
+		t.Fatal("default export did not record the processing activity")
+	}
+	actual.DefaultExport = exportWire{Format: defaultExport.Format, Categories: defaultExport.Categories, Data: defaultExport.Data, Consents: []compliance.ConsentUpdate{}}
+	actual.DefaultBasis = defaultLog[0].LegalBasis
+	if _, err := gdpr.New(gdpr.Config{AutoPurge: true}); !errors.Is(err, gdpr.ErrConfig) {
+		t.Fatal("provider accepted automatic erasure without a retention sweep")
 	}
 	if !reflect.DeepEqual(actual, published) {
 		t.Fatal("Go GDPR exports, consent, erasure or processing history differed from the published workflow")

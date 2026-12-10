@@ -20,7 +20,7 @@ func (p *Provider) Resize(ctx context.Context, input []byte, options bondimage.R
 		return nil, bondimage.ErrInput
 	}
 	if options.Fit == "" {
-		options.Fit = bondimage.Cover
+		options.Fit = bondimage.Fill
 	}
 	switch options.Fit {
 	case bondimage.Cover, bondimage.Contain, bondimage.Fill, bondimage.Inside, bondimage.Outside:

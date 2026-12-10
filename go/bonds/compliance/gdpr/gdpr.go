@@ -36,8 +36,11 @@ type Config struct {
 	LegalObligationCategories []compliance.DataCategory
 	DefaultLegalBasis         compliance.LegalBasis
 	DataCollectors            []DataCollector
-	RetentionDays             int
-	AutoPurge                 bool
+
+	// RetentionDays is reserved for retention sweeps. This provider never sweeps records.
+	RetentionDays int
+	// AutoPurge must be false until the provider supports automatic erasure.
+	AutoPurge bool
 }
 
 type Provider struct {
