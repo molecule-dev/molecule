@@ -5179,6 +5179,18 @@
         "path": "go/bonds/database/conformance/conformance_test.go",
         "case": "TestPostgreSQLConformance",
         "receipt": "go/evidence/local-live-saved-data-services-7fab605992.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/conformance_test.go",
+        "case": "TestPostgreSQLConformance",
+        "receipt": "go/evidence/local-live-project-both-schemas-31c63b5ba1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/store_test.go",
+        "case": "TestPostgreSQLDataStore",
+        "receipt": "go/evidence/local-live-project-both-schemas-31c63b5ba1.json"
       }
     ]
   },
@@ -5802,6 +5814,18 @@
         "path": "go/bonds/database/conformance/conformance_test.go",
         "case": "TestSQLiteConformance",
         "receipt": "go/evidence/local-live-saved-data-services-7fab605992.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/conformance_test.go",
+        "case": "TestSQLiteConformance",
+        "receipt": "go/evidence/local-live-project-both-schemas-31c63b5ba1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/store_test.go",
+        "case": "TestSQLiteDataStore",
+        "receipt": "go/evidence/local-live-project-both-schemas-31c63b5ba1.json"
       }
     ]
   },
@@ -15478,6 +15502,30 @@
         "path": "go/app/projects_test.go",
         "case": "TestSQLiteProjectsHTTP",
         "receipt": "go/evidence/local-live-project-bd873ccd79.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/projects_test.go",
+        "case": "TestPostgreSQLProjectsHTTP",
+        "receipt": "go/evidence/local-live-project-http-wire-9aeb5f300c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/project_typescript_test.go",
+        "case": "TestPublishedProjectHandlersSharePostgreSQL/go-schema",
+        "receipt": "go/evidence/local-live-project-http-wire-9aeb5f300c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/project_typescript_test.go",
+        "case": "TestPublishedProjectHandlersSharePostgreSQL/typescript-schema",
+        "receipt": "go/evidence/local-live-project-http-wire-9aeb5f300c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/projects_test.go",
+        "case": "TestSQLiteProjectsHTTP",
+        "receipt": "go/evidence/local-live-project-http-wire-9aeb5f300c.json"
       }
     ]
   },
