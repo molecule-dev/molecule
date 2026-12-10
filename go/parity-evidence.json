@@ -955,11 +955,13 @@
     ]
   },
   "@molecule/api-ai-deepseek": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/ai/opencompat/client.go",
       "go/bonds/ai/opencompat/stream.go",
-      "go/bonds/ai/opencompat/profiles.go"
+      "go/bonds/ai/opencompat/profiles.go",
+      "go/bonds/ai/opencompat/retry.go",
+      "go/bonds/ai/opencompat/watchdog.go"
     ],
     "checks": [
       {
@@ -997,6 +999,36 @@
         "mode": "stub-server",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestDeepSeekServerSearchAndUsage"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/deepseek_test.go",
+        "case": "TestDeepSeekThinkingAndSearchNegotiation/function_without_thinking/published_provider",
+        "receipt": "go/evidence/stub-deepseek-contract-37e8cd305f.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/deepseek_test.go",
+        "case": "TestDeepSeekThinkingAndSearchNegotiation/search_and_function_with_thinking/published_provider",
+        "receipt": "go/evidence/stub-deepseek-contract-37e8cd305f.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/deepseek_test.go",
+        "case": "TestDeepSeekCreditWait",
+        "receipt": "go/evidence/stub-deepseek-contract-37e8cd305f.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/deepseek_test.go",
+        "case": "TestDeepSeekFirstContentRetry",
+        "receipt": "go/evidence/stub-deepseek-contract-37e8cd305f.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/deepseek_test.go",
+        "case": "TestDeepSeekSearchLive",
+        "receipt": "go/evidence/vendor-live-deepseek-search-37e8cd305f.json"
       }
     ]
   },
