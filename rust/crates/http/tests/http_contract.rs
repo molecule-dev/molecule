@@ -78,6 +78,99 @@ async fn redirected_request(request: Request<Body>) -> Json<Value> {
 }
 
 #[tokio::test]
+#[ignore = "requires the exact published HTTP core package"]
+async fn application_fallback_matches_published_core_content_decoding() {
+    let module = std::env::var_os("MOLECULE_TEST_CORE_HTTP_JS_MODULE")
+        .expect("set MOLECULE_TEST_CORE_HTTP_JS_MODULE to the exact package entry");
+    let fixture = FilePath::new(env!("CARGO_MANIFEST_DIR")).join("tests/core-http-reference.mjs");
+    let router = Router::new()
+        .route("/encoding/{mode}", get(encoded))
+        .route(
+            "/encoding-header",
+            get(|headers: HeaderMap| async move {
+                Json(headers["accept-encoding"].to_str().unwrap().to_owned())
+            }),
+        )
+        .route(
+            "/refusal",
+            get(|| async {
+                let body = gzip(br#"{"error":"rust-fixture-refusal"}"#);
+                Response::builder()
+                    .status(StatusCode::UNPROCESSABLE_ENTITY)
+                    .header("content-encoding", "gzip")
+                    .header("content-length", body.len())
+                    .body(Body::from(body))
+                    .unwrap()
+            }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let output = tokio::task::spawn_blocking({
+        let base = base.clone();
+        move || {
+            Command::new("node")
+                .env_clear()
+                .env("PATH", std::env::var_os("PATH").unwrap())
+                .arg(fixture)
+                .arg(module)
+                .arg(base)
+                .output()
+        }
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published HTTP core fixture failed"
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    let registry = Registry::default();
+    let client = application_client(&registry).unwrap();
+    let options = || RequestOptions {
+        base_url: Some(base.clone()),
+        ..RequestOptions::default()
+    };
+    let mut encodings = Vec::new();
+    for mode in ["gzip", "deflate", "brotli", "zstd", "chained"] {
+        let reply = client
+            .get(&format!("/encoding/{mode}"), options())
+            .await
+            .unwrap();
+        assert_eq!(reply.body(), PLAIN);
+        encodings.push(json!([
+            response_text(&reply),
+            reply.headers()["content-encoding"].to_str().unwrap(),
+            reply.headers()["content-length"].to_str().unwrap(),
+        ]));
+    }
+    let refused = client.get("/refusal", options()).await.unwrap_err();
+    let refused = refused.response().unwrap();
+    let advertised = client.get("/encoding-header", options()).await.unwrap();
+    let mut range = options();
+    range.headers.insert("range", "bytes=0-9".parse().unwrap());
+    let ranged = client.get("/encoding-header", range).await.unwrap();
+    assert_eq!(
+        json!({
+            "bonded": client.has_client(),
+            "encodings": encodings,
+            "refusal": [
+                refused.status().as_u16(),
+                response_status_text(refused),
+                response_json::<Value>(refused),
+                refused.headers()["content-encoding"].to_str().unwrap(),
+            ],
+            "advertised": response_json::<Value>(&advertised),
+            "rangeAdvertised": response_json::<Value>(&ranged),
+        }),
+        reference,
+    );
+    server.abort();
+}
+
+#[tokio::test]
 #[ignore = "requires installing the exact published HTTP fetch bond"]
 async fn fetch_wire_matches_published_query_header_and_text_decoding() {
     let module = std::env::var_os("MOLECULE_TEST_FETCH_JS_MODULE")
@@ -303,18 +396,23 @@ async fn fetch_decodes_within_the_body_limit_and_preserves_other_transports() {
         base_url: Some(base_url.clone()),
         ..RequestOptions::default()
     };
-    let error = fetch_client(&registry)
+    for client in [fetch_client(&registry), application_client(&registry)] {
+        let error = client
+            .unwrap()
+            .get("/rust-bounded", options())
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            error,
+            RequestError::Transport(HttpError::InvalidResponse)
+        ));
+    }
+    let request = Request::get(format!("{base_url}/rust-bounded"))
+        .body(Vec::new())
+        .unwrap();
+    let raw = Fetch::new(Duration::from_secs(3))
         .unwrap()
-        .get("/rust-bounded", options())
-        .await
-        .unwrap_err();
-    assert!(matches!(
-        error,
-        RequestError::Transport(HttpError::InvalidResponse)
-    ));
-    let raw = application_client(&registry)
-        .unwrap()
-        .get("/rust-bounded", options())
+        .request(request, None)
         .await
         .unwrap();
     assert!(raw.body().starts_with(&[0x1f, 0x8b]));

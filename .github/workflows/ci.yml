@@ -959,14 +959,16 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-scheduler-cloudflare@1.0.6
           export MOLECULE_TEST_CLOUDFLARE_SCHEDULER_JS_MODULE="$fixture/node_modules/@molecule/api-scheduler-cloudflare/dist/index.js"
           cargo +stable test -p molecule-api-scheduler-default --locked --test cloudflare_contract cloudflare_scheduler_matches_published_trigger_gating_and_status -- --exact --ignored
-      - name: Compare the Rust fetch client with the published provider
+      - name: Compare Rust HTTP with the published core and fetch provider
         working-directory: rust
         run: |
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
-          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-http-fetch@1.0.4
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-http@1.0.6 @molecule/api-http-fetch@1.0.4
           export MOLECULE_TEST_FETCH_JS_MODULE="$fixture/node_modules/@molecule/api-http-fetch/dist/index.js"
           cargo +stable test -p molecule-api-http --locked --test http_contract fetch_wire_matches_published_query_header_and_text_decoding -- --exact --ignored
+          export MOLECULE_TEST_CORE_HTTP_JS_MODULE="$fixture/node_modules/@molecule/api-http/dist/index.js"
+          cargo +stable test -p molecule-api-http --locked --test http_contract application_fallback_matches_published_core_content_decoding -- --exact --ignored
       - name: Compare console activity output with the published provider
         working-directory: rust
         run: |

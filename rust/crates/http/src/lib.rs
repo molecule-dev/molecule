@@ -33,19 +33,19 @@ type Result<T> = std::result::Result<T, HttpError>;
 
 /// Use the application's HTTP bond with a bounded fetch client as the default.
 pub fn application_client(registry: &Registry) -> Result<ApplicationClient<'_>> {
-    Ok(ApplicationClient::new(
-        registry,
-        Arc::new(Fetch::following_redirects(Duration::from_secs(30))?),
-    ))
+    Ok(ApplicationClient::new(registry, Arc::new(default_fetch()?)))
 }
 
 /// Create the published fetch-style client with shared bounded transport and registry wiring.
 pub fn fetch_client(registry: &Registry) -> Result<ApplicationClient<'_>> {
-    let fallback = Fetch {
+    Ok(ApplicationClient::new(registry, Arc::new(default_fetch()?)).with_fetch_defaults())
+}
+
+fn default_fetch() -> Result<Fetch> {
+    Ok(Fetch {
         content_mode: ContentMode::Fetch,
         ..Fetch::following_redirects(Duration::from_secs(30))?
-    };
-    Ok(ApplicationClient::new(registry, Arc::new(fallback)).with_fetch_defaults())
+    })
 }
 
 /// A fetch-style HTTP bond that accepts absolute HTTP or HTTPS addresses.
