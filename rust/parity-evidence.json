@@ -14304,12 +14304,25 @@
         "mode": "vendor-live",
         "path": "rust/crates/secrets-doppler/tests/doppler_contract.rs",
         "receipt": "rust/evidence/doppler-names-metadata-recheck-live.json"
+      },
+      {
+        "case": "doppler_live_authenticates_metadata_without_retrieving_secret_values",
+        "mode": "vendor-live",
+        "path": "rust/crates/secrets-doppler/tests/doppler_contract.rs",
+        "receipt": "rust/evidence/doppler-metadata-scoped-provider-live.json"
+      },
+      {
+        "case": "doppler_reports_scoped_failure_classes_without_credential_payloads",
+        "mode": "stub-server",
+        "path": "rust/crates/secrets-doppler/tests/doppler_contract.rs",
+        "receipt": "rust/evidence/doppler-scoped-failures-published-contract.json"
       }
     ],
     "implementation": [
-      "rust/crates/secrets-doppler/src/lib.rs"
+      "rust/crates/secrets-doppler/src/lib.rs",
+      "rust/crates/molecule-api/src/secrets.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-secrets-env": {
     "checks": [

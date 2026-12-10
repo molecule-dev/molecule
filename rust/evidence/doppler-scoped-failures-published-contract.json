@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "801ebb10f945e9df88f3b4fe2de33004f5840b90",
+  "sourceTree": "e81d940512f1f1fe06d3ea0270413ddd2521c557",
+  "cases": [
+    "doppler_reports_scoped_failure_classes_without_credential_payloads"
+  ],
+  "reference": {
+    "npm": "@molecule/api-secrets-doppler@1.0.4",
+    "fixture": "rust/crates/secrets-doppler/tests/doppler-write-cache-reference.mjs"
+  },
+  "scope": "The native and published providers passed cache preservation on transient write errors, invalidation on success, and fail-closed denial with recovery. Native coverage also checked empty scoped lookups, authenticated JSON headers, metadata schema, child command credentials, value-free configuration reports and redacted failure events. Four native protocol cases and strict Clippy passed. A separate configured Doppler names-only probe succeeded on the same revision.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
