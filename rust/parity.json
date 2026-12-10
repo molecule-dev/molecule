@@ -18721,6 +18721,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "disk_uploads_match_published_file_metadata_and_lifecycle",
+          "mode": "contract",
+          "path": "rust/crates/uploads-filesystem/tests/filesystem_contract.rs",
+          "receipt": "rust/evidence/uploads-filesystem-published-lifecycle-contract.json"
+        },
+        {
           "case": "strict_filesystem_reads_and_deferred_readiness_keep_application_ownership",
           "mode": "contract",
           "path": "rust/crates/uploads-filesystem/tests/filesystem_contract.rs"
