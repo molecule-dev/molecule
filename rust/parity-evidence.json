@@ -9123,6 +9123,17 @@
         "case": "unconfigured_gitlab_oauth_cannot_issue_authorization_redirects",
         "mode": "stub-server",
         "path": "rust/crates/oauth-gitlab/tests/oauth_contract.rs"
+      },
+      {
+        "case": "gitlab_declares_both_required_oauth_credentials_without_values",
+        "mode": "contract",
+        "path": "rust/crates/oauth-gitlab/tests/oauth_contract.rs"
+      },
+      {
+        "case": "gitlab_matches_the_published_oauth_provider_against_loopback",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-gitlab/tests/oauth_contract.rs",
+        "receipt": "rust/evidence/gitlab-oauth-published-exchange-stub.json"
       }
     ],
     "implementation": [

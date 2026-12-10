@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "491b90e6a4bc84bce93d995cad9d3c86cb567b00",
+  "sourceTree": "c286c3e5cea20dd9d1c653d303e6de9c20d9330d",
+  "cases": [
+    "gitlab_matches_the_published_oauth_provider_against_loopback"
+  ],
+  "reference": {
+    "npm": [
+      "@molecule/api-oauth-gitlab@1.2.4",
+      "@molecule/api-bond@1.0.5",
+      "@molecule/api-http@1.0.6",
+      "@molecule/api-oauth@1.1.2",
+      "@molecule/api-secrets@1.0.2"
+    ],
+    "requestCasesPerProvider": 7,
+    "fixture": "rust/crates/oauth-gitlab/tests/gitlab-reference.mjs"
+  },
+  "scope": "Rust and the pinned GitLab OAuth provider matched the authorization query, form-encoded PKCE exchange, and complete verified user profile. Both declined an invalid grant and a missing token and rejected control characters, spaces, and non-ASCII access tokens before requesting user information. The loopback fixture used synthetic inputs. Four native integration tests and strict Clippy passed separately.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
