@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "bf8b570186b6ad60a10fc781ac20213547350a54",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T16:56:29Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/channel/telegram/telegram_test.go",
+      "case": "TestTelegramCredentialBoundary",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/channel/telegram/telegram_test.go",
+      "case": "TestTelegramPublishedChannel/published_provider",
+      "status": "passed"
+    }
+  ]
+}

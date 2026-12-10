@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "bf8b570186b6ad60a10fc781ac20213547350a54",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T16:56:34Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/channel/conformance/channel_test.go",
+      "case": "TestChannelCredentialsLive/telegram",
+      "status": "passed"
+    }
+  ]
+}
