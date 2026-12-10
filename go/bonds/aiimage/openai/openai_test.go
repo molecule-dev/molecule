@@ -79,7 +79,7 @@ func TestOpenAIImageGenerationAndEdits(t *testing.T) {
 				return
 			}
 			defer r.MultipartForm.RemoveAll()
-			if r.FormValue("model") != "gpt-image-1" || r.FormValue("prompt") != "go-edit" || r.FormValue("size") != "1024x1024" {
+			if r.FormValue("model") != "gpt-image-1" || r.FormValue("prompt") != "go-edit" || r.FormValue("size") != "512x512" {
 				t.Error("multipart fields differ from the image edit contract")
 			}
 			for _, name := range []string{"image", "mask"} {

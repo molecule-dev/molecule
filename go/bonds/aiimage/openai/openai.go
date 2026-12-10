@@ -109,7 +109,10 @@ func (p *Provider) Edit(ctx context.Context, input aiimage.Edit) (aiimage.Result
 		fields = append(fields, [2]string{"n", strconv.Itoa(input.N)})
 	}
 	if input.Size != "" {
-		fields = append(fields, [2]string{"size", normalizeSize(input.Size, model)})
+		if _, _, valid := imagewire.Dimensions(input.Size); input.Size != "auto" && !valid {
+			return aiimage.Result{}, aiimage.ErrInput
+		}
+		fields = append(fields, [2]string{"size", input.Size})
 	}
 	for _, field := range fields {
 		if err := form.WriteField(field[0], field[1]); err != nil {
