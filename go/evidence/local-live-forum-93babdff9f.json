@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "93babdff9f1ed511dd642f0d2918ecacd4b3bc44",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T09:16:09Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/forum_threads_test.go",
+      "case": "TestPostgreSQLForumThreadsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/forum_threads_typescript_test.go",
+      "case": "TestPublishedForumThreadsSharePostgreSQL/Go",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/forum_threads_typescript_test.go",
+      "case": "TestPublishedForumThreadsSharePostgreSQL/Published",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/forum_threads_test.go",
+      "case": "TestSQLiteForumThreadsHTTP",
+      "status": "passed"
+    }
+  ]
+}
