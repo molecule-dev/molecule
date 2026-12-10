@@ -26388,7 +26388,7 @@
         "@molecule/api-secrets",
         "@molecule/api-shipping"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -26409,6 +26409,12 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/shipping-easypost"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/shipping/easypost/published_test.go",
+          "case": "TestEasyPostPublishedLifecycle",
+          "receipt": "go/evidence/stub-easypost-lifecycle-77e7190add.json"
         }
       ],
       "implementation": [
