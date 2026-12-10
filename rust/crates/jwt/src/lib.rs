@@ -365,6 +365,14 @@ impl JsonWebToken {
         dates: NumericDates,
     ) -> Result<VerifiedToken, JwtError> {
         token_size(token)?;
+        if let Some(algorithms) = &options.algorithms {
+            if algorithms.is_empty() {
+                return Err(JwtError::InvalidClaims);
+            }
+            if !algorithms.contains(&self.algorithm) {
+                return Err(JwtError::InvalidToken);
+            }
+        }
         let verifier = match &self.keys {
             KeyMaterial::Native { verifier, .. } => verifier,
             KeyMaterial::Es512(keys) => return keys.verify(token, &options),

@@ -101,6 +101,8 @@ pub struct SignOptions {
 
 #[derive(Clone, Debug, Default)]
 pub struct VerifyOptions {
+    /// Restrict verification further within the algorithm chosen by the provider's key.
+    pub algorithms: Option<Vec<Algorithm>>,
     pub audience: Option<Vec<String>>,
     pub issuer: Option<Vec<String>>,
     pub subject: Option<String>,

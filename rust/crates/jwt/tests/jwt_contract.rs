@@ -227,6 +227,65 @@ fn node_fixture(name: &str, request: Value) -> Value {
 }
 
 #[test]
+#[ignore = "requires the published jsonwebtoken bond"]
+fn jwt_verification_algorithm_restrictions_match_the_published_provider() {
+    let module =
+        std::env::var("MOLECULE_TEST_JWT_JS_MODULE").expect("configure the published JWT entry");
+    let signer = JsonWebToken::hmac(Algorithm::HS384, FIXTURE_SECRET).unwrap();
+    let token = signer
+        .sign(
+            Claims::new(),
+            SignOptions {
+                subject: Some("rust-fixture-subject".to_owned()),
+                ..SignOptions::default()
+            },
+        )
+        .unwrap();
+    let options = [
+        None,
+        Some(vec![Algorithm::HS384]),
+        Some(vec![Algorithm::HS256, Algorithm::HS384]),
+        Some(vec![Algorithm::HS256]),
+        Some(Vec::new()),
+    ];
+    let published = node_fixture(
+        "jwt-algorithms-reference.mjs",
+        json!({
+            "module": module,
+            "key": std::str::from_utf8(FIXTURE_SECRET).unwrap(),
+            "token": token,
+            "choices": options,
+        }),
+    );
+    let results = options.map(|algorithms| {
+        let verify = VerifyOptions {
+            algorithms,
+            ..VerifyOptions::default()
+        };
+        match signer.verify(&token, verify) {
+            Ok(claims) => {
+                assert_eq!(claims.claims["sub"], "rust-fixture-subject");
+                "allowed"
+            }
+            Err(JwtError::InvalidToken) => "restricted",
+            Err(JwtError::InvalidClaims) => "invalid-options",
+            Err(error) => panic!("unexpected JWT response: {error}"),
+        }
+    });
+    assert_eq!(
+        results,
+        [
+            "allowed",
+            "allowed",
+            "allowed",
+            "restricted",
+            "invalid-options"
+        ]
+    );
+    assert_eq!(json!(results), published);
+}
+
+#[test]
 fn es512_matches_webcrypto_and_pins_the_curve_header_and_registered_claims() {
     let secret = P521SecretKey::random(&mut OsRng);
     let private = secret.to_pkcs8_pem(LineEnding::LF).unwrap();
@@ -271,6 +330,7 @@ fn es512_matches_webcrypto_and_pins_the_curve_header_and_registered_claims() {
         .verify(
             external,
             VerifyOptions {
+                algorithms: Some(vec![Algorithm::ES512]),
                 audience: Some(vec!["rust-reader".to_owned()]),
                 issuer: Some(vec!["rust-fixture".to_owned()]),
                 subject: Some("rust-user".to_owned()),
@@ -279,6 +339,18 @@ fn es512_matches_webcrypto_and_pins_the_curve_header_and_registered_claims() {
         )
         .unwrap();
     assert_eq!(verified.header.algorithm, Algorithm::ES512);
+    assert_eq!(
+        verifier
+            .verify(
+                external,
+                VerifyOptions {
+                    algorithms: Some(vec![Algorithm::ES384]),
+                    ..VerifyOptions::default()
+                }
+            )
+            .err(),
+        Some(JwtError::InvalidToken)
+    );
     assert_eq!(verified.header.key_id.as_deref(), Some("rust-p521"));
     assert_eq!(verified.claims["fromWebCrypto"], true);
     assert_eq!(
