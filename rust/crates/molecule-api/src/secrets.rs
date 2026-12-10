@@ -192,21 +192,10 @@ impl Default for Definitions {
             definition.example = Some(example.to_owned());
             registry.register(definition);
         }
-        for (key, description, example) in [
-            (
-                "APP_URL",
-                "Public URL of the application",
-                Some("https://myapp.com"),
-            ),
-            ("APP_ORIGIN", "Application origin URL", None),
-            ("SITE_ORIGIN", "Marketing site origin URL", None),
-            ("APP_URL_SCHEME", "Custom URL scheme for mobile apps", None),
-        ] {
-            let mut definition = Definition::required(key, description);
-            definition.required = false;
-            definition.example = example.map(str::to_owned);
-            registry.register(definition);
-        }
+        let mut app_url = Definition::required("APP_URL", "Public URL of the application");
+        app_url.required = false;
+        app_url.example = Some("https://myapp.com".to_owned());
+        registry.register(app_url);
         registry
     }
 }

@@ -18,7 +18,7 @@ use molecule_api::{
     bond::Registry,
     middleware::cors::{
         AxumCors, CORS_FACTORY, Cors, CorsError, CorsOptions, OriginRule, Origins, apply,
-        create_cors,
+        create_cors, register_secrets,
     },
     secrets::Definitions,
 };
@@ -211,6 +211,7 @@ async fn cors_factory_configures_methods_header_policy_and_preflight_continuatio
 #[test]
 fn cors_configuration_describes_optional_browser_and_desktop_origins() {
     let definitions = Definitions::default();
+    register_secrets(&definitions);
     for (key, description) in [
         ("APP_ORIGIN", "Application origin URL"),
         ("SITE_ORIGIN", "Marketing site origin URL"),

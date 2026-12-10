@@ -232,6 +232,63 @@ async fn secrets_match_published_validation_and_actionable_metadata() {
     );
 }
 
+#[tokio::test]
+async fn secrets_default_and_dynamic_metadata_follow_the_published_registry() {
+    let catalog = Definitions::default();
+    assert_eq!(
+        catalog
+            .all()
+            .iter()
+            .map(|definition| definition.key.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "JWT_PRIVATE_KEY",
+            "JWT_PUBLIC_KEY",
+            "NODE_ENV",
+            "PORT",
+            "APP_URL"
+        ]
+    );
+    let mut defaulted = Definition::required("RUST_DEFAULTED_SECRET", "Rust default fixture");
+    defaulted.default = Some(SecretValue::new("rust-default-fixture"));
+    let mut optional = Definition::required("RUST_OPTIONAL_SECRET", "Rust optional fixture");
+    optional.required = false;
+    catalog.register_many([defaulted, optional]);
+    catalog.register(Definition::required(
+        "RUST_DEFAULTED_SECRET",
+        "Updated Rust fixture",
+    ));
+    let keys = [
+        "RUST_OPTIONAL_SECRET",
+        "RUST_UNKNOWN_SECRET",
+        "RUST_DEFAULTED_SECRET",
+        "RUST_OPTIONAL_SECRET",
+    ]
+    .map(str::to_owned);
+    assert_eq!(
+        catalog
+            .get_many(&keys)
+            .iter()
+            .map(|definition| definition.key.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "RUST_OPTIONAL_SECRET",
+            "RUST_DEFAULTED_SECRET",
+            "RUST_OPTIONAL_SECRET"
+        ],
+    );
+    let registry = Registry::default();
+    let report = config_report(&registry, &catalog, Some(&keys)).await;
+    assert!(!report.ok);
+    assert_eq!(report.entries.len(), 3);
+    assert_eq!(report.missing_optional.len(), 2);
+    assert_eq!(report.missing_required[0].key, "RUST_DEFAULTED_SECRET");
+    assert_eq!(
+        report.missing_required[0].description,
+        "Updated Rust fixture"
+    );
+}
+
 struct FixtureProvisioner {
     service: &'static str,
     definitions: Vec<Definition>,

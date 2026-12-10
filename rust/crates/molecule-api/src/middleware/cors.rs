@@ -11,10 +11,29 @@ use axum::response::{IntoResponse, Response};
 use regex_lite::Regex;
 use url::Url;
 
-use crate::bond::{Category, Registry};
+use crate::{
+    bond::{Category, Registry},
+    secrets::{Definition, Definitions},
+};
 
 pub const CORS: Category<Cors> = Category::new("middleware:cors");
 pub const CORS_FACTORY: Category<dyn CorsFactory> = Category::new("middleware:cors:factory");
+
+/// Add CORS configuration metadata to the application's declared secrets.
+pub fn register_secrets(definitions: &Definitions) {
+    definitions.register_many(
+        [
+            ("APP_ORIGIN", "Application origin URL"),
+            ("SITE_ORIGIN", "Marketing site origin URL"),
+            ("APP_URL_SCHEME", "Custom URL scheme for mobile apps"),
+        ]
+        .map(|(key, description)| {
+            let mut definition = Definition::required(key, description);
+            definition.required = false;
+            definition
+        }),
+    );
+}
 
 type OriginPredicate = dyn Fn(Option<&str>) -> Result<bool, CorsError> + Send + Sync;
 type OriginCheck = Pin<Box<dyn Future<Output = Result<bool, CorsError>> + Send>>;
