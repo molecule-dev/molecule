@@ -5,7 +5,9 @@ import { pathToFileURL } from 'node:url'
 const [, , module] = process.argv
 const source = pathToFileURL(module)
 const require = createRequire(source)
-const { createGuardrails, generateSync } = await import(pathToFileURL(require.resolve('otplib')).href)
+const { createGuardrails, generateSync } = await import(
+  pathToFileURL(require.resolve('otplib')).href
+)
 const { provider } = await import(source.href)
 const { epoch, secret, short, token, wrong } = JSON.parse(
   (await Array.fromAsync(process.stdin.setEncoding('utf8'))).join(''),
@@ -20,11 +22,13 @@ try {
 } catch (error) {
   truncatedRejected = error instanceof Error && error.message.includes('minimum 10 bytes')
 }
-process.stdout.write(JSON.stringify({
-  newSecretLength: provider.generateSecret().replace(/=+$/, '').length,
-  accepted: await provider.verify({ ...params, token }),
-  wrong: await provider.verify({ ...params, token: wrong }),
-  replay: await provider.verify({ ...params, token, afterTimeStep: Math.floor(epoch / 30) }),
-  format: await provider.verify({ ...params, token: '12345' }),
-  truncatedRejected,
-}))
+process.stdout.write(
+  JSON.stringify({
+    newSecretLength: provider.generateSecret().replace(/=+$/, '').length,
+    accepted: await provider.verify({ ...params, token }),
+    wrong: await provider.verify({ ...params, token: wrong }),
+    replay: await provider.verify({ ...params, token, afterTimeStep: Math.floor(epoch / 30) }),
+    format: await provider.verify({ ...params, token: '12345' }),
+    truncatedRejected,
+  }),
+)

@@ -6,8 +6,9 @@ const require = createRequire(pathToFileURL(module))
 const Stripe = require('stripe')
 const fixtureKey = 'sk_test_rust_fixture'
 process.env.STRIPE_SECRET_KEY = fixtureKey
-const { createConnectedAccount, createAccountLink, getClient } =
-  await import(pathToFileURL(module).href)
+const { createConnectedAccount, createAccountLink, getClient } = await import(
+  pathToFileURL(module).href
+)
 const loopback = new Stripe(fixtureKey, {
   host: '127.0.0.1',
   port: Number(port),
