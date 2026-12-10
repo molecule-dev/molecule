@@ -1,4 +1,6 @@
 use std::{
+    path::Path,
+    process::Command,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -7,11 +9,12 @@ use axum::{Router, body::Bytes, extract::State, routing::post};
 use http::{HeaderMap, StatusCode};
 use molecule_api::bond::Registry;
 use molecule_api::error_tracking::{
-    Context, ERROR_TRACKING, ErrorTrackingProvider, Header, RequestContext, Severity,
+    Context, ERROR_TRACKING, ErrorTrackingProvider, Header, RequestContext, Severity, Tag,
     TrackingError, User, capture_exception, capture_message, flush, set_user,
 };
 use molecule_api::logger::{Entry, LOGGER, Level, Logger};
 use molecule_api::secrets::SecretValue;
+use molecule_api_config_env::Env;
 use molecule_api_error_tracking::{ConsoleTracker, Sentry, SentryConfig};
 use serde_json::{Map, Value, json};
 
@@ -288,4 +291,148 @@ async fn sentry_envelope_contract_covers_authentication_scope_and_flush_deadline
     assert!(events[1].get("user").is_none());
     assert_eq!(events[2]["level"], "debug");
     server.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires installing the exact published Sentry bond and SDK"]
+async fn sentry_events_match_the_published_application_contract() {
+    let module = std::env::var_os("MOLECULE_TEST_SENTRY_JS_MODULE")
+        .expect("set MOLECULE_TEST_SENTRY_JS_MODULE to the published package entry");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/sentry-reference.mjs");
+    let records = Arc::new(Mutex::new(Vec::new()));
+    let app = Router::new()
+        .route("/broker/api/123/envelope/", post(capture_fixture_envelope))
+        .with_state(records.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let dsn = SecretValue::new(format!(
+        "http://fixturepublic@{}/broker/123",
+        listener.local_addr().unwrap()
+    ));
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let reference = tokio::task::spawn_blocking({
+        let dsn = dsn.clone();
+        move || {
+            Command::new("node")
+                .env_clear()
+                .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+                .env("MOLECULE_FIXTURE_DSN", dsn.expose())
+                .arg(fixture)
+                .arg(module)
+                .output()
+        }
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        reference.status.success(),
+        "published Sentry fixture failed"
+    );
+    let reference: Value = serde_json::from_slice(&reference.stdout).unwrap();
+    assert_eq!(
+        reference,
+        json!({"disabled": true, "flushed": true, "idLengths": [32, 32]})
+    );
+    let published = std::mem::take(&mut *records.lock().unwrap());
+    let tracker = Sentry::from_configuration(
+        &Env::from_values(
+            [
+                ("SENTRY_DSN".into(), dsn),
+                ("SENTRY_ENVIRONMENT".into(), SecretValue::new("")),
+            ]
+            .into(),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    tracker
+        .set_user(Some(User {
+            id: Some("rust-scope".into()),
+            email: Some("rust-sentry@example.test".into()),
+            ..User::default()
+        }))
+        .unwrap();
+    let exception_context = Context {
+        tags: Some([("fixture".into(), Tag::Flag(true))].into()),
+        user: Some(User {
+            id: Some("rust-override".into()),
+            ..User::default()
+        }),
+        extra: json!({"fixture": "rust-extra"}).as_object().cloned(),
+        request: Some(RequestContext {
+            method: Some("GET".into()),
+            url: Some("https://example.test/rust-events".into()),
+            ..RequestContext::default()
+        }),
+    };
+    assert_eq!(
+        tracker
+            .capture_exception(
+                &json!({"name": "Error", "message": "rust-differential-exception"}),
+                Some(&exception_context),
+            )
+            .unwrap()
+            .unwrap()
+            .len(),
+        32
+    );
+    tracker.set_user(None).unwrap();
+    assert_eq!(
+        tracker
+            .capture_message(
+                "rust-differential-message",
+                Severity::Warning,
+                Some(&Context {
+                    tags: Some([("fixture".into(), Tag::Number(7.into()))].into()),
+                    ..Context::default()
+                }),
+            )
+            .unwrap()
+            .unwrap()
+            .len(),
+        32
+    );
+    assert!(tracker.flush(Some(Duration::from_secs(3))).await.unwrap());
+    let native = std::mem::take(&mut *records.lock().unwrap());
+    assert_eq!(native.len(), 2);
+    assert_eq!(fixture_events(native), fixture_events(published));
+    server.abort();
+}
+
+async fn capture_fixture_envelope(
+    State(records): State<Arc<Mutex<Vec<Value>>>>,
+    bytes: Bytes,
+) -> StatusCode {
+    let mut lines = bytes.splitn(3, |byte| *byte == b'\n');
+    let header: Value = serde_json::from_slice(lines.next().unwrap()).unwrap();
+    let item: Value = serde_json::from_slice(lines.next().unwrap()).unwrap();
+    let event: Value = serde_json::from_slice(lines.next().unwrap()).unwrap();
+    assert_eq!(item["type"], "event");
+    assert_eq!(header["event_id"], event["event_id"]);
+    assert!(event["timestamp"].is_number());
+    records.lock().unwrap().push(event);
+    StatusCode::ACCEPTED
+}
+
+fn fixture_events(events: Vec<Value>) -> Vec<Value> {
+    let mut public: Vec<_> = events
+        .iter()
+        .map(|event| {
+            let exception = &event["exception"]["values"][0];
+            json!({
+                "environment": event["environment"],
+                "level": event["level"],
+                "message": event["message"],
+                "exceptionType": exception["type"],
+                "exceptionValue": exception["value"],
+                "tags": event["tags"],
+                "userId": event["user"]["id"],
+                "userEmail": event["user"]["email"],
+                "fixture": event["extra"]["fixture"],
+                "request": event["extra"]["request"],
+            })
+        })
+        .collect();
+    public.sort_by_key(|event| event["level"].to_string());
+    public
 }

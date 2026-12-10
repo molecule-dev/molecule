@@ -5536,6 +5536,7 @@ dependencies = [
  "chrono",
  "http",
  "molecule-api",
+ "molecule-api-config-env",
  "molecule-api-http",
  "serde_json",
  "tokio",

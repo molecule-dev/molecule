@@ -6,6 +6,7 @@ use std::{
 use async_trait::async_trait;
 use chrono::{SecondsFormat, Utc};
 use http::{Method, header};
+use molecule_api::config::ConfigProvider;
 use molecule_api::error_tracking::{
     Context, ErrorTrackingProvider, Severity, TrackingError, User, sanitized_data,
 };
@@ -42,7 +43,7 @@ impl Default for SentryConfig {
 #[derive(Default)]
 pub struct Sentry {
     queue: Option<mpsc::Sender<Work>>,
-    environment: Option<String>,
+    environment: String,
     user: RwLock<Option<User>>,
 }
 
@@ -62,17 +63,29 @@ impl Sentry {
         handle.spawn(deliver(client, project, work));
         Ok(Self {
             queue: Some(queue),
-            environment: config.environment.filter(|value| !value.is_empty()),
+            environment: config
+                .environment
+                .filter(|value| !value.is_empty())
+                .unwrap_or_else(|| "production".to_owned()),
             user: RwLock::new(None),
         })
     }
 
     pub fn from_environment() -> Result<Self, HttpError> {
-        let secret = std::env::var("SENTRY_DSN").ok().map(SecretValue::new);
-        let environment = std::env::var("SENTRY_ENVIRONMENT")
-            .ok()
-            .filter(|value| !value.is_empty())
-            .or_else(|| std::env::var("NODE_ENV").ok());
+        Self::from_settings(|key| std::env::var(key).ok().map(SecretValue::new))
+    }
+
+    /// Resolve Sentry settings from an application's configuration bond.
+    pub fn from_configuration(config: &dyn ConfigProvider) -> Result<Self, HttpError> {
+        Self::from_settings(|key| config.get(key))
+    }
+
+    fn from_settings(setting: impl Fn(&str) -> Option<SecretValue>) -> Result<Self, HttpError> {
+        let secret = setting("SENTRY_DSN");
+        let environment = setting("SENTRY_ENVIRONMENT")
+            .filter(|value| !value.expose().is_empty())
+            .or_else(|| setting("NODE_ENV"))
+            .map(|value| value.expose().to_owned());
         Self::new(
             secret.as_ref(),
             SentryConfig {
@@ -105,14 +118,16 @@ impl Sentry {
             return Ok(None);
         };
         let id = Uuid::new_v4().simple().to_string();
-        let timestamp = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+        let now = Utc::now();
+        let timestamp = now.to_rfc3339_opts(SecondsFormat::Millis, true);
         event.insert("event_id".to_owned(), json!(id));
-        event.insert("timestamp".to_owned(), json!(timestamp));
+        event.insert(
+            "timestamp".to_owned(),
+            json!(now.timestamp_millis() as f64 / 1000.0),
+        );
         event.insert("platform".to_owned(), json!("rust"));
         event.insert("level".to_owned(), json!(level));
-        if let Some(environment) = &self.environment {
-            event.insert("environment".to_owned(), json!(environment));
-        }
+        event.insert("environment".to_owned(), json!(self.environment));
         let context = context.map_or_else(Context::default, Context::sanitized);
         if let Some(tags) = context.tags {
             event.insert("tags".to_owned(), json!(tags));
