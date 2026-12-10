@@ -1,5 +1,7 @@
 use std::{
     future::pending,
+    path::Path,
+    process::Stdio,
     sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -20,6 +22,8 @@ use molecule_api_instance_leadership_postgresql::{
 };
 use sqlx::{Connection, PgConnection, postgres::PgConnectOptions};
 use tokio::{
+    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    process::Command,
     runtime::Handle,
     sync::Notify,
     time::{Instant, sleep, timeout},
@@ -223,6 +227,67 @@ async fn postgres_environment_factory_contends_with_a_host_owned_session() {
     let mut probe = factory.open().await.unwrap();
     assert!(probe.try_lock().await.unwrap());
     probe.release().await;
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated rust-prefixed PostgreSQL database and the published Node provider"]
+async fn postgres_leadership_hands_off_to_and_from_the_published_node_provider() {
+    let module = std::env::var_os("MOLECULE_TEST_POSTGRES_LEADERSHIP_JS_MODULE")
+        .expect("configure the published PostgreSQL leadership package");
+    let url = std::env::var_os("MOLECULE_TEST_POSTGRESQL_URL")
+        .expect("configure the isolated PostgreSQL database");
+    let lock_id = i64::from(std::process::id()) * 1_000_000 + 81_991;
+    let factory = Arc::new(PostgresLockFactory::new(live_options(), lock_id));
+    let rust = Leadership::new(Handle::current(), factory.clone(), Options::default());
+    let starts = Arc::new(AtomicUsize::new(0));
+    let stops = Arc::new(AtomicUsize::new(0));
+    rust.acquire(counting_hooks(&starts, &stops));
+    wait_until(|| starts.load(Ordering::SeqCst) == 1).await;
+    assert!(rust.is_leader());
+
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/leadership-reference.mjs");
+    let mut node = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .env("DATABASE_URL", url)
+        .arg(fixture)
+        .arg(module)
+        .arg(lock_id.to_string())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .expect("start the published Node leadership provider");
+    let mut commands = node.stdin.take().unwrap();
+    let mut replies = BufReader::new(node.stdout.take().unwrap()).lines();
+
+    timeout(Duration::from_secs(18), async {
+        assert_eq!(
+            replies.next_line().await.unwrap().as_deref(),
+            Some("follower")
+        );
+        assert!(rust.is_leader());
+        rust.release().await;
+        assert_eq!(stops.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            replies.next_line().await.unwrap().as_deref(),
+            Some("leader")
+        );
+
+        let mut contender = factory.open().await.unwrap();
+        assert!(!contender.try_lock().await.unwrap());
+        commands.write_all(b"release\n").await.unwrap();
+        assert_eq!(
+            replies.next_line().await.unwrap().as_deref(),
+            Some("stopped")
+        );
+        assert!(node.wait().await.unwrap().success());
+        assert!(contender.try_lock().await.unwrap());
+        contender.release().await;
+    })
+    .await
+    .expect("complete the cross-runtime leadership handoff");
 }
 
 fn counting_hooks(starts: &Arc<AtomicUsize>, stops: &Arc<AtomicUsize>) -> LeadershipHooks {

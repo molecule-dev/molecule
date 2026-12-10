@@ -13,5 +13,8 @@ sqlx.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 
+[dev-dependencies]
+tokio = { workspace = true, features = ["process"] }
+
 [lints]
 workspace = true

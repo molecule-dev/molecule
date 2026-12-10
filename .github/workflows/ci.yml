@@ -1054,11 +1054,12 @@ jobs:
           cargo +stable test -p molecule-api-vector --locked --test pgvector_contract -- --ignored
           cargo +stable test -p molecule-api-search --locked --test database_search_contract postgres -- --ignored
           cargo +stable test -p molecule-api-import-export-csv --locked --test import_export_contract postgres_import_export_and_limits -- --ignored --exact
+          locking_fixture="$(mktemp -d)"
+          trap 'rm -rf "$locking_fixture"' EXIT
+          npm install --prefix "$locking_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-instance-leadership-postgresql@1.1.3 @molecule/api-scheduler-postgresql@1.1.5
+          export MOLECULE_TEST_POSTGRES_LEADERSHIP_JS_MODULE="$locking_fixture/node_modules/@molecule/api-instance-leadership-postgresql/dist/index.js"
+          export MOLECULE_TEST_POSTGRES_SCHEDULER_JS_MODULE="$locking_fixture/node_modules/@molecule/api-scheduler-postgresql/dist/index.js"
           DATABASE_URL="$MOLECULE_TEST_POSTGRESQL_URL" cargo +stable test -p molecule-api-instance-leadership-postgresql --locked --test leadership_contract -- --ignored
-          scheduler_fixture="$(mktemp -d)"
-          trap 'rm -rf "$scheduler_fixture"' EXIT
-          npm install --prefix "$scheduler_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-scheduler-postgresql@1.1.5
-          export MOLECULE_TEST_POSTGRES_SCHEDULER_JS_MODULE="$scheduler_fixture/node_modules/@molecule/api-scheduler-postgresql/dist/index.js"
           cargo +stable test -p molecule-api-scheduler-postgresql --locked --test postgres_contract -- --ignored
       - name: Compare live PostgreSQL array decoding with the published driver
         working-directory: rust
