@@ -59,7 +59,7 @@ pub struct Markdown {
 impl Markdown {
     pub fn new(mut config: MarkdownConfig) -> Self {
         for extension in &mut config.extensions {
-            extension.make_ascii_lowercase();
+            *extension = extension.to_lowercase();
         }
         Self { config }
     }
@@ -79,7 +79,11 @@ impl Markdown {
             ));
         }
         let mut paths = self.list_files(root)?;
-        paths.sort();
+        paths.sort_by(|left, right| {
+            left.to_string_lossy()
+                .encode_utf16()
+                .cmp(right.to_string_lossy().encode_utf16())
+        });
         let mut records = Vec::new();
         let mut seen = BTreeMap::new();
         for path in paths {
@@ -131,7 +135,7 @@ impl Markdown {
                         .extension()
                         .and_then(|value| value.to_str())
                         .is_some_and(|extension| {
-                            let extension = format!(".{}", extension.to_ascii_lowercase());
+                            let extension = format!(".{}", extension.to_lowercase());
                             self.config.extensions.contains(&extension)
                         })
                 {

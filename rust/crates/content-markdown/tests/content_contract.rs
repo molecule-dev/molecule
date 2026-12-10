@@ -319,6 +319,62 @@ fn front_matter_calendar_and_whitespace_match_the_published_provider() {
 }
 
 #[tokio::test]
+#[ignore = "requires the exact published Markdown content provider"]
+async fn directory_scan_matches_published_unicode_extensions_and_duplicate_paths() {
+    let root = Fixture::new();
+    let first = "rust-\u{10000}.ÄMD";
+    let second = "rust-\u{e000}.ämd";
+    let extensions = vec![".ÄMD".to_owned()];
+    root.write(first, "---\nslug: rust-first\n---\nRust first");
+    root.write(second, "---\nslug: rust-second\n---\nRust second");
+    let provider = Markdown::new(MarkdownConfig {
+        extensions: extensions.clone(),
+        ..MarkdownConfig::default()
+    });
+    let published = std::env::var_os("MOLECULE_TEST_MARKDOWN_JS_MODULE").unwrap();
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/markdown-calendar-reference.mjs");
+    let reference = || {
+        let output = Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(&fixture)
+            .arg(&published)
+            .arg(root.directory())
+            .args(&extensions)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "published Markdown directory fixture failed"
+        );
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()
+    };
+    let options = ContentReadOptions::default();
+    let records = provider
+        .read_directory(root.directory(), &options)
+        .await
+        .unwrap();
+    assert_eq!(
+        records
+            .iter()
+            .map(|record| record.slug.as_str())
+            .collect::<Vec<_>>(),
+        ["rust-first", "rust-second"]
+    );
+    assert_eq!(json!({"records": records}), reference());
+
+    root.write(second, "---\nslug: rust-first\n---\nRust duplicate");
+    let error = provider
+        .read_directory(root.directory(), &options)
+        .await
+        .unwrap_err();
+    assert!(error.path.ends_with(second));
+    assert!(error.reason.ends_with(first));
+    assert_eq!(json!({"error": error}), reference());
+}
+
+#[tokio::test]
 async fn directory_scan_is_sorted_recursive_and_fails_on_duplicate_or_malformed_content() {
     let root = Fixture::new();
     let provider = Markdown::default();

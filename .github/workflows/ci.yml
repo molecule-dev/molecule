@@ -1007,7 +1007,7 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-audit-file@1.0.4
           export MOLECULE_TEST_AUDIT_FILE_JS_MODULE="$fixture/node_modules/@molecule/api-audit-file/dist/index.js"
           cargo +stable test -p molecule-api-audit-providers --locked --test audit_contract file_audit_and_published_provider_share_ndjson_and_exports -- --exact --ignored
-      - name: Compare Markdown front matter with the published provider
+      - name: Compare Markdown front matter and directories with the published provider
         working-directory: rust
         run: |
           fixture="$(mktemp -d)"
@@ -1015,6 +1015,7 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-content-markdown@1.0.3
           export MOLECULE_TEST_MARKDOWN_JS_MODULE="$fixture/node_modules/@molecule/api-content-markdown/dist/index.js"
           cargo +stable test -p molecule-api-content-markdown --locked --test content_contract front_matter_calendar_and_whitespace_match_the_published_provider -- --exact --ignored
+          cargo +stable test -p molecule-api-content-markdown --locked --test content_contract directory_scan_matches_published_unicode_extensions_and_duplicate_paths -- --exact --ignored
       - name: Compare Pino and Winston transport formats with the published providers
         working-directory: rust
         run: |
