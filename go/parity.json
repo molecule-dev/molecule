@@ -6205,10 +6205,22 @@
           "mode": "contract",
           "path": "go/core/moderation/moderation_test.go",
           "case": "TestClassifierAndReportBondsAreIndependent"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/moderation_test.go",
+          "case": "TestApplicationResolvesModerationClassifierWithoutReports"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/content-moderation"
         }
       ],
       "implementation": [
-        "go/core/moderation/moderation.go"
+        "go/core/moderation/moderation.go",
+        "go/core/moderation/providers.go",
+        "go/core/moderation/browser_js.go"
       ]
     },
     "@molecule/api-content-moderation-molecule": {
