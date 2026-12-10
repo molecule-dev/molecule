@@ -6,6 +6,7 @@ use axum::{
     extract::Request,
     http::{StatusCode, header},
 };
+use chrono::{Local, NaiveDate, SecondsFormat, TimeZone};
 use molecule_api::{
     bond::Registry,
     database::{Cell, Database, Parameter},
@@ -70,6 +71,16 @@ async fn register(api: &Router) -> (Uuid, String) {
         body["user"]["id"].as_str().unwrap().parse().unwrap(),
         body["accessToken"].as_str().unwrap().to_owned(),
     )
+}
+
+fn wire_date(date: &str) -> String {
+    let date = date.parse::<NaiveDate>().unwrap();
+    Local
+        .from_local_datetime(&date.and_hms_opt(0, 0, 0).unwrap())
+        .single()
+        .unwrap()
+        .to_utc()
+        .to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
 async fn assert_validation_contract(app: &Router, token: Option<&str>, path: &str, logs: &str) {
@@ -221,12 +232,12 @@ async fn assert_contract(db: Arc<dyn Database>) {
     let (status, second) = call(
         &app,
         "POST",
-        "/medications",
+        "/medications/",
         as_owner,
         json!({
             "name":"rust-Z Fixture", "dosage":dosage, "generic_name":"rust-generic",
             "unit":"fixture unit","frequency":"twice_daily","times_of_day":["07:00","18:00"],
-            "start_date":"2026-01-04","end_date":"2026-02-01","notes":"rust-private-fixture",
+            "start_date":"2026-01-04T01:00:00+03:00","end_date":"2026-02-01","notes":"rust-private-fixture",
             "owner_id":other,"is_active":false
         }),
     )
@@ -238,13 +249,21 @@ async fn assert_contract(db: Arc<dyn Database>) {
     assert_eq!(second["dosage"], dosage);
     assert_eq!(second["frequency"], "twice_daily");
     assert_eq!(second["times_of_day"], json!(["07:00", "18:00"]));
-    assert_eq!(second["start_date"], "2026-01-04");
-    assert_eq!(second["end_date"], "2026-02-01");
+    assert_eq!(second["start_date"], wire_date("2026-01-04"));
+    assert_eq!(second["end_date"], wire_date("2026-02-01"));
     assert_eq!(second["is_active"], true);
     let id: Uuid = second["id"].as_str().unwrap().parse().unwrap();
     let path = format!("/medications/{id}");
+    let path_alias = format!("{path}/");
     let logs = format!("{path}/logs");
+    let logs_alias = format!("{logs}/");
     assert_validation_contract(&app, as_owner, &path, &logs).await;
+    for alias in [&path_alias, &format!("/medications/{}", id.simple())] {
+        assert_eq!(
+            call(&app, "GET", alias, as_owner, Value::Null).await,
+            (StatusCode::OK, second.clone())
+        );
+    }
     let (status, first) = call(
         &app,
         "POST",
@@ -269,7 +288,7 @@ async fn assert_contract(db: Arc<dyn Database>) {
     let (status, patched) = call(
         &app,
         "PUT",
-        &path,
+        &path_alias,
         as_owner,
         json!({
             "is_active":false,"notes":null,"end_date":null,"owner_id":other,
@@ -280,16 +299,21 @@ async fn assert_contract(db: Arc<dyn Database>) {
     assert_eq!(patched["is_active"], false);
     assert!(patched["notes"].is_null());
     assert!(patched["end_date"].is_null());
-    assert_eq!(patched["start_date"], "2026-01-04");
+    assert_eq!(patched["start_date"], wire_date("2026-01-04"));
     assert_eq!(patched["generic_name"], "rust-generic");
     assert_eq!(patched["owner_id"], json!(owner));
+    assert_eq!(patched["updated_at"], second["updated_at"]);
+    assert_eq!(
+        call(&app, "PUT", &path, as_owner, json!({})).await,
+        (StatusCode::OK, patched)
+    );
     assert_eq!(store.list(owner, false).await.unwrap().len(), 1);
     assert_eq!(store.list(owner, true).await.unwrap().len(), 2);
     assert_eq!(
         call(&app, "GET", &logs, as_owner, Value::Null).await,
         (StatusCode::OK, json!([]))
     );
-    let adherence = "/medications/adherence?from=2026-01-01&to=2026-02-01";
+    let adherence = "/medications/adherence/?from=2026-01-01&to=2026-02-01";
     let empty = json!({"taken":0,"total":0,"rate":0.0});
     assert_eq!(
         call(&app, "GET", adherence, as_owner, Value::Null).await.1,
@@ -304,7 +328,7 @@ async fn assert_contract(db: Arc<dyn Database>) {
         if let Some(status) = status {
             input["status"] = json!(status);
         }
-        let (http_status, log) = call(&app, "POST", &logs, as_owner, input).await;
+        let (http_status, log) = call(&app, "POST", &logs_alias, as_owner, input).await;
         assert_eq!(http_status, StatusCode::CREATED);
         assert_eq!(log["status"], expected);
         assert_eq!(log["medication_id"], json!(id));
@@ -345,7 +369,7 @@ async fn assert_contract(db: Arc<dyn Database>) {
         );
     }
     assert_eq!(
-        call(&app, "DELETE", &path, as_owner, Value::Null).await,
+        call(&app, "DELETE", &path_alias, as_owner, Value::Null).await,
         (StatusCode::NO_CONTENT, Value::Null)
     );
     let stored = db

@@ -4,8 +4,10 @@ mod routes;
 mod store;
 mod validation;
 
-use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
-use serde::{Deserialize, Deserializer, Serialize};
+use chrono::{
+    DateTime, Days, Local, NaiveDate, NaiveTime, SecondsFormat, TimeDelta, TimeZone, Utc,
+};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as _};
 use uuid::Uuid;
 
 pub use routes::Medications;
@@ -45,7 +47,9 @@ pub struct Medication {
     pub unit: Option<String>,
     pub frequency: Frequency,
     pub times_of_day: Vec<String>,
+    #[serde(serialize_with = "serialize_calendar_date")]
     pub start_date: Option<NaiveDate>,
+    #[serde(serialize_with = "serialize_calendar_date")]
     pub end_date: Option<NaiveDate>,
     pub notes: Option<String>,
     pub is_active: bool,
@@ -71,9 +75,9 @@ pub struct Details {
     pub frequency: Option<Frequency>,
     #[serde(default, deserialize_with = "non_null")]
     pub times_of_day: Option<Vec<String>>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, deserialize_with = "present_calendar_date")]
     pub start_date: Option<Option<NaiveDate>>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, deserialize_with = "present_calendar_date")]
     pub end_date: Option<Option<NaiveDate>>,
     #[serde(default, deserialize_with = "present")]
     pub notes: Option<Option<String>>,
@@ -128,6 +132,49 @@ fn non_null<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
     input: D,
 ) -> Result<Option<T>, D::Error> {
     T::deserialize(input).map(Some)
+}
+
+pub(crate) fn parse_calendar_date(value: &str) -> Option<NaiveDate> {
+    value.parse().ok().or_else(|| {
+        DateTime::parse_from_rfc3339(value)
+            .ok()
+            .map(|time| time.date_naive())
+    })
+}
+
+fn present_calendar_date<'de, D: Deserializer<'de>>(
+    input: D,
+) -> Result<Option<Option<NaiveDate>>, D::Error> {
+    Option::<String>::deserialize(input)?
+        .map(|value| parse_calendar_date(&value).ok_or_else(|| D::Error::custom("Invalid date")))
+        .transpose()
+        .map(Some)
+}
+
+fn serialize_calendar_date<S: Serializer>(
+    value: &Option<NaiveDate>,
+    encoder: S,
+) -> Result<S::Ok, S::Error> {
+    let Some(date) = value else {
+        return encoder.serialize_none();
+    };
+    let midnight = date.and_time(NaiveTime::MIN);
+    // The published PostgreSQL client reads DATE columns as local-midnight JS dates.
+    let time = Local.from_local_datetime(&midnight).earliest().map_or_else(
+        || {
+            // A midnight skipped by a clock change uses the offset before the gap.
+            let offset = midnight
+                .checked_sub_days(Days::new(1))
+                .and_then(|previous| Local.from_local_datetime(&previous).earliest())
+                .map_or(0, |previous| previous.offset().local_minus_utc());
+            midnight
+                .and_utc()
+                .checked_sub_signed(TimeDelta::seconds(i64::from(offset)))
+                .unwrap_or_else(|| midnight.and_utc())
+        },
+        |local| local.to_utc(),
+    );
+    encoder.serialize_some(&timestamp(time))
 }
 
 fn timestamp(value: DateTime<Utc>) -> String {

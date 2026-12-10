@@ -1,8 +1,8 @@
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, Utc};
 use molecule_api::middleware::validation::{Schema, SerdeSchema, ValidationIssue};
 use serde_json::{Map, Value};
 
-use crate::{CreateMedication, LogDose, UpdateMedication};
+use crate::{CreateMedication, LogDose, UpdateMedication, parse_calendar_date};
 
 pub(crate) struct CreateSchema;
 pub(crate) struct UpdateSchema;
@@ -95,7 +95,7 @@ impl<'a> Fields<'a> {
         self.times();
         for key in ["start_date", "end_date"] {
             if let Some(value) = self.text(key, false, true, 0, usize::MAX) {
-                if NaiveDate::parse_from_str(value, "%Y-%m-%d").is_err() {
+                if parse_calendar_date(value).is_none() {
                     self.issue(key, "Invalid date", "invalid_format");
                 }
             }

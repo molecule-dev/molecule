@@ -46,9 +46,13 @@ impl Medications {
     pub fn router(&self) -> Router {
         Router::new()
             .route("/medications", get(list).post(create))
+            .route("/medications/", get(list).post(create))
             .route("/medications/adherence", get(adherence))
+            .route("/medications/adherence/", get(adherence))
             .route("/medications/{id}", get(read).put(update).delete(remove))
+            .route("/medications/{id}/", get(read).put(update).delete(remove))
             .route("/medications/{id}/logs", get(logs).post(log))
+            .route("/medications/{id}/logs/", get(logs).post(log))
             .route_layer(middleware::from_fn_with_state(self.auth.clone(), authorize))
             .layer(Extension(self.resource.registry.clone()))
             .with_state(self.resource.clone())

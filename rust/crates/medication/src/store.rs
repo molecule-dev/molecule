@@ -128,7 +128,6 @@ impl MedicationStore {
         if fields.is_empty() {
             return self.get(user, id).await;
         }
-        fields.push(field("updated_at", Parameter::Timestamp(Utc::now())));
         let rows = store
             .update_where(&self.medications, &filter, &fields)
             .await?;
