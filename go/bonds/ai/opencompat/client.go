@@ -39,15 +39,17 @@ type Config struct {
 	AllowAnonymous               bool
 	IncludeUsage                 bool
 	UseCompletionTokenLimit      bool
-	ModelAliases                 map[string]string
-	QuotaSemantics               QuotaSemantics
-	Retry                        RetryPolicy
-	OnRateLimit                  func(ai.RateLimitEvent)
-	StreamTimeouts               StreamTimeouts
-	OnStreamStall                func(ai.StreamStallEvent)
-	Timeout                      time.Duration
-	Client                       httpclient.StreamingClient `json:"-"`
-	localContract                bool
+	// DisableServerTools supports Zhipu model rehosts that accept only function tools.
+	DisableServerTools bool
+	ModelAliases       map[string]string
+	QuotaSemantics     QuotaSemantics
+	Retry              RetryPolicy
+	OnRateLimit        func(ai.RateLimitEvent)
+	StreamTimeouts     StreamTimeouts
+	OnStreamStall      func(ai.StreamStallEvent)
+	Timeout            time.Duration
+	Client             httpclient.StreamingClient `json:"-"`
+	localContract      bool
 }
 
 // Provider implements one OpenAI-compatible chat endpoint.
@@ -75,7 +77,7 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.API != ChatCompletions && (cfg.API != Responses || cfg.localContract) || cfg.MaxTokens < 0 {
 		return nil, ai.ErrProviderConfig
 	}
-	if usesToolResponses(cfg.Name) {
+	if usesToolResponses(cfg.Name) || cfg.Name == "zhipu" {
 		cfg.UseCompletionTokenLimit = true
 		if cfg.MaxTokens == 0 {
 			cfg.MaxTokens = 4096
@@ -93,8 +95,13 @@ func New(cfg Config) (*Provider, error) {
 		if cfg.Name == "alibaba" && canUseToolResponsesHost(cfg.Name, host) {
 			cfg.QuotaSemantics = AlibabaQuota
 		}
+		if cfg.Name == "zhipu" {
+			cfg.QuotaSemantics = ZhipuQuota
+		}
 	}
-	if cfg.QuotaSemantics != OpenAIQuota && cfg.QuotaSemantics != MoonshotQuota && cfg.QuotaSemantics != AlibabaQuota && cfg.QuotaSemantics != RetryableQuota {
+	switch cfg.QuotaSemantics {
+	case OpenAIQuota, MoonshotQuota, AlibabaQuota, ZhipuQuota, RetryableQuota:
+	default:
 		return nil, ai.ErrProviderConfig
 	}
 	if cfg.API == Responses {
@@ -117,7 +124,7 @@ func New(cfg Config) (*Provider, error) {
 	}
 	if cfg.Client == nil {
 		cfg.Client, err = nethttp.New(nethttp.Config{BaseURL: address.Scheme + "://" + address.Host,
-			Timeout: cfg.Timeout, MaxResponseBytes: 16 << 20, RejectRedirects: cfg.API == Responses || cfg.localContract || usesToolResponses(cfg.Name)})
+			Timeout: cfg.Timeout, MaxResponseBytes: 16 << 20, RejectRedirects: cfg.API == Responses || cfg.localContract || usesToolResponses(cfg.Name) || cfg.Name == "zhipu"})
 		if err != nil {
 			return nil, err
 		}
@@ -229,6 +236,9 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 			active.cfg.API, active.cfg.Endpoint = Responses, p.toolResponses
 			p = &active
 		}
+	}
+	if p.cfg.Name == "zhipu" && p.cfg.DisableServerTools {
+		input.ServerTools = nil
 	}
 	if input.RequestID == "" {
 		input.RequestID = uuid.New()
@@ -369,8 +379,9 @@ func traceID(header http.Header) string {
 }
 
 func (p *Provider) chatStream(input ai.Chat, meta ai.Meta, emit ai.Emit) streamState {
-	return streamState{meta: meta, emit: emit, tools: make(map[int]*toolState), reasoningFirst: usesToolResponses(p.cfg.Name),
-		checkIdentity: usesToolResponses(p.cfg.Name), alibaba: p.cfg.Name == "alibaba", xai: p.cfg.Name == "xai", user: input.EndUserID.Value()}
+	zhipu := p.cfg.Name == "zhipu"
+	return streamState{meta: meta, emit: emit, tools: make(map[int]*toolState), reasoningFirst: usesToolResponses(p.cfg.Name) || zhipu,
+		checkIdentity: usesToolResponses(p.cfg.Name) || zhipu, alibaba: p.cfg.Name == "alibaba", zhipu: zhipu, xai: p.cfg.Name == "xai", user: input.EndUserID.Value()}
 }
 
 func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, error) {
@@ -419,6 +430,11 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 		payload[key] = value
 	}
 	payload["model"], payload["messages"], payload["stream"] = model, messages, !input.NonStreaming
+	if p.cfg.Name == "zhipu" && (strings.EqualFold(p.host, "api.z.ai") || strings.EqualFold(p.host, "open.bigmodel.cn")) {
+		// The native API otherwise creates its own request_id even when the
+		// correlation header is present. Bind the value we verify in the reply.
+		payload["request_id"] = input.RequestID
+	}
 	if input.MaxTokens > 0 {
 		field := "max_tokens"
 		if p.cfg.UseCompletionTokenLimit {
@@ -426,7 +442,7 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 		}
 		payload[field] = input.MaxTokens
 	}
-	if input.Temperature != nil && (input.Thinking == nil || p.cfg.Name != "xai" && p.cfg.Name != "alibaba" && p.cfg.Name != "minimax") {
+	if input.Temperature != nil && (input.Thinking == nil || moonshot || !usesToolResponses(p.cfg.Name) && p.cfg.Name != "zhipu") {
 		payload["temperature"] = *input.Temperature
 	}
 	if moonshot {
@@ -435,7 +451,7 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 		applyAlibabaThinking(payload, input)
 	} else if p.cfg.Name == "minimax" {
 		applyMiniMaxThinking(payload, input.Thinking, line)
-	} else if p.cfg.Name == "xai" && input.Thinking != nil {
+	} else if (p.cfg.Name == "xai" || p.cfg.Name == "zhipu") && input.Thinking != nil {
 		effort := input.Thinking.Effort
 		if effort == "" {
 			effort = "low"
@@ -477,12 +493,22 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 			}})
 		}
 		for _, server := range input.ServerTools {
-			if p.cfg.Name != "deepseek" || server.Type != "web_search" && server.Type != "deepseek_web_search" {
-				return httpclient.Request{}, errors.New("ai: requested server tool is unavailable on this chat endpoint")
-			}
 			wire, err := server.WireOptions()
 			if err != nil {
 				return httpclient.Request{}, err
+			}
+			if p.cfg.Name == "zhipu" {
+				if _, ok := wire["enable"]; !ok {
+					wire["enable"] = true
+				}
+				if _, ok := wire["search_result"]; !ok {
+					wire["search_result"] = true
+				}
+				tools = append(tools, map[string]any{"type": server.Type, server.Type: wire})
+				continue
+			}
+			if p.cfg.Name != "deepseek" || server.Type != "web_search" && server.Type != "deepseek_web_search" {
+				return httpclient.Request{}, errors.New("ai: requested server tool is unavailable on this chat endpoint")
 			}
 			if len(input.Tools) > 0 {
 				if input.Thinking == nil {
@@ -501,7 +527,7 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 		}
 		if choice.Mode == ai.ToolNamed {
 			payload["tool_choice"] = map[string]any{"type": "function", "function": map[string]string{"name": choice.Name}}
-		} else if !p.cfg.localContract && !usesToolResponses(p.cfg.Name) || choice.Mode == ai.ToolRequired {
+		} else if !p.cfg.localContract && !usesToolResponses(p.cfg.Name) && p.cfg.Name != "zhipu" || choice.Mode == ai.ToolRequired {
 			payload["tool_choice"] = choice.Mode
 		}
 	}
@@ -568,7 +594,7 @@ func (p *Provider) postRequest(input ai.Chat, payload map[string]any) httpclient
 		header.Set("Authorization", "Bearer "+p.cfg.APIKey)
 	}
 	if input.RequestID != "" {
-		if p.cfg.localContract || usesToolResponses(p.cfg.Name) {
+		if p.cfg.localContract || usesToolResponses(p.cfg.Name) || p.cfg.Name == "zhipu" {
 			header.Set("X-Mol-Request-Id", input.RequestID)
 		} else {
 			header.Set("X-Client-Request-Id", input.RequestID)
@@ -615,7 +641,7 @@ func applyMoonshotReasoning(payload map[string]any, input ai.Chat) {
 
 func (p *Provider) history(input []ai.Message, line miniMaxLine) ([]map[string]any, error) {
 	local, moonshot := p.cfg.localContract, p.cfg.Name == "moonshot"
-	attachments := moonshot || p.cfg.Name == "alibaba" || p.cfg.Name == "minimax"
+	attachments := moonshot || p.cfg.Name == "alibaba" || p.cfg.Name == "minimax" || p.cfg.Name == "zhipu"
 	textOnly := p.cfg.Name == "minimax" && line == miniMaxText
 	if local {
 		input = localMessages(input)

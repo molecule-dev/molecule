@@ -21,6 +21,7 @@ const (
 	OpenAIQuota    QuotaSemantics = "openai"
 	MoonshotQuota  QuotaSemantics = "moonshot"
 	AlibabaQuota   QuotaSemantics = "alibaba"
+	ZhipuQuota     QuotaSemantics = "zhipu"
 	RetryableQuota QuotaSemantics = "retryable"
 )
 
@@ -35,7 +36,7 @@ func openAIHost(host string) bool {
 
 func (p *Provider) quotaStatus(status int) bool {
 	switch p.cfg.QuotaSemantics {
-	case OpenAIQuota, AlibabaQuota:
+	case OpenAIQuota, AlibabaQuota, ZhipuQuota:
 		return status == http.StatusTooManyRequests
 	case MoonshotQuota:
 		return status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable
@@ -58,6 +59,22 @@ func (p *Provider) quotaExhausted(body []byte) bool {
 		}
 		return json.Unmarshal(body, &problem) == nil && (problem.Code == "BudgetLimitExceeded" ||
 			problem.Error.Type == "BudgetLimitExceeded" || problem.Error.Code == "BudgetLimitExceeded")
+	}
+	if p.cfg.QuotaSemantics == ZhipuQuota {
+		var problem struct{ Error struct{ Type, Code string } }
+		if json.Unmarshal(body, &problem) != nil {
+			return false
+		}
+		code := problem.Error.Type
+		if code == "" {
+			code = problem.Error.Code
+		}
+		switch code {
+		case "1113", "1308", "1310", "1316", "1317", "1318", "1319", "1320", "1321":
+			return true
+		default:
+			return false
+		}
 	}
 	var problem struct{ Error struct{ Type string } }
 	return p.cfg.QuotaSemantics == MoonshotQuota && json.Unmarshal(body, &problem) == nil && problem.Error.Type == "exceeded_current_quota_error"
@@ -111,14 +128,14 @@ func (p *Provider) retry(ctx context.Context, input ai.Chat, model string,
 	request func() (status int, headers http.Header, discard func(), err error),
 ) error {
 	policy := p.cfg.Retry
-	vendorBackoff := usesToolResponses(p.cfg.Name) && p.cfg.Name != "moonshot"
+	vendorBackoff := usesToolResponses(p.cfg.Name) && p.cfg.Name != "moonshot" || p.cfg.Name == "zhipu"
 	backoff := policy.BaseDelay
 	for attempt := 1; ; attempt++ {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		status, headers, discard, err := request()
-		if status != 429 && status != 503 && (status != 529 || p.cfg.localContract || usesToolResponses(p.cfg.Name)) {
+		if status != 429 && status != 503 && (status != 529 || p.cfg.localContract || usesToolResponses(p.cfg.Name) || p.cfg.Name == "zhipu") {
 			return err
 		}
 		event := ai.RateLimitEvent{Provider: p.cfg.Name, Model: model, Status: status, Attempt: attempt}

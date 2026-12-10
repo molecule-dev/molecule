@@ -22,7 +22,8 @@ type chunk struct {
 		FinishReason   string `json:"finish_reason"`
 		Delta, Message *delta
 	}
-	Usage *usage `json:"usage"`
+	Usage     *usage            `json:"usage"`
+	WebSearch []json.RawMessage `json:"web_search"`
 }
 
 type usage struct {
@@ -88,6 +89,8 @@ type streamState struct {
 	reasoningFirst bool
 	checkIdentity  bool
 	alibaba        bool
+	zhipu          bool
+	searched       bool
 	xai            bool
 	user           string
 }
@@ -145,6 +148,10 @@ func (s *streamState) accept(input chunk) error {
 	}
 	if input.Model != "" {
 		s.meta.Model = input.Model
+	}
+	if s.zhipu && len(input.WebSearch) > 0 {
+		s.searched = true
+		s.usage.WebSearchRequests = 1
 	}
 	emitted := false
 	emit := func(event ai.Event) error {
@@ -229,6 +236,9 @@ func (s *streamState) accept(input chunk) error {
 			input.Usage.PromptDetails.Written = max(0, written)
 		}
 		s.usage = input.Usage.normalized()
+		if s.searched {
+			s.usage.WebSearchRequests = 1
+		}
 		if s.xai && s.usage.ReasoningTokens > 0 {
 			metered := s.usage.OutputTokens
 			if s.usage.ReasoningTokens > math.MaxInt-metered {
