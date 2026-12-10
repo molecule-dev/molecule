@@ -32,6 +32,7 @@ async fn disk_uploads_match_published_file_metadata_and_lifecycle() {
             .await
             .unwrap(),
     );
+    let ignores_uploads = fs::read(root.join(".gitignore")).unwrap() == b"*\n";
     let payload = b"rust published filesystem fixture";
     let mut request = upload(Box::pin(&payload[..]));
     request.filename = Some("🦀".repeat(1000));
@@ -61,6 +62,13 @@ async fn disk_uploads_match_published_file_metadata_and_lifecycle() {
     let deleted = files.get_file(&uploaded.id).await.unwrap().is_none();
     let missing_delete =
         files.delete_file_strict(&uploaded.id).await == Err(FileDeleteError::MissingFile);
+    let strict_lookup_errors = matches!(
+        files.get_file_stream(&uploaded.id).await,
+        Err(FileStreamError::MissingFile)
+    ) && matches!(
+        files.get_file_stream("../rust-outside-fixture").await,
+        Err(FileStreamError::InvalidId)
+    );
 
     let directory = Uuid::new_v4().to_string();
     let link = Uuid::new_v4().to_string();
@@ -88,6 +96,11 @@ async fn disk_uploads_match_published_file_metadata_and_lifecycle() {
     cancel.cancel();
     let cancelled_cleanly =
         writer.await.unwrap().unwrap_err() == UploadError::Aborted && !has_staging(&root);
+    let retired = scratch.0.join("rust-offline-native");
+    fs::rename(&root, &retired).unwrap();
+    let readiness_failed = files.ping().await.is_err();
+    fs::rename(&retired, &root).unwrap();
+    let readiness_recovered = readiness_failed && files.ping().await.is_ok();
 
     let module = std::env::var_os("MOLECULE_TEST_UPLOADS_FILESYSTEM_JS_MODULE").unwrap();
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/filesystem-reference.mjs");
@@ -108,7 +121,13 @@ async fn disk_uploads_match_published_file_metadata_and_lifecycle() {
     let reference: Value = serde_json::from_slice(&fs::read(receipt).unwrap()).unwrap();
     assert_eq!(
         reference,
-        json!({"metadata": metadata, "readBack": read_back, "strictReadBack": strict_read_back, "deleted": deleted, "missingDelete": missing_delete, "refusedLookups": refused_lookups, "activeRefused": active_refused, "cancelledCleanly": cancelled_cleanly})
+        json!({
+            "metadata": metadata, "readBack": read_back, "strictReadBack": strict_read_back,
+            "deleted": deleted, "missingDelete": missing_delete, "strictLookupErrors": strict_lookup_errors,
+            "refusedLookups": refused_lookups, "activeRefused": active_refused,
+            "cancelledCleanly": cancelled_cleanly, "ignoresUploads": ignores_uploads,
+            "readinessRecovered": readiness_recovered
+        })
     );
 }
 

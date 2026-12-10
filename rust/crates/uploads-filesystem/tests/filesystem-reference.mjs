@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdir, readdir, stat, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, stat, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { PassThrough, Readable } from 'node:stream'
 import { text } from 'node:stream/consumers'
@@ -10,7 +10,9 @@ import { pathToFileURL } from 'node:url'
 
 const [module, root, receipt] = process.argv.slice(2)
 process.env.FILE_UPLOAD_PATH = root
-const { getFileStream, provider } = await import(pathToFileURL(module))
+const { getFileStream, provider, uploadPath } = await import(pathToFileURL(module))
+assert.equal(uploadPath, root)
+const ignoresUploads = (await readFile(join(root, '.gitignore'), 'utf8')) === '*\n'
 const payload = 'rust published filesystem fixture'
 const info = { filename: '🦀'.repeat(1_000), encoding: '7bit', mimeType: 'text/plain' }
 const failures = []
@@ -38,6 +40,9 @@ await assert.rejects(provider.deleteFile(uploaded.id), (error) => {
   missingDelete = error.code === 'ENOENT'
   return missingDelete
 })
+assert.throws(() => getFileStream(uploaded.id), { code: 'ENOENT' })
+assert.throws(() => getFileStream('../rust-outside-fixture'), { message: 'Invalid file ID' })
+const strictLookupErrors = true
 
 const directory = randomUUID()
 const link = randomUUID()
@@ -69,6 +74,16 @@ while ((await readdir(root)).includes(cancelled.id) && Date.now() < deadline) {
 }
 const cancelledCleanly = !(await readdir(root)).includes(cancelled.id) && failures.length === 1
 
+const retired = `${root}-offline`
+await rename(root, retired)
+try {
+  await assert.rejects(provider.ping(), { code: 'ENOENT' })
+} finally {
+  await rename(retired, root)
+}
+await provider.ping()
+const readinessRecovered = true
+
 await writeFile(
   receipt,
   JSON.stringify({
@@ -80,5 +95,8 @@ await writeFile(
     refusedLookups,
     activeRefused,
     cancelledCleanly,
+    ignoresUploads,
+    strictLookupErrors,
+    readinessRecovered,
   }),
 )
