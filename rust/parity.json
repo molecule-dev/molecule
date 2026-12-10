@@ -16426,6 +16426,17 @@
           "runtimeCommit": "df1e6e786d46e784769f6af8664060b9b4426012",
           "url": "https://github.com/molecule-dev/mlcl/blob/94b31758903f2b9d7d0535459ae3e39a8a16d1bb/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-product-subscriber-live.json"
+        },
+        {
+          "case": "typed_subscriber_utilities_keep_capabilities_redacted_and_parse_old_metadata",
+          "mode": "contract",
+          "path": "rust/crates/subscriber/tests/subscriber_contract.rs"
+        },
+        {
+          "case": "postgres_subscribers_verify_private_admin_crud_and_replay_safe_capabilities",
+          "mode": "local-live",
+          "path": "rust/crates/subscriber/tests/subscriber_contract.rs",
+          "receipt": "rust/evidence/subscriber-published-lifecycle-local-live.json"
         }
       ],
       "implementation": [
@@ -16433,7 +16444,8 @@
         "rust/crates/subscriber/src/routes.rs",
         "rust/crates/subscriber/src/store.rs",
         "rust/crates/subscriber/schema/postgresql.sql",
-        "rust/crates/subscriber/schema/sqlite.sql"
+        "rust/crates/subscriber/schema/sqlite.sql",
+        "rust/crates/subscriber/src/utilities.rs"
       ]
     },
     "@molecule/api-resource-tag": {
