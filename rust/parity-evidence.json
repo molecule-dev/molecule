@@ -3920,6 +3920,12 @@
   "@molecule/api-database-postgresql": {
     "checks": [
       {
+        "case": "postgres_wall_clock_values_match_published_time_fields",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+        "receipt": "rust/evidence/postgres-published-wall-clock-local-live.json"
+      },
+      {
         "case": "postgres_enums_match_published_labels_nulls_and_field_metadata",
         "mode": "local-live",
         "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
