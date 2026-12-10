@@ -9,12 +9,20 @@ import (
 )
 
 func Paged(count int) documenttext.Input {
+	return paged(count, func(number int) string { return fmt.Sprintf("BT /F1 12 Tf 10 40 Td (Go page %d) Tj ET", number) })
+}
+
+func TextOperators(stream string) documenttext.Input {
+	return paged(1, func(_ int) string { return stream })
+}
+
+func paged(count int, content func(int) string) documenttext.Input {
 	font := 3 + 2*count
 	objects := []string{"<< /Type /Catalog /Pages 2 0 R >>", ""}
 	children := make([]string, 0, count)
 	for number := 1; number <= count; number++ {
 		children = append(children, fmt.Sprintf("%d 0 R", 1+2*number))
-		stream := fmt.Sprintf("BT /F1 12 Tf 10 40 Td (Go page %d) Tj ET", number)
+		stream := content(number)
 		objects = append(objects, fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /Font << /F1 %d 0 R >> >> /Contents %d 0 R >>",
 			font, 2+2*number), fmt.Sprintf("<< /Length %d >>\nstream\n%s\nendstream", len(stream), stream))
 	}

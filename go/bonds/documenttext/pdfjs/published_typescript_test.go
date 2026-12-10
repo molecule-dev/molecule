@@ -47,6 +47,10 @@ func TestPublishedPDFTextWire(t *testing.T) {
 		{Name: "hidden-and-truncated", Data: invoice, IncludePages: &hide, MaxTextChars: 5},
 		{Name: "default-pages", Data: doctest.Paged(3).Data, DefaultPages: 1},
 		{Name: "override-pages", Data: doctest.Paged(3).Data, DefaultPages: 1, MaxPages: 2},
+		{Name: "line-position-operators", Data: doctest.TextOperators(`BT /F1 12 Tf 10 90 Td (Go first) Tj
+0 -15 TD (Go second) Tj (Go third) ' 0 0 (Go fourth) " T* (Go fifth) Tj ET`).Data},
+		{Name: "text-matrix-lines", Data: doctest.TextOperators(`BT /F1 12 Tf 1 0 0 1 10 90 Tm (Go first) Tj
+1 0 0 1 10 77 Tm (Go second) Tj ET`).Data},
 		{Name: "password", Data: locked, Password: &password},
 		{Name: "wrong-password", Data: locked, Password: &wrong},
 		{Name: "missing-password", Data: locked},

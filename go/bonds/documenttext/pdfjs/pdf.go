@@ -110,16 +110,11 @@ func (p *Provider) Extract(ctx context.Context, input documenttext.Input, option
 		if page.V.IsNull() {
 			return documenttext.Result{}, documenttext.ErrPDF
 		}
-		raw, err := page.GetPlainText(nil)
+		text := pageText(ctx, page)
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return documenttext.Result{}, ctxErr
 		}
-		if err != nil {
-			return documenttext.Result{}, documenttext.ErrPDF
-		}
-		// The native parser emits line moves around the first and last text
-		// blocks, even when the page carries no text on those lines.
-		pages = append(pages, documenttext.Page{PageNumber: number, Text: strings.Trim(raw, "\n")})
+		pages = append(pages, documenttext.Page{PageNumber: number, Text: text})
 	}
 	info := metadata(reader)
 	if err := ctx.Err(); err != nil {
