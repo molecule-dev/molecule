@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "295c37081984f405b45da16e55778893352cc469",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T13:52:17Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/oauth/conformance/partners_test.go",
+      "case": "TestGitLabMicrosoftAndXOAuth/twitter",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/oauth/conformance/partners_test.go",
+      "case": "TestGitLabMicrosoftAndXOAuth/twitter/published_provider",
+      "status": "passed"
+    }
+  ]
+}
