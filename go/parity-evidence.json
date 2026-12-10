@@ -5796,9 +5796,9 @@
       },
       {
         "mode": "browser-e2e",
-        "url": "https://github.com/molecule-dev/mlcl/blob/94204af799f895ef56823752b855c45c227033f0/scripts/verify-go-backend.mjs",
+        "url": "https://github.com/molecule-dev/mlcl/blob/7e557cba000b3516b2594a450bcc817c629d333e/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
-        "receipt": "go/evidence/browser-e2e-94204af799.json"
+        "receipt": "go/evidence/browser-e2e-7e557cba00.json"
       },
       {
         "mode": "local-live",
@@ -6498,9 +6498,9 @@
       },
       {
         "mode": "browser-e2e",
-        "url": "https://github.com/molecule-dev/mlcl/blob/94204af799f895ef56823752b855c45c227033f0/scripts/verify-go-backend.mjs",
+        "url": "https://github.com/molecule-dev/mlcl/blob/7e557cba000b3516b2594a450bcc817c629d333e/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
-        "receipt": "go/evidence/browser-e2e-94204af799.json"
+        "receipt": "go/evidence/browser-e2e-7e557cba00.json"
       },
       {
         "mode": "local-live",
@@ -10395,15 +10395,15 @@
       },
       {
         "mode": "browser-e2e",
-        "url": "https://github.com/molecule-dev/mlcl/blob/94204af799f895ef56823752b855c45c227033f0/scripts/verify-go-backend.mjs",
+        "url": "https://github.com/molecule-dev/mlcl/blob/7e557cba000b3516b2594a450bcc817c629d333e/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
-        "receipt": "go/evidence/browser-e2e-94204af799.json"
+        "receipt": "go/evidence/browser-e2e-7e557cba00.json"
       },
       {
         "mode": "browser-e2e",
-        "url": "https://github.com/molecule-dev/mlcl/blob/94204af799f895ef56823752b855c45c227033f0/scripts/verify-go-backend.mjs",
+        "url": "https://github.com/molecule-dev/mlcl/blob/7e557cba000b3516b2594a450bcc817c629d333e/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
-        "receipt": "go/evidence/browser-e2e-94204af799.json"
+        "receipt": "go/evidence/browser-e2e-7e557cba00.json"
       }
     ]
   },
@@ -14215,15 +14215,15 @@
       },
       {
         "mode": "browser-e2e",
-        "url": "https://github.com/molecule-dev/mlcl/blob/94204af799f895ef56823752b855c45c227033f0/scripts/verify-go-backend.mjs",
+        "url": "https://github.com/molecule-dev/mlcl/blob/7e557cba000b3516b2594a450bcc817c629d333e/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
-        "receipt": "go/evidence/browser-e2e-94204af799.json"
+        "receipt": "go/evidence/browser-e2e-7e557cba00.json"
       },
       {
         "mode": "browser-e2e",
-        "url": "https://github.com/molecule-dev/mlcl/blob/94204af799f895ef56823752b855c45c227033f0/scripts/verify-go-backend.mjs",
+        "url": "https://github.com/molecule-dev/mlcl/blob/7e557cba000b3516b2594a450bcc817c629d333e/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
-        "receipt": "go/evidence/browser-e2e-94204af799.json"
+        "receipt": "go/evidence/browser-e2e-7e557cba00.json"
       }
     ]
   },
@@ -16678,6 +16678,30 @@
         "path": "go/app/medication_typescript_test.go",
         "case": "TestPublishedTypeScriptMedicationSharedPostgreSQL/published-schema",
         "receipt": "go/evidence/local-live-medication-and-project-8fde2ab716.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/medications_test.go",
+        "case": "TestPostgreSQLMedicationHTTP",
+        "receipt": "go/evidence/local-live-medication-wire-dates-8de6667e43.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/medication_typescript_test.go",
+        "case": "TestPublishedTypeScriptMedicationSharedPostgreSQL/legacy-go-schema",
+        "receipt": "go/evidence/local-live-medication-wire-dates-8de6667e43.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/medication_typescript_test.go",
+        "case": "TestPublishedTypeScriptMedicationSharedPostgreSQL/published-schema",
+        "receipt": "go/evidence/local-live-medication-wire-dates-8de6667e43.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/medications_test.go",
+        "case": "TestSQLiteMedicationHTTP",
+        "receipt": "go/evidence/local-live-medication-wire-dates-8de6667e43.json"
       }
     ]
   },
@@ -19190,15 +19214,15 @@
       },
       {
         "mode": "browser-e2e",
-        "url": "https://github.com/molecule-dev/mlcl/blob/94204af799f895ef56823752b855c45c227033f0/scripts/verify-go-backend.mjs",
+        "url": "https://github.com/molecule-dev/mlcl/blob/7e557cba000b3516b2594a450bcc817c629d333e/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
-        "receipt": "go/evidence/browser-e2e-94204af799.json"
+        "receipt": "go/evidence/browser-e2e-7e557cba00.json"
       },
       {
         "mode": "browser-e2e",
-        "url": "https://github.com/molecule-dev/mlcl/blob/94204af799f895ef56823752b855c45c227033f0/scripts/verify-go-backend.mjs",
+        "url": "https://github.com/molecule-dev/mlcl/blob/7e557cba000b3516b2594a450bcc817c629d333e/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
-        "receipt": "go/evidence/browser-e2e-94204af799.json"
+        "receipt": "go/evidence/browser-e2e-7e557cba00.json"
       },
       {
         "mode": "local-live",
