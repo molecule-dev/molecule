@@ -43,14 +43,15 @@ type membership struct {
 }
 
 type roomState struct {
-	room       realtime.Room
-	options    realtime.RoomOptions
-	document   *ygo.Doc
-	awareness  *ygo.Awareness
-	members    map[string]*membership
-	ownerByID  map[uint64]string
-	digests    map[[32]byte]struct{}
-	stateBytes int
+	room           realtime.Room
+	options        realtime.RoomOptions
+	document       *ygo.Doc
+	awareness      *ygo.Awareness
+	serverPresence bool
+	members        map[string]*membership
+	ownerByID      map[uint64]string
+	digests        map[[32]byte]struct{}
+	stateBytes     int
 }
 
 type Provider struct {
@@ -196,7 +197,9 @@ func (p *Provider) join(ctx context.Context, before *roomState, clientID string,
 	}
 	batch := []Message{{RoomID: state.room.ID, ClientID: clientID, Event: UpdateEvent, Data: ygo.EncodeStateAsUpdate(state.document)}}
 	peers := state.awareness.ClientIDs()
-	peers = slices.DeleteFunc(peers, func(id uint64) bool { return id == state.awareness.ClientID() })
+	if !state.serverPresence {
+		peers = slices.DeleteFunc(peers, func(id uint64) bool { return id == state.awareness.ClientID() })
+	}
 	if len(peers) > 0 {
 		batch = append(batch, Message{RoomID: state.room.ID, ClientID: clientID, Event: AwarenessEvent, Data: state.awareness.Encode(peers)})
 	}

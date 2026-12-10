@@ -5,12 +5,15 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"math"
 	"slices"
 	"time"
 	"unicode/utf16"
 
 	"github.com/molecule-dev/molecule/go/core/realtime"
 )
+
+const maxAwarenessJSON = 16 << 10
 
 // ClientIDToAwarenessID preserves the upstream 32-bit UTF-16 FNV-1a convention.
 func ClientIDToAwarenessID(clientID string) uint32 {
@@ -45,7 +48,7 @@ func decodeAwareness(raw []byte, maxEntries uint64) ([]awarenessEntry, bool) {
 		}
 		raw = raw[clockBytes:]
 		length, lengthBytes := binary.Uvarint(raw)
-		if lengthBytes <= 0 || length > 16<<10 || length > uint64(len(raw)-lengthBytes) {
+		if lengthBytes <= 0 || length > maxAwarenessJSON || length > uint64(len(raw)-lengthBytes) {
 			return nil, false
 		}
 		state := bytes.TrimSpace(raw[lengthBytes : lengthBytes+int(length)])
@@ -57,6 +60,65 @@ func decodeAwareness(raw []byte, maxEntries uint64) ([]awarenessEntry, bool) {
 		entries = append(entries, awarenessEntry{id: id, clear: clear})
 	}
 	return entries, len(raw) == 0
+}
+
+// SetLocalAwareness publishes server-owned presence. A nil state removes it.
+func (p *Provider) SetLocalAwareness(ctx context.Context, roomID string, state map[string]any) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	var raw []byte
+	if state != nil {
+		var err error
+		raw, err = json.Marshal(state)
+		if err != nil || len(raw) > maxAwarenessJSON {
+			return realtime.ErrInvalid
+		}
+	}
+	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return realtime.ErrClosed
+	}
+	room := p.rooms[roomID]
+	if room == nil {
+		p.mu.Unlock()
+		return realtime.ErrUnknownRoom
+	}
+	batch, err := p.commitLocalAwareness(room, raw)
+	p.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	return p.send(ctx, batch)
+}
+
+// commitLocalAwareness reserves outbound capacity before advancing the local clock.
+func (p *Provider) commitLocalAwareness(room *roomState, raw []byte) ([]Message, error) {
+	if raw == nil && !room.serverPresence {
+		return nil, nil
+	}
+	id := room.awareness.ClientID()
+	clock, _, _ := room.awareness.Meta(id)
+	if clock == math.MaxUint32 {
+		return nil, realtime.ErrCapacity
+	}
+	payload := raw
+	if payload == nil {
+		payload = []byte("null")
+	}
+	update := binary.AppendUvarint(nil, 1)
+	update = binary.AppendUvarint(update, id)
+	update = binary.AppendUvarint(update, uint64(clock)+1)
+	update = binary.AppendUvarint(update, uint64(len(payload)))
+	update = append(update, payload...)
+	batch := room.relay("", AwarenessEvent, update)
+	if err := p.enqueue(batch); err != nil {
+		return nil, err
+	}
+	room.awareness.SetLocalState(raw)
+	room.serverPresence = raw != nil
+	return batch, nil
 }
 
 func (room *roomState) applyAwareness(raw []byte, client string) error {
@@ -120,6 +182,16 @@ func (p *Provider) expireAwareness(ctx context.Context) {
 	var batches [][]Message
 	for _, roomID := range p.roomOrder {
 		room := p.rooms[roomID]
+		if room.serverPresence {
+			_, updated, _ := room.awareness.Meta(room.awareness.ClientID())
+			if time.Since(updated) >= p.config.AwarenessTTL/2 {
+				if raw, ok := room.awareness.LocalState(); ok {
+					if batch, err := p.commitLocalAwareness(room, raw); err == nil {
+						batches = append(batches, batch)
+					}
+				}
+			}
+		}
 		removed := room.awareness.SweepOutdated(p.config.AwarenessTTL)
 		if len(removed) == 0 {
 			continue

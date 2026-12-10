@@ -113,8 +113,20 @@ awareness.destroy(); left.destroy(); right.destroy();
 	if len(frames) != 1 || frames[0].Event != yjs.AwarenessEvent || frames[0].ClientID != "go-node-bob" {
 		t.Fatal("provider did not emit an awareness tombstone for the remaining JS peer")
 	}
+	if err := p.SetLocalAwareness(ctx, room.ID, map[string]any{"user": "go-editor"}); err != nil {
+		t.Fatal(err)
+	}
+	local := p.Pending()
+	if err := p.SetLocalAwareness(ctx, room.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	clearedLocal := p.Pending()
+	if len(local) != 1 || len(clearedLocal) != 1 || local[0].Event != yjs.AwarenessEvent || clearedLocal[0].Event != yjs.AwarenessEvent {
+		t.Fatal("server awareness did not reach the remaining peer")
+	}
 	server := p.GetDoc(room.ID)
-	input, err := json.Marshal(map[string][]byte{"state": ygo.EncodeStateAsUpdate(server), "added": added, "removed": frames[0].Data.([]byte)})
+	input, err := json.Marshal(map[string]any{"state": ygo.EncodeStateAsUpdate(server), "added": added, "removed": frames[0].Data.([]byte),
+		"serverID": p.GetAwareness(room.ID).ClientID(), "serverAdded": local[0].Data, "serverRemoved": clearedLocal[0].Data})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,6 +145,10 @@ async function replay() {
   const present = awareness.getStates().get(1101)?.cursor?.x === 42;
   A.applyAwarenessUpdate(awareness, bytes('removed'),'go-server');
   const gone = !awareness.getStates().has(1101);
+  A.applyAwarenessUpdate(awareness, bytes('serverAdded'),'go-server');
+  assert.equal(awareness.getStates().get(wire.serverID)?.user, 'go-editor');
+  A.applyAwarenessUpdate(awareness, bytes('serverRemoved'),'go-server');
+  assert.equal(awareness.getStates().has(wire.serverID), false);
   const text = right.getText('page').toString();
   const {createProvider, YJS_UPDATE_EVENT, YJS_AWARENESS_EVENT} = await import('@molecule/api-realtime-yjs');
   const provider = createProvider();

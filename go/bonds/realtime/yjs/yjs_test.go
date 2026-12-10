@@ -105,6 +105,64 @@ func TestNativeYjsRoomConvergenceAndRevocation(t *testing.T) {
 	}
 }
 
+func TestServerAwarenessSynchronizesWithExistingAndLatePeers(t *testing.T) {
+	ctx := t.Context()
+	provider, err := yjs.New(yjs.Config{MaxPending: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer provider.Close()
+	room, err := provider.CreateRoom(ctx, "go-server-presence", realtime.RoomOptions{Persistent: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := provider.JoinRoom(ctx, room.ID, "go-first-peer"); err != nil {
+		t.Fatal(err)
+	}
+	provider.Pending()
+	if err := provider.SetLocalAwareness(ctx, room.ID, map[string]any{"role": "go-guide"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := provider.JoinRoom(ctx, room.ID, "go-late-peer"); !errors.Is(err, realtime.ErrBackpressure) {
+		t.Fatal("the late join did not reserve space for both initial frames")
+	}
+	current := provider.Pending()
+	if len(current) != 1 || current[0].ClientID != "go-first-peer" || current[0].Event != yjs.AwarenessEvent {
+		t.Fatal("the existing peer missed the server awareness update")
+	}
+	if err := provider.JoinRoom(ctx, room.ID, "go-late-peer"); err != nil {
+		t.Fatal(err)
+	}
+	if err := provider.SetLocalAwareness(ctx, room.ID, nil); !errors.Is(err, realtime.ErrBackpressure) {
+		t.Fatal("clearing server awareness failed to reserve outbound capacity")
+	}
+	late := provider.Pending()
+	if len(late) != 2 || late[0].Event != yjs.UpdateEvent || late[1].ClientID != "go-late-peer" || late[1].Event != yjs.AwarenessEvent {
+		t.Fatal("the new peer did not receive a server awareness snapshot")
+	}
+	server := provider.GetAwareness(room.ID)
+	id := server.ClientID()
+	peer := ygo.NewAwareness(6002)
+	for _, update := range []yjs.Message{current[0], late[1]} {
+		if _, err := peer.Apply(update.Data.([]byte), "server"); err != nil || !strings.Contains(string(peer.States()[id]), "go-guide") {
+			t.Fatal("the peer could not decode the server-owned presence")
+		}
+	}
+	if state, _ := server.LocalState(); !strings.Contains(string(state), "go-guide") {
+		t.Fatal("backpressure altered live server awareness")
+	}
+	if err := provider.SetLocalAwareness(ctx, room.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	cleared := provider.Pending()
+	if len(cleared) != 2 {
+		t.Fatal("the provider did not fan out the server awareness removal")
+	}
+	if _, err := peer.Apply(cleared[1].Data.([]byte), "server"); err != nil || peer.States()[id] != nil || provider.GetAwareness(room.ID).States()[id] != nil {
+		t.Fatal("cleared server awareness remained present on the server or peer")
+	}
+}
+
 func insert(doc *ygo.Doc, value string) error {
 	text := ygo.NewText(doc, "page")
 	txn := doc.WriteTxn()
