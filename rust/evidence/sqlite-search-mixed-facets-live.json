@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "838ffedb0333f219c38be33c54864fcf92063600",
+  "sourceTree": "87b62d8fe2ec79da559183827da3c397baa0d443",
+  "scope": "Rust and the pinned published search provider returned the same facet buckets from a shared live SQLite index. The comparison exercised numeric and string values with the same output label, mixed integer and real JSON spellings, a literal string null, a JSON null and a missing property. The six native SQLite tests, three Docker PostgreSQL tests and strict Clippy also passed.",
+  "services": {
+    "SQLite FTS5": {
+      "cases": [
+        {
+          "case": "sqlite_search_shares_fts_and_numeric_queries_with_the_published_provider",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
