@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -38,14 +40,14 @@ func TestMoonshotNativeResponsesLive(t *testing.T) {
 	if err != nil || endpoint.Scheme != "https" || (endpoint.Hostname() != "api.moonshot.ai" && endpoint.Hostname() != "api.moonshot.cn") {
 		t.Skip("native Moonshot web search requires a deployment credential on an official HTTPS endpoint")
 	}
-	config.Timeout = 45 * time.Second
+	config.Timeout = 80 * time.Second
 	provider, err := opencompat.New(config)
 	if err != nil {
 		t.Fatal("could not initialize the native Moonshot provider")
 	}
-	question := "Use the web search tool to look up today's weather forecast in Tokyo. Report the observed temperature and cite a public source."
+	question := "Use the web search tool before answering. Find the latest published European Central Bank EUR-to-USD reference rate. Report its publication date, rate, and the ECB source URL. Do not estimate."
 	request := ai.Chat{RequestID: "go-moonshot-native-search", Model: "kimi-k3.1-pro", NonStreaming: true,
-		Messages: []ai.Message{{Role: ai.User, Text: &question}}, Thinking: &ai.Thinking{Effort: "low"}, MaxTokens: 600,
+		Messages: []ai.Message{{Role: ai.User, Text: &question}}, Thinking: &ai.Thinking{Effort: "low"}, MaxTokens: 800,
 		ServerTools: []ai.ServerTool{{Type: "web_search", Name: "go-public-search"}}}
 	var done *ai.Usage
 	var answer strings.Builder
@@ -112,28 +114,32 @@ func TestMoonshotNativeResponsesSearchAndReplay(t *testing.T) {
 		}
 		return body
 	}
+	frames := []string{
+		`{"type":"response.created","response":{"id":"go-moonshot-search","model":"go-model"}}`,
+		`{"type":"response.output_item.added","item":{"type":"web_search_call","id":"go-search"}}`,
+		`{"type":"response.output_item.done","item":{"type":"web_search_call","id":"go-search","status":"completed"}}`,
+		`{"type":"response.output_item.done","item":{"type":"reasoning","id":"go-summary","summary":[{"type":"summary_text","text":"go-summary"}]}}`,
+		`{"type":"response.output_item.added","item":{"type":"function_call","id":"go-fn","call_id":"go-call","name":"go_tool"}}`,
+		`{"type":"response.output_item.done","item":{"type":"function_call","id":"go-fn","call_id":"go-call","name":"go_tool","arguments":"{}"}}`,
+		`{"type":"response.completed","response":{"id":"go-moonshot-search","usage":{"input_tokens":22,"output_tokens":7,"input_tokens_details":{"cached_tokens":5,"cache_write_tokens":4}}}}`,
+	}
+	stream := "data: " + strings.Join(frames, "\n\ndata: ") + "\n\n"
+	const complete = `{"id":"go-done","status":"completed","output":[],"usage":{"input_tokens":5,"output_tokens":1}}`
+	var streamed, replayed map[string]any
 	transport := moonshotResponsesFixture{
 		open: func(request httpclient.Request) (httpclient.StreamResponse, error) {
-			if verify(request)["stream"] != true {
+			streamed = verify(request)
+			if streamed["stream"] != true {
 				t.Fatal("Moonshot did not request an SSE response")
 			}
-			frames := []string{
-				`{"type":"response.created","response":{"id":"go-moonshot-search","model":"go-model"}}`,
-				`{"type":"response.output_item.added","item":{"type":"web_search_call","id":"go-search"}}`,
-				`{"type":"response.output_item.done","item":{"type":"web_search_call","id":"go-search","status":"completed"}}`,
-				`{"type":"response.output_item.done","item":{"type":"reasoning","id":"go-summary","summary":[{"type":"summary_text","text":"go-summary"}]}}`,
-				`{"type":"response.output_item.added","item":{"type":"function_call","id":"go-fn","call_id":"go-call","name":"go_tool"}}`,
-				`{"type":"response.output_item.done","item":{"type":"function_call","id":"go-fn","call_id":"go-call","name":"go_tool","arguments":"{}"}}`,
-				`{"type":"response.completed","response":{"id":"go-moonshot-search","usage":{"input_tokens":22,"output_tokens":7,"input_tokens_details":{"cached_tokens":5,"cache_write_tokens":4}}}}`,
-			}
 			return httpclient.StreamResponse{Status: http.StatusOK, Header: http.Header{"Content-Type": {"text/event-stream"}},
-				Body: io.NopCloser(strings.NewReader("data: " + strings.Join(frames, "\n\ndata: ") + "\n\n"))}, nil
+				Body: io.NopCloser(strings.NewReader(stream))}, nil
 		},
 		do: func(request httpclient.Request) (httpclient.Response, error) {
-			body := verify(request)
+			replayed = verify(request)
 			var items []json.RawMessage
-			encoded, _ := json.Marshal(body["input"])
-			if body["stream"] != nil || json.Unmarshal(encoded, &items) != nil {
+			encoded, _ := json.Marshal(replayed["input"])
+			if replayed["stream"] != nil || json.Unmarshal(encoded, &items) != nil || len(items) == 0 {
 				t.Fatal("Moonshot non-streaming replay did not carry the original input")
 			}
 			var types []string
@@ -147,7 +153,7 @@ func TestMoonshotNativeResponsesSearchAndReplay(t *testing.T) {
 			if !slices.Equal(types, []string{"web_search_call", "reasoning", "function_call", "function_call_output"}) {
 				t.Fatal("Moonshot replay lost its web search and reasoning history")
 			}
-			return httpclient.Response{Status: http.StatusOK, Body: []byte(`{"id":"go-done","status":"completed","usage":{"input_tokens":5,"output_tokens":1}}`)}, nil
+			return httpclient.Response{Status: http.StatusOK, Body: []byte(complete)}, nil
 		},
 	}
 	provider, err := opencompat.New(opencompat.Config{Name: "moonshot", Endpoint: "https://api.moonshot.ai/v1/chat/completions", DefaultModel: "go-model",
@@ -157,7 +163,7 @@ func TestMoonshotNativeResponsesSearchAndReplay(t *testing.T) {
 	}
 	question, temperature := "go-public-web-question", 0.4
 	input := ai.Chat{RequestID: "go-moonshot-responses", System: "go-public-web-fixture", Temperature: &temperature, EndUserID: identity,
-		Messages: []ai.Message{{Role: ai.User, Text: &question}}, Tools: []ai.Tool{{Name: "go_tool", Schema: json.RawMessage(`{"type":"object"}`)}},
+		Messages: []ai.Message{{Role: ai.User, Text: &question}}, Tools: []ai.Tool{{Name: "go_tool", Description: "go-tool fixture", Schema: json.RawMessage(`{"type":"object"}`)}},
 		ServerTools: []ai.ServerTool{{Type: "web_search", Name: "go-web-search"}}, ToolChoice: &ai.ToolChoice{Mode: ai.ToolRequired}}
 	var signature string
 	var done *ai.Usage
@@ -181,4 +187,69 @@ func TestMoonshotNativeResponsesSearchAndReplay(t *testing.T) {
 	if err := provider.Chat(t.Context(), input, func(ai.Event) error { return nil }); err != nil {
 		t.Fatal("Moonshot could not replay a prior function call as a one-shot response")
 	}
+	t.Run("published_provider", func(t *testing.T) {
+		directory := os.Getenv("MOLECULE_TEST_MOONSHOT_NODE_DIR")
+		if directory == "" {
+			t.Skip("requires the pinned TypeScript Moonshot provider")
+		}
+		if !filepath.IsAbs(directory) {
+			t.Fatal("configure an absolute path for the Moonshot reference")
+		}
+		fixture, err := json.Marshal(map[string]any{
+			"target": target, "identity": identity.Value(), "stream": stream, "complete": json.RawMessage(complete),
+			"streamed": streamed, "replayed": replayed, "usage": done, "signature": signature,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", publishedMoonshotResponses)
+		command.Dir = directory
+		command.Env = []string{"PATH=" + os.Getenv("PATH"), "GO_MOONSHOT_RESPONSES_FIXTURE=" + string(fixture)}
+		if err := command.Run(); err != nil {
+			t.Fatal("the published Moonshot provider disagreed with its Go Responses wire, replay, or usage")
+		}
+	})
 }
+
+const publishedMoonshotResponses = `
+import assert from 'node:assert/strict';
+import {createProvider} from '@molecule/api-ai-moonshot';
+const go = JSON.parse(process.env.GO_MOONSHOT_RESPONSES_FIXTURE);
+const key = 'go-moonshot-reference-key';
+const provider = createProvider({apiKey:key, defaultModel:'go-model'});
+const messages = [{role:'user',content:'go-public-web-question'}];
+const options = {requestId:'go-moonshot-responses', system:'go-public-web-fixture', temperature:0.4,
+  endUserId:go.identity, messages, tools:[{name:'go_tool',description:'go-tool fixture',parameters:{type:'object'}}],
+  serverTools:[{type:'web_search',name:'go-web-search'}], toolChoice:'required'};
+let requests = 0;
+globalThis.fetch = async (address, request) => {
+  const headers = new Headers(request.headers);
+  assert.equal(String(address), go.target);
+  assert.equal(headers.get('authorization'), 'Bearer '+key);
+  assert.equal(headers.get('x-mol-request-id'), options.requestId);
+  const body = JSON.parse(request.body);
+  if (requests++ === 0) {
+    assert.deepEqual(body, go.streamed);
+    return new Response(go.stream, {headers:{'content-type':'text/event-stream'}});
+  }
+  assert.deepEqual(body, go.replayed);
+  return Response.json(go.complete);
+};
+let signature;
+for await (const event of provider.chat(options)) {
+  if (event.type === 'tool_use') signature = event.signature;
+  if (event.type === 'done') assert.deepEqual(event.usage, go.usage);
+}
+assert.match(signature, /^moonshot-responses-items:v1:/);
+for (const replay of [signature, go.signature]) {
+  const history = [...messages,
+    {role:'assistant',content:[{type:'tool_use',id:'go-call',name:'go_tool',input:{},signature:replay}]},
+    {role:'user',content:[{type:'tool_result',tool_use_id:'go-call',content:'go-result'}]}];
+  let complete = false;
+  for await (const event of provider.chat({...options,messages:history,stream:false})) {
+    if (event.type === 'done') complete = true;
+  }
+  assert.equal(complete, true);
+}
+assert.equal(requests, 3);
+`
