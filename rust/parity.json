@@ -12636,6 +12636,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "stripe_subscription_webhooks_match_published_entitlement_projection",
+          "mode": "contract",
+          "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
+          "receipt": "rust/evidence/stripe-published-subscription-webhooks-contract.json"
+        },
+        {
           "case": "stripe_checkout_subscription_and_card_protocol",
           "mode": "stub-server",
           "path": "rust/crates/payments-stripe/tests/stripe_contract.rs"
@@ -12918,6 +12924,12 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "stripe_subscription_webhooks_match_published_entitlement_projection",
+          "mode": "contract",
+          "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
+          "receipt": "rust/evidence/stripe-published-subscription-webhooks-contract.json"
+        },
         {
           "case": "stripe_subscription_updates_match_published_seat_and_proration_options",
           "mode": "contract",
