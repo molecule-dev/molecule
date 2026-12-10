@@ -4913,6 +4913,16 @@
         "mode": "contract",
         "path": "go/bonds/database/duckdb/motherduck_test.go",
         "case": "TestMotherDuckNativeCredentialScope"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/database/motherduck/motherduck_test.go",
+        "case": "TestMotherDuckJSONDoesNotExposeConnectionCredentials"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/database/duckdb/motherduck_test.go",
+        "case": "TestMotherDuckDSNSettingsAndIdentity"
       }
     ]
   },

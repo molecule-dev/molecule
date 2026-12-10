@@ -2,6 +2,7 @@ package motherduck
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -9,6 +10,20 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/database/duckdb"
 )
+
+func TestMotherDuckJSONDoesNotExposeConnectionCredentials(t *testing.T) {
+	const fixture = "go-motherduck-private-fixture"
+	const url = "md:go-fixture?session_name=" + fixture
+	for _, config := range []any{
+		Config{ConnectionString: url, Token: fixture, Settings: map[string]string{"session_name": fixture}},
+		duckdb.MotherDuckConfig{ConnectionString: url, Token: fixture, Settings: map[string]string{"session_name": fixture}},
+	} {
+		body, err := json.Marshal(config)
+		if err != nil || strings.Contains(string(body), fixture) || strings.Contains(fmt.Sprintf("%+v %#v", config, config), fixture) {
+			t.Fatal("a MotherDuck configuration did not safely format")
+		}
+	}
+}
 
 func TestMotherDuckSettingsAndMissingToken(t *testing.T) {
 	const fallback = "go-fallback-fixture"

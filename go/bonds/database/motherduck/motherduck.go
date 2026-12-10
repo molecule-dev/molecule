@@ -18,12 +18,12 @@ const (
 )
 
 type Config struct {
-	ConnectionString string
-	Token            string
+	ConnectionString string `json:"-"`
+	Token            string `json:"-"`
 	TokenEnv         string
 	AcquireTimeout   time.Duration
-	Settings         map[string]string
-	ObserveFailure   database.Observer
+	Settings         map[string]string `json:"-"`
+	ObserveFailure   database.Observer `json:"-"`
 }
 
 func (Config) String() string     { return "MotherDuck database configuration" }
