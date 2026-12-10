@@ -12282,6 +12282,12 @@
   "@molecule/api-resource-readings": {
     "checks": [
       {
+        "case": "readings_lifecycle_matches_published_express_on_live_databases",
+        "mode": "local-live",
+        "path": "rust/crates/readings/tests/readings_contract.rs",
+        "receipt": "rust/evidence/readings-published-express-databases-local-live.json"
+      },
+      {
         "case": "readings_http_validation_matches_the_published_schemas",
         "mode": "contract",
         "path": "rust/crates/readings/tests/readings_contract.rs",
