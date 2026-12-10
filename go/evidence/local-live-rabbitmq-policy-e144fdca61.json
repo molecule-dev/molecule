@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "e144fdca61ebc6e2b3c3e67346428011beb6ecc7",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T08:22:34Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/queue/rabbitmq/published_typescript_test.go",
+      "case": "TestPublishedRabbitMQProviderLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/rabbitmq/published_typescript_test.go",
+      "case": "TestPublishedRabbitMQQueueArgumentsAndDeadLetters",
+      "status": "passed"
+    }
+  ]
+}

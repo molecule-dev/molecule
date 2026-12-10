@@ -12091,7 +12091,7 @@
     ]
   },
   "@molecule/api-queue-rabbitmq": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/queue/rabbitmq/rabbitmq.go",
       "go/bonds/queue/rabbitmq/config.go",
@@ -12215,6 +12215,18 @@
         "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
         "case": "TestRabbitMQSubscriptionRecoveryLive",
         "receipt": "go/evidence/local-live-mysql-rabbit-c23f71c6e2.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/queue/rabbitmq/published_typescript_test.go",
+        "case": "TestPublishedRabbitMQProviderLive",
+        "receipt": "go/evidence/local-live-rabbitmq-policy-e144fdca61.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/queue/rabbitmq/published_typescript_test.go",
+        "case": "TestPublishedRabbitMQQueueArgumentsAndDeadLetters",
+        "receipt": "go/evidence/local-live-rabbitmq-policy-e144fdca61.json"
       }
     ]
   },
