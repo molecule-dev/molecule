@@ -75,10 +75,17 @@ impl Environment {
 
 fn excluded(host: &str, port: u16, exclusions: &str) -> bool {
     exclusions
-        .split(|character: char| matches!(character, ',' | '\u{feff}') || character.is_whitespace())
+        .split(|character| {
+            matches!(
+                character,
+                ',' | '\u{0009}'..='\u{000d}' | ' ' | '\u{00a0}' | '\u{1680}'
+                    | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}'
+                    | '\u{205f}' | '\u{3000}' | '\u{feff}'
+            )
+        })
         .filter(|value| !value.is_empty())
         .any(|value| {
-            let value = value.to_ascii_lowercase();
+            let value = value.to_lowercase();
             if value == "*" {
                 return true;
             }

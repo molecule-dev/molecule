@@ -12,6 +12,7 @@ use molecule_api::{
 };
 use molecule_api_http::proxy_agent::{Agents, Environment, SdkAgent};
 use reqwest::Url;
+use serde_json::{Value, json};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,
@@ -120,6 +121,93 @@ fn proxy_sdk_options_are_absent_for_direct_targets_and_select_only_the_matching_
         &https,
         &agents.for_target(&secure, true).unwrap().unwrap()
     ));
+}
+
+#[test]
+#[ignore = "requires the published Molecule proxy-agent module"]
+fn proxy_resolution_and_pool_options_match_the_published_provider() {
+    let module = std::env::var_os("MOLECULE_TEST_PROXY_AGENT_JS_MODULE").unwrap();
+    let cases = json!([
+        {"env": {}, "targets": ["http://rust-target.test/", "https://rust-target.test/"]},
+        {"env": {
+            "http_proxy": "rust-lower-proxy.test:8080",
+            "HTTP_PROXY": "http://rust-upper-proxy.test:8081",
+            "https_proxy": "",
+            "HTTPS_PROXY": "https://rust-tls-proxy.test:8443",
+            "ALL_PROXY": "http://rust-fallback.test:8000",
+            "no_proxy": ".rust-local.test, *.rust-port.test:8443 [::1]:9922 rust-zero.test:0000\u{feff}rust-spaced.test\u{00a0}rust-web.test",
+            "NO_PROXY": "*"
+        }, "targets": [
+            "http://rust-target.test/", "https://rust-target.test/",
+            "https://child.rust-local.test/", "https://rust-local.test/",
+            "https://host.rust-port.test:8443/", "https://host.rust-port.test/",
+            "http://[::1]:9922/", "http://[::1]:9923/", "http://rust-zero.test:0/",
+            "http://rust-spaced.test/", "https://rust-web.test/"
+        ]},
+        {"env": {
+            "ALL_PROXY": "http://rust-fallback.test:8000",
+            "NO_PROXY": "rust-\u{212a}elvin.test rust-one.test\u{0085}rust-two.test, rust-port.test:000080"
+        }, "targets": [
+            "http://rust-kelvin.test/", "https://rust-one.test/", "https://rust-two.test/",
+            "http://rust-port.test/", "https://rust-port.test/", "http://rust-target.test/"
+        ]},
+        {"env": {"ALL_PROXY": "http://rust-fallback.test:8000", "NO_PROXY": "rust-one.test,*"},
+         "targets": ["https://rust-target.test/"]}
+    ]);
+    let mut native = Vec::new();
+    for case in cases.as_array().unwrap() {
+        let environment = Environment::read(|key| case["env"][key].as_str().map(str::to_owned));
+        let agents = Agents::new(environment, Duration::from_secs(1)).unwrap();
+        let mut outcomes = Vec::new();
+        for target in case["targets"].as_array().unwrap() {
+            let url = Url::parse(target.as_str().unwrap()).unwrap();
+            let agent = agents.for_target(&url, true).unwrap();
+            let transport = agents
+                .for_sdk(&url, true)
+                .unwrap()
+                .map(|agent| match agent {
+                    SdkAgent::Http(_) => "httpAgent",
+                    SdkAgent::Https(_) => "httpsAgent",
+                });
+            let reused = agent.as_ref().is_some_and(|existing| {
+                Arc::ptr_eq(existing, &agents.for_target(&url, true).unwrap().unwrap())
+            });
+            let separate_keep_alive = agent.as_ref().is_some_and(|existing| {
+                !Arc::ptr_eq(existing, &agents.for_target(&url, false).unwrap().unwrap())
+            });
+            agents.reset().unwrap();
+            let replaced_after_reset = agent.as_ref().is_some_and(|existing| {
+                !Arc::ptr_eq(existing, &agents.for_target(&url, true).unwrap().unwrap())
+            });
+            outcomes.push(json!({
+                "proxy": agents.proxy_url(&url).unwrap().map(|proxy| proxy.to_string()),
+                "shouldProxy": agents.should_proxy(&url).unwrap(),
+                "transport": transport,
+                "reused": reused,
+                "separateKeepAlive": separate_keep_alive,
+                "replacedAfterReset": replaced_after_reset,
+            }));
+        }
+        native.push(outcomes);
+    }
+    let output = std::process::Command::new("node")
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/proxy-agent-reference.mjs"
+        ))
+        .arg(module)
+        .arg(cases.to_string())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "published proxy-agent exited with {}",
+        output.status
+    );
+    assert_eq!(
+        json!(native),
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    );
 }
 
 #[derive(Default)]
