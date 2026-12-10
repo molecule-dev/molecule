@@ -7468,12 +7468,48 @@
           "path": "go/staging/dockercompose/managed_database_test.go",
           "case": "TestLiveDockerComposeManagedPGliteConfig",
           "receipt": "go/evidence/local-live-pglite-compose-official-32ae5b2667.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/database/pglite/pglite_test.go",
+          "case": "TestPGliteSocketPolicy"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/conformance_test.go",
+          "case": "TestPGliteConformance",
+          "receipt": "go/evidence/local-live-pglite-settings-55e62874d1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/store_test.go",
+          "case": "TestPGliteDataStore",
+          "receipt": "go/evidence/local-live-pglite-settings-55e62874d1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/migrations_test.go",
+          "case": "TestPGliteLiveMigrationLedger",
+          "receipt": "go/evidence/local-live-pglite-settings-55e62874d1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/pglite/embedded_test.go",
+          "case": "TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines",
+          "receipt": "go/evidence/local-live-pglite-settings-55e62874d1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/pglite/published_typescript_test.go",
+          "case": "TestPGlitePublishedTypeScriptRoundTrip",
+          "receipt": "go/evidence/local-live-pglite-settings-55e62874d1.json"
         }
       ],
       "implementation": [
         "go/bonds/database/pglite/pglite.go",
         "go/bonds/database/pglite/embedded.go",
-        "go/bonds/database/pglite/embedded.mjs"
+        "go/bonds/database/pglite/embedded.mjs",
+        "go/bonds/database/pglite/settings.go"
       ]
     },
     "@molecule/api-database-postgresql": {
