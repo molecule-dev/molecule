@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "92f9826dd0b2fae88b131f82caf9221b78889f43",
+  "sourceTree": "02fe2411996ca4586f1b7bd2edf68e1356117ba0",
+  "cases": ["directory_scan_matches_published_unicode_extensions_and_duplicate_paths"],
+  "reference": { "npm": "@molecule/api-content-markdown@1.0.3" },
+  "scope": "Native and published providers returned the same records from ordinary files with Unicode extension case variants. When the files shared a slug, both reported the same duplicate location and original path using JavaScript's UTF-16 path ordering. The native Markdown suite, both published comparisons, and strict Clippy passed.",
+  "tests": { "passed": 5, "failed": 0, "ignored": 0 }
+}
