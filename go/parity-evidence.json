@@ -1403,7 +1403,8 @@
     "status": "verified",
     "implementation": [
       "go/bonds/aiimage/minimax/minimax.go",
-      "go/bonds/aiimage/internal/imagewire/wire.go"
+      "go/bonds/aiimage/internal/imagewire/wire.go",
+      "go/internal/minimaxwire/secrets.go"
     ],
     "checks": [
       {
@@ -1422,7 +1423,7 @@
         "mode": "stub-server",
         "path": "go/bonds/aiimage/minimax/published_test.go",
         "case": "TestMiniMaxImageLateConfigurationAndPublishedWire/published_provider",
-        "receipt": "go/evidence/stub-minimax-image-wire-62da382042.json"
+        "receipt": "go/evidence/stub-server-minimax-media-c9948f35f4.json"
       },
       {
         "mode": "vendor-live",
@@ -1641,7 +1642,8 @@
       "go/bonds/ai/opencompat/responses_request.go",
       "go/bonds/ai/opencompat/responses_stream.go",
       "go/bonds/ai/opencompat/retry.go",
-      "go/bonds/ai/opencompat/secrets.go"
+      "go/bonds/ai/opencompat/secrets.go",
+      "go/internal/minimaxwire/secrets.go"
     ],
     "checks": [
       {
@@ -2981,7 +2983,8 @@
     "implementation": [
       "go/bonds/aivideo/minimax/minimax.go",
       "go/bonds/aivideo/minimax/request.go",
-      "go/bonds/aivideo/minimax/browser_js.go"
+      "go/bonds/aivideo/minimax/browser_js.go",
+      "go/internal/minimaxwire/secrets.go"
     ],
     "checks": [
       {
@@ -2993,6 +2996,12 @@
         "mode": "stub-server",
         "path": "go/bonds/aivideo/minimax/minimax_test.go",
         "case": "TestMiniMaxVideoSubmitAndStatusLifecycle"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aivideo/minimax/minimax_test.go",
+        "case": "TestMiniMaxVideoSubmitAndStatusLifecycle/published_provider",
+        "receipt": "go/evidence/stub-server-minimax-media-c9948f35f4.json"
       },
       {
         "mode": "vendor-live",
