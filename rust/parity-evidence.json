@@ -5135,6 +5135,12 @@
         "case": "ses_inbound_reply_retains_threading_in_signed_outbound_ses_request",
         "mode": "stub-server",
         "path": "rust/crates/email-inbound-ses/tests/ses_inbound_contract.rs"
+      },
+      {
+        "case": "ses_inbound_reply_retains_threading_in_signed_outbound_ses_request",
+        "mode": "stub-server",
+        "path": "rust/crates/email-inbound-ses/tests/ses_inbound_contract.rs",
+        "receipt": "rust/evidence/ses-inbound-reply-regional-id-stub.json"
       }
     ]
   },
@@ -5269,6 +5275,12 @@
         "mode": "stub-server",
         "path": "rust/crates/aws-services/tests/ses_contract.rs",
         "receipt": "rust/evidence/ses-sdk-credential-chain-loopback.json"
+      },
+      {
+        "case": "ses_matches_the_published_provider_for_mime_and_delivery_envelopes",
+        "mode": "stub-server",
+        "path": "rust/crates/aws-services/tests/ses_contract.rs",
+        "receipt": "rust/evidence/ses-published-wire-mime-stub.json"
       }
     ],
     "implementation": [
