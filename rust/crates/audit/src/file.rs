@@ -1,6 +1,6 @@
 use std::{
     fs::{self, File, OpenOptions},
-    io::{self, BufRead, BufReader, Write},
+    io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write},
     num::NonZeroU64,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, PoisonError},
@@ -129,10 +129,25 @@ impl Storage {
                 || self.options.directory.join(format!("{base}.ndjson")),
                 |(_, path)| path.clone(),
             );
-        let mut file = writable(&path, false)?;
+        let (mut file, readable) = match writable(&path, false, true) {
+            Ok(file) => (file, true),
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+                (writable(&path, false, false)?, false)
+            }
+            Err(error) => return Err(error),
+        };
         let length = file.metadata()?.len();
+        let separator = if length == 0 || !readable {
+            false
+        } else {
+            let mut tail = [0];
+            file.seek(SeekFrom::End(-1))?;
+            file.read_exact(&mut tail)?;
+            tail[0] != b'\n'
+        };
         if length > 0
-            && length.saturating_add(bytes.len() as u64) > self.options.max_file_size.get()
+            && length.saturating_add(bytes.len() as u64 + u64::from(separator))
+                > self.options.max_file_size.get()
         {
             let timestamp = Utc::now().timestamp_millis();
             for suffix in 0..100u32 {
@@ -142,7 +157,7 @@ impl Storage {
                     format!("{base}-{timestamp}-{suffix}.ndjson")
                 };
                 let path = self.options.directory.join(name);
-                match writable(&path, true) {
+                match writable(&path, true, false) {
                     Ok(mut rotated) => {
                         rotated.write_all(bytes)?;
                         *active = Some((date, path));
@@ -154,7 +169,14 @@ impl Storage {
             }
             return Err(io::ErrorKind::AlreadyExists.into());
         }
-        file.write_all(bytes)?;
+        if separator {
+            let mut record = Vec::with_capacity(bytes.len() + 1);
+            record.push(b'\n');
+            record.extend_from_slice(bytes);
+            file.write_all(&record)?;
+        } else {
+            file.write_all(bytes)?;
+        }
         *active = Some((date, path));
         Ok(())
     }
@@ -200,9 +222,13 @@ impl Storage {
     }
 }
 
-fn writable(path: &Path, new_file: bool) -> io::Result<File> {
+fn writable(path: &Path, new_file: bool, readable: bool) -> io::Result<File> {
     let mut options = OpenOptions::new();
-    options.append(true).create(!new_file).create_new(new_file);
+    options
+        .read(readable)
+        .append(true)
+        .create(!new_file)
+        .create_new(new_file);
     no_follow(&mut options);
     #[cfg(unix)]
     {

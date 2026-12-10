@@ -414,6 +414,36 @@ async fn file_audit_rotates_before_overflow_and_reads_past_bad_lines() {
 }
 
 #[tokio::test]
+async fn file_audit_recovers_appends_after_an_unterminated_legacy_record() {
+    for ending in ["", "\n{\"id\":\"rust-interrupted"] {
+        let directory = Scratch::new();
+        let path = directory.0.join(format!(
+            "rust-audit-{}.ndjson",
+            chrono::Utc::now().date_naive()
+        ));
+        let legacy = json!({
+            "id":"rust-legacy-before", "actor":"rust-audit-actor", "action":"read",
+            "resource":"rust-audit-recovery", "timestamp":"2025-01-01T00:00:00.000Z",
+        });
+        fs::write(&path, format!("{legacy}{ending}")).unwrap();
+        let file = FileAudit::new(FileOptions {
+            directory: directory.0.clone(),
+            prefix: "rust-audit".to_owned(),
+            ..FileOptions::default()
+        })
+        .unwrap();
+        file.log(event("rust-audit-recovery", "rust-audit-actor", "create"))
+            .await
+            .unwrap();
+        let records = file.query(AuditQuery::default()).await.unwrap().data;
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[0].entry.action, "create");
+        assert_eq!(records[1].id, "rust-legacy-before");
+        assert!(fs::read(&path).unwrap().ends_with(b"\n"));
+    }
+}
+
+#[tokio::test]
 async fn file_audit_validates_paths_reports_missing_writes_and_exports_inert_csv() {
     let directory = Scratch::new();
     let invalid = FileAudit::new(FileOptions {
