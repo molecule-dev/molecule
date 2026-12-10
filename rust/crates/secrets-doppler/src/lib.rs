@@ -7,8 +7,9 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use http::{
     Method,
-    header::{ACCEPT, AUTHORIZATION},
+    header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE},
 };
+use molecule_api::analytics::{BondFailure, BondFailures};
 use molecule_api::http::HttpError;
 use molecule_api::logger::{Console, Entry, Level, Logger};
 use molecule_api::secrets::{
@@ -62,6 +63,7 @@ pub struct Doppler {
     config: Config,
     fallback: bool,
     logger: Arc<dyn Logger>,
+    failures: Option<Arc<BondFailures>>,
     state: Mutex<State>,
 }
 
@@ -85,6 +87,7 @@ impl Doppler {
             config,
             fallback,
             logger: Arc::new(Console),
+            failures: None,
             state: Mutex::default(),
         })
     }
@@ -106,13 +109,50 @@ impl Doppler {
         self
     }
 
+    pub fn with_failure_tracking(mut self, failures: Arc<BondFailures>) -> Self {
+        self.failures = Some(failures);
+        self
+    }
+
+    fn observe<T>(
+        &self,
+        operation: &'static str,
+        result: Result<T, SecretError>,
+    ) -> Result<T, SecretError> {
+        result.inspect_err(|error| {
+            let Some(failures) = &self.failures else {
+                return;
+            };
+            let bond = "secrets-doppler";
+            let error_name = match error {
+                SecretError::Http(HttpError::Rejected(401 | 403)) => "DopplerAccessDenied",
+                SecretError::Http(HttpError::Rejected(status)) => {
+                    failures.track_http(bond, operation, "Http", *status);
+                    return;
+                }
+                SecretError::Http(HttpError::InvalidConfiguration) => "DopplerNotConfigured",
+                SecretError::Http(HttpError::InvalidRequest) => "InvalidDopplerRequest",
+                SecretError::Http(HttpError::InvalidResponse) => "InvalidDopplerResponse",
+                _ => "DopplerUnavailable",
+            };
+            failures.track(BondFailure {
+                bond,
+                operation,
+                error_name,
+                message: None,
+                detail: None,
+            });
+        })
+    }
+
     /// Register the vault credential's setup metadata without reading its value.
     pub fn register_definition(definitions: &Definitions) {
         let mut definition = Definition::required(
             "DOPPLER_TOKEN",
-            "Doppler service token for the selected project config.",
+            "Doppler service token — Create a service token for your project config (Project → Access → Service Tokens).",
         );
         definition.help_url = Some("https://dashboard.doppler.com/".to_owned());
+        definition.example = Some("dp.st....".to_owned());
         definitions.register(definition);
     }
 
@@ -164,6 +204,7 @@ impl Doppler {
             .client
             .request(Method::GET, segments)?
             .header(ACCEPT, "application/json")
+            .header(CONTENT_TYPE, "application/json")
             .query(&query);
         accepted(send(request).await?)
     }
@@ -230,6 +271,34 @@ impl Doppler {
             fields: &fields,
         });
     }
+
+    async fn read_keys(
+        &self,
+        keys: &[String],
+        operation: &'static str,
+    ) -> Result<SecretValues, SecretError> {
+        if keys.is_empty() {
+            return Ok(SecretValues::new());
+        }
+        let mut state = self.state.lock().await;
+        match self.observe(operation, self.download(&mut state, false).await) {
+            Ok(values) => Ok(keys
+                .iter()
+                .map(|key| (key.clone(), values.get(key).cloned()))
+                .collect()),
+            Err(error) => {
+                let fallback = (self.fallback && state.denied.is_none()).then(|| {
+                    keys.iter()
+                        .map(|key| (key.clone(), environment(key)))
+                        .collect()
+                });
+                // Release the provider mutex before invoking an application's logger.
+                drop(state);
+                self.log_lookup(&error, fallback.is_some());
+                fallback.ok_or(error)
+            }
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -252,38 +321,27 @@ impl SecretsProvider for Doppler {
         "doppler"
     }
 
+    async fn get(&self, key: &str) -> Result<Option<SecretValue>, SecretError> {
+        let mut values = self.read_keys(&[key.to_owned()], "get").await?;
+        Ok(values.remove(key).flatten())
+    }
+
     async fn get_many(&self, keys: &[String]) -> Result<SecretValues, SecretError> {
-        let mut state = self.state.lock().await;
-        match self.download(&mut state, false).await {
-            Ok(values) => Ok(keys
-                .iter()
-                .map(|key| (key.clone(), values.get(key).cloned()))
-                .collect()),
-            Err(error) => {
-                let fallback = (self.fallback && state.denied.is_none()).then(|| {
-                    keys.iter()
-                        .map(|key| (key.clone(), environment(key)))
-                        .collect()
-                });
-                // Release the provider mutex before invoking an application's logger.
-                drop(state);
-                self.log_lookup(&error, fallback.is_some());
-                fallback.ok_or(error)
-            }
-        }
+        self.read_keys(keys, "getMany").await
     }
 
     async fn is_available(&self) -> bool {
         let mut state = self.state.lock().await;
-        self.download(&mut state, true).await.is_ok()
+        self.observe("isAvailable", self.download(&mut state, true).await)
+            .is_ok()
     }
 
     async fn set(&self, key: &str, value: &SecretValue) -> Result<(), SecretError> {
-        self.update(key, value.expose()).await
+        self.observe("set", self.update(key, value.expose()).await)
     }
 
     async fn delete(&self, key: &str) -> Result<(), SecretError> {
-        self.update(key, "").await
+        self.observe("delete", self.update(key, "").await)
     }
 }
 

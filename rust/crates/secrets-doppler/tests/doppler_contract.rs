@@ -1,18 +1,22 @@
 use std::collections::BTreeMap;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use axum::extract::{OriginalUri, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use molecule_api::bond::Registry;
 use molecule_api::http::HttpError;
 use molecule_api::logger::{Entry, LOGGER, Logger};
 use molecule_api::secrets::{
     ConfigStatus, Definition, Definitions, SECRETS, SecretError, SecretValue, SecretsProvider,
     config_report, get_required, sync_to_command, validate,
+};
+use molecule_api::{
+    analytics::{ANALYTICS, Analytics, AnalyticsError, BondFailures, Event, PageView, User},
+    bond::Registry,
 };
 use molecule_api_secrets_doppler::{Config, Doppler};
 use serde_json::{Value, json};
@@ -54,6 +58,22 @@ impl Logger for CaptureLog {
             .lock()
             .unwrap()
             .push(format!("{} {:?}", entry.message, entry.fields));
+    }
+}
+
+struct CaptureFailure(mpsc::UnboundedSender<Event>);
+
+#[async_trait::async_trait]
+impl Analytics for CaptureFailure {
+    async fn identify(&self, _user: User) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+    async fn track(&self, event: Event) -> Result<(), AnalyticsError> {
+        self.0.send(event).expect("failure collector is active");
+        Ok(())
+    }
+    async fn page(&self, _page: PageView) -> Result<(), AnalyticsError> {
+        Ok(())
     }
 }
 
@@ -139,6 +159,63 @@ async fn fixture(
     .unwrap()
     .with_logger(logger.clone());
     (Arc::new(provider), requests, logger, server)
+}
+
+#[tokio::test]
+async fn doppler_reports_scoped_failure_classes_without_credential_payloads() {
+    let endpoints = [StatusCode::SERVICE_UNAVAILABLE, StatusCode::FORBIDDEN];
+    let (provider, mut calls, logger, server) = fixture(&endpoints, false).await;
+    let registry = Arc::new(Registry::default());
+    let (sender, mut receiver) = mpsc::unbounded_channel();
+    registry.bond(ANALYTICS, Arc::new(CaptureFailure(sender)));
+    let provider = Arc::try_unwrap(provider)
+        .unwrap_or_else(|_| panic!("fixture owns one provider"))
+        .with_failure_tracking(Arc::new(BondFailures::attached(&registry)));
+    assert!(provider.get_many(&[]).await.unwrap().is_empty());
+    assert!(calls.try_recv().is_err());
+    assert!(matches!(
+        provider.get(FIXTURE_NAME).await,
+        Err(SecretError::Http(HttpError::Rejected(503)))
+    ));
+    assert!(matches!(
+        provider.get_many(&[FIXTURE_NAME.to_owned()]).await,
+        Err(SecretError::Http(HttpError::Rejected(403)))
+    ));
+    let mut redacted = BTreeMap::new();
+    for _ in endpoints {
+        let event = tokio::time::timeout(Duration::from_secs(2), receiver.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(event.name, "bond.failure");
+        let fields = event.properties.unwrap();
+        let serialized = serde_json::to_string(&fields).unwrap();
+        assert!(
+            !serialized.contains(FIXTURE_NAME)
+                && !serialized.contains(FIXTURE_TOKEN)
+                && !serialized.contains(FIXTURE_VALUE)
+        );
+        assert_eq!(fields["bond"], "secrets-doppler");
+        redacted.insert(
+            fields["operation"].as_str().unwrap().to_owned(),
+            fields["errorName"].as_str().unwrap().to_owned(),
+        );
+        let Call::Get(_, headers, _) = calls.try_recv().unwrap() else {
+            panic!("expected scoped metadata request");
+        };
+        assert_eq!(headers[header::CONTENT_TYPE], "application/json");
+    }
+    assert_eq!(redacted["get"], "Http503");
+    assert_eq!(redacted["getMany"], "DopplerAccessDenied");
+    assert!(
+        logger
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|entry| !entry.contains(FIXTURE_TOKEN) && !entry.contains(FIXTURE_VALUE))
+    );
+    server.abort();
 }
 
 #[tokio::test]
