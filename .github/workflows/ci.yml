@@ -43,7 +43,7 @@ env:
 
 jobs:
   python-parity:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       rabbitmq:
         image: rabbitmq:4.2-alpine
@@ -749,7 +749,7 @@ jobs:
           detect --source=/repo --no-git --redact --verbose
 
   rust-parity:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_DEV_DEBUG: '0'
