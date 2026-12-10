@@ -702,7 +702,7 @@ async fn searches_existing_indexes_with_the_published_pg_provider() {
             .await
             .unwrap()
             .unwrap()["title"],
-        "Published search"
+        "Published search's edge-case"
     );
     search.create_index(index, None).await.unwrap();
     search
@@ -710,9 +710,9 @@ async fn searches_existing_indexes_with_the_published_pg_provider() {
             index,
             "rust-native",
             &object(json!({
-                "title":"Native search", "rank":2, "observedAt":"2024-12-31T23:00:00Z",
-                "visible":"5", "active":false, "nullable":"null"
-            })),
+            "title":"Native search's edge-case", "rank":2, "observedAt":"2024-12-31T23:00:00Z",
+                    "visible":"5", "active":false, "nullable":"null"
+                })),
         )
         .await
         .unwrap();
@@ -732,9 +732,23 @@ async fn searches_existing_indexes_with_the_published_pg_provider() {
             json!({"filters":{"active":false},"sort":[{"field":"active","direction":"asc"}]}),
         ),
         ("nullFilter", json!({"filters":{"nullable":null}})),
+        (
+            "highlight",
+            json!({"text":"search's\u{feff}edge-case","highlight":true}),
+        ),
+        ("punctuation", json!({"text":"( & )"})),
     ] {
         let query: SearchQuery = serde_json::from_value(query).unwrap();
         let result = search.search(index, &query).await.unwrap();
+        if case == "highlight" {
+            assert_eq!(result.total, 2);
+            assert!(
+                result
+                    .hits
+                    .iter()
+                    .all(|hit| hit.score > 0.0 && hit.highlights.contains_key("_content"))
+            );
+        }
         let mut response = serde_json::to_value(result).unwrap();
         response.as_object_mut().unwrap().remove("processingTimeMs");
         wire.insert(case.to_owned(), response);

@@ -740,12 +740,6 @@ fn full_text(document: &Document) -> String {
         .join(" ")
 }
 
-fn words(text: &str) -> BTreeSet<&str> {
-    text.split(|character: char| !character.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .collect()
-}
-
 fn parse_document(mut row: Row) -> Result<Map<String, Value>, SearchFailure> {
     match json_cell(row.remove("document").ok_or(SearchError::InvalidResponse)?)? {
         Value::Object(document) => Ok(document),

@@ -46,7 +46,7 @@ try {
       fields: { rank: 'number', observedAt: 'date', active: 'boolean' },
     })
     await provider.index(index, 'rust-published', {
-      title: 'Published search',
+      title: "Published search's edge-case",
       rank: '10',
       observedAt: '2025-01-01T01:00:00+04:00',
       visible: 5,
@@ -69,6 +69,8 @@ try {
           sort: [{ field: 'active', direction: 'asc' }],
         }),
         nullFilter: await stableResult({ filters: { nullable: null } }),
+        highlight: await stableResult({ text: "search's\uFEFFedge-case", highlight: true }),
+        punctuation: await stableResult({ text: '( & )' }),
         fromRust: await provider.getDocument(index, 'rust-native'),
       }
       assert.deepEqual(native, JSON.parse(JSON.stringify(reference)))

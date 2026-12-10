@@ -16,7 +16,7 @@ use regex::Regex;
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
-use super::{Backend, DatabaseSearchBinding, SearchFailure, Tables, parse_document, words};
+use super::{Backend, DatabaseSearchBinding, SearchFailure, Tables, parse_document};
 
 static SQLITE_WORD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"[\p{L}\p{N}\p{Co}][\p{L}\p{N}\p{M}\p{Co}]*").expect("valid Unicode word pattern")
@@ -86,29 +86,18 @@ impl MatchSql {
         if trim_coercion_whitespace(text).is_empty() {
             return result;
         }
-        let terms: Vec<_> = match backend {
-            Backend::Sqlite => SQLITE_WORD
-                .find_iter(text)
-                .map(|word| word.as_str())
-                .collect(),
-            Backend::Postgres(_) => words(text).into_iter().collect(),
-        };
-        if terms.is_empty() && matches!(backend, Backend::Postgres(_)) {
-            result.predicate.push("1=0".into());
-            return result;
-        }
         match backend {
             Backend::Sqlite => {
-                let terms = if terms.is_empty() {
-                    "\"\"".into()
+                let terms = SQLITE_WORD
+                    .find_iter(text)
+                    .map(|word| format!("\"{}\"*", word.as_str()))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let slot = result.bindings.text(if terms.is_empty() {
+                    "\"\"".to_owned()
                 } else {
                     terms
-                        .into_iter()
-                        .map(|word| format!("\"{word}\"*"))
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                };
-                let slot = result.bindings.text(terms);
+                });
                 result.from.push_str(&format!(
                     " JOIN {} ON {}.rowid=d.rowid",
                     tables.fts, tables.fts
@@ -120,16 +109,13 @@ impl MatchSql {
                 result.sqlite_match = true;
             }
             Backend::Postgres(options) => {
-                let terms = terms
-                    .into_iter()
-                    .map(|word| format!("'{word}':*"))
-                    .collect::<Vec<_>>()
-                    .join(" & ");
+                let terms = postgres_prefix_terms(text);
                 let config = result.bindings.text(&options.language);
                 let query = result.bindings.text(terms);
                 let built = format!("to_tsquery({config}::regconfig,{query})");
                 result.predicate.push(format!("d.search_vector @@ {built}"));
-                result.rank = format!("ts_rank(d.search_vector,{built})");
+                // The published driver decodes the decimal representation of PostgreSQL real values.
+                result.rank = format!("ts_rank(d.search_vector,{built})::text::double precision");
                 result.pg_match = Some((config, query));
             }
         }
@@ -234,9 +220,7 @@ impl DatabaseSearchBinding<'_> {
                     tables.fts
                 )
             } else if let Some((config, search)) = &where_sql.pg_match {
-                let settings = data.text(format!(
-                    "StartSel={marker}[, StopSel={marker}], MaxWords=24"
-                ));
+                let settings = data.text(format!("StartSel={marker}[, StopSel={marker}]"));
                 format!(
                     ", ts_headline({config}::regconfig,d.content,to_tsquery({config}::regconfig,{search}),{settings}) AS snippet"
                 )
@@ -281,10 +265,15 @@ impl DatabaseSearchBinding<'_> {
                             let id = text(&mut row, "id")?;
                             let score = score(&mut row)?;
                             let highlights = match row.remove("snippet") {
-                                Some(Cell::Text(snippet)) => BTreeMap::from([(
-                                    "_content".into(),
-                                    vec![escape(&snippet, &marker)],
-                                )]),
+                                Some(Cell::Text(snippet))
+                                    if matches!(backend, Backend::Sqlite)
+                                        || !snippet.is_empty() =>
+                                {
+                                    BTreeMap::from([(
+                                        "_content".into(),
+                                        vec![escape(&snippet, &marker)],
+                                    )])
+                                }
                                 _ => BTreeMap::new(),
                             };
                             Ok(SearchHit {
@@ -344,11 +333,7 @@ impl DatabaseSearchBinding<'_> {
         if options.limit == 0 {
             return Ok(Vec::new());
         }
-        let matching = match &self.backend {
-            Backend::Sqlite => !trim_coercion_whitespace(input).is_empty(),
-            Backend::Postgres(_) => !words(input).is_empty(),
-        };
-        if !matching {
+        if trim_coercion_whitespace(input).is_empty() {
             return Ok(Vec::new());
         }
         let mut sql = MatchSql::new(&tables, &self.backend, input);
@@ -379,6 +364,17 @@ impl DatabaseSearchBinding<'_> {
             })
             .collect()
     }
+}
+
+fn postgres_prefix_terms(text: &str) -> String {
+    text.split(|character: char| {
+        let mut bytes = [0; 4];
+        trim_coercion_whitespace(character.encode_utf8(&mut bytes)).is_empty()
+    })
+    .filter(|token| !token.is_empty())
+    .map(|token| format!("'{}':*", token.replace('\\', "\\\\").replace('\'', "''")))
+    .collect::<Vec<_>>()
+    .join(" & ")
 }
 
 fn sort_field(
