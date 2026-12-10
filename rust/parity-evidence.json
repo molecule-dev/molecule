@@ -12459,13 +12459,15 @@
     "checks": [
       {
         "case": "sqlite_firmware_owner_scopes_commands_and_idempotent_reports",
-        "mode": "contract",
-        "path": "rust/crates/firmware/tests/firmware_contract.rs"
+        "mode": "local-live",
+        "path": "rust/crates/firmware/tests/firmware_contract.rs",
+        "receipt": "rust/evidence/firmware-device-report-cache-control-local-live.json"
       },
       {
         "case": "postgres_firmware_owner_scopes_commands_and_idempotent_reports",
         "mode": "local-live",
-        "path": "rust/crates/firmware/tests/firmware_contract.rs"
+        "path": "rust/crates/firmware/tests/firmware_contract.rs",
+        "receipt": "rust/evidence/firmware-device-report-cache-control-local-live.json"
       },
       {
         "case": "MLCL HTTP preflight verifies owner-scoped firmware draft, edit and publication and rejected device reports on both scaffold shapes and databases",

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "9a6cd856125a678550979c4ae9e79bd8fb6a519f",
+  "sourceTree": "8d69c9886ba236fc8ef76b4d401afdeb027175f5",
+  "reference": {
+    "npm": "@molecule/api-resource-firmware@1.1.1",
+    "fixture": "rust/crates/firmware/tests/firmware-http-reference.mjs"
+  },
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_firmware_owner_scopes_commands_and_idempotent_reports",
+          "path": "rust/crates/firmware/tests/firmware_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_firmware_owner_scopes_commands_and_idempotent_reports",
+          "path": "rust/crates/firmware/tests/firmware_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Native Axum device status responses included Cache-Control no-store for successful completion and duplicates, unauthorized tokens, mismatched devices, inaccessible tasks, and invalid payloads on both SQLite and a disposable Docker PostgreSQL database. The exact published Express router returned the same header for 401, 403, and 400 responses over real loopback HTTP. Strict Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
