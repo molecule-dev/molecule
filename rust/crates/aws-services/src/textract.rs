@@ -1,27 +1,70 @@
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use molecule_api::{
+    analytics::{BondFailure, BondFailures},
     http::HttpError,
     ocr::{Input, OcrProvider, OcrResult, Options, Page},
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{AwsCredentials, AwsJson, Config};
+use crate::{AwsCredentials, AwsJson, Config, SigningCredentials};
 
 const MAX_BYTES: usize = 5 * 1024 * 1024;
 
-pub struct Textract(AwsJson);
+pub struct Textract {
+    client: AwsJson,
+    failures: Option<Arc<BondFailures>>,
+}
 
 impl Textract {
     pub fn new(credentials: AwsCredentials, config: Config) -> Result<Self, HttpError> {
-        Ok(Self(AwsJson::new("textract", credentials, config)?))
+        Ok(Self {
+            client: AwsJson::new("textract", credentials, config)?,
+            failures: None,
+        })
     }
 
     pub fn from_env() -> Result<Self, HttpError> {
-        Self::new(
-            AwsCredentials::from_env()?,
-            Config::from_env("AWS_TEXTRACT_REGION", "AWS_TEXTRACT_ENDPOINT"),
-        )
+        Self::with_default_credentials(Config::from_env(
+            "AWS_TEXTRACT_REGION",
+            "AWS_TEXTRACT_ENDPOINT",
+        ))
+    }
+
+    /// Resolve AWS credentials through the SDK chain when the first request is made.
+    pub fn with_default_credentials(config: Config) -> Result<Self, HttpError> {
+        Ok(Self {
+            client: AwsJson::with_credentials(
+                "textract",
+                SigningCredentials::DefaultChain(Box::default()),
+                config,
+            )?,
+            failures: None,
+        })
+    }
+
+    pub fn with_failure_tracking(mut self, failures: Arc<BondFailures>) -> Self {
+        self.failures = Some(failures);
+        self
+    }
+
+    fn report_failure(&self, error: &HttpError) {
+        let Some(failures) = &self.failures else {
+            return;
+        };
+        if let HttpError::Rejected(status) = error {
+            failures.track_http("ocr-textract", "recognize", "AwsTextractHttp", *status);
+        } else {
+            failures.track(BondFailure {
+                bond: "ocr-textract",
+                operation: "recognize",
+                error_name: "AwsTextractRequestFailed",
+                message: None,
+                detail: None,
+            });
+        }
     }
 }
 
@@ -46,7 +89,7 @@ struct Detection {
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct Block {
-    block_type: String,
+    block_type: Option<String>,
     text: Option<String>,
     confidence: Option<f64>,
 }
@@ -68,7 +111,7 @@ impl OcrProvider for Textract {
             return Err(HttpError::InvalidRequest);
         }
         let result: Detection = self
-            .0
+            .client
             .call(
                 "Textract.DetectDocumentText",
                 &DetectDocumentText {
@@ -77,7 +120,8 @@ impl OcrProvider for Textract {
                     },
                 },
             )
-            .await?;
+            .await
+            .inspect_err(|error| self.report_failure(error))?;
         let mut lines = Vec::new();
         let mut scores = 0.0;
         let mut scored = 0;
@@ -85,7 +129,7 @@ impl OcrProvider for Textract {
             .blocks
             .into_iter()
             .flatten()
-            .filter(|block| block.block_type == "LINE")
+            .filter(|block| block.block_type.as_deref() == Some("LINE"))
         {
             lines.push(block.text.unwrap_or_default());
             if let Some(confidence) = block.confidence {

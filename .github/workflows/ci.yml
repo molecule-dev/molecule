@@ -946,6 +946,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-emails-ses@1.0.12 @molecule/api-emails@1.0.4 @molecule/api-bond@1.0.5 @molecule/api-secrets@1.0.2
           export MOLECULE_TEST_SES_JS_MODULE="$fixture/node_modules/@molecule/api-emails-ses/dist/index.js"
           cargo +stable test -p molecule-api-aws-services --locked --test ses_contract ses_matches_the_published_provider_for_mime_and_delivery_envelopes -- --exact --ignored
+      - name: Compare Textract request bytes, line results, and failures with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ocr-textract@1.1.0 @molecule/api-ocr@1.1.1 @molecule/api-bond@1.0.5 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_TEXTRACT_JS_MODULE="$fixture/node_modules/@molecule/api-ocr-textract/dist/index.js"
+          cargo +stable test -p molecule-api-aws-services --locked --test aws_contract textract_matches_published_document_and_line_contract -- --exact --ignored
       - name: Compare Mailgun delivery and sandbox outcomes with the published provider
         working-directory: rust
         run: |

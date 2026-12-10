@@ -1,4 +1,7 @@
 use std::{
+    fs,
+    path::Path,
+    process::Command,
     sync::{
         Arc,
         atomic::{AtomicU8, Ordering},
@@ -17,6 +20,7 @@ use axum::{
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use molecule_api::{
     ai_translation::{Formality, LanguageType, TRANSLATION, Text, TranslateParams, Translator},
+    analytics::{ANALYTICS, Analytics, AnalyticsError, BondFailures, Event, PageView, User},
     bond::Registry,
     http::HttpError,
     ocr::{Input, OCR, OcrProvider, Options},
@@ -35,6 +39,24 @@ struct Fixture {
     list_attempts: AtomicU8,
 }
 
+struct FailureReceiver(mpsc::UnboundedSender<Event>);
+
+#[async_trait::async_trait]
+impl Analytics for FailureReceiver {
+    async fn identify(&self, _: User) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+
+    async fn track(&self, event: Event) -> Result<(), AnalyticsError> {
+        self.0.send(event).unwrap();
+        Ok(())
+    }
+
+    async fn page(&self, _: PageView) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+}
+
 async fn vendor(State(fixture): State<Arc<Fixture>>, headers: HeaderMap, bytes: Bytes) -> Response {
     let body: Value = serde_json::from_slice(&bytes).unwrap();
     let target = headers["x-amz-target"].to_str().unwrap();
@@ -50,9 +72,16 @@ async fn vendor(State(fixture): State<Arc<Fixture>>, headers: HeaderMap, bytes: 
             "TranslatedText":format!("Übersetzt {}", body["Text"].as_str().unwrap().replace("{{2}}", "{{ 2 }}")),
             "SourceLanguageCode":"en"
         })).into_response(),
+        "Textract.DetectDocumentText" if body["Document"]["Bytes"] == STANDARD.encode(b"rust-empty") => {
+            Json(json!({})).into_response()
+        }
+        "Textract.DetectDocumentText" if body["Document"]["Bytes"] == STANDARD.encode(b"rust-error") => {
+            (StatusCode::FORBIDDEN, Json(json!({"message":"rust-wire-private-details"}))).into_response()
+        }
         "Textract.DetectDocumentText" => Json(json!({
             "Blocks":[
                 {"BlockType":"PAGE"},{"BlockType":"LINE","Text":"Rust first line","Confidence":75},
+                {"Text":"No type","Confidence":100},
                 {"BlockType":"WORD","Text":"Rust","Confidence":100},
                 {"BlockType":"LINE","Text":"Rust second line","Confidence":95},
                 {"BlockType":"LINE","Text":"Rust unscored line"}
@@ -70,6 +99,7 @@ async fn fixture() -> (String, Calls, tokio::task::JoinHandle<()>) {
     let (observed, calls) = mpsc::unbounded_channel();
     let router = Router::new()
         .route("/rust-aws", post(vendor))
+        .route("/rust-aws/", post(vendor))
         .with_state(Arc::new(Fixture {
             calls: observed,
             list_attempts: AtomicU8::default(),
@@ -242,6 +272,155 @@ async fn textract_uses_document_bytes_and_only_line_confidence() {
             "text":text,"pages":[{"pageNumber":1,"text":text,"confidence":0.85}]
         })
     );
+    server.abort();
+}
+
+#[tokio::test]
+async fn textract_default_chain_loads_a_shared_profile_after_construction() {
+    const CHILD: &str = "MOLECULE_RUST_TEXTRACT_DEFAULT_CHAIN_CASE";
+    const PROFILE: &str = "rust-textract-shared-profile";
+    const MISSING: &str = "rust-textract-missing-profile";
+    if let Ok(case) = std::env::var(CHILD) {
+        let textract = Textract::from_env().expect("defer credentials until a valid input");
+        let invalid = textract
+            .recognize(
+                Input {
+                    data: b"rust-invalid",
+                    mime_type: "application/pdf",
+                },
+                &Options::default(),
+            )
+            .await;
+        assert_eq!(invalid.unwrap_err(), HttpError::InvalidRequest);
+        if case == PROFILE {
+            fs::write(
+                std::env::var_os("AWS_SHARED_CREDENTIALS_FILE").unwrap(),
+                format!("[{PROFILE}]\naws_access_key_id = {PROFILE}\naws_secret_access_key = rust-textract-profile-fixture\n"),
+            )
+            .unwrap();
+        }
+        let result = textract
+            .recognize(
+                Input {
+                    data: b"rust-empty",
+                    mime_type: "image/jpg",
+                },
+                &Options::default(),
+            )
+            .await;
+        if case == PROFILE {
+            let result = result.unwrap();
+            assert_eq!(result.pages[0].confidence, None);
+        } else {
+            assert_eq!(result.unwrap_err(), HttpError::InvalidConfiguration);
+        }
+        return;
+    }
+    let (endpoint, mut calls, server) = fixture().await;
+    let config = tempfile::tempdir().unwrap();
+    let credentials = tempfile::NamedTempFile::new_in(config.path()).unwrap();
+    let outcomes = tokio::task::spawn_blocking(move || {
+        [PROFILE, MISSING].map(|case| {
+            Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "textract_default_chain_loads_a_shared_profile_after_construction",
+                ])
+                .env_clear()
+                .env(CHILD, case)
+                .env("AWS_TEXTRACT_ENDPOINT", &endpoint)
+                .env("AWS_TEXTRACT_REGION", "us-west-2")
+                .env("AWS_REGION", "us-east-1")
+                .env("AWS_EC2_METADATA_DISABLED", "true")
+                .env("AWS_CONFIG_FILE", config.path().join("config"))
+                .env("AWS_SHARED_CREDENTIALS_FILE", credentials.path())
+                .env("AWS_PROFILE", case)
+                .output()
+                .unwrap()
+                .status
+                .success()
+        })
+    })
+    .await
+    .unwrap();
+    assert_eq!(outcomes, [true; 2]);
+    let (headers, body) = calls.try_recv().unwrap();
+    let authorization = headers[header::AUTHORIZATION].to_str().unwrap();
+    assert!(authorization.starts_with(&format!("AWS4-HMAC-SHA256 Credential={PROFILE}/")));
+    assert!(authorization.contains("/us-west-2/textract/aws4_request"));
+    assert_eq!(
+        body,
+        json!({"Document":{"Bytes":STANDARD.encode(b"rust-empty")}})
+    );
+    assert!(calls.try_recv().is_err());
+    server.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published Textract provider"]
+async fn textract_matches_published_document_and_line_contract() {
+    let (endpoint, mut calls, server) = fixture().await;
+    let module = std::env::var_os("MOLECULE_TEST_TEXTRACT_JS_MODULE")
+        .expect("the pinned published Textract provider");
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/textract-reference.mjs");
+    let output = tokio::task::spawn_blocking({
+        let endpoint = endpoint.clone();
+        move || {
+            Command::new("node")
+                .arg(script)
+                .arg(module)
+                .arg(endpoint)
+                .arg(STANDARD.encode(OCR_IMAGE))
+                .env_clear()
+                .env("PATH", std::env::var_os("PATH").unwrap())
+                .env("NO_PROXY", "127.0.0.1,localhost")
+                .output()
+                .unwrap()
+        }
+    })
+    .await
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published Textract fixture failed: {}",
+        String::from_utf8_lossy(&output.stderr),
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let analytics = Arc::new(Registry::default());
+    let (reported, mut failures) = mpsc::unbounded_channel();
+    analytics.bond(ANALYTICS, Arc::new(FailureReceiver(reported)));
+    let rust = Textract::new(credentials(), config(endpoint))
+        .unwrap()
+        .with_failure_tracking(Arc::new(BondFailures::attached(&analytics)));
+    let options = Options {
+        language: Some("de".to_owned()),
+    };
+    let recognize = |data, mime_type| rust.recognize(Input { data, mime_type }, &options);
+    let png = recognize(OCR_IMAGE, "image/png").await.unwrap();
+    let empty = recognize(b"rust-empty", "image/jpg").await.unwrap();
+    let failure = recognize(b"rust-error", "image/jpeg").await.unwrap_err();
+    assert_eq!(failure, HttpError::Rejected(403));
+    let invalid = recognize(OCR_IMAGE, "image/tiff").await.unwrap_err();
+    assert_eq!(invalid, HttpError::InvalidRequest);
+    let recorded = tokio::time::timeout(Duration::from_secs(2), failures.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(recorded.name, "bond.failure");
+    assert_eq!(
+        json!(recorded.properties),
+        json!({"bond":"ocr-textract","operation":"recognize","errorName":"AwsTextractHttp403"}),
+    );
+    assert_eq!(
+        reference,
+        json!({"png":png,"empty":empty,"rejected":true,"invalid":true})
+    );
+    let observed: Vec<_> = std::iter::from_fn(|| calls.try_recv().ok()).collect();
+    assert_eq!(observed.len(), 6);
+    for (published, native) in observed[..3].iter().zip(&observed[3..]) {
+        assert_eq!(published.1, native.1);
+        assert_eq!(published.0["x-amz-target"], native.0["x-amz-target"]);
+    }
     server.abort();
 }
 
