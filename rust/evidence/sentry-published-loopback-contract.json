@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "13955139e4bda49b589bf57d00c0977dffb8ed23",
+  "sourceTree": "0ffb18080dbee2d9b18ab8d2f25bf47d7d160835",
+  "environment": "Saved molecule Codex Cloud with a loopback Axum envelope receiver",
+  "vendorCredentialNamesPresent": 0,
+  "reference": {
+    "npm": "@molecule/api-error-tracking-sentry@1.0.3"
+  },
+  "scope": "The published and native providers posted real envelopes to one loopback receiver. The test compared event identifiers, numeric timestamp shape, default environment, selected message and exception fields, typed tags, user overrides and clearing, extra request data and a successful flush. The native transport separately checked header authentication, credential redaction and failure or timeout handling. The fixture exercised error events without SDK tracing or vendor credentials.",
+  "cases": [
+    "sentry_envelope_contract_covers_authentication_scope_and_flush_deadlines",
+    "sentry_events_match_the_published_application_contract"
+  ],
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

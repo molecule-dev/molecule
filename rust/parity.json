@@ -6799,7 +6799,14 @@
         {
           "case": "sentry_envelope_contract_covers_authentication_scope_and_flush_deadlines",
           "mode": "stub-server",
-          "path": "rust/crates/error-tracking/tests/tracking_contract.rs"
+          "path": "rust/crates/error-tracking/tests/tracking_contract.rs",
+          "receipt": "rust/evidence/sentry-published-loopback-contract.json"
+        },
+        {
+          "case": "sentry_events_match_the_published_application_contract",
+          "mode": "stub-server",
+          "path": "rust/crates/error-tracking/tests/tracking_contract.rs",
+          "receipt": "rust/evidence/sentry-published-loopback-contract.json"
         }
       ],
       "implementation": [
