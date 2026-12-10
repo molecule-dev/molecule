@@ -14332,7 +14332,7 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -14344,11 +14344,29 @@
           "path": "go/bonds/modelhosting/docker/docker_test.go",
           "case": "TestLiveDockerModelEndpointLifecycle",
           "receipt": "go/evidence/local-live-docker-model-7255ac5f65.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/modelhosting/docker/docker_test.go",
+          "case": "TestLiveDockerModelEndpointLifecycle",
+          "receipt": "go/evidence/local-live-model-docker-70adafb1e1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/modelhosting/docker/published_typescript_test.go",
+          "case": "TestDockerModelPublishedRequestContract",
+          "receipt": "go/evidence/local-live-model-docker-70adafb1e1.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/model-hosting-docker"
         }
       ],
       "implementation": [
         "go/bonds/modelhosting/docker/docker.go",
-        "go/bonds/modelhosting/docker/engine.go"
+        "go/bonds/modelhosting/docker/engine.go",
+        "go/bonds/modelhosting/docker/browser_js.go"
       ]
     },
     "@molecule/api-model-hosting-koyeb": {
@@ -18932,7 +18950,7 @@
         "@molecule/api-bond",
         "@molecule/api-realtime"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -19005,6 +19023,34 @@
           "path": "go/bonds/realtime/conformance/socketio_typescript_test.go",
           "case": "TestPublishedMoleculeSocketIOClientLive/websocket",
           "receipt": "go/evidence/local-live-socketio-packet-order-7b5768d3e6.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/attachment_test.go",
+          "case": "TestStandaloneSocketListeners",
+          "receipt": "go/evidence/local-live-realtime-lifecycle-f5da559a62.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/socketio_typescript_test.go",
+          "case": "TestPublishedMoleculeSocketIOClientLive",
+          "receipt": "go/evidence/local-live-realtime-lifecycle-f5da559a62.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSocketIOProtocol",
+          "receipt": "go/evidence/local-live-realtime-lifecycle-f5da559a62.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/realtime-socketio"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/realtimehub/hub_test.go",
+          "case": "TestRoomJoinWithoutGuardsRequiresExplicitOptIn"
         }
       ],
       "implementation": [
@@ -19013,7 +19059,8 @@
         "go/internal/realtimehub/protocol.go",
         "go/bonds/realtime/socketio/handshake.go",
         "go/internal/realtimehub/attachment.go",
-        "go/bonds/realtime/socketio/order.go"
+        "go/bonds/realtime/socketio/order.go",
+        "go/bonds/realtime/socketio/browser_js.go"
       ]
     },
     "@molecule/api-realtime-sse": {
@@ -19024,7 +19071,7 @@
         "@molecule/api-bond",
         "@molecule/api-realtime"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -19102,6 +19149,29 @@
           "path": "go/bonds/realtime/conformance/attachment_test.go",
           "case": "TestBondedRealtimeSharesLiveAPIPort/sse",
           "receipt": "go/evidence/local-live-sse-standalone-39a4ea907c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/sse_standalone_test.go",
+          "case": "TestSSEStandaloneListenerLifecycle",
+          "receipt": "go/evidence/local-live-realtime-lifecycle-f5da559a62.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/sse_published_test.go",
+          "case": "TestSSEWireContract/Published",
+          "receipt": "go/evidence/local-live-realtime-lifecycle-f5da559a62.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSSEProtocol",
+          "receipt": "go/evidence/local-live-realtime-lifecycle-f5da559a62.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/realtimehub/hub_test.go",
+          "case": "TestRoomJoinWithoutGuardsRequiresExplicitOptIn"
         }
       ],
       "implementation": [
@@ -19120,7 +19190,7 @@
         "@molecule/api-bond",
         "@molecule/api-realtime"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -19161,6 +19231,29 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/realtime-ws"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/attachment_test.go",
+          "case": "TestStandaloneSocketListeners",
+          "receipt": "go/evidence/local-live-realtime-lifecycle-f5da559a62.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/ws_typescript_test.go",
+          "case": "TestWebSocketWireMatchesPublishedTypeScript",
+          "receipt": "go/evidence/local-live-realtime-lifecycle-f5da559a62.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestWebSocketProtocol",
+          "receipt": "go/evidence/local-live-realtime-lifecycle-f5da559a62.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/realtimehub/hub_test.go",
+          "case": "TestRoomJoinWithoutGuardsRequiresExplicitOptIn"
         }
       ],
       "implementation": [
