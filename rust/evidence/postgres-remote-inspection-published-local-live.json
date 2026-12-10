@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "ef5423cafe8b6eae9c81b5a0bdc2adea59fe4022",
+  "sourceTree": "9c84f12f4a8ef0f7ac50b5a3cb44357780ffe04b",
+  "reference": {
+    "npm": "@molecule/api-database-remote@1.1.0",
+    "driver": "pg@8.16.3",
+    "fixture": "rust/crates/database-remote/tests/postgres_reference.mjs"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_remote_matches_published_read_queries_and_catalog",
+          "path": "rust/crates/database-remote/tests/postgres_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_remote_enforces_access_limits_and_disconnects",
+          "path": "rust/crates/database-remote/tests/postgres_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "On an isolated Docker PostgreSQL database, native and published remote inspection matched schema and table names, columns, single-key metadata, type IDs, typed values, result limits and empty results. The Rust path preserved the wire display scale, zero, exact large decimal values and special numeric values. The native safety case also verified PostgreSQL-enforced read-only mode, a single prepared statement, timeout recovery, composite foreign-key ordering and disconnect across handles. Existing SQLite inspection tests and strict Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -5713,13 +5713,20 @@
           "runtimeCommit": "8c23f9feb044b17dcdc1839108af1cc2720bb933",
           "url": "https://github.com/molecule-dev/mlcl/blob/0d96bd270c05dd1b4a6167bbebbdc01c621b9d52/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-database-bonds-ci-live.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "rust/crates/database-remote/tests/postgres_contract.rs",
+          "case": "postgres_remote_matches_published_read_queries_and_catalog",
+          "receipt": "rust/evidence/postgres-remote-inspection-published-local-live.json"
         }
       ],
       "implementation": [
         "rust/crates/sqlx/src/postgres.rs",
         "rust/crates/sqlx/src/migrations.rs",
         "rust/crates/sqlx/src/postgres/network_array.rs",
-        "rust/crates/sqlx/src/postgres/setup.rs"
+        "rust/crates/sqlx/src/postgres/setup.rs",
+        "rust/crates/sqlx/src/postgres/numeric.rs"
       ]
     },
     "@molecule/api-database-remote": {
@@ -5740,11 +5747,25 @@
           "mode": "contract",
           "path": "rust/crates/database-remote/tests/sqlite_contract.rs",
           "case": "scoped_sqlite_caps_rows_preserves_bound_types_and_cancels_expensive_queries"
+        },
+        {
+          "mode": "local-live",
+          "path": "rust/crates/database-remote/tests/postgres_contract.rs",
+          "case": "postgres_remote_matches_published_read_queries_and_catalog",
+          "receipt": "rust/evidence/postgres-remote-inspection-published-local-live.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "rust/crates/database-remote/tests/postgres_contract.rs",
+          "case": "postgres_remote_enforces_access_limits_and_disconnects",
+          "receipt": "rust/evidence/postgres-remote-inspection-published-local-live.json"
         }
       ],
       "implementation": [
         "rust/crates/database-remote/src/lib.rs",
-        "rust/crates/database-remote/src/sqlite.rs"
+        "rust/crates/database-remote/src/sqlite.rs",
+        "rust/crates/database-remote/src/postgres.rs",
+        "rust/crates/sqlx/src/postgres/inspection.rs"
       ]
     },
     "@molecule/api-database-sqlite": {
