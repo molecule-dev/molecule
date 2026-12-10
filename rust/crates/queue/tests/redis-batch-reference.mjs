@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 
 async function checkBatch() {
@@ -28,6 +29,28 @@ async function checkBatch() {
     ])
     for (const entry of delivered) await entry.ack()
     assert.equal(await queue.size(), 0)
+
+    const times = []
+    const counts = []
+    const thirdAttempt = Promise.withResolvers()
+    const unsubscribe = queue.subscribe((entry) => {
+      counts.push(entry.receiveCount)
+      times.push(performance.now())
+      if (counts.length === 3) thirdAttempt.resolve()
+      throw new Error('rust-retry-fixture')
+    })
+    try {
+      await queue.send({ id: 'rust-retry', body: 'rust-retry-fixture' })
+      await thirdAttempt.promise
+      const deadline = performance.now() + 2000
+      while (performance.now() < deadline && (await queue.size()) > 0) await delay(20)
+      assert.equal(await queue.size(), 0)
+      assert.deepEqual(counts, [1, 2, 3])
+      assert.ok(times[1] - times[0] >= 950)
+      assert.ok(times[2] - times[1] >= 1900)
+    } finally {
+      unsubscribe()
+    }
   } finally {
     try {
       await provider.deleteQueue(name)
@@ -39,8 +62,8 @@ async function checkBatch() {
 
 try {
   await checkBatch()
-  process.stdout.write('Published Redis queue batch check passed\n')
+  process.stdout.write('Published Redis queue batch and retry checks passed\n')
 } catch {
-  process.stderr.write('Published Redis queue batch check failed\n')
+  process.stderr.write('Published Redis queue batch or retry check failed\n')
   process.exitCode = 1
 }

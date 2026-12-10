@@ -368,8 +368,8 @@ struct RedisReceipt {
     id: String,
 }
 
-impl Receipt for RedisReceipt {
-    fn complete(self: Box<Self>, disposition: Disposition) -> QueueFuture<'static, ()> {
+impl RedisReceipt {
+    fn settle(self, disposition: Disposition, retry_delay: Duration) -> QueueFuture<'static, ()> {
         Box::pin(async move {
             let action = match disposition {
                 Disposition::Retry => "retry",
@@ -381,12 +381,27 @@ impl Receipt for RedisReceipt {
                 .arg(&self.slot)
                 .arg(&self.token)
                 .arg(&self.id)
-                .arg(action);
+                .arg(action)
+                .arg(millis(retry_delay));
             match call::<Option<u32>>(&self.shared, &operation).await? {
                 Some(1) => Ok(()),
                 _ => Err(QueueError::InvalidReceipt),
             }
         })
+    }
+}
+
+impl Receipt for RedisReceipt {
+    fn complete(self: Box<Self>, disposition: Disposition) -> QueueFuture<'static, ()> {
+        (*self).settle(disposition, Duration::ZERO)
+    }
+
+    fn handler_failed(self: Box<Self>, receive_count: Option<u32>) -> QueueFuture<'static, ()> {
+        match receive_count.unwrap_or(1) {
+            1 => (*self).settle(Disposition::Retry, Duration::from_secs(1)),
+            2 => (*self).settle(Disposition::Retry, Duration::from_secs(2)),
+            _ => (*self).settle(Disposition::Reject, Duration::ZERO),
+        }
     }
 }
 

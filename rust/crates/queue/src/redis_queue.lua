@@ -84,7 +84,7 @@ if action == 'settle' then
     redis.call('ZREM', leased, slot)
     redis.call('HDEL', receipts, slot)
     if disposition == 'retry' then
-        redis.call('ZADD', available, now, slot)
+        redis.call('ZADD', available, now + tonumber(ARGV[7]), slot)
     else
         redis.call('HDEL', attempts, slot)
         redis.call('HDEL', jobs, slot)

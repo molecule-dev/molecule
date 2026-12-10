@@ -983,6 +983,48 @@ async fn redis_live_batch_validates_every_message_before_writing_and_keeps_order
     reader.close().await.unwrap();
 }
 
+#[tokio::test]
+#[ignore = "requires isolated Redis in REDIS_URL and a unique rust-prefixed namespace"]
+async fn redis_live_subscriber_backs_off_twice_then_stops_retrying() {
+    let url = std::env::var("REDIS_URL").expect("set the scoped Redis URL");
+    let namespace = format!("rust-retry-{}", Uuid::new_v4().simple());
+    let provider = RedisQueue::open(&url, &namespace).await.unwrap();
+    let name = QueueName::new("rust-subscriber-retries").unwrap();
+    let queue = provider.queue(name.clone()).await.unwrap();
+    let (events, mut attempts) = mpsc::unbounded_channel();
+    let subscription = subscribe(queue.clone(), ReceiveOptions::default(), move |entry| {
+        let _ = events.send((entry.receive_count, tokio::time::Instant::now()));
+        Box::pin(async { Err(QueueError::Unavailable) })
+    });
+    queue
+        .send(Message::new(json!("rust-retry-fixture")))
+        .await
+        .unwrap();
+    let (first, second, third) = timeout(Duration::from_secs(8), async {
+        (
+            attempts.recv().await.unwrap(),
+            attempts.recv().await.unwrap(),
+            attempts.recv().await.unwrap(),
+        )
+    })
+    .await
+    .unwrap();
+    assert_eq!([first.0, second.0, third.0], [Some(1), Some(2), Some(3)]);
+    assert!(second.1 - first.1 >= Duration::from_millis(950));
+    assert!(third.1 - second.1 >= Duration::from_millis(1900));
+    timeout(Duration::from_secs(2), async {
+        while queue.size().await.unwrap() != 0 {
+            sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap();
+    subscription.unsubscribe().await;
+    assert!(attempts.try_recv().is_err());
+    provider.delete_queue(name).await.unwrap();
+    provider.close().await.unwrap();
+}
+
 async fn two_clients(
     one: std::sync::Arc<dyn molecule_api::queue::Queue>,
     two: std::sync::Arc<dyn molecule_api::queue::Queue>,
