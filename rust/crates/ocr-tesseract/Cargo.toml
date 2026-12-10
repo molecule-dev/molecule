@@ -11,5 +11,8 @@ image = { version = "=0.25.9", default-features = false, features = ["gif", "jpe
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 tokio = { workspace = true, features = ["process", "sync"] }
 
+[dev-dependencies]
+serde_json.workspace = true
+
 [lints]
 workspace = true

@@ -924,6 +924,14 @@ jobs:
             sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
           fi
           cargo +stable test -p molecule-api-ocr-tesseract --locked --test tesseract_contract tesseract_recognizes_a_real_local_png -- --exact --ignored
+          ocr_fixture="$(mktemp -d)"
+          trap 'rm -rf "$ocr_fixture"' EXIT
+          npm install --prefix "$ocr_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ocr-tesseract@1.1.2
+          traineddata="$(find /usr/share/tesseract-ocr -type f -name eng.traineddata -print -quit)"
+          test -f "$traineddata"
+          export MOLECULE_TEST_TESSERACT_DATA="$(dirname "$traineddata")"
+          export MOLECULE_TEST_TESSERACT_JS_MODULE="$ocr_fixture/node_modules/@molecule/api-ocr-tesseract/dist/index.js"
+          cargo +stable test -p molecule-api-ocr-tesseract --locked --test tesseract_contract tesseract_matches_published_wasm_for_the_shared_png_and_restarts -- --exact --ignored
       - name: Run PostgreSQL database bond contract
         working-directory: rust
         env:

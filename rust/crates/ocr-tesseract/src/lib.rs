@@ -17,7 +17,7 @@ use molecule_api::{
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     process::Command,
-    sync::Semaphore,
+    sync::{Semaphore, watch},
 };
 
 const TSV_HEADER: &str =
@@ -49,6 +49,7 @@ impl Default for Config {
 pub struct Tesseract {
     config: Config,
     permits: Semaphore,
+    disposal: watch::Sender<()>,
 }
 
 impl Tesseract {
@@ -61,7 +62,12 @@ impl Tesseract {
             return Err(HttpError::InvalidConfiguration);
         }
         let permits = Semaphore::new(config.concurrency.get());
-        Ok(Self { config, permits })
+        let (disposal, _) = watch::channel(());
+        Ok(Self {
+            config,
+            permits,
+            disposal,
+        })
     }
 
     async fn recognize_image(&self, data: &[u8], language: &str) -> Result<OcrResult, HttpError> {
@@ -129,6 +135,7 @@ impl OcrProvider for Tesseract {
     }
 
     async fn recognize(&self, image: Input<'_>, options: &Options) -> Result<OcrResult, HttpError> {
+        let mut disposal = self.disposal.subscribe();
         let language = options.language.as_deref().unwrap_or(&self.config.language);
         if !valid_language(language) || image.data.is_empty() {
             return Err(HttpError::InvalidRequest);
@@ -145,12 +152,19 @@ impl OcrProvider for Tesseract {
         if u64::from(width) * u64::from(height) > MAX_IMAGE_PIXELS {
             return Err(HttpError::Rejected(413));
         }
-        tokio::time::timeout(
-            self.config.timeout,
-            self.recognize_image(image.data, language),
-        )
-        .await
-        .map_err(|_| HttpError::TimedOut)?
+        tokio::select! {
+            biased;
+            _ = disposal.changed() => Err(HttpError::Unavailable),
+            result = tokio::time::timeout(
+                self.config.timeout,
+                self.recognize_image(image.data, language),
+            ) => result.map_err(|_| HttpError::TimedOut)?,
+        }
+    }
+
+    async fn dispose(&self) -> Result<(), HttpError> {
+        self.disposal.send_replace(());
+        Ok(())
     }
 }
 
@@ -193,19 +207,24 @@ fn parse_output(output: &str) -> Result<OcrResult, HttpError> {
             text.push_str(separator);
         }
         text.push_str(fields[11]);
-        confidence += value;
+        // Tesseract's public mean confidence uses integer word confidences.
+        confidence += value.floor();
         words += 1;
         previous_group = Some(group);
     }
     if !text.is_empty() {
         text.push('\n');
     }
-    let confidence = (words > 0).then(|| confidence / (100.0 * f64::from(words)));
+    let confidence = if words == 0 {
+        0.0
+    } else {
+        (confidence / f64::from(words)).floor() / 100.0
+    };
     Ok(OcrResult {
         pages: vec![Page {
             page_number: 1,
             text: text.clone(),
-            confidence,
+            confidence: Some(confidence),
         }],
         text,
     })
@@ -213,16 +232,53 @@ fn parse_output(output: &str) -> Result<OcrResult, HttpError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{TSV_HEADER, parse_output};
+    use std::num::NonZeroUsize;
+
+    use super::{Config, Input, OcrProvider, Options, TSV_HEADER, Tesseract, parse_output};
+    use molecule_api::http::HttpError;
+
+    const IMAGE: &[u8] = include_bytes!("../../aws-services/tests/fixtures/rust-ocr.png");
 
     #[test]
     fn tesseract_tsv_preserves_lines_paragraphs_and_word_confidence() {
         let output = format!(
-            "{TSV_HEADER}\n5\t1\t1\t1\t1\t1\t0\t0\t1\t1\t90\tRust\n5\t1\t1\t1\t1\t2\t0\t0\t1\t1\t80\tOCR\n5\t1\t1\t1\t2\t1\t0\t0\t1\t1\t90\tSecond\n5\t1\t1\t2\t1\t1\t0\t0\t1\t1\t100\tParagraph\n"
+            "{TSV_HEADER}\n5\t1\t1\t1\t1\t1\t0\t0\t1\t1\t90.9\tRust\n5\t1\t1\t1\t1\t2\t0\t0\t1\t1\t80.9\tOCR\n5\t1\t1\t1\t2\t1\t0\t0\t1\t1\t90.9\tSecond\n5\t1\t1\t2\t1\t1\t0\t0\t1\t1\t100\tParagraph\n"
         );
         let result = parse_output(&output).unwrap();
         assert_eq!(result.text, "Rust OCR\nSecond\n\nParagraph\n");
         assert_eq!(result.pages[0].confidence, Some(0.9));
+        let blank = parse_output(TSV_HEADER).unwrap();
+        assert!(blank.text.is_empty());
+        assert_eq!(blank.pages[0].confidence, Some(0.0));
         assert!(parse_output("rust-invalid output").is_err());
+    }
+
+    #[tokio::test]
+    async fn disposing_tesseract_cancels_queued_work_and_keeps_the_provider_reusable() {
+        let provider = Tesseract::new(Config {
+            binary: "/rust-fixture-absent/tesseract".into(),
+            concurrency: NonZeroUsize::MIN,
+            ..Config::default()
+        })
+        .unwrap();
+        let gate = provider.permits.acquire().await.unwrap();
+        let input = || Input {
+            data: IMAGE,
+            mime_type: "image/png",
+        };
+        let cancel = async {
+            while provider.disposal.receiver_count() == 0 {
+                tokio::task::yield_now().await;
+            }
+            provider.dispose().await.unwrap();
+        };
+        let options = Options::default();
+        let (result, ()) = tokio::join!(provider.recognize(input(), &options), cancel);
+        assert!(matches!(result, Err(HttpError::Unavailable)));
+        drop(gate);
+        assert!(matches!(
+            provider.recognize(input(), &options).await,
+            Err(HttpError::InvalidConfiguration)
+        ));
     }
 }
