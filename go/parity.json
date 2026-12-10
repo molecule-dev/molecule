@@ -872,6 +872,14 @@
         "go/bonds/ai/opencompat/responses_stream.go",
         "go/bonds/ai/opencompat/retry.go",
         "go/bonds/ai/opencompat/secrets.go"
+      ],
+      "vendorBlockers": [
+        {
+          "path": "go/bonds/ai/opencompat/hosted_tool_responses_test.go",
+          "case": "TestAlibabaAndMiniMaxNativeToolResponsesLive/alibaba",
+          "receipt": "go/evidence/vendor-attempt-alibaba-responses-48d4bcd29a.json",
+          "httpStatus": 403
+        }
       ]
     },
     "@molecule/api-ai-anthropic": {

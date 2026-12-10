@@ -25,7 +25,7 @@ Evidence modes count packages and may overlap.
 | --- | ---: |
 | browser-e2e | 5 |
 | client-e2e | 29 |
-| contract | 483 |
+| contract | 485 |
 | local-live | 222 |
 | stub-server | 207 |
 | vendor-live | 109 |
@@ -39,6 +39,7 @@ The listed requests reached their configured vendors and returned a refusal. The
 <!-- prettier-ignore -->
 | API package | Check | Vendor response | Receipt |
 | --- | --- | --- | --- |
+| `@molecule/api-ai-alibaba` | `TestAlibabaAndMiniMaxNativeToolResponsesLive/alibaba` | `HTTP 403` | [JSON](evidence/vendor-attempt-alibaba-responses-48d4bcd29a.json) |
 | `@molecule/api-ai-translation-deepl` | `TestTranslationVendorsLive/deepl` | `HTTP 456` | [JSON](evidence/vendor-attempt-deepl-translate-4808fee985.json) |
 | `@molecule/api-emails-inbound-ses` | `TestLiveSESReceiptRulesPermission` | `HTTP 403` | [JSON](evidence/vendor-attempt-ses-inbound-5a7eea510e.json) |
 | `@molecule/api-emails-mailgun` | `TestMailgunSandboxLive` | `HTTP 403` | [JSON](evidence/vendor-attempt-mailgun-sendgrid-sandbox-55e62874d1.json) |
