@@ -3,6 +3,7 @@
 mod drawing;
 pub mod http;
 mod package;
+mod spreadsheet;
 
 use std::fmt;
 
@@ -86,6 +87,15 @@ pub enum ChartKind {
     Bar,
     Line,
     Pie,
+}
+
+impl ChartKind {
+    fn displayed_series(self, series: &[Series]) -> &[Series] {
+        match self {
+            Self::Pie => series.get(..1).unwrap_or(series),
+            Self::Bar | Self::Line => series,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

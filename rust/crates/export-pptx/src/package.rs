@@ -8,13 +8,13 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
     Deck, Element, Error, ImageResolver, Layout, MAX_ASSETS, Placement, Slide, TextStyle, asset,
-    drawing, escape,
+    drawing, escape, spreadsheet,
 };
 
 const P: &str = "http://schemas.openxmlformats.org/presentationml/2006/main";
 const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
-const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-const XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
+pub(crate) const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+pub(crate) const XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
 const GROUP: &str = r#"<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>"#;
 const COLOR_MAP: &str = r#"<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>"#;
 const COLOR_OVERRIDE: &str = r#"<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>"#;
@@ -164,11 +164,23 @@ impl PowerPoint {
                 } => {
                     self.chart_count += 1;
                     let name = format!("chart{}.xml", self.chart_count);
-                    let chart = drawing::chart(*chart, series, title.as_deref(), *show_legend)?;
+                    let chart_xml = drawing::chart(*chart, series, title.as_deref(), *show_legend)?;
                     self.xml(
                         &format!("ppt/charts/{name}"),
                         "application/vnd.openxmlformats-officedocument.drawingml.chart+xml",
-                        &chart,
+                        &chart_xml,
+                    )?;
+                    let workbook_name =
+                        format!("Microsoft_Excel_Worksheet{}.xlsx", self.chart_count);
+                    let workbook = spreadsheet::workbook(chart.displayed_series(series))?;
+                    self.binary(&format!("ppt/embeddings/{workbook_name}"), &workbook)?;
+                    self.text(
+                        &format!("ppt/charts/_rels/{name}.rels"),
+                        &relationships(&[relationship(
+                            1,
+                            "package",
+                            &format!("../embeddings/{workbook_name}"),
+                        )]),
                     )?;
                     relations.push(relationship(
                         relation,
@@ -262,6 +274,14 @@ impl PowerPoint {
             )
             .unwrap();
         }
+        if self.chart_count > 0 {
+            write!(
+                content,
+                r#"<Default Extension="xlsx" ContentType="{}"/>"#,
+                spreadsheet::CONTENT_TYPE,
+            )
+            .unwrap();
+        }
         for (path, kind) in &self.overrides {
             write!(
                 content,
@@ -302,14 +322,14 @@ impl PowerPoint {
     }
 }
 
-fn relationships(items: &[String]) -> String {
+pub(crate) fn relationships(items: &[String]) -> String {
     format!(
         r#"{XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{}</Relationships>"#,
         items.concat()
     )
 }
 
-fn relationship(id: usize, kind: &str, target: &str) -> String {
+pub(crate) fn relationship(id: usize, kind: &str, target: &str) -> String {
     format!(r#"<Relationship Id="rId{id}" Type="{R}/{kind}" Target="{target}"/>"#)
 }
 

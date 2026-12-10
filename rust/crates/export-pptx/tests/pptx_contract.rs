@@ -50,6 +50,61 @@ async fn pptx_exports_ordered_shapes_text_charts_notes_and_inline_media() {
 }
 
 #[tokio::test]
+async fn pptx_links_editable_workbooks_for_bar_line_and_pie_charts() {
+    let series = json!([
+        {"name":"rust-Grades","data":[{"label":"rust-Apr","value":1.25},{"label":"rust-May","value":7.5}]},
+        {"name":"rust-Review","data":[{"label":"rust-Apr","value":3},{"label":"rust-Jun","value":-4}]}
+    ]);
+    let elements = ["bar", "line", "pie"]
+        .map(|chart| json!({"kind":"chart","chart":chart,"x":1,"y":1,"w":4,"h":3,"series":series}));
+    let deck: Deck = serde_json::from_value(json!({"slides":[{"elements":elements}]})).unwrap();
+    let output = export_pptx(&deck, Options::default()).await.unwrap();
+    let mut presentation = ZipArchive::new(Cursor::new(output.buffer)).unwrap();
+    let types = read(&mut presentation, "[Content_Types].xml");
+    assert!(types.contains(r#"Extension="xlsx" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet""#));
+    for (index, kind) in ["barChart", "lineChart", "pieChart"]
+        .into_iter()
+        .enumerate()
+    {
+        let chart_id = index + 1;
+        let chart = read(
+            &mut presentation,
+            &format!("ppt/charts/chart{chart_id}.xml"),
+        );
+        assert!(chart.contains(&format!("<c:{kind}>")));
+        assert!(chart.contains(r#"<c:externalData r:id="rId1"><c:autoUpdate val="0"/>"#));
+        assert!(chart.contains("<c:f>Sheet1!$A$2:$A$3</c:f>"));
+        assert!(chart.contains("<c:f>Sheet1!$B$1</c:f>"));
+        assert!(chart.contains("<c:f>Sheet1!$B$2:$B$3</c:f>"));
+        assert_eq!(chart.contains("<c:f>Sheet1!$C$2:$C$3</c:f>"), index != 2);
+        let name = format!("Microsoft_Excel_Worksheet{chart_id}.xlsx");
+        let relation = read(
+            &mut presentation,
+            &format!("ppt/charts/_rels/chart{chart_id}.xml.rels"),
+        );
+        assert!(relation.contains(&format!(r#"/package" Target="../embeddings/{name}""#)));
+        let mut workbook = Vec::new();
+        presentation
+            .by_name(&format!("ppt/embeddings/{name}"))
+            .unwrap()
+            .read_to_end(&mut workbook)
+            .unwrap();
+        let mut spreadsheet = ZipArchive::new(Cursor::new(workbook)).unwrap();
+        assert!(read(&mut spreadsheet, "xl/workbook.xml").contains(r#"sheet name="Sheet1""#));
+        let cells = read(&mut spreadsheet, "xl/worksheets/sheet1.xml");
+        assert!(
+            cells
+                .contains(r#"<c r="B1" t="inlineStr"><is><t xml:space="preserve">rust-Grades</t>"#)
+        );
+        assert!(
+            cells.contains(r#"<c r="A3" t="inlineStr"><is><t xml:space="preserve">rust-May</t>"#)
+        );
+        assert!(cells.contains(r#"<c r="B2"><v>1.25</v></c>"#));
+        assert_eq!(cells.contains(r#"<c r="C3"><v>-4</v></c>"#), index != 2);
+    }
+}
+
+#[tokio::test]
 async fn pptx_refuses_unresolved_or_spoofed_images_and_unsafe_filenames() {
     let base = json!({"slides":[{"elements":[
         {"kind":"image","x":0,"y":0,"w":1,"h":1,"src":"rust-asset.png"}
@@ -84,6 +139,9 @@ async fn pptx_live_reader_opens_the_export_and_recognizes_notes_chart_and_media(
     std::fs::write(&path, deck.buffer).unwrap();
     let code = r#"
 import sys
+from io import BytesIO
+from xml.etree import ElementTree
+from zipfile import ZipFile
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 deck = Presentation(sys.argv[1])
@@ -95,7 +153,13 @@ assert "Hello & café" in slide.shapes[0].text
 assert slide.shapes[2].shape_type == MSO_SHAPE_TYPE.PICTURE
 assert slide.shapes[2].image.ext == "png"
 assert slide.shapes[3].has_chart
-assert slide.shapes[3].chart.series[0].values == (5.0,)
+chart = slide.shapes[3].chart
+assert chart.series[0].values == (5.0,)
+with ZipFile(BytesIO(chart.part.chart_workbook.xlsx_part.blob)) as book:
+    worksheet = ElementTree.fromstring(book.read("xl/worksheets/sheet1.xml"))
+    ns = {"s": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    assert worksheet.findtext(".//s:c[@r='A2']/s:is/s:t", namespaces=ns) == "East & North"
+    assert worksheet.findtext(".//s:c[@r='B2']/s:v", namespaces=ns) == "5"
 assert "Speaker notes & details" in slide.notes_slide.notes_text_frame.text
 assert deck.core_properties.author == "Rust testing"
 "#;

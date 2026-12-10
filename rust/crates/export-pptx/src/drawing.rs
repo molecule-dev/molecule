@@ -2,7 +2,7 @@ use std::fmt::Write;
 
 use crate::{
     Alignment, ChartKind, Error, Placement, Series, ShapeKind, TextStyle, VerticalAlignment, color,
-    escape,
+    escape, package::R, spreadsheet::column,
 };
 
 const DRAWING: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -168,13 +168,8 @@ pub(crate) fn chart(
         ),
         ChartKind::Pie => ("pieChart", r#"<c:varyColors val="1"/>"#),
     };
-    let selected = if matches!(kind, ChartKind::Pie) {
-        &series[..1]
-    } else {
-        series
-    };
     let mut series_xml = String::new();
-    for (index, job) in selected.iter().enumerate() {
+    for (index, job) in kind.displayed_series(series).iter().enumerate() {
         let mut labels = String::new();
         let mut numbers = String::new();
         for (index, point) in job.data.iter().enumerate() {
@@ -192,7 +187,9 @@ pub(crate) fn chart(
             .unwrap();
         }
         let count = job.data.len();
-        write!(series_xml,r#"<c:ser><c:idx val="{index}"/><c:order val="{index}"/><c:tx><c:v>{}</c:v></c:tx><c:cat><c:strLit><c:ptCount val="{count}"/>{labels}</c:strLit></c:cat><c:val><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val="{count}"/>{numbers}</c:numLit></c:val></c:ser>"#,escape(&job.name)).unwrap();
+        let last = count + 1;
+        let column = column(index + 1);
+        write!(series_xml,r#"<c:ser><c:idx val="{index}"/><c:order val="{index}"/><c:tx><c:strRef><c:f>Sheet1!${column}$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>{}</c:v></c:pt></c:strCache></c:strRef></c:tx><c:cat><c:strRef><c:f>Sheet1!$A$2:$A${last}</c:f><c:strCache><c:ptCount val="{count}"/>{labels}</c:strCache></c:strRef></c:cat><c:val><c:numRef><c:f>Sheet1!${column}$2:${column}${last}</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="{count}"/>{numbers}</c:numCache></c:numRef></c:val></c:ser>"#,escape(&job.name)).unwrap();
     }
     let (axis_ids, axes) = if matches!(kind, ChartKind::Pie) {
         ("", "")
@@ -209,7 +206,7 @@ pub(crate) fn chart(
         ""
     };
     Ok(format!(
-        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="{CHART}" xmlns:a="{DRAWING}"><c:chart>{title}<c:plotArea><c:layout/><c:{element}>{options}{series_xml}{axis_ids}</c:{element}>{axes}</c:plotArea>{legend}<c:plotVisOnly val="1"/></c:chart></c:chartSpace>"#
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="{CHART}" xmlns:a="{DRAWING}" xmlns:r="{R}"><c:chart>{title}<c:plotArea><c:layout/><c:{element}>{options}{series_xml}{axis_ids}</c:{element}>{axes}</c:plotArea>{legend}<c:plotVisOnly val="1"/></c:chart><c:externalData r:id="rId1"><c:autoUpdate val="0"/></c:externalData></c:chartSpace>"#
     ))
 }
 
