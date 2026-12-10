@@ -17,7 +17,8 @@ use serde_json::{Map, Value, json};
 use crate::bond::{Category, MissingBond, Registry};
 use crate::http::body_encoding::{Coding, DecodeError};
 use crate::i18n::{TranslateOptions, translate};
-use charset::Charset;
+use charset::{Charset, FormCharset};
+use percent_encoding::percent_decode;
 
 mod charset;
 
@@ -28,12 +29,13 @@ pub const JSON_PARSER_FACTORY: Category<dyn JsonParserFactory> =
 /// Maximum size of a JSON request body, matching the TypeScript default.
 pub const MAX_JSON_BYTES: usize = 2 * 1024 * 1024;
 const MAX_FORM_FIELDS: usize = 100;
+const MAX_FORM_FIELD_NAME_BYTES: usize = 100;
 const MAX_FORM_FIELD_BYTES: usize = 1024 * 1024;
 const MAX_FORM_WIRE_BYTES: usize = 3 * MAX_JSON_BYTES + 2 * MAX_FORM_FIELDS;
 const MAX_COMPRESSION_OVERHEAD: usize = 64 * 1024;
 // Bound decoder memory independently of the number of JSON bytes produced.
 const JSON_ZSTD_MAX_WINDOW_LOG: u32 = 23;
-const HONO_ROUTE_LIMIT: usize = 100 * 1024;
+const DEFAULT_JSON_ROUTE_LIMIT: usize = 100 * 1024;
 const UTF8_BOM: &[u8] = b"\xef\xbb\xbf";
 
 /// A deserialized JSON body and the exact bytes used to deserialize it.
@@ -149,6 +151,15 @@ impl Default for JsonOptions {
     }
 }
 
+impl JsonOptions {
+    fn route_defaults() -> Self {
+        Self {
+            limit: NonZeroUsize::new(DEFAULT_JSON_ROUTE_LIMIT).expect("nonzero route limit"),
+            ..Self::default()
+        }
+    }
+}
+
 pub trait JsonParserFactory: Send + Sync {
     fn create(&self, options: JsonOptions) -> BodyParser;
 
@@ -178,6 +189,10 @@ impl JsonParserFactory for AxumBodyParser {
             forms: false,
             hono: false,
         }
+    }
+
+    fn create_default(&self) -> BodyParser {
+        self.create(JsonOptions::route_defaults())
     }
 }
 
@@ -211,10 +226,7 @@ impl BodyParser {
     /// Configure the Fetch/Hono bond's route parser, which defaults to 100 KiB.
     pub fn hono_json(options: Option<JsonOptions>) -> Self {
         Self {
-            json: options.unwrap_or_else(|| JsonOptions {
-                limit: NonZeroUsize::new(HONO_ROUTE_LIMIT).expect("nonzero route limit"),
-                ..JsonOptions::default()
-            }),
+            json: options.unwrap_or_else(JsonOptions::route_defaults),
             forms: false,
             hono: true,
         }
@@ -285,9 +297,21 @@ async fn parse_request_body(
     let media = content_type(request.headers())
         .unwrap_or_default()
         .to_ascii_lowercase();
-    let format = if parser.forms && media == "application/x-www-form-urlencoded" {
+    let declared = request
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok());
+    let (form, multipart) = if parser.hono {
+        (
+            media == "application/x-www-form-urlencoded",
+            media.starts_with("multipart/"),
+        )
+    } else {
+        (is_url_encoded(declared), is_multipart_body(declared))
+    };
+    let format = if parser.forms && form {
         Some(Format::Form)
-    } else if (!parser.forms || !media.starts_with("multipart/"))
+    } else if (!parser.forms || !multipart)
         && parser.json.media_types.iter().any(|pattern| {
             if parser.hono {
                 matches_hono_media(&media, pattern)
@@ -307,6 +331,11 @@ async fn parse_request_body(
                 Charset::from_headers(&parts.headers)?
             } else {
                 Charset::Utf8
+            };
+            let form_charset = if !parser.hono && format == Format::Form {
+                FormCharset::from_headers(&parts.headers)?
+            } else {
+                FormCharset::Utf8
             };
             let coding = if parser.hono {
                 None
@@ -354,7 +383,7 @@ async fn parse_request_body(
                 None
             };
             let value = parser
-                .parse_wire(format, &raw, charset)
+                .parse_wire(format, &raw, charset, form_charset)
                 .map_err(parser_error)?;
             (
                 Body::from(raw.clone()),
@@ -430,13 +459,14 @@ impl BodyParser {
         format: Format,
         raw: &[u8],
         charset: Charset,
+        form_charset: FormCharset,
     ) -> Result<Value, BodyRejection> {
         if format == Format::Form {
             return if self.hono {
                 let bytes = raw.strip_prefix(UTF8_BOM).unwrap_or(raw);
-                form_fields(String::from_utf8_lossy(bytes).as_bytes(), false)
+                hono_form_fields(String::from_utf8_lossy(bytes).as_bytes())
             } else {
-                parse_form(raw)
+                parse_form(raw, form_charset)
             };
         }
         let decoded = charset.decode(raw);
@@ -544,13 +574,13 @@ where
             MAX_FORM_WIRE_BYTES,
         )
         .await?;
-        let fields = parse_form(&raw)?;
+        let fields = parse_form(&raw, FormCharset::Utf8)?;
         let value = serde_path_to_error::deserialize(fields).map_err(invalid_json)?;
         Ok(Self { raw, value })
     }
 }
 
-fn parse_form(raw: &[u8]) -> Result<Value, BodyRejection> {
+fn parse_form(raw: &[u8], charset: FormCharset) -> Result<Value, BodyRejection> {
     for (index, _) in raw.iter().enumerate().filter(|(_, byte)| **byte == b'%') {
         if !raw
             .get(index + 1..index + 3)
@@ -559,18 +589,55 @@ fn parse_form(raw: &[u8]) -> Result<Value, BodyRejection> {
             return Err(BodyRejection::BadRequest);
         }
     }
-    form_fields(raw, true)
-}
-
-fn form_fields(raw: &[u8], bound_decoded_size: bool) -> Result<Value, BodyRejection> {
     let mut fields = Map::new();
     let mut total = 0;
-    for (count, (name, value)) in url::form_urlencoded::parse(raw).enumerate() {
+    for (index, field) in raw
+        .split(|&byte| byte == b'&')
+        .filter(|field| !field.is_empty())
+        .enumerate()
+    {
+        if index >= MAX_FORM_FIELDS {
+            return Err(BodyRejection::TooLarge);
+        }
+        let (name, value) = field
+            .iter()
+            .position(|&byte| byte == b'=')
+            .map_or((field, &[][..]), |separator| {
+                (&field[..separator], &field[separator + 1..])
+            });
+        let name = decode_form_bytes(name);
+        let value = decode_form_bytes(value);
+        if name.len() > MAX_FORM_FIELD_NAME_BYTES || value.len() > MAX_FORM_FIELD_BYTES {
+            return Err(BodyRejection::TooLarge);
+        }
+        let name = charset.decode(&name)?;
+        let value = charset.decode(&value)?;
         total += name.len() + value.len();
-        if count >= MAX_FORM_FIELDS
-            || value.len() > MAX_FORM_FIELD_BYTES
-            || (bound_decoded_size && total > MAX_JSON_BYTES)
-        {
+        if total > MAX_JSON_BYTES {
+            return Err(BodyRejection::TooLarge);
+        }
+        let value = serde_json::from_str(&value).unwrap_or(Value::String(value));
+        fields.insert(name, value);
+    }
+    Ok(Value::Object(fields))
+}
+
+fn decode_form_bytes(field: &[u8]) -> Vec<u8> {
+    if field.contains(&b'+') {
+        let spaces: Vec<_> = field
+            .iter()
+            .copied()
+            .map(|byte| if byte == b'+' { b' ' } else { byte })
+            .collect();
+        return percent_decode(&spaces).collect();
+    }
+    percent_decode(field).collect()
+}
+
+fn hono_form_fields(raw: &[u8]) -> Result<Value, BodyRejection> {
+    let mut fields = Map::new();
+    for (count, (name, value)) in url::form_urlencoded::parse(raw).enumerate() {
+        if count >= MAX_FORM_FIELDS || value.len() > MAX_FORM_FIELD_BYTES {
             return Err(BodyRejection::TooLarge);
         }
         let value =
@@ -586,6 +653,22 @@ fn content_type(headers: &HeaderMap) -> Option<&str> {
         .and_then(|value| value.to_str().ok())
         .and_then(|content_type| content_type.split(';').next())
         .map(str::trim)
+}
+
+/// Whether the declared content type is a URL-encoded form.
+pub fn is_url_encoded(content_type: Option<&str>) -> bool {
+    let value = content_type.unwrap_or_default();
+    let media = value
+        .split_once(';')
+        .map_or(value, |(media, _)| media.trim_end());
+    media.eq_ignore_ascii_case("application/x-www-form-urlencoded")
+}
+
+/// Whether the declared content type belongs to the multipart family.
+pub fn is_multipart_body(content_type: Option<&str>) -> bool {
+    content_type
+        .and_then(|value| value.as_bytes().get(..10))
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(b"multipart/"))
 }
 
 async fn request_body(

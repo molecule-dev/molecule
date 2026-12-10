@@ -152,7 +152,7 @@ async fn defaults_validate_crypto_and_keep_provider_profiles_application_scoped(
 async fn runtime_profiles_resolve_their_bonded_json_route_defaults() {
     let raw = json!({"data": "rust".repeat(26_000)}).to_string();
     for (profile, status) in [
-        (Profile::Standard, StatusCode::OK),
+        (Profile::Standard, StatusCode::PAYLOAD_TOO_LARGE),
         (Profile::Portable, StatusCode::INTERNAL_SERVER_ERROR),
     ] {
         let app = App::new(options(profile, None)).unwrap();
