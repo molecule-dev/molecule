@@ -1,4 +1,4 @@
-//! Bounded JSON and form extraction with access to the unchanged wire bytes.
+//! Bounded JSON and form extraction with access to the bytes supplied to each parser.
 
 use std::borrow::Cow;
 use std::num::NonZeroUsize;
@@ -15,6 +15,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use crate::bond::{Category, MissingBond, Registry};
+use crate::http::body_encoding::{Coding, DecodeError};
 use crate::i18n::{TranslateOptions, translate};
 
 pub const BODY_PARSER: Category<BodyParser> = Category::new("middleware:body-parser");
@@ -26,6 +27,9 @@ pub const MAX_JSON_BYTES: usize = 2 * 1024 * 1024;
 const MAX_FORM_FIELDS: usize = 100;
 const MAX_FORM_FIELD_BYTES: usize = 1024 * 1024;
 const MAX_FORM_WIRE_BYTES: usize = 3 * MAX_JSON_BYTES + 2 * MAX_FORM_FIELDS;
+const MAX_COMPRESSION_OVERHEAD: usize = 64 * 1024;
+// Bound decoder memory independently of the number of JSON bytes produced.
+const JSON_ZSTD_MAX_WINDOW_LOG: u32 = 23;
 const HONO_ROUTE_LIMIT: usize = 100 * 1024;
 const UTF8_BOM: &[u8] = b"\xef\xbb\xbf";
 
@@ -284,14 +288,11 @@ async fn parse_request_body(
     let (mut parts, body) = request.into_parts();
     let (body, parsed) = match format {
         Some(format) => {
-            if !parser.hono
-                && parts
-                    .headers
-                    .get(header::CONTENT_ENCODING)
-                    .is_some_and(|value| !value.as_bytes().eq_ignore_ascii_case(b"identity"))
-            {
-                return Err(BodyRejection::UnsupportedMediaType);
-            }
+            let coding = if parser.hono {
+                None
+            } else {
+                request_coding(&parts.headers, format)?
+            };
             let limit = if format == Format::Form && !parser.hono {
                 MAX_FORM_WIRE_BYTES
             } else {
@@ -314,7 +315,14 @@ async fn parse_request_body(
             {
                 return Err(parser_error(BodyRejection::TooLarge));
             }
-            let raw = collect(body, limit).await.map_err(parser_error)?;
+            let raw = if let Some(coding) = coding {
+                let decoded = collect_compressed(body, coding, limit).await?;
+                parts.headers.remove(header::CONTENT_ENCODING);
+                parts.headers.remove(header::CONTENT_LENGTH);
+                decoded
+            } else {
+                collect(body, limit).await.map_err(parser_error)?
+            };
             let value = parser.parse_wire(format, &raw).map_err(parser_error)?;
             (
                 Body::from(raw.clone()),
@@ -342,6 +350,50 @@ async fn parse_request_body(
     };
     parts.extensions.insert(parsed);
     Ok(next.run(Request::from_parts(parts, body)).await)
+}
+
+fn request_coding(headers: &HeaderMap, format: Format) -> Result<Option<Coding>, BodyRejection> {
+    let mut values = headers.get_all(header::CONTENT_ENCODING).iter();
+    let Some(value) = values.next() else {
+        return Ok(None);
+    };
+    if values.next().is_some() {
+        return Err(BodyRejection::UnsupportedMediaType);
+    }
+    let value = value
+        .to_str()
+        .map_err(|_| BodyRejection::UnsupportedMediaType)?;
+    if value.is_empty() || value.eq_ignore_ascii_case("identity") {
+        return Ok(None);
+    }
+    if format == Format::Form {
+        return Err(BodyRejection::UnsupportedMediaType);
+    }
+    match value.to_ascii_lowercase().as_str() {
+        "gzip" => Ok(Some(Coding::Gzip)),
+        "deflate" => Ok(Some(Coding::Zlib)),
+        "br" => Ok(Some(Coding::Brotli)),
+        "zstd" => Ok(Some(Coding::Zstd {
+            max_window_log: JSON_ZSTD_MAX_WINDOW_LOG,
+        })),
+        _ => Err(BodyRejection::UnsupportedMediaType),
+    }
+}
+
+async fn collect_compressed(
+    body: Body,
+    coding: Coding,
+    limit: usize,
+) -> Result<Bytes, BodyRejection> {
+    let encoded = collect(body, limit.saturating_add(MAX_COMPRESSION_OVERHEAD)).await?;
+    let decoded = tokio::task::spawn_blocking(move || coding.decode(&encoded, limit))
+        .await
+        .map_err(|_| BodyRejection::BadRequest)?;
+    match decoded {
+        Ok(decoded) => Ok(Bytes::from(decoded)),
+        Err(DecodeError::InvalidData) => Err(BodyRejection::BadRequest),
+        Err(DecodeError::TooLarge) => Err(BodyRejection::TooLarge),
+    }
 }
 
 impl BodyParser {

@@ -1,6 +1,7 @@
 //! Portable outbound HTTP requests and bounded responses.
 
 mod application;
+pub mod body_encoding;
 
 pub use application::{
     ApplicationClient, RedirectMode, RequestBody, RequestError, RequestOptions, ResponseStatusText,

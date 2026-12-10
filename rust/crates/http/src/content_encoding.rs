@@ -1,8 +1,5 @@
-use std::io::Read;
-
-use flate2::read::{DeflateDecoder, MultiGzDecoder, ZlibDecoder};
 use http::{HeaderMap, HeaderValue, header};
-use molecule_api::http::HttpError;
+use molecule_api::http::{HttpError, body_encoding::Coding};
 
 use crate::{MAX_RESPONSE, Result};
 
@@ -88,36 +85,19 @@ pub(super) async fn decode(
 }
 
 fn decode_one(encoding: &str, source: &[u8]) -> Result<Vec<u8>> {
-    match encoding {
-        "gzip" | "x-gzip" => limited(MultiGzDecoder::new(source)),
-        "unzip" if source.starts_with(&[0x1f, 0x8b]) => limited(MultiGzDecoder::new(source)),
-        "unzip" => limited(ZlibDecoder::new(source)),
-        "deflate" if source.first().is_some_and(|byte| byte & 15 == 8) => {
-            limited(ZlibDecoder::new(source))
-        }
-        "deflate" => limited(DeflateDecoder::new(source)),
-        "br" => limited(brotli_decompressor::Decompressor::new(source, 8192)),
-        "zstd" => {
-            let mut stream =
-                zstd::stream::read::Decoder::new(source).map_err(|_| HttpError::InvalidResponse)?;
-            // Limit the decoder's window independently of the resulting body size.
-            stream
-                .window_log_max(MAX_RESPONSE.ilog2())
-                .map_err(|_| HttpError::InvalidResponse)?;
-            limited(stream)
-        }
-        _ => Err(HttpError::InvalidResponse),
-    }
-}
-
-fn limited(source: impl Read) -> Result<Vec<u8>> {
-    let mut decoded = Vec::new();
-    source
-        .take(MAX_RESPONSE as u64 + 1)
-        .read_to_end(&mut decoded)
-        .map_err(|_| HttpError::InvalidResponse)?;
-    if decoded.len() > MAX_RESPONSE {
-        return Err(HttpError::InvalidResponse);
-    }
-    Ok(decoded)
+    let coding = match encoding {
+        "gzip" | "x-gzip" => Coding::Gzip,
+        "unzip" if source.starts_with(&[0x1f, 0x8b]) => Coding::Gzip,
+        "unzip" => Coding::Zlib,
+        "deflate" if source.first().is_some_and(|byte| byte & 15 == 8) => Coding::Zlib,
+        "deflate" => Coding::RawDeflate,
+        "br" => Coding::Brotli,
+        "zstd" => Coding::Zstd {
+            max_window_log: MAX_RESPONSE.ilog2(),
+        },
+        _ => return Err(HttpError::InvalidResponse),
+    };
+    coding
+        .decode(source, MAX_RESPONSE)
+        .map_err(|_| HttpError::InvalidResponse)
 }

@@ -4400,8 +4400,10 @@ dependencies = [
  "async-trait",
  "axum",
  "base64 0.22.1",
+ "brotli-decompressor",
  "bytes",
  "chrono",
+ "flate2",
  "futures-util",
  "hex",
  "hmac 0.12.1",
@@ -4421,6 +4423,7 @@ dependencies = [
  "tower",
  "url",
  "uuid",
+ "zstd",
 ]
 
 [[package]]
@@ -5996,7 +5999,6 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
- "brotli-decompressor",
  "bytes",
  "chrono",
  "flate2",
