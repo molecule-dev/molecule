@@ -2199,6 +2199,11 @@
           "path": "go/bonds/ai/opencompat/client_test.go",
           "case": "TestCompatibleVendorsLive/moonshot",
           "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/ai/opencompat/client_test.go",
+          "case": "TestProfileConfigurationUsesApplicationSettings"
         }
       ],
       "implementation": [
@@ -7746,6 +7751,18 @@
           "path": "go/utilities/databaseremote/published_postgresql_test.go",
           "case": "TestPublishedRemotePostgreSQLSharesQueryResults",
           "receipt": "go/evidence/local-live-mysql-postgres-and-hls-093c0f1319.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/published_mysql_test.go",
+          "case": "TestPublishedRemoteMySQLSharesQueryResults",
+          "receipt": "go/evidence/local-live-remote-db-json-100df66747.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/published_postgresql_test.go",
+          "case": "TestPublishedRemotePostgreSQLSharesQueryResults",
+          "receipt": "go/evidence/local-live-remote-db-json-100df66747.json"
         }
       ],
       "implementation": [
@@ -7753,6 +7770,7 @@
         "go/utilities/databaseremote/target.go",
         "go/utilities/databaseremote/open.go",
         "go/utilities/databaseremote/query.go",
+        "go/utilities/databaseremote/result_json.go",
         "go/utilities/databaseremote/catalog.go",
         "go/utilities/databaseremote/browser_js.go"
       ]
