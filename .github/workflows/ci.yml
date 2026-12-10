@@ -868,6 +868,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-readings@1.1.0
           export MOLECULE_TEST_READINGS_JS_MODULE="$fixture/node_modules/@molecule/api-resource-readings/dist/index.js"
           cargo +stable test -p molecule-api-readings --locked --test readings_contract readings_http_validation_matches_the_published_schemas -- --exact --ignored
+      - name: Compare cron lifecycle with the published node-cron provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-cron-node-cron@1.0.5
+          export MOLECULE_TEST_NODE_CRON_JS_MODULE="$fixture/node_modules/@molecule/api-cron-node-cron/dist/index.js"
+          cargo +stable test -p molecule-api-cron-tokio --locked --test cron_contract cron_matches_published_provider_for_timezones_and_lifecycle -- --exact --ignored
       - name: Prepare FFmpeg for media streaming tests
         timeout-minutes: 5
         run: bash scripts/prepare-ci-ffmpeg.sh

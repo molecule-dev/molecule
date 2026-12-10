@@ -1,5 +1,7 @@
 use std::{
     num::NonZeroU64,
+    path::Path,
+    process::Command,
     sync::{
         Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
@@ -10,10 +12,11 @@ use std::{
 use chrono::{TimeDelta, Utc};
 use molecule_api::{
     bond::Registry,
-    cron::{self, CRON, CronError, CronProvider, Handler, Options, Status},
+    cron::{self, CRON, CronError, CronProvider, Handler, Job, Options, Status},
     logger::{Entry, Logger},
 };
 use molecule_api_cron_tokio::TokioCron;
+use serde_json::{Value, json};
 use tokio::{
     sync::Notify,
     time::{sleep, timeout},
@@ -129,10 +132,98 @@ async fn manual_cron_run_and_init_share_a_concurrent_execution_cap() {
     assert_eq!(calls.load(Ordering::SeqCst), 3);
     assert_eq!(provider.list().await[0].status, Status::Completed);
     assert!(provider.list().await[0].next_run.is_none());
+    provider.pause(id).await.expect("pause completed job");
+    assert_eq!(provider.list().await[0].status, Status::Paused);
+    assert_eq!(provider.run_now(id).await, Err(CronError::ExecutionLimit));
     provider.resume(id).await.expect("resume completed job");
     assert_eq!(provider.list().await[0].status, Status::Completed);
     provider.close().await;
     assert!(provider.list().await.is_empty());
+}
+
+#[tokio::test]
+#[ignore = "requires installing the exact published node-cron provider"]
+async fn cron_matches_published_provider_for_timezones_and_lifecycle() {
+    let module = std::env::var_os("MOLECULE_TEST_NODE_CRON_JS_MODULE")
+        .expect("set MOLECULE_TEST_NODE_CRON_JS_MODULE to the pinned package");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cron-reference.mjs");
+    let reference = Command::new("node")
+        .arg(fixture)
+        .arg(module)
+        .output()
+        .unwrap();
+    assert!(
+        reference.status.success(),
+        "published node-cron fixture failed"
+    );
+    let reference: Value = serde_json::from_slice(&reference.stdout).unwrap();
+    let provider = TokioCron::new("America/New_York", Arc::new(TestLogger::default())).unwrap();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let handler: Handler = Arc::new({
+        let calls = calls.clone();
+        move || {
+            let count = calls.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async move {
+                if count == 1 {
+                    return Err("rust-synthetic-handler-error".into());
+                }
+                Ok(())
+            })
+        }
+    });
+    let id = provider
+        .schedule(
+            "rust-yearly",
+            "0 0 1 JAN *",
+            handler,
+            Options {
+                run_on_init: true,
+                max_runs: NonZeroU64::new(2),
+                ..Options::default()
+            },
+        )
+        .await
+        .unwrap();
+    let snapshot = |job: Job| {
+        json!({
+            "status": job.status,
+            "cron": job.cron,
+            "name": job.name,
+            "runCount": job.run_count,
+            "hasLastRun": job.last_run.is_some(),
+            "nextRun": job.next_run.map(|time| time.format("%m-%dT%H:%M:%S%.3fZ").to_string()),
+        })
+    };
+    let initialized = snapshot(provider.list().await.remove(0));
+    let handler_result = provider.run_now(id).await;
+    let completed = snapshot(provider.list().await.remove(0));
+    provider.pause(id).await.unwrap();
+    let paused = snapshot(provider.list().await.remove(0));
+    let capped = provider.run_now(id).await;
+    provider.resume(id).await.unwrap();
+    let resumed = snapshot(provider.list().await.remove(0));
+    provider.cancel(id).await.unwrap();
+    let missing = provider.pause(id).await;
+    let invalid = provider
+        .schedule("rust-invalid", "invalid", noop(), Options::default())
+        .await;
+    let remaining = provider.list().await.len();
+    provider.close().await;
+    assert_eq!(
+        json!({
+            "initialized": initialized,
+            "handlerFailed": handler_result == Err(CronError::HandlerFailed),
+            "completed": completed,
+            "paused": paused,
+            "capped": capped == Err(CronError::ExecutionLimit),
+            "resumed": resumed,
+            "missing": missing == Err(CronError::JobNotFound(id)),
+            "invalid": invalid == Err(CronError::InvalidExpression),
+            "remaining": remaining,
+            "calls": calls.load(Ordering::SeqCst),
+        }),
+        reference
+    );
 }
 
 #[tokio::test]

@@ -186,9 +186,11 @@ impl ScheduledJob {
 
     fn update_status(&self, status: Status) {
         let mut state = self.state.lock().expect("cron job state");
-        if state.status != Status::Completed {
-            state.status = status;
-        }
+        state.status = if status == Status::Active && self.at_limit(&state) {
+            Status::Completed
+        } else {
+            status
+        };
         self.changed.notify_one();
     }
 
@@ -204,7 +206,8 @@ impl ScheduledJob {
         self.next_after(now).map(|tick| (tick, true)).or_else(|| {
             self.options
                 .end_date
-                .map(|end| (end + TimeDelta::nanoseconds(1), false))
+                .and_then(|end| end.checked_add_signed(TimeDelta::nanoseconds(1)))
+                .map(|end| (end, false))
         })
     }
 }
