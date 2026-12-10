@@ -7791,11 +7791,18 @@
           "case": "fetch_wire_matches_published_query_header_and_text_decoding",
           "mode": "contract",
           "path": "rust/crates/http/tests/http_contract.rs",
-          "receipt": "rust/evidence/fetch-published-wire-contract.json"
+          "receipt": "rust/evidence/fetch-published-compression-contract.json"
+        },
+        {
+          "case": "fetch_decodes_within_the_body_limit_and_preserves_other_transports",
+          "mode": "contract",
+          "path": "rust/crates/http/tests/http_contract.rs",
+          "receipt": "rust/evidence/fetch-published-compression-contract.json"
         }
       ],
       "implementation": [
-        "rust/crates/http/src/lib.rs"
+        "rust/crates/http/src/lib.rs",
+        "rust/crates/http/src/content_encoding.rs"
       ]
     },
     "@molecule/api-http-relay": {
