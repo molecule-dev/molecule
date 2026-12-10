@@ -20,8 +20,8 @@ use molecule_api::deploy_target::{
 };
 use molecule_api::uploads::{SendUploadOptions, Upload, UploadError, UploadProvider, send_upload};
 use molecule_api_s3::{
-    BucketVersioning, Connection, ObjectRetention, RetentionMode, StaticSite, UploadOptions,
-    Uploads,
+    BucketVersioning, Connection, DEFAULT_SITE_PREFIX, ObjectRetention, RetentionMode, StaticSite,
+    UploadOptions, Uploads, content_type_for,
 };
 use serde_json::{Value, json};
 use tokio::io::AsyncReadExt;
@@ -699,6 +699,79 @@ async fn minio_live_parallel_release_failure_keeps_the_existing_asset() {
             original.body.collect().await.unwrap().into_bytes().as_ref(),
             sentinel
         );
+    })
+    .catch_unwind()
+    .await;
+    target.remove(&site, &[]).await.unwrap();
+    fixture.drop_bucket().await;
+    if let Err(failure) = result {
+        resume_unwind(failure);
+    }
+}
+
+#[test]
+fn static_deployment_exposes_portable_content_type_and_default_prefix() {
+    assert_eq!(DEFAULT_SITE_PREFIX, "sites/");
+    assert_eq!(
+        content_type_for("/assets/main.JS", None),
+        "text/javascript; charset=utf-8"
+    );
+    assert_eq!(
+        content_type_for("/assets/.js", None),
+        "application/octet-stream"
+    );
+    assert_eq!(
+        content_type_for("/assets/main.JS", Some("\u{feff} text/plain \u{feff}")),
+        "text/plain"
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated loopback MinIO instance"]
+async fn minio_live_cancelling_after_the_publish_phase_removes_the_release_attempt() {
+    let fixture = Fixture::create().await;
+    let target = StaticSite::new(
+        fixture.client.clone(),
+        fixture.bucket.clone(),
+        fixture.prefix.clone(),
+        fixture.public_url.clone(),
+    )
+    .unwrap();
+    let site = Id::new("rust-site").unwrap();
+    let release = Id::new("rust-cancelled-release").unwrap();
+    let root = format!("{}{}/{}/", fixture.prefix, site.as_str(), release.as_str());
+    let files = site_files();
+    let request = request(&site, &release, &files);
+    let cancel = request.cancel.clone();
+    let (report, mut progress) = tokio::sync::mpsc::channel(8);
+    let result = AssertUnwindSafe(async {
+        let (publication, noticed) = tokio::join!(
+            target.deploy_with_context(
+                request,
+                DeployContext {
+                    progress: Some(&report),
+                    ..DeployContext::default()
+                }
+            ),
+            async {
+                let phase = tokio::time::timeout(Duration::from_secs(5), progress.recv())
+                    .await
+                    .unwrap();
+                cancel.cancel();
+                phase
+            }
+        );
+        assert_eq!(noticed, Some(Progress::Phase(Phase::Publishing)));
+        assert_eq!(publication.unwrap_err(), DeployError::Cancelled);
+        let remaining = fixture
+            .client
+            .list_objects_v2()
+            .bucket(&fixture.bucket)
+            .prefix(&root)
+            .send()
+            .await
+            .unwrap_or_else(|_| panic!("could not list the cancelled release"));
+        assert!(remaining.contents().is_empty());
     })
     .catch_unwind()
     .await;

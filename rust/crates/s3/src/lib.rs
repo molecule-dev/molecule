@@ -20,7 +20,7 @@ mod storage;
 mod upload;
 
 pub use bucket::{BucketProtection, BucketVersioning, ObjectLock, ProtectionCheck, RetentionMode};
-pub use deploy::StaticSite;
+pub use deploy::{DEFAULT_SITE_PREFIX, StaticSite, content_type_for};
 pub use upload::{FileHead, ObjectRetention, UploadOptions, Uploads};
 
 /// Endpoint and credentials supplied to an S3-compatible client.

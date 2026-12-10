@@ -20,6 +20,8 @@ use crate::{Connection, Result, S3Error, credentials, endpoint, env, http_url};
 type DeployResult<T> = std::result::Result<T, DeployError>;
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 const CLAIM: &str = ".publishing";
+/// Default namespace used by published Molecule static targets.
+pub const DEFAULT_SITE_PREFIX: &str = "sites/";
 const OBJECT_URL_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'-')
     .remove(b'_')
@@ -242,7 +244,7 @@ impl DeployTarget for StaticSite {
                 .ok_or(DeployError::InvalidRequest)?;
             let digest = format!("{:x}", Sha256::digest(&file.body));
             let file_info = ManifestFile {
-                content_type: content_type(file),
+                content_type: content_type_for(file.path.as_str(), file.content_type.as_deref()),
                 size: file_size,
                 etag: digest[..32].to_owned(),
             };
@@ -393,10 +395,9 @@ fn deploy_error(error: S3Error) -> DeployError {
     }
 }
 
-fn content_type(file: &File) -> String {
-    if let Some(value) = file
-        .content_type
-        .as_deref()
+/// Resolve the explicit content type or select one from the file extension.
+pub fn content_type_for(path: &str, given: Option<&str>) -> String {
+    if let Some(value) = given
         .map(|value| {
             value.trim_matches(|character: char| {
                 character == '\u{feff}' || (character != '\u{85}' && character.is_whitespace())
@@ -406,7 +407,7 @@ fn content_type(file: &File) -> String {
     {
         return value.to_owned();
     }
-    let filename = file.path.as_str().rsplit('/').next().unwrap_or_default();
+    let filename = path.rsplit('/').next().unwrap_or_default();
     let extension = filename
         .rsplit_once('.')
         .filter(|(stem, _)| !stem.is_empty())
