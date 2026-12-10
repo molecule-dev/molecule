@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "1c293ce1f3267523e287b9eb8d0ec9518be65443",
+  "sourceTree": "e44548c6f3a6e4376297e67a348ebd6bf1f1b077",
+  "cases": ["file_audit_and_published_provider_share_ndjson_and_exports"],
+  "reference": {
+    "npm": "@molecule/api-audit-file@1.0.4"
+  },
+  "scope": "The native and published providers wrote and read one isolated on-disk set of rotating NDJSON audit logs. Both skipped a malformed line, ordered tied legacy identifiers by UTF-16, and agreed on filtered pagination, parsed JSON export and byte-for-byte CSV export. The native suite also exercised concurrent appends, overflow rotation, private file creation and an inert CSV export for formula-like values.",
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}
