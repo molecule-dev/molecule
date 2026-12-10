@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -36,6 +37,8 @@ type Provider struct {
 	cfg        Config
 	origins    httpmiddleware.OriginPolicy
 	attachment realtimehub.HTTPAttachment
+	lifetime   context.Context
+	stop       context.CancelFunc
 }
 
 var _ realtime.Provider = (*Provider)(nil)
@@ -66,7 +69,8 @@ func New(cfg Config) (*Provider, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{Hub: hub, cfg: cfg, origins: origins}, nil
+	lifetime, stop := context.WithCancel(context.Background())
+	return &Provider{Hub: hub, cfg: cfg, origins: origins, lifetime: lifetime, stop: stop}, nil
 }
 
 func streamHeaders(input http.Header) (http.Header, error) {
@@ -98,8 +102,32 @@ func (p *Provider) AttachHTTPServer(ctx context.Context, server *http.Server) er
 	return p.attachment.Bind(ctx, server, p.cfg.Path, false, p)
 }
 
+// Serve runs the SSE transport on an explicitly supplied standalone listener.
+// It owns the listener once attached and returns when ctx ends or Close is called.
+func (p *Provider) Serve(ctx context.Context, listener net.Listener) error {
+	if listener == nil {
+		return realtime.ErrInvalid
+	}
+	server := &http.Server{Handler: http.NewServeMux(), ReadHeaderTimeout: 5 * time.Second}
+	if err := p.AttachHTTPServer(ctx, server); err != nil {
+		return err
+	}
+	defer p.Close()
+	shutdown := func() { _ = server.Close() }
+	stopContext := context.AfterFunc(ctx, shutdown)
+	defer stopContext()
+	stopProvider := context.AfterFunc(p.lifetime, shutdown)
+	defer stopProvider()
+	err := server.Serve(listener)
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
+}
+
 func (p *Provider) Close() error {
 	p.attachment.Close()
+	p.stop()
 	return p.Hub.Close()
 }
 
