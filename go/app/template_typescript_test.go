@@ -139,9 +139,10 @@ func verifyPublishedTemplateHTTP(t *testing.T, reference string, publishedSchema
 	output, err := command.Output()
 	var result struct {
 		Created   template.Template
+		DeletedID string
 		Responses []json.RawMessage
 	}
-	if err != nil || json.Unmarshal(output, &result) != nil || !isID(result.Created.ID) {
+	if err != nil || json.Unmarshal(output, &result) != nil || !isID(result.Created.ID) || !isID(result.DeletedID) {
 		t.Fatal("published template HTTP verification did not finish")
 	}
 	path := route + "/" + original.ID
@@ -166,6 +167,9 @@ func verifyPublishedTemplateHTTP(t *testing.T, reference string, publishedSchema
 		{"invalid instantiation", "POST", path + "/instantiate", owner, `{"variables":{"enabled":[]}}`, 400},
 		{"template variables", "POST", path + "/instantiate", owner, `{"variables":{"enabled":false}}`, 200},
 		{"filtered public list", "GET", route + "?tags=go-other,go-tag&resourceType=go-wire&limit=999items&publicOnly=1", outsider, "", 200},
+		{"owner list combines private and public", "GET", route + "?resourceType=go-wire&tags=go-tag&tags=go-other", owner, "", 200},
+		{"empty creator filter shows public rows", "GET", route + "?resourceType=go-wire&createdBy=", owner, "", 200},
+		{"negative offset follows the published slice", "GET", route + "?resourceType=go-wire&limit=2&offset=-1", owner, "", 200},
 	} {
 		if index >= len(result.Responses) {
 			t.Fatalf("missing published template HTTP response for %s", call.name)
@@ -186,6 +190,7 @@ func verifyPublishedTemplateHTTP(t *testing.T, reference string, publishedSchema
 	}
 	f.call(204, "DELETE", fresh, owner, "")
 	f.call(404, "GET", fresh, outsider, "")
+	f.call(404, "GET", route+"/"+result.DeletedID, owner, "")
 }
 
 const publishedTemplateHTTP = `
@@ -194,6 +199,7 @@ import {once} from 'node:events';
 import express from 'express';
 import {setPool,setStore} from '@molecule/api-database';
 import {createPool,createStore} from '@molecule/api-database-postgresql';
+import {authenticateResourceRoute} from '@molecule/api-resource';
 import {requestHandlerMap,routes} from '@molecule/api-resource-template';
 const [owner,outsider,id] = process.argv.slice(1);
 const create=JSON.parse(process.env.GO_TEMPLATE_CREATE);
@@ -206,7 +212,8 @@ app.use(express.json(),(req,res,next)=>{
   if(userId) res.locals.session={userId};
   next();
 });
-for(const route of routes) app[route.method]('/api'+route.path,requestHandlerMap[route.handler]);
+const middleware={authenticate:authenticateResourceRoute};
+for(const route of routes) app[route.method]('/api'+route.path,...route.middlewares.map(name=>middleware[name]),requestHandlerMap[route.handler]);
 const server=app.listen(0,'127.0.0.1');
 try {
   await once(server,'listening');
@@ -224,6 +231,9 @@ try {
   assert.equal(created.version,1);
   const changed=await call('PATCH','/'+created.id,owner,200,{name:'Go published update'});
   assert.equal(changed.version,2);
+  const removable=await call('POST','',owner,201,{...create,slug:'go-deletable'});
+  await call('DELETE','/'+removable.id,owner,204);
+  await call('GET','/'+removable.id,owner,404);
   const responses=[
     await call('GET','',null,401),
     await call('GET',path,outsider,404),
@@ -235,8 +245,11 @@ try {
     await call('POST',path+'/instantiate',owner,400,{variables:{enabled:[]}}),
     await call('POST',path+'/instantiate',owner,200,{variables:{enabled:false}}),
     await call('GET','?tags=go-other,go-tag&resourceType=go-wire&limit=999items&publicOnly=1',outsider,200),
+    await call('GET','?resourceType=go-wire&tags=go-tag&tags=go-other',owner,200),
+    await call('GET','?resourceType=go-wire&createdBy=',owner,200),
+    await call('GET','?resourceType=go-wire&limit=2&offset=-1',owner,200),
   ];
-  process.stdout.write(JSON.stringify({created:changed,responses}));
+  process.stdout.write(JSON.stringify({created:changed,responses,deletedID:removable.id}));
 } finally {
   await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
   await pool.end();
