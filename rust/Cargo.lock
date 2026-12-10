@@ -7919,6 +7919,7 @@ dependencies = [
  "serde_path_to_error",
  "sha1 0.10.7",
  "tokio",
+ "tokio-util",
  "unicode-normalization",
  "url",
  "uuid",

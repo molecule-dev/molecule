@@ -8,10 +8,14 @@ use serde_json::{Map, Value};
 
 mod lottie;
 mod render;
+mod runner;
 
 pub use lottie::{LottieDocument, LottieOptions, to_lottie};
 pub use render::{
     AnimationFormat, RenderOptionError, RenderOptions, Resolution, ResolvedRenderOptions,
+};
+pub use runner::{
+    CanvasAdapter, EncoderAdapter, RasterFormat, RenderError, RenderResult, StandardRunner,
 };
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]

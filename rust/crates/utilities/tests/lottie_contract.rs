@@ -1,9 +1,11 @@
 use std::{path::Path, process::Command};
 
 use molecule_api_utilities::animation::{
-    AnimationDocument, AnimationFormat, LottieOptions, RenderOptionError, RenderOptions, to_lottie,
+    AnimationDocument, AnimationFormat, CanvasAdapter, EncoderAdapter, LottieOptions, RasterFormat,
+    RenderError, RenderOptionError, RenderOptions, Resolution, Snapshot, StandardRunner, to_lottie,
 };
 use serde_json::{Value, json};
+use tokio_util::sync::CancellationToken;
 
 fn document() -> Value {
     json!({
@@ -188,6 +190,175 @@ fn render_options_match_published_defaults_and_rejections() {
     assert!(
         output.status.success(),
         "published synthetic animation options failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+struct SyntheticFrames;
+
+#[async_trait::async_trait]
+impl CanvasAdapter for SyntheticFrames {
+    async fn render_png(
+        &self,
+        snapshot: Snapshot,
+        resolution: Resolution,
+    ) -> Result<Vec<u8>, RenderError> {
+        assert_eq!((resolution.width, resolution.height), (320.0, 200.0));
+        let position = snapshot.layers[0]["x"].as_f64().unwrap();
+        Ok(position.to_le_bytes().to_vec())
+    }
+}
+
+#[async_trait::async_trait]
+impl EncoderAdapter for SyntheticFrames {
+    async fn encode(
+        &self,
+        format: RasterFormat,
+        frames: Vec<Vec<u8>>,
+        resolution: Resolution,
+        fps: f64,
+    ) -> Result<Vec<u8>, RenderError> {
+        assert_eq!(
+            (resolution.width, resolution.height, fps),
+            (320.0, 200.0, 2.0)
+        );
+        let mut output = match format {
+            RasterFormat::Gif => b"rust-gif".to_vec(),
+            RasterFormat::Mp4 => b"rust-mp4".to_vec(),
+        };
+        for frame in frames {
+            output.extend(frame);
+        }
+        Ok(output)
+    }
+}
+
+fn runner_document() -> Value {
+    json!({
+        "width":320,"height":200,"duration":1.5,"fps":2,
+        "layers":[{
+            "id":"rust-layer","kind":"rect","shape":{"width":1},
+            "tracks":{"transform.x":[{"time":0,"value":0},{"time":1,"value":40}]}
+        }]
+    })
+}
+
+#[tokio::test]
+async fn standard_animation_runner_orders_frames_and_observes_cancellation() {
+    let document: AnimationDocument = serde_json::from_value(runner_document()).unwrap();
+    let cancellation = CancellationToken::new();
+    let mut progress = Vec::new();
+    let lottie = StandardRunner::default()
+        .render(
+            &document,
+            RenderOptions::default(),
+            &cancellation,
+            |value| progress.push(value),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        (lottie.content_type, lottie.extension),
+        ("application/json", "json")
+    );
+    assert_eq!(progress, [3.0]);
+    let payload: Value = serde_json::from_slice(&lottie.buffer).unwrap();
+    assert_eq!(payload["op"].as_f64(), Some(3.0));
+
+    let raster = RenderOptions {
+        format: Some(AnimationFormat::Gif),
+        ..RenderOptions::default()
+    };
+    let missing = StandardRunner::default()
+        .render(&document, raster.clone(), &cancellation, |_| {})
+        .await
+        .unwrap_err();
+    assert_eq!(missing, RenderError::MissingCanvas);
+    let mut runner = StandardRunner {
+        canvas: Some(&SyntheticFrames),
+        encoder: None,
+    };
+    let missing = runner
+        .render(&document, raster.clone(), &cancellation, |_| {})
+        .await
+        .unwrap_err();
+    assert_eq!(missing, RenderError::MissingEncoder);
+    runner.encoder = Some(&SyntheticFrames);
+    progress.clear();
+    let output = runner
+        .render(&document, raster.clone(), &cancellation, |value| {
+            progress.push(value)
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        (output.content_type, output.extension),
+        ("image/gif", "gif")
+    );
+    assert_eq!(progress, [1.0, 2.0, 3.0]);
+    let positions: Vec<_> = output.buffer[b"rust-gif".len()..]
+        .chunks_exact(8)
+        .map(|frame| f64::from_le_bytes(frame.try_into().unwrap()))
+        .collect();
+    assert_eq!(positions, [0.0, 20.0, 40.0]);
+
+    progress.clear();
+    let interrupted = runner
+        .render(&document, raster, &cancellation, |value| {
+            progress.push(value);
+            cancellation.cancel();
+        })
+        .await;
+    assert_eq!(interrupted.unwrap_err(), RenderError::Cancelled);
+    assert_eq!(progress, [1.0]);
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published animation renderer"]
+async fn standard_animation_runner_matches_published_adapter_protocol() {
+    let module = std::env::var_os("MOLECULE_TEST_ANIMATION_JS_MODULE").unwrap();
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/lottie-reference.mjs");
+    let document = runner_document();
+    let parsed: AnimationDocument = serde_json::from_value(document.clone()).unwrap();
+    let runner = StandardRunner {
+        canvas: Some(&SyntheticFrames),
+        encoder: Some(&SyntheticFrames),
+    };
+    let mut cases = Vec::new();
+    for format in [AnimationFormat::Mp4, AnimationFormat::Gif] {
+        let options = RenderOptions {
+            format: Some(format),
+            ..RenderOptions::default()
+        };
+        let resolved = options.clone().resolve(&parsed).unwrap();
+        let mut progress = Vec::new();
+        let result = runner
+            .render(&parsed, options, &CancellationToken::new(), |value| {
+                progress.push(value)
+            })
+            .await
+            .unwrap();
+        cases.push(json!({
+            "doc": document,
+            "options": resolved,
+            "actual": {
+                "progress":progress, "frameCount":result.frame_count, "contentType":result.content_type,
+                "extension":result.extension, "buffer":result.buffer
+            }
+        }));
+    }
+    let output = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(script)
+        .arg(module)
+        .arg(serde_json::to_string(&cases).unwrap())
+        .arg("runner")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "published synthetic animation adapter failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
 }

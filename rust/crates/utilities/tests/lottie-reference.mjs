@@ -2,8 +2,35 @@ import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 
 const [, , module, payload, mode] = process.argv
-const { createAnimationRenderer, toLottie } = await import(pathToFileURL(module))
+const { createAnimationRenderer, makeStandardRunner, snapshotAtTime, toLottie } = await import(
+  pathToFileURL(module)
+)
 for (const { doc, options, actual } of JSON.parse(payload)) {
+  if (mode === 'runner') {
+    const encode = (format) => async (frames, settings) => {
+      assert.deepEqual(settings, { fps: 2, width: 320, height: 200 })
+      return Buffer.concat([Buffer.from(`rust-${format}`), ...frames])
+    }
+    const runner = makeStandardRunner({
+      toLottie,
+      snapshotAtTime,
+      canvas: {
+        async renderFrame(snapshot, settings) {
+          assert.deepEqual(settings, { format: 'png', width: 320, height: 200 })
+          const buffer = Buffer.alloc(8)
+          buffer.writeDoubleLE(snapshot.layers[0].x)
+          return { buffer }
+        },
+      },
+      ffmpeg: { encodeMp4: encode('mp4'), encodeGif: encode('gif') },
+    })
+    const progress = []
+    const result = await runner(doc, options, new AbortController().signal, (frame) =>
+      progress.push(frame),
+    )
+    assert.deepEqual({ ...result, buffer: [...result.buffer], progress }, actual)
+    continue
+  }
   if (mode === 'options') {
     const renderer = createAnimationRenderer()
     if (actual.error) {
