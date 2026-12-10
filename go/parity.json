@@ -22051,7 +22051,7 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -22133,6 +22133,30 @@
           "path": "go/app/comment_typescript_test.go",
           "case": "TestPublishedTypeScriptCommentsSharePostgreSQL/PublishedSchema",
           "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/comments_test.go",
+          "case": "TestSQLiteGuestCommentsHTTP",
+          "receipt": "go/evidence/local-live-guest-comment-scaffold-26fa363379.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/comments_test.go",
+          "case": "TestPostgreSQLGuestCommentsHTTP",
+          "receipt": "go/evidence/local-live-guest-comment-scaffold-26fa363379.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/comment_typescript_test.go",
+          "case": "TestPublishedTypeScriptCommentsSharePostgreSQL/LegacyGoSchema",
+          "receipt": "go/evidence/local-live-guest-comment-scaffold-26fa363379.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/comment_typescript_test.go",
+          "case": "TestPublishedTypeScriptCommentsSharePostgreSQL/PublishedSchema",
+          "receipt": "go/evidence/local-live-guest-comment-scaffold-26fa363379.json"
         }
       ],
       "implementation": [
