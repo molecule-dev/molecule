@@ -2414,6 +2414,18 @@
         "mode": "vendor-live",
         "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs",
         "receipt": "rust/evidence/posthog-batched-live.json"
+      },
+      {
+        "case": "buffered_retry_preserves_event_id_and_enqueue_time",
+        "mode": "contract",
+        "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs",
+        "receipt": "rust/evidence/posthog-published-retry-identity.json"
+      },
+      {
+        "case": "posthog_live_rust_sandbox_event",
+        "mode": "vendor-live",
+        "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs",
+        "receipt": "rust/evidence/posthog-uuid-buffered-live.json"
       }
     ],
     "implementation": [

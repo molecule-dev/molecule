@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "case": "posthog_live_rust_sandbox_event",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "46c2efc7be837c9fb14bd344d2cc373fbb2f5ae0",
+  "sourceTree": "8bf0a7ac961a92c9054f00544845da83cfd9b21c",
+  "runDate": "2026-12-10",
+  "environment": "Saved molecule Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "molecule-api-analytics-posthog",
+    "--locked",
+    "--test",
+    "posthog_contract",
+    "posthog_live_rust_sandbox_event",
+    "--",
+    "--exact",
+    "--ignored"
+  ],
+  "scope": {
+    "eventName": "rust-runtime-conformance",
+    "anonymousIdPrefix": "rust-",
+    "eventsAccepted": 1,
+    "delivery": "The configured project accepted the UUID-tagged buffered event during explicit shutdown"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
