@@ -10410,6 +10410,12 @@
           "receipt": "rust/evidence/cors-hono-express-published-typescript-contract.json"
         },
         {
+          "case": "cors_matches_published_providers_over_the_axum_adapter",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/cors_contract.rs",
+          "receipt": "rust/evidence/cors-published-vary-contract.json"
+        },
+        {
           "case": "credentialed_cors_accepts_exact_origins_and_exposes_authorization",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/server_contract.rs"
@@ -10448,6 +10454,12 @@
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/cors_contract.rs",
           "receipt": "rust/evidence/cors-hono-express-published-typescript-contract.json"
+        },
+        {
+          "case": "cors_matches_published_providers_over_the_axum_adapter",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/cors_contract.rs",
+          "receipt": "rust/evidence/cors-published-vary-contract.json"
         },
         {
           "case": "hono_default_cors_policy_matches_portable_origin_and_header_configuration",
