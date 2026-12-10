@@ -32,7 +32,10 @@ pub use connect::{
     CreateConnectedAccount, CreatePayout, CreateTransfer, Payout, PayoutMethod, Transfer,
     verify_connect_webhook,
 };
-pub use subscription::{Price, Subscription, SubscriptionItem, SubscriptionItems, status};
+pub use subscription::{
+    Price, ProrationBehavior, Subscription, SubscriptionItem, SubscriptionItems,
+    SubscriptionPaymentBehavior, SubscriptionUpdate, UpdatedItem, status,
+};
 pub use webhook::{WebhookData, WebhookEvent, verify_webhook};
 
 const STRIPE_ORIGIN: &str = "https://api.stripe.com";

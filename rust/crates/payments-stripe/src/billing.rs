@@ -12,7 +12,10 @@ use sha2::{Digest, Sha256};
 use url::Url;
 use uuid::Uuid;
 
-use crate::{CheckoutOptions, Result, Stripe, Subscription, fields, validate_id};
+use crate::{
+    CheckoutOptions, ProrationBehavior, Result, Stripe, Subscription, SubscriptionPaymentBehavior,
+    SubscriptionUpdate, UpdatedItem, validate_id,
+};
 
 /// Stripe identifiers from the application's verified payment record for one user.
 pub struct StripeAccount {
@@ -109,18 +112,19 @@ impl Stripe {
         let [item] = subscription.items.data.as_slice() else {
             return Ok(SubscriptionChange::Unchanged);
         };
-        validate_id(&item.id, "si_")?;
-        let changed: Subscription = self
-            .post(
-                &["v1", "subscriptions", &subscription.id],
-                fields([
-                    ("proration_behavior", "always_invoice".to_owned()),
-                    ("payment_behavior", "error_if_incomplete".to_owned()),
-                    ("items[0][id]", item.id.clone()),
-                    ("items[0][price]", price.to_owned()),
-                    ("items[0][quantity]", "1".to_owned()),
-                ]),
-                None,
+        let changed = self
+            .update_subscription(
+                &subscription.id,
+                SubscriptionUpdate {
+                    items: vec![UpdatedItem {
+                        id: item.id.clone(),
+                        price_id: price.to_owned(),
+                        quantity: Some(1),
+                    }],
+                    proration: Some(ProrationBehavior::AlwaysInvoice),
+                    payment: Some(SubscriptionPaymentBehavior::ErrorIfIncomplete),
+                    ..SubscriptionUpdate::default()
+                },
             )
             .await?;
         if changed.id != subscription.id || changed.customer_id() != subscription.customer_id() {
@@ -198,11 +202,13 @@ impl BillingCancellation for Stripe {
         if subscription.cancel_at_period_end {
             return Ok(true);
         }
-        let changed: Subscription = self
-            .post(
-                &["v1", "subscriptions", &subscription.id],
-                fields([("cancel_at_period_end", "true".to_owned())]),
-                None,
+        let changed = self
+            .update_subscription(
+                &subscription.id,
+                SubscriptionUpdate {
+                    cancel_at_period_end: Some(true),
+                    ..SubscriptionUpdate::default()
+                },
             )
             .await?;
         Ok(changed.id == subscription.id

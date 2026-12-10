@@ -20,8 +20,9 @@ use molecule_api::payments::{
 };
 use molecule_api_payments_stripe::{
     AccountLinkType, BusinessProfile, CheckoutOptions, ConnectedAccountType, CreateAccountLink,
-    CreateConnectedAccount, CreatePayout, CreateTransfer, OffSessionCharge, PayoutMethod, Stripe,
-    Subscription, UsageOverage, status, verify_connect_webhook, verify_webhook,
+    CreateConnectedAccount, CreatePayout, CreateTransfer, OffSessionCharge, PayoutMethod,
+    ProrationBehavior, Stripe, Subscription, SubscriptionPaymentBehavior, SubscriptionUpdate,
+    UpdatedItem, UsageOverage, status, verify_connect_webhook, verify_webhook,
 };
 use serde_json::{Value, json};
 use sha2::Sha256;
@@ -37,6 +38,85 @@ struct Recorded {
     key: Option<String>,
     account: Option<String>,
     fields: BTreeMap<String, String>,
+}
+
+#[tokio::test]
+#[ignore = "requires the published Stripe package"]
+async fn stripe_subscription_updates_match_published_seat_and_proration_options() {
+    let module = std::env::var("MOLECULE_TEST_STRIPE_JS_MODULE")
+        .expect("configure the published Stripe provider");
+    let (observed, mut requests) = mpsc::unbounded_channel::<Recorded>();
+    let app = Router::new().fallback(serve).with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let endpoint = format!("http://{address}");
+    let stripe = Stripe::with_endpoint("sk_test_rust_fixture", &endpoint).unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let updated = stripe
+        .update_subscription(
+            "sub_rust_fixture",
+            SubscriptionUpdate {
+                items: vec![
+                    UpdatedItem {
+                        id: "si_rust_fixture".to_owned(),
+                        price_id: "price_rust_subsequent".to_owned(),
+                        quantity: Some(7),
+                    },
+                    UpdatedItem {
+                        id: "si_rust_seats".to_owned(),
+                        price_id: "price_rust_seats".to_owned(),
+                        quantity: None,
+                    },
+                ],
+                cancel_at_period_end: Some(false),
+                proration: Some(ProrationBehavior::CreateProrations),
+                payment: Some(SubscriptionPaymentBehavior::PendingIfIncomplete),
+                idempotency_key: Some("rust-subscription-seats".to_owned()),
+            },
+        )
+        .await
+        .unwrap();
+    let reference =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/subscription-update-reference.mjs");
+    let result = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_remove("STRIPE_SECRET_KEY")
+            .arg(reference)
+            .arg(module)
+            .arg(address.port().to_string())
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    server.abort();
+    assert!(
+        result.status.success(),
+        "published Stripe subscription update failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let published: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(json!(updated.id), published["id"]);
+    assert_eq!(json!(updated.customer_id()), published["customer"]);
+    assert_eq!(json!(updated.status), published["status"]);
+    assert_eq!(
+        json!(updated.cancel_at_period_end),
+        published["cancel_at_period_end"]
+    );
+    assert_eq!(
+        json!(updated.items.data[0].quantity),
+        published["items"]["data"][0]["quantity"]
+    );
+    let mut native = requests.try_recv().unwrap();
+    let mut javascript = requests.try_recv().unwrap();
+    assert_eq!(native.key.as_deref(), Some("rust-subscription-seats"));
+    javascript.key = None;
+    native.key = None;
+    assert_eq!(native, javascript);
+    assert_eq!(native.fields["items[0][quantity]"], "7");
+    assert!(!native.fields.contains_key("items[1][quantity]"));
+    assert_eq!(native.fields["cancel_at_period_end"], "false");
+    assert!(requests.try_recv().is_err());
 }
 
 #[tokio::test]
@@ -774,6 +854,9 @@ async fn serve(
         }
         (Method::POST, "/v1/subscriptions/sub_rust_fixture") => {
             let mut item = subscription("active", 2_500_000_000);
+            if let Some(quantity) = fields.get("items[0][quantity]") {
+                item["items"]["data"][0]["quantity"] = json!(quantity.parse::<u32>().unwrap());
+            }
             if fields
                 .get("cancel_at_period_end")
                 .is_some_and(|value| value == "true")

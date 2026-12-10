@@ -3,7 +3,7 @@ use molecule_api::payments::{NormalizedSubscription, SubscriptionStatus, Verifie
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::Id;
+use crate::{Id, Result, Stripe, validate_id};
 
 /// A retrieved subscription and its first-party Stripe identifiers.
 #[derive(Debug, Deserialize, Serialize)]
@@ -39,6 +39,97 @@ pub struct SubscriptionItem {
 pub struct Price {
     pub id: String,
     product: Option<Id>,
+}
+
+#[derive(Default)]
+pub struct SubscriptionUpdate {
+    pub items: Vec<UpdatedItem>,
+    pub cancel_at_period_end: Option<bool>,
+    pub proration: Option<ProrationBehavior>,
+    pub payment: Option<SubscriptionPaymentBehavior>,
+    pub idempotency_key: Option<String>,
+}
+
+pub struct UpdatedItem {
+    pub id: String,
+    pub price_id: String,
+    /// Units to bill. Omission preserves the quantity already on the item.
+    pub quantity: Option<u32>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProrationBehavior {
+    CreateProrations,
+    AlwaysInvoice,
+    None,
+}
+
+impl ProrationBehavior {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::CreateProrations => "create_prorations",
+            Self::AlwaysInvoice => "always_invoice",
+            Self::None => "none",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SubscriptionPaymentBehavior {
+    AllowIncomplete,
+    DefaultIncomplete,
+    ErrorIfIncomplete,
+    PendingIfIncomplete,
+}
+
+impl SubscriptionPaymentBehavior {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::AllowIncomplete => "allow_incomplete",
+            Self::DefaultIncomplete => "default_incomplete",
+            Self::ErrorIfIncomplete => "error_if_incomplete",
+            Self::PendingIfIncomplete => "pending_if_incomplete",
+        }
+    }
+}
+
+impl Stripe {
+    /// Update a subscription using the item, proration and payment options supplied by the caller.
+    pub async fn update_subscription(
+        &self,
+        id: &str,
+        update: SubscriptionUpdate,
+    ) -> Result<Subscription> {
+        validate_id(id, "sub_")?;
+        let mut form = Vec::new();
+        for (index, item) in update.items.into_iter().enumerate() {
+            validate_id(&item.id, "si_")?;
+            validate_id(&item.price_id, "price_")?;
+            form.push((format!("items[{index}][id]"), item.id));
+            form.push((format!("items[{index}][price]"), item.price_id));
+            if let Some(quantity) = item.quantity {
+                form.push((format!("items[{index}][quantity]"), quantity.to_string()));
+            }
+        }
+        if let Some(cancel) = update.cancel_at_period_end {
+            form.push(("cancel_at_period_end".to_owned(), cancel.to_string()));
+        }
+        if let Some(proration) = update.proration {
+            form.push((
+                "proration_behavior".to_owned(),
+                proration.as_str().to_owned(),
+            ));
+        }
+        if let Some(payment) = update.payment {
+            form.push(("payment_behavior".to_owned(), payment.as_str().to_owned()));
+        }
+        self.post(
+            &["v1", "subscriptions", id],
+            form,
+            update.idempotency_key.as_deref(),
+        )
+        .await
+    }
 }
 
 impl Price {
