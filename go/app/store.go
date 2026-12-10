@@ -288,6 +288,11 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 				return err
 			}
 		}
+		if selected[ResourcePaymentMethod] {
+			if err := migratePaymentMethodCustomers(ctx, tx); err != nil {
+				return err
+			}
+		}
 		if selected[ResourceProperty] {
 			if err := migratePropertyOwners(ctx, tx); err != nil {
 				return err
@@ -378,6 +383,10 @@ func migratePostgreSQLResourceDefaults(ctx context.Context, tx database.Transact
 		{ResourceMessage, "message_threads", "updatedAt", timestampDefault},
 		{ResourceMessage, "messages", "id", uuidDefault},
 		{ResourceMessage, "messages", "createdAt", timestampDefault},
+		{ResourcePaymentMethod, "payment_methods", "id", uuidDefault},
+		{ResourcePaymentMethod, "payment_methods", "createdAt", timestampDefault},
+		{ResourcePaymentMethod, "payment_method_customers", "id", uuidDefault},
+		{ResourcePaymentMethod, "payment_method_customers", "createdAt", timestampDefault},
 	} {
 		if !selected[field.resource] {
 			continue

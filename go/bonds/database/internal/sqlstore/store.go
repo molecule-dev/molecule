@@ -30,6 +30,7 @@ type Store struct {
 
 var _ database.TransactionalDataStore = (*Store)(nil)
 var _ database.PoolScopedStore = (*Store)(nil)
+var _ database.SchemaInspector = (*Store)(nil)
 
 // New creates a CRUD adapter. SQLite and PostgreSQL use different modifiers
 // for offset-only queries.
@@ -70,6 +71,26 @@ func (s *Store) LockKey(ctx context.Context, key string) (bool, error) {
 		return false, nil
 	}
 	return locker.LockKey(ctx, key)
+}
+
+func (s *Store) TableColumns(ctx context.Context, table string) ([]string, error) {
+	quoted, err := s.tableIdentifier(table)
+	if err != nil {
+		return nil, err
+	}
+	executor := transaction.Executor(ctx, s.db)
+	if inspector, ok := executor.(database.SchemaInspector); ok {
+		return inspector.TableColumns(ctx, table)
+	}
+	rows, err := executor.Query(ctx, "SELECT * FROM "+quoted+" WHERE 1 = 0")
+	if err != nil {
+		return nil, err
+	}
+	columns := make([]string, len(rows.Fields))
+	for i, field := range rows.Fields {
+		columns[i] = field.Name
+	}
+	return columns, nil
 }
 
 var sqlIdentifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)

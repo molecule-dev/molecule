@@ -1,12 +1,15 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/paymentmethod"
@@ -24,10 +27,19 @@ var paymentMethodsSchema = []string{
 	`CREATE UNIQUE INDEX IF NOT EXISTS "payment_methods_providerPaymentMethodId_idx" ON "payment_methods" ("providerPaymentMethodId")`,
 	`CREATE UNIQUE INDEX IF NOT EXISTS "payment_methods_userId_default_idx" ON "payment_methods" ("userId") WHERE "isDefault" = TRUE`,
 	`CREATE TABLE IF NOT EXISTS "payment_method_customers" (
-		"id" UUID PRIMARY KEY NOT NULL, "userId" UUID NOT NULL REFERENCES "users" ("id") ON DELETE CASCADE,
-		"provider" TEXT NOT NULL, "providerCustomerId" TEXT NOT NULL, "createdAt" TIMESTAMPTZ NOT NULL,
-		UNIQUE ("userId", "provider"), UNIQUE ("provider", "providerCustomerId")
+		"userId" UUID NOT NULL REFERENCES "users" ("id") ON DELETE CASCADE,
+		"provider" VARCHAR(32) NOT NULL, "customerId" VARCHAR(255) NOT NULL,
+		PRIMARY KEY ("userId", "provider"), UNIQUE ("provider", "customerId")
 	)`,
+}
+
+func migratePaymentMethodCustomers(ctx context.Context, tx database.Transaction) error {
+	columns, err := schemaColumns(ctx, tx, "payment_method_customers", `SELECT * FROM "payment_method_customers" WHERE 1 = 0`)
+	if err != nil || !slices.Contains(columns, "providerCustomerId") {
+		return err
+	}
+	_, err = tx.Exec(ctx, `ALTER TABLE "payment_method_customers" RENAME COLUMN "providerCustomerId" TO "customerId"`)
+	return err
 }
 
 func (h handlers) mountPaymentMethods(r chi.Router) {

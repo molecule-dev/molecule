@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/database"
@@ -67,33 +68,47 @@ func (s *Service) CreateSetup(ctx context.Context, user string) (Setup, error) {
 		return Setup{}, payments.ErrProviderConfig
 	}
 	meta := map[string]string{"go-user-id": "go-" + user}
-	customer, err := s.customer(ctx, s.store, user)
-	if err != nil {
-		return Setup{}, err
-	}
-	if customer == "" {
-		call, cancel := context.WithTimeout(ctx, 12*time.Second)
-		customer, err = s.provider.CreateCustomer(call, payments.CustomerInput{Metadata: meta, IdempotencyKey: "go-card-customer-" + user})
-		cancel()
-		if err != nil {
-			return Setup{}, err
-		}
-		if !resourcewire.ReferenceSegment(customer) {
-			return Setup{}, errors.New("payment methods: provider omitted customer identity")
-		}
-	}
-	err = s.owned(ctx, user, func(ctx context.Context, tx database.DataStore) error {
+	var customer string
+	err := s.owned(ctx, user, func(ctx context.Context, tx database.DataStore) error {
 		where := []database.Condition{equal("userId", user), equal("provider", ProviderName)}
 		bound, err := tx.FindOne(ctx, customers, where)
 		if err != nil {
 			return err
 		}
 		if bound != nil {
-			customer = text(bound["providerCustomerId"])
+			customer = text(bound["customerId"])
 			return nil
 		}
-		_, err = tx.Create(ctx, customers, database.Record{"id": uuid.New(), "userId": user, "provider": ProviderName,
-			"providerCustomerId": customer, "createdAt": s.clock().UTC()})
+		customer, err = s.legacyCustomer(ctx, tx, user, where)
+		if err != nil {
+			return err
+		}
+		if customer == "" {
+			call, cancel := context.WithTimeout(ctx, 12*time.Second)
+			defer cancel()
+			customer, err = s.provider.CreateCustomer(call, payments.CustomerInput{Metadata: meta, IdempotencyKey: "go-card-customer-" + user})
+			if err != nil {
+				return err
+			}
+			if !resourcewire.ReferenceSegment(customer) {
+				return errors.New("payment methods: provider omitted customer identity")
+			}
+		}
+		binding := database.Record{"userId": user, "provider": ProviderName, "customerId": customer}
+		if inspector, ok := tx.(database.SchemaInspector); ok {
+			columns, err := inspector.TableColumns(ctx, customers)
+			if err != nil {
+				return err
+			}
+			// Older Go databases required these fields on the customer binding.
+			if slices.Contains(columns, "id") {
+				binding["id"] = uuid.New()
+			}
+			if slices.Contains(columns, "createdAt") {
+				binding["createdAt"] = s.clock().UTC()
+			}
+		}
+		_, err = tx.Create(ctx, customers, binding)
 		return err
 	})
 	if err != nil {
@@ -281,6 +296,12 @@ func (s *Service) owned(ctx context.Context, user string, fn func(context.Contex
 		return ErrUnauthorized
 	}
 	return s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
+		if locker, ok := tx.(database.TransactionKeyLocker); ok {
+			// Published PostgreSQL handlers serialize the same owner on this key.
+			if _, err := locker.LockKey(ctx, "payment-methods:"+user); err != nil {
+				return err
+			}
+		}
 		found, err := resourcewire.LockOwner(ctx, tx, user)
 		if err != nil {
 			return err
@@ -296,8 +317,12 @@ func (s *Service) customer(ctx context.Context, store database.DataStore, user s
 	where := []database.Condition{equal("userId", user), equal("provider", ProviderName)}
 	binding, err := store.FindOne(ctx, customers, where)
 	if err != nil || binding != nil {
-		return text(binding["providerCustomerId"]), err
+		return text(binding["customerId"]), err
 	}
+	return s.legacyCustomer(ctx, store, user, where)
+}
+
+func (s *Service) legacyCustomer(ctx context.Context, store database.DataStore, user string, where []database.Condition) (string, error) {
 	legacy, err := store.FindMany(ctx, methods, database.FindOptions{Where: append(where,
 		database.Condition{Field: "providerCustomerId", Operator: database.NotEqual, Value: ""}),
 		Order: []database.Order{{Field: "createdAt"}, {Field: "id"}}})
@@ -310,12 +335,11 @@ func (s *Service) customer(ctx context.Context, store database.DataStore, user s
 			return "", ErrCustomerMismatch
 		}
 	}
-	foreign := []database.Condition{equal("provider", ProviderName), equal("providerCustomerId", customer),
-		{Field: "userId", Operator: database.NotEqual, Value: user}}
-	if row, err := store.FindOne(ctx, customers, foreign); err != nil || row != nil {
+	foreignOwner := []database.Condition{equal("provider", ProviderName), {Field: "userId", Operator: database.NotEqual, Value: user}}
+	if row, err := store.FindOne(ctx, customers, append(foreignOwner, equal("customerId", customer))); err != nil || row != nil {
 		return "", customerError(err)
 	}
-	if row, err := store.FindOne(ctx, methods, foreign); err != nil || row != nil {
+	if row, err := store.FindOne(ctx, methods, append(foreignOwner, equal("providerCustomerId", customer))); err != nil || row != nil {
 		return "", customerError(err)
 	}
 	return customer, nil

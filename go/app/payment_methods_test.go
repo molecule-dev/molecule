@@ -23,12 +23,27 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/paymentmethod"
 )
 
+const legacyPaymentMethodCustomersDDL = `CREATE TABLE "payment_method_customers" (
+	"id" UUID PRIMARY KEY NOT NULL, "userId" UUID NOT NULL, "provider" TEXT NOT NULL,
+	"providerCustomerId" TEXT NOT NULL, "createdAt" TIMESTAMPTZ NOT NULL,
+	UNIQUE ("userId", "provider"), UNIQUE ("provider", "providerCustomerId"))`
+
 func TestSQLitePaymentMethodsHTTP(t *testing.T) {
-	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-payment-methods.sqlite"))
-	if err != nil {
-		t.Fatal("could not open SQLite payment method fixture")
+	for _, schema := range []string{"New", "Legacy"} {
+		t.Run(schema, func(t *testing.T) {
+			pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-payment-methods.sqlite"))
+			if err != nil {
+				t.Fatal("could not open SQLite payment method fixture")
+			}
+			t.Cleanup(func() { _ = pool.Close() })
+			if schema == "Legacy" {
+				if _, err := pool.Exec(t.Context(), legacyPaymentMethodCustomersDDL); err != nil {
+					t.Fatal("could not initialize the legacy SQLite saved-method schema")
+				}
+			}
+			paymentMethodsHTTP(t, pool)
+		})
 	}
-	paymentMethodsHTTP(t, pool)
 }
 
 func TestPostgreSQLPaymentMethodsHTTP(t *testing.T) {
