@@ -14,6 +14,8 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/documenttext/internal/doctest"
 	"github.com/molecule-dev/molecule/go/core/documenttext"
+	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
 
 func TestPublishedPDFTextWire(t *testing.T) {
@@ -33,6 +35,16 @@ func TestPublishedPDFTextWire(t *testing.T) {
 		t.Fatal(err)
 	}
 	password, wrong, empty, hide := "go-fixture-password", "go-wrong-fixture", "", false
+	owner := "go-fixture-owner"
+	var modern bytes.Buffer
+	encryption := model.NewStatelessConfiguration()
+	encryption.Offline = true
+	encryption.PreserveInfoDict = true
+	encryption.EncryptUsingAES, encryption.EncryptKeyLength = true, 256
+	encryption.UserPW, encryption.OwnerPW, encryption.Permissions = password, owner, model.PermissionsAll
+	if err := api.Encrypt(t.Context(), bytes.NewReader(invoice), &modern, encryption); err != nil {
+		t.Fatalf("could not build the AES-256 PDF fixture: %v", err)
+	}
 	type request struct {
 		Name         string  `json:"name"`
 		Data         []byte  `json:"data"`
@@ -54,6 +66,10 @@ func TestPublishedPDFTextWire(t *testing.T) {
 		{Name: "password", Data: locked, Password: &password},
 		{Name: "wrong-password", Data: locked, Password: &wrong},
 		{Name: "missing-password", Data: locked},
+		{Name: "aes256-password", Data: modern.Bytes(), Password: &password},
+		{Name: "aes256-owner", Data: modern.Bytes(), Password: &owner},
+		{Name: "aes256-wrong-password", Data: modern.Bytes(), Password: &wrong},
+		{Name: "aes256-missing-password", Data: modern.Bytes()},
 		{Name: "empty-password", Data: invoice, Password: &empty},
 		{Name: "invalid-max-pages", Data: invoice, MaxPages: 501},
 		{Name: "empty-bytes", Data: []byte{}},

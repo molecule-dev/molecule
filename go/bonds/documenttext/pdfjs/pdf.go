@@ -14,6 +14,9 @@ import (
 	"github.com/ledongthuc/pdf"
 	"github.com/molecule-dev/molecule/go/core/documenttext"
 	"github.com/molecule-dev/molecule/go/utilities/validation"
+	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
+	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
 
 const (
@@ -78,10 +81,13 @@ func (p *Provider) Extract(ctx context.Context, input documenttext.Input, option
 		}
 	}
 	reader, err := pdf.NewReaderEncrypted(contextReader{ctx: ctx, data: bytes.NewReader(input.Data)}, int64(len(input.Data)), password)
+	if err != nil && (err.Error() == "malformed PDF: 256-bit encryption key" || strings.HasPrefix(err.Error(), "unsupported PDF: encryption ")) {
+		reader, err = openEncryptedPDF(ctx, input, p.config.MaxPDFBytes)
+	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return documenttext.Result{}, ctxErr
 	}
-	if errors.Is(err, pdf.ErrInvalidPassword) {
+	if errors.Is(err, pdf.ErrInvalidPassword) || errors.Is(err, pdfcpu.ErrWrongPassword) || errors.Is(err, pdfcpu.ErrOwnerPasswordRequired) {
 		return documenttext.Result{}, documenttext.ErrPassword
 	}
 	if err != nil {
@@ -121,6 +127,34 @@ func (p *Provider) Extract(ctx context.Context, input documenttext.Input, option
 		return documenttext.Result{}, err
 	}
 	return documenttext.DocumentText(pages, count, p.config.MaxTextChars, options.IncludePages == nil || *options.IncludePages, info), nil
+}
+
+// The native text parser handles older PDF encryption. Open newer encryption
+// with the caller's password, then feed the bounded plaintext PDF to the same parser.
+func openEncryptedPDF(ctx context.Context, input documenttext.Input, limit int) (*pdf.Reader, error) {
+	config := model.NewStatelessConfiguration()
+	config.Offline = true
+	config.PreserveInfoDict = true
+	if input.Password != nil {
+		config.UserPW, config.OwnerPW = *input.Password, *input.Password
+	}
+	output := decryptedPDF{limit: limit}
+	if err := api.Decrypt(ctx, bytes.NewReader(input.Data), &output, config); err != nil {
+		return nil, err
+	}
+	return pdf.NewReader(contextReader{ctx: ctx, data: bytes.NewReader(output.buffer.Bytes())}, int64(output.buffer.Len()))
+}
+
+type decryptedPDF struct {
+	buffer bytes.Buffer
+	limit  int
+}
+
+func (pdf *decryptedPDF) Write(data []byte) (int, error) {
+	if len(data) > pdf.limit-pdf.buffer.Len() {
+		return 0, documenttext.ErrPDF
+	}
+	return pdf.buffer.Write(data)
 }
 
 type contextReader struct {
