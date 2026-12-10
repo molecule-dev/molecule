@@ -6089,6 +6089,12 @@
         "case": "application_http_preserves_intercepted_rejection_body_until_a_hook_remaps_it",
         "mode": "contract",
         "path": "rust/crates/http/tests/interceptors_contract.rs"
+      },
+      {
+        "case": "intercepted_client_matches_published_axios_hooks_and_same_origin_redirects",
+        "mode": "stub-server",
+        "path": "rust/crates/http/tests/interceptors_contract.rs",
+        "receipt": "rust/evidence/axios-published-redirects-contract.json"
       }
     ],
     "implementation": [
