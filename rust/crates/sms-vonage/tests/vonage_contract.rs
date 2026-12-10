@@ -1,15 +1,13 @@
-use std::{
-    collections::BTreeMap,
-    sync::{Arc, Mutex},
-};
+use std::sync::{Arc, Mutex};
 
 use axum::{
     Json, Router,
-    extract::{Form, State},
+    extract::State,
+    http::{HeaderMap, header},
     routing::post,
 };
 use molecule_api::{
-    secrets::SecretValue,
+    secrets::{ConfigNotConfigured, Definitions, SecretValue},
     sms::{Message, SendOptions, SmsError, SmsProvider, Status},
 };
 use molecule_api_sms_vonage::{Options, Vonage};
@@ -20,9 +18,11 @@ const FROM: &str = "RustSender";
 const FIRST: &str = "+12025550101";
 const REJECTED: &str = "+12025550102";
 const THIRD: &str = "+12025550103";
+const EMPTY_ID: &str = "+12025550104";
+const SPLIT_FAILURE: &str = "+12025550105";
 
 #[tokio::test]
-async fn vonage_sends_ordered_form_messages_and_preserves_both_provider_id_shapes() {
+async fn vonage_sends_ordered_json_messages_and_preserves_both_provider_id_shapes() {
     let requests = Arc::new(Mutex::new(Vec::new()));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let endpoint = format!("http://{}", listener.local_addr().unwrap());
@@ -49,7 +49,7 @@ async fn vonage_sends_ordered_form_messages_and_preserves_both_provider_id_shape
         .send(REJECTED, "Rust rejected", None)
         .await
         .unwrap_err();
-    assert_eq!(denied, SmsError::Unavailable);
+    assert_eq!(denied, SmsError::Rejected(29));
     assert!(!format!("{denied:?} {denied}").contains("synthetic"));
     let batch = provider
         .send_bulk(&[
@@ -80,17 +80,32 @@ async fn vonage_sends_ordered_form_messages_and_preserves_both_provider_id_shape
     assert_eq!(batch.results[1].to, REJECTED);
     assert_eq!(batch.results[2].id, "rust-vonage-sdk-id");
     assert_eq!(batch.results[2].to, THIRD);
+    let without_id = provider
+        .send(EMPTY_ID, "Rust absent ID", None)
+        .await
+        .unwrap();
+    assert_eq!(
+        (without_id.id.as_str(), without_id.status),
+        ("", Status::Queued)
+    );
+    assert_eq!(
+        provider
+            .send(SPLIT_FAILURE, "Rust split refusal", None)
+            .await
+            .unwrap_err(),
+        SmsError::Rejected(29)
+    );
     let observed = requests.lock().unwrap();
-    assert_eq!(observed.len(), 5);
-    assert_eq!(observed[0].to, "12025550101");
+    assert_eq!(observed.len(), 7);
+    assert_eq!(observed[0].to, FIRST);
     assert_eq!(observed[0].from, FROM);
     assert_eq!(observed[0].text, "Rust & café");
-    assert_eq!(observed[0].kind.as_deref(), Some("unicode"));
+    assert!(observed[0].kind.is_none());
     assert_eq!(
         observed[0].callback.as_deref(),
         Some("https://example.test/rust-callback")
     );
-    assert_eq!(observed[0].report.as_deref(), Some("true"));
+    assert_eq!(observed[0].report, Some(true));
     assert!(observed[1].callback.is_none());
     assert!(observed[1].report.is_none());
     assert_eq!(observed[4].from, "RustOverride");
@@ -102,7 +117,42 @@ async fn vonage_missing_credentials_and_unsupported_operations_fail_before_any_r
     let absent = Vonage::new(None, None, Options::default()).unwrap();
     assert_eq!(
         absent.send(FIRST, "Rust fixture", None).await.unwrap_err(),
-        SmsError::Unavailable
+        SmsError::NotConfigured(ConfigNotConfigured::new(
+            "VONAGE_API_KEY",
+            Some("Vonage SMS")
+        ))
+    );
+    let missing_secret = Vonage::new(
+        Some(SecretValue::new("fixture-api-key")),
+        None,
+        Options::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        missing_secret
+            .send(FIRST, "Rust fixture", None)
+            .await
+            .unwrap_err(),
+        SmsError::NotConfigured(ConfigNotConfigured::new(
+            "VONAGE_API_SECRET",
+            Some("Vonage SMS")
+        ))
+    );
+    let missing_sender = Vonage::new(
+        Some(SecretValue::new("fixture-api-key")),
+        Some(SecretValue::new("fixture-api-secret")),
+        Options::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        missing_sender
+            .send(FIRST, "Rust fixture", None)
+            .await
+            .unwrap_err(),
+        SmsError::NotConfigured(ConfigNotConfigured::new(
+            "VONAGE_FROM_NUMBER",
+            Some("Vonage SMS")
+        ))
     );
     let client = provider("http://127.0.0.1:0");
     let scheduled = SendOptions {
@@ -114,11 +164,11 @@ async fn vonage_missing_credentials_and_unsupported_operations_fail_before_any_r
             .send(FIRST, "Rust fixture", Some(&scheduled))
             .await
             .unwrap_err(),
-        SmsError::InvalidMessage
+        SmsError::Unsupported
     );
     assert_eq!(
         client.status("rust-fixture").await.unwrap_err(),
-        SmsError::Unavailable
+        SmsError::Unsupported
     );
     let callback = SendOptions {
         callback_url: Some("file:///tmp/rust-vonage".to_owned()),
@@ -144,6 +194,25 @@ async fn vonage_missing_credentials_and_unsupported_operations_fail_before_any_r
     );
 }
 
+#[test]
+fn vonage_registers_portable_secret_setup_metadata() {
+    let definitions = Definitions::default();
+    Vonage::register_definitions(&definitions);
+    for (key, help) in [
+        ("VONAGE_API_KEY", "https://dashboard.nexmo.com/"),
+        ("VONAGE_API_SECRET", "https://dashboard.nexmo.com/"),
+        (
+            "VONAGE_FROM_NUMBER",
+            "https://dashboard.nexmo.com/your-numbers",
+        ),
+    ] {
+        let definition = definitions.get(key).unwrap();
+        assert!(definition.required);
+        assert_eq!(definition.help_url.as_deref(), Some(help));
+        assert!(definition.default.is_none());
+    }
+}
+
 fn provider(endpoint: &str) -> Vonage {
     Vonage::new(
         Some(SecretValue::new("fixture-api-key")),
@@ -163,36 +232,47 @@ struct RequestInfo {
     text: String,
     kind: Option<String>,
     callback: Option<String>,
-    report: Option<String>,
+    report: Option<bool>,
 }
 
 async fn receive(
     State(requests): State<Arc<Mutex<Vec<RequestInfo>>>>,
-    Form(fields): Form<BTreeMap<String, String>>,
+    headers: HeaderMap,
+    Json(fields): Json<Value>,
 ) -> Json<Value> {
-    if fields.get("api_key").map(String::as_str) != Some("fixture-api-key")
-        || fields.get("api_secret").map(String::as_str) != Some("fixture-api-secret")
+    // Basic authentication for these two synthetic fixture strings only.
+    if headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        != Some("Basic Zml4dHVyZS1hcGkta2V5OmZpeHR1cmUtYXBpLXNlY3JldA==")
+        || fields.get("api_key").is_some()
+        || fields.get("api_secret").is_some()
     {
         return Json(
             json!({"messages":[{"status":"4","error-text":"synthetic authentication rejection"}]}),
         );
     }
-    let to = fields["to"].clone();
+    let string = |name: &str| fields[name].as_str().map(str::to_owned);
+    let to = string("to").unwrap();
     requests.lock().unwrap().push(RequestInfo {
         to: to.clone(),
-        from: fields["from"].clone(),
-        text: fields["text"].clone(),
-        kind: fields.get("type").cloned(),
-        callback: fields.get("callback").cloned(),
-        report: fields.get("status-report-req").cloned(),
+        from: string("from").unwrap(),
+        text: string("text").unwrap(),
+        kind: string("type"),
+        callback: string("callback"),
+        report: fields["status-report-req"].as_bool(),
     });
     match to.as_str() {
-        "12025550102" => {
+        REJECTED => {
             Json(json!({"messages":[{"status":"29","error-text":"synthetic rejected number"}]}))
         }
-        "12025550103" => {
-            Json(json!({"messages":[{"status":"0","messageId":"rust-vonage-sdk-id"}]}))
-        }
-        _ => Json(json!({"messages":[{"status":"0","message-id":"rust-vonage-wire-id","to":to}]})),
+        THIRD => Json(json!({"messages":[{"status":"0","messageId":"rust-vonage-sdk-id"}]})),
+        EMPTY_ID => Json(json!({"messages":[{"status":"0"}]})),
+        SPLIT_FAILURE => Json(
+            json!({"messages":[{"status":"0","message-id":"rust-queued-part"},{"status":"29"}]}),
+        ),
+        _ => Json(
+            json!({"messages":[{"status":"0","message-id":"rust-vonage-wire-id","to":"12025550101"}]}),
+        ),
     }
 }

@@ -13994,7 +13994,7 @@
   "@molecule/api-sms-vonage": {
     "checks": [
       {
-        "case": "vonage_sends_ordered_form_messages_and_preserves_both_provider_id_shapes",
+        "case": "vonage_sends_ordered_json_messages_and_preserves_both_provider_id_shapes",
         "mode": "stub-server",
         "path": "rust/crates/sms-vonage/tests/vonage_contract.rs"
       },

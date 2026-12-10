@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     bond::{AlreadyBonded, Category, MissingBond, Registry},
     i18n::{TranslateOptions, translate},
+    secrets::ConfigNotConfigured,
 };
 
 pub const SMS: Category<dyn SmsProvider> = Category::new("sms");
@@ -76,16 +77,24 @@ pub struct DeliveryStatus {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SmsError {
     InvalidMessage,
+    NotConfigured(ConfigNotConfigured),
     Unavailable,
     UnknownMessage,
+    Unsupported,
+    Rejected(u16),
 }
 
 impl fmt::Display for SmsError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::InvalidMessage => "invalid SMS message",
+            Self::NotConfigured(error) => return error.fmt(formatter),
             Self::Unavailable => "SMS provider unavailable",
             Self::UnknownMessage => "SMS message not found",
+            Self::Unsupported => "SMS operation is unsupported by this provider",
+            Self::Rejected(code) => {
+                return write!(formatter, "SMS provider rejected delivery ({code})");
+            }
         })
     }
 }
