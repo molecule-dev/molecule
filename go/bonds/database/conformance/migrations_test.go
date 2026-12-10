@@ -51,6 +51,15 @@ func TestPostgreSQLLiveMigrationLedger(t *testing.T) {
 	migrationLedgerContract(t, pool)
 }
 
+func TestPGliteLiveMigrationLedger(t *testing.T) {
+	pool, err := dbtest.PGlite(t, nil)
+	if err != nil {
+		t.Fatal("could not open the isolated PGlite migration database")
+	}
+	defer pool.Close()
+	migrationLedgerContract(t, pool)
+}
+
 func TestSQLitePostgreSQLDDLTranslationLive(t *testing.T) {
 	ctx := t.Context()
 	pool, err := sqlite.OpenConfig(ctx, sqlite.Config{Path: filepath.Join(t.TempDir(), "go-postgresql-ddl.sqlite")})

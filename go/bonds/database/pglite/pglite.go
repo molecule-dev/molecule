@@ -1,4 +1,6 @@
-// Package pglite connects the PostgreSQL store to a local PGlite socket service.
+// Package pglite provides PostgreSQL wire access to a local PGlite engine.
+// Open connects to a separately managed loopback service. OpenEmbedded owns
+// the engine and its private Unix socket for the lifetime of the pool.
 package pglite
 
 import (
@@ -39,11 +41,15 @@ func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 	if err != nil {
 		return nil, err
 	}
-	observe := cfg.ObserveFailure
+	return openPool(ctx, address, cfg.ObserveFailure)
+}
+
+func openPool(ctx context.Context, address string, observe database.Observer) (*Pool, error) {
 	if observe != nil {
+		callback := observe
 		observe = func(failure database.Failure) {
 			failure.Bond = "database-pglite"
-			cfg.ObserveFailure(failure)
+			callback(failure)
 		}
 	}
 	pool, err := postgresql.OpenConfig(ctx, postgresql.Config{URL: address, ObserveFailure: observe})

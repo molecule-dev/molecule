@@ -87,6 +87,14 @@ func TestPostgreSQLHTTPContract(t *testing.T) {
 	httpContract(t, pool)
 }
 
+func TestPGliteHTTPContract(t *testing.T) {
+	pool, err := dbtest.PGlite(t, nil)
+	if err != nil {
+		t.Fatal("could not open the isolated PGlite app pool")
+	}
+	httpContract(t, pool)
+}
+
 func httpContract(t *testing.T, pool database.Pool) {
 	t.Helper()
 	startup, cancel := context.WithTimeout(t.Context(), 15*time.Second)

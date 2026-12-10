@@ -78,15 +78,25 @@ func TestSQLiteConformance(t *testing.T) {
 }
 
 func TestPostgreSQLConformance(t *testing.T) {
+	postgresConformance(t, "database-postgresql", func(observe database.Observer) (datastorePool, error) {
+		return postgresql.OpenConfig(t.Context(), postgresql.Config{URL: dbtest.PostgreSQLURL(t), ObserveFailure: observe})
+	})
+}
+
+func TestPGliteConformance(t *testing.T) {
+	postgresConformance(t, "database-pglite", func(observe database.Observer) (datastorePool, error) {
+		return dbtest.PGlite(t, observe)
+	})
+}
+
+func postgresConformance(t *testing.T, bond string, open func(database.Observer) (datastorePool, error)) {
+	t.Helper()
 	var mu sync.Mutex
 	var failures []database.Failure
-	p, err := postgresql.OpenConfig(t.Context(), postgresql.Config{
-		URL: dbtest.PostgreSQLURL(t),
-		ObserveFailure: func(f database.Failure) {
-			mu.Lock()
-			defer mu.Unlock()
-			failures = append(failures, f)
-		},
+	p, err := open(func(f database.Failure) {
+		mu.Lock()
+		defer mu.Unlock()
+		failures = append(failures, f)
 	})
 	if err != nil {
 		t.Fatal("could not open test pool")
@@ -115,6 +125,11 @@ func TestPostgreSQLConformance(t *testing.T) {
 	defer mu.Unlock()
 	if !hasFailure(failures, "exec", "23505") || !hasFailure(failures, "commit", "23503") {
 		t.Fatalf("missing sanitized failure telemetry: %+v", failures)
+	}
+	for _, failure := range failures {
+		if failure.Bond != bond {
+			t.Fatalf("failure was attributed to %q, want %q", failure.Bond, bond)
+		}
 	}
 }
 

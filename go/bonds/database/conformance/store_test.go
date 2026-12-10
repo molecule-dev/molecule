@@ -35,6 +35,15 @@ func TestPostgreSQLDataStore(t *testing.T) {
 	dataStore(t, pool)
 }
 
+func TestPGliteDataStore(t *testing.T) {
+	pool, err := dbtest.PGlite(t, nil)
+	if err != nil {
+		t.Fatal("could not open the isolated PGlite store")
+	}
+	defer pool.Close()
+	dataStore(t, pool)
+}
+
 func dataStore(t *testing.T, pool datastorePool) {
 	t.Helper()
 	ctx := t.Context()

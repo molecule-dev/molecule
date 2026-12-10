@@ -36,6 +36,7 @@ func TestDatabaseBondLifecycle(t *testing.T) {
 			t.Setenv("DATABASE_POOL_MAX", "2")
 			return postgresql.OpenFromEnvironment(t.Context())
 		}},
+		{"PGlite", func(t *testing.T) (lifecyclePool, error) { return dbtest.PGlite(t, nil) }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			p, err := test.open(t)

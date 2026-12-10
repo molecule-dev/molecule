@@ -1,0 +1,195 @@
+package pglite
+
+import (
+	"context"
+	_ "embed"
+	"errors"
+	"io"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gofrs/flock"
+	"github.com/molecule-dev/molecule/go/bonds/database/internal/lifecycle"
+	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/processlifecycle"
+)
+
+//go:embed embedded.mjs
+var engineSource string
+
+var ErrEngine = errors.New("pglite: could not run the local engine")
+var ErrDirectoryInUse = errors.New("pglite: the database directory already has a managed engine")
+
+const MemoryDirectory = "memory://"
+
+// EmbeddedConfig runs the PGlite WASM engine using dependencies installed by
+// the deployment. DataDir defaults to PGLITE_DATA_DIR and then ./data/pglite.
+// Use MemoryDirectory for an independent in-memory database.
+type EmbeddedConfig struct {
+	DataDir string
+	// ModulesDir is the deployment directory with the installed Node packages.
+	// It defaults to PGLITE_NODE_DIR and then to the current directory.
+	ModulesDir     string
+	StartupTimeout time.Duration
+	ObserveFailure database.Observer
+}
+
+// EmbeddedPool owns its engine and its private Unix socket.
+type EmbeddedPool struct {
+	*Pool
+	closeEngine func() error
+	once        sync.Once
+	closeErr    error
+}
+
+var (
+	_ database.Pool              = (*EmbeddedPool)(nil)
+	_ database.MigrationProvider = (*EmbeddedPool)(nil)
+)
+
+// OpenEmbedded starts one local PGlite engine and verifies its Unix socket.
+// Install Node and the @electric-sql/pglite and @electric-sql/pglite-socket
+// packages in a deployment-owned directory before starting the application.
+func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error) {
+	if cfg.StartupTimeout < 0 || runtime.GOOS == "windows" || runtime.GOOS == "js" {
+		return nil, ErrConfig
+	}
+	if cfg.StartupTimeout == 0 {
+		cfg.StartupTimeout = 20 * time.Second
+	}
+	if cfg.ModulesDir == "" {
+		cfg.ModulesDir = os.Getenv("PGLITE_NODE_DIR")
+	}
+	if cfg.ModulesDir == "" {
+		cfg.ModulesDir = "."
+	}
+	if cfg.DataDir == "" {
+		cfg.DataDir = os.Getenv("PGLITE_DATA_DIR")
+	}
+	if cfg.DataDir == "" {
+		cfg.DataDir = filepath.Join("data", "pglite")
+	}
+	startup, cancel := context.WithTimeout(ctx, cfg.StartupTimeout)
+	defer cancel()
+	if err := startup.Err(); err != nil {
+		return nil, err
+	}
+	dir, release, err := reserveDirectory(cfg.DataDir)
+	if err != nil {
+		return nil, err
+	}
+	private, err := os.MkdirTemp("", "go-pglite-")
+	if err != nil {
+		_ = release()
+		return nil, ErrEngine
+	}
+	endEngine, err := startEngine(startup, cfg.ModulesDir, dir, filepath.Join(private, ".s.PGSQL.5432"))
+	if err != nil {
+		_ = os.RemoveAll(private)
+		_ = release()
+		return nil, err
+	}
+	cleanup := func() error {
+		return errors.Join(endEngine(), os.RemoveAll(private), release())
+	}
+	address := url.URL{Scheme: "postgresql", Host: "localhost", User: url.User("postgres"), Path: "/postgres"}
+	options := url.Values{"host": {private}, "port": {"5432"}, "pool_max_conns": {"1"},
+		"pool_min_conns": {"0"}, "default_query_exec_mode": {"describe_exec"}, "sslmode": {"disable"}}
+	address.RawQuery = options.Encode()
+	pool, err := openPool(startup, address.String(), cfg.ObserveFailure)
+	if err != nil {
+		_ = cleanup()
+		return nil, err
+	}
+	return &EmbeddedPool{Pool: pool, closeEngine: cleanup}, nil
+}
+
+// Close releases wire sessions before stopping the engine and unlocking its database.
+func (p *EmbeddedPool) Close() error {
+	p.once.Do(func() { p.closeErr = errors.Join(p.Pool.Close(), p.closeEngine()) })
+	return p.closeErr
+}
+
+func (p *EmbeddedPool) RegisterLifecycle(bindings *processlifecycle.Bindings) (func(), error) {
+	return lifecycle.Register(bindings, p, "the local PGlite engine accepts a query")
+}
+
+func reserveDirectory(raw string) (string, func() error, error) {
+	if raw == MemoryDirectory {
+		return raw, func() error { return nil }, nil
+	}
+	if strings.Contains(raw, "://") {
+		return "", nil, ErrConfig
+	}
+	path, err := filepath.Abs(raw)
+	if err != nil || os.MkdirAll(path, 0700) != nil {
+		return "", nil, ErrConfig
+	}
+	dir, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", nil, ErrConfig
+	}
+	lease := flock.New(dir + ".go-pglite.lock")
+	locked, err := lease.TryLock()
+	if err != nil {
+		return "", nil, ErrConfig
+	}
+	if !locked {
+		return "", nil, ErrDirectoryInUse
+	}
+	return dir, lease.Close, nil
+}
+
+func startEngine(startup context.Context, modules, data, socket string) (func() error, error) {
+	life, cancel := context.WithCancel(context.Background())
+	command := exec.CommandContext(life, "node", "--input-type=module", "-e", engineSource, data, socket)
+	command.Dir = modules
+	command.Env = []string{"PATH=" + os.Getenv("PATH"), "NO_COLOR=1"}
+	command.Stderr = io.Discard
+	command.WaitDelay = 5 * time.Second
+	input, err := command.StdinPipe()
+	if err != nil {
+		cancel()
+		return nil, ErrEngine
+	}
+	command.Cancel = input.Close
+	output, err := command.StdoutPipe()
+	if err != nil || command.Start() != nil {
+		_ = input.Close()
+		cancel()
+		return nil, ErrEngine
+	}
+	ready := make(chan bool, 1)
+	done := make(chan error, 1)
+	go func() {
+		var marker [6]byte
+		_, err := io.ReadFull(output, marker[:])
+		ready <- err == nil && string(marker[:]) == "ready\n"
+		_, _ = io.Copy(io.Discard, output)
+		done <- command.Wait()
+	}()
+	closeEngine := func() error {
+		cancel()
+		if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
+			return ErrEngine
+		}
+		return nil
+	}
+	select {
+	case started := <-ready:
+		if started {
+			return closeEngine, nil
+		}
+		_ = closeEngine()
+		return nil, ErrEngine
+	case <-startup.Done():
+		_ = closeEngine()
+		return nil, startup.Err()
+	}
+}
