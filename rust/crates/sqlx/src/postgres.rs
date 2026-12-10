@@ -8,7 +8,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::{DateTime, NaiveDate, NaiveDateTime, SecondsFormat, Utc};
+use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, SecondsFormat, Utc};
 use futures_util::TryStreamExt;
 use molecule_api::config::ConfigProvider;
 use molecule_api::database::{
@@ -17,6 +17,7 @@ use molecule_api::database::{
 };
 use molecule_api::process_lifecycle::{LifecycleClient, Unregister};
 use molecule_api::secrets::{Definition, Definitions, SecretValue};
+use serde_json::Value;
 use sqlx::postgres::{
     PgColumn, PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode, PgTypeInfo,
 };
@@ -515,12 +516,106 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
                         row.try_get::<sqlx::types::Json<serde_json::Value>, _>(index)?
                             .0,
                     ),
+                    "BOOL[]" => parse_array::<bool>(row, index, Value::from)?,
+                    "INT2[]" => parse_array::<i16>(row, index, Value::from)?,
+                    "INT4[]" => parse_array::<i32>(row, index, Value::from)?,
+                    "INT8[]" => {
+                        parse_array::<i64>(row, index, |item| Value::String(item.to_string()))?
+                    }
+                    "FLOAT4[]" => parse_array::<f32>(row, index, |item| {
+                        // The pg text protocol exposes the shortest float4 decimal.
+                        item.to_string()
+                            .parse::<f64>()
+                            .ok()
+                            .map_or(Value::Null, Value::from)
+                    })?,
+                    "FLOAT8[]" => parse_array::<f64>(row, index, Value::from)?,
+                    "TEXT[]" | "VARCHAR[]" | "CHAR[]" => {
+                        parse_array::<String>(row, index, Value::String)?
+                    }
+                    "NAME[]" => Cell::Text(format_name_array(row.try_get(index)?)),
+                    "UUID[]" => {
+                        parse_array::<Uuid>(row, index, |item| Value::String(item.to_string()))?
+                    }
+                    "DATE[]" => parse_array::<NaiveDate>(row, index, |date| {
+                        Value::String(
+                            date.and_time(NaiveTime::MIN)
+                                .and_utc()
+                                .to_rfc3339_opts(SecondsFormat::Millis, true),
+                        )
+                    })?,
+                    "TIMESTAMP[]" => parse_array::<NaiveDateTime>(row, index, |stamp| {
+                        Value::String(stamp.and_utc().to_rfc3339_opts(SecondsFormat::Millis, true))
+                    })?,
+                    "TIMESTAMPTZ[]" => parse_array::<DateTime<Utc>>(row, index, |stamp| {
+                        Value::String(stamp.to_rfc3339_opts(SecondsFormat::Millis, true))
+                    })?,
+                    "NUMERIC[]" => parse_array::<sqlx::types::BigDecimal>(row, index, |item| {
+                        item.to_string()
+                            .parse::<f64>()
+                            .ok()
+                            .map_or(Value::Null, Value::from)
+                    })?,
+                    "JSON[]" | "JSONB[]" => {
+                        parse_array::<sqlx::types::Json<Value>>(row, index, |item| item.0)?
+                    }
                     _ => Cell::Text(row.try_get(index)?),
                 }
             };
             Ok((column.name().to_owned(), cell))
         })
         .collect()
+}
+
+// The published pg driver returns the server's text form for NAME[] (OID 1003).
+fn format_name_array(names: Vec<Option<String>>) -> String {
+    let mut text = String::from("{");
+    for (index, name) in names.into_iter().enumerate() {
+        if index != 0 {
+            text.push(',');
+        }
+        let Some(name) = name else {
+            text.push_str("NULL");
+            continue;
+        };
+        if name.is_empty()
+            || name.eq_ignore_ascii_case("NULL")
+            || name.contains([
+                ',', '{', '}', '"', '\\', ' ', '\t', '\n', '\x0b', '\x0c', '\r',
+            ])
+        {
+            text.push('"');
+            for character in name.chars() {
+                if matches!(character, '\\' | '"') {
+                    text.push('\\');
+                }
+                text.push(character);
+            }
+            text.push('"');
+        } else {
+            text.push_str(&name);
+        }
+    }
+    text.push('}');
+    text
+}
+
+fn parse_array<T>(
+    row: &PgRow,
+    index: usize,
+    element: impl Fn(T) -> Value,
+) -> Result<Cell, sqlx::Error>
+where
+    Vec<Option<T>>: for<'value> sqlx::Decode<'value, sqlx::Postgres> + Type<sqlx::Postgres>,
+{
+    row.try_get::<Vec<Option<T>>, _>(index).map(|array| {
+        Cell::Json(Value::Array(
+            array
+                .into_iter()
+                .map(|item| item.map_or(Value::Null, &element))
+                .collect(),
+        ))
+    })
 }
 
 #[cfg(test)]
