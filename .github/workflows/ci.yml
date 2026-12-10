@@ -1007,6 +1007,11 @@ jobs:
           fixture="$RUNNER_TEMP/go-gemini-chat-reference"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-google@1.3.10
           printf 'MOLECULE_TEST_GEMINI_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published Anthropic Messages reference
+        run: |
+          fixture="$RUNNER_TEMP/go-anthropic-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-anthropic@1.3.11
+          printf 'MOLECULE_TEST_ANTHROPIC_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published thread and project resource references
         run: |
           fixture="$RUNNER_TEMP/go-thread-project-reference"

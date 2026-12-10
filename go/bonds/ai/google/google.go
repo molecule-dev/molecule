@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/bonds/ai/internal/retry"
 	"github.com/molecule-dev/molecule/go/bonds/ai/internal/sse"
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/ai"
@@ -96,12 +97,14 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	if model == "" {
 		model = p.cfg.Model
 	}
+	policy := retry.Policy{Provider: p.Name(), Model: model, OnRateLimit: p.cfg.OnRateLimit, OnWait: input.OnProviderWait,
+		Statuses: []int{http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusServiceUnavailable}}
 	metadata := ai.Meta{RequestID: input.RequestID, Endpoint: p.host}
 	state := completion{emit: emit, meta: metadata, user: input.EndUserID.Value()}
 	if input.NonStreaming {
 		var body response
 		var reply httpclient.Response
-		err := p.retry(ctx, input, model, func() (int, http.Header, func(), error) {
+		err := policy.Run(ctx, func() (int, http.Header, func(), error) {
 			var failure error
 			body, reply, failure = httpclient.JSON[response](ctx, p.cfg.Transport, request)
 			return reply.Status, reply.Header, nil, failure
@@ -117,12 +120,13 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 		return state.done()
 	}
 	var reply httpclient.StreamResponse
-	err = p.retry(ctx, input, model, func() (int, http.Header, func(), error) {
+	err = policy.Run(ctx, func() (int, http.Header, func(), error) {
 		var failure error
 		reply, failure = p.cfg.Transport.Open(ctx, request)
 		return reply.Status, reply.Header, func() {
 			if reply.Body != nil {
 				_ = reply.Body.Close()
+				reply.Body = nil
 			}
 		}, failure
 	})

@@ -1804,7 +1804,7 @@
       ],
       "implementation": [
         "go/bonds/ai/google/google.go",
-        "go/bonds/ai/google/retry.go"
+        "go/bonds/ai/internal/retry/retry.go"
       ]
     },
     "@molecule/api-ai-image-generation": {

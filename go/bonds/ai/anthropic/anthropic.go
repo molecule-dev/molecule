@@ -5,13 +5,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
 	"time"
+	"unicode/utf16"
 
+	"github.com/molecule-dev/molecule/go/bonds/ai/internal/retry"
 	"github.com/molecule-dev/molecule/go/bonds/ai/internal/sse"
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/ai"
@@ -22,8 +25,10 @@ import (
 // Config chooses the Anthropic endpoint, model, and transport.
 type Config struct {
 	APIKey, BaseURL, Model string
+	MaxTokens              int
 	Timeout                time.Duration
 	Transport              httpclient.StreamingClient
+	OnRateLimit            func(ai.RateLimitEvent)
 }
 
 // Provider translates native Anthropic messages into normalized chat events.
@@ -33,6 +38,8 @@ type Provider struct {
 }
 
 var _ ai.Provider = (*Provider)(nil)
+
+var errIdentity = errors.New("anthropic: response request identifier mismatch")
 
 // New resolves the provider using explicit options followed by environment bindings.
 func New(cfg Config) (*Provider, error) {
@@ -49,18 +56,22 @@ func New(cfg Config) (*Provider, error) {
 		cfg.Model = "claude-opus-5-5"
 	}
 	address, err := url.Parse(cfg.BaseURL)
-	if err != nil || address.Hostname() == "" || address.User != nil || address.RawQuery != "" || address.Fragment != "" ||
-		(address.Scheme != "http" && address.Scheme != "https") || cfg.APIKey == "" {
+	if err != nil || address.Hostname() == "" || address.User != nil || address.RawQuery != "" || address.ForceQuery || address.Fragment != "" ||
+		(address.Scheme != "http" && address.Scheme != "https") ||
+		cfg.APIKey == "" && strings.EqualFold(strings.TrimSuffix(address.Hostname(), "."), "api.anthropic.com") {
 		return nil, ai.ErrProviderConfig
 	}
 	if cfg.Timeout == 0 {
-		cfg.Timeout = 2 * time.Minute
+		cfg.Timeout = 5 * time.Minute
 	}
-	if cfg.Timeout < 0 {
+	if cfg.MaxTokens == 0 {
+		cfg.MaxTokens = 4096
+	}
+	if cfg.Timeout < 0 || cfg.MaxTokens < 1 {
 		return nil, ai.ErrProviderConfig
 	}
 	if cfg.Transport == nil {
-		cfg.Transport, err = nethttp.New(nethttp.Config{BaseURL: cfg.BaseURL, Timeout: cfg.Timeout, MaxResponseBytes: 16 << 20})
+		cfg.Transport, err = nethttp.New(nethttp.Config{BaseURL: cfg.BaseURL, Timeout: cfg.Timeout, MaxResponseBytes: 16 << 20, RejectRedirects: true})
 		if err != nil {
 			return nil, err
 		}
@@ -83,17 +94,29 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	if err != nil {
 		return err
 	}
-	state := stream{emit: emit, tools: make(map[int]*tool), metadata: ai.Meta{RequestID: input.RequestID, Endpoint: p.host}}
+	ctx, cancel := context.WithTimeout(ctx, p.cfg.Timeout)
+	defer cancel()
+	model := input.Model
+	if model == "" {
+		model = p.cfg.Model
+	}
+	const statusOverloaded = 529
+	policy := retry.Policy{Provider: p.Name(), Model: model, OnRateLimit: p.cfg.OnRateLimit, OnWait: input.OnProviderWait,
+		Statuses: []int{http.StatusTooManyRequests, http.StatusServiceUnavailable, statusOverloaded}}
+	state := stream{emit: emit, tools: make(map[int]*tool), serverTools: make(map[int]struct{}), metadata: ai.Meta{RequestID: input.RequestID, Endpoint: p.host}}
 	if input.NonStreaming {
-		body, reply, err := httpclient.JSON[response](ctx, p.cfg.Transport, request)
+		var body response
+		var reply httpclient.Response
+		err = policy.Run(ctx, func() (int, http.Header, func(), error) {
+			var failure error
+			body, reply, failure = httpclient.JSON[response](ctx, p.cfg.Transport, request)
+			return reply.Status, reply.Header, nil, failure
+		})
 		if err != nil {
-			var upstream *httpclient.Error
-			if errors.As(err, &upstream) {
-				input.ReportHTTPRejection(upstream.Status)
-			}
+			input.ReportHTTPRejection(reply.Status)
 			return errors.Join(ai.ErrProvider, err)
 		}
-		state.metadata.TraceID = reply.Header.Get("Request-Id")
+		state.metadata.TraceID = traceID(reply.Header)
 		if err = state.start(body); err != nil {
 			return err
 		}
@@ -110,61 +133,105 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 		}
 		return state.done()
 	}
-	reply, err := p.cfg.Transport.Open(ctx, request)
+	var reply httpclient.StreamResponse
+	err = policy.Run(ctx, func() (int, http.Header, func(), error) {
+		var failure error
+		reply, failure = p.cfg.Transport.Open(ctx, request)
+		return reply.Status, reply.Header, func() {
+			if reply.Body != nil {
+				_ = reply.Body.Close()
+				reply.Body = nil
+			}
+		}, failure
+	})
+	if reply.Body != nil {
+		defer reply.Body.Close()
+	}
 	if err != nil {
+		input.ReportHTTPRejection(reply.Status)
 		return errors.Join(ai.ErrProvider, err)
 	}
-	defer reply.Body.Close()
 	if reply.Status < 200 || reply.Status >= 300 {
 		input.ReportHTTPRejection(reply.Status)
 		return errors.Join(ai.ErrProvider, &httpclient.Error{Code: "UPSTREAM_STATUS", Status: reply.Status})
 	}
-	state.metadata.TraceID = reply.Header.Get("Request-Id")
+	if reply.Body == nil {
+		return ai.ErrIncomplete
+	}
+	state.metadata.TraceID = traceID(reply.Header)
 	return state.read(reply.Body)
 }
 
+func traceID(header http.Header) string {
+	if id := header.Get("Request-Id"); id != "" {
+		return id
+	}
+	return header.Get("X-Request-Id")
+}
+
 func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {
-	input, err := (ai.Config{DefaultModel: p.cfg.Model, MaxTokens: 4096}).Apply(input)
+	input, err := (ai.Config{DefaultModel: p.cfg.Model, MaxTokens: p.cfg.MaxTokens}).Apply(input)
 	if err != nil {
 		return httpclient.Request{}, err
 	}
 	messages := make([]map[string]any, 0, len(input.Messages))
-	system := make([]map[string]any, 0)
+	system := make([]string, 0)
 	if input.System != "" {
-		system = append(system, map[string]any{"type": "text", "text": input.System})
+		system = append(system, input.System)
 	}
 	for _, message := range input.Messages {
 		if message.Role != ai.User && message.Role != ai.Assistant && message.Role != ai.System ||
 			message.Text != nil && len(message.Blocks) > 0 {
 			return httpclient.Request{}, errors.New("anthropic: invalid message role or content")
 		}
-		blocks, err := format(message)
-		if err != nil {
-			return httpclient.Request{}, err
-		}
 		if message.Role == ai.System {
-			for _, block := range blocks {
-				if block["type"] != "text" {
-					return httpclient.Request{}, errors.New("anthropic: system blocks must be text")
+			if message.Text != nil {
+				system = append(system, *message.Text)
+			}
+			for _, block := range message.Blocks {
+				if block.Type == "text" {
+					system = append(system, block.Text)
 				}
 			}
-			system = append(system, blocks...)
-		} else {
-			messages = append(messages, map[string]any{"role": message.Role, "content": blocks})
+			continue
 		}
+		var content any
+		if message.Text != nil {
+			content = *message.Text
+		} else {
+			blocks, err := format(message.Blocks)
+			if err != nil {
+				return httpclient.Request{}, err
+			}
+			content = blocks
+		}
+		messages = append(messages, map[string]any{"role": message.Role, "content": content})
 	}
 	if len(messages) == 0 || input.MaxTokens < 1 {
 		return httpclient.Request{}, errors.New("anthropic: conversation and token limit required")
 	}
-	payload := map[string]any{"model": input.Model, "messages": messages, "max_tokens": input.MaxTokens, "stream": !input.NonStreaming}
+	payload := make(map[string]any, len(input.ExtraBody)+10)
+	for key, value := range input.ExtraBody {
+		switch key {
+		case "model", "messages", "max_tokens", "stream", "cache_control", "system", "tools", "tool_choice", "metadata", "speed", "thinking",
+			"output_config", "temperature", "stop_sequences":
+			continue
+		}
+		if !json.Valid(value) {
+			return httpclient.Request{}, errors.New("anthropic: invalid native parameter JSON")
+		}
+		payload[key] = value
+	}
+	payload["model"], payload["messages"], payload["max_tokens"], payload["stream"] = input.Model, messages, input.MaxTokens, !input.NonStreaming
 	if input.CachePrompt {
 		payload["cache_control"] = map[string]string{"type": "ephemeral"}
 	}
-	if len(system) > 0 {
+	if prompt := strings.Join(system, "\n\n"); prompt != "" {
 		if input.CachePrompt {
-			system[len(system)-1]["cache_control"] = payload["cache_control"]
+			payload["system"] = []map[string]any{{"type": "text", "text": prompt, "cache_control": payload["cache_control"]}}
+		} else {
+			payload["system"] = prompt
 		}
-		payload["system"] = system
 	}
 	manualThinking := false
 	if input.Thinking != nil {
@@ -202,11 +269,11 @@ func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {
 		}
 		payload["tools"] = tools
 	}
-	if choice := input.ToolChoice; choice != nil {
+	if choice := input.ToolChoice; choice != nil && choice.Mode != ai.ToolAuto {
 		if err := choice.Validate(input.Tools); err != nil {
 			return httpclient.Request{}, err
 		}
-		if input.Thinking != nil && choice.Mode != ai.ToolAuto {
+		if input.Thinking != nil {
 			return httpclient.Request{}, errors.New("anthropic: thinking requires automatic tool choice")
 		}
 		mode := string(choice.Mode)
@@ -226,7 +293,13 @@ func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {
 		payload["metadata"] = map[string]string{"user_id": user}
 	}
 	header := make(http.Header)
-	header.Set("X-Api-Key", p.cfg.APIKey)
+	if p.cfg.APIKey != "" {
+		header.Set("X-Api-Key", p.cfg.APIKey)
+	}
+	if len(input.RequestID) > 128 || strings.ContainsAny(input.RequestID, "\r\n") {
+		return httpclient.Request{}, errors.New("anthropic: invalid request identifier")
+	}
+	header.Set("X-Mol-Request-Id", input.RequestID)
 	header.Set("Anthropic-Version", "2023-06-01")
 	var features []string
 	if manualThinking {
@@ -246,12 +319,9 @@ func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {
 		Header: header, Body: payload, Timeout: p.cfg.Timeout}, nil
 }
 
-func format(message ai.Message) ([]map[string]any, error) {
-	if message.Text != nil {
-		return []map[string]any{{"type": "text", "text": *message.Text}}, nil
-	}
-	out := make([]map[string]any, 0, len(message.Blocks))
-	for _, item := range message.Blocks {
+func format(blocks []ai.Block) ([]map[string]any, error) {
+	out := make([]map[string]any, 0, len(blocks))
+	for _, item := range blocks {
 		block := map[string]any{"type": item.Type}
 		switch item.Type {
 		case "text":
@@ -261,27 +331,52 @@ func format(message ai.Message) ([]map[string]any, error) {
 				return nil, errors.New("anthropic: omitted attachment bytes or type")
 			}
 			block["source"] = map[string]string{"type": "base64", "media_type": item.MediaType, "data": item.Data}
+		case "audio":
+			block["type"], block["text"] = "text", "[Audio attachment ("+item.MediaType+") — not supported by this provider]"
+		case "video":
+			block["type"], block["text"] = "text", "[Video attachment ("+item.MediaType+") — not supported by this provider]"
 		case "tool_use":
 			if item.ID == "" || item.Name == "" || !json.Valid(item.Input) {
 				return nil, errors.New("anthropic: invalid tool history")
 			}
-			block["id"], block["name"], block["input"] = item.ID, item.Name, item.Input
+			block["id"], block["name"], block["input"] = toolID(item.ID), item.Name, item.Input
 		case "tool_result":
 			if item.ToolUseID == "" || !json.Valid(item.Result) {
 				return nil, errors.New("anthropic: invalid tool output history")
 			}
-			content := string(item.Result)
-			var plain string
-			if json.Unmarshal(item.Result, &plain) == nil {
-				content = plain
+			var content any = item.Result
+			if first := strings.TrimSpace(string(item.Result))[0]; first != '"' && first != '[' {
+				content = string(item.Result)
 			}
-			block["tool_use_id"], block["content"] = item.ToolUseID, content
+			block["tool_use_id"], block["content"] = toolID(item.ToolUseID), content
 		default:
 			return nil, errors.New("anthropic: unsupported content block")
 		}
 		out = append(out, block)
 	}
 	return out, nil
+}
+
+// toolID uses the same UTF-16 FNV-1a mapping for tool calls and their results.
+func toolID(id string) string {
+	units := utf16.Encode([]rune(id))
+	const offset, prime = 0x811c9dc5, 0x01000193
+	hash := uint32(offset)
+	var normalized strings.Builder
+	valid := true
+	for _, unit := range units {
+		hash = (hash ^ uint32(unit)) * prime
+		if unit >= 'a' && unit <= 'z' || unit >= 'A' && unit <= 'Z' || unit >= '0' && unit <= '9' || unit == '_' || unit == '-' {
+			normalized.WriteByte(byte(unit))
+		} else {
+			valid = false
+			normalized.WriteByte('_')
+		}
+	}
+	if valid {
+		return id
+	}
+	return fmt.Sprintf("%s_%08x", normalized.String(), hash)
 }
 
 type usage struct {
@@ -291,16 +386,29 @@ type usage struct {
 	CacheCreation *int   `json:"cache_creation_input_tokens"`
 	Speed         string `json:"speed"`
 	Tier          string `json:"service_tier"`
-	Server        struct {
+	OutputDetails struct {
+		Thinking *int `json:"thinking_tokens"`
+	} `json:"output_tokens_details"`
+	Server struct {
 		Searches *int `json:"web_search_requests"`
 	} `json:"server_tool_use"`
 }
 
 type response struct {
-	ID, Model  string
+	ID, Model string
+	identity
 	StopReason string `json:"stop_reason"`
 	Content    []contentBlock
 	Usage      *usage
+}
+
+type identity struct {
+	Snake *string `json:"request_id"`
+	Camel *string `json:"requestId"`
+}
+
+func (i identity) matches(expected string) bool {
+	return (i.Snake == nil || *i.Snake == expected) && (i.Camel == nil || *i.Camel == expected)
 }
 
 type contentBlock struct {
@@ -315,14 +423,18 @@ type tool struct {
 }
 
 type stream struct {
-	metadata ai.Meta
-	usage    ai.Usage
-	tools    map[int]*tool
-	emit     ai.Emit
-	finished bool
+	metadata    ai.Meta
+	serverTools map[int]struct{}
+	usage       ai.Usage
+	tools       map[int]*tool
+	emit        ai.Emit
+	finished    bool
 }
 
 func (s *stream) start(input response) error {
+	if !input.identity.matches(s.metadata.RequestID) {
+		return errors.Join(ai.ErrProvider, errIdentity)
+	}
 	if input.ID == "" {
 		return errors.New("anthropic: missing completion ID")
 	}
@@ -344,14 +456,16 @@ func (s *stream) meter(update *usage) error {
 	}
 	assign(&s.usage.InputTokens, update.Input)
 	assign(&s.usage.OutputTokens, update.Output)
+	assign(&s.usage.ReasoningTokens, update.OutputDetails.Thinking)
 	assign(&s.usage.CachedTokens, update.Cached)
 	assign(&s.usage.CacheCreationTokens, update.CacheCreation)
 	assign(&s.usage.WebSearchRequests, update.Server.Searches)
-	if update.Speed == "fast" || update.Tier == "fast" {
-		s.usage.Speed = "fast"
+	speed := update.Speed
+	if speed == "" {
+		speed = update.Tier
 	}
-	if update.Speed == "standard" || update.Tier == "standard" {
-		s.usage.Speed = "standard"
+	if speed == "fast" || speed == "standard" {
+		s.usage.Speed = speed
 	}
 	snapshot := s.usage
 	return s.emit(ai.Event{Type: "usage", Usage: &snapshot})
@@ -367,6 +481,11 @@ func (s *stream) block(index int, part contentBlock) error {
 		if part.Thinking != "" {
 			return s.emit(ai.Event{Type: "thinking", Content: part.Thinking})
 		}
+	case "server_tool_use":
+		if index < 0 || index >= 64 || s.tools[index] != nil {
+			return ai.ErrIncomplete
+		}
+		s.serverTools[index] = struct{}{}
 	case "tool_use":
 		if index < 0 || index >= 64 || part.ID == "" || part.Name == "" || s.tools[index] != nil {
 			return ai.ErrIncomplete
@@ -378,6 +497,7 @@ func (s *stream) block(index int, part contentBlock) error {
 }
 
 func (s *stream) finishTool(index int) error {
+	delete(s.serverTools, index)
 	call := s.tools[index]
 	if call == nil {
 		return nil
@@ -399,6 +519,7 @@ func (s *stream) read(source io.Reader) error {
 			return false, s.emit(ai.Event{Type: "keep_alive"})
 		}
 		var event struct {
+			identity
 			Type    string
 			Index   int
 			Message response
@@ -411,6 +532,9 @@ func (s *stream) read(source io.Reader) error {
 		}
 		if err := json.Unmarshal([]byte(item.Data), &event); err != nil {
 			return false, errors.New("anthropic: invalid event")
+		}
+		if !event.identity.matches(s.metadata.RequestID) {
+			return false, errors.Join(ai.ErrProvider, errIdentity)
 		}
 		switch event.Type {
 		case "message_start":
@@ -426,6 +550,9 @@ func (s *stream) read(source io.Reader) error {
 			case "thinking_delta":
 				return false, s.emit(ai.Event{Type: "thinking", Content: event.Delta.Thinking})
 			case "input_json_delta":
+				if _, ok := s.serverTools[event.Index]; ok {
+					return false, s.emit(ai.Event{Type: "keep_alive"})
+				}
 				call := s.tools[event.Index]
 				if call == nil || call.input.Len()+len(event.Delta.PartialJSON) > 1<<20 {
 					return false, ai.ErrIncomplete
@@ -453,7 +580,7 @@ func (s *stream) read(source io.Reader) error {
 }
 
 func (s *stream) done() error {
-	if len(s.tools) > 0 || s.metadata.ResponseID == "" {
+	if len(s.tools) > 0 || len(s.serverTools) > 0 || s.metadata.ResponseID == "" {
 		return ai.ErrIncomplete
 	}
 	return s.emit(ai.Event{Type: "done", Usage: &s.usage, Provider: &s.metadata})

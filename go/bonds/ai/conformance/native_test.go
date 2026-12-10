@@ -25,12 +25,13 @@ func TestAnthropicNativeProtocol(t *testing.T) {
 		}
 		var payload struct {
 			Messages  []map[string]any
-			System    []map[string]any
+			System    string
 			Tools     []map[string]any
 			Speed     string
 			MaxTokens int `json:"max_tokens"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || len(payload.Messages) != 1 || len(payload.System) != 1 ||
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || len(payload.Messages) != 1 || payload.System != "go instructions" ||
+			payload.Messages[0]["content"] != "go user turn" || r.Header.Get("X-Mol-Request-Id") == "" ||
 			payload.MaxTokens != 16 || payload.Speed != "fast" || !strings.Contains(r.Header.Get("Anthropic-Beta"), "fast-mode-2026-02-01") ||
 			len(payload.Tools) != 1 || payload.Tools[0]["type"] != "web_search_20250305" || payload.Tools[0]["name"] != "web_search" {
 			t.Error("Anthropic did not receive the expected request contract")
@@ -42,6 +43,9 @@ func TestAnthropicNativeProtocol(t *testing.T) {
 			`{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"go-tool","name":"read","input":{}}}`,
 			`{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"a\":2}"}}`,
 			`{"type":"content_block_stop","index":1}`,
+			`{"type":"content_block_start","index":2,"content_block":{"type":"server_tool_use","id":"go-server-search","name":"web_search","input":{}}}`,
+			`{"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"{\"query\":\"go fixture\"}"}}`,
+			`{"type":"content_block_stop","index":2}`,
 			`{"type":"message_delta","usage":{"output_tokens":5,"service_tier":"fast","server_tool_use":{"web_search_requests":2}}}`,
 			`{"type":"message_stop"}`,
 		} {
