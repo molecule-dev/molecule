@@ -146,6 +146,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ai-vector-store-pgvector", "bonds/vectorstore/pgvector"},
 		{"ai-vector-store-pinecone", "bonds/vectorstore/pinecone"},
 		{"realtime-ws", "bonds/realtime/ws"},
+		{"oauth-client-generic", "bonds/oauthclient/generic"},
 		{"video-meetings-zoom", "bonds/videomeetings/zoom"},
 		{"video-rooms-daily-co", "bonds/videorooms/daily"},
 		{"video-rooms-livekit", "bonds/videorooms/livekit"},

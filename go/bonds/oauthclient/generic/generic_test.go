@@ -7,6 +7,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"os/exec"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -141,7 +144,63 @@ func TestOAuthClientCodeRefreshRevocationAndResource(t *testing.T) {
 	if err := oauthclient.RevokeToken(ctx, registry, config, result.AccessToken); err != nil || revocations.Load() != 1 {
 		t.Fatal("configured revoke failed")
 	}
+	t.Run("published provider", func(t *testing.T) {
+		fixture := os.Getenv("MOLECULE_TEST_GENERIC_OAUTH_NODE_DIR")
+		if fixture == "" {
+			t.Skip("set MOLECULE_TEST_GENERIC_OAUTH_NODE_DIR to the pinned npm fixture")
+		}
+		command := exec.CommandContext(t.Context(), "node", "--input-type=module", "-e", publishedOAuthClientScript, server.URL)
+		command.Dir = fixture
+		command.Env = []string{"PATH=" + os.Getenv("PATH")}
+		output, err := command.Output()
+		var reference struct {
+			AuthorizationURL   string
+			Initial, Refreshed oauthclient.Tokens
+			Updated            map[string]any
+			Raw                string
+		}
+		if err != nil || json.Unmarshal(output, &reference) != nil {
+			t.Fatal("published OAuth client contract did not complete")
+		}
+		address, err := url.Parse(reference.AuthorizationURL)
+		if err != nil || address.Scheme != auth.Scheme || address.Host != auth.Host || address.Path != auth.Path ||
+			!reflect.DeepEqual(address.Query(), auth.Query()) || !reflect.DeepEqual(reference.Initial, result) ||
+			!reflect.DeepEqual(reference.Refreshed, refreshed) || !reflect.DeepEqual(reference.Updated, decoded) ||
+			reference.Raw != "go-plain-response" || revocations.Load() != 2 || redirections.Load() != 0 {
+			t.Fatal("published OAuth authorization, grant, request or revocation differed from Go")
+		}
+	})
 }
+
+const publishedOAuthClientScript = `
+import assert from 'node:assert/strict'
+import { createProvider } from '@molecule/api-oauth-client-generic'
+const [origin] = process.argv.slice(1)
+Date.now = () => Date.parse('2026-12-07T22:50:00Z')
+const provider = createProvider({ userAgent: 'Go OAuth fixture' })
+const config = {
+  clientId: 'go-client',
+  clientSecret: 'go-fixture-client-value',
+  authorizationUrl: origin + '/authorize?prompt=consent',
+  tokenUrl: origin + '/token?tenant=go-tenant',
+  revocationUrl: origin + '/revoke',
+  redirectUri: 'https://app.example.invalid/go-callback',
+  scopes: ['read', 'write'],
+  scopeDelimiter: ',',
+}
+const AuthorizationURL = provider.getAuthorizationUrl(config, {
+  state: 'go-state', codeChallenge: 'go-challenge', additionalParams: { login_hint: 'go-user' }
+})
+const Initial = await provider.getToken(config, 'go-code', { codeVerifier: 'go-verifier',
+  additionalParams: { audience: 'go-api' } })
+const Refreshed = await provider.refreshToken(config, Initial.refreshToken)
+const Updated = await provider.request(Initial, origin + '/api/record', { method: 'PATCH',
+  headers: { 'X-Go-Request': 'go-api' }, body: { value: 'go-resource' } })
+const Raw = await provider.request(Initial, origin + '/api/raw')
+await assert.rejects(provider.request(Initial, origin + '/api/redirect'), /307/)
+await provider.revokeToken(config, Initial.accessToken)
+process.stdout.write(JSON.stringify({ AuthorizationURL, Initial, Refreshed, Updated, Raw }))
+`
 
 func TestOAuthBasicClientAndSafeErrors(t *testing.T) {
 	const clientSecret = "go-basic-fixture"
