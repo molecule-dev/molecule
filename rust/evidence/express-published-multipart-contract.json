@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "ca611db72a6dad3380ca0b8855b520860ed231ad",
+  "sourceTree": "5b98f714f60909fc00367403fde39a4f37f98a29",
+  "reference": {
+    "npm": "@molecule/api-middleware-body-parser-express@2.1.2",
+    "express": "5.3.0",
+    "fixture": "rust/crates/molecule-api/tests/express-multipart-reference.mjs"
+  },
+  "cases": ["multipart_contract_matches_the_published_express_provider"],
+  "scope": "Published Express and native Axum matched eleven multipart response statuses and complete JSON bodies. The cases covered the exact file limit, a field name longer than the value budget, repeated fields, optional and required files, unexpected file fields, oversized files and text, multiple files, MIME policy, excess fields, and malformed or missing multipart headers. Ten native upload lifecycle tests and strict Clippy also passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

@@ -8152,6 +8152,12 @@
         "receipt": "rust/evidence/express-published-json-charset-contract.json"
       },
       {
+        "case": "multipart_contract_matches_the_published_express_provider",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/upload_contract.rs",
+        "receipt": "rust/evidence/express-published-multipart-contract.json"
+      },
+      {
         "case": "parsing_preserves_json_bytes_cookies_and_response_shapes",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/server_contract.rs"
