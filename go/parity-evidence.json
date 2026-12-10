@@ -15824,6 +15824,18 @@
       },
       {
         "mode": "local-live",
+        "path": "go/app/direct_messages_typescript_test.go",
+        "case": "TestPublishedDirectMessagesSharePostgreSQL/Go",
+        "receipt": "go/evidence/local-live-direct-message-6a345d53e2.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/direct_messages_typescript_test.go",
+        "case": "TestPublishedDirectMessagesSharePostgreSQL/Published",
+        "receipt": "go/evidence/local-live-direct-message-6a345d53e2.json"
+      },
+      {
+        "mode": "local-live",
         "path": "go/app/direct_messages_test.go",
         "case": "TestPostgreSQLDirectMessagesHTTP",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
