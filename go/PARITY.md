@@ -47,5 +47,6 @@ The listed requests reached their configured vendors and returned a refusal. The
 | `@molecule/api-geolocation-google` | `TestGoogleMapsLive/geocode` | `REQUEST_DENIED` | [JSON](evidence/vendor-live-google-maps-denial-7b5cd32d4d.json) |
 | `@molecule/api-geolocation-google` | `TestGoogleMapsLive/places` | `REQUEST_DENIED` | [JSON](evidence/vendor-live-google-maps-denial-7b5cd32d4d.json) |
 | `@molecule/api-geolocation-google` | `TestGoogleMapsLive/timezone` | `REQUEST_DENIED` | [JSON](evidence/vendor-live-google-maps-denial-7b5cd32d4d.json) |
+| `@molecule/api-oauth-gitlab` | `TestGitLabOAuthApplicationLive/unissued_grant` | `HTTP 401` | [JSON](evidence/vendor-live-gitlab-application-9ca1e6a7c2.json) |
 | `@molecule/api-shipping-shippo` | `TestShippoSandboxLabelLive` | `ERROR` | [JSON](evidence/vendor-attempt-shippo-label-524b9b052f.json) |
 | `@molecule/api-weather-openweather` | `TestOpenWeatherLive` | `HTTP 401` | [JSON](evidence/vendor-attempt-openweather-one-call-8c513d5147.json) |

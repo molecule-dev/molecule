@@ -16445,6 +16445,15 @@
         "go/internal/oauthwire/application.go",
         "go/internal/oauthwire/wire.go",
         "go/bonds/oauth/gitlab/browser_js.go"
+      ],
+      "vendorBlockers": [
+        {
+          "path": "go/bonds/oauth/gitlab/gitlab_test.go",
+          "case": "TestGitLabOAuthApplicationLive/unissued_grant",
+          "receipt": "go/evidence/vendor-live-gitlab-application-9ca1e6a7c2.json",
+          "httpStatus": 401,
+          "errorCode": "INVALID_CLIENT"
+        }
       ]
     },
     "@molecule/api-oauth-google": {

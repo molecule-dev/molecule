@@ -11446,6 +11446,13 @@
   },
   "@molecule/api-oauth-gitlab": {
     "status": "partial",
+    "vendorBlockers": [
+      {
+        "path": "go/bonds/oauth/gitlab/gitlab_test.go",
+        "case": "TestGitLabOAuthApplicationLive/unissued_grant",
+        "receipt": "go/evidence/vendor-live-gitlab-application-9ca1e6a7c2.json"
+      }
+    ],
     "implementation": [
       "go/bonds/oauth/gitlab/gitlab.go",
       "go/internal/oauthwire/application.go",

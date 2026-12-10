@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "9ca1e6a7c2e44e5c847393956c4ae33da2310beb",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T22:37:39Z",
+  "exitCode": 1,
+  "checks": [
+    {
+      "path": "go/bonds/oauth/gitlab/gitlab_test.go",
+      "case": "TestGitLabOAuthApplicationLive/unissued_grant",
+      "status": "blocked",
+      "httpStatus": 401,
+      "errorCode": "INVALID_CLIENT"
+    },
+    {
+      "path": "go/bonds/oauth/gitlab/gitlab_test.go",
+      "case": "TestGitLabOAuthApplicationLive/invalid_client_control",
+      "status": "passed"
+    }
+  ]
+}
