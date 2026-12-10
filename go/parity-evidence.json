@@ -7141,6 +7141,18 @@
         "path": "go/bonds/emails/conformance/http_test.go",
         "case": "TestMailgunCredentialLive",
         "receipt": "go/evidence/vendor-live-email-credentials-e66ef096de.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestEmailVendorCredentialsStayScoped",
+        "receipt": "go/evidence/stub-scoped-credentials-70852ee788.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestMailgunCredentialLive",
+        "receipt": "go/evidence/vendor-live-scoped-credentials-70852ee788.json"
       }
     ]
   },
@@ -7185,6 +7197,18 @@
         "path": "go/bonds/emails/conformance/http_test.go",
         "case": "TestSendGridCredentialLive",
         "receipt": "go/evidence/vendor-live-email-credentials-e66ef096de.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestEmailVendorCredentialsStayScoped",
+        "receipt": "go/evidence/stub-scoped-credentials-70852ee788.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestSendGridCredentialLive",
+        "receipt": "go/evidence/vendor-live-scoped-credentials-70852ee788.json"
       }
     ]
   },
@@ -19610,6 +19634,30 @@
         "mode": "contract",
         "path": "go/bonds/shipping/shippo/shippo_test.go",
         "case": "TestShippingAmbientCredentialsStayWithDeployment/Shippo"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/shipping/shippo/published_test.go",
+        "case": "TestShippoPublishedLifecycle",
+        "receipt": "go/evidence/stub-scoped-credentials-70852ee788.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/shipping/shippo/shippo_test.go",
+        "case": "TestShippingAmbientCredentialsStayWithDeployment",
+        "receipt": "go/evidence/stub-scoped-credentials-70852ee788.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/shipping/shippo/shippo_test.go",
+        "case": "TestShippoCredentialLive",
+        "receipt": "go/evidence/vendor-live-scoped-credentials-70852ee788.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/shipping/shippo/shippo_test.go",
+        "case": "TestShippoSyntheticTrackingLive",
+        "receipt": "go/evidence/vendor-live-scoped-credentials-70852ee788.json"
       }
     ]
   },
@@ -22173,6 +22221,12 @@
         "mode": "stub-server",
         "path": "go/bonds/emails/resend/resend_test.go",
         "case": "TestResendFailureTelemetryAndCredentialRedaction"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestEmailVendorCredentialsStayScoped",
+        "receipt": "go/evidence/stub-scoped-credentials-70852ee788.json"
       }
     ]
   },
@@ -22252,6 +22306,18 @@
         "mode": "contract",
         "path": "go/bonds/shipping/shippo/shippo_test.go",
         "case": "TestShippingAmbientCredentialsStayWithDeployment/EasyPost"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/shipping/easypost/published_test.go",
+        "case": "TestEasyPostPublishedLifecycle",
+        "receipt": "go/evidence/stub-scoped-credentials-70852ee788.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/shipping/shippo/shippo_test.go",
+        "case": "TestShippingAmbientCredentialsStayWithDeployment",
+        "receipt": "go/evidence/stub-scoped-credentials-70852ee788.json"
       }
     ]
   },
