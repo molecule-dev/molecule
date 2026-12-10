@@ -15,6 +15,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
+	"github.com/molecule-dev/molecule/go/resources/comment"
 )
 
 func TestPublishedTypeScriptCommentsSharePostgreSQL(t *testing.T) {
@@ -117,6 +118,112 @@ func checkPublishedComments(t *testing.T, pool database.Pool, dsn, reference str
 		t.Fatal("cross-runtime deletion left orphaned sequence mappings")
 	}
 }
+
+func checkPublishedGuestCommentScaffold(t *testing.T, reference, dsn string, fixture resourceFixture, ids guestCommentIDs) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 35*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", publishedGuestCommentProgram,
+		guestCommentPath, ids.Guest, ids.Account, ids.FirstReply, ids.SecondReply)
+	command.Dir = reference
+	command.Env = []string{"PATH=" + os.Getenv("PATH"), "TZ=UTC", "GO_REFERENCE_DATABASE_URL=" + dsn}
+	output, err := command.Output()
+	if err != nil {
+		t.Fatalf("published scaffold did not pass guest posting and ordering against the shared PostgreSQL database: %v", err)
+	}
+	_, encoded, ok := strings.Cut(string(output), "\ngo-comment-scaffold-result ")
+	var want struct {
+		Detail map[string]any
+		Number int64
+	}
+	var got map[string]any
+	if !ok || json.Unmarshal([]byte(encoded), &want) != nil {
+		t.Fatal("published scaffold did not report a guest comment")
+	}
+	id, ok := want.Detail["id"].(string)
+	if !ok || id == "" || json.Unmarshal(fixture.call(200, "GET", "/api/comments/"+id, "", "").Body.Bytes(), &got) != nil {
+		t.Fatal("Go could not read the guest comment written by the published scaffold")
+	}
+	if !reflect.DeepEqual(got, want.Detail) {
+		t.Fatal("Go and the published scaffold returned different details for the same guest comment")
+	}
+	var page comment.Page
+	if json.Unmarshal(fixture.call(200, "GET", guestCommentPath, "", "").Body.Bytes(), &page) != nil {
+		t.Fatal("Go could not list guest comments after the published write")
+	}
+	for _, entry := range page.Data {
+		if entry.ID == id && entry.Number != nil && *entry.Number == want.Number {
+			return
+		}
+	}
+	t.Fatal("the guest comment's stable number changed between runtimes")
+}
+
+const publishedGuestCommentProgram = `
+import assert from 'node:assert/strict'
+import {once} from 'node:events'
+import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
+import {stripTypeScriptTypes} from 'node:module'
+import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import express from 'express'
+import {setPool, setStore} from '@molecule/api-database'
+import {createPool, createStore} from '@molecule/api-database-postgresql'
+import {registerResourceAccessPolicy} from '@molecule/api-resource-comment'
+import '@molecule/api-resource-user'
+
+const [path, guest, account, firstReply, secondReply] = process.argv.slice(1)
+const temporary = await mkdtemp(join(process.cwd(), 'go-comment-scaffold-'))
+const pool = createPool({connectionString:process.env.GO_REFERENCE_DATABASE_URL})
+setPool(pool)
+setStore(createStore(pool))
+registerResourceAccessPolicy('go-guest-post', ({resourceId, action}) =>
+  resourceId === 'go-public/go-note' && (action === 'read' || action === 'create'))
+let server
+try {
+  const sourcePath = 'node_modules/@molecule/api-resource-comment/src/scaffold-router.ts'
+  const source = await readFile(sourcePath, 'utf8')
+  const guestSetting = 'const ALLOW_GUEST_COMMENTS = false'
+  assert.ok(source.includes(guestSetting))
+  const modulePath = join(temporary, 'router.mjs')
+  await writeFile(modulePath, stripTypeScriptTypes(source.replace(guestSetting, 'const ALLOW_GUEST_COMMENTS = true')), {mode:0o600})
+  const {default: router} = await import(pathToFileURL(modulePath))
+  const app = express()
+  app.use(express.json())
+  app.use('/api', router)
+  server = app.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const call = async (endpoint, status, body) => {
+    const response = await fetch('http://127.0.0.1:' + server.address().port + endpoint, {
+      method: body ? 'POST' : 'GET', headers: {'Content-Type':'application/json'}, body: body && JSON.stringify(body),
+    })
+    assert.equal(response.status,status)
+    return response.json()
+  }
+  const ids = async endpoint => (await call(endpoint, 200)).data.map(item => item.id)
+  assert.deepEqual(await ids(path+'?order=asc'),[guest,account])
+  assert.deepEqual(await ids(path+'?order=desc'),[account,guest])
+  assert.deepEqual(await ids(path+'?order=desc&limit=1&offset=1'),[guest])
+  const replies = '/api/comments/'+guest+'/replies'
+  assert.deepEqual(await ids(replies),[firstReply,secondReply])
+  assert.deepEqual(await ids(replies+'?order=desc'),[secondReply,firstReply])
+  const invalid = await call(path,400,{body:'Go nameless comment'})
+  assert.deepEqual(invalid,{error:'authorName: Name is required',errorKey:'comment.error.validationFailed'})
+  const created = await call(path,201,{body:'Go published guest comment',authorName:'Go published guest'})
+  assert.equal(created.userId,null)
+  assert.equal(created.authorName,'Go published guest')
+  assert.equal(created.resourceId,'go-public/go-note')
+  assert.ok(created.number > 0)
+  const detail = await call('/api/comments/'+created.id,200)
+  process.stdout.write('\ngo-comment-scaffold-result '+JSON.stringify({detail,number:created.number}))
+} finally {
+  if (server) {
+    server.closeAllConnections()
+    await new Promise((resolve,reject) => server.close(error=>error?reject(error):resolve()))
+  }
+  await pool.end()
+  await rm(temporary,{recursive:true,force:true})
+}`
 
 const publishedCommentProgram = `
 import assert from 'node:assert/strict'

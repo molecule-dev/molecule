@@ -183,6 +183,11 @@ func (s *Service) Delete(ctx context.Context, viewer, id string) error {
 }
 
 func (s *Service) List(ctx context.Context, parent resource.AccessRequest, limit, offset int) (Page, error) {
+	return s.ListPage(ctx, parent, Pagination{Limit: limit, Offset: offset})
+}
+
+// ListPage returns top-level comments. The default order is newest first.
+func (s *Service) ListPage(ctx context.Context, parent resource.AccessRequest, options Pagination) (Page, error) {
 	parent.Action = resource.Read
 	var result Page
 	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
@@ -191,13 +196,19 @@ func (s *Service) List(ctx context.Context, parent resource.AccessRequest, limit
 			return ErrNotFound
 		}
 		var err error
-		result, err = s.page(ctx, tx, append(parentScope(scope), database.Condition{Field: "parentId", Operator: database.IsNull}), limit, offset, true)
+		result, err = s.page(ctx, tx, append(parentScope(scope), database.Condition{Field: "parentId", Operator: database.IsNull}),
+			options.Limit, options.Offset, options.Order != Oldest)
 		return err
 	})
 	return result, err
 }
 
 func (s *Service) Replies(ctx context.Context, viewer, id string, limit, offset int) (Page, error) {
+	return s.RepliesPage(ctx, viewer, id, Pagination{Limit: limit, Offset: offset})
+}
+
+// RepliesPage returns direct replies. The default order is oldest first.
+func (s *Service) RepliesPage(ctx context.Context, viewer, id string, options Pagination) (Page, error) {
 	var result Page
 	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
 		parent, err := s.read(ctx, tx, viewer, id)
@@ -205,7 +216,7 @@ func (s *Service) Replies(ctx context.Context, viewer, id string, limit, offset 
 			return err
 		}
 		where := append(parentScope(parent.parent(viewer, resource.Read)), equal("parentId", id))
-		result, err = s.page(ctx, tx, where, limit, offset, false)
+		result, err = s.page(ctx, tx, where, options.Limit, options.Offset, options.Order == Newest)
 		return err
 	})
 	return result, err

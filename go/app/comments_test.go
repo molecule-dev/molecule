@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -35,6 +37,94 @@ func TestPostgreSQLCommentsHTTP(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = pool.Close() })
 	commentHTTP(t, pool)
+}
+
+func TestSQLiteGuestCommentsHTTP(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-guest-comments.sqlite"))
+	if err != nil {
+		t.Fatal("could not open SQLite comment fixture")
+	}
+	guestCommentsHTTP(t, pool)
+}
+
+func TestPostgreSQLGuestCommentsHTTP(t *testing.T) {
+	dsn := dbtest.PostgreSQLURL(t)
+	pool, err := postgresql.Open(t.Context(), dsn)
+	if err != nil {
+		t.Fatal("could not open PostgreSQL comment fixture")
+	}
+	fixture, ids := guestCommentsHTTP(t, pool)
+	if reference := os.Getenv("MOLECULE_TEST_COMMENT_NODE_DIR"); reference != "" {
+		checkPublishedGuestCommentScaffold(t, reference, dsn, fixture, ids)
+	}
+}
+
+type guestCommentIDs struct {
+	Guest, Account, FirstReply, SecondReply string
+}
+
+const guestCommentPath = "/api/go-guest-post/go-public%2Fgo-note/comments"
+
+func guestCommentsHTTP(t *testing.T, pool database.Pool) (resourceFixture, guestCommentIDs) {
+	t.Helper()
+	const path = guestCommentPath
+	const direct = "/api/comments/"
+	var ticks atomic.Int64
+	base := time.Now().UTC()
+	fixture := newResourceFixture(t, Config{
+		Database: pool, Resources: []Resource{ResourceUser, ResourceComment}, AllowGuestComments: true,
+		Clock: func() time.Time { return base.Add(time.Duration(ticks.Add(1)) * time.Millisecond) },
+		ResourceAccess: map[string]resource.AccessPolicy{
+			"go-guest-post": func(_ context.Context, _ database.DataStore, req resource.AccessRequest) (bool, error) {
+				return req.ResourceID == "go-public/go-note" && (req.Action == resource.Read || req.Action == resource.Create), nil
+			},
+		},
+	})
+	token, account := fixture.signup("go-guest-comment-account")
+	if failure := fixture.call(400, "POST", path, "", `{"body":"Go nameless comment"}`).Body.String(); !strings.Contains(failure, `"error":"authorName: Name is required"`) || !strings.Contains(failure, `"errorKey":"comment.error.validationFailed"`) {
+		t.Fatal("missing guest author did not return the scaffold validation error")
+	}
+	fixture.call(404, "POST", "/api/go-unregistered/go-private/comments", "", `{"body":"Go denied guest","authorName":"Go guest"}`)
+	fixture.call(401, "POST", path, "go-invalid-credential", `{"body":"Go rejected credential","authorName":"Go guest"}`)
+	create := func(token, payload string) comment.Comment {
+		t.Helper()
+		var result comment.Comment
+		if err := json.Unmarshal(fixture.call(201, "POST", path, token, payload).Body.Bytes(), &result); err != nil || result.ID == "" || result.Number == nil {
+			t.Fatal("the comment could not be read back as a numbered resource")
+		}
+		return result
+	}
+	guest := create("", fmt.Sprintf(`{"body":"Go first","authorName":"  Go guest  ","userId":%q}`, account))
+	if guest.UserID != nil || guest.Author != nil || guest.AuthorName == nil || *guest.AuthorName != "Go guest" || guest.ResourceID != "go-public/go-note" {
+		t.Fatal("the guest comment used an impersonated user or the wrong parent")
+	}
+	signed := create(token, `{"body":"Go second","authorName":"Go spoofed name"}`)
+	if signed.UserID == nil || *signed.UserID != account || signed.AuthorName != nil || signed.Author == nil {
+		t.Fatal("the signed-in author could be replaced by guest metadata")
+	}
+	list := func(endpoint string, ids ...string) {
+		t.Helper()
+		var result comment.Page
+		if err := json.Unmarshal(fixture.call(200, "GET", endpoint, "", "").Body.Bytes(), &result); err != nil || len(result.Data) != len(ids) {
+			t.Fatal("comment ordering returned an invalid page")
+		}
+		for index, id := range ids {
+			if result.Data[index].ID != id {
+				t.Fatalf("comment ordering did not match the request at position %d", index)
+			}
+		}
+	}
+	list(path+"?order=asc", guest.ID, signed.ID)
+	list(path+"?order=desc", signed.ID, guest.ID)
+	list(path+"?order=invalid", signed.ID, guest.ID)
+	list(path+"?order=desc&limit=1&offset=1", guest.ID)
+	first := create("", fmt.Sprintf(`{"body":"Go first reply","authorName":"Go guest","parentId":%q}`, guest.ID))
+	second := create(token, fmt.Sprintf(`{"body":"Go second reply","parentId":%q}`, guest.ID))
+	list(direct+guest.ID+"/replies", first.ID, second.ID)
+	list(direct+guest.ID+"/replies?order=desc", second.ID, first.ID)
+	fixture.call(401, "PUT", direct+guest.ID, "", `{"body":"Go unauthorized edit"}`)
+	fixture.call(401, "DELETE", direct+guest.ID, "", "")
+	return fixture, guestCommentIDs{Guest: guest.ID, Account: signed.ID, FirstReply: first.ID, SecondReply: second.ID}
 }
 
 func commentHTTP(t *testing.T, pool database.Pool) {

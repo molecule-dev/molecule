@@ -36,6 +36,19 @@ type Create struct {
 	AuthorName *string `json:"authorName"`
 }
 
+type Order string
+
+const (
+	Oldest Order = "asc"
+	Newest Order = "desc"
+)
+
+type Pagination struct {
+	Limit  int
+	Offset int
+	Order  Order
+}
+
 type Page struct {
 	Data   []Comment `json:"data"`
 	Total  int64     `json:"total"`

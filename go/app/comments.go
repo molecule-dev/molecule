@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
@@ -43,7 +44,7 @@ func (h handlers) mountComments(r chi.Router) {
 		})
 	}
 	const entries = "/{resourceType}/{resourceId}/comments"
-	r.Post(entries, require(h.createComment))
+	r.Post(entries, h.createComment)
 	r.Get(entries, h.listComments)
 	r.Get(entries+"/count", h.countComments)
 	r.Get("/comments/{commentId}", h.readComment)
@@ -53,7 +54,8 @@ func (h handlers) mountComments(r chi.Router) {
 }
 
 func commentParent(w http.ResponseWriter, r *http.Request, viewer string) (resource.AccessRequest, bool) {
-	parent := resource.AccessRequest{ResourceType: chi.URLParam(r, "resourceType"), ResourceID: chi.URLParam(r, "resourceId"), ViewerID: viewer}
+	kind, id := resourceReference(r)
+	parent := resource.AccessRequest{ResourceType: kind, ResourceID: id, ViewerID: viewer}
 	if !resourcewire.ReferenceSegment(parent.ResourceType) || !resourcewire.ReferenceSegment(parent.ResourceID) {
 		httpmiddleware.WriteError(w, 400, "comment.error.missingResource", "Resource type and ID are required")
 		return resource.AccessRequest{}, false
@@ -61,8 +63,18 @@ func commentParent(w http.ResponseWriter, r *http.Request, viewer string) (resou
 	return parent, true
 }
 
-func (h handlers) createComment(w http.ResponseWriter, r *http.Request, viewer identity) {
-	if !h.limiter.allow(w, r, "comments-create", viewer.UserID, 30) {
+func (h handlers) createComment(w http.ResponseWriter, r *http.Request) {
+	viewer, signedIn := h.auth.authenticateAndRefresh(w, r)
+	if !signedIn && (!h.allowGuestComments || len(r.Header.Values("Authorization")) != 0) {
+		commentRouteResponse(w, 401, nil, comment.ErrUnauthorized, "", "")
+		return
+	}
+	subject := viewer.UserID
+	if !signedIn {
+		w.Header().Set("Cache-Control", "no-store")
+		subject = "guest:" + ratelimit.Peer(r)
+	}
+	if !h.limiter.allow(w, r, "comments-create", subject, 30) {
 		return
 	}
 	parent, ok := commentParent(w, r, viewer.UserID)
@@ -71,6 +83,10 @@ func (h handlers) createComment(w http.ResponseWriter, r *http.Request, viewer i
 	}
 	input, ok := parseCommentInput(w, r, true)
 	if !ok {
+		return
+	}
+	if !signedIn && input.AuthorName == nil {
+		httpmiddleware.WriteError(w, 400, "comment.error.validationFailed", "authorName: Name is required")
 		return
 	}
 	entry, err := h.comments.Create(r.Context(), parent, input)
@@ -85,7 +101,9 @@ func (h handlers) listComments(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	limit, offset := queryDecimalBounds(r)
-	result, err := h.comments.List(r.Context(), parent, limit, offset)
+	result, err := h.comments.ListPage(r.Context(), parent, comment.Pagination{
+		Limit: limit, Offset: offset, Order: comment.Order(r.URL.Query().Get("order")),
+	})
 	commentRouteResponse(w, 200, result, err, "listFailed", "Failed to list comments")
 }
 
@@ -104,7 +122,9 @@ func (h handlers) listCommentReplies(w http.ResponseWriter, r *http.Request) {
 	viewer, _ := h.auth.authenticate(r)
 	w.Header().Set("Cache-Control", "no-store")
 	limit, offset := queryDecimalBounds(r)
-	result, err := h.comments.Replies(r.Context(), viewer.UserID, chi.URLParam(r, "commentId"), limit, offset)
+	result, err := h.comments.RepliesPage(r.Context(), viewer.UserID, chi.URLParam(r, "commentId"), comment.Pagination{
+		Limit: limit, Offset: offset, Order: comment.Order(r.URL.Query().Get("order")),
+	})
 	commentRouteResponse(w, 200, result, err, "repliesFailed", "Failed to list replies")
 }
 

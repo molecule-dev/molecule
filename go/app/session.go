@@ -45,21 +45,29 @@ func (s sessions) require(next authenticatedHandler) http.HandlerFunc {
 
 func (s sessions) requireWithError(next authenticatedHandler, reject func(http.ResponseWriter)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		session, ok := s.authenticate(r)
+		session, ok := s.authenticateAndRefresh(w, r)
 		if !ok {
 			reject(w)
 			return
 		}
-		w.Header().Set("Cache-Control", "no-store")
-		// Application-signed authorization expires with the presented token.
-		if session.Authorization == nil && r.URL.Path != "/users/logout" && r.URL.Path != "/api/users/logout" &&
-			s.clock().Sub(session.IssuedAt) >= 30*time.Minute {
-			if token, err := s.issue(w, session.UserID, session.DeviceID); err == nil && session.headerToken != "" {
-				session.headerToken = token
-			}
-		}
 		next(w, r, session)
 	}
+}
+
+func (s sessions) authenticateAndRefresh(w http.ResponseWriter, r *http.Request) (identity, bool) {
+	session, ok := s.authenticate(r)
+	if !ok {
+		return identity{}, false
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	// Application-signed authorization expires with the presented token.
+	if session.Authorization == nil && r.URL.Path != "/users/logout" && r.URL.Path != "/api/users/logout" &&
+		s.clock().Sub(session.IssuedAt) >= 30*time.Minute {
+		if token, err := s.issue(w, session.UserID, session.DeviceID); err == nil && session.headerToken != "" {
+			session.headerToken = token
+		}
+	}
+	return session, true
 }
 
 func (s sessions) self(next authenticatedHandler) http.HandlerFunc {

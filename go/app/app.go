@@ -265,6 +265,8 @@ type Config struct {
 	StatusPageAdminClaims statuspage.AdminClaimsResolver
 	// ResourceAccess configures explicit read and write policies for polymorphic parents.
 	ResourceAccess map[string]resource.AccessPolicy
+	// AllowGuestComments permits anonymous posting when the parent policy allows it.
+	AllowGuestComments bool
 	// ShareOwners authorizes only callers who can administer the specified parent.
 	ShareOwners map[string]resource.AccessPolicy
 	ShareTeams  share.TeamResolver
@@ -1073,6 +1075,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		}
 		if resources[ResourceComment] {
 			h.comments = comment.New(transactionalStore, access, true, clock)
+			h.allowGuestComments = cfg.AllowGuestComments
 		}
 		if resources[ResourceReview] {
 			h.reviews = review.New(transactionalStore, access, clock)
@@ -1343,6 +1346,7 @@ type handlers struct {
 	invoices                *invoice.Service
 	conversations           *aiconversation.Service
 	comments                *comment.Service
+	allowGuestComments      bool
 	products                *product.Catalog
 	carts                   *cart.Service
 	inventory               *inventory.Service
