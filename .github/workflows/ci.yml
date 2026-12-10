@@ -1236,7 +1236,11 @@ jobs:
       - name: Verify the configured private CA against live PostgreSQL
         working-directory: rust
         run: bash scripts/test-postgres-tls.sh
-          cargo +stable test -p molecule-api-reporting-database --locked --test reporting_contract postgres_reporting_contract -- --ignored --exact
+      - name: Run the live PostgreSQL reporting contract
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: cargo +stable test -p molecule-api-reporting-database --locked --test reporting_contract postgres_reporting_contract -- --ignored --exact
       - name: Run live PostgreSQL external archive contract
         working-directory: rust
         env:
