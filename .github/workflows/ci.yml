@@ -971,6 +971,11 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-oauth-twitter@1.2.4 @molecule/api-http-fetch@1.0.4
           printf 'MOLECULE_TEST_TWITTER_OAUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published XAI chat reference
+        run: |
+          fixture="$RUNNER_TEMP/go-xai-chat-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-xai@1.1.0
+          printf 'MOLECULE_TEST_XAI_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Compile the TypeScript Slack OAuth reference
         run: |
           fixture="$RUNNER_TEMP/go-slack-oauth-reference"

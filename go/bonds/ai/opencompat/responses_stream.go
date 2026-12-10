@@ -20,6 +20,9 @@ type responsesUsage struct {
 	Completion struct {
 		Reasoning int `json:"reasoning_tokens"`
 	} `json:"output_tokens_details"`
+	ServerTools struct {
+		WebSearchCalls int `json:"web_search_calls"`
+	} `json:"server_side_tool_usage_details"`
 }
 
 type responsesEnvelope struct {
@@ -57,14 +60,11 @@ type responsesState struct {
 	replaySize   int
 	searches     int
 	replayPrefix string
+	xai          bool
 }
 
-func newResponsesState(input ai.Chat, model string, meta ai.Meta, emit ai.Emit, moonshot bool) *responsesState {
-	prefix := responseReplayPrefix
-	if moonshot {
-		prefix = moonshotResponseReplayPrefix
-	}
-	return &responsesState{meta: meta, emit: emit, model: model, user: input.EndUserID.Value(), replayPrefix: prefix,
+func newResponsesState(input ai.Chat, model string, meta ai.Meta, emit ai.Emit, provider string) *responsesState {
+	return &responsesState{meta: meta, emit: emit, model: model, user: input.EndUserID.Value(), replayPrefix: replayPrefixFor(provider), xai: provider == "xai",
 		calls: make(map[string]responsesItem), completed: make(map[string]struct{})}
 }
 
@@ -111,7 +111,9 @@ func (s *responsesState) complete(response responsesEnvelope) error {
 				}
 			}
 		case "web_search_call":
-			s.searches++
+			if !s.xai {
+				s.searches++
+			}
 			fallthrough
 		default:
 			if err := s.finishItem(item, raw); err != nil {
@@ -165,7 +167,7 @@ func (s *responsesState) accept(frame responsesFrame) (bool, error) {
 		if frame.Type == "response.output_item.done" {
 			return false, s.finishItem(item, frame.Item)
 		}
-		if item.Type == "web_search_call" {
+		if item.Type == "web_search_call" && !s.xai {
 			s.searches++
 			return false, s.emit(ai.Event{Type: "usage", Usage: &ai.Usage{WebSearchRequests: s.searches}})
 		}
@@ -233,8 +235,12 @@ func (s *responsesState) finishItem(item responsesItem, raw json.RawMessage) err
 
 func (s *responsesState) done(current responsesUsage) error {
 	cached, written := max(0, current.Prompt.Cached), max(0, current.Prompt.Written)
+	searches := s.searches
+	if s.xai {
+		searches = max(0, current.ServerTools.WebSearchCalls)
+	}
 	usage := ai.Usage{InputTokens: ai.UncachedInputTokens(current.Input, cached, written), OutputTokens: max(0, current.Output),
-		CachedTokens: cached, CacheCreationTokens: written, ReasoningTokens: max(0, current.Completion.Reasoning), WebSearchRequests: s.searches}
+		CachedTokens: cached, CacheCreationTokens: written, ReasoningTokens: max(0, current.Completion.Reasoning), WebSearchRequests: searches}
 	if err := s.emit(ai.Event{Type: "usage", Usage: &usage}); err != nil {
 		return err
 	}

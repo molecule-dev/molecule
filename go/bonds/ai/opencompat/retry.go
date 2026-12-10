@@ -108,11 +108,12 @@ func (p *Provider) retry(ctx context.Context, input ai.Chat, model string,
 			return err
 		}
 		status, headers, discard, err := request()
-		if status != 429 && status != 503 && (status != 529 || p.cfg.localContract || p.cfg.Name == "moonshot") {
+		if status != 429 && status != 503 && (status != 529 || p.cfg.localContract || p.cfg.Name == "moonshot" || p.cfg.Name == "xai") {
 			return err
 		}
 		event := ai.RateLimitEvent{Provider: p.cfg.Name, Model: model, Status: status, Attempt: attempt}
 		delay := backoff
+		limit := policy.MaxDelay
 		backoff = min(backoff*2, policy.MaxDelay)
 		retryHeader := headers.Get("Retry-After")
 		if p.cfg.localContract {
@@ -124,14 +125,18 @@ func (p *Provider) retry(ctx context.Context, input ai.Chat, model string,
 			seconds := retryAfter.Seconds()
 			event.RetryAfterSeconds = &seconds
 			delay = max(delay, *retryAfter)
+			if p.cfg.Name == "xai" {
+				limit = time.Minute
+				delay = min(*retryAfter, limit)
+			}
 		}
 		if policy.UntilAborted && delay > policy.MaxDelay {
 			delay = policy.MaxDelay
 		}
 		hasBudget := policy.UntilAborted || !errors.Is(err, ErrQuotaExhausted) && attempt <= policy.MaxRetries
-		event.WillRetry = hasBudget && delay <= policy.MaxDelay && ctx.Err() == nil
+		event.WillRetry = hasBudget && delay <= limit && ctx.Err() == nil
 		if event.WillRetry {
-			if p.cfg.localContract {
+			if p.cfg.localContract || p.cfg.Name == "xai" {
 				delay += time.Duration(rand.Int64N(int64(500 * time.Millisecond)))
 			}
 			event.RetryInMS = delay.Milliseconds()

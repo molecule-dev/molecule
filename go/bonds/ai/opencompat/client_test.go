@@ -160,7 +160,7 @@ func TestCompatibleChatProtocols(t *testing.T) {
 	for _, profile := range opencompat.Profiles() {
 		t.Run(profile.Name, func(t *testing.T) {
 			correlationHeader := "X-Client-Request-Id"
-			if profile.Name == "moonshot" {
+			if profile.Name == "moonshot" || profile.Name == "xai" {
 				correlationHeader = "X-Mol-Request-Id"
 			}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -208,16 +208,23 @@ func TestCompatibleChatProtocols(t *testing.T) {
 				types[i] = event.Type
 			}
 			expected := []string{"keep_alive", "text", "thinking", "tool_use_start", "tool_input_delta", "tool_input_delta", "usage", "tool_use", "done"}
-			if profile.Name == "moonshot" {
+			if profile.Name == "moonshot" || profile.Name == "xai" {
 				expected[1], expected[2] = expected[2], expected[1]
 			}
 			if !slices.Equal(types, expected) {
 				t.Fatalf("unexpected normalized event sequence: %v", types)
 			}
 			last := events[len(events)-1]
+			wantOutput := 3
+			if profile.Name == "xai" {
+				wantOutput = 4
+				if last.Usage == nil || last.Usage.MeteredOutputTokens == nil || *last.Usage.MeteredOutputTokens != 3 {
+					t.Fatal("XAI did not preserve the vendor's completion token count for metering")
+				}
+			}
 			if last.Provider == nil || last.Provider.RequestID != "go-fixture-request" || last.Provider.TraceID != "go-trace" ||
 				last.Provider.ResponseID != "go-completion" || last.Provider.Model != "go-model" ||
-				last.Usage == nil || last.Usage.InputTokens != 3 || last.Usage.CachedTokens != 2 || last.Usage.OutputTokens != 3 || last.Usage.ReasoningTokens != 1 ||
+				last.Usage == nil || last.Usage.InputTokens != 3 || last.Usage.CachedTokens != 2 || last.Usage.OutputTokens != wantOutput || last.Usage.ReasoningTokens != 1 ||
 				string(events[len(events)-2].Input) != `{"x":1}` {
 				t.Fatal("terminal completion or tool input metadata was lost")
 			}

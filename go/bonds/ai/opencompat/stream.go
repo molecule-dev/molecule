@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"slices"
 	"strings"
 
@@ -12,9 +13,9 @@ import (
 )
 
 type chunk struct {
-	ID, Model string
-	Error     json.RawMessage
-	Choices   []struct {
+	ID, Model, User string
+	Error           json.RawMessage
+	Choices         []struct {
 		Index          int
 		FinishReason   string `json:"finish_reason"`
 		Delta, Message *delta
@@ -81,6 +82,8 @@ type streamState struct {
 	tools          map[int]*toolState
 	finished, seen bool
 	reasoningFirst bool
+	xai            bool
+	user           string
 }
 
 func (s *streamState) read(source io.Reader) error {
@@ -121,6 +124,9 @@ func (s *streamState) frame(data string) (bool, error) {
 }
 
 func (s *streamState) accept(input chunk) error {
+	if s.xai && s.user != "" && input.User != "" && input.User != s.user {
+		return ai.ErrProvider
+	}
 	if len(input.Error) > 0 && string(input.Error) != "null" {
 		return ai.ErrProvider
 	}
@@ -209,6 +215,14 @@ func (s *streamState) accept(input chunk) error {
 	}
 	if input.Usage != nil {
 		s.usage = input.Usage.normalized()
+		if s.xai && s.usage.ReasoningTokens > 0 {
+			metered := s.usage.OutputTokens
+			if s.usage.ReasoningTokens > math.MaxInt-metered {
+				return ai.ErrProvider
+			}
+			s.usage.MeteredOutputTokens = &metered
+			s.usage.OutputTokens += s.usage.ReasoningTokens
+		}
 		snapshot := s.usage
 		if err := emit(ai.Event{Type: "usage", Usage: &snapshot}); err != nil {
 			return err

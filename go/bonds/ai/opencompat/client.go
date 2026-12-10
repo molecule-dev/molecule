@@ -52,11 +52,11 @@ type Config struct {
 
 // Provider implements one OpenAI-compatible chat endpoint.
 type Provider struct {
-	cfg               Config
-	client            httpclient.StreamingClient
-	host              string
-	nativeDeepSeek    bool
-	moonshotResponses string
+	cfg            Config
+	client         httpclient.StreamingClient
+	host           string
+	nativeDeepSeek bool
+	toolResponses  string
 }
 
 var _ ai.Provider = (*Provider)(nil)
@@ -76,6 +76,12 @@ func New(cfg Config) (*Provider, error) {
 		return nil, ai.ErrProviderConfig
 	}
 	if cfg.Name == "moonshot" {
+		cfg.UseCompletionTokenLimit = true
+		if cfg.MaxTokens == 0 {
+			cfg.MaxTokens = 4096
+		}
+	}
+	if cfg.Name == "xai" {
 		cfg.UseCompletionTokenLimit = true
 		if cfg.MaxTokens == 0 {
 			cfg.MaxTokens = 4096
@@ -114,7 +120,7 @@ func New(cfg Config) (*Provider, error) {
 	}
 	if cfg.Client == nil {
 		cfg.Client, err = nethttp.New(nethttp.Config{BaseURL: address.Scheme + "://" + address.Host,
-			Timeout: cfg.Timeout, MaxResponseBytes: 16 << 20, RejectRedirects: cfg.API == Responses || cfg.localContract || cfg.Name == "moonshot"})
+			Timeout: cfg.Timeout, MaxResponseBytes: 16 << 20, RejectRedirects: cfg.API == Responses || cfg.localContract || usesToolResponses(cfg.Name)})
 		if err != nil {
 			return nil, err
 		}
@@ -122,13 +128,33 @@ func New(cfg Config) (*Provider, error) {
 	cfg.ModelAliases = maps.Clone(cfg.ModelAliases)
 	nativeDeepSeek := cfg.API == ChatCompletions && cfg.Name == "deepseek" && address.Scheme == "https" && strings.EqualFold(address.Hostname(), "api.deepseek.com") &&
 		(address.Port() == "" || address.Port() == "443") && (address.EscapedPath() == "/chat/completions" || address.EscapedPath() == "/v1/chat/completions")
-	var moonshotResponses string
-	moonshotHost := strings.ToLower(strings.TrimSuffix(address.Hostname(), "."))
-	if cfg.Name == "moonshot" && address.Scheme == "https" && (address.Port() == "" || address.Port() == "443") &&
-		(moonshotHost == "api.moonshot.ai" || moonshotHost == "api.moonshot.cn") {
-		moonshotResponses = (&url.URL{Scheme: "https", Host: address.Host, Path: "/v1/responses"}).String()
+	return &Provider{cfg: cfg, client: cfg.Client, host: address.Hostname(), nativeDeepSeek: nativeDeepSeek,
+		toolResponses: toolResponsesEndpoint(cfg.Name, address)}, nil
+}
+
+func usesToolResponses(name string) bool { return name == "moonshot" || name == "xai" }
+
+func toolResponsesEndpoint(name string, endpoint *url.URL) string {
+	if endpoint.Scheme != "https" || endpoint.Port() != "" && endpoint.Port() != "443" {
+		return ""
 	}
-	return &Provider{cfg: cfg, client: cfg.Client, host: address.Hostname(), nativeDeepSeek: nativeDeepSeek, moonshotResponses: moonshotResponses}, nil
+	host := strings.ToLower(strings.TrimSuffix(endpoint.Hostname(), "."))
+	path := "/v1/responses"
+	switch name {
+	case "moonshot":
+		if host != "api.moonshot.ai" && host != "api.moonshot.cn" {
+			return ""
+		}
+	case "xai":
+		const completionsPath = "/v1/chat/completions"
+		if host != "api.x.ai" || !strings.HasSuffix(endpoint.Path, completionsPath) {
+			return ""
+		}
+		path = strings.TrimSuffix(endpoint.Path, completionsPath) + path
+	default:
+		return ""
+	}
+	return (&url.URL{Scheme: "https", Host: endpoint.Host, Path: path}).String()
 }
 
 // Name identifies the registered service.
@@ -173,13 +199,13 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	if p.cfg.Retry.UntilAborted && ctx.Done() == nil {
 		return errors.New("ai: Moonshot unlimited retries require a cancelable context")
 	}
-	if p.cfg.Name == "moonshot" && p.cfg.API == ChatCompletions && len(input.ServerTools) > 0 {
-		if p.moonshotResponses == "" {
-			slog.Warn("Moonshot server tools are unavailable on this endpoint")
+	if usesToolResponses(p.cfg.Name) && p.cfg.API == ChatCompletions && len(input.ServerTools) > 0 {
+		if p.toolResponses == "" {
+			slog.Warn("AI server tools are unavailable on this endpoint", "provider", p.cfg.Name)
 			input.ServerTools = nil
 		} else {
 			active := *p
-			active.cfg.API, active.cfg.Endpoint = Responses, p.moonshotResponses
+			active.cfg.API, active.cfg.Endpoint = Responses, p.toolResponses
 			p = &active
 		}
 	}
@@ -274,10 +300,11 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 		consumer = func(event ai.Event) error { return watch.deliver(event, emit) }
 	}
 	if p.cfg.API == Responses {
-		state := newResponsesState(input, model, metadata, consumer, p.cfg.Name == "moonshot")
+		state := newResponsesState(input, model, metadata, consumer, p.cfg.Name)
 		err = state.read(response.Body)
 	} else {
-		state := streamState{meta: metadata, emit: consumer, tools: make(map[int]*toolState), reasoningFirst: p.cfg.Name == "moonshot"}
+		state := streamState{meta: metadata, emit: consumer, tools: make(map[int]*toolState), reasoningFirst: p.cfg.Name == "moonshot" || p.cfg.Name == "xai",
+			xai: p.cfg.Name == "xai", user: input.EndUserID.Value()}
 		err = state.read(response.Body)
 	}
 	if watch != nil {
@@ -295,14 +322,15 @@ func (p *Provider) complete(decoded json.RawMessage, input ai.Chat, model string
 		if json.Unmarshal(decoded, &response) != nil {
 			return ai.ErrProvider
 		}
-		state := newResponsesState(input, model, metadata, emit, p.cfg.Name == "moonshot")
+		state := newResponsesState(input, model, metadata, emit, p.cfg.Name)
 		return state.complete(response)
 	}
 	var response chunk
 	if json.Unmarshal(decoded, &response) != nil {
 		return ai.ErrProvider
 	}
-	state := streamState{meta: metadata, emit: emit, tools: make(map[int]*toolState), reasoningFirst: p.cfg.Name == "moonshot"}
+	state := streamState{meta: metadata, emit: emit, tools: make(map[int]*toolState), reasoningFirst: p.cfg.Name == "moonshot" || p.cfg.Name == "xai",
+		xai: p.cfg.Name == "xai", user: input.EndUserID.Value()}
 	if err := state.accept(response); err != nil {
 		return err
 	}
@@ -329,7 +357,7 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 		return httpclient.Request{}, errors.New("ai: invalid request identity")
 	}
 	if p.cfg.API == Responses {
-		body, err := responsesBody(input, model, p.cfg.Name == "moonshot")
+		body, err := responsesBody(input, model, p.cfg.Name)
 		if err != nil {
 			return httpclient.Request{}, err
 		}
@@ -362,11 +390,20 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 		}
 		payload[field] = input.MaxTokens
 	}
-	if input.Temperature != nil {
+	if input.Temperature != nil && (p.cfg.Name != "xai" || input.Thinking == nil) {
 		payload["temperature"] = *input.Temperature
 	}
 	if moonshot {
 		applyMoonshotReasoning(payload, input)
+	} else if p.cfg.Name == "xai" && input.Thinking != nil {
+		effort := input.Thinking.Effort
+		if effort == "" {
+			effort = "low"
+			if input.Thinking.BudgetTokens >= 8000 {
+				effort = "high"
+			}
+		}
+		payload["reasoning_effort"] = effort
 	} else if input.Thinking != nil && input.Thinking.Effort != "" {
 		payload["reasoning_effort"] = input.Thinking.Effort
 	}
@@ -437,7 +474,7 @@ func (p *Provider) postRequest(input ai.Chat, payload map[string]any) httpclient
 		header.Set("Authorization", "Bearer "+p.cfg.APIKey)
 	}
 	if input.RequestID != "" {
-		if p.cfg.localContract || p.cfg.Name == "moonshot" {
+		if p.cfg.localContract || p.cfg.Name == "moonshot" || p.cfg.Name == "xai" {
 			header.Set("X-Mol-Request-Id", input.RequestID)
 		} else {
 			header.Set("X-Client-Request-Id", input.RequestID)

@@ -11,12 +11,13 @@ import (
 const responseReplayPrefix = "openai-responses-items:v1:"
 const moonshotResponseReplayPrefix = "moonshot-responses-items:v1:"
 
-func responsesBody(input ai.Chat, model string, moonshot bool) (map[string]any, error) {
+func responsesBody(input ai.Chat, model, provider string) (map[string]any, error) {
+	moonshot, xai := provider == "moonshot", provider == "xai"
 	var instructions string
-	if moonshot {
+	if moonshot || xai {
 		instructions, input.System = input.System, ""
 	}
-	messages, err := responsesHistory(input, model, moonshot)
+	messages, err := responsesHistory(input, model, provider)
 	if err != nil {
 		return nil, err
 	}
@@ -33,7 +34,7 @@ func responsesBody(input ai.Chat, model string, moonshot bool) (map[string]any, 
 		body[key] = value
 	}
 	body["model"], body["input"], body["store"] = model, messages, false
-	if moonshot {
+	if moonshot || xai {
 		if instructions != "" {
 			body["instructions"] = instructions
 		}
@@ -55,7 +56,11 @@ func responsesBody(input ai.Chat, model string, moonshot bool) (map[string]any, 
 		}
 	}
 	if id := input.EndUserID.Value(); id != "" {
-		body["safety_identifier"] = id
+		if xai {
+			body["user"] = id
+		} else {
+			body["safety_identifier"] = id
+		}
 	}
 	tools, err := responsesTools(input)
 	if err != nil {
@@ -99,7 +104,7 @@ func responsesTools(input ai.Chat) ([]map[string]any, error) {
 	return tools, nil
 }
 
-func responsesHistory(input ai.Chat, model string, moonshot bool) ([]any, error) {
+func responsesHistory(input ai.Chat, model, provider string) ([]any, error) {
 	result := make([]any, 0, len(input.Messages)+1)
 	if input.System != "" {
 		result = append(result, map[string]any{"role": "developer", "content": input.System})
@@ -130,7 +135,7 @@ func responsesHistory(input ai.Chat, model string, moonshot bool) ([]any, error)
 				if arguments == "" {
 					arguments = "{}"
 				}
-				for _, item := range responsesReplay(block.Signature, model, moonshot) {
+				for _, item := range responsesReplay(block.Signature, model, provider) {
 					result = append(result, item)
 				}
 				result = append(result, map[string]any{"type": "function_call", "call_id": block.ID,
@@ -190,11 +195,19 @@ type replayItems struct {
 	Items []json.RawMessage `json:"items"`
 }
 
-func responsesReplay(signature, model string, moonshot bool) []json.RawMessage {
-	prefix := responseReplayPrefix
-	if moonshot {
-		prefix = moonshotResponseReplayPrefix
+func replayPrefixFor(provider string) string {
+	switch provider {
+	case "moonshot":
+		return moonshotResponseReplayPrefix
+	case "xai":
+		return "xai-responses-items:v1:"
+	default:
+		return responseReplayPrefix
 	}
+}
+
+func responsesReplay(signature, model, provider string) []json.RawMessage {
+	prefix := replayPrefixFor(provider)
 	payload, found := strings.CutPrefix(signature, prefix)
 	if !found || len(payload) > 2<<20 {
 		return nil
