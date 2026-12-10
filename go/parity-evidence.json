@@ -25979,6 +25979,24 @@
         "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
         "case": "TestChromiumLiveScreenshotPNGJPEGEgress",
         "receipt": "go/evidence/local-live-canvas-export-12afcc03be.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/screenshots/puppeteer/published_typescript_test.go",
+        "case": "TestChromiumScreenshotsMatchPublishedProvider",
+        "receipt": "go/evidence/local-live-puppeteer-screenshots-0317af55be.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
+        "case": "TestChromiumLiveScreenshotPNGJPEGEgress",
+        "receipt": "go/evidence/local-live-puppeteer-screenshots-0317af55be.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
+        "case": "TestChromiumLiveScreenshotFullPageLimits",
+        "receipt": "go/evidence/local-live-puppeteer-screenshots-0317af55be.json"
       }
     ]
   },
