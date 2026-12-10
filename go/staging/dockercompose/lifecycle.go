@@ -173,7 +173,15 @@ func (d *Driver) Up(ctx context.Context, env staging.Environment, config staging
 		if err != nil {
 			return err
 		}
-		layout.offlineEmbeddings, err = detectOfflineEmbeddings(ctx, root, project, layout.APIContext, config.EnvOverrides)
+		injected, err := stagedGoPackages(root, layout.APIContext)
+		if err != nil {
+			return err
+		}
+		layout.offlineEmbeddings, err = detectOfflineEmbeddings(ctx, root, project, layout.APIContext, injected, config.EnvOverrides)
+		if err != nil {
+			return err
+		}
+		layout.managedPGlite, err = detectManagedPGlite(root, layout.APIContext, injected)
 		if err != nil {
 			return err
 		}

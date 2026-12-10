@@ -18,19 +18,14 @@ const offlineNodeImage = "node:22.23.4-bookworm-slim@sha256:5ec23b7c622b00547753
 const offlineWorkerDir = "/srv/embeddings-worker"
 const offlineModelRoot = "/srv/models"
 
-const offlineAPIDockerfile = apiCompile + `FROM ` + offlineNodeImage + ` AS embedding-worker
+const offlineEmbeddingStage = `FROM ` + offlineNodeImage + ` AS embedding-worker
 WORKDIR /worker
 COPY embeddings-worker/package.json embeddings-worker/package-lock.json embeddings-worker/models.lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-FROM ` + offlineNodeImage + `
-RUN install -d -m 0755 -o 100 -g 101 /srv/data
-COPY --from=compile /out/api /usr/local/bin/api
-COPY --from=embedding-worker /worker/ ` + offlineWorkerDir + `/
-WORKDIR /srv
-USER 100:101
-EXPOSE 4000
-ENTRYPOINT ["/usr/local/bin/api"]
 `
+
+const offlineEmbeddingCopy = "COPY --from=embedding-worker /worker/ " + offlineWorkerDir + "/\n"
+const offlineAPIDockerfile = apiCompile + offlineEmbeddingStage + nodeAPIRuntimeStart + offlineEmbeddingCopy + nodeAPIRuntimeEnd
 
 type offlineEmbeddings struct {
 	kind, repository, setting string
@@ -42,7 +37,7 @@ func configureOfflineImage(api *service, offline *offlineEmbeddings) {
 	api.Environment["MOLECULE_EMBEDDINGS_NODE_DIR"] = offlineWorkerDir
 	api.Volumes = append(api.Volumes, bindMount{Type: "bind", Source: escapeCompose(offline.directory),
 		Target: path.Join(offlineModelRoot, offline.repository), ReadOnly: true})
-	api.Health = health("node", "-e", "fetch('http://127.0.0.1:4000/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))")
+	api.Health = nodeAPIHealth()
 }
 
 var offlineProviders = map[string]offlineEmbeddings{
@@ -52,17 +47,9 @@ var offlineProviders = map[string]offlineEmbeddings{
 
 var errOfflineLayout = errors.New("staging compose: offline embeddings require an intact API worker and verified external model files")
 
-func detectOfflineEmbeddings(ctx context.Context, root *os.Root, project, apiContext string, overrides map[string]string) (*offlineEmbeddings, error) {
-	var state struct{ Injected []string }
-	err := readWorkerJSON(root, filepath.Join(apiContext, "molecule.go.json"), &state)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, errors.New("staging compose: invalid Go API project state")
-	}
+func detectOfflineEmbeddings(ctx context.Context, root *os.Root, project, apiContext string, injected []string, overrides map[string]string) (*offlineEmbeddings, error) {
 	var profile offlineEmbeddings
-	for _, dependency := range state.Injected {
+	for _, dependency := range injected {
 		if selected, found := offlineProviders[dependency]; found {
 			if profile.kind != "" {
 				return nil, errors.New("staging compose: select one offline embeddings provider")

@@ -97,6 +97,7 @@ type Layout struct {
 	// FrontendBuildKeys names Vite variables that may be included in browser assets.
 	FrontendBuildKeys []string
 	offlineEmbeddings *offlineEmbeddings
+	managedPGlite     bool
 }
 
 type Artifacts struct {
@@ -235,6 +236,9 @@ func Generate(environment staging.Environment, ports stagingstate.Ports, layout 
 	if offline := layout.offlineEmbeddings; offline != nil {
 		configureOfflineImage(&api, offline)
 		files["Dockerfile.api"] = offlineAPIDockerfile
+	}
+	if layout.managedPGlite {
+		files["Dockerfile.api"] = configurePGliteImage(&api, layout.offlineEmbeddings != nil)
 	}
 	definition := composeFile{Services: map[string]service{"api": api, "db": db}, Volumes: map[string]struct{}{"api-data": {}, "db-data": {}}}
 	if layout.Frontend {
