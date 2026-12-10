@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "fc2660eafac0eb111136cd9edfe483013559c429",
+  "sourceTree": "fec9169d6541d1854d080e18071173a93f3f1e03",
+  "reference": {
+    "npm": "@molecule/api-resource-version-history@1.0.11",
+    "fixture": "rust/crates/version-history/tests/version-history-reference.mjs"
+  },
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_history_serializes_appends_and_enforces_parent_ownership",
+          "path": "rust/crates/version-history/tests/version_history_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_history_serializes_appends_and_enforces_parent_ownership",
+          "path": "rust/crates/version-history/tests/version_history_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The installed published Express router on isolated Docker PostgreSQL accepted decimal-prefix version selectors, including leading JavaScript whitespace and percent-encoded delimiters. It used the first repeated limit and offset values, kept an exact list envelope, and retained owner-based concealment. The native suite asserted the same cases on SQLite and Docker PostgreSQL alongside immutable restores and concurrent version allocation. Strict Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
