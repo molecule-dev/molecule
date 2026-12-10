@@ -86,6 +86,10 @@ async fn application_fallback_matches_published_core_content_decoding() {
     let router = Router::new()
         .route("/encoding/{mode}", get(encoded))
         .route(
+            "/method",
+            any(|request: Request<Body>| async move { Json(request.method().as_str().to_owned()) }),
+        )
+        .route(
             "/encoding-header",
             get(|headers: HeaderMap| async move {
                 Json(headers["accept-encoding"].to_str().unwrap().to_owned())
@@ -152,6 +156,31 @@ async fn application_fallback_matches_published_core_content_decoding() {
     let mut range = options();
     range.headers.insert("range", "bytes=0-9".parse().unwrap());
     let ranged = client.get("/encoding-header", range).await.unwrap();
+    let normalized = client
+        .request(
+            "pOsT".parse().unwrap(),
+            "/method",
+            RequestBody::Text("rust-method".into()),
+            options(),
+        )
+        .await
+        .unwrap();
+    let mut refusals = Vec::new();
+    for (method, body) in [
+        ("CONNECT", RequestBody::Empty),
+        ("tRaCe", RequestBody::Empty),
+        ("TRACK", RequestBody::Empty),
+        ("gEt", RequestBody::Text(String::new())),
+    ] {
+        let result = client
+            .request(method.parse().unwrap(), "/method", body, options())
+            .await;
+        refusals.push(matches!(
+            result,
+            Err(RequestError::Transport(HttpError::InvalidRequest))
+        ));
+    }
+    assert!(refusals.iter().all(|refused| *refused));
     assert_eq!(
         json!({
             "bonded": client.has_client(),
@@ -164,6 +193,8 @@ async fn application_fallback_matches_published_core_content_decoding() {
             ],
             "advertised": response_json::<Value>(&advertised),
             "rangeAdvertised": response_json::<Value>(&ranged),
+            "normalized": response_json::<Value>(&normalized),
+            "refusals": refusals,
         }),
         reference,
     );

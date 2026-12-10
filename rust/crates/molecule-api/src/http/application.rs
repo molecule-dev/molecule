@@ -164,7 +164,8 @@ impl<'a> ApplicationClient<'a> {
         body: RequestBody,
         mut options: RequestOptions,
     ) -> Result<Response<Vec<u8>>, RequestError> {
-        let method = if self.wire_format == WireFormat::Fetch {
+        let bonded = self.registry.get(HTTP);
+        let method = if self.wire_format == WireFormat::Fetch || bonded.is_none() {
             fetch_method(method)?
         } else {
             method
@@ -206,7 +207,7 @@ impl<'a> ApplicationClient<'a> {
             .body(data)
             .map_err(|_| HttpError::InvalidRequest)?;
         *request.headers_mut() = options.headers;
-        let client = self.client();
+        let client = bonded.unwrap_or_else(|| self.fallback.clone());
         let timeout = options.timeout.filter(|timeout| !timeout.is_zero());
         let mut response = tokio::select! {
             biased;
