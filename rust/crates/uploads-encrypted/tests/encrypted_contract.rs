@@ -1,4 +1,10 @@
-use std::{fs, io, num::NonZeroU64, path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    fs, io,
+    num::NonZeroU64,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 
 use molecule_api::{
     bond::Registry,
@@ -9,7 +15,10 @@ use molecule_api::{
 use molecule_api_encryption_aes::{Aes, Config as AesConfig};
 use molecule_api_uploads_encrypted::{Config, Encrypted, EncryptedId, encode_id, parse_id};
 use molecule_api_uploads_filesystem::Filesystem;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    process::Command,
+};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -198,6 +207,80 @@ async fn encrypted_uploads_refuse_invalid_providers_and_cancel_partial_ciphertex
     assert_eq!(parse_id("enc1.cnVzdA.rust.file"), Some(fixture));
     assert!(parse_id("enc1.!.rust").is_none());
     assert!(parse_id("enc1.cnVzdA.").is_none());
+}
+
+#[tokio::test]
+#[ignore = "requires the published encrypted uploads, AES and filesystem packages"]
+async fn encrypted_objects_are_readable_in_both_native_and_published_providers() {
+    let modules = std::env::var_os("MOLECULE_TEST_ENCRYPTED_UPLOADS_NODE_MODULES")
+        .expect("configure the published uploads fixture packages");
+    let scratch = Temp::new();
+    let disk = Arc::new(
+        Filesystem::open(scratch.0.join("rust-disk"), limit())
+            .await
+            .unwrap(),
+    );
+    let root = disk.upload_path().to_owned();
+    let registry = Arc::new(Registry::default());
+    let key = std::env::var("ENCRYPTION_KEY").map_or_else(|_| fixture_key(), SecretValue::new);
+    let cipher = Arc::new(Aes::new(AesConfig::new(key.clone())).expect("initialize AES fixture"));
+    let encrypted = Encrypted::new(
+        disk,
+        &registry,
+        Config {
+            encryption: Some(cipher),
+            chunk_bytes: Some(4096),
+            ..Config::default()
+        },
+    );
+    let rust_input = "rust-native-stream-💡".repeat(750).into_bytes();
+    let native = encrypted
+        .upload(upload(Box::pin(io::Cursor::new(rust_input))))
+        .await
+        .unwrap();
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/encrypted-uploads-reference.mjs");
+    let result = tokio::time::timeout(
+        Duration::from_secs(15),
+        Command::new("node")
+            .kill_on_drop(true)
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("FILE_UPLOAD_PATH", root)
+            .env("ENCRYPTION_KEY", key.expose())
+            .arg(fixture)
+            .arg(modules)
+            .arg(&native.id)
+            .output(),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        result.status.success(),
+        "published encrypted upload cross-check failed"
+    );
+    let output = String::from_utf8(result.stdout).unwrap();
+    let published_id = output.trim();
+    assert_eq!(parse_id(published_id).unwrap().context, "rust-upload");
+    let data = encrypted
+        .get_file_for(published_id, Some("rust-upload"))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        extract(data).await.unwrap(),
+        "rust-published-stream-📦".repeat(750).as_bytes()
+    );
+    assert_eq!(
+        encrypted.head_exists(&native.id).await.unwrap(),
+        Some(false)
+    );
+    encrypted.delete_file(published_id).await.unwrap();
+    assert_eq!(
+        encrypted.head_exists(published_id).await.unwrap(),
+        Some(false)
+    );
 }
 
 fn upload(stream: FileStream) -> Upload {
