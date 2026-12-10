@@ -1544,7 +1544,9 @@
       "go/bonds/ai/opencompat/client.go",
       "go/bonds/ai/opencompat/stream.go",
       "go/bonds/ai/opencompat/profiles.go",
-      "go/bonds/ai/opencompat/retry.go"
+      "go/bonds/ai/opencompat/retry.go",
+      "go/bonds/ai/opencompat/responses_request.go",
+      "go/bonds/ai/opencompat/responses_stream.go"
     ],
     "checks": [
       {
@@ -1566,6 +1568,17 @@
         "mode": "stub-server",
         "path": "go/bonds/ai/opencompat/moonshot_typescript_test.go",
         "case": "TestMoonshotMatchesPublishedChatCompletions"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/moonshot_responses_test.go",
+        "case": "TestMoonshotNativeResponsesSearchAndReplay"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/moonshot_responses_test.go",
+        "case": "TestMoonshotNativeResponsesLive/authenticated_responses",
+        "receipt": "go/evidence/vendor-live-moonshot-responses-05282452ad.json"
       },
       {
         "mode": "vendor-live",
