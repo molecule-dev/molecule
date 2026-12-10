@@ -2311,6 +2311,18 @@
         "mode": "vendor-live",
         "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
         "receipt": "rust/evidence/axiom-delivery-counters-live.json"
+      },
+      {
+        "case": "axiom_raw_ingest_matches_published_stamping_filter_and_counters",
+        "mode": "contract",
+        "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
+        "receipt": "rust/evidence/axiom-published-raw-ingest-contract.json"
+      },
+      {
+        "case": "axiom_live_rust_sandbox_event",
+        "mode": "vendor-live",
+        "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
+        "receipt": "rust/evidence/axiom-raw-ingester-regression-live.json"
       }
     ],
     "implementation": [
@@ -3938,6 +3950,14 @@
         "runtimeCommit": "059345da36911b91f043b616f1deaf03f16e8f75",
         "url": "https://github.com/molecule-dev/mlcl/blob/3763b434b9d9f4371b160db5e65c18dc245048df/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-0593-ci-live.json"
+      },
+      {
+        "case": "Hosted and independent Chromium matched on SQLite and PostgreSQL after the published Slack pins",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48568233312/job/149228811701",
+        "runtimeCommit": "936110f3a77886b2177502197eaf90f3dae0ada7",
+        "url": "https://github.com/molecule-dev/mlcl/blob/3d32610a936281fdb12161076902fed3d8ad9744/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-d891-ci-live.json"
       }
     ],
     "implementation": [

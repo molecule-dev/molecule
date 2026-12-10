@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "d488ec54aada76ca9104edc7c018bd9ea7cf285d",
+  "sourceTree": "49042407db5389c33dff1e458f21135efec8ca2f",
+  "cases": [
+    "axiom_raw_ingest_matches_published_stamping_filter_and_counters"
+  ],
+  "reference": {
+    "npm": "@molecule/api-analytics-axiom@1.0.4",
+    "fixture": "rust/crates/analytics-axiom/tests/raw-records-reference.mjs"
+  },
+  "scope": "Native and published raw ingesters matched application stamps, event precedence, retained empty values, explicit and generated timestamps, pre-send redaction, deliberate filtering, and counters before and after shutdown. They posted the same normalized NDJSON to a loopback fixture. The existing native analytics and logger tests and strict Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

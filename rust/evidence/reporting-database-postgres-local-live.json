@@ -22,5 +22,6 @@
     "passed": 1,
     "failed": 0,
     "ignored": 0
-  }
+  },
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48566175984/job/149221433658"
 }
