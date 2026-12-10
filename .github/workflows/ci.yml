@@ -1262,6 +1262,7 @@ jobs:
           cargo +stable test -p molecule-api-payments-stripe --locked --test stripe_contract stripe_connect_onboarding_matches_published_http_payloads -- --exact --ignored
           cargo +stable test -p molecule-api-payments-stripe --locked --test stripe_contract stripe_connect_money_requests_match_published_account_scoping -- --exact --ignored
           cargo +stable test -p molecule-api-payments-stripe --locked --test stripe_contract stripe_connect_signed_event_normalization_matches_the_published_provider -- --exact --ignored
+          cargo +stable test -p molecule-api-payments-stripe --locked --test stripe_contract stripe_subscription_webhooks_match_published_entitlement_projection -- --exact --ignored
       - name: Compare proxy resolution with the published proxy-agent utility
         working-directory: rust
         run: |

@@ -36,7 +36,10 @@ pub use subscription::{
     Price, ProrationBehavior, Subscription, SubscriptionItem, SubscriptionItems,
     SubscriptionPaymentBehavior, SubscriptionUpdate, UpdatedItem, status,
 };
-pub use webhook::{WebhookData, WebhookEvent, verify_webhook};
+pub use webhook::{
+    SubscriptionWebhookDetails, SubscriptionWebhookEvent, WebhookData, WebhookEvent,
+    verify_subscription_webhook, verify_webhook,
+};
 
 const STRIPE_ORIGIN: &str = "https://api.stripe.com";
 const TIMEOUT: Duration = Duration::from_secs(15);

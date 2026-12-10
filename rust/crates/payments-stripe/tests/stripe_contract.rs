@@ -22,7 +22,8 @@ use molecule_api_payments_stripe::{
     AccountLinkType, BusinessProfile, CheckoutOptions, ConnectedAccountType, CreateAccountLink,
     CreateConnectedAccount, CreatePayout, CreateTransfer, OffSessionCharge, PayoutMethod,
     ProrationBehavior, Stripe, Subscription, SubscriptionPaymentBehavior, SubscriptionUpdate,
-    UpdatedItem, UsageOverage, status, verify_connect_webhook, verify_webhook,
+    UpdatedItem, UsageOverage, status, verify_connect_webhook, verify_subscription_webhook,
+    verify_webhook,
 };
 use serde_json::{Value, json};
 use sha2::Sha256;
@@ -998,10 +999,6 @@ fn stripe_status_and_webhook_contract() {
 #[test]
 #[ignore = "requires the published Stripe package"]
 fn stripe_connect_signed_event_normalization_matches_the_published_provider() {
-    let module = std::env::var("MOLECULE_TEST_STRIPE_JS_MODULE")
-        .expect("configure the published Stripe provider");
-    let reference =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/connect-events-reference.mjs");
     let secret = b"rust-connect-event-fixture-signing-key";
     let now = 1_767_225_624;
     let tolerance = Duration::from_secs(300);
@@ -1043,6 +1040,78 @@ fn stripe_connect_signed_event_normalization_matches_the_published_provider() {
         ));
         inputs.push(json!({"body":raw,"signature":signature,"routing":routing}));
     }
+    assert_eq!(
+        native,
+        published_webhook_fixtures(secret, now, inputs, false)
+    );
+}
+
+#[test]
+#[ignore = "requires the published Stripe package"]
+fn stripe_subscription_webhooks_match_published_entitlement_projection() {
+    let secret = b"rust-subscription-event-fixture-signing-key";
+    let now = 1_767_225_624;
+    let tolerance = Duration::from_secs(300);
+    let mut active = subscription("active", 2_500_000_000);
+    active["customer"] = json!("cus_rust_fixture");
+    let mut unpaid = active.clone();
+    unpaid["status"] = json!("past_due");
+    unpaid["items"]["data"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("current_period_end");
+    unpaid["current_period_end"] = json!(2_510_000_000_i64);
+    let mut canceled = active.clone();
+    canceled["status"] = json!("canceled");
+    canceled["canceled_at"] = json!(now);
+    let mut paused = active.clone();
+    paused["status"] = json!("paused");
+    paused["cancel_at_period_end"] = json!(true);
+    let mut inputs = Vec::new();
+    let mut native = Vec::new();
+    for (kind, object) in [
+        ("customer.subscription.created", active),
+        ("customer.subscription.updated", unpaid),
+        ("customer.subscription.deleted", canceled),
+        ("customer.subscription.paused", paused),
+        (
+            "checkout.session.completed",
+            json!({"id":"rust-checkout-fixture"}),
+        ),
+    ] {
+        let body = json!({"id":"rust-subscription-fixture","type":kind,"data":{"object":object}})
+            .to_string();
+        let mut mac = Hmac::<Sha256>::new_from_slice(secret).unwrap();
+        mac.update(format!("{now}.").as_bytes());
+        mac.update(body.as_bytes());
+        let signature = format!("t={now},v1={}", hex::encode(mac.finalize().into_bytes()));
+        native.push(json!(
+            verify_subscription_webhook(secret, body.as_bytes(), &signature, now, tolerance)
+                .unwrap()
+        ));
+        inputs.push(json!({"body":body,"signature":signature}));
+    }
+    assert_eq!(
+        native,
+        published_webhook_fixtures(secret, now, inputs, true)
+    );
+    assert_eq!(native[0]["subscription"]["isActive"], true);
+    assert_eq!(native[1]["subscription"]["isActive"], false);
+    assert_eq!(native[1]["subscription"]["status"], "past_due");
+    assert_eq!(native[2]["subscription"]["autoRenews"], false);
+    assert!(native[4].get("subscription").is_none());
+}
+
+fn published_webhook_fixtures(
+    secret: &[u8],
+    now: i64,
+    inputs: Vec<Value>,
+    subscription: bool,
+) -> Vec<Value> {
+    let module = std::env::var("MOLECULE_TEST_STRIPE_JS_MODULE")
+        .expect("configure the published Stripe provider");
+    let reference =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/connect-events-reference.mjs");
     let mut process = Command::new("node")
         .env_remove("STRIPE_SECRET_KEY")
         .env_remove("STRIPE_WEBHOOK_SECRET")
@@ -1053,7 +1122,7 @@ fn stripe_connect_signed_event_normalization_matches_the_published_provider() {
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    let input = json!({"secret":std::str::from_utf8(secret).unwrap(),"now":now,"cases":inputs});
+    let input = json!({"secret":std::str::from_utf8(secret).unwrap(),"now":now,"cases":inputs,"subscription":subscription});
     process
         .stdin
         .take()
@@ -1063,12 +1132,9 @@ fn stripe_connect_signed_event_normalization_matches_the_published_provider() {
     let result = process.wait_with_output().unwrap();
     assert!(
         result.status.success(),
-        "published Connect event fixture failed"
+        "published Stripe event fixture failed"
     );
-    assert_eq!(
-        native,
-        serde_json::from_slice::<Vec<Value>>(&result.stdout).unwrap()
-    );
+    serde_json::from_slice(&result.stdout).unwrap()
 }
 
 #[tokio::test]
