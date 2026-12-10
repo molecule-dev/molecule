@@ -1,5 +1,5 @@
 use sqlx::Decode;
-use sqlx::postgres::{PgValueFormat, PgValueRef};
+use sqlx::postgres::{PgValueFormat, PgValueRef, Postgres};
 use sqlx::types::BigDecimal;
 
 pub(super) fn decode(raw: PgValueRef<'_>, column: usize) -> Result<String, sqlx::Error> {
@@ -31,7 +31,7 @@ pub(super) fn decode(raw: PgValueRef<'_>, column: usize) -> Result<String, sqlx:
     match u16::from_be_bytes([*sign_hi, *sign_lo]) {
         // PostgreSQL records the display scale separately from its base-10000 digits.
         // The driver's BigDecimal conversion preserves the digits but drops that scale.
-        0x0000 | 0x4000 => BigDecimal::decode(raw)
+        0x0000 | 0x4000 => <BigDecimal as Decode<Postgres>>::decode(raw)
             .map(|value| value.with_scale(i64::from(scale)).to_plain_string())
             .map_err(|_| invalid(column)),
         0xc000 if count == 0 => Ok("NaN".to_owned()),
