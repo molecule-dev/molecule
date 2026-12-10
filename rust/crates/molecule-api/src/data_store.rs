@@ -125,7 +125,7 @@ impl Page {
 
 /// Read the leading signed decimal integer used by legacy resource query parameters.
 pub fn query_integer(value: Option<&str>) -> Option<i64> {
-    let value = value?.trim_start();
+    let value = crate::middleware::validation::trim_coercion_whitespace(value?);
     let sign = usize::from(value.starts_with(['+', '-']));
     let length = value.as_bytes()[sign..]
         .iter()

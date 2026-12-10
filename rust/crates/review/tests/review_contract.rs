@@ -204,6 +204,7 @@ async fn verify_legacy_list_query(app: &Router, root: &str) {
 
     for (query, limit, offset, expected) in [
         ("limit=0&offset=-7rest", 20, -7, default_rows.as_slice()),
+        ("limit=%EF%BB%BF1&offset=%C2%851", 1, 0, &default_rows[..1]),
         (
             "limit=1&limit=2&offset=1&offset=-7",
             1,

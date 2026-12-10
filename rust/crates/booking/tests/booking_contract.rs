@@ -185,6 +185,8 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     assert!(slots[1].get("userId").is_none());
     for (duration, end) in [
         ("%2015.9%20minutes", "08:15"),
+        ("%EF%BB%BF15", "08:15"),
+        ("%C2%8515", "09:00"),
         ("%2B45rest", "08:45"),
         ("-15", "09:00"),
         ("unparseable", "09:00"),

@@ -70,6 +70,7 @@ async function checkPublishedReview() {
       ['?limit=1&limit=2&offset=1&offset=-7', [5], 1, 1],
       ['?limit=15.5&sortBy=rating&sortDirection=desc', [5, 2], 15, 0],
       ['?limit=900&sortBy=rating&sortBy=helpful', [2, 5], 500, 0],
+      ['?limit=%EF%BB%BF1&offset=%C2%851', [2], 1, 0],
     ]) {
       const { status, body } = await call(query)
       assert.equal(status, 200)

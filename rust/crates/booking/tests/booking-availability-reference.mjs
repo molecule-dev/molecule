@@ -36,6 +36,8 @@ async function compareAvailability() {
     }
     for (const [duration, end] of [
       ['%2015.9%20minutes', '08:15'],
+      ['%EF%BB%BF15', '08:15'],
+      ['%C2%8515', '09:00'],
       ['%2B45rest', '08:45'],
       ['-15', '09:00'],
       ['unparseable', '09:00'],
