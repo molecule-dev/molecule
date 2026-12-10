@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "346c339207d8df9a3c075291f9cd0ce1934144f8",
+  "sourceTree": "a4707935c81cdf309bda938245816fca51f222db",
+  "cases": [
+    "pptx_links_editable_workbooks_for_bar_line_and_pie_charts",
+    "pptx_live_reader_opens_the_export_and_recognizes_notes_chart_and_media"
+  ],
+  "reference": {
+    "npm": "@molecule/api-export-pptx@2.0.0",
+    "reader": "python-pptx 1.0.2"
+  },
+  "scope": "The published package and Rust emit embedded worksheets for bar, line and pie charts, with the same package relationships, cell references, chart caches and first-series pie selection. The independent Python PowerPoint reader followed the chart relationship, opened the native workbook and read its label and numeric cells. The native workbook stores text inline and preserves the published cell values.",
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

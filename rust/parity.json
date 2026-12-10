@@ -6814,6 +6814,12 @@
           "path": "rust/crates/export-pptx/tests/pptx_contract.rs"
         },
         {
+          "case": "pptx_links_editable_workbooks_for_bar_line_and_pie_charts",
+          "mode": "contract",
+          "path": "rust/crates/export-pptx/tests/pptx_contract.rs",
+          "receipt": "rust/evidence/pptx-editable-chart-workbooks-contract.json"
+        },
+        {
           "case": "pptx_refuses_unresolved_or_spoofed_images_and_unsafe_filenames",
           "mode": "contract",
           "path": "rust/crates/export-pptx/tests/pptx_contract.rs"
@@ -6833,6 +6839,7 @@
         "rust/crates/export-pptx/src/lib.rs",
         "rust/crates/export-pptx/src/drawing.rs",
         "rust/crates/export-pptx/src/package.rs",
+        "rust/crates/export-pptx/src/spreadsheet.rs",
         "rust/crates/export-pptx/src/http.rs"
       ]
     },
