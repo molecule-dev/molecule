@@ -2888,6 +2888,14 @@
           "mode": "contract",
           "path": "rust/crates/ai-openai/src/xai.rs",
           "receipt": "rust/evidence/xai-optional-startup-contract.json"
+        },
+        {
+          "case": "Both React scaffolds booted without an xAI credential and passed the full live Chromium matrix against SQLite and PostgreSQL",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48438337284/job/148783010058",
+          "runtimeCommit": "4ed45019e4c1503cf8713df38a0dda1f74a8eb11",
+          "url": "https://github.com/molecule-dev/mlcl/blob/04720036f893c1adea6e70d2055c1847fc07d11f/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-xai-optional-startup-ci-live.json"
         }
       ],
       "implementation": [
