@@ -25,11 +25,15 @@ var (
 )
 
 type Config struct {
-	APIKey, BaseURL string
-	Clock           func() time.Time
-	Timeout         time.Duration
-	HTTP            httpclient.Client
+	APIKey  string `json:"-"`
+	BaseURL string
+	Clock   func() time.Time
+	Timeout time.Duration
+	HTTP    httpclient.Client
 }
+
+func (Config) String() string     { return "Daily.co video rooms configuration" }
+func (c Config) GoString() string { return c.String() }
 
 type Provider struct {
 	wire   vendorwire.Transport
@@ -39,15 +43,17 @@ type Provider struct {
 
 var _ videorooms.Provider = (*Provider)(nil)
 
+const defaultAPIURL = "https://api.daily.co/v1"
+
 func New(cfg Config) (*Provider, error) {
-	if cfg.APIKey == "" {
+	if cfg.BaseURL == "" {
+		cfg.BaseURL = defaultAPIURL
+	}
+	if cfg.APIKey == "" && strings.TrimRight(cfg.BaseURL, "/") == defaultAPIURL && cfg.HTTP == nil {
 		cfg.APIKey = os.Getenv("DAILY_CO_API_KEY")
 	}
 	if cfg.APIKey == "" || strings.ContainsAny(cfg.APIKey, "\x00\r\n") {
 		return nil, errors.New("daily: API key is required")
-	}
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = "https://api.daily.co/v1"
 	}
 	if cfg.Clock == nil {
 		cfg.Clock = time.Now
@@ -70,9 +76,9 @@ func (*Provider) String() string     { return "Daily.co video rooms provider" }
 func (p *Provider) GoString() string { return p.String() }
 
 type properties struct {
-	Expiry          *int64           `json:"exp,omitempty"`
-	MaxParticipants *int             `json:"max_participants,omitempty"`
-	Recording       *json.RawMessage `json:"enable_recording,omitempty"`
+	Expiry          *int64          `json:"exp,omitempty"`
+	MaxParticipants *int            `json:"max_participants,omitempty"`
+	Recording       json.RawMessage `json:"enable_recording,omitempty"`
 }
 
 type roomRequest struct {
@@ -102,7 +108,7 @@ func (p *Provider) CreateRoom(ctx context.Context, opts videorooms.CreateOptions
 		if *opts.Recording {
 			wire = json.RawMessage(`"cloud"`)
 		}
-		settings.Recording = &wire
+		settings.Recording = wire
 	}
 	input := roomRequest{Name: opts.Name, Privacy: opts.Privacy}
 	if settings.Expiry != nil || settings.MaxParticipants != nil || opts.Recording != nil {
@@ -113,6 +119,10 @@ func (p *Provider) CreateRoom(ctx context.Context, opts videorooms.CreateOptions
 		return videorooms.Created{}, err
 	}
 	room, err := response.room()
+	if err == nil && opts.Recording != nil && !*opts.Recording && room.Recording == nil {
+		disabled := false
+		room.Recording = &disabled
+	}
 	return videorooms.Created{Room: room}, err
 }
 
@@ -208,13 +218,11 @@ func (r roomResponse) room() (videorooms.Room, error) {
 	value := videorooms.Room{Name: r.Name, URL: r.URL, Privacy: r.Privacy, MaxParticipants: r.Config.MaxParticipants, ExpiresAt: fromSeconds(r.Config.Expiry)}
 	if r.Config.Recording != nil {
 		var mode string
-		if json.Unmarshal(*r.Config.Recording, &mode) != nil {
+		if json.Unmarshal(r.Config.Recording, &mode) != nil {
 			return videorooms.Room{}, ErrResponse
 		}
-		if mode != "" {
-			enabled := mode != "off"
-			value.Recording = &enabled
-		}
+		enabled := mode != "" && mode != "off"
+		value.Recording = &enabled
 	}
 	return value, nil
 }

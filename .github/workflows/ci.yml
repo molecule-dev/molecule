@@ -1093,6 +1093,12 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-video-meetings-zoom@1.0.3
           printf 'MOLECULE_TEST_ZOOM_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Daily reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-daily-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-video-rooms-daily-co@1.0.4
+          printf 'MOLECULE_TEST_DAILY_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install pinned TypeScript wearable references
         run: |
           fixture="$RUNNER_TEMP/go-typescript-wearable-reference"
