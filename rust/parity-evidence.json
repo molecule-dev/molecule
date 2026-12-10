@@ -6071,6 +6071,12 @@
         "case": "application_redirect_modes_preserve_manual_responses_and_refuse_error_mode",
         "mode": "contract",
         "path": "rust/crates/http/tests/http_contract.rs"
+      },
+      {
+        "case": "fetch_wire_matches_published_query_header_and_text_decoding",
+        "mode": "contract",
+        "path": "rust/crates/http/tests/http_contract.rs",
+        "receipt": "rust/evidence/fetch-published-response-metadata-contract.json"
       }
     ],
     "implementation": [
@@ -6129,7 +6135,7 @@
         "case": "fetch_wire_matches_published_query_header_and_text_decoding",
         "mode": "contract",
         "path": "rust/crates/http/tests/http_contract.rs",
-        "receipt": "rust/evidence/fetch-published-compression-contract.json"
+        "receipt": "rust/evidence/fetch-published-response-metadata-contract.json"
       },
       {
         "case": "fetch_decodes_within_the_body_limit_and_preserves_other_transports",
