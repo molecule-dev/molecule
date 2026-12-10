@@ -1122,17 +1122,18 @@ jobs:
             @molecule/api-database-remote@1.1.0 pg@8.23.1 mysql2@3.24.6 better-sqlite3@13.0.3
           npm rebuild --prefix "$fixture" better-sqlite3
           printf 'MOLECULE_TEST_REMOTE_DATABASE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
-      - name: Install published DuckDB database and archive references
+      - name: Install published DuckDB, MotherDuck, and archive references
         run: |
           fixture="$RUNNER_TEMP/go-duckdb-archive"
           mkdir -p "$fixture"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-project-archive-external-state-duckdb@1.1.0 \
-            @molecule/api-database-duckdb@1.2.0 @duckdb/node-api@2.0.0-r.1
+            @molecule/api-database-duckdb@1.2.0 @molecule/api-database-motherduck@1.1.5 @duckdb/node-api@2.0.0-r.1
           entry="$fixture/node_modules/@molecule/api-project-archive-external-state-duckdb/dist/index.js"
           test -f "$entry"
           printf 'MOLECULE_TEST_DUCKDB_ARCHIVE_TS_ENTRY=%s\nMOLECULE_TEST_DUCKDB_NODE_DIR=%s\n' \
             "$entry" "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_MOTHERDUCK_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install published PostgreSQL and MySQL archive references
         run: |
           fixture="$RUNNER_TEMP/go-relational-archive"

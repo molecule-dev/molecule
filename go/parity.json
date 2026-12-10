@@ -7271,6 +7271,11 @@
         },
         {
           "mode": "contract",
+          "path": "go/bonds/database/motherduck/motherduck_test.go",
+          "case": "TestMotherDuckSettingsAndMissingToken/published_provider"
+        },
+        {
+          "mode": "contract",
           "path": "go/bonds/database/duckdb/motherduck_test.go",
           "case": "TestMotherDuckNativeCredentialScope"
         },

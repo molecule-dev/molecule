@@ -29,6 +29,28 @@ type Config struct {
 func (Config) String() string     { return "MotherDuck database configuration" }
 func (c Config) GoString() string { return c.String() }
 
+// SecretDefinitions describes the hosted catalog and the token needed to open it.
+func SecretDefinitions() []secrets.Definition {
+	required, optional := true, false
+	defaultCatalog := DefaultConnectionString
+	return []secrets.Definition{
+		{
+			Key:         DefaultTokenEnv,
+			Description: `MotherDuck token — Create one in the MotherDuck UI (app.motherduck.com): Settings → "+ Create token". Read/Write by default, or Read Scaling; expiry optional.`,
+			HelpURL:     "https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/authenticating-to-motherduck",
+			Required:    &required,
+			Example:     "eyJhbGciOiJSUzI1NiIs… (the token the UI shows once at creation)",
+		},
+		{
+			Key:         "MOTHERDUCK_DATABASE",
+			Description: `MotherDuck database — The md: connection string: "md:" for the default database, or "md:my_db".`,
+			Required:    &optional,
+			Example:     "md:my_db",
+			Default:     &defaultCatalog,
+		},
+	}
+}
+
 func resolve(cfg Config) (Config, error) {
 	if cfg.ConnectionString == "" {
 		cfg.ConnectionString = os.Getenv("MOTHERDUCK_DATABASE")
@@ -46,7 +68,11 @@ func resolve(cfg Config) (Config, error) {
 		}
 	}
 	if cfg.Token == "" {
-		return Config{}, errors.Join(duckdb.ErrConfig, secrets.New(nil).NotConfigured(DefaultTokenEnv, "MotherDuck database"))
+		service := secrets.New(nil)
+		if err := service.Register(SecretDefinitions()...); err != nil {
+			return Config{}, errors.Join(duckdb.ErrConfig, err)
+		}
+		return Config{}, errors.Join(duckdb.ErrConfig, service.NotConfigured(DefaultTokenEnv, "the MotherDuck database"))
 	}
 	return cfg, nil
 }
