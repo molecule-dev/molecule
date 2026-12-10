@@ -4761,7 +4761,9 @@
   "@molecule/api-database-pglite": {
     "status": "partial",
     "implementation": [
-      "go/bonds/database/pglite/pglite.go"
+      "go/bonds/database/pglite/pglite.go",
+      "go/bonds/database/pglite/embedded.go",
+      "go/bonds/database/pglite/embedded.mjs"
     ],
     "checks": [
       {
@@ -4786,6 +4788,42 @@
         "path": "go/bonds/database/pglite/pglite_test.go",
         "case": "TestLivePGliteSocketCRUDAndDurability",
         "receipt": "go/evidence/local-live-mysql-app-pglite-c64465153d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPGliteHTTPContract",
+        "receipt": "go/evidence/local-live-pglite-managed-8cbf30b434.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/lifecycle_test.go",
+        "case": "TestDatabaseBondLifecycle/PGlite",
+        "receipt": "go/evidence/local-live-pglite-managed-8cbf30b434.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/conformance_test.go",
+        "case": "TestPGliteConformance",
+        "receipt": "go/evidence/local-live-pglite-managed-8cbf30b434.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/store_test.go",
+        "case": "TestPGliteDataStore",
+        "receipt": "go/evidence/local-live-pglite-managed-8cbf30b434.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/migrations_test.go",
+        "case": "TestPGliteLiveMigrationLedger",
+        "receipt": "go/evidence/local-live-pglite-managed-8cbf30b434.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/pglite/embedded_test.go",
+        "case": "TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines",
+        "receipt": "go/evidence/local-live-pglite-managed-8cbf30b434.json"
       }
     ]
   },
@@ -13941,6 +13979,12 @@
         "path": "go/app/mysql_test.go",
         "case": "TestMySQLHTTPContract",
         "receipt": "go/evidence/local-live-mysql-app-pglite-c64465153d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPGliteHTTPContract",
+        "receipt": "go/evidence/local-live-pglite-managed-8cbf30b434.json"
       }
     ]
   },
@@ -14437,6 +14481,12 @@
         "path": "go/app/mysql_test.go",
         "case": "TestMySQLHTTPContract",
         "receipt": "go/evidence/local-live-mysql-app-pglite-c64465153d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPGliteHTTPContract",
+        "receipt": "go/evidence/local-live-pglite-managed-8cbf30b434.json"
       }
     ]
   },
@@ -14482,6 +14532,12 @@
         "path": "go/app/mysql_test.go",
         "case": "TestMySQLHTTPContract",
         "receipt": "go/evidence/local-live-mysql-app-pglite-c64465153d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPGliteHTTPContract",
+        "receipt": "go/evidence/local-live-pglite-managed-8cbf30b434.json"
       }
     ]
   },
@@ -17587,6 +17643,12 @@
         "path": "go/app/mysql_test.go",
         "case": "TestMySQLHTTPContract",
         "receipt": "go/evidence/local-live-mysql-app-pglite-c64465153d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPGliteHTTPContract",
+        "receipt": "go/evidence/local-live-pglite-managed-8cbf30b434.json"
       }
     ]
   },
@@ -23686,6 +23748,12 @@
         "path": "go/utilities/exportpptx/pptx_test.go",
         "case": "TestOfficeSVGVectorLive",
         "receipt": "go/evidence/local-live-meeting-validation-and-office-svg-5d6ee23769.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/exportpptx/published_typescript_test.go",
+        "case": "TestPublishedPowerPointHandlerContract",
+        "receipt": "go/evidence/local-live-pptx-published-04dff4f963.json"
       }
     ]
   },
