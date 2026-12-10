@@ -6599,6 +6599,12 @@
   "@molecule/api-jwt": {
     "checks": [
       {
+        "case": "jwt_verification_algorithm_restrictions_match_the_published_provider",
+        "mode": "contract",
+        "path": "rust/crates/jwt/tests/jwt_contract.rs",
+        "receipt": "rust/evidence/jwt-published-algorithm-restrictions-contract.json"
+      },
+      {
         "case": "jwt_registry_signs_for_external_verifiers_and_preserves_claims",
         "mode": "contract",
         "path": "rust/crates/jwt/tests/jwt_contract.rs"
@@ -6704,6 +6710,12 @@
   },
   "@molecule/api-jwt-jsonwebtoken": {
     "checks": [
+      {
+        "case": "jwt_verification_algorithm_restrictions_match_the_published_provider",
+        "mode": "contract",
+        "path": "rust/crates/jwt/tests/jwt_contract.rs",
+        "receipt": "rust/evidence/jwt-published-algorithm-restrictions-contract.json"
+      },
       {
         "case": "jwt_registry_signs_for_external_verifiers_and_preserves_claims",
         "mode": "contract",

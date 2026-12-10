@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "7b0a8fcedbe01fab6525215530351fd775d70c24",
+  "sourceTree": "2d523d29b7e4256d8e7c21bcfd8857984e4c07c0",
+  "cases": [
+    "jwt_verification_algorithm_restrictions_match_the_published_provider",
+    "es512_matches_webcrypto_and_pins_the_curve_header_and_registered_claims"
+  ],
+  "reference": {
+    "npm": "@molecule/api-jwt-jsonwebtoken@1.0.6",
+    "fixture": "rust/crates/jwt/tests/jwt-algorithms-reference.mjs"
+  },
+  "scope": "Native and published implementations agreed on five verification policies for the same signed HS384 fixture. The cases covered default handling, one permitted algorithm, a mixed list that includes the pinned algorithm, a list excluding it, and an invalid empty list. The existing ES512 Web Crypto comparison additionally verified that the native allowlist restriction applies to P-521 verification. All fourteen JWT tests and strict Clippy passed.",
+  "tests": {
+    "passed": 14,
+    "failed": 0,
+    "ignored": 0
+  }
+}
