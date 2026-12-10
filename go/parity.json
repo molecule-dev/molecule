@@ -9297,11 +9297,24 @@
           "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
           "case": "TestPublishedPDFTextWire/wrong-password",
           "receipt": "go/evidence/local-live-pdf-text-7055eec95d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/line-position-operators",
+          "receipt": "go/evidence/local-live-pdf-line-layout-520c18bc91.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/text-matrix-lines",
+          "receipt": "go/evidence/local-live-pdf-line-layout-520c18bc91.json"
         }
       ],
       "implementation": [
         "go/bonds/documenttext/pdfjs/pdf.go",
-        "go/bonds/documenttext/pdfjs/browser_js.go"
+        "go/bonds/documenttext/pdfjs/browser_js.go",
+        "go/bonds/documenttext/pdfjs/page.go"
       ]
     },
     "@molecule/api-drug-database": {

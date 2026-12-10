@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "520c18bc9113e3bce5ceca9262b23d29870f8d37",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T21:32:44Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/line-position-operators",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/text-matrix-lines",
+      "status": "passed"
+    }
+  ]
+}
