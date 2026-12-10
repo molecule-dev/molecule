@@ -2049,7 +2049,7 @@
         "@molecule/api-ai-image-generation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -2059,11 +2059,19 @@
         {
           "mode": "stub-server",
           "path": "go/bonds/aiimage/stability/stability_test.go",
-          "case": "TestStabilityRejectsMalformedAndRefusedImages"
+          "case": "TestStabilityRejectsMalformedAndRefusedImages",
+          "receipt": "go/evidence/stub-stability-images-b4239bec74.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aiimage/stability/stability_test.go",
+          "case": "TestStabilityImageOperationsFollowMultipartContract/published_provider",
+          "receipt": "go/evidence/stub-stability-images-b4239bec74.json"
         }
       ],
       "implementation": [
-        "go/bonds/aiimage/stability/stability.go"
+        "go/bonds/aiimage/stability/stability.go",
+        "go/bonds/aiimage/stability/browser_js.go"
       ]
     },
     "@molecule/api-ai-image-generation-vllm-omni": {
