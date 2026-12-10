@@ -21,7 +21,9 @@ if (mode === 'number') {
     JSON.stringify(
       cases.map(([pattern, value]) => {
         try {
-          return createProvider({ RUST_PATTERN: value }).validate([{ key: 'RUST_PATTERN', pattern }])
+          return createProvider({ RUST_PATTERN: value }).validate([
+            { key: 'RUST_PATTERN', pattern },
+          ])
         } catch (error) {
           if (!(error instanceof SyntaxError)) throw error
           return { invalidPattern: true }

@@ -65,6 +65,15 @@ while ((await readdir(root)).includes(cancelled.id) && Date.now() < deadline) {
 }
 const cancelledCleanly = !(await readdir(root)).includes(cancelled.id) && failures.length === 1
 
-await writeFile(receipt, JSON.stringify({
-  metadata, readBack, strictReadBack, deleted, refusedLookups, activeRefused, cancelledCleanly,
-}))
+await writeFile(
+  receipt,
+  JSON.stringify({
+    metadata,
+    readBack,
+    strictReadBack,
+    deleted,
+    refusedLookups,
+    activeRefused,
+    cancelledCleanly,
+  }),
+)

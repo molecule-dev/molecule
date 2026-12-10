@@ -142,7 +142,7 @@ try {
       resumed,
       missing,
       invalid,
-    expired,
+      expired,
       zones,
       invalidZones,
       nicknames,
