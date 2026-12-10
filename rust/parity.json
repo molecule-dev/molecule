@@ -15975,6 +15975,12 @@
           "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
           "url": "https://github.com/molecule-dev/mlcl/blob/e3ce6e4a28e23ff9c94e200a3dec085a825f7a40/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-project-message-review-forum-live.json"
+        },
+        {
+          "case": "postgres_review_routes_preserve_rating_pagination_ownership_and_atomic_votes",
+          "mode": "local-live",
+          "path": "rust/crates/review/tests/review_contract.rs",
+          "receipt": "rust/evidence/review-shared-schema-defaults-docker-live.json"
         }
       ],
       "implementation": [
