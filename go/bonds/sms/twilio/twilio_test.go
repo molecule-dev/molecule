@@ -60,6 +60,8 @@ func TestTwilioSMSProtocol(t *testing.T) {
 			_, _ = io.WriteString(w, `{"sid":"go-twilio-date","status":"delivered","date_updated":"Mon, 07 Dec 2026 12:30:00 +0230"}`)
 		case "/2010-04-01/Accounts/go-fixture-account/Messages/go-canceled.json":
 			_, _ = io.WriteString(w, `{"sid":"go-canceled","status":"canceled","error_code":30006,"date_updated":"Mon, 07 Dec 2026 10:00:00 GMT"}`)
+		case "/2010-04-01/Accounts/go-fixture-account/Messages/go-carrier-rejected.json":
+			_, _ = io.WriteString(w, `{"sid":"go-carrier-rejected","status":"undelivered","error_code":30003,"error_message":"Carrier refused delivery for go-fixture-auth"}`)
 		default:
 			t.Error("Twilio request reached an unexpected path")
 			w.WriteHeader(404)
@@ -104,6 +106,10 @@ func TestTwilioSMSProtocol(t *testing.T) {
 	canceled, err := sms.GetStatus(t.Context(), registry, "go-canceled")
 	if err != nil || canceled.Status != sms.Failed || !canceled.DeliveredAt.IsZero() || canceled.Error != "Twilio error 30006" {
 		t.Fatal("canceled Twilio message did not report terminal failure cleanly")
+	}
+	rejected, err := sms.GetStatus(t.Context(), registry, "go-carrier-rejected")
+	if err != nil || rejected.Status != sms.Failed || rejected.Error != "Carrier refused delivery for [redacted]" {
+		t.Fatal("the Twilio delivery status did not preserve the redacted carrier message")
 	}
 	if _, err := sms.GetStatus(t.Context(), registry, "../go-other"); !errors.Is(err, sms.ErrInvalid) {
 		t.Fatal("unsafe message identifier reached the transport")

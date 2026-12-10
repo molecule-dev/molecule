@@ -54,11 +54,12 @@ var _ sms.Provider = (*Provider)(nil)
 var sid = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
 
 type messageResponse struct {
-	SID     string          `json:"sid"`
-	Status  string          `json:"status"`
-	To      string          `json:"to"`
-	Updated string          `json:"date_updated"`
-	Code    json.RawMessage `json:"error_code"`
+	SID          string          `json:"sid"`
+	Status       string          `json:"status"`
+	To           string          `json:"to"`
+	Updated      string          `json:"date_updated"`
+	Code         json.RawMessage `json:"error_code"`
+	ErrorMessage string          `json:"error_message"`
 }
 
 func SecretDefinitions() []secrets.Definition {
@@ -164,9 +165,20 @@ func (p *Provider) GetStatus(ctx context.Context, id string) (sms.Delivery, erro
 		}
 		result.DeliveredAt = stamp.UTC()
 	}
-	var code int
-	if err := json.Unmarshal(remote.Code, &code); err == nil && code > 0 {
-		result.Error = "Twilio error " + strconv.Itoa(code)
+	message := strings.TrimSpace(remote.ErrorMessage)
+	if len(message) <= 2048 {
+		for _, value := range []string{p.config.AuthToken, p.config.AccountSID, p.config.DefaultFrom, p.config.MessagingServiceSID} {
+			if value != "" {
+				message = strings.ReplaceAll(message, value, "[redacted]")
+			}
+		}
+		result.Error = message
+	}
+	if result.Error == "" {
+		var code int
+		if err := json.Unmarshal(remote.Code, &code); err == nil && code > 0 {
+			result.Error = "Twilio error " + strconv.Itoa(code)
+		}
 	}
 	return result, nil
 }
