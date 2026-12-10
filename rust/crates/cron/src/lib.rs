@@ -262,6 +262,12 @@ impl CronProvider for TokioCron {
             .unwrap_or(self.timezone);
         validate_window(&options)?;
         let run_on_init = options.run_on_init;
+        let now = Utc::now();
+        let status = if run_on_init && options.end_date.is_some_and(|end| now > end) {
+            Status::Completed
+        } else {
+            Status::Active
+        };
         let id = Uuid::new_v4();
         let job = Arc::new(ScheduledJob {
             id,
@@ -272,7 +278,7 @@ impl CronProvider for TokioCron {
             options,
             handler,
             state: Mutex::new(JobState {
-                status: Status::Active,
+                status,
                 last_run: None,
                 run_count: 0,
                 running: 0,
@@ -281,7 +287,7 @@ impl CronProvider for TokioCron {
             cancel: CancellationToken::new(),
         });
         let initial = if run_on_init {
-            job.admit(Utc::now(), false)?
+            job.admit(now, false)?
         } else {
             None
         };

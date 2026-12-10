@@ -207,6 +207,23 @@ async fn cron_matches_published_provider_for_timezones_and_lifecycle() {
     let invalid = provider
         .schedule("rust-invalid", "invalid", noop(), Options::default())
         .await;
+    let expired_id = provider
+        .schedule(
+            "rust-expired",
+            "0 0 1 JAN *",
+            noop(),
+            Options {
+                run_on_init: true,
+                end_date: Some("2020-01-01T00:00:00Z".parse().unwrap()),
+                ..Options::default()
+            },
+        )
+        .await
+        .unwrap();
+    let expired = snapshot(provider.list().await.remove(0));
+    assert_eq!(expired["status"], "completed");
+    assert_eq!(expired["runCount"], 0);
+    provider.cancel(expired_id).await.unwrap();
     let mut zones = Vec::new();
     for zone in [
         "america/new_york",
@@ -365,6 +382,7 @@ async fn cron_matches_published_provider_for_timezones_and_lifecycle() {
             "resumed": resumed,
             "missing": missing == Err(CronError::JobNotFound(id)),
             "invalid": invalid == Err(CronError::InvalidExpression),
+            "expired": expired,
             "zones": zones,
             "invalidZones": invalid_zones,
             "nicknames": nicknames,

@@ -45,6 +45,14 @@ try {
   await provider.cancel(id)
   const missing = await rejected(() => provider.pause(id))
   const invalid = await rejected(() => provider.schedule('rust-invalid', 'invalid', async () => {}))
+  const expiredId = await provider.schedule('rust-expired', '0 0 1 JAN *', async () => calls++, {
+    runOnInit: true,
+    endDate: '2020-01-01T00:00:00Z',
+  })
+  const expired = await snapshot()
+  assert.equal(expired.status, 'completed')
+  assert.equal(expired.runCount, 0)
+  await provider.cancel(expiredId)
   const zones = []
   for (const timezone of [
     'america/new_york',
@@ -134,6 +142,7 @@ try {
       resumed,
       missing,
       invalid,
+    expired,
       zones,
       invalidZones,
       nicknames,
