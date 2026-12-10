@@ -947,11 +947,11 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-realtime-yjs@1.0.3 yjs@13.6.33 y-protocols@1.0.7
           printf 'MOLECULE_TEST_YJS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
-      - name: Install the published remote PostgreSQL query reference
+      - name: Install the published remote PostgreSQL and MySQL query references
         run: |
           fixture="$RUNNER_TEMP/go-remote-database-reference"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
-            @molecule/api-database-remote@1.1.0 pg@8.23.1
+            @molecule/api-database-remote@1.1.0 pg@8.23.1 mysql2@3.24.6
           printf 'MOLECULE_TEST_REMOTE_DATABASE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install published DuckDB database and archive references
         run: |

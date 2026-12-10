@@ -19,6 +19,18 @@ import (
 
 var postgresTypes = pgtype.NewMap()
 
+// MySQL clients report protocol type codes for ordinary query values. The SQL
+// driver exposes their names, with the signedness and text collation expanded.
+var mysqlWireTypes = map[string]string{
+	"TINYINT": "1", "BOOLEAN": "1", "SMALLINT": "2", "INT": "3", "FLOAT": "4",
+	"DOUBLE": "5", "NULL": "6", "TIMESTAMP": "7", "BIGINT": "8", "MEDIUMINT": "9",
+	"DATE": "10", "TIME": "11", "DATETIME": "12", "YEAR": "13", "BIT": "16",
+	"VECTOR": "242", "JSON": "245", "DECIMAL": "246",
+	"TINYBLOB": "249", "TINYTEXT": "249", "MEDIUMBLOB": "250", "MEDIUMTEXT": "250",
+	"LONGBLOB": "251", "LONGTEXT": "251", "BLOB": "252", "TEXT": "252",
+	"VARCHAR": "253", "VARBINARY": "253", "CHAR": "254", "BINARY": "254", "GEOMETRY": "255",
+}
+
 func (db *handle) RunQuery(ctx context.Context, query string, params []any, options QueryOptions) (QueryResult, error) {
 	if db.closed.Load() {
 		return QueryResult{}, &Error{NotConnected}
@@ -168,10 +180,15 @@ func readRows(ctx context.Context, stmt *sql.Stmt, params []any, max int, engine
 }
 
 func columnType(engine Engine, name string) string {
-	if engine == PostgreSQL {
+	switch engine {
+	case PostgreSQL:
 		// pgx's SQL adapter returns known type names and the OID for unknown types.
 		if dataType, ok := postgresTypes.TypeForName(strings.ToLower(name)); ok {
 			return strconv.FormatUint(uint64(dataType.OID), 10)
+		}
+	case MySQL:
+		if code, ok := mysqlWireTypes[strings.TrimPrefix(name, "UNSIGNED ")]; ok {
+			return code
 		}
 	}
 	return name

@@ -95,6 +95,12 @@ func TestRemotePostgreSQLLive(t *testing.T) {
 }
 
 func TestRemoteMySQLLive(t *testing.T) {
+	address, name := remoteMySQLFixture(t)
+	checkRemoteDatabase(t, Connection{Type: MySQL, URL: address}, Options{AllowPrivateNetworks: true}, name, "?", "SELECT SLEEP(1)")
+}
+
+func remoteMySQLFixture(t *testing.T) (addressURL string, database string) {
+	t.Helper()
 	raw := os.Getenv("MOLECULE_TEST_MYSQL_URL")
 	if raw == "" {
 		t.Skip("set MOLECULE_TEST_MYSQL_URL for a live MySQL test")
@@ -123,7 +129,7 @@ func TestRemoteMySQLLive(t *testing.T) {
 	})
 	address.Path = "/" + name
 	address.RawQuery = "ssl=false"
-	checkRemoteDatabase(t, Connection{Type: MySQL, URL: address.String()}, Options{AllowPrivateNetworks: true}, name, "?", "SELECT SLEEP(1)")
+	return address.String(), name
 }
 
 func checkRemoteDatabase(t *testing.T, input Connection, policy Options, schema, placeholder, longQuery string) {

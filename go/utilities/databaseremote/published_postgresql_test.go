@@ -13,13 +13,7 @@ import (
 )
 
 func TestPublishedRemotePostgreSQLSharesQueryResults(t *testing.T) {
-	fixture := os.Getenv("MOLECULE_TEST_REMOTE_DATABASE_NODE_DIR")
-	if fixture == "" {
-		t.Skip("requires the published remote database driver")
-	}
-	if !filepath.IsAbs(fixture) {
-		t.Fatal("configure the absolute path of the published database driver")
-	}
+	fixture := publishedDatabaseFixture(t)
 	address, err := url.Parse(dbtest.PostgreSQLURL(t))
 	if err != nil {
 		t.Fatal("invalid isolated database fixture address")
@@ -41,17 +35,40 @@ func TestPublishedRemotePostgreSQLSharesQueryResults(t *testing.T) {
 			t.Fatalf("creating the isolated results fixture failed: %v", err)
 		}
 	}
-	command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", publishedRemotePostgreSQL)
-	command.Dir = fixture
-	command.Env = []string{"PATH=" + os.Getenv("PATH"), "GO_REMOTE_FIXTURE_URL=" + address.String(), "GO_REMOTE_READ=" + read}
-	reference, err := command.Output()
-	if err != nil {
-		t.Fatal("the published remote database driver failed its live contract")
-	}
+	reference := publishedDatabaseResult(t, fixture, input, read)
 	results, err := db.RunQuery(t.Context(), read, []any{0}, QueryOptions{MaxRows: 1})
 	if err != nil || results.RowCount != 2 || !results.Truncated || len(results.Rows) != 1 || results.Rows[0]["flag"] != "go-published" {
 		t.Fatal("Go did not read the published update with the expected row cap")
 	}
+	assertPublishedDatabaseResult(t, results, reference)
+}
+
+func publishedDatabaseFixture(t *testing.T) string {
+	t.Helper()
+	fixture := os.Getenv("MOLECULE_TEST_REMOTE_DATABASE_NODE_DIR")
+	if fixture == "" {
+		t.Skip("requires the published remote database driver")
+	}
+	if !filepath.IsAbs(fixture) {
+		t.Fatal("configure the absolute path of the published database driver")
+	}
+	return fixture
+}
+
+func publishedDatabaseResult(t *testing.T, fixture string, input Connection, query string) []byte {
+	t.Helper()
+	command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", publishedRemoteDatabase)
+	command.Dir = fixture
+	command.Env = []string{"PATH=" + os.Getenv("PATH"), "GO_REMOTE_FIXTURE_URL=" + input.URL, "GO_REMOTE_ENGINE=" + string(input.Type), "GO_REMOTE_READ=" + query}
+	reference, err := command.Output()
+	if err != nil {
+		t.Fatal("the published remote database driver failed its live contract")
+	}
+	return reference
+}
+
+func assertPublishedDatabaseResult(t *testing.T, results QueryResult, reference []byte) {
+	t.Helper()
 	results.ExecutionTimeMs = 0
 	var wire any
 	if err := json.Unmarshal(reference, &wire); err != nil {
@@ -70,17 +87,18 @@ func TestPublishedRemotePostgreSQLSharesQueryResults(t *testing.T) {
 	}
 }
 
-const publishedRemotePostgreSQL = `
+const publishedRemoteDatabase = `
 import assert from 'node:assert/strict';
 import {connectRemote} from '@molecule/api-database-remote';
-const input={type:'postgresql',url:process.env.GO_REMOTE_FIXTURE_URL};
+const input={type:process.env.GO_REMOTE_ENGINE,url:process.env.GO_REMOTE_FIXTURE_URL};
 const policy={allowPrivateNetworks:true};
 const db=await connectRemote(input,{},policy);
 try {
   const initial=await db.runQuery(process.env.GO_REMOTE_READ,[0]);
   assert.equal(initial.rows[0].flag,'go-native');
   assert.equal(initial.rows[1].flag,null);
-  const changed=await db.runQuery('UPDATE go_remote_results SET flag = $1 WHERE id = $2',['go-published',1]);
+  const placeholders=input.type==='postgresql'?['$1','$2']:['?','?'];
+  const changed=await db.runQuery('UPDATE go_remote_results SET flag = '+placeholders[0]+' WHERE id = '+placeholders[1],['go-published',1]);
   assert.equal(changed.rowCount,1);
   const result=await db.runQuery(process.env.GO_REMOTE_READ,[0],{maxRows:1});
   result.executionTimeMs=0;
