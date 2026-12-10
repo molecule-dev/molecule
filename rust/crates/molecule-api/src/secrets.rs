@@ -15,11 +15,11 @@ use std::sync::{Arc, RwLock};
 
 use async_trait::async_trait;
 use indexmap::IndexMap;
-use regex_lite::Regex;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use crate::bond::{AlreadyBonded, Category, Registry};
+use crate::config::matches_pattern;
 use crate::http::HttpError;
 use crate::logger::{Console, Entry, LOGGER, Level, Logger};
 
@@ -424,8 +424,9 @@ pub async fn validate(
             error = Some(format!("Required secret '{}' is not set", definition.key));
         }
         if let (Some(value), Some(pattern)) = (&value, &definition.pattern) {
-            let pattern = Regex::new(pattern).map_err(|_| HttpError::InvalidConfiguration)?;
-            if !pattern.is_match(value.expose()) {
+            let matched =
+                matches_pattern(pattern, value.expose()).ok_or(HttpError::InvalidConfiguration)?;
+            if !matched {
                 error = Some(format!(
                     "Secret '{}' does not match expected pattern",
                     definition.key

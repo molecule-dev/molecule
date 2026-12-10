@@ -2,6 +2,8 @@
 
 use std::{collections::BTreeMap, error::Error, fmt};
 
+use fancy_regex::RegexBuilder;
+use regex_lite::Regex;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
@@ -11,6 +13,20 @@ use crate::{
 };
 
 pub const CONFIG: Category<dyn ConfigProvider> = Category::new("config");
+
+/// Evaluate a configuration pattern with bounded support for lookarounds and backreferences.
+pub fn matches_pattern(pattern: &str, value: &str) -> Option<bool> {
+    if let Ok(regex) = Regex::new(pattern) {
+        return Some(regex.is_match(value));
+    }
+    RegexBuilder::new(pattern)
+        .backtrack_limit(100_000)
+        .delegate_size_limit(256 * 1024)
+        .build()
+        .ok()?
+        .is_match(value)
+        .ok()
+}
 
 #[derive(Clone, Copy, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]

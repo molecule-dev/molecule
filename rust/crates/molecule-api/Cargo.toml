@@ -12,6 +12,7 @@ base64.workspace = true
 brotli-decompressor.workspace = true
 bytes.workspace = true
 encoding_rs = "=0.8.35"
+fancy-regex = "=0.20.2"
 flate2.workspace = true
 hex.workspace = true
 hmac.workspace = true

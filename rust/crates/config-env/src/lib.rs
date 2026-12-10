@@ -6,17 +6,15 @@ use std::{
     sync::{Arc, RwLock, Weak},
 };
 
-use fancy_regex::RegexBuilder;
 use molecule_api::{
     bond::Registry,
     config::{
         ConfigError, ConfigProvider, Kind, Schema, Validation, ValidationIssue, Values,
-        parse_number,
+        matches_pattern, parse_number,
     },
     i18n::{Interpolation, TranslateOptions, interpolate, translate},
     secrets::SecretValue,
 };
-use regex_lite::Regex;
 use serde::de::IgnoredAny;
 use serde_json::Value;
 
@@ -125,20 +123,6 @@ fn string(value: &Value) -> String {
 
 fn number_string(value: f64) -> String {
     ryu_js::Buffer::new().format(value).to_owned()
-}
-
-fn matches_pattern(pattern: &str, value: &str) -> Option<bool> {
-    if let Ok(regex) = Regex::new(pattern) {
-        return Some(regex.is_match(value));
-    }
-    // Lookarounds and backreferences require the bounded backtracking engine.
-    RegexBuilder::new(pattern)
-        .backtrack_limit(100_000)
-        .delegate_size_limit(256 * 1024)
-        .build()
-        .ok()?
-        .is_match(value)
-        .ok()
 }
 
 impl ConfigProvider for Env {

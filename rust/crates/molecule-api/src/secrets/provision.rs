@@ -54,6 +54,18 @@ impl<'a> Provisioners<'a> {
             .map(|_| ())
     }
 
+    /// Replace a named provisioner while preserving its position in discovery order.
+    pub fn replace(
+        &self,
+        provider: Arc<dyn ServiceProvisioner>,
+    ) -> Option<Arc<dyn ServiceProvisioner>> {
+        self.0.bond_named(
+            SERVICE_PROVISIONERS,
+            provider.service().to_owned(),
+            provider,
+        )
+    }
+
     pub fn get(&self, service: &str) -> Option<Arc<dyn ServiceProvisioner>> {
         self.0.get_named(SERVICE_PROVISIONERS, service)
     }

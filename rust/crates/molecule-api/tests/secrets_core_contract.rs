@@ -7,12 +7,14 @@ use std::{
 use async_trait::async_trait;
 use molecule_api::{
     bond::Registry,
+    http::HttpError,
     logger::{Entry, LOGGER, Logger},
     secrets::{
-        ConfigStatus, Definition, Definitions, ProvisionOptions, Provisioned, Provisioners,
-        SecretError, SecretValue, SecretValues, SecretsProvider, ServiceHealth, ServiceProvisioner,
-        config_report, get_many, has_provider, is_configured, log_config_report, provider,
-        replace_provider, resolve_all, resolve_all_to_command, set_provider, sync_to_command,
+        ConfigNotConfigured, ConfigStatus, Definition, Definitions, ProvisionOptions, Provisioned,
+        Provisioners, SecretError, SecretValue, SecretValues, SecretsProvider, ServiceHealth,
+        ServiceProvisioner, config_report, get_many, get_required, has_provider, is_configured,
+        log_config_report, provider, replace_provider, resolve_all, resolve_all_to_command,
+        set_provider, sync_to_command, validate,
     },
 };
 use serde_json::{Map, Value, json};
@@ -180,6 +182,56 @@ async fn replacing_secrets_provider_updates_only_its_scoped_child_startup() {
     assert_eq!(command.get_envs().count(), 0);
 }
 
+#[tokio::test]
+async fn secrets_match_published_validation_and_actionable_metadata() {
+    const PRESENT: &str = "RUST_DECLARED_SECRET";
+    const MISSING: &str = "RUST_MISSING_SECRET";
+    const OPTIONAL: &str = "RUST_OPTIONAL_SECRET";
+    let registry = Registry::default();
+    set_provider(&registry, Arc::new(FixtureProvider::default())).unwrap();
+    let mut valid = Definition::required(PRESENT, "Rust validation fixture");
+    valid.pattern = Some(r"^(?=rust-)(r)ust-only-synthetic-fixtu\1e$".to_owned());
+    let mut mismatch = valid.clone();
+    mismatch.pattern = Some(r"^(?=other-).+$".to_owned());
+    let mut missing = Definition::required(MISSING, "Required Rust fixture.");
+    missing.help_url = Some("https://example.test/rust-fixture".to_owned());
+    let mut optional = Definition::required(OPTIONAL, "Optional Rust fixture.");
+    optional.required = false;
+    let values = validate(
+        &registry,
+        &[valid.clone(), mismatch, missing.clone(), optional],
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        serde_json::to_value(values).unwrap(),
+        json!([
+            {"key":PRESENT,"valid":true,"value":"***"},
+            {"key":PRESENT,"valid":false,"value":"***","error":format!("Secret '{PRESENT}' does not match expected pattern")},
+            {"key":MISSING,"valid":false,"error":format!("Required secret '{MISSING}' is not set")},
+            {"key":OPTIONAL,"valid":true},
+        ])
+    );
+    assert!(get_required(&registry, PRESENT).await.is_ok());
+    assert_eq!(
+        get_required(&registry, MISSING).await.unwrap_err(),
+        SecretError::Missing(MISSING.to_owned())
+    );
+    valid.pattern = Some("(".to_owned());
+    assert_eq!(
+        validate(&registry, &[valid]).await.unwrap_err(),
+        SecretError::Http(HttpError::InvalidConfiguration)
+    );
+
+    let catalog = Definitions::default();
+    catalog.register(missing);
+    let unavailable = ConfigNotConfigured::new(MISSING, Some("inventory"));
+    assert_eq!(
+        unavailable.describe(&catalog),
+        "RUST_MISSING_SECRET is not set — inventory is disabled. Required Rust fixture. Get it at https://example.test/rust-fixture and add it to api/.env."
+    );
+}
+
 struct FixtureProvisioner {
     service: &'static str,
     definitions: Vec<Definition>,
@@ -279,6 +331,20 @@ async fn service_provisioners_are_application_scoped_and_find_declared_secret_ow
         .await
         .unwrap();
     assert!(result.secrets.is_empty());
+
+    let replacement: Arc<dyn ServiceProvisioner> = Arc::new(FixtureProvisioner {
+        service: "rust-messaging",
+        definitions: Vec::new(),
+    });
+    assert!(Arc::ptr_eq(
+        &provisioners.replace(replacement.clone()).unwrap(),
+        &first
+    ));
+    assert!(Arc::ptr_eq(&provisioners.all()[0], &replacement));
+    assert!(Arc::ptr_eq(
+        &provisioners.for_secret("RUST_FIXTURE_ACCOUNT").unwrap(),
+        &second
+    ));
 }
 
 #[tokio::test]

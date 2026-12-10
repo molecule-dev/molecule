@@ -4404,6 +4404,7 @@ dependencies = [
  "bytes",
  "chrono",
  "encoding_rs",
+ "fancy-regex",
  "flate2",
  "futures-util",
  "hex",
@@ -5258,9 +5259,7 @@ dependencies = [
 name = "molecule-api-config-env"
 version = "0.1.0"
 dependencies = [
- "fancy-regex",
  "molecule-api",
- "regex-lite",
  "ryu-js",
  "serde",
  "serde_json",
