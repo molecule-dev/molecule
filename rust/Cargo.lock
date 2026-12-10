@@ -5121,6 +5121,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-canvas-render"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "http",
+ "png",
+ "regex-lite",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "molecule-api-cart"
 version = "0.1.0"
 dependencies = [
