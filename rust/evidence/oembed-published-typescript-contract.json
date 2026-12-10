@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "22c211ce1839788cf12ad5d674bee99d6c2e21db",
+  "sourceTree": "4202abc04c2c0b6a4f76a6e881052f8fbff5f63f",
+  "cases": [
+    "standard_oembed_providers_match_only_their_supported_urls",
+    "oembed_discovery_reads_long_closed_heads_and_bounds_incomplete_documents",
+    "oembed_payloads_keep_provider_fields_and_sanitize_markup_with_frame_isolation"
+  ],
+  "reference": {
+    "npm": "@molecule/api-oembed@1.0.6"
+  },
+  "scope": "The exact published package and Rust matched provider selection, relative link resolution, entity decoding, discovery after 256 KiB in a closed HTML head, the incomplete-head fallback bound, query dimensions, typed normalization and the response cache. Rust applies additional markup and iframe policy and enforces a bounded response before parsing.",
+  "tests": {
+    "passed": 9,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -8877,7 +8877,14 @@
       {
         "case": "standard_oembed_providers_match_only_their_supported_urls",
         "mode": "contract",
-        "path": "rust/crates/page-metadata/tests/oembed_contract.rs"
+        "path": "rust/crates/page-metadata/tests/oembed_contract.rs",
+        "receipt": "rust/evidence/oembed-published-typescript-contract.json"
+      },
+      {
+        "case": "oembed_discovery_reads_long_closed_heads_and_bounds_incomplete_documents",
+        "mode": "contract",
+        "path": "rust/crates/page-metadata/tests/oembed_contract.rs",
+        "receipt": "rust/evidence/oembed-published-typescript-contract.json"
       },
       {
         "case": "oembed_payloads_keep_provider_fields_and_sanitize_markup_with_frame_isolation",
