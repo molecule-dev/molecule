@@ -17,11 +17,12 @@ import (
 	"github.com/molecule-dev/molecule/go/core/aivideo"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/internal/minimaxwire"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
 const (
-	DefaultBaseURL         = "https://api.minimax.io"
+	DefaultBaseURL         = minimaxwire.BaseURL
 	DefaultModel           = "MiniMax-H3"
 	HighspeedModel         = "MiniMax-H3-Highspeed"
 	LiteModel              = "MiniMax-H3-Lite"
@@ -36,8 +37,9 @@ const (
 )
 
 var (
-	dotSegment  = regexp.MustCompile(`(?i)^(?:\.|%2e){1,2}$`)
-	failureCode = regexp.MustCompile(`^[A-Za-z0-9_-]{1,48}$`)
+	dotSegment       = regexp.MustCompile(`(?i)^(?:\.|%2e){1,2}$`)
+	failureCode      = regexp.MustCompile(`^[A-Za-z0-9_-]{1,48}$`)
+	componentEscapes = strings.NewReplacer("+", "%20", "%21", "!", "%27", "'", "%28", "(", "%29", ")", "%2A", "*")
 )
 
 type PromptExpansionMode string
@@ -62,11 +64,17 @@ func (c Config) GoString() string { return c.String() }
 
 // SecretDefinitions describes the MiniMax API credential and optional deployment settings.
 func SecretDefinitions() []secrets.Definition {
-	required, optional := true, false
+	optional := false
 	return []secrets.Definition{
-		{Key: "MINIMAX_API_KEY", Description: "MiniMax API key for video generation.", HelpURL: "https://platform.minimax.io/", Required: &required},
-		{Key: "MINIMAX_BASE_URL", Description: "An explicit compatible MiniMax video endpoint.", Required: &optional, Example: DefaultBaseURL},
-		{Key: "MINIMAX_VIDEO_MODEL", Description: "Default MiniMax video generation model.", Required: &optional, Example: DefaultModel},
+		minimaxwire.KeyDefinition(),
+		minimaxwire.BaseURLDefinition(),
+		{
+			Key:         "MINIMAX_VIDEO_MODEL",
+			Description: "MiniMax video model id — One of MiniMax-H3, MiniMax-H3-Highspeed, MiniMax-H3-Lite, MiniMax-H3-Max. Defaults to MiniMax-H3.",
+			HelpURL:     "https://platform.minimax.io/docs/guides/video-generation",
+			Required:    &optional,
+			Example:     DefaultModel,
+		},
 	}
 }
 
@@ -102,15 +110,16 @@ func choose(value, key, fallback string) string {
 
 func (p *Provider) resolve() (Config, vendorwire.Transport, error) {
 	config := p.config
-	config.APIKey = strings.TrimSpace(choose(config.APIKey, "MINIMAX_API_KEY", ""))
+	deployment := strings.TrimSpace(choose("", minimaxwire.BaseURLEnv, DefaultBaseURL))
+	config.BaseURL, config.APIKey = vendorwire.ScopedAPIKey(strings.TrimSpace(config.BaseURL), deployment, config.APIKey, minimaxwire.APIKeyEnv, config.Client != nil)
+	config.APIKey = strings.TrimSpace(config.APIKey)
 	if config.APIKey == "" {
-		return Config{}, vendorwire.Transport{}, secrets.New(nil).NotConfigured("MINIMAX_API_KEY", "MiniMax video generation")
+		return Config{}, vendorwire.Transport{}, minimaxwire.MissingKey("MiniMax video generation")
 	}
 	if strings.ContainsAny(config.APIKey, "\r\n\x00") {
 		return Config{}, vendorwire.Transport{}, &Failure{Status: 400, Cause: aivideo.ErrInput}
 	}
 	config.DefaultModel = choose(config.DefaultModel, "MINIMAX_VIDEO_MODEL", DefaultModel)
-	config.BaseURL = strings.TrimRight(strings.TrimSpace(choose(config.BaseURL, "MINIMAX_BASE_URL", DefaultBaseURL)), "/")
 	if config.Timeout == 0 {
 		config.Timeout = DefaultTimeout
 	}
@@ -207,7 +216,7 @@ func taskPath(id string) (string, bool) {
 		if segment == "" || dotSegment.MatchString(segment) {
 			return "", false
 		}
-		segments[i] = url.PathEscape(segment)
+		segments[i] = componentEscapes.Replace(url.QueryEscape(segment))
 	}
 	return statusPath + strings.Join(segments, "/"), true
 }

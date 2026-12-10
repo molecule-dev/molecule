@@ -992,11 +992,13 @@ jobs:
           fixture="$RUNNER_TEMP/go-deepseek-chat-reference"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-deepseek@1.2.6
           printf 'MOLECULE_TEST_DEEPSEEK_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
-      - name: Install the published MiniMax image reference
+      - name: Install the published MiniMax image and video references
         run: |
-          fixture="$RUNNER_TEMP/go-minimax-image-reference"
-          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-image-generation-minimax@1.1.2
+          fixture="$RUNNER_TEMP/go-minimax-media-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-ai-image-generation-minimax@1.1.2 @molecule/api-ai-video-generation-minimax@1.1.0
           printf 'MOLECULE_TEST_MINIMAX_IMAGES_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_MINIMAX_VIDEO_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published OpenAI chat reference
         run: |
           fixture="$RUNNER_TEMP/go-openai-chat-reference"

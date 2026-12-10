@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/aiimage"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 )
 
 func TestMiniMaxImageLateConfigurationAndPublishedWire(t *testing.T) {
@@ -34,7 +35,10 @@ func TestMiniMaxImageLateConfigurationAndPublishedWire(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := provider.Generate(t.Context(), aiimage.Generate{Prompt: "Go fixture"}); !errors.Is(err, aiimage.ErrCredentials) {
+	var configError *secrets.ConfigError
+	if _, err := provider.Generate(t.Context(), aiimage.Generate{Prompt: "Go fixture"}); !errors.Is(err, aiimage.ErrCredentials) ||
+		!errors.As(err, &configError) || configError.StatusCode() != 503 || configError.ErrorKey() != "config.notConfigured" ||
+		!strings.Contains(configError.Error(), "https://platform.minimax.io/") {
 		t.Fatal("the provider did not request configured credentials before dispatch")
 	}
 	wires := make(chan json.RawMessage, 2)
@@ -54,6 +58,13 @@ func TestMiniMaxImageLateConfigurationAndPublishedWire(t *testing.T) {
 	}))
 	defer server.Close()
 	t.Setenv("MINIMAX_API_KEY", "go-injected-fixture")
+	overridden, err := New(Config{BaseURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := overridden.Generate(t.Context(), aiimage.Generate{Prompt: "Go fixture"}); !errors.As(err, &configError) || len(wires) != 0 {
+		t.Fatal("an explicit endpoint override received ambient credentials")
+	}
 	t.Setenv("MINIMAX_BASE_URL", " "+server.URL+"/v1/ ")
 	t.Setenv("MINIMAX_IMAGE_MODEL", HighspeedModel)
 	generated, err := provider.Generate(t.Context(), aiimage.Generate{Prompt: "Go generation fixture", Size: "auto"})
@@ -89,10 +100,12 @@ func TestMiniMaxImageLateConfigurationAndPublishedWire(t *testing.T) {
 			t.Fatal("configure an absolute path for the vendor image reference")
 		}
 		result, _ := json.Marshal(edited)
+		definitions, _ := json.Marshal(SecretDefinitions())
 		command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", miniMaxImagesPublished)
 		command.Dir = directory
 		command.Env = []string{"PATH=" + os.Getenv("PATH"), "GO_MINIMAX_IMAGE_WIRE=" + string(editWire), "GO_MINIMAX_IMAGE_RESULT=" + string(result),
-			"GO_MINIMAX_IMAGE_REPLY=" + reply, "GO_MINIMAX_IMAGE_DATA_URI=" + dataURI}
+			"GO_MINIMAX_IMAGE_REPLY=" + reply, "GO_MINIMAX_IMAGE_DATA_URI=" + dataURI, "GO_MINIMAX_IMAGE_SECRETS=" + string(definitions),
+			"GO_MINIMAX_IMAGE_MISSING=" + configError.Error()}
 		if err := command.Run(); err != nil {
 			t.Fatal("the published provider disagreed with the Go image wire or result")
 		}
@@ -101,8 +114,11 @@ func TestMiniMaxImageLateConfigurationAndPublishedWire(t *testing.T) {
 
 const miniMaxImagesPublished = `
 import assert from 'node:assert/strict';
-import {createProvider} from '@molecule/api-ai-image-generation-minimax';
+import {createProvider,aiImageGenerationMinimaxSecretDefinitions} from '@molecule/api-ai-image-generation-minimax';
 const provider=createProvider({disablePromptEnhanced:true});
+assert.deepEqual(aiImageGenerationMinimaxSecretDefinitions, JSON.parse(process.env.GO_MINIMAX_IMAGE_SECRETS));
+await assert.rejects(provider.generate({prompt:'Go fixture'}), error =>
+  error.statusCode === 503 && error.errorKey === 'config.notConfigured' && error.message === process.env.GO_MINIMAX_IMAGE_MISSING);
 Object.assign(process.env,{MINIMAX_API_KEY:'go-injected-fixture',MINIMAX_BASE_URL:' https://api.minimax.io/v1/ ',MINIMAX_IMAGE_MODEL:'MiniMax-H3-Image-Highspeed'});
 let calls=0;
 globalThis.fetch=async(url,options)=>{

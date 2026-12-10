@@ -5,6 +5,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/core/ai"
 	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/internal/minimaxwire"
 )
 
 // SecretDefinitions describes the canonical account setting for a provider profile.
@@ -18,11 +19,7 @@ func SecretDefinitions(profile string) []secrets.Definition {
 			HelpURL:     "https://www.alibabacloud.com/help/en/model-studio/get-api-key",
 		}}
 	case "minimax":
-		return []secrets.Definition{{
-			Key: "MINIMAX_API_KEY", Required: &required,
-			Description: "MiniMax API key — Create an interface key in the MiniMax platform user center.",
-			HelpURL:     "https://platform.minimax.io/",
-		}}
+		return []secrets.Definition{minimaxwire.KeyDefinition()}
 	case "moonshot":
 		return []secrets.Definition{{
 			Key: "MOONSHOT_API_KEY", Required: &required, Example: "sk-...",

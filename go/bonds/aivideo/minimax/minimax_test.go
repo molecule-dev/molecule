@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -108,55 +110,63 @@ func TestMiniMaxVideoModelAndRequestValidation(t *testing.T) {
 
 func TestMiniMaxVideoSubmitAndStatusLifecycle(t *testing.T) {
 	var posts, polls atomic.Int32
+	requestBody := make(chan json.RawMessage, 1)
+	queryReplies := []json.RawMessage{
+		json.RawMessage(`{"task":{"id":"go-t","status":"queued","created_at":1700000000}}`),
+		json.RawMessage(`{"task":{"id":"go-t","status":"running","updated_at":1700000001}}`),
+		json.RawMessage(`{"task":{"id":"go-t","status":"succeeded","updated_at":1700000002.123,"duration":4,"content":{"url":"https://example.test/go-fixture.mp4"}}}`),
+		json.RawMessage(`{"task":{"id":"go-t","status":"cancelled","updated_at":1700000003}}`),
+		json.RawMessage(`{"task":{"id":"go-t","status":"failed","error":{"code":101,"message":"private vendor text"}}}`),
+		json.RawMessage(`{"task":{"id":"go-t","status":"succeeded","content":{}}}`),
+	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer go-fixture-key" {
 			t.Error("missing MiniMax authorization")
 		}
 		w.Header().Set("Content-Type", "application/json")
 		if r.Method == http.MethodPost && r.URL.Path == submitPath {
-			posts.Add(1)
+			first := posts.Add(1) == 1
+			var raw json.RawMessage
 			var inputs map[string]json.RawMessage
-			if json.NewDecoder(r.Body).Decode(&inputs) != nil || string(inputs["model"]) != `"MiniMax-H3-Highspeed"` ||
+			if json.NewDecoder(r.Body).Decode(&raw) != nil || json.Unmarshal(raw, &inputs) != nil || string(inputs["model"]) != `"MiniMax-H3-Highspeed"` ||
 				string(inputs["ratio"]) != `"3:4"` || string(inputs["resolution"]) != `"480P"` || string(inputs["duration"]) != "4" ||
 				len(inputs) != 5 || !strings.Contains(string(inputs["content"]), "go-fixture prompt") || r.Header.Get("Content-Type") != "application/json" {
 				t.Error("unexpected MiniMax video submit payload")
 			}
+			if first {
+				requestBody <- raw
+			}
 			fmt.Fprint(w, `{"task_id":"go-test/path%2f+"}`)
 			return
 		}
-		if r.Method != http.MethodGet || r.URL.EscapedPath() != statusPath+"go-test/path%252f+" {
+		if r.Method != http.MethodGet || r.URL.EscapedPath() != statusPath+"go-test/path%252f%2B" {
 			t.Error("task identifier escaped the query path")
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		phase := polls.Add(1)
-		switch phase {
-		case 1:
-			fmt.Fprint(w, `{"task":{"id":"go-t","status":"queued","created_at":1700000000}}`)
-		case 2:
-			fmt.Fprint(w, `{"task":{"id":"go-t","status":"running","updated_at":1700000001}}`)
-		case 3:
-			fmt.Fprint(w, `{"task":{"id":"go-t","status":"succeeded","updated_at":1700000002.123,"duration":4,"content":{"url":"https://example.test/go-fixture.mp4"}}}`)
-		case 4:
-			fmt.Fprint(w, `{"task":{"id":"go-t","status":"cancelled","updated_at":1700000003}}`)
-		case 5:
-			fmt.Fprint(w, `{"task":{"id":"go-t","status":"failed","error":{"code":101,"message":"private vendor text"}}}`)
-		case 6:
-			fmt.Fprint(w, `{"task":{"id":"go-t","status":"succeeded","content":{}}}`)
-		default:
-			w.WriteHeader(http.StatusTooManyRequests)
-			fmt.Fprint(w, `{"error":{"code":"rate_limited","message":"private vendor text"}}`)
+		if index := int(polls.Add(1)) - 1; index < len(queryReplies) {
+			_, _ = w.Write(queryReplies[index])
+			return
 		}
+		w.WriteHeader(http.StatusTooManyRequests)
+		fmt.Fprint(w, `{"error":{"code":"rate_limited","message":"private vendor text"}}`)
 	}))
 	defer server.Close()
-	provider := New(Config{BaseURL: server.URL})
+	provider := New(Config{})
 	t.Setenv("MINIMAX_API_KEY", "")
+	t.Setenv("MINIMAX_BASE_URL", "")
 	var configError *secrets.ConfigError
-	if _, err := provider.GetStatus(t.Context(), "go-model"); !errors.As(err, &configError) {
+	if _, err := provider.GetStatus(t.Context(), "go-model"); !errors.As(err, &configError) ||
+		configError.StatusCode() != 503 || configError.ErrorKey() != "config.notConfigured" ||
+		!strings.Contains(configError.Error(), "https://platform.minimax.io/") {
 		t.Fatal("missing credentials did not return a deployment error")
 	}
 	t.Setenv("MINIMAX_API_KEY", "go-fixture-key")
 	t.Setenv("MINIMAX_VIDEO_MODEL", HighspeedModel)
+	if _, err := New(Config{BaseURL: server.URL}).GetStatus(t.Context(), "go-model"); !errors.As(err, &configError) || polls.Load() != 0 {
+		t.Fatal("an explicit endpoint override received ambient credentials")
+	}
+	t.Setenv("MINIMAX_BASE_URL", server.URL)
 	var registry bond.Registry
 	if err := aivideo.SetProvider(&registry, provider); err != nil {
 		t.Fatal(err)
@@ -175,11 +185,13 @@ func TestMiniMaxVideoSubmitAndStatusLifecycle(t *testing.T) {
 			t.Fatal("invalid handle reached the status endpoint")
 		}
 	}
+	var statuses []aivideo.JobStatus
 	for _, state := range []aivideo.State{aivideo.Pending, aivideo.Processing, aivideo.Completed, aivideo.Failed, aivideo.Failed} {
 		status, err := bound.GetStatus(t.Context(), job.ID)
 		if err != nil || status.Status != state || status.ID != job.ID {
 			t.Fatalf("unexpected %s state: %v", state, err)
 		}
+		statuses = append(statuses, status)
 		switch polls.Load() {
 		case 1:
 			if status.CreatedAt != "2023-11-14T22:13:20.000Z" {
@@ -212,7 +224,59 @@ func TestMiniMaxVideoSubmitAndStatusLifecycle(t *testing.T) {
 	if !errors.As(err, &failure) || failure.Status != http.StatusTooManyRequests || failure.Code != "rate_limited" || strings.Contains(err.Error(), "private") {
 		t.Fatal("safe vendor status or rate limit code was lost")
 	}
+	t.Run("published_provider", func(t *testing.T) {
+		directory := os.Getenv("MOLECULE_TEST_MINIMAX_VIDEO_NODE_DIR")
+		if directory == "" {
+			t.Skip("requires the published TypeScript MiniMax video bond")
+		}
+		if !filepath.IsAbs(directory) {
+			t.Fatal("configure an absolute path for the MiniMax video reference")
+		}
+		fixture, err := json.Marshal(map[string]any{
+			"body": <-requestBody, "replies": queryReplies, "job": job, "statuses": statuses[:4],
+			"secrets": SecretDefinitions(), "missing": configError.Error(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", miniMaxVideoPublished)
+		command.Dir = directory
+		command.Env = []string{"PATH=" + os.Getenv("PATH"), "GO_MINIMAX_VIDEO_FIXTURE=" + string(fixture)}
+		if err := command.Run(); err != nil {
+			t.Fatal("the published provider disagreed with the Go video wire or lifecycle")
+		}
+	})
 }
+
+const miniMaxVideoPublished = `
+import assert from 'node:assert/strict';
+import {createProvider,aiVideoGenerationMinimaxSecretDefinitions} from '@molecule/api-ai-video-generation-minimax';
+const go = JSON.parse(process.env.GO_MINIMAX_VIDEO_FIXTURE);
+assert.deepEqual(aiVideoGenerationMinimaxSecretDefinitions, go.secrets);
+const provider = createProvider();
+await assert.rejects(provider.getStatus('go-model'), error =>
+  error.statusCode === 503 && error.errorKey === 'config.notConfigured' && error.message === go.missing);
+Object.assign(process.env, {MINIMAX_API_KEY:'go-fixture-key', MINIMAX_VIDEO_MODEL:'MiniMax-H3-Highspeed'});
+let reads=0, writes=0;
+globalThis.fetch=async (url, options) => {
+  assert.equal(new Headers(options.headers).get('Authorization'), 'Bearer go-fixture-key');
+  if (options.method === 'POST') {
+    writes++;
+    assert.equal(String(url), 'https://api.minimax.io/v2/video_generation');
+    assert.deepEqual(JSON.parse(options.body), go.body);
+    return Response.json({task_id:go.job.id});
+  }
+  assert.equal(options.method, 'GET');
+  assert.equal(String(url), 'https://api.minimax.io/v2/query/video_generation/go-test/path%252f%2B');
+  return Response.json(go.replies[reads++]);
+};
+assert.deepEqual(await provider.generate({prompt:'go-fixture prompt',resolution:'480x640',durationSeconds:4.1}), go.job);
+for (const status of go.statuses) assert.deepEqual(await provider.getStatus(go.job.id), status);
+assert.equal((await provider.getStatus(go.job.id)).error.type, '101');
+await assert.rejects(provider.getStatus(go.job.id), error => error.status === 502);
+assert.equal(reads, 6);
+assert.equal(writes, 1);
+`
 
 func TestMiniMaxVideoLive(t *testing.T) {
 	if os.Getenv("MOLECULE_TEST_MINIMAX_VIDEO") != "1" || os.Getenv("MINIMAX_API_KEY") == "" {

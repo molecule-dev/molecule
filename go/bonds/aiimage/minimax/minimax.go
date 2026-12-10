@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -16,6 +17,8 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/aiimage/internal/imagewire"
 	"github.com/molecule-dev/molecule/go/core/aiimage"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/internal/minimaxwire"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
@@ -27,11 +30,32 @@ const (
 )
 
 type Config struct {
-	APIKey, BaseURL, DefaultModel string
-	DisablePromptEnhanced         bool
-	Timeout                       time.Duration
-	Client                        httpclient.Client
-	OnPartial                     func(failed int)
+	APIKey                string `json:"-"`
+	BaseURL               string `json:"-"`
+	DefaultModel          string
+	DisablePromptEnhanced bool
+	Timeout               time.Duration
+	Client                httpclient.Client `json:"-"`
+	OnPartial             func(failed int)  `json:"-"`
+}
+
+func (Config) String() string     { return "MiniMax image generation configuration" }
+func (c Config) GoString() string { return c.String() }
+
+// SecretDefinitions describes the MiniMax API credential and optional deployment settings.
+func SecretDefinitions() []secrets.Definition {
+	optional := false
+	return []secrets.Definition{
+		minimaxwire.KeyDefinition(),
+		minimaxwire.BaseURLDefinition(),
+		{
+			Key:         "MINIMAX_IMAGE_MODEL",
+			Description: "MiniMax image model id — One of MiniMax-H3-Image, MiniMax-H3-Image-Highspeed. Defaults to MiniMax-H3-Image.",
+			HelpURL:     "https://platform.minimax.io/docs/guides/image-generation",
+			Required:    &optional,
+			Example:     DefaultModel,
+		},
+	}
 }
 
 type Provider struct {
@@ -62,7 +86,7 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.Timeout == 0 {
 		cfg.Timeout = 610 * time.Second
 	}
-	baseURL := configuredBaseURL(cfg.BaseURL)
+	baseURL, _ := cfg.endpoint()
 	transport, err := imagewire.Transport(baseURL, cfg.Timeout, cfg.Client)
 	if err != nil {
 		return nil, err
@@ -70,17 +94,21 @@ func New(cfg Config) (*Provider, error) {
 	return &Provider{cfg, baseURL, transport}, nil
 }
 
-func configuredBaseURL(configured string) string {
-	if configured == "" {
-		configured = os.Getenv("MINIMAX_BASE_URL")
+func (c Config) endpoint() (string, string) {
+	deployment := normalizeBaseURL(os.Getenv(minimaxwire.BaseURLEnv))
+	if deployment == "" {
+		deployment = minimaxwire.BaseURL
 	}
-	if configured == "" {
-		configured = "https://api.minimax.io"
-	}
-	return strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(configured), "/"), "/v1")
+	return vendorwire.ScopedAPIKey(normalizeBaseURL(c.BaseURL), deployment, c.APIKey, minimaxwire.APIKeyEnv, c.Client != nil)
 }
 
-func (*Provider) Name() string { return "minimax" }
+func normalizeBaseURL(raw string) string {
+	return strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(raw), "/"), "/v1")
+}
+
+func (*Provider) Name() string       { return "minimax" }
+func (*Provider) String() string     { return "MiniMax image generation provider" }
+func (p *Provider) GoString() string { return p.String() }
 
 type reference struct {
 	URL string `json:"image_url"`
@@ -180,15 +208,16 @@ func referenceURL(image aiimage.Reference) (string, int, error) {
 }
 
 func (p *Provider) send(ctx context.Context, path string, body request) (aiimage.Result, error) {
-	key := p.config.APIKey
+	baseURL, key := p.config.endpoint()
+	key = strings.TrimSpace(key)
 	if key == "" {
-		key = os.Getenv("MINIMAX_API_KEY")
+		return aiimage.Result{}, &Failure{Status: 401, Cause: errors.Join(minimaxwire.MissingKey("MiniMax image generation"), aiimage.ErrCredentials)}
 	}
-	if strings.TrimSpace(key) == "" {
-		return aiimage.Result{}, &Failure{Status: 401, Cause: aiimage.ErrCredentials}
+	if strings.ContainsAny(key, "\r\n\x00") {
+		return aiimage.Result{}, &Failure{Status: 400, Cause: aiimage.ErrInput}
 	}
 	transport := p.transport
-	if baseURL := configuredBaseURL(p.config.BaseURL); baseURL != p.baseURL {
+	if baseURL != p.baseURL {
 		var err error
 		transport, err = imagewire.Transport(baseURL, p.config.Timeout, p.config.Client)
 		if err != nil {
@@ -209,7 +238,7 @@ func (p *Provider) send(ctx context.Context, path string, body request) (aiimage
 	}
 	decodeErr := json.Unmarshal(response.Body, &wire)
 	if err != nil {
-		return aiimage.Result{}, &Failure{Status: response.Status, Code: codeOf(wire.Error.Code, wire.Error.Type), Cause: aiimage.ErrUpstream}
+		return aiimage.Result{}, &Failure{Status: response.Status, Code: codeOf(wire.Error.Code, wire.Error.Type, key), Cause: aiimage.ErrUpstream}
 	}
 	if decodeErr != nil {
 		return aiimage.Result{}, &Failure{Status: 502, Cause: aiimage.ErrUpstream}
@@ -219,7 +248,7 @@ func (p *Provider) send(ctx context.Context, path string, body request) (aiimage
 		var code string
 		for _, item := range wire.Data {
 			if item.Error != nil {
-				code = codeOf(item.Error.Code, "")
+				code = codeOf(item.Error.Code, "", key)
 				break
 			}
 		}
@@ -231,7 +260,7 @@ func (p *Provider) send(ctx context.Context, path string, body request) (aiimage
 	return result, nil
 }
 
-func codeOf(raw any, fallback string) string {
+func codeOf(raw any, fallback, key string) string {
 	code := fallback
 	switch value := raw.(type) {
 	case string:
@@ -239,7 +268,7 @@ func codeOf(raw any, fallback string) string {
 	case float64:
 		code = strconv.FormatFloat(value, 'f', -1, 64)
 	}
-	if len(code) > 64 || strings.IndexFunc(code, func(r rune) bool {
+	if len(code) > 64 || strings.Contains(code, key) || strings.IndexFunc(code, func(r rune) bool {
 		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-' || r == '.')
 	}) >= 0 {
 		return ""
