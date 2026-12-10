@@ -366,6 +366,99 @@ async fn audio_render_live_mixes_synthetic_pcm_with_timeline_pan_and_atomic_outp
     assert_eq!(std::fs::read_dir(output.path()).unwrap().count(), 2);
 }
 
+#[tokio::test]
+#[ignore = "requires FFmpeg and the published audio render package"]
+async fn audio_render_matches_published_ffmpeg_pcm_frames() {
+    let module = std::env::var("MOLECULE_TEST_AUDIO_RENDER_JS_MODULE")
+        .expect("configure the published audio renderer");
+    let ffmpeg = std::env::var_os("MOLECULE_TEST_FFMPEG").unwrap_or_else(|| "ffmpeg".into());
+    let root = tempfile::Builder::new()
+        .prefix("rust-audio-")
+        .tempdir()
+        .unwrap();
+    let input = root.path().join("rust-stereo.wav");
+    std::fs::write(&input, wave_with_channels(2)).unwrap();
+    let processor = Mixdown::new(
+        PathBuf::from(&ffmpeg),
+        root.path(),
+        root.path(),
+        Duration::from_secs(15),
+    )
+    .await
+    .unwrap();
+    let token = CancellationToken::new();
+    let options = wav();
+    let track = json!({
+        "id":"rust-left","volume":0.9,"pan":-0.25,
+        "effects":[{"kind":"gain","params":{"gain":1.1}}],
+        "clips":[{"audioUrl":input,"startTime":0,"duration":0.5}]
+    });
+    let second = json!({
+        "id":"rust-right","volume":0.7,"pan":0.3,
+        "clips":[{"audioUrl":input,"startTime":0.125,"duration":0.375,"sourceOffset":0.05}]
+    });
+    for (name, session, count) in [
+        (
+            "rust-silence",
+            json!({"duration":0.125,"channels":[]}),
+            2000,
+        ),
+        (
+            "rust-single",
+            json!({"duration":0.5,"channels":[track]}),
+            8000,
+        ),
+        (
+            "rust-overlap",
+            json!({"duration":0.5,"masterVolume":0.8,"channels":[track,second]}),
+            8000,
+        ),
+    ] {
+        let request = root.path().join(format!("{name}-options.json"));
+        std::fs::write(
+            &request,
+            serde_json::to_vec(&json!({"session":session,"options":options})).unwrap(),
+        )
+        .unwrap();
+        let native = processor
+            .render(
+                &serde_json::from_value(session).unwrap(),
+                &options,
+                Path::new(&format!("{name}-native.wav")),
+                &token,
+            )
+            .await
+            .unwrap();
+        let reference =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/audio-pcm-reference.mjs");
+        let reference_file = root.path().join(format!("{name}-published.wav"));
+        let result = tokio::process::Command::new("node")
+            .args([reference.as_os_str(), module.as_ref(), ffmpeg.as_ref()])
+            .arg(request)
+            .arg(&reference_file)
+            .output()
+            .await
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "published FFmpeg failed on {name}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let native = frames_of_file(&native);
+        let published = frames_of_file(&reference_file);
+        assert_eq!(native.len(), count, "{name} Rust frame count");
+        assert_eq!(published.len(), count, "{name} published frame count");
+        assert!(
+            native == published,
+            "first different {name} PCM frame: {:?}",
+            native
+                .iter()
+                .zip(published)
+                .position(|(left, right)| *left != right)
+        );
+    }
+}
+
 fn wav() -> Options {
     Options {
         format: Format::Wav,
@@ -385,26 +478,34 @@ fn fixture(path: &str, channel: &str) -> Session {
 }
 
 fn wave() -> Vec<u8> {
+    wave_with_channels(1)
+}
+
+fn wave_with_channels(channels: u16) -> Vec<u8> {
     let count = 8000u32;
     let sample_rate = 16_000u32;
+    let frame_bytes = channels * 2;
     let mut wave = Vec::new();
     wave.extend(b"RIFF");
-    wave.extend((36 + count * 2).to_le_bytes());
+    wave.extend((36 + count * u32::from(frame_bytes)).to_le_bytes());
     wave.extend(b"WAVEfmt ");
     wave.extend(16u32.to_le_bytes());
     wave.extend(1u16.to_le_bytes());
-    wave.extend(1u16.to_le_bytes());
+    wave.extend(channels.to_le_bytes());
     wave.extend(sample_rate.to_le_bytes());
-    wave.extend((sample_rate * 2).to_le_bytes());
-    wave.extend(2u16.to_le_bytes());
+    wave.extend((sample_rate * u32::from(frame_bytes)).to_le_bytes());
+    wave.extend(frame_bytes.to_le_bytes());
     wave.extend(16u16.to_le_bytes());
     wave.extend(b"data");
-    wave.extend((count * 2).to_le_bytes());
+    wave.extend((count * u32::from(frame_bytes)).to_le_bytes());
     for index in 0..count {
         let sample = ((f64::from(index) * 440.0 * std::f64::consts::TAU / f64::from(sample_rate))
             .sin()
             * 8000.0) as i16;
         wave.extend(sample.to_le_bytes());
+        if channels == 2 {
+            wave.extend((-sample / 2).to_le_bytes());
+        }
     }
     wave
 }
