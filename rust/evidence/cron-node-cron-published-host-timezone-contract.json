@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "8946b750fa23aaec03c6dffa49db4a8477f0c7e2",
+  "sourceTree": "bef738b9f0f37fcfc2296f003e76030f59a06d97",
+  "cases": [
+    "cron_application_facade_controls_a_live_job_and_preserves_the_wire_shape",
+    "cron_validates_expressions_timezones_and_date_windows",
+    "manual_cron_run_and_init_share_a_concurrent_execution_cap",
+    "cron_matches_published_provider_for_timezones_and_lifecycle",
+    "live_cron_tick_recovers_and_honors_pause_resume_and_cancel",
+    "overlapping_natural_ticks_are_skipped_when_requested"
+  ],
+  "reference": {
+    "npm": "@molecule/api-cron-node-cron@1.0.5",
+    "fixture": "rust/crates/cron/tests/cron-reference.mjs"
+  },
+  "scope": "With the test process running in America/New_York, the published provider and native default computed the same yearly UTC instant without an explicit timezone. Explicit timezone and fixed-offset overrides passed in the same run. All six cron integration cases and strict Clippy passed.",
+  "tests": {
+    "passed": 6,
+    "failed": 0,
+    "ignored": 0
+  }
+}
