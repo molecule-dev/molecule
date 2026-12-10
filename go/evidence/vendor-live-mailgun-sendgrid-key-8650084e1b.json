@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "8650084e1b7ec06951a54712f537dc80e3946ae7",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T20:56:04Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/emails/conformance/http_test.go",
+      "case": "TestMailgunCredentialLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/emails/conformance/http_test.go",
+      "case": "TestSendGridCredentialLive",
+      "status": "passed"
+    }
+  ]
+}

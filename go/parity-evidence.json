@@ -7291,6 +7291,23 @@
         "path": "go/bonds/emails/conformance/http_test.go",
         "case": "TestMailgunCredentialLive",
         "receipt": "go/evidence/vendor-live-scoped-credentials-70852ee788.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestEmailVendorMissingConfigurationIncludesSetup"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/conformance/published_delivery_test.go",
+        "case": "TestPublishedEmailDeliveryWire/mailgun",
+        "receipt": "go/evidence/stub-mailgun-sendgrid-published-8650084e1b.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestMailgunCredentialLive",
+        "receipt": "go/evidence/vendor-live-mailgun-sendgrid-key-8650084e1b.json"
       }
     ]
   },
@@ -7347,6 +7364,23 @@
         "path": "go/bonds/emails/conformance/http_test.go",
         "case": "TestSendGridCredentialLive",
         "receipt": "go/evidence/vendor-live-scoped-credentials-70852ee788.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestEmailVendorMissingConfigurationIncludesSetup"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/conformance/published_delivery_test.go",
+        "case": "TestPublishedEmailDeliveryWire/sendgrid",
+        "receipt": "go/evidence/stub-mailgun-sendgrid-published-8650084e1b.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestSendGridCredentialLive",
+        "receipt": "go/evidence/vendor-live-mailgun-sendgrid-key-8650084e1b.json"
       }
     ]
   },

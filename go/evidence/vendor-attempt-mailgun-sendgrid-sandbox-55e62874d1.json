@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "55e62874d17a51ff11897540c337bc2dd568706e",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T20:50:35Z",
+  "exitCode": 1,
+  "checks": [
+    {
+      "path": "go/bonds/emails/conformance/http_test.go",
+      "case": "TestMailgunSandboxLive",
+      "status": "blocked",
+      "httpStatus": 403
+    },
+    {
+      "path": "go/bonds/emails/conformance/http_test.go",
+      "case": "TestSendGridSandboxLive",
+      "status": "blocked",
+      "httpStatus": 401
+    }
+  ]
+}
