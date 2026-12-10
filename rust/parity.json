@@ -13899,6 +13899,12 @@
           "case": "legacy_byte_mode_matches_published_qr_modules_svgs_pixels_and_route",
           "mode": "contract",
           "path": "rust/crates/qr-code/tests/published_encoding.rs",
+          "receipt": "rust/evidence/qr-code-portable-path-published-contract.json"
+        },
+        {
+          "case": "legacy_byte_mode_matches_published_qr_modules_svgs_pixels_and_route",
+          "mode": "contract",
+          "path": "rust/crates/qr-code/tests/published_encoding.rs",
           "receipt": "rust/evidence/qr-code-axum-published-route-contract.json"
         },
         {
