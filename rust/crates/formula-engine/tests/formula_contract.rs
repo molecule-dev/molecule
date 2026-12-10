@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use chrono::{TimeZone, Utc};
 use molecule_api_formula_engine::{
     Cell, Config, Error, EvaluateOptions, GraphOrder, Range, Sheet, Value, collect_references,
-    evaluate, parse_formula, precedents, topological_sort,
+    date_to_serial, evaluate, parse_formula, precedents, serial_to_date, topological_sort,
 };
 
 #[test]
@@ -83,6 +83,36 @@ fn formula_scalar_coercion_uses_published_number_and_text_rules() {
     ] {
         assert_eq!(Value::Text(text.into()).boolean(), expected, "{text:?}");
     }
+}
+
+#[test]
+fn formula_serial_dates_match_the_published_epoch_and_millisecond_clipping() {
+    for (millis, serial) in [
+        (-2_209_161_600_001, -1.157_407_407_407_407_4e-8),
+        (-2_209_161_599_999, 1.157_407_407_407_407_4e-8),
+        (-1, 25_568.999_999_988_428),
+        (0, 25_569.0),
+        (4_107_456_000_000, 73_109.0),
+    ] {
+        assert_eq!(
+            date_to_serial(Utc.timestamp_millis_opt(millis).unwrap()),
+            serial
+        );
+    }
+    for (serial, millis) in [
+        (0.0, -2_209_161_600_000),
+        (-1.0, -2_209_248_000_000),
+        (0.1, -2_209_152_960_000),
+        (-1.0 / 86_400_000.0, -2_209_161_600_001),
+        (1.0 / 86_400_000.0, -2_209_161_599_999),
+        (25_569.123_456_789, 10_666_666),
+        (25_569.0 - 0.6 / 86_400_000.0, 0),
+        (25_569.0 + 0.6 / 86_400_000.0, 0),
+    ] {
+        assert_eq!(serial_to_date(serial).unwrap().timestamp_millis(), millis);
+    }
+    assert_eq!(serial_to_date(f64::NAN), Err(Error::Number));
+    assert_eq!(serial_to_date(1e20), Err(Error::Number));
 }
 
 #[test]

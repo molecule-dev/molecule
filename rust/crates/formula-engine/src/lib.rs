@@ -10,6 +10,9 @@ use std::{cmp::Ordering, fmt};
 use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::middleware::validation::{coerce_numeric_text, trim_coercion_whitespace};
 
+const EXCEL_EPOCH_MS: i64 = -2_209_161_600_000;
+const MILLIS_PER_DAY: f64 = 86_400_000.0;
+
 pub use evaluator::{EvaluateOptions, evaluate};
 pub use parser::{Ast, Binary, ParseError, Unary, parse_formula};
 pub use sheet::{Config, GraphOrder, Sheet, collect_references, precedents, topological_sort};
@@ -130,11 +133,11 @@ pub fn compare(left: &Value, right: &Value) -> Result<Ordering, Error> {
 }
 
 pub fn date_to_serial(date: DateTime<Utc>) -> f64 {
-    date.timestamp_millis() as f64 / 86_400_000.0 + 25_569.0
+    (date.timestamp_millis() - EXCEL_EPOCH_MS) as f64 / MILLIS_PER_DAY
 }
 
 pub fn serial_to_date(serial: f64) -> Result<DateTime<Utc>, Error> {
-    let millis = (serial - 25_569.0) * 86_400_000.0;
+    let millis = EXCEL_EPOCH_MS as f64 + serial * MILLIS_PER_DAY;
     if !millis.is_finite() || millis.abs() > 8.64e15 {
         return Err(Error::Number);
     }
