@@ -6,6 +6,10 @@ const { createServer } = await import(moduleUrl)
 const { setupDefaultBonds } = await import(
   new URL('../../api-bonds-default-hono/dist/index.js', moduleUrl)
 )
+const { corsFactory } = await import(
+  new URL('../../api-middleware-cors-hono/dist/index.js', moduleUrl)
+)
+const { setCors } = await import(new URL('../../api-middleware-cors/dist/index.js', moduleUrl))
 let unconfiguredRejected = false
 try {
   await createServer({ mount() {} })
@@ -98,4 +102,18 @@ for (const [method, path, body] of [
           : content,
   })
 }
-process.stdout.write(JSON.stringify({ unconfiguredRejected, results }))
+setCors(
+  corsFactory({
+    origin(_origin, callback) {
+      callback(new Error('rust-fixture-private-origin-error'))
+    },
+  }),
+)
+const failed = await app.request('/api/rust-empty', { method: 'GET', headers: { origin } })
+const originFailure = {
+  status: failed.status,
+  contentType: failed.headers.get('content-type'),
+  allowOrigin: failed.headers.get('access-control-allow-origin'),
+  body: await failed.json(),
+}
+process.stdout.write(JSON.stringify({ unconfiguredRejected, results, originFailure }))

@@ -23,7 +23,7 @@ use molecule_api::{
     middleware::{
         body::{BODY_PARSER, JSON_PARSER_FACTORY, JsonBody, create_json_parser},
         cookies::{COOKIE_PARSER, COOKIE_PARSER_FACTORY, Cookies},
-        cors::{CORS, CORS_FACTORY},
+        cors::{CORS, CORS_FACTORY, Cors, CorsError, CorsOptions, Origins},
         upload::UPLOAD_PARSER_FACTORY,
     },
     password::PASSWORD,
@@ -163,7 +163,7 @@ async fn portable_server_matches_published_before_parser_and_fetch_responses() {
             }),
         );
     let router = app
-        .router_with_root_routes(api, root, readiness, true)
+        .router_with_root_routes(api, root, readiness.clone(), true)
         .unwrap();
     let router = with_trusted_client_address(router, |request| {
         (request.uri().path() == "/api/rust-address").then(|| "192.0.2.20".parse().unwrap())
@@ -227,6 +227,39 @@ async fn portable_server_matches_published_before_parser_and_fetch_responses() {
             })
         );
     }
+    let failing_origin = Cors::with_options(CorsOptions {
+        origins: Origins::Predicate(Arc::new(|_| Err(CorsError::OriginCheckFailed))),
+        ..CorsOptions::default()
+    })
+    .unwrap();
+    app.bonds().bond(CORS, Arc::new(failing_origin));
+    let response = app
+        .router_with_root_routes(
+            Router::new().route("/rust-empty", get(|| async { StatusCode::NO_CONTENT })),
+            Router::new(),
+            readiness,
+            true,
+        )
+        .unwrap()
+        .oneshot(
+            Request::get("/api/rust-empty")
+                .header(header::ORIGIN, "https://app.example.test")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let (parts, body) = response.into_parts();
+    let body = to_bytes(body, 1024).await.unwrap();
+    assert_eq!(
+        reference["originFailure"],
+        json!({
+            "status":parts.status.as_u16(),
+            "contentType":parts.headers.get(header::CONTENT_TYPE).and_then(|value| value.to_str().ok()),
+            "allowOrigin":parts.headers.get(header::ACCESS_CONTROL_ALLOW_ORIGIN).and_then(|value| value.to_str().ok()),
+            "body":serde_json::from_slice::<Value>(&body).unwrap(),
+        })
+    );
 }
 
 #[tokio::test]
