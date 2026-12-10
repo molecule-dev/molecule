@@ -26,9 +26,11 @@ type Config struct {
 	RecordsMaxAge  time.Duration
 	WASMPath       string
 	GluePath       string
-	Workers        int
-	Client         httpclient.Client
-	Engine         Engine
+	// Workers bounds concurrent local translation processes. A worker releases
+	// its loaded models once its batch completes.
+	Workers int
+	Client  httpclient.Client
+	Engine  Engine
 }
 
 type Model struct {

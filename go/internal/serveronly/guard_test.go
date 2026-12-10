@@ -64,6 +64,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ai-summarization-molecule", "bonds/aisummary/molecule"},
 		{"ai-speech-openai", "bonds/aispeech/openai"},
 		{"ai-speech-whistle", "bonds/aispeech/whistle"},
+		{"ai-translation-bergamot", "bonds/translation/bergamot"},
 		{"ai-speech-elevenlabs", "bonds/aispeech/elevenlabs"},
 		{"ai-video-generation-minimax", "bonds/aivideo/minimax"},
 		{"ai-translation-molecule", "bonds/translation/molecule"},
