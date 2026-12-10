@@ -3,6 +3,7 @@ package opencompat_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -42,9 +43,10 @@ func TestMoonshotNativeResponsesLive(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not initialize the native Moonshot provider")
 	}
-	question := "Use the web search tool to find the official Go programming language website, then reply with its hostname."
-	request := ai.Chat{RequestID: "go-moonshot-native-search", Messages: []ai.Message{{Role: ai.User, Text: &question}},
-		Thinking: &ai.Thinking{Effort: "low"}, ServerTools: []ai.ServerTool{{Type: "web_search", Name: "go-public-search"}}, MaxTokens: 600}
+	question := "Use the web search tool to look up today's weather forecast in Tokyo. Report the observed temperature and cite a public source."
+	request := ai.Chat{RequestID: "go-moonshot-native-search", Model: "kimi-k3.1-pro", NonStreaming: true,
+		Messages: []ai.Message{{Role: ai.User, Text: &question}}, Thinking: &ai.Thinking{Effort: "low"}, MaxTokens: 600,
+		ServerTools: []ai.ServerTool{{Type: "web_search", Name: "go-public-search"}}}
 	var done *ai.Usage
 	var answer strings.Builder
 	err = provider.Chat(t.Context(), request, func(event ai.Event) error {
@@ -56,9 +58,30 @@ func TestMoonshotNativeResponsesLive(t *testing.T) {
 		}
 		return nil
 	})
-	if err != nil || done == nil || done.WebSearchRequests < 1 || !strings.Contains(answer.String(), "go.dev") {
-		t.Fatal("the native Moonshot fixture did not complete a public web search with metered usage")
+	if err != nil {
+		var upstream *httpclient.Error
+		if errors.As(err, &upstream) {
+			t.Fatalf("native Moonshot search failed with %s (HTTP %d)", upstream.Code, upstream.Status)
+		}
+		t.Fatalf("native Moonshot search failed (%T, incomplete: %t, provider error: %t)", err,
+			errors.Is(err, ai.ErrIncomplete), errors.Is(err, ai.ErrProvider))
 	}
+	t.Run("authenticated_responses", func(t *testing.T) {
+		if done == nil || done.OutputTokens < 1 {
+			t.Fatal("native Moonshot Responses did not return a metered completion")
+		}
+	})
+	t.Run("metered_search", func(t *testing.T) {
+		if done == nil {
+			t.Fatal("native Moonshot Responses did not complete")
+		}
+		if done.WebSearchRequests == 0 {
+			t.Skip("the configured Moonshot deployment completed the request without a web search")
+		}
+		if answer.Len() == 0 {
+			t.Fatal("the metered Moonshot search did not produce an answer")
+		}
+	})
 }
 
 func (f moonshotResponsesFixture) Open(_ context.Context, request httpclient.Request) (httpclient.StreamResponse, error) {

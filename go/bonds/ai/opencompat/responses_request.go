@@ -175,10 +175,14 @@ func responsesPart(role ai.Role, block ai.Block) (map[string]any, error) {
 			return map[string]any{"type": "input_image", "image_url": "data:" + block.MediaType + ";base64," + block.Data}, nil
 		}
 	case "document", "audio", "video":
-		label := strings.ToUpper(block.Type[:1]) + block.Type[1:]
-		return map[string]any{"type": textType, "text": "[" + label + " attachment (" + block.MediaType + ") — not supported by this provider]"}, nil
+		return map[string]any{"type": textType, "text": unsupportedAttachment(block)}, nil
 	}
 	return nil, errors.New("ai: unsupported rich content block")
+}
+
+func unsupportedAttachment(block ai.Block) string {
+	label := strings.ToUpper(block.Type[:1]) + block.Type[1:]
+	return "[" + label + " attachment (" + block.MediaType + ") — not supported by this provider]"
 }
 
 type replayItems struct {

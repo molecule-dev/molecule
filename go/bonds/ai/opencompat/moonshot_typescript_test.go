@@ -27,7 +27,8 @@ func TestMoonshotMatchesPublishedChatCompletions(t *testing.T) {
 		t.Fatal("use an absolute path for the published Moonshot provider")
 	}
 	const key = "go-moonshot-reference-key"
-	seen := make(chan map[string]any, 6)
+	t.Setenv("KIMI_REASONING_EFFORT", "disabled")
+	seen := make(chan map[string]any, 8)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
 		if r.Method != http.MethodPost || r.URL.Path != "/go-reference/chat" || r.Header.Get("Authorization") != "Bearer "+key ||
@@ -58,10 +59,15 @@ func TestMoonshotMatchesPublishedChatCompletions(t *testing.T) {
 		{Model: "kimi-k3.1-pro-highspeed", Thinking: &ai.Thinking{Effort: "max"}},
 		{Model: "kimi-k2.7-code", Thinking: &ai.Thinking{Effort: "high"}},
 		{Model: "kimi-k2.6", Thinking: &ai.Thinking{BudgetTokens: 9000}},
+		{Model: "kimi-k2.6", Messages: []ai.Message{{Role: ai.User, Blocks: []ai.Block{
+			{Type: "text", Text: input}, {Type: "document", MediaType: "application/pdf"},
+		}}}},
 	} {
 		query.RequestID = "go-moonshot-native"
 		query.System = "go-reference-system"
-		query.Messages = []ai.Message{{Role: ai.User, Text: &input}}
+		if len(query.Messages) == 0 {
+			query.Messages = []ai.Message{{Role: ai.User, Text: &input}}
+		}
 		var result snapshot
 		err := provider.Chat(t.Context(), query, func(event ai.Event) error {
 			switch event.Type {
@@ -84,10 +90,10 @@ func TestMoonshotMatchesPublishedChatCompletions(t *testing.T) {
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "MOONSHOT_API_KEY=" + key}
 	output, err := command.Output()
 	var reference []snapshot
-	if err != nil || json.Unmarshal(output, &reference) != nil || !reflect.DeepEqual(actual, reference) || len(seen) != 6 {
+	if err != nil || json.Unmarshal(output, &reference) != nil || !reflect.DeepEqual(actual, reference) || len(seen) != 8 {
 		t.Fatal("Go and TypeScript did not report the same Moonshot stream content and usage")
 	}
-	goRequests := make([]map[string]any, 3)
+	goRequests := make([]map[string]any, len(actual))
 	for i := range goRequests {
 		goRequests[i] = <-seen
 	}
@@ -103,10 +109,11 @@ import {createProvider} from '@molecule/api-ai-moonshot';
 const provider=createProvider({apiKey:process.env.MOONSHOT_API_KEY,baseUrl:process.argv[1],completionsPath:'/go-reference/chat',
   modelMap:{'kimi-k3.1-pro-highspeed':'go-reference-model'}});
 const results=[];
-for (const [model,thinking] of [['kimi-k3.1-pro-highspeed',{effort:'max'}],['kimi-k2.7-code',{effort:'high'}],['kimi-k2.6',{budgetTokens:9000}]]) {
+for (const [model,thinking] of [['kimi-k3.1-pro-highspeed',{effort:'max'}],['kimi-k2.7-code',{effort:'high'}],['kimi-k2.6',{budgetTokens:9000}],['kimi-k2.6',undefined]]) {
   const result={sequence:[]};
+  const content=thinking ? 'go-reference-query' : [{type:'text',text:'go-reference-query'},{type:'document',mediaType:'application/pdf',data:''}];
   for await (const event of provider.chat({model,thinking,requestId:'go-moonshot-reference',system:'go-reference-system',
-    messages:[{role:'user',content:'go-reference-query'}]})) {
+    messages:[{role:'user',content}]})) {
     if (event.type==='text'||event.type==='thinking') result.sequence.push(event.type+':'+event.content);
     if (event.type==='done') result.usage=event.usage;
   }

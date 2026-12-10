@@ -513,6 +513,11 @@ func history(input []ai.Message, local, moonshot bool) ([]map[string]any, error)
 					return nil, errors.New("ai: unsupported image content type")
 				}
 				content = append(content, map[string]any{"type": "image_url", "image_url": map[string]string{"url": "data:" + part.MediaType + ";base64," + part.Data}})
+			case "document", "audio", "video":
+				if !moonshot {
+					return nil, errors.New("ai: unsupported rich content block")
+				}
+				content = append(content, map[string]any{"type": "text", "text": unsupportedAttachment(part)})
 			case "tool_use":
 				if item.Role != ai.Assistant || part.ID == "" || part.Name == "" || !json.Valid(part.Input) {
 					return nil, errors.New("ai: invalid prior tool call")

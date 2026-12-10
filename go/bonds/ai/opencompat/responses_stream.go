@@ -178,11 +178,7 @@ func (s *responsesState) accept(frame responsesFrame) (bool, error) {
 		}
 	case "response.function_call_arguments.delta":
 		if call, ok := s.calls[frame.ItemID]; ok && frame.Delta != "" {
-			count := 0
-			for _, char := range frame.Delta {
-				count += utf16.RuneLen(char)
-			}
-			return false, s.emit(ai.Event{Type: "tool_input_delta", ID: call.CallID, Chars: count, InputDelta: frame.Delta})
+			return false, s.emit(ai.Event{Type: "tool_input_delta", ID: call.CallID, Chars: utf16Length(frame.Delta), InputDelta: frame.Delta})
 		}
 	case "response.completed", "response.incomplete":
 		if len(s.calls) > 0 {
@@ -193,6 +189,14 @@ func (s *responsesState) accept(frame responsesFrame) (bool, error) {
 		return false, ai.ErrProvider
 	}
 	return false, s.emit(ai.Event{Type: "keep_alive"})
+}
+
+func utf16Length(value string) int {
+	count := 0
+	for _, char := range value {
+		count += utf16.RuneLen(char)
+	}
+	return count
 }
 
 func (s *responsesState) finishItem(item responsesItem, raw json.RawMessage) error {
