@@ -13,6 +13,7 @@ chrono.workspace = true
 flate2 = "=1.1.11"
 futures-util.workspace = true
 http.workspace = true
+hyper = { version = "=1.13.0", features = ["http1"] }
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 reqwest.workspace = true
 serde.workspace = true

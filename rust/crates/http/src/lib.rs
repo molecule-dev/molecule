@@ -15,7 +15,7 @@ use bytes::Bytes;
 use http::{Request, Response, StatusCode, header};
 use molecule_api::{
     bond::Registry,
-    http::{ApplicationClient, HttpClient, HttpError, RedirectMode},
+    http::{ApplicationClient, HttpClient, HttpError, RedirectMode, ResponseStatusText},
 };
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use reqwest::{Client, Method, RequestBuilder, Url};
@@ -236,6 +236,11 @@ async fn response_bytes(
     let mut response = Response::builder()
         .status(reply.status())
         .version(reply.version());
+    if let Some(reason) = reply.extensions().get::<hyper::ext::ReasonPhrase>() {
+        response = response.extension(ResponseStatusText(
+            reason.as_bytes().iter().copied().map(char::from).collect(),
+        ));
+    }
     *response.headers_mut().ok_or(HttpError::InvalidResponse)? = reply.headers().clone();
     let bytes = body(reply).await?;
     let bytes = if mode == ContentMode::Raw {

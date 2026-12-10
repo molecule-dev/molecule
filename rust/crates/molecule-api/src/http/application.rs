@@ -329,7 +329,26 @@ pub fn response_json<T: DeserializeOwned>(response: &Response<Vec<u8>>) -> Optio
     if response.status() == http::StatusCode::NO_CONTENT {
         return None;
     }
-    serde_json::from_slice(text_bytes(response)).ok().flatten()
+    serde_json::from_str(&response_text(response))
+        .ok()
+        .flatten()
+}
+
+/// Wire status text supplied by a transport with HTTP/1 reason phrase support.
+#[derive(Clone)]
+pub struct ResponseStatusText(pub String);
+
+/// Read the status text separately from error diagnostics.
+pub fn response_status_text(response: &Response<Vec<u8>>) -> &str {
+    if let Some(reason) = response.extensions().get::<ResponseStatusText>() {
+        return &reason.0;
+    }
+    match response.version() {
+        http::Version::HTTP_10 | http::Version::HTTP_11 => {
+            response.status().canonical_reason().unwrap_or("")
+        }
+        _ => "",
+    }
 }
 
 /// Read the response as UTF-8, replacing invalid bytes with the replacement character.

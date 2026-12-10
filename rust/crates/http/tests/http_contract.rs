@@ -10,11 +10,14 @@ use flate2::{Compression, write};
 use molecule_api::bond::{Configure, Registry};
 use molecule_api::http::{
     HTTP, HttpClient, HttpError, RedirectMode, RequestBody, RequestError, RequestOptions,
-    request_url, response_json, response_text,
+    request_url, response_json, response_status_text, response_text,
 };
 use molecule_api_http::{Fetch, ServiceClient, accepted, application_client, fetch_client, send};
 use serde_json::{Value, json};
-use tokio::net::TcpListener;
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpListener,
+};
 
 const PLAIN: &[u8] = b"rust-compression-fixture";
 const BROTLI: &[u8] = &[
@@ -96,6 +99,7 @@ async fn fetch_wire_matches_published_query_header_and_text_decoding() {
         )
         .route("/text", get(|| async { b"\xef\xbb\xbfrust-text\xff".to_vec() }))
         .route("/json", get(|| async { b"\xef\xbb\xbf{\"rust\":true}".to_vec() }))
+        .route("/json-replacement", get(|| async { b"{\"value\":\"rust-\xff\"}".to_vec() }))
         .route("/empty", get(|| async { StatusCode::NO_CONTENT }))
         .route("/binary", get(|| async { vec![0, 127, 255] }))
         .route("/encoding/{mode}", get(encoded))
@@ -123,13 +127,27 @@ async fn fetch_wire_matches_published_query_header_and_text_decoding() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let reason_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let reason_url = format!("http://{}/", reason_listener.local_addr().unwrap());
+    let reason_server = tokio::spawn(async move {
+        for _ in 0..2 {
+            let (mut stream, _) = reason_listener.accept().await.unwrap();
+            let mut headers = Vec::new();
+            while !headers.ends_with(b"\r\n\r\n") && headers.len() < 4096 {
+                headers.push(stream.read_u8().await.unwrap());
+            }
+            stream.write_all(b"HTTP/1.1 418 Rust Fixture Reason\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}").await.unwrap();
+        }
+    });
     let output = tokio::task::spawn_blocking({
         let base = base.clone();
+        let reason_url = reason_url.clone();
         move || {
             Command::new("node")
                 .arg(fixture)
                 .arg(module)
                 .arg(base)
+                .arg(reason_url)
                 .output()
         }
     })
@@ -162,10 +180,18 @@ async fn fetch_wire_matches_published_query_header_and_text_decoding() {
     let exact_header = client.get("/echo", explicit).await.unwrap();
     let text = client.get("/text", options()).await.unwrap();
     let document = client.get("/json", options()).await.unwrap();
+    let replacement = client.get("/json-replacement", options()).await.unwrap();
     let empty = client.get("/empty", options()).await.unwrap();
     let binary = client.get("/binary", options()).await.unwrap();
     let error = client.get("/refusal", options()).await.unwrap_err();
     let refusal = error.response().unwrap();
+    let reason_error = client
+        .get(&reason_url, RequestOptions::default())
+        .await
+        .unwrap_err();
+    let reason = reason_error.response().unwrap();
+    assert_eq!(response_status_text(reason), "Rust Fixture Reason");
+    assert!(!reason_error.to_string().contains("Rust Fixture Reason"));
     let redirect = client.get("/redirect", options()).await.unwrap();
     let manual = client
         .get(
@@ -203,9 +229,11 @@ async fn fetch_wire_matches_published_query_header_and_text_decoding() {
             "explicit": response_json::<Value>(&exact_header),
             "text": response_text(&text),
             "document": response_json::<Value>(&document),
+            "replacement": response_json::<Value>(&replacement),
             "empty": response_json::<Value>(&empty),
             "binary": binary.body(),
             "refusal": [json!(refusal.status().as_u16()), json!(refusal.headers()["x-rust-result"].to_str().unwrap()), json!(response_json::<Value>(refusal))],
+            "statusText": [response_status_text(refusal), response_status_text(reason)],
             "redirect": response_json::<Value>(&redirect),
             "manual": [json!(manual.status().as_u16()), json!(manual.headers()["location"].to_str().unwrap())],
             "encodings": encodings,
@@ -214,6 +242,7 @@ async fn fetch_wire_matches_published_query_header_and_text_decoding() {
         }),
         reference
     );
+    reason_server.await.unwrap();
     server.abort();
 }
 

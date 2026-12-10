@@ -5883,6 +5883,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "http",
+ "hyper",
  "molecule-api",
  "reqwest 0.13.5",
  "serde",

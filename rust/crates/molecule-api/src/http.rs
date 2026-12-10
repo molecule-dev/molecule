@@ -3,8 +3,8 @@
 mod application;
 
 pub use application::{
-    ApplicationClient, RedirectMode, RequestBody, RequestError, RequestOptions, request_url,
-    response_json, response_text,
+    ApplicationClient, RedirectMode, RequestBody, RequestError, RequestOptions, ResponseStatusText,
+    request_url, response_json, response_status_text, response_text,
 };
 
 use std::fmt;
