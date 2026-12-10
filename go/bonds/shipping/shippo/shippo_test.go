@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,12 +13,14 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/shipping/easypost"
 	"github.com/molecule-dev/molecule/go/bonds/shipping/shippo"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/shipping"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/internal/publicnet"
 )
 
 func TestShippingAmbientCredentialsStayWithDeployment(t *testing.T) {
@@ -258,10 +261,11 @@ func TestShippoSandboxLabelLive(t *testing.T) {
 		t.Fatal("could not initialize Shippo test-mode provider")
 	}
 	const fixturePhone = "+14155550100"
+	// Use the full address pair from the vendor's basic-shipment example.
 	quote, err := provider.CreateShipment(t.Context(), shipping.Shipment{
-		From:    shipping.Address{Name: "go-sandbox-sender", Street1: "215 Clayton St", City: "San Francisco", State: "CA", PostalCode: "94117", Country: "US", Phone: fixturePhone},
-		To:      shipping.Address{Name: "go-sandbox-recipient", Street1: "965 Mission St", City: "San Francisco", State: "CA", PostalCode: "94103", Country: "US", Phone: fixturePhone},
-		Parcels: []shipping.Parcel{{Length: 10, Width: 8, Height: 6, Weight: 1}},
+		From:    shipping.Address{Name: "go-sandbox-sender", Street1: "965 Mission St", Street2: "Unit 480", City: "San Francisco", State: "CA", PostalCode: "94103", Country: "US", Phone: fixturePhone},
+		To:      shipping.Address{Name: "go-sandbox-recipient", Street1: "1092 Indian Summer Ct", City: "San Jose", State: "CA", PostalCode: "95122", Country: "US", Phone: fixturePhone},
+		Parcels: []shipping.Parcel{{Length: 5, Width: 5, Height: 5, Weight: 2}},
 	})
 	if err != nil || len(quote.Rates) == 0 {
 		t.Fatalf("Shippo sandbox quote did not return rates: %v", err)
@@ -274,7 +278,28 @@ func TestShippoSandboxLabelLive(t *testing.T) {
 	if err != nil || label.ID == "" || label.TrackingNumber == "" || label.Amount == nil {
 		t.Fatalf("Shippo sandbox label could not be verified: %v", err)
 	}
-	if err := provider.VoidLabel(t.Context(), label.ID); err != nil {
-		t.Fatalf("Shippo sandbox refund was rejected: %v", err)
+	defer func() {
+		if err := provider.VoidLabel(t.Context(), label.ID); err != nil {
+			t.Errorf("Shippo sandbox refund was rejected: %v", err)
+		}
+	}()
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, label.LabelURL, nil)
+	if err != nil || request.URL.Scheme != "https" || request.URL.User != nil || !publicnet.AcceptableHost(request.URL.Hostname()) {
+		t.Fatal("Shippo did not return a usable HTTPS sandbox label URL")
+	}
+	client := &http.Client{Timeout: 25 * time.Second, CheckRedirect: func(request *http.Request, previous []*http.Request) error {
+		if len(previous) >= 5 || request.URL.Scheme != "https" || request.URL.User != nil || !publicnet.AcceptableHost(request.URL.Hostname()) {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal("Shippo sandbox label download failed")
+	}
+	defer response.Body.Close()
+	var kind [5]byte
+	if _, err := io.ReadFull(response.Body, kind[:]); response.StatusCode != http.StatusOK || err != nil || string(kind[:]) != "%PDF-" {
+		t.Fatal("Shippo sandbox label did not download as a PDF")
 	}
 }
