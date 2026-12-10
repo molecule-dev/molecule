@@ -159,16 +159,22 @@ pub fn generate(value: &str, options: &Options<'_>) -> Result<Output, QrError> {
     match options.format {
         Format::Svg => render_svg(&matrix, options).map(Output::Svg),
         Format::Png => render_png(&matrix, options).map(Output::Png),
-        Format::DataUrl => render_svg(&matrix, options).map(|svg| {
-            Output::DataUrl(format!(
-                "data:{SVG_CONTENT_TYPE};base64,{}",
-                STANDARD.encode(svg)
-            ))
-        }),
+        Format::DataUrl => render_svg(&matrix, options).map(svg_data_url),
     }
 }
 
+fn svg_data_url(svg: String) -> Output {
+    Output::DataUrl(format!(
+        "data:{SVG_CONTENT_TYPE};base64,{}",
+        STANDARD.encode(svg)
+    ))
+}
+
 pub fn svg_path(matrix: &Matrix) -> String {
+    svg_path_with_margin(matrix, f64::from(matrix.margin))
+}
+
+fn svg_path_with_margin(matrix: &Matrix, margin: f64) -> String {
     let mut path = String::new();
     let count = matrix.module_count();
     for row in 0..count {
@@ -186,8 +192,8 @@ pub fn svg_path(matrix: &Matrix) -> String {
             let _ = write!(
                 path,
                 "M{} {}h{length}v1h-{length}z",
-                start + matrix.margin,
-                row + matrix.margin
+                f64::from(start) + margin,
+                f64::from(row) + margin
             );
         }
     }
@@ -196,10 +202,19 @@ pub fn svg_path(matrix: &Matrix) -> String {
 
 pub fn render_svg(matrix: &Matrix, options: &Options<'_>) -> Result<String, QrError> {
     let size = checked_size(options.size)?;
+    render_svg_with_dimensions(matrix, options, f64::from(size), f64::from(matrix.margin))
+}
+
+fn render_svg_with_dimensions(
+    matrix: &Matrix,
+    options: &Options<'_>,
+    size: f64,
+    margin: f64,
+) -> Result<String, QrError> {
     let background = safe_fill(options.background)?;
     let foreground = safe_fill(options.foreground)?;
-    let extent = matrix.extent();
-    let path = svg_path(matrix);
+    let extent = f64::from(matrix.module_count()) + margin * 2.0;
+    let path = svg_path_with_margin(matrix, margin);
     Ok(format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{size}\" height=\"{size}\" viewBox=\"0 0 {extent} {extent}\" shape-rendering=\"crispEdges\"><rect x=\"0\" y=\"0\" width=\"{extent}\" height=\"{extent}\" fill=\"{background}\"/><path d=\"{path}\" fill=\"{foreground}\"/></svg>"
     ))

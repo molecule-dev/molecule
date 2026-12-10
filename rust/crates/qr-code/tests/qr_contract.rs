@@ -33,6 +33,11 @@ fn qr_matrix_svg_data_url_and_png_preserve_geometry_and_color() {
     assert!(svg.contains("width=\"96\" height=\"96\" viewBox=\"0 0 25 25\""));
     assert!(svg.contains("fill=\"#f80\""));
     assert!(svg.contains("fill=\"#eef0ff\""));
+    // Markup and decoded RGB pixels from @molecule/api-qr-code 1.0.4.
+    assert_eq!(
+        format!("{:x}", Sha256::digest(&svg)),
+        "2a5d518335daa592c396a5d8857e9d27affe5a384f45f0e84c377619e3ff5035"
+    );
     let data_url_options = Options {
         format: Format::DataUrl,
         ..options
@@ -65,6 +70,10 @@ fn qr_matrix_svg_data_url_and_png_preserve_geometry_and_color() {
     let mut bytes = vec![0; reader.output_buffer_size().expect("decoded size")];
     let info = reader.next_frame(&mut bytes).expect("decoded pixels");
     assert_eq!((info.width, info.height), (96, 96));
+    assert_eq!(
+        format!("{:x}", Sha256::digest(&bytes[..info.buffer_size()])),
+        "bb3549a976a69ef5fe6ac5914838d2818b38b500dbc4ab4b478a920815807782"
+    );
     assert_eq!(&bytes[0..3], &[238, 240, 255]);
     let top_left = (16 * 96 + 16) * 3;
     assert_eq!(&bytes[top_left..top_left + 3], &[255, 136, 0]);
@@ -222,6 +231,10 @@ async fn qr_handler_validates_route_values_and_keeps_response_formats_and_bounds
         .await;
     assert_eq!(svg.status(), StatusCode::OK);
     assert_eq!(svg.headers()[header::CONTENT_TYPE], SVG_CONTENT_TYPE);
+    assert_eq!(
+        format!("{:x}", Sha256::digest(svg.body())),
+        "63ccfc897b1eeacb70cf2d9502ad03eff922cfcd0f34003cc5be9bb8eeb705ba"
+    );
     assert!(
         std::str::from_utf8(svg.body())
             .expect("SVG")
@@ -246,6 +259,21 @@ async fn qr_handler_validates_route_values_and_keeps_response_formats_and_bounds
         "text/plain; charset=utf-8"
     );
     assert!(data_url.body().starts_with(b"data:image/svg+xml;base64,"));
+    assert_eq!(
+        format!("{:x}", Sha256::digest(data_url.body())),
+        "e3289b76256cd26f24ecffbc15444a1e6e0749cdb202fe44aa99e1c757f305b4"
+    );
+    let fractional = handler
+        .handle(
+            Some("rust-test"),
+            &[("format", "svg"), ("size", "72.5"), ("margin", "1.5")],
+        )
+        .await;
+    assert_eq!(fractional.status(), StatusCode::OK);
+    assert_eq!(
+        format!("{:x}", Sha256::digest(fractional.body())),
+        "290a30c75087996745412a545308dd336cd6444973a1a8806a9174a755aacc58"
+    );
     let scientific_size = handler
         .handle(
             Some("rust-test"),

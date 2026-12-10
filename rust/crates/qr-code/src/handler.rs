@@ -6,7 +6,10 @@ use molecule_api::middleware::validation::coerce_numeric_text;
 use percent_encoding::percent_decode_str;
 use serde_json::json;
 
-use crate::{Correction, Format, Options, Output, PNG_CONTENT_TYPE, SVG_CONTENT_TYPE, generate};
+use crate::{
+    Correction, Format, Options, Output, PNG_CONTENT_TYPE, QrError, SVG_CONTENT_TYPE, build_matrix,
+    generate, render_svg_with_dimensions, svg_data_url,
+};
 
 #[async_trait]
 pub trait Validator: Send + Sync {
@@ -34,6 +37,27 @@ impl Default for HandlerOptions {
 #[derive(Default)]
 pub struct Handler(HandlerOptions);
 
+struct RequestOptions<'a> {
+    render: Options<'a>,
+    size: f64,
+    margin: f64,
+}
+
+impl RequestOptions<'_> {
+    fn generate(&self, value: &str) -> Result<Output, QrError> {
+        if self.render.format == Format::Png {
+            return generate(value, &self.render);
+        }
+        let matrix = build_matrix(value, self.render.correction, self.render.margin)?;
+        let svg = render_svg_with_dimensions(&matrix, &self.render, self.size, self.margin)?;
+        Ok(if self.render.format == Format::DataUrl {
+            svg_data_url(svg)
+        } else {
+            Output::Svg(svg)
+        })
+    }
+}
+
 impl Handler {
     pub fn new(options: HandlerOptions) -> Self {
         Self(options)
@@ -53,7 +77,7 @@ impl Handler {
             Ok(options) => options,
             Err(error) => return bad_request(&error),
         };
-        let rendered = match generate(&decoded, &options) {
+        let rendered = match options.generate(&decoded) {
             Ok(rendered) => rendered,
             Err(error) => return bad_request(&error.to_string()),
         };
@@ -77,7 +101,7 @@ impl Handler {
         }
     }
 
-    fn options<'a>(&self, query: &[(&'a str, &'a str)]) -> Result<Options<'a>, String> {
+    fn options<'a>(&self, query: &[(&'a str, &'a str)]) -> Result<RequestOptions<'a>, String> {
         let first = |wanted: &str| {
             query
                 .iter()
@@ -96,7 +120,7 @@ impl Handler {
         };
         let size =
             first("size").map_or_else(|| f64::from(self.0.default_size), coerce_numeric_text);
-        if !size.is_finite() || size <= 0.0 || size.fract() != 0.0 {
+        if !size.is_finite() || size <= 0.0 || (format == Format::Png && size.fract() != 0.0) {
             return Err("size must be a positive number".to_owned());
         }
         let maximum = self.0.max_size.min(super::MAX_IMAGE_SIDE);
@@ -114,17 +138,21 @@ impl Handler {
         if !margin.is_finite()
             || margin < 0.0
             || margin > f64::from(u32::MAX)
-            || margin.fract() != 0.0
+            || (format == Format::Png && margin.fract() != 0.0)
         {
             return Err("margin must be a non-negative number".to_owned());
         }
-        Ok(Options {
-            format,
-            size: size as u32,
-            correction,
-            margin: margin as u32,
-            foreground: first("fgColor").unwrap_or("#000"),
-            background: first("bgColor").unwrap_or("#fff"),
+        Ok(RequestOptions {
+            render: Options {
+                format,
+                size: size.ceil() as u32,
+                correction,
+                margin: margin.ceil() as u32,
+                foreground: first("fgColor").unwrap_or("#000"),
+                background: first("bgColor").unwrap_or("#fff"),
+            },
+            size,
+            margin,
         })
     }
 }
