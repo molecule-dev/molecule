@@ -426,14 +426,32 @@ fn directory_error(path: &Path, error: std::io::Error) -> ContentValidationError
 }
 
 fn read_file(path: &Path, name: &str) -> Result<String, ContentValidationError> {
-    let mut source = String::new();
-    fs::File::open(path)
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let mut source = Vec::new();
+    options
+        .open(path)
         .and_then(|file| {
+            if !file.metadata()?.is_file() {
+                return Err(std::io::Error::other("path is not a regular file"));
+            }
             file.take(MAX_FILE_BYTES as u64 + 1)
-                .read_to_string(&mut source)
+                .read_to_end(&mut source)
         })
         .map_err(|error| {
             ContentValidationError::new(name, format!("content file cannot be read: {error}"), None)
         })?;
-    Ok(source)
+    if source.len() > MAX_FILE_BYTES {
+        return Err(ContentValidationError::new(
+            name,
+            "content file exceeds the supported size",
+            None,
+        ));
+    }
+    Ok(String::from_utf8_lossy(&source).into_owned())
 }

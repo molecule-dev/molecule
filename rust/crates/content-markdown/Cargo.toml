@@ -13,6 +13,9 @@ serde_json.workspace = true
 serde-saphyr = { version = "=3.0.0", default-features = false, features = ["deserialize"] }
 tokio.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.191"
+
 [dev-dependencies]
 uuid.workspace = true
 

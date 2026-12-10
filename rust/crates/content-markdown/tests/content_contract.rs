@@ -325,8 +325,12 @@ async fn directory_scan_matches_published_unicode_extensions_and_duplicate_paths
     let first = "rust-\u{10000}.ÄMD";
     let second = "rust-\u{e000}.ämd";
     let extensions = vec![".ÄMD".to_owned()];
-    root.write(first, "---\nslug: rust-first\n---\nRust first");
     root.write(second, "---\nslug: rust-second\n---\nRust second");
+    fs::write(
+        root.0.join(first),
+        b"---\nslug: rust-first\n---\nRust \xf0\x90\x80 content \xff",
+    )
+    .unwrap();
     let provider = Markdown::new(MarkdownConfig {
         extensions: extensions.clone(),
         ..MarkdownConfig::default()
@@ -362,6 +366,7 @@ async fn directory_scan_matches_published_unicode_extensions_and_duplicate_paths
             .collect::<Vec<_>>(),
         ["rust-first", "rust-second"]
     );
+    assert_eq!(records[0].body, "Rust \u{fffd} content \u{fffd}");
     assert_eq!(json!({"records": records}), reference());
 
     root.write(second, "---\nslug: rust-first\n---\nRust duplicate");
@@ -372,6 +377,25 @@ async fn directory_scan_matches_published_unicode_extensions_and_duplicate_paths
     assert!(error.path.ends_with(second));
     assert!(error.reason.ends_with(first));
     assert_eq!(json!({"error": error}), reference());
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn markdown_directory_uses_regular_files_within_the_content_tree() {
+    let root = Fixture::new();
+    let outside = Fixture::new();
+    root.write("rust-post.md", "Rust article");
+    outside.write("rust-other.md", "Separate fixture");
+    std::os::unix::fs::symlink(outside.0.join("rust-other.md"), root.0.join("rust-link.md"))
+        .unwrap();
+    std::os::unix::fs::symlink(&outside.0, root.0.join("rust-linked-directory")).unwrap();
+    let records = Markdown::default()
+        .read_directory(root.directory(), &ContentReadOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].slug, "rust-post");
+    assert_eq!(records[0].body, "Rust article");
 }
 
 #[tokio::test]
