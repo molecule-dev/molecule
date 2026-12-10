@@ -179,6 +179,27 @@ async fn run_contract(database: Arc<dyn Database>, table: String) {
     assert!(excel.contains("hello &amp; &lt;one&gt;"));
     assert!(!excel.contains("ss:Formula"));
 
+    let schema_order: ExportQuery = serde_json::from_value(json!({
+        "orderBy": [{"field":"score","direction":"asc"}], "limit": 1
+    }))
+    .unwrap();
+    let csv = client
+        .export_csv(&table, schema_order.clone())
+        .await
+        .unwrap();
+    assert_eq!(
+        csv.as_slice(),
+        b"id;label;score;note\nrust-third;Number;-7;-7.25"
+    );
+    let excel =
+        String::from_utf8(client.export_excel(&table, schema_order).await.unwrap()).unwrap();
+    assert!(excel.contains(concat!(
+        "<Row><Cell><Data ss:Type=\"String\">id</Data></Cell>",
+        "<Cell><Data ss:Type=\"String\">label</Data></Cell>",
+        "<Cell><Data ss:Type=\"String\">score</Data></Cell>",
+        "<Cell><Data ss:Type=\"String\">note</Data></Cell></Row>"
+    )));
+
     let compact = CsvProvider::new(
         database,
         Config {

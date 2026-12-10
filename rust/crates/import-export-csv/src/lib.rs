@@ -234,10 +234,10 @@ impl ImportExportProvider for CsvProvider {
         table: &str,
         query: ExportQuery,
     ) -> Result<Vec<u8>, ImportExportError> {
-        let rows = self.load_rows(table, &query).await?;
+        let page = self.load_page(table, &query).await?;
         Ok(format_csv(
-            &rows,
-            query.columns.as_deref(),
+            &page.rows,
+            page.columns.as_deref(),
             self.config.delimiter,
         ))
     }
@@ -247,7 +247,7 @@ impl ImportExportProvider for CsvProvider {
         table: &str,
         query: ExportQuery,
     ) -> Result<Vec<ImportRow>, ImportExportError> {
-        self.load_rows(table, &query).await
+        Ok(self.load_page(table, &query).await?.rows)
     }
 
     async fn export_excel(
@@ -255,8 +255,8 @@ impl ImportExportProvider for CsvProvider {
         table: &str,
         query: ExportQuery,
     ) -> Result<Vec<u8>, ImportExportError> {
-        let rows = self.load_rows(table, &query).await?;
-        Ok(spreadsheet(&rows, query.columns.as_deref()))
+        let page = self.load_page(table, &query).await?;
+        Ok(spreadsheet(&page.rows, page.columns.as_deref()))
     }
 
     async fn get_job_status(&self, job_id: Uuid) -> ImportJobStatus {

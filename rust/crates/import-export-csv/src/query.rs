@@ -8,12 +8,17 @@ use serde_json::Value;
 
 use crate::CsvProvider;
 
+pub(crate) struct ExportPage {
+    pub rows: Vec<ImportRow>,
+    pub columns: Option<Vec<String>>,
+}
+
 impl CsvProvider {
-    pub(crate) async fn load_rows(
+    pub(crate) async fn load_page(
         &self,
         table: &str,
         query: &ExportQuery,
-    ) -> Result<Vec<ImportRow>, ImportExportError> {
+    ) -> Result<ExportPage, ImportExportError> {
         let table = identifier(table)?;
         let columns = query
             .columns
@@ -60,9 +65,9 @@ impl CsvProvider {
             .limit
             .unwrap_or(self.config.max_export_rows)
             .min(self.config.max_export_rows);
-        let rows = self
+        let result = self
             .store
-            .project_page(
+            .project_page_with_fields(
                 &table,
                 &columns,
                 &filters,
@@ -71,14 +76,20 @@ impl CsvProvider {
             )
             .await
             .map_err(database_error)?;
-        Ok(rows
+        let columns = query.columns.clone().or_else(|| {
+            (!result.fields.is_empty())
+                .then(|| result.fields.into_iter().map(|field| field.name).collect())
+        });
+        let rows = result
+            .rows
             .into_iter()
             .map(|row| {
                 row.into_iter()
                     .map(|(key, value)| (key, json_cell(value)))
                     .collect()
             })
-            .collect())
+            .collect();
+        Ok(ExportPage { rows, columns })
     }
 }
 

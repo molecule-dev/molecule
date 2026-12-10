@@ -262,6 +262,21 @@ impl<'a> DataStore<'a> {
         order: &[Order],
         page: Page,
     ) -> Result<Vec<Row>, DatabaseError> {
+        Ok(self
+            .project_page_with_fields(table, columns, filters, order, page)
+            .await?
+            .rows)
+    }
+
+    /// Fetch a bounded page and its field metadata in database projection order.
+    pub async fn project_page_with_fields(
+        &self,
+        table: &Identifier,
+        columns: &[Identifier],
+        filters: &[Filter<'_>],
+        order: &[Order],
+        page: Page,
+    ) -> Result<QueryResult, DatabaseError> {
         let mut query = if columns.is_empty() {
             select(self.dialect, table, filters, order)
         } else {
@@ -277,7 +292,7 @@ impl<'a> DataStore<'a> {
         query.bind(Parameter::Integer(i64::from(page.limit.get())));
         query.sql.push_str(" OFFSET ");
         query.bind(Parameter::Integer(i64::from(page.offset)));
-        self.rows(table, query).await
+        self.result(table, query).await
     }
 
     /// Fetch a page and its total in one database snapshot, including an empty page.
@@ -532,14 +547,22 @@ impl<'a> DataStore<'a> {
     }
 
     async fn rows(&self, table: &Identifier, query: Query<'_>) -> Result<Vec<Row>, DatabaseError> {
+        Ok(self.result(table, query).await?.rows)
+    }
+
+    async fn result(
+        &self,
+        table: &Identifier,
+        query: Query<'_>,
+    ) -> Result<QueryResult, DatabaseError> {
         if self.dialect == SqlDialect::Sqlite {
-            return sqlite::query_rows(&self.access, table, query).await;
+            return sqlite::query_result(&self.access, table, query).await;
         }
-        let mut rows = query.execute(&self.access).await?.rows;
+        let mut result = query.execute(&self.access).await?;
         if self.dialect == SqlDialect::Mysql {
-            mysql::normalize_text_columns(&self.access, table, &mut rows).await?;
+            mysql::normalize_text_columns(&self.access, table, &mut result.rows).await?;
         }
-        Ok(rows)
+        Ok(result)
     }
 }
 
