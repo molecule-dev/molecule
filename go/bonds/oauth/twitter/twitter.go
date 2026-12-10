@@ -2,84 +2,57 @@
 package twitter
 
 import (
-	"context"
-	"net/url"
+	"cmp"
+	"encoding/json"
+	"net/http"
 	"strings"
 
-	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/oauth"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/oauthwire"
 )
 
-type Config struct {
-	ClientID                           string
-	ClientSecret                       string `json:"-"`
-	AuthorizeURL, TokenURL, ProfileURL string
-	RedirectURI                        string
-	Client                             httpclient.Client `json:"-"`
-}
+const Name = "twitter"
 
-type Provider struct{ wire oauthwire.Client }
+type Config = oauthwire.ApplicationConfig
+type Provider = oauthwire.Application
 
-var _ oauth.Provider = (*Provider)(nil)
-
-func New(cfg Config) (*Provider, error) {
-	endpoint := oauthwire.EnvOr(cfg.ProfileURL, "OAUTH_TWITTER_USER_URL", "https://api.twitter.com/2/users/me")
-	profile, err := url.Parse(endpoint)
-	if err != nil || !oauthwire.ValidEndpoint(endpoint) {
-		return nil, oauthwire.ErrConfiguration
-	}
-	query := profile.Query()
-	if !query.Has("user.fields") {
-		query.Set("user.fields", "description,profile_image_url")
-	}
-	profile.RawQuery = query.Encode()
-	wire, err := oauthwire.New(oauthwire.Config{
-		ClientID: oauthwire.EnvOr(cfg.ClientID, "OAUTH_TWITTER_CLIENT_ID", ""), ClientSecret: oauthwire.EnvOr(cfg.ClientSecret, "OAUTH_TWITTER_CLIENT_SECRET", ""),
-		AuthorizeURL: oauthwire.EnvOr(cfg.AuthorizeURL, "OAUTH_TWITTER_AUTHORIZE_URL", "https://x.com/i/oauth2/authorize"),
-		TokenURL:     oauthwire.EnvOr(cfg.TokenURL, "OAUTH_TWITTER_TOKEN_URL", "https://api.twitter.com/2/oauth2/token"),
-		ProfileURL:   profile.String(), Scopes: "users.read tweet.read", TokenBasicAuth: true, Client: cfg.Client,
-		DefaultRedirectURI: oauthwire.EnvOr(cfg.RedirectURI, "APP_ORIGIN", ""),
+func New(config Config) (*Provider, error) {
+	return oauthwire.NewApplication(config, oauthwire.ApplicationSpec{
+		Name: Name, Label: "X", Scopes: "users.read tweet.read", TokenBasicAuth: true,
+		AuthorizeURL: "https://x.com/i/oauth2/authorize", TokenURL: "https://api.twitter.com/2/oauth2/token",
+		ProfileURL: "https://api.twitter.com/2/users/me", ProfileEnvelope: "data",
+		ProfileParameters: map[string]string{"user.fields": "description,profile_image_url"},
+		Definitions:       SecretDefinitions(), Normalize: normalize, RejectGrant: rejectedCode,
 	})
-	if err != nil {
-		return nil, err
-	}
-	return &Provider{wire: wire}, nil
 }
 
-func (Config) String() string        { return "X OAuth configuration" }
-func (c Config) GoString() string    { return c.String() }
-func (*Provider) String() string     { return "X OAuth provider" }
-func (p *Provider) GoString() string { return p.String() }
-
-func (p *Provider) Authorize(params oauth.Authorization) (*url.URL, error) {
-	return p.wire.Authorize(params)
+func normalize(profile oauthwire.Fields) oauth.User {
+	id := profile.Text("id")
+	return oauth.User{Subject: id, Username: cmp.Or(profile.Text("username"), id) + "@" + Name,
+		Name: profile.Text("name"), Bio: profile.Text("description"), Email: profile.Text("email"),
+		Avatar: strings.Replace(profile.Text("profile_image_url"), "_normal", "_400x400", 1)}
 }
 
-func (p *Provider) Verify(ctx context.Context, exchange oauth.Exchange) (oauth.User, error) {
-	token, err := p.wire.AccessToken(ctx, exchange)
-	if err != nil {
-		return oauth.User{}, err
+func rejectedCode(status int, raw []byte) bool {
+	if status != http.StatusBadRequest {
+		return false
 	}
-	type profile struct {
-		Data struct {
-			ID, Username, Name, Description, Email string
-			Avatar                                 string `json:"profile_image_url"`
-		}
+	var response struct {
+		Code        string `json:"error"`
+		Description string `json:"error_description"`
 	}
-	response, err := oauthwire.Profile[profile](ctx, p.wire, "", token)
-	if err != nil {
-		return oauth.User{}, err
+	return json.Unmarshal(raw, &response) == nil && (response.Code == "invalid_grant" ||
+		response.Code == "invalid_request" && strings.Contains(strings.ToLower(response.Description), "authorization code"))
+}
+
+func SecretDefinitions() []secrets.Definition {
+	required := true
+	const help = "https://developer.x.com/en/portal/dashboard"
+	return []secrets.Definition{
+		{Key: "OAUTH_TWITTER_CLIENT_ID", Required: &required, HelpURL: help,
+			Description: "X (Twitter) OAuth client ID — Create a project + app in the X developer portal, enable OAuth 2.0, and copy the client ID."},
+		{Key: "OAUTH_TWITTER_CLIENT_SECRET", Required: &required, HelpURL: help,
+			Description: "X (Twitter) OAuth client secret — Shown when enabling OAuth 2.0 for your app in the X developer portal."},
 	}
-	data := response.Data
-	id := strings.TrimSpace(data.ID)
-	if id == "" {
-		return oauth.User{}, oauth.ErrRejected
-	}
-	handle := strings.TrimSpace(data.Username)
-	if handle == "" {
-		handle = id
-	}
-	return oauth.User{Subject: id, Username: handle + "@twitter", Name: data.Name, Bio: data.Description,
-		Avatar: strings.Replace(data.Avatar, "_normal", "_400x400", 1), Email: data.Email}, nil
 }

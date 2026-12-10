@@ -1,9 +1,13 @@
 package conformance_test
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -11,6 +15,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/oauth/microsoft"
 	"github.com/molecule-dev/molecule/go/bonds/oauth/twitter"
 	"github.com/molecule-dev/molecule/go/core/oauth"
+	"github.com/molecule-dev/molecule/go/internal/oauthwire"
 )
 
 func TestGitLabMicrosoftAndXOAuth(t *testing.T) {
@@ -56,9 +61,18 @@ func TestGitLabMicrosoftAndXOAuth(t *testing.T) {
 					} else if r.Form.Get("client_secret") != credential {
 						t.Error("confidential client exchange omitted its form credential")
 					}
-					if r.Form.Get("code") == "go-rejected" {
+					switch r.Form.Get("code") {
+					case "go-rejected":
 						w.WriteHeader(400)
 						_, _ = w.Write([]byte(`{"error":"invalid_grant"}`))
+						return
+					case "go-x-expired":
+						w.WriteHeader(400)
+						_, _ = w.Write([]byte(`{"error":"invalid_request","error_description":"Value passed for the authorization code was invalid or expired."}`))
+						return
+					case "go-x-malformed":
+						w.WriteHeader(400)
+						_, _ = w.Write([]byte(`{"error":"invalid_request","error_description":"Missing unrelated parameter."}`))
 						return
 					}
 					_, _ = w.Write([]byte(`{"access_token":"go-access-token"}`))
@@ -98,6 +112,13 @@ func TestGitLabMicrosoftAndXOAuth(t *testing.T) {
 			if fixture.name == "microsoft" {
 				want.ProfileData = oauth.NewProfileData([]byte(`{"id":"go-graph-id","name":"Go Microsoft","email":"go-graph@example.com"}`))
 			}
+			if fixture.name == "twitter" {
+				var profile struct{ Data json.RawMessage }
+				if err := json.Unmarshal([]byte(fixture.profile), &profile); err != nil {
+					t.Fatal(err)
+				}
+				want.ProfileData = oauth.NewProfileData(profile.Data)
+			}
 			if err != nil || user != want {
 				t.Fatal("trusted provider identity or mailbox policy did not normalize correctly")
 			}
@@ -105,6 +126,55 @@ func TestGitLabMicrosoftAndXOAuth(t *testing.T) {
 			if _, err := provider.Verify(t.Context(), exchange); !errors.Is(err, oauth.ErrRejected) {
 				t.Fatal("invalid grant was not mapped to stable rejection")
 			}
+			if fixture.name == "twitter" {
+				exchange.Code = "go-x-expired"
+				if _, err := provider.Verify(t.Context(), exchange); !errors.Is(err, oauth.ErrRejected) {
+					t.Fatal("X misclassified an affirmatively expired code")
+				}
+				exchange.Code = "go-x-malformed"
+				if _, err := provider.Verify(t.Context(), exchange); !errors.Is(err, oauthwire.ErrUpstream) || errors.Is(err, oauth.ErrRejected) {
+					t.Fatal("an upstream X request error looked like a rejected user grant")
+				}
+				t.Run("published_provider", func(t *testing.T) {
+					fixture := os.Getenv("MOLECULE_TEST_TWITTER_OAUTH_NODE_DIR")
+					if fixture == "" {
+						t.Skip("requires the published TypeScript X OAuth package")
+					}
+					if !filepath.IsAbs(fixture) {
+						t.Fatal("configure an absolute path for the X OAuth reference")
+					}
+					cmd := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", publishedTwitter)
+					cmd.Dir = fixture
+					cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "OAUTH_TWITTER_CLIENT_ID=" + id,
+						"OAUTH_TWITTER_CLIENT_SECRET=" + credential, "APP_ORIGIN=https://go.invalid/go-callback",
+						"OAUTH_TWITTER_AUTHORIZE_URL=" + server.URL + "/authorize", "OAUTH_TWITTER_TOKEN_URL=" + server.URL + "/token",
+						"OAUTH_TWITTER_USER_URL=" + server.URL + "/profile"}
+					if err := cmd.Run(); err != nil {
+						t.Fatal("the published X OAuth provider did not match the native contract")
+					}
+				})
+			}
 		})
 	}
 }
+
+const publishedTwitter = `
+import assert from 'node:assert/strict';
+import {setClient} from '@molecule/api-http';
+import {provider} from '@molecule/api-http-fetch';
+import {getAuthorizeUrl, verify} from '@molecule/api-oauth-twitter';
+setClient(provider);
+const url=new URL(getAuthorizeUrl({state:'go-state',codeChallenge:'go-challenge',redirectUri:process.env.APP_ORIGIN}));
+assert.equal(url.searchParams.get('scope'),'users.read tweet.read');
+assert.equal(url.searchParams.get('code_challenge_method'),'S256');
+assert.equal(url.searchParams.has('client_secret'),false);
+const run=(code)=>verify(code,'go-verifier');
+const profile=await run('go-code');
+assert.deepEqual([profile.oauthId,profile.username,profile.name,profile.bio,profile.avatar,profile.email,profile.emailVerified],
+  ['go-x-id','go-x@twitter','Go X','Go profile','https://go.invalid/go_400x400.jpg','go-x@example.com',false]);
+assert.equal(profile.oauthData.id,'go-x-id');
+assert.equal(profile.oauthData.profile_image_url,'https://go.invalid/go_normal.jpg');
+assert.equal(await run('go-rejected'),null);
+assert.equal(await run('go-x-expired'),null);
+await assert.rejects(run('go-x-malformed'));
+`

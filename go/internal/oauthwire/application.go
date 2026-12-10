@@ -32,7 +32,9 @@ func (c ApplicationConfig) GoString() string { return c.String() }
 // ApplicationSpec defines the provider's wire protocol and verified profile mapping.
 type ApplicationSpec struct {
 	Name, Label, AuthorizeURL, TokenURL, ProfileURL, Scopes string
-	WithoutPKCE, ImplicitGrantType                          bool
+	WithoutPKCE, ImplicitGrantType, TokenBasicAuth          bool
+	ProfileEnvelope                                         string
+	ProfileParameters                                       map[string]string
 	Definitions                                             []secrets.Definition
 	Normalize                                               func(Fields) oauth.User
 	RejectGrant                                             func(int, []byte) bool
@@ -69,7 +71,8 @@ func (p *Application) connect() (Client, string, error) {
 		AuthorizeURL: cmp.Or(cfg.AuthorizeURL, deploymentAuthorize), TokenURL: cmp.Or(cfg.TokenURL, deploymentToken),
 		ProfileURL: cmp.Or(cfg.ProfileURL, deploymentProfile), Scopes: spec.Scopes,
 		DefaultRedirectURI: EnvOr(cfg.RedirectURI, "APP_ORIGIN", ""), WithoutPKCE: spec.WithoutPKCE,
-		ImplicitGrantType: spec.ImplicitGrantType, RejectGrant: rejectGrant, TokenError: spec.TokenError, Timeout: 15 * time.Second,
+		ImplicitGrantType: spec.ImplicitGrantType, TokenBasicAuth: spec.TokenBasicAuth,
+		RejectGrant: rejectGrant, TokenError: spec.TokenError, Timeout: 15 * time.Second,
 	}
 	if cfg.Client == nil && settings.AuthorizeURL == deploymentAuthorize && settings.TokenURL == deploymentToken && settings.ProfileURL == deploymentProfile {
 		settings.ClientID = EnvOr(cfg.ClientID, clientIDKey, "")
@@ -80,6 +83,20 @@ func (p *Application) connect() (Client, string, error) {
 		missingKey = clientIDKey
 	} else if settings.ClientSecret == "" {
 		missingKey = clientSecretKey
+	}
+	if len(spec.ProfileParameters) > 0 {
+		profile, err := url.Parse(settings.ProfileURL)
+		if err != nil {
+			return Client{}, missingKey, ErrConfiguration
+		}
+		query := profile.Query()
+		for key, value := range spec.ProfileParameters {
+			if !query.Has(key) {
+				query.Set(key, value)
+			}
+		}
+		profile.RawQuery = query.Encode()
+		settings.ProfileURL = profile.String()
 	}
 	wire, err := New(settings)
 	return wire, missingKey, err
@@ -128,6 +145,14 @@ func (p *Application) Verify(ctx context.Context, exchange oauth.Exchange) (oaut
 	if err != nil {
 		p.track(ctx, profileOperation, "OAuthTransportError")
 		return oauth.User{}, err
+	}
+	if p.spec.ProfileEnvelope != "" {
+		var members map[string]json.RawMessage
+		if json.Unmarshal(raw, &members) == nil {
+			raw = members[p.spec.ProfileEnvelope]
+		} else {
+			raw = nil
+		}
 	}
 	var fields Fields
 	if json.Unmarshal(raw, &fields) != nil {
