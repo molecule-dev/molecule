@@ -18,7 +18,7 @@ use molecule_api::{
 };
 use molecule_api_jwt_jsonwebtoken::{JsonWebToken, RsaKeyPair, WebCryptoJwt};
 use p521::SecretKey as P521SecretKey;
-use rand::rngs::OsRng;
+use rand::{RngCore, rngs::OsRng};
 use rsa::{
     RsaPrivateKey,
     pkcs8::{EncodePrivateKey, EncodePublicKey, LineEnding},
@@ -283,6 +283,127 @@ fn jwt_verification_algorithm_restrictions_match_the_published_provider() {
         ]
     );
     assert_eq!(json!(results), published);
+}
+
+fn assert_published_jwt_round_trip(
+    module: &str,
+    algorithm: Algorithm,
+    signer: &JsonWebToken,
+    verifier: &JsonWebToken,
+    private: &str,
+    public: &str,
+) {
+    let payload = json!({"profile":{"enabled":true,"groups":["rust-team"]}});
+    let lifetime = Duration::from_secs(120);
+    let rust_token = Zeroizing::new(
+        signer
+            .sign(
+                claims(payload.clone()),
+                SignOptions {
+                    expires_in: Some(lifetime),
+                    not_before: Some(Duration::ZERO),
+                    audience: Some(vec!["rust-reader".to_owned(), "rust-editor".to_owned()]),
+                    issuer: Some("rust-fixture".to_owned()),
+                    subject: Some("rust-user".to_owned()),
+                    jwt_id: Some("rust-round-trip".to_owned()),
+                    key_id: Some("rust-ephemeral".to_owned()),
+                    token_type: Some("rust-session+jwt".to_owned()),
+                },
+            )
+            .unwrap_or_else(|error| panic!("{algorithm:?} Rust signing failed: {error}")),
+    );
+    let published = node_fixture(
+        "jwt-round-trip-reference.mjs",
+        json!({
+            "module": module,
+            "algorithm": algorithm,
+            "privateKey": private,
+            "publicKey": public,
+            "rustToken": rust_token.as_str(),
+        }),
+    );
+    let header = json!({"alg":algorithm,"kid":"rust-ephemeral","typ":"rust-session+jwt"});
+    let verify = VerifyOptions {
+        algorithms: Some(vec![algorithm]),
+        audience: Some(vec!["rust-editor".to_owned()]),
+        issuer: Some(vec!["rust-fixture".to_owned()]),
+        subject: Some("rust-user".to_owned()),
+        max_age: Some(lifetime),
+        clock_tolerance: Duration::from_secs(2),
+    };
+    let verified = verifier
+        .verify(published["nodeToken"].as_str().unwrap(), verify)
+        .unwrap_or_else(|error| panic!("{algorithm:?} Rust verification failed: {error}"));
+    assert_eq!(json!(verified.header), header);
+    assert_eq!(published["rustHeader"], header);
+    for claims in [json!(verified.claims), published["rustClaims"].clone()] {
+        assert_eq!(claims["profile"], payload["profile"]);
+        assert_eq!(claims["aud"], json!(["rust-reader", "rust-editor"]));
+        assert_eq!(claims["iss"], "rust-fixture");
+        assert_eq!(claims["sub"], "rust-user");
+        assert_eq!(claims["jti"], "rust-round-trip");
+        let issued = claims["iat"].as_u64().unwrap();
+        assert!(issued.abs_diff(now()) <= lifetime.as_secs());
+        assert_eq!(claims["nbf"], issued);
+        assert_eq!(claims["exp"], issued + lifetime.as_secs());
+    }
+}
+
+#[test]
+#[ignore = "requires the published jsonwebtoken bond"]
+fn jwt_signatures_round_trip_with_all_published_algorithms() {
+    let module =
+        std::env::var("MOLECULE_TEST_JWT_JS_MODULE").expect("configure the published JWT entry");
+    let mut random = Zeroizing::new([0; 64]);
+    OsRng.fill_bytes(random.as_mut());
+    let shared = Zeroizing::new(URL_SAFE_NO_PAD.encode(random.as_slice()));
+    for algorithm in [Algorithm::HS256, Algorithm::HS384, Algorithm::HS512] {
+        let provider = JsonWebToken::hmac(algorithm, shared.as_bytes()).unwrap();
+        assert_published_jwt_round_trip(&module, algorithm, &provider, &provider, &shared, &shared);
+    }
+
+    let rsa = RsaKeyPair::generate().unwrap();
+    for algorithm in [
+        Algorithm::RS256,
+        Algorithm::RS384,
+        Algorithm::RS512,
+        Algorithm::PS256,
+        Algorithm::PS384,
+        Algorithm::PS512,
+    ] {
+        let private = rsa.private_pem();
+        let public = rsa.public_pem();
+        let signer = JsonWebToken::rsa(algorithm, Some(private), Some(public)).unwrap();
+        let verifier = JsonWebToken::rsa(algorithm, None, Some(public)).unwrap();
+        assert_published_jwt_round_trip(&module, algorithm, &signer, &verifier, private, public);
+    }
+
+    let (p256, p384, p521) = (
+        p256::SecretKey::random(&mut OsRng),
+        p384::SecretKey::random(&mut OsRng),
+        P521SecretKey::random(&mut OsRng),
+    );
+    for (algorithm, private, public) in [
+        (
+            Algorithm::ES256,
+            p256.to_pkcs8_pem(LineEnding::LF).unwrap(),
+            p256.public_key().to_public_key_pem(LineEnding::LF).unwrap(),
+        ),
+        (
+            Algorithm::ES384,
+            p384.to_pkcs8_pem(LineEnding::LF).unwrap(),
+            p384.public_key().to_public_key_pem(LineEnding::LF).unwrap(),
+        ),
+        (
+            Algorithm::ES512,
+            p521.to_pkcs8_pem(LineEnding::LF).unwrap(),
+            p521.public_key().to_public_key_pem(LineEnding::LF).unwrap(),
+        ),
+    ] {
+        let signer = JsonWebToken::ec(algorithm, Some(&private), &public).unwrap();
+        let verifier = JsonWebToken::ec(algorithm, None, &public).unwrap();
+        assert_published_jwt_round_trip(&module, algorithm, &signer, &verifier, &private, &public);
+    }
 }
 
 #[test]

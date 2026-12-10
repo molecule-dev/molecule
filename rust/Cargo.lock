@@ -6392,6 +6392,8 @@ dependencies = [
  "hmac 0.12.1",
  "jsonwebtoken",
  "molecule-api",
+ "p256",
+ "p384",
  "p521",
  "rand 0.8.8",
  "rsa",

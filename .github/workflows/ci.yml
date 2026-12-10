@@ -1229,14 +1229,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-http-axios@1.0.6
           export MOLECULE_TEST_AXIOS_JS_MODULE="$fixture/node_modules/@molecule/api-http-axios/dist/index.js"
           cargo +stable test -p molecule-api-http --locked --test interceptors_contract intercepted_client_matches_published_axios_hooks_and_same_origin_redirects -- --exact --ignored
-      - name: Compare allowed JWT algorithms with the published provider
+      - name: Compare JWT restrictions and signatures with the published provider
         working-directory: rust
         run: |
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-jwt-jsonwebtoken@1.0.6
           export MOLECULE_TEST_JWT_JS_MODULE="$fixture/node_modules/@molecule/api-jwt-jsonwebtoken/dist/index.js"
-          cargo +stable test -p molecule-api-jwt-jsonwebtoken --locked --test jwt_contract jwt_verification_algorithm_restrictions_match_the_published_provider -- --exact --ignored
+          cargo +stable test -p molecule-api-jwt-jsonwebtoken --locked --test jwt_contract -- --ignored
       - name: Compare proxy resolution with the published proxy-agent utility
         working-directory: rust
         run: |

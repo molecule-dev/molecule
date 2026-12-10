@@ -20,6 +20,8 @@ zeroize.workspace = true
 
 [dev-dependencies]
 hmac.workspace = true
+p256 = { version = "=0.13.2", features = ["pem"] }
+p384 = { version = "=0.13.1", features = ["pem"] }
 sha2.workspace = true
 
 [lints]
