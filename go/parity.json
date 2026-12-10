@@ -26548,6 +26548,24 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/shipping-shippo"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/shipping/shippo/published_test.go",
+          "case": "TestShippoPublishedLifecycle",
+          "receipt": "go/evidence/stub-shippo-9e0a2ad755.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/shipping/shippo/shippo_test.go",
+          "case": "TestShippoCredentialLive",
+          "receipt": "go/evidence/vendor-live-shippo-9e0a2ad755.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/shipping/shippo/shippo_test.go",
+          "case": "TestShippoSyntheticTrackingLive",
+          "receipt": "go/evidence/vendor-live-shippo-9e0a2ad755.json"
         }
       ],
       "implementation": [

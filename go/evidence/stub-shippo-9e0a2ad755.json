@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "9e0a2ad75586f59e8e006f3230e8513b880dc7b8",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T17:17:45Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/shipping/shippo/published_test.go",
+      "case": "TestShippoPublishedLifecycle",
+      "status": "passed"
+    }
+  ]
+}
