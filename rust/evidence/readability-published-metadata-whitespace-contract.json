@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "0012933baf061316d9c04821b2c81f5e065856eb",
+  "sourceTree": "992081629d10153ad266307ae79c70d0ecd01dca",
+  "cases": [
+    "readability_matches_published_metadata_and_link_whitespace",
+    "readability_uses_javascript_whitespace_at_metadata_and_link_boundaries"
+  ],
+  "reference": {
+    "npm": [
+      "@molecule/api-web-content-readability@1.2.0",
+      "@molecule/api-web-content@1.1.1"
+    ],
+    "fixture": "rust/crates/web-content-readability/tests/readability-reference.mjs"
+  },
+  "scope": "Rust and the pinned Readability provider matched metadata and link text for synthetic HTML with byte-order marks and Unicode next-line characters at text boundaries. Relative links resolved against the same concrete base URL. Four unignored native contracts and strict Clippy also passed. The comparison did not fetch remote content.",
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

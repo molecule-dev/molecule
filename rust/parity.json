@@ -19392,6 +19392,18 @@
           "case": "readability_fetches_bounded_raw_responses_and_checks_each_destination",
           "mode": "stub-server",
           "path": "rust/crates/web-content-readability/tests/readability_contract.rs"
+        },
+        {
+          "case": "readability_matches_published_metadata_and_link_whitespace",
+          "mode": "contract",
+          "path": "rust/crates/web-content-readability/tests/readability_contract.rs",
+          "receipt": "rust/evidence/readability-published-metadata-whitespace-contract.json"
+        },
+        {
+          "case": "readability_uses_javascript_whitespace_at_metadata_and_link_boundaries",
+          "mode": "contract",
+          "path": "rust/crates/web-content-readability/tests/readability_contract.rs",
+          "receipt": "rust/evidence/readability-published-metadata-whitespace-contract.json"
         }
       ],
       "implementation": [
