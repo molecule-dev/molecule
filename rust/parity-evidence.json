@@ -12099,14 +12099,22 @@
   "@molecule/api-resource-readings": {
     "checks": [
       {
+        "case": "readings_http_validation_matches_the_published_schemas",
+        "mode": "contract",
+        "path": "rust/crates/readings/tests/readings_contract.rs",
+        "receipt": "rust/evidence/readings-validation-published-typescript-contract.json"
+      },
+      {
         "case": "sqlite_readings_persist_scoped_batches_and_compute_time_buckets",
         "mode": "contract",
-        "path": "rust/crates/readings/tests/readings_contract.rs"
+        "path": "rust/crates/readings/tests/readings_contract.rs",
+        "receipt": "rust/evidence/readings-validation-published-typescript-contract.json"
       },
       {
         "case": "postgres_readings_persist_scoped_batches_and_compute_time_buckets",
         "mode": "local-live",
-        "path": "rust/crates/readings/tests/readings_contract.rs"
+        "path": "rust/crates/readings/tests/readings_contract.rs",
+        "receipt": "rust/evidence/readings-validation-databases-local-live.json"
       },
       {
         "case": "Authenticated single and bulk ingestion, chronological filtering and five-minute aggregation on both scaffold shapes and databases",
@@ -12119,7 +12127,8 @@
     "implementation": [
       "rust/crates/readings/src/lib.rs",
       "rust/crates/readings/src/routes.rs",
-      "rust/crates/readings/src/store.rs"
+      "rust/crates/readings/src/store.rs",
+      "rust/crates/readings/src/validation.rs"
     ],
     "status": "partial"
   },

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "3bf95c764f749de5d9c6d5d146d0788827e8b15d",
+  "sourceTree": "5a3da6ed1887d5cb8f3aa9aa1a7a1e2b25424dff",
+  "cases": [
+    "readings_http_validation_matches_the_published_schemas",
+    "sqlite_readings_persist_scoped_batches_and_compute_time_buckets",
+    "postgres_readings_persist_scoped_batches_and_compute_time_buckets"
+  ],
+  "reference": {
+    "npm": "@molecule/api-resource-readings@1.1.0",
+    "malformedRequests": 14,
+    "routerDatabase": "Docker PostgreSQL 16"
+  },
+  "scope": "Compared authenticated Rust validation responses with the published Zod schemas, including missing and mistyped fields, nested array issues, duplicate query parameters, numeric coercion, and Unicode code point limits. The published Express router on disposable PostgreSQL verified the same successful ingestion, owner isolation, time filters, rollups, and accepted Unicode boundaries as Rust. Rust also verifies atomic batch rollback and rejects unparseable timestamps during validation.",
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}
