@@ -15467,6 +15467,36 @@
           "path": "go/bonds/ocr/tesseract/tesseract_test.go",
           "case": "TestNativeTesseractRasterFormatsLive/webp",
           "receipt": "go/evidence/local-live-tesseract-raster-4eabf264ba.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+          "case": "TestNativeTesseractLive",
+          "receipt": "go/evidence/local-live-tesseract-published-afe66bcf75.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+          "case": "TestNativeTesseractRasterFormatsLive/bmp",
+          "receipt": "go/evidence/local-live-tesseract-published-afe66bcf75.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+          "case": "TestNativeTesseractRasterFormatsLive/tiff",
+          "receipt": "go/evidence/local-live-tesseract-published-afe66bcf75.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+          "case": "TestNativeTesseractRasterFormatsLive/webp",
+          "receipt": "go/evidence/local-live-tesseract-published-afe66bcf75.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/ocr/tesseract/published_typescript_test.go",
+          "case": "TestPublishedTesseractWithSharedTrainedData",
+          "receipt": "go/evidence/local-live-tesseract-published-afe66bcf75.json"
         }
       ],
       "implementation": [
