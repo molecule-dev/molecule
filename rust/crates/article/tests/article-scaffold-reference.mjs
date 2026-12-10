@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import { copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+async function checkPublishedArticle(fixture, dialect) {
+  assert.ok(dialect === 'sqlite' || dialect === 'postgresql')
+  const published = pathToFileURL(join(fixture, 'node_modules/@molecule/api-resource-article/'))
+  const packageJson = new URL('package.json', published)
+  const source = new URL('src/scaffold-router.ts', published)
+  const runnable = join(fixture, 'article-scaffold.mts')
+  assert.equal(JSON.parse(await readFile(packageJson, 'utf8')).version, '1.10.1')
+  // Node strips types outside node_modules. Preserve the published source byte for byte.
+  await copyFile(source, runnable)
+  const { default: router } = await import(pathToFileURL(runnable))
+  const express = createRequire(packageJson)('express')
+  const { setPool, setStore } = await import(new URL('../api-database/dist/index.js', published))
+  const { createMigrator, createPool, createStore } = await import(
+    new URL(`../api-database-${dialect}/dist/index.js`, published)
+  )
+
+  const title = `rust-article-${randomUUID()}`
+  let directory, admin, pool, server
+  let ownsSchema = false
+  try {
+    const names = ['articles.sql', 'articles_status.sql', 'articles_position.sql']
+    if (dialect === 'sqlite') {
+      directory = await mkdtemp(join(tmpdir(), 'rust-article-scaffold-'))
+      const migrations = join(directory, 'migrations')
+      await mkdir(migrations)
+      for (const [index, name] of names.entries()) {
+        await copyFile(
+          new URL(`src/__setup__/${name}`, published),
+          join(migrations, `${index}-${name}`),
+        )
+      }
+      const path = join(directory, 'rust-article.db')
+      process.env.SQLITE_PATH = path
+      await createMigrator(migrations)()
+      pool = createPool({ path })
+    } else {
+      const endpoint = new URL(process.env.MOLECULE_TEST_POSTGRESQL_URL)
+      assert.ok(endpoint.pathname.startsWith('/rust-'))
+      admin = createPool({ connectionString: endpoint.href })
+      await admin.query(`CREATE SCHEMA "${title}"`)
+      ownsSchema = true
+      endpoint.searchParams.set('options', `-c search_path="${title}"`)
+      pool = createPool({ connectionString: endpoint.href })
+      for (const name of names) {
+        await pool.query(await readFile(new URL(`src/__setup__/${name}`, published), 'utf8'))
+      }
+    }
+    setPool(pool)
+    setStore(createStore(pool))
+    const owner = randomUUID()
+    const reader = randomUUID()
+    const app = express()
+    app.use(express.json())
+    app.use((req, res, next) => {
+      const actor = req.get('x-rust-article-fixture-actor')
+      if (actor === owner || actor === reader) res.locals.session = { userId: actor }
+      next()
+    })
+    app.use(router)
+    server = app.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+
+    async function call(path, method, actor, body) {
+      const headers = {}
+      if (actor) headers['x-rust-article-fixture-actor'] = actor
+      if (body) headers['content-type'] = 'application/json'
+      const reply = await fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+        method,
+        headers,
+        body: body && JSON.stringify(body),
+        signal: AbortSignal.timeout(2500),
+      })
+      return [reply.status, reply.status === 204 ? null : await reply.json()]
+    }
+
+    const [created, draft] = await call('/articles', 'POST', owner, {
+      title,
+      body: 'Draft text',
+      status: 'draft',
+      metadata: [],
+    })
+    assert.equal(created, 201)
+    assert.equal(draft.slug, title)
+    assert.equal(draft.status, 'draft')
+    assert.equal('metadata' in draft, false)
+    const path = `/articles/${title}`
+    for (const status of ['draft', 'all']) {
+      const list = `/articles?status=${status}&authorId=${owner}`
+      assert.deepEqual(await call(list, 'GET'), [
+        401,
+        {
+          error: 'Unauthorized.',
+          errorKey: 'resource.error.unauthorized',
+        },
+      ])
+      assert.deepEqual(await call(list, 'GET', reader), [
+        403,
+        {
+          error: 'Only the author can view draft articles',
+          errorKey: 'article.error.notAuthor',
+        },
+      ])
+      const [ok, own] = await call(list, 'GET', owner)
+      assert.equal(ok, 200)
+      assert.deepEqual(
+        own.data.map(({ id }) => id),
+        [draft.id],
+      )
+    }
+    const [publishedStatus, publication] = await call(path, 'PUT', owner, { status: 'published' })
+    assert.equal(publishedStatus, 200)
+    assert.equal(publication.status, 'published')
+    assert.equal(publication.slug, title)
+    const nextTitle = `${title}-edited`
+    const [changed, edit] = await call(path, 'PUT', owner, {
+      title: nextTitle,
+      metadata: { fixture: true },
+    })
+    assert.equal(changed, 200)
+    assert.equal(edit.title, nextTitle)
+    assert.equal(edit.slug, title)
+    assert.equal('metadata' in edit, false)
+    const movedTitle = `${title}-moved`
+    const [moved, move] = await call(path, 'PUT', owner, { title: movedTitle, preserveSlug: false })
+    assert.equal(moved, 200)
+    assert.equal(move.slug, movedTitle)
+    assert.deepEqual(await call(path, 'GET'), [
+      404,
+      {
+        error: 'Article not found',
+        errorKey: 'article.error.notFound',
+      },
+    ])
+    assert.deepEqual(await call(`/articles/${movedTitle}`, 'DELETE', owner), [204, null])
+  } finally {
+    try {
+      if (server) {
+        server.closeAllConnections()
+        await new Promise((resolve) => server.close(resolve))
+      }
+      await pool?.end()
+    } finally {
+      if (admin) {
+        try {
+          if (ownsSchema) await admin.query(`DROP SCHEMA "${title}" CASCADE`)
+        } finally {
+          await admin.end()
+        }
+      }
+      if (directory) await rm(directory, { recursive: true, force: true })
+    }
+  }
+}
+
+try {
+  await checkPublishedArticle(process.argv[2], process.argv[3])
+  process.stdout.write(
+    'Published Article scaffold metadata, draft listing, and permalink contracts passed\n',
+  )
+} catch {
+  process.stderr.write('Published Article scaffold contract failed\n')
+  process.exitCode = 1
+}

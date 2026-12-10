@@ -37,6 +37,7 @@ pub struct Articles {
     auth: Auth,
     registry: Arc<Registry>,
     options: ArticleRoutes,
+    scaffold_defaults: bool,
 }
 
 impl Articles {
@@ -52,7 +53,17 @@ impl Articles {
             auth,
             registry,
             options,
+            scaffold_defaults: false,
         }
+    }
+
+    /// Mount the public scaffold's metadata, draft listing, and permalink policies.
+    pub fn scaffold_router(&self) -> Router {
+        Self {
+            scaffold_defaults: true,
+            ..self.clone()
+        }
+        .router()
     }
 
     pub fn router(&self) -> Router {
@@ -141,8 +152,13 @@ async fn optional_viewer(State(auth): State<Auth>, mut request: Request, next: N
 async fn create(
     State(app): State<Articles>,
     Extension(ResourceUser(author)): Extension<ResourceUser>,
-    JsonBody { value, .. }: JsonBody<Value>,
+    JsonBody { mut value, .. }: JsonBody<Value>,
 ) -> Result<(StatusCode, Json<Article>), Error> {
+    if app.scaffold_defaults
+        && let Some(fields) = value.as_object_mut()
+    {
+        fields.remove("metadata");
+    }
     let input = NewArticle::from_request(&value).map_err(|error| invalid(error.to_string()))?;
     let created = app
         .store
@@ -170,8 +186,16 @@ async fn update(
     State(app): State<Articles>,
     Path(slug): Path<String>,
     Extension(ResourceUser(author)): Extension<ResourceUser>,
-    JsonBody { value, .. }: JsonBody<Value>,
+    JsonBody { mut value, .. }: JsonBody<Value>,
 ) -> Result<Json<Article>, Error> {
+    if app.scaffold_defaults
+        && let Some(fields) = value.as_object_mut()
+    {
+        fields.remove("metadata");
+        fields
+            .entry("preserveSlug")
+            .or_insert_with(|| Value::String("published".into()));
+    }
     let input = UpdateArticle::from_request(&value).map_err(|error| invalid(error.to_string()))?;
     let change = app
         .store
@@ -237,14 +261,32 @@ async fn list(
             ));
         }
     };
+    let viewer = viewer.map(|Extension(ResourceUser(viewer))| viewer);
+    let author_id = meaningful(filters.author_id).or_else(|| meaningful(filters.author));
+    if app.scaffold_defaults && status != StatusFilter::Published {
+        let user = viewer.ok_or_else(|| {
+            app.translated(
+                StatusCode::UNAUTHORIZED,
+                "resource.error.unauthorized",
+                "Unauthorized.",
+            )
+        })?;
+        if author_id.as_ref().is_some_and(|id| *id != user.to_string()) {
+            return Err(app.translated(
+                StatusCode::FORBIDDEN,
+                "article.error.notAuthor",
+                "Only the author can view draft articles",
+            ));
+        }
+    }
     app.store
         .list(ListArticles {
             tag: meaningful(filters.tag),
-            author_id: meaningful(filters.author_id).or_else(|| meaningful(filters.author)),
+            author_id,
             favorited_by: meaningful(filters.favorited_by),
             q: meaningful(filters.q),
             status,
-            viewer: viewer.map(|Extension(ResourceUser(viewer))| viewer),
+            viewer,
             limit,
             offset,
         })

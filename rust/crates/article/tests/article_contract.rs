@@ -169,6 +169,7 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
             reactions: true,
         },
     );
+    let scaffold = routes.scaffold_router();
     let app = auth.router().merge(routes.router());
     let owner = signup(&app, &format!("{prefix}-owner")).await;
     let reader = signup(&app, &format!("{prefix}-reader")).await;
@@ -182,6 +183,89 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
     };
     verify_draft(&fixture, prefix).await;
     verify_public_composition(&fixture, prefix).await;
+    verify_scaffold_defaults(&scaffold, &fixture.owner, &fixture.reader, prefix).await;
+}
+
+async fn verify_scaffold_defaults(app: &Router, owner: &Actor, reader: &Actor, prefix: &str) {
+    let title = format!("{prefix}-scaffold");
+    let draft = request(
+        app,
+        "POST",
+        "/articles",
+        Some(owner),
+        json!({"title": title, "body": "Draft text", "status": "draft", "metadata": []}),
+    )
+    .await
+    .status(StatusCode::CREATED);
+    assert_eq!(draft["slug"], title);
+    assert!(draft.get("metadata").is_none());
+    let path = format!("/articles/{title}");
+    for status in ["draft", "all"] {
+        let listing = format!("/articles?status={status}&authorId={}", owner.id);
+        request(app, "GET", &listing, None, Value::Null)
+            .await
+            .error(StatusCode::UNAUTHORIZED, "resource.error.unauthorized");
+        let forbidden = request(app, "GET", &listing, Some(reader), Value::Null)
+            .await
+            .status(StatusCode::FORBIDDEN);
+        assert_eq!(forbidden["errorKey"], "article.error.notAuthor");
+        assert_eq!(
+            forbidden["error"],
+            "Only the author can view draft articles"
+        );
+        let own = request(app, "GET", &listing, Some(owner), Value::Null)
+            .await
+            .status(StatusCode::OK);
+        assert!(own["data"].as_array().unwrap().contains(&draft));
+    }
+
+    let published = request(
+        app,
+        "PUT",
+        &path,
+        Some(owner),
+        json!({"status": "published"}),
+    )
+    .await
+    .status(StatusCode::OK);
+    assert_eq!(published["status"], "published");
+    assert_eq!(published["slug"], title);
+    let new_title = format!("{title}-edited");
+    let edited = request(
+        app,
+        "PUT",
+        &path,
+        Some(owner),
+        json!({"title": new_title, "metadata": {"fixture": true}}),
+    )
+    .await
+    .status(StatusCode::OK);
+    assert_eq!(edited["title"], new_title);
+    assert_eq!(edited["slug"], title);
+    assert!(edited.get("metadata").is_none());
+    let moved_title = format!("{title}-moved");
+    let moved = request(
+        app,
+        "PUT",
+        &path,
+        Some(owner),
+        json!({"title": moved_title, "preserveSlug": false}),
+    )
+    .await
+    .status(StatusCode::OK);
+    assert_eq!(moved["slug"], moved_title);
+    request(app, "GET", &path, None, Value::Null)
+        .await
+        .error(StatusCode::NOT_FOUND, "article.error.notFound");
+    request(
+        app,
+        "DELETE",
+        &format!("/articles/{moved_title}"),
+        Some(owner),
+        Value::Null,
+    )
+    .await
+    .status(StatusCode::NO_CONTENT);
 }
 
 async fn verify_draft(fixture: &Fixture, prefix: &str) {
