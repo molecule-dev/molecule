@@ -3,12 +3,14 @@ package pglite
 import (
 	"context"
 	_ "embed"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -40,7 +42,18 @@ type EmbeddedConfig struct {
 	// AcquireTimeout defaults to ten seconds for the engine's single connection.
 	AcquireTimeout time.Duration
 	ObserveFailure database.Observer
+	Options        EngineOptions
 }
+
+// EngineOptions configures the local WASM engine before its first connection.
+type EngineOptions struct {
+	// ContribExtensions makes the named built-in PGlite extensions available to SQL migrations.
+	ContribExtensions []string `json:"contribExtensions,omitempty"`
+	// RelaxedDurability lets statements finish before pending filesystem writes are flushed.
+	RelaxedDurability bool `json:"relaxedDurability,omitempty"`
+}
+
+var extensionName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 
 // EmbeddedPool owns its engine and its private Unix socket.
 type EmbeddedPool struct {
@@ -60,6 +73,20 @@ var (
 // packages in a deployment-owned directory before starting the application.
 func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error) {
 	if cfg.StartupTimeout < 0 || cfg.AcquireTimeout < 0 || runtime.GOOS == "windows" || runtime.GOOS == "js" {
+		return nil, ErrConfig
+	}
+	if len(cfg.Options.ContribExtensions) > 64 {
+		return nil, ErrConfig
+	}
+	seen := make(map[string]struct{}, len(cfg.Options.ContribExtensions))
+	for _, name := range cfg.Options.ContribExtensions {
+		if _, duplicate := seen[name]; duplicate || !extensionName.MatchString(name) {
+			return nil, ErrConfig
+		}
+		seen[name] = struct{}{}
+	}
+	engineOptions, err := json.Marshal(cfg.Options)
+	if err != nil {
 		return nil, ErrConfig
 	}
 	if cfg.StartupTimeout == 0 {
@@ -91,7 +118,7 @@ func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error
 		_ = release()
 		return nil, ErrEngine
 	}
-	endEngine, err := startEngine(startup, cfg.ModulesDir, dir, filepath.Join(private, ".s.PGSQL.5432"))
+	endEngine, err := startEngine(startup, cfg.ModulesDir, dir, filepath.Join(private, ".s.PGSQL.5432"), string(engineOptions))
 	if err != nil {
 		_ = os.RemoveAll(private)
 		_ = release()
@@ -148,9 +175,9 @@ func reserveDirectory(raw string) (string, func() error, error) {
 	return dir, lease.Close, nil
 }
 
-func startEngine(startup context.Context, modules, data, socket string) (func() error, error) {
+func startEngine(startup context.Context, modules, data, socket, options string) (func() error, error) {
 	life, cancel := context.WithCancel(context.Background())
-	command := exec.CommandContext(life, "node", "--input-type=module", "-e", engineSource, data, socket)
+	command := exec.CommandContext(life, "node", "--input-type=module", "-e", engineSource, data, socket, options)
 	command.Dir = modules
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "NO_COLOR=1"}
 	command.Stderr = io.Discard

@@ -103,7 +103,9 @@ func TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines(t *testing.T) {
 	const table = "go_pglite_embedded"
 	t.Run("disk", func(t *testing.T) {
 		directory := filepath.Join(t.TempDir(), "go-pglite-data")
-		cfg := EmbeddedConfig{DataDir: directory, ModulesDir: modules}
+		cfg := EmbeddedConfig{DataDir: directory, ModulesDir: modules, Options: EngineOptions{
+			ContribExtensions: []string{"pg_trgm"}, RelaxedDurability: true,
+		}}
 		failed := EmbeddedConfig{DataDir: directory, ModulesDir: t.TempDir()}
 		if unexpected, err := OpenEmbedded(ctx, failed); !errors.Is(err, ErrEngine) {
 			if unexpected != nil {
@@ -131,6 +133,9 @@ func TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines(t *testing.T) {
 		if _, err := pool.Exec(ctx, "CREATE TABLE "+table+" (id TEXT PRIMARY KEY, label TEXT NOT NULL)"); err != nil {
 			t.Fatal(err)
 		}
+		if _, err := pool.Exec(ctx, "CREATE EXTENSION pg_trgm"); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := pool.DataStore().Create(ctx, table, database.Record{"id": "go-embedded", "label": "go-persistent"}); err != nil {
 			t.Fatal(err)
 		}
@@ -145,6 +150,10 @@ func TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines(t *testing.T) {
 		row, err := reopened.DataStore().FindByID(ctx, table, "go-embedded")
 		if err != nil || row["label"] != "go-persistent" {
 			t.Fatal("restarting the managed engine lost the persisted record")
+		}
+		rows, err := reopened.Query(ctx, "SELECT similarity('go-codex', 'go-code') > 0.5")
+		if err != nil || len(rows.Values) != 1 || rows.Values[0][0] != true {
+			t.Fatalf("restarting the managed engine lost its configured extension: %v", err)
 		}
 	})
 	t.Run("memory", func(t *testing.T) {
@@ -169,4 +178,16 @@ func TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines(t *testing.T) {
 			t.Fatal("separate in-memory engines shared schema state")
 		}
 	})
+}
+
+func TestEmbeddedPGliteRejectsInvalidExtensionNames(t *testing.T) {
+	for _, names := range [][]string{{"external/module"}, {"pg_trgm", "pg_trgm"}, {""}} {
+		pool, err := OpenEmbedded(t.Context(), EmbeddedConfig{Options: EngineOptions{ContribExtensions: names}})
+		if pool != nil {
+			_ = pool.Close()
+		}
+		if !errors.Is(err, ErrConfig) {
+			t.Fatalf("configuration did not reject invalid extension names: %v", err)
+		}
+	}
 }
