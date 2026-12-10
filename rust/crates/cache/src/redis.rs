@@ -20,9 +20,11 @@ use serde_json::Value;
 use crate::namespace;
 
 const DETACH: &str = r#"
-local function detach(data, index)
-    for _, tag in ipairs(redis.call('SMEMBERS', index)) do
-        redis.call('SREM', tag, data)
+local function detach(data, index, tag_prefix)
+    for _, tag in ipairs(redis.pcall('SMEMBERS', index)) do
+        if string.sub(tag, 1, #tag_prefix) == tag_prefix then
+            redis.pcall('SREM', tag, data)
+        end
     end
     redis.call('DEL', index)
 end
@@ -163,6 +165,43 @@ impl Redis {
         };
         format!("{}{separator}{tag}", self.namespace)
     }
+
+    async fn delete_keys<'a>(
+        &self,
+        keys: impl IntoIterator<Item = &'a str>,
+    ) -> Result<usize, CacheError> {
+        let keys: Vec<_> = keys.into_iter().collect();
+        if keys.is_empty() {
+            return Ok(0);
+        }
+        for key in &keys {
+            self.check_data_key(key)?;
+        }
+        let mut connection = self.connection()?;
+        if self.typescript_compatible {
+            return typescript::delete_many(&mut connection, &self.namespace, &keys).await;
+        }
+        let delete = Script::new(&format!(
+            "{DETACH}{}",
+            r#"
+            local deleted = 0
+            for i = 1, #KEYS, 2 do
+                local data = KEYS[i]
+                detach(data, KEYS[i + 1], ARGV[1])
+                deleted = deleted + redis.call('DEL', data)
+            end
+            return deleted
+            "#
+        ));
+        let mut call = delete.prepare_invoke();
+        call.arg(self.tag(""));
+        for key in keys {
+            call.key(self.data(key)).key(self.index(key));
+        }
+        call.invoke_async(&mut connection)
+            .await
+            .map_err(|_| CacheError::Unavailable)
+    }
 }
 
 fn typescript_namespace(prefix: &str) -> Result<String, CacheError> {
@@ -248,13 +287,19 @@ impl Cache for Redis {
             let lua = Script::new(&format!(
                 "{DETACH}{}",
                 r#"
+                for i = 4, #ARGV do
+                    local kind = redis.call('TYPE', ARGV[i]).ok
+                    if kind ~= 'set' and kind ~= 'none' then
+                        return redis.error_reply('WRONGTYPE cache tag key is not a set')
+                    end
+                end
                 if ARGV[1] ~= '0' then
                     redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[1])
                 else
                     redis.call('SET', KEYS[1], ARGV[2])
                 end
-                detach(KEYS[1], KEYS[2])
-                for i = 3, #ARGV do
+                detach(KEYS[1], KEYS[2], ARGV[3])
+                for i = 4, #ARGV do
                     redis.call('SADD', ARGV[i], KEYS[1])
                     redis.call('SADD', KEYS[2], ARGV[i])
                 end
@@ -266,7 +311,8 @@ impl Cache for Redis {
             call.key(self.data(key))
                 .key(self.index(key))
                 .arg(ttl)
-                .arg(body);
+                .arg(body)
+                .arg(self.tag(""));
             for tag in options.tags {
                 call.arg(self.tag(&tag));
             }
@@ -277,23 +323,11 @@ impl Cache for Redis {
     }
 
     fn delete<'a>(&'a self, key: &'a str) -> CacheFuture<'a, bool> {
-        Box::pin(async move {
-            self.check_data_key(key)?;
-            let mut connection = self.connection()?;
-            if self.typescript_compatible {
-                return typescript::delete(&mut connection, &self.namespace, key).await;
-            }
-            let delete = Script::new(&format!(
-                "{DETACH}{}",
-                "detach(KEYS[1], KEYS[2]); return redis.call('DEL', KEYS[1])"
-            ));
-            delete
-                .key(self.data(key))
-                .key(self.index(key))
-                .invoke_async(&mut connection)
-                .await
-                .map_err(|_| CacheError::Unavailable)
-        })
+        Box::pin(async move { Ok(self.delete_keys([key]).await? != 0) })
+    }
+
+    fn delete_many<'a>(&'a self, keys: &'a [String]) -> CacheFuture<'a, usize> {
+        Box::pin(self.delete_keys(keys.iter().map(String::as_str)))
     }
 
     fn invalidate_tag<'a>(&'a self, tag: &'a str) -> CacheFuture<'a, ()> {
@@ -314,8 +348,8 @@ impl Cache for Redis {
                 for _, data in ipairs(redis.call('SMEMBERS', KEYS[1])) do
                     if string.sub(data, 1, #ARGV[1]) == ARGV[1] then
                         local index = ARGV[2] .. string.sub(data, #ARGV[1] + 1)
-                        if redis.call('SISMEMBER', index, KEYS[1]) == 1 then
-                            detach(data, index)
+                        if redis.pcall('SISMEMBER', index, KEYS[1]) == 1 then
+                            detach(data, index, ARGV[3])
                             redis.call('DEL', data)
                         end
                     end
@@ -328,6 +362,7 @@ impl Cache for Redis {
                 .key(self.tag(tag))
                 .arg(self.data(""))
                 .arg(self.index(""))
+                .arg(self.tag(""))
                 .invoke_async::<()>(&mut connection)
                 .await
                 .map_err(|_| CacheError::Unavailable)

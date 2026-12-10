@@ -1084,10 +1084,11 @@ jobs:
           REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
           MEMCACHED_SERVERS: 127.0.0.1:${{ job.services.memcached.ports[11211] }}
         run: |
-          memcached_fixture="$(mktemp -d)"
-          trap 'rm -rf "$memcached_fixture"' EXIT
-          npm install --prefix "$memcached_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-cache-memcached@1.1.3
-          export MOLECULE_TEST_MEMCACHED_JS_MODULE="$memcached_fixture/node_modules/@molecule/api-cache-memcached/dist/index.js"
+          cache_fixture="$(mktemp -d)"
+          trap 'rm -rf "$cache_fixture"' EXIT
+          npm install --prefix "$cache_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-cache-memcached@1.1.3 @molecule/api-cache-redis@1.1.3
+          export MOLECULE_TEST_MEMCACHED_JS_MODULE="$cache_fixture/node_modules/@molecule/api-cache-memcached/dist/index.js"
+          export MOLECULE_TEST_REDIS_JS_MODULE="$cache_fixture/node_modules/@molecule/api-cache-redis/dist/index.js"
           cargo +stable test -p molecule-api-cache --locked --test cache_contract -- --ignored
           cargo +stable test -p molecule-api-rate-limit --locked --test rate_limit_contract redis -- --ignored
           cargo +stable test -p molecule-api-queue --locked --test queue_contract redis -- --ignored

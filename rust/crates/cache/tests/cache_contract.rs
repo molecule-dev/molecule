@@ -363,6 +363,29 @@ async fn redis_live_contract() {
     );
     assert!(lazy.delete(legacy).await.unwrap());
     assert!(!lazy.has(legacy).await.unwrap());
+    let broken_tag = format!("{prefix}:cache:tag:rust-broken");
+    redis::cmd("SET")
+        .arg(&broken_tag)
+        .arg("rust-fixture")
+        .arg("EX")
+        .arg(60)
+        .query_async::<()>(&mut raw)
+        .await
+        .unwrap();
+    lazy.set("rust-existing", json!("original"), tagged("rust-good"))
+        .await
+        .unwrap();
+    assert_eq!(
+        lazy.set("rust-existing", json!("replacement"), tagged("rust-broken"))
+            .await,
+        Err(CacheError::Unavailable)
+    );
+    assert_eq!(
+        lazy.get("rust-existing").await.unwrap(),
+        Some(json!("original"))
+    );
+    lazy.invalidate_tag("rust-good").await.unwrap();
+    assert!(!lazy.has("rust-existing").await.unwrap());
     let shutdown = lifecycle.run_shutdown_hooks(None).await;
     assert_eq!(shutdown.hooks.len(), 1);
     assert_eq!(shutdown.hooks[0].name, "cache");
@@ -494,6 +517,13 @@ async fn redis_typescript_cache_keys_and_tag_index_remain_interoperable() {
     );
     assert_eq!(cache.get(key).await.unwrap(), Some(json!({"from":"rust"})));
     assert!(cache.get("_tags:rust-existing").await.is_err());
+    assert_eq!(
+        cache
+            .delete_many(&[key.to_owned(), "_tags:rust-existing".to_owned()])
+            .await,
+        Err(CacheError::InvalidNamespace)
+    );
+    assert!(cache.has(key).await.unwrap());
 
     let stale = "rust-retagged";
     redis::pipe()
@@ -522,7 +552,30 @@ async fn redis_typescript_cache_keys_and_tag_index_remain_interoperable() {
         cache.get(stale).await.unwrap(),
         Some(json!({"from":"typescript-retagged"}))
     );
-    assert!(cache.delete(stale).await.unwrap());
+    let stale_index = format!("{prefix}_tags:{stale}");
+    redis::pipe()
+        .cmd("DEL")
+        .arg(&stale_index)
+        .ignore()
+        .cmd("SADD")
+        .arg(&stale_index)
+        .arg("rust-legacy-invalid-metadata")
+        .ignore()
+        .cmd("EXPIRE")
+        .arg(&stale_index)
+        .arg(60)
+        .ignore()
+        .query_async::<()>(&mut raw)
+        .await
+        .unwrap();
+    assert_eq!(
+        cache
+            .delete_many(&[stale.to_owned(), stale.to_owned(), key.to_owned()])
+            .await
+            .unwrap(),
+        1
+    );
+    assert!(!cache.has(stale).await.unwrap());
     cache.clear().await.unwrap();
     let neighboring_value: String = redis::cmd("GET")
         .arg(&sibling)
@@ -545,6 +598,81 @@ async fn redis_typescript_cache_keys_and_tag_index_remain_interoperable() {
         |operation| json!({"message":"Redis cache read failed","fields":{"operation":operation}}),
     );
     assert_eq!(logs.0.lock().unwrap().as_slice(), expected);
+}
+
+#[tokio::test]
+#[ignore = "requires live Redis and MOLECULE_TEST_REDIS_JS_MODULE pointing to the published bond"]
+async fn redis_live_typescript_published_package_interoperates() {
+    let module = std::env::var_os("MOLECULE_TEST_REDIS_JS_MODULE")
+        .expect("set the published Redis entrypoint path");
+    let url = std::env::var("REDIS_URL").expect("set the isolated Redis URL");
+    let fixture = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/redis-published-client.mjs"
+    );
+    let prefix = format!("rust-{}:", Uuid::new_v4());
+    let cache = Redis::lazy_typescript(
+        RedisOptions {
+            url: Some(SecretValue::new(&url)),
+            ..RedisOptions::default()
+        },
+        &prefix,
+    )
+    .unwrap();
+    let node = |phase: &'static str| {
+        let mut command = tokio::process::Command::new("node");
+        command
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+            .env("REDIS_URL", &url)
+            .arg(fixture)
+            .arg(&module)
+            .arg(&prefix)
+            .arg(phase)
+            .kill_on_drop(true);
+        async move {
+            let output = tokio::time::timeout(Duration::from_secs(8), command.output())
+                .await
+                .expect("published Redis client timed out")
+                .expect("could not start the published Redis client");
+            assert!(
+                output.status.success(),
+                "published Redis client phase {phase} failed"
+            );
+        }
+    };
+    node("seed").await;
+    assert_eq!(
+        cache.get("rust-node").await.unwrap(),
+        Some(json!({"writer":"node"}))
+    );
+    assert_eq!(
+        cache
+            .delete_many(&["rust-delete".to_owned(), "rust-missing".to_owned()])
+            .await
+            .unwrap(),
+        1
+    );
+    cache
+        .set(
+            "rust-native",
+            json!({"writer":"rust"}),
+            Options {
+                tags: vec!["rust-shared".to_owned()],
+                ttl: Some(Duration::from_secs(30)),
+            },
+        )
+        .await
+        .unwrap();
+    node("verify").await;
+    assert_eq!(
+        cache.get("rust-node-reused").await.unwrap(),
+        Some(Value::Null)
+    );
+    assert!(!cache.has("rust-native").await.unwrap());
+    assert!(!cache.has("rust-node").await.unwrap());
+    cache.clear().await.unwrap();
+    cache.close().await.unwrap();
 }
 
 #[tokio::test]

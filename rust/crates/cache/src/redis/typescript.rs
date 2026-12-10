@@ -3,8 +3,8 @@ use redis::{Script, aio::ConnectionManager};
 
 const TAGS: &str = r#"
 local function read_tags(index)
-    local value = redis.call('GET', index)
-    if value then
+    local value = redis.pcall('GET', index)
+    if type(value) == 'string' then
         local ok, tags = pcall(cjson.decode, value)
         if ok and type(tags) == 'table' then return tags end
     end
@@ -75,21 +75,33 @@ pub(super) async fn set(
         .map_err(|_| CacheError::Unavailable)
 }
 
-pub(super) async fn delete(
+pub(super) async fn delete_many(
     connection: &mut ConnectionManager,
     prefix: &str,
-    key: &str,
-) -> Result<bool, CacheError> {
+    keys: &[&str],
+) -> Result<usize, CacheError> {
     let script = Script::new(&format!(
         "{TAGS}{}",
-        "detach(ARGV[1], ARGV[2], KEYS[2], read_tags(KEYS[2])); return redis.call('DEL', KEYS[1])"
+        r#"
+        local deleted = 0
+        for i = 2, #ARGV do
+            local key = ARGV[i]
+            local data = KEYS[(i - 2) * 2 + 1]
+            local index = KEYS[(i - 2) * 2 + 2]
+            detach(ARGV[1], key, index, read_tags(index))
+            deleted = deleted + redis.call('DEL', data)
+        end
+        return deleted
+        "#
     ));
-    script
-        .key(format!("{prefix}{key}"))
-        .key(format!("{prefix}_tags:{key}"))
-        .arg(prefix)
-        .arg(key)
-        .invoke_async(connection)
+    let mut call = script.prepare_invoke();
+    call.arg(prefix);
+    for key in keys {
+        call.key(format!("{prefix}{key}"))
+            .key(format!("{prefix}_tags:{key}"))
+            .arg(key);
+    }
+    call.invoke_async(connection)
         .await
         .map_err(|_| CacheError::Unavailable)
 }
