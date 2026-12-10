@@ -37,6 +37,8 @@ type EmbeddedConfig struct {
 	// It defaults to PGLITE_NODE_DIR and then to the current directory.
 	ModulesDir     string
 	StartupTimeout time.Duration
+	// AcquireTimeout defaults to ten seconds for the engine's single connection.
+	AcquireTimeout time.Duration
 	ObserveFailure database.Observer
 }
 
@@ -57,7 +59,7 @@ var (
 // Install Node and the @electric-sql/pglite and @electric-sql/pglite-socket
 // packages in a deployment-owned directory before starting the application.
 func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error) {
-	if cfg.StartupTimeout < 0 || runtime.GOOS == "windows" || runtime.GOOS == "js" {
+	if cfg.StartupTimeout < 0 || cfg.AcquireTimeout < 0 || runtime.GOOS == "windows" || runtime.GOOS == "js" {
 		return nil, ErrConfig
 	}
 	if cfg.StartupTimeout == 0 {
@@ -102,7 +104,7 @@ func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error
 	options := url.Values{"host": {private}, "port": {"5432"}, "pool_max_conns": {"1"},
 		"pool_min_conns": {"0"}, "default_query_exec_mode": {"describe_exec"}, "sslmode": {"disable"}}
 	address.RawQuery = options.Encode()
-	pool, err := openPool(startup, address.String(), cfg.ObserveFailure)
+	pool, err := openPool(startup, address.String(), cfg.AcquireTimeout, cfg.ObserveFailure)
 	if err != nil {
 		_ = cleanup()
 		return nil, err

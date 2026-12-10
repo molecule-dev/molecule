@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/core/database"
@@ -20,6 +21,8 @@ var ErrConfig = errors.New("pglite: configure a local PGlite PostgreSQL socket U
 type Config struct {
 	URL            string            `json:"-"`
 	ObserveFailure database.Observer `json:"-"`
+	// AcquireTimeout defaults to ten seconds for the engine's single connection.
+	AcquireTimeout time.Duration
 }
 
 func (Config) String() string     { return "pglite socket configuration" }
@@ -44,10 +47,16 @@ func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 	if err != nil {
 		return nil, err
 	}
-	return openPool(ctx, address, cfg.ObserveFailure)
+	return openPool(ctx, address, cfg.AcquireTimeout, cfg.ObserveFailure)
 }
 
-func openPool(ctx context.Context, address string, observe database.Observer) (*Pool, error) {
+func openPool(ctx context.Context, address string, acquireTimeout time.Duration, observe database.Observer) (*Pool, error) {
+	if acquireTimeout < 0 {
+		return nil, ErrConfig
+	}
+	if acquireTimeout == 0 {
+		acquireTimeout = 10 * time.Second
+	}
 	if observe != nil {
 		callback := observe
 		observe = func(failure database.Failure) {
@@ -55,7 +64,7 @@ func openPool(ctx context.Context, address string, observe database.Observer) (*
 			callback(failure)
 		}
 	}
-	pool, err := postgresql.OpenConfig(ctx, postgresql.Config{URL: address, ObserveFailure: observe})
+	pool, err := postgresql.OpenConfig(ctx, postgresql.Config{URL: address, AcquireTimeout: acquireTimeout, ObserveFailure: observe})
 	if err != nil {
 		return nil, err
 	}

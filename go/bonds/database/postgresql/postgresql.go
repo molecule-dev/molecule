@@ -22,6 +22,9 @@ import (
 type Config struct {
 	URL            string `json:"-"`
 	MaxConnections int32
+	// AcquireTimeout limits how long an operation may wait to reserve a connection.
+	// A zero duration uses the caller's context without an additional limit.
+	AcquireTimeout time.Duration
 	ObserveFailure database.Observer
 }
 
@@ -30,8 +33,9 @@ func (cfg Config) GoString() string { return cfg.String() }
 
 // Pool owns the PostgreSQL connections and their operation observer.
 type Pool struct {
-	pool    *pgxpool.Pool
-	observe database.Observer
+	pool           *pgxpool.Pool
+	acquireTimeout time.Duration
+	observe        database.Observer
 }
 
 var (
@@ -75,6 +79,9 @@ func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 	if cfg.MaxConnections < 0 {
 		return nil, errors.New("postgresql: maximum connections cannot be negative")
 	}
+	if cfg.AcquireTimeout < 0 {
+		return nil, errors.New("postgresql: acquisition timeout cannot be negative")
+	}
 	if cfg.MaxConnections > 0 {
 		config.MaxConns = cfg.MaxConnections
 	}
@@ -96,7 +103,7 @@ func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 	if err != nil {
 		return nil, err
 	}
-	pool := &Pool{pool: native, observe: cfg.ObserveFailure}
+	pool := &Pool{pool: native, acquireTimeout: cfg.AcquireTimeout, observe: cfg.ObserveFailure}
 	if err = pool.Ping(ctx); err != nil {
 		native.Close()
 		return nil, &connectionFailure{cause: err}
@@ -123,7 +130,9 @@ func (p *Pool) Ping(ctx context.Context) error {
 	if transaction.PoolInContext(ctx, p) {
 		return database.ErrTransactionContext
 	}
-	err := p.pool.Ping(ctx)
+	acquire, cancel := p.acquireContext(ctx)
+	defer cancel()
+	err := p.pool.Ping(acquire)
 	p.record("ping", err)
 	return err
 }
@@ -139,7 +148,12 @@ func (p *Pool) Exec(ctx context.Context, statement string, args ...any) (int64, 
 	if transaction.PoolInContext(ctx, p) {
 		return 0, database.ErrTransactionContext
 	}
-	return executor{p.pool, p}.Exec(ctx, statement, args...)
+	conn, release, err := p.statementConnection(ctx, "exec")
+	if err != nil {
+		return 0, err
+	}
+	defer release()
+	return conn.Exec(ctx, statement, args...)
 }
 
 // Query executes a parameterized query and materializes its results.
@@ -147,7 +161,33 @@ func (p *Pool) Query(ctx context.Context, statement string, args ...any) (databa
 	if transaction.PoolInContext(ctx, p) {
 		return database.Rows{}, database.ErrTransactionContext
 	}
-	return executor{p.pool, p}.Query(ctx, statement, args...)
+	conn, release, err := p.statementConnection(ctx, "query")
+	if err != nil {
+		return database.Rows{}, err
+	}
+	defer release()
+	return conn.Query(ctx, statement, args...)
+}
+
+func (p *Pool) acquireContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if p.acquireTimeout <= 0 {
+		return ctx, func() {}
+	}
+	return context.WithTimeout(ctx, p.acquireTimeout)
+}
+
+func (p *Pool) statementConnection(ctx context.Context, operation string) (executor, func(), error) {
+	if p.acquireTimeout == 0 {
+		return executor{p.pool, p}, func() {}, nil
+	}
+	acquire, cancel := p.acquireContext(ctx)
+	defer cancel()
+	conn, err := p.pool.Acquire(acquire)
+	if err != nil {
+		p.record(operation, err)
+		return executor{}, nil, err
+	}
+	return executor{conn, p}, conn.Release, nil
 }
 
 // Connect acquires a dedicated connection until the caller closes it.
@@ -155,7 +195,9 @@ func (p *Pool) Connect(ctx context.Context) (database.Connection, error) {
 	if transaction.PoolInContext(ctx, p) {
 		return nil, database.ErrTransactionContext
 	}
-	conn, err := p.pool.Acquire(ctx)
+	acquire, cancel := p.acquireContext(ctx)
+	defer cancel()
+	conn, err := p.pool.Acquire(acquire)
 	if err != nil {
 		p.record("connect", err)
 		return nil, err
@@ -168,7 +210,9 @@ func (p *Pool) Begin(ctx context.Context) (database.Transaction, error) {
 	if transaction.PoolInContext(ctx, p) {
 		return nil, database.ErrNestedTransaction
 	}
-	tx, err := p.pool.Begin(ctx)
+	acquire, cancel := p.acquireContext(ctx)
+	defer cancel()
+	tx, err := p.pool.Begin(acquire)
 	if err != nil {
 		p.record("begin", err)
 		return nil, err

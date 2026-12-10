@@ -7,9 +7,92 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 )
+
+func TestEmbeddedPGliteBoundsConnectionWait(t *testing.T) {
+	modules := os.Getenv("MOLECULE_TEST_PGLITE_NODE_DIR")
+	if modules == "" || runtime.GOOS == "windows" {
+		t.Skip("requires the pinned PGlite packages and a Unix socket")
+	}
+	ctx := t.Context()
+	pool, err := OpenEmbedded(ctx, EmbeddedConfig{ModulesDir: modules, DataDir: MemoryDirectory, AcquireTimeout: 300 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pool.Close() })
+	holder, err := pool.Connect(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = holder.Close() })
+	if _, err := pool.Query(ctx, "SELECT 1"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("query waited for a borrowed engine without honoring the timeout: %v", err)
+	}
+	if _, err := pool.Exec(ctx, "SELECT 1"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("exec waited for a borrowed engine without honoring the timeout: %v", err)
+	}
+	if conn, err := pool.Connect(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		if conn != nil {
+			_ = conn.Close()
+		}
+		t.Fatalf("connect did not honor the engine acquisition timeout: %v", err)
+	}
+	if tx, err := pool.Begin(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		if tx != nil {
+			_ = tx.Close()
+		}
+		t.Fatalf("begin did not honor the engine acquisition timeout: %v", err)
+	}
+	if err := holder.Close(); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := pool.Query(ctx, "SELECT 7::int FROM pg_sleep(0.45)")
+	if err != nil || len(rows.Values) != 1 || rows.Values[0][0] != int32(7) {
+		t.Fatalf("the acquisition timeout canceled a running statement: %v", err)
+	}
+}
+
+func TestEmbeddedPGliteRollsBackCanceledTransaction(t *testing.T) {
+	modules := os.Getenv("MOLECULE_TEST_PGLITE_NODE_DIR")
+	if modules == "" || runtime.GOOS == "windows" {
+		t.Skip("requires the pinned PGlite packages and a Unix socket")
+	}
+	ctx := t.Context()
+	pool, err := OpenEmbedded(ctx, EmbeddedConfig{ModulesDir: modules, DataDir: MemoryDirectory})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pool.Close() })
+	holder, err := pool.Connect(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = holder.Close() })
+	if _, err := holder.Exec(ctx, "BEGIN"); !errors.Is(err, database.ErrTransactionSQL) {
+		t.Fatalf("the dedicated checkout accepted raw transaction control: %v", err)
+	}
+	if err := holder.Close(); err != nil {
+		t.Fatal(err)
+	}
+	txContext, cancel := context.WithCancel(ctx)
+	defer cancel()
+	tx, err := pool.Begin(txContext)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Close() })
+	if _, err := tx.Exec(txContext, "CREATE TABLE go_pglite_abandoned(id INT)"); err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+	rows, err := pool.Query(ctx, "SELECT to_regclass('go_pglite_abandoned') IS NULL")
+	if err != nil || len(rows.Values) != 1 || rows.Values[0][0] != true {
+		t.Fatalf("a canceled transaction exposed uncommitted data to the next caller: %v", err)
+	}
+}
 
 func TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines(t *testing.T) {
 	modules := os.Getenv("MOLECULE_TEST_PGLITE_NODE_DIR")
