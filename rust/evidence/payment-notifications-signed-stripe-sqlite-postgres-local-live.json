@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "mode": "local-live",
   "result": "passed",
-  "runtimeCommit": "94d202e727b3ba97e8dbfdde02f0a6fb53b8b505",
-  "sourceTree": "cee9b484a29bc162f3dc51e606b77393dcb2f5b0",
-  "verifiedAt": "2026-12-10T21:30:02Z",
+  "runtimeCommit": "f3b1fbcea726acd6752a4de8e6e834dacac372f2",
+  "sourceTree": "36188b3ac83b920ebbec1bbd48eec0fcd9b08e40",
+  "verifiedAt": "2026-12-10T21:34:10Z",
   "environment": "molecule with isolated PostgreSQL Docker and native SQLite",
   "isolationPrefix": "rust-",
-  "scope": "Axum processed synthetic Stripe signatures and shared-secret header and query requests. Both databases preserved ownership, rejected forged and stale events, serialized conflicting and concurrent renewals and cancellations, and invalidated primed entitlements after commit. Checkout and receipt regressions passed on both engines. Provider verification used synthetic payloads.",
+  "scope": "Axum processed synthetic Stripe signatures and shared-secret header and query requests. Both databases preserved ownership, rejected forged and stale events, serialized concurrent updates, and invalidated primed entitlements after commit. A shared-secret provider fixture verified signed-notice handling without a card customer ID, acknowledged malformed notices, and returned retryable 503 for transient verification failure. Checkout and receipt regressions passed on both engines. Provider proof was synthetic.",
   "services": {
     "SQLite": {
       "cases": [
