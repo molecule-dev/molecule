@@ -23493,6 +23493,23 @@
         "path": "go/bonds/uploads/mirror/published_typescript_test.go",
         "case": "TestMirrorReadsAndDeletesPublishedCopiesLive",
         "receipt": "go/evidence/local-live-upload-mirror-1a45e0f4f3.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/uploads/mirror/mirror_test.go",
+        "case": "TestMirrorFallsBackAndReportsUnknownWhenAReaderFails"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/mirror/mirror_test.go",
+        "case": "TestMirrorMinIOAndFilesystemLive",
+        "receipt": "go/evidence/local-live-mirror-fallback-6beaa36510.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/mirror/published_typescript_test.go",
+        "case": "TestMirrorReadsAndDeletesPublishedCopiesLive",
+        "receipt": "go/evidence/local-live-mirror-fallback-6beaa36510.json"
       }
     ]
   },
