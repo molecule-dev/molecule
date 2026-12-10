@@ -916,6 +916,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-error-tracking-sentry@1.0.3
           export MOLECULE_TEST_SENTRY_JS_MODULE="$fixture/node_modules/@molecule/api-error-tracking-sentry/dist/index.js"
           cargo +stable test -p molecule-api-error-tracking --locked --test tracking_contract sentry_events_match_the_published_application_contract -- --exact --ignored
+      - name: Compare native testing fixtures with the published package
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-testing@1.0.4
+          export MOLECULE_TEST_FIXTURES_JS_MODULE="$fixture/node_modules/@molecule/api-testing/dist/index.js"
+          cargo +stable test -p molecule-api-testing --locked --test testing_contract fixtures_and_database_mocks_match_the_published_testing_contract -- --exact --ignored
       - name: Prepare FFmpeg for media streaming tests
         timeout-minutes: 5
         run: bash scripts/prepare-ci-ffmpeg.sh

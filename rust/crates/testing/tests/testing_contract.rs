@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
     panic::{AssertUnwindSafe, catch_unwind},
+    path::Path,
+    process::Command,
     time::Duration,
 };
 
@@ -16,7 +18,7 @@ use molecule_api_testing::{
     DatabaseEvent, Device, MockDatabase, Session, Spy, TestBonds, User, WaitOptions, create_many,
     deferred, expect_error, random_string, random_uuid, wait, wait_for,
 };
-use serde_json::{Map, json};
+use serde_json::{Map, Value, json};
 use tokio::time::{Instant, sleep};
 
 #[test]
@@ -53,6 +55,106 @@ fn fixtures_are_independent_and_support_typed_overrides_and_indexed_batches() {
     let generated = random_string(1024);
     assert_eq!(generated.len(), 1024);
     assert!(generated.bytes().all(|byte| byte.is_ascii_alphanumeric()));
+}
+
+#[tokio::test]
+#[ignore = "requires installing the published Molecule testing package"]
+async fn fixtures_and_database_mocks_match_the_published_testing_contract() {
+    let module = std::env::var_os("MOLECULE_TEST_FIXTURES_JS_MODULE")
+        .expect("set MOLECULE_TEST_FIXTURES_JS_MODULE to the published entry");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testing-reference.mjs");
+    let output = Command::new("node")
+        .arg(fixture)
+        .arg(module)
+        .env("TZ", "UTC")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "published testing fixture failed");
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    let user = User {
+        id: "c0000000-0000-4000-8000-000000000001".parse().unwrap(),
+        username: "rust-user".into(),
+        email: Some("rust-user@example.test".into()),
+        name: Some("Rust Fixture".into()),
+        created_at: "2026-12-08T15:40:00Z".parse().unwrap(),
+        updated_at: "2026-12-08T15:40:01.127Z".parse().unwrap(),
+    };
+    let device = Device {
+        id: "c0000000-0000-4000-8000-000000000002".parse().unwrap(),
+        user_id: user.id,
+        platform: "web".into(),
+        created_at: user.created_at,
+        updated_at: user.updated_at,
+    };
+    let session = Session {
+        user_id: user.id,
+        device_id: device.id,
+        token: "rust-fixture-session".into(),
+        expires_at: "2026-12-15T15:40:00Z".parse().unwrap(),
+    };
+    let default_times = [
+        json!(User::default())["createdAt"].clone(),
+        json!(Device::default())["updatedAt"].clone(),
+        json!(Session::default())["expiresAt"].clone(),
+    ];
+    let milliseconds = default_times.map(|value| {
+        value.as_str().is_some_and(|value| {
+            value.len() == 24 && value.as_bytes()[19] == b'.' && value.ends_with('Z')
+        })
+    });
+
+    let pool = MockDatabase::default();
+    let result = |number| QueryResult {
+        rows: vec![BTreeMap::from([("value".into(), Cell::Integer(number))])],
+        row_count: Some(1),
+        ..QueryResult::default()
+    };
+    pool.set_query_result(result(9));
+    pool.set_query_result_once(result(1));
+    pool.set_query_result_once(result(2));
+    let mut connection = pool.connect().await.unwrap();
+    let mut transaction = pool.begin().await.unwrap();
+    let calls = [
+        pool.query("SELECT rust_pool", &[Parameter::Text("rust-first")])
+            .await
+            .unwrap(),
+        connection
+            .query("SELECT rust_connection", &[])
+            .await
+            .unwrap(),
+        transaction
+            .query("SELECT rust_transaction", &[])
+            .await
+            .unwrap(),
+        pool.query("SELECT rust_fallback", &[]).await.unwrap(),
+    ];
+    let normalize = |item: QueryResult| {
+        let rows: Vec<_> = item
+            .rows
+            .iter()
+            .map(|row| {
+                let Cell::Integer(value) = row["value"] else {
+                    panic!("fixture row should hold the configured integer");
+                };
+                json!({"value": value})
+            })
+            .collect();
+        json!({"rows": rows, "rowCount": item.row_count})
+    };
+    let results = calls.map(normalize);
+    let queries: Vec<_> = pool
+        .queries()
+        .iter()
+        .map(|item| json!({"text": item.sql,"values": item.values}))
+        .collect();
+    pool.reset();
+    let empty = pool.query("SELECT rust_empty", &[]).await.unwrap();
+    let after_reset = normalize(empty);
+    assert_eq!(
+        json!({"user":user,"device":device,"session":session,"milliseconds":milliseconds,"batch":create_many(3, |index| index*2),"results":results,"queries":queries,"afterReset":after_reset}),
+        reference
+    );
 }
 
 #[tokio::test(start_paused = true)]

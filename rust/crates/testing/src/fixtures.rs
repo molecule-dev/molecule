@@ -1,5 +1,5 @@
-use chrono::{DateTime, Duration, Utc};
-use serde::{Deserialize, Serialize};
+use chrono::{DateTime, Duration, SecondsFormat, Utc};
+use serde::{Deserialize, Serialize, Serializer};
 use uuid::Uuid;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -9,13 +9,15 @@ pub struct User {
     pub username: String,
     pub email: Option<String>,
     pub name: Option<String>,
+    #[serde(serialize_with = "serialize_timestamp")]
     pub created_at: DateTime<Utc>,
+    #[serde(serialize_with = "serialize_timestamp")]
     pub updated_at: DateTime<Utc>,
 }
 
 impl Default for User {
     fn default() -> Self {
-        let now = Utc::now();
+        let now = fixture_time();
         Self {
             id: Uuid::new_v4(),
             username: format!("rust-user-{}", Uuid::new_v4().simple()),
@@ -33,13 +35,15 @@ pub struct Device {
     pub id: Uuid,
     pub user_id: Uuid,
     pub platform: String,
+    #[serde(serialize_with = "serialize_timestamp")]
     pub created_at: DateTime<Utc>,
+    #[serde(serialize_with = "serialize_timestamp")]
     pub updated_at: DateTime<Utc>,
 }
 
 impl Default for Device {
     fn default() -> Self {
-        let now = Utc::now();
+        let now = fixture_time();
         Self {
             id: Uuid::new_v4(),
             user_id: Uuid::new_v4(),
@@ -56,6 +60,7 @@ pub struct Session {
     pub user_id: Uuid,
     pub device_id: Uuid,
     pub token: String,
+    #[serde(serialize_with = "serialize_timestamp")]
     pub expires_at: DateTime<Utc>,
 }
 
@@ -65,9 +70,26 @@ impl Default for Session {
             user_id: Uuid::new_v4(),
             device_id: Uuid::new_v4(),
             token: format!("rust-test-token-{}", Uuid::new_v4().simple()),
-            expires_at: Utc::now() + Duration::days(7),
+            expires_at: fixture_time() + Duration::days(7),
         }
     }
+}
+
+fn fixture_time() -> DateTime<Utc> {
+    DateTime::from_timestamp_millis(Utc::now().timestamp_millis())
+        .expect("the current UTC timestamp is representable in milliseconds")
+}
+
+fn serialize_timestamp<S: Serializer>(
+    timestamp: &DateTime<Utc>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    let precision = if timestamp.timestamp_subsec_nanos() % 1_000_000 == 0 {
+        SecondsFormat::Millis
+    } else {
+        SecondsFormat::AutoSi
+    };
+    serializer.serialize_str(&timestamp.to_rfc3339_opts(precision, true))
 }
 
 pub fn create_many<T>(count: usize, factory: impl FnMut(usize) -> T) -> Vec<T> {
