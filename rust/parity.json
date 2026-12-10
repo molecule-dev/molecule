@@ -3002,6 +3002,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "axiom_matches_published_rejected_record_counts_on_loopback",
+          "mode": "contract",
+          "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
+          "receipt": "rust/evidence/axiom-published-acknowledgment-counts-contract.json"
+        },
+        {
           "case": "axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest",
           "mode": "stub-server",
           "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs"
@@ -9990,6 +9996,12 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "axiom_matches_published_rejected_record_counts_on_loopback",
+          "mode": "contract",
+          "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
+          "receipt": "rust/evidence/axiom-published-acknowledgment-counts-contract.json"
+        },
         {
           "case": "axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest",
           "mode": "stub-server",
