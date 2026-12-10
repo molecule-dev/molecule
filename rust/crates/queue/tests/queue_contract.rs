@@ -1,7 +1,7 @@
 use std::{
     num::NonZeroU32,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
     time::Duration,
@@ -9,6 +9,7 @@ use std::{
 
 use molecule_api::bond::{Configure, Registry};
 use molecule_api::i18n::{I18N, TranslateOptions, Translator, Values};
+use molecule_api::logger::{Entry, LOGGER, Level, Logger};
 use molecule_api::process_lifecycle::{LifecycleClient, ProcessLifecycle};
 use molecule_api::queue::{
     Attribute, CreateOptions, DeadLetterQueue, Message, QUEUE, QueueClient, QueueClientError,
@@ -667,6 +668,96 @@ async fn memory_dead_letter_retains_payload_attributes_and_id_after_exhausted_de
     assert_eq!(terminal.id, expired_id);
     assert_eq!(terminal.body, "rust-expired-lease");
     terminal.ack().await.unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn memory_reports_routed_and_discarded_exhausted_deliveries_without_message_data() {
+    #[derive(Default)]
+    struct Capture(Mutex<Vec<(Level, String, serde_json::Value)>>);
+
+    impl Logger for Capture {
+        fn emit(&self, entry: Entry<'_>) {
+            self.0.lock().unwrap().push((
+                entry.level,
+                entry.message.to_owned(),
+                json!(entry.fields),
+            ));
+        }
+    }
+
+    let registry = Arc::new(Registry::default());
+    let capture = Arc::new(Capture::default());
+    registry.bond(LOGGER, capture.clone());
+    let attempts = NonZeroU32::new(1).unwrap();
+    let provider = Arc::new(
+        Memory::new(MemoryOptions {
+            max_receive_count: attempts,
+            ..MemoryOptions::default()
+        })
+        .with_registry(&registry),
+    );
+    registry.bond(QUEUE, provider.clone());
+
+    let dead_letter = DeadLetterQueue {
+        name: QueueName::new("rust-memory-log-dead-letter").unwrap(),
+        max_receive_count: attempts,
+    };
+    for (name, target) in [
+        ("rust-memory-log-routed", Some(dead_letter.clone())),
+        ("rust-memory-log-dropped", None),
+    ] {
+        let queue = provider
+            .create_queue(
+                QueueName::new(name).unwrap(),
+                CreateOptions {
+                    dead_letter_queue: target,
+                    ..CreateOptions::default()
+                },
+            )
+            .await
+            .unwrap();
+        queue
+            .send(Message::new(json!({"fixture": "rust-queue-payload"})))
+            .await
+            .unwrap();
+        let message = queue
+            .receive(ReceiveOptions::default())
+            .await
+            .unwrap()
+            .pop()
+            .unwrap();
+        message.nack().await.unwrap();
+        assert_eq!(queue.size().await.unwrap(), 0);
+    }
+    assert_eq!(
+        provider
+            .queue(dead_letter.name)
+            .await
+            .unwrap()
+            .size()
+            .await
+            .unwrap(),
+        1
+    );
+    assert_eq!(
+        *capture.0.lock().unwrap(),
+        [
+            (
+                Level::Warn,
+                "Memory queue moved exhausted deliveries to a dead-letter queue.".into(),
+                json!({"messages": 1})
+            ),
+            (
+                Level::Error,
+                "Memory queue dropped exhausted deliveries without a dead-letter queue.".into(),
+                json!({"messages": 1})
+            ),
+        ]
+    );
+    let weak_registry = Arc::downgrade(&registry);
+    drop(registry);
+    assert!(weak_registry.upgrade().is_none());
+    provider.close().await.unwrap();
 }
 
 #[tokio::test(start_paused = true)]

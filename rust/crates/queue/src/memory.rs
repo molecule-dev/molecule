@@ -4,10 +4,13 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, SystemTime};
 
 use indexmap::IndexMap;
+use molecule_api::bond::Registry;
+use molecule_api::logger::{Console, Entry as LogEntry, Level, Logger};
 use molecule_api::queue::{
     CreateOptions, Delivery, Disposition, Message, Queue, QueueError, QueueFuture, QueueName,
     QueueProvider, Receipt, ReceiveOptions,
 };
+use serde_json::{Map, Value};
 use tokio::sync::Notify;
 use tokio::time::{Instant, sleep_until};
 use uuid::Uuid;
@@ -19,6 +22,7 @@ const FIFO_DEDUPLICATION_WINDOW: Duration = Duration::from_secs(5 * 60);
 pub struct Memory {
     provider: Arc<Mutex<Provider>>,
     options: MemoryOptions,
+    registry: Weak<Registry>,
 }
 
 #[derive(Clone, Copy)]
@@ -52,6 +56,12 @@ impl Memory {
             options,
             ..Self::default()
         }
+    }
+
+    /// Use the application's current logger without retaining its bond registry.
+    pub fn with_registry(mut self, registry: &Arc<Registry>) -> Self {
+        self.registry = Arc::downgrade(registry);
+        self
     }
 
     /// Close existing handles and start with an empty, available in-process provider.
@@ -110,6 +120,7 @@ impl Memory {
             retention,
             options.fifo.unwrap_or_default(),
             dead_letter,
+            self.registry.clone(),
         ));
         provider.queues.insert(name, queue.clone());
         Ok(queue)
@@ -273,16 +284,45 @@ struct Shared {
     retention: Option<Duration>,
     fifo: bool,
     dead_letter: Option<DeadLetterTarget>,
+    registry: Weak<Registry>,
 }
 
 impl Shared {
     fn route_dead_letters(&self, entries: Vec<Entry>) -> Result<(), QueueError> {
-        if let Some(target) = &self.dead_letter
-            && !entries.is_empty()
-        {
-            target.enqueue(self, entries)?;
+        if entries.is_empty() {
+            return Ok(());
         }
-        Ok(())
+        let fields = Map::from_iter([(String::from("messages"), Value::from(entries.len()))]);
+        let (level, message, outcome) = match &self.dead_letter {
+            Some(target) => match target.enqueue(self, entries) {
+                Ok(()) => (
+                    Level::Warn,
+                    "Memory queue moved exhausted deliveries to a dead-letter queue.",
+                    Ok(()),
+                ),
+                Err(error) => (
+                    Level::Error,
+                    "Memory queue could not route exhausted deliveries to a dead-letter queue.",
+                    Err(error),
+                ),
+            },
+            None => (
+                Level::Error,
+                "Memory queue dropped exhausted deliveries without a dead-letter queue.",
+                Ok(()),
+            ),
+        };
+        let event = LogEntry {
+            level,
+            message,
+            fields: &fields,
+        };
+        if let Some(registry) = self.registry.upgrade() {
+            registry.logger().emit(event);
+        } else {
+            Console.emit(event);
+        }
+        outcome
     }
 }
 
@@ -314,6 +354,7 @@ impl DeadLetterTarget {
                 None,
                 false,
                 None,
+                source.registry.clone(),
             ))
         });
         let now = Instant::now();
@@ -359,6 +400,7 @@ impl MemoryQueue {
         retention: Option<Duration>,
         fifo: bool,
         dead_letter: Option<DeadLetterTarget>,
+        registry: Weak<Registry>,
     ) -> Self {
         Self {
             name,
@@ -369,6 +411,7 @@ impl MemoryQueue {
                 retention,
                 fifo,
                 dead_letter,
+                registry,
             }),
         }
     }
