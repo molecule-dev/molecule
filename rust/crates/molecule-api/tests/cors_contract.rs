@@ -10,7 +10,7 @@ use axum::{
     Router,
     body::Body,
     extract::Request,
-    http::{HeaderName, Method, StatusCode, header},
+    http::{HeaderName, HeaderValue, Method, StatusCode, header},
     middleware,
     routing::options,
 };
@@ -198,15 +198,13 @@ async fn cors_factory_configures_methods_header_policy_and_preflight_continuatio
         assert_eq!(
             response
                 .headers()
-                .contains_key(header::ACCESS_CONTROL_EXPOSE_HEADERS),
+                .contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN),
             allowed
         );
-        if allowed {
-            assert_eq!(
-                response.headers()[header::ACCESS_CONTROL_EXPOSE_HEADERS],
-                "x-rust-response"
-            );
-        }
+        assert_eq!(
+            response.headers()[header::ACCESS_CONTROL_EXPOSE_HEADERS],
+            "x-rust-response"
+        );
     }
 }
 
@@ -227,7 +225,12 @@ fn cors_configuration_describes_optional_browser_and_desktop_origins() {
 
 #[tokio::test]
 async fn cors_factory_refuses_wildcard_credentials_and_accepts_public_preflight() {
-    for origins in [Origins::Any, Origins::Reflect] {
+    for origins in [
+        Origins::Any,
+        Origins::Reflect,
+        Origins::Fixed(HeaderValue::from_static("*")),
+        Origins::Fixed(HeaderValue::from_static("null")),
+    ] {
         assert!(matches!(
             Cors::with_options(CorsOptions {
                 origins,
@@ -237,6 +240,13 @@ async fn cors_factory_refuses_wildcard_credentials_and_accepts_public_preflight(
             Err(CorsError::UnrestrictedCredentials)
         ));
     }
+    assert!(matches!(
+        Cors::with_options(CorsOptions {
+            origins: Origins::Fixed(HeaderValue::from_static("https://a.test,https://b.test")),
+            ..CorsOptions::default()
+        }),
+        Err(CorsError::InvalidFixedOrigin)
+    ));
     assert!(matches!(
         Cors::with_options(CorsOptions {
             options_success_status: StatusCode::BAD_REQUEST,
@@ -269,6 +279,162 @@ async fn cors_factory_refuses_wildcard_credentials_and_accepts_public_preflight(
     );
     assert_eq!(headers[header::VARY], "Access-Control-Request-Headers");
     assert!(!headers.contains_key(header::ACCESS_CONTROL_ALLOW_CREDENTIALS));
+}
+
+#[tokio::test]
+#[ignore = "requires installing the exact published Hono and Express CORS providers"]
+async fn cors_matches_published_providers_over_the_axum_adapter() {
+    const ALLOWED: &str = "https://rust-allowed.example.test";
+    const DENIED: &str = "https://rust-denied.example.test";
+    const HEADERS: [HeaderName; 7] = [
+        header::ACCESS_CONTROL_ALLOW_ORIGIN,
+        header::ACCESS_CONTROL_ALLOW_CREDENTIALS,
+        header::ACCESS_CONTROL_ALLOW_METHODS,
+        header::ACCESS_CONTROL_ALLOW_HEADERS,
+        header::ACCESS_CONTROL_MAX_AGE,
+        header::ACCESS_CONTROL_EXPOSE_HEADERS,
+        header::VARY,
+    ];
+    let fixtures = std::env::var_os("MOLECULE_TEST_CORS_JS_PACKAGES")
+        .expect("set MOLECULE_TEST_CORS_JS_PACKAGES to the pinned packages directory");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cors-reference.mjs");
+    let expected = Command::new("node")
+        .arg(fixture)
+        .arg(fixtures)
+        .env("NODE_ENV", "production")
+        .env_remove("APP_ORIGIN")
+        .env_remove("SITE_ORIGIN")
+        .env_remove("CORS_ORIGIN")
+        .env_remove("APP_URL")
+        .env_remove("APP_URL_SCHEME")
+        .output()
+        .unwrap();
+    assert!(expected.status.success(), "published CORS fixture failed");
+    let expected: Value = serde_json::from_slice(&expected.stdout).unwrap();
+    let policies = [
+        ("disabled", Origins::Disabled, false, false),
+        ("wildcard", Origins::Any, false, false),
+        ("reflect", Origins::Reflect, false, false),
+        (
+            "fixed",
+            Origins::Fixed(HeaderValue::from_static(ALLOWED)),
+            true,
+            false,
+        ),
+        (
+            "list",
+            Origins::AllowList(vec![
+                OriginRule::Exact(ALLOWED.into()),
+                OriginRule::Pattern(
+                    Regex::new(r"^https://rust-preview\d+\.example\.test$").unwrap(),
+                ),
+            ]),
+            true,
+            false,
+        ),
+        (
+            "continue",
+            Origins::AllowList(vec![OriginRule::Exact(ALLOWED.into())]),
+            true,
+            true,
+        ),
+        (
+            "predicate",
+            Origins::Predicate(Arc::new(|value| Ok(value == Some(ALLOWED)))),
+            true,
+            false,
+        ),
+        (
+            "async",
+            Origins::AsyncPredicate(Arc::new(|value| {
+                Box::pin(async move {
+                    tokio::task::yield_now().await;
+                    Ok(value.as_deref() == Some(ALLOWED))
+                })
+            })),
+            true,
+            false,
+        ),
+    ];
+    let mut policies = policies
+        .into_iter()
+        .map(|(name, origins, credentials, preflight_continue)| {
+            let cors = Cors::with_options(CorsOptions {
+                origins,
+                methods: vec![Method::GET, Method::POST],
+                allowed_headers: preflight_continue
+                    .then(|| vec![HeaderName::from_static("x-rust-fixed")]),
+                exposed_headers: vec![HeaderName::from_static("x-rust-trace")],
+                credentials,
+                max_age: Some(Duration::from_secs(99)),
+                preflight_continue,
+                options_success_status: StatusCode::OK,
+            })
+            .unwrap();
+            (name, cors)
+        })
+        .collect::<Vec<_>>();
+    policies.push(("default", Cors::default()));
+    for (name, cors) in policies {
+        let router = Router::new()
+            .route(
+                "/rust",
+                options(|| async { StatusCode::ACCEPTED }).get(|| async { StatusCode::ACCEPTED }),
+            )
+            .layer(middleware::from_fn_with_state(cors, apply));
+        let mut actual = Vec::new();
+        for method in [Method::GET, Method::OPTIONS] {
+            for origin in [
+                Some(ALLOWED),
+                Some(DENIED),
+                Some("https://rust-preview12.example.test"),
+                Some("capacitor://localhost"),
+                None,
+            ] {
+                let mut request = Request::builder()
+                    .method(method.clone())
+                    .uri("/rust")
+                    .header(header::ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                    .header(header::ACCESS_CONTROL_REQUEST_HEADERS, "x-rust-request");
+                if let Some(origin) = origin {
+                    request = request.header(header::ORIGIN, origin);
+                }
+                let response = router
+                    .clone()
+                    .oneshot(request.body(Body::empty()).unwrap())
+                    .await
+                    .unwrap();
+                let headers = response.headers();
+                let mut collected = serde_json::Map::new();
+                for key in &HEADERS {
+                    if *key == header::VARY {
+                        let mut vary = headers
+                            .get_all(key)
+                            .iter()
+                            .flat_map(|value| value.to_str().unwrap().split(','))
+                            .map(str::trim)
+                            .collect::<Vec<_>>();
+                        vary.sort_unstable();
+                        if matches!(name, "predicate" | "async") && origin != Some(ALLOWED) {
+                            // Denied requests can share a cache with allowed ones.
+                            assert_eq!(vary, ["Origin"]);
+                        } else if !vary.is_empty() {
+                            collected.insert(key.to_string(), json!(vary.join(", ")));
+                        }
+                    } else if let Some(value) = headers.get(key) {
+                        collected.insert(key.to_string(), json!(value.to_str().unwrap()));
+                    }
+                }
+                actual.push(json!({
+                    "method": method.as_str(),
+                    "origin": origin,
+                    "status": response.status().as_u16(),
+                    "headers": collected,
+                }));
+            }
+        }
+        assert_eq!(json!(actual), expected[name], "CORS policy {name}");
+    }
 }
 
 #[tokio::test]

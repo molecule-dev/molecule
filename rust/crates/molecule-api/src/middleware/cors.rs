@@ -1,6 +1,8 @@
 //! Credentialed browser access limited to configured origins.
 
-use std::{collections::BTreeSet, error::Error, fmt, sync::Arc, time::Duration};
+use std::{
+    collections::BTreeSet, error::Error, fmt, future::Future, pin::Pin, sync::Arc, time::Duration,
+};
 
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
@@ -15,6 +17,8 @@ pub const CORS: Category<Cors> = Category::new("middleware:cors");
 pub const CORS_FACTORY: Category<dyn CorsFactory> = Category::new("middleware:cors:factory");
 
 type OriginPredicate = dyn Fn(Option<&str>) -> Result<bool, CorsError> + Send + Sync;
+type OriginCheck = Pin<Box<dyn Future<Output = Result<bool, CorsError>> + Send>>;
+type AsyncOriginPredicate = dyn Fn(Option<String>) -> OriginCheck + Send + Sync;
 
 #[derive(Clone)]
 pub enum OriginRule {
@@ -29,8 +33,12 @@ pub enum Origins {
     Any,
     /// Reflect every requesting origin without credentials.
     Reflect,
+    /// Advertise one explicit origin regardless of the request's origin header.
+    Fixed(HeaderValue),
     AllowList(Vec<OriginRule>),
     Predicate(Arc<OriginPredicate>),
+    /// Resolve trusted origins from an asynchronous application policy.
+    AsyncPredicate(Arc<AsyncOriginPredicate>),
 }
 
 pub struct CorsOptions {
@@ -71,6 +79,7 @@ impl Default for CorsOptions {
 pub enum CorsError {
     MissingFactory,
     UnrestrictedCredentials,
+    InvalidFixedOrigin,
     InvalidOptionsStatus,
     OriginCheckFailed,
 }
@@ -82,6 +91,7 @@ impl fmt::Display for CorsError {
             Self::UnrestrictedCredentials => {
                 "An unrestricted CORS policy cannot allow credentials."
             }
+            Self::InvalidFixedOrigin => "CORS requires a single explicit fixed origin.",
             Self::InvalidOptionsStatus => "CORS preflight status must be successful.",
             Self::OriginCheckFailed => "The trusted CORS origin check failed.",
         })
@@ -122,6 +132,11 @@ pub struct Cors {
     max_age: Option<HeaderValue>,
     preflight_continue: bool,
     options_success_status: StatusCode,
+}
+
+enum OriginDecision {
+    Skip,
+    Apply(Option<HeaderValue>),
 }
 
 impl Cors {
@@ -165,6 +180,19 @@ impl Cors {
         if options.credentials && matches!(&options.origins, Origins::Any | Origins::Reflect) {
             return Err(CorsError::UnrestrictedCredentials);
         }
+        if let Origins::Fixed(value) = &options.origins {
+            if options.credentials && matches!(value.as_bytes(), b"*" | b"null") {
+                return Err(CorsError::UnrestrictedCredentials);
+            }
+            if !value.to_str().is_ok_and(|value| {
+                !value.is_empty()
+                    && value != "*"
+                    && !value.contains(',')
+                    && !value.bytes().any(|byte| byte.is_ascii_whitespace())
+            }) {
+                return Err(CorsError::InvalidFixedOrigin);
+            }
+        }
         if !options.options_success_status.is_success() {
             return Err(CorsError::InvalidOptionsStatus);
         }
@@ -203,25 +231,40 @@ impl Cors {
         Self::new(origins, development)
     }
 
-    fn allows(&self, origin: Option<&HeaderValue>) -> Result<Option<HeaderValue>, CorsError> {
-        if matches!(self.origins, Origins::Any) {
-            return Ok(Some(HeaderValue::from_static("*")));
-        }
+    async fn origin_decision(
+        &self,
+        origin: Option<&HeaderValue>,
+    ) -> Result<OriginDecision, CorsError> {
         let text = origin.and_then(|header| header.to_str().ok());
-        let allowed = match &self.origins {
-            Origins::Disabled => false,
-            Origins::Any | Origins::Reflect => true,
-            Origins::Predicate(predicate) => predicate(text)?,
-            Origins::AllowList(rules) => text.is_some_and(|origin| {
-                rules.iter().any(|rule| match rule {
-                    OriginRule::Exact(value) => origin == value,
-                    OriginRule::Pattern(pattern) => pattern.is_match(origin),
-                }) || (self.development && loopback(origin))
-            }),
+        let reflected = || {
+            origin
+                .filter(|_| {
+                    text.is_some() && (!self.credentials || !matches!(text, Some("null" | "*")))
+                })
+                .cloned()
         };
-        Ok(origin
-            .filter(|_| allowed && (!self.credentials || text != Some("null")))
-            .cloned())
+        let result = match &self.origins {
+            Origins::Disabled => return Ok(OriginDecision::Skip),
+            Origins::Any => return Ok(OriginDecision::Apply(Some(HeaderValue::from_static("*")))),
+            Origins::Fixed(value) => return Ok(OriginDecision::Apply(Some(value.clone()))),
+            Origins::Reflect => return Ok(OriginDecision::Apply(reflected())),
+            Origins::AllowList(rules) => {
+                let matched = text.is_some_and(|origin| {
+                    rules.iter().any(|rule| match rule {
+                        OriginRule::Exact(value) => origin == value,
+                        OriginRule::Pattern(pattern) => pattern.is_match(origin),
+                    }) || (self.development && loopback(origin))
+                });
+                return Ok(OriginDecision::Apply(matched.then(reflected).flatten()));
+            }
+            Origins::Predicate(predicate) => predicate(text)?,
+            Origins::AsyncPredicate(predicate) => predicate(text.map(str::to_owned)).await?,
+        };
+        Ok(if result {
+            OriginDecision::Apply(reflected())
+        } else {
+            OriginDecision::Skip
+        })
     }
 
     fn preflight_headers(&self, request: &HeaderMap, response: &mut HeaderMap) {
@@ -267,13 +310,20 @@ fn list<'a>(values: impl Iterator<Item = &'a str>) -> HeaderValue {
 
 /// Apply a CORS policy to an Axum router with `from_fn_with_state`.
 pub async fn apply(State(cors): State<Cors>, request: Request, next: Next) -> Response {
-    let origin = match cors.allows(request.headers().get(header::ORIGIN)) {
+    let origin = match cors
+        .origin_decision(request.headers().get(header::ORIGIN))
+        .await
+    {
         Ok(origin) => origin,
         Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     };
-    let Some(origin) = origin else {
+    let OriginDecision::Apply(origin) = origin else {
         let mut response = next.run(request).await;
-        if !matches!(cors.origins, Origins::Disabled) {
+        if matches!(
+            cors.origins,
+            Origins::Predicate(_) | Origins::AsyncPredicate(_)
+        ) {
+            // A denied result can share the same URL with an allowed result.
             response
                 .headers_mut()
                 .append(header::VARY, HeaderValue::from_static("Origin"));
@@ -288,20 +338,23 @@ pub async fn apply(State(cors): State<Cors>, request: Request, next: Next) -> Re
         next.run(request).await
     };
     let headers = response.headers_mut();
+    if !matches!(cors.origins, Origins::Any) {
+        headers.append(header::VARY, HeaderValue::from_static("Origin"));
+    }
     if let Some(request_headers) = request_headers {
         cors.preflight_headers(&request_headers, headers);
-    } else if let Some(exposed) = cors.exposed_headers {
+    }
+    if let Some(exposed) = cors.exposed_headers {
         headers.insert(header::ACCESS_CONTROL_EXPOSE_HEADERS, exposed);
     }
-    headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+    if let Some(origin) = origin {
+        headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+    }
     if cors.credentials {
         headers.insert(
             header::ACCESS_CONTROL_ALLOW_CREDENTIALS,
             HeaderValue::from_static("true"),
         );
-    }
-    if !matches!(cors.origins, Origins::Any) {
-        headers.append(header::VARY, HeaderValue::from_static("Origin"));
     }
     response
 }
