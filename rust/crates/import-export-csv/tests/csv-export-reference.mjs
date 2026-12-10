@@ -17,7 +17,7 @@ async function checkProjectionOrder() {
     setPool(pool)
     setStore(createStore(pool))
     await pool.query(
-      `CREATE TABLE "${table}" (id TEXT PRIMARY KEY, label TEXT, score INTEGER, note TEXT)`,
+      `CREATE TABLE "${table}" (id TEXT PRIMARY KEY, label TEXT, score BIGINT, note TEXT)`,
     )
     created = true
     await pool.query(`INSERT INTO "${table}" (id, label, score, note) VALUES ($1,$2,$3,$4)`, [
@@ -41,6 +41,30 @@ async function checkProjectionOrder() {
       .map((name) => `<Cell><Data ss:Type="String">${name}</Data></Cell>`)
       .join('')
     assert.ok(sheet.includes(`<Row>${header}</Row>`))
+    assert.ok(sheet.includes('<Data ss:Type="String">-7</Data>'))
+    assert.equal((await csv.exportJSON(table, query))[0].score, '-7')
+
+    await pool.query(`INSERT INTO "${table}" (id, label, score) VALUES ($1, $2, $3)`, [
+      'rust-large',
+      '-recorded',
+      '9007199254740993',
+    ])
+    const precise = {
+      columns: ['score'],
+      filters: [{ field: 'id', operator: 'eq', value: 'rust-large' }],
+    }
+    assert.equal((await csv.exportJSON(table, precise))[0].score, '9007199254740993')
+    assert.equal((await csv.exportCSV(table, precise)).toString(), 'score\n9007199254740993')
+    assert.ok(
+      (await csv.exportExcel(table, precise))
+        .toString()
+        .includes('<Data ss:Type="String">9007199254740993</Data>'),
+    )
+    const apostrophe = createProvider({ delimiter: "'" })
+    assert.equal(
+      (await apostrophe.exportCSV(table, { ...precise, columns: ['label', 'score'] })).toString(),
+      "label'score\n\"'-recorded\"'9007199254740993",
+    )
   } finally {
     try {
       if (created) await pool.query(`DROP TABLE "${table}"`)

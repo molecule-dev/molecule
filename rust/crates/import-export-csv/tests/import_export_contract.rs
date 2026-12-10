@@ -2,7 +2,7 @@ use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 
 use molecule_api::bond::{Configure, Registry};
-use molecule_api::database::Database;
+use molecule_api::database::{Database, SqlDialect};
 use molecule_api::i18n::{I18N, TranslateOptions, Translator, Values};
 use molecule_api::import_export::{
     CsvInput, ExportQuery, IMPORT_EXPORT, ImportExportClient, ImportExportClientError,
@@ -61,6 +61,7 @@ async fn contract(database: Arc<dyn Database>) {
 }
 
 async fn run_contract(database: Arc<dyn Database>, table: String) {
+    let bigint_as_text = database.sql_dialect() == SqlDialect::Postgres;
     let provider: Arc<dyn ImportExportProvider> = Arc::new(
         CsvProvider::new(
             database.clone(),
@@ -169,13 +170,22 @@ async fn run_contract(database: Arc<dyn Database>, table: String) {
     let json = client.export_json(&table, query.clone()).await.unwrap();
     assert_eq!(json.len(), 2);
     assert_eq!(json[0]["id"], "rust-third");
+    assert_eq!(
+        json[0]["score"],
+        if bigint_as_text {
+            json!("-7")
+        } else {
+            json!(-7)
+        }
+    );
     let csv = client.export_csv(&table, query.clone()).await.unwrap();
     assert_eq!(
         String::from_utf8(csv).unwrap(),
         "id;label;note;score\nrust-third;Number;-7.25;-7\nrust-first;hello & <one>;'=2+2;0"
     );
     let excel = String::from_utf8(client.export_excel(&table, query).await.unwrap()).unwrap();
-    assert!(excel.contains("<Data ss:Type=\"Number\">-7</Data>"));
+    let kind = if bigint_as_text { "String" } else { "Number" };
+    assert!(excel.contains(&format!("<Data ss:Type=\"{kind}\">-7</Data>")));
     assert!(excel.contains("hello &amp; &lt;one&gt;"));
     assert!(!excel.contains("ss:Formula"));
 
@@ -199,6 +209,61 @@ async fn run_contract(database: Arc<dyn Database>, table: String) {
         "<Cell><Data ss:Type=\"String\">score</Data></Cell>",
         "<Cell><Data ss:Type=\"String\">note</Data></Cell></Row>"
     )));
+
+    const LARGE_SCORE: i64 = 9_007_199_254_740_993;
+    let large_value = client
+        .import_json(
+            &table,
+            vec![json!({"id":"rust-large","label":"-recorded","score":LARGE_SCORE})],
+            ImportOptions::default(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(large_value.imported_rows, 1);
+    let large_query: ExportQuery = serde_json::from_value(json!({
+        "columns": ["score"], "filters": [{"field":"id","operator":"eq","value":"rust-large"}]
+    }))
+    .unwrap();
+    let large_json = client
+        .export_json(&table, large_query.clone())
+        .await
+        .unwrap();
+    let expected = if bigint_as_text {
+        json!("9007199254740993")
+    } else {
+        json!(LARGE_SCORE)
+    };
+    assert_eq!(large_json[0]["score"], expected);
+    let large_excel = String::from_utf8(
+        client
+            .export_excel(&table, large_query.clone())
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(large_excel.contains(&format!("<Data ss:Type=\"{kind}\">9007199254740993</Data>")));
+    let apostrophe = CsvProvider::new(
+        database.clone(),
+        Config {
+            delimiter: '\'',
+            ..Config::default()
+        },
+    )
+    .unwrap();
+    let quoted = apostrophe
+        .export_csv(
+            &table,
+            ExportQuery {
+                columns: Some(vec!["label".into(), "score".into()]),
+                ..large_query
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        quoted.as_slice(),
+        b"label'score\n\"'-recorded\"'9007199254740993"
+    );
 
     let compact = CsvProvider::new(
         database,

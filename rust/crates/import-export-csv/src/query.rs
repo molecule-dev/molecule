@@ -76,19 +76,29 @@ impl CsvProvider {
             )
             .await
             .map_err(database_error)?;
-        let columns = query.columns.clone().or_else(|| {
-            (!result.fields.is_empty())
-                .then(|| result.fields.into_iter().map(|field| field.name).collect())
-        });
+        // The published PostgreSQL driver returns int8 as text to preserve its full width.
+        let bigint_columns: HashSet<_> = result
+            .fields
+            .iter()
+            .filter(|field| field.is_postgres_int8())
+            .map(|field| field.name.as_str())
+            .collect();
         let rows = result
             .rows
             .into_iter()
             .map(|row| {
                 row.into_iter()
-                    .map(|(key, value)| (key, json_cell(value)))
+                    .map(|(key, value)| {
+                        let rendered = json_cell(value, bigint_columns.contains(key.as_str()));
+                        (key, rendered)
+                    })
                     .collect()
             })
             .collect();
+        let columns = query.columns.clone().or_else(|| {
+            (!result.fields.is_empty())
+                .then(|| result.fields.into_iter().map(|field| field.name).collect())
+        });
         Ok(ExportPage { rows, columns })
     }
 }
@@ -144,10 +154,11 @@ pub(crate) fn parameter(value: &Value) -> Parameter<'_> {
     }
 }
 
-fn json_cell(cell: Cell) -> Value {
+fn json_cell(cell: Cell, int8_as_text: bool) -> Value {
     match cell {
         Cell::Null => Value::Null,
         Cell::Boolean(value) => Value::from(value),
+        Cell::Integer(value) if int8_as_text => Value::from(value.to_string()),
         Cell::Integer(value) => Value::from(value),
         Cell::Float(value) => Value::from(value),
         Cell::Text(value) => Value::from(value),
@@ -155,3 +166,4 @@ fn json_cell(cell: Cell) -> Value {
         Cell::Json(value) => value,
     }
 }
+use std::collections::HashSet;

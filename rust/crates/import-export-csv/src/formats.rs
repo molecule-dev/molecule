@@ -99,11 +99,13 @@ pub(crate) fn format_csv(
 }
 
 fn write_csv_field(output: &mut String, value: &str, numeric: bool, delimiter: char) {
-    let quoted = value.contains([delimiter, '"', '\r', '\n']);
+    let prefix =
+        !numeric && value.starts_with(['=', '+', '-', '@', '\t', '\r']) && !plain_number(value);
+    let quoted = value.contains([delimiter, '"', '\r', '\n']) || (prefix && delimiter == '\'');
     if quoted {
         output.push('"');
     }
-    if !numeric && value.starts_with(['=', '+', '-', '@', '\t', '\r']) && !plain_number(value) {
+    if prefix {
         output.push('\'');
     }
     for character in value.chars() {

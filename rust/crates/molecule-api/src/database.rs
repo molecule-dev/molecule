@@ -71,6 +71,12 @@ pub struct Field {
 }
 
 impl Field {
+    /// PostgreSQL's built-in 64-bit integer type identifier.
+    pub fn is_postgres_int8(&self) -> bool {
+        const POSTGRES_INT8: u32 = 20;
+        self.data_type_id == Some(POSTGRES_INT8)
+    }
+
     /// PostgreSQL's built-in UUID type identifier, also exposed for nullable results.
     pub fn is_postgres_uuid(&self) -> bool {
         const POSTGRES_UUID: u32 = 2950;
