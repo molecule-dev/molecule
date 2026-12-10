@@ -212,7 +212,7 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 		schema = append(schema, medicationSchema...)
 	}
 	if selected[ResourceShare] {
-		schema = append(schema, shareSchema...)
+		schema = append(schema, shareSchema(s.db)...)
 	}
 	if selected[ResourceTemplate] {
 		schema = append(schema, templateSchema...)
@@ -296,6 +296,15 @@ func (s store) atomic(ctx context.Context, fn func(database.Transaction) error) 
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+func generatedUUIDDefault(pool database.Pool) string {
+	if generator, ok := pool.(database.UUIDDefaultSQL); ok {
+		if expression := generator.UUIDDefaultExpression(); expression != "" {
+			return " DEFAULT " + expression
+		}
+	}
+	return ""
 }
 
 func schemaColumns(ctx context.Context, tx database.Transaction, table string, emptyQuery string) ([]string, error) {

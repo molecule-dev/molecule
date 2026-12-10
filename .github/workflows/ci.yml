@@ -1063,14 +1063,16 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-queue-rabbitmq@1.1.4
           printf 'MOLECULE_TEST_RABBITMQ_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
-      - name: Install pinned TypeScript project and template references
+      - name: Install pinned TypeScript project, share, and template references
         run: |
           fixture="$RUNNER_TEMP/go-typescript-template-reference"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-resource-template@1.1.1 @molecule/api-resource-project@1.0.15 \
+            @molecule/api-resource-share@1.0.12 \
             @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5
-          printf 'MOLECULE_TEST_TEMPLATE_NODE_DIR=%s\nMOLECULE_TEST_PROJECT_NODE_DIR=%s\n' \
-            "$fixture" "$fixture" >> "$GITHUB_ENV"
+          for reference in TEMPLATE PROJECT SHARE; do
+            printf 'MOLECULE_TEST_%s_NODE_DIR=%s\n' "$reference" "$fixture" >> "$GITHUB_ENV"
+          done
       - name: Verify providers and HTTP contracts
         env:
           MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}

@@ -6,29 +6,33 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/share"
 )
 
-var shareSchema = []string{
-	`CREATE TABLE IF NOT EXISTS "resource-shares" (
-		"id" UUID PRIMARY KEY NOT NULL, "resourceType" VARCHAR(255) NOT NULL, "resourceId" VARCHAR(255) NOT NULL,
+func shareSchema(pool database.Pool) []string {
+	idDefault := generatedUUIDDefault(pool)
+	return []string{
+		`CREATE TABLE IF NOT EXISTS "resource-shares" (
+		"id" UUID PRIMARY KEY` + idDefault + ` NOT NULL, "resourceType" VARCHAR(255) NOT NULL, "resourceId" VARCHAR(255) NOT NULL,
 		"principalType" VARCHAR(32) NOT NULL CHECK ("principalType" IN ('user','team','public')), "principalId" VARCHAR(255) NOT NULL,
 		"role" VARCHAR(32) NOT NULL CHECK ("role" IN ('viewer','commenter','editor','owner')), "grantedBy" UUID, "expiresAt" TIMESTAMPTZ,
 		"createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 		UNIQUE ("resourceType","resourceId","principalType","principalId")
 	)`,
-	`CREATE INDEX IF NOT EXISTS "idx_resource_shares_principal" ON "resource-shares" ("principalType","principalId")`,
-	`CREATE INDEX IF NOT EXISTS "idx_resource_shares_expiry" ON "resource-shares" ("expiresAt")`,
-	`CREATE TABLE IF NOT EXISTS "resource-share-links" (
-		"id" UUID PRIMARY KEY NOT NULL, "resourceType" VARCHAR(255) NOT NULL, "resourceId" VARCHAR(255) NOT NULL, "slug" VARCHAR(64) NOT NULL UNIQUE,
+		`CREATE INDEX IF NOT EXISTS "idx_resource_shares_principal" ON "resource-shares" ("principalType","principalId")`,
+		`CREATE INDEX IF NOT EXISTS "idx_resource_shares_expiry" ON "resource-shares" ("expiresAt")`,
+		`CREATE TABLE IF NOT EXISTS "resource-share-links" (
+		"id" UUID PRIMARY KEY` + idDefault + ` NOT NULL, "resourceType" VARCHAR(255) NOT NULL, "resourceId" VARCHAR(255) NOT NULL, "slug" VARCHAR(64) NOT NULL UNIQUE,
 		"role" VARCHAR(32) NOT NULL CHECK ("role" IN ('viewer','commenter','editor','owner')), "createdBy" UUID,
 		"expiresAt" TIMESTAMPTZ, "revokedAt" TIMESTAMPTZ, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 		"updatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 	)`,
-	`CREATE INDEX IF NOT EXISTS "idx_resource_share_links_resource" ON "resource-share-links" ("resourceType","resourceId")`,
-	`CREATE TABLE IF NOT EXISTS "` + share.LockTable + `" ("slot" INTEGER PRIMARY KEY NOT NULL)`,
-	resourceLockSeed(share.LockTable),
+		`CREATE INDEX IF NOT EXISTS "idx_resource_share_links_resource" ON "resource-share-links" ("resourceType","resourceId")`,
+		`CREATE TABLE IF NOT EXISTS "` + share.LockTable + `" ("slot" INTEGER PRIMARY KEY NOT NULL)`,
+		resourceLockSeed(share.LockTable),
+	}
 }
 
 func (h handlers) mountShares(r chi.Router) {

@@ -16,12 +16,7 @@ import (
 )
 
 func projectSchema(pool database.Pool) []string {
-	var idDefault string
-	if sql, ok := pool.(database.UUIDDefaultSQL); ok {
-		if expression := sql.UUIDDefaultExpression(); expression != "" {
-			idDefault = " DEFAULT " + expression
-		}
-	}
+	idDefault := generatedUUIDDefault(pool)
 	return []string{
 		`CREATE TABLE IF NOT EXISTS "projects" (
 		"id" UUID PRIMARY KEY` + idDefault + ` NOT NULL, "userId" UUID NOT NULL REFERENCES "users" ("id") ON DELETE CASCADE,
