@@ -63,6 +63,8 @@ func TestPublishedPDFTextWire(t *testing.T) {
 0 -15 TD (Go second) Tj (Go third) ' 0 0 (Go fourth) " T* (Go fifth) Tj ET`).Data},
 		{Name: "text-matrix-lines", Data: doctest.TextOperators(`BT /F1 12 Tf 1 0 0 1 10 90 Tm (Go first) Tj
 1 0 0 1 10 77 Tm (Go second) Tj ET`).Data},
+		{Name: "kerning-and-word-spacing", Data: doctest.TextOperators(`BT /F1 12 Tf 10 90 Td
+[(Go) -280 (spaced) -25 (word) 100 (!)] TJ ET`).Data},
 		{Name: "password", Data: locked, Password: &password},
 		{Name: "wrong-password", Data: locked, Password: &wrong},
 		{Name: "missing-password", Data: locked},

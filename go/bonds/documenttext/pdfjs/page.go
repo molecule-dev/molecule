@@ -3,10 +3,16 @@ package pdfjs
 import (
 	"context"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/ledongthuc/pdf"
 	"github.com/molecule-dev/molecule/go/core/documenttext"
 )
+
+// PDF.js treats gaps up to 0.102 em as character tracking. TJ operands are
+// expressed in thousandths of the current font size with the opposite sign.
+const trackingSpace = 102
 
 // pageText keeps explicit line moves inside a text block, using the native
 // parser for stream decoding and font character maps.
@@ -18,11 +24,12 @@ func pageText(ctx context.Context, page pdf.Page) string {
 	var text strings.Builder
 	var encoder pdf.TextEncoding
 	fonts := make(map[string]pdf.TextEncoding)
-	var baseline, leading float64
+	var baseline, leading, spacing float64
 	newLine := false
 	moveLine := func() {
 		baseline -= leading
 		newLine = true
+		spacing = 0
 	}
 	show := func(raw string) {
 		if encoder != nil {
@@ -33,9 +40,16 @@ func pageText(ctx context.Context, page pdf.Page) string {
 		}
 		if newLine && text.Len() != 0 {
 			text.WriteByte('\n')
+		} else if spacing > trackingSpace && text.Len() != 0 {
+			last, _ := utf8.DecodeLastRuneInString(text.String())
+			first, _ := utf8.DecodeRuneInString(raw)
+			if !unicode.IsSpace(last) && !unicode.IsSpace(first) {
+				text.WriteByte(' ')
+			}
 		}
 		text.WriteString(raw)
 		newLine = false
+		spacing = 0
 	}
 	pdf.Interpret(content, func(args *pdf.Stack, operator string) {
 		if err := ctx.Err(); err != nil {
@@ -50,6 +64,7 @@ func pageText(ctx context.Context, page pdf.Page) string {
 		case "BT":
 			baseline = 0
 			newLine = true
+			spacing = 0
 		case "T*":
 			moveLine()
 		case "TL":
@@ -58,6 +73,7 @@ func pageText(ctx context.Context, page pdf.Page) string {
 		case "Td", "TD":
 			require(2)
 			dy := args.Pop().Float64()
+			spacing = 0
 			if operator == "TD" {
 				leading = -dy
 			}
@@ -67,6 +83,7 @@ func pageText(ctx context.Context, page pdf.Page) string {
 			}
 		case "Tm":
 			require(6)
+			spacing = 0
 			if y := args.Pop().Float64(); y != baseline {
 				baseline = y
 				newLine = true
@@ -97,8 +114,12 @@ func pageText(ctx context.Context, page pdf.Page) string {
 			require(1)
 			items := args.Pop()
 			for i := 0; i < items.Len(); i++ {
-				if item := items.Index(i); item.Kind() == pdf.String {
+				item := items.Index(i)
+				switch item.Kind() {
+				case pdf.String:
 					show(item.RawString())
+				case pdf.Integer, pdf.Real:
+					spacing -= item.Float64()
 				}
 			}
 		}
