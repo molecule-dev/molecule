@@ -39,7 +39,7 @@ func TestPublishedMockServerHTTP(t *testing.T) {
 	}
 	command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", publishedMockHTTP, server.URL)
 	command.Dir = modules
-	command.Env = []string{"PATH=" + os.Getenv("PATH")}
+	command.Env = []string{"PATH=" + os.Getenv("PATH"), "NODE_ENV=production"}
 	command.Stdin = bytes.NewReader(snapshot)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("published HTTP comparison failed: %v\n%s", err, output)
@@ -49,6 +49,7 @@ func TestPublishedMockServerHTTP(t *testing.T) {
 const publishedMockHTTP = `
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { createMockServer } from '@molecule/api-mock-server/server'
 
 const [native] = process.argv.slice(1)
@@ -109,6 +110,24 @@ try {
     ])
     assert.equal(tsResponse[0], status, 'reference conditional status')
     assert.deepEqual(goResponse, tsResponse, 'conditional response')
+  }
+  for (const [body, fields, status] of [
+    ['{"broken":', {}, 400],
+    ['false', {}, 400],
+    [JSON.stringify({ value: 'x'.repeat(103000) }), {}, 413],
+    [gzipSync(JSON.stringify({ value: 'x'.repeat(103000) })), {'Content-Encoding':'gzip'}, 413],
+    ['{}', {'Content-Encoding':'go-unsupported'}, 415],
+    ['{}', {'Content-Type':'application/json; charset=latin1'}, 415],
+    [gzipSync('{}'), {'Content-Encoding':'gzip'}, 201],
+    ['not json', {'Content-Type':'text/plain'}, 201],
+  ]) {
+    const request = {method:'POST', headers:{'Content-Type':'application/json', ...fields}, body}
+    const parsed = await Promise.all([native, reference].map(async (base) => {
+      const response = await fetch(base+'/api/go-items', request)
+      return [response.status, response.headers.get('Content-Type'), response.headers.get('Access-Control-Allow-Origin'), await response.text()]
+    }))
+    assert.equal(parsed[1][0], status, 'reference JSON parser status')
+    assert.deepEqual(parsed[0], parsed[1], 'JSON parser wire response')
   }
 } finally {
   await published.close()

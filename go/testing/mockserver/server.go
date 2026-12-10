@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"net"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
@@ -59,6 +61,7 @@ type Server struct {
 	state     State
 	overrides map[string]State
 	http      *http.Server
+	handler   http.Handler
 	appType   string
 }
 
@@ -102,7 +105,13 @@ func New(config Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{routes: routes, state: state, overrides: overrides, appType: config.AppType}, nil
+	parser, err := httpmiddleware.NewExpressJSONParser(httpmiddleware.ExpressJSONOptions{OnError: writeFixtureParserError})
+	if err != nil {
+		return nil, err
+	}
+	server := &Server{routes: routes, state: state, overrides: overrides, appType: config.AppType}
+	server.handler = parser(http.HandlerFunc(server.serveHTTP))
+	return server, nil
 }
 
 func initialStates(states map[string]State, routes []route) (map[string]State, error) {
@@ -233,6 +242,26 @@ func (s *Server) responseState(w http.ResponseWriter, r *http.Request, routeKey 
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if s.handler != nil {
+		s.handler.ServeHTTP(w, r)
+		return
+	}
+	s.serveHTTP(w, r)
+}
+
+func writeFixtureParserError(w http.ResponseWriter, _ *http.Request, status int) {
+	message := http.StatusText(status)
+	if status == http.StatusRequestEntityTooLarge {
+		message = "Payload Too Large"
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(status)
+	_, _ = fmt.Fprintf(w, "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Error</title>\n</head>\n<body>\n<pre>%s</pre>\n</body>\n</html>\n", message)
+}
+
+func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Mock-State, X-Mock-Delay, X-Mock-Status")
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, PATCH")

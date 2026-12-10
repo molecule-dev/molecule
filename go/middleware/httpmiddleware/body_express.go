@@ -30,7 +30,11 @@ type ExpressJSONOptions struct {
 	Match      func(*http.Request) bool
 	CaptureRaw bool
 	Verify     func(*http.Request, []byte, string) error
+	// OnError lets an embedding server use its own response for parser failures.
+	OnError func(http.ResponseWriter, *http.Request, int)
 }
+
+var errJSONEncoding = errors.New("express body parser: unsupported request encoding")
 
 // NewExpressJSONParser applies Express JSON media, encoding, verification, and size options.
 func NewExpressJSONParser(options ExpressJSONOptions) (func(http.Handler) http.Handler, error) {
@@ -49,6 +53,10 @@ func NewExpressJSONParser(options ExpressJSONOptions) (func(http.Handler) http.H
 	mediaTypes := slices.Clone(options.Types)
 	if mediaTypes == nil {
 		mediaTypes = []string{"application/json"}
+	}
+	writeError := options.OnError
+	if writeError == nil {
+		writeError = func(w http.ResponseWriter, r *http.Request, _ int) { writeMiddlewareInternalError(w, r) }
 	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -75,22 +83,34 @@ func NewExpressJSONParser(options ExpressJSONOptions) (func(http.Handler) http.H
 			}
 			data, err := readExpressJSON(w, r, limit, inflation)
 			if err != nil {
-				writeMiddlewareInternalError(w, r)
+				status := http.StatusBadRequest
+				var oversized *http.MaxBytesError
+				switch {
+				case errors.As(err, &oversized):
+					status = http.StatusRequestEntityTooLarge
+				case errors.Is(err, errJSONEncoding):
+					status = http.StatusUnsupportedMediaType
+				}
+				writeError(w, r, status)
 				return
 			}
 			decoder, err := expressTextDecoder(charset)
-			if err != nil || options.Verify != nil && options.Verify(r, bytes.Clone(data), charset) != nil {
-				writeMiddlewareInternalError(w, r)
+			if err != nil {
+				writeError(w, r, http.StatusUnsupportedMediaType)
+				return
+			}
+			if options.Verify != nil && options.Verify(r, bytes.Clone(data), charset) != nil {
+				writeError(w, r, http.StatusForbidden)
 				return
 			}
 			text, err := io.ReadAll(decoder(bytes.NewReader(data)))
 			if err != nil {
-				writeMiddlewareInternalError(w, r)
+				writeError(w, r, http.StatusBadRequest)
 				return
 			}
 			value, err := decodeJSONBody(text, strict)
 			if err != nil {
-				writeMiddlewareInternalError(w, r)
+				writeError(w, r, http.StatusBadRequest)
 				return
 			}
 			body := Body{Value: value}
@@ -108,7 +128,7 @@ func readExpressJSON(w http.ResponseWriter, r *http.Request, limit int64, inflat
 		return readRequest(w, r, limit)
 	}
 	if !inflation {
-		return nil, errors.New("express body parser: compressed request body is disabled")
+		return nil, errJSONEncoding
 	}
 	data, err := readRequest(w, r, limit+(64<<10))
 	if err != nil {
@@ -124,7 +144,7 @@ func readExpressJSON(w http.ResponseWriter, r *http.Request, limit int64, inflat
 	case "br":
 		reader = io.NopCloser(brotli.NewReader(input))
 	default:
-		return nil, errors.New("express body parser: unsupported request encoding")
+		return nil, errJSONEncoding
 	}
 	if err != nil {
 		return nil, err
