@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +15,64 @@ import (
 	"sync/atomic"
 	"testing"
 )
+
+func TestWhistleMirroredAssetsUseReleaseSpecificCache(t *testing.T) {
+	parts := map[string]string{"/release/needle.js": "go-needle-js", "/release/needle.wasm": "go-needle-wasm", "/models/whistle.cact": "go-whistle-model"}
+	var calls atomic.Int32
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		value, ok := parts[r.URL.Path]
+		if !ok || r.Method != http.MethodGet || r.Header.Get("Authorization") != "" {
+			t.Error("mirror sent an unexpected public asset request")
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		calls.Add(1)
+		_, _ = io.WriteString(w, value)
+	}))
+	defer server.Close()
+	transport := server.Client().Transport.(*http.Transport).Clone()
+	transport.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, server.Listener.Addr().String())
+	}
+	defer transport.CloseIdleConnections()
+	client := &http.Client{Transport: transport}
+	digest := func(path string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(parts[path]))) }
+	sources := AssetSources{
+		Engine:  AssetSource{URL: "https://example.com/release/needle.js", SHA256: digest("/release/needle.js")},
+		WASM:    AssetSource{SHA256: digest("/release/needle.wasm")},
+		Weights: AssetSource{URL: "https://example.com/models/whistle.cact", SHA256: digest("/models/whistle.cact")},
+	}
+	cache := t.TempDir()
+	first, err := prepareAssetSources(t.Context(), cache, client, sources)
+	if err != nil || filepath.Dir(first.NodeDir) != cache || calls.Load() != 3 {
+		t.Fatal("the mirror did not publish all verified assets into a release-specific directory")
+	}
+	for path, expected := range map[string]string{first.EnginePath: parts["/release/needle.js"], first.WASMPath: parts["/release/needle.wasm"], first.WeightsPath: parts["/models/whistle.cact"]} {
+		data, err := os.ReadFile(path)
+		if err != nil || string(data) != expected {
+			t.Fatal("the cached asset did not match its verified mirror bytes")
+		}
+	}
+	cached, err := prepareAssetSources(t.Context(), cache, client, sources)
+	if err != nil || cached != first || calls.Load() != 3 {
+		t.Fatal("unchanged checksums did not reuse the release cache")
+	}
+	for _, address := range []string{"http://example.com/needle.js", "https://127.0.0.1/needle.js", "https://user@example.com/needle.js"} {
+		bad := sources
+		bad.Engine.URL = address
+		if _, err := PrepareAssetSources(t.Context(), cache, bad); !errors.Is(err, ErrInput) {
+			t.Fatal("an unsupported asset location was accepted")
+		}
+	}
+	replacement := sources
+	replacement.Engine.SHA256 = strings.Repeat("0", 64)
+	if _, err := prepareAssetSources(t.Context(), cache, client, replacement); !errors.Is(err, ErrAssets) {
+		t.Fatal("an alternate release accepted bytes with a mismatched checksum")
+	}
+	if _, err := prepareAssetSources(t.Context(), cache, client, sources); err != nil || calls.Load() != 4 {
+		t.Fatal("a failed alternate release changed the existing verified cache")
+	}
+}
 
 func TestPinnedAssetsVerifyAndReuseLocalCache(t *testing.T) {
 	const valid = "go-known-asset"

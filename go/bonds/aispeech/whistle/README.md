@@ -4,6 +4,8 @@ Whistle transcribes WAV audio and streams PCM16 audio using the local Cactus Nee
 
 Install `@molecule/api-ai-speech-whistle@1.1.5` in a dedicated Node project. Run `whistle.PreparePinnedAssets(ctx, directory)` during provisioning to download or verify the engine and model in that application-owned directory. The function checks the SHA-256 of each file before publishing it. A verified cache works offline. `OpenNeedle` takes file paths and loads the model on first use. Provide trusted assets when supplying your own paths because the engine executes the JavaScript glue. [Needle3 release](https://huggingface.co/Cactus-Compute/needle3/tree/d6c7d6a2e9655505e0f8e23339356dd1705900eb/wasm) · [Whistle release](https://huggingface.co/Cactus-Compute/whistle/tree/88cb00eeb8928ddbcd410b491584f938ba030b07)
 
+Use `whistle.PrepareAssetSources` to provision from a public HTTPS mirror. Supply the SHA-256 digests for any files that differ from the pinned release. The checksum set selects a release directory in the application cache. If you supply an engine URL, `needle.wasm` defaults to the same directory as the engine script.
+
 ```go
 engine, err := whistle.OpenNeedle(whistle.NeedleConfig{
     NodeDir:     "/var/lib/my-app/whistle",

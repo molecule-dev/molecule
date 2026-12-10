@@ -7,11 +7,15 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/molecule-dev/molecule/go/internal/publicnet"
 )
 
 const needleRelease = "https://huggingface.co/Cactus-Compute/needle3/resolve/d6c7d6a2e9655505e0f8e23339356dd1705900eb/wasm/"
@@ -30,11 +34,90 @@ var releaseAssets = []pinnedAsset{
 	{"whistle.cact", whistleRelease + "whistle.cact", "b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb", 64 << 20},
 }
 
+// AssetSource identifies a public HTTPS file and its expected SHA-256 digest.
+// An omitted digest keeps the published release's checksum for that asset.
+type AssetSource struct {
+	URL    string
+	SHA256 string
+}
+
+// AssetSources overrides the engine, WASM, or weights used for provisioning.
+// If only the engine URL is provided, needle.wasm is read from the same folder.
+type AssetSources struct {
+	Engine  AssetSource
+	WASM    AssetSource
+	Weights AssetSource
+}
+
 // PreparePinnedAssets verifies or downloads the pinned model and engine into
 // an application-owned cache. It does not load the model or execute the glue.
 func PreparePinnedAssets(ctx context.Context, directory string) (NeedleConfig, error) {
 	client := &http.Client{Timeout: 2 * time.Minute, CheckRedirect: checkAssetRedirect}
 	return prepareAssets(ctx, directory, client, releaseAssets)
+}
+
+// PrepareAssetSources provisions assets from deployment-configured HTTPS sources.
+// It checks the content before publishing any file to the cache.
+func PrepareAssetSources(ctx context.Context, directory string, sources AssetSources) (NeedleConfig, error) {
+	if sources == (AssetSources{}) {
+		return PreparePinnedAssets(ctx, directory)
+	}
+	dialer := &net.Dialer{Timeout: 15 * time.Second, KeepAlive: 30 * time.Second}
+	transport := &http.Transport{
+		DialContext: publicnet.Dial(nil, dialer.DialContext), ForceAttemptHTTP2: true,
+		TLSHandshakeTimeout: 15 * time.Second, IdleConnTimeout: 30 * time.Second,
+	}
+	defer transport.CloseIdleConnections()
+	client := &http.Client{Transport: transport, Timeout: 2 * time.Minute,
+		CheckRedirect: func(request *http.Request, previous []*http.Request) error {
+			if len(previous) >= 5 || !validAssetURL(request.URL) {
+				return ErrAssets
+			}
+			request.Header.Del("Referer")
+			return nil
+		},
+	}
+	return prepareAssetSources(ctx, directory, client, sources)
+}
+
+func validAssetURL(address *url.URL) bool {
+	return address.Scheme == "https" && address.User == nil && address.Fragment == "" && publicnet.AcceptableHost(address.Hostname())
+}
+
+func prepareAssetSources(ctx context.Context, directory string, client *http.Client, sources AssetSources) (NeedleConfig, error) {
+	if directory == "" {
+		return NeedleConfig{}, ErrInput
+	}
+	if sources.Engine.URL != "" && sources.WASM.URL == "" {
+		engine, err := url.Parse(sources.Engine.URL)
+		if err != nil || !validAssetURL(engine) {
+			return NeedleConfig{}, ErrInput
+		}
+		sources.WASM.URL = engine.ResolveReference(&url.URL{Path: "needle.wasm"}).String()
+	}
+	assets := make([]pinnedAsset, len(releaseAssets))
+	identity := sha256.New()
+	for i, source := range []AssetSource{sources.Engine, sources.WASM, sources.Weights} {
+		asset := releaseAssets[i]
+		if source.URL != "" {
+			address, err := url.Parse(source.URL)
+			if err != nil || !validAssetURL(address) {
+				return NeedleConfig{}, ErrInput
+			}
+			asset.url = address.String()
+		}
+		if source.SHA256 != "" {
+			digest, err := hex.DecodeString(source.SHA256)
+			if err != nil || len(digest) != sha256.Size {
+				return NeedleConfig{}, ErrInput
+			}
+			asset.digest = hex.EncodeToString(digest)
+		}
+		assets[i] = asset
+		_, _ = io.WriteString(identity, asset.digest)
+	}
+	releaseDir := filepath.Join(directory, "go-whistle-"+hex.EncodeToString(identity.Sum(nil)))
+	return prepareAssets(ctx, releaseDir, client, assets)
 }
 
 func checkAssetRedirect(req *http.Request, previous []*http.Request) error {
