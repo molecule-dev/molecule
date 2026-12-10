@@ -16062,6 +16062,24 @@
       },
       {
         "mode": "local-live",
+        "path": "go/app/payment_methods_typescript_test.go",
+        "case": "TestPublishedPaymentMethodsSharePostgreSQL",
+        "receipt": "go/evidence/local-live-payment-methods-1ceef0626d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/payment_methods_test.go",
+        "case": "TestSQLitePaymentMethodsHTTP",
+        "receipt": "go/evidence/local-live-payment-methods-1ceef0626d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/payment_methods_test.go",
+        "case": "TestPostgreSQLPaymentMethodsHTTP",
+        "receipt": "go/evidence/local-live-payment-methods-1ceef0626d.json"
+      },
+      {
+        "mode": "local-live",
         "path": "go/app/payment_methods_test.go",
         "case": "TestPostgreSQLPaymentMethodsHTTP",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
