@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "d7d58a5847beab98c2bb36be506caf00b6ff3cd2",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T23:07:19Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/database/pglite/embedded_test.go",
+      "case": "TestEmbeddedPGliteBoundsConnectionWait",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/pglite/embedded_test.go",
+      "case": "TestEmbeddedPGliteRollsBackCanceledTransaction",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/pglite/published_typescript_test.go",
+      "case": "TestPGlitePublishedTypeScriptRoundTrip",
+      "status": "passed"
+    }
+  ]
+}

@@ -5421,6 +5421,24 @@
         "path": "go/bonds/database/pglite/published_typescript_test.go",
         "case": "TestPGlitePublishedTypeScriptRoundTrip",
         "receipt": "go/evidence/local-live-pglite-settings-55e62874d1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/pglite/embedded_test.go",
+        "case": "TestEmbeddedPGliteBoundsConnectionWait",
+        "receipt": "go/evidence/local-live-pglite-connection-wait-d7d58a5847.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/pglite/embedded_test.go",
+        "case": "TestEmbeddedPGliteRollsBackCanceledTransaction",
+        "receipt": "go/evidence/local-live-pglite-connection-wait-d7d58a5847.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/pglite/published_typescript_test.go",
+        "case": "TestPGlitePublishedTypeScriptRoundTrip",
+        "receipt": "go/evidence/local-live-pglite-connection-wait-d7d58a5847.json"
       }
     ]
   },
