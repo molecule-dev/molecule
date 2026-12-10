@@ -206,12 +206,9 @@ func (p *Provider) post(w http.ResponseWriter, r *http.Request, user string) {
 		respond(w, http.StatusRequestEntityTooLarge, "Message is too large")
 		return
 	}
-	var message struct {
-		ClientID string `json:"clientId"`
-		realtime.Frame
-	}
+	var raw json.RawMessage
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, realtime.MaxFrameBytes))
-	err := decoder.Decode(&message)
+	err := decoder.Decode(&raw)
 	if err == nil {
 		if err = decoder.Decode(new(any)); err == io.EOF {
 			err = nil
@@ -228,7 +225,9 @@ func (p *Provider) post(w http.ResponseWriter, r *http.Request, user string) {
 		respond(w, 400, "Invalid JSON")
 		return
 	}
-	if message.ClientID == "" {
+	var fields map[string]json.RawMessage
+	var clientID string
+	if json.Unmarshal(raw, &fields) != nil || json.Unmarshal(fields["clientId"], &clientID) != nil || clientID == "" {
 		respond(w, 400, "Missing clientId")
 		return
 	}
@@ -236,14 +235,19 @@ func (p *Provider) post(w http.ResponseWriter, r *http.Request, user string) {
 	if token == "" {
 		token = strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	}
-	if !p.MatchesHandshake(message.ClientID, user, r.Header, token) {
+	if !p.MatchesHandshake(clientID, user, r.Header, token) {
 		respond(w, 404, "Unknown clientId")
 		return
 	}
-	accepted, err := p.Dispatch(r.Context(), message.ClientID, message.Frame)
+	frame, room, issue := decodeEvent(fields)
+	if issue != "" {
+		respond(w, 400, issue)
+		return
+	}
+	accepted, err := p.Dispatch(r.Context(), clientID, frame)
 	switch {
 	case errors.Is(err, realtime.ErrDenied):
-		respond(w, 403, "Not joined to room")
+		respond(w, 403, `Not joined to room "`+room+`"`)
 	case errors.Is(err, realtime.ErrUnknownClient):
 		respond(w, 404, "Unknown clientId")
 	case errors.Is(err, realtime.ErrInvalid):
@@ -255,6 +259,52 @@ func (p *Provider) post(w http.ResponseWriter, r *http.Request, user string) {
 	default:
 		respond(w, 200, "")
 	}
+}
+
+// decodeEvent recognizes the SSE wire envelope and the public error shape for
+// each reserved event. The hub still enforces transport-independent rules.
+func decodeEvent(fields map[string]json.RawMessage) (frame realtime.Frame, room, issue string) {
+	frame = realtime.Frame{Event: "message", Data: fields["data"]}
+	if raw, present := fields["event"]; present {
+		frame.Event = ""
+		if json.Unmarshal(raw, &frame.Event) != nil || !realtimehub.ValidName(frame.Event) {
+			return frame, "", "Invalid event"
+		}
+	}
+	if !strings.HasPrefix(frame.Event, "molecule:") {
+		if raw, present := fields["room"]; present && json.Unmarshal(raw, &frame.Room) != nil {
+			return frame, "", "Invalid event payload"
+		}
+		return frame, "", ""
+	}
+	var label string
+	switch frame.Event {
+	case realtime.JoinEvent:
+		label = "join"
+	case realtime.LeaveEvent:
+		label = "leave"
+	case realtime.RoomSendEvent:
+		label = "room-send"
+	default:
+		return frame, "", `Unknown reserved event "` + frame.Event + `"`
+	}
+	var payload map[string]json.RawMessage
+	if json.Unmarshal(frame.Data, &payload) != nil || json.Unmarshal(payload["room"], &room) != nil || !realtimehub.ValidName(room) {
+		return frame, "", "Invalid " + label + " payload"
+	}
+	wire := map[string]json.RawMessage{"room": payload["room"]}
+	if frame.Event == realtime.RoomSendEvent {
+		var nested string
+		if json.Unmarshal(payload["event"], &nested) != nil || !realtimehub.ValidName(nested) || strings.HasPrefix(nested, "molecule:") {
+			return frame, "", "Invalid room-send payload"
+		}
+		wire["event"] = payload["event"]
+		if data, present := payload["data"]; present {
+			wire["data"] = data
+		}
+	}
+	frame.Data, _ = json.Marshal(wire)
+	return frame, room, ""
 }
 
 func requestedRooms(query string) []string {
