@@ -1,15 +1,38 @@
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex},
+};
 
 use axum::extract::{Path, Query, State};
 use axum::{Json, Router, routing::post};
-use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, User};
+use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, Properties, User};
 use molecule_api::http::HttpError;
+use molecule_api::logger::{Entry, Level, Logger};
 use molecule_api::secrets::Definitions;
 use molecule_api_analytics_mixpanel::{Mixpanel, Options};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use uuid::Uuid;
+
+#[derive(Default)]
+struct Logs(Mutex<Vec<RecordedLog>>);
+
+struct RecordedLog {
+    level: Level,
+    message: String,
+    fields: Properties,
+}
+
+impl Logger for Logs {
+    fn emit(&self, entry: Entry<'_>) {
+        self.0.lock().unwrap().push(RecordedLog {
+            level: entry.level,
+            message: entry.message.to_owned(),
+            fields: entry.fields.clone(),
+        });
+    }
+}
 
 #[tokio::test]
 async fn mixpanel_normalizes_events_profiles_and_groups() {
@@ -28,13 +51,16 @@ async fn mixpanel_normalizes_events_profiles_and_groups() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let endpoint = format!("http://{}", listener.local_addr().unwrap());
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    let provider = Mixpanel::new(
+    let logs = Arc::new(Logs::default());
+    let provider = Mixpanel::new_with_logger(
         Some("rust-fixture-token".to_owned()),
         Options {
             endpoint: endpoint.clone(),
             group_type: "rust-company".to_owned(),
             ..Options::default()
         },
+        logs.clone(),
+        true,
     )
     .unwrap();
     provider
@@ -139,16 +165,39 @@ async fn mixpanel_normalizes_events_profiles_and_groups() {
         Err(AnalyticsError::Transport(HttpError::InvalidResponse))
     );
     assert!(requests.try_recv().is_ok());
-    let disabled = Mixpanel::new(
+    let disabled = Mixpanel::new_with_logger(
         None,
         Options {
             endpoint,
             ..Options::default()
         },
+        logs.clone(),
+        true,
     )
     .unwrap();
     disabled.group("rust-disabled", None).await.unwrap();
     assert!(requests.try_recv().is_err());
+    let recorded = logs.0.lock().unwrap();
+    assert_eq!(recorded.len(), 7);
+    for (entry, operation) in recorded[..6]
+        .iter()
+        .zip(["engage", "track", "track", "groups", "groups", "track"])
+    {
+        assert_eq!(entry.level, Level::Debug);
+        assert_eq!(entry.message, "Sending Mixpanel analytics");
+        assert_eq!(
+            entry.fields,
+            serde_json::Map::from_iter([("operation".to_owned(), json!(operation))])
+        );
+    }
+    assert_eq!(recorded[6].level, Level::Warn);
+    assert!(recorded[6].message.contains("MIXPANEL_TOKEN is not set"));
+    assert!(
+        recorded[6]
+            .message
+            .contains("https://mixpanel.com/settings/project")
+    );
+    assert!(recorded[6].fields.is_empty());
     server.abort();
 }
 

@@ -1,13 +1,14 @@
 //! Mixpanel analytics events, user profiles and group properties.
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use chrono::DateTime;
 use http::Method;
 use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, Properties, User};
 use molecule_api::http::HttpError;
-use molecule_api::secrets::{Definition, Definitions, SecretValue};
+use molecule_api::logger::{Console, Entry, Level, Logger};
+use molecule_api::secrets::{ConfigNotConfigured, Definition, Definitions, SecretValue};
 use molecule_api_http::{ServiceClient, accepted, json, send};
 use serde::Deserialize;
 use serde_json::{Value, json as value};
@@ -37,6 +38,8 @@ pub struct Mixpanel {
     client: ServiceClient,
     token: Option<SecretValue>,
     group_type: String,
+    logger: Arc<dyn Logger>,
+    debug: bool,
 }
 
 impl Mixpanel {
@@ -52,6 +55,16 @@ impl Mixpanel {
 
     /// Validate the options and configure a client with origin-pinned requests.
     pub fn new(token: Option<String>, options: Options) -> Result<Self, HttpError> {
+        Self::new_with_logger(token, options, Arc::new(Console), false)
+    }
+
+    /// Use the application's logger and optionally record the requested ingestion operation.
+    pub fn new_with_logger(
+        token: Option<String>,
+        options: Options,
+        logger: Arc<dyn Logger>,
+        debug: bool,
+    ) -> Result<Self, HttpError> {
         let endpoint =
             Url::parse(&options.endpoint).map_err(|_| HttpError::InvalidConfiguration)?;
         let local = matches!(
@@ -64,12 +77,25 @@ impl Mixpanel {
             return Err(HttpError::InvalidConfiguration);
         }
         let client = ServiceClient::new(endpoint.as_str(), None, options.timeout)?;
+        let token = token
+            .filter(|token| !token.is_empty())
+            .map(SecretValue::new);
+        if token.is_none() {
+            let definitions = Definitions::default();
+            Self::register_secrets(&definitions);
+            let message = ConfigNotConfigured::new(TOKEN, Some("analytics")).describe(&definitions);
+            logger.emit(Entry {
+                level: Level::Warn,
+                message: &message,
+                fields: &Properties::new(),
+            });
+        }
         Ok(Self {
             client,
-            token: token
-                .filter(|token| !token.is_empty())
-                .map(SecretValue::new),
+            token,
             group_type: options.group_type,
+            logger,
+            debug,
         })
     }
 
@@ -84,6 +110,14 @@ impl Mixpanel {
     }
 
     async fn emit(&self, path: &str, record: Value) -> Result<(), AnalyticsError> {
+        if self.debug {
+            let fields = Properties::from_iter([("operation".to_owned(), path.into())]);
+            self.logger.emit(Entry {
+                level: Level::Debug,
+                message: "Sending Mixpanel analytics",
+                fields: &fields,
+            });
+        }
         let response = self
             .client
             .request(Method::POST, &[path])
