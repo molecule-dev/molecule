@@ -13350,6 +13350,30 @@
           "mode": "contract",
           "path": "rust/crates/queue/tests/queue_contract.rs",
           "receipt": "rust/evidence/queue-memory-published-typescript-contract.json"
+        },
+        {
+          "case": "memory_queue_preserves_creation_options_retention_and_delivery_counts",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/memory-queue-published-terminal-delay-contract.json"
+        },
+        {
+          "case": "memory_dead_letter_retains_payload_attributes_and_id_after_exhausted_delivery",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/memory-queue-published-terminal-delay-contract.json"
+        },
+        {
+          "case": "memory_reports_routed_and_discarded_exhausted_deliveries_without_message_data",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/memory-queue-published-terminal-delay-contract.json"
+        },
+        {
+          "case": "memory_subscriber_failures_wait_for_the_configured_retry_and_delivery_cap",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/memory-queue-published-terminal-delay-contract.json"
         }
       ],
       "implementation": [
