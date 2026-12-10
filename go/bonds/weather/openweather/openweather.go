@@ -82,7 +82,7 @@ type conditions struct {
 	Speed     *float64 `json:"wind_speed"`
 	Direction *float64 `json:"wind_deg"`
 	Gust      *float64 `json:"wind_gust"`
-	Weather   []struct{ ID int }
+	Weather   []struct{ ID *int }
 }
 
 func (c conditions) valid() bool {
@@ -99,10 +99,10 @@ func (c conditions) wind() weather.Wind {
 }
 
 func (c conditions) code() int {
-	if len(c.Weather) == 0 {
+	if len(c.Weather) == 0 || c.Weather[0].ID == nil {
 		return 0
 	}
-	return WMOCode(c.Weather[0].ID)
+	return WMOCode(*c.Weather[0].ID)
 }
 
 type rain struct {

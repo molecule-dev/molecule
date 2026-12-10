@@ -1075,6 +1075,12 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-channel-slack@1.0.4 @slack/web-api@8.2.0
           printf 'MOLECULE_TEST_SLACK_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript OpenWeather reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-weather-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-weather-openweather@1.0.3
+          printf 'MOLECULE_TEST_OPENWEATHER_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the pinned TypeScript firmware reference
         run: |
           fixture="$RUNNER_TEMP/go-typescript-firmware-reference"
