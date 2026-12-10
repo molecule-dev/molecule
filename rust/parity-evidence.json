@@ -9651,6 +9651,18 @@
         "case": "disabled_wildcards_and_structured_attributes_never_broaden_access",
         "mode": "contract",
         "path": "rust/crates/permissions-custom/tests/permissions_contract.rs"
+      },
+      {
+        "case": "scope_conditions_use_the_trusted_scope_instead_of_extra_attributes",
+        "mode": "contract",
+        "path": "rust/crates/permissions-custom/tests/permissions_contract.rs",
+        "receipt": "rust/evidence/custom-permissions-published-scope-contract.json"
+      },
+      {
+        "case": "scoped_permissions_match_the_published_role_and_condition_contract",
+        "mode": "contract",
+        "path": "rust/crates/permissions-custom/tests/permissions_contract.rs",
+        "receipt": "rust/evidence/custom-permissions-published-scope-contract.json"
       }
     ],
     "implementation": [
