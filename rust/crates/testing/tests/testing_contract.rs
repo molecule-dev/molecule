@@ -16,10 +16,195 @@ use molecule_api::{
 };
 use molecule_api_testing::{
     DatabaseEvent, Device, MockDatabase, Session, Spy, TestBonds, User, WaitOptions, create_many,
-    deferred, expect_error, random_string, random_uuid, wait, wait_for,
+    deferred, expect_error, random_email, random_string, random_uuid, wait, wait_for,
 };
 use serde_json::{Map, Value, json};
 use tokio::time::{Instant, sleep};
+
+#[tokio::test]
+#[ignore = "requires installing the published Molecule testing package"]
+async fn helpers_and_mock_providers_match_the_published_testing_contract() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testing-mocks-reference.mjs");
+    let output = Command::new("node").arg(fixture).output().unwrap();
+    assert!(
+        output.status.success(),
+        "published testing mock fixture failed"
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+
+    let (finish, pending) = deferred::<i32, &str>();
+    finish.send(Ok(42)).unwrap();
+    let (reject, rejected) = deferred::<i32, &str>();
+    reject.send(Err("rust-rejected")).unwrap();
+    let error = expect_error(async { rejected.await.unwrap() }).await;
+    let mut polls = 0;
+    wait_for(
+        || {
+            polls += 1;
+            std::future::ready(polls == 3)
+        },
+        WaitOptions {
+            timeout: Duration::from_millis(100),
+            poll_interval: Duration::from_millis(1),
+        },
+    )
+    .await
+    .unwrap();
+    let spy = Spy::new(|value: i32| {
+        assert!(value >= 0, "rust-spy-failure");
+        value + 1
+    });
+    spy.call(8);
+    assert!(catch_unwind(AssertUnwindSafe(|| spy.call(-1))).is_err());
+    let calls = spy
+        .calls()
+        .into_iter()
+        .map(|call| json!([call.arguments, call.returned]))
+        .collect::<Vec<_>>();
+    spy.reset();
+    let generated_email = random_email();
+    let helpers = json!({
+        "deferred": pending.await.unwrap().unwrap(),
+        "rejection": error,
+        "polls": polls,
+        "calls": calls,
+        "resetCalls": spy.call_count(),
+        "randomEmail": generated_email.strip_prefix("rust-").and_then(|email| email.strip_suffix("@test.molecule.dev")).is_some_and(|name| name.len() == 8 && name.bytes().all(|byte| byte.is_ascii_alphanumeric())),
+        "randomString": random_string(12).bytes().filter(u8::is_ascii_alphanumeric).count() == 12,
+        "randomUuid": random_uuid().get_version_num() == 4,
+    });
+
+    let bonds = TestBonds::default();
+    let message: Email = serde_json::from_value(json!({
+        "from": "rust-sender@example.test",
+        "to": ["rust-one@example.test", {"name":"Rust Fixture","address":"rust-two@example.test"}],
+        "subject": "rust-message",
+    }))
+    .unwrap();
+    let email = bonds.registry.require(EMAILS).unwrap();
+    bonds.email.fail_next(EmailError::SendFailed);
+    let failed_once = matches!(
+        email.send_mail(message.clone()).await,
+        Err(EmailError::SendFailed)
+    );
+    let sent = email.send_mail(message).await.unwrap();
+    let count = bonds.email.sent().len();
+    bonds.email.reset();
+    let email = json!({
+        "failedOnce": failed_once, "count": count, "reset": bonds.email.sent().len(),
+        "accepted": sent.accepted, "rejected": sent.rejected, "response": sent.response,
+    });
+
+    let logger = bonds.registry.require(LOGGER).unwrap();
+    let fields = Map::from_iter([("code".to_owned(), json!("rust-listen"))]);
+    logger.emit(Entry {
+        level: Level::Info,
+        message: "rust-info",
+        fields: &Map::new(),
+    });
+    logger.emit(Entry {
+        level: Level::Warn,
+        message: "rust-warn",
+        fields: &fields,
+    });
+    let warnings = bonds
+        .logger
+        .by_level(Level::Warn)
+        .into_iter()
+        .map(|entry| json!([entry.message, entry.fields]))
+        .collect::<Vec<_>>();
+    bonds.logger.reset();
+    let logger = json!({"warnings": warnings, "reset": bonds.logger.logs().len()});
+
+    let cache = bonds.registry.require(CACHE).unwrap();
+    cache
+        .set_many(
+            vec![
+                ("rust-first".to_owned(), json!(9)),
+                ("rust-second".to_owned(), json!(12)),
+            ],
+            Options {
+                tags: vec!["rust-shared-tag".to_owned()],
+                ..Options::default()
+            },
+        )
+        .await
+        .unwrap();
+    let names = ["rust-first", "rust-absent", "rust-second"].map(str::to_owned);
+    let batch = cache
+        .get_many(&names)
+        .await
+        .unwrap()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let hit = cache
+        .get_or_set_value(
+            "rust-first",
+            Options::default(),
+            Box::new(|| Box::pin(async { Ok(json!(99)) })),
+        )
+        .await
+        .unwrap();
+    cache.invalidate_tag("rust-shared-tag").await.unwrap();
+    let miss = cache
+        .get_or_set_value(
+            "rust-first",
+            Options::default(),
+            Box::new(|| Box::pin(async { Ok(json!(20)) })),
+        )
+        .await
+        .unwrap();
+    let deleted = cache.delete_many(&names).await.unwrap();
+    let cache = json!({"batch":batch,"hit":hit,"miss":miss,"deleted":deleted});
+
+    let queues = bonds.registry.require(QUEUE).unwrap();
+    let queue = queues
+        .queue(QueueName::new("codex-test-rust-mock-comparison").unwrap())
+        .await
+        .unwrap();
+    let messages = ["rust-delivery-one", "rust-delivery-two"]
+        .into_iter()
+        .enumerate()
+        .map(|(index, id)| {
+            let mut message = Message::new(json!(index + 1));
+            message.id = Some(id.to_owned());
+            message
+        })
+        .collect();
+    let ids = queue.send_batch(messages).await.unwrap();
+    let mut deliveries = queue
+        .receive(ReceiveOptions {
+            max_messages: 2,
+            ..ReceiveOptions::default()
+        })
+        .await
+        .unwrap()
+        .into_iter();
+    let size = queue.size().await.unwrap();
+    deliveries.next().unwrap().ack().await.unwrap();
+    deliveries.next().unwrap().nack().await.unwrap();
+    let remaining = queue
+        .receive(ReceiveOptions {
+            max_messages: 1,
+            ..ReceiveOptions::default()
+        })
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    let remaining_body = remaining.body.clone();
+    remaining.ack().await.unwrap();
+    let after = queue.size().await.unwrap();
+    bonds.queue.reset();
+    let queue = json!({
+        "ids":ids,"size":size,"remaining":remaining_body,"after":after,
+        "reset":queues.list_queues().await.unwrap().iter().map(QueueName::as_str).collect::<Vec<_>>(),
+    });
+    assert_eq!(
+        reference,
+        json!({"helpers":helpers,"email":email,"logger":logger,"cache":cache,"queue":queue})
+    );
+}
 
 #[test]
 fn fixtures_are_independent_and_support_typed_overrides_and_indexed_batches() {
