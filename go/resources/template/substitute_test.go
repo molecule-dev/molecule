@@ -1,10 +1,15 @@
 package template
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 )
 
 func TestTemplateVariableSubstitution(t *testing.T) {
@@ -40,4 +45,39 @@ func TestTemplateVariableSubstitution(t *testing.T) {
 	if _, _, err := SubstituteString("{{field}}", Values{"field": json.RawMessage(`{}`)}); !errors.As(err, &invalid) || invalid.Field != "variables.field" {
 		t.Fatal("nonprimitive substitution produced a value")
 	}
+}
+
+func TestTemplateMissingVariablesFollowPublishedOrder(t *testing.T) {
+	const snapshot = `{"10":"{{tenth}}","label":"{{regular}}","2":["{{replaced}}"],"4294967295":"{{ordinary}}","2":"{{second}}","01":"{{leading}}"}`
+	result, err := Instantiate(json.RawMessage(snapshot), nil, nil)
+	if err != nil || !slices.Equal(result.MissingVariables, []string{"second", "tenth", "regular", "ordinary", "leading"}) {
+		t.Fatal("template missing names did not follow property order and duplicate-key semantics")
+	}
+	t.Run("published_instantiator", func(t *testing.T) {
+		reference := os.Getenv("MOLECULE_TEST_TEMPLATE_NODE_DIR")
+		if reference == "" {
+			t.Skip("requires the pinned TypeScript template resource")
+		}
+		if !filepath.IsAbs(reference) {
+			t.Fatal("use an absolute path for the pinned template resource")
+		}
+		const script = `
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const [dir,snapshot] = process.argv.slice(1);
+const file = join(dir,'node_modules','@molecule','api-resource-template','dist','index.js');
+const {instantiateTemplate} = await import(pathToFileURL(file));
+const result = instantiateTemplate({snapshot:JSON.parse(snapshot),variables:[]});
+process.stdout.write(JSON.stringify(result.missingVariables));
+`
+		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+		defer cancel()
+		command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", script, reference, snapshot)
+		command.Env = []string{"PATH=" + os.Getenv("PATH")}
+		wire, err := command.Output()
+		var expected []string
+		if err != nil || json.Unmarshal(wire, &expected) != nil || !slices.Equal(result.MissingVariables, expected) {
+			t.Fatal("template missing names differed from the published instantiator")
+		}
+	})
 }

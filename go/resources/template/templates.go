@@ -254,7 +254,7 @@ func (s *Service) List(ctx context.Context, query Query) (Page, error) {
 	offset := query.Offset
 	result := Page{Data: []Template{}, Limit: limit, Offset: offset}
 	window := min(offset, int64(math.MaxInt)-limit) + limit
-	fetchLimit := int(max(200, window))
+	fetchLimit := int(min(10_000, max(200, window)))
 	var common []database.Condition
 	if query.ResourceType != "" {
 		if !validString(query.ResourceType, 1, 255) {

@@ -86,7 +86,7 @@ func (s *Service) Update(ctx context.Context, viewer, id string, input UpdateInp
 			result = existing
 			return nil
 		}
-		values["version"], values["updatedAt"] = existing.Version+1, s.clock().UTC()
+		values["version"] = existing.Version + 1
 		if _, err := tx.UpdateByID(ctx, table, id, values); err != nil {
 			return err
 		}

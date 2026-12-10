@@ -108,9 +108,12 @@ func Substitute(snapshot json.RawMessage, values Values) (any, []string, error) 
 	}
 	decoder := json.NewDecoder(bytes.NewReader(snapshot))
 	decoder.UseNumber()
+	parsed, err := readTemplateValue(decoder)
+	if err != nil {
+		return nil, nil, err
+	}
 	missing := []string{}
-	result, err := substituteValue(decoder, text, &missing)
-	return result, missing, err
+	return replaceTemplateValues(parsed, text, &missing), missing, nil
 }
 
 // Instantiate resolves string leaves only. A null value supplies an empty
@@ -131,31 +134,40 @@ func Instantiate(snapshot json.RawMessage, declared []Variable, supplied Values)
 	return result, nil
 }
 
-func substituteValue(decoder *json.Decoder, values map[string]string, missing *[]string) (any, error) {
+type templateObject struct {
+	properties []string
+	values     map[string]any
+}
+
+func readTemplateValue(decoder *json.Decoder) (any, error) {
 	token, err := decoder.Token()
 	if err != nil {
 		return nil, err
 	}
 	switch token {
 	case json.Delim('{'):
-		result := make(map[string]any)
+		result := templateObject{values: make(map[string]any)}
 		for decoder.More() {
 			key, err := decoder.Token()
 			if err != nil {
 				return nil, err
 			}
-			value, err := substituteValue(decoder, values, missing)
+			name := key.(string)
+			value, err := readTemplateValue(decoder)
 			if err != nil {
 				return nil, err
 			}
-			result[key.(string)] = value
+			if _, exists := result.values[name]; !exists {
+				result.properties = append(result.properties, name)
+			}
+			result.values[name] = value
 		}
 		_, err := decoder.Token()
 		return result, err
 	case json.Delim('['):
 		result := make([]any, 0)
 		for decoder.More() {
-			value, err := substituteValue(decoder, values, missing)
+			value, err := readTemplateValue(decoder)
 			if err != nil {
 				return nil, err
 			}
@@ -164,9 +176,26 @@ func substituteValue(decoder *json.Decoder, values map[string]string, missing *[
 		_, err := decoder.Token()
 		return result, err
 	default:
-		if text, ok := token.(string); ok {
-			return substituteString(text, values, missing), nil
-		}
 		return token, nil
+	}
+}
+
+func replaceTemplateValues(value any, values map[string]string, missing *[]string) any {
+	switch object := value.(type) {
+	case templateObject:
+		sortObjectProperties(object.properties)
+		for _, name := range object.properties {
+			object.values[name] = replaceTemplateValues(object.values[name], values, missing)
+		}
+		return object.values
+	case []any:
+		for index, item := range object {
+			object[index] = replaceTemplateValues(item, values, missing)
+		}
+		return object
+	case string:
+		return substituteString(object, values, missing)
+	default:
+		return value
 	}
 }

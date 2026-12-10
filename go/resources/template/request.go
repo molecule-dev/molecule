@@ -95,13 +95,18 @@ func DecodeInstantiation(raw json.RawMessage) (Values, []string) {
 			seen[name] = true
 		}
 	}
-	slices.SortStableFunc(names, func(a, b string) int { return cmp.Compare(propertyIndex(a), propertyIndex(b)) })
+	sortObjectProperties(names)
 	for _, name := range names {
 		if _, err := scalar(values[name]); err != nil {
 			issues = append(issues, "variables."+name+": Invalid input")
 		}
 	}
 	return values, issues
+}
+
+// JSON.parse enumerates numeric array-index property names before other keys.
+func sortObjectProperties(names []string) {
+	slices.SortStableFunc(names, func(a, b string) int { return cmp.Compare(propertyIndex(a), propertyIndex(b)) })
 }
 
 func propertyIndex(name string) uint64 {

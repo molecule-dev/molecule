@@ -92,6 +92,10 @@ func templateHTTP(t *testing.T, pool database.Pool) {
 	if json.Unmarshal(f.call(200, "PATCH", path, owner, `{"NAME":"Go uppercase","IsPublic":true}`).Body.Bytes(), &after) != nil || after.Version != 1 || after.Public {
 		t.Fatal("an unknown field changed template state or version")
 	}
+	const storedTimestamp = "2000-01-01T00:00:00.000Z"
+	if _, err := pool.Exec(t.Context(), `UPDATE "resource-templates" SET "updatedAt" = $1 WHERE "id" = $2`, storedTimestamp, item.ID); err != nil {
+		t.Fatal("could not set the template fixture's original update timestamp")
+	}
 	var page template.Page
 	filter := "?tags=go-other,go-alpha&createdBy=" + ownerID
 	if json.Unmarshal(f.call(200, "GET", route+filter, outsider, "").Body.Bytes(), &page) != nil || page.Total != 0 {
@@ -148,8 +152,8 @@ func templateHTTP(t *testing.T, pool database.Pool) {
 		}
 	}
 	if json.Unmarshal(f.call(200, "PATCH", path, owner, `{"snapshot":"go-scalar {{title}}","description":null,"isPublic":true}`).Body.Bytes(), &after) != nil ||
-		after.Version != 2+concurrentEdits || string(after.Snapshot) != `"go-scalar {{title}}"` {
-		t.Fatal("concurrent version bumps or arbitrary scalar snapshots were lost")
+		after.Version != 2+concurrentEdits || after.UpdatedAt != storedTimestamp || string(after.Snapshot) != `"go-scalar {{title}}"` {
+		t.Fatal("template edits lost version increments, the stored timestamp or the scalar snapshot")
 	}
 	if found, err := service.ReadBySlug(t.Context(), "", "go-project", "go-project"); err != nil || found.ID != item.ID {
 		t.Fatal("a public template could not be read by slug")
