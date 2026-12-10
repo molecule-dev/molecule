@@ -1,13 +1,18 @@
 package fitbit
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"os/exec"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -68,6 +73,7 @@ func TestFitbitPKCEAndNormalizedActivity(t *testing.T) {
 	const date wearable.Date = "2026-12-07"
 	var grants, refreshes, revocations atomic.Int64
 	var sentChallenge atomic.Value
+	var reference atomic.Bool
 	clock := time.Date(2026, time.December, 7, 23, 0, 0, 0, time.UTC)
 	store := &fixtureStores{verifiers: make(map[string]string), connections: make(map[string]wearable.Connection)}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -76,8 +82,13 @@ func TestFitbitPKCEAndNormalizedActivity(t *testing.T) {
 			if r.Header.Get("Authorization") != "Bearer go-fitbit-fresh" || r.Header.Get("Accept-Language") != "metric" {
 				t.Error("Fitbit API did not receive the current scoped identity and metric locale")
 			}
-		} else if r.ParseForm() != nil || r.Form.Get("client_id") != "go-fitbit-client" || r.Form.Has("client_secret") || r.Header.Get("Authorization") != "" {
-			t.Error("Fitbit public OAuth client used confidential credentials")
+		} else {
+			if r.ParseForm() != nil || r.Form.Has("client_secret") || r.Header.Get("Authorization") != "" {
+				t.Error("Fitbit public OAuth client used confidential credentials")
+			}
+			if (r.URL.Path != "/oauth2/revoke" || !reference.Load()) && r.Form.Get("client_id") != "go-fitbit-client" {
+				t.Error("Fitbit did not identify the public OAuth client")
+			}
 		}
 		switch r.URL.Path {
 		case "/oauth2/token":
@@ -112,7 +123,12 @@ func TestFitbitPKCEAndNormalizedActivity(t *testing.T) {
 		case "/1/user/-/activities/heart/date/2026-12-07/1d.json":
 			_, _ = w.Write([]byte(`{"activities-heart":[{"dateTime":"2026-12-07","value":{"restingHeartRate":54,"heartRateZones":[{"name":"go-fat-burn","min":100,"max":130,"minutes":12,"caloriesOut":95},{"name":"missing-bounds","min":20}]}}]}`))
 		case "/1/user/-/body/log/weight/date/2026-12-01/2026-12-31.json":
-			_, _ = w.Write([]byte(`{"weight":[{"logId":991,"date":"2026-12-31","time":"20:00:00","weight":76.5,"bmi":24.1},{"logId":990,"date":"2026-12-01","weight":78.3},{"date":"2027-01-01","weight":79}]}`))
+			const weights = `{"logId":991,"date":"2026-12-31","time":"20:00:00","weight":76.5,"bmi":24.1},{"logId":990,"date":"2026-12-01","weight":78.3}`
+			if reference.Load() {
+				_, _ = w.Write([]byte(`{"weight":[` + weights + `]}`))
+			} else {
+				_, _ = w.Write([]byte(`{"weight":[` + weights + `,{"date":"2027-01-01","weight":79}]}`))
+			}
 		default:
 			t.Error("unexpected Fitbit endpoint")
 			w.WriteHeader(http.StatusNotFound)
@@ -168,4 +184,80 @@ func TestFitbitPKCEAndNormalizedActivity(t *testing.T) {
 	if _, err := p.GetDailyActivity(ctx, user, date); !errors.Is(err, wearable.ErrNotConnected) {
 		t.Fatal("failed upstream revoke retained the stored credential")
 	}
+	t.Run("published provider", func(t *testing.T) {
+		fixture := os.Getenv("MOLECULE_TEST_FITBIT_NODE_DIR")
+		if fixture == "" {
+			t.Skip("set MOLECULE_TEST_FITBIT_NODE_DIR to the pinned npm fixture")
+		}
+		reference.Store(true)
+		verifier := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))
+		proof := sha256.Sum256([]byte(verifier))
+		sentChallenge.Store(base64.RawURLEncoding.EncodeToString(proof[:]))
+		command := exec.CommandContext(t.Context(), "node", "--input-type=module", "-e", publishedFitbitScript, server.URL)
+		command.Dir = fixture
+		command.Env = []string{"PATH=" + os.Getenv("PATH"), "TZ=UTC"}
+		output, err := command.Output()
+		var got normalizedReadings
+		want := normalizedReadings{activity, sleep, zones, weights}
+		if err != nil || json.Unmarshal(output, &got) != nil || !reflect.DeepEqual(got, want) {
+			t.Fatal("published Fitbit readings or OAuth lifecycle differed from Go")
+		}
+		if grants.Load() != 2 || refreshes.Load() != 2 || revocations.Load() != 2 {
+			t.Fatal("published Fitbit did not exchange, refresh and revoke the same fixture grants")
+		}
+	})
 }
+
+type normalizedReadings struct {
+	Activity wearable.DailyActivity
+	Sleep    []wearable.SleepSession
+	Heart    wearable.HeartRateSummary
+	Weight   []wearable.WeightEntry
+}
+
+const publishedFitbitScript = `
+import assert from 'node:assert/strict'
+import { createProvider } from '@molecule/api-wearable-fitbit'
+const [origin] = process.argv.slice(1)
+const user = 'go-fitbit-user'
+const day = '2026-12-07'
+const clock = Date.parse(day + 'T23:00:00Z')
+const verifiers = new Map()
+let connection
+const provider = createProvider({
+  clientId: 'go-fitbit-client',
+  clientSecret: '',
+  redirectUri: 'https://app.example.invalid/go-fitbit',
+  apiBaseUrl: origin + '/1',
+  authorizeUrl: origin + '/oauth2/authorize',
+  tokenUrl: origin + '/oauth2/token',
+  revokeUrl: origin + '/oauth2/revoke',
+  randomBytes: (count) => new Uint8Array(count).fill(7),
+  now: () => clock,
+  codeVerifierStore: {
+    put: async (state, verifier) => { verifiers.set(state, verifier) },
+    take: async (state) => { const value = verifiers.get(state); verifiers.delete(state); return value ?? null },
+  },
+  credentialsStore: {
+    read: async (id, name) => id === user && name === 'fitbit' ? connection ?? null : null,
+    write: async (name, value) => { assert.equal(name, 'fitbit'); connection = { ...value } },
+    remove: async (id, name) => { assert.equal(id, user); assert.equal(name, 'fitbit'); connection = undefined },
+  }
+})
+const auth = await provider.startAuthorize()
+const authorization = new URL(auth.url)
+assert.equal(authorization.searchParams.get('state'), auth.state)
+assert.equal(authorization.searchParams.get('code_challenge_method'), 'S256')
+const linked = await provider.connectWithVerifier(user, 'go-fitbit-code', verifiers.get(auth.state))
+assert.equal(linked.connectedAt, clock)
+assert.equal(linked.providerAccountId, 'go-fitbit-id')
+const Activity = await provider.getDailyActivity(user, day)
+assert.equal(connection.refreshToken, 'go-fitbit-next')
+const Sleep = await provider.getDailySleep(user, day)
+const Heart = await provider.getDailyHeartRate(user, day)
+const Weight = await provider.getWeight(user, { start: '2026-12-01', end: '2026-12-31' })
+await provider.disconnect(user)
+assert.equal(connection, undefined)
+await assert.rejects(provider.getDailyActivity(user, day), /connection not found/)
+process.stdout.write(JSON.stringify({ Activity, Sleep, Heart, Weight }))
+`

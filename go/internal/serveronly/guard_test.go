@@ -148,6 +148,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"realtime-ws", "bonds/realtime/ws"},
 		{"video-meetings-zoom", "bonds/videomeetings/zoom"},
 		{"wearable-oura", "bonds/wearable/oura"},
+		{"wearable-fitbit", "bonds/wearable/fitbit"},
 		{"notification-center-database", "bonds/notificationcenter/database"},
 		{"process-lifecycle-express", "bonds/processlifecycle/nethttp"},
 		{"instance-leadership-postgresql", "bonds/instanceleadership/postgresql"},
