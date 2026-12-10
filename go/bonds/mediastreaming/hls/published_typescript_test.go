@@ -73,6 +73,21 @@ func TestHLSSharedPublishedTypeScriptStreams(t *testing.T) {
 	if err != nil || media != reference.MediaPlaylist {
 		t.Fatal("Go and TypeScript produced different VOD playlists from the same segment metadata")
 	}
+	rgbProfile := mediastreaming.Profile{Name: "go-low", Width: 32, Height: 24, VideoBitrate: 60_000, AudioBitrate: 24_000, Codec: "libx264rgb"}
+	adaptive, err := provider.Transcode(ctx, mediastreaming.Input{Path: video}, []mediastreaming.Profile{rgbProfile})
+	if err != nil || len(adaptive.Variants) != 1 || len(reference.Variants) != 1 {
+		t.Fatal("both providers must accept the installed FFmpeg RGB encoder")
+	}
+	nativeVariant, publishedVariant := adaptive.Variants[0], reference.Variants[0]
+	if nativeVariant.Profile != publishedVariant.Profile || nativeVariant.Width != publishedVariant.Width ||
+		nativeVariant.Height != publishedVariant.Height || nativeVariant.Bitrate != publishedVariant.Bitrate {
+		t.Fatal("the two custom encoder variants carry different metadata")
+	}
+	decode(t, ffmpeg, filepath.Join(base, nativeVariant.URI))
+	rgbProfile.Codec = "-f"
+	if _, err := provider.Transcode(ctx, mediastreaming.Input{Path: video}, []mediastreaming.Profile{rgbProfile}); err == nil {
+		t.Fatal("an FFmpeg option was accepted as an encoder name")
+	}
 	master, err := hls.GenerateMasterPlaylist(reference.Variants)
 	if err != nil || master != reference.MasterPlaylist {
 		t.Fatal("Go and TypeScript produced different adaptive playlists for the same variants")
@@ -103,7 +118,7 @@ const manifest = await provider.createStream(await readFileSync(video))
 const reopened = createProvider({ ffmpegPath, outputBasePath, segmentDuration: 1 })
 const fromDisk = await reopened.getSegment(manifest.id, 0)
 assert.deepEqual(fromDisk, await provider.getSegment(manifest.id, 0))
-const result = await provider.transcode(video, [{ name: 'go-low', width: 32, height: 24, videoBitrate: 60000, audioBitrate: 24000 }])
+const result = await provider.transcode(video, [{ name: 'go-low', width: 32, height: 24, videoBitrate: 60000, audioBitrate: 24000, codec: 'libx264rgb' }])
 process.stdout.write(JSON.stringify({ manifest, variants: result.variants,
     masterPlaylist: readFileSync(join(outputBasePath, result.masterManifestUri), 'utf8'),
     mediaPlaylist: provider.generateManifest(native.segments), segmentHash: digest(fromDisk) }))

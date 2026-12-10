@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -155,22 +156,35 @@ func (p *Provider) CreateStream(ctx context.Context, input mediastreaming.Input,
 	return mediastreaming.Manifest{ID: id, Protocol: mediastreaming.HLS, ManifestURI: "/" + id + "/index.m3u8", Duration: total, Segments: segments}, nil
 }
 
-var codecs = map[string]string{"": "libx264", "h264": "libx264", "libx264": "libx264", "hevc": "libx265", "h265": "libx265",
-	"libx265": "libx265", "mpeg2video": "mpeg2video"}
+var encoderName = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]{0,63}$`)
+
+func videoEncoder(codec string) string {
+	switch codec {
+	case "", "h264":
+		return "libx264"
+	case "hevc", "h265":
+		return "libx265"
+	}
+	if encoderName.MatchString(codec) {
+		return codec
+	}
+	return ""
+}
 
 func (p *Provider) Transcode(ctx context.Context, input mediastreaming.Input, profiles []mediastreaming.Profile) (mediastreaming.TranscodeResult, error) {
 	if len(profiles) == 0 || len(profiles) > 12 {
 		return mediastreaming.TranscodeResult{}, errors.New("hls: supply between 1 and 12 transcode profiles")
 	}
-	names := make(map[string]bool, len(profiles))
+	encoders := make(map[string]string, len(profiles))
 	for _, profile := range profiles {
-		if !validComponent(profile.Name) || names[profile.Name] || codecs[profile.Codec] == "" ||
+		encoder := videoEncoder(profile.Codec)
+		if !validComponent(profile.Name) || encoders[profile.Name] != "" || encoder == "" ||
 			profile.Width < 2 || profile.Width > 7680 || profile.Height < 2 || profile.Height > 4320 ||
 			profile.Width%2 != 0 || profile.Height%2 != 0 ||
 			profile.VideoBitrate < 1 || profile.VideoBitrate > 300_000_000 || profile.AudioBitrate < 1 || profile.AudioBitrate > 2_000_000 {
 			return mediastreaming.TranscodeResult{}, errors.New("hls: invalid adaptive profile")
 		}
-		names[profile.Name] = true
+		encoders[profile.Name] = encoder
 	}
 	ctx, cancel := context.WithTimeout(ctx, p.config.Timeout)
 	defer cancel()
@@ -186,7 +200,7 @@ func (p *Provider) Transcode(ctx context.Context, input mediastreaming.Input, pr
 		if err := os.Mkdir(dir, 0700); err != nil {
 			return mediastreaming.TranscodeResult{}, ErrTranscode
 		}
-		args := []string{"-c:v", codecs[profile.Codec], "-pix_fmt", "yuv420p", "-b:v", strconv.Itoa(profile.VideoBitrate), "-c:a", "aac", "-b:a", strconv.Itoa(profile.AudioBitrate),
+		args := []string{"-c:v", encoders[profile.Name], "-pix_fmt", "yuv420p", "-b:v", strconv.Itoa(profile.VideoBitrate), "-c:a", "aac", "-b:a", strconv.Itoa(profile.AudioBitrate),
 			"-vf", fmt.Sprintf("scale=%d:%d", profile.Width, profile.Height), "-force_key_frames", fmt.Sprintf("expr:gte(t,n_forced*%f)", p.config.SegmentDuration)}
 		if err := p.run(ctx, media, dir, p.config.SegmentDuration, args); err != nil {
 			return mediastreaming.TranscodeResult{}, err
