@@ -987,6 +987,13 @@ jobs:
           fixture="$RUNNER_TEMP/go-zhipu-chat-reference"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-zhipu@1.3.4
           printf 'MOLECULE_TEST_ZHIPU_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published thread resource reference
+        run: |
+          fixture="$RUNNER_TEMP/go-thread-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-resource-thread@1.0.10 @molecule/api-database-postgresql@1.4.5 \
+            @molecule/api-database@1.4.0 express@5.3.0
+          printf 'MOLECULE_TEST_THREAD_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Compile the TypeScript Slack OAuth reference
         run: |
           fixture="$RUNNER_TEMP/go-slack-oauth-reference"

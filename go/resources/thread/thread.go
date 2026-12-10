@@ -214,17 +214,6 @@ func (s *Service) MarkRead(ctx context.Context, user, id, target string) error {
 			_, err := tx.Create(ctx, reads, database.Record{"threadId": id, "userId": user, "lastReadMessageId": target, "updatedAt": now})
 			return err
 		}
-		lastID := resourcewire.ID(previous["lastReadMessageId"])
-		last, err := tx.FindOne(ctx, messages, []database.Condition{equal("id", lastID), equal("threadId", id)})
-		if err != nil {
-			return err
-		}
-		if last != nil {
-			candidate, old := timestamp(row["createdAt"]), timestamp(last["createdAt"])
-			if candidate.Before(old) || candidate.Equal(old) && target <= lastID {
-				return nil
-			}
-		}
 		_, err = tx.UpdateMany(ctx, reads, where, database.Record{"lastReadMessageId": target, "updatedAt": now})
 		return err
 	})
@@ -241,7 +230,7 @@ func (s *Service) Unread(ctx context.Context, user string) (int64, error) {
 	rows, err := s.query.Query(ctx, `SELECT COUNT(*) FROM "threads" AS t WHERE t."creatorId" = $1 AND EXISTS (
 		SELECT 1 FROM "thread_messages" AS m LEFT JOIN "thread_read_status" AS r ON r."threadId" = m."threadId" AND r."userId" = $1
 		LEFT JOIN "thread_messages" AS a ON a."threadId" = m."threadId" AND a."id" = r."lastReadMessageId"
-		WHERE m."threadId" = t."id" AND (a."id" IS NULL OR `+messageTime+` > `+anchorTime+` OR (`+messageTime+` = `+anchorTime+` AND m."id" > a."id"))
+		WHERE m."threadId" = t."id" AND (a."id" IS NULL OR `+messageTime+` > `+anchorTime+`)
 	)`, user)
 	if err != nil {
 		return 0, err
@@ -332,16 +321,8 @@ func after(now time.Time, previous string) time.Time {
 	return now.UTC()
 }
 
-func timestamp(value any) time.Time {
-	if instant, ok := value.(time.Time); ok {
-		return instant
-	}
-	instant, _ := time.Parse(time.RFC3339Nano, text(value))
-	return instant
-}
-
 func valid(value string, length int) bool {
-	return strings.TrimSpace(value) != "" && fits(value, length)
+	return value != "" && fits(value, length)
 }
 
 func validReference(value string) bool {

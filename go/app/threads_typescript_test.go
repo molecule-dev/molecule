@@ -110,6 +110,10 @@ func verifyPublishedThreads(t *testing.T, fixture string, publishedSchema bool) 
 	if json.Unmarshal(app.call(200, "GET", route+"/unread", ownerToken, "").Body.Bytes(), &unread) != nil || unread.Count != 0 {
 		t.Fatal("Go did not honor the published read cursor")
 	}
+	app.call(204, "POST", path+"/read", ownerToken, fmt.Sprintf(`{"lastReadMessageId":%q}`, reference.Edited.ID))
+	if json.Unmarshal(app.call(200, "GET", route+"/unread", ownerToken, "").Body.Bytes(), &unread) != nil || unread.Count != 1 {
+		t.Fatal("Go did not match the published behavior when the user marked an earlier message read")
+	}
 	foreignPath := route + "/" + reference.Foreign.ID
 	var foreign thread.Thread
 	if json.Unmarshal(app.call(200, "GET", foreignPath, ownerToken, "").Body.Bytes(), &foreign) != nil || !reflect.DeepEqual(foreign, reference.Foreign) {
@@ -168,10 +172,14 @@ try {
   assert.notEqual(edited.editedAt,null);
   await call('POST',path+'/read',owner,204,{lastReadMessageId:added.id});
   assert.deepEqual(await call('GET','/unread',owner,200),{count:0});
+  await call('POST',path+'/read',owner,204,{lastReadMessageId:messageId});
+  assert.deepEqual(await call('GET','/unread',owner,200),{count:1});
+  await call('POST',path+'/read',owner,204,{lastReadMessageId:added.id});
   const closed=await call('PATCH',path,owner,200,{closed:true});
   assert.equal(closed.closed,true);
   errors.push(await call('POST',path+'/messages',owner,404,{body:'Go closed-thread message'}));
-  const foreign=await call('POST','',owner,201,{title:'Go published thread'});
+  const foreign=await call('POST','',owner,201,{title:' '});
+  assert.equal(foreign.title,' ');
   assert.deepEqual((await call('GET','?closed=true&limit=1',owner,200)).data,[closed]);
   const messages=await call('GET',path+'/messages?offset=-2&limit=999items',owner,200);
   const filtered=await call('GET','?resourceId=&limit=1item',owner,200);

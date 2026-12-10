@@ -75,7 +75,12 @@ func threadsHTTP(t *testing.T, pool database.Pool) {
 	}
 	f.call(401, "GET", api, "", "")
 	f.call(401, "POST", api, "", `{"title":"go-anonymous"}`)
-	f.call(400, "POST", api, owner, `{"title":" "}`)
+	f.call(400, "POST", api, owner, `{"title":""}`)
+	spacing := readThread(f.call(201, "POST", api, owner, `{"title":" "}`).Body.Bytes())
+	if spacing.Title != " " {
+		t.Fatal("thread creation did not preserve the submitted title verbatim")
+	}
+	f.call(204, "DELETE", api+"/"+spacing.ID, owner, "")
 	invalid("POST", api, "[]", ": Invalid input: expected object, received array")
 	invalid("POST", api, `{"title":[],"resourceType":null,"resourceId":false}`,
 		"title: Invalid input: expected string, received array, title: Too small: expected array to have >=1 items, "+
@@ -115,8 +120,9 @@ func threadsHTTP(t *testing.T, pool database.Pool) {
 	f.call(204, "POST", path+"/read", owner, cursor(first.ID))
 	unread(owner, 1)
 	f.call(204, "POST", path+"/read", owner, cursor(second.ID))
-	f.call(204, "POST", path+"/read", owner, cursor(first.ID))
 	unread(owner, 0)
+	f.call(204, "POST", path+"/read", owner, cursor(first.ID))
+	unread(owner, 1)
 	var page thread.Page[thread.Message]
 	if json.Unmarshal(f.call(200, "GET", path+"/messages?limit=1&offset=1", owner, "").Body.Bytes(), &page) != nil ||
 		len(page.Data) != 1 || page.Total != 2 || page.Data[0].ID != second.ID || page.Offset != 1 || page.Limit != 1 {
