@@ -21450,6 +21450,12 @@
           "path": "go/app/projects_test.go",
           "case": "TestSQLiteProjectsHTTP",
           "receipt": "go/evidence/local-live-project-http-wire-9aeb5f300c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/project_typescript_test.go",
+          "case": "TestPublishedProjectHandlersSharePostgreSQL",
+          "receipt": "go/evidence/local-live-share-combined-bcd5fc2790.json"
         }
       ],
       "implementation": [
@@ -21859,6 +21865,24 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/resource-share"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/shares_test.go",
+          "case": "TestPostgreSQLShareHTTP",
+          "receipt": "go/evidence/local-live-share-combined-bcd5fc2790.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/share_typescript_test.go",
+          "case": "TestPublishedShareServiceSharesPostgreSQL",
+          "receipt": "go/evidence/local-live-share-combined-bcd5fc2790.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/shares_test.go",
+          "case": "TestSQLiteShareHTTP",
+          "receipt": "go/evidence/local-live-share-combined-bcd5fc2790.json"
         }
       ],
       "implementation": [
@@ -22271,6 +22295,12 @@
           "path": "go/resources/template/substitute_test.go",
           "case": "TestTemplateMissingVariablesFollowPublishedOrder/published_instantiator",
           "receipt": "go/evidence/local-live-template-cross-70c9104626.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/template_typescript_test.go",
+          "case": "TestPublishedTemplateServiceSharesPostgreSQL",
+          "receipt": "go/evidence/local-live-share-combined-bcd5fc2790.json"
         }
       ],
       "implementation": [
