@@ -6869,6 +6869,24 @@
           "path": "go/bonds/database/mysql/store_test.go",
           "case": "TestMySQLDataStoreLive",
           "receipt": "go/evidence/local-live-mysql-published-d3e7af928c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/mysql_test.go",
+          "case": "TestMySQLHTTPContract",
+          "receipt": "go/evidence/local-live-mysql-app-pglite-c64465153d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/mysql/mysql_test.go",
+          "case": "TestMySQLConformance",
+          "receipt": "go/evidence/local-live-mysql-app-pglite-c64465153d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/mysql/published_typescript_test.go",
+          "case": "TestMySQLSharedPublishedTypeScriptDatabase",
+          "receipt": "go/evidence/local-live-mysql-app-pglite-c64465153d.json"
         }
       ],
       "implementation": [
@@ -6904,6 +6922,18 @@
           "path": "go/bonds/database/pglite/pglite_test.go",
           "case": "TestLivePGliteSocketCRUDAndDurability",
           "receipt": "go/evidence/local-live-pglite-28521209fb.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/pglite/published_typescript_test.go",
+          "case": "TestPGlitePublishedTypeScriptRoundTrip",
+          "receipt": "go/evidence/local-live-mysql-app-pglite-c64465153d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/pglite/pglite_test.go",
+          "case": "TestLivePGliteSocketCRUDAndDurability",
+          "receipt": "go/evidence/local-live-mysql-app-pglite-c64465153d.json"
         }
       ],
       "implementation": [
@@ -19571,6 +19601,12 @@
           "path": "go/app/app_test.go",
           "case": "TestSQLiteHTTPContract",
           "receipt": "go/evidence/local-live-credential-resources-ef2c241f4e.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/mysql_test.go",
+          "case": "TestMySQLHTTPContract",
+          "receipt": "go/evidence/local-live-mysql-app-pglite-c64465153d.json"
         }
       ],
       "implementation": [
@@ -20130,6 +20166,12 @@
           "path": "go/app/oauth_test.go",
           "case": "TestSQLiteOAuthHTTP",
           "receipt": "go/evidence/local-live-device-0e1f658d81.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/mysql_test.go",
+          "case": "TestMySQLHTTPContract",
+          "receipt": "go/evidence/local-live-mysql-app-pglite-c64465153d.json"
         }
       ],
       "implementation": [
@@ -20176,6 +20218,12 @@
           "path": "go/app/app_test.go",
           "case": "TestSQLiteHTTPContract",
           "receipt": "go/evidence/local-live-credential-resources-ef2c241f4e.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/mysql_test.go",
+          "case": "TestMySQLHTTPContract",
+          "receipt": "go/evidence/local-live-mysql-app-pglite-c64465153d.json"
         }
       ],
       "implementation": [
@@ -23582,6 +23630,12 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/9f6704764c18efd47beaba758aa2ec8c1558f7e9/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-9f6704764c.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/mysql_test.go",
+          "case": "TestMySQLHTTPContract",
+          "receipt": "go/evidence/local-live-mysql-app-pglite-c64465153d.json"
         }
       ],
       "implementation": [
