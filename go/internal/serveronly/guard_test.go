@@ -181,6 +181,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"oembed", "utilities/oembed"},
 		{"imap", "utilities/imap"},
 		{"audio-render", "utilities/audiorender"},
+		{"media-streaming-hls", "bonds/mediastreaming/hls"},
 		{"video-render", "utilities/videorender"},
 		{"export-pptx", "utilities/exportpptx"},
 		{"wallet-pass", "utilities/walletpass"},

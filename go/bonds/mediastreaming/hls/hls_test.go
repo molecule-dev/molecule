@@ -38,12 +38,7 @@ func TestFFmpegHLSLive(t *testing.T) {
 		}
 		t.Skip("FFmpeg is unavailable")
 	}
-	fixture := filepath.Join(t.TempDir(), "testsrc.mp4")
-	if output, err := exec.CommandContext(t.Context(), ffmpeg, "-hide_banner", "-loglevel", "error",
-		"-f", "lavfi", "-i", "testsrc2=size=64x48:rate=10", "-c:v", "libx264", "-g", "10", "-sc_threshold", "0",
-		"-pix_fmt", "yuv420p", "-preset", "ultrafast", "-threads", "1", "-t", "2.2", fixture).CombinedOutput(); err != nil {
-		t.Fatalf("generate test video: %v\n%s", err, output)
-	}
+	fixture := syntheticVideo(t, ffmpeg, "2.2")
 	input, err := os.ReadFile(fixture)
 	if err != nil {
 		t.Fatal(err)
@@ -108,6 +103,17 @@ func TestFFmpegHLSLive(t *testing.T) {
 		}
 		decode(t, ffmpeg, filepath.Join(base, result.ID, variant.Profile, "index.m3u8"))
 	}
+}
+
+func syntheticVideo(t *testing.T, ffmpeg, duration string) string {
+	t.Helper()
+	fixture := filepath.Join(t.TempDir(), "go-video.mp4")
+	if output, err := exec.CommandContext(t.Context(), ffmpeg, "-hide_banner", "-loglevel", "error",
+		"-f", "lavfi", "-i", "testsrc2=size=64x48:rate=10", "-c:v", "libx264", "-g", "10", "-sc_threshold", "0",
+		"-pix_fmt", "yuv420p", "-preset", "ultrafast", "-threads", "1", "-t", duration, fixture).CombinedOutput(); err != nil {
+		t.Fatalf("generate test video: %v\n%s", err, output)
+	}
+	return fixture
 }
 
 func decode(t *testing.T, ffmpeg, path string) {
