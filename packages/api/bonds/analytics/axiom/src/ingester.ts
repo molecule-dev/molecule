@@ -121,7 +121,6 @@ const sleep = (ms: number, stop: AbortSignal): Promise<void> =>
       resolve()
     }
     const t = setTimeout(done, ms)
-    t.unref?.()
     stop.addEventListener('abort', done, { once: true })
   })
 
@@ -198,7 +197,6 @@ export function createAxiomIngester(options: AxiomIngesterOptions = {}): AxiomIn
     const controller = new AbortController()
     const abort = (): void => controller.abort()
     const t = setTimeout(abort, timeoutMs)
-    t.unref?.()
     stopper.signal.addEventListener('abort', abort, { once: true })
     try {
       const response = await doFetch(url, {
@@ -323,6 +321,8 @@ export function createAxiomIngester(options: AxiomIngesterOptions = {}): AxiomIn
     timer = setInterval(() => {
       void flush()
     }, flushIntervalMs)
+    // An idle schedule can release the process. Active drains and their
+    // deadlines must settle even when this is the only provider running.
     timer.unref?.()
   }
 
@@ -401,7 +401,6 @@ export function createAxiomIngester(options: AxiomIngesterOptions = {}): AxiomIn
         stopper.abort()
       }
       const deadline = setTimeout(stop, budgetMs)
-      deadline.unref?.()
       if (budgetMs === 0) stop()
       try {
         if (flushing) await flushing
