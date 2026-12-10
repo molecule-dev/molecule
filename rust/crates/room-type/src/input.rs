@@ -61,8 +61,8 @@ impl CreateInput {
             capacity,
             base_rate_cents,
             currency,
-            amenities: string_list(fields.get("amenities")),
-            photos: string_list(fields.get("photos")),
+            amenities: create_collection(fields.get("amenities")),
+            photos: create_collection(fields.get("photos")),
             total_units,
             active: fields
                 .get("active")
@@ -98,10 +98,8 @@ impl UpdateInput {
             description: fields
                 .get("description")
                 .map(|value| value.as_str().map(str::to_owned)),
-            amenities: fields
-                .get("amenities")
-                .map(|value| string_list(Some(value))),
-            photos: fields.get("photos").map(|value| string_list(Some(value))),
+            amenities: fields.get("amenities").cloned(),
+            photos: fields.get("photos").cloned(),
             active: fields
                 .get("active")
                 .map(|value| value.as_bool().ok_or(FIELDS_REQUIRED))
@@ -184,16 +182,11 @@ fn optional_number(
         .transpose()
 }
 
-fn string_list(value: Option<&Value>) -> Value {
-    Value::Array(
-        value
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter(|entry| entry.is_string())
-            .cloned()
-            .collect(),
-    )
+fn create_collection(value: Option<&Value>) -> Value {
+    value
+        .filter(|value| !value.is_null())
+        .cloned()
+        .unwrap_or_else(|| Value::Array(Vec::new()))
 }
 
 fn object(value: Option<&Value>) -> Option<Value> {

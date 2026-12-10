@@ -8,7 +8,7 @@ use axum::{
 use chrono::DateTime;
 use molecule_api::{
     bond::Registry,
-    database::{Database, Parameter},
+    database::{Cell, Database, Parameter},
     jwt::{Algorithm, JwtProvider, SignOptions, VerifyOptions},
     permissions::{CreateRole, PERMISSIONS, Permission, PermissionsProvider},
 };
@@ -76,7 +76,9 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, fixture: &str) 
     let auth = Auth::new(Arc::clone(&database), &secret, AuthConfig::default())
         .await
         .unwrap();
-    let rooms = RoomTypeStore::open(database, dialect).await.unwrap();
+    let rooms = RoomTypeStore::open(Arc::clone(&database), dialect)
+        .await
+        .unwrap();
     let registry = Arc::new(Registry::default());
     let resource = RoomTypeResource::new(rooms, auth.clone(), Arc::clone(&registry));
     let app = auth.router().merge(resource.router());
@@ -138,6 +140,11 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, fixture: &str) 
     assert_eq!(first["capacity"], 4);
     assert_eq!(first["active"], true);
     assert_eq!(first["amenities"], json!(["rust-parking", "rust-wifi"]));
+    let room_id = first["id"].as_str().unwrap().parse().unwrap();
+    assert_eq!(
+        stored_collections(database.as_ref(), room_id).await,
+        (payload["amenities"].clone(), payload["photos"].clone())
+    );
     assert_eq!(first["metadata"], json!({"fixture":"rust-synthetic"}));
     assert!(DateTime::parse_from_rfc3339(first["createdAt"].as_str().unwrap()).is_ok());
     assert_eq!(first["createdAt"], first["updatedAt"]);
@@ -249,6 +256,22 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, fixture: &str) 
     assert_eq!(result["propertyId"], fixture);
     assert!(result.get("description").is_none());
     assert!(result.get("metadata").is_none());
+    let collections = json!({"amenities": ["rust-sauna", 42], "photos": null});
+    let (status, result) = call(
+        &app,
+        "PATCH",
+        &path,
+        Some(&delegate_token),
+        collections.clone(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(result["amenities"], json!(["rust-sauna"]));
+    assert_eq!(result["photos"], json!([]));
+    assert_eq!(
+        stored_collections(database.as_ref(), room_id).await,
+        (collections["amenities"].clone(), Value::Null)
+    );
     let (status, result) = call(
         &app,
         "PATCH",
@@ -290,6 +313,26 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, fixture: &str) 
         .0,
         StatusCode::NO_CONTENT
     );
+}
+
+async fn stored_collections(database: &dyn Database, id: Uuid) -> (Value, Value) {
+    let raw = database
+        .query(
+            "SELECT CAST(amenities AS TEXT) AS amenities, CAST(photos AS TEXT) AS photos FROM room_types WHERE id = $1",
+            &[Parameter::Uuid(id)],
+        )
+        .await
+        .unwrap();
+    let [row] = raw.rows.as_slice() else {
+        panic!("one room type must be stored")
+    };
+    let collection = |column| {
+        let Cell::Text(value) = &row[column] else {
+            panic!("room-type collection must be JSON")
+        };
+        serde_json::from_str(value).unwrap()
+    };
+    (collection("amenities"), collection("photos"))
 }
 
 async fn signup(app: &Router, username: &str) -> (Uuid, String) {
