@@ -1248,7 +1248,7 @@ jobs:
           cp ../packages/api/bonds/two-factor/otplib/src/provider.ts "$fixture/provider.mts"
           export MOLECULE_TEST_LEGACY_TOTP_JS_MODULE="$fixture/provider.mts"
           cargo +stable test -p molecule-api-two-factor --locked --test totp_contract totp_legacy_verification_matches_the_upstream_provider -- --exact --ignored
-      - name: Compare Stripe Connect accounts and signed events with the published provider
+      - name: Compare Stripe Connect accounts, onboarding, and signed events with the published provider
         working-directory: rust
         run: |
           fixture="$(mktemp -d)"
@@ -1256,6 +1256,7 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-payments-stripe@1.2.14
           export MOLECULE_TEST_STRIPE_JS_MODULE="$fixture/node_modules/@molecule/api-payments-stripe/dist/index.js"
           cargo +stable test -p molecule-api-payments-stripe --locked --test stripe_contract stripe_connect_account_status_matches_the_published_provider -- --exact --ignored
+          cargo +stable test -p molecule-api-payments-stripe --locked --test stripe_contract stripe_connect_onboarding_matches_published_http_payloads -- --exact --ignored
           cargo +stable test -p molecule-api-payments-stripe --locked --test stripe_contract stripe_connect_signed_event_normalization_matches_the_published_provider -- --exact --ignored
       - name: Compare proxy resolution with the published proxy-agent utility
         working-directory: rust

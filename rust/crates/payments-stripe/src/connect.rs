@@ -1,12 +1,13 @@
 //! Stripe Connect account eligibility and webhook events.
 
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
-use molecule_api::payments::PaymentError;
+use molecule_api::{http::HttpError, payments::PaymentError};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use url::Url;
 
-use crate::{Result, Stripe, validate_id, verify_webhook};
+use crate::{Result, Stripe, fields, metadata, redirect, validate_id, verify_webhook};
 
 /// The account fields applications need to decide whether to continue onboarding.
 #[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -19,6 +20,79 @@ pub struct AccountStatus {
     #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
     pub account_type: Option<String>,
     pub currently_due: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ConnectedAccountType {
+    Standard,
+    Express,
+    Custom,
+}
+
+impl ConnectedAccountType {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Standard => "standard",
+            Self::Express => "express",
+            Self::Custom => "custom",
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct BusinessProfile {
+    pub name: Option<String>,
+    pub url: Option<Url>,
+    pub product_description: Option<String>,
+    pub support_email: Option<String>,
+    pub support_phone: Option<String>,
+    pub mcc: Option<String>,
+}
+
+pub struct CreateConnectedAccount {
+    pub account_type: ConnectedAccountType,
+    pub country: String,
+    pub email: String,
+    pub business_profile: Option<BusinessProfile>,
+    pub metadata: BTreeMap<String, String>,
+    pub idempotency_key: Option<String>,
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct ConnectedAccount {
+    pub id: String,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AccountLinkType {
+    Onboarding,
+    Update,
+}
+
+impl AccountLinkType {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Onboarding => "account_onboarding",
+            Self::Update => "account_update",
+        }
+    }
+}
+
+pub struct CreateAccountLink {
+    pub account_id: String,
+    pub return_url: Url,
+    pub refresh_url: Url,
+    pub link_type: AccountLinkType,
+    pub idempotency_key: Option<String>,
+}
+
+/// Stripe-hosted account onboarding or update link.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountLink {
+    pub url: Url,
+    #[serde(alias = "expires_at")]
+    pub expires_at: u64,
 }
 
 #[derive(Debug, Eq, PartialEq, Serialize)]
@@ -119,6 +193,72 @@ impl From<Account> for AccountStatus {
 }
 
 impl Stripe {
+    /// Create a marketplace seller account with an optional retry key.
+    pub async fn create_connected_account(
+        &self,
+        options: CreateConnectedAccount,
+    ) -> Result<ConnectedAccount> {
+        let mut form = fields([
+            ("type", options.account_type.as_str().to_owned()),
+            ("country", options.country),
+            ("email", options.email),
+        ]);
+        if let Some(profile) = options.business_profile {
+            if let Some(url) = &profile.url {
+                redirect(url)?;
+            }
+            form.extend(
+                [
+                    ("name", profile.name),
+                    ("url", profile.url.map(|url| url.to_string())),
+                    ("product_description", profile.product_description),
+                    ("support_email", profile.support_email),
+                    ("support_phone", profile.support_phone),
+                    ("mcc", profile.mcc),
+                ]
+                .into_iter()
+                .filter_map(|(key, value)| {
+                    value.map(|value| (format!("business_profile[{key}]"), value))
+                }),
+            );
+        }
+        form.extend(metadata(&options.metadata, false));
+        let account: ConnectedAccount = self
+            .post(
+                &["v1", "accounts"],
+                form,
+                options.idempotency_key.as_deref(),
+            )
+            .await?;
+        validate_id(&account.id, "acct_")?;
+        Ok(account)
+    }
+
+    /// Create an expiring hosted onboarding or update link for a trusted account.
+    pub async fn create_account_link(&self, options: CreateAccountLink) -> Result<AccountLink> {
+        validate_id(&options.account_id, "acct_")?;
+        redirect(&options.return_url)?;
+        redirect(&options.refresh_url)?;
+        let form = fields([
+            ("account", options.account_id),
+            ("return_url", options.return_url.to_string()),
+            ("refresh_url", options.refresh_url.to_string()),
+            ("type", options.link_type.as_str().to_owned()),
+        ]);
+        let link: AccountLink = self
+            .post(
+                &["v1", "account_links"],
+                form,
+                options.idempotency_key.as_deref(),
+            )
+            .await?;
+        redirect(&link.url).map_err(|_| HttpError::InvalidResponse)?;
+        if link.url.scheme() != "https" {
+            return Err(HttpError::InvalidResponse.into());
+        }
+        Ok(link)
+    }
+
     /// Read charge eligibility, payout eligibility, and current requirements for a connected account.
     pub async fn get_account_status(&self, account_id: &str) -> Result<AccountStatus> {
         validate_id(account_id, "acct_")?;

@@ -19,7 +19,8 @@ use molecule_api::payments::{
     SetupIntentParams, SubscriptionChange, SubscriptionStatus,
 };
 use molecule_api_payments_stripe::{
-    CheckoutOptions, Stripe, Subscription, status, verify_connect_webhook, verify_webhook,
+    AccountLinkType, BusinessProfile, CheckoutOptions, ConnectedAccountType, CreateAccountLink,
+    CreateConnectedAccount, Stripe, Subscription, status, verify_connect_webhook, verify_webhook,
 };
 use serde_json::{Value, json};
 use sha2::Sha256;
@@ -28,12 +29,99 @@ use tokio::sync::mpsc;
 use url::Url;
 use uuid::Uuid;
 
-#[derive(Debug)]
+#[derive(Debug, Eq, PartialEq)]
 struct Recorded {
     method: Method,
     path: String,
     key: Option<String>,
     fields: BTreeMap<String, String>,
+}
+
+#[tokio::test]
+#[ignore = "requires the published Stripe package"]
+async fn stripe_connect_onboarding_matches_published_http_payloads() {
+    let module = std::env::var("MOLECULE_TEST_STRIPE_JS_MODULE")
+        .expect("configure the published Stripe provider");
+    let (observed, mut requests) = mpsc::unbounded_channel::<Recorded>();
+    let app = Router::new().fallback(serve).with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let endpoint = format!("http://{address}");
+    let stripe = Stripe::with_endpoint("sk_test_rust_fixture", &endpoint).unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let account = stripe
+        .create_connected_account(CreateConnectedAccount {
+            account_type: ConnectedAccountType::Express,
+            country: "US".to_owned(),
+            email: "rust-seller@example.test".to_owned(),
+            business_profile: Some(BusinessProfile {
+                name: Some("Rust fixture shop".to_owned()),
+                url: Some(Url::parse("https://rust-fixture.example.test/").unwrap()),
+                product_description: Some("Sample books & prints".to_owned()),
+                support_email: Some("rust-support@example.test".to_owned()),
+                support_phone: None,
+                mcc: Some("5942".to_owned()),
+            }),
+            metadata: BTreeMap::from([("rust-scope".to_owned(), "rust-onboarding".to_owned())]),
+            idempotency_key: Some("rust-account-fixture".to_owned()),
+        })
+        .await
+        .unwrap();
+    let mut native = vec![json!(account)];
+    for (link_type, suffix) in [
+        (AccountLinkType::Onboarding, "onboarding"),
+        (AccountLinkType::Update, "update"),
+    ] {
+        let link = stripe
+            .create_account_link(CreateAccountLink {
+                account_id: account.id.clone(),
+                return_url: Url::parse("https://rust-fixture.example.test/return?ref=rust")
+                    .unwrap(),
+                refresh_url: Url::parse("https://rust-fixture.example.test/refresh").unwrap(),
+                link_type,
+                idempotency_key: Some(format!("rust-link-{suffix}")),
+            })
+            .await
+            .unwrap();
+        native.push(json!(link));
+    }
+    let reference =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/connect-onboarding-reference.mjs");
+    let result = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_remove("STRIPE_SECRET_KEY")
+            .arg(reference)
+            .arg(module)
+            .arg(address.port().to_string())
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    server.abort();
+    assert!(
+        result.status.success(),
+        "published Stripe onboarding failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(
+        native,
+        serde_json::from_slice::<Vec<Value>>(&result.stdout).unwrap()
+    );
+    let observed: Vec<_> = std::iter::from_fn(|| requests.try_recv().ok()).collect();
+    assert_eq!(observed.len(), 6);
+    assert_eq!(observed[..3], observed[3..]);
+    assert_eq!(
+        observed[0].fields["metadata[rust-scope]"],
+        "rust-onboarding"
+    );
+    assert!(
+        !observed[0]
+            .fields
+            .contains_key("business_profile[support_phone]")
+    );
+    assert_eq!(observed[1].fields["type"], "account_onboarding");
+    assert_eq!(observed[2].fields["type"], "account_update");
 }
 
 struct Accounts {
@@ -450,6 +538,10 @@ async fn serve(
             subscription("canceled", 2_500_000_000)
         }
         (Method::POST, "/v1/customers") => json!({"id":"cus_rust_fixture"}),
+        (Method::POST, "/v1/accounts") => json!({"id":"acct_rust_fixture","object":"account"}),
+        (Method::POST, "/v1/account_links") => {
+            json!({"object":"account_link","url":"https://connect.stripe.com/setup/rust-local-fixture","expires_at":2_000_000_000})
+        }
         (Method::POST, "/v1/setup_intents") => {
             json!({"id":"seti_rust_fixture","client_secret":"rust-fixture-value","customer":"cus_rust_fixture"})
         }
