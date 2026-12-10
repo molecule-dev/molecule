@@ -73,6 +73,19 @@ impl Templates {
         Self::new(escape, Format::Html)
     }
 
+    /// Initialize a Handlebars provider with its default escape policy and shared bindings.
+    pub fn handlebars_with_options(options: &RenderOptions) -> Result<Self> {
+        let mut provider = Self::handlebars(options.escape.unwrap_or(true));
+        configure(
+            provider
+                .engine
+                .get_mut()
+                .map_err(|_| TemplateError::Unavailable)?,
+            options,
+        )?;
+        Ok(provider)
+    }
+
     pub fn mjml(validation: ValidationLevel) -> Self {
         Self::new(true, Format::Mjml(validation))
     }
@@ -108,14 +121,7 @@ impl Templates {
         if !escape {
             engine.register_escape_fn(handlebars::no_escape);
         }
-        for (name, helper) in &options.helpers {
-            check_name(name)?;
-            engine.register_helper(name, Box::new(HelperAdapter(helper.clone())));
-        }
-        for (name, source) in &options.partials {
-            check_name(name)?;
-            engine.register_template(name, Self::parsed(source)?);
-        }
+        configure(&mut engine, options)?;
         validate_partials(&parsed, &engine)?;
         engine.register_template(INTERNAL_TEMPLATE, parsed);
         let mut rendered = BoundedOutput::default();
@@ -181,6 +187,18 @@ impl TemplateProvider for Templates {
     }
 }
 
+fn configure(engine: &mut Handlebars<'_>, options: &RenderOptions) -> Result<()> {
+    for (name, helper) in &options.helpers {
+        check_name(name)?;
+        engine.register_helper(name, Box::new(HelperAdapter(helper.clone())));
+    }
+    for (name, source) in &options.partials {
+        check_name(name)?;
+        engine.register_template(name, Templates::parsed(source)?);
+    }
+    Ok(())
+}
+
 fn validate_partials(root: &Template, engine: &Handlebars<'_>) -> Result<()> {
     let mut pending = vec![(root, 0)];
     let mut elements = 0;
@@ -210,12 +228,13 @@ fn validate_partials(root: &Template, engine: &Handlebars<'_>) -> Result<()> {
                             _ => None,
                         })
                         .ok_or(TemplateError::Invalid)?;
-                    match engine.get_template(name) {
-                        Some(child) => pending.push((child, depth + 1)),
-                        None => {
-                            pending.extend(partial.template.iter().map(|child| (child, depth + 1)))
-                        }
-                    }
+                    pending.extend(
+                        engine
+                            .get_template(name)
+                            .into_iter()
+                            .chain(partial.template.iter())
+                            .map(|child| (child, depth + 1)),
+                    );
                 }
                 TemplateElement::DecoratorBlock(_) | TemplateElement::DecoratorExpression(_) => {
                     return Err(TemplateError::Invalid);

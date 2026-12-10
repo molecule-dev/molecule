@@ -1,4 +1,4 @@
-use std::{error::Error as _, sync::Arc};
+use std::{error::Error as _, path::Path, process::Command, sync::Arc};
 
 use molecule_api::{
     bond::{MissingBond, Registry},
@@ -160,6 +160,81 @@ fn handlebars_scopes_helpers_partials_and_provider_compiled_templates() {
     assert!(!format!("{compiled:?}").contains(source));
 }
 
+fn configured_handlebars_results() -> Value {
+    let mut options = RenderOptions {
+        escape: Some(false),
+        ..RenderOptions::default()
+    };
+    options.helpers.insert(
+        "label".into(),
+        Arc::new(|args| format!("rust-{}", args[0].as_str().unwrap())),
+    );
+    options
+        .partials
+        .insert("row".into(), "{{label title}}/{{title}}".into());
+    let provider = Templates::handlebars_with_options(&options).unwrap();
+    let data = serde_json::from_value(json!({"title": "<>&\"'`=/", "items": ["a", "b"]})).unwrap();
+    let source = "{{> row}} {{#each items}}{{this}}{{#unless @last}},{{/unless}}{{/each}}";
+    let compiled = provider.compile(source).unwrap();
+    let default = provider
+        .render(source, &data, &RenderOptions::default())
+        .unwrap();
+    let mut overrides = RenderOptions {
+        escape: Some(true),
+        ..RenderOptions::default()
+    };
+    overrides
+        .helpers
+        .insert("label".into(), Arc::new(|_| "temporary&".into()));
+    overrides
+        .partials
+        .insert("row".into(), "{{label title}}/{{title}}".into());
+    let escaped = provider.render(source, &data, &overrides).unwrap();
+    let compiled_before_update = provider.render_compiled(&compiled, &data).unwrap();
+    provider
+        .register_partial("row", "replacement {{title}}")
+        .unwrap();
+    json!({
+        "default": default,
+        "escaped": escaped,
+        "compiledBeforeUpdate": compiled_before_update,
+        "compiledAfterUpdate": provider.render_compiled(&compiled, &data).unwrap(),
+        "compiledSource": compiled.source(),
+        "compiledIdsUnique": compiled.id() != provider.compile(source).unwrap().id(),
+    })
+}
+
+#[test]
+fn handlebars_initial_bindings_and_escape_options_preserve_compiled_templates() {
+    let results = configured_handlebars_results();
+    assert_eq!(results["default"], "rust-<>&\"'`=//<>&\"'`=/ a,b");
+    assert_eq!(
+        results["escaped"],
+        "temporary&amp;/&lt;&gt;&amp;&quot;&#x27;&#x60;&#x3D;/ a,b"
+    );
+    assert_eq!(results["compiledBeforeUpdate"], results["default"]);
+    assert_eq!(results["compiledAfterUpdate"], "replacement <>&\"'`=/ a,b");
+    assert_eq!(results["compiledIdsUnique"], true);
+}
+
+#[test]
+#[ignore = "requires installing the exact published Handlebars provider"]
+fn handlebars_matches_published_provider_for_config_and_rendering() {
+    let reference = std::env::var_os("MOLECULE_TEST_HANDLEBARS_JS_MODULE")
+        .expect("set MOLECULE_TEST_HANDLEBARS_JS_MODULE to the pinned package entry");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/handlebars-reference.mjs");
+    let output = Command::new("node")
+        .arg(fixture)
+        .arg(reference)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "published fixture failed");
+    assert_eq!(
+        configured_handlebars_results(),
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    );
+}
+
 #[test]
 fn mjml_renders_dynamic_responsive_content_with_no_include_loader() {
     let provider = Templates::mjml(ValidationLevel::Strict);
@@ -211,6 +286,17 @@ fn cyclic_partials_stop_before_rendering() {
             "{{> first}}",
             &TemplateData::new(),
             &RenderOptions::default()
+        ),
+        Err(TemplateError::TooLarge)
+    );
+    provider
+        .register_partial("layout", "Layout {{> @partial-block}}")
+        .unwrap();
+    assert_eq!(
+        provider.render(
+            "{{#> layout}}{{> first}}{{/layout}}",
+            &TemplateData::new(),
+            &RenderOptions::default(),
         ),
         Err(TemplateError::TooLarge)
     );
