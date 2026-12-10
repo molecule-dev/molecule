@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "888663ac786894e532fe8de4638bbf00258c76cf",
+  "sourceTree": "a4bd04f933ab836add0fed9bb91a515d30758dcf",
+  "services": {
+    "MinIO": {
+      "cases": [
+        {
+          "case": "minio_live_static_release_contract",
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "minio_live_parallel_release_failure_keeps_the_existing_asset",
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Docker MinIO accepted successful releases and the existing cancellation and retention checks. In a two-lane release with a pre-existing immutable asset, the bond returned a conflict, waited for in-flight writes, and removed its own assets and claim. The original bytes survived and no manifest was published. The checks used disposable rust-prefixed buckets and keys. Strict S3 Clippy passed.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

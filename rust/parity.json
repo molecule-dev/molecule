@@ -5994,6 +5994,18 @@
           "mode": "vendor-live",
           "path": "rust/crates/s3/tests/s3_contract.rs",
           "receipt": "rust/evidence/s3-deploy-aws-sandbox-live.json"
+        },
+        {
+          "case": "minio_live_parallel_release_failure_keeps_the_existing_asset",
+          "mode": "local-live",
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "receipt": "rust/evidence/s3-parallel-static-release-local-live.json"
+        },
+        {
+          "case": "s3_aws_sandbox_publishes_and_removes_a_scoped_static_release",
+          "mode": "vendor-live",
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "receipt": "rust/evidence/s3-parallel-static-release-aws-live.json"
         }
       ],
       "implementation": [

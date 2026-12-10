@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "888663ac786894e532fe8de4638bbf00258c76cf",
+  "sourceTree": "a4bd04f933ab836add0fed9bb91a515d30758dcf",
+  "case": "s3_aws_sandbox_publishes_and_removes_a_scoped_static_release",
+  "environment": "Saved molecule Codex Cloud",
+  "scope": {
+    "endpoint": "AWS S3 uploads sandbox",
+    "credentialBindingCount": 3,
+    "objectPrefix": "rust-static-",
+    "assetsPublished": 2,
+    "operations": [
+      "publish an immutable release with bounded concurrent uploads",
+      "reject a duplicate publication",
+      "remove the isolated release",
+      "verify the prefix has no visible objects"
+    ]
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
