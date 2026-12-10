@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/cron"
+	"github.com/molecule-dev/molecule/go/internal/bullmqbridge"
 )
 
 var ErrConfig = errors.New("bullmq cron: invalid configuration or schedule")
@@ -119,7 +120,11 @@ func New(ctx context.Context, cfg Config) (*Provider, error) {
 func (p *Provider) request(ctx context.Context, fields map[string]any) (response, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.requestTimeout)
 	defer cancel()
-	return p.remote.invoke(ctx, fields)
+	reply, err := p.remote.Invoke(ctx, fields)
+	if errors.Is(err, bullmqbridge.ErrUnavailable) || err == nil && !reply.OK {
+		return response{}, errBridge
+	}
+	return reply, err
 }
 
 func (p *Provider) Schedule(ctx context.Context, name, expression string, fn func(context.Context) error, options cron.Options) (string, error) {
@@ -192,7 +197,9 @@ func (p *Provider) onTick(tick, name string) {
 			return
 		}
 		err := p.execute(p.life, name, true)
-		_ = remote.write(map[string]any{"ack": tick, "ok": err == nil || errors.Is(err, cron.ErrBusy) || errors.Is(err, cron.ErrComplete) || errors.Is(err, cron.ErrNotFound)})
+		ctx, cancel := context.WithTimeout(p.life, p.requestTimeout)
+		defer cancel()
+		_ = remote.Write(ctx, map[string]any{"ack": tick, "ok": err == nil || errors.Is(err, cron.ErrBusy) || errors.Is(err, cron.ErrComplete) || errors.Is(err, cron.ErrNotFound)})
 	}()
 }
 
