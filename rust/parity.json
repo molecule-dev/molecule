@@ -3182,7 +3182,7 @@
       "source": "packages/api/utilities/animation-renderer",
       "version": "1.0.7",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "animation_tracks_match_typescript_at_boundaries_and_between_keyframes",
@@ -3217,10 +3217,23 @@
           "mode": "contract",
           "path": "rust/crates/utilities/tests/animation_queue_contract.rs",
           "receipt": "rust/evidence/animation-queue-published-contract.json"
+        },
+        {
+          "case": "animation_handlers_match_published_http_responses",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/animation_handler_contract.rs",
+          "receipt": "rust/evidence/animation-renderer-published-http-and-sampling-contract.json"
+        },
+        {
+          "case": "animation_sampling_matches_published_nested_transforms",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/lottie_contract.rs",
+          "receipt": "rust/evidence/animation-renderer-published-http-and-sampling-contract.json"
         }
       ],
       "implementation": [
         "rust/crates/utilities/src/animation.rs",
+        "rust/crates/utilities/src/animation/handler.rs",
         "rust/crates/utilities/src/animation/lottie.rs",
         "rust/crates/utilities/src/animation/queue.rs",
         "rust/crates/utilities/src/animation/render.rs",
