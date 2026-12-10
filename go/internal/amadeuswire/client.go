@@ -43,9 +43,10 @@ func (c Config) GoString() string { return c.String() }
 
 func SecretDefinitions() []secrets.Definition {
 	const portal = "https://developers.amadeus.com/my-apps"
+	required := true
 	return []secrets.Definition{
-		{Key: "AMADEUS_CLIENT_ID", Description: "Amadeus Self-Service application API key", HelpURL: portal},
-		{Key: "AMADEUS_CLIENT_SECRET", Description: "Amadeus Self-Service application API secret", HelpURL: portal},
+		{Key: "AMADEUS_CLIENT_ID", Description: "Amadeus API key — Create an app in Amadeus for Developers (Self-Service) and copy the API Key.", HelpURL: portal, Required: &required},
+		{Key: "AMADEUS_CLIENT_SECRET", Description: "Amadeus API secret — Copy the API Secret from your Amadeus app page.", HelpURL: portal, Required: &required},
 	}
 }
 
