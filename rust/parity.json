@@ -8078,6 +8078,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "fetch_wire_matches_published_query_header_and_text_decoding",
+          "mode": "contract",
+          "path": "rust/crates/http/tests/http_contract.rs",
+          "receipt": "rust/evidence/fetch-published-method-validation-contract.json"
+        },
+        {
           "case": "requests_keep_methods_bytes_status_and_path_segments",
           "mode": "stub-server",
           "path": "rust/crates/http/tests/http_contract.rs"

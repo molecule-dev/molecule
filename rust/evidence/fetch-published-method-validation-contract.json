@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "f0f8af41c2996f374c0836d2812062027a631b6a",
+  "sourceTree": "638737e417b7c3c747ef43090bfde48a3e6a0660",
+  "cases": ["fetch_wire_matches_published_query_header_and_text_decoding"],
+  "reference": { "npm": "@molecule/api-http-fetch@1.0.4" },
+  "scope": "Published native Fetch and Rust agreed on the wire method and body for a mixed-case POST. Both refused CONNECT, mixed-case TRACE, TRACK, and a mixed-case GET with an explicitly supplied empty body. The same fixture rechecked query encoding, headers, redirects, decompression, body decoding, and redacted status diagnostics. All six HTTP contract tests and strict Clippy passed.",
+  "tests": { "passed": 6, "failed": 0, "ignored": 0 }
+}
