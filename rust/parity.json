@@ -4988,6 +4988,14 @@
           "runtimeCommit": "097e39801bcbed22f12853a4a296ce11445437b8",
           "url": "https://github.com/molecule-dev/mlcl/blob/67bb79e648a7cddf058414f5e02f1f6d5675e94e/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-097e-ci-live.json"
+        },
+        {
+          "case": "Hosted and saved Cloud Chromium matched after the two-server Memcached scaffold swap",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48514135904/job/149039664406",
+          "runtimeCommit": "a42abbf368d01621632112148c6f61155de10123",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ebc8b29abb88e5d906ec9e81b5335b9b2d79c555/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-a42a-ci-live.json"
         }
       ],
       "implementation": [
@@ -10260,8 +10268,14 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "forms_and_json_factory_match_the_published_express_provider",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/form_contract.rs",
+          "receipt": "rust/evidence/express-published-form-and-json-factory-contract.json"
+        },
         {
           "case": "compressed_json_matches_the_published_express_provider",
           "mode": "contract",
@@ -10279,6 +10293,12 @@
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/upload_contract.rs",
           "receipt": "rust/evidence/express-published-multipart-contract.json"
+        },
+        {
+          "case": "multipart_contract_matches_the_published_express_provider",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs",
+          "receipt": "rust/evidence/express-published-upload-metadata-contract.json"
         },
         {
           "case": "parsing_preserves_json_bytes_cookies_and_response_shapes",

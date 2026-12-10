@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "ade3d42ce5e551880bca8cc87411559d2aa811b9",
+  "sourceTree": "44f6bdf26f3a91c0e5737cb1cf5019255c3967d2",
+  "reference": {
+    "npm": "@molecule/api-middleware-body-parser-express@2.1.2",
+    "express": "5.3.0",
+    "fixture": "rust/crates/molecule-api/tests/express-multipart-reference.mjs"
+  },
+  "cases": ["multipart_contract_matches_the_published_express_provider"],
+  "scope": "Published Express and native Axum matched twelve multipart HTTP responses, including a checked storage refusal with its exact status, key, and message. Seven byte limit labels and five MIME acceptance decisions also matched. All ten native upload lifecycle tests and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}
