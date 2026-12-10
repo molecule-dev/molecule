@@ -1,11 +1,9 @@
 package app
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -14,6 +12,7 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/comment"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 func commentSchema(pool database.Pool) []string {
@@ -35,24 +34,6 @@ func commentSchema(pool database.Pool) []string {
 	)`,
 		`INSERT INTO "comment_number_sequence" ("id", "lastNumber") VALUES ('comments', 0) ON CONFLICT DO NOTHING`,
 	}
-}
-
-func migratePostgreSQLCommentDefaults(ctx context.Context, tx database.Transaction) error {
-	// Older Go tables supplied these values explicitly. Published writers rely
-	// on database defaults when writing to a shared PostgreSQL schema.
-	_, err := tx.Exec(ctx, `DO $$ DECLARE
-		column_default record;
-	BEGIN
-		FOR column_default IN
-			SELECT column_name, default_sql
-			FROM (VALUES ('id', 'gen_random_uuid()'), ('createdAt', 'CURRENT_TIMESTAMP'),
-				('updatedAt', 'CURRENT_TIMESTAMP')) AS wanted(column_name, default_sql)
-			JOIN pg_attribute ON attrelid = 'comments'::regclass AND attname = column_name AND NOT atthasdef
-		LOOP
-			EXECUTE format('ALTER TABLE "comments" ALTER COLUMN %I SET DEFAULT %s', column_default.column_name, column_default.default_sql);
-		END LOOP;
-	END $$`)
-	return err
 }
 
 func (h handlers) mountComments(r chi.Router) {
@@ -149,20 +130,9 @@ func (h handlers) deleteComment(w http.ResponseWriter, r *http.Request, viewer i
 }
 
 func parseCommentInput(w http.ResponseWriter, r *http.Request, create bool) (comment.Create, bool) {
-	var raw json.RawMessage
-	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
-		return comment.Create{}, false
-	}
-	input, issues := comment.DecodeWrite(raw, create)
-	if len(issues) != 0 {
-		messages := make([]string, 0, len(issues))
-		for _, issue := range issues {
-			messages = append(messages, issue.Field+": "+issue.Message)
-		}
-		httpmiddleware.WriteJSON(w, 400, httpmiddleware.ErrorBody{Error: strings.Join(messages, ", "), ErrorKey: "comment.error.validationFailed"})
-		return comment.Create{}, false
-	}
-	return input, true
+	return parseResourceBody(w, r, "comment.error.validationFailed", func(raw json.RawMessage) (comment.Create, []validation.Issue) {
+		return comment.DecodeWrite(raw, create)
+	})
 }
 
 func commentRouteResponse(w http.ResponseWriter, status int, result any, err error, code, message string) {

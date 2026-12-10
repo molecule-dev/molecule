@@ -141,7 +141,7 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 		schema = append(schema, articleSchema(s.db)...)
 	}
 	if selected[ResourceActivityFeed] {
-		schema = append(schema, activityFeedSchema...)
+		schema = append(schema, activityFeedSchema(s.db)...)
 	}
 	if selected[ResourceFollow] {
 		schema = append(schema, followSchema...)
@@ -303,8 +303,8 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 				return err
 			}
 		}
-		if selected[ResourceComment] && generatedUUIDDefault(s.db) == " DEFAULT gen_random_uuid()" {
-			if err := migratePostgreSQLCommentDefaults(ctx, tx); err != nil {
+		if generatedUUIDDefault(s.db) == " DEFAULT gen_random_uuid()" {
+			if err := migratePostgreSQLResourceDefaults(ctx, tx, selected); err != nil {
 				return err
 			}
 		}
@@ -334,6 +334,44 @@ func generatedUUIDDefault(pool database.Pool) string {
 		}
 	}
 	return ""
+}
+
+func migratePostgreSQLResourceDefaults(ctx context.Context, tx database.Transaction, selected map[Resource]bool) error {
+	// Older Go writers supplied these columns explicitly. Published writers can
+	// also rely on the database to supply values in the shared schema.
+	const uuidDefault, timestampDefault = "gen_random_uuid()", "CURRENT_TIMESTAMP"
+	for _, field := range []struct {
+		resource      Resource
+		table, column string
+		expression    string
+	}{
+		{ResourceComment, "comments", "id", uuidDefault},
+		{ResourceComment, "comments", "createdAt", timestampDefault},
+		{ResourceComment, "comments", "updatedAt", timestampDefault},
+		{ResourceActivityFeed, "activities", "id", uuidDefault},
+		{ResourceActivityFeed, "activities", "createdAt", timestampDefault},
+		{ResourceActivityFeed, "activity_seen_status", "updatedAt", timestampDefault},
+	} {
+		if !selected[field.resource] {
+			continue
+		}
+		rows, err := tx.Query(ctx, `SELECT format('ALTER TABLE %s ALTER COLUMN %I SET DEFAULT %s', attrelid::regclass, attname, $3::text)
+			FROM pg_attribute WHERE attrelid = to_regclass($1::text) AND attname = $2::name AND NOT atthasdef`, field.table, field.column, field.expression)
+		if err != nil {
+			return err
+		}
+		if len(rows.Values) == 0 {
+			continue
+		}
+		statement, ok := rows.Values[0][0].(string)
+		if !ok {
+			return errors.New("database did not return SQL for the missing resource default")
+		}
+		if _, err := tx.Exec(ctx, statement); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func schemaColumns(ctx context.Context, tx database.Transaction, table string, emptyQuery string) ([]string, error) {

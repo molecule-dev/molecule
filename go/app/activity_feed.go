@@ -7,25 +7,28 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/activityfeed"
 )
 
-var activityFeedSchema = []string{
-	`CREATE TABLE IF NOT EXISTS "activities" (
-		"id" UUID PRIMARY KEY NOT NULL, "actorId" VARCHAR(255) NOT NULL, "action" VARCHAR(255) NOT NULL,
+func activityFeedSchema(pool database.Pool) []string {
+	return []string{
+		`CREATE TABLE IF NOT EXISTS "activities" (
+		"id" UUID PRIMARY KEY` + generatedUUIDDefault(pool) + ` NOT NULL, "actorId" VARCHAR(255) NOT NULL, "action" VARCHAR(255) NOT NULL,
 		"resourceType" VARCHAR(255) NOT NULL, "resourceId" VARCHAR(255) NOT NULL, "metadata" JSONB,
-		"createdAt" TIMESTAMPTZ NOT NULL
+		"createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 	)`,
-	`CREATE TABLE IF NOT EXISTS "activity_seen_status" (
-		"userId" VARCHAR(255) PRIMARY KEY NOT NULL, "lastSeenActivityId" UUID NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL
+		`CREATE TABLE IF NOT EXISTS "activity_seen_status" (
+		"userId" VARCHAR(255) PRIMARY KEY NOT NULL, "lastSeenActivityId" UUID NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 	)`,
-	`CREATE TABLE IF NOT EXISTS "activity_feed_lock" ("id" TEXT PRIMARY KEY NOT NULL)`,
-	`INSERT INTO "activity_feed_lock" ("id") VALUES ('activities') ON CONFLICT DO NOTHING`,
-	`CREATE INDEX IF NOT EXISTS "idx_activities_createdAt" ON "activities" ("createdAt" DESC)`,
-	`CREATE INDEX IF NOT EXISTS "idx_activities_resource" ON "activities" ("resourceType", "resourceId", "createdAt" DESC)`,
-	`CREATE INDEX IF NOT EXISTS "idx_activities_actor" ON "activities" ("actorId")`,
+		`CREATE TABLE IF NOT EXISTS "activity_feed_lock" ("id" TEXT PRIMARY KEY NOT NULL)`,
+		`INSERT INTO "activity_feed_lock" ("id") VALUES ('activities') ON CONFLICT DO NOTHING`,
+		`CREATE INDEX IF NOT EXISTS "idx_activities_createdAt" ON "activities" ("createdAt" DESC)`,
+		`CREATE INDEX IF NOT EXISTS "idx_activities_resource" ON "activities" ("resourceType", "resourceId", "createdAt" DESC)`,
+		`CREATE INDEX IF NOT EXISTS "idx_activities_actor" ON "activities" ("actorId")`,
+	}
 }
 
 func (h handlers) mountActivityFeed(r chi.Router) {
