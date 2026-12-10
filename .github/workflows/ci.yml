@@ -914,10 +914,10 @@ jobs:
           fixture="$RUNNER_TEMP/go-tesseract"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-ocr-tesseract@1.1.2 @molecule/api-ocr-teleocr@1.0.2 @molecule/api-ocr-llm@1.1.2 \
-            @molecule/api-ocr@1.1.1 @molecule/api-ai@1.6.3
+            @molecule/api-ocr-textract@1.1.0 @molecule/api-ocr@1.1.1 @molecule/api-ai@1.6.3
           printf 'MOLECULE_TEST_TESSERACT_NODE_DIR=%s\nMOLECULE_TEST_TESSERACT_DATA_DIR=%s\nMOLECULE_TEST_TELEOCR_NODE_DIR=%s\n' \
             "$fixture" "$data" "$fixture" >> "$GITHUB_ENV"
-          printf 'MOLECULE_TEST_LLM_OCR_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_LLM_OCR_NODE_DIR=%s\nMOLECULE_TEST_TEXTRACT_NODE_DIR=%s\n' "$fixture" "$fixture" >> "$GITHUB_ENV"
       - name: Prepare FFmpeg and the published video references
         run: |
           if ! command -v ffmpeg >/dev/null; then

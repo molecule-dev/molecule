@@ -137,6 +137,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"screenshots-puppeteer", "bonds/screenshots/puppeteer"},
 		{"web-content-molecule", "bonds/webcontent/molecule"},
 		{"ocr-tesseract", "bonds/ocr/tesseract"},
+		{"ocr-textract", "bonds/ocr/textract"},
 		{"ocr-llm", "bonds/ocr/llm"},
 		{"ocr-teleocr", "bonds/ocr/teleocr"},
 		{"model-hosting-docker", "bonds/modelhosting/docker"},
