@@ -19132,9 +19132,10 @@
     ]
   },
   "@molecule/api-video-rooms-daily-co": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/videorooms/daily/daily.go"
+      "go/bonds/videorooms/daily/daily.go",
+      "go/bonds/videorooms/daily/browser_js.go"
     ],
     "checks": [
       {
@@ -19153,6 +19154,27 @@
         "path": "go/bonds/videorooms/daily/daily_test.go",
         "case": "TestDailySandboxLive",
         "receipt": "go/evidence/vendor-live-video-rooms-e3a151451b.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/videorooms/daily/published_typescript_test.go",
+        "case": "TestDailyMatchesPublishedTypeScript"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/videorooms/daily/published_typescript_test.go",
+        "case": "TestDailyEnvironmentKeyIsScopedToDefaultAPI"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/video-rooms-daily-co"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/videorooms/daily/daily_test.go",
+        "case": "TestDailySandboxLive",
+        "receipt": "go/evidence/vendor-live-daily-rooms-11589e571f.json"
       }
     ]
   },
