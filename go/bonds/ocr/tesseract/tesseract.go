@@ -33,6 +33,7 @@ type Config struct {
 	Binary, Language, TessdataDir string
 	Timeout                       time.Duration
 	Concurrency                   int
+	TrainedData                   *TrainedDataConfig
 }
 
 type Provider struct {
@@ -40,6 +41,7 @@ type Provider struct {
 	slots  chan struct{}
 	mu     sync.Mutex
 	work   *recognitionGroup
+	data   *trainedData
 }
 
 type recognitionGroup struct {
@@ -75,7 +77,11 @@ func New(config Config) (*Provider, error) {
 		return nil, ocr.ErrProvider
 	}
 	config.Binary = binary
-	return &Provider{config: config, slots: make(chan struct{}, config.Concurrency), work: newRecognitionGroup()}, nil
+	data, err := openTrainedData(config.TrainedData, config.TessdataDir)
+	if err != nil {
+		return nil, err
+	}
+	return &Provider{config: config, slots: make(chan struct{}, config.Concurrency), work: newRecognitionGroup(), data: data}, nil
 }
 
 func (*Provider) Name() string { return "tesseract" }
@@ -132,17 +138,24 @@ func (p *Provider) Recognize(ctx context.Context, input ocr.Input, options ocr.O
 	case <-ctx.Done():
 		return ocr.Result{}, ctx.Err()
 	}
+	tessdataDir := p.config.TessdataDir
+	if p.data != nil {
+		if err := p.data.prepare(ctx, language); err != nil {
+			return ocr.Result{}, err
+		}
+		tessdataDir = p.data.cache
+	}
 	directory, err := os.MkdirTemp("", "go-tesseract-")
 	if err != nil {
 		return ocr.Result{}, ocr.ErrFailed
 	}
 	defer os.RemoveAll(directory)
 	output := filepath.Join(directory, "recognition")
-	args := []string{"stdin", output, "-l", language, "--oem", "1", "--psm", "6", "-c", "tessedit_page_number=0"}
-	if p.config.TessdataDir != "" {
-		args = append(args, "--tessdata-dir", p.config.TessdataDir)
+	args := []string{"stdin", output, "-l", language, "--oem", "1", "--psm", "6",
+		"-c", "tessedit_page_number=0", "-c", "tessedit_create_txt=1", "-c", "tessedit_create_tsv=1"}
+	if tessdataDir != "" {
+		args = append(args, "--tessdata-dir", tessdataDir)
 	}
-	args = append(args, "txt", "tsv")
 	cmd := exec.CommandContext(ctx, p.config.Binary, args...)
 	cmd.WaitDelay = time.Second
 	cmd.Env = []string{"OMP_THREAD_LIMIT=1", "LANG=C.UTF-8"}
