@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "3253631880633993f31c2f52db7f9c578314b847",
+  "sourceTree": "d4c352c990eb41461c50673a8395e0e562b4668b",
+  "cases": ["doppler_failed_writes_preserve_cache_only_until_explicit_denial"],
+  "reference": {
+    "npm": "@molecule/api-secrets-doppler@1.0.4",
+    "fixture": "rust/crates/secrets-doppler/tests/doppler-write-cache-reference.mjs"
+  },
+  "scope": "Loopback HTTP fixtures compared the published and native providers across seven requests. A transient write failure preserved a fresh cache entry. Explicit denial discarded the cache and blocked environment fallback until authorization recovered. A successful write invalidated the old value. All three native protocol tests and strict Clippy passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

@@ -13781,10 +13781,22 @@
         "path": "rust/crates/secrets-doppler/tests/doppler_contract.rs"
       },
       {
+        "case": "doppler_failed_writes_preserve_cache_only_until_explicit_denial",
+        "mode": "stub-server",
+        "path": "rust/crates/secrets-doppler/tests/doppler_contract.rs",
+        "receipt": "rust/evidence/doppler-published-write-cache-stub.json"
+      },
+      {
         "case": "doppler_live_authenticates_metadata_without_retrieving_secret_values",
         "mode": "vendor-live",
         "path": "rust/crates/secrets-doppler/tests/doppler_contract.rs",
         "receipt": "rust/evidence/doppler-names-metadata-live.json"
+      },
+      {
+        "case": "doppler_live_authenticates_metadata_without_retrieving_secret_values",
+        "mode": "vendor-live",
+        "path": "rust/crates/secrets-doppler/tests/doppler_contract.rs",
+        "receipt": "rust/evidence/doppler-names-metadata-recheck-live.json"
       }
     ],
     "implementation": [

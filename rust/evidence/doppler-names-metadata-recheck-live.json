@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "passed",
+  "case": "doppler_live_authenticates_metadata_without_retrieving_secret_values",
+  "runtimeCommit": "3253631880633993f31c2f52db7f9c578314b847",
+  "sourceTree": "d4c352c990eb41461c50673a8395e0e562b4668b",
+  "environment": "Saved molecule Codex Cloud",
+  "scope": {
+    "endpoint": "Doppler secrets names metadata",
+    "requiredCredentialBindingCount": 1,
+    "secretValuesRequested": false,
+    "secretNamesRecorded": false,
+    "vaultMutations": 0
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}
