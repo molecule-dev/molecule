@@ -11,6 +11,7 @@
     "fixture": "rust/crates/search/tests/postgres-search-reference.mjs"
   },
   "scope": "Rust and the pinned published provider read and modified one shared search index on disposable Docker PostgreSQL. Their results matched when filtering and grouping mixed scalar JSON values, comparing missing and JSON null values, and sorting numeric strings, boolean strings and timestamp offsets with the published schema. The published provider retrieved the Rust-written document and deleted the shared index. The comparison omitted elapsed times. Four native PostgreSQL cases, six native SQLite cases and strict Clippy also passed.",
+  "localRechecks": ["rust/evidence/postgres-search-prefix-highlights-live.json"],
   "services": {
     "PostgreSQL": {
       "cases": [

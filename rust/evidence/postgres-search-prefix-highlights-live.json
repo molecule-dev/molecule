@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "99f133312514849b7e82d789e5fe4d3e0632c3f9",
+  "sourceTree": "23dfba41a4780dce8f2db44f7ec3a4d897fb6d5a",
+  "scope": "The same shared Docker PostgreSQL index returned matching highlighted hits and ranking scores through Rust and the pinned published provider. The fixture exercised apostrophes, hyphens, a BOM between words and punctuation-only input. All four native PostgreSQL search tests, all six native SQLite tests and strict Clippy also passed.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "searches_existing_indexes_with_the_published_pg_provider",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
