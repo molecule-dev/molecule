@@ -119,8 +119,7 @@ pub fn build_provider_endpoint(provider: &Provider, input: &str, dimensions: Dim
 }
 
 pub fn discover_oembed_url(html: &str, base_url: &str) -> Option<String> {
-    let document = Metadata::parse(html);
-    public_link(document.oembed.as_deref(), base_url)
+    public_link(Metadata::discover_oembed(html).as_deref(), base_url)
 }
 
 fn dimension_pairs(dimensions: Dimensions) -> impl Iterator<Item = (&'static str, String)> {

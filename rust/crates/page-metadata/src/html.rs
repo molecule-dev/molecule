@@ -5,6 +5,9 @@ use url::Url;
 
 const HEAD_LIMIT: usize = 256 * 1024;
 
+static HEAD_END: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)</head\s*>").expect("valid closing head tag regex"));
+
 static TAGS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?is)<!--.*?(?:-->|$)|<script\b[^>]*>.*?(?:</script\s*>|$)|<style\b[^>]*>.*?(?:</style\s*>|$)|<template\b[^>]*>.*?(?:</template\s*>|$)|<textarea\b[^>]*>.*?(?:</textarea\s*>|$)|</(?P<end>head)\s*>|<title\b[^>]*>(?P<title>.*?)</title\s*>|<(?P<tag>meta|link)\s+(?P<attrs>(?:[^"'<>]|"[^"]*"|'[^']*')*)>"#)
         .expect("valid, bounded HTML token regex")
@@ -28,7 +31,19 @@ pub(crate) struct Metadata {
 
 impl Metadata {
     pub fn parse(html: &str) -> Self {
-        let mut usable = html.len().min(HEAD_LIMIT);
+        Self::parse_with_limit(html, HEAD_LIMIT)
+    }
+
+    pub fn discover_oembed(html: &str) -> Option<String> {
+        let limit = HEAD_END
+            .find(html)
+            .filter(|head| head.start() > 0)
+            .map_or(HEAD_LIMIT, |head| head.start());
+        Self::parse_with_limit(html, limit).oembed
+    }
+
+    fn parse_with_limit(html: &str, limit: usize) -> Self {
+        let mut usable = html.len().min(limit);
         while !html.is_char_boundary(usable) {
             usable -= 1;
         }

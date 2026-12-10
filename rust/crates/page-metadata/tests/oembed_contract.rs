@@ -88,6 +88,19 @@ fn standard_oembed_providers_match_only_their_supported_urls() {
 }
 
 #[test]
+fn oembed_discovery_reads_long_closed_heads_and_bounds_incomplete_documents() {
+    let base = "https://example.test/rust/article";
+    let prefix = format!("<head><!--{}-->", "rust ".repeat(55_000));
+    let link = r#"<link rel="alternate" type="application/json+oembed" href="../oembed?first=1&amp;second=2">"#;
+    let complete = format!("{prefix}{link}</HeAd >");
+    assert_eq!(
+        discover_oembed_url(&complete, base).as_deref(),
+        Some("https://example.test/oembed?first=1&second=2")
+    );
+    assert_eq!(discover_oembed_url(&format!("{prefix}{link}"), base), None);
+}
+
+#[test]
 fn oembed_payloads_keep_provider_fields_and_sanitize_markup_with_frame_isolation() {
     let markup = r#"<blockquote>Public &amp; safe <script>synthetic_script()</script>
        <a href="javascript:void(0)" onclick="synthetic_click()">link</a></blockquote>
