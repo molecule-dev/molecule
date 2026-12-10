@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"reflect"
 	"regexp"
 	"slices"
@@ -24,6 +25,7 @@ type Store struct {
 	needsGeneratedID   func(context.Context, database.Executor, string) (bool, error)
 	mysql              bool
 	duckdb             bool
+	postgresql         bool
 }
 
 var _ database.TransactionalDataStore = (*Store)(nil)
@@ -38,6 +40,19 @@ func New(db database.Pool, offsetWithoutLimit string) *Store {
 // NewWithGeneratedIDs fills an omitted ID only when the active schema requires it.
 func NewWithGeneratedIDs(db database.Pool, offsetWithoutLimit string, inspect func(context.Context, database.Executor, string) (bool, error)) *Store {
 	return &Store{db: db, offsetWithoutLimit: offsetWithoutLimit, needsGeneratedID: inspect}
+}
+
+// NewPostgreSQL creates the adapter for PostgreSQL and its compatible engines.
+func NewPostgreSQL(db database.Pool, inspect func(context.Context, database.Executor, string) (bool, error)) *Store {
+	return &Store{db: db, needsGeneratedID: inspect, postgresql: true}
+}
+
+// RoundFractionalLimit applies PostgreSQL's conversion of numeric LIMIT values.
+func (s *Store) RoundFractionalLimit(value float64) (int, bool) {
+	if !s.postgresql || math.IsNaN(value) || value < 0 || value > 10_000 {
+		return 0, false
+	}
+	return int(math.Round(value)), true
 }
 
 func (s *Store) TransactionPool() database.Pool { return s.db }

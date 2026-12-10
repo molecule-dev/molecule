@@ -106,7 +106,7 @@ func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 
 // DataStore returns a database-agnostic CRUD adapter over this pool.
 func (p *Pool) DataStore() database.DataStore {
-	return sqlstore.NewWithGeneratedIDs(p, "", needsGeneratedID)
+	return sqlstore.NewPostgreSQL(p, needsGeneratedID)
 }
 
 func needsGeneratedID(ctx context.Context, executor database.Executor, table string) (bool, error) {

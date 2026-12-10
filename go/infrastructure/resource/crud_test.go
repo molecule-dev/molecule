@@ -24,7 +24,7 @@ func TestSQLiteBaseResourceCRUD(t *testing.T) {
 		t.Fatal("could not open isolated SQLite pool")
 	}
 	t.Cleanup(func() { _ = pool.Close() })
-	testBaseResourceCRUD(t, pool)
+	testBaseResourceCRUD(t, pool, http.StatusBadRequest)
 }
 
 func TestPostgreSQLBaseResourceCRUD(t *testing.T) {
@@ -33,13 +33,13 @@ func TestPostgreSQLBaseResourceCRUD(t *testing.T) {
 		t.Fatal("could not open isolated PostgreSQL pool")
 	}
 	t.Cleanup(func() { _ = pool.Close() })
-	testBaseResourceCRUD(t, pool)
+	testBaseResourceCRUD(t, pool, http.StatusOK)
 }
 
 func testBaseResourceCRUD(t *testing.T, pool interface {
 	database.Pool
 	database.Stores
-}) {
+}, fractionalLimitStatus int) {
 	t.Helper()
 	if _, err := pool.Exec(t.Context(), `CREATE TABLE go_entries (id UUID PRIMARY KEY, label TEXT NOT NULL, "createdAt" TIMESTAMPTZ NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL)`); err != nil {
 		t.Fatal("could not create disposable resource table")
@@ -134,6 +134,7 @@ func testBaseResourceCRUD(t *testing.T, pool interface {
 	}
 	request(http.MethodGet, "/entries?orderBy=label", "", 400)
 	request(http.MethodGet, "/entries?limit=1&limit=2", "", 400)
+	request(http.MethodGet, "/entries?limit=1.5", "", fractionalLimitStatus)
 	if deleted := decode(request(http.MethodDelete, "/entries/"+id, "", 200)); len(deleted) != 1 || deleted["id"] != id {
 		t.Fatal("delete did not return the deleted identity")
 	}
