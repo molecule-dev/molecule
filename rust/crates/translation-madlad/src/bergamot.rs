@@ -23,12 +23,18 @@ use url::Url;
 
 use crate::{
     MAX_REQUEST_BYTES, MAX_REQUEST_TEXTS,
-    protect::{FORMS, Marker, Pieces, pattern},
+    protect::{MARKER_FORMS, Marker, Pieces, pattern},
 };
 
 const PIVOT: &str = "en";
-static HTML_MARKER: LazyLock<Marker> =
-    LazyLock::new(|| Marker::new("<x id=\"", "\"></x>", r#"<x\s+id="([0-9]+)"\s*></x>"#));
+static HTML_MARKER: LazyLock<Marker> = LazyLock::new(|| {
+    Marker::new(
+        "html",
+        "<x id=\"",
+        "\"></x>",
+        r#"<x\s+id="([0-9]+)"\s*></x>"#,
+    )
+});
 
 #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 pub struct LanguagePair {
@@ -179,12 +185,12 @@ impl Translator for Bergamot {
             if !markup {
                 let masked = pieces
                     .iter()
-                    .map(|piece| FORMS[2].mask(piece))
+                    .map(|piece| MARKER_FORMS[2].mask(piece))
                     .collect::<Vec<_>>();
                 for (index, translation) in
                     self.batch(&route, &masked, false).await?.iter().enumerate()
                 {
-                    result[index] = FORMS[2].restore(translation, &pieces[index]);
+                    result[index] = MARKER_FORMS[2].restore(translation, &pieces[index]);
                 }
             }
             let missing = result
@@ -290,7 +296,7 @@ fn html_mask(pieces: &Pieces<'_>, already_markup: bool) -> String {
         return HTML_MARKER.mask(pieces);
     }
     let mut result = String::new();
-    for (index, text) in pieces.text.iter().enumerate() {
+    for (index, text) in pieces.segments().iter().enumerate() {
         if index > 0 {
             result.push_str(&format!("<x id=\"{}\"></x>", index - 1));
         }

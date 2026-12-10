@@ -1,10 +1,14 @@
 //! Translation through a configured MADLAD-400 sidecar.
 
 pub mod bergamot;
-mod protect;
+pub mod protect;
 
 use std::{
-    sync::atomic::{AtomicU64, Ordering},
+    collections::BTreeMap,
+    sync::{
+        LazyLock,
+        atomic::{AtomicU64, Ordering},
+    },
     time::Duration,
 };
 
@@ -13,14 +17,14 @@ use http::{Method, header};
 use molecule_api::{
     ai_translation::{
         LanguageType, SupportedLanguage, TranslateParams, TranslatedText, TranslationResult,
-        TranslationUsage, Translator, language_name,
+        TranslationUsage, Translator, language_name as shared_language_name,
     },
     http::HttpError,
 };
 use molecule_api_http::{
     Incoming, ServiceClient, accepted, ai_transport::secure_endpoint, json, send,
 };
-use protect::{FORMS, Pieces, translatable};
+use protect::{MARKER_FORMS, Pieces, js_whitespace, translatable};
 use serde::{Deserialize, Serialize};
 use tokio::sync::OnceCell;
 use url::Url;
@@ -60,7 +64,8 @@ pub struct Madlad {
 
 impl Madlad {
     pub fn new(key: Option<&str>, config: Config) -> Result<Self, HttpError> {
-        let url = Url::parse(&config.base_url).map_err(|_| HttpError::InvalidConfiguration)?;
+        let url = Url::parse(config.base_url.trim_end_matches('/'))
+            .map_err(|_| HttpError::InvalidConfiguration)?;
         if !secure_endpoint(&url)
             || !(1..=128).contains(&config.batch_size)
             || !(1..=32).contains(&config.beam_size)
@@ -190,7 +195,7 @@ impl Translator for Madlad {
             .collect();
         let mut result = vec![None; texts.len()];
         let mut remaining: Vec<_> = (0..texts.len()).collect();
-        for form in FORMS.iter() {
+        for form in MARKER_FORMS.iter() {
             if remaining.is_empty() {
                 break;
             }
@@ -204,9 +209,9 @@ impl Translator for Madlad {
         if !remaining.is_empty() {
             let chunks: Vec<_> = remaining
                 .iter()
-                .flat_map(|&i| pieces[i].text.iter())
+                .flat_map(|&i| pieces[i].segments().iter())
                 .filter(|text| translatable(text))
-                .map(|text| text.trim().to_owned())
+                .map(|text| text.trim_matches(js_whitespace).to_owned())
                 .collect();
             let mut output = self.batch(chunks, &target).await?.into_iter();
             for index in remaining {
@@ -234,13 +239,10 @@ impl Translator for Madlad {
             .languages()
             .await?
             .iter()
-            .map(|code| {
-                let name = language_name(&code.replace('_', "-")).to_owned();
-                SupportedLanguage {
-                    language: code.to_owned(),
-                    name,
-                    supports_formality: None,
-                }
+            .map(|code| SupportedLanguage {
+                language: code.to_owned(),
+                name: language_name(code),
+                supports_formality: None,
             })
             .collect())
     }
@@ -273,15 +275,15 @@ struct Response {
 }
 
 fn language_code(code: &str) -> bool {
-    !code.is_empty()
-        && code.len() <= 35
+    // The pinned vocabulary also reports the reserved, bare <2> token.
+    code.len() <= 35
         && code
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
 }
 
 pub fn target_code(code: &str, known: &[String]) -> String {
-    let trimmed = code.trim();
+    let trimmed = code.trim_matches(js_whitespace);
     if known.iter().any(|code| code == trimmed) {
         return trimmed.into();
     }
@@ -297,4 +299,23 @@ pub fn target_code(code: &str, known: &[String]) -> String {
         _ => base,
     }
     .to_owned()
+}
+
+#[derive(Deserialize)]
+struct LanguageCatalog {
+    languages: BTreeMap<String, String>,
+}
+
+static LANGUAGE_CATALOG: LazyLock<LanguageCatalog> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("language_names.json"))
+        .expect("pinned MADLAD vocabulary language names")
+});
+
+/// Return the published English label for a token in the pinned MADLAD vocabulary.
+pub fn language_name(code: &str) -> String {
+    LANGUAGE_CATALOG
+        .languages
+        .get(code)
+        .cloned()
+        .unwrap_or_else(|| shared_language_name(&code.replace('_', "-")).to_owned())
 }

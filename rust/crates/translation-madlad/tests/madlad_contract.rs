@@ -1,4 +1,5 @@
 use std::{
+    process::Command,
     sync::{
         Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
@@ -16,12 +17,16 @@ use molecule_api::{
     ai_translation::{LanguageType, Text, TranslateParams, Translator},
     http::HttpError,
 };
-use molecule_api_ai_translation_madlad::{Config, Madlad, target_code};
+use molecule_api_ai_translation_madlad::{
+    Config, Madlad,
+    protect::{MARKER_FORMS, Pieces, translatable},
+    target_code,
+};
 use serde_json::{Value, json};
 
-#[derive(Default)]
 struct Observed {
     languages: AtomicUsize,
+    catalog: Vec<String>,
     received: Mutex<Vec<String>>,
 }
 
@@ -116,7 +121,28 @@ async fn madlad_refuses_unsupported_targets_and_inconsistent_sidecar_results() {
 }
 
 async fn service() -> (Madlad, Arc<Observed>) {
-    let state = Arc::new(Observed::default());
+    let (base_url, state) = loopback(["en", "zh_Hant", "ms_Arab"].map(str::to_owned).into()).await;
+    (client(base_url), state)
+}
+
+fn client(base_url: String) -> Madlad {
+    let config = Config {
+        base_url: format!("{base_url}///"),
+        first_retry_after: Duration::from_millis(1),
+        batch_size: 1,
+        beam_size: 2,
+        max_length: 96,
+        ..Config::default()
+    };
+    Madlad::new(Some("rust-fixture"), config).unwrap()
+}
+
+async fn loopback(catalog: Vec<String>) -> (String, Arc<Observed>) {
+    let state = Arc::new(Observed {
+        languages: AtomicUsize::new(0),
+        catalog,
+        received: Mutex::default(),
+    });
     let app = Router::new()
         .route("/sidecar/languages", get(languages))
         .route("/sidecar/translate", post(translate))
@@ -124,15 +150,7 @@ async fn service() -> (Madlad, Arc<Observed>) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base_url = format!("http://{}/sidecar", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    let config = Config {
-        base_url,
-        first_retry_after: Duration::from_millis(1),
-        batch_size: 1,
-        beam_size: 2,
-        max_length: 96,
-        ..Config::default()
-    };
-    (Madlad::new(Some("rust-fixture"), config).unwrap(), state)
+    (base_url, state)
 }
 
 async fn languages(
@@ -146,17 +164,14 @@ async fn languages(
             Json(json!({"error":"Restarting"})),
         );
     }
-    (
-        StatusCode::OK,
-        Json(json!({"languages":["en", "zh_Hant", "ms_Arab"]})),
-    )
+    (StatusCode::OK, Json(json!({"languages":state.catalog})))
 }
 
 async fn translate(
     State(state): State<Arc<Observed>>,
     headers: HeaderMap,
     Json(body): Json<Value>,
-) -> Json<Value> {
+) -> (StatusCode, Json<Value>) {
     assert_eq!(headers["authorization"], "Bearer rust-fixture");
     assert_eq!(body["target"], "zh_Hant");
     assert_eq!(body["beamSize"], 2);
@@ -167,10 +182,136 @@ async fn translate(
     state.received.lock().unwrap().push(text.to_owned());
     let translated = match text {
         "Keep [0]" => "Conserve [0]",
+        "Keep tolerant [0]" => "Conserve tolerant [\u{00a0}0\u{feff}]",
+        "Nice 🙂 [0]" => "Beau 🙂 [0]",
         "Break" => "Briser",
         "and" => "et",
-        "malformed" => return Json(json!({"translations":[]})),
+        "malformed" => return (StatusCode::OK, Json(json!({"translations":[]}))),
+        "Reject route fixture" => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"error":"rust-rejected"})),
+            );
+        }
         _ => "Dropped markers",
     };
-    Json(json!({"translations":[translated]}))
+    (StatusCode::OK, Json(json!({"translations":[translated]})))
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published MADLAD provider"]
+async fn madlad_matches_published_language_catalog_batches_and_unicode_protection() {
+    let catalog: Value = serde_json::from_str(include_str!("../src/language_names.json")).unwrap();
+    let catalog: Vec<_> = catalog["languages"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .cloned()
+        .collect();
+    assert_eq!(catalog.len(), 493);
+    let (endpoint, native_observed) = loopback(catalog.clone()).await;
+    let native = client(endpoint);
+    assert_eq!(native.name(), "madlad");
+    let empty = native
+        .translate(&TranslateParams::new(Text::Many(Vec::new()), "rust-absent"))
+        .await
+        .unwrap();
+    let (source, target) = tokio::join!(
+        native.supported_languages(Some(LanguageType::Source)),
+        native.supported_languages(Some(LanguageType::Target))
+    );
+    let texts = [
+        "Keep tolerant <<MARK>>",
+        "\u{feff}Break <<MARK>> \u{0345} <<MARK>>  ",
+        "Nice 🙂 <<MARK>>",
+    ]
+    .map(str::to_owned);
+    let mut params = TranslateParams::new(Text::Many(texts.to_vec()), "\u{feff}zh-TW\u{feff}");
+    params.source_lang = Some("en-GB".to_owned());
+    params.protect = ["<<MARK", "<<MARK>>", "<<MARK>>"].map(str::to_owned).into();
+    let translation = native.translate(&params).await.unwrap();
+    assert_eq!(
+        translation.translations[1].text,
+        "\u{feff}Briser <<MARK>> \u{0345} <<MARK>>  "
+    );
+    assert_eq!(
+        native
+            .translate(&TranslateParams::new(
+                Text::One("Unsupported fixture".into()),
+                "rust-unsupported"
+            ))
+            .await,
+        Err(HttpError::InvalidRequest)
+    );
+    assert_eq!(
+        native
+            .translate(&TranslateParams::new(
+                Text::One("Reject route fixture".into()),
+                "zh-TW"
+            ))
+            .await,
+        Err(HttpError::Rejected(400))
+    );
+    let usage = native.usage().await.unwrap();
+
+    let (reference_endpoint, reference_observed) = loopback(catalog).await;
+    let module = std::env::var_os("MOLECULE_TEST_MADLAD_JS_MODULE")
+        .expect("set the published MADLAD module path");
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").expect("node is in PATH"))
+            .env("MOLECULE_TEST_MADLAD_JS_MODULE", module)
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/madlad_reference.mjs"
+            ))
+            .arg(&reference_endpoint)
+            .arg(serde_json::to_string(&texts).unwrap())
+            .output()
+            .expect("the published MADLAD fixture starts")
+    })
+    .await
+    .unwrap();
+    assert!(output.status.success(), "published MADLAD fixture failed");
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let pieces = Pieces::new(
+        " before <<MARK>> + (x) after <<MARK>> ",
+        &["<<MARK".into(), "<<MARK>>".into(), "(x)".into()],
+    )
+    .unwrap();
+    let protection: Vec<_> = MARKER_FORMS
+        .iter()
+        .map(|form| {
+            let reordered = [2, 1, 0].map(|i| form.write(i)).join("|");
+            let absent = [1, 1, 2].map(|i| form.write(i)).join("|");
+            json!({
+                "format": form.name(),
+                "masked": form.mask(&pieces),
+                "intact": form.intact(&reordered, &pieces),
+                "duplicate": form.intact(&absent, &pieces),
+                "reordered": form.unmask(&reordered, &pieces),
+                "unknown": form.unmask(&form.write(8), &pieces),
+            })
+        })
+        .collect();
+    let kinds = [" ", "\u{0345}", "ǅ", "Ⅲ"].map(translatable);
+    let native = json!({
+        "empty": empty,
+        "source": source.unwrap(),
+        "target": target.unwrap(),
+        "translation": translation,
+        "usage": usage,
+        "protection": protection,
+        "assembled": pieces.assemble(&mut ["avant", "après"].into_iter().map(str::to_owned)),
+        "pieces": {"pieces":pieces.segments(), "originals":pieces.originals()},
+        "kinds": kinds,
+    });
+    assert_eq!(native, reference);
+    assert_eq!(native_observed.languages.load(Ordering::SeqCst), 2);
+    assert_eq!(reference_observed.languages.load(Ordering::SeqCst), 2);
+    let native_requests = native_observed.received.lock().unwrap();
+    let reference_requests = reference_observed.received.lock().unwrap();
+    assert_eq!(*native_requests, *reference_requests);
+    assert_eq!(native_requests.len(), 7);
 }

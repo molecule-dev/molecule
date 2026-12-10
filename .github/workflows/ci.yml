@@ -829,6 +829,7 @@ jobs:
           node-version: '24.22.3'
       - run: node rust/scripts/sync-locales.mjs --check
       - run: node rust/scripts/sync-ai-models.mjs --check
+      - run: node rust/scripts/sync-madlad-languages.mjs --check
       - run: node rust/scripts/sync-email-templates.mjs --check
       - run: node rust/scripts/sync-utility-contracts.mjs --check
       - run: node rust/scripts/sync-payroll-tax-fixture.mjs --check
@@ -848,6 +849,14 @@ jobs:
           cargo +stable fmt --all --check
           cargo +stable clippy --workspace --all-targets --all-features --locked -- -D warnings
           cargo +stable test --workspace --all-features --locked
+      - name: Compare the MADLAD sidecar protocol with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-translation-madlad@1.1.2
+          export MOLECULE_TEST_MADLAD_JS_MODULE="$fixture/node_modules/@molecule/api-ai-translation-madlad/dist/index.js"
+          cargo +stable test -p molecule-api-ai-translation-madlad --locked --test madlad_contract madlad_matches_published_language_catalog_batches_and_unicode_protection -- --exact --ignored
       - name: Compare Handlebars rendering with the published provider
         working-directory: rust
         run: |

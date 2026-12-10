@@ -4960,7 +4960,7 @@ dependencies = [
  "http",
  "molecule-api",
  "molecule-api-http",
- "regex-lite",
+ "regex",
  "serde",
  "serde_json",
  "tokio",
