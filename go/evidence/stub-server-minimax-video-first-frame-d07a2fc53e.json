@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "d07a2fc53e943281dd6bd9ec2bd29a8117e22b9d",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T21:45:40Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/aivideo/minimax/minimax_test.go",
+      "case": "TestMiniMaxVideoModelAndRequestValidation",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/aivideo/minimax/minimax_test.go",
+      "case": "TestMiniMaxVideoSubmitAndStatusLifecycle/published_provider",
+      "status": "passed"
+    }
+  ]
+}

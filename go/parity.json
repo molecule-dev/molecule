@@ -4075,7 +4075,7 @@
         "@molecule/api-ai-video-generation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -4091,13 +4091,19 @@
           "mode": "stub-server",
           "path": "go/bonds/aivideo/minimax/minimax_test.go",
           "case": "TestMiniMaxVideoSubmitAndStatusLifecycle/published_provider",
-          "receipt": "go/evidence/stub-server-minimax-media-c9948f35f4.json"
+          "receipt": "go/evidence/stub-server-minimax-video-first-frame-d07a2fc53e.json"
         },
         {
           "mode": "vendor-live",
           "path": "go/bonds/aivideo/minimax/minimax_test.go",
           "case": "TestMiniMaxVideoLive",
           "receipt": "go/evidence/vendor-live-minimax-video-dee361bc7a.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/aivideo/minimax/minimax_test.go",
+          "case": "TestMiniMaxVideoFirstFrameLive",
+          "receipt": "go/evidence/vendor-live-minimax-video-first-frame-0c3b2c60ae.json"
         },
         {
           "mode": "stub-server",
