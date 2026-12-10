@@ -8,31 +8,35 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	requestvalidation "github.com/molecule-dev/molecule/go/middleware/validation"
 	"github.com/molecule-dev/molecule/go/resources/medication"
 	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
-var medicationSchema = []string{
-	`CREATE TABLE IF NOT EXISTS "medications" (
-		"id" UUID PRIMARY KEY NOT NULL, "owner_id" UUID NOT NULL, "name" VARCHAR(255) NOT NULL, "generic_name" VARCHAR(255),
+func medicationSchema(pool database.Pool) []string {
+	idDefault := generatedUUIDDefault(pool)
+	return []string{
+		`CREATE TABLE IF NOT EXISTS "medications" (
+		"id" UUID PRIMARY KEY` + idDefault + ` NOT NULL, "owner_id" UUID NOT NULL, "name" VARCHAR(255) NOT NULL, "generic_name" VARCHAR(255),
 		"dosage" VARCHAR(80) NOT NULL, "unit" VARCHAR(40),
 		"frequency" VARCHAR(40) NOT NULL DEFAULT 'daily'
 			CHECK ("frequency" IN ('once','daily','twice_daily','three_times_daily','four_times_daily','as_needed','weekly','custom')),
 		"times_of_day" JSONB NOT NULL DEFAULT '[]', "start_date" DATE, "end_date" DATE, "notes" TEXT, "is_active" BOOLEAN NOT NULL DEFAULT TRUE,
 		"created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 	)`,
-	`CREATE INDEX IF NOT EXISTS "medications_owner_id_index" ON "medications" ("owner_id")`,
-	`CREATE INDEX IF NOT EXISTS "medications_is_active_index" ON "medications" ("is_active")`,
-	`CREATE TABLE IF NOT EXISTS "medication_logs" (
-		"id" UUID PRIMARY KEY NOT NULL, "medication_id" UUID NOT NULL REFERENCES "medications" ("id") ON DELETE CASCADE,
+		`CREATE INDEX IF NOT EXISTS "medications_owner_id_index" ON "medications" ("owner_id")`,
+		`CREATE INDEX IF NOT EXISTS "medications_is_active_index" ON "medications" ("is_active")`,
+		`CREATE TABLE IF NOT EXISTS "medication_logs" (
+		"id" UUID PRIMARY KEY` + idDefault + ` NOT NULL, "medication_id" UUID NOT NULL REFERENCES "medications" ("id") ON DELETE CASCADE,
 		"owner_id" UUID NOT NULL, "taken_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 		"status" VARCHAR(20) NOT NULL DEFAULT 'taken' CHECK ("status" IN ('taken','skipped','late','missed')),
 		"notes" TEXT, "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 	)`,
-	`CREATE INDEX IF NOT EXISTS "medication_logs_medication_id_index" ON "medication_logs" ("medication_id")`,
-	`CREATE INDEX IF NOT EXISTS "medication_logs_owner_taken_at_index" ON "medication_logs" ("owner_id","taken_at" DESC)`,
+		`CREATE INDEX IF NOT EXISTS "medication_logs_medication_id_index" ON "medication_logs" ("medication_id")`,
+		`CREATE INDEX IF NOT EXISTS "medication_logs_owner_taken_at_index" ON "medication_logs" ("owner_id","taken_at" DESC)`,
+	}
 }
 
 func (h handlers) mountMedications(r chi.Router) {

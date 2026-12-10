@@ -222,7 +222,7 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 		schema = append(schema, firmwareSchema...)
 	}
 	if selected[ResourceMedication] {
-		schema = append(schema, medicationSchema...)
+		schema = append(schema, medicationSchema(s.db)...)
 	}
 	if selected[ResourceShare] {
 		schema = append(schema, shareSchema(s.db)...)
@@ -389,6 +389,8 @@ func migratePostgreSQLResourceDefaults(ctx context.Context, tx database.Transact
 		{ResourcePaymentMethod, "payment_method_customers", "createdAt", timestampDefault},
 		{ResourcePayment, "payments", "createdAt", timestampDefault},
 		{ResourcePayment, "payments", "updatedAt", timestampDefault},
+		{ResourceMedication, "medications", "id", uuidDefault},
+		{ResourceMedication, "medication_logs", "id", uuidDefault},
 	} {
 		if !selected[field.resource] {
 			continue
