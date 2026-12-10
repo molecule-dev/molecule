@@ -13,6 +13,8 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/share"
 )
 
+const shareLinkResolvePath = "/resource-share-links/resolve/"
+
 // ShareMutations returns handlers for application-owned routes using Molecule sessions.
 // Configure ShareOwners to authorize mutations on the relevant resources.
 func (a *Application) ShareMutations() (*share.MutationHandlers, error) {
@@ -60,7 +62,7 @@ func (h handlers) mountShares(r chi.Router) {
 	r.Get("/resource-shares/{resourceType}/{resourceId}", require(h.listShares))
 	r.Get("/resource-shares/{resourceType}/{resourceId}/role", require(h.effectiveShareRole))
 	r.Get("/resource-share-links/{resourceType}/{resourceId}", require(h.listShareLinks))
-	r.Get("/resource-share-links/resolve/{slug}", h.resolveShareLink)
+	r.Get(shareLinkResolvePath+"{slug}", h.resolveShareLink)
 }
 
 func shareRef(r *http.Request) share.Ref {

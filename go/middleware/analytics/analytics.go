@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -19,9 +21,11 @@ import (
 type Config struct {
 	ExcludePaths       []string
 	IncludeRequestPath bool
-	QueueSize          int
-	SendTimeout        time.Duration
-	Logger             logger.Logger
+	// RoutePatternPrefixes retain route patterns even when raw path reporting is enabled.
+	RoutePatternPrefixes []string
+	QueueSize            int
+	SendTimeout          time.Duration
+	Logger               logger.Logger
 }
 
 type Middleware struct {
@@ -55,6 +59,7 @@ func New(sink analytics.Tracker, config Config) (*Middleware, error) {
 	for _, path := range config.ExcludePaths {
 		exclude[path] = true
 	}
+	config.RoutePatternPrefixes = slices.Clone(config.RoutePatternPrefixes)
 	life, cancel := context.WithCancel(context.Background())
 	m := &Middleware{sink: sink, config: config, exclude: exclude, life: life, cancel: cancel,
 		queue: make(chan analytics.Event, config.QueueSize), done: make(chan struct{})}
@@ -80,7 +85,9 @@ func (m *Middleware) Wrap(next http.Handler) http.Handler {
 		if m.exclude[path] {
 			return
 		}
-		if m.config.IncludeRequestPath {
+		if m.config.IncludeRequestPath && !slices.ContainsFunc(m.config.RoutePatternPrefixes, func(prefix string) bool {
+			return strings.HasPrefix(r.URL.Path, prefix)
+		}) {
 			path = r.URL.Path
 		}
 		status := writer.Status()

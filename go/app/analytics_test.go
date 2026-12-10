@@ -68,3 +68,39 @@ func TestAppAnalyticsBinding(t *testing.T) {
 		t.Fatal("unmatched path leaked or had an incorrect status")
 	}
 }
+
+func TestAppAnalyticsKeepsShareBearerPathsPrivate(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-share-analytics.sqlite"))
+	if err != nil {
+		t.Fatal("SQLite fixture could not open")
+	}
+	t.Cleanup(func() { _ = pool.Close() })
+	provider := &capturedAnalytics{events: make(chan analytics.Event, 4)}
+	runtime, err := New(t.Context(), Config{Database: pool, JWTSecret: strings.Repeat("a", 40), Resources: []Resource{ResourceUser, ResourceShare},
+		Analytics: provider, AnalyticsMiddleware: &requestanalytics.Config{IncludeRequestPath: true}})
+	if err != nil {
+		t.Fatal("could not open the Share request analytics fixture")
+	}
+	const fixtureSlug = "go-private-share-fixture"
+	routes := []struct{ request, reported string }{
+		{shareLinkResolvePath + fixtureSlug, shareLinkResolvePath + "{slug}"},
+		{"/api" + shareLinkResolvePath + fixtureSlug, "/api" + shareLinkResolvePath + "{slug}"},
+		{shareLinkResolvePath + fixtureSlug + "/go-unmatched", ""},
+		{"/go-raw-path", "/go-raw-path"},
+	}
+	for _, route := range routes {
+		response := httptest.NewRecorder()
+		runtime.ServeHTTP(response, httptest.NewRequest("GET", route.request, nil))
+		if response.Code != http.StatusNotFound {
+			t.Fatal("request analytics changed share resolution or the error status")
+		}
+	}
+	if err := runtime.Close(); err != nil || len(provider.events) != len(routes) {
+		t.Fatal("application shutdown did not drain the share request metrics")
+	}
+	for _, route := range routes {
+		if event := <-provider.events; event.Properties["path"] != route.reported {
+			t.Fatal("request analytics did not redact a bearer path or changed a normal path")
+		}
+	}
+}

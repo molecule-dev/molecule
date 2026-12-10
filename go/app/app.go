@@ -1182,6 +1182,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		if opts.Logger == nil {
 			opts.Logger = cfg.Logger
 		}
+		if h.shares != nil && opts.IncludeRequestPath {
+			opts.RoutePatternPrefixes = append(slices.Clone(opts.RoutePatternPrefixes), shareLinkResolvePath, "/api"+shareLinkResolvePath)
+		}
 		metrics, err = requestanalytics.New(cfg.Analytics, opts)
 		if err != nil {
 			return nil, err
