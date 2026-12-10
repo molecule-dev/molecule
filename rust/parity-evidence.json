@@ -15574,13 +15574,21 @@
       {
         "case": "hosted_uptime_posts_the_contract_and_filters_untrusted_errors",
         "mode": "stub-server",
-        "path": "rust/crates/uptime/tests/uptime_contract.rs"
+        "path": "rust/crates/uptime/tests/uptime_contract.rs",
+        "receipt": "rust/evidence/hosted-uptime-published-contract-stub.json"
+      },
+      {
+        "case": "hosted_uptime_matches_published_monitor_and_service_error_contracts",
+        "mode": "stub-server",
+        "path": "rust/crates/uptime/tests/uptime_contract.rs",
+        "receipt": "rust/evidence/hosted-uptime-published-contract-stub.json"
       }
     ],
     "implementation": [
-      "rust/crates/uptime/src/hosted.rs"
+      "rust/crates/uptime/src/hosted.rs",
+      "rust/crates/http/src/hosted_services.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-utilities-validation": {
     "checks": [
