@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "0ec75c7eec9e7afc8f11e0fe5cab6355bc0ae4e7",
+  "sourceTree": "82eb765f912c04f0b8dcac84f8854c98c056312d",
+  "cases": [
+    "stripe_connect_onboarding_matches_published_http_payloads"
+  ],
+  "reference": {
+    "npm": "@molecule/api-payments-stripe@1.2.14",
+    "fixture": "rust/crates/payments-stripe/tests/connect-onboarding-reference.mjs"
+  },
+  "requestsCompared": 3,
+  "scope": "The native provider and published Stripe SDK sent the same form fields and retry keys for connected-account creation, onboarding link, and update link to an isolated loopback gateway. Both preserved metadata, profile fields, redirect URLs and link expiry. Native tests and strict Clippy passed.",
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  }
+}
