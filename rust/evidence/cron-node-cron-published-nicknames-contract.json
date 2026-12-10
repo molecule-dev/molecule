@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "6e9ca52fd32497db9ba1365b925272f8428d634a",
+  "sourceTree": "9f61acc7f92e199d83cd3f4b1b32d48af891ac2e",
+  "cases": [
+    "cron_validates_expressions_timezones_and_date_windows",
+    "cron_application_facade_controls_a_live_job_and_preserves_the_wire_shape",
+    "manual_cron_run_and_init_share_a_concurrent_execution_cap",
+    "cron_matches_published_provider_for_timezones_and_lifecycle",
+    "live_cron_tick_recovers_and_honors_pause_resume_and_cancel",
+    "overlapping_natural_ticks_are_skipped_when_requested"
+  ],
+  "reference": {
+    "npm": "@molecule/api-cron-node-cron@1.0.5",
+    "fixture": "rust/crates/cron/tests/cron-reference.mjs"
+  },
+  "scope": "The published provider and Rust accepted the seven standard nicknames, agreed on their next-run calendar fields, and preserved the original expression in job listings. Both accepted a case-insensitive nickname with surrounding whitespace and rejected three unsupported names or mixed expressions. Six native cases and strict cron Clippy passed.",
+  "tests": {
+    "passed": 6,
+    "failed": 0,
+    "ignored": 0
+  }
+}
