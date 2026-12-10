@@ -3,9 +3,9 @@
   "case": "google_play_live_reads_the_configured_subscription_catalog",
   "mode": "vendor-live",
   "result": "passed",
-  "verifiedAt": "2026-12-08T16:54:17Z",
-  "runtimeCommit": "db1085b871b4304e9add58dc2e7faa439610b4ea",
-  "sourceTree": "cfe5597c19f25e5cf340af982df1ce3883790",
+  "verifiedAt": "2026-12-10T21:45:57Z",
+  "runtimeCommit": "19fadbfca8454fc0a08c5fd8cf57fe3ed99feee0",
+  "sourceTree": "f0b1c8e3f6a3592ae33593dd956243ce5152af61",
   "environment": "Molecule Codex Cloud",
   "path": "rust/crates/payments-google/tests/google_play_contract.rs",
   "command": [
