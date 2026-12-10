@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/uploads/filesystem"
@@ -97,6 +98,37 @@ func TestMirrorFallsBackAndReportsUnknownWhenAReaderFails(t *testing.T) {
 	if len(events) != 2 || events[0].Operation != "get" || events[1].Operation != "head" ||
 		strings.Contains(events[0].Error()+events[1].Error(), "go-target-private-fixture") {
 		t.Fatal("the target diagnostics were missing or exposed private information")
+	}
+}
+
+func TestMirrorRejectsIncompleteSourcesBeforeWritingTargets(t *testing.T) {
+	local, directory := localStorage(t)
+	staging := t.TempDir()
+	provider, err := mirror.New(mirror.Config{Targets: []mirror.Target{{Name: "go-local", Storage: local}},
+		MaxBytes: 1024, TempDir: staging})
+	if err != nil {
+		t.Fatal("could not configure the mirror source fixture")
+	}
+	failed := errors.New("go-source-read-failed")
+	for _, tc := range []struct {
+		name string
+		body io.Reader
+		want error
+	}{
+		{"sourceError", io.MultiReader(strings.NewReader(strings.Repeat("x", 600)), iotest.ErrReader(failed)), failed},
+		{"sizeLimit", strings.NewReader(strings.Repeat("x", 1025)), uploads.ErrTooLarge},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file, err := provider.Upload(t.Context(), uploads.Input{Body: tc.body, MIMEType: "text/plain"})
+			if !errors.Is(err, tc.want) || file.Uploaded || file.ID != "" {
+				t.Fatal("the mirror reported an incomplete source as a committed upload")
+			}
+		})
+	}
+	for _, root := range []string{staging, directory} {
+		if files, err := os.ReadDir(root); err != nil || len(files) != 0 {
+			t.Fatal("an incomplete source left staged bytes or a target copy behind")
+		}
 	}
 }
 
