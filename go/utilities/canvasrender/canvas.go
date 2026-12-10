@@ -142,6 +142,9 @@ func (r *Renderer) Render(ctx context.Context, doc Document, options Options) (R
 		provider := r.config.PDF
 		if provider == nil {
 			provider, err = pdf.GetProvider(r.config.Registry)
+			if errors.Is(err, pdf.ErrUnbonded) {
+				return Result{portablePDF(doc, contents, width, height), "application/pdf", string(PDF)}, nil
+			}
 			if err != nil {
 				return Result{}, err
 			}
@@ -189,7 +192,8 @@ func (r *Renderer) renderPNG(ctx context.Context, doc Document, width, height, d
 		}
 	}
 	result, err := provider.Capture(ctx, screenshots.Source{HTML: htmlPage(contents, width, height)},
-		&screenshots.Options{Format: screenshots.PNG, Width: viewportWidth, Height: viewportHeight, Scale: scale})
+		&screenshots.Options{Format: screenshots.PNG, Width: viewportWidth, Height: viewportHeight, Scale: scale,
+			TransparentBackground: doc.Background == ""})
 	if err != nil {
 		return Result{}, renderError(ctx)
 	}

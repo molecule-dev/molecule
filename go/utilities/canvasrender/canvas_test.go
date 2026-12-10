@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/bonds/pdf/pdfkit"
 	chromepdf "github.com/molecule-dev/molecule/go/bonds/pdf/puppeteer"
 	chromeshot "github.com/molecule-dev/molecule/go/bonds/screenshots/puppeteer"
 )
@@ -86,7 +87,7 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 const entry = join(process.argv[1],'node_modules','@molecule','api-canvas-render','dist','index.js');
-const {createCanvasRenderHandler} = await import(pathToFileURL(entry));
+const {createCanvasRenderHandler,renderPdf} = await import(pathToFileURL(entry));
 const handler = createCanvasRenderHandler({filename:'go-report',validate(doc,options){
   if (doc.width!==22 || options.format!=='svg') throw new Error('unsupported document');
 }});
@@ -108,6 +109,13 @@ for (const {Body,Message} of JSON.parse(readFileSync(0,'utf8'))) {
     assert.match(buffer.toString(),/viewBox="0 0 22 14"/);
     assert.match(buffer.toString(),/transform="translate\(2,3\)"/);
   }
+}
+const pdf = renderPdf({width:80,height:64,background:'#e02020',layers:[{kind:'text',x:4,y:13,text:'go vector'}]},
+  {format:'pdf',width:100,height:83.5});
+assert.match(pdf.toString('latin1'),/^%PDF-1\.4\n/);
+for (const expected of ['/MediaBox [0 0 100 83.5]','0.8784 0.1255 0.1255 rg','(canvas \\(1 layers\\)) Tj',
+  '/Subtype /image#2Bsvg+xml','viewBox="0 0 80 64"','go vector']) {
+  assert.ok(pdf.includes(expected));
 }
 `
 		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
@@ -166,6 +174,27 @@ func TestCanvasSVGShapesAndScopedImageResolution(t *testing.T) {
 	doc.Layers[0].Children[0].Fill = "url(go-unapproved-image)"
 	if _, err := app.Render(ctx, doc, Options{Format: SVG}); !errors.Is(err, ErrDocument) {
 		t.Fatalf("an external paint reference returned %v", err)
+	}
+}
+
+func TestCanvasPortablePDF(t *testing.T) {
+	doc := Document{Width: 80, Height: 64, Background: "#e02020", Layers: []Layer{{Kind: "text", X: 4, Y: 13, Text: "go vector"}}}
+	options := Options{Format: PDF, Width: 100, Height: 83.5}
+	rendered, err := New(Config{}).Render(t.Context(), doc, options)
+	if err != nil || rendered.ContentType != "application/pdf" || rendered.Extension != "pdf" || !bytes.HasPrefix(rendered.Buffer, []byte("%PDF-1.4\n")) {
+		t.Fatal("the canvas did not render a portable PDF without a browser provider")
+	}
+	for _, item := range []string{`/MediaBox [0 0 100 83.5]`, `0.8784 0.1255 0.1255 rg`, `(canvas \(1 layers\)) Tj`, `/Subtype /image#2Bsvg+xml`, `viewBox="0 0 80 64"`, "go vector"} {
+		if !bytes.Contains(rendered.Buffer, []byte(item)) {
+			t.Fatalf("the portable PDF did not preserve %q", item)
+		}
+	}
+	parser, err := pdfkit.New(pdfkit.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pages, err := parser.PageCount(t.Context(), rendered.Buffer); err != nil || pages != 1 {
+		t.Fatal("a PDF reader could not open the portable canvas page")
 	}
 }
 
@@ -230,6 +259,19 @@ func TestCanvasChromiumPNGAndPDFLive(t *testing.T) {
 		if err != nil || output.Bounds().Dx() != size.width || output.Bounds().Dy() != size.height {
 			t.Fatalf("the raster did not round the requested size to %d by %d", size.width, size.height)
 		}
+	}
+	transparent := doc
+	transparent.Background = ""
+	bitmap, err = app.Render(ctx, transparent, Options{Format: PNG})
+	if err != nil {
+		t.Fatal("Chromium could not render a transparent canvas")
+	}
+	output, err = png.Decode(bytes.NewReader(bitmap.Buffer))
+	if err != nil {
+		t.Fatal("the transparent canvas did not return PNG bytes")
+	}
+	if _, _, _, alpha := output.At(0, 0).RGBA(); alpha != 0 {
+		t.Fatal("the omitted background should leave empty pixels fully transparent")
 	}
 	printed, err := app.Render(ctx, doc, Options{Format: PDF})
 	if err != nil || printed.ContentType != "application/pdf" {

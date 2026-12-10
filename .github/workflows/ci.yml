@@ -976,7 +976,7 @@ jobs:
           MOLECULE_TEST_CHROMIUM_EXECUTABLE="$chromium" MOLECULE_TEST_CHROMIUM_NO_SANDBOX=1 \
             MOLECULE_TEST_CANVAS_NODE_DIR="$fixture/canvas" \
             go test -race -count=1 -v \
-              -run '^Test(Chromium(LiveScreenshot(PNGJPEGEgress|FullPageLimits)|PopplerPDFLive)|Canvas(ChromiumPNGAndPDFLive|HTTPContract))$' \
+              -run '^Test(Chromium(LiveScreenshot(PNGJPEGEgress|FullPageLimits)|PopplerPDFLive)|Canvas(ChromiumPNGAndPDFLive|HTTPContract|PortablePDF))$' \
               ./bonds/screenshots/puppeteer ./bonds/pdf/puppeteer ./utilities/canvasrender
       - name: Prepare the TypeScript fixture client
         run: |

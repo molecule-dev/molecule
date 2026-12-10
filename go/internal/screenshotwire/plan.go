@@ -71,6 +71,7 @@ func Prepare(source screenshots.Source, options *screenshots.Options, hosted boo
 	}
 	if plan.Width < MinViewport || plan.Width > MaxViewport || plan.Height < MinViewport || plan.Height > MaxViewport ||
 		(plan.Format != screenshots.PNG && plan.Format != screenshots.JPEG) || plan.Quality < 1 || plan.Quality > 100 ||
+		plan.TransparentBackground && (hosted || plan.Format != screenshots.PNG) ||
 		math.IsNaN(plan.Scale) || plan.Scale < 1 || plan.Scale > 3 || plan.DelayMS < 0 || plan.DelayMS > 5000 {
 		return Plan{}, ErrInvalid
 	}

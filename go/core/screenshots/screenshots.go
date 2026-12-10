@@ -33,6 +33,8 @@ type Options struct {
 	Quality  int     `json:"quality,omitempty"`
 	Scale    float64 `json:"scale,omitempty"`
 	DelayMS  int     `json:"delayMs,omitempty"`
+	// TransparentBackground is supported by the native Chromium provider for PNG.
+	TransparentBackground bool `json:"-"`
 }
 
 type Provider interface {

@@ -46,7 +46,7 @@ func (p *Provider) Capture(ctx context.Context, source screenshots.Source, optio
 	}
 	job := browsercapture.Job{
 		URL: plan.URL, HTML: source.HTML, Width: plan.Width, Height: plan.Height, Scale: plan.Scale,
-		Delay: time.Duration(plan.DelayMS) * time.Millisecond,
+		Delay: time.Duration(plan.DelayMS) * time.Millisecond, TransparentBackground: plan.TransparentBackground,
 	}
 	return browsercapture.Run(ctx, p.browser, job, func(ctx context.Context, target *chromedp.Target) ([]byte, error) {
 		params := page.CaptureScreenshotParams{Format: page.CaptureScreenshotFormatPng}

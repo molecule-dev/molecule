@@ -37,11 +37,12 @@ type Browser struct {
 }
 
 type Job struct {
-	URL           *url.URL
-	HTML          string
-	Width, Height int
-	Scale         float64
-	Delay         time.Duration
+	URL                   *url.URL
+	HTML                  string
+	Width, Height         int
+	Scale                 float64
+	Delay                 time.Duration
+	TransparentBackground bool
 }
 
 func New(config Config) (*Browser, error) {
@@ -120,6 +121,13 @@ func Run[T any](ctx context.Context, b *Browser, job Job, action chromedp.Action
 		Width: int64(job.Width), Height: int64(job.Height), DeviceScaleFactor: job.Scale,
 	}); err != nil {
 		return empty, safeError(ctx)
+	}
+	if job.TransparentBackground {
+		// The generated color omits zero alpha. Send it explicitly to Chromium.
+		background := cdp.Command[map[string]any, cdp.Empty]{Method: emulation.CommandSetDefaultBackgroundColorOverride}
+		if _, err := chromedp.Call(pageCtx, background, map[string]any{"color": map[string]int{"r": 0, "g": 0, "b": 0, "a": 0}}); err != nil {
+			return empty, safeError(ctx)
+		}
 	}
 	if err := loadPage(pageCtx, job); err != nil {
 		return empty, safeError(ctx)
