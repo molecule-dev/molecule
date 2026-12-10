@@ -21,7 +21,7 @@ use molecule_api::payments::{
 use molecule_api_payments_stripe::{
     AccountLinkType, BusinessProfile, CheckoutOptions, ConnectedAccountType, CreateAccountLink,
     CreateConnectedAccount, CreatePayout, CreateTransfer, PayoutMethod, Stripe, Subscription,
-    status, verify_connect_webhook, verify_webhook,
+    UsageOverage, status, verify_connect_webhook, verify_webhook,
 };
 use serde_json::{Value, json};
 use sha2::Sha256;
@@ -228,6 +228,77 @@ struct Accounts {
     active: Uuid,
     unpaid: Uuid,
     mismatched: Uuid,
+}
+
+#[tokio::test]
+#[ignore = "requires the published Stripe package"]
+async fn stripe_usage_overage_matches_published_idempotent_invoice_items() {
+    let module = std::env::var("MOLECULE_TEST_STRIPE_JS_MODULE")
+        .expect("configure the published Stripe provider");
+    let (observed, mut requests) = mpsc::unbounded_channel::<Recorded>();
+    let app = Router::new().fallback(serve).with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let endpoint = format!("http://{address}");
+    let stripe = Stripe::with_endpoint("sk_test_rust_fixture", &endpoint).unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let mut native = Vec::new();
+    for attached in [false, true] {
+        let invoice = stripe
+            .report_usage_overage(UsageOverage {
+                customer_id: "cus_rust_fixture".to_owned(),
+                amount_cents: NonZeroU64::new(424).unwrap(),
+                currency: attached.then(|| "eur".to_owned()),
+                price_id: "price_rust_overage".to_owned(),
+                subscription_id: attached.then(|| "sub_rust_fixture".to_owned()),
+                description: attached.then(|| "Rust fixture usage".to_owned()),
+                metadata: BTreeMap::from([
+                    ("rust-period".to_owned(), "rust-2026-12".to_owned()),
+                    ("overagePriceId".to_owned(), "rust-ignored".to_owned()),
+                ]),
+                idempotency_key: if attached {
+                    "rust-period-subscription"
+                } else {
+                    "rust-period-customer"
+                }
+                .to_owned(),
+            })
+            .await
+            .unwrap();
+        native.push(json!(invoice));
+    }
+    let reference = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/usage-overage-reference.mjs");
+    let result = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_remove("STRIPE_SECRET_KEY")
+            .arg(reference)
+            .arg(module)
+            .arg(address.port().to_string())
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    server.abort();
+    assert!(
+        result.status.success(),
+        "published Stripe invoice fixture failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(
+        native,
+        serde_json::from_slice::<Vec<Value>>(&result.stdout).unwrap()
+    );
+    let observed: Vec<_> = std::iter::from_fn(|| requests.try_recv().ok()).collect();
+    assert_eq!(observed.len(), 4);
+    assert_eq!(observed[..2], observed[2..]);
+    assert_eq!(observed[0].fields["currency"], "usd");
+    assert!(!observed[0].fields.contains_key("subscription"));
+    assert_eq!(observed[1].fields["subscription"], "sub_rust_fixture");
+    assert_eq!(
+        observed[1].fields["metadata[overagePriceId]"],
+        "price_rust_overage"
+    );
 }
 
 #[tokio::test]
@@ -653,6 +724,9 @@ async fn serve(
         }
         (Method::POST, "/v1/payouts") => {
             json!({"id":"po_rust_fixture","object":"payout","amount":1320,"currency":"usd","status":"pending","arrival_date":2_000_000_000})
+        }
+        (Method::POST, "/v1/invoiceitems") => {
+            json!({"id":"ii_rust_fixture","object":"invoiceitem","amount":424})
         }
         (Method::POST, "/v1/setup_intents") => {
             json!({"id":"seti_rust_fixture","client_secret":"rust-fixture-value","customer":"cus_rust_fixture"})

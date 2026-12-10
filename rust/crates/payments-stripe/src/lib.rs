@@ -1,6 +1,7 @@
 //! Stripe checkout, subscriptions, stored cards, and verified webhook envelopes.
 
 mod billing;
+mod collection;
 mod connect;
 mod subscription;
 mod webhook;
@@ -24,6 +25,7 @@ use url::Url;
 use uuid::Uuid;
 
 pub use billing::{BillingAccounts, StripeAccount};
+pub use collection::{InvoiceItem, UsageOverage};
 pub use connect::{
     AccountLink, AccountLinkType, AccountStatus, BusinessProfile, ConnectEventType,
     ConnectWebhookEvent, ConnectedAccount, ConnectedAccountType, CreateAccountLink,
@@ -421,6 +423,13 @@ fn validate_id(id: &str, prefix: &str) -> Result<()> {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
     {
+        return Err(PaymentError::InvalidInput);
+    }
+    Ok(())
+}
+
+fn validate_currency(value: &str) -> Result<()> {
+    if value.len() != 3 || !value.bytes().all(|byte| byte.is_ascii_lowercase()) {
         return Err(PaymentError::InvalidInput);
     }
     Ok(())

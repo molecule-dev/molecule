@@ -7,7 +7,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use url::Url;
 
-use crate::{Id, Result, Stripe, fields, metadata, redirect, validate_id, verify_webhook};
+use crate::{
+    Id, Result, Stripe, fields, metadata, redirect, validate_currency, validate_id, verify_webhook,
+};
 
 /// The account fields applications need to decide whether to continue onboarding.
 #[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -405,11 +407,4 @@ impl Stripe {
         validate_id(&account.id, "acct_")?;
         Ok(account.into())
     }
-}
-
-fn validate_currency(value: &str) -> Result<()> {
-    if value.len() != 3 || !value.bytes().all(|byte| byte.is_ascii_lowercase()) {
-        return Err(PaymentError::InvalidInput);
-    }
-    Ok(())
 }
