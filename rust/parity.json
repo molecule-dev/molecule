@@ -4996,6 +4996,14 @@
           "runtimeCommit": "a42abbf368d01621632112148c6f61155de10123",
           "url": "https://github.com/molecule-dev/mlcl/blob/ebc8b29abb88e5d906ec9e81b5335b9b2d79c555/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-a42a-ci-live.json"
+        },
+        {
+          "case": "Hosted and saved Cloud Chromium matched on SQLite and PostgreSQL with the queue-enabled Rust scaffolds",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48523964828/job/149073695443",
+          "runtimeCommit": "625bd90edffda8b18d17b1393738d7c44bb51812",
+          "url": "https://github.com/molecule-dev/mlcl/blob/d2270cbd9d050c75f7006af69a4bf2f96c4a9a48/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-625b-ci-live.json"
         }
       ],
       "implementation": [
