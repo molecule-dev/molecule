@@ -96,6 +96,12 @@ type RowLockSQL interface {
 	ForUpdateClause() string
 }
 
+// UUIDDefaultSQL supplies a trusted expression for database-generated UUIDs
+// on tables also written by clients that leave the id column to the database.
+type UUIDDefaultSQL interface {
+	UUIDDefaultExpression() string
+}
+
 // TimestampExpression preserves native timestamp comparisons when the SQL bond
 // does not require normalization.
 func TimestampExpression(bond any, column string) string {

@@ -22,19 +22,30 @@ func TestPublishedProjectHandlersSharePostgreSQL(t *testing.T) {
 	if !filepath.IsAbs(reference) {
 		t.Fatal("use an absolute path for the TypeScript project fixture")
 	}
+	for _, origin := range []string{"typescript-schema", "go-schema"} {
+		t.Run(origin, func(t *testing.T) {
+			verifyPublishedProjectHandlers(t, reference, origin == "typescript-schema")
+		})
+	}
+}
+
+func verifyPublishedProjectHandlers(t *testing.T, reference string, publishedSchema bool) {
+	t.Helper()
 	dsn := dbtest.PostgreSQLURL(t)
 	pool, err := postgresql.Open(t.Context(), dsn)
 	if err != nil {
 		t.Fatal("could not open the isolated project database")
 	}
 	t.Cleanup(func() { _ = pool.Close() })
-	schema, err := os.ReadFile(filepath.Join(reference, "node_modules", "@molecule", "api-resource-project", "src", "__setup__", "projects.sql"))
-	if err != nil {
-		t.Fatal("could not read the published project schema")
-	}
-	for _, sql := range []string{userSchema[0], string(schema)} {
-		if _, err := pool.Exec(t.Context(), sql); err != nil {
-			t.Fatal("could not initialize the published project schema")
+	if publishedSchema {
+		schema, err := os.ReadFile(filepath.Join(reference, "node_modules", "@molecule", "api-resource-project", "src", "__setup__", "projects.sql"))
+		if err != nil {
+			t.Fatal("could not read the published project schema")
+		}
+		for _, sql := range []string{userSchema[0], string(schema)} {
+			if _, err := pool.Exec(t.Context(), sql); err != nil {
+				t.Fatal("could not initialize the published project schema")
+			}
 		}
 	}
 	f := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser, ResourceProject}})
@@ -44,7 +55,7 @@ func TestPublishedProjectHandlersSharePostgreSQL(t *testing.T) {
 	var created project.Project
 	response := f.call(201, "POST", entry, owner, `{"name":"Go Shared Project","projectType":"api","packages":["go-original"],"productionRegion":"go-zone"}`)
 	if json.Unmarshal(response.Body.Bytes(), &created) != nil || !isID(created.ID) {
-		t.Fatal("Go could not create a project in the published schema")
+		t.Fatal("Go could not create a project in the shared schema")
 	}
 	f.call(200, "PATCH", entry+"/"+created.ID, owner, `{"settings":{"theme":"go-dark"},"envVars":{"GO_FIRST":"go-fixture"}}`)
 	const script = `

@@ -23,7 +23,7 @@ func TestSQLiteProjectsHTTP(t *testing.T) {
 		t.Fatal("SQLite fixture could not open")
 	}
 	t.Cleanup(func() { _ = pool.Close() })
-	seedProjectWithoutRegion(t, pool, projectSchema[0])
+	seedProjectWithoutRegion(t, pool, projectSchema(pool)[0])
 	projectsHTTP(t, pool)
 }
 
@@ -33,10 +33,7 @@ func TestPostgreSQLProjectsHTTP(t *testing.T) {
 		t.Fatal("PostgreSQL fixture could not open")
 	}
 	t.Cleanup(func() { _ = pool.Close() })
-	schema := strings.NewReplacer(
-		`"packages" TEXT`, `"packages" JSONB`, `"brandingSpec" TEXT`, `"brandingSpec" JSONB`,
-		`"envVars" TEXT`, `"envVars" JSONB`, `"settings" TEXT`, `"settings" JSONB`,
-	).Replace(projectSchema[0])
+	schema := strings.ReplaceAll(projectSchema(pool)[0], " JSONB", " TEXT")
 	seedProjectWithoutRegion(t, pool, schema)
 	projectsHTTP(t, pool)
 }
