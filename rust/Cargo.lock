@@ -5438,6 +5438,7 @@ dependencies = [
  "chrono",
  "libc",
  "molecule-api",
+ "regex",
  "serde-saphyr",
  "serde_json",
  "tokio",

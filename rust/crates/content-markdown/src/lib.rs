@@ -6,10 +6,13 @@ use std::{
     fs,
     io::Read,
     path::{Path, PathBuf},
+    sync::LazyLock,
 };
 
 use async_trait::async_trait;
-use chrono::{DateTime, Days, Local, NaiveDate, NaiveDateTime, SecondsFormat, TimeZone, Utc};
+use chrono::{
+    DateTime, Days, FixedOffset, Local, NaiveDate, NaiveDateTime, SecondsFormat, TimeZone, Utc,
+};
 use molecule_api::{
     content::{
         ContentProvider, ContentReadOptions, ContentRecord, ContentSource, ContentValidationError,
@@ -17,6 +20,7 @@ use molecule_api::{
     middleware::validation::trim_coercion_whitespace,
     timestamp::parse_iso_date_with_rollover,
 };
+use regex::Regex;
 use serde_json::{Map, Value};
 use serde_saphyr::{MergeKeyPolicy, Options};
 
@@ -357,6 +361,10 @@ fn normalized_date(
 }
 
 fn parse_date(value: &str) -> Option<DateTime<Utc>> {
+    if matches!(value.as_bytes().get(10), Some(b'T' | b't')) {
+        let date = parse_iso_date_with_rollover(value.get(..10)?).ok()?;
+        return parse_iso_date_time(date, value.get(11..)?);
+    }
     if let Ok(timestamp) =
         DateTime::parse_from_rfc3339(value).or_else(|_| DateTime::parse_from_rfc2822(value))
     {
@@ -400,6 +408,61 @@ fn parse_date(value: &str) -> Option<DateTime<Utc>> {
     } else {
         local_date(midnight)
     }
+}
+
+fn parse_iso_date_time(date: NaiveDate, time: &str) -> Option<DateTime<Utc>> {
+    static TIME: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"\A(?P<hour>[0-9]{2}):(?P<minute>[0-9]{2})",
+            r"(?::(?P<second>[0-9]{2})(?:\.(?P<fraction>[0-9]+))?)?",
+            r"(?:(?P<utc>[Zz])|(?P<sign>[+-])(?P<offset_hour>[0-9]{2}):?(?P<offset_minute>[0-9]{2}))?\z",
+        ))
+        .expect("valid ISO time syntax")
+    });
+    let fields = TIME.captures(time)?;
+    let number = |name| {
+        fields
+            .name(name)
+            .and_then(|field| field.as_str().parse::<u32>().ok())
+    };
+    let hour = number("hour")?;
+    let minute = number("minute")?;
+    let second = number("second").unwrap_or(0);
+    let fraction = fields.name("fraction").map_or("", |field| field.as_str());
+    let milliseconds = fraction
+        .bytes()
+        .zip([100, 10, 1])
+        .map(|(digit, place)| u32::from(digit - b'0') * place)
+        .sum();
+    let local = if hour == 24
+        && minute == 0
+        && second == 0
+        && fraction.bytes().all(|digit| digit == b'0')
+    {
+        date.succ_opt()?.and_hms_opt(0, 0, 0)?
+    } else {
+        date.and_hms_milli_opt(hour, minute, second, milliseconds)?
+    };
+
+    let Some(sign) = fields.name("sign") else {
+        return if fields.name("utc").is_some() {
+            Some(local.and_utc())
+        } else {
+            local_date(local)
+        };
+    };
+    let hours = number("offset_hour")?;
+    let minutes = number("offset_minute")?;
+    if hours >= 24 || minutes >= 60 {
+        return None;
+    }
+    let seconds = (hours * 3600 + minutes * 60) as i32;
+    let offset = if sign.as_str() == "-" {
+        FixedOffset::west_opt(seconds)
+    } else {
+        FixedOffset::east_opt(seconds)
+    }?;
+    Some(offset.from_local_datetime(&local).single()?.to_utc())
 }
 
 fn local_date(timestamp: NaiveDateTime) -> Option<DateTime<Utc>> {

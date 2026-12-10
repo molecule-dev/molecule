@@ -211,6 +211,13 @@ fn front_matter_dates_follow_iso_precision_and_local_timestamp_rules() {
         ("2026", "2026-01-01T00:00:00.000Z"),
         ("'2026-12'", "2026-12-01T00:00:00.000Z"),
         ("'2026-12-22T22:00:00-02:00'", "2026-12-23T00:00:00.000Z"),
+        ("'2026-06-31T09:30Z'", "2026-07-01T09:30:00.000Z"),
+        ("'2026-06-31t09:30+0230'", "2026-07-01T07:00:00.000Z"),
+        ("'2026-06-31T24:00:00.000z'", "2026-07-02T00:00:00.000Z"),
+        (
+            "'2026-06-31T09:30:01.999999999999Z'",
+            "2026-07-01T09:30:01.999Z",
+        ),
     ] {
         assert_eq!(parse(value).unwrap().date.as_deref(), Some(expected));
     }
@@ -247,6 +254,14 @@ fn front_matter_dates_follow_iso_precision_and_local_timestamp_rules() {
             .contains("date is not a date")
     );
     assert!(parse("false").is_err());
+    for invalid in [
+        "'2026-06-31T24:00:00.0001Z'",
+        "'2026-06-31T09:30:60Z'",
+        "'2026-06-31T09:30:00+02:60'",
+        "'2026-06-32T00:00Z'",
+    ] {
+        assert!(parse(invalid).is_err(), "accepted invalid date {invalid}");
+    }
 }
 
 #[test]
@@ -265,6 +280,15 @@ fn front_matter_calendar_and_whitespace_match_the_published_provider() {
         "---\ntitle: Calendar\ndate: '050'\n---\nBody",
         "---\ntitle: Calendar\ndate: '013'\n---\nBody",
         "---\ntitle: Calendar\ndate: '0001'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '2026-06-31T09:30Z'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '2026-06-31T09:30-0230'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '2026-06-31t09:30'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '2026-06-31T24:00:00.000z'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '2026-06-31T09:30:01.999999999999Z'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '2026-06-31T24:00:00.0001Z'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '2026-06-31T09:30:60Z'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '2026-06-31T09:30:00+24:00'\n---\nBody",
+        "---\ntitle: Calendar\ndate: '2026-06-32T00:00Z'\n---\nBody",
     ];
     let markdown = Markdown::default();
     let options = ContentReadOptions {
