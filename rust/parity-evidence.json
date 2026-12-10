@@ -3673,6 +3673,14 @@
         "runtimeCommit": "fb1da0aff72e8ff50fc3c268c427251daac444fb",
         "url": "https://github.com/molecule-dev/mlcl/blob/77b9f70cc356bceee4e4597710209d183f505c47/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-grade-meeting-redis-ci-live.json"
+      },
+      {
+        "case": "Exact hosted and saved Cloud Chromium reports match for the refreshed Rust runtime on SQLite and PostgreSQL",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48451689823/job/148829242963",
+        "runtimeCommit": "9b232b4104ab0eba4ad74b7219458737a79fe3d1",
+        "url": "https://github.com/molecule-dev/mlcl/blob/4a1e26b81475d33012f32dc1322c995614d02a5c/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-cors-refresh-ci-live.json"
       }
     ],
     "implementation": [
