@@ -27,6 +27,7 @@ const setupIntentWindow = 5 * time.Minute
 var (
 	ErrUnauthorized     = errors.New("payment methods: authentication required")
 	ErrNotFound         = errors.New("payment methods: saved method not found")
+	ErrSetupUnavailable = errors.New("payment methods: setup provider is not configured")
 	ErrCustomerMismatch = errors.New("payment methods: provider record belongs to a different customer")
 )
 
@@ -83,27 +84,26 @@ func (s *Service) CreateSetup(ctx context.Context, user string) (Setup, error) {
 		return Setup{}, ErrUnauthorized
 	}
 	if s.provider == nil {
-		return Setup{}, payments.ErrProviderConfig
+		return Setup{}, ErrSetupUnavailable
 	}
 	meta := map[string]string{"go-user-id": "go-" + user}
-	var customer string
+	var intent payments.SetupIntent
 	err := s.owned(ctx, user, func(ctx context.Context, tx database.DataStore) error {
 		where := []database.Condition{equal("userId", user), equal("provider", ProviderName)}
 		bound, err := tx.FindOne(ctx, customers, where)
 		if err != nil {
 			return err
 		}
-		if bound != nil {
-			customer = text(bound["customerId"])
-			return nil
+		customer := text(bound["customerId"])
+		if bound == nil {
+			customer, err = s.legacyCustomer(ctx, tx, user, where)
+			if err != nil {
+				return err
+			}
 		}
-		customer, err = s.legacyCustomer(ctx, tx, user, where)
-		if err != nil {
-			return err
-		}
+		call, cancel := context.WithTimeout(ctx, 12*time.Second)
+		defer cancel()
 		if customer == "" {
-			call, cancel := context.WithTimeout(ctx, 12*time.Second)
-			defer cancel()
 			customer, err = s.provider.CreateCustomer(call, payments.CustomerInput{Metadata: meta, IdempotencyKey: "go-card-customer-" + user})
 			if err != nil {
 				return err
@@ -111,6 +111,18 @@ func (s *Service) CreateSetup(ctx context.Context, user string) (Setup, error) {
 			if !resourcewire.ReferenceSegment(customer) {
 				return errors.New("payment methods: provider omitted customer identity")
 			}
+		}
+		window := s.clock().Truncate(setupIntentWindow).Unix() / int64(setupIntentWindow/time.Second)
+		key := sha256.Sum256([]byte("payment-method-intent:" + user + ":" + strconv.FormatInt(window, 10)))
+		intent, err = s.provider.CreateSetup(call, payments.SetupInput{CustomerID: customer, Metadata: meta, IdempotencyKey: "go-card-setup-" + hex.EncodeToString(key[:])})
+		if err != nil {
+			return err
+		}
+		if intent.CustomerID != customer || intent.ID == "" || intent.ClientSecret == "" {
+			return payments.ErrInvalidSetup
+		}
+		if bound != nil {
+			return nil
 		}
 		binding := database.Record{"userId": user, "provider": ProviderName, "customerId": customer}
 		if inspector, ok := tx.(database.SchemaInspector); ok {
@@ -132,18 +144,7 @@ func (s *Service) CreateSetup(ctx context.Context, user string) (Setup, error) {
 	if err != nil {
 		return Setup{}, err
 	}
-	call, cancel := context.WithTimeout(ctx, 12*time.Second)
-	defer cancel()
-	window := s.clock().Truncate(setupIntentWindow).Unix() / int64(setupIntentWindow/time.Second)
-	key := sha256.Sum256([]byte("payment-method-intent:" + user + ":" + strconv.FormatInt(window, 10)))
-	intent, err := s.provider.CreateSetup(call, payments.SetupInput{CustomerID: customer, Metadata: meta, IdempotencyKey: "go-card-setup-" + hex.EncodeToString(key[:])})
-	if err != nil {
-		return Setup{}, err
-	}
-	if intent.CustomerID != customer || intent.ID == "" || intent.ClientSecret == "" {
-		return Setup{}, payments.ErrInvalidSetup
-	}
-	return Setup{ID: intent.ID, CustomerID: customer, ClientSecret: intent.ClientSecret, Provider: ProviderName}, nil
+	return Setup{ID: intent.ID, CustomerID: intent.CustomerID, ClientSecret: intent.ClientSecret, Provider: ProviderName}, nil
 }
 
 // Attach records a card after the app has confirmed setup with its provider.

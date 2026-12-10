@@ -66,9 +66,12 @@ func TestPaymentMethodsSetupWithoutProvider(t *testing.T) {
 		definitions[0].HelpURL != "https://dashboard.stripe.com/apikeys" {
 		t.Fatal("saved methods did not declare their Stripe configuration")
 	}
+	if denied := app.call(401, "POST", "/api/me/payment-methods/setup-intent", "", ""); denied.Body.String() != `{"error":"Unauthorized.","errorKey":"resource.error.unauthorized"}` {
+		t.Fatal("the mounted payment method authorization gate did not return the resource envelope")
+	}
 	token, _ := app.signup("go-payment-methods-without-provider")
 	response := app.call(503, "POST", "/api/me/payment-methods/setup-intent", token, "")
-	if !strings.Contains(response.Body.String(), `"errorKey":"config.notConfigured"`) || response.Header().Get("Cache-Control") != "no-store" {
+	if response.Body.String() != `{"error":"A payment method setup provider is not configured.","errorKey":"paymentMethod.error.setupIntentFailed"}` || response.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("missing provider did not produce the configured error and cache policy")
 	}
 }
@@ -279,9 +282,16 @@ func paymentMethodsHTTP(t *testing.T, pool database.Pool) {
 	upstream.mu.Lock()
 	upstream.badSetup = true
 	upstream.mu.Unlock()
-	invalid := f.call(502, "POST", api+"/setup-intent", otherToken, "")
+	invalidToken, invalidUser := f.signup("go-invalid-setup")
+	invalid := f.call(502, "POST", api+"/setup-intent", invalidToken, "")
 	if !strings.Contains(invalid.Body.String(), `"errorKey":"paymentMethod.error.setupIntentFailed"`) ||
 		strings.Contains(invalid.Body.String(), "go-setup-receipt") {
 		t.Fatal("the API did not safely report the provider's mismatched customer")
+	}
+	binding, err := store.FindOne(t.Context(), "payment_method_customers", []database.Condition{
+		{Field: "userId", Operator: database.Equal, Value: invalidUser},
+	})
+	if err != nil || binding != nil {
+		t.Fatal("a rejected setup intent created a local customer binding")
 	}
 }

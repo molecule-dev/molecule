@@ -50,7 +50,8 @@ func (h handlers) mountPaymentMethods(r chi.Router) {
 			w.Header().Set("Referrer-Policy", "no-referrer")
 			next(w, r, viewer)
 		}, func(w http.ResponseWriter) {
-			httpmiddleware.WriteError(w, 401, "paymentMethod.error.unauthorized", "Unauthorized")
+			w.Header().Set("Cache-Control", "no-store")
+			httpmiddleware.WriteError(w, http.StatusUnauthorized, "resource.error.unauthorized", "Unauthorized.")
 		})
 	}
 	r.Post("/me/payment-methods/setup-intent", require(h.createPaymentMethodSetup))
@@ -101,6 +102,8 @@ func paymentMethodResponse(w http.ResponseWriter, status int, result any, err er
 		httpmiddleware.WriteError(w, 401, "paymentMethod.error.unauthorized", "Unauthorized")
 	case errors.Is(err, paymentmethod.ErrNotFound):
 		httpmiddleware.WriteError(w, 404, "paymentMethod.error.notFound", "Payment method not found")
+	case errors.Is(err, paymentmethod.ErrSetupUnavailable):
+		httpmiddleware.WriteError(w, 503, "paymentMethod.error.setupIntentFailed", "A payment method setup provider is not configured.")
 	case errors.Is(err, payments.ErrInvalidSetup):
 		httpmiddleware.WriteError(w, 502, "paymentMethod.error.setupIntentFailed", "The payment provider returned an invalid setup intent.")
 	case err != nil:

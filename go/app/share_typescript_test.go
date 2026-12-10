@@ -127,7 +127,8 @@ try {
   const revokedLink=await run(revokeLink,owner,undefined,createdLink.payload.id);
   assert.equal(revokedLink.code,200);
   assert.ok(revokedLink.payload.revokedAt);
-  assert.equal((await run(revokeLink,owner,undefined,createdLink.payload.id)).payload.revokedAt,revokedLink.payload.revokedAt);
+  const revokedAgain=await run(revokeLink,owner,undefined,createdLink.payload.id);
+  assert.equal(new Date(revokedAgain.payload.revokedAt).getTime(),new Date(revokedLink.payload.revokedAt).getTime());
   process.stdout.write(JSON.stringify({id:next.id,slug:next.slug}));
 } finally {
   await pool.end();
