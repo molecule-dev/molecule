@@ -150,10 +150,31 @@ async fn read(response: Response) -> (StatusCode, Value) {
 #[serde(rename_all = "camelCase")]
 struct PublishedMultipartCase {
     required: bool,
+    refused: bool,
     content_type: String,
     input: String,
     status: u16,
     value: Value,
+}
+
+#[derive(Deserialize)]
+struct PublishedMultipartReference {
+    cases: Vec<PublishedMultipartCase>,
+    sizes: Vec<PublishedFileSize>,
+    types: Vec<PublishedMimeMatch>,
+}
+
+#[derive(Deserialize)]
+struct PublishedFileSize {
+    bytes: u64,
+    text: String,
+}
+
+#[derive(Deserialize)]
+struct PublishedMimeMatch {
+    types: Vec<String>,
+    declared: String,
+    accepted: bool,
 }
 
 #[tokio::test]
@@ -175,9 +196,25 @@ async fn multipart_contract_matches_the_published_express_provider() {
         output.status.success(),
         "published Express multipart fixture failed"
     );
-    let cases: Vec<PublishedMultipartCase> = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(cases.len(), 11);
-    for (index, case) in cases.into_iter().enumerate() {
+    let reference: PublishedMultipartReference = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(reference.sizes.len(), 7);
+    for size in reference.sizes {
+        assert_eq!(format_byte_limit(size.bytes), size.text);
+    }
+    assert_eq!(reference.types.len(), 5);
+    for media in reference.types {
+        assert_eq!(accepts_type(&media.types, &media.declared), media.accepted);
+    }
+    assert_eq!(reference.cases.len(), 12);
+    for (index, case) in reference.cases.into_iter().enumerate() {
+        let store = Arc::new(Storage::default());
+        if case.refused {
+            *store.refusal.lock().unwrap() = Some(
+                UploadRefusal::new("rust.upload.policy", "The fixture file is blocked.")
+                    .with_status(StatusCode::UNPROCESSABLE_ENTITY)
+                    .unwrap(),
+            );
+        }
         let app = mounted(
             Router::new().route(
                 "/file",
@@ -194,7 +231,7 @@ async fn multipart_contract_matches_the_published_express_provider() {
                     },
                 ),
             ),
-            Arc::new(Storage::default()),
+            store,
             UploadOptions {
                 max_file_bytes: 5,
                 max_fields: 2,

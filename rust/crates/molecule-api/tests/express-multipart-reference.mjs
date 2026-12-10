@@ -14,19 +14,29 @@ const data = (...parts) => `${parts.join('')}--${boundary}--\r\n`
 async function casesFromProvider() {
   const published = pathToFileURL(process.argv[2])
   const express = createRequire(published)('express')
-  const { provider, uploadParserFactory } = await import(published)
+  const { acceptsType, formatByteLimit, provider, uploadParserFactory } = await import(published)
   const { getParsedUploads } = await import(
     new URL('../../api-middleware-body-parser/dist/index.js', published)
   )
   const app = express()
   let nextId = 0
-  const storage = () => ({
-    upload(_field, stream, info) {
+  const storage = (refuse) => () => ({
+    upload(_field, stream, info, onError) {
       const uploaded = { id: `rust-${nextId++}`, name: info.filename, mime: info.mimeType, size: 0 }
+      uploaded.abort = () => stream.destroy()
+      if (refuse) {
+        stream.resume()
+        onError(
+          Object.assign(new Error('The fixture file is blocked.'), {
+            status: 422,
+            errorKey: 'rust.upload.policy',
+          }),
+        )
+        return uploaded
+      }
       uploaded.uploadPromise = (async () => {
         for await (const chunk of stream) uploaded.size += chunk.length
       })()
-      uploaded.abort = () => stream.destroy()
       return uploaded
     },
     abortUpload(uploaded) {
@@ -34,9 +44,10 @@ async function casesFromProvider() {
     },
     async deleteFile() {},
   })
-  for (const [route, required] of [
-    ['required', true],
-    ['optional', false],
+  for (const [route, required, refuse] of [
+    ['required', true, false],
+    ['optional', false, false],
+    ['policy', true, true],
   ]) {
     const parser = uploadParserFactory({
       field: 'photo',
@@ -46,7 +57,7 @@ async function casesFromProvider() {
       maxFieldBytes: 5,
       types: ['text/*'],
       required,
-      storage,
+      storage: storage(refuse),
     })
     app.post(`/${route}`, provider, parser, (req, res) => {
       const files = getParsedUploads(req, 'photo').map(({ name, mime, size }) => ({
@@ -116,6 +127,7 @@ async function casesFromProvider() {
       ],
       ['required', 'multipart/form-data', 'rust fixture', 400, 'middleware.error.badRequest'],
       ['required', 'text/plain', 'rust fixture', 415, 'middleware.error.notMultipart'],
+      ['policy', multipart, data(file('photo', '1')), 422, 'rust.upload.policy'],
     ]) {
       const response = await fetch(`${url}/${route}`, {
         method: 'POST',
@@ -127,9 +139,29 @@ async function casesFromProvider() {
       const value = await response.json()
       if (typeof expected === 'string') assert.equal(value.errorKey, expected)
       else assert.deepEqual(value, expected)
-      cases.push({ required: route === 'required', contentType, input, status, value })
+      cases.push({
+        required: route !== 'optional',
+        refused: route === 'policy',
+        contentType,
+        input,
+        status,
+        value,
+      })
     }
-    return cases
+    return {
+      cases,
+      sizes: [0, 1023, 1024, 1536, 11 * 1024 + 512, 1024 * 1024, 1280 * 1024].map((bytes) => ({
+        bytes,
+        text: formatByteLimit(bytes),
+      })),
+      types: [
+        [[], 'application/octet-stream'],
+        [[' Image/* '], 'image/png; charset=UTF-8'],
+        [['text/plain', 'application/json'], 'APPLICATION/JSON'],
+        [['image/*'], 'text/plain'],
+        [['image/png'], 'image/jpg'],
+      ].map(([types, declared]) => ({ types, declared, accepted: acceptsType(types, declared) })),
+    }
   } finally {
     server.closeAllConnections()
     await new Promise((resolve) => server.close(resolve))
