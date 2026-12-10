@@ -14055,7 +14055,13 @@
         "case": "handlebars_matches_published_provider_for_config_and_rendering",
         "mode": "contract",
         "path": "rust/crates/templating/tests/templating_contract.rs",
-        "receipt": "rust/evidence/handlebars-config-published-typescript-contract.json"
+        "receipt": "rust/evidence/handlebars-published-dynamic-partials-contract.json"
+      },
+      {
+        "case": "dynamic_partial_selection_checks_all_registered_render_branches",
+        "mode": "contract",
+        "path": "rust/crates/templating/tests/templating_contract.rs",
+        "receipt": "rust/evidence/handlebars-published-dynamic-partials-contract.json"
       },
       {
         "case": "templates_limit_source_and_streamed_html_output",
