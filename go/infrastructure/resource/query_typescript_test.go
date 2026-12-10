@@ -16,6 +16,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
+	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
@@ -117,5 +118,113 @@ try {
 				t.Fatalf("query returned %d %v, published provider returned %d %v", response.Code, payload, want.Status, want.Body)
 			}
 		})
+	}
+}
+
+func TestPublishedResourceMutationsSharePostgreSQL(t *testing.T) {
+	fixture := os.Getenv("MOLECULE_TEST_BASE_RESOURCE_NODE_DIR")
+	if fixture == "" {
+		t.Skip("requires the pinned TypeScript resource provider")
+	}
+	if !filepath.IsAbs(fixture) {
+		t.Fatal("use an absolute path for the TypeScript resource provider")
+	}
+	dsn := dbtest.PostgreSQLURL(t)
+	pool, err := postgresql.OpenConfig(t.Context(), postgresql.Config{URL: dsn})
+	if err != nil {
+		t.Fatal("could not open isolated PostgreSQL for the resource mutations")
+	}
+	t.Cleanup(func() { _ = pool.Close() })
+	const table = "go_resource_mutation"
+	if _, err := pool.Exec(t.Context(), `CREATE TABLE go_resource_mutation (id TEXT PRIMARY KEY, label TEXT NOT NULL, "createdAt" TIMESTAMPTZ NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL)`); err != nil {
+		t.Fatal("could not create isolated resource mutation table")
+	}
+	validate := func(row database.Record) (database.Record, []validation.Issue) {
+		var raw json.RawMessage
+		if value, exists := row["label"]; exists {
+			raw, _ = json.Marshal(value)
+		}
+		label, issues := validation.StringField(raw, "label", 0, -1)
+		if label == nil {
+			return nil, issues
+		}
+		return database.Record{"label": *label}, nil
+	}
+	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	provider, err := resource.NewCRUD(pool.DataStore(), resource.CRUDConfig{
+		Name: "Go Entry", Table: table, ValidateCreate: validate, ValidateUpdate: validate,
+		Clock: func() time.Time { return clock },
+	})
+	if err != nil {
+		t.Fatal("could not create the Go base resource")
+	}
+	const nativeID, publishedID = "go-native-resource", "go-published-resource"
+	created := provider.Create(t.Context(), nativeID, database.Record{"label": "go-native", "id": "go-forged"})
+	if created.StatusCode != http.StatusCreated {
+		t.Fatal("the native resource could not create the shared row")
+	}
+	invalid := provider.Create(t.Context(), "go-invalid", database.Record{})
+	diagnostic, ok := invalid.Body.(httpmiddleware.ErrorBody)
+	if invalid.StatusCode != http.StatusBadRequest || !ok {
+		t.Fatal("the native resource did not produce the expected validation response")
+	}
+	const reference = `
+import assert from 'node:assert/strict'
+import {z} from 'zod'
+import {setPool, setStore} from '@molecule/api-database'
+import {createPool, createStore} from '@molecule/api-database-postgresql'
+import {create, read, update, del} from '@molecule/api-resource'
+
+const [native, published, validationError, validationKey] = process.argv.slice(1)
+const pool = createPool({connectionString:process.env.GO_REFERENCE_DATABASE_URL})
+setPool(pool)
+setStore(createStore(pool))
+const descriptor = {name:'Go Entry',tableName:'go_resource_mutation',schema:z.object({label:z.string()})}
+const readEntry = read(descriptor)
+const createEntry = create(descriptor)
+try {
+  const original = await readEntry({id:native})
+  assert.equal(original.statusCode,200)
+  assert.deepEqual(JSON.parse(JSON.stringify(original.body)),{props:{
+    id:native,label:'go-native',createdAt:'2026-01-01T00:00:00.000Z',updatedAt:'2026-01-01T00:00:00.000Z',
+  }})
+  assert.deepEqual(await createEntry({id:'go-invalid',props:{}}),{statusCode:400,body:{error:validationError,errorKey:validationKey}})
+  const duplicate = await createEntry({id:native,props:{label:'go-conflict'}})
+  assert.deepEqual(duplicate,{statusCode:400,body:{error:'Unable to create Go Entry.',errorKey:'resource.error.unableToCreate'}})
+  const changed = await update(descriptor)({id:native,props:{label:'go-edited-by-typescript'}})
+  assert.equal(changed.statusCode,200)
+  assert.deepEqual(Object.keys(changed.body.props).sort(),['label','updatedAt'])
+  assert.equal(changed.body.props.label,'go-edited-by-typescript')
+  const foreign = await createEntry({id:published,props:{label:'go-published',id:'go-forged',unrecognized:true}})
+  assert.equal(foreign.statusCode,201)
+  assert.equal(foreign.body.props.id,published)
+  assert.equal(foreign.body.props.unrecognized,undefined)
+  assert.equal(foreign.body.props.createdAt,foreign.body.props.updatedAt)
+  assert.deepEqual(await del(descriptor)({id:'go-missing'}),{statusCode:404,body:{error:'Not found.',errorKey:'resource.error.notFound'}})
+} finally {
+  await pool.end()
+}`
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", reference, nativeID, publishedID, diagnostic.Error, diagnostic.ErrorKey)
+	command.Dir = fixture
+	command.Env = []string{"PATH=" + os.Getenv("PATH"), "GO_REFERENCE_DATABASE_URL=" + dsn}
+	if err := command.Run(); err != nil {
+		t.Fatal("the published CRUD operations could not share the native resource database")
+	}
+	readNative := provider.Read(t.Context(), nativeID, nil)
+	readPublished := provider.Read(t.Context(), publishedID, nil)
+	for _, item := range []struct {
+		response  resource.Response
+		id, label string
+	}{{readNative, nativeID, "go-edited-by-typescript"}, {readPublished, publishedID, "go-published"}} {
+		envelope, ok := item.response.Body.(map[string]database.Record)
+		if item.response.StatusCode != http.StatusOK || !ok || envelope["props"]["id"] != item.id || envelope["props"]["label"] != item.label {
+			t.Fatal("Go did not read the resource written by the published provider")
+		}
+	}
+	if removed := provider.Delete(t.Context(), publishedID); removed.StatusCode != http.StatusOK ||
+		provider.Read(t.Context(), publishedID, nil).StatusCode != http.StatusNotFound {
+		t.Fatal("Go could not remove the resource created by the published provider")
 	}
 }
