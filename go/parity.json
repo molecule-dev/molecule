@@ -11154,6 +11154,11 @@
           "mode": "contract",
           "path": "go/core/i18n/memory_test.go",
           "case": "TestDefaultTranslationProviderIsAppScoped"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/locales_test.go",
+          "case": "TestApplicationSelectsAdditionalEmbeddedLocaleCatalogs"
         }
       ],
       "implementation": [
@@ -12432,6 +12437,11 @@
           "mode": "contract",
           "path": "go/locales/catalog_test.go",
           "case": "TestEmbeddedLocaleCatalog/queue-rabbitmq"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/locales_test.go",
+          "case": "TestApplicationSelectsAdditionalEmbeddedLocaleCatalogs"
         }
       ],
       "implementation": [
@@ -13056,6 +13066,12 @@
           "path": "go/bonds/mediastreaming/hls/published_typescript_test.go",
           "case": "TestHLSSharedPublishedTypeScriptStreams",
           "receipt": "go/evidence/local-live-mysql-postgres-and-hls-093c0f1319.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/mediastreaming/hls/published_typescript_test.go",
+          "case": "TestHLSSharedPublishedTypeScriptStreams",
+          "receipt": "go/evidence/local-live-hls-custom-codec-114b829b57.json"
         }
       ],
       "implementation": [
