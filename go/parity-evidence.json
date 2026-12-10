@@ -15372,6 +15372,30 @@
         "path": "go/app/cart_test.go",
         "case": "TestPostgreSQLCartHTTP",
         "receipt": "go/evidence/local-live-cart-typescript-63e563b282.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_test.go",
+        "case": "TestPostgreSQLCartHTTP",
+        "receipt": "go/evidence/local-live-cart-rate-limit-6f3b870994.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_typescript_test.go",
+        "case": "TestPublishedCartSharesPostgreSQL/go-schema",
+        "receipt": "go/evidence/local-live-cart-rate-limit-6f3b870994.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_typescript_test.go",
+        "case": "TestPublishedCartSharesPostgreSQL/typescript-schema",
+        "receipt": "go/evidence/local-live-cart-rate-limit-6f3b870994.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_test.go",
+        "case": "TestSQLiteCartHTTP",
+        "receipt": "go/evidence/local-live-cart-rate-limit-6f3b870994.json"
       }
     ]
   },
