@@ -13915,6 +13915,12 @@
         "mode": "vendor-live",
         "path": "rust/crates/sms-twilio/tests/twilio_contract.rs",
         "receipt": "rust/evidence/twilio-account-live.json"
+      },
+      {
+        "case": "twilio_live_status_returns_unknown_for_a_synthetic_message_sid",
+        "mode": "vendor-live",
+        "path": "rust/crates/sms-twilio/tests/twilio_contract.rs",
+        "receipt": "rust/evidence/twilio-synthetic-status-live.json"
       }
     ],
     "implementation": [
