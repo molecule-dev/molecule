@@ -21738,22 +21738,36 @@
     ]
   },
   "@molecule/api-esign-hellosign": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/esign/hellosign/hellosign.go",
       "go/bonds/esign/hellosign/create.go",
-      "go/bonds/esign/hellosign/webhook.go"
+      "go/bonds/esign/hellosign/webhook.go",
+      "go/bonds/esign/hellosign/browser_js.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/esign/hellosign/hellosign_test.go",
-        "case": "TestHelloSignDocumentModesAndRegistry"
+        "case": "TestHelloSignDocumentModesAndRegistry",
+        "receipt": "go/evidence/stub-server-hellosign-e32eef209c.json"
       },
       {
         "mode": "stub-server",
         "path": "go/bonds/esign/hellosign/hellosign_test.go",
-        "case": "TestHelloSignLifecycleAndSignedWebhook"
+        "case": "TestHelloSignLifecycleAndSignedWebhook",
+        "receipt": "go/evidence/stub-server-hellosign-e32eef209c.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/esign/hellosign/published_typescript_test.go",
+        "case": "TestPublishedHelloSignWireAndResultsMatchGo",
+        "receipt": "go/evidence/stub-server-hellosign-e32eef209c.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/esign-hellosign"
       }
     ]
   },
