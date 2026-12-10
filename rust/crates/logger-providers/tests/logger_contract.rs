@@ -8,6 +8,8 @@ use std::{
     },
 };
 
+use axum::{Json, Router, extract::State, routing::post};
+use http::{HeaderMap, StatusCode};
 use molecule_api::{
     activity::{self, ActivityEvent, ActivitySink, ActivityStatus, ActivityType},
     bond::Registry,
@@ -17,7 +19,8 @@ use molecule_api::{
 };
 use molecule_api_logger_providers::{
     Console, ConsoleActivity, Destination, Format, InvalidLoggerName, Loglevel, Options, Pino,
-    PinoOptions, Stream, StructuredLogger, Transport, WinstonOptions, loglevel_number,
+    PinoOptions, Stream, StructuredLogger, Transport, WinstonHttp, WinstonHttpOptions,
+    WinstonOptions, loglevel_number,
 };
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -750,6 +753,124 @@ fn winston_matches_published_stream_formats_and_level_overrides() {
         }),
         reference
     );
+}
+
+#[tokio::test]
+#[ignore = "requires installing the exact published Winston bond"]
+async fn winston_http_matches_the_published_transport_on_loopback() {
+    let module = std::env::var_os("MOLECULE_TEST_WINSTON_JS_MODULE")
+        .expect("set MOLECULE_TEST_WINSTON_JS_MODULE to the published Winston entry");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/winston-http-reference.mjs");
+    let received = Arc::new(Mutex::new(Vec::new()));
+    let app = Router::new()
+        .route("/rust-winston", post(record_remote_log))
+        .with_state(received.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}/rust-winston", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let output = tokio::task::spawn_blocking({
+        let endpoint = endpoint.clone();
+        move || {
+            Command::new("node")
+                .arg(fixture)
+                .arg(module)
+                .arg(endpoint)
+                .output()
+        }
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published Winston HTTP delivery failed"
+    );
+    let mut published = std::mem::take(&mut *received.lock().unwrap());
+    published.sort_by_key(|event: &Value| event["message"].to_string());
+    assert_eq!(published.len(), 2);
+
+    let transport = Arc::new(
+        WinstonHttp::new(
+            &endpoint,
+            WinstonHttpOptions {
+                authorization: Some(SecretValue::new("Bearer rust-winston-fixture")),
+                ..WinstonHttpOptions::default()
+            },
+        )
+        .unwrap(),
+    );
+    let logger = StructuredLogger::with_winston_options(WinstonOptions {
+        transports: Some(vec![Transport {
+            destination: transport.clone(),
+            minimum: None,
+        }]),
+        ..WinstonOptions::default()
+    });
+    let fields = object(json!({"fixture":"rust-local"}));
+    let log = |level, message| {
+        logger.emit(Entry {
+            level,
+            message,
+            fields: &fields,
+        })
+    };
+    log(Level::Info, "rust-delivered");
+    log(Level::Warn, "rust-warned");
+    assert!(
+        transport
+            .flush(std::time::Duration::from_secs(3))
+            .await
+            .unwrap()
+    );
+    let mut native = std::mem::take(&mut *received.lock().unwrap());
+    native.sort_by_key(|event| event["message"].to_string());
+    assert_eq!(native, published);
+
+    assert!(
+        transport
+            .write_line(Level::Info, "unformatted log line")
+            .is_err()
+    );
+    log(Level::Error, "rust-refused");
+    assert!(
+        !transport
+            .flush(std::time::Duration::from_secs(3))
+            .await
+            .unwrap()
+    );
+    log(Level::Info, "rust-recovered");
+    assert!(
+        transport
+            .flush(std::time::Duration::from_secs(3))
+            .await
+            .unwrap()
+    );
+    assert!(WinstonHttp::new("http://example.test/events", WinstonHttpOptions::default()).is_err());
+    server.abort();
+}
+
+async fn record_remote_log(
+    State(records): State<Arc<Mutex<Vec<Value>>>>,
+    headers: HeaderMap,
+    Json(mut record): Json<Map<String, Value>>,
+) -> StatusCode {
+    assert_eq!(headers["content-type"], "application/json");
+    assert_eq!(headers["authorization"], "Bearer rust-winston-fixture");
+    let timestamp = record.remove("timestamp").unwrap();
+    assert!(
+        timestamp
+            .as_str()
+            .unwrap()
+            .parse::<chrono::DateTime<chrono::Utc>>()
+            .is_ok()
+    );
+    let failed = record["message"] == "rust-refused";
+    records.lock().unwrap().push(Value::Object(record));
+    if failed {
+        StatusCode::SERVICE_UNAVAILABLE
+    } else {
+        StatusCode::OK
+    }
 }
 
 struct Unavailable;

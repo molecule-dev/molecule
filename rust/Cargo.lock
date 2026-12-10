@@ -6125,11 +6125,15 @@ dependencies = [
 name = "molecule-api-logger-providers"
 version = "0.1.0"
 dependencies = [
+ "axum",
  "chrono",
  "hostname",
+ "http",
  "molecule-api",
+ "molecule-api-http",
  "serde_json",
  "tokio",
+ "url",
  "uuid",
 ]
 

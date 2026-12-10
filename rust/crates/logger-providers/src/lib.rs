@@ -1,6 +1,7 @@
 //! Structured console, Pino-style, and Winston-style logging destinations.
 
 mod activity;
+mod winston_http;
 
 use std::{
     backtrace::Backtrace,
@@ -22,6 +23,7 @@ use molecule_api::{
 use serde_json::{Map, Value, json};
 
 pub use activity::ConsoleActivity;
+pub use winston_http::{WinstonHttp, WinstonHttpOptions};
 
 static PINO_HOST: LazyLock<Option<String>> = LazyLock::new(|| {
     hostname::get()
