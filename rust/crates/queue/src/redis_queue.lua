@@ -31,17 +31,28 @@ end
 local time = redis.call('TIME')
 local now = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)
 
-if action == 'send' then
-    local id = ARGV[3]
+local function enqueue(id, body, delay)
     local present = redis.call('HGET', ids, id)
     if present then
         return id
     end
     local slot = string.format('%016.0f', redis.call('INCR', sequence))
-    redis.call('HSET', jobs, slot, ARGV[4])
+    redis.call('HSET', jobs, slot, body)
     redis.call('HSET', ids, id, slot)
-    redis.call('ZADD', available, now + tonumber(ARGV[5]), slot)
+    redis.call('ZADD', available, now + delay, slot)
     return id
+end
+
+if action == 'send' then
+    return enqueue(ARGV[3], ARGV[4], tonumber(ARGV[5]))
+end
+
+if action == 'send-batch' then
+    local result = {}
+    for index = 3, #ARGV, 3 do
+        table.insert(result, enqueue(ARGV[index], ARGV[index + 1], tonumber(ARGV[index + 2])))
+    end
+    return result
 end
 
 if action == 'receive' then

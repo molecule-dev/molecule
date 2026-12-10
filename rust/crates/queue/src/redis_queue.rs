@@ -214,6 +214,35 @@ struct Envelope {
     sent_millis: u64,
 }
 
+fn prepare_message(message: Message) -> Result<(String, Vec<u8>, u64)> {
+    if message.group_id.is_some() || message.delay > MAX_DELAY {
+        return Err(QueueError::UnsupportedOption);
+    }
+    let id = message
+        .id
+        .or(message.deduplication_id)
+        .unwrap_or_else(|| Uuid::new_v4().to_string());
+    if id.is_empty() || id.len() > 255 || id.chars().any(char::is_control) {
+        return Err(QueueError::InvalidMessage);
+    }
+    let sent_millis = millis(
+        SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map_err(|_| QueueError::Unavailable)?,
+    );
+    let encoded = serde_json::to_vec(&Envelope {
+        id: id.clone(),
+        body: message.body,
+        attributes: message.attributes,
+        sent_millis,
+    })
+    .map_err(|_| QueueError::InvalidMessage)?;
+    if encoded.len() > MAX_PAYLOAD {
+        return Err(QueueError::InvalidMessage);
+    }
+    Ok((id, encoded, millis(message.delay)))
+}
+
 impl Queue for Handle {
     fn name(&self) -> &QueueName {
         &self.name
@@ -221,34 +250,26 @@ impl Queue for Handle {
 
     fn send(&self, message: Message) -> QueueFuture<'_, String> {
         Box::pin(async move {
-            if message.group_id.is_some() || message.delay > MAX_DELAY {
-                return Err(QueueError::UnsupportedOption);
-            }
-            let id = message
-                .id
-                .or(message.deduplication_id)
-                .unwrap_or_else(|| Uuid::new_v4().to_string());
-            if id.is_empty() || id.len() > 255 || id.chars().any(char::is_control) {
-                return Err(QueueError::InvalidMessage);
-            }
-            let sent_millis = millis(
-                SystemTime::now()
-                    .duration_since(SystemTime::UNIX_EPOCH)
-                    .map_err(|_| QueueError::Unavailable)?,
-            );
-            let encoded = serde_json::to_vec(&Envelope {
-                id: id.clone(),
-                body: message.body,
-                attributes: message.attributes,
-                sent_millis,
-            })
-            .map_err(|_| QueueError::InvalidMessage)?;
-            if encoded.len() > MAX_PAYLOAD {
-                return Err(QueueError::InvalidMessage);
-            }
+            let (id, encoded, delay) = prepare_message(message)?;
             let mut operation = self.command("send");
-            operation.arg(id).arg(encoded).arg(millis(message.delay));
+            operation.arg(id).arg(encoded).arg(delay);
             call::<Option<String>>(&self.shared, &operation)
+                .await?
+                .ok_or(QueueError::Closed)
+        })
+    }
+
+    fn send_batch(&self, messages: Vec<Message>) -> QueueFuture<'_, Vec<String>> {
+        Box::pin(async move {
+            if messages.is_empty() {
+                return Ok(Vec::new());
+            }
+            let mut operation = self.command("send-batch");
+            for message in messages {
+                let (id, encoded, delay) = prepare_message(message)?;
+                operation.arg(id).arg(encoded).arg(delay);
+            }
+            call::<Option<Vec<String>>>(&self.shared, &operation)
                 .await?
                 .ok_or(QueueError::Closed)
         })

@@ -926,6 +926,63 @@ async fn redis_live_queue_contract_and_independent_client_leases() {
     check.unwrap();
 }
 
+#[tokio::test]
+#[ignore = "requires isolated Redis in REDIS_URL and a unique rust-prefixed namespace"]
+async fn redis_live_batch_validates_every_message_before_writing_and_keeps_order() {
+    let url = std::env::var("REDIS_URL").expect("set the scoped Redis URL");
+    let namespace = format!("rust-batch-{}", Uuid::new_v4().simple());
+    let writer = RedisQueue::open(&url, &namespace).await.unwrap();
+    let reader = RedisQueue::open(&url, &namespace).await.unwrap();
+    let name = QueueName::new("rust-live-batch").unwrap();
+    let writes = writer.queue(name.clone()).await.unwrap();
+    let reads = reader.queue(name.clone()).await.unwrap();
+
+    let message = |id: &str, body: &str| Message {
+        id: Some(id.to_owned()),
+        ..Message::new(json!(body))
+    };
+    assert_eq!(
+        writes
+            .send_batch(vec![
+                message("rust-first", "rust-valid"),
+                message("", "rust-invalid")
+            ])
+            .await,
+        Err(QueueError::InvalidMessage)
+    );
+    assert_eq!(reads.size().await.unwrap(), 0);
+    assert!(writes.send_batch(Vec::new()).await.unwrap().is_empty());
+
+    let ids = writes
+        .send_batch(vec![
+            message("rust-first", "rust-original"),
+            message("rust-first", "rust-duplicate"),
+            message("rust-second", "rust-next"),
+        ])
+        .await
+        .unwrap();
+    assert_eq!(ids, ["rust-first", "rust-first", "rust-second"]);
+    assert_eq!(reads.size().await.unwrap(), 2);
+    let delivered = reads.receive(ReceiveOptions::default()).await.unwrap();
+    assert_eq!(
+        delivered
+            .iter()
+            .map(|entry| (entry.id.as_str(), entry.body.as_str().unwrap()))
+            .collect::<Vec<_>>(),
+        [
+            ("rust-first", "rust-original"),
+            ("rust-second", "rust-next"),
+        ]
+    );
+    for entry in delivered {
+        entry.ack().await.unwrap();
+    }
+    writer.delete_queue(name).await.unwrap();
+    assert_eq!(reads.size().await, Err(QueueError::Closed));
+    writer.close().await.unwrap();
+    reader.close().await.unwrap();
+}
+
 async fn two_clients(
     one: std::sync::Arc<dyn molecule_api::queue::Queue>,
     two: std::sync::Arc<dyn molecule_api::queue::Queue>,
