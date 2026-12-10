@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "result": "passed",
-  "runtimeCommit": "fa9d962afdb14f4223cba2dd72101f602a1fb531",
-  "sourceTree": "de1a08452d642f6a150263939789c54b103405a2",
+  "runtimeCommit": "bef039d9f49e024b198ad3ec342728a4661f27c0",
+  "sourceTree": "605b4c978700066dc27db36586c5a150b2a23e30",
   "mode": "contract",
   "cases": [
     "video_http_confines_inputs_and_matches_the_status_contract"
@@ -12,7 +12,7 @@
     "queue": "@molecule/api-queue-memory@1.0.6",
     "fixture": "rust/crates/video-render/tests/video-web-reference.mjs"
   },
-  "scope": "Compared exact HTTP status and body contracts with the installed package for confined enqueue, unknown jobs, and cancellation, plus queue envelopes and normalized dynamic values. Native Axum additionally enforced authenticated access and symlink confinement.",
+  "scope": "Compared exact HTTP status and body contracts with the installed package for confined enqueue, unknown jobs, and cancellation, plus queue envelopes and normalized dynamic values. Native Axum additionally enforced authenticated access and symlink confinement. A second signed-in account received the same 404 as an unknown job on both status and cancellation, while the owner completed the published workflow.",
   "tests": {
     "passed": 1,
     "failed": 0,

@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "result": "passed",
-  "runtimeCommit": "fa9d962afdb14f4223cba2dd72101f602a1fb531",
-  "sourceTree": "de1a08452d642f6a150263939789c54b103405a2",
+  "runtimeCommit": "bef039d9f49e024b198ad3ec342728a4661f27c0",
+  "sourceTree": "605b4c978700066dc27db36586c5a150b2a23e30",
   "mode": "local-live",
-  "scope": "A real FFmpeg process rendered a synthetic local clip to relative and server-minted absolute destinations. The queue worker produced a playable MP4 and a terminal status with time and progress. A second write preserved the first output, and cancellation left no published output.",
+  "scope": "A real FFmpeg process rendered a synthetic local clip to relative and server-minted absolute destinations. The queue worker produced a playable MP4 and a terminal status with time and progress. A second write preserved the first output, and cancellation left no published output. The actual subscription consumed and acknowledged the queued render without manual delivery.",
   "services": {
     "FFmpeg": {
       "cases": [
