@@ -8,7 +8,7 @@ use molecule_api_email::render_mime_with_headers;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{AwsCredentials, AwsJson, Config};
+use crate::{AwsCredentials, AwsJson, Config, SigningCredentials};
 
 pub struct Ses(AwsJson);
 
@@ -17,11 +17,13 @@ impl Ses {
         Ok(Self(AwsJson::new("ses", credentials, config)?))
     }
 
+    /// Resolve credentials through the AWS default chain on the first request.
     pub fn from_env() -> Result<Self, HttpError> {
-        Self::new(
-            AwsCredentials::from_env()?,
+        Ok(Self(AwsJson::with_credentials(
+            "ses",
+            SigningCredentials::DefaultChain(Box::default()),
             Config::from_env("AWS_SES_REGION", "AWS_SES_ENDPOINT"),
-        )
+        )?))
     }
 
     /// Check regional SES access and account flags without sending an email.

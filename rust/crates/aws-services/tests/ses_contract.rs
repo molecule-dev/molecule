@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{io::Write, process::Command, time::Duration};
 
 use axum::{
     Json, Router,
@@ -95,6 +95,81 @@ fn message(recipient: &str) -> Message {
         text_key: None,
         html_key: None,
     }
+}
+
+#[tokio::test]
+async fn ses_default_chain_signs_with_environment_and_shared_profile_credentials() {
+    const CHILD: &str = "MOLECULE_RUST_SES_DEFAULT_CHAIN_CASE";
+    const PROFILE: &str = "rust-ses-shared-profile";
+    const ENVIRONMENT: &str = "rust-ses-env-credentials";
+    const MISSING: &str = "rust-ses-no-credentials";
+    const SESSION: &str = "rust-ses-fixture-session";
+    if let Ok(case) = std::env::var(CHILD) {
+        let ses = Ses::from_env().expect("load a scoped SES transport without contacting AWS");
+        let account = ses.account().await;
+        if case == MISSING {
+            assert_eq!(
+                account,
+                Err(molecule_api::http::HttpError::InvalidConfiguration)
+            );
+        } else {
+            assert_eq!(account.unwrap().sending_enabled, Some(true));
+        }
+        return;
+    }
+
+    let (endpoint, mut calls, server) = fixture().await;
+    let config = tempfile::tempdir().unwrap();
+    let mut credentials = tempfile::NamedTempFile::new_in(config.path()).unwrap();
+    writeln!(credentials, "[{PROFILE}]\naws_access_key_id = {PROFILE}\naws_secret_access_key = rust-ses-profile-fixture").unwrap();
+    let cases = tokio::task::spawn_blocking(move || {
+        [PROFILE, ENVIRONMENT, MISSING].map(|case| {
+            let mut command = Command::new(std::env::current_exe().unwrap());
+            command
+                .args([
+                    "--exact",
+                    "ses_default_chain_signs_with_environment_and_shared_profile_credentials",
+                ])
+                .env_clear()
+                .env(CHILD, case)
+                .env("AWS_SES_ENDPOINT", &endpoint)
+                .env("AWS_SES_REGION", "us-east-1")
+                .env("AWS_EC2_METADATA_DISABLED", "true")
+                .env("AWS_CONFIG_FILE", config.path().join("config"))
+                .env("AWS_SHARED_CREDENTIALS_FILE", credentials.path())
+                .env(
+                    "AWS_PROFILE",
+                    if case == MISSING { MISSING } else { PROFILE },
+                );
+            if case == ENVIRONMENT {
+                command
+                    .env("AWS_ACCESS_KEY_ID", ENVIRONMENT)
+                    .env("AWS_SECRET_ACCESS_KEY", "rust-ses-env-fixture")
+                    .env("AWS_SESSION_TOKEN", SESSION);
+            }
+            command.output().unwrap().status.success()
+        })
+    })
+    .await
+    .unwrap();
+    assert_eq!(cases, [true; 3], "SES default-chain fixture did not pass");
+    for (key, token) in [(PROFILE, None), (ENVIRONMENT, Some(SESSION))] {
+        let (path, method, headers, body) = calls.try_recv().unwrap();
+        assert_eq!(path, "/wire/v2/email/account");
+        assert_eq!(method, Method::GET);
+        assert_eq!(body, Value::Null);
+        let signature = headers[header::AUTHORIZATION].to_str().unwrap();
+        assert!(signature.starts_with(&format!("AWS4-HMAC-SHA256 Credential={key}/")));
+        assert!(signature.contains("/us-east-1/ses/aws4_request"));
+        assert_eq!(
+            headers
+                .get("x-amz-security-token")
+                .map(|value| value.to_str().unwrap()),
+            token
+        );
+    }
+    assert!(calls.try_recv().is_err());
+    server.abort();
 }
 
 #[tokio::test]

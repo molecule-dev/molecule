@@ -6,11 +6,17 @@ mod translate;
 
 use std::time::{Duration, SystemTime};
 
-use aws_credential_types::Credentials;
+use aws_config::{
+    Region, default_provider::credentials::DefaultCredentialsChain, provider_config::ProviderConfig,
+};
+use aws_credential_types::{Credentials, provider::ProvideCredentials};
 use aws_sigv4::{
     http_request::{SignableBody, SignableRequest, SigningSettings, sign},
     sign::v4,
 };
+use aws_smithy_http_client::pool::{Client as AwsHttpClient, ConnectionPool};
+use aws_smithy_http_client::proxy::ProxyConfig;
+use aws_smithy_http_client::tls::{Provider, rustls_provider::CryptoMode};
 use http::{Method, Request, header};
 use molecule_api::{
     http::{HttpClient, HttpError},
@@ -18,6 +24,7 @@ use molecule_api::{
 };
 use molecule_api_http::{Fetch, ai_transport::secure_endpoint};
 use serde::{Serialize, de::DeserializeOwned};
+use tokio::sync::OnceCell;
 use url::Url;
 
 pub use ses::{Ses, SesAccount};
@@ -91,11 +98,52 @@ impl Config {
 }
 
 struct AwsJson {
-    credentials: Credentials,
+    credentials: SigningCredentials,
     region: String,
     endpoint: Url,
     service: &'static str,
     transport: Fetch,
+    timeout: Duration,
+}
+
+enum SigningCredentials {
+    Explicit(Credentials),
+    DefaultChain(Box<OnceCell<DefaultCredentialsChain>>),
+}
+
+impl SigningCredentials {
+    async fn get(&self, region: &str, timeout: Duration) -> Result<Credentials, HttpError> {
+        let chain = match self {
+            Self::Explicit(credentials) => return Ok(credentials.clone()),
+            Self::DefaultChain(chain) => chain,
+        };
+        tokio::time::timeout(timeout, async {
+            let chain = chain
+                .get_or_try_init(|| async {
+                    let pool = ConnectionPool::builder()
+                        .proxy_config(ProxyConfig::from_env())
+                        .tls_provider(Provider::Rustls(CryptoMode::AwsLc))
+                        .build_https()
+                        .map_err(|_| HttpError::InvalidConfiguration)?;
+                    let client =
+                        AwsHttpClient::new(&pool).map_err(|_| HttpError::InvalidConfiguration)?;
+                    Ok::<_, HttpError>(
+                        DefaultCredentialsChain::builder()
+                            .configure(ProviderConfig::without_region().with_http_client(client))
+                            .region(Region::new(region.to_owned()))
+                            .build()
+                            .await,
+                    )
+                })
+                .await?;
+            chain
+                .provide_credentials()
+                .await
+                .map_err(|_| HttpError::InvalidConfiguration)
+        })
+        .await
+        .map_err(|_| HttpError::TimedOut)?
+    }
 }
 
 impl AwsJson {
@@ -104,13 +152,33 @@ impl AwsJson {
         credentials: AwsCredentials,
         config: Config,
     ) -> Result<Self, HttpError> {
+        if credentials.access_key_id.expose().is_empty()
+            || credentials.secret_access_key.expose().is_empty()
+        {
+            return Err(HttpError::InvalidConfiguration);
+        }
+        let credentials = Credentials::new(
+            credentials.access_key_id.expose(),
+            credentials.secret_access_key.expose(),
+            credentials
+                .session_token
+                .map(|token| token.expose().to_owned()),
+            None,
+            "molecule-config",
+        );
+        Self::with_credentials(service, SigningCredentials::Explicit(credentials), config)
+    }
+
+    fn with_credentials(
+        service: &'static str,
+        credentials: SigningCredentials,
+        config: Config,
+    ) -> Result<Self, HttpError> {
         if config.region.is_empty()
             || !config
                 .region
                 .bytes()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
-            || credentials.access_key_id.expose().is_empty()
-            || credentials.secret_access_key.expose().is_empty()
         {
             return Err(HttpError::InvalidConfiguration);
         }
@@ -134,23 +202,16 @@ impl AwsJson {
             return Err(HttpError::InvalidConfiguration);
         }
         Ok(Self {
-            credentials: Credentials::new(
-                credentials.access_key_id.expose(),
-                credentials.secret_access_key.expose(),
-                credentials
-                    .session_token
-                    .map(|token| token.expose().to_owned()),
-                None,
-                "molecule-config",
-            ),
+            credentials,
             region: config.region,
             endpoint,
             service,
             transport: Fetch::new(config.timeout)?,
+            timeout: config.timeout,
         })
     }
 
-    fn request(
+    async fn request(
         &self,
         method: Method,
         route: &[&str],
@@ -174,7 +235,11 @@ impl AwsJson {
             builder = builder.header(header::CONTENT_TYPE, "application/json");
         }
         let mut request = builder.body(body).map_err(|_| HttpError::InvalidRequest)?;
-        let identity = self.credentials.clone().into();
+        let identity = self
+            .credentials
+            .get(&self.region, self.timeout)
+            .await?
+            .into();
         let signing = v4::SigningParams::builder()
             .identity(&identity)
             .region(&self.region)
@@ -212,7 +277,7 @@ impl AwsJson {
         path: &[&str],
         body: Vec<u8>,
     ) -> Result<T, HttpError> {
-        let request = self.request(method, path, None, body)?;
+        let request = self.request(method, path, None, body).await?;
         let response = self.transport.request(request, None).await?;
         serde_json::from_slice(response.body()).map_err(|_| HttpError::InvalidResponse)
     }
@@ -225,7 +290,9 @@ impl AwsJson {
         let body = serde_json::to_vec(data).map_err(|_| HttpError::InvalidRequest)?;
         let mut delay_ms = 80;
         loop {
-            let request = self.request(Method::POST, &[], Some(target), body.clone())?;
+            let request = self
+                .request(Method::POST, &[], Some(target), body.clone())
+                .await?;
             match self.transport.request(request, None).await {
                 Err(HttpError::Rejected(429 | 500 | 502 | 503 | 504) | HttpError::Unavailable)
                     if delay_ms <= 160 =>

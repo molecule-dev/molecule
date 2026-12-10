@@ -5006,8 +5006,10 @@ name = "molecule-api-aws-services"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "aws-config",
  "aws-credential-types",
  "aws-sigv4",
+ "aws-smithy-http-client",
  "axum",
  "base64 0.22.1",
  "http",
@@ -5017,6 +5019,7 @@ dependencies = [
  "regex-lite",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "url",
  "uuid",
