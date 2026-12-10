@@ -26020,6 +26020,18 @@
         "path": "go/bonds/pdf/puppeteer/pdf_test.go",
         "case": "TestChromiumPopplerPDFLive",
         "receipt": "go/evidence/local-live-canvas-interoperability-01cd170d8d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/pdf/puppeteer/pdf_test.go",
+        "case": "TestChromiumPopplerPDFLive",
+        "receipt": "go/evidence/local-live-puppeteer-pdf-351b953767.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/pdf/puppeteer/published_typescript_test.go",
+        "case": "TestChromiumPDFMatchesPublishedProvider",
+        "receipt": "go/evidence/local-live-puppeteer-pdf-351b953767.json"
       }
     ]
   },
