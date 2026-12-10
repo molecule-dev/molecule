@@ -12636,6 +12636,18 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
+          "mode": "local-live",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "receipt": "rust/evidence/payment-recurring-store-ownership-local-live.json"
+        },
+        {
+          "case": "postgres_signed_payment_notifications_are_ordered_and_account_scoped",
+          "mode": "local-live",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "receipt": "rust/evidence/payment-recurring-store-ownership-local-live.json"
+        },
+        {
           "case": "google_play_rtdn_rechecks_subscription_and_product_against_the_publisher",
           "mode": "stub-server",
           "path": "rust/crates/payments-google/tests/google_play_contract.rs",
@@ -12836,6 +12848,18 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
+          "mode": "local-live",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "receipt": "rust/evidence/payment-recurring-store-ownership-local-live.json"
+        },
+        {
+          "case": "postgres_signed_payment_notifications_are_ordered_and_account_scoped",
+          "mode": "local-live",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "receipt": "rust/evidence/payment-recurring-store-ownership-local-live.json"
+        },
         {
           "case": "google_play_rtdn_rechecks_subscription_and_product_against_the_publisher",
           "mode": "stub-server",
@@ -16236,6 +16260,18 @@
           "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
           "mode": "local-live",
           "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "receipt": "rust/evidence/payment-recurring-store-ownership-local-live.json"
+        },
+        {
+          "case": "postgres_signed_payment_notifications_are_ordered_and_account_scoped",
+          "mode": "local-live",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "receipt": "rust/evidence/payment-recurring-store-ownership-local-live.json"
+        },
+        {
+          "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
+          "mode": "local-live",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
           "receipt": "rust/evidence/payment-notifications-signed-stripe-sqlite-postgres-local-live.json"
         },
         {
@@ -17016,6 +17052,18 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
+          "mode": "local-live",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "receipt": "rust/evidence/payment-recurring-store-ownership-local-live.json"
+        },
+        {
+          "case": "postgres_signed_payment_notifications_are_ordered_and_account_scoped",
+          "mode": "local-live",
+          "path": "rust/crates/payment-resource/tests/verification_contract.rs",
+          "receipt": "rust/evidence/payment-recurring-store-ownership-local-live.json"
+        },
         {
           "case": "apple_bond_projects_only_verified_current_subscription_updates",
           "mode": "contract",
