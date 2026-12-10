@@ -3,7 +3,7 @@
 mod handler;
 mod mask;
 
-use std::{fmt, fmt::Write as _};
+use std::{borrow::Cow, fmt, fmt::Write as _};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use qrcodegen::{Mask, QrCode, QrCodeEcc, QrSegment, Version};
@@ -41,6 +41,17 @@ pub enum Format {
     Svg,
     Png,
     DataUrl,
+}
+
+/// The content encoding determines how scanners interpret non-ASCII input.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Encoding {
+    /// Store the original UTF-8 text and identify it with a UTF-8 ECI segment.
+    #[default]
+    Utf8,
+    /// Reproduce the published JavaScript encoder's low byte per UTF-16 unit.
+    /// Use this when reproducing an existing symbol or comparing saved assets.
+    LegacyByteMode,
 }
 
 pub struct Options<'a> {
@@ -121,41 +132,72 @@ impl Matrix {
 }
 
 pub fn build_matrix(value: &str, correction: Correction, margin: u32) -> Result<Matrix, QrError> {
+    build_matrix_with_encoding(value, correction, margin, Encoding::Utf8)
+}
+
+pub fn build_matrix_with_encoding(
+    value: &str,
+    correction: Correction,
+    margin: u32,
+    encoding: Encoding,
+) -> Result<Matrix, QrError> {
     if value.is_empty() {
         return Err(QrError::MissingValue);
     }
-    if value.len() > MAX_QR_BYTES {
+    if value.len() > MAX_QR_BYTES * 3 {
         return Err(QrError::DataTooLong);
     }
     let ascii = value.is_ascii();
+    let use_eci = !ascii && encoding == Encoding::Utf8;
+    let bytes = match encoding {
+        Encoding::LegacyByteMode if !ascii => Cow::Owned(
+            value
+                .encode_utf16()
+                .take(MAX_QR_BYTES + 1)
+                .map(|unit| unit.to_le_bytes()[0])
+                .collect(),
+        ),
+        _ => Cow::Borrowed(value.as_bytes()),
+    };
+    if bytes.len() > MAX_QR_BYTES {
+        return Err(QrError::DataTooLong);
+    }
     let correction = correction.into();
     let mut segments = Vec::with_capacity(2);
-    if !ascii {
+    if use_eci {
         segments.push(QrSegment::make_eci(26));
     }
-    segments.push(QrSegment::make_bytes(value.as_bytes()));
+    segments.push(QrSegment::make_bytes(&bytes));
     let qr = QrCode::encode_segments_advanced(
         &segments,
         correction,
         Version::MIN,
         Version::MAX,
-        ascii.then_some(Mask::new(0)),
+        (!use_eci).then_some(Mask::new(0)),
         false,
     )
     .map_err(|_| QrError::DataTooLong)?;
     if margin > (MAX_IMAGE_SIDE - qr.size() as u32) / 2 {
         return Err(QrError::InvalidMargin);
     }
-    let qr = if ascii {
-        mask::client_compatible(&segments, correction, qr)?
-    } else {
+    let qr = if use_eci {
         qr
+    } else {
+        mask::client_compatible(&segments, correction, qr)?
     };
     Ok(Matrix { qr, margin })
 }
 
 pub fn generate(value: &str, options: &Options<'_>) -> Result<Output, QrError> {
-    let matrix = build_matrix(value, options.correction, options.margin)?;
+    generate_with_encoding(value, options, Encoding::Utf8)
+}
+
+pub fn generate_with_encoding(
+    value: &str,
+    options: &Options<'_>,
+    encoding: Encoding,
+) -> Result<Output, QrError> {
+    let matrix = build_matrix_with_encoding(value, options.correction, options.margin, encoding)?;
     match options.format {
         Format::Svg => render_svg(&matrix, options).map(Output::Svg),
         Format::Png => render_png(&matrix, options).map(Output::Png),

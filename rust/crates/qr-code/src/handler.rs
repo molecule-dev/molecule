@@ -7,8 +7,8 @@ use percent_encoding::percent_decode_str;
 use serde_json::json;
 
 use crate::{
-    Correction, Format, Options, Output, PNG_CONTENT_TYPE, QrError, SVG_CONTENT_TYPE, build_matrix,
-    generate, render_svg_with_dimensions, svg_data_url,
+    Correction, Encoding, Format, Options, Output, PNG_CONTENT_TYPE, QrError, SVG_CONTENT_TYPE,
+    build_matrix_with_encoding, generate_with_encoding, render_svg_with_dimensions, svg_data_url,
 };
 
 #[async_trait]
@@ -35,7 +35,10 @@ impl Default for HandlerOptions {
 }
 
 #[derive(Default)]
-pub struct Handler(HandlerOptions);
+pub struct Handler {
+    options: HandlerOptions,
+    encoding: Encoding,
+}
 
 struct RequestOptions<'a> {
     render: Options<'a>,
@@ -44,11 +47,16 @@ struct RequestOptions<'a> {
 }
 
 impl RequestOptions<'_> {
-    fn generate(&self, value: &str) -> Result<Output, QrError> {
+    fn generate(&self, value: &str, encoding: Encoding) -> Result<Output, QrError> {
         if self.render.format == Format::Png {
-            return generate(value, &self.render);
+            return generate_with_encoding(value, &self.render, encoding);
         }
-        let matrix = build_matrix(value, self.render.correction, self.render.margin)?;
+        let matrix = build_matrix_with_encoding(
+            value,
+            self.render.correction,
+            self.render.margin,
+            encoding,
+        )?;
         let svg = render_svg_with_dimensions(&matrix, &self.render, self.size, self.margin)?;
         Ok(if self.render.format == Format::DataUrl {
             svg_data_url(svg)
@@ -60,7 +68,15 @@ impl RequestOptions<'_> {
 
 impl Handler {
     pub fn new(options: HandlerOptions) -> Self {
-        Self(options)
+        Self {
+            options,
+            ..Self::default()
+        }
+    }
+
+    pub fn with_encoding(mut self, encoding: Encoding) -> Self {
+        self.encoding = encoding;
+        self
     }
 
     pub async fn handle(&self, value: Option<&str>, query: &[(&str, &str)]) -> Response<Vec<u8>> {
@@ -68,7 +84,7 @@ impl Handler {
             return bad_request("Missing path parameter `:value`.");
         };
         let decoded = decode(value);
-        if let Some(validator) = &self.0.validator {
+        if let Some(validator) = &self.options.validator {
             if let Err(error) = validator.validate(&decoded).await {
                 return bad_request(&error);
             }
@@ -77,7 +93,7 @@ impl Handler {
             Ok(options) => options,
             Err(error) => return bad_request(&error),
         };
-        let rendered = match options.generate(&decoded) {
+        let rendered = match options.generate(&decoded, self.encoding) {
             Ok(rendered) => rendered,
             Err(error) => return bad_request(&error.to_string()),
         };
@@ -108,7 +124,7 @@ impl Handler {
                 .find_map(|(key, value)| (*key == wanted).then_some(*value))
         };
         let format = match first("format") {
-            None => self.0.default_format,
+            None => self.options.default_format,
             Some("svg") => Format::Svg,
             Some("png") => Format::Png,
             Some("dataUrl") => Format::DataUrl,
@@ -119,11 +135,11 @@ impl Handler {
             }
         };
         let size =
-            first("size").map_or_else(|| f64::from(self.0.default_size), coerce_numeric_text);
+            first("size").map_or_else(|| f64::from(self.options.default_size), coerce_numeric_text);
         if !size.is_finite() || size <= 0.0 || (format == Format::Png && size.fract() != 0.0) {
             return Err("size must be a positive number".to_owned());
         }
-        let maximum = self.0.max_size.min(super::MAX_IMAGE_SIDE);
+        let maximum = self.options.max_size.min(super::MAX_IMAGE_SIDE);
         if size > f64::from(maximum) {
             return Err(format!("size must be ≤ {maximum}"));
         }
