@@ -2,7 +2,7 @@ use std::{net::SocketAddr, num::NonZeroU32, sync::Arc};
 
 use axum::{
     Json, Router,
-    extract::{ConnectInfo, Path, Query, Request, State},
+    extract::{ConnectInfo, Path, RawQuery, Request, State},
     http::{HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -13,12 +13,14 @@ use molecule_api::{
     data_store::Page,
     database::ErrorKind,
     i18n::{TranslateOptions, translate},
-    middleware::body::JsonBody,
+    middleware::{
+        body::JsonBody,
+        validation::{coerce_number, query_values},
+    },
     rate_limit::{Throttle, throttle},
     resource::Error,
 };
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource, can_manage_resource};
-use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -307,26 +309,16 @@ async fn unsubscribe(
     Ok(Json(record))
 }
 
-#[derive(Deserialize)]
-struct Filters {
-    channel: Option<String>,
-    status: Option<String>,
-    topic: Option<String>,
-    page: Option<String>,
-    limit: Option<String>,
-}
-
-async fn list(State(app): State<App>, Query(query): Query<Filters>) -> Result<Json<Value>, Error> {
+async fn list(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>, Error> {
+    let query = query_values(query.as_deref().unwrap_or_default());
     let channel = query
-        .channel
-        .as_deref()
-        .map(|value| app.channel(Some(value)))
+        .get("channel")
+        .map(|value| app.channel(value.as_str()))
         .transpose()?;
     let status = query
-        .status
-        .as_deref()
+        .get("status")
         .map(|value| {
-            Status::parse(value).ok_or_else(|| {
+            value.as_str().and_then(Status::parse).ok_or_else(|| {
                 app.error(
                     StatusCode::BAD_REQUEST,
                     "subscriber.error.invalidStatus",
@@ -335,15 +327,27 @@ async fn list(State(app): State<App>, Query(query): Query<Filters>) -> Result<Js
             })
         })
         .transpose()?;
-    let page = positive(query.page.as_deref(), 1);
-    let limit = positive(query.limit.as_deref(), 20).min(100);
+    let topic = query
+        .get("topic")
+        .map(|topic| {
+            topic.as_str().ok_or_else(|| {
+                app.error(
+                    StatusCode::BAD_REQUEST,
+                    "subscriber.error.invalidTopic",
+                    "topic must be a single string",
+                )
+            })
+        })
+        .transpose()?;
+    let page = positive(query.get("page"), 1, u32::MAX);
+    let limit = positive(query.get("limit"), 20, 100);
     let offset = (page - 1).saturating_mul(limit);
     let (records, total) = app
         .store
         .list(
             channel,
             status,
-            query.topic.as_deref(),
+            topic,
             Page {
                 offset,
                 limit: NonZeroU32::new(limit).expect("nonzero query limit"),
@@ -356,10 +360,12 @@ async fn list(State(app): State<App>, Query(query): Query<Filters>) -> Result<Js
     ))
 }
 
-fn positive(raw: Option<&str>, default: u32) -> u32 {
-    raw.and_then(|value| value.parse::<i64>().ok())
-        .filter(|value| *value != 0)
-        .map_or(default, |value| value.clamp(1, i64::from(u32::MAX)) as u32)
+fn positive(raw: Option<&Value>, default: u32, maximum: u32) -> u32 {
+    raw.map(coerce_number)
+        .filter(|value| !value.is_nan() && *value != 0.0)
+        .map(|value| value.clamp(1.0, f64::from(maximum)))
+        .filter(|value| value.fract() == 0.0)
+        .map_or(default, |value| value as u32)
 }
 
 async fn read(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Record>, Error> {

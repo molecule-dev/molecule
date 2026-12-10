@@ -202,6 +202,45 @@ async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {
     let (status, _, page) = call(&operator, "GET", &filter, Some(&admin_token), Value::Null).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(page, json!({"data":[],"total":1,"page":2,"limit":1}));
+    let numeric = format!("/subscribers?topic={fixture}&page=0x2&limit=%201e0%20");
+    let (status, _, coerced) =
+        call(&operator, "GET", &numeric, Some(&admin_token), Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(coerced, page);
+    let repeated = format!("/subscribers?topic={fixture}&page=2&page=2&limit=1&limit=1");
+    let (status, _, fallback) =
+        call(&operator, "GET", &repeated, Some(&admin_token), Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        (fallback["page"].as_u64(), fallback["limit"].as_u64()),
+        (Some(1), Some(20))
+    );
+    assert_eq!(fallback["data"].as_array().unwrap().len(), 1);
+    for (query, key) in [
+        (
+            "channel=email&channel=sms",
+            "subscriber.error.invalidChannel",
+        ),
+        (
+            "status=confirmed&status=pending",
+            "subscriber.error.invalidStatus",
+        ),
+        (
+            "topic=rust-one&topic=rust-two",
+            "subscriber.error.invalidTopic",
+        ),
+    ] {
+        let (status, _, body) = call(
+            &operator,
+            "GET",
+            &format!("/subscribers?{query}"),
+            Some(&admin_token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["errorKey"], key);
+    }
     let invalid = call(
         &operator,
         "GET",
