@@ -1,10 +1,80 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    io::Write,
+    path::Path,
+    process::{Command, Stdio},
+};
 
 use chrono::{TimeZone, Utc};
 use molecule_api_formula_engine::{
     Cell, Config, Error, EvaluateOptions, GraphOrder, Range, Sheet, Value, collect_references,
     date_to_serial, evaluate, parse_formula, precedents, serial_to_date, topological_sort,
 };
+use serde_json::json;
+
+#[test]
+#[ignore = "requires the pinned published formula engine"]
+fn formula_criteria_matches_the_published_sheet_and_utf16_wildcards() {
+    let fixture = std::env::var_os("MOLECULE_TEST_FORMULA_JS_DIR").unwrap();
+    let cells = json!({
+        "A1":16, "A2":8, "A3":16, "A4":0, "A5":false,
+        "B1":"éclair", "B2":"ÉCLAIR", "B3":"😀", "B4":"x", "B5":"x\nz",
+        "B6":"ſample", "B7":"Sample", "B8":"x\u{2028}z",
+        "C1":"word\n*", "C2":"FALſE", "D1":10, "D2":20, "D3":30
+    });
+    let formulas = [
+        r#"=COUNTIF(A1:A3,"0x10")"#.to_owned(),
+        r#"=SUMIF(A1:A3,">=0b10000",D1:D3)"#.to_owned(),
+        "=COUNTIF(A1:A3,\"\u{feff}0o20\")".to_owned(),
+        r#"=COUNTIF(B1:B2,"é*")"#.to_owned(),
+        r#"=COUNTIF(B3:B4,"?")"#.to_owned(),
+        r#"=COUNTIF(B3:B4,"??")"#.to_owned(),
+        r#"=COUNTIF(B4:B8,"x*")"#.to_owned(),
+        r#"=COUNTIF(B6:B7,"s*")"#.to_owned(),
+        "=COUNTIF(A4:A5,C2)".to_owned(),
+        "=COUNTIF(B1:B8,C1)".to_owned(),
+    ];
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/criteria-reference.mjs");
+    let mut process = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(script)
+        .arg(fixture)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let payload = json!({"cells":&cells,"formulas":&formulas});
+    process
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(&serde_json::to_vec(&payload).unwrap())
+        .unwrap();
+    let output = process.wait_with_output().unwrap();
+    assert!(output.status.success());
+    let expected: Vec<f64> = serde_json::from_slice(&output.stdout).unwrap();
+
+    let mut sheet = Sheet::new(Config::default());
+    let options = EvaluateOptions::default();
+    for (cell, value) in cells.as_object().unwrap() {
+        let literal = match value {
+            serde_json::Value::Number(value) => Value::Number(value.as_f64().unwrap()),
+            serde_json::Value::String(value) => Value::Text(value.clone()),
+            serde_json::Value::Bool(value) => Value::Boolean(*value),
+            _ => unreachable!("fixture cells are numbers, text, or booleans"),
+        };
+        sheet.set_value(cell, literal, options).unwrap();
+    }
+    assert_eq!(expected.len(), formulas.len());
+    for (formula, expected) in formulas.iter().zip(expected) {
+        assert_eq!(
+            sheet.evaluate_formula(formula, options),
+            Value::Number(expected),
+            "{formula}"
+        );
+    }
+}
 
 #[test]
 fn formula_parses_a1_arithmetic_precedence_coercion_and_excel_errors() {

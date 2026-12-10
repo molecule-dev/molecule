@@ -6024,6 +6024,7 @@ dependencies = [
  "molecule-api",
  "regex-lite",
  "ryu-js",
+ "serde_json",
 ]
 
 [[package]]

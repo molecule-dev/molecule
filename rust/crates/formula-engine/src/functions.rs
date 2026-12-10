@@ -1,6 +1,7 @@
 use std::cmp::Ordering;
 
 use chrono::{DateTime, Datelike, Days, NaiveDate, Utc};
+use molecule_api::middleware::validation::{coerce_numeric_text, trim_coercion_whitespace};
 use regex_lite::Regex;
 
 use crate::{Error, Value, compare, evaluator::finite, serial_to_date};
@@ -116,6 +117,8 @@ struct Criterion {
     wildcard: Option<Regex>,
 }
 
+const CRITERIA_LINE_TERMINATORS: [char; 4] = ['\n', '\r', '\u{2028}', '\u{2029}'];
+
 impl Criterion {
     fn new(value: &Value) -> Result<Self, Error> {
         let value = if matches!(value, Value::Date(_)) {
@@ -123,31 +126,38 @@ impl Criterion {
         } else {
             value.text()?
         };
+        let value = if value.contains(CRITERIA_LINE_TERMINATORS) {
+            ""
+        } else {
+            &value
+        };
         let op = ["<=", ">=", "<>", "<", ">", "="]
             .into_iter()
             .find(|op| value.starts_with(op))
             .unwrap_or("");
         let rhs = &value[op.len()..];
-        let numeric = rhs.trim().parse::<f64>().ok().filter(|n| n.is_finite());
-        let right = if let Some(n) = numeric {
-            Value::Number(n)
-        } else if rhs.eq_ignore_ascii_case("true") {
-            Value::Boolean(true)
-        } else if rhs.eq_ignore_ascii_case("false") {
-            Value::Boolean(false)
+        let number = coerce_numeric_text(rhs);
+        let right = if !trim_coercion_whitespace(rhs).is_empty() && number.is_finite() {
+            Value::Number(number)
         } else {
-            Value::Text(rhs.into())
+            match rhs.to_uppercase().as_str() {
+                "TRUE" => Value::Boolean(true),
+                "FALSE" => Value::Boolean(false),
+                _ => Value::Text(rhs.into()),
+            }
         };
         let wildcard = if matches!(op, "" | "=")
             && matches!(right, Value::Text(_))
             && rhs.contains(['*', '?'])
         {
-            let mut pattern = String::from("(?i)^");
-            for ch in rhs.chars() {
-                match ch {
-                    '*' => pattern.push_str(".*"),
-                    '?' => pattern.push('.'),
-                    value => pattern.push_str(&regex_lite::escape(&value.to_string())),
+            const ASTERISK: u16 = b'*' as u16;
+            const QUESTION_MARK: u16 = b'?' as u16;
+            let mut pattern = String::from("^");
+            for unit in rhs.encode_utf16() {
+                match unit {
+                    ASTERISK => pattern.push_str(".*"),
+                    QUESTION_MARK => pattern.push('.'),
+                    unit => pattern.push(wildcard_unit(unit)),
                 }
             }
             pattern.push('$');
@@ -164,7 +174,8 @@ impl Criterion {
 
     fn matches(&self, value: &Value) -> bool {
         if let Some(pattern) = &self.wildcard {
-            return matches!(value,Value::Text(text)if pattern.is_match(text));
+            return matches!(value, Value::Text(text) if !text.contains(CRITERIA_LINE_TERMINATORS)
+                && pattern.is_match(&text.encode_utf16().map(wildcard_unit).collect::<String>()));
         }
         let Ok(result) = compare(value, &self.right) else {
             return false;
@@ -178,6 +189,23 @@ impl Criterion {
             _ => result == Ordering::Equal,
         }
     }
+}
+
+// Map a canonical UTF-16 unit to one safe scalar so regex wildcards consume a
+// JavaScript code unit and literal units cannot acquire regex syntax.
+fn wildcard_unit(unit: u16) -> char {
+    let canonical = char::from_u32(u32::from(unit))
+        .and_then(|character| {
+            let mut uppercase = character.to_uppercase();
+            let first = uppercase.next()?;
+            (uppercase.next().is_none()
+                && first.len_utf16() == 1
+                && (character.is_ascii() || !first.is_ascii()))
+            .then_some(first as u16)
+        })
+        .unwrap_or(unit);
+    char::from_u32(0x10000 + u32::from(canonical))
+        .expect("canonical UTF-16 units map to valid scalars")
 }
 
 fn logic(name: &str, args: &[Argument]) -> Result<Value, Error> {

@@ -985,7 +985,7 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-qr-code@1.0.4
           export MOLECULE_TEST_QR_CODE_JS_MODULE="$fixture/node_modules/@molecule/api-qr-code/dist/index.js"
           cargo +stable test -p molecule-api-qr-code --locked --test published_encoding -- --ignored
-      - name: Compare RGBA pixels with the published image compositor
+      - name: Compare RGBA pixels and HTTP with the published image compositor
         working-directory: rust
         timeout-minutes: 5
         run: |
@@ -993,6 +993,14 @@ jobs:
           trap 'rm -rf "$fixture"' EXIT
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-image-compositor@1.0.5
           MOLECULE_TEST_COMPOSITOR_PACKAGE_DIR="$fixture" cargo +stable test -p molecule-api-image-compositor --locked --test compositor_contract -- --ignored
+      - name: Compare formula criteria with the published sheet engine
+        working-directory: rust
+        timeout-minutes: 5
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-formula-engine@1.0.4
+          MOLECULE_TEST_FORMULA_JS_DIR="$fixture" cargo +stable test -p molecule-api-formula-engine --locked --test formula_contract formula_criteria_matches_the_published_sheet_and_utf16_wildcards -- --exact --ignored
       - name: Compare rendering and job state with the published animation renderer
         working-directory: rust
         run: |
