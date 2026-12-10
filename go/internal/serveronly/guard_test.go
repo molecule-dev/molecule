@@ -145,6 +145,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ai-vector-store-chroma", "bonds/vectorstore/chroma"},
 		{"ai-vector-store-pgvector", "bonds/vectorstore/pgvector"},
 		{"ai-vector-store-pinecone", "bonds/vectorstore/pinecone"},
+		{"realtime-ws", "bonds/realtime/ws"},
 		{"notification-center-database", "bonds/notificationcenter/database"},
 		{"process-lifecycle-express", "bonds/processlifecycle/nethttp"},
 		{"instance-leadership-postgresql", "bonds/instanceleadership/postgresql"},
@@ -264,7 +265,8 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 				if name == "logger-axiom" {
 					guarded = guarded || strings.Contains(string(output), "molecule logger-console is server-only")
 				}
-				if name == "rate-limit-redis" || name == "rate-limit-memory" || name == "wallet-pass" || name == "resource" || name == "realtime-sse" {
+				if name == "rate-limit-redis" || name == "rate-limit-memory" || name == "wallet-pass" || name == "resource" ||
+					name == "realtime-sse" || name == "realtime-ws" {
 					// These packages initialize server-only HTTP middleware first.
 					guarded = guarded || strings.Contains(string(output), "molecule http-middleware is server-only")
 				}

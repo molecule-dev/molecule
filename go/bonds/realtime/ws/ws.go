@@ -69,7 +69,8 @@ func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if origin := r.Header.Get("Origin"); origin != "" && !p.origins.Allows(r, origin) {
+	origins := r.Header.Values("Origin")
+	if len(origins) > 1 || len(origins) == 1 && origins[0] != "" && !p.origins.Allows(r, origins[0]) {
 		http.Error(w, "Origin is not allowed", http.StatusForbidden)
 		return
 	}
@@ -115,11 +116,25 @@ func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return
 		}
-		var frame realtime.Frame
-		if json.Unmarshal(payload, &frame) == nil {
+		if frame, valid := decodeClientFrame(payload); valid {
 			_, _ = p.Dispatch(ctx, id, frame)
 		}
 	}
+}
+
+func decodeClientFrame(payload []byte) (realtime.Frame, bool) {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(payload, &fields) != nil || fields == nil {
+		return realtime.Frame{}, false
+	}
+	frame := realtime.Frame{Data: fields["data"]}
+	if event, present := fields["event"]; present && (json.Unmarshal(event, &frame.Event) != nil || frame.Event == "") {
+		return realtime.Frame{}, false
+	}
+	if room, present := fields["room"]; present && json.Unmarshal(room, &frame.Room) != nil {
+		return realtime.Frame{}, false
+	}
+	return frame, true
 }
 
 func writeFrames(ctx context.Context, cancel context.CancelFunc, conn *websocket.Conn, frames <-chan realtime.Frame) {
