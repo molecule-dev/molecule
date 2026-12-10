@@ -10269,6 +10269,12 @@
           "receipt": "rust/evidence/express-published-json-compression-contract.json"
         },
         {
+          "case": "json_charset_matches_the_published_express_provider",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/compressed_body_contract.rs",
+          "receipt": "rust/evidence/express-published-json-charset-contract.json"
+        },
+        {
           "case": "parsing_preserves_json_bytes_cookies_and_response_shapes",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/server_contract.rs"
@@ -10311,6 +10317,7 @@
       ],
       "implementation": [
         "rust/crates/molecule-api/src/middleware/body.rs",
+        "rust/crates/molecule-api/src/middleware/body/charset.rs",
         "rust/crates/molecule-api/src/http/body_encoding.rs",
         "rust/crates/molecule-api/src/middleware/upload.rs"
       ]
