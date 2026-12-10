@@ -1192,12 +1192,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-queue-rabbitmq@1.1.4
           printf 'MOLECULE_TEST_RABBITMQ_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
-      - name: Install the pinned TypeScript Docker model reference
+      - name: Install the pinned TypeScript model hosting references
         run: |
           fixture="$RUNNER_TEMP/go-typescript-docker-model-reference"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
-            @molecule/api-model-hosting-docker@1.0.4
-          printf 'MOLECULE_TEST_DOCKER_MODEL_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+            @molecule/api-model-hosting-docker@1.0.4 @molecule/api-model-hosting-cloud-run@1.0.4 \
+            @molecule/api-model-hosting-koyeb@1.0.5 @molecule/api-model-hosting-modal@1.0.4 \
+            @molecule/api-model-hosting-runpod@1.0.5
+          printf 'MOLECULE_TEST_DOCKER_MODEL_NODE_DIR=%s\nMOLECULE_TEST_MODEL_HOSTING_NODE_DIR=%s\n' "$fixture" "$fixture" >> "$GITHUB_ENV"
       - name: Install the pinned TypeScript resource references
         run: |
           fixture="$RUNNER_TEMP/go-typescript-template-reference"
