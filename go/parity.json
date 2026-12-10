@@ -28741,7 +28741,7 @@
     "@molecule/api-two-factor-otplib": {
       "group": "bonds",
       "source": "packages/api/bonds/two-factor/otplib",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-two-factor"
       ],

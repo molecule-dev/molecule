@@ -941,6 +941,18 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-external-auth-supabase@1.0.5 @supabase/supabase-js@2.118.0
           printf 'MOLECULE_TEST_SUPABASE_AUTH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Prepare the TypeScript TOTP reference
+        run: |
+          fixture="$RUNNER_TEMP/go-totp-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact otplib@13.5.0 qrcode@1.5.4
+          node --input-type=module - "$fixture" <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs'
+          import { stripTypeScriptTypes } from 'node:module'
+          import { join } from 'node:path'
+          const source = join(process.env.GITHUB_WORKSPACE, 'packages/api/bonds/two-factor/otplib/src/provider.ts')
+          writeFileSync(join(process.argv[2], 'provider.mjs'), stripTypeScriptTypes(readFileSync(source, 'utf8')))
+          JS
+          printf 'MOLECULE_TEST_TOTP_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published GitHub OAuth reference
         run: |
           fixture="$RUNNER_TEMP/go-github-oauth-reference"

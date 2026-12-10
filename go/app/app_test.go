@@ -413,6 +413,13 @@ func httpContract(t *testing.T, pool database.Pool) {
 	signIn := call("POST", "/api/users/log-in", "", login+`,"twoFactorToken":"`+nextCode+`"}`, 200)
 	recentToken, _ := signIn.body["accessToken"].(string)
 	call("POST", "/api/users/log-in", "", login+`,"twoFactorToken":"`+nextCode+`"}`, 403)
+	legacyRaw := []byte("go-legacy!")
+	updateSecret(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(legacyRaw))
+	now = now.Add(30 * time.Second)
+	legacyCode := totpCode(legacyRaw, now.Unix()/30)
+	call("POST", "/api/users/log-in", "", login+`,"twoFactorToken":"`+legacyCode+`"}`, 200)
+	call("POST", "/api/users/log-in", "", login+`,"twoFactorToken":"`+legacyCode+`"}`, 403)
+	updateSecret(secret)
 
 	now = now.Add(31 * time.Minute)
 	refresh := call("GET", "/api/users/me", recentToken, "", 200)

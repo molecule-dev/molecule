@@ -22,6 +22,9 @@ import (
 
 var encoding = base32.StdEncoding.WithPadding(base32.NoPadding)
 
+// Older authenticator enrollments used 80-bit secrets.
+const minimumStoredSecretBytes = 10
+
 // Provider is compatible with the default Molecule authenticator settings.
 type Provider struct{}
 
@@ -77,7 +80,7 @@ func (Provider) VerifyWithOptions(params twofactor.VerifyParams) (twofactor.Resu
 		return twofactor.Result{}, twofactor.ErrInvalidSecret
 	}
 	key, err := encoding.DecodeString(secret)
-	if err != nil || len(key) < 16 {
+	if err != nil || len(key) < minimumStoredSecretBytes {
 		return twofactor.Result{}, twofactor.ErrInvalidSecret
 	}
 	tolerance := twofactor.Tolerance{Past: 60 * time.Second, Future: 30 * time.Second}

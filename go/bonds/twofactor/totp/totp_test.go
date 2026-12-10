@@ -8,6 +8,9 @@ import (
 	"errors"
 	"image/png"
 	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +18,57 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/twofactor/totp"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
 )
+
+func TestLegacyTOTPEnrollment(t *testing.T) {
+	provider := totp.Provider{}
+	encoder := base32.StdEncoding.WithPadding(base32.NoPadding)
+	legacy := encoder.EncodeToString([]byte("go-legacy!"))
+	truncated := encoder.EncodeToString([]byte("go-legacy"))
+	const token = "893935"
+	params := twofactor.VerifyParams{Secret: legacy, Token: token, Now: time.Unix(59, 0)}
+	result, err := provider.VerifyWithOptions(params)
+	if err != nil || !result.Valid || result.TimeStep != 1 {
+		t.Fatal("the existing 80-bit enrollment could not sign in")
+	}
+	params.AfterTimeStep = &result.TimeStep
+	result, err = provider.VerifyWithOptions(params)
+	if err != nil || result.Valid || result.Reason != twofactor.Replay {
+		t.Fatal("the legacy enrollment accepted an already used code")
+	}
+	params.Secret = truncated
+	if _, err := provider.VerifyWithOptions(params); !errors.Is(err, twofactor.ErrInvalidSecret) {
+		t.Fatal("a truncated stored secret did not fail validation")
+	}
+	if secret, err := encoder.DecodeString(provider.GenerateSecret()); err != nil || len(secret) != 20 {
+		t.Fatal("new enrollments must still use 160-bit secrets")
+	}
+	t.Run("typescript_provider", func(t *testing.T) {
+		fixture := os.Getenv("MOLECULE_TEST_TOTP_NODE_DIR")
+		if fixture == "" {
+			t.Skip("requires the TypeScript TOTP provider fixture")
+		}
+		if !filepath.IsAbs(fixture) {
+			t.Fatal("configure an absolute path for the TypeScript TOTP provider fixture")
+		}
+		command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", publishedLegacyTOTP)
+		command.Dir = fixture
+		command.Env = []string{"PATH=" + os.Getenv("PATH"), "GO_TOTP_LEGACY=" + legacy, "GO_TOTP_TRUNCATED=" + truncated, "GO_TOTP_CODE=" + token}
+		if err := command.Run(); err != nil {
+			t.Fatal("the TypeScript provider did not match legacy verification, replay, or enrollment behavior")
+		}
+	})
+}
+
+const publishedLegacyTOTP = `
+import assert from 'node:assert/strict';
+import {provider} from './provider.mjs';
+Date.now=()=>59000;
+const options={secret:process.env.GO_TOTP_LEGACY,token:process.env.GO_TOTP_CODE};
+assert.deepEqual(await provider.verify(options),{valid:true,timeStep:1});
+assert.deepEqual(await provider.verify({...options,afterTimeStep:1}),{valid:false,reason:'replay'});
+await assert.rejects(async()=>provider.verify({...options,secret:process.env.GO_TOTP_TRUNCATED}), {message:/minimum 10 bytes/});
+assert.match(await provider.generateSecret(),/^[A-Z2-7]{32}$/);
+`
 
 func TestTOTPContract(t *testing.T) {
 	p := totp.Provider{}
