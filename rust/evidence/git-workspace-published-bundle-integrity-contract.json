@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "96cc2b1290ab3bc4aeda0ea48077787ebaa8cbdf",
+  "sourceTree": "5de583ff6573d61a20fa14fa38b717b2ef01909c",
+  "reference": {
+    "npm": "@molecule/api-git-workspace@1.0.4",
+    "fixture": "rust/crates/git-workspace/tests/discovery-reference.mjs"
+  },
+  "cases": [
+    "workspace_bundle_integrity_matches_published_restore_verification",
+    "workspace_discovery_matches_published_partial_mirror_and_link_reporting"
+  ],
+  "scope": "Rust and the published verifier agreed on complete, truncated, incremental, and invalid Git bundle fixtures. Both rejected the truncated pack even though its header verified. The native publication check restored the generated bundle in a private bare repository before making it available. The native SHA-256 bundle test, ordinary Git workspace tests, and strict Clippy also passed.",
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}

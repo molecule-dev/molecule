@@ -6164,6 +6164,17 @@
         "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
         "case": "workspace_discovery_matches_published_partial_mirror_and_link_reporting",
         "receipt": "rust/evidence/git-workspace-published-discovery-contract.json"
+      },
+      {
+        "mode": "contract",
+        "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
+        "case": "workspace_bundle_integrity_matches_published_restore_verification",
+        "receipt": "rust/evidence/git-workspace-published-bundle-integrity-contract.json"
+      },
+      {
+        "mode": "contract",
+        "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
+        "case": "workspace_bundle_restores_sha256_object_format"
       }
     ]
   },
