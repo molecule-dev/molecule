@@ -16448,6 +16448,12 @@
           "mode": "local-live",
           "path": "rust/crates/scheduler-postgresql/tests/postgres_contract.rs",
           "receipt": "rust/evidence/docker-postgres-coordination-live.json"
+        },
+        {
+          "case": "postgres_live_lock_interoperates_with_the_published_node_scheduler",
+          "mode": "local-live",
+          "path": "rust/crates/scheduler-postgresql/tests/postgres_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-scheduler-published-interoperability.json"
         }
       ],
       "implementation": [
