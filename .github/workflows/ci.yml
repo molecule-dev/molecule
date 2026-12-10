@@ -875,7 +875,6 @@ jobs:
           )
           export MOLECULE_TEST_WHISTLE_ASSETS="$fixture"
           export MOLECULE_TEST_WHISTLE_NODE="$(command -v node)"
-          export MOLECULE_TEST_FFMPEG="$(command -v ffmpeg)"
           cargo +stable test -p molecule-api-ai-speech-whistle --locked --test whistle_contract -- --ignored
       - name: Render PDF and screenshots with pinned Chromium
         working-directory: rust

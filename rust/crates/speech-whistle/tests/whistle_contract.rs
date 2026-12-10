@@ -1,4 +1,4 @@
-use std::{io::Cursor, path::PathBuf, process::Command, time::Duration};
+use std::{io::Cursor, path::PathBuf, time::Duration};
 
 use futures_util::{StreamExt, stream};
 use hound::{SampleFormat, WavSpec, WavWriter};
@@ -26,35 +26,15 @@ fn engine() -> Whistle {
     .unwrap()
 }
 
-fn speech() -> Vec<u8> {
-    let audio = Command::new(path("MOLECULE_TEST_FFMPEG"))
-        .args([
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-f",
-            "lavfi",
-            "-i",
-            "flite=text=hello world this is a speech recognition test:voice=slt",
-            "-ar",
-            "16000",
-            "-ac",
-            "1",
-            "-f",
-            "s16le",
-            "pipe:1",
-        ])
-        .output()
-        .unwrap();
-    assert!(audio.status.success());
-    audio.stdout
-}
+// 16 kHz, mono signed PCM synthesized with the FFmpeg 7.1.5 flite filter:
+// ffmpeg -f lavfi -i 'flite=text=hello world this is a speech recognition test:voice=slt' \
+//   -ar 16000 -ac 1 -f s16le rust-synthetic-speech.pcm
+const SPEECH: &[u8] = include_bytes!("fixtures/rust-synthetic-speech.pcm");
 
 #[tokio::test]
-#[ignore = "requires pinned Cactus engine, weights, Node, and FFmpeg with flite"]
+#[ignore = "requires pinned Cactus engine, weights, and Node"]
 async fn whistle_live_transcribes_synthetic_speech_with_word_timestamps() {
     let provider = engine();
-    let pcm = speech();
     let mut bytes = Vec::new();
     let mut wav = WavWriter::new(
         Cursor::new(&mut bytes),
@@ -66,7 +46,7 @@ async fn whistle_live_transcribes_synthetic_speech_with_word_timestamps() {
         },
     )
     .unwrap();
-    for sample in pcm.chunks_exact(2) {
+    for sample in SPEECH.chunks_exact(2) {
         wav.write_sample(i16::from_le_bytes([sample[0], sample[1]]))
             .unwrap();
     }
@@ -106,7 +86,7 @@ async fn whistle_live_transcribes_synthetic_speech_with_word_timestamps() {
 }
 
 #[tokio::test]
-#[ignore = "requires pinned Cactus engine, weights, Node, and FFmpeg with flite"]
+#[ignore = "requires pinned Cactus engine, weights, and Node"]
 async fn whistle_live_stream_flushes_split_pcm_and_emits_append_only_transcripts() {
     let provider = engine();
     let mut stalled = provider
@@ -117,7 +97,7 @@ async fn whistle_live_stream_flushes_split_pcm_and_emits_append_only_transcripts
             .await
             .is_err()
     );
-    let mut samples = speech();
+    let mut samples = SPEECH.to_vec();
     samples.push(0x42);
     let frames = samples
         .chunks(1233)
