@@ -5,8 +5,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use aws_config::{
+    default_provider::credentials::DefaultCredentialsChain, provider_config::ProviderConfig,
+};
+use aws_credential_types::provider::{ProvideCredentials, future};
 use aws_sdk_sqs::Client;
-use aws_sdk_sqs::config::{Credentials, Region, retry::RetryConfig, timeout::TimeoutConfig};
+use aws_sdk_sqs::config::{
+    Credentials, Region, SharedHttpClient, retry::RetryConfig, timeout::TimeoutConfig,
+};
 use aws_sdk_sqs::types::QueueAttributeName;
 use aws_smithy_http_client::pool::{Client as HttpClient, ConnectionPool};
 use aws_smithy_http_client::proxy::ProxyConfig;
@@ -16,6 +22,7 @@ use molecule_api::queue::{
 };
 use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use serde_json::json;
+use tokio::sync::OnceCell;
 use url::Url;
 
 mod queue;
@@ -90,13 +97,11 @@ impl Sqs {
         })
     }
 
-    /// Read AWS credentials, AWS_REGION, and the optional SQS_ENDPOINT.
+    /// Use the standard AWS credential chain and optional SQS_ENDPOINT override.
+    /// AWS_REGION defaults to us-east-1. Credential lookup waits for the first request.
     pub fn from_environment(options: SqsOptions) -> Result<Self> {
         let region = std::env::var("AWS_REGION").unwrap_or_else(|_| "us-east-1".to_owned());
-        let key = std::env::var("AWS_ACCESS_KEY_ID").map_err(|_| QueueError::Unavailable)?;
-        let secret = std::env::var("AWS_SECRET_ACCESS_KEY").map_err(|_| QueueError::Unavailable)?;
-        let token = std::env::var("AWS_SESSION_TOKEN").ok();
-        if region.is_empty() || key.is_empty() || secret.is_empty() {
+        if region.is_empty() {
             return Err(QueueError::Unavailable);
         }
         let endpoint = std::env::var("SQS_ENDPOINT")
@@ -108,14 +113,8 @@ impl Sqs {
         {
             return Err(QueueError::Unavailable);
         }
-        let credentials = Credentials::new(key, secret, token, None, "molecule-environment");
         Self::new(
-            configure(
-                region,
-                credentials,
-                endpoint.as_deref(),
-                ProxyConfig::from_env(),
-            )?,
+            configure(region, endpoint.as_deref(), ProxyConfig::from_env())?,
             options,
         )
     }
@@ -285,23 +284,23 @@ fn queue_attributes(
     Ok(attributes)
 }
 
-fn configure(
-    region: String,
-    credentials: Credentials,
-    endpoint: Option<&str>,
-    proxy: ProxyConfig,
-) -> Result<Client> {
+fn configure(region: String, endpoint: Option<&str>, proxy: ProxyConfig) -> Result<Client> {
     tokio::runtime::Handle::try_current().map_err(|_| QueueError::Unavailable)?;
     let pool = ConnectionPool::builder()
         .proxy_config(proxy)
         .tls_provider(Provider::Rustls(CryptoMode::AwsLc))
         .build_https()
         .map_err(|_| QueueError::Unavailable)?;
-    let http = HttpClient::new(&pool).map_err(|_| QueueError::Unavailable)?;
+    let http = SharedHttpClient::new(HttpClient::new(&pool).map_err(|_| QueueError::Unavailable)?);
+    let region = Region::new(region);
     let mut config = aws_sdk_sqs::Config::builder()
         .behavior_version_latest()
-        .region(Region::new(region))
-        .credentials_provider(credentials)
+        .region(region.clone())
+        .credentials_provider(DeferredCredentials {
+            region,
+            http: http.clone(),
+            provider: OnceCell::new(),
+        })
         .http_client(http)
         .retry_config(RetryConfig::standard().with_max_attempts(3))
         .timeout_config(
@@ -315,6 +314,41 @@ fn configure(
         config = config.endpoint_url(endpoint);
     }
     Ok(Client::from_conf(config.build()))
+}
+
+#[derive(Debug)]
+struct DeferredCredentials {
+    region: Region,
+    http: SharedHttpClient,
+    provider: OnceCell<DefaultCredentialsChain>,
+}
+
+impl ProvideCredentials for DeferredCredentials {
+    fn provide_credentials<'a>(&'a self) -> future::ProvideCredentials<'a>
+    where
+        Self: 'a,
+    {
+        future::ProvideCredentials::new(async {
+            let provider = self
+                .provider
+                .get_or_init(|| {
+                    DefaultCredentialsChain::builder()
+                        .configure(
+                            ProviderConfig::without_region().with_http_client(self.http.clone()),
+                        )
+                        .region(self.region.clone())
+                        .build()
+                })
+                .await;
+            provider.provide_credentials().await
+        })
+    }
+
+    fn fallback_on_interrupt(&self) -> Option<Credentials> {
+        self.provider
+            .get()
+            .and_then(ProvideCredentials::fallback_on_interrupt)
+    }
 }
 
 impl QueueProvider for Sqs {

@@ -6,6 +6,8 @@ rust-version = "1.94.1"
 license.workspace = true
 
 [dependencies]
+aws-config.workspace = true
+aws-credential-types.workspace = true
 aws-sdk-sqs.workspace = true
 aws-smithy-http-client.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
@@ -17,6 +19,7 @@ uuid.workspace = true
 [dev-dependencies]
 axum.workspace = true
 futures-util.workspace = true
+tempfile = "=3.27.0"
 
 [lints]
 workspace = true

@@ -7569,12 +7569,15 @@ dependencies = [
 name = "molecule-api-sqs"
 version = "0.1.0"
 dependencies = [
+ "aws-config",
+ "aws-credential-types",
  "aws-sdk-sqs",
  "aws-smithy-http-client",
  "axum",
  "futures-util",
  "molecule-api",
  "serde_json",
+ "tempfile",
  "tokio",
  "url",
  "uuid",

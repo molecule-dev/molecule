@@ -1,5 +1,7 @@
+use std::io::Write as _;
 use std::num::NonZeroU32;
 use std::panic::{AssertUnwindSafe, resume_unwind};
+use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -30,6 +32,105 @@ fn policy(name: &QueueName) -> SqsOptions {
         auto_create: true,
         queue_prefix: Some(name.as_str().to_owned()),
     }
+}
+
+#[tokio::test]
+async fn sqs_protocol_default_chain_signs_with_profile_and_environment_credentials() {
+    const CHILD: &str = "MOLECULE_RUST_SQS_CREDENTIAL_CHAIN_CHILD";
+    const PROFILE: &str = "rust-sqs-profile";
+    const ENVIRONMENT: &str = "rust-sqs-environment";
+    const FIXTURE_TOKEN: &str = "rust-sqs-fixture-session";
+    if std::env::var_os(CHILD).is_some() {
+        let provider = Sqs::from_environment(policy(&name())).unwrap();
+        provider.ping().await.unwrap();
+        provider.close().await.unwrap();
+        return;
+    }
+
+    let configuration = tempfile::tempdir().unwrap();
+    let mut credentials = tempfile::NamedTempFile::new_in(configuration.path()).unwrap();
+    writeln!(
+        credentials,
+        "[{PROFILE}]\naws_access_key_id = {PROFILE}\naws_secret_access_key = rust-profile-fixture"
+    )
+    .unwrap();
+    let observed = Arc::new(Mutex::new(Vec::new()));
+    let app = Router::new()
+        .fallback(
+            |State(observed): State<Arc<Mutex<Vec<&'static str>>>>,
+             headers: HeaderMap,
+             body: Bytes| async move {
+                let Ok(body) = serde_json::from_slice::<Value>(&body) else {
+                    return (StatusCode::BAD_REQUEST, Json(json!({})));
+                };
+                let signature = headers
+                    .get("authorization")
+                    .and_then(|value| value.to_str().ok())
+                    .unwrap_or_default();
+                let target = headers
+                    .get("x-amz-target")
+                    .and_then(|value| value.to_str().ok());
+                let token = headers
+                    .get("x-amz-security-token")
+                    .and_then(|value| value.to_str().ok());
+                let source = match (signature, token) {
+                    (signature, None)
+                        if signature
+                            .starts_with("AWS4-HMAC-SHA256 Credential=rust-sqs-profile/") =>
+                    {
+                        PROFILE
+                    }
+                    (signature, Some(FIXTURE_TOKEN))
+                        if signature
+                            .starts_with("AWS4-HMAC-SHA256 Credential=rust-sqs-environment/") =>
+                    {
+                        ENVIRONMENT
+                    }
+                    _ => return (StatusCode::FORBIDDEN, Json(json!({}))),
+                };
+                let scoped = body["QueueNamePrefix"]
+                    .as_str()
+                    .is_some_and(|prefix| prefix.starts_with("codex-test-rust-"));
+                if target != Some("AmazonSQS.ListQueues") || !scoped || body["MaxResults"] != 1 {
+                    return (StatusCode::BAD_REQUEST, Json(json!({})));
+                }
+                observed.lock().unwrap().push(source);
+                (StatusCode::OK, Json(json!({"QueueUrls":[]})))
+            },
+        )
+        .with_state(observed.clone());
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await });
+    let results = tokio::task::spawn_blocking(move || {
+        [PROFILE, ENVIRONMENT].map(|case| {
+            let mut child = Command::new(std::env::current_exe().unwrap());
+            child
+                .args([
+                    "--exact",
+                    "sqs_protocol_default_chain_signs_with_profile_and_environment_credentials",
+                ])
+                .env_clear()
+                .env(CHILD, case)
+                .env("AWS_PROFILE", PROFILE)
+                .env("AWS_SHARED_CREDENTIALS_FILE", credentials.path())
+                .env("AWS_CONFIG_FILE", configuration.path().join("config"))
+                .env("AWS_EC2_METADATA_DISABLED", "true")
+                .env("SQS_ENDPOINT", &endpoint);
+            if case == ENVIRONMENT {
+                child
+                    .env("AWS_ACCESS_KEY_ID", ENVIRONMENT)
+                    .env("AWS_SECRET_ACCESS_KEY", "rust-environment-fixture")
+                    .env("AWS_SESSION_TOKEN", FIXTURE_TOKEN);
+            }
+            child.output().unwrap().status.success()
+        })
+    })
+    .await
+    .unwrap();
+    server.abort();
+    assert_eq!(results, [true, true]);
+    assert_eq!(*observed.lock().unwrap(), [PROFILE, ENVIRONMENT]);
 }
 
 async fn receive(queue: &dyn Queue) -> Delivery {
