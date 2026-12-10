@@ -3,6 +3,7 @@ package teleocr
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 
@@ -32,8 +33,13 @@ type TruncatedError struct {
 	MaxTokens   int
 }
 
+type ModelError struct{ ErrorKey string }
+
+func (*ModelError) Error() string { return "TeleOCR model error" }
+func (*ModelError) Unwrap() error { return aicompose.ErrResponse }
+
 func (e *TruncatedError) Error() string {
-	return fmt.Sprintf("TeleOCR: transcription exceeded %d tokens", e.MaxTokens)
+	return fmt.Sprintf("TeleOCR output reached the %d-token limit; the transcription is truncated.", e.MaxTokens)
 }
 
 type Config struct {
@@ -67,6 +73,10 @@ func (p *Provider) Recognize(ctx context.Context, input ocr.Input, _ ocr.Options
 	text, usage, err := vision.Recognize(ctx, aicompose.Source{Registry: p.config.Registry, Chat: p.config.AI, Provider: p.config.Provider},
 		ai.Chat{Model: model, Temperature: &zero, MaxTokens: tokens}, input, SystemPrompt, TextPrompt)
 	if err != nil {
+		var modelFailure *aicompose.ModelError
+		if errors.As(err, &modelFailure) {
+			return ocr.Result{}, &ModelError{ErrorKey: modelFailure.ErrorKey}
+		}
 		return ocr.Result{}, err
 	}
 	if usage != nil && usage.OutputTokens >= tokens {

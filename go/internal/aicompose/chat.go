@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 
 	"github.com/molecule-dev/molecule/go/core/ai"
@@ -17,6 +18,14 @@ var (
 )
 
 const limit = 2 << 20
+
+var modelErrorKey = regexp.MustCompile(`^ai\.error\.[A-Za-z][A-Za-z0-9.]{0,95}$`)
+
+// ModelError preserves a translation key from a failed chat event.
+type ModelError struct{ ErrorKey string }
+
+func (*ModelError) Error() string { return ErrResponse.Error() }
+func (*ModelError) Unwrap() error { return ErrResponse }
 
 type Source struct {
 	Registry *bond.Registry
@@ -50,6 +59,7 @@ func Complete(ctx context.Context, provider ai.Provider, input ai.Chat) (string,
 	input.NonStreaming = true
 	var text strings.Builder
 	var usage *ai.Usage
+	var failure *ModelError
 	done := false
 	err := provider.Chat(ctx, input, func(event ai.Event) error {
 		if err := ctx.Err(); err != nil {
@@ -74,12 +84,19 @@ func Complete(ctx context.Context, provider ai.Provider, input ai.Chat) (string,
 				usage = &value
 			}
 		case "error":
+			failure = &ModelError{}
+			if modelErrorKey.MatchString(event.ErrorKey) {
+				failure.ErrorKey = event.ErrorKey
+			}
 			return ErrResponse
 		}
 		return nil
 	})
 	if ctx.Err() != nil {
 		return "", nil, ctx.Err()
+	}
+	if failure != nil {
+		return "", nil, failure
 	}
 	if err != nil || !done {
 		return "", nil, ErrResponse

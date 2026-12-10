@@ -18,12 +18,16 @@ import (
 type scriptedTeleOCR struct {
 	request ai.Chat
 	output  int
+	failure bool
 }
 
 func (*scriptedTeleOCR) Name() string { return "go-fixture" }
 
 func (p *scriptedTeleOCR) Chat(_ context.Context, call ai.Chat, emit ai.Emit) error {
 	p.request = call
+	if p.failure {
+		return emit(ai.Event{Type: "error", Message: "go-provider-private-detail", ErrorKey: "ai.error.timeout"})
+	}
 	if err := emit(ai.Event{Type: "text", Content: " go-transcribed "}); err != nil {
 		return err
 	}

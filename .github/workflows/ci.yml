@@ -892,7 +892,7 @@ jobs:
           test -f "$pglite_archive"
           printf 'MOLECULE_TEST_PGLITE_NODE_DIR=%s\nMOLECULE_TEST_PGLITE_ARCHIVE_TS_ENTRY=%s\n' \
             "$MOLECULE_TEST_PGLITE_NODE_DIR" "$pglite_archive" >> "$GITHUB_ENV"
-      - name: Install the published Tesseract provider and shared language model
+      - name: Install the published OCR providers and shared English model
         run: |
           if ! command -v tesseract >/dev/null || ! dpkg-query -L tesseract-ocr-eng 2>/dev/null | rg -q '/eng\.traineddata$'; then
             sudo apt-get update
@@ -902,9 +902,10 @@ jobs:
           test -r "$data/eng.traineddata"
           fixture="$RUNNER_TEMP/go-tesseract"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
-            @molecule/api-ocr-tesseract@1.1.2 @molecule/api-ocr@1.1.1
-          printf 'MOLECULE_TEST_TESSERACT_NODE_DIR=%s\nMOLECULE_TEST_TESSERACT_DATA_DIR=%s\n' \
-            "$fixture" "$data" >> "$GITHUB_ENV"
+            @molecule/api-ocr-tesseract@1.1.2 @molecule/api-ocr-teleocr@1.0.2 \
+            @molecule/api-ocr@1.1.1 @molecule/api-ai@1.6.3
+          printf 'MOLECULE_TEST_TESSERACT_NODE_DIR=%s\nMOLECULE_TEST_TESSERACT_DATA_DIR=%s\nMOLECULE_TEST_TELEOCR_NODE_DIR=%s\n' \
+            "$fixture" "$data" "$fixture" >> "$GITHUB_ENV"
       - name: Prepare FFmpeg and the published HLS provider
         run: |
           if ! command -v ffmpeg >/dev/null; then

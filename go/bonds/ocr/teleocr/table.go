@@ -12,9 +12,12 @@ import (
 
 const maxTableCells = 8192
 
-var tableTokens = regexp.MustCompile(`<nl>|<fcel>|<ecel>|<lcel>|<ucel>|<xcel>`)
+var tableTokens = regexp.MustCompile(strings.Join(OTSLTokens(), "|"))
 var cellEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "\"",
 	"&quot;", "'", "&#x27;")
+
+// OTSLTokens returns the delimiters recognized by the table formatter.
+func OTSLTokens() []string { return []string{"<nl>", "<fcel>", "<ecel>", "<lcel>", "<ucel>", "<xcel>"} }
 
 type cell struct {
 	token string
