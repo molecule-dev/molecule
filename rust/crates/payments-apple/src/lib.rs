@@ -8,12 +8,12 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, SecondsFormat, Utc};
-use http::{Method, header};
+use http::{HeaderMap, Method, header};
 use molecule_api::{
     http::HttpError,
     payments::{
-        NormalizedSubscription, PaymentError, PaymentProvider, SubscriptionStatus,
-        VerificationFlow, VerifiedSubscription,
+        NormalizedSubscription, PaymentError, PaymentNotification, PaymentProvider,
+        SubscriptionStatus, VerificationFlow, VerifiedSubscription,
     },
 };
 use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, json, send};
@@ -55,6 +55,7 @@ pub struct AppleStore {
     production: ServiceClient,
     sandbox: Option<ServiceClient>,
     bundle_id: Option<String>,
+    notifications: Option<NotificationVerifier>,
 }
 
 pub struct Receipt {
@@ -115,11 +116,17 @@ impl AppleStore {
             .allow_sandbox
             .then(|| client(&config.sandbox_endpoint, config.timeout))
             .transpose()?;
+        let notifications = config
+            .bundle_id
+            .as_ref()
+            .map(|id| NotificationVerifier::for_receipts(id.clone(), config.allow_sandbox))
+            .transpose()?;
         Ok(Self {
             secret: config.shared_secret,
             production,
             sandbox,
             bundle_id: config.bundle_id,
+            notifications,
         })
     }
 
@@ -159,6 +166,18 @@ impl PaymentProvider for AppleStore {
 
     fn verification_flow(&self) -> VerificationFlow {
         VerificationFlow::Receipt
+    }
+
+    async fn verify_notification(
+        &self,
+        _headers: &HeaderMap,
+        body: &[u8],
+    ) -> Result<Option<PaymentNotification>, PaymentError> {
+        let verifier = self
+            .notifications
+            .as_ref()
+            .ok_or(PaymentError::Unsupported)?;
+        verifier.verify_notification(body)
     }
 
     async fn verify_receipt(

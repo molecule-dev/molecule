@@ -5,7 +5,7 @@ use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
 };
 use chrono::{DateTime, SecondsFormat, Utc};
-use molecule_api::payments::PaymentError;
+use molecule_api::payments::{NotificationEntitlement, PaymentError, PaymentNotification};
 use openssl::{
     bn::BigNum,
     ecdsa::EcdsaSig,
@@ -63,6 +63,20 @@ pub struct NotificationVerifier {
     store: X509Store,
     root: Vec<u8>,
     config: NotificationConfig,
+    accept_sandbox: bool,
+}
+
+struct VerifiedNotification {
+    notification: Notification,
+    id: Option<String>,
+    created_at: Option<i64>,
+    revoked: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NotificationBody {
+    signed_payload: String,
 }
 
 #[derive(Deserialize)]
@@ -76,6 +90,19 @@ struct JwsHeader {
 impl NotificationVerifier {
     pub fn new(config: NotificationConfig) -> Result<Self, PaymentError> {
         Self::with_root(config, APPLE_ROOT_G3)
+    }
+
+    pub(crate) fn for_receipts(
+        bundle_id: String,
+        accept_sandbox: bool,
+    ) -> Result<Self, PaymentError> {
+        let mut verifier = Self::new(NotificationConfig {
+            bundle_id,
+            app_apple_id: None,
+            environment: Environment::Production,
+        })?;
+        verifier.accept_sandbox = accept_sandbox;
+        Ok(verifier)
     }
 
     fn with_root(config: NotificationConfig, root: &[u8]) -> Result<Self, PaymentError> {
@@ -94,28 +121,87 @@ impl NotificationVerifier {
             store: trust.build(),
             root: root.to_vec(),
             config,
+            accept_sandbox: false,
         })
     }
 
     /// Authenticate the outer notification and its nested signed transaction independently.
     pub fn parse(&self, signed_payload: &str) -> Result<Option<Notification>, PaymentError> {
+        self.parse_verified(signed_payload)
+            .map(|result| result.map(|verified| verified.notification))
+    }
+
+    pub(crate) fn verify_notification(
+        &self,
+        body: &[u8],
+    ) -> Result<Option<PaymentNotification>, PaymentError> {
+        let body: NotificationBody =
+            serde_json::from_slice(body).map_err(|_| PaymentError::InvalidEvent)?;
+        let Some(verified) = self.parse_verified(&body.signed_payload)? else {
+            return Ok(None);
+        };
+        let notification = verified.notification;
+        let now = Utc::now();
+        let expires = notification
+            .expires_at
+            .as_deref()
+            .and_then(|value| DateTime::parse_from_rfc3339(value).ok());
+        let entitlement = match notification.event_type.as_str() {
+            "renewed" if !verified.revoked && expires.is_some_and(|expires| expires > now) => {
+                NotificationEntitlement::Renew {
+                    product_id: Some(notification.product_id),
+                    price_id: None,
+                    expires_at: notification.expires_at,
+                    auto_renews: notification.auto_renews.unwrap_or(true),
+                }
+            }
+            "expired" if expires.is_none_or(|expires| expires <= now) => {
+                NotificationEntitlement::Revoke
+            }
+            "refund" | "canceled" => NotificationEntitlement::Revoke,
+            _ => return Ok(None),
+        };
+        let id = verified
+            .id
+            .filter(|id| !id.is_empty() && id.len() <= 128)
+            .ok_or(PaymentError::InvalidEvent)?;
+        let created_at = verified
+            .created_at
+            .filter(|created| *created > 0 && *created <= now.timestamp_millis() + 300_000)
+            .ok_or(PaymentError::InvalidEvent)?;
+        Ok(Some(PaymentNotification {
+            id,
+            created_at,
+            event_type: notification.event_type,
+            transaction_id: notification.transaction_id,
+            customer_id: None,
+            entitlement,
+        }))
+    }
+
+    fn parse_verified(
+        &self,
+        signed_payload: &str,
+    ) -> Result<Option<VerifiedNotification>, PaymentError> {
         let envelope = self.verify_jws(signed_payload)?;
         let event = required(&envelope, "notificationType")?;
-        if event == "TEST" {
+        if matches!(event, "TEST" | "CONSUMPTION_REQUEST") {
             return Ok(None);
         }
         let data = envelope
             .get("data")
             .and_then(Value::as_object)
             .ok_or(PaymentError::InvalidEvent)?;
-        self.validate_identity(data)?;
+        let environment = self.validate_identity(data)?;
         if let Some(expected) = self.config.app_apple_id {
             if data.get("appAppleId").and_then(Value::as_u64) != Some(expected) {
                 return Err(PaymentError::InvalidEvent);
             }
         }
         let transaction = self.verify_jws(required(data, "signedTransactionInfo")?)?;
-        self.validate_identity(&transaction)?;
+        if self.validate_identity(&transaction)? != environment {
+            return Err(PaymentError::InvalidEvent);
+        }
         let transaction_id = transaction
             .get("originalTransactionId")
             .and_then(Value::as_str)
@@ -154,26 +240,38 @@ impl NotificationVerifier {
                     _ => None,
                 }
             });
-        Ok(Some(Notification {
-            transaction_id: transaction_id.to_owned(),
-            product_id: product_id.to_owned(),
-            event_type: event_type(event),
-            expires_at,
-            auto_renews,
+        Ok(Some(VerifiedNotification {
+            notification: Notification {
+                transaction_id: transaction_id.to_owned(),
+                product_id: product_id.to_owned(),
+                event_type: event_type(event),
+                expires_at,
+                auto_renews,
+            },
+            id: envelope
+                .get("notificationUUID")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            created_at: envelope.get("signedDate").and_then(Value::as_i64),
+            revoked: transaction
+                .get("revocationDate")
+                .is_some_and(Value::is_number),
         }))
     }
 
-    fn validate_identity(&self, payload: &Map<String, Value>) -> Result<(), PaymentError> {
-        let environment = match self.config.environment {
-            Environment::Production => "Production",
-            Environment::Sandbox => "Sandbox",
+    fn validate_identity(&self, payload: &Map<String, Value>) -> Result<Environment, PaymentError> {
+        let environment = match required(payload, "environment")? {
+            "Production" => Environment::Production,
+            "Sandbox" => Environment::Sandbox,
+            _ => return Err(PaymentError::InvalidEvent),
         };
         if required(payload, "bundleId")? != self.config.bundle_id
-            || required(payload, "environment")? != environment
+            || !(environment == self.config.environment
+                || self.accept_sandbox && environment == Environment::Sandbox)
         {
             return Err(PaymentError::InvalidEvent);
         }
-        Ok(())
+        Ok(environment)
     }
 
     fn verify_jws(&self, input: &str) -> Result<Map<String, Value>, PaymentError> {
@@ -297,10 +395,14 @@ fn event_type(input: &str) -> String {
         | "OFFER_REDEEMED"
         | "PRICE_INCREASE"
         | "RENEWAL_EXTENDED"
+        | "INITIAL_BUY"
+        | "INTERACTIVE_RENEWAL"
+        | "DID_RECOVER"
+        | "PRICE_INCREASE_CONSENT"
         | "REFUND_REVERSED" => "renewed".to_owned(),
         "DID_FAIL_TO_RENEW" | "EXPIRED" | "GRACE_PERIOD_EXPIRED" => "expired".to_owned(),
-        "REFUND" | "CONSUMPTION_REQUEST" => "refund".to_owned(),
-        "REVOKE" => "canceled".to_owned(),
+        "REFUND" => "refund".to_owned(),
+        "CANCEL" | "REVOKE" => "canceled".to_owned(),
         _ => input.to_ascii_lowercase(),
     }
 }

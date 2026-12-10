@@ -217,6 +217,94 @@ fn apple_v2_verifies_outer_nested_and_renewal_signatures() {
     );
 }
 
+#[tokio::test]
+async fn apple_bond_projects_only_verified_current_subscription_updates() {
+    use http::HeaderMap;
+    use molecule_api::payments::PaymentProvider;
+
+    use crate::{AppleStore, Config};
+
+    let keys = Apples::new(true);
+    let mut store = AppleStore::new(Config::new("rust-receipt-fixture".to_owned())).unwrap();
+    store.notifications = Some(keys.verifier());
+    let now = Utc::now().timestamp_millis();
+    let mut transaction = product("com.rust.fixture");
+    transaction["expiresDate"] = json!(now + 60_000);
+    let body = |event, transaction: &Value, id, created| {
+        let envelope = keys.jws(&json!({
+            "notificationType": event,
+            "notificationUUID": id,
+            "signedDate": created,
+            "data": {
+                "bundleId": "com.rust.fixture",
+                "environment": "Sandbox",
+                "appAppleId": 48866,
+                "signedTransactionInfo": keys.jws(transaction),
+            }
+        }));
+        json!({"signedPayload": envelope}).to_string().into_bytes()
+    };
+    let headers = HeaderMap::new();
+    let renewal = body("DID_RENEW", &transaction, "rust-apple-renewed", now);
+    let update = store
+        .verify_notification(&headers, &renewal)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(update.id, "rust-apple-renewed");
+    assert_eq!(update.created_at, now);
+    assert_eq!(update.event_type, "renewed");
+    assert_eq!(update.transaction_id, "rust-store-origin");
+    assert_eq!(update.customer_id, None);
+    assert!(matches!(
+        update.entitlement,
+        NotificationEntitlement::Renew { product_id: Some(id), auto_renews: true, .. }
+            if id == "rust-catalog-subscription"
+    ));
+    for event in ["CONSUMPTION_REQUEST", "DID_FAIL_TO_RENEW", "rust-unknown"] {
+        let notice = body(event, &transaction, "rust-apple-ignored", now);
+        assert!(
+            store
+                .verify_notification(&headers, &notice)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+    let refund = body("REFUND", &transaction, "rust-apple-refund", now);
+    let update = store
+        .verify_notification(&headers, &refund)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(matches!(
+        update.entitlement,
+        NotificationEntitlement::Revoke
+    ));
+    let future = body("DID_RENEW", &transaction, "rust-future", now + 360_000);
+    assert!(matches!(
+        store.verify_notification(&headers, &future).await,
+        Err(PaymentError::InvalidEvent)
+    ));
+    transaction["revocationDate"] = json!(now);
+    let revoked = body("DID_RENEW", &transaction, "rust-revoked", now);
+    assert!(
+        store
+            .verify_notification(&headers, &revoked)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    transaction["environment"] = json!("Production");
+    let cross_environment = body("REFUND", &transaction, "rust-wrong-environment", now);
+    assert!(matches!(
+        store
+            .verify_notification(&headers, &cross_environment)
+            .await,
+        Err(PaymentError::InvalidEvent)
+    ));
+}
+
 #[test]
 fn apple_v2_rejects_untrusted_keys_modified_payloads_and_cross_app_replay() {
     let keys = Apples::new(true);
