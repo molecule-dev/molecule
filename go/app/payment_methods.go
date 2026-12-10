@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/payments"
 	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/paymentmethod"
@@ -82,12 +83,12 @@ func (h handlers) listPaymentMethods(w http.ResponseWriter, r *http.Request, vie
 }
 
 func (h handlers) defaultPaymentMethod(w http.ResponseWriter, r *http.Request, viewer identity) {
-	result, err := h.paymentMethods.SetDefault(r.Context(), viewer.UserID, chi.URLParam(r, "id"))
+	result, err := h.paymentMethods.SetDefault(r.Context(), viewer.UserID, resourcePathParameter(r, "id"))
 	paymentMethodResponse(w, 200, result, err, "setDefaultFailed", "Failed to set default payment method")
 }
 
 func (h handlers) deletePaymentMethod(w http.ResponseWriter, r *http.Request, viewer identity) {
-	err := h.paymentMethods.Delete(r.Context(), viewer.UserID, chi.URLParam(r, "id"))
+	err := h.paymentMethods.Delete(r.Context(), viewer.UserID, resourcePathParameter(r, "id"))
 	paymentMethodResponse(w, 204, nil, err, "deleteFailed", "Failed to delete payment method")
 }
 
@@ -100,6 +101,8 @@ func paymentMethodResponse(w http.ResponseWriter, status int, result any, err er
 		httpmiddleware.WriteError(w, 401, "paymentMethod.error.unauthorized", "Unauthorized")
 	case errors.Is(err, paymentmethod.ErrNotFound):
 		httpmiddleware.WriteError(w, 404, "paymentMethod.error.notFound", "Payment method not found")
+	case errors.Is(err, payments.ErrInvalidSetup):
+		httpmiddleware.WriteError(w, 502, "paymentMethod.error.setupIntentFailed", "The payment provider returned an invalid setup intent.")
 	case err != nil:
 		httpmiddleware.WriteError(w, 500, "paymentMethod.error."+code, message)
 	case status == 204:

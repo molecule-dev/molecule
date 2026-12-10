@@ -18,10 +18,10 @@ import (
 
 // Config chooses Stripe's credentials, endpoint and optional HTTP client.
 type Config struct {
-	APIKey        string
-	WebhookSecret string
-	BaseURL       string
-	Client        httpclient.Client
+	APIKey        string            `json:"-"`
+	WebhookSecret string            `json:"-"`
+	BaseURL       string            `json:"-"`
+	Client        httpclient.Client `json:"-"`
 }
 
 func (Config) String() string     { return "Stripe payment configuration" }
@@ -356,7 +356,7 @@ func (p *Provider) CreateSetup(ctx context.Context, input payments.SetupInput) (
 		return payments.SetupIntent{}, err
 	}
 	if !id(result.ID, "seti_") || result.ClientSecret == "" || result.Customer != "" && result.Customer != customer {
-		return payments.SetupIntent{}, errors.New("stripe: SetupIntent response missing required fields")
+		return payments.SetupIntent{}, payments.ErrInvalidSetup
 	}
 	return payments.SetupIntent{ID: result.ID, CustomerID: customer, ClientSecret: result.ClientSecret, LiveMode: result.LiveMode}, nil
 }

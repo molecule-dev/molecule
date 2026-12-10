@@ -72,8 +72,9 @@ type cardProviderFixture struct {
 	mu        sync.Mutex
 	customers map[string]string
 	cards     map[string]string
-	intents   int
+	intents   map[string]string
 	detached  map[string]int
+	badSetup  bool
 }
 
 func (fixture *cardProviderFixture) serve(t *testing.T, w http.ResponseWriter, r *http.Request) {
@@ -107,8 +108,18 @@ func (fixture *cardProviderFixture) serve(t *testing.T, w http.ResponseWriter, r
 		if customer == "" || fixture.customers[user] != customer || !strings.HasPrefix(key, "go-card-setup-") || r.Form.Get("usage") != "off_session" {
 			t.Error("SetupIntent lacked its durable customer binding")
 		}
-		fixture.intents++
-		_ = json.NewEncoder(w).Encode(map[string]any{"id": fmt.Sprintf("seti_go_%d", fixture.intents),
+		if fixture.intents == nil {
+			fixture.intents = make(map[string]string)
+		}
+		intent := fixture.intents[key]
+		if intent == "" {
+			intent = fmt.Sprintf("seti_go_%d", len(fixture.intents)+1)
+			fixture.intents[key] = intent
+		}
+		if fixture.badSetup {
+			customer = "cus_go_wrong_customer"
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": intent,
 			"customer": customer, "client_secret": "go-setup-receipt"})
 	default:
 		method := strings.TrimPrefix(r.URL.Path, "/v1/payment_methods/")
@@ -142,7 +153,8 @@ func paymentMethodsHTTP(t *testing.T, pool database.Pool) {
 	if err != nil {
 		t.Fatal("could not initialize setup rate limiter")
 	}
-	f := newResourceFixture(t, Config{Database: pool, PaymentMethods: provider, RateLimiter: limiter,
+	clock := func() time.Time { return time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC) }
+	f := newResourceFixture(t, Config{Database: pool, PaymentMethods: provider, RateLimiter: limiter, Clock: clock,
 		Resources: []Resource{ResourceUser, ResourcePaymentMethod}})
 	buyerToken, buyer := f.signup("go-payment-method-owner")
 	otherToken, other := f.signup("go-payment-method-other")
@@ -162,8 +174,8 @@ func paymentMethodsHTTP(t *testing.T, pool database.Pool) {
 		return value
 	}
 	first, next := setup(buyerToken, "1"), setup(buyerToken, "0")
-	if first.CustomerID != next.CustomerID || first.ID == next.ID {
-		t.Fatal("multiple setup requests reused the intent or allocated a repeated customer")
+	if first != next {
+		t.Fatal("repeated setup requests did not reuse the same intent and customer")
 	}
 	if response := f.call(429, "POST", api+"/setup-intent", buyerToken, ""); response.Header().Get("Retry-After") == "" {
 		t.Fatal("setup limit lacked a retry header")
@@ -180,6 +192,10 @@ func paymentMethodsHTTP(t *testing.T, pool database.Pool) {
 	upstream.mu.Unlock()
 	store := pool.(database.Stores).DataStore().(database.TransactionalDataStore)
 	svc := paymentmethod.New(store, provider, nil)
+	nextWindow := paymentmethod.New(store, provider, func() time.Time { return clock().Add(5 * time.Minute) })
+	if intent, err := nextWindow.CreateSetup(t.Context(), buyer); err != nil || intent.ID == first.ID || intent.CustomerID != first.CustomerID {
+		t.Fatal("the next setup window did not create a new intent for the same customer")
+	}
 	if _, err := svc.Attach(t.Context(), buyer, "pm_go_other"); !errors.Is(err, paymentmethod.ErrCustomerMismatch) {
 		t.Fatal("an unrelated customer's provider card could be attached")
 	}
@@ -254,5 +270,13 @@ func paymentMethodsHTTP(t *testing.T, pool database.Pool) {
 	backfilled, err := svc.Attach(t.Context(), other, "pm_go_other")
 	if err != nil || backfilled.ID != legacy || backfilled.ProviderCustomerID != alienSetup.CustomerID {
 		t.Fatal("legacy saved payment ownership could not be proved and backfilled")
+	}
+	upstream.mu.Lock()
+	upstream.badSetup = true
+	upstream.mu.Unlock()
+	invalid := f.call(502, "POST", api+"/setup-intent", otherToken, "")
+	if !strings.Contains(invalid.Body.String(), `"errorKey":"paymentMethod.error.setupIntentFailed"`) ||
+		strings.Contains(invalid.Body.String(), "go-setup-receipt") {
+		t.Fatal("the API did not safely report the provider's mismatched customer")
 	}
 }

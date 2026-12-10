@@ -13,12 +13,15 @@ import (
 )
 
 func resourceReference(r *http.Request) (kind, id string) {
-	kind, id = chi.URLParam(r, "resourceType"), chi.URLParam(r, "resourceId")
+	return resourcePathParameter(r, "resourceType"), resourcePathParameter(r, "resourceId")
+}
+
+func resourcePathParameter(r *http.Request, key string) string {
+	value := chi.URLParam(r, key)
 	if r.URL.RawPath != "" {
-		kind, _ = url.PathUnescape(kind)
-		id, _ = url.PathUnescape(id)
+		value, _ = url.PathUnescape(value)
 	}
-	return kind, id
+	return value
 }
 
 func parseResourceBody[T any](w http.ResponseWriter, r *http.Request, key string, decode func(json.RawMessage) (T, []validation.Issue)) (T, bool) {

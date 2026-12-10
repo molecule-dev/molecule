@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -30,6 +31,11 @@ func TestStripeRedactsCredentialsWhenFormatted(t *testing.T) {
 	}
 	for _, value := range []any{configuration, provider} {
 		formatted := fmt.Sprintf("%v %+v %#v", value, value, value)
+		serialized, err := json.Marshal(value)
+		if err != nil {
+			t.Fatal("Stripe configuration did not safely serialize")
+		}
+		formatted += string(serialized)
 		if strings.Contains(formatted, "go-private-") {
 			t.Fatal("formatting a Stripe configuration or provider exposed credential material")
 		}

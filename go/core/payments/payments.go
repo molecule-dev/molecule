@@ -17,6 +17,7 @@ var (
 	ErrInvalidSignature  = errors.New("payments: webhook signature is invalid")
 	ErrMethodMissing     = errors.New("payments: saved payment method does not exist")
 	ErrInvalidProof      = errors.New("payments: payment could not be verified")
+	ErrInvalidSetup      = errors.New("payments: provider returned an invalid setup intent")
 	ErrSubscriptionEnded = errors.New("payments: subscription has ended")
 )
 

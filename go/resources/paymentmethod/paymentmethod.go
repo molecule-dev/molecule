@@ -3,9 +3,13 @@ package paymentmethod
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"regexp"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/database"
@@ -17,6 +21,7 @@ import (
 const methods = "payment_methods"
 const customers = "payment_method_customers"
 const ProviderName = "stripe"
+const setupIntentWindow = 5 * time.Minute
 
 var (
 	ErrUnauthorized     = errors.New("payment methods: authentication required")
@@ -116,12 +121,14 @@ func (s *Service) CreateSetup(ctx context.Context, user string) (Setup, error) {
 	}
 	call, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
-	intent, err := s.provider.CreateSetup(call, payments.SetupInput{CustomerID: customer, Metadata: meta, IdempotencyKey: "go-card-setup-" + uuid.New()})
+	window := s.clock().Truncate(setupIntentWindow).Unix() / int64(setupIntentWindow/time.Second)
+	key := sha256.Sum256([]byte("payment-method-intent:" + user + ":" + strconv.FormatInt(window, 10)))
+	intent, err := s.provider.CreateSetup(call, payments.SetupInput{CustomerID: customer, Metadata: meta, IdempotencyKey: "go-card-setup-" + hex.EncodeToString(key[:])})
 	if err != nil {
 		return Setup{}, err
 	}
 	if intent.CustomerID != customer || intent.ID == "" || intent.ClientSecret == "" {
-		return Setup{}, errors.New("payment methods: provider returned an invalid setup intent")
+		return Setup{}, payments.ErrInvalidSetup
 	}
 	return Setup{ID: intent.ID, CustomerID: customer, ClientSecret: intent.ClientSecret, Provider: ProviderName}, nil
 }
@@ -217,10 +224,24 @@ func read(ctx context.Context, store database.DataStore, user, id string) (Metho
 	if user == "" {
 		return Method{}, ErrUnauthorized
 	}
-	if !uuid.Valid(id) {
+	digits := strings.TrimPrefix(strings.TrimPrefix(id, "urn:uuid:"), "uuid:")
+	digits = strings.ReplaceAll(strings.Trim(digits, "{}"), "-", "")
+	var identifier [16]byte
+	if len(digits) != 32 {
 		return Method{}, ErrNotFound
 	}
-	row, err := store.FindOne(ctx, methods, []database.Condition{equal("userId", user), equal("id", id)})
+	if _, err := hex.Decode(identifier[:], []byte(digits)); err != nil {
+		return Method{}, ErrNotFound
+	}
+	normalized := uuid.Format(identifier)
+	lookup := normalized
+	if uuid.ValidStored(id) {
+		lookup = id
+	}
+	row, err := store.FindOne(ctx, methods, []database.Condition{equal("userId", user), equal("id", lookup)})
+	if err == nil && row == nil && lookup != normalized {
+		row, err = store.FindOne(ctx, methods, []database.Condition{equal("userId", user), equal("id", normalized)})
+	}
 	if err != nil {
 		return Method{}, err
 	}
@@ -245,7 +266,7 @@ func (s *Service) SetDefault(ctx context.Context, user, id string) (Method, erro
 			database.Record{"isDefault": false}); err != nil {
 			return err
 		}
-		changed, err := tx.UpdateMany(ctx, methods, []database.Condition{equal("userId", user), equal("id", id)}, database.Record{"isDefault": true})
+		changed, err := tx.UpdateMany(ctx, methods, []database.Condition{equal("userId", user), equal("id", current.ID)}, database.Record{"isDefault": true})
 		if err != nil {
 			return err
 		}
@@ -280,7 +301,7 @@ func (s *Service) Delete(ctx context.Context, user, id string) error {
 				cancel()
 			}
 		}
-		deleted, err := tx.DeleteMany(ctx, methods, []database.Condition{equal("userId", user), equal("id", id)})
+		deleted, err := tx.DeleteMany(ctx, methods, []database.Condition{equal("userId", user), equal("id", item.ID)})
 		if err != nil {
 			return err
 		}
