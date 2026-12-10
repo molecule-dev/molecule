@@ -31,3 +31,19 @@ Evidence modes count packages and may overlap.
 | vendor-live | 109 |
 
 Every row in [the inventory](parity.json) comes from an API package in the root npm workspaces. Packages start as unported. Add implementation files, named test cases and verification modes to [the evidence file](parity-evidence.json) as contracts pass. Use partial for a subset of a public contract and verified for its complete contract.
+
+## Open vendor checks
+
+The listed requests reached their configured vendors and returned a refusal. The packages remain Partial.
+
+<!-- prettier-ignore -->
+| API package | Check | Vendor response | Receipt |
+| --- | --- | --- | --- |
+| `@molecule/api-emails-inbound-ses` | `TestLiveSESReceiptRulesPermission` | `HTTP 403` | [JSON](evidence/vendor-attempt-ses-inbound-5a7eea510e.json) |
+| `@molecule/api-emails-mailgun` | `TestMailgunSandboxLive` | `HTTP 403` | [JSON](evidence/vendor-attempt-mailgun-sendgrid-sandbox-55e62874d1.json) |
+| `@molecule/api-emails-sendgrid` | `TestSendGridSandboxLive` | `HTTP 401` | [JSON](evidence/vendor-attempt-mailgun-sendgrid-sandbox-55e62874d1.json) |
+| `@molecule/api-geolocation-google` | `TestGoogleMapsLive/geocode` | `REQUEST_DENIED` | [JSON](evidence/vendor-live-google-maps-denial-7b5cd32d4d.json) |
+| `@molecule/api-geolocation-google` | `TestGoogleMapsLive/places` | `REQUEST_DENIED` | [JSON](evidence/vendor-live-google-maps-denial-7b5cd32d4d.json) |
+| `@molecule/api-geolocation-google` | `TestGoogleMapsLive/timezone` | `REQUEST_DENIED` | [JSON](evidence/vendor-live-google-maps-denial-7b5cd32d4d.json) |
+| `@molecule/api-shipping-shippo` | `TestShippoSandboxLabelLive` | `ERROR` | [JSON](evidence/vendor-attempt-shippo-label-524b9b052f.json) |
+| `@molecule/api-weather-openweather` | `TestOpenWeatherLive` | `HTTP 401` | [JSON](evidence/vendor-attempt-openweather-one-call-8c513d5147.json) |

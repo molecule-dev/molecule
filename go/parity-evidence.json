@@ -7238,6 +7238,13 @@
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/emails-inbound-ses"
       }
+    ],
+    "vendorBlockers": [
+      {
+        "path": "go/bonds/emailsinbound/ses/live_test.go",
+        "case": "TestLiveSESReceiptRulesPermission",
+        "receipt": "go/evidence/vendor-attempt-ses-inbound-5a7eea510e.json"
+      }
     ]
   },
   "@molecule/api-emails-mailgun": {
@@ -7327,6 +7334,13 @@
         "case": "TestMailgunCredentialLive",
         "receipt": "go/evidence/vendor-live-mailgun-sendgrid-key-8650084e1b.json"
       }
+    ],
+    "vendorBlockers": [
+      {
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestMailgunSandboxLive",
+        "receipt": "go/evidence/vendor-attempt-mailgun-sendgrid-sandbox-55e62874d1.json"
+      }
     ]
   },
   "@molecule/api-emails-sendgrid": {
@@ -7399,6 +7413,13 @@
         "path": "go/bonds/emails/conformance/http_test.go",
         "case": "TestSendGridCredentialLive",
         "receipt": "go/evidence/vendor-live-mailgun-sendgrid-key-8650084e1b.json"
+      }
+    ],
+    "vendorBlockers": [
+      {
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestSendGridSandboxLive",
+        "receipt": "go/evidence/vendor-attempt-mailgun-sendgrid-sandbox-55e62874d1.json"
       }
     ]
   },
@@ -8114,6 +8135,23 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/geolocation-google"
+      }
+    ],
+    "vendorBlockers": [
+      {
+        "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+        "case": "TestGoogleMapsLive/geocode",
+        "receipt": "go/evidence/vendor-live-google-maps-denial-7b5cd32d4d.json"
+      },
+      {
+        "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+        "case": "TestGoogleMapsLive/places",
+        "receipt": "go/evidence/vendor-live-google-maps-denial-7b5cd32d4d.json"
+      },
+      {
+        "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+        "case": "TestGoogleMapsLive/timezone",
+        "receipt": "go/evidence/vendor-live-google-maps-denial-7b5cd32d4d.json"
       }
     ]
   },
@@ -20321,6 +20359,13 @@
         "case": "TestShippoSyntheticTrackingLive",
         "receipt": "go/evidence/vendor-live-scoped-credentials-70852ee788.json"
       }
+    ],
+    "vendorBlockers": [
+      {
+        "path": "go/bonds/shipping/shippo/shippo_test.go",
+        "case": "TestShippoSandboxLabelLive",
+        "receipt": "go/evidence/vendor-attempt-shippo-label-524b9b052f.json"
+      }
     ]
   },
   "@molecule/api-sitemap": {
@@ -21355,6 +21400,13 @@
         "path": "go/bonds/weather/openweather/openweather_test.go",
         "case": "TestOpenWeatherCurrentProductCredentialLive",
         "receipt": "go/evidence/vendor-live-openweather-onecall-852b169939.json"
+      }
+    ],
+    "vendorBlockers": [
+      {
+        "path": "go/bonds/weather/openweather/openweather_test.go",
+        "case": "TestOpenWeatherLive",
+        "receipt": "go/evidence/vendor-attempt-openweather-one-call-8c513d5147.json"
       }
     ]
   },

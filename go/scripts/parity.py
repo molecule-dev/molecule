@@ -66,6 +66,53 @@ def verify_receipt(name, check):
     return receipt
 
 
+def verify_test_path(name, check):
+    if not existing_file(check.get("path")):
+        raise ValueError(f"{name}: missing test file")
+    path = ROOT / check["path"]
+    if path.suffix == ".go":
+        test = check["case"].split("/", 1)[0]
+        if not path.name.endswith("_test.go") or not re.search(
+            rf"^func {re.escape(test)}\(t \*testing\.T\)", path.read_text(encoding="utf-8"), re.MULTILINE
+        ):
+            raise ValueError(f"{name}: {check['case']} is absent from {check['path']}")
+
+
+def vendor_blockers(name, record):
+    entries = record.get("vendorBlockers", [])
+    if not isinstance(entries, list) or entries and record["status"] != "partial":
+        raise ValueError(f"{name}: unresolved vendor checks require partial status")
+    blockers = []
+    seen = set()
+    for check in entries:
+        if not isinstance(check, dict) or any(not isinstance(check.get(field), str) or not check[field] for field in ("path", "case", "receipt")):
+            raise ValueError(f"{name}: invalid unresolved vendor check")
+        verify_test_path(name, check)
+        identity = (check["path"], check["case"])
+        if identity in seen:
+            raise ValueError(f"{name}: duplicate unresolved vendor check {check['case']}")
+        seen.add(identity)
+        receipt = live_receipt(check["receipt"])
+        observation = next((
+            case for case in receipt["checks"] if isinstance(case, dict)
+            and case.get("path") == check["path"] and case.get("case") == check["case"]
+            and case.get("status") == "blocked"
+        ), None)
+        if receipt["mode"] != "vendor-live" or observation is None:
+            raise ValueError(f"{name}: {check['case']} requires an actual blocked vendor outcome")
+        result = {field: check[field] for field in ("path", "case", "receipt")}
+        http = observation.get("httpStatus")
+        code = observation.get("errorCode")
+        if type(http) is int and 400 <= http <= 599:
+            result["httpStatus"] = http
+        if isinstance(code, str) and re.fullmatch(r"[A-Z0-9_]{1,48}", code):
+            result["errorCode"] = code
+        if "httpStatus" not in result and "errorCode" not in result:
+            raise ValueError(f"{name}: {check['case']} lacks a safe vendor status code")
+        blockers.append(result)
+    return blockers
+
+
 def package_evidence(name, record):
     if not isinstance(record, dict) or record.get("status") not in ("partial", "verified"):
         raise ValueError(f"{name}: expected partial or verified status")
@@ -104,16 +151,8 @@ def package_evidence(name, record):
             continue
         if check["mode"] == "browser-e2e":
             raise ValueError(f"{name}: browser evidence must link to the published MLCL verifier")
-        if not existing_file(check.get("path")):
-            raise ValueError(f"{name}: missing test file")
-        path = ROOT / check["path"]
-        if path.suffix == ".go":
-            test = check["case"].split("/", 1)[0]
-            if not path.name.endswith("_test.go") or not re.search(
-                rf"^func {re.escape(test)}\(t \*testing\.T\)", path.read_text(encoding="utf-8"), re.MULTILINE
-            ):
-                raise ValueError(f"{name}: {check['case']} is absent from {check['path']}")
-    return record["status"], checks, implementation
+        verify_test_path(name, check)
+    return record["status"], checks, implementation, vendor_blockers(name, record)
 
 
 def inventory():
@@ -142,8 +181,8 @@ def inventory():
             for dependency in manifest.get(field, {})
             if dependency.startswith("@molecule/api-")
         }
-        status, checks, implementation = (
-            package_evidence(name, evidence[name]) if name in evidence else ("unported", [], [])
+        status, checks, implementation, blockers = (
+            package_evidence(name, evidence[name]) if name in evidence else ("unported", [], [], [])
         )
         packages[name] = {
             "group": source.parts[2],
@@ -154,6 +193,8 @@ def inventory():
             "evidence": checks,
             "implementation": implementation,
         }
+        if blockers:
+            packages[name]["vendorBlockers"] = blockers
     unknown = evidence.keys() - packages.keys()
     if unknown:
         raise ValueError(f"Evidence for unknown packages: {', '.join(sorted(unknown))}")
@@ -195,6 +236,22 @@ def scorecard(packages):
         "partial for a subset of a public contract and verified for its complete contract.",
         "",
     ])
+    blocked = [(name, check) for name, entry in packages.items() for check in entry.get("vendorBlockers", [])]
+    if blocked:
+        lines.extend([
+            "## Open vendor checks",
+            "",
+            "The listed requests reached their configured vendors and returned a refusal. The packages remain Partial.",
+            "",
+            "<!-- prettier-ignore -->",
+            "| API package | Check | Vendor response | Receipt |",
+            "| --- | --- | --- | --- |",
+        ])
+        for name, check in blocked:
+            status = f"HTTP {check['httpStatus']}" if "httpStatus" in check else check["errorCode"]
+            relative = check["receipt"].removeprefix("go/")
+            lines.append(f"| `{name}` | `{check['case']}` | `{status}` | [JSON]({relative}) |")
+        lines.append("")
     return "\n".join(lines)
 
 

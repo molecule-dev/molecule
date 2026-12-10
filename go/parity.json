@@ -9617,6 +9617,14 @@
         "go/bonds/emailsinbound/ses/parse.go",
         "go/internal/inboundmail/inbound.go",
         "go/bonds/emailsinbound/ses/browser_js.go"
+      ],
+      "vendorBlockers": [
+        {
+          "path": "go/bonds/emailsinbound/ses/live_test.go",
+          "case": "TestLiveSESReceiptRulesPermission",
+          "receipt": "go/evidence/vendor-attempt-ses-inbound-5a7eea510e.json",
+          "httpStatus": 403
+        }
       ]
     },
     "@molecule/api-emails-mailgun": {
@@ -9715,6 +9723,14 @@
         "go/internal/emailwire/message.go",
         "go/bonds/emails/mailgun/browser_js.go",
         "go/internal/vendorwire/credentials.go"
+      ],
+      "vendorBlockers": [
+        {
+          "path": "go/bonds/emails/conformance/http_test.go",
+          "case": "TestMailgunSandboxLive",
+          "receipt": "go/evidence/vendor-attempt-mailgun-sendgrid-sandbox-55e62874d1.json",
+          "httpStatus": 403
+        }
       ]
     },
     "@molecule/api-emails-resend": {
@@ -9852,6 +9868,14 @@
         "go/internal/emailwire/message.go",
         "go/bonds/emails/sendgrid/browser_js.go",
         "go/internal/vendorwire/credentials.go"
+      ],
+      "vendorBlockers": [
+        {
+          "path": "go/bonds/emails/conformance/http_test.go",
+          "case": "TestSendGridSandboxLive",
+          "receipt": "go/evidence/vendor-attempt-mailgun-sendgrid-sandbox-55e62874d1.json",
+          "httpStatus": 401
+        }
       ]
     },
     "@molecule/api-emails-sendmail": {
@@ -11214,6 +11238,26 @@
         "go/bonds/geolocation/google/google.go",
         "go/bonds/geolocation/google/secrets.go",
         "go/bonds/geolocation/google/browser_js.go"
+      ],
+      "vendorBlockers": [
+        {
+          "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+          "case": "TestGoogleMapsLive/geocode",
+          "receipt": "go/evidence/vendor-live-google-maps-denial-7b5cd32d4d.json",
+          "errorCode": "REQUEST_DENIED"
+        },
+        {
+          "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+          "case": "TestGoogleMapsLive/places",
+          "receipt": "go/evidence/vendor-live-google-maps-denial-7b5cd32d4d.json",
+          "errorCode": "REQUEST_DENIED"
+        },
+        {
+          "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+          "case": "TestGoogleMapsLive/timezone",
+          "receipt": "go/evidence/vendor-live-google-maps-denial-7b5cd32d4d.json",
+          "errorCode": "REQUEST_DENIED"
+        }
       ]
     },
     "@molecule/api-geolocation-mapbox": {
@@ -27335,6 +27379,14 @@
         "go/bonds/shipping/shippo/tracking.go",
         "go/bonds/shipping/shippo/browser_js.go",
         "go/internal/vendorwire/credentials.go"
+      ],
+      "vendorBlockers": [
+        {
+          "path": "go/bonds/shipping/shippo/shippo_test.go",
+          "case": "TestShippoSandboxLabelLive",
+          "receipt": "go/evidence/vendor-attempt-shippo-label-524b9b052f.json",
+          "errorCode": "ERROR"
+        }
       ]
     },
     "@molecule/api-sitemap": {
@@ -29715,6 +29767,14 @@
         "go/bonds/weather/openweather/openweather.go",
         "go/bonds/weather/openweather/secrets.go",
         "go/bonds/weather/openweather/browser_js.go"
+      ],
+      "vendorBlockers": [
+        {
+          "path": "go/bonds/weather/openweather/openweather_test.go",
+          "case": "TestOpenWeatherLive",
+          "receipt": "go/evidence/vendor-attempt-openweather-one-call-8c513d5147.json",
+          "httpStatus": 401
+        }
       ]
     },
     "@molecule/api-web-content": {

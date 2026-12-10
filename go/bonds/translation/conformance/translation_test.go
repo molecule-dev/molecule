@@ -403,7 +403,11 @@ func TestTranslationVendorsLive(t *testing.T) {
 				Texts: []string{"Good morning, go-fixture"}, TargetLang: fixture.target, Protect: []string{"go-fixture"},
 			})
 			if fixture.name == "deepl" && errors.Is(err, translation.ErrQuota) {
-				t.Skip("DeepL translation quota is exhausted")
+				var failure *vendorwire.Failure
+				if errors.As(err, &failure) {
+					t.Fatalf("DeepL translation quota is exhausted (HTTP %d)", failure.Status)
+				}
+				t.Fatal("DeepL translation quota is exhausted")
 			}
 			if err != nil || len(result.Translations) != 1 || !strings.Contains(result.Translations[0].Text, "go-fixture") || result.Translations[0].DetectedSourceLang == "" {
 				t.Fatalf("live translation failed its single-text contract: %v", err)
