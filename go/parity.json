@@ -20364,7 +20364,7 @@
           "mode": "local-live",
           "path": "go/app/activity_feed_test.go",
           "case": "TestPostgreSQLActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-c3d7691530.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "contract",
@@ -20375,13 +20375,13 @@
           "mode": "local-live",
           "path": "go/app/activity_feed_test.go",
           "case": "TestPostgreSQLActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-feed-wire-bacec10517.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/activity_feed_test.go",
           "case": "TestSQLiteActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-feed-wire-bacec10517.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "contract",
@@ -20392,73 +20392,73 @@
           "mode": "local-live",
           "path": "go/app/activity_feed_test.go",
           "case": "TestSQLiteActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-cart-compatibility-7c5431c68f.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/activity_feed_test.go",
           "case": "TestPostgreSQLActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-cart-compatibility-7c5431c68f.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/activity_feed_test.go",
           "case": "TestSQLiteActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-meeting-activity-delivery-14c95a00bd.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/activity_feed_test.go",
           "case": "TestPostgreSQLActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-meeting-activity-delivery-14c95a00bd.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/activity_feed_test.go",
           "case": "TestSQLiteActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-thread-validation-67704c5c86.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/activity_feed_test.go",
           "case": "TestPostgreSQLActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-thread-validation-67704c5c86.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/activity_feed_test.go",
           "case": "TestSQLiteActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-share-and-legacy-cursor-94f2c1111c.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/activity_feed_test.go",
           "case": "TestPostgreSQLActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-share-and-legacy-cursor-94f2c1111c.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/activity_feed_test.go",
           "case": "TestPostgreSQLActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-feed-29c3c4eeb2.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/activity_feed_typescript_test.go",
           "case": "TestPublishedTypeScriptActivityFeedSharesPostgreSQL/LegacyGoSchema",
-          "receipt": "go/evidence/local-live-activity-feed-29c3c4eeb2.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/activity_feed_typescript_test.go",
           "case": "TestPublishedTypeScriptActivityFeedSharesPostgreSQL/PublishedSchema",
-          "receipt": "go/evidence/local-live-activity-feed-29c3c4eeb2.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/activity_feed_test.go",
           "case": "TestSQLiteActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-feed-29c3c4eeb2.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         }
       ],
       "implementation": [
@@ -21112,19 +21112,19 @@
           "mode": "local-live",
           "path": "go/app/comments_test.go",
           "case": "TestPostgreSQLCommentsHTTP",
-          "receipt": "go/evidence/local-live-369b0b9d75.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/comments_test.go",
           "case": "TestPostgreSQLCommentsHTTP",
-          "receipt": "go/evidence/local-live-comments-uploads-02a145e518.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/comments_test.go",
           "case": "TestSQLiteCommentsHTTP",
-          "receipt": "go/evidence/local-live-comments-uploads-02a145e518.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "contract",
@@ -21135,13 +21135,13 @@
           "mode": "local-live",
           "path": "go/app/comments_test.go",
           "case": "TestSQLiteCommentsHTTP",
-          "receipt": "go/evidence/local-live-comment-numbers-9cd29ab58b.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/comments_test.go",
           "case": "TestPostgreSQLCommentsHTTP",
-          "receipt": "go/evidence/local-live-comment-numbers-9cd29ab58b.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "contract",
@@ -21152,37 +21152,37 @@
           "mode": "local-live",
           "path": "go/app/comments_test.go",
           "case": "TestPostgreSQLCommentsHTTP",
-          "receipt": "go/evidence/local-live-comments-published-66b0af7d0c.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/comment_typescript_test.go",
           "case": "TestPublishedTypeScriptCommentsSharePostgreSQL/LegacyGoSchema",
-          "receipt": "go/evidence/local-live-comments-published-66b0af7d0c.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/comment_typescript_test.go",
           "case": "TestPublishedTypeScriptCommentsSharePostgreSQL/PublishedSchema",
-          "receipt": "go/evidence/local-live-comments-published-66b0af7d0c.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/comments_test.go",
           "case": "TestSQLiteCommentsHTTP",
-          "receipt": "go/evidence/local-live-comments-published-66b0af7d0c.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/comment_typescript_test.go",
           "case": "TestPublishedTypeScriptCommentsSharePostgreSQL/LegacyGoSchema",
-          "receipt": "go/evidence/local-live-activity-feed-29c3c4eeb2.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/comment_typescript_test.go",
           "case": "TestPublishedTypeScriptCommentsSharePostgreSQL/PublishedSchema",
-          "receipt": "go/evidence/local-live-activity-feed-29c3c4eeb2.json"
+          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         }
       ],
       "implementation": [
