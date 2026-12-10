@@ -144,6 +144,8 @@ async fn fetch_wire_matches_published_query_header_and_text_decoding() {
         let reason_url = reason_url.clone();
         move || {
             Command::new("node")
+                .env_clear()
+                .env("PATH", std::env::var_os("PATH").unwrap())
                 .arg(fixture)
                 .arg(module)
                 .arg(base)
@@ -223,6 +225,43 @@ async fn fetch_wire_matches_published_query_header_and_text_decoding() {
     let mut range = options();
     range.headers.insert("range", "bytes=0-3".parse().unwrap());
     let ranged = client.get("/accepted-encodings", range).await.unwrap();
+    let normalized = client
+        .request(
+            Method::from_bytes(b"pOsT").unwrap(),
+            "/echo",
+            RequestBody::Text("rust-normalized-method".into()),
+            options(),
+        )
+        .await
+        .unwrap();
+    let mut method_refusals = Vec::new();
+    for method in ["CONNECT", "tRaCe", "TRACK"] {
+        let result = client
+            .request(
+                method.parse().unwrap(),
+                "/echo",
+                RequestBody::Empty,
+                options(),
+            )
+            .await;
+        method_refusals.push(matches!(
+            result,
+            Err(RequestError::Transport(HttpError::InvalidRequest))
+        ));
+    }
+    let result = client
+        .request(
+            "gEt".parse().unwrap(),
+            "/echo",
+            RequestBody::Text(String::new()),
+            options(),
+        )
+        .await;
+    method_refusals.push(matches!(
+        result,
+        Err(RequestError::Transport(HttpError::InvalidRequest))
+    ));
+    assert!(method_refusals.iter().all(|refused| *refused));
     assert_eq!(
         json!({
             "echoed": response_json::<Value>(&echoed),
@@ -239,6 +278,8 @@ async fn fetch_wire_matches_published_query_header_and_text_decoding() {
             "encodings": encodings,
             "advertised": response_json::<Value>(&advertised),
             "rangeAdvertised": response_json::<Value>(&ranged),
+            "normalized": response_json::<Value>(&normalized),
+            "methodRefusals": method_refusals,
         }),
         reference
     );

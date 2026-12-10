@@ -164,6 +164,11 @@ impl<'a> ApplicationClient<'a> {
         body: RequestBody,
         mut options: RequestOptions,
     ) -> Result<Response<Vec<u8>>, RequestError> {
+        let method = if self.wire_format == WireFormat::Fetch {
+            fetch_method(method)?
+        } else {
+            method
+        };
         let url = build_url(
             options.base_url.as_deref(),
             url,
@@ -260,6 +265,27 @@ impl<'a> ApplicationClient<'a> {
     ) -> Result<Response<Vec<u8>>, RequestError> {
         self.request(Method::DELETE, url, body, options).await
     }
+}
+
+fn fetch_method(method: Method) -> Result<Method, HttpError> {
+    let name = method.as_str();
+    if ["CONNECT", "TRACE", "TRACK"]
+        .into_iter()
+        .any(|forbidden| name.eq_ignore_ascii_case(forbidden))
+    {
+        return Err(HttpError::InvalidRequest);
+    }
+    Ok([
+        Method::DELETE,
+        Method::GET,
+        Method::HEAD,
+        Method::OPTIONS,
+        Method::POST,
+        Method::PUT,
+    ]
+    .into_iter()
+    .find(|standard| name.eq_ignore_ascii_case(standard.as_str()))
+    .unwrap_or(method))
 }
 
 fn build_url(

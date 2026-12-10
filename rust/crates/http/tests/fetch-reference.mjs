@@ -36,6 +36,25 @@ const ranged = await fetchClient.get('/accepted-encodings', {
   ...opts,
   headers: { range: 'bytes=0-3' },
 })
+const normalized = await fetchClient.request('/echo', {
+  ...opts,
+  method: 'pOsT',
+  body: 'rust-normalized-method',
+})
+const methodRefusals = []
+for (const method of ['CONNECT', 'tRaCe', 'TRACK']) {
+  const refused = await fetchClient.request('/echo', { ...opts, method }).then(
+    () => false,
+    (error) => error instanceof TypeError && error.response === undefined,
+  )
+  methodRefusals.push(refused)
+}
+methodRefusals.push(
+  await fetchClient.request('/echo', { ...opts, method: 'gEt', body: '' }).then(
+    () => false,
+    (error) => error instanceof TypeError && error.response === undefined,
+  ),
+)
 process.stdout.write(
   JSON.stringify({
     echoed: echoed.data,
@@ -52,5 +71,7 @@ process.stdout.write(
     encodings,
     advertised: advertised.data,
     rangeAdvertised: ranged.data,
+    normalized: normalized.data,
+    methodRefusals,
   }),
 )
