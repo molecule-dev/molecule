@@ -92,13 +92,17 @@ pub(crate) async fn receive(
     let notice = match bond.verify_notification(&headers, &body).await {
         Ok(Some(notice)) => notice,
         Ok(None) | Err(PaymentError::Unsupported) => return "OK".into_response(),
-        Err(_) => {
+        Err(PaymentError::Transport(_) | PaymentError::RecordsUnavailable) => {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        }
+        Err(_) if authentication == NotificationAuthentication::SignedWebhook => {
             return (
                 StatusCode::BAD_REQUEST,
                 Json(json!({"error":"Invalid webhook event"})),
             )
                 .into_response();
         }
+        Err(_) => return "OK".into_response(),
     };
     match apply(&state, plans.as_ref(), &provider, &notice).await {
         Ok(Some((user, change))) => {

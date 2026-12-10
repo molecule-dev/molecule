@@ -4,14 +4,15 @@ use std::sync::{Arc, RwLock};
 use async_trait::async_trait;
 use axum::Router;
 use axum::body::{Body, to_bytes};
-use axum::http::{Request, StatusCode, header};
+use axum::http::{HeaderMap, Request, StatusCode, header};
 use chrono::Utc;
 use molecule_api::bond::Registry;
 use molecule_api::config::{CONFIG, ConfigProvider, Values};
 use molecule_api::database::{Cell, Database, Parameter};
+use molecule_api::http::HttpError;
 use molecule_api::payments::{
-    PAYMENTS, PLANS, PaymentError, PaymentProvider, Plan, VerificationFlow, VerifiedSubscription,
-    sign_stripe_signature,
+    NotificationEntitlement, PAYMENTS, PLANS, PaymentError, PaymentNotification, PaymentProvider,
+    Plan, VerificationFlow, VerifiedSubscription, sign_stripe_signature,
 };
 use molecule_api::secrets::SecretValue;
 use molecule_api_auth::{Auth, AuthConfig};
@@ -75,6 +76,12 @@ async fn signed_notification_contract(database: Arc<dyn Database>) {
                 ..Plan::default()
             },
             Plan {
+                plan_key: "rust-server-plan".to_owned(),
+                platform_key: "rust-receipt-notification".to_owned(),
+                platform_product_id: "rust-store-product".to_owned(),
+                ..Plan::default()
+            },
+            Plan {
                 plan_key: "rust-webhook-upgrade".to_owned(),
                 platform_key: "stripe".to_owned(),
                 platform_product_id: "price_rust_upgrade".to_owned(),
@@ -92,6 +99,12 @@ async fn signed_notification_contract(database: Arc<dyn Database>) {
                 .with_webhook_secret(SecretValue::new(secret))
                 .unwrap(),
         ),
+    );
+    let store_transaction = format!("rust-store-{}", Uuid::new_v4().simple());
+    bonds.bond_named(
+        PAYMENTS,
+        "rust-receipt-notification",
+        Arc::new(NotificationPayments(store_transaction.clone())),
     );
     let app = auth.router().merge(
         verification_router(auth, bonds, records.clone())
@@ -288,6 +301,40 @@ async fn signed_notification_contract(database: Arc<dyn Database>) {
         (StatusCode::OK, StatusCode::OK)
     );
     assert_eq!(cache.get_key(&owner_id).await.unwrap().as_deref(), Some(""));
+    records
+        .claim(NewRecord {
+            user: outsider,
+            platform: "rust-receipt-notification",
+            transaction: &store_transaction,
+            product: "rust-store-product",
+            data: None,
+            receipt: None,
+        })
+        .await
+        .unwrap();
+    for (body, expected) in [
+        ("invalid", StatusCode::OK),
+        ("unavailable", StatusCode::SERVICE_UNAVAILABLE),
+        ("renew", StatusCode::OK),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::post("/users/payment-notification/rust-receipt-notification")
+                    .header("x-payment-notification-secret", shared_secret)
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), expected);
+        let plan = read_notification_plan(database.as_ref(), outsider).await;
+        if body == "renew" {
+            assert_eq!(plan.0.as_deref(), Some("rust-server-plan"));
+        } else {
+            assert_eq!(plan, outsider_before);
+        }
+    }
     let outsider_id = outsider.to_string();
     database
         .query(
@@ -307,6 +354,39 @@ impl ConfigProvider for NotificationConfig {
 
     fn get_all(&self) -> Values {
         self.0.clone()
+    }
+}
+
+struct NotificationPayments(String);
+
+#[async_trait]
+impl PaymentProvider for NotificationPayments {
+    fn provider_name(&self) -> &'static str {
+        "rust-receipt-notification"
+    }
+
+    async fn verify_notification(
+        &self,
+        _headers: &HeaderMap,
+        body: &[u8],
+    ) -> Result<Option<PaymentNotification>, PaymentError> {
+        match body {
+            b"unavailable" => Err(HttpError::Unavailable.into()),
+            b"renew" => Ok(Some(PaymentNotification {
+                id: "rust-server-event".to_owned(),
+                created_at: Utc::now().timestamp_millis(),
+                event_type: "renewed".to_owned(),
+                transaction_id: self.0.clone(),
+                customer_id: None,
+                entitlement: NotificationEntitlement::Renew {
+                    product_id: Some("rust-store-product".to_owned()),
+                    price_id: None,
+                    expires_at: Some("2099-01-01T00:00:00.000Z".to_owned()),
+                    auto_renews: true,
+                },
+            })),
+            _ => Err(PaymentError::InvalidEvent),
+        }
     }
 }
 
