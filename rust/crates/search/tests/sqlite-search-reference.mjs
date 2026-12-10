@@ -28,6 +28,8 @@ try {
       title: '<b>Rust apple</b>',
       popularity: 5,
       active: true,
+      group: 5,
+      optional: null,
     })
     for (const [suffix, schema] of [
       ['default-fields', { fields: { title: 'text' } }],
@@ -47,6 +49,7 @@ try {
     const reference = {
       numeric: await stableResult({ text: '', filters: { popularity: 5 }, facets: ['active'] }),
       blank: await stableResult({ text: '\uFEFF' }),
+      mixedFacets: await stableResult({ text: '', facets: ['group', 'optional', 'popularity'] }),
       prefix: await stableResult({ text: 'rust appl', highlight: true, facets: ['active'] }),
       suggestions: await provider.suggest(index, 'rust appl', { fields: ['title'] }),
       zeroSuggestions: await provider.suggest(index, 'rust appl', { limit: 0 }),

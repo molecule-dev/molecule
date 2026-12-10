@@ -234,7 +234,7 @@ async fn sqlite_search_shares_fts_and_numeric_queries_with_the_published_provide
         .index(
             index,
             "rust-native",
-            &object(json!({"title":"Rust apples","popularity":5.0,"active":true})),
+            &object(json!({"title":"Rust apples","popularity":5.0,"active":true,"group":"5","optional":"null"})),
         )
         .await
         .unwrap();
@@ -259,7 +259,7 @@ async fn sqlite_search_shares_fts_and_numeric_queries_with_the_published_provide
         .index(
             index,
             "rust-string-number",
-            &object(json!({"title":"Rust label","popularity":"5","active":false})),
+            &object(json!({"title":"Rust label","popularity":"5","active":false,"group":"null"})),
         )
         .await
         .unwrap();
@@ -294,6 +294,18 @@ async fn sqlite_search_shares_fts_and_numeric_queries_with_the_published_provide
         .await
         .unwrap();
     assert_eq!(blank.total, 3);
+    let mixed_query: SearchQuery =
+        serde_json::from_value(json!({"facets":["group","optional","popularity"]})).unwrap();
+    let mixed = search.search(index, &mixed_query).await.unwrap();
+    let facets = mixed.facets.as_ref().unwrap();
+    assert_eq!(
+        json!(facets["group"]),
+        json!([{"value":"5","count":2},{"value":"null","count":1}])
+    );
+    assert_eq!(
+        json!(facets["optional"]),
+        json!([{"value":"null","count":1}])
+    );
     let mut searchable_fields = Vec::new();
     let schema_query = SearchQuery {
         text: "rust sche".into(),
@@ -326,6 +338,7 @@ async fn sqlite_search_shares_fts_and_numeric_queries_with_the_published_provide
     let native = json!({
         "numeric": stable(json!(numeric)),
         "blank": stable(json!(blank)),
+        "mixedFacets": stable(json!(mixed)),
         "prefix": stable(json!(search.search(index, &prefix).await.unwrap())),
         "suggestions": search.suggest(index, "rust appl", &SuggestOptions {fields:Some(vec!["title".into()]),..SuggestOptions::default()}).await.unwrap(),
         "zeroSuggestions": search.suggest(index, "rust appl", &serde_json::from_value(json!({"limit":0})).unwrap()).await.unwrap(),

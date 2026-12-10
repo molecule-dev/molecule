@@ -419,19 +419,25 @@ async fn facet_counts(
                 format!("(d.document -> {slot}::text)::text")
             }
         };
-        let sql=format!("SELECT bucket AS value,count(*) AS count FROM (SELECT {expression} AS bucket {from}) AS facets
-            WHERE bucket IS NOT NULL AND bucket <> 'null' GROUP BY bucket ORDER BY count DESC,bucket ASC LIMIT 100");
+        let bucket_value = match backend {
+            Backend::Sqlite => {
+                "CASE json_type(bucket) WHEN 'text' THEN json_extract(bucket,'$') ELSE bucket END"
+            }
+            Backend::Postgres(_) => "bucket",
+        };
+        let sql=format!("SELECT {bucket_value} AS value,count(*) AS count FROM (SELECT {expression} AS bucket {from}) AS facets
+            WHERE bucket IS NOT NULL AND bucket <> 'null' GROUP BY value ORDER BY count DESC,value ASC LIMIT 100");
         let buckets = transaction
             .query(&sql, &parameters.parameters())
             .await?
             .rows
             .into_iter()
             .map(|mut row| {
-                let raw = text(&mut row, "value")?;
-                let value = serde_json::from_str::<Value>(&raw)
-                    .ok()
-                    .and_then(|value| value.as_str().map(str::to_owned))
-                    .unwrap_or(raw);
+                let value = text(&mut row, "value")?;
+                let value = match backend {
+                    Backend::Sqlite => value,
+                    Backend::Postgres(_) => serde_json::from_str::<String>(&value).unwrap_or(value),
+                };
                 Ok(FacetCount {
                     value,
                     count: count(&mut row, "count")?,
