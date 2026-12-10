@@ -11285,7 +11285,7 @@
       "dependencies": [
         "@molecule/api-image"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -11318,12 +11318,19 @@
           "mode": "local-live",
           "path": "go/bonds/image/jimp/published_typescript_test.go",
           "case": "TestJimpMatchesPublishedRasterOperations",
-          "receipt": "go/evidence/local-live-jimp-exif-8db106d37f.json"
+          "receipt": "go/evidence/local-live-jimp-4fcb62b825.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/image/jimp/orientation_test.go",
+          "case": "TestJimpEXIFAndJPEGQualityMatchPublishedProvider",
+          "receipt": "go/evidence/local-live-jimp-4fcb62b825.json"
         }
       ],
       "implementation": [
         "go/bonds/image/jimp/jimp.go",
         "go/bonds/image/jimp/geometry.go",
+        "go/bonds/image/jimp/resize.go",
         "go/bonds/image/jimp/browser_js.go",
         "go/bonds/image/jimp/orientation.go"
       ]
