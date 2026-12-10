@@ -10471,6 +10471,24 @@
           "path": "go/bonds/externalauth/supabase/published_typescript_test.go",
           "case": "TestPublishedSupabaseProjectClientsMatchGo",
           "receipt": "go/evidence/stub-server-supabase-project-ca8a3f0807.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/externalauth/supabase/published_typescript_test.go",
+          "case": "TestPublishedSupabaseProjectClientsMatchGo",
+          "receipt": "go/evidence/stub-supabase-email-37a3364845.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/externalauth/supabase/published_typescript_test.go",
+          "case": "TestPublishedSupabaseUserVerificationMatchesGo",
+          "receipt": "go/evidence/stub-supabase-email-37a3364845.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/externalauth/supabase/supabase_test.go",
+          "case": "TestSupabaseExternalAuthContract",
+          "receipt": "go/evidence/stub-supabase-email-37a3364845.json"
         }
       ],
       "implementation": [
