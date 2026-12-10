@@ -268,17 +268,18 @@ impl Cors {
     }
 
     fn preflight_headers(&self, request: &HeaderMap, response: &mut HeaderMap) {
-        response.insert(
-            header::ACCESS_CONTROL_ALLOW_METHODS,
-            self.allow_methods.clone(),
-        );
-        if let Some(allowed) = &self.allowed_headers {
-            response.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, allowed.clone());
-        } else {
+        if !self.allow_methods.is_empty() {
+            response.insert(
+                header::ACCESS_CONTROL_ALLOW_METHODS,
+                self.allow_methods.clone(),
+            );
+        }
+        let allowed = self.allowed_headers.as_ref().or_else(|| {
             vary(response, "Access-Control-Request-Headers");
-            if let Some(allowed) = request.get(header::ACCESS_CONTROL_REQUEST_HEADERS) {
-                response.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, allowed.clone());
-            }
+            request.get(header::ACCESS_CONTROL_REQUEST_HEADERS)
+        });
+        if let Some(allowed) = allowed.filter(|value| !value.is_empty()) {
+            response.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, allowed.clone());
         }
         if let Some(age) = &self.max_age {
             response.insert(header::ACCESS_CONTROL_MAX_AGE, age.clone());

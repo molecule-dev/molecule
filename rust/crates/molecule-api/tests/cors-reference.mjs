@@ -30,6 +30,9 @@ const modifiers = {
     origin: (origin, callback) => setImmediate(() => callback(null, origin === allowed)),
     credentials: true,
   },
+  empty: { methods: [], allowedHeaders: [], exposedHeaders: [], maxAge: 0 },
+  'empty-request': {},
+  'missing-request': {},
 }
 const cases = {}
 for (const backend of ['hono', 'express']) {
@@ -82,7 +85,9 @@ for (const backend of ['hono', 'express']) {
             headers: {
               origin: origin ?? undefined,
               'access-control-request-method': 'POST',
-              'access-control-request-headers': 'x-rust-request',
+              ...(name !== 'missing-request' && {
+                'access-control-request-headers': name === 'empty-request' ? '' : 'x-rust-request',
+              }),
             },
           }
           const result = middleware(request, response, (error) => {

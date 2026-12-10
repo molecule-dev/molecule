@@ -355,11 +355,14 @@ async fn cors_matches_published_providers_over_the_axum_adapter() {
             true,
             false,
         ),
+        ("empty", Origins::Any, false, false),
+        ("empty-request", Origins::Any, false, false),
+        ("missing-request", Origins::Any, false, false),
     ];
     let mut policies = policies
         .into_iter()
         .map(|(name, origins, credentials, preflight_continue)| {
-            let cors = Cors::with_options(CorsOptions {
+            let mut options = CorsOptions {
                 origins,
                 methods: vec![Method::GET, Method::POST],
                 allowed_headers: preflight_continue
@@ -369,8 +372,14 @@ async fn cors_matches_published_providers_over_the_axum_adapter() {
                 max_age: Some(Duration::from_secs(99)),
                 preflight_continue,
                 options_success_status: StatusCode::OK,
-            })
-            .unwrap();
+            };
+            if name == "empty" {
+                options.methods.clear();
+                options.allowed_headers = Some(Vec::new());
+                options.exposed_headers.clear();
+                options.max_age = Some(Duration::ZERO);
+            }
+            let cors = Cors::with_options(options).unwrap();
             (name, cors)
         })
         .collect::<Vec<_>>();
@@ -408,8 +417,15 @@ async fn cors_matches_published_providers_over_the_axum_adapter() {
                 let mut request = Request::builder()
                     .method(method.clone())
                     .uri("/rust")
-                    .header(header::ACCESS_CONTROL_REQUEST_METHOD, "POST")
-                    .header(header::ACCESS_CONTROL_REQUEST_HEADERS, "x-rust-request");
+                    .header(header::ACCESS_CONTROL_REQUEST_METHOD, "POST");
+                if name != "missing-request" {
+                    let requested = if name == "empty-request" {
+                        ""
+                    } else {
+                        "x-rust-request"
+                    };
+                    request = request.header(header::ACCESS_CONTROL_REQUEST_HEADERS, requested);
+                }
                 if let Some(origin) = origin {
                     request = request.header(header::ORIGIN, origin);
                 }
