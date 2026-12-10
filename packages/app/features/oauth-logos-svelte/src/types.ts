@@ -19,6 +19,7 @@ export type OAuthProviderId =
   | 'microsoft'
   | 'linkedin'
   | 'discord'
+  | 'slack'
 
 /** Props shared by all OAuth provider logo components. */
 export interface OAuthLogoProps {

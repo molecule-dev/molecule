@@ -10,6 +10,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, USER_AGENT};
 use http::{HeaderValue, Method, StatusCode};
 use molecule_api::http::HttpError;
+use molecule_api::middleware::validation::trim_coercion_whitespace;
 use molecule_api::oauth::{AuthorizeParams, OAuthProvider, OAuthUserProps, VerifyParams};
 use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use molecule_api_http::ai_transport::secure_endpoint;
@@ -34,6 +35,7 @@ pub enum Kind {
     Github,
     LinkedIn,
     Microsoft,
+    Slack,
     Twitter,
 }
 
@@ -46,6 +48,7 @@ impl Kind {
             Self::Github => "github",
             Self::LinkedIn => "linkedin",
             Self::Microsoft => "microsoft",
+            Self::Slack => "slack",
             Self::Twitter => "twitter",
         }
     }
@@ -58,6 +61,7 @@ impl Kind {
             Self::Github => "OAUTH_GITHUB",
             Self::LinkedIn => "OAUTH_LINKEDIN",
             Self::Microsoft => "OAUTH_MICROSOFT",
+            Self::Slack => "OAUTH_SLACK",
             Self::Twitter => "OAUTH_TWITTER",
         }
     }
@@ -68,7 +72,7 @@ impl Kind {
             Self::Facebook => "email,public_profile",
             Self::Google => "openid email profile",
             Self::Github => "read:user user:email",
-            Self::LinkedIn => "openid profile email",
+            Self::LinkedIn | Self::Slack => "openid profile email",
             Self::Microsoft => "openid email profile User.Read",
             Self::Twitter => "users.read tweet.read",
         }
@@ -79,6 +83,22 @@ impl Kind {
     }
 
     pub fn register_secrets(self, definitions: &Definitions) {
+        if self == Self::Slack {
+            let mut id = Definition::required(
+                "OAUTH_SLACK_CLIENT_ID",
+                "Slack OAuth client ID — Slack API Apps → Basic Information → App Credentials; add your app origin under OAuth & Permissions → Redirect URLs and enable Public Distribution.",
+            );
+            id.help_url = Some("https://api.slack.com/apps".into());
+            id.example = Some("123456789012.3456789012345".into());
+            definitions.register(id);
+            let mut secret = Definition::required(
+                "OAUTH_SLACK_CLIENT_SECRET",
+                "Slack OAuth client secret — Shown under Basic Information → App Credentials in Slack API Apps.",
+            );
+            secret.help_url = Some("https://api.slack.com/apps".into());
+            definitions.register(secret);
+            return;
+        }
         let prefix = self.prefix();
         let name = self.name();
         let help_url = match self {
@@ -182,6 +202,13 @@ impl Options {
                     None,
                     Some(microsoft("discovery/v2.0/keys")),
                 ),
+                Kind::Slack => (
+                    defaults("https://slack.com/openid/connect/authorize"),
+                    defaults("https://slack.com/api/openid.connect.token"),
+                    defaults("https://slack.com/api/openid.connect.userInfo"),
+                    None,
+                    None,
+                ),
                 Kind::Twitter => (
                     defaults("https://x.com/i/oauth2/authorize"),
                     defaults("https://api.twitter.com/2/oauth2/token"),
@@ -229,6 +256,7 @@ pub struct TokenSet {
 
 #[derive(Deserialize)]
 struct TokenResponse {
+    ok: Option<Value>,
     access_token: Option<String>,
     id_token: Option<String>,
     refresh_token: Option<String>,
@@ -383,6 +411,9 @@ impl ExternalOAuth {
     ) -> Result<OAuthUserProps, HttpError> {
         let mut profile: Map<String, Value> =
             fetch_bearer(&self.profile_endpoint, access_token, &self.profile_query).await?;
+        if self.kind == Kind::Slack && profile.get("ok") == Some(&Value::Bool(false)) {
+            return Err(HttpError::InvalidResponse);
+        }
         if self.kind == Kind::Twitter {
             let Some(Value::Object(data)) = profile.remove("data") else {
                 return Err(HttpError::InvalidResponse);
@@ -453,6 +484,8 @@ impl ExternalOAuth {
         let error_code = body.error.as_ref().and_then(Value::as_str);
         if status == StatusCode::BAD_REQUEST {
             let rejected = error_code == Some("invalid_grant")
+                || (self.kind == Kind::Slack
+                    && matches!(error_code, Some("invalid_code" | "code_already_used")))
                 || (self.kind == Kind::Facebook
                     && body.error.as_ref().is_some_and(facebook_code_rejected))
                 || (self.kind == Kind::Twitter
@@ -468,6 +501,16 @@ impl ExternalOAuth {
         }
         if self.kind == Kind::Github && error_code == Some("bad_verification_code") {
             return Ok(None);
+        }
+        if self.kind == Kind::Slack && body.ok == Some(Value::Bool(false)) {
+            return if matches!(
+                error_code,
+                Some("invalid_client" | "invalid_client_id" | "bad_client_secret")
+            ) {
+                Err(HttpError::InvalidConfiguration)
+            } else {
+                Ok(None)
+            };
         }
         if body.error.is_some()
             && matches!(self.kind, Kind::Google | Kind::Github | Kind::Microsoft)
@@ -503,7 +546,7 @@ impl OAuthProvider for ExternalOAuth {
         let Some(client_id) = &self.client_id else {
             return Ok(None);
         };
-        if params.state.trim().is_empty() {
+        if trim_coercion_whitespace(params.state).is_empty() {
             return Err(HttpError::InvalidRequest);
         }
         let mut url = self.authorize_endpoint.clone();
@@ -623,7 +666,7 @@ fn profile_user(
     let field = |key| {
         data.get(key)
             .and_then(Value::as_str)
-            .filter(|value| !value.trim().is_empty())
+            .filter(|value| !trim_coercion_whitespace(value).is_empty())
     };
     let display_field = |key| {
         data.get(key)
@@ -639,7 +682,7 @@ fn profile_user(
                 .join(" "),
         ))
     };
-    let identifier = if matches!(kind, Kind::Google | Kind::LinkedIn) {
+    let identifier = if matches!(kind, Kind::Google | Kind::LinkedIn | Kind::Slack) {
         "sub"
     } else {
         "id"
@@ -737,6 +780,28 @@ fn profile_user(
                 field("picture").map(str::to_owned),
                 email.map(str::to_owned),
                 verified,
+            )
+        }
+        Kind::Slack => {
+            let email = display_field("email");
+            let name = field("name")
+                .map(str::to_owned)
+                .or_else(|| name_from_parts("given_name", "family_name"));
+            let avatar = [
+                "picture",
+                "https://slack.com/user_image_512",
+                "https://slack.com/user_image_192",
+            ]
+            .into_iter()
+            .find_map(display_field);
+            (
+                email.or(name.as_deref()).unwrap_or(&id).to_owned(),
+                name,
+                None,
+                avatar.map(str::to_owned),
+                email.map(str::to_owned),
+                email.is_some()
+                    && data.get("email_verified").and_then(Value::as_bool) == Some(true),
             )
         }
         Kind::Github => {

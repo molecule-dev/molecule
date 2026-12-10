@@ -25,6 +25,7 @@ export const PROVIDER_LABELS: Readonly<Record<OAuthProviderId, { key: string; de
     microsoft: { key: 'oauthButtons.provider.microsoft', default: 'Microsoft' },
     linkedin: { key: 'oauthButtons.provider.linkedin', default: 'LinkedIn' },
     discord: { key: 'oauthButtons.provider.discord', default: 'Discord' },
+    slack: { key: 'oauthButtons.provider.slack', default: 'Slack' },
   })
 
 /**

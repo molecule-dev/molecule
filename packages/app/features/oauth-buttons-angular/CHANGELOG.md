@@ -1,5 +1,11 @@
 # @molecule/app-oauth-buttons-angular
 
+## 1.3.0
+
+### Minor Changes
+
+- Add Slack OAuth provider support, logo, brand styling, and translations.
+
 ## 1.2.2
 
 ### Patch Changes

@@ -20,6 +20,7 @@ import {
   LinkedInLogo,
   MicrosoftLogo,
   OAuthProviderLogo,
+  SlackLogo,
   TwitterLogo,
   XLogo,
 } from '../index.js'
@@ -55,6 +56,7 @@ const LOGOS = [
   ['MicrosoftLogo', MicrosoftLogo, 'Microsoft'],
   ['LinkedInLogo', LinkedInLogo, 'LinkedIn'],
   ['DiscordLogo', DiscordLogo, 'Discord'],
+  ['SlackLogo', SlackLogo, 'Slack'],
 ] as const
 
 describe('individual provider logos', () => {
@@ -137,6 +139,7 @@ describe('OAuthProviderLogo dispatcher', () => {
     ['microsoft', 'Microsoft'],
     ['linkedin', 'LinkedIn'],
     ['discord', 'Discord'],
+    ['slack', 'Slack'],
   ] as const)('dispatches "%s" to the logo with default label "%s"', (provider, label) => {
     const markup = html(OAuthProviderLogo, { provider })
     expect(markup.startsWith('<svg')).toBe(true)
@@ -148,6 +151,7 @@ describe('OAuthProviderLogo dispatcher', () => {
     ['twitter', 'X (Twitter)'],
     ['apple', 'Apple'],
     ['discord', 'Discord'],
+    ['slack', 'Slack'],
   ] as const)('dispatches "%s" with translate="no" on the root <svg>', (provider, label) => {
     const markup = html(OAuthProviderLogo, { provider })
     expect(markup).toContain('translate="no"')

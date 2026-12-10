@@ -1,5 +1,11 @@
 # @molecule/app-oauth-buttons-react
 
+## 4.3.0
+
+### Minor Changes
+
+- Add Slack OAuth provider support, logo, brand styling, and translations.
+
 ## 4.2.1
 
 ### Patch Changes

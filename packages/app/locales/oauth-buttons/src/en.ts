@@ -25,5 +25,7 @@ export const en: OAuthButtonsTranslations = {
   // keep-english: a brand name, written the same in every language
   'oauthButtons.provider.discord': 'Discord',
   // keep-english: a brand name, written the same in every language
+  'oauthButtons.provider.slack': 'Slack',
+  // keep-english: a brand name, written the same in every language
   'oauthButtons.provider.fallback': '{{provider}}',
 }

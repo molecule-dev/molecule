@@ -9334,6 +9334,22 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-oauth-slack": {
+    "checks": [
+      {
+        "case": "slack_oauth_uses_scoped_oidc_claims_and_rejects_invalid_callbacks",
+        "mode": "contract",
+        "path": "rust/crates/oauth-external/tests/slack_contract.rs"
+      },
+      {
+        "case": "slack_matches_the_typescript_provider_against_loopback",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-external/tests/slack_contract.rs"
+      }
+    ],
+    "implementation": ["rust/crates/oauth-external/src/lib.rs"],
+    "status": "partial"
+  },
   "@molecule/api-oauth-twitter": {
     "status": "partial",
     "implementation": [

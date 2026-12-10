@@ -5589,6 +5589,29 @@
         ]
       }
     },
+    "@molecule/api-oauth-slack": {
+      "path": "packages/api/bonds/oauth/slack",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "http"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-http",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-oauth-twitter": {
       "path": "packages/api/bonds/oauth/twitter",
       "runtimes": {

@@ -46,6 +46,17 @@
       "severity": "high",
       "expires": "2026-12-14",
       "reason": "ReDoS through single-branch repeated extglobs such as +(*) (advisory published 2026-10-19, range widened to every release through 4.0.7 on 2026-11-17T15:56Z). Re-checked 2026-11-30: NO fixed picomatch release exists (latest is still 4.0.7, modified 2026-08-24), so no consumer can move off it. MITIGATED BY REACHABILITY: every picomatch entry in package-lock.json is dev (`npm ls picomatch --omit=dev` finds no path), so no published @molecule package installs it at runtime. The dev tools match only our own config and file globs, never a user-supplied pattern. Re-check at expiry for a fixed picomatch, bump, and drop this entry."
+    },
+    {
+      "package": "css-what <8.1.0 (via mjml@5.4.1 -> cheerio@1.2.0/cheerio-select@2.1.0 & htmlnano/postcss-svgo -> svgo@4.1.0; react-native-svg@15.11.2 -> css-select@5.2.2)",
+      "advisories": [
+        "GHSA-4x64-245j-54h4",
+        "GHSA-2xp8-p559-r942",
+        "GHSA-9j36-46c5-8qff"
+      ],
+      "severity": "moderate",
+      "expires": "2026-12-24",
+      "reason": "Three moderate css-what advisories (CSS delimiter injection and deeply nested selector stack overflow, fixed only in css-what 8.1.0, with no 6.x or 7.x backport). Checked 2026-12-10: no transitive consumer has an npm release accepting css-what 8.x — svgo 4.1.0 (latest) requires css-what ^7.0.0 and css-select ^6.0.0, cheerio 1.2.0 / cheerio-select 2.1.0 (latest) require css-what ^6.1.0 and css-select ^5.1.0, mjml 5.4.1 (latest) pins htmlnano 3.3.1 / cheerio ^1.2.0, and react-native-svg 15.16.2 (latest) still requires css-select ^5.1.0. MITIGATED BY REACHABILITY: @molecule/api-templating-mjml compiles developer-authored MJML email templates (not untrusted user CSS selectors) and is unused by molecule-dev; @molecule/app-ui-nativewind only registers react-native-svg Svg/SvgXml with NativeWind cssInterop for static bundled icons and logos. Residual risk: an app passing untrusted user-authored CSS/SVG strings into mjml or SvgXml. Re-check at expiry for svgo/cheerio-select/react-native-svg releases on css-select 7 / css-what 8.1+, bump, and drop this entry."
     }
   ]
 }

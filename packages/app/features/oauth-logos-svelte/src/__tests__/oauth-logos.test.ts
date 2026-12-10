@@ -20,6 +20,7 @@ import {
   LinkedInLogo,
   MicrosoftLogo,
   OAuthProviderLogo,
+  SlackLogo,
   TwitterLogo,
 } from '../index.js'
 
@@ -56,6 +57,7 @@ const LOGOS = [
   ['MicrosoftLogo', MicrosoftLogo, 'Microsoft'],
   ['LinkedInLogo', LinkedInLogo, 'LinkedIn'],
   ['DiscordLogo', DiscordLogo, 'Discord'],
+  ['SlackLogo', SlackLogo, 'Slack'],
 ] as const
 
 describe('individual provider logos', () => {
@@ -144,6 +146,7 @@ describe('OAuthProviderLogo dispatcher', () => {
     ['microsoft', 'Microsoft'],
     ['linkedin', 'LinkedIn'],
     ['discord', 'Discord'],
+    ['slack', 'Slack'],
   ])('dispatches "%s" to the logo with default label "%s"', async (provider, label) => {
     const svg = render(OAuthProviderLogo, {
       provider,
@@ -157,6 +160,7 @@ describe('OAuthProviderLogo dispatcher', () => {
     ['twitter', 'X (Twitter)'],
     ['apple', 'Apple'],
     ['discord', 'Discord'],
+    ['slack', 'Slack'],
   ])('dispatches "%s" with translate="no" on the root <svg>', async (provider, label) => {
     const svg = render(OAuthProviderLogo, {
       provider,

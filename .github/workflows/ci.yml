@@ -879,6 +879,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-oauth-gitlab@1.2.4 @molecule/api-bond@1.0.5 @molecule/api-http@1.0.6 @molecule/api-oauth@1.1.2 @molecule/api-secrets@1.0.2
           export MOLECULE_TEST_GITLAB_OAUTH_JS_MODULE="$fixture/node_modules/@molecule/api-oauth-gitlab/dist/index.js"
           cargo +stable test -p molecule-api-oauth-gitlab --locked --test oauth_contract gitlab_matches_the_published_oauth_provider_against_loopback -- --exact --ignored
+      - name: Compare Slack OpenID Connect with the upstream provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-analytics@1.1.2 @molecule/api-bond@1.0.5 @molecule/api-http@1.0.6 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_SLACK_OAUTH_FIXTURE="$fixture"
+          cargo +stable test -p molecule-api-oauth-external --locked --test slack_contract slack_matches_the_typescript_provider_against_loopback -- --exact --ignored
       - name: Compare MIME and delivery envelopes with the published SES provider
         working-directory: rust
         run: |
