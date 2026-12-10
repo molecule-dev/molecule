@@ -61,6 +61,11 @@ func TestPaymentMethodsSetupWithoutProvider(t *testing.T) {
 		t.Fatal("could not open fixture")
 	}
 	app := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser, ResourcePaymentMethod}})
+	definitions := app.runtime.Secrets().Definitions([]string{"STRIPE_SECRET_KEY"})
+	if len(definitions) != 1 || definitions[0].Required == nil || !*definitions[0].Required ||
+		definitions[0].HelpURL != "https://dashboard.stripe.com/apikeys" {
+		t.Fatal("saved methods did not declare their Stripe configuration")
+	}
 	token, _ := app.signup("go-payment-methods-without-provider")
 	response := app.call(503, "POST", "/api/me/payment-methods/setup-intent", token, "")
 	if !strings.Contains(response.Body.String(), `"errorKey":"config.notConfigured"`) || response.Header().Get("Cache-Control") != "no-store" {

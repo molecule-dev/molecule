@@ -1163,6 +1163,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	if h.paymentMethods != nil {
+		if err := secretSettings.Register(paymentmethod.SecretDefinitions()...); err != nil {
+			return nil, err
+		}
+	}
 	router := chiserver.NewRouter()
 	router.Use(httpmiddleware.TranslateErrors(translator))
 	if cfg.Logger != nil {

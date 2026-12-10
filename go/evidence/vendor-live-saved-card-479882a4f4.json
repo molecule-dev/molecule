@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "479882a4f4cae929d16e15f6eb6148926e3ea622",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T18:14:46Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/payment_methods_stripe_test.go",
+      "case": "TestPaymentMethodHTTPWithStripeSandbox/PostgreSQL",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/payment_methods_stripe_test.go",
+      "case": "TestPaymentMethodHTTPWithStripeSandbox/SQLite",
+      "status": "passed"
+    }
+  ]
+}
