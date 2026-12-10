@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use crate::{
     bond::{Category, MissingBond, Registry},
+    middleware::validation::coerce_numeric_text,
     secrets::SecretValue,
 };
 
@@ -191,38 +192,6 @@ impl Config {
 
 /// Convert the values accepted by JavaScript's Number on configuration strings.
 pub fn parse_number(value: &str) -> Option<f64> {
-    let value =
-        value.trim_matches(|c: char| c == '\u{feff}' || (c.is_whitespace() && c != '\u{0085}'));
-    match value {
-        "" => return Some(0.0),
-        "Infinity" | "+Infinity" => return Some(f64::INFINITY),
-        "-Infinity" => return Some(f64::NEG_INFINITY),
-        _ => {}
-    }
-    for (prefix, radix) in [
-        ("0x", 16),
-        ("0X", 16),
-        ("0o", 8),
-        ("0O", 8),
-        ("0b", 2),
-        ("0B", 2),
-    ] {
-        if let Some(digits) = value.strip_prefix(prefix) {
-            if digits.is_empty() {
-                return None;
-            }
-            return digits.chars().try_fold(0_f64, |number, digit| {
-                digit
-                    .to_digit(radix)
-                    .map(|digit| number * f64::from(radix) + f64::from(digit))
-            });
-        }
-    }
-    if !value
-        .bytes()
-        .all(|byte| matches!(byte, b'0'..=b'9' | b'.' | b'+' | b'-' | b'e' | b'E'))
-    {
-        return None;
-    }
-    value.parse().ok()
+    let number = coerce_numeric_text(value);
+    (!number.is_nan()).then_some(number)
 }

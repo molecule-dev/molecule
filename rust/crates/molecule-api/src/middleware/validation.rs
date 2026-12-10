@@ -8,6 +8,8 @@ use axum::Json;
 use axum::extract::{FromRequest, FromRequestParts, Path, Request};
 use axum::http::{Extensions, StatusCode, request::Parts};
 use axum::response::{IntoResponse, Response};
+use num_bigint::BigUint;
+use num_traits::ToPrimitive;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -476,18 +478,7 @@ pub fn coerce_numeric_text(raw: &str) -> f64 {
         _ => None,
     };
     if let Some(radix) = radix {
-        let digits = &raw[2..];
-        if digits.is_empty() {
-            return f64::NAN;
-        }
-        return digits
-            .chars()
-            .try_fold(0.0, |value, digit| {
-                digit
-                    .to_digit(radix)
-                    .map(|digit| value * f64::from(radix) + f64::from(digit))
-            })
-            .unwrap_or(f64::NAN);
+        return coerce_radix_text(&raw[2..], radix);
     }
     match raw {
         "" => 0.0,
@@ -502,6 +493,34 @@ pub fn coerce_numeric_text(raw: &str) -> f64 {
         }
         _ => f64::NAN,
     }
+}
+
+fn coerce_radix_text(raw: &str, radix: u32) -> f64 {
+    if raw.is_empty() {
+        return f64::NAN;
+    }
+    let digits = raw.trim_start_matches('0');
+    if digits.is_empty() {
+        return 0.0;
+    }
+    if !digits
+        .bytes()
+        .all(|digit| char::from(digit).is_digit(radix))
+    {
+        return f64::NAN;
+    }
+    if let Ok(number) = u64::from_str_radix(digits, radix) {
+        return number as f64;
+    }
+    // Values wider than the f64 exponent limit overflow without allocating a large integer.
+    let max_digits = (f64::MAX_EXP as usize).div_ceil(radix.trailing_zeros() as usize);
+    if digits.len() > max_digits {
+        return f64::INFINITY;
+    }
+    // Round the complete integer once, including digits below f64's significand width.
+    BigUint::parse_bytes(digits.as_bytes(), radix)
+        .and_then(|number| number.to_f64())
+        .unwrap_or(f64::NAN)
 }
 
 #[derive(Debug, Serialize)]

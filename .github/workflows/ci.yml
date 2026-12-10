@@ -1025,7 +1025,7 @@ jobs:
           export MOLECULE_TEST_PINO_JS_MODULE="$fixture/node_modules/@molecule/api-logger-pino/dist/index.js"
           cargo +stable test -p molecule-api-logger-providers --locked --test logger_contract winston -- --ignored
           cargo +stable test -p molecule-api-logger-providers --locked --test logger_contract pino_matches_published -- --ignored
-      - name: Compare environment regex validation with the published provider
+      - name: Compare environment validation with the published provider
         working-directory: rust
         run: |
           fixture="$(mktemp -d)"
@@ -1033,6 +1033,7 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-config-env@1.1.0
           export MOLECULE_TEST_CONFIG_ENV_JS_MODULE="$fixture/node_modules/@molecule/api-config-env/dist/index.js"
           cargo +stable test -p molecule-api-config-env --locked --test config_contract env_config_pattern_checks_match_published_lookarounds_and_backreferences -- --exact --ignored
+          cargo +stable test -p molecule-api-config-env --locked --test config_contract env_config_numeric_constraints_match_published_radix_and_decimal_coercion -- --exact --ignored
       - name: Compare Doppler write and cache behavior with the published provider
         working-directory: rust
         run: |

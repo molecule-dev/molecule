@@ -6,14 +6,49 @@ use axum::http::{Request, StatusCode, header};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
+use molecule_api::config::parse_number;
 use molecule_api::middleware::validation::{
     FieldError, IdParamSchema, PaginationSchema, Schema, SearchSchema, SerdeSchema, ValidatedBody,
-    ValidatedParams, ValidatedQuery, ValidatedRequest, ValidationIssue, ValidationOptions, error,
-    paginated, success,
+    ValidatedParams, ValidatedQuery, ValidatedRequest, ValidationIssue, ValidationOptions,
+    coerce_numeric_text, error, paginated, success,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tower::ServiceExt;
+
+#[test]
+fn numeric_coercion_rounds_radix_inputs_once_like_javascript() {
+    for (raw, expected) in [
+        ("0x10000000000000801", 0x43f0_0000_0000_0001),
+        ("0x10000000000000800", 0x43f0_0000_0000_0000),
+        ("0x10000000000001800", 0x43f0_0000_0000_0002),
+        ("0x2000000000000100001", 0x4480_0000_0000_0001),
+        ("0o10000000000000000040000001", 0x44a0_0000_0000_0001),
+        (
+            &format!("0b1{}1{}1", "0".repeat(52), "0".repeat(14)),
+            0x4430_0000_0000_0001,
+        ),
+        (&format!("0x{}", "f".repeat(256)), f64::INFINITY.to_bits()),
+        (&format!("0b1{}", "0".repeat(1024)), f64::INFINITY.to_bits()),
+        (
+            &format!("\u{feff}0x{}3", "0".repeat(1024)),
+            3.0_f64.to_bits(),
+        ),
+    ] {
+        assert_eq!(coerce_numeric_text(raw).to_bits(), expected, "{raw}");
+        assert_eq!(parse_number(raw).map(f64::to_bits), Some(expected), "{raw}");
+    }
+    for raw in [
+        "0x",
+        "0x+ff",
+        "-0b1",
+        "0o8",
+        &format!("0b1{}X", "0".repeat(1024)),
+    ] {
+        assert!(coerce_numeric_text(raw).is_nan(), "{raw}");
+        assert!(parse_number(raw).is_none(), "{raw}");
+    }
+}
 
 async fn decoded(response: Response) -> (StatusCode, Value) {
     let status = response.status();

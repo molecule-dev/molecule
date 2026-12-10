@@ -4415,6 +4415,8 @@ dependencies = [
  "indexmap",
  "mime",
  "multer",
+ "num-bigint",
+ "num-traits",
  "percent-encoding",
  "regex-lite",
  "serde",

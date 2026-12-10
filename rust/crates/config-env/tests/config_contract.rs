@@ -2,7 +2,7 @@ use std::{path::Path, process::Command, sync::Arc};
 
 use molecule_api::{
     bond::Registry,
-    config::{CONFIG, Config, ConfigError, ConfigProvider, Kind, Schema},
+    config::{CONFIG, Config, ConfigError, ConfigProvider, Kind, Schema, parse_number},
     i18n::{I18N, Interpolation, TranslateOptions, Translator, Values},
     secrets::SecretValue,
 };
@@ -55,6 +55,68 @@ fn env_config_pattern_checks_match_published_lookarounds_and_backreferences() {
         }
     });
     assert_eq!(json!(actual), reference);
+}
+
+#[test]
+#[ignore = "requires installing the exact published environment configuration bond"]
+fn env_config_numeric_constraints_match_published_radix_and_decimal_coercion() {
+    let module = std::env::var_os("MOLECULE_TEST_CONFIG_ENV_JS_MODULE")
+        .expect("set MOLECULE_TEST_CONFIG_ENV_JS_MODULE to the published entry");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/config-env-reference.mjs");
+    let cases = [
+        "-0",
+        "\u{feff}3.25e-4",
+        "Infinity",
+        "-Infinity",
+        "\u{0085}17",
+        "0x10000000000000801",
+        "0x10000000000000800",
+        "0x10000000000001800",
+        "0x2000000000000100001",
+        "0o10000000000000000040000001",
+        "0x",
+        "0x+ff",
+        "-0b1",
+        "0o8",
+        &format!("0b1{}1{}1", "0".repeat(52), "0".repeat(14)),
+        &format!("0x{}", "f".repeat(256)),
+        &format!("0b1{}", "0".repeat(1024)),
+        &format!("0b1{}X", "0".repeat(1024)),
+    ];
+    let output = Command::new("node")
+        .arg(fixture)
+        .arg(module)
+        .arg(serde_json::to_string(&cases).unwrap())
+        .arg("number")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "published number validation fixture failed"
+    );
+    let reference: Vec<Value> = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(reference.len(), cases.len());
+    for (raw, expected) in cases.into_iter().zip(reference) {
+        let bits = expected["bits"]
+            .as_str()
+            .map(|hex| u64::from_str_radix(hex, 16).unwrap());
+        assert_eq!(parse_number(raw).map(f64::to_bits), bits, "{raw}");
+        let key = "RUST_NUMBER";
+        let provider = Env::from_values([(key.to_owned(), SecretValue::new(raw))].into()).unwrap();
+        let bound = bits.map(f64::from_bits);
+        let schema = Schema {
+            key: key.to_owned(),
+            kind: Some(Kind::Number),
+            min: bound,
+            max: bound,
+            ..Schema::default()
+        };
+        assert_eq!(
+            json!(provider.validate(&[schema]).unwrap()),
+            expected["validation"],
+            "{raw}"
+        );
+    }
 }
 
 impl Translator for ConfigTranslations {
