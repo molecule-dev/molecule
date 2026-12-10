@@ -5478,6 +5478,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "postgres_intervals_match_the_published_driver_including_fractional_units",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "receipt": "rust/evidence/postgres-published-interval-matrix-local-live.json"
+        },
+        {
           "case": "postgres_wall_clock_values_match_published_time_fields",
           "mode": "local-live",
           "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
@@ -5827,6 +5833,7 @@
         }
       ],
       "implementation": [
+        "rust/crates/sqlx/src/postgres/binary_array.rs",
         "rust/crates/sqlx/src/postgres.rs",
         "rust/crates/sqlx/src/migrations.rs",
         "rust/crates/sqlx/src/postgres/network_array.rs",
