@@ -20531,12 +20531,6 @@
         {
           "mode": "local-live",
           "path": "go/app/activity_feed_test.go",
-          "case": "TestPostgreSQLActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
-        },
-        {
-          "mode": "local-live",
-          "path": "go/app/activity_feed_test.go",
           "case": "TestSQLiteActivityFeedHTTP",
           "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
@@ -20544,60 +20538,6 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/resource-activity-feed"
-        },
-        {
-          "mode": "local-live",
-          "path": "go/app/activity_feed_test.go",
-          "case": "TestSQLiteActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
-        },
-        {
-          "mode": "local-live",
-          "path": "go/app/activity_feed_test.go",
-          "case": "TestPostgreSQLActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
-        },
-        {
-          "mode": "local-live",
-          "path": "go/app/activity_feed_test.go",
-          "case": "TestSQLiteActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
-        },
-        {
-          "mode": "local-live",
-          "path": "go/app/activity_feed_test.go",
-          "case": "TestPostgreSQLActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
-        },
-        {
-          "mode": "local-live",
-          "path": "go/app/activity_feed_test.go",
-          "case": "TestSQLiteActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
-        },
-        {
-          "mode": "local-live",
-          "path": "go/app/activity_feed_test.go",
-          "case": "TestPostgreSQLActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
-        },
-        {
-          "mode": "local-live",
-          "path": "go/app/activity_feed_test.go",
-          "case": "TestSQLiteActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
-        },
-        {
-          "mode": "local-live",
-          "path": "go/app/activity_feed_test.go",
-          "case": "TestPostgreSQLActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
-        },
-        {
-          "mode": "local-live",
-          "path": "go/app/activity_feed_test.go",
-          "case": "TestPostgreSQLActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
         },
         {
           "mode": "local-live",
@@ -20614,8 +20554,26 @@
         {
           "mode": "local-live",
           "path": "go/app/activity_feed_test.go",
+          "case": "TestPostgreSQLActivityFeedHTTP",
+          "receipt": "go/evidence/local-live-activity-timeline-e580035ad8.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/activity_feed_typescript_test.go",
+          "case": "TestPublishedTypeScriptActivityFeedSharesPostgreSQL/LegacyGoSchema",
+          "receipt": "go/evidence/local-live-activity-timeline-e580035ad8.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/activity_feed_typescript_test.go",
+          "case": "TestPublishedTypeScriptActivityFeedSharesPostgreSQL/PublishedSchema",
+          "receipt": "go/evidence/local-live-activity-timeline-e580035ad8.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/activity_feed_test.go",
           "case": "TestSQLiteActivityFeedHTTP",
-          "receipt": "go/evidence/local-live-activity-and-comment-64d0f387a7.json"
+          "receipt": "go/evidence/local-live-activity-timeline-e580035ad8.json"
         }
       ],
       "implementation": [
