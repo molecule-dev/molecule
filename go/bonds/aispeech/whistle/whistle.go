@@ -57,9 +57,19 @@ func NewRuntime(engine Engine) (*Runtime, error) {
 	if engine == nil {
 		return nil, ErrEngine
 	}
+	if needle, ok := engine.(*Needle); ok {
+		if needle == nil || needle.runtime == nil {
+			return nil, ErrEngine
+		}
+		return needle.runtime, nil
+	}
+	return newRuntime(engine), nil
+}
+
+func newRuntime(engine Engine) *Runtime {
 	gate := make(chan struct{}, 1)
 	gate <- struct{}{}
-	return &Runtime{engine: engine, gate: gate}, nil
+	return &Runtime{engine: engine, gate: gate}
 }
 
 func (r *Runtime) acquire(ctx context.Context) error {
