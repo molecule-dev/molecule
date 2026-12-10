@@ -24900,6 +24900,18 @@
           "path": "go/bonds/sms/twilio/twilio_test.go",
           "case": "TestTwilioSMSCredentialsLive",
           "receipt": "go/evidence/vendor-live-twilio-sender-c6dfc05352.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/sms/twilio/twilio_test.go",
+          "case": "TestTwilioConfiguredSenderLive",
+          "receipt": "go/evidence/vendor-live-twilio-carrier-1ec40421b6.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/sms/twilio/twilio_test.go",
+          "case": "TestTwilioSMSCredentialsLive",
+          "receipt": "go/evidence/vendor-live-twilio-carrier-1ec40421b6.json"
         }
       ],
       "implementation": [

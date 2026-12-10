@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "1ec40421b6e628bee74df89e7d8b598877c6e0cd",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T03:05:14Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/sms/twilio/twilio_test.go",
+      "case": "TestTwilioConfiguredSenderLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/sms/twilio/twilio_test.go",
+      "case": "TestTwilioSMSCredentialsLive",
+      "status": "passed"
+    }
+  ]
+}
