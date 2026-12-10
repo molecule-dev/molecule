@@ -38,6 +38,7 @@ const renderRow = async (
       [providers]="p['providers']"
       [onSelect]="p['onSelect']"
       [layout]="p['layout']"
+      [columns]="p['columns']"
       [iconSize]="p['iconSize']"
       [iconMode]="p['iconMode']"
       [brandButtons]="p['brandButtons']"
@@ -179,15 +180,45 @@ describe('OAuthButtons', () => {
     await fixture.destroy()
   })
 
-  it('switches to grid layout with 2 columns when >4 providers', async () => {
+  it('renders icon-only grid with 4 columns when >4 providers (2x4 for 8)', async () => {
     const fixture = await renderRow({
-      providers: ['google', 'github', 'gitlab', 'twitter', 'apple'],
+      providers: [
+        'google',
+        'github',
+        'apple',
+        'microsoft',
+        'discord',
+        'slack',
+        'gitlab',
+        'twitter',
+      ],
       layout: 'grid',
     })
     const group = fixture.host.querySelector('[data-mol-id="oauth-buttons"]') as HTMLElement
     expect(group.style.display).toBe('grid')
-    expect(group.style.gridTemplateColumns).toContain('repeat(2,')
+    expect(group.style.gridTemplateColumns).toContain('repeat(4,')
     await fixture.destroy()
+  })
+
+  it('uses 2 columns in grid layout when showLabels is true and honours columns override', async () => {
+    const labeled = await renderRow({
+      providers: ['google', 'github', 'gitlab', 'twitter', 'apple'],
+      layout: 'grid',
+      showLabels: true,
+    })
+    const labeledGroup = labeled.host.querySelector('[data-mol-id="oauth-buttons"]') as HTMLElement
+    expect(labeledGroup.style.display).toBe('grid')
+    expect(labeledGroup.style.gridTemplateColumns).toContain('repeat(2,')
+    await labeled.destroy()
+
+    const custom = await renderRow({
+      providers: ['google', 'github', 'gitlab', 'twitter', 'apple'],
+      layout: 'grid',
+      columns: 3,
+    })
+    const customGroup = custom.host.querySelector('[data-mol-id="oauth-buttons"]') as HTMLElement
+    expect(customGroup.style.gridTemplateColumns).toContain('repeat(3,')
+    await custom.destroy()
   })
 
   it('switches to column flex direction in vertical layout', async () => {

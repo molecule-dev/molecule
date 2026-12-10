@@ -22,6 +22,7 @@
     onSelect,
     onSuccess,
     layout = 'horizontal',
+    columns,
     iconSize = 30,
     iconMode = 'brand',
     brandButtons = false,
@@ -34,7 +35,7 @@
 
   const ordered = $derived(dedupeProviders(providers))
 
-  const wrapperStyle = $derived(getLayoutStyle(layout, ordered.length))
+  const wrapperStyle = $derived(getLayoutStyle(layout, ordered.length, { showLabels, columns }))
   const buttonStyle = $derived(getButtonLayoutStyle(layout))
 
   /**
