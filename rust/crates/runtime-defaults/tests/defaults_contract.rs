@@ -1,14 +1,17 @@
-use std::{future::Future, path::Path, pin::Pin, process::Command, sync::Arc};
+use std::{
+    collections::BTreeMap, future::Future, path::Path, pin::Pin, process::Command, sync::Arc,
+};
 
 use async_trait::async_trait;
 use axum::{
     Json, Router,
     body::{Body, Bytes, to_bytes},
+    extract::{OriginalUri, Path as RoutePath, Query},
     http::{Request, StatusCode, header},
-    routing::post,
+    routing::{get, post},
 };
 use molecule_api::{
-    bond::Category,
+    bond::{Category, Registry},
     config::{CONFIG, ConfigProvider, Values},
     database::{DATABASE, Database, Parameter},
     email::{EMAILS, EmailTransport, Message},
@@ -84,6 +87,121 @@ impl AsyncJwtProvider for AsyncSigner {
 #[derive(Deserialize)]
 struct TestInput {
     display: String,
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published Hono server package"]
+async fn portable_server_matches_published_before_parser_and_fetch_responses() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/default-server-reference.mjs");
+    let output = Command::new("node").arg(fixture).output().unwrap();
+    assert!(
+        output.status.success(),
+        "published Hono server fixture failed"
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let readiness = Arc::new(DatabaseReadiness(database.clone()));
+    assert_eq!(
+        reference["unconfiguredRejected"],
+        molecule_api::server::portable_router_with_root_routes(
+            Router::new(),
+            Router::new(),
+            Arc::new(Registry::default()),
+            readiness.clone(),
+            true
+        )
+        .is_err()
+    );
+    let app = App::new(options(Profile::Portable, Some(database))).unwrap();
+    let api = Router::new()
+        .route(
+            "/rust-sample/{id}",
+            get(
+                |RoutePath(id): RoutePath<String>,
+                 OriginalUri(original): OriginalUri,
+                 Query(query): Query<BTreeMap<String, String>>| async move {
+                    (
+                        [("x-rust-sample", "published")],
+                        Json(json!({
+                            "id":id, "rawPath":original.path(), "value":query.get("value")
+                        })),
+                    )
+                },
+            ),
+        )
+        .route(
+            "/rust-json",
+            post(|body: JsonBody<Value>| async move { Json(json!({"body":body.value})) }),
+        )
+        .route("/rust-empty", get(|| async { StatusCode::NO_CONTENT }));
+    let root =
+        Router::new().route(
+            "/rust-webhook",
+            post(|body: Bytes| async move {
+                ([(header::CONTENT_TYPE, "text/plain;charset=UTF-8")], body)
+            }),
+        );
+    let router = app
+        .router_with_root_routes(api, root, readiness, true)
+        .unwrap();
+    let expected = reference["results"].as_array().unwrap();
+    assert_eq!(expected.len(), 9);
+    for entry in expected {
+        let method = entry["method"].as_str().unwrap();
+        let path = entry["path"].as_str().unwrap();
+        let incoming = match (method, path) {
+            ("POST", "/api/rust-json") => Some(r#"{"rust":true}"#),
+            ("POST", "/rust-webhook") => Some(r#"{"rust":malformed"#),
+            _ => None,
+        };
+        let mut request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header(header::ORIGIN, "https://app.example.test");
+        if incoming.is_some() {
+            request = request.header(header::CONTENT_TYPE, "application/json");
+        }
+        let response = router
+            .clone()
+            .oneshot(
+                request
+                    .body(Body::from(incoming.unwrap_or_default()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let (parts, body) = response.into_parts();
+        let header = |name| {
+            parts
+                .headers
+                .get(name)
+                .and_then(|value| value.to_str().ok())
+        };
+        let body = to_bytes(body, 64 * 1024).await.unwrap();
+        let body = if path == "/health" {
+            let health: Value = serde_json::from_slice(&body).unwrap();
+            let time = health["timestamp"].as_str().unwrap();
+            json!({"status":health["status"], "millis":time.len() == 24 && time.ends_with('Z')})
+        } else {
+            json!(std::str::from_utf8(&body).unwrap())
+        };
+        assert_eq!(
+            *entry,
+            json!({
+                "method":method, "path":path, "status":parts.status.as_u16(),
+                "contentType":header("content-type"),
+                "cors":header("access-control-allow-origin"),
+                "security":header("content-security-policy"),
+                "hsts":header("strict-transport-security"),
+                "sample":header("x-rust-sample"),
+                "body":body,
+            })
+        );
+    }
 }
 
 #[tokio::test]

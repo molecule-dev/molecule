@@ -277,6 +277,27 @@ impl App {
         )
         .map_err(Error::MissingBond)
     }
+
+    /// Compose the API and root routes that need access to the original body.
+    pub fn router_with_root_routes(
+        &self,
+        api: Router,
+        root_before_body_parser: Router,
+        readiness: Arc<dyn Readiness>,
+        production: bool,
+    ) -> Result<Router, Error> {
+        self.bonds
+            .validate_bonds()
+            .map_err(Error::UnresolvedBonds)?;
+        server::portable_router_with_root_routes(
+            api,
+            root_before_body_parser,
+            self.bonds.clone(),
+            readiness,
+            production,
+        )
+        .map_err(Error::MissingBond)
+    }
 }
 
 fn configured_jwt(

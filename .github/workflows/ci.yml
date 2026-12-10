@@ -1298,14 +1298,19 @@ jobs:
           npm install --prefix "$video_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-video-render@2.0.4 @molecule/api-queue-memory@1.0.6
           export MOLECULE_TEST_VIDEO_RENDER_JS_MODULE="$video_fixture/node_modules/@molecule/api-video-render/dist/index.js"
           cargo +stable test -p molecule-api-video-render --locked --test video_web_contract video_http_confines_inputs_and_matches_the_status_contract -- --exact
-      - name: Compare default Hono bonds and routes with the published package
+      - name: Compare default Hono bonds and server with the published packages
         working-directory: rust
         run: |
           defaults_fixture="$(mktemp -d)"
           trap 'rm -rf "$defaults_fixture"' EXIT
-          npm install --prefix "$defaults_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-bonds-default-hono@1.0.0
+          npm install --prefix "$defaults_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-bonds-default-hono@1.0.0 @molecule/api-server-default-hono@1.0.1
           export MOLECULE_TEST_DEFAULT_HONO_JS_MODULE="$defaults_fixture/node_modules/@molecule/api-bonds-default-hono/dist/index.js"
+          export MOLECULE_TEST_SERVER_HONO_JS_MODULE="$defaults_fixture/node_modules/@molecule/api-server-default-hono/dist/index.js"
           cargo +stable test -p molecule-api-runtime-defaults --locked --test defaults_contract portable_default_bonds_and_routes_match_the_published_hono_inventory -- --ignored --exact
+          cargo +stable test -p molecule-api-runtime-defaults --locked --test defaults_contract portable_server_matches_published_before_parser_and_fetch_responses -- --ignored --exact
+      - name: Compare audio render with the published package
+        working-directory: rust
+        run: |
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-audio-render@2.0.5

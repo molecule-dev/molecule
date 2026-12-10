@@ -1,0 +1,85 @@
+import { randomBytes } from 'node:crypto'
+import { pathToFileURL } from 'node:url'
+
+const moduleUrl = pathToFileURL(process.env.MOLECULE_TEST_SERVER_HONO_JS_MODULE)
+const { createServer } = await import(moduleUrl)
+const { setupDefaultBonds } = await import(
+  new URL('../../api-bonds-default-hono/dist/index.js', moduleUrl)
+)
+let unconfiguredRejected = false
+try {
+  await createServer({ mount() {} })
+} catch {
+  unconfiguredRejected = true
+}
+
+const origin = 'https://app.example.test'
+const app = await createServer({
+  setup: () =>
+    setupDefaultBonds({
+      env: { APP_ORIGIN: origin, JWT_HMAC_SECRET: randomBytes(32).toString('hex') },
+    }),
+  production: true,
+  beforeBodyParser(root) {
+    root.post('/rust-webhook', async (context) => {
+      const body = await context.req.raw.text()
+      return context.text(body)
+    })
+  },
+  mount(router) {
+    router.get('/rust-sample/:id', (request, response) => {
+      response.setHeader('X-Rust-Sample', 'published')
+      response.json({
+        id: request.params.id,
+        rawPath: new URL(request.fetchRequest.url).pathname,
+        value: request.query.value,
+      })
+    })
+    router.post('/rust-json', (request, response) => {
+      response.json({ body: request.body })
+    })
+    router.get('/rust-empty', (_request, response) => {
+      response.status(204).end()
+    })
+  },
+})
+const results = []
+for (const [method, path, body] of [
+  ['GET', '/health'],
+  ['GET', '/api/rust-sample/rust-row?value=normal'],
+  ['GET', '/api/rust-sample/rust-row/?value=trailing'],
+  ['HEAD', '/api/rust-sample/rust-row?value=head'],
+  ['POST', '/api/rust-json', '{"rust":true}'],
+  ['POST', '/rust-webhook', '{"rust":malformed'],
+  ['GET', '/api/rust-empty'],
+  ['GET', '/api/rust-missing'],
+  ['PUT', '/api/rust-json'],
+]) {
+  const response = await app.request(path, {
+    method,
+    headers: {
+      origin,
+      ...(body === undefined ? undefined : { 'content-type': 'application/json' }),
+    },
+    body,
+  })
+  const content = await response.text()
+  results.push({
+    method,
+    path,
+    status: response.status,
+    contentType: response.headers.get('content-type'),
+    cors: response.headers.get('access-control-allow-origin'),
+    security: response.headers.get('content-security-policy'),
+    hsts: response.headers.get('strict-transport-security'),
+    sample: response.headers.get('x-rust-sample'),
+    body:
+      path === '/health'
+        ? {
+            status: JSON.parse(content).status,
+            millis: /[.][0-9]{3}Z$/.test(JSON.parse(content).timestamp),
+          }
+        : content,
+  })
+}
+process.stdout.write(JSON.stringify({ unconfiguredRejected, results }))

@@ -7,14 +7,15 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use axum::body::Body;
-use axum::extract::{Extension, State};
-use axum::http::{HeaderName, HeaderValue, StatusCode, header};
+use axum::extract::{Extension, OriginalUri, Request, State};
+use axum::http::{HeaderName, HeaderValue, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router, middleware};
 use chrono::{SecondsFormat, Utc};
 use serde_json::json;
 use tokio::net::TcpListener;
+use tower::{Layer, util::MapRequestLayer};
 
 use crate::bond::{MissingBond, Registry};
 use crate::middleware::body::BODY_PARSER;
@@ -53,20 +54,81 @@ pub fn portable_router(
     readiness: Arc<dyn Readiness>,
     production: bool,
 ) -> Result<Router, MissingBond> {
+    portable_with_routes(
+        Router::new(),
+        api,
+        before_body_parser,
+        bonds,
+        readiness,
+        production,
+    )
+}
+
+/// Mount raw routes at the application root, outside the normal `/api` parser.
+pub fn portable_router_with_root_routes(
+    api: Router,
+    root_before_body_parser: Router,
+    bonds: Arc<Registry>,
+    readiness: Arc<dyn Readiness>,
+    production: bool,
+) -> Result<Router, MissingBond> {
+    portable_with_routes(
+        root_before_body_parser,
+        api,
+        Router::new(),
+        bonds,
+        readiness,
+        production,
+    )
+}
+
+fn portable_with_routes(
+    root: Router,
+    api: Router,
+    raw_api: Router,
+    bonds: Arc<Registry>,
+    readiness: Arc<dyn Readiness>,
+    production: bool,
+) -> Result<Router, MissingBond> {
     let parser = bonds.require(BODY_PARSER)?;
     bonds.require(COOKIE_PARSER)?;
     let cors = bonds.require(CORS)?;
-    let root = Router::new().fallback(portable_not_found);
+    let root = root.fallback(portable_not_found);
     let api = parser
         .mount(api)
-        .merge(before_body_parser)
+        .merge(raw_api)
         .method_not_allowed_fallback(portable_not_found);
-    Ok(compose(root, api, bonds, readiness, (*cors).clone())
+    let app = compose(root, api, bonds, readiness, (*cors).clone())
         .method_not_allowed_fallback(portable_not_found)
         .layer(middleware::map_response_with_state(
             production,
             portable_response,
-        )))
+        ));
+    Ok(Router::new().fallback_service(MapRequestLayer::new(trim_final_slash).layer(app)))
+}
+
+fn trim_final_slash(mut request: Request) -> Request {
+    let original = request.uri().clone();
+    if let Some(path) = original
+        .path()
+        .strip_suffix('/')
+        .filter(|path| !path.is_empty())
+    {
+        let path = original
+            .query()
+            .map_or_else(|| path.to_owned(), |query| format!("{path}?{query}"));
+        let mut parts = original.clone().into_parts();
+        if let Ok(path_and_query) = path.parse() {
+            parts.path_and_query = Some(path_and_query);
+            if let Ok(uri) = Uri::from_parts(parts) {
+                if request.extensions().get::<OriginalUri>().is_none() {
+                    request.extensions_mut().insert(OriginalUri(original));
+                }
+                *request.uri_mut() = uri;
+            }
+        }
+    }
+    request
 }
 
 fn compose(
@@ -114,6 +176,12 @@ async fn portable_response(State(production): State<bool>, mut response: Respons
         }
     }
     let headers = response.headers_mut();
+    if headers.get(header::CONTENT_TYPE) == Some(&HeaderValue::from_static("application/json")) {
+        headers.insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/json; charset=utf-8"),
+        );
+    }
     for (name, value) in [
         ("x-content-type-options", "nosniff"),
         ("x-frame-options", "DENY"),
