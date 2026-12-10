@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "db088e307ec51e7c11757797dba832e817fda846",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T22:41:59Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/aispeech/whistle/needle_test.go",
+      "case": "TestNeedleMatchesPublishedSpeechLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/aispeech/whistle/assets_test.go",
+      "case": "TestPreparePublicWhistleAssetsLive",
+      "status": "passed"
+    }
+  ]
+}

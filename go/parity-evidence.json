@@ -2152,7 +2152,7 @@
     ]
   },
   "@molecule/api-ai-speech-whistle": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/aispeech/whistle/whistle.go",
       "go/internal/speechpcm/float.go",
@@ -2221,6 +2221,23 @@
         "mode": "contract",
         "path": "go/internal/speechpcm/pcm_test.go",
         "case": "TestFloatBlocksKeepsSubSamplePrecisionAcrossPCMChunks"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/aispeech/whistle/assets_test.go",
+        "case": "TestWhistleMirroredAssetsUseReleaseSpecificCache"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/aispeech/whistle/assets_test.go",
+        "case": "TestPreparePublicWhistleAssetsLive",
+        "receipt": "go/evidence/local-live-whistle-provisioning-db088e307e.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/aispeech/whistle/needle_test.go",
+        "case": "TestNeedleMatchesPublishedSpeechLive",
+        "receipt": "go/evidence/local-live-whistle-provisioning-db088e307e.json"
       }
     ]
   },
