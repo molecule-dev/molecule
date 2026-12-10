@@ -9,7 +9,7 @@ const consumers = new Map()
 const rejected = () => new Error('The Redis queue subscriber rejected the message.')
 
 function client(url, options) {
-  const connection = new Redis(url, { connectTimeout: 5000, ...options })
+  const connection = new Redis(url, { connectTimeout: 5000, commandTimeout: 5000, ...options })
   connection.on('error', () => {})
   return connection
 }
@@ -18,10 +18,12 @@ async function initialize(config) {
   brokerURL = config.url
   producer = client(brokerURL, {
     maxRetriesPerRequest: 1,
-    retryStrategy: (failures) => (failures < 3 ? 100 : null),
+    enableOfflineQueue: false,
+    lazyConnect: true,
   })
   prefix = config.prefix
   stalledInterval = config.stalledInterval
+  await producer.connect()
   await producer.ping()
 }
 

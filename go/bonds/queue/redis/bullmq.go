@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -35,6 +36,9 @@ const bullMQMaxVisibility = 24 * time.Hour
 // NodeDir contains the installed BullMQ and ioredis packages.
 type BullMQConfig struct {
 	URL             string `json:"-"`
+	Host            string
+	Port            int
+	Password        string `json:"-"`
 	NodeDir         string
 	Prefix          string
 	Poll            time.Duration
@@ -88,8 +92,16 @@ func OpenBullMQ(ctx context.Context, config BullMQConfig) (*BullMQProvider, erro
 	if config.URL == "" {
 		config.URL = os.Getenv("REDIS_URL")
 	}
+	settings, err := connectionSettings(Config{URL: config.URL, Host: config.Host, Port: config.Port, Password: config.Password})
+	if err != nil {
+		return nil, err
+	}
 	if config.URL == "" {
-		config.URL = "redis://localhost:6379/0"
+		destination := url.URL{Scheme: "redis", Host: settings.Addr, Path: "/" + strconv.Itoa(settings.DB)}
+		if settings.Password != "" {
+			destination.User = url.UserPassword("default", settings.Password)
+		}
+		config.URL = destination.String()
 	}
 	if config.Prefix == "" {
 		config.Prefix = "molecule:queue:"
@@ -97,7 +109,7 @@ func OpenBullMQ(ctx context.Context, config BullMQConfig) (*BullMQProvider, erro
 	if config.NodeDir == "" {
 		config.NodeDir = os.Getenv("MOLECULE_BULLMQ_NODE_DIR")
 	}
-	if _, err := connectionSettings(Config{URL: config.URL}); err != nil || len(config.URL) > 4096 ||
+	if len(config.URL) > 4096 ||
 		queuewire.ValidateName(config.Prefix) != nil || strings.ContainsAny(config.Prefix, "{}") ||
 		config.Poll < 0 || config.StalledInterval < 0 || config.RequestTimeout < 0 {
 		return nil, errors.New("BullMQ queue: invalid connection, namespace or timing")

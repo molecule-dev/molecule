@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -170,6 +173,15 @@ try {
 	if count, err := handle.Size(ctx); err != nil || count != 0 {
 		t.Fatal("the shared queue retained waiting or active messages after acknowledgement")
 	}
+	if names, err := provider.List(ctx); err != nil || !slices.Equal(names, []string{name}) {
+		t.Fatal("BullMQ did not list the queue opened by this provider")
+	}
+	if _, err := handle.Send(ctx, queue.Message{ID: "go-purged", Body: json.RawMessage(`true`)}); err != nil || handle.Purge(ctx) != nil {
+		t.Fatal("the BullMQ queue could not purge its waiting fixture")
+	}
+	if count, err := handle.Size(ctx); err != nil || count != 0 {
+		t.Fatal("the BullMQ queue retained a purged job")
+	}
 	// BullMQ shares a stalled-check interval across workers on a queue. Use a
 	// separate queue so the published worker's default interval cannot race
 	// with the shorter fixture interval.
@@ -207,5 +219,32 @@ try {
 	}
 	if _, err := handle.Size(ctx); !errors.Is(err, queuewire.ErrClosed) {
 		t.Fatal("an old Go handle remained valid after deletion and recreation")
+	}
+}
+
+func TestBullMQQueueStartupFailsWithoutLoggingCredentials(t *testing.T) {
+	directory := os.Getenv("MOLECULE_TEST_BULLMQ_NODE_DIR")
+	if directory == "" {
+		t.Skip("requires the pinned BullMQ dependencies")
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	destination := listener.Addr().String()
+	_ = listener.Close()
+	const synthetic = "go-synthetic-queue-password"
+	config := redis.BullMQConfig{
+		URL: "redis://go-fixture:" + synthetic + "@" + destination + "/0", Password: synthetic,
+		Prefix: "go-bullmq-unavailable", NodeDir: directory, RequestTimeout: 500 * time.Millisecond,
+	}
+	start := time.Now()
+	provider, err := redis.OpenBullMQ(t.Context(), config)
+	if provider != nil {
+		_ = provider.Close()
+		t.Fatal("BullMQ reported readiness without a live Redis broker")
+	}
+	if err == nil || time.Since(start) > 3*time.Second || strings.Contains(fmt.Sprintf("%+v %#v %v", config, config, err), synthetic) {
+		t.Fatal("BullMQ startup did not fail promptly with a sanitized diagnostic")
 	}
 }
