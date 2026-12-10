@@ -237,8 +237,17 @@ func TestMiniMaxVideoSubmitAndStatusLifecycle(t *testing.T) {
 		if !filepath.IsAbs(directory) {
 			t.Fatal("configure an absolute path for the MiniMax video reference")
 		}
+		const firstFramePNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR+QAAAAASUVORK5CYII="
+		frameBody, err := generationRequest(aivideo.GenerateParams{
+			Prompt: "go-first-frame fixture", Model: MaxModel, Width: 1024, Height: 768,
+			Image: &aivideo.Media{Base64: firstFramePNG},
+		}, Config{PromptExpansionMode: Quality})
+		if err != nil {
+			t.Fatal(err)
+		}
 		fixture, err := json.Marshal(map[string]any{
-			"body": <-requestBody, "replies": queryReplies, "job": job, "statuses": statuses[:4],
+			"body": <-requestBody, "frameBody": frameBody, "firstFrame": firstFramePNG,
+			"replies": queryReplies, "job": job, "statuses": statuses[:4],
 			"secrets": SecretDefinitions(), "missing": configError.Error(),
 		})
 		if err != nil {
@@ -268,7 +277,7 @@ globalThis.fetch=async (url, options) => {
   if (options.method === 'POST') {
     writes++;
     assert.equal(String(url), 'https://api.minimax.io/v2/video_generation');
-    assert.deepEqual(JSON.parse(options.body), go.body);
+    assert.deepEqual(JSON.parse(options.body), writes === 1 ? go.body : go.frameBody);
     return Response.json({task_id:go.job.id});
   }
   assert.equal(options.method, 'GET');
@@ -276,11 +285,14 @@ globalThis.fetch=async (url, options) => {
   return Response.json(go.replies[reads++]);
 };
 assert.deepEqual(await provider.generate({prompt:'go-fixture prompt',resolution:'480x640',durationSeconds:4.1}), go.job);
+const frameProvider = createProvider({promptExpansionMode:'quality'});
+assert.deepEqual(await frameProvider.generate({prompt:'go-first-frame fixture',model:'MiniMax-H3-Max',width:1024,height:768,
+  image:Buffer.from(go.firstFrame,'base64')}), {...go.job,model:'MiniMax-H3-Max'});
 for (const status of go.statuses) assert.deepEqual(await provider.getStatus(go.job.id), status);
 assert.equal((await provider.getStatus(go.job.id)).error.type, '101');
 await assert.rejects(provider.getStatus(go.job.id), error => error.status === 502);
 assert.equal(reads, 6);
-assert.equal(writes, 1);
+assert.equal(writes, 2);
 `
 
 func TestMiniMaxVideoLive(t *testing.T) {
