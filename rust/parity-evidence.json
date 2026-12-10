@@ -1798,6 +1798,18 @@
   "@molecule/api-ai-translation-amazon": {
     "checks": [
       {
+        "case": "amazon_translate_live_lists_languages_and_translates_synthetic_text",
+        "mode": "vendor-live",
+        "path": "rust/crates/aws-services/tests/aws_contract.rs",
+        "receipt": "rust/evidence/amazon-translate-sdk-default-chain-vendor-live.json"
+      },
+      {
+        "case": "amazon_translate_matches_published_payloads_usage_and_errors",
+        "mode": "contract",
+        "path": "rust/crates/aws-services/tests/aws_contract.rs",
+        "receipt": "rust/evidence/amazon-translate-published-default-chain-contract.json"
+      },
+      {
         "case": "amazon_translate_preserves_order_placeholders_settings_and_usage",
         "mode": "stub-server",
         "path": "rust/crates/aws-services/tests/aws_contract.rs"
@@ -1812,7 +1824,7 @@
     "implementation": [
       "rust/crates/aws-services/src/translate.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-translation-bergamot": {
     "status": "partial",
