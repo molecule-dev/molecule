@@ -2,6 +2,7 @@ use std::{
     convert::Infallible,
     io,
     net::IpAddr,
+    process::Command,
     sync::{
         Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
@@ -12,6 +13,7 @@ use std::{
 use axum::{
     Json, Router,
     body::{Body, Bytes},
+    extract::{Path, State},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Redirect},
     routing::{get, post},
@@ -19,15 +21,16 @@ use axum::{
 use futures_util::stream;
 use molecule_api::{
     bond::Registry,
-    secrets::SecretValue,
+    secrets::{Definitions, SecretValue},
     uptime::{
         MAX_BODY_BYTES, Observation, ProbeError, ProbeMethod, ProbeSpec, Status, UPTIME,
         UptimeClient, UptimeClientError, UptimeProvider, is_public_address, provider, verdict,
     },
 };
 use molecule_api_uptime_providers::{
-    AlertPush, FetchOptions, FetchUptime, HostedOptions, MoleculeUptime, MonitorInput,
-    PushSubscription, ResolveHost,
+    AlertPush, DEFAULT_SERVICES_URL, FetchOptions, FetchUptime, HostedOptions, MAX_HISTORY_LIMIT,
+    MAX_INTERVAL_SECONDS, MIN_INTERVAL_SECONDS, MoleculeUptime, MonitorInput, PushSubscription,
+    ResolveHost,
 };
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, task::JoinHandle};
@@ -494,6 +497,189 @@ async fn hosted_uptime_posts_the_contract_and_filters_untrusted_errors() {
         }
     );
     assert!(!refusal.to_string().contains("private"));
+}
+
+type HostedRequests = Arc<Mutex<Vec<(String, String, Value)>>>;
+
+async fn published_sandbox_gateway(
+    Path((scope, operation)): Path<(String, String)>,
+    State(requests): State<HostedRequests>,
+    headers: HeaderMap,
+    Json(payload): Json<Value>,
+) -> axum::response::Response {
+    assert_eq!(
+        headers[header::AUTHORIZATION],
+        "Bearer rust-synthetic-project-key"
+    );
+    assert_eq!(headers[header::CONTENT_TYPE], "application/json");
+    requests
+        .lock()
+        .unwrap()
+        .push((scope.clone(), operation.clone(), payload.clone()));
+    match operation.as_str() {
+        "probe" if payload["url"] == "https://example.invalid/rust-html" => {
+            (StatusCode::OK, "<html>rust-fixture</html>").into_response()
+        }
+        "probe" if payload["url"] == "https://example.invalid/rust-missing" => {
+            Json(json!({})).into_response()
+        }
+        "probe" => Json(json!({
+            "status":"down", "checkedAt":"2026-05-12T08:00:00.000Z", "url":payload["url"],
+            "method":payload["method"], "httpStatus":503, "redirects":0, "latencyMs":52,
+        })).into_response(),
+        "schedule" => {
+            let mut view = monitor();
+            view["intervalSeconds"] = payload["intervalSeconds"].clone();
+            view["paused"] = json!(payload["paused"].as_bool().unwrap_or(false));
+            view["alerting"] = json!(payload["alertPush"].is_object());
+            Json(json!({"monitor":view})).into_response()
+        }
+        "monitors" if scope == "empty" => StatusCode::NO_CONTENT.into_response(),
+        "monitors" => Json(json!({"monitors":[monitor()]})).into_response(),
+        "history" => Json(json!({
+            "monitor":monitor(),
+            "checks":[{"checkedAt":"2026-05-12T08:00:00.000Z","status":"down","latencyMs":52,"httpStatus":503,"message":null}],
+            "summary":{"total":1,"operational":0,"degraded":0,"down":1,"uptimePercent":0},
+        })).into_response(),
+        "remove" if payload["id"] == "rust-rate-limit" => (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({"error":"rust-limit","errorKey":"hostedServices.error.rateLimit"})),
+        ).into_response(),
+        "remove" => Json(json!({"removed":true,"id":payload["id"]})).into_response(),
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published Molecule uptime provider"]
+async fn hosted_uptime_matches_published_monitor_and_service_error_contracts() {
+    let requests = HostedRequests::default();
+    let listener = Listener::start(
+        Router::new()
+            .route(
+                "/{scope}/uptime/{operation}",
+                post(published_sandbox_gateway),
+            )
+            .with_state(requests.clone()),
+    )
+    .await;
+    let endpoint = listener.url("/services");
+    let client = |endpoint: String, configured: bool| {
+        MoleculeUptime::new(HostedOptions {
+            endpoint,
+            api_key: configured.then(|| SecretValue::new("rust-synthetic-project-key")),
+            ..HostedOptions::default()
+        })
+        .unwrap()
+    };
+    let provider = client(format!("{endpoint}///"), true);
+    let input = ProbeSpec {
+        expect_status: Some(200),
+        ..spec("https://example.invalid/rust-check".to_owned())
+    };
+    let probe = provider.probe(&input).await.unwrap();
+    let attached = provider
+        .schedule_monitor(MonitorInput {
+            id: None,
+            probe: input.clone(),
+            interval_seconds: 60,
+            alert_push: AlertPush::Attach(PushSubscription {
+                endpoint: "https://example.invalid/rust-push".to_owned(),
+                public_key: "rust-synthetic-push-public".to_owned(),
+                authentication: SecretValue::new("rust-synthetic-push-auth"),
+            }),
+            paused: None,
+        })
+        .await
+        .unwrap();
+    let paused = provider
+        .schedule_monitor(MonitorInput {
+            id: Some(attached.id.clone()),
+            probe: input.clone(),
+            interval_seconds: 120,
+            alert_push: AlertPush::Remove,
+            paused: Some(true),
+        })
+        .await
+        .unwrap();
+    let monitors = provider.list_monitors().await.unwrap();
+    let history = provider.monitor_history(&paused.id, None).await.unwrap();
+    let removed = provider.remove_monitor(&paused.id).await.unwrap();
+    let empty = client(listener.url("/empty"), true)
+        .list_monitors()
+        .await
+        .unwrap();
+    let errors = [
+        refusal(
+            provider
+                .probe(&ProbeSpec {
+                    method: Some(ProbeMethod::Head),
+                    expect_text: Some("rust-text".into()),
+                    ..input.clone()
+                })
+                .await,
+        ),
+        refusal(provider.monitor_history("rust-monitor", Some(501)).await),
+        refusal(provider.remove_monitor("rust-rate-limit").await),
+        refusal(
+            provider
+                .probe(&ProbeSpec {
+                    url: "https://example.invalid/rust-html".into(),
+                    ..input.clone()
+                })
+                .await,
+        ),
+        refusal(
+            provider
+                .probe(&ProbeSpec {
+                    url: "https://example.invalid/rust-missing".into(),
+                    ..input
+                })
+                .await,
+        ),
+        refusal(client(endpoint.clone(), false).list_monitors().await),
+    ];
+    let definitions = Definitions::default();
+    MoleculeUptime::register_secrets(&definitions);
+    let key = definitions.get("MOLECULE_API_KEY").unwrap();
+    let native = json!({
+        "name":provider.name(), "defaultUrl":DEFAULT_SERVICES_URL,
+        "limits":{"minIntervalSeconds":MIN_INTERVAL_SECONDS,"maxIntervalSeconds":MAX_INTERVAL_SECONDS,"maxHistoryLimit":MAX_HISTORY_LIMIT},
+        "secrets":[{"key":key.key,"description":key.description,"required":key.required,"helpUrl":key.help_url,"example":key.example}],
+        "probe":probe, "attached":attached, "paused":paused, "monitors":monitors, "history":history,
+        "removed":removed, "empty":empty, "errors":errors,
+    });
+
+    let native_requests = std::mem::take(&mut *requests.lock().unwrap());
+    let module = std::env::var_os("MOLECULE_TEST_UPTIME_HOSTED_JS_MODULE")
+        .expect("set the published uptime module path");
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").expect("node is in PATH"))
+            .env("MOLECULE_TEST_UPTIME_HOSTED_JS_MODULE", module)
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/hosted-reference.mjs"
+            ))
+            .arg(endpoint)
+            .output()
+            .expect("the published uptime fixture starts")
+    })
+    .await
+    .unwrap();
+    assert!(output.status.success(), "published uptime fixture failed");
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(native, reference);
+    assert_eq!(native_requests.len(), 10);
+    assert_eq!(native_requests, *requests.lock().unwrap());
+}
+
+fn refusal<T>(result: Result<T, ProbeError>) -> Value {
+    let Err(ProbeError::ProviderRejected { status, key }) = result else {
+        panic!("expected an uptime service refusal");
+    };
+    json!({"status":status,"errorKey":key})
 }
 
 #[tokio::test]

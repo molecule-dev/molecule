@@ -4,21 +4,22 @@ use async_trait::async_trait;
 use http::{Method, header::AUTHORIZATION};
 use molecule_api::{
     http::HttpError,
-    secrets::SecretValue,
+    secrets::{Definitions, SecretValue},
     uptime::{ProbeError, ProbeResult, ProbeSpec, Result, Status, UptimeProvider, ValidatedSpec},
 };
+pub use molecule_api_http::hosted_services::DEFAULT_SERVICES_URL;
 use molecule_api_http::{
     ServiceClient, body,
-    hosted_services::{DEFAULT_SERVICES_URL, is_service_key, secure_services_endpoint},
-    json, send,
+    hosted_services::{is_service_key, project_key_definition, secure_services_endpoint},
+    send,
 };
-use serde::{Deserialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize, Serializer, de::DeserializeOwned};
 use serde_json::{Map, Value, json};
 use url::Url;
 
-const MIN_INTERVAL_SECONDS: u32 = 60;
-const MAX_INTERVAL_SECONDS: u32 = 86_400;
-const MAX_HISTORY_LIMIT: u32 = 500;
+pub const MIN_INTERVAL_SECONDS: u32 = 60;
+pub const MAX_INTERVAL_SECONDS: u32 = 86_400;
+pub const MAX_HISTORY_LIMIT: u32 = 500;
 
 pub struct HostedOptions {
     pub endpoint: String,
@@ -69,7 +70,7 @@ pub struct MonitorInput {
     pub paused: Option<bool>,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Monitor {
     pub id: String,
@@ -86,7 +87,7 @@ pub struct Monitor {
     pub created_at: String,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CheckView {
     pub checked_at: String,
@@ -96,24 +97,37 @@ pub struct CheckView {
     pub message: Option<String>,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Summary {
     pub total: u64,
     pub operational: u64,
     pub degraded: u64,
     pub down: u64,
+    #[serde(serialize_with = "serialize_percent")]
     pub uptime_percent: Option<f64>,
 }
 
-#[derive(Clone, Deserialize)]
+fn serialize_percent<S: Serializer>(
+    value: &Option<f64>,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    match *value {
+        Some(value) if (0.0..=100.0).contains(&value) && value.fract() == 0.0 => {
+            serializer.serialize_u8(value as u8)
+        }
+        _ => value.serialize(serializer),
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize)]
 pub struct History {
     pub monitor: Monitor,
     pub checks: Vec<CheckView>,
     pub summary: Summary,
 }
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct Removal {
     pub removed: bool,
     pub id: String,
@@ -126,8 +140,8 @@ pub struct MoleculeUptime {
 
 impl MoleculeUptime {
     pub fn new(options: HostedOptions) -> Result<Self> {
-        let endpoint =
-            Url::parse(&options.endpoint).map_err(|_| HttpError::InvalidConfiguration)?;
+        let endpoint = Url::parse(options.endpoint.trim_end_matches('/'))
+            .map_err(|_| HttpError::InvalidConfiguration)?;
         if !secure_services_endpoint(&endpoint) {
             return Err(HttpError::InvalidConfiguration.into());
         }
@@ -141,6 +155,14 @@ impl MoleculeUptime {
             configured: credential.is_some(),
             client: ServiceClient::new(endpoint.as_str(), credential, options.timeout)?,
         })
+    }
+
+    pub const fn name(&self) -> &'static str {
+        "molecule"
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register(project_key_definition());
     }
 
     pub async fn schedule_monitor(&self, input: MonitorInput) -> Result<Monitor> {
@@ -212,25 +234,31 @@ impl MoleculeUptime {
             .request(Method::POST, &["uptime", operation])?
             .json(&payload);
         let response = send(request).await?;
-        if !response.status().is_success() {
-            let status = response.status().as_u16();
-            #[derive(Deserialize)]
-            #[serde(rename_all = "camelCase")]
-            struct Refusal {
-                error_key: Option<String>,
-            }
-            let key = body(response)
-                .await
-                .ok()
-                .and_then(|bytes| serde_json::from_slice::<Refusal>(&bytes).ok())
-                .and_then(|error| error.error_key)
-                .filter(|key| is_service_key(key));
-            return Err(ProbeError::ProviderRejected { status, key });
+        let status = response.status();
+        let refused = |key| ProbeError::ProviderRejected {
+            status: status.as_u16(),
+            key,
+        };
+        let bytes = match body(response).await {
+            Ok(bytes) => bytes,
+            Err(_) if !status.is_success() => return Err(refused(None)),
+            Err(HttpError::InvalidResponse) => return Err(upstream_failure()),
+            Err(error) => return Err(error.into()),
+        };
+        let data = if bytes.is_empty() {
+            Value::Object(Map::new())
+        } else {
+            serde_json::from_slice::<Value>(&bytes).map_err(|_| refused(None))?
+        };
+        if !status.is_success() {
+            let key = data
+                .get("errorKey")
+                .and_then(Value::as_str)
+                .filter(|key| is_service_key(key))
+                .map(str::to_owned);
+            return Err(refused(key));
         }
-        json(response).await.map_err(|error| match error {
-            HttpError::InvalidResponse => upstream_failure(),
-            other => ProbeError::Transport(other),
-        })
+        serde_json::from_value(data).map_err(|_| upstream_failure())
     }
 }
 

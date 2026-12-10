@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use http::{HeaderValue, Method, header};
-use molecule_api::http::HttpError;
 pub use molecule_api::http::ServiceError;
+use molecule_api::{http::HttpError, secrets::Definition};
 use reqwest::Url;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -14,6 +14,17 @@ use crate::{MAX_RESPONSE, ServiceClient, json_with_limit, send};
 
 pub const DEFAULT_SERVICES_URL: &str = "https://api.molecule.dev/api/v1/services";
 const MAX_REFUSAL_BYTES: usize = 8 * 1024;
+
+/// The shared setup metadata for a Molecule project API key.
+pub fn project_key_definition() -> Definition {
+    let mut definition = Definition::required(
+        "MOLECULE_API_KEY",
+        "molecule.dev project API key — Create one for your project with `mlcl apikey create --project <id> --name <name>` (keys start with mk_).",
+    );
+    definition.help_url = Some("https://www.molecule.dev".to_owned());
+    definition.example = Some("mk_...".to_owned());
+    definition
+}
 
 /// Permit cleartext project credentials only on explicitly supported private gateway hosts.
 pub fn secure_services_endpoint(endpoint: &Url) -> bool {

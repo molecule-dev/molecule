@@ -5,6 +5,7 @@ mod hosted;
 
 pub use fetch::{FetchOptions, FetchUptime, ResolveHost};
 pub use hosted::{
-    AlertPush, CheckView, History, HostedOptions, MoleculeUptime, Monitor, MonitorInput,
+    AlertPush, CheckView, DEFAULT_SERVICES_URL, History, HostedOptions, MAX_HISTORY_LIMIT,
+    MAX_INTERVAL_SECONDS, MIN_INTERVAL_SECONDS, MoleculeUptime, Monitor, MonitorInput,
     PushSubscription, Removal, Summary,
 };

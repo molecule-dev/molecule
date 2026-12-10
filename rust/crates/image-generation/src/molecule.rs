@@ -6,9 +6,9 @@ use molecule_api::ai_image_generation::{
     Generate, GeneratedImage, GenerationResult, ImageError, ImageProvider,
 };
 use molecule_api::http::HttpError;
-use molecule_api::secrets::{Definition, Definitions, SecretValue};
+use molecule_api::secrets::{Definitions, SecretValue};
 use molecule_api_http::hosted_services::{
-    DEFAULT_SERVICES_URL, is_service_key, secure_services_endpoint,
+    DEFAULT_SERVICES_URL, is_service_key, project_key_definition, secure_services_endpoint,
 };
 use molecule_api_http::{ServiceClient, json, send};
 use serde::{Deserialize, Serialize};
@@ -58,10 +58,7 @@ impl Molecule {
     }
 
     pub fn register_secrets(definitions: &Definitions) {
-        definitions.register(Definition::required(
-            "MOLECULE_API_KEY",
-            "Molecule project key with the hosted image generation scope.",
-        ));
+        definitions.register(project_key_definition());
     }
 
     pub fn from_environment() -> Result<Self, HttpError> {
