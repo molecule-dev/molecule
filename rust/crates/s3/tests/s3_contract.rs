@@ -7,8 +7,8 @@ use std::time::Duration;
 use aws_sdk_s3::Client;
 use aws_sdk_s3::config::Credentials;
 use aws_sdk_s3::types::{
-    DefaultRetention, ObjectLockConfiguration, ObjectLockEnabled, ObjectLockRetentionMode,
-    ObjectLockRule, StorageClass,
+    DefaultRetention, Delete, ObjectIdentifier, ObjectLockConfiguration, ObjectLockEnabled,
+    ObjectLockRetentionMode, ObjectLockRule, StorageClass,
 };
 use bytes::Bytes;
 use chrono::Utc;
@@ -709,6 +709,86 @@ async fn s3_vendor_live_scoped_static_release() {
     let prefix = format!("rust-{}/", Uuid::new_v4().simple());
     let target = StaticSite::from_environment(prefix).unwrap();
     scoped_static_release(target).await;
+}
+
+#[tokio::test]
+#[ignore = "requires the configured AWS S3 uploads sandbox for a rust-prefixed static release"]
+async fn s3_aws_sandbox_publishes_and_removes_a_scoped_static_release() {
+    let binding = |name| {
+        std::env::var(name)
+            .ok()
+            .filter(|value| !value.is_empty())
+            .expect("AWS S3 sandbox is missing a required binding")
+    };
+    let bucket = binding("AWS_S3_BUCKET");
+    let endpoint = std::env::var("AWS_S3_ENDPOINT")
+        .or_else(|_| std::env::var("AWS_ENDPOINT_URL_S3"))
+        .ok()
+        .map(|address| Url::parse(&address).expect("invalid AWS S3 sandbox endpoint"));
+    assert!(endpoint.as_ref().is_none_or(|url| url.scheme() == "https"));
+    let client = Connection {
+        endpoint,
+        region: std::env::var("AWS_S3_REGION")
+            .or_else(|_| std::env::var("AWS_REGION"))
+            .unwrap_or_else(|_| "us-east-1".to_owned()),
+        credentials: Credentials::new(
+            binding("AWS_ACCESS_KEY_ID"),
+            binding("AWS_SECRET_ACCESS_KEY"),
+            std::env::var("AWS_SESSION_TOKEN").ok(),
+            None,
+            "rust-static-release",
+        ),
+        force_path_style: std::env::var("AWS_S3_FORCE_PATH_STYLE").as_deref() == Ok("true"),
+    }
+    .open()
+    .expect("AWS S3 sandbox is unavailable");
+    let prefix = format!("rust-static-{}/", Uuid::new_v4().simple());
+    let list = || {
+        client
+            .list_objects_v2()
+            .bucket(&bucket)
+            .prefix(&prefix)
+            .max_keys(1)
+    };
+    let before = list()
+        .send()
+        .await
+        .unwrap_or_else(|_| panic!("AWS S3 sandbox cannot list the isolated prefix"));
+    assert!(
+        before.contents().is_empty(),
+        "isolated AWS S3 prefix must be fresh"
+    );
+    let check_key = ObjectIdentifier::builder()
+        .key(format!("{prefix}rust-delete-permission"))
+        .build()
+        .unwrap();
+    let delete = Delete::builder().objects(check_key).build().unwrap();
+    let deletion = client
+        .delete_objects()
+        .bucket(&bucket)
+        .delete(delete)
+        .send()
+        .await
+        .unwrap_or_else(|_| {
+            panic!("AWS S3 sandbox cannot delete objects from the isolated prefix")
+        });
+    assert!(
+        deletion.errors().is_empty(),
+        "AWS S3 sandbox refused scoped cleanup"
+    );
+    let target = StaticSite::new(
+        client.clone(),
+        bucket.clone(),
+        prefix.clone(),
+        Url::parse("https://rust-static.example.test/").unwrap(),
+    )
+    .expect("could not construct isolated AWS S3 deployment target");
+    scoped_static_release(target).await;
+    let remaining = list()
+        .send()
+        .await
+        .unwrap_or_else(|_| panic!("could not confirm isolated AWS S3 cleanup"));
+    assert!(remaining.contents().is_empty());
 }
 
 #[tokio::test]
