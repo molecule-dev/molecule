@@ -13,7 +13,7 @@
  * @module
  */
 
-import { generate } from 'otplib'
+import { createGuardrails, generate } from 'otplib'
 import { describe, expect, it } from 'vitest'
 
 import { provider } from '../provider.js'
@@ -171,5 +171,42 @@ describe('@molecule/api-two-factor-otplib × REAL otplib', () => {
     const staleToken = await generate({ secret, epoch: Math.floor(Date.now() / 1000) - 90 })
     const strict = await provider.verify({ secret, token: staleToken, epochTolerance: [30, 0] })
     expect(strict.valid).toBe(false)
+  })
+
+  it('CONSUMER PROPERTY: verifies legacy 80-bit (16-char base32) secrets without throwing while keeping new secrets 160-bit', async () => {
+    // Apps migrating from otplib v12, speakeasy, notp, or older Google Authenticator
+    // enrollments hold valid 80-bit (10-byte / 16-char base32) secrets. Raw otplib 13
+    // defaults MIN_SECRET_BYTES to 16 and throws SecretTooShortError before checking the
+    // code, turning every migrated 2FA login (valid or wrong code) into HTTP 500.
+    expect(provider.generateSecret().replace(/=+$/, '').length).toBeGreaterThanOrEqual(32)
+
+    const legacySecret = 'JBSWY3DPEHPK3PXP'
+    const legacyGuardrails = createGuardrails({ MIN_SECRET_BYTES: 10 })
+    const validToken = await generate({ secret: legacySecret, guardrails: legacyGuardrails })
+    const wrongToken = validToken === '000000' ? '111111' : '000000'
+
+    const wrong = await provider.verify({ secret: legacySecret, token: wrongToken })
+    expect(wrong).toEqual({ valid: false })
+
+    const ok = await provider.verify({ secret: legacySecret, token: validToken })
+    expect(ok.valid).toBe(true)
+    expect(Number.isInteger(ok.timeStep)).toBe(true)
+
+    const replay = await provider.verify({
+      secret: legacySecret,
+      token: validToken,
+      afterTimeStep: ok.timeStep,
+    })
+    expect(replay).toEqual({ valid: false, reason: 'replay' })
+
+    const badFormat = await provider.verify({ secret: legacySecret, token: '12345' })
+    expect(badFormat).toEqual({ valid: false, reason: 'format' })
+  })
+
+  it('FAILURE DISAMBIGUATION: a truly truncated stored secret (< 10 bytes) still throws with a clear message', async () => {
+    await expect(provider.verify({ secret: 'AAAA', token: '123456' })).rejects.toMatchObject({
+      message: expect.stringContaining('too short'),
+      cause: expect.objectContaining({ name: 'SecretTooShortError' }),
+    })
   })
 })
