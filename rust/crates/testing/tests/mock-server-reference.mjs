@@ -25,9 +25,14 @@ const cases = [
   ['patch', 'PATCH', detail],
   ['delete', 'DELETE', detail],
   ['empty beats header', 'GET', `${account}?_state=empty`, { 'X-Mock-State': 'error' }],
-  ['duplicate falls back to header', 'GET', `${account}?_state=success&_state=empty`, {
-    'X-Mock-State': 'unauthorized',
-  }],
+  [
+    'duplicate falls back to header',
+    'GET',
+    `${account}?_state=success&_state=empty`,
+    {
+      'X-Mock-State': 'unauthorized',
+    },
+  ],
   ['Unicode state trim', 'GET', `${account}?_state=%EF%BB%BFEmPtY%C2%A0`],
   ['invalid state label', 'GET', `${account}?_state=rust-invalid`],
   ['hexadecimal status', 'GET', `${account}?_status=%200xCA%20`],
