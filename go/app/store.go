@@ -234,7 +234,7 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 		schema = append(schema, invoiceSchema...)
 	}
 	if selected[ResourceComment] {
-		schema = append(schema, commentSchema...)
+		schema = append(schema, commentSchema(s.db)...)
 	}
 	if selected[ResourceProduct] {
 		schema = append(schema, productSchema...)
@@ -300,6 +300,11 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 		}
 		if selected[ResourceProject] {
 			if err := migrateProjectRegions(ctx, tx); err != nil {
+				return err
+			}
+		}
+		if selected[ResourceComment] && generatedUUIDDefault(s.db) == " DEFAULT gen_random_uuid()" {
+			if err := migratePostgreSQLCommentDefaults(ctx, tx); err != nil {
 				return err
 			}
 		}

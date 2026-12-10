@@ -1,34 +1,58 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/comment"
 )
 
-var commentSchema = []string{
-	`CREATE TABLE IF NOT EXISTS "comments" (
-		"id" UUID PRIMARY KEY NOT NULL, "resourceType" VARCHAR(255) NOT NULL, "resourceId" VARCHAR(255) NOT NULL,
+func commentSchema(pool database.Pool) []string {
+	return []string{
+		`CREATE TABLE IF NOT EXISTS "comments" (
+		"id" UUID PRIMARY KEY` + generatedUUIDDefault(pool) + ` NOT NULL, "resourceType" VARCHAR(255) NOT NULL, "resourceId" VARCHAR(255) NOT NULL,
 		"userId" UUID, "authorName" VARCHAR(120), "parentId" UUID REFERENCES "comments" ("id") ON DELETE CASCADE,
-		"body" TEXT NOT NULL, "editedAt" TIMESTAMPTZ, "createdAt" TIMESTAMPTZ NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL
+		"body" TEXT NOT NULL, "editedAt" TIMESTAMPTZ, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		"updatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 	)`,
-	`CREATE INDEX IF NOT EXISTS "idx_comments_resource_created" ON "comments" ("resourceType", "resourceId", "createdAt")`,
-	`CREATE INDEX IF NOT EXISTS "idx_comments_parent" ON "comments" ("parentId")`,
-	`CREATE INDEX IF NOT EXISTS "idx_comments_user" ON "comments" ("userId")`,
-	`CREATE TABLE IF NOT EXISTS "comment_numbers" (
+		`CREATE INDEX IF NOT EXISTS "idx_comments_resource_created" ON "comments" ("resourceType", "resourceId", "createdAt")`,
+		`CREATE INDEX IF NOT EXISTS "idx_comments_parent" ON "comments" ("parentId")`,
+		`CREATE INDEX IF NOT EXISTS "idx_comments_user" ON "comments" ("userId")`,
+		`CREATE TABLE IF NOT EXISTS "comment_numbers" (
 		"number" INT PRIMARY KEY NOT NULL CHECK ("number" > 0), "commentId" UUID NOT NULL UNIQUE REFERENCES "comments" ("id") ON DELETE CASCADE
 	)`,
-	`CREATE TABLE IF NOT EXISTS "comment_number_sequence" (
+		`CREATE TABLE IF NOT EXISTS "comment_number_sequence" (
 		"id" TEXT PRIMARY KEY NOT NULL, "lastNumber" INT NOT NULL DEFAULT 0 CHECK ("lastNumber" >= 0)
 	)`,
-	`INSERT INTO "comment_number_sequence" ("id", "lastNumber") VALUES ('comments', 0) ON CONFLICT DO NOTHING`,
+		`INSERT INTO "comment_number_sequence" ("id", "lastNumber") VALUES ('comments', 0) ON CONFLICT DO NOTHING`,
+	}
+}
+
+func migratePostgreSQLCommentDefaults(ctx context.Context, tx database.Transaction) error {
+	// Older Go tables supplied these values explicitly. Published writers rely
+	// on database defaults when writing to a shared PostgreSQL schema.
+	_, err := tx.Exec(ctx, `DO $$ DECLARE
+		column_default record;
+	BEGIN
+		FOR column_default IN
+			SELECT column_name, default_sql
+			FROM (VALUES ('id', 'gen_random_uuid()'), ('createdAt', 'CURRENT_TIMESTAMP'),
+				('updatedAt', 'CURRENT_TIMESTAMP')) AS wanted(column_name, default_sql)
+			JOIN pg_attribute ON attrelid = 'comments'::regclass AND attname = column_name AND NOT atthasdef
+		LOOP
+			EXECUTE format('ALTER TABLE "comments" ALTER COLUMN %I SET DEFAULT %s', column_default.column_name, column_default.default_sql);
+		END LOOP;
+	END $$`)
+	return err
 }
 
 func (h handlers) mountComments(r chi.Router) {
@@ -64,8 +88,8 @@ func (h handlers) createComment(w http.ResponseWriter, r *http.Request, viewer i
 	if !ok {
 		return
 	}
-	var input comment.Create
-	if !parseCommentInput(w, r, &input) {
+	input, ok := parseCommentInput(w, r, true)
+	if !ok {
 		return
 	}
 	entry, err := h.comments.Create(r.Context(), parent, input)
@@ -79,7 +103,7 @@ func (h handlers) listComments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	limit, offset := queryLimitOffset(r)
+	limit, offset := queryDecimalBounds(r)
 	result, err := h.comments.List(r.Context(), parent, limit, offset)
 	commentRouteResponse(w, 200, result, err, "listFailed", "Failed to list comments")
 }
@@ -98,7 +122,7 @@ func (h handlers) countComments(w http.ResponseWriter, r *http.Request) {
 func (h handlers) listCommentReplies(w http.ResponseWriter, r *http.Request) {
 	viewer, _ := h.auth.authenticate(r)
 	w.Header().Set("Cache-Control", "no-store")
-	limit, offset := queryLimitOffset(r)
+	limit, offset := queryDecimalBounds(r)
 	result, err := h.comments.Replies(r.Context(), viewer.UserID, chi.URLParam(r, "commentId"), limit, offset)
 	commentRouteResponse(w, 200, result, err, "repliesFailed", "Failed to list replies")
 }
@@ -111,10 +135,8 @@ func (h handlers) readComment(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) updateComment(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input struct {
-		Body string `json:"body"`
-	}
-	if !parseCommentInput(w, r, &input) {
+	input, ok := parseCommentInput(w, r, false)
+	if !ok {
 		return
 	}
 	result, err := h.comments.Update(r.Context(), viewer.UserID, chi.URLParam(r, "commentId"), input.Body)
@@ -126,16 +148,21 @@ func (h handlers) deleteComment(w http.ResponseWriter, r *http.Request, viewer i
 	commentRouteResponse(w, 204, nil, err, "deleteFailed", "Failed to delete comment")
 }
 
-func parseCommentInput(w http.ResponseWriter, r *http.Request, input any) bool {
+func parseCommentInput(w http.ResponseWriter, r *http.Request, create bool) (comment.Create, bool) {
 	var raw json.RawMessage
-	if !httpmiddleware.ParseJSON(r, w, &raw) {
-		return false
+	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
+		return comment.Create{}, false
 	}
-	if json.Unmarshal(raw, input) != nil {
-		commentRouteResponse(w, 400, nil, comment.ErrInput, "", "")
-		return false
+	input, issues := comment.DecodeWrite(raw, create)
+	if len(issues) != 0 {
+		messages := make([]string, 0, len(issues))
+		for _, issue := range issues {
+			messages = append(messages, issue.Field+": "+issue.Message)
+		}
+		httpmiddleware.WriteJSON(w, 400, httpmiddleware.ErrorBody{Error: strings.Join(messages, ", "), ErrorKey: "comment.error.validationFailed"})
+		return comment.Create{}, false
 	}
-	return true
+	return input, true
 }
 
 func commentRouteResponse(w http.ResponseWriter, status int, result any, err error, code, message string) {
