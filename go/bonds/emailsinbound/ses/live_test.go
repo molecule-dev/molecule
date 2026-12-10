@@ -2,8 +2,12 @@ package ses
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -13,6 +17,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/sns"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
@@ -24,6 +29,55 @@ import (
 )
 
 var liveRegion = regexp.MustCompile(`^[a-z]{2}(?:-gov)?-[a-z]+-[0-9]+$`)
+
+func TestLiveSESReceiptRulesPermission(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_SES_RECEIPT_RULES") != "1" {
+		t.Skip("requires an opted-in read-only SES capability check")
+	}
+	region := os.Getenv("AWS_SES_REGION")
+	if !liveRegion.MatchString(region) || os.Getenv("AWS_ACCESS_KEY_ID") == "" || os.Getenv("AWS_SECRET_ACCESS_KEY") == "" {
+		t.Skip("requires a configured SES region and sandbox credentials")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	config, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(region), awsconfig.WithRetryMaxAttempts(1))
+	if err != nil {
+		t.Fatal("could not load the configured SES client")
+	}
+	credential, err := config.Credentials.Retrieve(ctx)
+	if err != nil {
+		t.Fatal("could not retrieve the configured SES credential")
+	}
+	suffix := ".amazonaws.com"
+	if strings.HasPrefix(region, "cn-") {
+		suffix = ".amazonaws.com.cn"
+	}
+	const body = "Action=ListReceiptRuleSets&Version=2010-12-01"
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://email."+region+suffix+"/", strings.NewReader(body))
+	if err != nil {
+		t.Fatal("could not create the SES receipt-rules request")
+	}
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	hash := sha256.Sum256([]byte(body))
+	if err := v4.NewSigner().SignHTTP(ctx, credential, request, hex.EncodeToString(hash[:]), "ses", region, time.Now()); err != nil {
+		t.Fatal("could not sign the SES receipt-rules request")
+	}
+	client := &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal("the SES receipt-rules endpoint was unavailable")
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("SES receipt-rules permission probe returned HTTP %d", response.StatusCode)
+	}
+	var reply struct {
+		Result *struct{} `xml:"ListReceiptRuleSetsResult"`
+	}
+	if xml.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&reply) != nil || reply.Result == nil {
+		t.Fatal("SES did not return a receipt-rules response")
+	}
+}
 
 func TestLiveSESVerifiesAWSNotifications(t *testing.T) {
 	if os.Getenv("MOLECULE_TEST_SES_SNS") != "1" {
