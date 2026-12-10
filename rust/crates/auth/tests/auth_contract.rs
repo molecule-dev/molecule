@@ -1,5 +1,7 @@
 use std::{
-    path::Path,
+    io::Write,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -1098,6 +1100,196 @@ async fn postgres_auth_contract() {
         .await
         .unwrap();
     browser_session_contract(Arc::new(database)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated PostgreSQL service with CREATE DATABASE privileges"]
+async fn postgres_api_keys_share_rust_generated_tables_with_the_published_service() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL")
+        .expect("configure an isolated PostgreSQL service");
+    let mut target = url::Url::parse(&url).expect("test PostgreSQL configuration");
+    assert!(target.path().starts_with("/rust-"));
+    let fixture = PathBuf::from(
+        std::env::var_os("MOLECULE_TEST_API_KEY_JS_FIXTURE").expect("pinned published fixture"),
+    );
+    let admin = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    for legacy in [false, true] {
+        let name = format!("rust-api-key-interop-{}", Uuid::new_v4().simple());
+        target.set_path(&format!("/{name}"));
+        let database = Arc::new(
+            Postgres::open_for_migrations(target.as_str(), FailureReporter::default())
+                .await
+                .unwrap(),
+        );
+        let checked = tokio::spawn(api_key_interoperation(
+            database.clone(),
+            target.clone(),
+            fixture.clone(),
+            legacy,
+        ))
+        .await;
+        database.close().await;
+        admin
+            .query(&format!("DROP DATABASE \"{name}\" WITH (FORCE)"), &[])
+            .await
+            .unwrap();
+        checked.unwrap();
+    }
+    admin.close().await;
+}
+
+async fn api_key_interoperation(
+    database: Arc<Postgres>,
+    target: url::Url,
+    fixture: PathBuf,
+    legacy: bool,
+) {
+    database
+        .query("CREATE TABLE users (id TEXT PRIMARY KEY)", &[])
+        .await
+        .unwrap();
+    if legacy {
+        database
+            .query(
+                "CREATE TABLE api_keys (
+                    id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    name TEXT NOT NULL,
+                    hashed_token TEXT NOT NULL UNIQUE,
+                    masked TEXT NOT NULL,
+                    scopes TEXT NOT NULL,
+                    last_used_at TEXT,
+                    expires_at TEXT,
+                    created_at TEXT NOT NULL,
+                    revoked_at TEXT,
+                    version BIGINT NOT NULL DEFAULT 1
+                )",
+                &[],
+            )
+            .await
+            .unwrap();
+    }
+    let owner = Uuid::new_v4();
+    let owner_id = owner.to_string();
+    database
+        .query(
+            "INSERT INTO users (id) VALUES ($1)",
+            &[Parameter::Text(&owner_id)],
+        )
+        .await
+        .unwrap();
+    let previous = if legacy {
+        let id = Uuid::new_v4();
+        let plaintext = generate_plaintext_token(Some("rust-sk_")).unwrap();
+        database
+            .query(
+                "INSERT INTO api_keys (id, user_id, name, hashed_token, masked, scopes, created_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7)",
+                &[
+                    Parameter::Text(&id.to_string()),
+                    Parameter::Text(&owner_id),
+                    Parameter::Text("rust-previous-key"),
+                    Parameter::Text(&hash_plaintext_token(&plaintext)),
+                    Parameter::Text(&mask_plaintext_token(&plaintext, Some("rust-sk_"))),
+                    Parameter::Text(r#"["rust-read"]"#),
+                    Parameter::Text(&Utc::now().to_rfc3339()),
+                ],
+            )
+            .await
+            .unwrap();
+        Some((id, plaintext))
+    } else {
+        None
+    };
+    let keys = ApiKeys::open(database.clone()).await.unwrap();
+    if let Some((id, plaintext)) = previous {
+        let key = keys.verify(&plaintext).await.unwrap().unwrap();
+        assert_eq!(key.id, id);
+        assert_eq!(key.scopes, ["rust-read"]);
+    }
+    let native = keys
+        .create(owner, "rust-native-key", &["rust-read".to_owned()], None)
+        .await
+        .unwrap();
+    let expires = Utc::now() + chrono::TimeDelta::hours(1);
+    let issued = published_api_key(
+        &fixture,
+        &target,
+        json!({"phase":"issue","owner":owner,"plaintext":native.plaintext,"expiresAt":expires}),
+    )
+    .await;
+    assert!(
+        keys.verify(&native.plaintext)
+            .await
+            .unwrap()
+            .unwrap()
+            .last_used_at
+            .is_some()
+    );
+    let token = issued["plaintext"].as_str().unwrap();
+    let published = keys.verify(token).await.unwrap().unwrap();
+    assert_eq!(published.id.to_string(), issued["id"].as_str().unwrap());
+    assert_eq!(published.user_id, owner);
+    assert_eq!(published.scopes, ["rust-write", "rust-read"]);
+    assert!(published.expires_at.is_some());
+    assert!(
+        keys.rotate(Uuid::new_v4(), published.id)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let rotated = keys.rotate(owner, published.id).await.unwrap().unwrap();
+    assert_eq!(rotated.api_key.expires_at, published.expires_at);
+    assert_eq!(rotated.api_key.name, published.name);
+    let result = published_api_key(
+        &fixture,
+        &target,
+        json!({"phase":"verify","owner":owner,"revoked":token,"plaintext":rotated.plaintext}),
+    )
+    .await;
+    assert_eq!(result, json!({"verified":true}));
+}
+
+async fn published_api_key(fixture: &Path, target: &url::Url, request: Value) -> Value {
+    let script = fixture.join("reference.mjs");
+    let target = target.to_string();
+    tokio::task::spawn_blocking(move || {
+        let mut child = Command::new("node")
+            .arg(script)
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("MOLECULE_TEST_POSTGRESQL_URL", target)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(&serde_json::to_vec(&request).unwrap())
+            .unwrap();
+        let output = child.wait_with_output().unwrap();
+        if !output.status.success() {
+            let diagnostics = String::from_utf8_lossy(&output.stderr);
+            let code = diagnostics.lines().find_map(|line| {
+                let (_, value) = line.split_once("code: '")?;
+                let (code, _) = value.split_once('\'')?;
+                (code.len() <= 32
+                    && code.bytes().all(|byte| {
+                        byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_'
+                    }))
+                .then_some(code)
+            });
+            panic!("published API key service fixture failed with code {code:?}");
+        }
+        serde_json::from_slice(&output.stdout).expect("published API key service response")
+    })
+    .await
+    .unwrap()
 }
 
 #[tokio::test]

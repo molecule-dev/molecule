@@ -4,10 +4,10 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::database::{
     Cell, Connection, Database, DatabaseError, ErrorKind, Field, Parameter, ParameterType, Row,
-    Transaction,
+    SqlDialect, Transaction,
 };
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -35,6 +35,54 @@ const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS api_keys (
     revoked_at TEXT,
     version BIGINT NOT NULL DEFAULT 1
 )";
+
+const POSTGRES_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS api_keys (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id OWNER_TYPE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    hashed_token TEXT NOT NULL UNIQUE,
+    masked TEXT NOT NULL,
+    scopes JSONB NOT NULL DEFAULT '[]'::jsonb,
+    last_used_at TIMESTAMPTZ,
+    expires_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    revoked_at TIMESTAMPTZ,
+    version INTEGER NOT NULL DEFAULT 1
+)";
+
+const POSTGRES_INDEXES: [&str; 3] = [
+    "CREATE INDEX IF NOT EXISTS \"api_keys_userId_index\" ON api_keys(user_id)",
+    "CREATE INDEX IF NOT EXISTS \"api_keys_revokedAt_index\" ON api_keys(revoked_at)",
+    "CREATE INDEX IF NOT EXISTS \"api_keys_expiresAt_index\" ON api_keys(expires_at)",
+];
+
+const POSTGRES_TEXT_KEY_DEFAULTS: &str = "
+    DO $defaults$
+    BEGIN
+        IF EXISTS (
+            SELECT 1 FROM pg_attribute WHERE attrelid = 'api_keys'::regclass
+            AND attname = 'id' AND NOT atthasdef
+        ) THEN
+            ALTER TABLE api_keys ALTER COLUMN id SET DEFAULT gen_random_uuid()::text;
+        END IF;
+        IF EXISTS (
+            SELECT 1 FROM pg_attribute WHERE attrelid = 'api_keys'::regclass
+            AND attname = 'created_at' AND NOT atthasdef
+        ) THEN
+            ALTER TABLE api_keys ALTER COLUMN created_at SET DEFAULT to_char(
+            CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'
+            );
+        END IF;
+        IF EXISTS (
+            SELECT 1 FROM pg_attribute WHERE attrelid = 'api_keys'::regclass
+            AND attname = 'scopes' AND atttypid = 'text'::regtype
+        ) THEN
+            ALTER TABLE api_keys ALTER COLUMN scopes TYPE JSONB USING scopes::jsonb;
+            ALTER TABLE api_keys ALTER COLUMN scopes SET DEFAULT '[]'::jsonb;
+        END IF;
+    END;
+    $defaults$
+";
 
 /// The public metadata for an API key. The stored digest stays in the database.
 #[derive(Serialize)]
@@ -70,6 +118,7 @@ pub struct ApiKeys {
 struct KeyColumns {
     record: AccountColumns,
     owner: AccountColumns,
+    json_scopes: bool,
 }
 
 impl KeyColumns {
@@ -83,10 +132,11 @@ impl KeyColumns {
         }
         // The TypeScript key table has no foreign key. Keep issuance and
         // rotation synchronized with removal of the owning PostgreSQL user.
+        let user = AccountId::new(user);
         let owner = transaction
             .query(
                 "SELECT id FROM users WHERE id = $1 FOR KEY SHARE",
-                &[Parameter::Uuid(user)],
+                &[self.owner.id(&user)],
             )
             .await?;
         Ok(!owner.rows.is_empty())
@@ -104,17 +154,25 @@ impl ApiKeys {
         database: Arc<dyn Database>,
         owner: AccountColumns,
     ) -> Result<Self, DatabaseError> {
-        match owner {
-            AccountColumns::Text => database.schema_query("auth", SCHEMA).await?,
-            AccountColumns::PostgresNative => {
-                database
-                    .schema_query("auth", &SCHEMA.replace("user_id TEXT", "user_id UUID"))
-                    .await?
+        let postgres = database.sql_dialect() == SqlDialect::Postgres;
+        let mut schema = database.begin_schema("auth").await?;
+        if postgres {
+            let owner_type = match owner {
+                AccountColumns::Text => "TEXT",
+                AccountColumns::PostgresNative => "UUID",
+            };
+            schema
+                .query(&POSTGRES_SCHEMA.replace("OWNER_TYPE", owner_type), &[])
+                .await?;
+            for index in POSTGRES_INDEXES {
+                schema.query(index, &[]).await?;
             }
-        };
+        } else {
+            schema.query(SCHEMA, &[]).await?;
+        }
         // Existing TypeScript tables use UUID, JSONB and timestamptz for keys.
         // Earlier Rust tables used text for those fields even with a UUID owner.
-        let projection = database
+        let projection = schema
             .query(
                 "SELECT api_keys.id, api_keys.user_id FROM (SELECT 1) AS one LEFT JOIN api_keys ON FALSE",
                 &[],
@@ -131,7 +189,12 @@ impl ApiKeys {
             } else {
                 AccountColumns::Text
             },
+            json_scopes: postgres,
         };
+        if postgres && columns.record == AccountColumns::Text {
+            schema.query(POSTGRES_TEXT_KEY_DEFAULTS, &[]).await?;
+        }
+        schema.commit().await?;
         Ok(Self { database, columns })
     }
 
@@ -295,12 +358,15 @@ async fn insert(
     let expires = expires.map(AccountTimestamp::new);
     let scopes = serde_json::to_value(scopes).map_err(|_| decode_error())?;
     let text_scopes;
-    let (scopes, null_timestamp) = match columns.record {
-        AccountColumns::Text => {
-            text_scopes = scopes.to_string();
-            (Parameter::Text(&text_scopes), ParameterType::Text)
-        }
-        AccountColumns::PostgresNative => (Parameter::Json(&scopes), ParameterType::Timestamp),
+    let scopes = if columns.json_scopes {
+        Parameter::Json(&scopes)
+    } else {
+        text_scopes = scopes.to_string();
+        Parameter::Text(&text_scopes)
+    };
+    let null_timestamp = match columns.record {
+        AccountColumns::Text => ParameterType::Text,
+        AccountColumns::PostgresNative => ParameterType::Timestamp,
     };
     let expires = expires
         .as_ref()
@@ -394,16 +460,23 @@ impl TryFrom<&Row> for ApiKey {
             _ => return Err(decode_error()),
         }
         .map_err(|_| decode_error())?;
+        let timestamp = |column| {
+            text(row, column)
+                .map(|value| {
+                    parse_date(&value).map(|date| date.to_rfc3339_opts(SecondsFormat::Millis, true))
+                })
+                .transpose()
+        };
         Ok(Self {
             id: identifier(row, "id")?,
             user_id: identifier(row, "user_id")?,
             name: required(row, "name")?,
             masked: required(row, "masked")?,
             scopes,
-            last_used_at: text(row, "last_used_at"),
-            expires_at: text(row, "expires_at"),
-            created_at: required(row, "created_at")?,
-            revoked_at: text(row, "revoked_at"),
+            last_used_at: timestamp("last_used_at")?,
+            expires_at: timestamp("expires_at")?,
+            created_at: timestamp("created_at")?.ok_or_else(decode_error)?,
+            revoked_at: timestamp("revoked_at")?,
             version: 1,
         })
     }
