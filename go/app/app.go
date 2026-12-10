@@ -192,6 +192,8 @@ type Config struct {
 	I18n      i18n.Provider
 	Logger    logger.Logger
 	Secrets   secrets.Provider
+	// LocaleCatalogs adds named embedded catalogs to the default application translator.
+	LocaleCatalogs []string
 	// ErrorTracking supplies scoped error reporting for application code.
 	ErrorTracking errortracking.Provider
 	// Encryption protects bodies written by resources that support encryption at rest.
@@ -341,6 +343,9 @@ type Application struct {
 func New(ctx context.Context, cfg Config) (*Application, error) {
 	if cfg.PartitionedCookies && (!cfg.SecureCookies || len(cfg.AllowedOrigins) == 0) {
 		return nil, fmt.Errorf("app: partitioned cookies require secure cookies and explicit allowed origins")
+	}
+	if cfg.I18n != nil && len(cfg.LocaleCatalogs) > 0 {
+		return nil, errors.New("app: use either a custom translator or additional embedded locale catalogs")
 	}
 	policy, err := httpmiddleware.NewOriginPolicy(cfg.AllowedOrigins)
 	if err != nil {
@@ -678,7 +683,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, catalog := range catalogs {
+		for _, catalog := range append(catalogs, cfg.LocaleCatalogs...) {
 			if !slices.Contains(modules, catalog) {
 				modules = append(modules, catalog)
 			}
