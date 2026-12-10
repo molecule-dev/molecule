@@ -8151,7 +8151,14 @@
         {
           "case": "sharp_native_preserves_geometry_across_formats_and_strips_exif_on_optimize",
           "mode": "local-live",
-          "path": "rust/crates/image-sharp/tests/sharp_contract.rs"
+          "path": "rust/crates/image-sharp/tests/sharp_contract.rs",
+          "receipt": "rust/evidence/image-sharp-published-thumbnail-local-live.json"
+        },
+        {
+          "case": "sharp_thumbnail_matches_published_orientation_and_metadata_behavior",
+          "mode": "local-live",
+          "path": "rust/crates/image-sharp/tests/sharp_contract.rs",
+          "receipt": "rust/evidence/image-sharp-published-thumbnail-local-live.json"
         }
       ],
       "implementation": [

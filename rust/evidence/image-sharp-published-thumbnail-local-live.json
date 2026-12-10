@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "e46fedd9210028d900660b7bfcc0a901229f560e",
+  "sourceTree": "217fad0a4a29acc6b73cd9479478c57846fc53c4",
+  "environment": "Saved molecule Codex Cloud with native ImageMagick 7.1.1-43 Q16",
+  "reference": {
+    "npm": "@molecule/api-image-sharp@1.0.5"
+  },
+  "scope": "The published Sharp provider and the Rust bond processed the same synthetic EXIF orientation-6 JPEG. Both used the oriented dimensions for a regular resize and the encoded pixel axes for a thumbnail. Both stripped orientation from the thumbnail even when the provider was configured to retain metadata. The native suite also exercised flips, cropping, optimization and geometry across JPEG, PNG, WebP, AVIF, GIF and TIFF.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  },
+  "services": {
+    "ImageMagick": {
+      "cases": [
+        {
+          "case": "sharp_native_preserves_geometry_across_formats_and_strips_exif_on_optimize",
+          "path": "rust/crates/image-sharp/tests/sharp_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sharp_thumbnail_matches_published_orientation_and_metadata_behavior",
+          "path": "rust/crates/image-sharp/tests/sharp_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  }
+}
