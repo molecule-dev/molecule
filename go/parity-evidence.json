@@ -22571,7 +22571,7 @@
     ]
   },
   "@molecule/api-templating-mjml": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/templating/mjml/mjml.go",
       "go/bonds/templating/mjml/browser_js.go"
@@ -22593,6 +22593,12 @@
         "path": "go/bonds/templating/mjml/mjml_test.go",
         "case": "TestMJMLNodeResponsiveHTMLLive",
         "receipt": "go/evidence/local-live-templating-node-1032a4b4f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/templating/mjml/published_typescript_test.go",
+        "case": "TestMJMLMatchesPublishedCompilerAndIncludes",
+        "receipt": "go/evidence/local-live-mjml-full-ccd4ee6742.json"
       }
     ]
   },

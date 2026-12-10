@@ -25649,7 +25649,7 @@
       "dependencies": [
         "@molecule/api-templating"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -25667,6 +25667,12 @@
           "path": "go/bonds/templating/mjml/mjml_test.go",
           "case": "TestMJMLNodeResponsiveHTMLLive",
           "receipt": "go/evidence/local-live-templating-node-1032a4b4f.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/templating/mjml/published_typescript_test.go",
+          "case": "TestMJMLMatchesPublishedCompilerAndIncludes",
+          "receipt": "go/evidence/local-live-mjml-full-ccd4ee6742.json"
         }
       ],
       "implementation": [
