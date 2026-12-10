@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "907eeb0e64119dde9d3bc7661aa6307887629213",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T05:48:41Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/videorooms/livekit/livekit_test.go",
+      "case": "TestLiveKitSandboxLive",
+      "status": "passed"
+    }
+  ],
+  "scope": "Isolated go-prefixed private room create, scoped owner token, read, empty recordings, delete and absence checks."
+}

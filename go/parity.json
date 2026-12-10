@@ -26887,7 +26887,7 @@
         "@molecule/api-secrets",
         "@molecule/api-video-rooms"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -26905,11 +26905,33 @@
           "path": "go/bonds/videorooms/livekit/livekit_test.go",
           "case": "TestLiveKitSandboxLive",
           "receipt": "go/evidence/vendor-live-video-rooms-e3a151451b.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/videorooms/livekit/published_typescript_test.go",
+          "case": "TestLiveKitMatchesPublishedServerSDK"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/videorooms/livekit/published_typescript_test.go",
+          "case": "TestLiveKitEnvironmentCredentialsStayOnTheirConfiguredOrigin"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/video-rooms-livekit"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/videorooms/livekit/livekit_test.go",
+          "case": "TestLiveKitSandboxLive",
+          "receipt": "go/evidence/vendor-live-livekit-rooms-907eeb0e64.json"
         }
       ],
       "implementation": [
         "go/bonds/videorooms/livekit/livekit.go",
-        "go/bonds/videorooms/livekit/recordings.go"
+        "go/bonds/videorooms/livekit/recordings.go",
+        "go/bonds/videorooms/livekit/browser_js.go"
       ]
     },
     "@molecule/api-wallet-pass": {
