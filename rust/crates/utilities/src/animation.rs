@@ -7,10 +7,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 mod lottie;
+mod queue;
 mod render;
 mod runner;
 
 pub use lottie::{LottieDocument, LottieOptions, to_lottie};
+pub use queue::{
+    AnimationRunner, JobError, RenderJob, RenderJobSnapshot, RenderJobStatus, RenderQueue,
+};
 pub use render::{
     AnimationFormat, RenderOptionError, RenderOptions, Resolution, ResolvedRenderOptions,
 };
