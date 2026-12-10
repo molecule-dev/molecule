@@ -2,6 +2,7 @@ package databaseremote
 
 import (
 	"encoding/json"
+	"math"
 	"strconv"
 	"time"
 )
@@ -11,7 +12,7 @@ import (
 func (r QueryResult) MarshalJSON() ([]byte, error) {
 	type wireResult QueryResult
 	result := wireResult(r)
-	if len(r.Rows) == 0 || r.engine != PostgreSQL && r.engine != MySQL {
+	if len(r.Rows) == 0 || r.engine != PostgreSQL && r.engine != MySQL && r.engine != SQLite {
 		return json.Marshal(result)
 	}
 	types := make(map[string]string, len(r.Columns))
@@ -35,6 +36,17 @@ func resultValue(engine Engine, dataType string, value any) any {
 		return value.UTC().Format("2006-01-02T15:04:05.000Z")
 	case []byte:
 		return wireBuffer(value)
+	case bool:
+		if engine == SQLite {
+			if value {
+				return 1
+			}
+			return 0
+		}
+	case float64:
+		if math.IsInf(value, 0) || math.IsNaN(value) {
+			return nil
+		}
 	case int64:
 		if engine == PostgreSQL && dataType == "20" {
 			return strconv.FormatInt(value, 10)

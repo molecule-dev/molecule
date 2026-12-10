@@ -62,6 +62,7 @@ func (db *handle) RunQuery(ctx context.Context, query string, params []any, opti
 	var runner interface {
 		PrepareContext(context.Context, string) (*sql.Stmt, error)
 	} = db.pool
+	var sqliteTypes []string
 	if db.readonly && db.engine != SQLite {
 		tx, err := db.pool.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 		if err != nil {
@@ -69,16 +70,18 @@ func (db *handle) RunQuery(ctx context.Context, query string, params []any, opti
 		}
 		defer tx.Rollback()
 		runner = tx
-	} else if !db.readonly && (db.engine == PostgreSQL || db.engine == SQLite) && (!reads || verb == "WITH") {
+	} else if db.engine == SQLite || db.engine == PostgreSQL && (!reads || verb == "WITH") {
 		conn, err := db.pool.Conn(ctx)
 		if err != nil {
 			return QueryResult{}, db.queryError(ctx, err)
 		}
 		defer conn.Close()
-		reads, err = statementHasColumns(ctx, conn, query)
+		var columns int
+		columns, sqliteTypes, err = statementColumns(ctx, conn, query)
 		if err != nil {
 			return QueryResult{}, db.queryError(ctx, err)
 		}
+		reads = columns != 0
 		runner = conn
 	}
 	stmt, err := runner.PrepareContext(ctx, query)
@@ -88,7 +91,7 @@ func (db *handle) RunQuery(ctx context.Context, query string, params []any, opti
 	defer stmt.Close()
 	result := QueryResult{Columns: []QueryColumn{}, Rows: []map[string]any{}, engine: db.engine}
 	if reads {
-		err = readRows(ctx, stmt, params, options.MaxRows, db.engine, &result)
+		err = readRows(ctx, stmt, params, options.MaxRows, sqliteTypes, &result)
 	} else {
 		var affected sql.Result
 		affected, err = stmt.ExecContext(ctx, params...)
@@ -103,10 +106,11 @@ func (db *handle) RunQuery(ctx context.Context, query string, params []any, opti
 	return result, nil
 }
 
-// Detect row-producing writes from the database's statement metadata before execution.
+// Inspect row-producing statements and preserve SQLite's declared type names.
 // The connection stays pinned between preparation and execution, including for temporary tables.
-func statementHasColumns(ctx context.Context, conn *sql.Conn, query string) (bool, error) {
+func statementColumns(ctx context.Context, conn *sql.Conn, query string) (int, []string, error) {
 	var columns int
+	var sqliteTypes []string
 	err := conn.Raw(func(driver any) error {
 		switch native := driver.(type) {
 		case *stdlib.Conn:
@@ -121,8 +125,15 @@ func statementHasColumns(ctx context.Context, conn *sql.Conn, query string) (boo
 			if err != nil {
 				return err
 			}
-			if statement, ok := prepared.(interface{ ColumnCount() int }); ok {
+			if statement, ok := prepared.(interface {
+				ColumnCount() int
+				ColumnDeclType(int) string
+			}); ok {
 				columns = statement.ColumnCount()
+				sqliteTypes = make([]string, columns)
+				for i := range sqliteTypes {
+					sqliteTypes[i] = statement.ColumnDeclType(i)
+				}
 				return prepared.Close()
 			}
 			return errors.Join(errors.New("remote database: missing SQLite statement metadata"), prepared.Close())
@@ -130,10 +141,10 @@ func statementHasColumns(ctx context.Context, conn *sql.Conn, query string) (boo
 			return errors.New("remote database: missing statement metadata")
 		}
 	})
-	return columns != 0, err
+	return columns, sqliteTypes, err
 }
 
-func readRows(ctx context.Context, stmt *sql.Stmt, params []any, max int, engine Engine, result *QueryResult) error {
+func readRows(ctx context.Context, stmt *sql.Stmt, params []any, max int, sqliteTypes []string, result *QueryResult) error {
 	rows, err := stmt.QueryContext(ctx, params...)
 	if err != nil {
 		return err
@@ -144,8 +155,13 @@ func readRows(ctx context.Context, stmt *sql.Stmt, params []any, max int, engine
 		return err
 	}
 	values, destinations := make([]any, len(columns)), make([]any, len(columns))
+	engine := result.engine
 	for i, column := range columns {
-		result.Columns = append(result.Columns, QueryColumn{column.Name(), columnType(engine, column.DatabaseTypeName())})
+		dataType := columnType(engine, column.DatabaseTypeName())
+		if i < len(sqliteTypes) {
+			dataType = sqliteTypes[i]
+		}
+		result.Columns = append(result.Columns, QueryColumn{column.Name(), dataType})
 		destinations[i] = &values[i]
 	}
 	var total int64
@@ -161,7 +177,7 @@ func readRows(ctx context.Context, stmt *sql.Stmt, params []any, max int, engine
 		row := make(map[string]any, len(columns))
 		for i, column := range columns {
 			value := values[i]
-			if data, ok := value.([]byte); ok {
+			if data, ok := value.([]byte); ok && engine != SQLite {
 				switch strings.ToUpper(column.DatabaseTypeName()) {
 				case "BINARY", "VARBINARY", "BYTEA", "BLOB", "TINYBLOB", "MEDIUMBLOB", "LONGBLOB", "UNKNOWN", "":
 				default:

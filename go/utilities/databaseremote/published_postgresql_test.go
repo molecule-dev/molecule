@@ -89,9 +89,10 @@ func assertPublishedDatabaseResult(t *testing.T, results QueryResult, reference 
 
 const publishedRemoteDatabase = `
 import assert from 'node:assert/strict';
+import {dirname} from 'node:path';
 import {connectRemote} from '@molecule/api-database-remote';
 const input={type:process.env.GO_REMOTE_ENGINE,url:process.env.GO_REMOTE_FIXTURE_URL};
-const policy={allowPrivateNetworks:true};
+const policy=input.type==='sqlite'?{sqliteRoots:[dirname(input.url)]}:{allowPrivateNetworks:true};
 const db=await connectRemote(input,{},policy);
 try {
   const initial=await db.runQuery(process.env.GO_REMOTE_READ,[0]);
