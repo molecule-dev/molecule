@@ -2997,6 +2997,17 @@
           "path": "go/bonds/aispeech/whistle/assets_test.go",
           "case": "TestPreparePublicWhistleAssetsLive",
           "receipt": "go/evidence/local-live-whistle-public-assets-5c8bc461e3.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/aispeech/whistle/needle_test.go",
+          "case": "TestNeedleMatchesPublishedSpeechLive",
+          "receipt": "go/evidence/local-live-whistle-stream-9a0bf6cbbd.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/speechpcm/pcm_test.go",
+          "case": "TestFloatBlocksKeepsSubSamplePrecisionAcrossPCMChunks"
         }
       ],
       "implementation": [
@@ -3500,6 +3511,14 @@
       "implementation": [
         "go/bonds/translation/deepl/deepl.go",
         "go/bonds/translation/deepl/browser_js.go"
+      ],
+      "vendorBlockers": [
+        {
+          "path": "go/bonds/translation/conformance/translation_test.go",
+          "case": "TestTranslationVendorsLive/deepl",
+          "receipt": "go/evidence/vendor-attempt-deepl-translate-4808fee985.json",
+          "httpStatus": 456
+        }
       ]
     },
     "@molecule/api-ai-translation-google": {

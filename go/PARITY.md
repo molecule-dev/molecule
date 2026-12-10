@@ -39,6 +39,7 @@ The listed requests reached their configured vendors and returned a refusal. The
 <!-- prettier-ignore -->
 | API package | Check | Vendor response | Receipt |
 | --- | --- | --- | --- |
+| `@molecule/api-ai-translation-deepl` | `TestTranslationVendorsLive/deepl` | `HTTP 456` | [JSON](evidence/vendor-attempt-deepl-translate-4808fee985.json) |
 | `@molecule/api-emails-inbound-ses` | `TestLiveSESReceiptRulesPermission` | `HTTP 403` | [JSON](evidence/vendor-attempt-ses-inbound-5a7eea510e.json) |
 | `@molecule/api-emails-mailgun` | `TestMailgunSandboxLive` | `HTTP 403` | [JSON](evidence/vendor-attempt-mailgun-sendgrid-sandbox-55e62874d1.json) |
 | `@molecule/api-emails-sendgrid` | `TestSendGridSandboxLive` | `HTTP 401` | [JSON](evidence/vendor-attempt-mailgun-sendgrid-sandbox-55e62874d1.json) |

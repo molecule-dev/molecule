@@ -2175,6 +2175,17 @@
         "path": "go/bonds/aispeech/whistle/assets_test.go",
         "case": "TestPreparePublicWhistleAssetsLive",
         "receipt": "go/evidence/local-live-whistle-public-assets-5c8bc461e3.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/aispeech/whistle/needle_test.go",
+        "case": "TestNeedleMatchesPublishedSpeechLive",
+        "receipt": "go/evidence/local-live-whistle-stream-9a0bf6cbbd.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/speechpcm/pcm_test.go",
+        "case": "TestFloatBlocksKeepsSubSamplePrecisionAcrossPCMChunks"
       }
     ]
   },
@@ -2520,6 +2531,13 @@
         "path": "go/bonds/translation/conformance/translation_test.go",
         "case": "TestTranslationLanguagesLive/deepl",
         "receipt": "go/evidence/vendor-live-cloud-translation-6ebdcf3681.json"
+      }
+    ],
+    "vendorBlockers": [
+      {
+        "case": "TestTranslationVendorsLive/deepl",
+        "path": "go/bonds/translation/conformance/translation_test.go",
+        "receipt": "go/evidence/vendor-attempt-deepl-translate-4808fee985.json"
       }
     ]
   },

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "mode": "vendor-live",
+  "revision": "4808fee98575d528c38ff681962a771cc0a1f969",
+  "recordedAt": "2026-12-10T21:12:36Z",
+  "exitCode": 1,
+  "checks": [
+    {
+      "path": "go/bonds/translation/conformance/translation_test.go",
+      "case": "TestTranslationVendorsLive/deepl",
+      "status": "blocked",
+      "httpStatus": 456
+    }
+  ]
+}
