@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "cadb05b58053bd4c228f822f5ee1e1e7796780af",
+  "sourceTree": "f5416e0ad35bc94b99c98506df218de6d3faa4fd",
+  "reference": {
+    "npm": "@molecule/api-queue-redis@1.1.4",
+    "fixture": "rust/crates/queue/tests/redis-batch-reference.mjs"
+  },
+  "services": {
+    "Redis": {
+      "cases": [
+        {
+          "case": "redis_live_batch_validates_every_message_before_writing_and_keeps_order",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "redis_live_queue_contract_and_independent_client_leases",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "redis_live_subscriber_backs_off_twice_then_stops_retrying",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Native Rust and the published BullMQ provider used separate namespaces on the same live Docker Redis. Both delivered a failed subscriber message three times, with the first retry after about one second and the second after about two seconds. The third failure left no active job or further delivery. The broader native Redis suite checked manual settlement and batch behavior. All three native cases, the published batch and retry reference, and strict Clippy passed.",
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

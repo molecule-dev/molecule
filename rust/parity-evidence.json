@@ -10428,6 +10428,12 @@
   "@molecule/api-queue-redis": {
     "checks": [
       {
+        "case": "redis_live_subscriber_backs_off_twice_then_stops_retrying",
+        "mode": "local-live",
+        "path": "rust/crates/queue/tests/queue_contract.rs",
+        "receipt": "rust/evidence/redis-queue-published-retry-local-live.json"
+      },
+      {
         "case": "redis_live_batch_validates_every_message_before_writing_and_keeps_order",
         "mode": "local-live",
         "path": "rust/crates/queue/tests/queue_contract.rs",
