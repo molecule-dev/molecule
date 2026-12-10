@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
+use std::path::Path;
+use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -35,6 +37,103 @@ struct Accounts {
     active: Uuid,
     unpaid: Uuid,
     mismatched: Uuid,
+}
+
+#[tokio::test]
+#[ignore = "requires the published Stripe package"]
+async fn stripe_connect_account_status_matches_the_published_provider() {
+    let module = std::env::var("MOLECULE_TEST_STRIPE_JS_MODULE")
+        .expect("configure the published Stripe provider");
+    let gateway = Router::new().fallback(|request: Request| async move {
+        assert_eq!(request.method(), Method::GET);
+        let id = request
+            .uri()
+            .path()
+            .strip_prefix("/v1/accounts/")
+            .expect("Stripe Connect account status request");
+        let result = match id {
+            "acct_rust_ready" => {
+                json!({"id":id,"charges_enabled":true,"payouts_enabled":true,"type":"standard","requirements":{"currently_due":[]}})
+            }
+            "acct_rust_pending" => {
+                json!({"id":id,"charges_enabled":false,"payouts_enabled":true,"type":"express","requirements":{"currently_due":["business_profile.url","external_account"]}})
+            }
+            "acct_rust_legacy" => {
+                json!({"id":id,"charges_enabled":null,"requirements":null})
+            }
+            "acct_rust_mismatch" => json!({"id":"acct_rust_other"}),
+            _ => json!({"id":id,"requirements":{"currently_due":null}}),
+        };
+        Json(result)
+    });
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let origin = format!("http://{address}");
+    let server = tokio::spawn(async move { axum::serve(listener, gateway).await.unwrap() });
+    let provider = Stripe::with_endpoint("sk_test_rust_fixture", &origin).unwrap();
+    let ids = [
+        "acct_rust_ready",
+        "acct_rust_pending",
+        "acct_rust_legacy",
+        "acct_rust_unreported",
+    ];
+    let mut native = Vec::new();
+    for id in ids {
+        native.push(json!(provider.get_account_status(id).await.unwrap()));
+    }
+    assert_eq!(native[0]["requirementsCurrent"], true);
+    assert_eq!(native[1]["requirementsCurrent"], false);
+    assert_eq!(native[2]["chargesEnabled"], false);
+    assert!(native[2].get("type").is_none());
+    assert!(matches!(
+        provider.get_account_status("acct_rust_mismatch").await,
+        Err(PaymentError::OwnershipMismatch)
+    ));
+    let reference =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/connect-status-reference.mjs");
+    let result = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_remove("STRIPE_SECRET_KEY")
+            .arg(reference)
+            .arg(module)
+            .arg(address.port().to_string())
+            .args(ids)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    server.abort();
+    assert!(
+        result.status.success(),
+        "published Stripe Connect comparison failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(
+        native,
+        serde_json::from_slice::<Vec<Value>>(&result.stdout).unwrap()
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires a configured Stripe sandbox key and reads only its account"]
+async fn stripe_connect_reads_the_configured_sandbox_account_without_mutations() {
+    let key = std::env::var("STRIPE_SECRET_KEY").expect("Stripe sandbox secret key is missing");
+    assert!(
+        key.starts_with("sk_test_") || key.starts_with("rk_test_"),
+        "Stripe credential must be test mode"
+    );
+    let provider = Stripe::new(&key).unwrap();
+    let platform = provider.get_platform_account_status().await.unwrap();
+    let account = provider.get_account_status(&platform.id).await.unwrap();
+    assert!(
+        platform == account,
+        "Stripe account scope or requirements diverged"
+    );
+    assert_eq!(
+        account.requirements_current,
+        account.currently_due.is_empty()
+    );
 }
 
 #[async_trait]

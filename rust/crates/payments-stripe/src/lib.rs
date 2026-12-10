@@ -1,6 +1,7 @@
 //! Stripe checkout, subscriptions, stored cards, and verified webhook envelopes.
 
 mod billing;
+mod connect;
 mod subscription;
 mod webhook;
 
@@ -23,6 +24,7 @@ use url::Url;
 use uuid::Uuid;
 
 pub use billing::{BillingAccounts, StripeAccount};
+pub use connect::AccountStatus;
 pub use subscription::{Price, Subscription, SubscriptionItem, SubscriptionItems, status};
 pub use webhook::{WebhookData, WebhookEvent, verify_webhook};
 
