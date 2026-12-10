@@ -5498,7 +5498,7 @@
         "@molecule/api-channel",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -5522,10 +5522,32 @@
           "path": "go/bonds/channel/conformance/channel_test.go",
           "case": "TestChannelCredentialsLive/slack",
           "receipt": "go/evidence/vendor-live-channels-auth-6d8ac3cee8.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/channel/slack/published_typescript_test.go",
+          "case": "TestSlackPublishedTypeScriptInterchange"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/channel/slack/published_typescript_test.go",
+          "case": "TestSlackDefaultCredentialsAndCredentialSafeFailures"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/channel-slack"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestChannelCredentialsLive/slack",
+          "receipt": "go/evidence/vendor-live-slack-channel-d5be217136.json"
         }
       ],
       "implementation": [
-        "go/bonds/channel/slack/slack.go"
+        "go/bonds/channel/slack/slack.go",
+        "go/bonds/channel/slack/browser_js.go"
       ]
     },
     "@molecule/api-channel-telegram": {
