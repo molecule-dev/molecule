@@ -13398,6 +13398,18 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "sqs_protocol_default_chain_signs_with_profile_and_environment_credentials",
+          "mode": "stub-server",
+          "path": "rust/crates/sqs/tests/sqs_contract.rs",
+          "receipt": "rust/evidence/sqs-sdk-credential-chain-stub.json"
+        },
+        {
+          "case": "sqs_live_configured_queue_limits_through_application_bond",
+          "mode": "vendor-live",
+          "path": "rust/crates/sqs/tests/sqs_contract.rs",
+          "receipt": "rust/evidence/sqs-sdk-credential-chain-aws-live.json"
+        },
+        {
           "case": "sqs_live_fifo_orders_a_group_and_suppresses_retries",
           "mode": "vendor-live",
           "path": "rust/crates/sqs/tests/sqs_contract.rs",
