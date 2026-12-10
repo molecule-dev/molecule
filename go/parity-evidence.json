@@ -24223,7 +24223,8 @@
     "status": "partial",
     "implementation": [
       "go/bonds/templating/handlebars/handlebars.go",
-      "go/bonds/templating/handlebars/browser_js.go"
+      "go/bonds/templating/handlebars/browser_js.go",
+      "go/bonds/templating/handlebars/builtins.go"
     ],
     "checks": [
       {
@@ -24258,6 +24259,17 @@
         "path": "go/bonds/templating/handlebars/handlebars_test.go",
         "case": "TestHandlebarsNodeCompatibilityLive",
         "receipt": "go/evidence/local-live-handlebars-published-39bfb97dd7.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/templating/handlebars/handlebars_test.go",
+        "case": "TestHandlebarsNoImplicitTemplateLogging"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/templating/handlebars/handlebars_test.go",
+        "case": "TestHandlebarsNodeCompatibilityLive",
+        "receipt": "go/evidence/local-live-handlebars-builtins-2c4da00247.json"
       }
     ]
   },
