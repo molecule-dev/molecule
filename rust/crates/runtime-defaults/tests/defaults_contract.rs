@@ -1,4 +1,4 @@
-use std::{future::Future, pin::Pin, sync::Arc};
+use std::{future::Future, path::Path, pin::Pin, process::Command, sync::Arc};
 
 use async_trait::async_trait;
 use axum::{
@@ -9,9 +9,9 @@ use axum::{
 };
 use molecule_api::{
     bond::Category,
-    config::{ConfigProvider, Values},
+    config::{CONFIG, ConfigProvider, Values},
     database::{DATABASE, Database, Parameter},
-    email::{EMAILS, Message},
+    email::{EMAILS, EmailTransport, Message},
     jwt::{
         Algorithm, AsyncJwtProvider, Claims, JWT, JwtError, JwtProvider, SignOptions,
         UnverifiedToken, VerifiedToken, VerifyOptions, set_async_provider, verify_session,
@@ -23,7 +23,8 @@ use molecule_api::{
         upload::UPLOAD_PARSER_FACTORY,
     },
     password::PASSWORD,
-    rate_limit::RATE_LIMIT,
+    payments::PAYMENT_RECORDS,
+    rate_limit::{Limiter, Options as RateLimitOptions, RATE_LIMIT},
     secrets::{SECRETS, SecretValue},
     server::Readiness,
     two_factor::TWO_FACTOR,
@@ -83,6 +84,122 @@ impl AsyncJwtProvider for AsyncSigner {
 #[derive(Deserialize)]
 struct TestInput {
     display: String,
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published Hono default bonds package"]
+async fn portable_default_bonds_and_routes_match_the_published_hono_inventory() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/default-hono-reference.mjs");
+    let output = Command::new("node")
+        .arg(fixture)
+        .output()
+        .expect("launch the published default Hono fixture");
+    assert!(
+        output.status.success(),
+        "published default Hono fixture failed"
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(reference["missingKeyRejected"], true);
+    assert_eq!(reference["unpairedDatabaseRejected"], true);
+    assert_eq!(reference["globalMiddleware"], 1);
+    let email: Arc<dyn EmailTransport> = Arc::new(molecule_api_email::Capture::new(
+        Arc::new(Default::default()),
+        None,
+    ));
+    let limiter: Arc<dyn Limiter> = Arc::new(molecule_api_rate_limit::Memory::new(
+        RateLimitOptions::default(),
+    ));
+    let overridden = App::new(Options {
+        email: Some(email.clone()),
+        limiter: Some(limiter.clone()),
+        ..options(Profile::Portable, None)
+    })
+    .unwrap()
+    .bonds();
+    assert_eq!(
+        reference["overrides"],
+        json!({
+            "email":Arc::ptr_eq(&email, &overridden.require(EMAILS).unwrap()),
+            "limiter":Arc::ptr_eq(&limiter, &overridden.require(RATE_LIMIT).unwrap())
+        })
+    );
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let app = App::new(options(Profile::Portable, Some(database.clone()))).unwrap();
+    let routes = app.resource_routes(AuthConfig::default()).await.unwrap();
+    let bonds = app.bonds();
+    assert_eq!(
+        reference["bonds"],
+        json!({
+            "config":bonds.is_bonded(CONFIG),
+            "device":bonds.is_bonded(DEVICE),
+            "email":bonds.is_bonded(EMAILS),
+            "jwt":bonds.is_bonded(JWT),
+            "middleware:body-parser":bonds.is_bonded(BODY_PARSER),
+            "middleware:body-parser:json-factory":bonds.is_bonded(JSON_PARSER_FACTORY),
+            "middleware:cookie-parser":bonds.is_bonded(COOKIE_PARSER),
+            "middleware:cookie-parser:factory":bonds.is_bonded(COOKIE_PARSER_FACTORY),
+            "middleware:cors":bonds.is_bonded(CORS),
+            "middleware:cors:factory":bonds.is_bonded(CORS_FACTORY),
+            "password":bonds.is_bonded(PASSWORD),
+            "rate-limit":bonds.is_bonded(RATE_LIMIT),
+        })
+    );
+    let router = app
+        .router(
+            routes,
+            Router::new(),
+            Arc::new(DatabaseReadiness(database)),
+            false,
+        )
+        .unwrap();
+    let paths = reference["routes"].as_array().unwrap();
+    assert_eq!(paths.len(), 23);
+    let id = Uuid::new_v4().to_string();
+    for entry in paths {
+        let method = entry[0].as_str().unwrap();
+        let template = entry[1].as_str().unwrap();
+        let path = template
+            .replace(":id", &id)
+            .replace(":provider", "rust-unconfigured");
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(format!("/api{path}"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from("{}"))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let not_found_key = match template {
+            "/devices/push/public-key" => Some("device.error.pushNotConfigured"),
+            "/users/oauth/:provider" => Some("user.error.oauthServerNotConfigured"),
+            _ => None,
+        };
+        if let Some(key) = not_found_key {
+            assert_eq!(response.status(), StatusCode::NOT_FOUND);
+            let body = to_bytes(response.into_body(), 32768).await.unwrap();
+            assert_eq!(
+                serde_json::from_slice::<Value>(&body).unwrap()["errorKey"],
+                key
+            );
+        } else {
+            assert!(
+                matches!(
+                    response.status(),
+                    StatusCode::BAD_REQUEST | StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+                ),
+                "published {method} {template} returned {}",
+                response.status()
+            );
+        }
+    }
 }
 
 #[tokio::test]
@@ -464,9 +581,13 @@ async fn postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks() 
 
 async fn exercise(database: Arc<dyn Database>) {
     let app = App::new(options(Profile::Portable, Some(Arc::clone(&database)))).unwrap();
-    let auth = app.auth(AuthConfig::default()).await.unwrap();
+    let normal = app
+        .resource_routes(AuthConfig::default())
+        .await
+        .unwrap()
+        .route("/echo", post(echo));
     assert!(app.bonds().require(DEVICE).is_ok());
-    let normal = auth.router().route("/echo", post(echo));
+    assert!(app.bonds().require(PAYMENT_RECORDS).is_ok());
     let raw = Router::new().route("/raw", post(|body: Bytes| async move { body }));
     let readiness = Arc::new(DatabaseReadiness(database.clone()));
     let router = app.router(normal, raw, readiness, true).unwrap();
@@ -538,6 +659,53 @@ async fn journey(router: Router, app: App, username: String) {
     let body = to_bytes(response.into_body(), 65536).await.unwrap();
     let account: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(account["user"]["email"], email);
+    let id = account["user"]["id"].as_str().unwrap();
+    let payment = router
+        .clone()
+        .oneshot(
+            Request::get(format!(
+                "/api/users/{id}/verify-payment/rust-unconfigured?token=rust-return"
+            ))
+            .header(header::COOKIE, format!("__Host-token={session}"))
+            .body(Body::empty())
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(payment.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let plan = router
+        .clone()
+        .oneshot(
+            Request::patch(format!("/api/users/{id}/plan"))
+                .header(header::AUTHORIZATION, format!("Bearer {session}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(json!({"planKey":""}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(plan.status(), StatusCode::OK);
+    let body = to_bytes(plan.into_body(), 65536).await.unwrap();
+    let plan: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(plan["props"]["planKey"], "");
+    assert_eq!(plan["props"]["planAutoRenews"], false);
+    let forgot = router
+        .clone()
+        .oneshot(
+            Request::post("/api/users/forgot-password")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(json!({"email":email}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(forgot.status(), StatusCode::OK);
+    let captured = app.captured_email().unwrap().take();
+    assert!(
+        captured
+            .iter()
+            .any(|event| event.recipient.as_deref() == Some(email.as_str()))
+    );
 
     let bonds = app.bonds();
     let original_jwt = bonds.require(JWT).unwrap();

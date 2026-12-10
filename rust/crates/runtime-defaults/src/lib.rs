@@ -27,6 +27,7 @@ use molecule_api::{
         upload::{AxumUploadParser, UPLOAD_PARSER_FACTORY},
     },
     password::{PASSWORD, PasswordProvider},
+    payments::PAYMENT_RECORDS,
     rate_limit::{Limiter, Options as RateOptions, RATE_LIMIT},
     secrets::{SECRETS, SecretValue, SecretsProvider},
     server::{self, Readiness},
@@ -37,6 +38,7 @@ use molecule_api_email::Capture;
 use molecule_api_jwt_jsonwebtoken::{JsonWebToken, WebCryptoJwt};
 use molecule_api_password_bcrypt::Bcrypt;
 use molecule_api_password_scrypt::Scrypt;
+use molecule_api_payment_resource::{PaymentRecords, RecordError, verification_router};
 use molecule_api_rate_limit::Memory;
 use molecule_api_secrets_env::{Env as EnvironmentSecrets, Options as SecretOptions};
 use molecule_api_two_factor::Totp;
@@ -83,6 +85,7 @@ pub enum Error {
     MissingBond(MissingBond),
     UnresolvedBonds(UnresolvedBonds),
     Auth(StartupError),
+    Payments(RecordError),
 }
 
 impl fmt::Display for Error {
@@ -105,6 +108,7 @@ impl fmt::Display for Error {
             Self::MissingBond(error) => error.fmt(formatter),
             Self::UnresolvedBonds(error) => error.fmt(formatter),
             Self::Auth(error) => error.fmt(formatter),
+            Self::Payments(error) => error.fmt(formatter),
         }
     }
 }
@@ -215,25 +219,43 @@ impl App {
             Auth::with_jwt_registry(database, self.bonds.clone(), config, passwords, two_factor)
                 .await
                 .map_err(Error::Auth)?;
-        let auth = if self.captured_email.is_some() {
-            auth
-        } else {
-            let email = self.bonds.require(EMAILS).map_err(Error::MissingBond)?;
-            let configuration = self.bonds.require(CONFIG).map_err(Error::MissingBond)?;
-            let origin = configuration
-                .get("SITE_ORIGIN")
-                .filter(|value| !value.expose().is_empty())
-                .or_else(|| configuration.get("APP_ORIGIN"));
-            let from = configuration
-                .get("EMAIL_FROM")
-                .map(|value| value.expose().to_owned());
-            let delivery =
-                PasswordResetEmail::new(email, origin.as_ref().map(SecretValue::expose), from)
-                    .map_err(Error::Auth)?;
-            auth.with_password_reset_email(delivery)
-        };
+        let email = self.bonds.require(EMAILS).map_err(Error::MissingBond)?;
+        let configuration = self.bonds.require(CONFIG).map_err(Error::MissingBond)?;
+        let origin = configuration
+            .get("SITE_ORIGIN")
+            .filter(|value| !value.expose().is_empty())
+            .or_else(|| configuration.get("APP_ORIGIN"));
+        let from = configuration
+            .get("EMAIL_FROM")
+            .map(|value| value.expose().to_owned());
+        let delivery =
+            PasswordResetEmail::new(email, origin.as_ref().map(SecretValue::expose), from)
+                .map_err(Error::Auth)?;
+        let auth = auth.with_password_reset_email(delivery);
         auth.bond_device_service(&self.bonds);
         Ok(auth)
+    }
+
+    /// Mount the account, device, OAuth, and payment endpoints on the bonded database.
+    pub async fn resource_routes(&self, config: AuthConfig) -> Result<Router, Error> {
+        let database = self.bonds.require(DATABASE).map_err(Error::MissingBond)?;
+        let auth = self.auth(config).await?;
+        let config = self.bonds.require(CONFIG).map_err(Error::MissingBond)?;
+        let origin = config.get("APP_ORIGIN");
+        let oauth = auth
+            .oauth_router(self.bonds.clone(), origin.as_ref().map(SecretValue::expose))
+            .map_err(Error::Auth)?;
+        let routes = auth.router().merge(oauth);
+        let records = Arc::new(
+            PaymentRecords::open(database)
+                .await
+                .map_err(Error::Payments)?,
+        );
+        self.bonds.get_or_bond(PAYMENT_RECORDS, records.clone());
+        let payments = verification_router(auth, self.bonds.clone(), records)
+            .await
+            .map_err(Error::Payments)?;
+        Ok(routes.merge(payments))
     }
 
     pub fn router(

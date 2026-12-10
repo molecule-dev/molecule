@@ -7562,6 +7562,7 @@ dependencies = [
  "molecule-api-jwt-jsonwebtoken",
  "molecule-api-password-bcrypt",
  "molecule-api-password-scrypt",
+ "molecule-api-payment-resource",
  "molecule-api-rate-limit",
  "molecule-api-secrets-env",
  "molecule-api-sqlx",

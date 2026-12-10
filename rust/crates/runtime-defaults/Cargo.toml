@@ -12,6 +12,7 @@ molecule-api-auth = { path = "../auth", version = "=0.1.0" }
 molecule-api-config-env = { path = "../config-env", version = "=0.1.0" }
 molecule-api-email = { path = "../email", version = "=0.1.0" }
 molecule-api-jwt-jsonwebtoken = { path = "../jwt", version = "=0.1.0" }
+molecule-api-payment-resource = { path = "../payment-resource", version = "=0.1.0" }
 molecule-api-password-bcrypt = { path = "../password-bcrypt", version = "=0.1.0" }
 molecule-api-password-scrypt = { path = "../password-scrypt", version = "=0.1.0" }
 molecule-api-rate-limit = { path = "../rate-limit", version = "=0.1.0" }
