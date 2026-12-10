@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "426e91062a52e53c80cd6991b3c9b412d21b0b4c",
+  "sourceTree": "2233f6427e52dd22f4747cca27e70e9aa16c91f5",
+  "services": {
+    "MinIO": {
+      "cases": [
+        {
+          "case": "minio_live_cancelling_after_the_publish_phase_removes_the_release_attempt",
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The test cancelled after receiving the publishing phase from the Docker MinIO release. The Rust target returned the typed cancellation result and the test verified that no objects remained in the disposable release prefix. The public namespace and MIME helper contract and strict Clippy also passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

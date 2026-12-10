@@ -4946,6 +4946,14 @@
           "runtimeCommit": "6c7c0c3f19a0cd2f56179682588bc4a4c765bc33",
           "url": "https://github.com/molecule-dev/mlcl/blob/6ad98bdc1651aee0eedc4c234e70c64c608fff90/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-6c7c-ci-live.json"
+        },
+        {
+          "case": "Hosted and saved Cloud Chromium matched with the SMS-enabled Rust scaffold",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48490996220/job/148961559522",
+          "runtimeCommit": "70b25efe14fd6753817af53f077dbeb759b5d622",
+          "url": "https://github.com/molecule-dev/mlcl/blob/d6e2261a604b971cd0751e2282d86b84f05c6dac/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-70b2-ci-live.json"
         }
       ],
       "implementation": [
@@ -6018,6 +6026,12 @@
           "mode": "local-live",
           "path": "rust/crates/s3/tests/s3_contract.rs",
           "receipt": "rust/evidence/s3-published-routing-and-target-name-local-live.json"
+        },
+        {
+          "case": "minio_live_cancelling_after_the_publish_phase_removes_the_release_attempt",
+          "mode": "local-live",
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "receipt": "rust/evidence/s3-cancellation-and-public-defaults-local-live.json"
         }
       ],
       "implementation": [
