@@ -145,8 +145,8 @@ func TestShippoProtocol(t *testing.T) {
 		t.Fatal("refund was not requested for the acquired label")
 	}
 	tracking, err := shipping.TrackPackage(t.Context(), registry, "USPS", label.TrackingNumber)
-	if err != nil || tracking.Status != shipping.Delivered || len(tracking.Events) != 2 || tracking.Events[0].Status != shipping.InTransit ||
-		tracking.Events[1].Location != "Go City, NY, US" || tracking.EstimatedDelivery == nil || tracking.EstimatedDelivery.Latest == nil {
+	if err != nil || tracking.Status != shipping.Delivered || len(tracking.Events) != 2 || tracking.Events[1].Status != shipping.InTransit ||
+		tracking.Events[0].Location != "Go City, NY, US" || tracking.EstimatedDelivery == nil || tracking.EstimatedDelivery.Latest == nil {
 		t.Fatal("tracking history or delivery estimate did not normalize correctly")
 	}
 }

@@ -114,12 +114,15 @@ type parcel struct {
 }
 
 type rateData struct {
-	ID            string                       `json:"object_id"`
-	Provider      string                       `json:"provider"`
-	Amount        string                       `json:"amount"`
-	Currency      string                       `json:"currency"`
-	EstimatedDays *int                         `json:"estimated_days"`
-	Service       struct{ Name, Token string } `json:"servicelevel"`
+	ID            string `json:"object_id"`
+	Provider      string `json:"provider"`
+	Amount        string `json:"amount"`
+	Currency      string `json:"currency"`
+	EstimatedDays *int   `json:"estimated_days"`
+	Service       struct {
+		Name  *string `json:"name"`
+		Token string  `json:"token"`
+	} `json:"servicelevel"`
 }
 
 type shipmentData struct {
@@ -227,7 +230,7 @@ func (p *Provider) VoidLabel(ctx context.Context, label string) error {
 func (p *Provider) call(ctx context.Context, method, path string, query url.Values, input, output any) error {
 	response, err := p.wire.Do(ctx, httpclient.Request{Method: method, URL: path, Query: query, Body: input,
 		Header: http.Header{"Authorization": {"ShippoToken " + p.token}, "Accept": {"application/json"}}})
-	if err == nil && output != nil && json.Unmarshal(response.Body, output) != nil {
+	if err == nil && output != nil && len(response.Body) > 0 && json.Unmarshal(response.Body, output) != nil {
 		return ErrResponse
 	}
 	return err
@@ -242,9 +245,9 @@ func (data shipmentData) quote() (shipping.Quote, error) {
 		if !idPattern.MatchString(row.ID) || row.Provider == "" || !decimal.MatchString(row.Amount) || !currencyCode.MatchString(row.Currency) {
 			return shipping.Quote{}, ErrResponse
 		}
-		service := row.Service.Name
-		if service == "" {
-			service = row.Service.Token
+		service := row.Service.Token
+		if row.Service.Name != nil {
+			service = *row.Service.Name
 		}
 		rate := shipping.Rate{RateID: row.ID, Carrier: strings.ToLower(row.Provider), Service: service,
 			Amount: shipping.Amount{Amount: row.Amount, Currency: row.Currency}}

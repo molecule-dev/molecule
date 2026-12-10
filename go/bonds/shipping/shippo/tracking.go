@@ -3,7 +3,6 @@ package shippo
 import (
 	"context"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -47,7 +46,6 @@ func (p *Provider) TrackPackage(ctx context.Context, carrier, number string) (sh
 		result.Events = append(result.Events, shipping.Event{Timestamp: stamp, Status: trackingStatus(row.Status),
 			Description: row.Details, Location: strings.Join(location, ", ")})
 	}
-	slices.SortStableFunc(result.Events, func(a, b shipping.Event) int { return a.Timestamp.Compare(b.Timestamp) })
 	if eta := trackingDate(response.ETA); eta != nil {
 		result.EstimatedDelivery = &shipping.Estimate{Latest: eta}
 	}
