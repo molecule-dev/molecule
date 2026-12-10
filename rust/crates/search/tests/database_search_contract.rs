@@ -1,14 +1,22 @@
 use std::{
     ffi::OsStr,
+    future::Future,
     io::Write,
     path::Path,
+    pin::Pin,
     process::{Command, Stdio},
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
 use molecule_api::{
     bond::{Configure, Registry},
-    database::{Cell, DATABASE, Database},
+    database::{
+        Cell, Connection, DATABASE, Database, DatabaseError, DatabaseFuture, ErrorKind, Parameter,
+        QueryResult, SqlDialect, Transaction,
+    },
     search::{
         Document, FilterValue, IndexDocument, IndexSchema, SearchClient, SearchClientError,
         SearchError, SearchProvider, SearchQuery, SuggestOptions,
@@ -32,6 +40,76 @@ async fn sqlite_search_contract() {
     registry.register(DATABASE, Arc::new(database)).unwrap();
     let provider = DatabaseSearch::sqlite_from_registry(&registry).unwrap();
     contract(Arc::new(provider), "rust-search-sqlite").await;
+}
+
+#[tokio::test]
+async fn sqlite_search_coalesces_index_creation_and_retries_after_failures() {
+    let database = Arc::new(CountedSqlite {
+        pool: Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+        attempts: AtomicUsize::new(0),
+    });
+    let search = DatabaseSearch::sqlite(database.clone());
+    let index = "rust-search-create-cache";
+    assert_eq!(
+        search.create_index(index, None).await,
+        Err(SearchError::Unavailable)
+    );
+
+    let other = search.clone();
+    let (first, second) = tokio::join!(
+        search.create_index(index, None),
+        other.create_index(index, None)
+    );
+    first.unwrap();
+    second.unwrap();
+    assert_eq!(database.attempts.load(Ordering::Relaxed), 2);
+
+    search.delete_index(index).await.unwrap();
+    other.create_index(index, None).await.unwrap();
+    assert_eq!(database.attempts.load(Ordering::Relaxed), 4);
+    assert!(
+        other
+            .get_document(index, "rust-absent")
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+struct CountedSqlite {
+    pool: Sqlite,
+    attempts: AtomicUsize,
+}
+
+impl Database for CountedSqlite {
+    fn sql_dialect(&self) -> SqlDialect {
+        SqlDialect::Sqlite
+    }
+
+    fn query<'a>(
+        &'a self,
+        text: &'a str,
+        parameters: &'a [Parameter<'a>],
+    ) -> DatabaseFuture<'a, QueryResult> {
+        self.pool.query(text, parameters)
+    }
+
+    fn connect(&self) -> DatabaseFuture<'_, Box<dyn Connection>> {
+        self.pool.connect()
+    }
+
+    fn begin(&self) -> DatabaseFuture<'_, Box<dyn Transaction>> {
+        if self.attempts.fetch_add(1, Ordering::Relaxed) == 0 {
+            return Box::pin(async { Err(DatabaseError::new(ErrorKind::Connection, None, None)) });
+        }
+        self.pool.begin()
+    }
+
+    fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Database::close(&self.pool)
+    }
 }
 
 #[tokio::test]

@@ -62,6 +62,7 @@ enum Access<'a> {
 pub struct DatabaseSearchBinding<'a> {
     access: Access<'a>,
     backend: Backend,
+    sqlite_indexes: Option<Arc<Mutex<BTreeSet<String>>>>,
 }
 
 impl DatabaseSearch {
@@ -80,6 +81,7 @@ impl DatabaseSearch {
         Self {
             access: Access::Pool(database),
             backend: Backend::Sqlite,
+            sqlite_indexes: Some(Arc::default()),
         }
     }
 
@@ -104,6 +106,7 @@ impl DatabaseSearch {
         Ok(DatabaseSearchBinding {
             access: Access::Transaction(Arc::new(Mutex::new(transaction))),
             backend: Backend::Sqlite,
+            sqlite_indexes: None,
         })
     }
 
@@ -125,6 +128,7 @@ impl DatabaseSearch {
         Ok(Self {
             access: Access::Pool(database),
             backend: Backend::Postgres(options),
+            sqlite_indexes: None,
         })
     }
 }
@@ -347,11 +351,26 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
         let tables = self.tables(name)?;
         match &self.backend {
             Backend::Sqlite => {
+                let mut ready = match &self.sqlite_indexes {
+                    Some(indexes) => Some(indexes.lock().await),
+                    None => None,
+                };
+                if ready.as_ref().is_some_and(|indexes| indexes.contains(name)) {
+                    return Ok(());
+                }
                 let fields = schema.and_then(|schema| schema.searchable_fields.clone());
-                self.in_transaction(|transaction| {
-                    Box::pin(DatabaseSearch::ensure_sqlite(transaction, tables, fields))
-                })
-                .await
+                let created = self
+                    .in_transaction(|transaction| {
+                        Box::pin(DatabaseSearch::ensure_sqlite(transaction, tables, fields))
+                    })
+                    .await;
+                if created.is_ok()
+                    && let Some(indexes) = ready.as_mut()
+                    && indexes.len() < 1024
+                {
+                    indexes.insert(name.to_owned());
+                }
+                created
             }
             Backend::Postgres(options) => {
                 let schema = schema
@@ -376,6 +395,14 @@ impl SearchProvider for DatabaseSearchBinding<'_> {
 
     async fn delete_index(&self, name: &str) -> Result<(), SearchError> {
         let tables = self.tables(name)?;
+        let _sqlite_indexes = match &self.sqlite_indexes {
+            Some(indexes) => {
+                let mut indexes = indexes.lock().await;
+                indexes.remove(name);
+                Some(indexes)
+            }
+            None => None,
+        };
         self.in_transaction(|transaction| {
             Box::pin(async move {
                 transaction
