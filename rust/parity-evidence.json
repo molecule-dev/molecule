@@ -14346,13 +14346,26 @@
       {
         "case": "molecule_vault_protocol_scopes_cache_busts_mutations_and_fails_closed_on_denial",
         "mode": "stub-server",
+        "path": "rust/crates/secrets-molecule/tests/vault_contract.rs",
+        "receipt": "rust/evidence/molecule-vault-published-protocol-stub.json"
+      },
+      {
+        "case": "published_molecule_vault_matches_the_scoped_loopback_contract",
+        "mode": "stub-server",
+        "path": "rust/crates/secrets-molecule/tests/vault_contract.rs",
+        "receipt": "rust/evidence/molecule-vault-published-protocol-stub.json"
+      },
+      {
+        "case": "molecule_vault_tracks_failures_without_secret_names_or_values",
+        "mode": "contract",
         "path": "rust/crates/secrets-molecule/tests/vault_contract.rs"
       }
     ],
     "implementation": [
-      "rust/crates/secrets-molecule/src/lib.rs"
+      "rust/crates/secrets-molecule/src/lib.rs",
+      "rust/crates/molecule-api/src/secrets.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-semantic-search": {
     "checks": [

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "46de8771ce2dc4ad5b8fac54b86b53943b39ce71",
+  "sourceTree": "dc6d46614b64b6c177c4302d8181d39102d60547",
+  "cases": [
+    "molecule_vault_protocol_scopes_cache_busts_mutations_and_fails_closed_on_denial",
+    "published_molecule_vault_matches_the_scoped_loopback_contract"
+  ],
+  "reference": {
+    "npm": "@molecule/api-secrets-molecule@1.0.5",
+    "fixture": "rust/crates/secrets-molecule/tests/published_vault_reference.mjs",
+    "publishedChecks": 15
+  },
+  "scope": "The native Vault and pinned npm provider passed their shared loopback scenarios for credential headers and app scope, per-key caching, known missing keys, TTL expiry and stale fallback, access denial, recovery, mutations, availability, configuration definitions and scoped credential brokering. Rust places brokered values in a selected child command. A separate native test checked redacted logs and failure events without credential values or key names. Strict Clippy passed. The saved environment had zero Molecule-vault credential bindings, so the network fixtures used synthetic values.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
