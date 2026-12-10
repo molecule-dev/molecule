@@ -15934,14 +15934,16 @@
         "case": "TestSQLiteOrdersHTTP"
       },
       {
-        "mode": "contract",
+        "mode": "local-live",
         "path": "go/app/orders_typescript_test.go",
-        "case": "TestPublishedOrdersSharePostgreSQL/Go"
+        "case": "TestPublishedOrdersSharePostgreSQL/Go",
+        "receipt": "go/evidence/local-live-order-30bc312dff.json"
       },
       {
-        "mode": "contract",
+        "mode": "local-live",
         "path": "go/app/orders_typescript_test.go",
-        "case": "TestPublishedOrdersSharePostgreSQL/Published"
+        "case": "TestPublishedOrdersSharePostgreSQL/Published",
+        "receipt": "go/evidence/local-live-order-30bc312dff.json"
       },
       {
         "mode": "local-live",
