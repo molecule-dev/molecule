@@ -3125,7 +3125,7 @@
       "dependencies": [
         "@molecule/api-ai-translation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -3148,6 +3148,23 @@
           "path": "go/bonds/translation/bergamot/bergamot_test.go",
           "case": "TestLiveBergamotGermanTranslation",
           "receipt": "go/evidence/local-live-standard-bonds-c13158dc2f.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/translation/bergamot/published_typescript_test.go",
+          "case": "TestBergamotMatchesPublishedCPUTranslation",
+          "receipt": "go/evidence/local-live-bergamot-published-1f704f1429.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/translation/bergamot/bergamot_test.go",
+          "case": "TestLiveBergamotGermanTranslation",
+          "receipt": "go/evidence/local-live-bergamot-published-1f704f1429.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/ai-translation-bergamot"
         }
       ],
       "implementation": [
@@ -3155,7 +3172,8 @@
         "go/bonds/translation/bergamot/registry.go",
         "go/bonds/translation/bergamot/protect.go",
         "go/bonds/translation/bergamot/node.go",
-        "go/bonds/translation/bergamot/engine.mjs"
+        "go/bonds/translation/bergamot/engine.mjs",
+        "go/bonds/translation/bergamot/browser_js.go"
       ]
     },
     "@molecule/api-ai-translation-deepl": {
