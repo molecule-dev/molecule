@@ -4960,6 +4960,14 @@
           "runtimeCommit": "70b25efe14fd6753817af53f077dbeb759b5d622",
           "url": "https://github.com/molecule-dev/mlcl/blob/d6e2261a604b971cd0751e2282d86b84f05c6dac/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-70b2-ci-live.json"
+        },
+        {
+          "case": "Hosted and saved Cloud Chromium matched after swapping the Rust scaffold's memory limiter for live Redis",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48497691327/job/148983953513",
+          "runtimeCommit": "8ffabc2b1ddcf12aebd138119f50557702a72670",
+          "url": "https://github.com/molecule-dev/mlcl/blob/0c9e6767b7ef54eaded4d6f23c1cbf9ce8a8bafe/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-8ffa-ci-live.json"
         }
       ],
       "implementation": [
@@ -18494,7 +18502,7 @@
           "case": "minio_live_published_upload_lookup_and_file_ids",
           "mode": "local-live",
           "path": "rust/crates/s3/tests/s3_contract.rs",
-          "receipt": "rust/evidence/s3-published-upload-lookups-local-live.json"
+          "receipt": "rust/evidence/s3-upload-location-minio-live.json"
         },
         {
           "case": "minio_live_retention_is_applied_to_single_and_multipart_uploads",
@@ -18516,7 +18524,7 @@
           "case": "s3_vendor_live_uploads_reads_and_removes_one_scoped_object",
           "mode": "vendor-live",
           "path": "rust/crates/s3/tests/s3_contract.rs",
-          "receipt": "rust/evidence/s3-upload-lookups-aws-live.json"
+          "receipt": "rust/evidence/s3-upload-location-configured-aws-live.json"
         }
       ],
       "implementation": [

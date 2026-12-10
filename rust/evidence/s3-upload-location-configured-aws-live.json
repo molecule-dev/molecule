@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "bab496f3fd194bbbb8291fc2849cca389bd1bab0",
+  "sourceTree": "1764db79bf13f2c9e5e8a3e382378e46b5c34bd6",
+  "case": "s3_vendor_live_uploads_reads_and_removes_one_scoped_object",
+  "environment": "Saved molecule Codex Cloud",
+  "scope": {
+    "endpoint": "AWS S3",
+    "requiredCredentialBindingCount": 3,
+    "objectPrefix": "rust-uploads-",
+    "objectsWritten": 1,
+    "objectsDownloaded": 1,
+    "objectsDeleted": 1,
+    "locationUsedHttps": true,
+    "locationHadMatchingKey": true,
+    "locationExcludedCredentialsAndQuery": true,
+    "headAndGetConfirmedAbsenceAfterDeletion": true
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

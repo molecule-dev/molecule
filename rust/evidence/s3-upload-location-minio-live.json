@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "bab496f3fd194bbbb8291fc2849cca389bd1bab0",
+  "sourceTree": "1764db79bf13f2c9e5e8a3e382378e46b5c34bd6",
+  "reference": {
+    "npm": "@molecule/api-uploads-s3@1.3.3",
+    "fixture": "rust/crates/s3/tests/uploads-s3-reference.mjs"
+  },
+  "services": {
+    "MinIO": {
+      "cases": [
+        { "case": "minio_live_published_upload_lookup_and_file_ids", "path": "rust/crates/s3/tests/s3_contract.rs", "result": "passed" },
+        { "case": "minio_live_upload_contract", "path": "rust/crates/s3/tests/s3_contract.rs", "result": "passed" },
+        { "case": "minio_live_cancelling_after_the_publish_phase_removes_the_release_attempt", "path": "rust/crates/s3/tests/s3_contract.rs", "result": "passed" },
+        { "case": "minio_live_parallel_release_failure_keeps_the_existing_asset", "path": "rust/crates/s3/tests/s3_contract.rs", "result": "passed" },
+        { "case": "minio_live_static_release_contract", "path": "rust/crates/s3/tests/s3_contract.rs", "result": "passed" },
+        { "case": "minio_live_retention_is_applied_to_single_and_multipart_uploads", "path": "rust/crates/s3/tests/s3_contract.rs", "result": "passed" },
+        { "case": "minio_live_static_deployment_origin_matches_published_bond", "path": "rust/crates/s3/tests/s3_contract.rs", "result": "passed" }
+      ]
+    }
+  },
+  "scope": "Native and published uploads reported the same address format for namespaced objects on local MinIO. The native multipart upload preserved MinIO's completion address. The suite also checked stored bytes, object metadata, deletion, cleanup, and MinIO static deployments. All seven MinIO contracts and strict Clippy passed.",
+  "tests": { "passed": 7, "failed": 0, "ignored": 0 }
+}
