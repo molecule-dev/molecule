@@ -19390,6 +19390,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "fetch_uptime_matches_the_published_probe_reports",
+          "mode": "stub-server",
+          "path": "rust/crates/uptime/tests/uptime_contract.rs",
+          "receipt": "rust/evidence/uptime-fetch-published-probe-contract-stub.json"
+        },
+        {
           "case": "fetch_uptime_revalidates_redirects_and_bounds_the_whole_probe",
           "mode": "stub-server",
           "path": "rust/crates/uptime/tests/uptime_contract.rs"
