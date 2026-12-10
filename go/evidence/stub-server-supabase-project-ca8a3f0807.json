@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "ca8a3f0807a6480ffd2e08922390522d027665a7",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T11:58:33Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/externalauth/supabase/published_typescript_test.go",
+      "case": "TestPublishedSupabaseProjectClientsMatchGo",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/externalauth/supabase/published_typescript_test.go",
+      "case": "TestPublishedSupabaseUserVerificationMatchesGo",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/externalauth/supabase/supabase_test.go",
+      "case": "TestSupabaseProjectClientsKeepCredentialsScoped",
+      "status": "passed"
+    }
+  ]
+}

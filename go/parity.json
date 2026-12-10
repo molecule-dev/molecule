@@ -10086,10 +10086,23 @@
           "mode": "contract",
           "path": "go/app/external_auth_test.go",
           "case": "TestApplicationBondsExternalAuthentication"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/externalauth/supabase/supabase_test.go",
+          "case": "TestSupabaseProjectClientsKeepCredentialsScoped",
+          "receipt": "go/evidence/stub-server-supabase-project-ca8a3f0807.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/externalauth/supabase/published_typescript_test.go",
+          "case": "TestPublishedSupabaseProjectClientsMatchGo",
+          "receipt": "go/evidence/stub-server-supabase-project-ca8a3f0807.json"
         }
       ],
       "implementation": [
         "go/bonds/externalauth/supabase/supabase.go",
+        "go/bonds/externalauth/supabase/client.go",
         "go/bonds/externalauth/supabase/browser_js.go"
       ]
     },
