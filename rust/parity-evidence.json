@@ -2768,6 +2768,24 @@
   "@molecule/api-bonds-default-hono": {
     "checks": [
       {
+        "case": "portable_default_bonds_and_routes_match_the_published_hono_inventory",
+        "mode": "contract",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+        "receipt": "rust/evidence/default-hono-bonds-published-route-contract.json"
+      },
+      {
+        "case": "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+        "mode": "local-live",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+        "receipt": "rust/evidence/default-resource-composition-local-live.json"
+      },
+      {
+        "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+        "mode": "local-live",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+        "receipt": "rust/evidence/default-resource-composition-local-live.json"
+      },
+      {
         "case": "defaults_validate_crypto_and_keep_provider_profiles_application_scoped",
         "mode": "contract",
         "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
@@ -2808,7 +2826,7 @@
       "rust/crates/runtime-defaults/src/lib.rs",
       "rust/crates/molecule-api/src/server.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-breach-check": {
     "checks": [
@@ -15000,6 +15018,24 @@
   },
   "@molecule/api-server-default-hono": {
     "checks": [
+      {
+        "case": "portable_default_bonds_and_routes_match_the_published_hono_inventory",
+        "mode": "contract",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+        "receipt": "rust/evidence/default-hono-bonds-published-route-contract.json"
+      },
+      {
+        "case": "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+        "mode": "local-live",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+        "receipt": "rust/evidence/default-resource-composition-local-live.json"
+      },
+      {
+        "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+        "mode": "local-live",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+        "receipt": "rust/evidence/default-resource-composition-local-live.json"
+      },
       {
         "case": "defaults_validate_crypto_and_keep_provider_profiles_application_scoped",
         "mode": "contract",
