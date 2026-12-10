@@ -8691,6 +8691,12 @@
           "mode": "contract",
           "path": "rust/crates/image-compositor/tests/compositor_contract.rs",
           "receipt": "rust/evidence/image-compositor-published-pixels-contract.json"
+        },
+        {
+          "case": "compositor_http_parsing_and_attachments_match_the_published_handler",
+          "mode": "contract",
+          "path": "rust/crates/image-compositor/tests/compositor_contract.rs",
+          "receipt": "rust/evidence/image-compositor-published-http-contract.json"
         }
       ],
       "implementation": [

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "fbc1dfc30939562679883c0b7da178417233ca6d",
+  "sourceTree": "7e5c4785e2069db6f2f7a161f724dad5c4fea7db",
+  "cases": ["compositor_http_parsing_and_attachments_match_the_published_handler"],
+  "reference": {
+    "npm": "@molecule/api-image-compositor@1.0.5",
+    "fixture": "rust/crates/image-compositor/tests/compositor-reference.mjs"
+  },
+  "scope": "The native Axum route and the published handler served by a loopback Node HTTP server agreed on nine HTTP cases. Requests exercised integer JSON decimal and exponent forms, fractional fill dimensions, optional nulls, invalid arrays, and an unsupported format. Response statuses, error bodies, content type, attachment filename, length, and bytes matched through the same raw-buffer fixture codec. Native PNG, JPEG and WebP tests, the published pixel matrix and strict Clippy also passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
