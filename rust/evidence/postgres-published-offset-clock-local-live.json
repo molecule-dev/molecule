@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "ec5b3b2f1a8f25c93401e53d54dda91509c249de",
+  "sourceTree": "5c2e96c9e224b6a3b35cf166d604ab17fe4cd53c",
+  "reference": {
+    "npm": "@molecule/api-database-postgresql@1.4.5",
+    "fixture": "rust/crates/sqlx/tests/postgres-array-reference.mjs"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_wall_clock_values_match_published_time_fields",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_enums_match_published_labels_nulls_and_field_metadata",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_arrays_match_published_nullable_values_and_field_metadata",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Native SQLx and the published driver returned identical strings and PostgreSQL field identifiers for TIME and TIMETZ on Docker PostgreSQL. The fixture covered positive half-hour offsets, negative offsets with hours or seconds, UTC, microsecond precision, nulls, and end-of-day 24:00:00. The enum and built-in array comparisons and strict SQLx Clippy also passed.",
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}
