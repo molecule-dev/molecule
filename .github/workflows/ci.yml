@@ -865,6 +865,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-uptime-molecule@1.2.0 @molecule/api-uptime@1.1.0 @molecule/api-secrets@1.0.2
           export MOLECULE_TEST_UPTIME_HOSTED_JS_MODULE="$fixture/node_modules/@molecule/api-uptime-molecule/dist/index.js"
           cargo +stable test -p molecule-api-uptime-providers --locked --test uptime_contract hosted_uptime_matches_published_monitor_and_service_error_contracts -- --exact --ignored
+      - name: Compare push capture with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-push-capture@1.2.1 @molecule/api-activity@1.0.2
+          export MOLECULE_TEST_PUSH_CAPTURE_JS_MODULE="$fixture/node_modules/@molecule/api-push-capture/dist/index.js"
+          cargo +stable test -p molecule-api-activity-capture --locked --test push_capture_published -- --ignored
       - name: Compare Handlebars rendering with the published provider
         working-directory: rust
         run: |
