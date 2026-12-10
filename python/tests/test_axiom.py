@@ -313,12 +313,19 @@ async def test_axiom_analytics_wire_format_matches_original_typescript(axiom_rec
           beforeSend: (event) => ({ ...event, _time: cfg.timestamp }),
           warn: (...warning) => warnings.push(warning),
         });
-        await provider.identify(cfg.user);
-        await provider.track({ ...cfg.track, timestamp: new Date(cfg.timestamp) });
-        await provider.page(cfg.page);
-        await provider.flush();
-        await provider.group('organization', cfg.traits);
-        await provider.shutdown();
+        // The short-lived fixture has no application server to keep Node
+        // alive while the provider is waiting on its unreferenced retry timer.
+        const keepAlive = setTimeout(() => {}, 10_000);
+        try {
+          await provider.identify(cfg.user);
+          await provider.track({ ...cfg.track, timestamp: new Date(cfg.timestamp) });
+          await provider.page(cfg.page);
+          await provider.flush();
+          await provider.group('organization', cfg.traits);
+          await provider.shutdown();
+        } finally {
+          clearTimeout(keepAlive);
+        }
         const safeWarnings = !JSON.stringify(warnings).includes(cfg.token);
         process.stdout.write(JSON.stringify({stats: provider.stats(), safeWarnings}));
         """,
