@@ -25923,6 +25923,30 @@
           "path": "go/app/paypal_billing_test.go",
           "case": "TestSQLitePayPalPlanRevision",
           "receipt": "go/evidence/local-live-paypal-cancellation-4ba8f39208.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/activity_capture_test.go",
+          "case": "TestActivityCaptureRoutesPasswordResetEmail",
+          "receipt": "go/evidence/local-live-user-reset-without-email-edd61dccb5.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/user_profiles_test.go",
+          "case": "TestPostgreSQLUserProfilesHTTP",
+          "receipt": "go/evidence/local-live-user-reset-without-email-edd61dccb5.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/password_reset_typescript_test.go",
+          "case": "TestPublishedPasswordResetWithoutEmailTransport",
+          "receipt": "go/evidence/local-live-user-reset-without-email-edd61dccb5.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/user_profiles_test.go",
+          "case": "TestSQLiteUserProfilesHTTP",
+          "receipt": "go/evidence/local-live-user-reset-without-email-edd61dccb5.json"
         }
       ],
       "implementation": [
