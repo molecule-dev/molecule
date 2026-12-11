@@ -1,6 +1,5 @@
 //! Authenticated HTTP management for a bonded notification center.
 
-use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use axum::extract::{Path, RawQuery, Request, State};
@@ -68,8 +67,7 @@ async fn list(
 ) -> Result<Json<NotificationPage>, HttpError> {
     let query = query_values(query.as_deref().unwrap_or_default());
     let options = NotificationQuery {
-        limit: query_number(query.get("limit"))
-            .and_then(|value| NonZeroU32::new(value.trunc().clamp(1.0, 500.0) as u32)),
+        limit: query_number(query.get("limit")).map(|value| value.trunc().clamp(1.0, 500.0) as u32),
         offset: query_number(query.get("offset")).map_or(0, |value| value.trunc() as u32),
         read: query.get("read").map(|read| read.as_str() == Some("true")),
         kind: match query.get("type") {

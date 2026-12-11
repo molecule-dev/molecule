@@ -50,6 +50,8 @@ try {
   assert.equal(await provider.delete(owner, foreign.id), false)
   const page = await provider.getAll(owner, { limit: 1, offset: 0, read: false, type: notice.type })
   assert.deepEqual(page, { items: [published], total: 1, limit: 1, offset: 0 })
+  const countOnly = await provider.getAll(owner, { limit: 0, offset: 17, read: false })
+  assert.deepEqual(countOnly, { items: [], total: 1, limit: 0, offset: 17 })
   const custom = createProvider({
     tableName: 'rust_application_notifications',
     preferencesTableName: 'rust_application_preferences',
@@ -61,7 +63,7 @@ try {
   await custom.setPreferences(owner, { email: false })
   const customPublished = await custom.send(owner, notice)
   assert.equal(await custom.getUnreadCount(owner), 2)
-  process.stdout.write(JSON.stringify({ published, foreign, customPublished }))
+  process.stdout.write(JSON.stringify({ published, foreign, customPublished, countOnly }))
 } finally {
   await pool.end()
 }

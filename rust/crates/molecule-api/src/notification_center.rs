@@ -69,8 +69,9 @@ pub struct Notification {
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct NotificationQuery {
+    /// Zero returns the filtered total without notification items.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub limit: Option<std::num::NonZeroU32>,
+    pub limit: Option<u32>,
     pub offset: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub read: Option<bool>,

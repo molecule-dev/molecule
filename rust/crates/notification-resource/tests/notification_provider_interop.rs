@@ -198,6 +198,22 @@ async fn exercise(database: Arc<dyn Database>, fixture: Fixture, modules: OsStri
         serde_json::to_value(&page.items).unwrap(),
         json!([published["published"]])
     );
+    let count_only = provider
+        .get_all(
+            owner,
+            NotificationQuery {
+                limit: Some(0),
+                offset: 17,
+                read: Some(false),
+                kind: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(count_only).unwrap(),
+        published["countOnly"]
+    );
     assert_eq!(provider.unread_count(owner).await.unwrap(), 1);
     assert!(!provider.mark_read(owner, foreign).await.unwrap());
     assert!(!provider.delete(owner, foreign).await.unwrap());

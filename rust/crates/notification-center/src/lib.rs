@@ -172,11 +172,17 @@ impl NotificationCenter for DatabaseNotificationCenter {
         if let Some(kind) = options.kind.as_deref().filter(|kind| !kind.is_empty()) {
             filters.push(equal("type", Parameter::Text(kind)));
         }
-        let limit = options
-            .limit
-            .unwrap_or(NonZeroU32::new(50).expect("fixed page size is nonzero"));
+        let limit = options.limit.unwrap_or(50);
+        let Some(effective_limit) = NonZeroU32::new(limit.min(10_000)) else {
+            return Ok(NotificationPage {
+                items: Vec::new(),
+                total: self.data.count(&self.notifications, &filters).await?,
+                limit,
+                offset: options.offset,
+            });
+        };
         let page = Page {
-            limit,
+            limit: effective_limit,
             offset: options.offset,
         };
         let order = [
@@ -197,7 +203,7 @@ impl NotificationCenter for DatabaseNotificationCenter {
         Ok(NotificationPage {
             items: rows.into_iter().map(parse).collect::<Result<_, _>>()?,
             total,
-            limit: limit.get(),
+            limit,
             offset: options.offset,
         })
     }
