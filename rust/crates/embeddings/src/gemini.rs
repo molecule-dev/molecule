@@ -1,6 +1,6 @@
-use std::num::NonZeroUsize;
 use std::sync::LazyLock;
 use std::time::Duration;
+use std::{fmt, num::NonZeroUsize};
 
 use async_trait::async_trait;
 use base64::Engine;
@@ -12,16 +12,93 @@ use molecule_api::embeddings::{
 use molecule_api::http::HttpError;
 use molecule_api::middleware::validation::trim_coercion_whitespace;
 use molecule_api::vector::Embedding;
-use molecule_api_http::ServiceClient;
+use molecule_api_http::{ServiceClient, json_with_limit};
 use regex_lite::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use url::Url;
 
-use crate::{Result, add, client, post, token_count};
+use crate::{Result, add, client, post_response, token_count};
 
 const DEFAULT_HOST: &str = "https://generativelanguage.googleapis.com/v1beta";
 const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
+const MAX_ERROR_BYTES: usize = 8 * 1024;
+
+/// A documented Gemini status code from a rejected embedding request.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct GeminiCode(&'static str);
+
+impl GeminiCode {
+    pub const fn as_str(self) -> &'static str {
+        self.0
+    }
+
+    fn parse(code: &str) -> Option<Self> {
+        [
+            "INVALID_ARGUMENT",
+            "FAILED_PRECONDITION",
+            "RESOURCE_EXHAUSTED",
+            "PERMISSION_DENIED",
+            "UNAUTHENTICATED",
+            "NOT_FOUND",
+            "INTERNAL",
+            "UNAVAILABLE",
+            "DEADLINE_EXCEEDED",
+            "CANCELLED",
+            "DATA_LOSS",
+            "UNIMPLEMENTED",
+            "OUT_OF_RANGE",
+            "ALREADY_EXISTS",
+            "ABORTED",
+            "UNKNOWN",
+        ]
+        .into_iter()
+        .find(|known| *known == code)
+        .map(Self)
+    }
+}
+
+/// A safe Gemini diagnostic with the HTTP status and recognized vendor code.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum GeminiError {
+    Local(HttpError),
+    Rejected {
+        status: u16,
+        code: Option<GeminiCode>,
+    },
+}
+
+impl fmt::Display for GeminiError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Local(error) => error.fmt(formatter),
+            Self::Rejected { status, code } => {
+                write!(formatter, "Gemini embeddings request failed (HTTP {status}")?;
+                if let Some(code) = code {
+                    write!(formatter, " {}", code.as_str())?;
+                }
+                formatter.write_str(")")
+            }
+        }
+    }
+}
+
+impl std::error::Error for GeminiError {}
+
+impl From<HttpError> for GeminiError {
+    fn from(error: HttpError) -> Self {
+        Self::Local(error)
+    }
+}
+
+impl From<GeminiError> for HttpError {
+    fn from(error: GeminiError) -> Self {
+        match error {
+            GeminiError::Local(error) => error,
+            GeminiError::Rejected { status, .. } => Self::Rejected(status),
+        }
+    }
+}
 
 /// Gemini embedding endpoint, default model, dimensions, and task-prefix policy.
 pub struct GeminiOptions {
@@ -125,10 +202,40 @@ impl Gemini {
         Ok(parts)
     }
 
-    async fn run(&self, inputs: &[Vec<Part>], options: &Options) -> Result<Batch> {
+    /// Embed text and retain Gemini's recognized status code on an HTTP rejection.
+    pub async fn embed_detailed(
+        &self,
+        inputs: &[String],
+        options: Options,
+    ) -> std::result::Result<Batch, GeminiError> {
+        let contents = inputs
+            .iter()
+            .map(|text| vec![self.text(text, &options)])
+            .collect::<Vec<_>>();
+        self.run(&contents, &options).await
+    }
+
+    /// Embed multimodal inputs with the same detailed errors as text embedding.
+    pub async fn embed_content_detailed(
+        &self,
+        inputs: &[Content],
+        options: Options,
+    ) -> std::result::Result<Batch, GeminiError> {
+        let contents = inputs
+            .iter()
+            .map(|input| self.parts(input, &options))
+            .collect::<Result<Vec<_>>>()?;
+        self.run(&contents, &options).await
+    }
+
+    async fn run(
+        &self,
+        inputs: &[Vec<Part>],
+        options: &Options,
+    ) -> std::result::Result<Batch, GeminiError> {
         let model = options.model.as_deref().unwrap_or(&self.options.model);
         if model.is_empty() {
-            return Err(HttpError::InvalidRequest);
+            return Err(HttpError::InvalidRequest.into());
         }
         let mut batch = Batch {
             embeddings: Vec::new(),
@@ -140,7 +247,7 @@ impl Gemini {
         }
         let dims = options.dimensions.or(self.options.dimensions);
         if dims.is_some_and(|dimension| !(128..=3072).contains(&dimension.get())) {
-            return Err(HttpError::InvalidRequest);
+            return Err(HttpError::InvalidRequest.into());
         }
         let qualified = format!("models/{model}");
         let operation = format!("{model}:batchEmbedContents");
@@ -153,14 +260,25 @@ impl Gemini {
                     output_dimensionality: dims,
                 })
                 .collect();
-            let reply: Reply = post(
+            let response = post_response(
                 &self.http,
                 &["models", &operation],
                 &Requests { requests },
                 &[429, 500, 503],
-                Some(MAX_RESPONSE_BYTES),
             )
             .await?;
+            let status = response.status();
+            if !status.is_success() {
+                let code = json_with_limit::<Value>(response, MAX_ERROR_BYTES)
+                    .await
+                    .ok()
+                    .and_then(|body| GeminiCode::parse(body["error"]["status"].as_str()?));
+                return Err(GeminiError::Rejected {
+                    status: status.as_u16(),
+                    code,
+                });
+            }
+            let reply: Reply = json_with_limit(response, MAX_RESPONSE_BYTES).await?;
             let prompt = token_count(&reply.usage_metadata["promptTokenCount"]);
             let vectors = reply
                 .embeddings
@@ -286,18 +404,14 @@ impl Embedder for Gemini {
     }
 
     async fn embed(&self, inputs: &[String], options: Options) -> Result<Batch> {
-        let contents = inputs
-            .iter()
-            .map(|text| vec![self.text(text, &options)])
-            .collect::<Vec<_>>();
-        self.run(&contents, &options).await
+        self.embed_detailed(inputs, options)
+            .await
+            .map_err(Into::into)
     }
 
     async fn embed_content(&self, inputs: &[Content], options: Options) -> Result<Batch> {
-        let contents = inputs
-            .iter()
-            .map(|input| self.parts(input, &options))
-            .collect::<Result<Vec<_>>>()?;
-        self.run(&contents, &options).await
+        self.embed_content_detailed(inputs, options)
+            .await
+            .map_err(Into::into)
     }
 }

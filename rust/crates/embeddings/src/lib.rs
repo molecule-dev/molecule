@@ -13,13 +13,13 @@ use molecule_api::embeddings::Batch;
 use molecule_api::http::HttpError;
 use molecule_api::vector::Embedding;
 use molecule_api_http::ai_transport::retry_after_seconds;
-use molecule_api_http::{ServiceClient, accepted, json, json_with_limit, send};
+use molecule_api_http::{Incoming, ServiceClient, accepted, json, json_with_limit, send};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use url::Url;
 
-pub use gemini::{Gemini, GeminiOptions, prefix};
+pub use gemini::{Gemini, GeminiCode, GeminiError, GeminiOptions, prefix};
 pub use molecule::{Molecule, MoleculeError, MoleculeOptions};
 pub use openai::{OpenAi, OpenAiOptions};
 
@@ -45,15 +45,24 @@ async fn post<T: DeserializeOwned>(
     retryable: &[u16],
     maximum_bytes: Option<usize>,
 ) -> Result<T> {
+    let response = accepted(post_response(client, path, body, retryable).await?)?;
+    match maximum_bytes {
+        Some(limit) => json_with_limit(response, limit).await,
+        None => json(response).await,
+    }
+}
+
+async fn post_response(
+    client: &ServiceClient,
+    path: &[&str],
+    body: &impl Serialize,
+    retryable: &[u16],
+) -> Result<Incoming> {
     let mut attempt = 0;
     loop {
         let response = send(client.request(Method::POST, path)?.json(body)).await?;
         if attempt >= 3 || !retryable.contains(&response.status().as_u16()) {
-            let response = accepted(response)?;
-            return match maximum_bytes {
-                Some(limit) => json_with_limit(response, limit).await,
-                None => json(response).await,
-            };
+            return Ok(response);
         }
         let delay = retry_after_seconds(response.headers().get(header::RETRY_AFTER))
             .map_or(1 << attempt, |value| value.min(60));

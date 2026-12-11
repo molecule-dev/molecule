@@ -13,8 +13,9 @@ use molecule_api::embeddings::{
 };
 use molecule_api::http::HttpError;
 use molecule_api_embeddings::{
-    Gemini, GeminiOptions, Molecule, MoleculeOptions, OpenAi, OpenAiOptions, prefix,
+    Gemini, GeminiError, GeminiOptions, Molecule, MoleculeOptions, OpenAi, OpenAiOptions, prefix,
 };
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
@@ -375,7 +376,7 @@ async fn openai_sparse_gateway_contract(module: Option<&Path>) -> (Vec<Batch>, O
         );
     }
     let reference = if let Some(module) = module {
-        Some(published_embeddings("openai-embeddings-reference.mjs", module, &versioned).await)
+        Some(published_embeddings("openai-embeddings-reference.mjs", module, &versioned, &[]).await)
     } else {
         None
     };
@@ -395,7 +396,12 @@ async fn openai_sparse_gateway_contract(module: Option<&Path>) -> (Vec<Batch>, O
     (batches, reference)
 }
 
-async fn published_embeddings(script: &str, module: &Path, base_url: &str) -> Vec<Batch> {
+async fn published_embeddings<T: DeserializeOwned>(
+    script: &str,
+    module: &Path,
+    base_url: &str,
+    args: &[&str],
+) -> T {
     let script = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
         .join(script);
@@ -406,6 +412,7 @@ async fn published_embeddings(script: &str, module: &Path, base_url: &str) -> Ve
         .arg(script)
         .arg(module)
         .arg(base_url)
+        .args(args)
         .kill_on_drop(true);
     let output = tokio::time::timeout(Duration::from_secs(30), command.output())
         .await
@@ -419,7 +426,7 @@ async fn gemini(
     State(published): State<mpsc::UnboundedSender<Value>>,
     headers: HeaderMap,
     Json(body): Json<Value>,
-) -> Json<Value> {
+) -> Response {
     assert_eq!(headers["x-goog-api-key"], "rust-gemini-fixture");
     let expected = body["requests"].as_array().unwrap().len();
     let input = body["requests"][0]["content"]["parts"][0]["text"]
@@ -428,15 +435,36 @@ async fn gemini(
     let vectors = (0..expected)
         .map(|_| json!({"values":vec![0.1_f32;128]}))
         .collect::<Vec<_>>();
-    let response = if input.ends_with("rust-gemini-decimal-usage") {
-        json!({"embeddings":vectors,"usageMetadata":{"promptTokenCount":3.0}})
-    } else if input.ends_with("rust-gemini-invalid-usage") {
-        json!({"embeddings":vectors,"usageMetadata":{"promptTokenCount":-3}})
-    } else {
-        json!({"embeddings":vectors,"usageMetadata":{"promptTokenCount":expected*3}})
+    let kind = input.split_whitespace().last().unwrap_or_default();
+    let response = match kind {
+        "rust-gemini-forbidden" => (
+            StatusCode::FORBIDDEN,
+            Json(json!({"error":{"status":"PERMISSION_DENIED","message":"rust-private-error"}})),
+        )
+            .into_response(),
+        "rust-gemini-unknown" => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({"error":{"status":"rust-private-status","message":"rust-private-error"}})),
+        )
+            .into_response(),
+        "rust-gemini-large-error" => (
+            StatusCode::FORBIDDEN,
+            Json(json!({"error":{"status":"PERMISSION_DENIED","message":"rust-private".repeat(1024)}})),
+        )
+            .into_response(),
+        "rust-gemini-decimal-usage" => {
+            Json(json!({"embeddings":vectors,"usageMetadata":{"promptTokenCount":3.0}}))
+                .into_response()
+        }
+        "rust-gemini-invalid-usage" => {
+            Json(json!({"embeddings":vectors,"usageMetadata":{"promptTokenCount":-3}}))
+                .into_response()
+        }
+        _ => Json(json!({"embeddings":vectors,"usageMetadata":{"promptTokenCount":expected*3}}))
+            .into_response(),
     };
     published.send(body).unwrap();
-    Json(response)
+    response
 }
 
 #[tokio::test]
@@ -603,10 +631,11 @@ async fn gemini_multimodal_payload_and_usage_match_the_published_provider() {
         )
         .await
         .unwrap();
-    let reference = published_embeddings(
+    let reference: Vec<Batch> = published_embeddings(
         "gemini-embeddings-reference.mjs",
         Path::new(&module),
         &endpoint,
+        &[],
     )
     .await;
     assert_eq!(reference.len(), 2);
@@ -618,6 +647,68 @@ async fn gemini_multimodal_payload_and_usage_match_the_published_provider() {
     let recorded = std::iter::from_fn(|| requests.try_recv().ok()).collect::<Vec<_>>();
     assert_eq!(recorded.len(), 6);
     assert_eq!(recorded[..3], recorded[3..]);
+    worker.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires the published Gemini embeddings package"]
+async fn gemini_bounded_vendor_errors_match_the_published_provider() {
+    let module = std::env::var_os("MOLECULE_TEST_GEMINI_EMBEDDINGS_JS_MODULE").unwrap();
+    let (observed, _requests) = mpsc::unbounded_channel();
+    let app = Router::new()
+        .route(
+            "/v1beta/models/gemini-embedding-2:batchEmbedContents",
+            post(gemini),
+        )
+        .with_state(observed);
+    let (base_url, worker) = serve(app).await;
+    let endpoint = format!("{base_url}/v1beta");
+    let provider = Gemini::new(
+        Some("rust-gemini-fixture"),
+        GeminiOptions {
+            base_url: endpoint.clone(),
+            ..GeminiOptions::default()
+        },
+    )
+    .unwrap();
+    let mut errors = Vec::new();
+    for input in [
+        "rust-gemini-forbidden",
+        "rust-gemini-unknown",
+        "rust-gemini-large-error",
+    ] {
+        let failure = provider
+            .embed_detailed(&[input.to_owned()], Options::default())
+            .await
+            .unwrap_err();
+        let GeminiError::Rejected { status, code } = failure else {
+            panic!("expected an HTTP rejection");
+        };
+        assert!(!failure.to_string().contains("rust-private"));
+        errors.push(json!({"status":status,"code":code.map(|value| value.as_str())}));
+        assert!(matches!(
+            provider
+                .embed(&[input.to_owned()], Options::default())
+                .await,
+            Err(HttpError::Rejected(actual)) if actual == status
+        ));
+    }
+    assert_eq!(
+        errors,
+        [
+            json!({"status":403,"code":"PERMISSION_DENIED"}),
+            json!({"status":422,"code":null}),
+            json!({"status":403,"code":null}),
+        ],
+    );
+    let reference: Vec<Value> = published_embeddings(
+        "gemini-embeddings-reference.mjs",
+        Path::new(&module),
+        &endpoint,
+        &["errors"],
+    )
+    .await;
+    assert_eq!(errors, reference);
     worker.abort();
 }
 
