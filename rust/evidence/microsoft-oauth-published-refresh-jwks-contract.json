@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "936e26cf0875822ef856529455d3058e390f13eb",
+  "sourceTree": "e0581d46c9787cd604e68486728296ca1a6ef46f",
+  "verifiedAt": "2026-12-11T09:17:50Z",
+  "environment": "saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "stub-server",
+  "cases": ["microsoft_matches_published_token_refresh_and_graph_profiles"],
+  "referencePackages": {
+    "@molecule/api-oauth-microsoft": "1.0.6",
+    "@molecule/api-http-fetch": "1.0.4"
+  },
+  "scope": "Native Rust matched published setup definitions, authorization and confidential PKCE exchange, refresh rotation and refusal, Graph profile outcomes, pinned and multi-tenant issuer lists, signed claims, signing-key reuse and cache reset, and secret-free failure classes. Direct signing-key lookup options and the standalone signature helper remain outside this comparison."
+}
