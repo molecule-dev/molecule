@@ -8,7 +8,10 @@ pub mod outbound;
 pub mod proxy_agent;
 pub mod sse;
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, RwLock},
+    time::Duration,
+};
 
 use async_trait::async_trait;
 use bytes::Bytes;
@@ -50,7 +53,7 @@ fn default_fetch() -> Result<Fetch> {
 
 /// A fetch-style HTTP bond that accepts absolute HTTP or HTTPS addresses.
 pub struct Fetch {
-    client: Client,
+    client: RwLock<Client>,
     timeout: Duration,
     redirects: usize,
     content_mode: ContentMode,
@@ -61,7 +64,7 @@ impl Fetch {
     /// Create a client with a default deadline and bounded response bodies.
     pub fn new(timeout: Duration) -> Result<Self> {
         Ok(Self {
-            client: client(HeaderMap::new(), timeout)?,
+            client: RwLock::new(client(HeaderMap::new(), timeout)?),
             timeout,
             redirects: 0,
             content_mode: ContentMode::Raw,
@@ -118,6 +121,8 @@ impl Fetch {
             );
             let mut request = self
                 .client
+                .read()
+                .map_err(|_| HttpError::Unavailable)?
                 .request(method.clone(), url.clone())
                 .headers(request_headers)
                 .timeout(remaining);

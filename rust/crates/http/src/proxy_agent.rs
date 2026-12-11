@@ -2,7 +2,7 @@
 
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, RwLock},
     time::Duration,
 };
 
@@ -196,19 +196,8 @@ impl Agents {
         if let Some(agent) = cache.get(&key) {
             return Ok(Some(agent.clone()));
         }
-        let proxy = Proxy::all(key.proxy.as_str()).map_err(|_| HttpError::InvalidConfiguration)?;
-        let mut builder = Client::builder()
-            .no_proxy()
-            .proxy(proxy)
-            .timeout(self.timeout)
-            .redirect(Policy::none());
-        if !keep_alive {
-            builder = builder.pool_max_idle_per_host(0);
-        }
         let fetch = Arc::new(Fetch {
-            client: builder
-                .build()
-                .map_err(|_| HttpError::InvalidConfiguration)?,
+            client: RwLock::new(self.build_client(&key)?),
             timeout: self.timeout,
             redirects: 0,
             content_mode: crate::ContentMode::Raw,
@@ -218,11 +207,30 @@ impl Agents {
         Ok(Some(fetch))
     }
 
+    /// Drop idle sockets even if an SDK still holds a previously returned client.
     pub fn reset(&self) -> Result<()> {
-        self.cache
-            .lock()
-            .map_err(|_| HttpError::Unavailable)?
-            .clear();
+        let mut cache = self.cache.lock().map_err(|_| HttpError::Unavailable)?;
+        let new_clients = cache
+            .iter()
+            .map(|(key, agent)| Ok((agent, self.build_client(key)?)))
+            .collect::<Result<Vec<_>>>()?;
+        for (agent, client) in new_clients {
+            *agent.client.write().map_err(|_| HttpError::Unavailable)? = client;
+        }
+        cache.clear();
         Ok(())
+    }
+
+    fn build_client(&self, key: &Key) -> Result<Client> {
+        let proxy = Proxy::all(key.proxy.as_str()).map_err(|_| HttpError::InvalidConfiguration)?;
+        let mut builder = Client::builder()
+            .no_proxy()
+            .proxy(proxy)
+            .timeout(self.timeout)
+            .redirect(Policy::none());
+        if !key.keep_alive {
+            builder = builder.pool_max_idle_per_host(0);
+        }
+        builder.build().map_err(|_| HttpError::InvalidConfiguration)
     }
 }

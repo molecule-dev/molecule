@@ -190,12 +190,19 @@ fn proxy_resolution_and_pool_options_match_the_published_provider() {
         }
         native.push(outcomes);
     }
-    let output = std::process::Command::new("node")
+    let command = || {
+        let mut command = std::process::Command::new("node");
+        command
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap());
+        command
+    };
+    let output = command()
         .arg(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/tests/proxy-agent-reference.mjs"
         ))
-        .arg(module)
+        .arg(&module)
         .arg(cases.to_string())
         .output()
         .unwrap();
@@ -207,6 +214,18 @@ fn proxy_resolution_and_pool_options_match_the_published_provider() {
     assert_eq!(
         json!(native),
         serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    );
+    let status = command()
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/proxy-agent-socket-reference.mjs"
+        ))
+        .arg(module)
+        .status()
+        .unwrap();
+    assert!(
+        status.success(),
+        "published proxy did not retire the idle socket"
     );
 }
 
@@ -304,6 +323,11 @@ async fn proxy_agent_authenticates_http_requests_and_honors_socket_pooling() {
                 socket = fresh;
             }
             expect_request(&mut socket).await;
+            if keep_alive {
+                assert_eq!(socket.read(&mut [0; 1]).await.unwrap(), 0);
+                let (mut fresh, _) = listen.accept().await.unwrap();
+                expect_request(&mut fresh).await;
+            }
         });
         let target = Url::parse("http://rust-sdk.example.test/rust-test").unwrap();
         let agents =
@@ -312,6 +336,14 @@ async fn proxy_agent_authenticates_http_requests_and_honors_socket_pooling() {
             panic!("expected an HTTP proxy agent");
         };
         for _ in 0..2 {
+            let request = Request::get(target.as_str()).body(Vec::new()).unwrap();
+            assert_eq!(
+                agent.request(request, None).await.unwrap().into_body(),
+                b"rust-ok"
+            );
+        }
+        if keep_alive {
+            agents.reset().unwrap();
             let request = Request::get(target.as_str()).body(Vec::new()).unwrap();
             assert_eq!(
                 agent.request(request, None).await.unwrap().into_body(),
