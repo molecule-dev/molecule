@@ -526,3 +526,66 @@ func TestE2BArchiveStreamLive(t *testing.T) {
 		}
 	}
 }
+
+func TestE2BArchiveImportLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_E2B_ARCHIVE") != "1" || os.Getenv("E2B_API_KEY") == "" {
+		t.Skip("E2B archive verification requires configured credentials and explicit opt-in")
+	}
+	scope := "go-" + strings.ToLower(rand.Text())
+	p, err := New(Config{Scope: scope, Template: "base", Lifetime: 3 * time.Minute})
+	if err != nil {
+		t.Fatal("could not configure the isolated E2B archive import fixture")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	instance, err := p.Create(ctx, codesandbox.Create{ProjectID: scope, Ephemeral: true})
+	if err != nil {
+		t.Fatal("could not allocate the isolated archive import sandbox")
+	}
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		if err := p.Destroy(cleanup, instance.ID()); err != nil {
+			t.Error("could not clean up the archive import sandbox")
+		}
+	})
+	const destination = "/tmp/go-import's target"
+	result, err := instance.Exec(ctx, "mkdir -- "+shellQuote(destination), codesandbox.ExecOptions{})
+	if err != nil || result.ExitCode != 0 {
+		t.Fatal("could not prepare the isolated archive import directory")
+	}
+	if err := instance.WriteFile(ctx, destination+"/go-existing", []byte("go-preserved")); err != nil {
+		t.Fatal("could not prepare the existing file fixture")
+	}
+	binary := []byte{'g', 'o', 0, 248}
+	const large = 5 << 20
+	data := createTarFixture(t,
+		tarFixture{header: tar.Header{Name: "go-readable", Typeflag: tar.TypeReg, Mode: 06755, Uid: 1102, Gid: 1103}, data: binary},
+		tarFixture{header: tar.Header{Name: "go-large", Typeflag: tar.TypeReg, Mode: 0600}, data: make([]byte, large)},
+		tarFixture{header: tar.Header{Name: "go-link", Typeflag: tar.TypeSymlink, Linkname: "go-readable"}},
+	)
+	importer := instance.(codesandbox.ArchiveImporter)
+	if err := importer.ImportFiles(ctx, destination, bytes.NewReader(data), codesandbox.ArchiveOptions{MaxBytes: 8 << 20, Timeout: 90 * time.Second}); err != nil {
+		t.Fatalf("the live E2B archive import failed: %v", err)
+	}
+	for name, want := range map[string][]byte{"go-readable": binary, "go-link": binary, "go-existing": []byte("go-preserved")} {
+		got, err := instance.ReadFile(ctx, destination+"/"+name)
+		if err != nil || !bytes.Equal(got, want) {
+			t.Fatal("the live archive import changed files, symlinks, or existing data")
+		}
+	}
+	stat := "stat -c '%a' -- " + shellQuote(destination+"/go-readable") + " && stat -c '%s' -- " + shellQuote(destination+"/go-large")
+	result, err = instance.Exec(ctx, stat, codesandbox.ExecOptions{})
+	if err != nil || result.ExitCode != 0 || result.Stdout != "755\n"+strconv.Itoa(large)+"\n" {
+		t.Fatal("the live import restored privileged bits or truncated a multi-piece member")
+	}
+	entries, err := instance.ReadDir(ctx, "/tmp")
+	if err != nil {
+		t.Fatal("could not confirm archive import cleanup")
+	}
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name, "go-molecule-archive-") {
+			t.Fatal("archive import left its tar or piece behind")
+		}
+	}
+}

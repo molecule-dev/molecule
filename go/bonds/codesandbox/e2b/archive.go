@@ -20,31 +20,19 @@ import (
 var _ codesandbox.ArchiveExporter = (*handle)(nil)
 
 const maxArchiveBytes = 1 << 30
+const archivePrefix = "/tmp/go-molecule-archive-"
 
 func (h *handle) ExportFiles(ctx context.Context, name string, options codesandbox.ArchiveOptions) (io.ReadCloser, error) {
 	name = strings.TrimRight(name, "/")
-	if !validPath(name) {
-		return nil, codesandbox.ErrInput
-	}
-	if options.MaxBytes == 0 {
-		options.MaxBytes = 256 << 20
-	}
-	if options.Timeout == 0 {
-		options.Timeout = 5 * time.Minute
-	}
-	if options.MaxBytes < 1 || options.MaxBytes > maxArchiveBytes || options.Timeout < time.Millisecond || options.Timeout > 30*time.Minute {
+	options, valid := archiveLimits(options)
+	if !validPath(name) || !valid {
 		return nil, codesandbox.ErrInput
 	}
 	ctx, cancel := context.WithTimeout(ctx, options.Timeout)
-	archive := "/tmp/go-molecule-archive-" + uuid.New() + ".tar"
+	archive := archivePrefix + uuid.New() + ".tar"
 	cleanup := func() error {
 		cancel()
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-		defer cancel()
-		if err := h.DeleteFile(cleanupCtx, archive); err != nil && !errors.Is(err, codesandbox.ErrFileNotFound) {
-			return err
-		}
-		return nil
+		return h.removeArchiveScratch(ctx, archive)
 	}
 	limit := strconv.FormatInt((options.MaxBytes+1023)/1024, 10)
 	command := "umask 077 && ulimit -f " + limit + " && tar -cf " + shellQuote(archive) +
@@ -68,6 +56,28 @@ func (h *handle) ExportFiles(ctx context.Context, name string, options codesandb
 	stream := &archiveStream{body: reply.Body, ctx: ctx, remaining: length, cleanup: cleanup}
 	context.AfterFunc(ctx, func() { _ = stream.Close() })
 	return stream, nil
+}
+
+func archiveLimits(options codesandbox.ArchiveOptions) (codesandbox.ArchiveOptions, bool) {
+	if options.MaxBytes == 0 {
+		options.MaxBytes = 256 << 20
+	}
+	if options.Timeout == 0 {
+		options.Timeout = 5 * time.Minute
+	}
+	return options, options.MaxBytes > 0 && options.MaxBytes <= maxArchiveBytes && options.Timeout >= time.Millisecond && options.Timeout <= 30*time.Minute
+}
+
+func (h *handle) removeArchiveScratch(ctx context.Context, names ...string) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	var cleanupErr error
+	for _, name := range names {
+		if err := h.DeleteFile(ctx, name); err != nil && !errors.Is(err, codesandbox.ErrFileNotFound) {
+			cleanupErr = errors.Join(cleanupErr, err)
+		}
+	}
+	return cleanupErr
 }
 
 func shellQuote(value string) string {

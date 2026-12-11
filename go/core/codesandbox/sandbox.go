@@ -332,6 +332,13 @@ type ArchiveExporter interface {
 	ExportFiles(context.Context, string, ArchiveOptions) (io.ReadCloser, error)
 }
 
+// ArchiveImporter extracts tar data into an absolute directory in the sandbox.
+// It disregards archive ownership, privileged mode bits, and extended attributes.
+type ArchiveImporter interface {
+	Sandbox
+	ImportFiles(context.Context, string, io.Reader, ArchiveOptions) error
+}
+
 // LifecycleController can stop a sandbox's processes and start it again.
 // A stopped handle remains valid. Only persistent storage survives a stop.
 type LifecycleController interface {
