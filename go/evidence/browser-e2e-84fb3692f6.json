@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/mlcl",
+  "revision": "84fb3692f66da3303f8b81dd32b3d4868f5493f1",
+  "runtimeRevision": "53ba82fa5c75041317a76f8275b5af0171b7617e",
+  "mode": "browser-e2e",
+  "run": 48682598065,
+  "job": 149637047008,
+  "artifact": 16473292442,
+  "archiveSha256": "0a5f5dd38b86c8d24222c9480260e1802519cf0ab0e55d2717f94a6820b01fd7",
+  "results": {
+    "sqlite": {
+      "schemaVersion": 1,
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "checks": {
+        "signupRedirect": true,
+        "hardReloadSession": true,
+        "profilePersistence": true,
+        "uiLogout": true,
+        "privateRedirect": true,
+        "invalidCredentials": true,
+        "validLogin": true
+      },
+      "pageErrors": 0,
+      "unexpectedApi5xx": 0,
+      "runtime": {
+        "source": "go-module",
+        "version": "v0.0.0-20261211001529-53ba82fa5c75",
+        "checksum": "h1:66N5MfVdbxJHOP18WMGRy9R08wnBvaIGpvZU7QxN5RE=",
+        "goModChecksum": "h1:mytaJfIu5FkSm6yqBd5ayZVUCVJOzYkMtYatPPYAn3w="
+      },
+      "command": "npm run test:e2e",
+      "unchangedClient": "passed",
+      "mlclCheck": "passed",
+      "rateLimiter": "redis",
+      "redisLifecycle": "passed"
+    },
+    "postgresql": {
+      "schemaVersion": 1,
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "checks": {
+        "signupRedirect": true,
+        "hardReloadSession": true,
+        "profilePersistence": true,
+        "uiLogout": true,
+        "privateRedirect": true,
+        "invalidCredentials": true,
+        "validLogin": true
+      },
+      "pageErrors": 0,
+      "unexpectedApi5xx": 0,
+      "runtime": {
+        "source": "go-module",
+        "version": "v0.0.0-20261211001529-53ba82fa5c75",
+        "checksum": "h1:66N5MfVdbxJHOP18WMGRy9R08wnBvaIGpvZU7QxN5RE=",
+        "goModChecksum": "h1:mytaJfIu5FkSm6yqBd5ayZVUCVJOzYkMtYatPPYAn3w="
+      },
+      "command": "npm run test:e2e",
+      "unchangedClient": "passed",
+      "mlclCheck": "passed",
+      "databaseSwap": "sqlite-to-postgresql",
+      "rateLimiter": "redis",
+      "redisLifecycle": "passed"
+    }
+  },
+  "checks": [
+    {
+      "url": "https://github.com/molecule-dev/mlcl/blob/84fb3692f66da3303f8b81dd32b3d4868f5493f1/scripts/verify-go-backend.mjs",
+      "case": "Generated React Chromium journey on SQLite",
+      "status": "passed"
+    },
+    {
+      "url": "https://github.com/molecule-dev/mlcl/blob/84fb3692f66da3303f8b81dd32b3d4868f5493f1/scripts/verify-go-backend.mjs",
+      "case": "Generated React Chromium journey on PostgreSQL",
+      "status": "passed"
+    }
+  ]
+}
