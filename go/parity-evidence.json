@@ -28068,6 +28068,18 @@
         "path": "go/infrastructure/defaultbonds/portable_test.go",
         "case": "TestPortableDefaultAccountRoutes/sqlite",
         "receipt": "go/evidence/local-live-portable-accounts-98f8dff73b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultAccountRoutes/postgresql",
+        "receipt": "go/evidence/local-live-portable-oauth-6134038a84.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultAccountRoutes/sqlite",
+        "receipt": "go/evidence/local-live-portable-oauth-6134038a84.json"
       }
     ]
   },
