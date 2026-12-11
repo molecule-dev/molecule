@@ -55,7 +55,7 @@ func (p *Provider) Run(ctx context.Context, spec agentrun.Spec, options agentrun
 	if !modelName.MatchString(model) || base != "" && strings.TrimSuffix(base, "/") != "https://api.anthropic.com" {
 		return agentrun.Artifact{ExitStatus: agentrun.Failed}, agentrun.ErrSpec
 	}
-	environment := map[string]string{"CLAUDE_CONFIG_DIR": "/workspace/.go-agent-config", "DISABLE_TELEMETRY": "1", "DISABLE_NONESSENTIAL_TRAFFIC": "1"}
+	environment := map[string]string{"DISABLE_TELEMETRY": "1", "DISABLE_NONESSENTIAL_TRAFFIC": "1"}
 	credential := false
 	for _, name := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"} {
 		if token := options.Env[name]; token != "" {
@@ -71,7 +71,7 @@ func (p *Provider) Run(ctx context.Context, spec agentrun.Spec, options agentrun
 	args := []string{"-p", "--output-format", "json", "--model", model, "--permission-mode", "acceptEdits", "--tools", "Read,Edit,Write,Glob,Grep",
 		"--strict-mcp-config", "--mcp-config", `{"mcpServers":{}}`, "--setting-sources", "user"}
 	return agentruntime.Execute(ctx, p.config.SandboxConfig, spec, options, agentruntime.Prepared{Package: p.config.CLIPackage, Binary: "claude", Args: args,
-		ModelHost: "api.anthropic.com", ModelEnv: environment, Parse: summarize})
+		ModelHost: "api.anthropic.com", ModelEnv: environment, ConfigDirEnv: "CLAUDE_CONFIG_DIR", Parse: summarize})
 }
 
 type reportedUsage struct {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"maps"
 	"net"
 	"net/url"
 	"regexp"
@@ -24,10 +25,7 @@ var repoPath = regexp.MustCompile(`^/[a-zA-Z0-9_.-]{1,100}/[a-zA-Z0-9_.-]{1,100}
 var hostSyntax = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
 var gitToken = regexp.MustCompile(`^(?:ghp|gho|ghu|ghs|github_pat)_[a-zA-Z0-9_]{20,255}$`)
 var executable = regexp.MustCompile(`^/(?:[a-zA-Z0-9_.+-]+/)*[a-zA-Z0-9_.+-]+$`)
-
-const repository = "/workspace/repo"
-const promptPath = "/workspace/go-agent-instructions.md"
-const askpassPath = "/workspace/.go-agent-askpass"
+var workspacePath = regexp.MustCompile(`^/tmp/go-agent\.[a-zA-Z0-9]{10}$`)
 
 // Config may bind an explicit sandbox provider or use the application's registry.
 type Config struct {
@@ -40,12 +38,14 @@ type Config struct {
 
 // Prepared contains only fixed CLI arguments and the selected inference credential.
 type Prepared struct {
-	Package   string
-	Binary    string
-	Args      []string
-	ModelHost string
-	ModelEnv  map[string]string `json:"-"`
-	Parse     func(string) Summary
+	Package      string
+	Binary       string
+	Args         []string
+	ModelHost    string
+	ModelEnv     map[string]string `json:"-"`
+	ConfigDirEnv string
+	InstallNode  bool
+	Parse        func(string) Summary
 }
 
 type Summary struct {
@@ -141,7 +141,7 @@ func Execute(ctx context.Context, config Config, spec agentrun.Spec, options age
 	if err := work.Err(); err != nil {
 		return artifact, err
 	}
-	allow, err := hosts(config, spec, cli.ModelHost)
+	allow, err := hosts(config, spec, cli)
 	if err != nil {
 		return artifact, err
 	}
@@ -198,27 +198,48 @@ func Execute(ctx context.Context, config Config, spec agentrun.Spec, options age
 		}
 	}
 	log("Verified sandbox network policy.")
-	if err := clone(work, handle, spec, options.Env["GITHUB_TOKEN"]); err != nil {
+	guestWorkspace, err := checkedExec(work, handle, "mktemp -d /tmp/go-agent.XXXXXXXXXX", codesandbox.ExecOptions{Timeout: 20 * time.Second})
+	workspace := strings.TrimSpace(guestWorkspace.Stdout)
+	if err != nil || !workspacePath.MatchString(workspace) {
+		return artifact, errors.New("agent run: could not allocate a private workspace")
+	}
+	repository := workspace + "/repo"
+	if err := clone(work, handle, spec, options.Env["GITHUB_TOKEN"], workspace, repository); err != nil {
 		return artifact, err
 	}
-	if _, err := checkedExec(work, handle, "mkdir -p -- /workspace/.go-agent-config", codesandbox.ExecOptions{Timeout: 20 * time.Second}); err != nil {
+	configuration := workspace + "/.go-agent-config"
+	if _, err := checkedExec(work, handle, "mkdir -p -- "+quote(configuration), codesandbox.ExecOptions{Timeout: 20 * time.Second}); err != nil {
 		return artifact, errors.New("agent run: could not create private CLI settings")
 	}
 	binary := config.CLIPath
+	node := ""
 	if binary == "" {
-		install := "npm install --prefix /workspace/.go-agent-tools --registry https://registry.npmjs.org --no-audit --no-fund --save-exact " + quote(cli.Package)
+		tools := workspace + "/.go-agent-tools"
+		install := "npm install --prefix " + quote(tools) + " --registry https://registry.npmjs.org --no-audit --no-fund --save-exact " + quote(cli.Package)
+		if cli.InstallNode {
+			node, err = installNode(work, handle, workspace)
+			if err != nil {
+				return artifact, err
+			}
+			install = "PATH=" + quote(workspace+"/.go-node/bin") + `:"$PATH" ` + install
+		}
 		if _, err := checkedExec(work, handle, install, codesandbox.ExecOptions{Timeout: 3 * time.Minute}); err != nil {
 			return artifact, errors.New("agent run: pinned CLI installation failed")
 		}
-		binary = "/workspace/.go-agent-tools/node_modules/.bin/" + cli.Binary
+		binary = tools + "/node_modules/.bin/" + cli.Binary
 	}
+	promptPath := workspace + "/go-agent-instructions.md"
 	if err := handle.WriteFile(work, promptPath, []byte(spec.Instructions)); err != nil {
 		return artifact, errors.New("agent run: could not stage task instructions")
 	}
 	if private.RestrictNetwork(work, []string{cli.ModelHost}) != nil || private.VerifyNetwork(work, cli.ModelHost) != nil {
 		return artifact, errNetwork
 	}
-	command := []string{quote(binary)}
+	command := make([]string, 0, len(cli.Args)+2)
+	if node != "" {
+		command = append(command, quote(node))
+	}
+	command = append(command, quote(binary))
 	for _, argument := range cli.Args {
 		command = append(command, quote(argument))
 	}
@@ -227,8 +248,11 @@ func Execute(ctx context.Context, config Config, spec agentrun.Spec, options age
 		artifact.ExitStatus = agentrun.TimedOut
 		return artifact, context.DeadlineExceeded
 	}
+	environment := make(map[string]string, len(cli.ModelEnv)+1)
+	maps.Copy(environment, cli.ModelEnv)
+	environment[cli.ConfigDirEnv] = configuration
 	result, err := handle.Exec(work, strings.Join(command, " ")+" < "+quote(promptPath), codesandbox.ExecOptions{
-		Directory: repository, Timeout: remaining, Environment: cli.ModelEnv,
+		Directory: repository, Timeout: remaining, Environment: environment,
 	})
 	if err != nil {
 		return artifact, errors.New("agent run: CLI execution failed")
@@ -258,10 +282,13 @@ func Execute(ctx context.Context, config Config, spec agentrun.Spec, options age
 	return artifact, nil
 }
 
-func hosts(config Config, spec agentrun.Spec, model string) ([]string, error) {
-	base := []string{"github.com", "api.github.com", "codeload.github.com", "objects.githubusercontent.com", model}
+func hosts(config Config, spec agentrun.Spec, cli Prepared) ([]string, error) {
+	base := []string{"github.com", "api.github.com", "codeload.github.com", "objects.githubusercontent.com", cli.ModelHost}
 	if config.CLIPath == "" {
 		base = append(base, "registry.npmjs.org")
+		if cli.InstallNode {
+			base = append(base, "nodejs.org")
+		}
 	}
 	for _, additional := range spec.AllowedHosts {
 		if !slices.Contains(config.ApprovedHosts, additional) && !slices.Contains(base, additional) {
@@ -273,9 +300,10 @@ func hosts(config Config, spec agentrun.Spec, model string) ([]string, error) {
 	return slices.Compact(base), nil
 }
 
-func clone(ctx context.Context, handle codesandbox.Sandbox, spec agentrun.Spec, token string) (failure error) {
+func clone(ctx context.Context, handle codesandbox.Sandbox, spec agentrun.Spec, token, workspace, repository string) (failure error) {
 	environment := map[string]string{"GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null"}
 	if token != "" {
+		askpassPath := workspace + "/.go-agent-askpass"
 		const askpass = "#!/bin/sh\ncase \"$1\" in *Username*) printf '%s\\n' x-access-token;; *) printf '%s\\n' \"$GITHUB_TOKEN\";; esac\n"
 		if err := handle.WriteFile(ctx, askpassPath, []byte(askpass)); err != nil {
 			return errors.New("agent run: Git credential helper setup failed")

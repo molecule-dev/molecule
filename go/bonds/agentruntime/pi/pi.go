@@ -120,9 +120,10 @@ func (p *Provider) Run(ctx context.Context, spec agentrun.Spec, options agentrun
 	if !agentruntime.ValidCredential(key) {
 		return agentrun.Artifact{ExitStatus: agentrun.Failed}, agentrun.ErrNoProvider
 	}
-	env := map[string]string{access.KeyEnv: key, "PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1", "PI_TELEMETRY": "0", "PI_CODING_AGENT_DIR": "/workspace/.go-agent-config"}
+	env := map[string]string{access.KeyEnv: key, "PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1", "PI_TELEMETRY": "0"}
 	args := []string{"--mode", "json", "--no-session", "--offline", "--no-approve", "--model", qualified, "--tools", strings.Join(p.config.Tools, ",")}
 	expectedModel := thinkingSuffix.ReplaceAllString(qualified, "")
 	return agentruntime.Execute(ctx, p.config.SandboxConfig, spec, options, agentruntime.Prepared{Package: p.config.CLIPackage, Binary: "pi", Args: args,
-		ModelHost: access.Host, ModelEnv: env, Parse: func(stdout string) agentruntime.Summary { return summarize(stdout, expectedModel) }})
+		ModelHost: access.Host, ModelEnv: env, ConfigDirEnv: "PI_CODING_AGENT_DIR", InstallNode: true,
+		Parse: func(stdout string) agentruntime.Summary { return summarize(stdout, expectedModel) }})
 }

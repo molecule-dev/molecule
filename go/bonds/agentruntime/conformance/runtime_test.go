@@ -17,27 +17,29 @@ import (
 
 const instructions = "Update the README with the new configuration command."
 const patch = "diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -1 +1 @@\n-Old docs\n+Go docs\n"
+const fixtureWorkspace = "/tmp/go-agent.fixture001"
 
 var repoToken = "ghp_" + strings.Repeat("R", 36)
 var modelToken = fmt.Sprintf("go-inference-fixture-%04d", 202)
 
 type fixture struct {
-	t              *testing.T
-	variant        string
-	created        bool
-	destroyed      bool
-	allowed        []string
-	verified       []string
-	denied         bool
-	commands       int
-	clone          bool
-	helper         bool
-	prompt         bool
-	model          bool
-	emitCredential bool
-	block          bool
-	piModel        string
-	piStopReason   string
+	t                *testing.T
+	variant          string
+	created          bool
+	destroyed        bool
+	allowed          []string
+	verified         []string
+	denied           bool
+	commands         int
+	clone            bool
+	helper           bool
+	prompt           bool
+	model            bool
+	emitCredential   bool
+	block            bool
+	piModel          string
+	piStopReason     string
+	invalidWorkspace bool
 }
 
 func (*fixture) Name() string { return "go-agent-test-sandbox" }
@@ -99,13 +101,22 @@ func (f *fixture) Exec(ctx context.Context, command string, options codesandbox.
 	}
 	var result codesandbox.ExecResult
 	switch {
+	case command == "mktemp -d /tmp/go-agent.XXXXXXXXXX":
+		if f.commands != 1 || f.clone || len(options.Environment) != 0 {
+			f.t.Fatal("workspace allocation used a credential or ran after the clone")
+		}
+		result.Stdout = fixtureWorkspace + "\n"
+		if f.invalidWorkspace {
+			result.Stdout += "/go-untrusted\n"
+		}
 	case strings.Contains(command, "clone --depth 1"):
-		if options.Environment["GITHUB_TOKEN"] != repoToken || options.Environment["ANTHROPIC_API_KEY"] != "" || !f.helper || !strings.Contains(command, "--branch 'go-topic'") {
+		if options.Environment["GITHUB_TOKEN"] != repoToken || options.Environment["ANTHROPIC_API_KEY"] != "" || !f.helper ||
+			!strings.Contains(command, "--branch 'go-topic'") || !strings.HasSuffix(command, "'"+fixtureWorkspace+"/repo'") {
 			f.t.Fatal("clone did not use the separate transient Git credential")
 		}
 		f.clone = true
 	case strings.Contains(command, "go-agent-instructions.md"):
-		if !f.clone || f.helper || !f.prompt || options.Directory != "/workspace/repo" || strings.Contains(command, "dangerously-skip-permissions") ||
+		if !f.clone || f.helper || !f.prompt || options.Directory != fixtureWorkspace+"/repo" || strings.Contains(command, "dangerously-skip-permissions") ||
 			options.Environment["GITHUB_TOKEN"] != "" || options.Environment["UNRELATED_KEY"] != "" {
 			f.t.Fatal("CLI launch escaped the isolated edit workspace or its credential envelope")
 		}
@@ -116,6 +127,7 @@ func (f *fixture) Exec(ctx context.Context, command string, options codesandbox.
 		}
 		if f.variant == "pi" {
 			if options.Environment["OPENAI_API_KEY"] != modelToken || options.Environment["ANTHROPIC_API_KEY"] != "" ||
+				options.Environment["PI_CODING_AGENT_DIR"] != fixtureWorkspace+"/.go-agent-config" ||
 				!strings.Contains(command, "'openai/gpt-6.2-sol'") || !strings.Contains(command, "--no-approve") {
 				f.t.Fatal("Pi model or credential selection diverged")
 			}
@@ -132,13 +144,15 @@ func (f *fixture) Exec(ctx context.Context, command string, options codesandbox.
 {"type":"agent_settled"}
 `, model, stopReason, "Finished edit. "+modelToken)
 		} else {
-			if options.Environment["ANTHROPIC_API_KEY"] != modelToken || options.Environment["OPENAI_API_KEY"] != "" || !strings.Contains(command, "'--permission-mode' 'acceptEdits'") {
+			if options.Environment["ANTHROPIC_API_KEY"] != modelToken || options.Environment["OPENAI_API_KEY"] != "" ||
+				options.Environment["CLAUDE_CONFIG_DIR"] != fixtureWorkspace+"/.go-agent-config" ||
+				!strings.Contains(command, "'--permission-mode' 'acceptEdits'") {
 				f.t.Fatal("Claude invocation did not use the confined edit permission mode")
 			}
 			result.Stdout = fmt.Sprintf(`{"type":"result","is_error":false,"result":%q,"modelUsage":{"go-fixture":{"inputTokens":21,"outputTokens":12,"cacheReadInputTokens":4}}}`, "Finished edit. "+modelToken)
 		}
 	case strings.Contains(command, "git --no-pager diff"):
-		if !f.model || len(options.Environment) != 0 || options.Directory != "/workspace/repo" {
+		if !f.model || len(options.Environment) != 0 || options.Directory != fixtureWorkspace+"/repo" {
 			f.t.Fatal("patch collection inherited a credential or did not follow the CLI")
 		}
 		result.Stdout = patch
@@ -159,9 +173,9 @@ func (f *fixture) WriteFile(_ context.Context, path string, content []byte) erro
 	if strings.Contains(string(content), repoToken) || strings.Contains(string(content), modelToken) || !slices.Equal(f.allowed, f.verified) {
 		f.t.Fatal("secret wrote to a guest file or before verification")
 	}
-	if strings.HasSuffix(path, "go-agent-askpass") {
+	if path == fixtureWorkspace+"/.go-agent-askpass" {
 		f.helper = true
-	} else if strings.HasSuffix(path, "go-agent-instructions.md") && string(content) == instructions {
+	} else if path == fixtureWorkspace+"/go-agent-instructions.md" && string(content) == instructions {
 		f.prompt = true
 	} else {
 		f.t.Fatal("unexpected guest file")
@@ -172,7 +186,7 @@ func (*fixture) ReadDir(context.Context, string) ([]codesandbox.DirEntry, error)
 	return nil, codesandbox.ErrUnsupported
 }
 func (f *fixture) DeleteFile(_ context.Context, path string) error {
-	if !strings.HasSuffix(path, "go-agent-askpass") || !f.helper {
+	if path != fixtureWorkspace+"/.go-agent-askpass" || !f.helper {
 		return codesandbox.ErrFileNotFound
 	}
 	f.helper = false
@@ -217,9 +231,9 @@ func TestAgentRuntimesProduceAConfinedPatch(t *testing.T) {
 }
 
 func TestCodingRuntimeBlocksUnverifiedNetworkAndPatchSecrets(t *testing.T) {
-	for _, mode := range []string{"network", "patch", "invalid-host", "invalid-repo"} {
+	for _, mode := range []string{"network", "patch", "invalid-workspace", "invalid-host", "invalid-repo"} {
 		t.Run(mode, func(t *testing.T) {
-			guest := &fixture{t: t, variant: "claude-code", denied: mode == "network", emitCredential: mode == "patch"}
+			guest := &fixture{t: t, variant: "claude-code", denied: mode == "network", emitCredential: mode == "patch", invalidWorkspace: mode == "invalid-workspace"}
 			provider, err := claudecode.New(claudecode.Config{SandboxConfig: claudecode.SandboxConfig{Sandbox: guest, CLIPath: "/usr/local/bin/claude"}})
 			if err != nil {
 				t.Fatal(err)
@@ -235,7 +249,8 @@ func TestCodingRuntimeBlocksUnverifiedNetworkAndPatchSecrets(t *testing.T) {
 				t.Fatal("unsafe task unexpectedly produced an export")
 			}
 			if mode == "network" && (!guest.destroyed || guest.commands != 0) || mode == "patch" && !guest.destroyed ||
-				strings.HasPrefix(mode, "invalid-") && guest.created {
+				mode == "invalid-workspace" && (!guest.destroyed || guest.commands != 1 || guest.clone || guest.helper) ||
+				(mode == "invalid-host" || mode == "invalid-repo") && guest.created {
 				t.Fatal("input or egress gates failed to stop execution or clean up")
 			}
 		})
