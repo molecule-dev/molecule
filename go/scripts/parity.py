@@ -1,6 +1,7 @@
 """Generate the Go parity inventory from the same API workspaces as npm."""
 
 import argparse
+import hashlib
 import json
 import re
 from functools import lru_cache
@@ -13,6 +14,7 @@ GO = ROOT / "go"
 MODES = {"contract", "local-live", "vendor-live", "stub-server", "client-e2e", "browser-e2e"}
 RECEIPT_MODES = {"local-live", "vendor-live", "browser-e2e"}
 SUPPORTED_RECEIPT_MODES = RECEIPT_MODES | {"stub-server"}
+SOURCE_EXTENSIONS = {".ts", ".tsx", ".js", ".mjs", ".cjs", ".json", ".sql", ".hbs", ".mjml"}
 
 
 def read_json(path):
@@ -155,6 +157,23 @@ def package_evidence(name, record):
     return record["status"], checks, implementation, vendor_blockers(name, record)
 
 
+def source_digest(package):
+    source = package / "src"
+    fingerprint = hashlib.sha256()
+    for path in sorted(source.rglob("*")):
+        relative = path.relative_to(source)
+        if (
+            not path.is_file()
+            or path.suffix not in SOURCE_EXTENSIONS
+            or "__tests__" in relative.parts
+            or path.stem.endswith((".test", ".spec"))
+        ):
+            continue
+        fingerprint.update(relative.as_posix().encode("utf-8") + b"\0")
+        fingerprint.update(hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).digest())
+    return fingerprint.hexdigest()
+
+
 def inventory():
     evidence = read_json(GO / "parity-evidence.json")
     if not isinstance(evidence, dict):
@@ -187,6 +206,7 @@ def inventory():
         packages[name] = {
             "group": source.parts[2],
             "source": source.as_posix(),
+            "sourceSha256": source_digest(path.parent),
             "version": manifest["version"],
             "dependencies": sorted(dependencies),
             "status": status,
@@ -210,6 +230,9 @@ def scorecard(packages):
         "",
         "Run `python3 go/scripts/parity.py` from the repository root to regenerate this scorecard "
         "and `go/parity.json`. CI runs the same command with `--check`.",
+        "",
+        "Each inventory entry records a SHA-256 digest of the package's source files. "
+        "Source changes appear in the inventory independently of the package version.",
         "",
         "<!-- prettier-ignore -->",
         "| API package group | Total | Verified | Partial | Unported |",

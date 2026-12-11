@@ -2,6 +2,8 @@
 
 Run `python3 go/scripts/parity.py` from the repository root to regenerate this scorecard and `go/parity.json`. CI runs the same command with `--check`.
 
+Each inventory entry records a SHA-256 digest of the package's source files. Source changes appear in the inventory independently of the package version.
+
 <!-- prettier-ignore -->
 | API package group | Total | Verified | Partial | Unported |
 | --- | ---: | ---: | ---: | ---: |
