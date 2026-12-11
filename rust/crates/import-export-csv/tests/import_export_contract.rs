@@ -8,7 +8,7 @@ use molecule_api::import_export::{
     CsvInput, ExportQuery, IMPORT_EXPORT, ImportExportClient, ImportExportClientError,
     ImportExportError, ImportExportProvider, ImportJobState, ImportOptions, ImportRow,
 };
-use molecule_api_import_export_csv::{Config, CsvProvider};
+use molecule_api_import_export_csv::{Config, CsvProvider, format_csv, format_excel, parse_csv};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::json;
 use uuid::Uuid;
@@ -19,6 +19,27 @@ impl Translator for Messages {
     fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
         format!("rust-{key}")
     }
+}
+
+#[test]
+fn csv_format_helpers_match_published_bom_and_projection_behavior() {
+    let rows = parse_csv("\u{feff}\u{feff}key;label\r\nrust-empty\r\n", ';', 1).unwrap();
+    assert_eq!(
+        serde_json::to_value(rows).unwrap(),
+        json!([{"\u{feff}key":"rust-empty", "label":""}])
+    );
+    assert_eq!(
+        parse_csv("id\nrust-1\nrust-2", ',', 1),
+        Err(ImportExportError::TooManyRows(1))
+    );
+    let rows = [serde_json::from_value(json!({"id":"rust-one","label":"=2+2"})).unwrap()];
+    let columns = ["label".to_owned(), "id".to_owned()];
+    assert_eq!(
+        format_csv(&rows, Some(&columns), ';'),
+        b"label;id\n'=2+2;rust-one"
+    );
+    let excel = String::from_utf8(format_excel(&rows, Some(&columns))).unwrap();
+    assert!(excel.contains("<Row><Cell><Data ss:Type=\"String\">label</Data></Cell><Cell><Data ss:Type=\"String\">id</Data></Cell></Row>"));
 }
 
 #[tokio::test]

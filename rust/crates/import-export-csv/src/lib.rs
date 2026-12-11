@@ -18,8 +18,9 @@ use serde_json::Value;
 use tokio::io::AsyncReadExt;
 use uuid::Uuid;
 
-use crate::formats::{format_csv, parse_csv, spreadsheet};
 use crate::query::{identifier, parameter};
+
+pub use formats::{format_csv, format_excel, parse_csv};
 
 pub struct Config {
     pub delimiter: char,
@@ -88,11 +89,7 @@ impl CsvProvider {
             return Err(oversized);
         }
         let text = String::from_utf8_lossy(bytes);
-        parse_csv(
-            text.trim_start_matches('\u{feff}'),
-            self.config.delimiter,
-            self.config.max_import_rows,
-        )
+        parse_csv(&text, self.config.delimiter, self.config.max_import_rows)
     }
 
     async fn run_import(
@@ -256,7 +253,7 @@ impl ImportExportProvider for CsvProvider {
         query: ExportQuery,
     ) -> Result<Vec<u8>, ImportExportError> {
         let page = self.load_page(table, &query).await?;
-        Ok(spreadsheet(&page.rows, page.columns.as_deref()))
+        Ok(format_excel(&page.rows, page.columns.as_deref()))
     }
 
     async fn get_job_status(&self, job_id: Uuid) -> ImportJobStatus {

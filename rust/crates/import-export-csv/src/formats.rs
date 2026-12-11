@@ -3,7 +3,8 @@ use std::fmt::Write as _;
 use molecule_api::import_export::{ImportExportError, ImportRow};
 use serde_json::Value;
 
-pub(crate) fn parse_csv(
+/// Parse header-keyed rows and enforce a maximum number of data rows.
+pub fn parse_csv(
     text: &str,
     delimiter: char,
     max_rows: usize,
@@ -12,7 +13,11 @@ pub(crate) fn parse_csv(
     let mut records = Vec::new();
     let mut row = Vec::new();
     let mut field = String::new();
-    let mut chars = text.chars().peekable();
+    let mut chars = text
+        .strip_prefix('\u{feff}')
+        .unwrap_or(text)
+        .chars()
+        .peekable();
     let mut quoted = false;
     while let Some(character) = chars.next() {
         match (quoted, character) {
@@ -66,11 +71,8 @@ fn record(
     Ok(())
 }
 
-pub(crate) fn format_csv(
-    rows: &[ImportRow],
-    columns: Option<&[String]>,
-    delimiter: char,
-) -> Vec<u8> {
+/// Format UTF-8 CSV using the supplied column order and spreadsheet-safe text cells.
+pub fn format_csv(rows: &[ImportRow], columns: Option<&[String]>, delimiter: char) -> Vec<u8> {
     let Some(first) = rows.first() else {
         return Vec::new();
     };
@@ -129,7 +131,8 @@ fn plain_number(value: &str) -> bool {
     }
 }
 
-pub(crate) fn spreadsheet(rows: &[ImportRow], columns: Option<&[String]>) -> Vec<u8> {
+/// Format Excel SpreadsheetML using the supplied column order.
+pub fn format_excel(rows: &[ImportRow], columns: Option<&[String]>) -> Vec<u8> {
     const HEADER: &str = "<?xml version=\"1.0\"?>\n<?mso-application progid=\"Excel.Sheet\"?>\n<Workbook xmlns=\"urn:schemas-microsoft-com:office:spreadsheet\" xmlns:ss=\"urn:schemas-microsoft-com:office:spreadsheet\">";
     let mut output = String::from(HEADER);
     let Some(first) = rows.first() else {
