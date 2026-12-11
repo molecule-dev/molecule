@@ -94,6 +94,23 @@ async fn contract(database: Arc<dyn Database>, prefix: &str) {
     request(&app, "GET", "/message-threads", None, Value::Null)
         .await
         .error(StatusCode::UNAUTHORIZED, "resource.error.unauthorized");
+    for (body, error) in [
+        (
+            json!({}),
+            "participantId: Invalid input: expected string, received undefined",
+        ),
+        (
+            json!({"participantId":"rust-invalid"}),
+            "Participant ID is invalid",
+        ),
+    ] {
+        let response = request(&app, "POST", "/message-threads", Some(&first), body).await;
+        assert_eq!(response.status, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            response.body,
+            json!({"error":error,"errorKey":"message.error.validationFailed"})
+        );
+    }
     request(
         &app,
         "POST",
@@ -109,7 +126,7 @@ async fn contract(database: Arc<dyn Database>, prefix: &str) {
             "POST",
             "/message-threads",
             Some(&first),
-            json!({"participantId":second.id})
+            json!({"participantId":format!("uuid:{{{{{}}}}}", second.id)})
         ),
         request(
             &app,
@@ -138,6 +155,31 @@ async fn contract(database: Arc<dyn Database>, prefix: &str) {
 
     let (mut stream, server) = joined_realtime(ws.clone(), thread, &first, &outsider).await;
     let messages = format!("{path}/messages");
+    let invalid = request(
+        &app,
+        "POST",
+        &messages,
+        Some(&first),
+        json!({"body":"", "attachments":[null,{"url":"bad-url","mime":""}]}),
+    )
+    .await;
+    assert_eq!(invalid.status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        invalid.body,
+        json!({
+            "error":"body: Too small: expected string to have >=1 characters, attachments.0: Invalid input: expected object, received null, attachments.1.url: Invalid URL, attachments.1.mime: Too small: expected string to have >=1 characters",
+            "errorKey":"message.error.validationFailed"
+        })
+    );
+    request(
+        &app,
+        "POST",
+        &messages,
+        Some(&first),
+        json!({"body":"rust unsupported transport", "attachments":[{"url":"ftp://example.test/rust-file","mime":"text/plain"}]}),
+    )
+    .await
+    .error(StatusCode::BAD_REQUEST, "message.error.validationFailed");
     request(
         &app,
         "POST",
@@ -175,6 +217,45 @@ async fn contract(database: Arc<dyn Database>, prefix: &str) {
     }
     assert!(announced.contains(&one.body["id"].as_str().unwrap().to_owned()));
     assert!(announced.contains(&two.body["id"].as_str().unwrap().to_owned()));
+
+    for (query, count, limit) in [
+        ("before=2099-01-01", 2, 50),
+        ("before=bad&before=ignored", 2, 50),
+        ("limit=1row&limit=20", 1, 1),
+    ] {
+        let page = request(
+            &app,
+            "GET",
+            &format!("{messages}?{query}"),
+            Some(&first),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(page.status, StatusCode::OK);
+        assert_eq!(page.body["limit"], limit);
+        assert_eq!(page.body["data"].as_array().unwrap().len(), count);
+    }
+    let malformed = format!("{messages}?before=not-a-date");
+    let invalid = request(&app, "GET", &malformed, Some(&first), Value::Null).await;
+    assert_eq!(invalid.status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        invalid.body,
+        json!({"error":"Invalid message timestamp","errorKey":"message.error.validationFailed"})
+    );
+    request(&app, "GET", &malformed, Some(&outsider), Value::Null)
+        .await
+        .error(StatusCode::FORBIDDEN, "message.error.notParticipant");
+    let boundary = request(
+        &app,
+        "GET",
+        "/message-threads?offset=999999999999999999999&offset=0",
+        Some(&first),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(boundary.status, StatusCode::OK);
+    assert_eq!(boundary.body["offset"], i32::MAX);
+    assert_eq!(boundary.body["data"], json!([]));
 
     let unread = "/message-threads/unread-count";
     assert_eq!(
@@ -225,6 +306,12 @@ async fn verify_edit_delete(
     one: &Value,
 ) {
     let msg = format!("/message-threads/messages/{}", one["id"].as_str().unwrap());
+    let invalid = request(app, "PATCH", &msg, Some(first), json!({"body":"\u{feff}"})).await;
+    assert_eq!(invalid.status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        invalid.body,
+        json!({"error":"body: Message body must be non-empty","errorKey":"message.error.validationFailed"})
+    );
     request(
         app,
         "PATCH",

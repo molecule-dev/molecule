@@ -2,34 +2,37 @@
 
 mod model;
 mod store;
+mod validation;
 
 use std::{num::NonZeroU32, sync::Arc};
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, Query, Request, State},
+    extract::{Path, RawQuery, Request, State},
     http::{Method, StatusCode, header},
     middleware::{self, Next},
     response::Response,
     routing::{get, patch, post},
 };
-use chrono::DateTime;
+use chrono::{DateTime, NaiveTime, Utc};
 use molecule_api::{
     bond::Registry,
     data_store::Page,
     i18n::{TranslateOptions, translate},
-    middleware::body::{BodyRejection, JsonBody},
+    middleware::{
+        body::{BodyRejection, JsonBody},
+        validation::{query_values, trim_coercion_whitespace},
+    },
     resource::Error,
+    timestamp::parse_iso_date_with_rollover,
 };
 use molecule_api_auth::{Auth, AuthenticationError, ResourceUser};
 use molecule_api_realtime::{Guard, RealtimeError};
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde::Serialize;
+use serde_json::{Map, Value, json};
 
 pub use model::{Attachment, Message, Thread, canonical_participants, thread_room_id};
 pub use store::{ConversationError, MessageStore};
-
-use model::{EditInput, SendInput, ThreadInput, valid_body};
 
 #[derive(Clone)]
 pub struct MessageRoutes {
@@ -198,22 +201,35 @@ async fn authenticate(
     Ok(response)
 }
 
-#[derive(Deserialize)]
-struct ListQuery {
-    limit: Option<String>,
-    offset: Option<String>,
-    before: Option<String>,
+fn page(fields: &Map<String, Value>) -> Page {
+    let first = |name| {
+        fields.get(name).and_then(|value| {
+            value
+                .as_str()
+                .or_else(|| value.as_array()?.first()?.as_str())
+        })
+    };
+    let mut page = Page::from_query(
+        first("limit"),
+        first("offset"),
+        NonZeroU32::new(50).unwrap(),
+        NonZeroU32::new(200).unwrap(),
+    );
+    page.offset = page.offset.min(i32::MAX as u32);
+    page
 }
 
-impl ListQuery {
-    fn page(&self) -> Page {
-        Page::from_query(
-            self.limit.as_deref(),
-            self.offset.as_deref(),
-            NonZeroU32::new(50).unwrap(),
-            NonZeroU32::new(200).unwrap(),
-        )
-    }
+fn parse_cursor(text: &str) -> Option<DateTime<Utc>> {
+    let text = trim_coercion_whitespace(text);
+    let date = DateTime::parse_from_rfc3339(text)
+        .map(|time| time.to_utc())
+        .ok()
+        .or_else(|| {
+            parse_iso_date_with_rollover(text)
+                .ok()
+                .map(|date| date.and_time(NaiveTime::MIN).and_utc())
+        })?;
+    DateTime::from_timestamp_millis(date.timestamp_millis())
 }
 
 #[derive(Serialize)]
@@ -232,12 +248,12 @@ struct MessagePage {
 async fn create_thread(
     State(app): State<MessageRoutes>,
     Extension(user): Extension<ResourceUser>,
-    body: Result<JsonBody<ThreadInput>, BodyRejection>,
+    body: Result<JsonBody<Value>, BodyRejection>,
 ) -> Result<(StatusCode, Json<Thread>), Error> {
-    let input = body.map_err(|_| app.validation())?.value;
+    let participant = validation::participant(&body.map_err(|_| app.validation())?.value)?;
     let thread = app
         .store
-        .get_or_create(user.0, input.participant_id)
+        .get_or_create(user.0, participant)
         .await
         .map_err(|error| {
             app.service_error(
@@ -252,9 +268,9 @@ async fn create_thread(
 async fn threads(
     State(app): State<MessageRoutes>,
     Extension(user): Extension<ResourceUser>,
-    Query(query): Query<ListQuery>,
+    RawQuery(raw): RawQuery,
 ) -> Result<Json<ThreadPage>, Error> {
-    let page = query.page();
+    let page = page(&query_values(raw.as_deref().unwrap_or_default()));
     let data =
         app.store.list_threads(user.0, page).await.map_err(|_| {
             app.internal("message.error.listThreadsFailed", "Failed to list threads")
@@ -271,7 +287,7 @@ async fn thread(
     Extension(user): Extension<ResourceUser>,
     Path(id): Path<String>,
 ) -> Result<Json<Thread>, Error> {
-    let id = id.parse().map_err(|_| app.thread_not_found())?;
+    let id = validation::stored_id(&id).ok_or_else(|| app.thread_not_found())?;
     app.store
         .thread(id, user.0)
         .await
@@ -289,23 +305,32 @@ async fn messages(
     State(app): State<MessageRoutes>,
     Extension(user): Extension<ResourceUser>,
     Path(id): Path<String>,
-    Query(query): Query<ListQuery>,
+    RawQuery(raw): RawQuery,
 ) -> Result<Json<MessagePage>, Error> {
-    let id = id.parse().map_err(|_| app.thread_not_found())?;
-    let before = query
-        .before
-        .as_deref()
-        .filter(|time| !time.is_empty())
-        .map(DateTime::parse_from_rfc3339)
-        .transpose()
-        .map_err(|_| app.validation())?;
+    let id = validation::stored_id(&id).ok_or_else(|| app.thread_not_found())?;
+    let filters = query_values(raw.as_deref().unwrap_or_default());
+    let cursor = filters
+        .get("before")
+        .and_then(Value::as_str)
+        .filter(|time| !time.is_empty());
+    let before = cursor.and_then(parse_cursor);
+    if cursor.is_some() && before.is_none() {
+        app.store.thread(id, user.0).await.map_err(|error| {
+            app.service_error(
+                error,
+                "message.error.listMessagesFailed",
+                "Failed to list messages",
+            )
+        })?;
+        return Err(validation::invalid("Invalid message timestamp"));
+    }
     let page = Page {
         offset: 0,
-        ..query.page()
+        ..page(&filters)
     };
     let data = app
         .store
-        .list_messages(id, user.0, before.map(Into::into), page)
+        .list_messages(id, user.0, before, page)
         .await
         .map_err(|error| {
             app.service_error(
@@ -324,16 +349,13 @@ async fn send_message(
     State(app): State<MessageRoutes>,
     Extension(user): Extension<ResourceUser>,
     Path(id): Path<String>,
-    body: Result<JsonBody<SendInput>, BodyRejection>,
+    body: Result<JsonBody<Value>, BodyRejection>,
 ) -> Result<(StatusCode, Json<Message>), Error> {
-    let id = id.parse().map_err(|_| app.thread_not_found())?;
-    let input = body.map_err(|_| app.validation())?.value;
-    if !input.valid() {
-        return Err(app.validation());
-    }
+    let (body, attachments) = validation::send(&body.map_err(|_| app.validation())?.value)?;
+    let id = validation::stored_id(&id).ok_or_else(|| app.thread_not_found())?;
     let message = app
         .store
-        .send(id, user.0, input.body, input.attachments)
+        .send(id, user.0, body, attachments)
         .await
         .map_err(|error| {
             app.service_error(error, "message.error.sendFailed", "Failed to send message")
@@ -346,7 +368,7 @@ async fn mark_read(
     Extension(user): Extension<ResourceUser>,
     Path(id): Path<String>,
 ) -> Result<StatusCode, Error> {
-    let id = id.parse().map_err(|_| app.thread_not_found())?;
+    let id = validation::stored_id(&id).ok_or_else(|| app.thread_not_found())?;
     app.store.mark_read(id, user.0).await.map_err(|error| {
         app.service_error(
             error,
@@ -374,15 +396,12 @@ async fn edit_message(
     State(app): State<MessageRoutes>,
     Extension(user): Extension<ResourceUser>,
     Path(id): Path<String>,
-    body: Result<JsonBody<EditInput>, BodyRejection>,
+    body: Result<JsonBody<Value>, BodyRejection>,
 ) -> Result<Json<Message>, Error> {
-    let id = id.parse().map_err(|_| app.message_not_found())?;
-    let input = body.map_err(|_| app.validation())?.value;
-    if !valid_body(&input.body) {
-        return Err(app.validation());
-    }
+    let body = validation::edit(&body.map_err(|_| app.validation())?.value)?;
+    let id = validation::stored_id(&id).ok_or_else(|| app.message_not_found())?;
     app.store
-        .edit(id, user.0, input.body)
+        .edit(id, user.0, body)
         .await
         .map_err(|error| {
             app.service_error(error, "message.error.editFailed", "Failed to edit message")
@@ -396,7 +415,7 @@ async fn delete_message(
     Extension(user): Extension<ResourceUser>,
     Path(id): Path<String>,
 ) -> Result<StatusCode, Error> {
-    let id = id.parse().map_err(|_| app.message_not_found())?;
+    let id = validation::stored_id(&id).ok_or_else(|| app.message_not_found())?;
     if !app
         .store
         .delete(id, user.0)

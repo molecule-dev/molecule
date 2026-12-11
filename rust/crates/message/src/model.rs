@@ -1,4 +1,5 @@
 use chrono::{DateTime, SecondsFormat, Utc};
+use molecule_api::middleware::validation::trim_coercion_whitespace;
 use serde::{Deserialize, Serialize};
 use url::Url;
 use uuid::Uuid;
@@ -31,9 +32,13 @@ pub struct Attachment {
 impl Attachment {
     pub(crate) fn valid(&self) -> bool {
         self.url.encode_utf16().count() <= 2048
-            && Url::parse(&self.url).is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
+            && safe_attachment_url(&self.url)
             && (1..=255).contains(&self.mime.encode_utf16().count())
     }
+}
+
+pub(crate) fn safe_attachment_url(value: &str) -> bool {
+    Url::parse(value).is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -49,34 +54,8 @@ pub struct Message {
     pub deleted_at: Option<String>,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct ThreadInput {
-    pub participant_id: Uuid,
-}
-
-#[derive(Deserialize)]
-pub(crate) struct SendInput {
-    pub body: String,
-    #[serde(default)]
-    pub attachments: Vec<Attachment>,
-}
-
-#[derive(Deserialize)]
-pub(crate) struct EditInput {
-    pub body: String,
-}
-
-impl SendInput {
-    pub(crate) fn valid(&self) -> bool {
-        valid_body(&self.body)
-            && self.attachments.len() <= 20
-            && self.attachments.iter().all(Attachment::valid)
-    }
-}
-
 pub(crate) fn valid_body(body: &str) -> bool {
-    !body.trim().is_empty() && body.encode_utf16().count() <= 10_000
+    !trim_coercion_whitespace(body).is_empty() && body.encode_utf16().count() <= 10_000
 }
 
 pub(crate) fn iso_date(value: DateTime<Utc>) -> String {

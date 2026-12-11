@@ -1714,7 +1714,7 @@ jobs:
         run: |
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
-          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-medication@1.1.0 @molecule/api-resource-subscriber@1.0.9 @molecule/api-resource-event-type@1.1.0 @molecule/api-resource-booking@1.0.9 @molecule/api-resource-review@1.0.9 @molecule/api-resource-room-type@1.0.8 @molecule/api-resource-article@1.10.1 @molecule/api-resource-template@1.1.1 @molecule/api-resource-thread@1.0.10 @molecule/api-resource-firmware@1.1.1 @molecule/api-trash@1.0.10 @molecule/api-database-postgresql@1.4.5 @molecule/api-search@1.0.5 express@5.3.0 zod@4.6.7
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-medication@1.1.0 @molecule/api-resource-subscriber@1.0.9 @molecule/api-resource-event-type@1.1.0 @molecule/api-resource-booking@1.0.9 @molecule/api-resource-review@1.0.9 @molecule/api-resource-room-type@1.0.8 @molecule/api-resource-article@1.10.1 @molecule/api-resource-template@1.1.1 @molecule/api-resource-thread@1.0.10 @molecule/api-resource-message@1.0.13 @molecule/api-resource-firmware@1.1.1 @molecule/api-realtime@1.0.4 @molecule/api-trash@1.0.10 @molecule/api-database-postgresql@1.4.5 @molecule/api-search@1.0.5 express@5.3.0 zod@4.6.7
           node crates/medication/tests/medication-owner-reference.mjs \
             "$fixture/node_modules/@molecule/api-resource-medication/dist/index.js" \
             "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
@@ -1726,6 +1726,9 @@ jobs:
             "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
           timeout 30s node crates/thread/tests/thread-reference.mjs \
             "$fixture/node_modules/@molecule/api-resource-thread/dist/index.js" \
+            "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
+          timeout 30s node crates/message/tests/message-reference.mjs \
+            "$fixture/node_modules/@molecule/api-resource-message/dist/index.js" \
             "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
           timeout 30s node crates/firmware/tests/firmware-reference.mjs \
             "$fixture/node_modules/@molecule/api-resource-firmware/dist/index.js" \
