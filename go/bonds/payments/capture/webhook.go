@@ -55,7 +55,7 @@ type subscriptionEvent struct {
 	CanceledAt           int64 `json:"canceled_at"`
 	Items                struct {
 		Data []struct {
-			PeriodEnd int64 `json:"current_period_end"`
+			PeriodEnd *int64 `json:"current_period_end"`
 			Price     struct{ ID, Product string }
 		}
 	}
@@ -188,7 +188,7 @@ func (p *Provider) BuildWebhookRequest(input BuildWebhook) (WebhookRequest, erro
 
 func Status(value string) payments.SubscriptionStatus {
 	switch value {
-	case "active", "canceled", "past_due", "paused", "trialing", "expired", "pending":
+	case "active", "canceled", "past_due", "paused", "trialing":
 		return payments.SubscriptionStatus(value)
 	case "incomplete":
 		return payments.Pending
@@ -245,11 +245,11 @@ func parseWebhookEvent(event payments.Webhook) (parsedWebhook, error) {
 	if len(object.Items.Data) > 0 {
 		item := object.Items.Data[0]
 		subscription.ProductID, subscription.PriceID = item.Price.Product, item.Price.ID
-		if item.PeriodEnd > 0 {
-			end = item.PeriodEnd
+		if item.PeriodEnd != nil {
+			end = *item.PeriodEnd
 		}
 	}
-	if end > 0 {
+	if end != 0 {
 		result.expiration = time.Unix(end, 0).UTC()
 		subscription.ExpiresAt = result.expiration.Format("2006-01-02T15:04:05.000Z")
 	}

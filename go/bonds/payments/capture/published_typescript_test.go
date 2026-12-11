@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -38,7 +39,11 @@ const validate = (value,header,when) => verifyCaptureWebhookSignature(value,head
 const event = JSON.parse(payload);
 const invoice = {type:'invoice.payment_succeeded'};
 const deleted = {...event,type:'customer.subscription.deleted'};
-process.stdout.write(JSON.stringify({signature,states:[parseCaptureWebhookEvent(event),parseCaptureWebhookEvent(deleted),parseCaptureWebhookEvent(invoice)],
+const withPeriod = (status, period) => ({...event,data:{object:{...event.data.object,status,
+  items:{data:[{...event.data.object.items.data[0],current_period_end:period}]}}}});
+const states = [event,deleted,invoice,withPeriod('active',0),withPeriod('active',null),
+  withPeriod('active',-1),withPeriod('pending',undefined),withPeriod('expired',undefined)].map(parseCaptureWebhookEvent);
+process.stdout.write(JSON.stringify({signature,states,
   valid:[validate(payload,signature,now),validate(payload,signature+',v1=invalid',now+300000),
     validate(payload,signature,now+301000),validate(payload+' ',signature,now),validate(payload,'',now)]}));
 `
@@ -54,7 +59,7 @@ process.stdout.write(JSON.stringify({signature,states:[parseCaptureWebhookEvent(
 		Valid     []bool
 	}
 	var want comparison
-	if json.Unmarshal(output, &want) != nil || want.Signature == "" || len(want.States) != 3 || len(want.Valid) != 5 {
+	if json.Unmarshal(output, &want) != nil || want.Signature == "" || len(want.States) != 8 || len(want.Valid) != 5 {
 		t.Fatal("published TypeScript payment helper returned an incomplete fixture")
 	}
 	var envelope struct {
@@ -65,8 +70,24 @@ process.stdout.write(JSON.stringify({signature,states:[parseCaptureWebhookEvent(
 		t.Fatal(err)
 	}
 	goOutput := comparison{Signature: SignWebhookPayload([]byte(payload), fixtureKey, now)}
-	for _, event := range []string{envelope.Type, "customer.subscription.deleted", "invoice.payment_succeeded"} {
-		result, err := ParseWebhookEvent(payments.Webhook{Type: event, Data: envelope.Data.Object})
+	events := []payments.Webhook{
+		{Type: envelope.Type, Data: envelope.Data.Object},
+		{Type: "customer.subscription.deleted", Data: envelope.Data.Object},
+		{Type: "invoice.payment_succeeded"},
+	}
+	for _, variant := range []struct{ status, periodField string }{
+		{"active", `"current_period_end":0,`},
+		{"active", `"current_period_end":null,`},
+		{"active", `"current_period_end":-1,`},
+		{"pending", ""},
+		{"expired", ""},
+	} {
+		object := fmt.Sprintf(`{"customer":"go-customer","status":%q,"cancel_at_period_end":true,"current_period_end":1760000000,
+			"items":{"data":[{%s"price":{"product":"go-capture-product","id":"go-capture-price"}}]}}`, variant.status, variant.periodField)
+		events = append(events, payments.Webhook{Type: envelope.Type, Data: json.RawMessage(object)})
+	}
+	for _, event := range events {
+		result, err := ParseWebhookEvent(event)
 		if err != nil {
 			t.Fatal("Go could not normalize its synthetic payment webhook")
 		}
