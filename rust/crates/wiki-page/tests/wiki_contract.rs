@@ -204,7 +204,6 @@ async fn contract(database: Arc<dyn Database>) {
         .await
         .unwrap();
     let search = Arc::new(DatabaseSearch::sqlite(Arc::new(search_database)));
-    search.create_index("wiki_pages", None).await.unwrap();
     let registry = Arc::new(Registry::default());
     registry.bond(SEARCH, search.clone());
     let wiki = WikiPages::open(database.clone(), registry.clone())
@@ -260,13 +259,6 @@ async fn exercise(
     assert_eq!(status, 201, "{unpublished}");
     assert_eq!(unpublished["slug"], "rust-draft");
     let first_id = unpublished["id"].as_str().unwrap();
-    assert!(
-        search
-            .get_document("wiki_pages", first_id)
-            .await
-            .unwrap()
-            .is_none()
-    );
     assert_eq!(
         call(
             &app,
@@ -286,6 +278,13 @@ async fn exercise(
     })).await;
     assert_eq!(status, 201, "{child}");
     let child_id = child["id"].as_str().unwrap();
+    assert!(
+        search
+            .get_document("wiki_pages", first_id)
+            .await
+            .unwrap()
+            .is_none()
+    );
     assert_eq!(
         search
             .get_document("wiki_pages", child_id)

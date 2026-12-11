@@ -1,4 +1,8 @@
-use std::{collections::HashSet, num::NonZeroU32, sync::Arc};
+use std::{
+    collections::HashSet,
+    num::NonZeroU32,
+    sync::{Arc, LazyLock},
+};
 
 use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::{
@@ -8,7 +12,7 @@ use molecule_api::{
         Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, SqlDialect,
         with_transaction,
     },
-    search::{Document, SEARCH},
+    search::{Document, FieldType, IndexSchema, SEARCH},
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -18,6 +22,21 @@ use crate::{Breadcrumb, Create, Filter, Page, Space, Update};
 
 const PAGES: &str = "wiki_pages";
 const SPACES: &str = "wiki_spaces";
+static INDEX_SCHEMA: LazyLock<IndexSchema> = LazyLock::new(|| IndexSchema {
+    fields: [
+        ("title", FieldType::Text),
+        ("body", FieldType::Text),
+        ("space_id", FieldType::Keyword),
+        ("slug", FieldType::Keyword),
+        ("is_published", FieldType::Boolean),
+    ]
+    .map(|(name, field)| (name.to_owned(), field))
+    .into_iter()
+    .collect(),
+    searchable_fields: Some(["title", "body"].map(str::to_owned).to_vec()),
+    filterable_fields: ["space_id", "is_published"].map(str::to_owned).to_vec(),
+    ..IndexSchema::default()
+});
 const SUBTREE: &str = r#"WITH RECURSIVE subtree(id) AS (
     SELECT id FROM wiki_pages WHERE id = $1 AND space_id = $2
     UNION
@@ -352,6 +371,13 @@ impl WikiPages {
         let id = page.id.to_string();
         if !public || !page.is_published {
             let _result = search.delete(PAGES, &id).await;
+            return;
+        }
+        if search
+            .create_index(PAGES, Some(&INDEX_SCHEMA))
+            .await
+            .is_err()
+        {
             return;
         }
         let document = Document::from_iter([
