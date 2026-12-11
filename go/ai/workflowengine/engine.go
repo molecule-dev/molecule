@@ -510,7 +510,12 @@ func (budget *templateBudget) resolveString(text string, values map[string]any) 
 		result.WriteString(text[:match[0]])
 		var current any = values
 		for key := range strings.SplitSeq(text[match[2]:match[3]], ".") {
-			current = member(current, key)
+			switch current.(type) {
+			case map[string]any, []any:
+				current = member(current, key)
+			default:
+				current = undefined
+			}
 		}
 		if current != nil && current != undefined {
 			value := asString(current)

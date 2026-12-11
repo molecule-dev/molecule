@@ -1,6 +1,7 @@
 package workflowengine
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -104,12 +105,13 @@ func TestWorkflowConditionComparisonsMatchPublishedEngine(t *testing.T) {
 	values := map[string]any{
 		"empty": []any{}, "one": []any{"go-one"}, "objectLabel": []any{"[object Object]"},
 		"entry": map[string]any{"": "go-unlabelled"}, "radix": "\uFEFF0x1a", "count": 26,
+		"small": []any{1e-7}, "large": []any{1e21},
 	}
 	expressions := []string{
 		`$.empty == ''`, `$.empty == 0`, `$.empty == '0'`, `$.empty == false`, `$.empty === ''`,
 		`$.objectLabel != $.entry`, `$.entry[''] == 'go-unlabelled'`, `$.one > 'go-a'`,
 		`$.count == $.radix`, `26 == '0o32'`, `26 == '0b11010'`, `0 == '+0x0'`, `'Inf' > 100`,
-		"'\U00010000' < '\uE000'",
+		"'\U00010000' < '\uE000'", `$.small == '1e-7'`, `$.large == '1e+21'`,
 	}
 	input, err := json.Marshal(values)
 	if err != nil {
@@ -135,5 +137,56 @@ process.stdout.write(JSON.stringify(expressions.map(expression=>safeEvaluateCond
 		if SafeEvaluateCondition(expression, values) != published[index] {
 			t.Errorf("the workflow condition returned a different published result for %q", expression)
 		}
+	}
+}
+
+func TestWorkflowTemplateValuesMatchPublishedEngine(t *testing.T) {
+	reference := os.Getenv("MOLECULE_TEST_WORKFLOW_ENGINE_NODE_DIR")
+	if reference == "" {
+		t.Skip("requires the pinned published TypeScript workflow engine")
+	}
+	engine, err := New(Options{
+		Triggers: map[string]Trigger{"go-start": func(context.Context, map[string]any) (map[string]any, error) {
+			return nil, nil
+		}},
+		Actions: map[string]Handler{"go-echo": func(_ context.Context, params map[string]any) (any, error) {
+			return params, nil
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	definition := Definition{Trigger: "go-start", TriggerInput: map[string]any{
+		"title": "Go report", "rows": []any{"go-first", nil, map[string]any{"": "go-empty-key"}},
+		"small": 1e-7, "large": 1e21, "fixed": 1e-6,
+	}, Steps: []Step{Action{Name: "go-echo", Output: "rendered", Params: map[string]any{
+		"text":    "${$.title}:${$.title.length}:${$.title.0}",
+		"rows":    "${$.rows.length}:${$.rows.0}:${$.rows.01}:${$.rows.1}:${$.rows.2.}:${$.rows}",
+		"numeric": []any{"${$.small}", "${$.large}", "${$.fixed}", "${$.missing}"},
+	}}}}
+	actual := engine.Execute(t.Context(), definition)
+	input, err := json.Marshal(definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const script = `
+import {readFileSync} from 'node:fs';
+import {createWorkflowEngine} from '@molecule/api-ai-workflow-engine';
+const engine = createWorkflowEngine({triggers:{'go-start':()=>({})},actions:{'go-echo':(params)=>params}});
+const run = await engine.execute(JSON.parse(readFileSync(0,'utf8')));
+process.stdout.write(JSON.stringify(run));`
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", script)
+	command.Dir = reference
+	command.Env = []string{"PATH=" + os.Getenv("PATH")}
+	command.Stdin = bytes.NewReader(input)
+	output, err := command.Output()
+	var published Run
+	if err != nil || json.Unmarshal(output, &published) != nil || !published.OK || !actual.OK || !reflect.DeepEqual(actual.Trace, published.Trace) {
+		t.Fatal("the native and published workflow fixtures did not both execute successfully")
+	}
+	if !reflect.DeepEqual(actual.Context["rendered"], published.Context["rendered"]) {
+		t.Fatalf("rendered templates differ: native %v, published %v", actual.Context["rendered"], published.Context["rendered"])
 	}
 }

@@ -319,7 +319,19 @@ func textValue(value any, depth int) string {
 		return ""
 	}
 	if n, ok := number(value); ok {
-		return strconv.FormatFloat(n, 'f', -1, 64)
+		magnitude := math.Abs(n)
+		switch {
+		case n == 0:
+			return "0"
+		case math.IsInf(n, 1):
+			return "Infinity"
+		case math.IsInf(n, -1):
+			return "-Infinity"
+		case magnitude < 1e-6 || magnitude >= 1e21:
+			return strings.Replace(strconv.FormatFloat(n, 'e', -1, 64), "e-0", "e-", 1)
+		default:
+			return strconv.FormatFloat(n, 'f', -1, 64)
+		}
 	}
 	switch v := value.(type) {
 	case nil:
