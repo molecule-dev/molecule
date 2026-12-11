@@ -9,6 +9,7 @@ import (
 
 	"github.com/ledongthuc/pdf"
 	"github.com/molecule-dev/molecule/go/core/documenttext"
+	pdffont "github.com/pdfcpu/pdfcpu/pkg/font"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -44,18 +45,40 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 	// PDF.js starts a fresh text run when entering a form. Its first run is
 	// appended directly, and explicit line moves within the form still emit EOLs.
 	start := text.Len()
-	var encoder pdf.TextEncoding
-	fonts := make(map[string]pdf.TextEncoding)
+	var font *pdf.Font
+	fonts := make(map[string]*pdf.Font)
 	var baseline, leading, spacing float64
+	var size, characterSpace, wordSpace, cursor, lineX float64
+	scale, horizontal, knownPosition := 1.0, true, true
 	newLine := false
 	moveLine := func() {
 		baseline -= leading
+		cursor, knownPosition = lineX, horizontal
 		newLine = true
 		spacing = 0
 	}
+	movePosition := func(x, y float64, horizontalMatrix bool) {
+		spacing = 0
+		if y != baseline {
+			newLine = true
+		} else if !newLine && knownPosition && horizontalMatrix && size > 0 && scale > 0 {
+			spacing = (x - cursor) * 1000 / (size * scale)
+		}
+		cursor, lineX, baseline = x, x, y
+		horizontal, knownPosition = horizontalMatrix, horizontalMatrix
+	}
 	show := func(raw string) {
-		if encoder != nil {
-			raw = encoder.Decode(raw)
+		if font != nil {
+			if knownPosition {
+				advance, measured := textAdvance(ctx, font, raw, size, characterSpace, wordSpace)
+				cursor += advance * scale
+				knownPosition = measured
+			}
+			if encoder := font.Encoder(); encoder != nil {
+				raw = encoder.Decode(raw)
+			}
+		} else {
+			knownPosition = false
 		}
 		if raw == "" {
 			return
@@ -85,6 +108,8 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 		switch operator {
 		case "BT":
 			baseline = 0
+			cursor, lineX = 0, 0
+			horizontal, knownPosition = true, true
 			newLine = true
 			spacing = 0
 		case "T*":
@@ -92,34 +117,35 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 		case "TL":
 			require(1)
 			leading = args.Pop().Float64()
+		case "Tc":
+			require(1)
+			characterSpace = args.Pop().Float64()
+		case "Tw":
+			require(1)
+			wordSpace = args.Pop().Float64()
+		case "Tz":
+			require(1)
+			scale = args.Pop().Float64() / 100
 		case "Td", "TD":
 			require(2)
-			dy := args.Pop().Float64()
-			spacing = 0
+			dy, dx := args.Pop().Float64(), args.Pop().Float64()
 			if operator == "TD" {
 				leading = -dy
 			}
-			if dy != 0 {
-				baseline += dy
-				newLine = true
-			}
+			movePosition(lineX+dx, baseline+dy, horizontal)
 		case "Tm":
 			require(6)
-			spacing = 0
-			if y := args.Pop().Float64(); y != baseline {
-				baseline = y
-				newLine = true
-			}
+			y, x := args.Pop().Float64(), args.Pop().Float64()
+			d, c, b, a := args.Pop().Float64(), args.Pop().Float64(), args.Pop().Float64(), args.Pop().Float64()
+			movePosition(x, y, a == 1 && b == 0 && c == 0 && d == 1)
 		case "Tf":
 			require(2)
-			args.Pop()
+			size = args.Pop().Float64()
 			name := args.Pop().Name()
-			var present bool
-			encoder, present = fonts[name]
-			if !present {
-				font := pdf.Font{V: resources.Key("Font").Key(name)}
-				encoder = font.Encoder()
-				fonts[name] = encoder
+			font = fonts[name]
+			if font == nil {
+				font = &pdf.Font{V: resources.Key("Font").Key(name)}
+				fonts[name] = font
 			}
 		case "Do":
 			require(1)
@@ -146,8 +172,10 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 			show(args.Pop().RawString())
 		case `"`:
 			require(3)
+			raw := args.Pop().RawString()
+			characterSpace, wordSpace = args.Pop().Float64(), args.Pop().Float64()
 			moveLine()
-			show(args.Pop().RawString())
+			show(raw)
 		case "Tj":
 			require(1)
 			show(args.Pop().RawString())
@@ -160,7 +188,9 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 				case pdf.String:
 					show(item.RawString())
 				case pdf.Integer, pdf.Real:
-					spacing -= item.Float64()
+					adjustment := item.Float64()
+					spacing -= adjustment
+					cursor -= adjustment * size * scale / 1000
 				}
 			}
 		}
@@ -168,6 +198,33 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 			args.Pop()
 		}
 	})
+}
+
+func textAdvance(ctx context.Context, font *pdf.Font, raw string, size, characterSpace, wordSpace float64) (float64, bool) {
+	if size <= 0 || font.V.Key("Subtype").Name() == "Type0" {
+		return 0, false
+	}
+	name := font.BaseFont()
+	standardMetrics := pdffont.IsCoreFont(name) && font.V.Key("Encoding").Kind() != pdf.Dict
+	var advance float64
+	for _, code := range []byte(raw) {
+		width := font.Width(int(code))
+		if width == 0 && standardMetrics && code >= ' ' && code <= '~' {
+			units, err := pdffont.CharWidth(ctx, name, rune(code))
+			if err != nil {
+				return 0, false
+			}
+			width = float64(units)
+		}
+		if width <= 0 {
+			return 0, false
+		}
+		advance += width*size/1000 + characterSpace
+		if code == ' ' {
+			advance += wordSpace
+		}
+	}
+	return advance, true
 }
 
 func normalizeText(text string) string {
