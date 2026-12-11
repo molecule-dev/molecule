@@ -18,7 +18,7 @@ use molecule_api::{
     },
 };
 use molecule_api_instance_leadership_postgresql::{
-    Leadership, Options, PostgresLockFactory, PostgresSession,
+    DEFAULT_LOCK_ID, Leadership, Options, PostgresLockFactory, PostgresSession,
 };
 use sqlx::{Connection, PgConnection, postgres::PgConnectOptions};
 use tokio::{
@@ -227,6 +227,28 @@ async fn postgres_environment_factory_contends_with_a_host_owned_session() {
     let mut probe = factory.open().await.unwrap();
     assert!(probe.try_lock().await.unwrap());
     probe.release().await;
+
+    let default_lock = PostgresLockFactory::new(live_options(), DEFAULT_LOCK_ID);
+    let mut owner = default_lock.open().await.unwrap();
+    assert!(owner.try_lock().await.unwrap());
+    let default = Leadership::postgres_from_environment(
+        Handle::current(),
+        Options {
+            retry_interval: Duration::from_millis(50),
+            ..Options::default()
+        },
+    );
+    let starts = Arc::new(AtomicUsize::new(0));
+    let stops = Arc::new(AtomicUsize::new(0));
+    assert_eq!(default.state(), LeadershipState::Follower);
+    default.acquire(counting_hooks(&starts, &stops));
+    sleep(Duration::from_millis(100)).await;
+    assert_eq!(starts.load(Ordering::SeqCst), 0);
+    owner.release().await;
+    wait_until(|| starts.load(Ordering::SeqCst) == 1).await;
+    default.release().await;
+    assert_eq!(default.state(), LeadershipState::Stopped);
+    assert_eq!(stops.load(Ordering::SeqCst), 1);
 }
 
 #[tokio::test]
@@ -237,10 +259,29 @@ async fn postgres_leadership_hands_off_to_and_from_the_published_node_provider()
     let url = std::env::var_os("MOLECULE_TEST_POSTGRESQL_URL")
         .expect("configure the isolated PostgreSQL database");
     let lock_id = i64::from(std::process::id()) * 1_000_000 + 81_991;
-    let factory = Arc::new(PostgresLockFactory::new(live_options(), lock_id));
+    let connects = Arc::new(AtomicUsize::new(0));
+    let factory = Arc::new(
+        PostgresLockFactory::new(live_options(), lock_id).with_connector({
+            let connects = Arc::clone(&connects);
+            move |options| {
+                assert!(
+                    options
+                        .get_database()
+                        .is_some_and(|name| name.starts_with("rust-"))
+                );
+                connects.fetch_add(1, Ordering::SeqCst);
+                async move {
+                    PgConnection::connect_with(&options.application_name("rust-host-leadership"))
+                        .await
+                        .map_err(|_| LockError)
+                }
+            }
+        }),
+    );
     let rust = Leadership::new(Handle::current(), factory.clone(), Options::default());
     let starts = Arc::new(AtomicUsize::new(0));
     let stops = Arc::new(AtomicUsize::new(0));
+    assert_eq!(connects.load(Ordering::SeqCst), 0);
     rust.acquire(counting_hooks(&starts, &stops));
     wait_until(|| starts.load(Ordering::SeqCst) == 1).await;
     assert!(rust.is_leader());
@@ -268,6 +309,7 @@ async fn postgres_leadership_hands_off_to_and_from_the_published_node_provider()
             Some("follower")
         );
         assert!(rust.is_leader());
+        assert_eq!(connects.load(Ordering::SeqCst), 1);
         rust.release().await;
         assert_eq!(stops.load(Ordering::SeqCst), 1);
         assert_eq!(
@@ -276,6 +318,7 @@ async fn postgres_leadership_hands_off_to_and_from_the_published_node_provider()
         );
 
         let mut contender = factory.open().await.unwrap();
+        assert_eq!(connects.load(Ordering::SeqCst), 2);
         assert!(!contender.try_lock().await.unwrap());
         commands.write_all(b"release\n").await.unwrap();
         assert_eq!(

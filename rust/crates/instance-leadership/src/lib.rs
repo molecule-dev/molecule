@@ -77,6 +77,15 @@ impl Leadership {
         }
     }
 
+    /// Build the default PostgreSQL provider without connecting until it starts acquiring.
+    pub fn postgres_from_environment(runtime: Handle, options: Options) -> Self {
+        Self::new(
+            runtime,
+            Arc::new(PostgresLockFactory::from_environment(DEFAULT_LOCK_ID)),
+            options,
+        )
+    }
+
     /// Read the retry interval from application settings before scheduling each attempt.
     pub fn with_retry_resolver(
         mut self,
