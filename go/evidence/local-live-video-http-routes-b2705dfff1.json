@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "b2705dfff1369d584d66060ab73415ba831edce0",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T13:46:30Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/utilities/videorender/published_typescript_test.go",
+      "case": "TestPublishedVideoWorkerRendersWithFFmpeg/mp4",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/videorender/published_typescript_test.go",
+      "case": "TestPublishedVideoWorkerRendersWithFFmpeg/webm",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/videorender/jobs_test.go",
+      "case": "TestVideoHTTPJobsAreOwnerScoped",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/videorender/published_typescript_test.go",
+      "case": "TestVideoHTTPResponsesMatchPublishedHandlers",
+      "status": "passed"
+    }
+  ]
+}

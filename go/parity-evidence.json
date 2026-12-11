@@ -29862,6 +29862,30 @@
         "path": "go/utilities/videorender/jobs_test.go",
         "case": "TestVideoRemoteMediaRequiresTrustedQueueOptions",
         "receipt": "go/evidence/local-live-video-remote-media-6039b33897.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/videorender/published_typescript_test.go",
+        "case": "TestPublishedVideoWorkerRendersWithFFmpeg/mp4",
+        "receipt": "go/evidence/local-live-video-http-routes-b2705dfff1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/videorender/published_typescript_test.go",
+        "case": "TestPublishedVideoWorkerRendersWithFFmpeg/webm",
+        "receipt": "go/evidence/local-live-video-http-routes-b2705dfff1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/videorender/jobs_test.go",
+        "case": "TestVideoHTTPJobsAreOwnerScoped",
+        "receipt": "go/evidence/local-live-video-http-routes-b2705dfff1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/videorender/published_typescript_test.go",
+        "case": "TestVideoHTTPResponsesMatchPublishedHandlers",
+        "receipt": "go/evidence/local-live-video-http-routes-b2705dfff1.json"
       }
     ]
   },
