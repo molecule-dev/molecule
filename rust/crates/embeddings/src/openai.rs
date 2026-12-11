@@ -14,6 +14,8 @@ use url::Url;
 use crate::{Result, add, client, post, token_count};
 
 const MAX_RESPONSE_BYTES: usize = 170_000_000;
+const OFFICIAL_BATCH_LIMIT: NonZeroUsize =
+    NonZeroUsize::new(2048).expect("constant batch limit is positive");
 
 /// OpenAI embedding endpoint, default model, batch size, and timeout.
 pub struct OpenAiOptions {
@@ -30,8 +32,8 @@ impl Default for OpenAiOptions {
             base_url: "https://api.openai.com".to_owned(),
             model: "text-embedding-3-small".to_owned(),
             dimensions: None,
-            batch_size: NonZeroUsize::new(2048).expect("fixed batch size is positive"),
-            timeout: Duration::from_secs(30),
+            batch_size: OFFICIAL_BATCH_LIMIT,
+            timeout: Duration::from_secs(60),
         }
     }
 }
@@ -44,7 +46,7 @@ pub struct OpenAi {
 
 impl OpenAi {
     /// Configure an explicit key. A keyless local gateway can omit authentication.
-    pub fn new(key: Option<&str>, options: OpenAiOptions) -> Result<Self> {
+    pub fn new(key: Option<&str>, mut options: OpenAiOptions) -> Result<Self> {
         let mut endpoint = Url::parse(options.base_url.trim_end_matches('/'))
             .map_err(|_| HttpError::InvalidConfiguration)?;
         let official = endpoint
@@ -52,6 +54,9 @@ impl OpenAi {
             .is_some_and(|domain| domain.trim_end_matches('.') == "api.openai.com");
         if options.model.is_empty() || (key.is_none_or(str::is_empty) && official) {
             return Err(HttpError::InvalidConfiguration);
+        }
+        if official {
+            options.batch_size = options.batch_size.min(OFFICIAL_BATCH_LIMIT);
         }
         if !endpoint.path().ends_with("/v1") {
             endpoint
@@ -121,7 +126,7 @@ impl Embedder for OpenAi {
             model: model.to_owned(),
             usage: Usage::default(),
         };
-        for group in inputs.chunks(self.options.batch_size.get().min(2048)) {
+        for group in inputs.chunks(self.options.batch_size.get()) {
             let body = Request {
                 model,
                 input: group,

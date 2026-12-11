@@ -1223,6 +1223,7 @@ jobs:
           export MOLECULE_TEST_OPENAI_EMBEDDINGS_JS_MODULE="$fixture/node_modules/@molecule/api-ai-embeddings-openai/dist/index.js"
           export MOLECULE_TEST_GEMINI_EMBEDDINGS_JS_MODULE="$fixture/node_modules/@molecule/api-ai-embeddings-gemini/dist/index.js"
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract openai_gateway_matches_the_published_embedding_provider -- --exact --ignored
+          cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract openai_keyless_batches_and_refusals_match_the_published_provider -- --exact --ignored
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract gemini_multimodal_payload_and_usage_match_the_published_provider -- --exact --ignored
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract gemini_bounded_vendor_errors_match_the_published_provider -- --exact --ignored
       - name: Compare Pino and Winston transport formats with the published providers

@@ -196,6 +196,7 @@ async fn molecule_hosted_rejects_public_cleartext_and_preserves_service_error_ke
 struct OpenAiFixture {
     requests: mpsc::UnboundedSender<Value>,
     attempts: Arc<AtomicUsize>,
+    expected_authorization: Option<&'static str>,
 }
 
 async fn openai(
@@ -203,17 +204,35 @@ async fn openai(
     headers: HeaderMap,
     Json(body): Json<Value>,
 ) -> Response {
-    assert_eq!(headers[header::AUTHORIZATION], "Bearer rust-openai-fixture");
+    assert_eq!(
+        headers
+            .get(header::AUTHORIZATION)
+            .map(|value| value.to_str().unwrap()),
+        state.expected_authorization
+    );
     state.requests.send(body.clone()).unwrap();
     if state.attempts.fetch_add(1, Ordering::Relaxed) == 0 {
         return (
             StatusCode::TOO_MANY_REQUESTS,
-            [(header::RETRY_AFTER, "0")],
+            [(header::RETRY_AFTER, "Thu, 01 Jan 1970 00:00:00 GMT")],
             Json(json!({})),
         )
             .into_response();
     }
     let inputs = body["input"].as_array().unwrap();
+    match inputs[0].as_str().unwrap() {
+        "rust-redirect" => {
+            return (
+                StatusCode::FOUND,
+                [(header::LOCATION, "/gateway/v1/embeddings")],
+            )
+                .into_response();
+        }
+        "rust-unauthorized" => {
+            return (StatusCode::UNAUTHORIZED, "rust-private-error").into_response();
+        }
+        _ => {}
+    }
     let vectors = inputs
         .iter()
         .enumerate()
@@ -254,6 +273,7 @@ async fn openai_orders_batches_retries_and_checks_vector_shape() {
         .with_state(OpenAiFixture {
             requests: observed,
             attempts: Arc::new(AtomicUsize::new(0)),
+            expected_authorization: Some("Bearer rust-openai-fixture"),
         });
     let (base_url, worker) = serve(app).await;
     let provider = OpenAi::new(
@@ -345,6 +365,68 @@ async fn openai_gateway_matches_the_published_embedding_provider() {
     }
 }
 
+#[tokio::test]
+#[ignore = "requires the published OpenAI embeddings package"]
+async fn openai_keyless_batches_and_refusals_match_the_published_provider() {
+    const BATCH_SIZE: usize = 2050;
+    let module = std::env::var_os("MOLECULE_TEST_OPENAI_EMBEDDINGS_JS_MODULE").unwrap();
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let app = Router::new()
+        .route("/gateway/v1/embeddings", post(openai))
+        .with_state(OpenAiFixture {
+            requests: observed,
+            attempts: Arc::new(AtomicUsize::new(1)),
+            expected_authorization: None,
+        });
+    let (base_url, worker) = serve(app).await;
+    let endpoint = format!("{base_url}/gateway");
+    let provider = OpenAi::new(
+        None,
+        OpenAiOptions {
+            base_url: endpoint.clone(),
+            batch_size: NonZeroUsize::new(BATCH_SIZE).unwrap(),
+            dimensions: NonZeroUsize::new(2),
+            ..OpenAiOptions::default()
+        },
+    )
+    .unwrap();
+    let documents = provider
+        .embed_documents(&vec!["rust-keyless-batch".to_owned(); BATCH_SIZE])
+        .await
+        .unwrap();
+    let query = provider.embed_query("rust-one".to_owned()).await.unwrap();
+    assert_eq!(query.as_slice(), [1.0, 0.0]);
+    assert!(
+        documents
+            .iter()
+            .all(|vector| vector.as_slice() == [0.0, 0.0])
+    );
+    let mut summary = vec![json!(documents.len()), json!([1, 0])];
+    for (input, expected) in [("rust-redirect", 302), ("rust-unauthorized", 401)] {
+        let error = provider.embed_query(input.to_owned()).await.unwrap_err();
+        assert_eq!(error, HttpError::Rejected(expected));
+        assert!(!error.to_string().contains("rust-private"));
+        summary.push(json!(expected));
+    }
+    let recorded = std::iter::from_fn(|| requests.try_recv().ok()).collect::<Vec<_>>();
+    assert_eq!(recorded.len(), 4);
+    assert_eq!(recorded[0]["input"].as_array().unwrap().len(), BATCH_SIZE);
+
+    let reference: Vec<Value> = published_embeddings(
+        "openai-embeddings-reference.mjs",
+        Path::new(&module),
+        &endpoint,
+        &["keyless"],
+    )
+    .await;
+    assert_eq!(summary, reference);
+    assert_eq!(
+        recorded,
+        std::iter::from_fn(|| requests.try_recv().ok()).collect::<Vec<_>>()
+    );
+    worker.abort();
+}
+
 async fn openai_sparse_gateway_contract(module: Option<&Path>) -> (Vec<Batch>, Option<Vec<Batch>>) {
     let (observed, mut requests) = mpsc::unbounded_channel();
     let app = Router::new()
@@ -352,6 +434,7 @@ async fn openai_sparse_gateway_contract(module: Option<&Path>) -> (Vec<Batch>, O
         .with_state(OpenAiFixture {
             requests: observed,
             attempts: Arc::new(AtomicUsize::new(1)),
+            expected_authorization: Some("Bearer rust-openai-fixture"),
         });
     let (base_url, worker) = serve(app).await;
     let versioned = format!("{base_url}/gateway/v1//");
