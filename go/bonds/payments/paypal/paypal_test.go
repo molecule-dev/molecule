@@ -300,3 +300,118 @@ func TestPayPalWebhookVerificationPrecedesAuthorityLookup(t *testing.T) {
 		t.Fatalf("verified sale did not derive data from authoritative subscription: %+v %v", result, err)
 	}
 }
+
+func TestPayPalParityWebhooksCancelReasonAndMetadata(t *testing.T) {
+	defs := SecretDefinitions()
+	if len(defs) != 4 || defs[0].Key != clientIDEnv || defs[1].Key != secretEnv || defs[2].Key != baseEnv || defs[3].Key != webhookEnv {
+		t.Fatalf("unexpected PayPal secret definitions: %+v", defs)
+	}
+	t.Setenv(baseEnv, "https://api-m.paypal.com///")
+	if got := New(Config{}).BaseURL(); got != "https://api-m.paypal.com" {
+		t.Fatalf("BaseURL did not trim trailing slashes: %q", got)
+	}
+	t.Setenv(baseEnv, "")
+	if got := New(Config{}).BaseURL(); got != DefaultBaseURL {
+		t.Fatalf("BaseURL did not default to sandbox: %q", got)
+	}
+	for rawType, want := range map[string]string{
+		"BILLING.SUBSCRIPTION.CREATED":      "created",
+		"BILLING.SUBSCRIPTION.ACTIVATED":    "created",
+		"BILLING.SUBSCRIPTION.UPDATED":      "renewed",
+		"BILLING.SUBSCRIPTION.RE-ACTIVATED": "renewed",
+		"PAYMENT.SALE.COMPLETED":            "renewed",
+		"BILLING.SUBSCRIPTION.CANCELLED":    "canceled",
+		"BILLING.SUBSCRIPTION.SUSPENDED":    "paused",
+		"BILLING.SUBSCRIPTION.EXPIRED":      "expired",
+		"PAYMENT.SALE.REFUNDED":             "refund",
+		"PAYMENT.SALE.REVERSED":             "refund",
+		"CUSTOMER.DISPUTE.CREATED":          "CUSTOMER.DISPUTE.CREATED",
+	} {
+		if got := EventType(rawType); got != want {
+			t.Fatalf("EventType(%q) = %q, want %q", rawType, got, want)
+		}
+	}
+
+	now := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
+	next := now.Add(30 * 24 * time.Hour)
+	var cancelReason atomic.Value
+	cancelReason.Store("")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "POST /v1/oauth2/token":
+			fixtureOAuth(t, w, r, fixtureCredential, fixtureBearer)
+		case "GET " + subscriptionsPath + "/I-go-sub":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"id": "I-go-sub", "status": "ACTIVE", "plan_id": "P-go-plan", "custom_id": "go-buyer",
+				"subscriber":   map[string]string{"payer_id": "go-payer"},
+				"billing_info": map[string]string{"next_billing_time": next.Format(time.RFC3339)},
+			})
+		case "GET " + plansPath + "/P-go-plan":
+			_ = json.NewEncoder(w).Encode(Plan{ID: "P-go-plan", ProductID: "PROD-go-prod"})
+		case "POST " + subscriptionsPath + "/I-go-sub/cancel":
+			var body struct {
+				Reason string `json:"reason"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			cancelReason.Store(body.Reason)
+			w.WriteHeader(http.StatusNoContent)
+		case "GET " + ordersPath + "/ORD-1":
+			_ = json.NewEncoder(w).Encode(Order{
+				ID: "ORD-1", Status: "COMPLETED", Intent: "CAPTURE", Payer: Person{PayerID: "go-payer"},
+				Units: []PurchaseUnit{{
+					ProductID: "PROD-go-prod", Buyer: "go-buyer", Amount: Amount{Value: "10.00", Currency: "USD"},
+					Payments: struct {
+						Captures []Capture `json:"captures,omitempty"`
+					}{Captures: []Capture{{ID: "CAP-1", Status: "COMPLETED", Amount: Amount{Value: "10.00", Currency: "USD"}}}},
+				}},
+			})
+		case "POST /v1/notifications/verify-webhook-signature":
+			_, _ = io.WriteString(w, `{"verification_status":"SUCCESS"}`)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	// Missing webhook ID reports tagged config error.
+	t.Setenv(webhookEnv, "")
+	noWebhook := New(Config{ClientID: fixtureClient, ClientSecret: fixtureCredential, BaseURL: server.URL, Now: func() time.Time { return now }})
+	if _, err := noWebhook.VerifyWebhook(t.Context(), http.Header{}, []byte(`{}`)); !payments.IsConfigNotConfiguredError(err) {
+		t.Fatalf("expected ConfigNotConfigured for missing PAYPAL_WEBHOOK_ID, got %v", err)
+	}
+
+	p := New(Config{ClientID: fixtureClient, ClientSecret: fixtureCredential, BaseURL: server.URL, WebhookID: "WH-id", Now: func() time.Time { return now }})
+	subVerified, err := p.VerifyPayment(t.Context(), payments.Proof{Reference: "I-go-sub", BuyerRef: "go-buyer"})
+	if err != nil || subVerified.Data["planId"] != "P-go-plan" || subVerified.Data["subscriptionId"] != "I-go-sub" ||
+		subVerified.Data["customerId"] != "go-payer" || subVerified.Data["userId"] != "go-buyer" || subVerified.Data["viaCheckoutSession"] != true {
+		t.Fatalf("subscription VerifyPayment Data mismatch: %+v err=%v", subVerified, err)
+	}
+	ordVerified, err := p.VerifyPayment(t.Context(), payments.Proof{Reference: "ORD-1", BuyerRef: "go-buyer"})
+	if err != nil || ordVerified.Data["orderId"] != "ORD-1" || ordVerified.Data["customerId"] != "go-payer" ||
+		ordVerified.Data["userId"] != "go-buyer" || ordVerified.Data["viaCheckoutSession"] != true {
+		t.Fatalf("order VerifyPayment Data mismatch: %+v err=%v", ordVerified, err)
+	}
+
+	if _, err := p.CancelSubscriptionWithReason(t.Context(), "I-go-sub", "Switching tiers"); err != nil || cancelReason.Load() != "Switching tiers" {
+		t.Fatalf("CancelSubscriptionWithReason did not send custom reason: reason=%v err=%v", cancelReason.Load(), err)
+	}
+
+	headers := http.Header{
+		"Paypal-Auth-Algo":         {"SHA256withRSA"},
+		"Paypal-Cert-Url":          {"https://api.sandbox.paypal.com/v1/notifications/certs/cert"},
+		"Paypal-Transmission-Id":   {"tx-1"},
+		"Paypal-Transmission-Sig":  {"sig-1"},
+		"Paypal-Transmission-Time": {now.Format(time.RFC3339)},
+	}
+	// APPROVAL_PENDING creation webhook has no subscriber.payer_id yet and must be ignored cleanly (zero Notification, nil error).
+	pendingRaw := []byte(`{"id":"WH-pending","event_type":"BILLING.SUBSCRIPTION.CREATED","create_time":"2025-01-02T03:04:05Z","resource":{"id":"I-go-sub","status":"APPROVAL_PENDING","plan_id":"P-go-plan"}}`)
+	if got, err := p.VerifyNotification(t.Context(), headers, pendingRaw, now); err != nil || got.ID != "" {
+		t.Fatalf("APPROVAL_PENDING subscription webhook should be ignored cleanly, got %+v err=%v", got, err)
+	}
+	// PAYMENT.SALE.REFUNDED revokes access even while subscription is still ACTIVE.
+	refundRaw := []byte(`{"id":"WH-refund","event_type":"PAYMENT.SALE.REFUNDED","create_time":"2025-01-02T03:04:05Z","resource":{"billing_agreement_id":"I-go-sub"}}`)
+	refundNotice, err := p.VerifyNotification(t.Context(), headers, refundRaw, now)
+	if err != nil || !refundNotice.Revoked || refundNotice.AutoRenews || refundNotice.TransactionID != "I-go-sub" {
+		t.Fatalf("PAYMENT.SALE.REFUNDED did not revoke entitlement: %+v err=%v", refundNotice, err)
+	}
+}

@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math/big"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,7 +16,7 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
-const maxAmount = 999_999_999_999
+const maxAmount = MaxOrderCents
 const orderTable = "orders"
 const itemTable = "order_items"
 const eventTable = "order_events"
@@ -250,7 +252,7 @@ func (s *Service) Refund(ctx context.Context, actor, id string, amount json.Numb
 		}
 		refund := total
 		if amount != "" {
-			refund, err = resourcewire.Hundredths(string(amount))
+			refund, err = OrderCents(string(amount))
 		}
 		if err != nil || refund <= 0 || refund > total {
 			return ErrInvalidRefund
@@ -426,11 +428,64 @@ func orderRow(row database.Record) (OrderRow, error) {
 }
 
 func validInputAmount(amount json.RawMessage, optional bool) bool {
-	if len(amount) == 0 || string(amount) == "null" {
+	trimmed := strings.TrimSpace(string(amount))
+	if len(trimmed) == 0 || trimmed == "null" {
 		return optional
 	}
-	value, err := resourcewire.Hundredths(string(amount))
-	return err == nil && value <= maxAmount
+	_, err := OrderCents(trimmed)
+	return err == nil
+}
+
+// OrderCents parses a nonnegative JSON number up to MaxOrderCents/100 and rounds
+// half a cent up, matching the TypeScript orderCents helper.
+func OrderCents(raw string) (int64, error) {
+	raw = strings.TrimSpace(raw)
+	if len(raw) == 0 || len(raw) > 64 || raw[0] < '0' || raw[0] > '9' || !json.Valid([]byte(raw)) {
+		return 0, ErrInvalidAmounts
+	}
+	if exponent := strings.IndexAny(raw, "eE"); exponent >= 0 {
+		power, err := strconv.Atoi(raw[exponent+1:])
+		if err != nil || power < -64 || power > 64 {
+			return 0, ErrInvalidAmounts
+		}
+	}
+	value, ok := new(big.Rat).SetString(raw)
+	if !ok || value.Sign() < 0 {
+		return 0, ErrInvalidAmounts
+	}
+	if value.Cmp(big.NewRat(MaxOrderCents, 100)) > 0 {
+		return 0, ErrInvalidAmounts
+	}
+	value.Mul(value, big.NewRat(100, 1))
+	value.Add(value, big.NewRat(1, 2))
+	rounded := new(big.Int).Quo(value.Num(), value.Denom())
+	if !rounded.IsInt64() {
+		return 0, ErrInvalidAmounts
+	}
+	result := rounded.Int64()
+	if result < 0 || result > MaxOrderCents {
+		return 0, ErrInvalidAmounts
+	}
+	return result, nil
+}
+
+// ComputeSubtotal computes the total subtotal in hundredths for a slice of order items.
+func ComputeSubtotal(items []Item) (int64, error) {
+	var subtotal int64
+	for _, item := range items {
+		if item.Quantity < 1 || item.Quantity > 2147483647 {
+			return 0, ErrInvalidItem
+		}
+		unit, err := OrderCents(strconv.FormatFloat(item.Price, 'f', -1, 64))
+		if err != nil {
+			return 0, ErrInvalidItem
+		}
+		if unit > (MaxOrderCents-subtotal)/item.Quantity {
+			return 0, ErrInvalidAmounts
+		}
+		subtotal += unit * item.Quantity
+	}
+	return subtotal, nil
 }
 
 func wireAmount(amount int64) float64 { return float64(amount) / 100 }

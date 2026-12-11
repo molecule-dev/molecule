@@ -32,20 +32,22 @@ type Config struct {
 	Sandbox       codesandbox.Provider
 	Registry      *bond.Registry
 	Timeout       time.Duration
+	SetupSlack    time.Duration
 	CLIPath       string
 	ApprovedHosts []string
 }
 
 // Prepared contains only fixed CLI arguments and the selected inference credential.
 type Prepared struct {
-	Package      string
-	Binary       string
-	Args         []string
-	ModelHost    string
-	ModelEnv     map[string]string `json:"-"`
-	ConfigDirEnv string
-	InstallNode  bool
-	Parse        func(string) Summary
+	Package       string
+	Binary        string
+	Args          []string
+	ModelHost     string
+	ModelEnv      map[string]string `json:"-"`
+	ConfigDirEnv  string
+	InstallNode   bool
+	IgnoreScripts bool
+	Parse         func(string) Summary
 }
 
 type Summary struct {
@@ -53,6 +55,7 @@ type Summary struct {
 	Cancelled bool
 	Usage     *agentrun.Usage
 	Text      string
+	Lines     []string
 }
 
 func (Prepared) String() string     { return "Prepared agent runtime" }
@@ -62,7 +65,7 @@ func (summary Summary) String() string   { return "Agent result summary" }
 func (summary Summary) GoString() string { return summary.String() }
 
 func ValidConfig(config Config) bool {
-	if config.Timeout < 0 || config.Timeout > 30*time.Minute || len(config.ApprovedHosts) > 32 {
+	if config.Timeout < 0 || config.Timeout > 30*time.Minute || config.SetupSlack < 0 || config.SetupSlack > 15*time.Minute || len(config.ApprovedHosts) > 32 {
 		return false
 	}
 	if config.CLIPath != "" && (!executable.MatchString(config.CLIPath) || pathTraversal(config.CLIPath)) {
@@ -74,6 +77,11 @@ func ValidConfig(config Config) bool {
 		}
 	}
 	return true
+}
+
+// IsPublicHost reports whether host is a valid non-local DNS hostname.
+func IsPublicHost(host string) bool {
+	return publicHost(host)
 }
 
 func pathTraversal(path string) bool {
@@ -152,8 +160,12 @@ func Execute(ctx context.Context, config Config, spec agentrun.Spec, options age
 			return artifact, err
 		}
 	}
+	slack := config.SetupSlack
+	if slack == 0 {
+		slack = time.Minute
+	}
 	project := "go-agent-" + uuid.NewString()[:18]
-	handle, err := provider.Create(work, codesandbox.Create{ProjectID: project, Lifetime: timeout + time.Minute, Labels: map[string]string{"molecule.agent-run": "1"}})
+	handle, err := provider.Create(work, codesandbox.Create{ProjectID: project, Lifetime: timeout + slack, Labels: map[string]string{"molecule.agent-run": "1"}})
 	if err != nil || handle == nil || handle.ID() == "" {
 		return artifact, errors.New("agent run: sandbox creation failed")
 	}
@@ -215,7 +227,11 @@ func Execute(ctx context.Context, config Config, spec agentrun.Spec, options age
 	node := ""
 	if binary == "" {
 		tools := workspace + "/.go-agent-tools"
-		install := "npm install --prefix " + quote(tools) + " --registry https://registry.npmjs.org --no-audit --no-fund --save-exact " + quote(cli.Package)
+		install := "npm install --prefix " + quote(tools) + " --registry https://registry.npmjs.org --no-audit --no-fund --save-exact "
+		if cli.IgnoreScripts {
+			install += "--ignore-scripts "
+		}
+		install += quote(cli.Package)
 		if cli.InstallNode {
 			node, err = installNode(work, handle, workspace)
 			if err != nil {
@@ -259,6 +275,11 @@ func Execute(ctx context.Context, config Config, spec agentrun.Spec, options age
 	}
 	summary := cli.Parse(result.Stdout)
 	artifact.Usage = summary.Usage
+	for _, line := range summary.Lines {
+		if line != "" {
+			log(line)
+		}
+	}
 	if summary.Text != "" {
 		log(summary.Text)
 	}
@@ -346,6 +367,16 @@ func remainingTime(ctx context.Context) time.Duration {
 	return time.Until(deadline)
 }
 
+var genericSecretPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----`),
+	regexp.MustCompile(`\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{20,255}\b`),
+	regexp.MustCompile(`\bsk-ant-[A-Za-z0-9_-]{16,}\b`),
+	regexp.MustCompile(`\bsk-(?:proj-|svcacct-|live-|test-)?[A-Za-z0-9_-]{20,}\b`),
+	regexp.MustCompile(`\bAKIA[0-9A-Z]{16}\b`),
+	regexp.MustCompile(`(?i)(x-access-token:)[^\s@'"]+`),
+	regexp.MustCompile(`(?i)(\bBearer\s+)[A-Za-z0-9._~+/=-]{16,}`),
+}
+
 func redactor(secrets map[string]string) func(string) string {
 	values := make([]string, 0, 4*len(secrets))
 	for _, value := range secrets {
@@ -359,5 +390,15 @@ func redactor(secrets map[string]string) func(string) string {
 		pairs = append(pairs, value, "[REDACTED]")
 	}
 	replacer := strings.NewReplacer(pairs...)
-	return replacer.Replace
+	return func(input string) string {
+		out := replacer.Replace(input)
+		for _, re := range genericSecretPatterns {
+			if re.NumSubexp() > 0 {
+				out = re.ReplaceAllString(out, "${1}[REDACTED]")
+			} else {
+				out = re.ReplaceAllString(out, "[REDACTED]")
+			}
+		}
+		return out
+	}
 }

@@ -186,7 +186,11 @@ func BoundedFailureText(text string, limit int) string {
 		return string(required) + notice
 	}
 	if len(required) != 0 {
-		required = append(required, '\n')
+		contextRoom := room - len(required) - 1
+		if contextRoom <= 0 {
+			return string(required) + notice
+		}
+		return string(required) + "\n" + string(context[:min(len(context), contextRoom)]) + notice
 	}
-	return string(required) + string(context[:min(len(context), room-len(required))]) + notice
+	return string(context[:min(len(context), room)]) + notice
 }

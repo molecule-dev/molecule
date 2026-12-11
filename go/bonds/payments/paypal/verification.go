@@ -187,10 +187,15 @@ func (p *Provider) CancelOwnedSubscription(ctx context.Context, owner payments.S
 	if state := NormalizeStatus(row.Status); state == payments.Canceled || state == payments.Expired {
 		return payments.Subscription{}, payments.ErrSubscriptionEnded
 	}
-	return p.cancelSubscription(ctx, session, row)
+	return p.cancelSubscription(ctx, session, row, "")
 }
 
 func (p *Provider) CancelSubscription(ctx context.Context, id string) (payments.Subscription, error) {
+	return p.CancelSubscriptionWithReason(ctx, id, "")
+}
+
+// CancelSubscriptionWithReason cancels a PayPal subscription immediately with an optional reason.
+func (p *Provider) CancelSubscriptionWithReason(ctx context.Context, id, reason string) (payments.Subscription, error) {
 	session, err := p.connect()
 	if err != nil {
 		return payments.Subscription{}, err
@@ -199,10 +204,10 @@ func (p *Provider) CancelSubscription(ctx context.Context, id string) (payments.
 	if err != nil {
 		return payments.Subscription{}, err
 	}
-	return p.cancelSubscription(ctx, session, row)
+	return p.cancelSubscription(ctx, session, row, reason)
 }
 
-func (p *Provider) cancelSubscription(ctx context.Context, session remote, row Subscription) (payments.Subscription, error) {
+func (p *Provider) cancelSubscription(ctx context.Context, session remote, row Subscription, reason string) (payments.Subscription, error) {
 	plan, err := p.planOrFallback(ctx, session, row.PlanID)
 	if err != nil {
 		return payments.Subscription{}, err
@@ -211,8 +216,11 @@ func (p *Provider) cancelSubscription(ctx context.Context, session remote, row S
 	if state == payments.Canceled || state == payments.Expired {
 		return NormalizeSubscription(row, plan), nil
 	}
+	if strings.TrimSpace(reason) == "" {
+		reason = "Canceled by the subscriber"
+	}
 	_, err = call[struct{}](ctx, p, session, http.MethodPost, subscriptionsPath+"/"+row.ID+"/cancel", "",
-		map[string]string{"reason": "Canceled by the subscriber"})
+		map[string]string{"reason": reason})
 	if err != nil {
 		return payments.Subscription{}, err
 	}
@@ -255,10 +263,19 @@ func (p *Provider) verifySubscription(ctx context.Context, session remote, proof
 	if proof.ProductID != "" && proof.ProductID != normalized.ProductID && proof.ProductID != row.PlanID {
 		return payments.Verified{}, payments.ErrInvalidProof
 	}
+	data := map[string]any{
+		"customerId":         row.Subscriber.PayerID,
+		"planId":             row.PlanID,
+		"subscriptionId":     row.ID,
+		"viaCheckoutSession": true,
+	}
+	if row.Buyer != "" {
+		data["userId"] = row.Buyer
+	}
 	return payments.Verified{
 		ProductID: normalized.ProductID, PriceID: row.PlanID, TransactionID: row.ID,
 		CustomerID: row.Subscriber.PayerID, BuyerRef: row.Buyer, ViaCheckout: true,
-		ExpiresAt: end, AutoRenews: &normalized.WillRenew,
+		ExpiresAt: end, AutoRenews: &normalized.WillRenew, Data: data,
 	}, nil
 }
 
@@ -295,9 +312,17 @@ func (p *Provider) verifyOrder(ctx context.Context, session remote, proof paymen
 		return payments.Verified{}, payments.ErrInvalidProof
 	}
 	renews := false
+	data := map[string]any{
+		"customerId":         row.Payer.PayerID,
+		"orderId":            row.ID,
+		"viaCheckoutSession": true,
+	}
+	if row.Units[0].Buyer != "" {
+		data["userId"] = row.Units[0].Buyer
+	}
 	return payments.Verified{
 		ProductID: row.Units[0].ProductID, TransactionID: captures[0].ID, CustomerID: row.Payer.PayerID,
-		BuyerRef: row.Units[0].Buyer, ViaCheckout: true, AutoRenews: &renews,
+		BuyerRef: row.Units[0].Buyer, ViaCheckout: true, AutoRenews: &renews, Data: data,
 	}, nil
 }
 

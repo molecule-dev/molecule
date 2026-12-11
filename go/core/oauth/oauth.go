@@ -12,7 +12,24 @@ const Category = "oauth"
 // ErrRejected identifies a code the provider affirmatively rejected.
 var ErrRejected = errors.New("oauth: authorization code rejected")
 
-var ErrAuthorizationUnavailable = errors.New("oauth: this provider has no authorization URL builder")
+type authorizationNotConfiguredError struct{}
+
+func (authorizationNotConfiguredError) Error() string {
+	return "oauth: this provider has no authorization URL builder"
+}
+
+func (authorizationNotConfiguredError) Unwrap() error {
+	return ErrAuthorizationUnavailable
+}
+
+// ErrAuthorizationNotConfigured identifies a provider that defines no
+// GetAuthorizeURL builder (HTTP 404). It unwraps to ErrAuthorizationUnavailable
+// for backward compatibility with callers checking only that sentinel.
+var ErrAuthorizationNotConfigured error = authorizationNotConfiguredError{}
+
+// ErrAuthorizationUnavailable identifies a provider whose GetAuthorizeURL
+// builder returned an empty or nil URL (HTTP 503).
+var ErrAuthorizationUnavailable = errors.New("oauth: authorization URL is unavailable")
 
 type ChallengeMethod string
 
@@ -46,6 +63,7 @@ type User struct {
 	Avatar        string
 	Email         string
 	EmailVerified bool
+	OAuthServer   string      `json:"oauthServer,omitempty"`
 	ProfileData   ProfileData `json:"-"`
 }
 

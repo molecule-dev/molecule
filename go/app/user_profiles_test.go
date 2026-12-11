@@ -288,16 +288,16 @@ func userProfilesHTTP(t *testing.T, pool database.Pool) {
 	if !accountStore.needsOAuthAvatar(t.Context(), "go-oauth-fixture", provider.Subject) {
 		t.Fatal("new OAuth account did not request an avatar")
 	}
-	account, err := accountStore.oauthLogin(t.Context(), "go-oauth-fixture", provider, &image, randomID(), "go-fixture", time.Now(), false)
-	if err != nil || account["avatar"] != image || accountStore.needsOAuthAvatar(t.Context(), "go-oauth-fixture", provider.Subject) {
+	account, outcome, err := accountStore.oauthLogin(t.Context(), "go-oauth-fixture", provider, &image, randomID(), "go-fixture", time.Now(), false)
+	if err != nil || outcome != oauthOutcomeCreated || account["avatar"] != image || accountStore.needsOAuthAvatar(t.Context(), "go-oauth-fixture", provider.Subject) {
 		t.Fatal("OAuth provisioning stored the raw URL or missed its verified image")
 	}
 	userAvatar := "https://example.invalid/go-user-choice.png"
 	if _, err = pool.Exec(t.Context(), `UPDATE "users" SET "avatar" = $1 WHERE "id" = $2`, userAvatar, account["id"]); err != nil {
 		t.Fatal("could not seed the user's own choice")
 	}
-	account, err = accountStore.oauthLogin(t.Context(), "go-oauth-fixture", provider, &image, randomID(), "go-fixture", time.Now(), false)
-	if err != nil || account["avatar"] != userAvatar {
+	account, outcome, err = accountStore.oauthLogin(t.Context(), "go-oauth-fixture", provider, &image, randomID(), "go-fixture", time.Now(), false)
+	if err != nil || outcome != oauthOutcomeExisting || account["avatar"] != userAvatar {
 		t.Fatal("OAuth backfill overwrote the account's avatar choice")
 	}
 }

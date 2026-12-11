@@ -66,5 +66,5 @@ func pdfColor(value string) (string, string, string) {
 }
 
 func pdfNumber(value float64) string {
-	return strings.TrimRight(strings.TrimRight(strconv.FormatFloat(value, 'f', 4, 64), "0"), ".")
+	return svgNumber(value)
 }

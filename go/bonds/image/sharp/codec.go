@@ -147,7 +147,7 @@ func (p *Provider) GetMetadata(ctx context.Context, input []byte) (bondimage.Met
 	if err != nil {
 		return bondimage.Metadata{}, err
 	}
-	fields := strings.Split(string(output), "|")
+	fields := strings.Split(strings.TrimSpace(string(output)), "|")
 	if len(fields) != 6 {
 		return bondimage.Metadata{}, ErrCodec
 	}

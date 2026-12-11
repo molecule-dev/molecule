@@ -317,3 +317,112 @@ func classified(err error) string {
 	}
 	return "transport/configuration failure"
 }
+
+func TestStripeParityLifecycleWebhooksAndVerification(t *testing.T) {
+	for rawType, want := range map[string]string{
+		"customer.subscription.created":                "created",
+		"customer.subscription.updated":                "renewed",
+		"customer.subscription.deleted":                "canceled",
+		"customer.subscription.paused":                 "paused",
+		"customer.subscription.resumed":                "renewed",
+		"customer.subscription.pending_update_applied": "renewed",
+		"customer.subscription.pending_update_expired": "expired",
+		"customer.subscription.trial_will_end":         "trial_ending",
+		"invoice.payment_succeeded":                    "invoice.payment_succeeded",
+	} {
+		if got := EventType(rawType); got != want {
+			t.Fatalf("EventType(%q) = %q, want %q", rawType, got, want)
+		}
+	}
+
+	const webhookKey = "go-webhook-parity-secret"
+	const overrideKey = "go-webhook-override-secret"
+	now := time.Unix(1750000000, 0).UTC()
+	futureEnd := now.Add(24 * time.Hour).Unix()
+	pastEnd := now.Add(-time.Hour).Unix()
+
+	var portalReturnURL string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		switch r.URL.Path {
+		case "/v1/checkout/sessions/cs_go_valid":
+			_, _ = io.WriteString(w, `{"id":"cs_go_valid","status":"complete","mode":"subscription","payment_status":"paid","client_reference_id":"user-1","customer":"cus_go_1","subscription":"sub_go_active","livemode":false}`)
+		case "/v1/subscriptions/sub_go_active":
+			_, _ = fmt.Fprintf(w, `{"id":"sub_go_active","customer":"cus_go_1","status":"active","livemode":false,"items":{"data":[{"id":"si_go_1","current_period_end":%d,"price":{"id":"price_go_1","product":"prod_go_1"}}]}}`, futureEnd)
+		case "/v1/subscriptions/sub_go_elapsed":
+			_, _ = fmt.Fprintf(w, `{"id":"sub_go_elapsed","customer":"cus_go_1","status":"active","livemode":false,"items":{"data":[{"id":"si_go_1","current_period_end":%d,"price":{"id":"price_go_1","product":"prod_go_1"}}]}}`, pastEnd)
+		case "/v1/billing_portal/sessions":
+			portalReturnURL = r.Form.Get("return_url")
+			_, _ = io.WriteString(w, `{"id":"bps_go_1","url":"https://billing.stripe.test/session"}`)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	p, err := New(Config{
+		APIKey:        "go-parity-api-key",
+		WebhookSecret: webhookKey,
+		BaseURL:       server.URL,
+		Clock:         func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// VerifyPayment populates trusted Data metadata and enforces Clock expiry.
+	verified, err := p.VerifyPayment(t.Context(), payments.Proof{Reference: "cs_go_valid"})
+	if err != nil || !verified.ViaCheckout || verified.Data["customerId"] != "cus_go_1" ||
+		verified.Data["subscriptionId"] != "sub_go_active" || verified.Data["viaCheckoutSession"] != true {
+		t.Fatalf("VerifyPayment metadata parity failed: %+v err=%v", verified, err)
+	}
+	if _, err := p.VerifyPayment(t.Context(), payments.Proof{Reference: "sub_go_elapsed"}); !errors.Is(err, payments.ErrInvalidProof) {
+		t.Fatalf("expected ErrInvalidProof for elapsed period when Clock is set, got %v", err)
+	}
+
+	// Portal falls back to APP_ORIGIN when returnURL is empty.
+	t.Setenv("APP_ORIGIN", "https://app.example.test")
+	if _, err := p.Portal(t.Context(), "cus_go_1", ""); err != nil || portalReturnURL != "https://app.example.test" {
+		t.Fatalf("Portal did not fall back to APP_ORIGIN: returnURL=%q err=%v", portalReturnURL, err)
+	}
+
+	// VerifyWebhookWithSecret supports explicit secret override.
+	overrideBody := []byte(`{"id":"evt_go_ov","created":1750000000,"type":"invoice.payment_succeeded","data":{"object":{"id":"in_1"}}}`)
+	overrideSig := signFixture(overrideBody, overrideKey, strconv.FormatInt(now.Unix(), 10))
+	if evt, err := p.VerifyWebhookWithSecret(overrideBody, overrideSig, overrideKey, now); err != nil || evt.ID != "evt_go_ov" {
+		t.Fatalf("VerifyWebhookWithSecret failed: %+v err=%v", evt, err)
+	}
+
+	// VerifyNotification handles paused, resumed, pending_update_applied, pending_update_expired and top-level period_end.
+	sendNotice := func(eventType, status string, canceledAt int64, includeItems bool) (payments.Notification, error) {
+		itemsJSON := `{"data":[]}`
+		if includeItems {
+			itemsJSON = fmt.Sprintf(`{"data":[{"current_period_end":%d,"price":{"id":"price_go_1","product":"prod_go_1"}}]}`, futureEnd)
+		}
+		raw := []byte(fmt.Sprintf(`{"id":"evt_go_lc","created":%d,"type":%q,"data":{"object":{"id":"sub_go_1","customer":"cus_go_1","status":%q,"current_period_end":%d,"canceled_at":%d,"items":%s}}}`,
+			now.Unix(), eventType, status, futureEnd, canceledAt, itemsJSON))
+		sig := signFixture(raw, webhookKey, strconv.FormatInt(now.Unix(), 10))
+		return p.VerifyNotification(t.Context(), http.Header{"Stripe-Signature": {sig}}, raw, now)
+	}
+
+	paused, err := sendNotice("customer.subscription.paused", "paused", 0, false)
+	if err != nil || paused.Status != payments.Paused || paused.Revoked || paused.ExpiresAt == nil || paused.ExpiresAt.Unix() != futureEnd {
+		t.Fatalf("paused notification failed: %+v err=%v", paused, err)
+	}
+	resumed, err := sendNotice("customer.subscription.resumed", "active", 0, true)
+	if err != nil || resumed.Status != payments.Active || !resumed.AutoRenews || resumed.PriceID != "price_go_1" {
+		t.Fatalf("resumed notification failed: %+v err=%v", resumed, err)
+	}
+	applied, err := sendNotice("customer.subscription.pending_update_applied", "active", now.Unix(), true)
+	if err != nil || applied.Status != payments.Active || applied.AutoRenews {
+		t.Fatalf("pending_update_applied with canceled_at should have AutoRenews=false: %+v err=%v", applied, err)
+	}
+	expired, err := sendNotice("customer.subscription.pending_update_expired", "incomplete_expired", 0, true)
+	if err != nil || expired.Status != payments.Expired || !expired.Revoked || expired.AutoRenews {
+		t.Fatalf("pending_update_expired did not revoke: %+v err=%v", expired, err)
+	}
+	trial, err := sendNotice("customer.subscription.trial_will_end", "trialing", 0, true)
+	if err != nil || trial.ID != "" {
+		t.Fatalf("trial_will_end should be ignored by VerifyNotification, got %+v err=%v", trial, err)
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -30,14 +31,18 @@ type NetworkRule struct {
 }
 
 type Config struct {
-	Token        string `json:"-"`
-	BaseURL      string
-	NamePrefix   string
-	PublicURL    bool
-	NetworkRules []NetworkRule
-	Timeout      time.Duration
-	HTTPClient   *http.Client
-	WireClient   httpclient.Client
+	Token                 string `json:"-"`
+	BaseURL               string
+	NamePrefix            string
+	PublicURL             bool
+	NetworkRules          []NetworkRule
+	ExtraViteAllowedHosts []string
+	ApplyPlatformEnv      bool
+	EgressPropagation     *time.Duration
+	EgressPollInterval    time.Duration
+	Timeout               time.Duration
+	HTTPClient            *http.Client
+	WireClient            httpclient.Client
 }
 
 func (Config) String() string       { return "Fly Sprites configuration" }
@@ -211,10 +216,10 @@ func (p *Provider) Create(ctx context.Context, options codesandbox.Create) (code
 	if err := options.ValidateStartup(); err != nil {
 		return nil, err
 	}
-	if options.Command != nil || options.Resources != (codesandbox.ResourceLimits{}) {
+	if options.Command != nil || options.Template != "" || options.Ephemeral {
 		return nil, codesandbox.ErrUnsupported
 	}
-	if options.Template != "" || options.VolumeName != "" || options.VolumeMountPath != "" || options.Ephemeral {
+	if options.Resources.CPUKind != "" || options.Resources.PIDsLimit != 0 {
 		return nil, codesandbox.ErrUnsupported
 	}
 	name, err := p.name(options.ProjectID)
@@ -229,7 +234,28 @@ func (p *Provider) Create(ctx context.Context, options codesandbox.Create) (code
 	if p.config.PublicURL {
 		auth = "public"
 	}
-	input := map[string]any{"name": name, "environment": options.Env, "url_settings": map[string]string{"auth": auth}, "labels": labels}
+	input := map[string]any{
+		"name":              name,
+		"environment":       options.Env,
+		"url_settings":      map[string]string{"auth": auth},
+		"labels":            labels,
+		"wait_for_capacity": true,
+	}
+	if options.Resources != (codesandbox.ResourceLimits{}) {
+		spriteCfg := make(map[string]any)
+		if options.Resources.CPU > 0 {
+			spriteCfg["cpus"] = int(math.Ceil(options.Resources.CPU))
+		}
+		if options.Resources.MemoryMB > 0 {
+			spriteCfg["ram_mb"] = int(options.Resources.MemoryMB)
+		}
+		if options.Resources.DiskMB > 0 {
+			spriteCfg["storage_gb"] = max(1, int(math.Ceil(float64(options.Resources.DiskMB)/1024)))
+		}
+		if len(spriteCfg) > 0 {
+			input["config"] = spriteCfg
+		}
+	}
 	var sprite fly.SpriteInfo
 	err = p.request(ctx, http.MethodPost, "/v1/sprites", nil, input, &sprite)
 	if err != nil {
@@ -246,6 +272,11 @@ func (p *Provider) Create(ctx context.Context, options codesandbox.Create) (code
 				return nil, err
 			}
 		}
+		if p.config.ApplyPlatformEnv || len(p.config.ExtraViteAllowedHosts) > 0 {
+			if err := existing.ApplyPlatformEnv(ctx, options.Env); err != nil {
+				return nil, err
+			}
+		}
 		return existing, nil
 	}
 	if sprite.Name != name {
@@ -259,6 +290,13 @@ func (p *Provider) Create(ctx context.Context, options codesandbox.Create) (code
 			return nil, errors.Join(err, p.Destroy(cleanup, name))
 		}
 	}
+	if p.config.ApplyPlatformEnv || len(p.config.ExtraViteAllowedHosts) > 0 {
+		if err := result.ApplyPlatformEnv(ctx, options.Env); err != nil {
+			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer cancel()
+			return nil, errors.Join(err, p.Destroy(cleanup, name))
+		}
+	}
 	return result, nil
 }
 
@@ -266,15 +304,7 @@ func (p *Provider) descriptor(input fly.SpriteInfo) (codesandbox.Descriptor, boo
 	if !p.ownedName(input.Name) {
 		return codesandbox.Descriptor{}, false
 	}
-	row := codesandbox.Descriptor{ID: input.Name, Status: codesandbox.Creating, CreatedAt: input.CreatedAt, Labels: make(map[string]string)}
-	switch strings.ToLower(input.Status) {
-	case "running":
-		row.Status = codesandbox.Running
-	case "warm":
-		row.Status = codesandbox.Sleeping
-	case "cold":
-		row.Status = codesandbox.Stopped
-	}
+	row := codesandbox.Descriptor{ID: input.Name, Status: MapSpriteStatus(input.Status), CreatedAt: input.CreatedAt, Labels: make(map[string]string)}
 	for _, label := range input.Labels {
 		if len(label) > 128 {
 			continue

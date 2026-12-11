@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
@@ -24,6 +25,7 @@ type Config struct {
 	ConnectWebhookSecret string            `json:"-"`
 	BaseURL              string            `json:"-"`
 	Client               httpclient.Client `json:"-"`
+	Clock                func() time.Time  `json:"-"`
 }
 
 func (Config) String() string     { return "Stripe payment configuration" }
@@ -33,15 +35,18 @@ func (c Config) GoString() string { return c.String() }
 type Provider struct {
 	http                         httpclient.Client
 	key, webhook, connectWebhook string
+	clock                        func() time.Time
 }
 
 func (*Provider) String() string     { return "Stripe payment provider" }
 func (p *Provider) GoString() string { return p.String() }
 
 var (
-	_ payments.SubscriptionProvider = (*Provider)(nil)
-	_ payments.MethodProvider       = (*Provider)(nil)
-	_ payments.Verifier             = (*Provider)(nil)
+	_ payments.SubscriptionProvider       = (*Provider)(nil)
+	_ payments.PeriodCancellationProvider = (*Provider)(nil)
+	_ payments.SubscriptionChangeProvider = (*Provider)(nil)
+	_ payments.MethodProvider             = (*Provider)(nil)
+	_ payments.Verifier                   = (*Provider)(nil)
 )
 
 // New creates a transport. Keys are only sent to the configured endpoint.
@@ -56,13 +61,13 @@ func New(cfg Config) (*Provider, error) {
 		cfg.BaseURL = "https://api.stripe.com"
 	}
 	if cfg.Client == nil {
-		client, err := nethttp.New(nethttp.Config{BaseURL: cfg.BaseURL})
+		client, err := nethttp.New(nethttp.Config{BaseURL: cfg.BaseURL, Timeout: 15 * time.Second, RejectRedirects: true})
 		if err != nil {
 			return nil, err
 		}
 		cfg.Client = client
 	}
-	return &Provider{http: cfg.Client, key: cfg.APIKey, webhook: cfg.WebhookSecret, connectWebhook: cfg.ConnectWebhookSecret}, nil
+	return &Provider{http: cfg.Client, key: cfg.APIKey, webhook: cfg.WebhookSecret, connectWebhook: cfg.ConnectWebhookSecret, clock: cfg.Clock}, nil
 }
 
 type object struct {
@@ -235,6 +240,14 @@ func (p *Provider) GetCheckoutSession(ctx context.Context, session string) (Chec
 func (p *Provider) Portal(ctx context.Context, customer, returnURL string) (payments.HostedSession, error) {
 	if !id(customer, "cus_") || returnURL != "" && !validReturnURL(returnURL) {
 		return payments.HostedSession{}, errors.New("stripe: invalid portal request")
+	}
+	if returnURL == "" {
+		for _, env := range []string{"APP_ORIGIN", "ORIGIN"} {
+			if candidate := strings.TrimSpace(os.Getenv(env)); candidate != "" && validReturnURL(candidate) {
+				returnURL = candidate
+				break
+			}
+		}
 	}
 	form := url.Values{"customer": {customer}}
 	if returnURL != "" {

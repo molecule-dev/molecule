@@ -144,7 +144,7 @@ func WriteResponse(w http.ResponseWriter, request *http.Request, response *Respo
 		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	}
 	w.WriteHeader(status)
-	if request.Method != http.MethodHead && len(body) != 0 {
+	if (request == nil || request.Method != http.MethodHead) && len(body) != 0 {
 		// Headers have already been sent. A write error normally means the client disconnected.
 		_, _ = w.Write(body)
 	}

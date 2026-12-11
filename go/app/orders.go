@@ -1,10 +1,12 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"time"
@@ -228,7 +230,28 @@ func (h handlers) refundOrder(w http.ResponseWriter, r *http.Request, viewer ide
 }
 
 func parseOptionalJSON(r *http.Request, w http.ResponseWriter, dest any) bool {
-	return r.Body == nil || r.ContentLength == 0 || httpmiddleware.ParseJSON(r, w, dest)
+	if r.Body == nil || r.Body == http.NoBody || r.ContentLength == 0 {
+		return true
+	}
+	if r.ContentLength < 0 {
+		var probe [1]byte
+		n, err := r.Body.Read(probe[:])
+		if n == 0 && errors.Is(err, io.EOF) {
+			return true
+		}
+		if n == 0 && err != nil {
+			httpmiddleware.WriteError(w, http.StatusBadRequest, "middleware.bodyParser.invalidJson", "Invalid JSON request body.")
+			return false
+		}
+		r.Body = struct {
+			io.Reader
+			io.Closer
+		}{
+			Reader: io.MultiReader(bytes.NewReader(probe[:n]), r.Body),
+			Closer: r.Body,
+		}
+	}
+	return httpmiddleware.ParseJSON(r, w, dest)
 }
 
 func orderResponse(w http.ResponseWriter, status int, result any, err error, code, message string) {

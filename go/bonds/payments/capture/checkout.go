@@ -345,9 +345,11 @@ func (p *Provider) VerifyPayment(ctx context.Context, proof payments.Proof) (pay
 	}
 	end, auto := sub.PeriodEnd, !sub.CancelAtPeriodEnd
 	outcome = "ok"
+	viaCheckout := owner != ""
 	return payments.Verified{
 		ProductID: sub.ProductID, PriceID: sub.PriceID, TransactionID: sub.ID, CustomerID: sub.CustomerID,
-		BuyerRef: owner, ViaCheckout: owner != "", ExpiresAt: &end, AutoRenews: &auto,
+		BuyerRef: owner, ViaCheckout: viaCheckout, ExpiresAt: &end, AutoRenews: &auto,
+		Data: map[string]any{"customerId": sub.CustomerID, "subscriptionId": sub.ID, "viaCheckoutSession": viaCheckout},
 	}, nil
 }
 

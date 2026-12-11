@@ -341,3 +341,52 @@ func TestEmbeddedPGliteReturnsLastSimpleQueryResult(t *testing.T) {
 	}
 	check(pool)
 }
+
+func TestPGliteEmbeddedConfigValidationAndConnectObserver(t *testing.T) {
+	ctx := t.Context()
+	for _, cfg := range []EmbeddedConfig{
+		{StartupTimeout: -time.Second},
+		{AcquireTimeout: -time.Second},
+		{DataDir: "idb://browser-only"},
+		{DataDir: "   "},
+		{DataDir: "bad\x00dir"},
+		{ColumnDecoders: map[uint32]database.ColumnDecoder{0: func(v any) (any, error) { return v, nil }}},
+		{ColumnDecoders: map[uint32]database.ColumnDecoder{20: nil}},
+		{Options: EngineOptions{Extensions: []Extension{ExtensionAGE, ExtensionHashIDs, ExtensionIVM, ExtensionTextSearch, ExtensionUUIDv7, ExtensionPgTAP, ExtensionAGE}}},
+	} {
+		pool, err := OpenEmbedded(ctx, cfg)
+		if pool != nil {
+			_ = pool.Close()
+		}
+		if !errors.Is(err, ErrConfig) {
+			t.Fatalf("invalid embedded config %+v was accepted: %v", cfg, err)
+		}
+	}
+
+	var failures []database.Failure
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := OpenEmbedded(canceled, EmbeddedConfig{
+		DataDir:        MemoryDirectory,
+		ModulesDir:     t.TempDir(),
+		ObserveFailure: func(f database.Failure) { failures = append(failures, f) },
+	}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled OpenEmbedded = %v, want context.Canceled", err)
+	}
+	if len(failures) != 1 || failures[0].Bond != "database-pglite" || failures[0].Operation != "connect" || failures[0].Code != "canceled" {
+		t.Fatalf("unexpected connect failure telemetry: %+v", failures)
+	}
+
+	failures = nil
+	if _, err := OpenEmbedded(ctx, EmbeddedConfig{
+		DataDir:        MemoryDirectory,
+		ModulesDir:     t.TempDir(),
+		StartupTimeout: 5 * time.Second,
+		ObserveFailure: func(f database.Failure) { failures = append(failures, f) },
+	}); !errors.Is(err, ErrEngine) {
+		t.Fatalf("missing node modules OpenEmbedded = %v, want ErrEngine", err)
+	}
+	if len(failures) != 1 || failures[0].Bond != "database-pglite" || failures[0].Operation != "connect" || failures[0].Code != "DatabaseError" {
+		t.Fatalf("unexpected engine startup failure telemetry: %+v", failures)
+	}
+}

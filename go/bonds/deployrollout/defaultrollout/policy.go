@@ -63,7 +63,7 @@ func ResolvePolicy(input deployrollout.Policy, instanceCount int) (ResolvedPolic
 	if input.Rollback != "" {
 		policy.Rollback = input.Rollback
 	}
-	if policy.Rollback != deployrollout.Reverse && policy.Rollback != deployrollout.None || policy.SoakGrace < policy.Soak {
+	if policy.Rollback != deployrollout.Reverse && policy.Rollback != deployrollout.None {
 		return ResolvedPolicy{}, deployrollout.ErrInput
 	}
 	return policy, nil

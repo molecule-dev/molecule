@@ -12,9 +12,38 @@ import (
 
 var _ payments.NotificationVerifier = (*Provider)(nil)
 
+// EventType maps a Stripe webhook event type to the shared simplified payment event vocabulary.
+func EventType(eventType string) string {
+	switch eventType {
+	case "customer.subscription.created":
+		return "created"
+	case "customer.subscription.updated", "customer.subscription.resumed", "customer.subscription.pending_update_applied":
+		return "renewed"
+	case "customer.subscription.deleted":
+		return "canceled"
+	case "customer.subscription.paused":
+		return "paused"
+	case "customer.subscription.pending_update_expired":
+		return "expired"
+	case "customer.subscription.trial_will_end":
+		return "trial_ending"
+	default:
+		return eventType
+	}
+}
+
 // VerifyWebhook verifies the original bytes with Stripe's timestamped v1 HMAC.
 func (p *Provider) VerifyWebhook(payload []byte, signature string, now time.Time) (payments.Webhook, error) {
 	return verifyWebhook(payload, signature, p.webhook, now)
+}
+
+// VerifyWebhookWithSecret verifies a Stripe webhook with an explicit secret override, falling back to the configured webhook secret.
+func (p *Provider) VerifyWebhookWithSecret(payload []byte, signature, secretOverride string, now time.Time) (payments.Webhook, error) {
+	secret := secretOverride
+	if secret == "" {
+		secret = p.webhook
+	}
+	return verifyWebhook(payload, signature, secret, now)
 }
 
 func verifyWebhook(payload []byte, signature, secret string, now time.Time) (payments.Webhook, error) {
@@ -51,8 +80,8 @@ func (p *Provider) VerifyNotification(ctx context.Context, headers http.Header, 
 	if err != nil {
 		return payments.Notification{}, err
 	}
-	switch event.Type {
-	case "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted":
+	switch EventType(event.Type) {
+	case "created", "renewed", "canceled", "paused", "expired":
 	default:
 		return payments.Notification{}, nil
 	}
@@ -62,15 +91,19 @@ func (p *Provider) VerifyNotification(ctx context.Context, headers http.Header, 
 		return payments.Notification{}, payments.ErrInvalidSignature
 	}
 	normal := normalize(subscription)
-	result := payments.Notification{ID: event.ID, TransactionID: subscription.ID, CustomerID: subscription.Customer,
-		ProductID: normal.ProductID, OccurredAt: event.Created, Status: normal.Status, AutoRenews: normal.WillRenew,
-		Revoked: event.Type == "customer.subscription.deleted" || normal.Status == payments.Canceled || normal.Status == payments.Expired}
-	if len(subscription.Items.Data) == 1 {
+	revoked := event.Type == "customer.subscription.deleted" || normal.Status == payments.Canceled || normal.Status == payments.Expired
+	result := payments.Notification{
+		ID: event.ID, TransactionID: subscription.ID, CustomerID: subscription.Customer,
+		ProductID: normal.ProductID, OccurredAt: event.Created, Status: normal.Status,
+		AutoRenews: !revoked && subscription.CanceledAt == 0 && !subscription.CancelAtPeriodEnd,
+		Revoked:    revoked,
+	}
+	if len(subscription.Items.Data) > 0 {
 		result.PriceID = subscription.Items.Data[0].Price.ID
-		if normal.CurrentPeriodEnd != nil {
-			end := time.UnixMilli(*normal.CurrentPeriodEnd).UTC()
-			result.ExpiresAt = &end
-		}
+	}
+	if normal.CurrentPeriodEnd != nil {
+		end := time.UnixMilli(*normal.CurrentPeriodEnd).UTC()
+		result.ExpiresAt = &end
 	}
 	return result, nil
 }

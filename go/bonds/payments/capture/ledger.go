@@ -64,13 +64,14 @@ type Refund struct {
 }
 
 type WebhookEvent struct {
-	ID, Type  string
-	CreatedAt time.Time
+	ID, Type, RawBody, Signature string
+	CreatedAt                    time.Time
 }
 
 type Delivery struct {
 	ID, Type   string
 	Verified   bool
+	Result     *ParsedWebhookEvent
 	ReceivedAt time.Time
 }
 
@@ -127,6 +128,9 @@ func (l *Ledger) Snapshot() Snapshot {
 	for index := range result.Refunds {
 		result.Refunds[index].Amount = cloneAmount(result.Refunds[index].Amount)
 	}
+	for index := range result.Deliveries {
+		result.Deliveries[index].Result = cloneParsedWebhookEvent(result.Deliveries[index].Result)
+	}
 	return result
 }
 
@@ -142,6 +146,18 @@ func cloneAmount(amount *int64) *int64 {
 	}
 	copy := *amount
 	return &copy
+}
+
+func cloneParsedWebhookEvent(event *ParsedWebhookEvent) *ParsedWebhookEvent {
+	if event == nil {
+		return nil
+	}
+	copied := *event
+	if event.Subscription != nil {
+		sub := *event.Subscription
+		copied.Subscription = &sub
+	}
+	return &copied
 }
 
 func find[T any](items []T, id string, key func(T) string) *T {

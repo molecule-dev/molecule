@@ -90,7 +90,8 @@ func (s sessions) canRefresh(session identity, request *http.Request) (allowed b
 
 func (s sessions) self(next authenticatedHandler) http.HandlerFunc {
 	return s.require(func(w http.ResponseWriter, r *http.Request, session identity) {
-		if chi.URLParam(r, "id") != session.UserID {
+		id := chi.URLParam(r, "id")
+		if id != "me" && id != session.UserID {
 			s.rejectUnauthorized(w)
 			return
 		}
@@ -215,9 +216,6 @@ func (s sessions) cookie(w http.ResponseWriter, name, value string, httpOnly boo
 
 func (s sessions) clear(w http.ResponseWriter) {
 	w.Header().Del("Authorization")
-	if !s.cookiesEnabled() {
-		return
-	}
 	for _, name := range []string{"token", "sessionId"} {
 		s.cookie(w, s.cookieName(name), "", true, -1)
 		if s.secure {

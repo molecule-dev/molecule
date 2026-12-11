@@ -3,17 +3,22 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/logger"
+	"github.com/molecule-dev/molecule/go/core/oauth"
 	"github.com/molecule-dev/molecule/go/core/payments"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
@@ -28,11 +33,12 @@ const planRequiredKey = "user.error.planKeyRequired"
 
 // userBilling adds the optional plan routes to the existing owner-authenticated users resource.
 type userBilling struct {
-	catalog   *payment.Catalog
-	ledger    *billingLedger
-	store     database.TransactionalDataStore
-	registry  *bond.Registry
-	redirects payments.Redirects
+	catalog            *payment.Catalog
+	ledger             *billingLedger
+	store              database.TransactionalDataStore
+	registry           *bond.Registry
+	redirects          payments.Redirects
+	notificationSecret string
 }
 
 func newUserBilling(cfg Config, registry *bond.Registry, store database.TransactionalDataStore) (*userBilling, error) {
@@ -69,7 +75,11 @@ func newUserBilling(cfg Config, registry *bond.Registry, store database.Transact
 			return nil, err
 		}
 	}
-	return &userBilling{catalog: plans, ledger: ledger, store: store, registry: registry, redirects: redirects}, nil
+	notificationSecret := strings.TrimSpace(cfg.PaymentNotificationSecret)
+	if notificationSecret == "" {
+		notificationSecret = strings.TrimSpace(os.Getenv("PAYMENT_NOTIFICATION_SECRET"))
+	}
+	return &userBilling{catalog: plans, ledger: ledger, store: store, registry: registry, redirects: redirects, notificationSecret: notificationSecret}, nil
 }
 
 func (h handlers) mountUserBilling(r chi.Router) {
@@ -90,11 +100,18 @@ func (h handlers) mountUserBilling(r chi.Router) {
 
 func (h handlers) mountPortableBillingFallbacks(r chi.Router) {
 	r.Patch("/users/{id}/plan", h.auth.self(h.updatePortablePlan))
-	verify := h.auth.self(func(w http.ResponseWriter, _ *http.Request, _ identity) {
-		httpmiddleware.WriteError(w, http.StatusInternalServerError, "user.payment.verificationFailed", "Could not verify the payment.")
+	verify := h.auth.self(func(w http.ResponseWriter, r *http.Request, _ identity) {
+		provider := chi.URLParam(r, "provider")
+		writeErrorParams(w, http.StatusInternalServerError, "user.payment.verificationFailed",
+			fmt.Sprintf("Payment verification failed for %s.", provider), map[string]any{"provider": provider})
 	})
 	r.Get("/users/{id}/verify-payment/{provider}", verify)
 	r.Post("/users/{id}/verify-payment/{provider}", verify)
+	r.Post("/users/{id}/billing-portal/{provider}", h.auth.self(func(w http.ResponseWriter, r *http.Request, _ identity) {
+		provider := chi.URLParam(r, "provider")
+		writeErrorParams(w, http.StatusInternalServerError, "user.payment.portalFailed",
+			fmt.Sprintf("Could not open the %s billing portal.", provider), map[string]any{"provider": provider})
+	}))
 	r.Post("/users/payment-notification/{provider}", func(w http.ResponseWriter, _ *http.Request) {
 		// With no notification verifier, the portable Hono guard rejects delivery.
 		httpmiddleware.WriteJSON(w, http.StatusInternalServerError, object{"error": "Internal Server Error"})
@@ -120,7 +137,7 @@ func (h handlers) updatePortablePlan(w http.ResponseWriter, r *http.Request, vie
 	fields := object{"planKey": "", "planAutoRenews": false, "updatedAt": updatedAt}
 	user, err := h.store.updateUser(r.Context(), viewer.UserID, "", fields)
 	if err != nil || user == nil {
-		httpmiddleware.WriteError(w, http.StatusBadRequest, "resource.error.unableToUpdate", "Unable to update User.")
+		writeErrorParams(w, http.StatusBadRequest, "resource.error.unableToUpdate", "Unable to update User.", map[string]any{"name": "User"})
 		return
 	}
 	h.invalidatePlan(viewer.UserID)
@@ -146,10 +163,33 @@ func (h handlers) updateUserPlan(w http.ResponseWriter, r *http.Request, viewer 
 		return
 	}
 	ctx := r.Context()
+	currentUser, err := h.store.user(ctx, viewer.UserID)
+	if err != nil {
+		billingResult(w, err, 0, nil, "user.error.failedToUpdatePlan", "Could not update the plan.", "")
+		return
+	}
+	if currentUser == nil {
+		userError(w, http.StatusNotFound, "notFound", "User not found.")
+		return
+	}
+	previousPlanKey, _ := currentUser["planKey"].(string)
+	previousPlan, _ := h.billing.catalog.FindByKey(previousPlanKey)
 	if plan.Key == "" {
 		props, err := h.downgradeUserPlan(ctx, viewer.UserID)
-		billingResult(w, err, 200, object{"props": props}, "user.error.failedToUpdatePlan", "Could not update the plan.")
+		if err == nil {
+			recordUserEvent(h.resourceEvents, "user.plan_updated", viewer.UserID, analytics.Properties{
+				"previousPlanKey": previousPlanKey,
+				"newPlanKey":      "",
+			})
+		}
+		billingResult(w, err, 200, object{"props": props}, "user.error.failedToUpdatePlan", "Could not update the plan.", "")
 		return
+	}
+	if previousPlan.Platform != "" && previousPlan.Platform != plan.Platform {
+		if err := h.cancelPlatformSubscription(ctx, viewer.UserID, previousPlan.Platform); err != nil {
+			billingResult(w, err, 0, nil, "user.error.failedToUpdatePlan", "Could not update the plan.", previousPlan.Platform)
+			return
+		}
 	}
 	provider, ok := bond.GetNamed[payments.CheckoutProvider](h.billing.registry, payments.Category, plan.Platform)
 	if !ok {
@@ -162,12 +202,12 @@ func (h handlers) updateUserPlan(w http.ResponseWriter, r *http.Request, viewer 
 	}
 	redirects, err := h.billing.redirects.Checkout(plan.Platform, placeholder)
 	if err != nil {
-		billingResult(w, err, 0, nil, "user.error.failedToUpdatePlan", "Could not update the plan.")
+		billingResult(w, err, 0, nil, "user.error.failedToUpdatePlan", "Could not update the plan.", plan.Platform)
 		return
 	}
 	existing, err := h.billing.ledger.FindByUser(ctx, viewer.UserID, plan.Platform)
 	if err != nil {
-		billingResult(w, err, 0, nil, "user.error.failedToUpdatePlan", "Could not update the plan.")
+		billingResult(w, err, 0, nil, "user.error.failedToUpdatePlan", "Could not update the plan.", plan.Platform)
 		return
 	}
 	price := plan.ProductID
@@ -181,13 +221,21 @@ func (h handlers) updateUserPlan(w http.ResponseWriter, r *http.Request, viewer 
 	}
 	customer := savedCustomer(existing)
 	window := strconv.FormatInt(h.clock().Unix()/300, 10)
-	if change, ok := provider.(payments.HostedSubscriptionChangeProvider); ok && existing != nil && existing.TransactionID != "" {
-		input := payments.SubscriptionChange{SubscriptionID: existing.TransactionID, CustomerID: customer, PriceID: price,
+	if existing != nil && existing.TransactionID != "" {
+		changeInput := payments.SubscriptionChange{SubscriptionID: existing.TransactionID, CustomerID: customer, PriceID: price,
 			Quantity: quantity, IdempotencyKey: billingKey("user-plan-change", plan.Platform, viewer.UserID, existing.TransactionID, price, strconv.Itoa(quantity), window)}
-		revised, err := change.ChangeHostedSubscription(ctx, payments.HostedSubscriptionChange{SubscriptionChange: input, BuyerID: viewer.UserID})
-		if !errors.Is(err, payments.ErrSubscriptionEnded) {
-			h.finishHostedPlanChange(w, r, viewer, plan, input, revised, err)
-			return
+		if change, ok := provider.(payments.HostedSubscriptionChangeProvider); ok {
+			revised, err := change.ChangeHostedSubscription(ctx, payments.HostedSubscriptionChange{SubscriptionChange: changeInput, BuyerID: viewer.UserID})
+			if !errors.Is(err, payments.ErrSubscriptionEnded) {
+				h.finishHostedPlanChange(w, r, viewer, previousPlanKey, plan, changeInput, revised, err)
+				return
+			}
+		} else if change, ok := provider.(payments.SubscriptionChangeProvider); ok && customer != "" {
+			updated, err := change.ChangeSubscription(ctx, changeInput)
+			if !errors.Is(err, payments.ErrSubscriptionEnded) {
+				h.finishHostedPlanChange(w, r, viewer, previousPlanKey, plan, changeInput, payments.HostedSubscriptionResult{Subscription: updated}, err)
+				return
+			}
 		}
 	}
 	retry := billingKey("user-plan", plan.Platform, viewer.UserID, price, strconv.Itoa(quantity), customer, redirects.SuccessURL, redirects.CancelURL, window)
@@ -197,22 +245,70 @@ func (h handlers) updateUserPlan(w http.ResponseWriter, r *http.Request, viewer 
 	if err == nil && !safeBillingURL(result.URL) {
 		err = payments.ErrInvalidProof
 	}
-	billingResult(w, err, 201, object{"checkoutUrl": result.URL}, "user.error.failedToUpdateSubscription", "Could not update the subscription.")
+	if err == nil {
+		recordUserEvent(h.resourceEvents, "user.plan_checkout_created", viewer.UserID, analytics.Properties{
+			"previousPlanKey": previousPlanKey,
+			"newPlanKey":      plan.Key,
+			"platformKey":     plan.Platform,
+		})
+	} else {
+		recordUserEvent(h.resourceEvents, "user.plan_update_failed", viewer.UserID, analytics.Properties{
+			"previousPlanKey": previousPlanKey,
+			"newPlanKey":      plan.Key,
+			"platformKey":     plan.Platform,
+		})
+	}
+	billingResult(w, err, 201, object{"checkoutUrl": result.URL}, "user.error.failedToUpdateSubscription", "Could not update the subscription.", plan.Platform)
 }
 
-func (h handlers) finishHostedPlanChange(w http.ResponseWriter, r *http.Request, viewer identity, plan payments.Plan,
+func (h handlers) cancelPlatformSubscription(ctx context.Context, user, platform string) error {
+	canceler, ok := bond.GetNamed[payments.CancellationProvider](h.billing.registry, payments.Category, platform)
+	if !ok {
+		return nil
+	}
+	previous, err := h.billing.ledger.FindByUser(ctx, user, platform)
+	if err != nil || previous == nil || previous.TransactionID == "" {
+		return err
+	}
+	call, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if owned, ok := canceler.(payments.OwnedCancellationProvider); ok {
+		_, err = owned.CancelOwnedSubscription(call, payments.SubscriptionOwner{
+			SubscriptionID: previous.TransactionID, CustomerID: savedCustomer(previous), BuyerID: user,
+		})
+	} else {
+		_, err = canceler.CancelSubscription(call, previous.TransactionID)
+	}
+	if errors.Is(err, payments.ErrSubscriptionEnded) {
+		return nil
+	}
+	return err
+}
+
+func (h handlers) finishHostedPlanChange(w http.ResponseWriter, r *http.Request, viewer identity, previousPlanKey string, plan payments.Plan,
 	input payments.SubscriptionChange, result payments.HostedSubscriptionResult, err error) {
 	const key, message = "user.error.failedToUpdateSubscription", "Could not update the subscription."
+	propsMap := analytics.Properties{
+		"previousPlanKey": previousPlanKey,
+		"newPlanKey":      plan.Key,
+		"platformKey":     plan.Platform,
+	}
 	if err != nil || result.CheckoutURL != "" {
 		if err == nil && !safeBillingURL(result.CheckoutURL) {
 			err = payments.ErrInvalidProof
 		}
-		billingResult(w, err, 201, object{"checkoutUrl": result.CheckoutURL}, key, message)
+		if err == nil {
+			recordUserEvent(h.resourceEvents, "user.plan_checkout_created", viewer.UserID, propsMap)
+		} else {
+			recordUserEvent(h.resourceEvents, "user.plan_update_failed", viewer.UserID, propsMap)
+		}
+		billingResult(w, err, 201, object{"checkoutUrl": result.CheckoutURL}, key, message, plan.Platform)
 		return
 	}
 	current := result.Subscription
 	if !current.Active || current.ID != input.SubscriptionID || input.CustomerID == "" {
-		billingResult(w, payments.ErrInvalidProof, 400, nil, key, message)
+		recordUserEvent(h.resourceEvents, "user.plan_update_failed", viewer.UserID, propsMap)
+		billingResult(w, payments.ErrInvalidProof, 400, nil, key, message, plan.Platform)
 		return
 	}
 	verified := payments.Verified{TransactionID: current.ID, BuyerRef: viewer.UserID, CustomerID: input.CustomerID,
@@ -220,7 +316,8 @@ func (h handlers) finishHostedPlanChange(w http.ResponseWriter, r *http.Request,
 	if current.CurrentPeriodEnd != nil {
 		expires := time.UnixMilli(*current.CurrentPeriodEnd).UTC()
 		if !expires.After(h.clock()) {
-			billingResult(w, payments.ErrInvalidProof, 400, nil, key, message)
+			recordUserEvent(h.resourceEvents, "user.plan_update_failed", viewer.UserID, propsMap)
+			billingResult(w, payments.ErrInvalidProof, 400, nil, key, message, plan.Platform)
 			return
 		}
 		verified.ExpiresAt = &expires
@@ -230,9 +327,12 @@ func (h handlers) finishHostedPlanChange(w http.ResponseWriter, r *http.Request,
 	var props object
 	if err == nil {
 		h.invalidatePlan(viewer.UserID)
+		recordUserEvent(h.resourceEvents, "user.plan_updated", viewer.UserID, propsMap)
 		props, err = h.store.user(ctx, viewer.UserID)
+	} else {
+		recordUserEvent(h.resourceEvents, "user.plan_update_failed", viewer.UserID, propsMap)
 	}
-	billingResult(w, err, 200, object{"props": props}, key, message)
+	billingResult(w, err, 200, object{"props": props}, key, message, plan.Platform)
 }
 
 func (h handlers) downgradeUserPlan(ctx context.Context, user string) (object, error) {
@@ -294,9 +394,16 @@ func (h handlers) downgradeUserPlan(ctx context.Context, user string) (object, e
 
 func (h handlers) userBillingPortal(w http.ResponseWriter, r *http.Request, viewer identity) {
 	platform := chi.URLParam(r, "provider")
-	provider, ok := bond.GetNamed[payments.PortalProvider](h.billing.registry, payments.Category, platform)
+	rawProvider, bonded := bond.GetNamed[any](h.billing.registry, payments.Category, platform)
+	if !bonded {
+		writeErrorParams(w, http.StatusInternalServerError, "user.payment.portalFailed",
+			fmt.Sprintf("Could not open the %s billing portal.", platform), map[string]any{"provider": platform})
+		return
+	}
+	provider, ok := rawProvider.(payments.PortalProvider)
 	if !ok {
-		httpmiddleware.WriteError(w, 400, "user.payment.portalNotSupported", "This provider does not offer a billing portal.")
+		writeErrorParams(w, http.StatusBadRequest, "user.payment.portalNotSupported",
+			fmt.Sprintf("%s does not offer a billing portal.", platform), map[string]any{"provider": platform})
 		return
 	}
 	var input struct {
@@ -308,31 +415,42 @@ func (h handlers) userBillingPortal(w http.ResponseWriter, r *http.Request, view
 	ctx := r.Context()
 	record, err := h.billing.ledger.FindByUser(ctx, viewer.UserID, platform)
 	if err != nil {
-		billingResult(w, err, 0, nil, "user.payment.portalFailed", "Could not open the billing portal.")
+		billingResult(w, err, 0, nil, "user.payment.portalFailed", fmt.Sprintf("Could not open the %s billing portal.", platform), platform)
 		return
 	}
 	customer := savedCustomer(record)
 	if customer == "" {
-		httpmiddleware.WriteError(w, 404, "user.payment.noBillingAccount", "No billing account found for this user.")
+		writeErrorParams(w, http.StatusNotFound, "user.payment.noBillingAccount",
+			fmt.Sprintf("No %s billing account found for this user.", platform), map[string]any{"provider": platform})
 		return
 	}
 	returnURL, err := h.billing.redirects.BillingPortal(input.ReturnPath)
 	if err != nil {
-		billingResult(w, err, 0, nil, "user.payment.portalFailed", "Could not open the billing portal.")
+		billingResult(w, err, 0, nil, "user.payment.portalFailed", fmt.Sprintf("Could not open the %s billing portal.", platform), platform)
 		return
 	}
 	session, err := provider.Portal(ctx, customer, returnURL)
+	if err == nil && session.URL == "" {
+		writeErrorParams(w, http.StatusNotFound, "user.payment.noBillingAccount",
+			fmt.Sprintf("No %s billing account found for this user.", platform), map[string]any{"provider": platform})
+		return
+	}
 	if err == nil && !safeBillingURL(session.URL) {
 		err = payments.ErrInvalidProof
 	}
-	billingResult(w, err, 200, session, "user.payment.portalFailed", "Could not open the billing portal.")
+	if err == nil {
+		recordUserEvent(h.resourceEvents, "payment.portal_opened", viewer.UserID, analytics.Properties{"provider": platform})
+	}
+	billingResult(w, err, 200, session, "user.payment.portalFailed", fmt.Sprintf("Could not open the %s billing portal.", platform), platform)
 }
 
 func (h handlers) verifyUserPayment(w http.ResponseWriter, r *http.Request, viewer identity) {
 	platform := chi.URLParam(r, "provider")
+	providerParams := map[string]any{"provider": platform}
 	provider, found := bond.GetNamed[payments.Verifier](h.billing.registry, payments.Category, platform)
 	if !found {
-		httpmiddleware.WriteError(w, 503, "user.payment.verificationNotConfigured", "Payment verification is unavailable for this provider.")
+		writeErrorParams(w, 503, "user.payment.verificationNotConfigured",
+			fmt.Sprintf("Payment verification is not configured for %s.", platform), providerParams)
 		return
 	}
 	var body struct {
@@ -351,22 +469,23 @@ func (h handlers) verifyUserPayment(w http.ResponseWriter, r *http.Request, view
 		proof.Reference = firstSet(body.SubscriptionID, body.SessionID, query.Get("subscriptionId"), query.Get("sessionId"),
 			query.Get("subscription_id"), query.Get("token"))
 		if proof.Reference == "" {
-			httpmiddleware.WriteError(w, 400, "user.payment.subscriptionIdRequired", "Subscription ID is required.")
+			writeErrorParams(w, 400, "user.payment.subscriptionIdRequired", "subscriptionId is required.", providerParams)
 			return
 		}
 	} else if flow == payments.StoreReceipt {
 		if body.Receipt == "" || body.PlanKey == "" {
-			httpmiddleware.WriteError(w, 400, "user.payment.receiptAndPlanRequired", "Receipt and plan key are required.")
+			writeErrorParams(w, 400, "user.payment.receiptAndPlanRequired", "receipt and planKey are required.", providerParams)
 			return
 		}
 		plan, found := h.billing.catalog.FindByKey(body.PlanKey)
 		if !found || plan.Platform != platform || plan.ProductID == "" {
-			httpmiddleware.WriteError(w, 400, "user.payment.invalidPlan", "Invalid plan.")
+			writeErrorParams(w, 400, "user.payment.invalidPlan", fmt.Sprintf("Invalid plan for %s.", platform), providerParams)
 			return
 		}
 		proof.Receipt, proof.ProductID = body.Receipt, plan.ProductID
 	} else {
-		httpmiddleware.WriteError(w, 503, "user.payment.verificationNotConfigured", "Payment verification is unavailable for this provider.")
+		writeErrorParams(w, 503, "user.payment.verificationNotConfigured",
+			fmt.Sprintf("Payment verification is not configured for %s.", platform), providerParams)
 		return
 	}
 	ctx := r.Context()
@@ -375,7 +494,10 @@ func (h handlers) verifyUserPayment(w http.ResponseWriter, r *http.Request, view
 		if err == nil {
 			err = payments.ErrInvalidProof
 		}
-		billingResult(w, err, 0, nil, "user.payment.verificationFailed", "Could not verify the payment.")
+		if _, isCfg := payments.ConfigNotConfigured(err); !isCfg && !errors.Is(err, payments.ErrProviderConfig) {
+			recordUserEvent(h.resourceEvents, "payment.verification_failed", viewer.UserID, analytics.Properties{"provider": platform})
+		}
+		billingResult(w, err, 0, nil, "user.payment.verificationFailed", fmt.Sprintf("Payment verification failed for %s.", platform), platform)
 		return
 	}
 	plan, known := h.billing.catalog.FindByIdentifier(platform, verified.ProductID)
@@ -383,7 +505,7 @@ func (h handlers) verifyUserPayment(w http.ResponseWriter, r *http.Request, view
 		plan, known = h.billing.catalog.FindByIdentifier(platform, verified.PriceID)
 	}
 	if !known || proof.ProductID != "" && plan.Key != body.PlanKey {
-		httpmiddleware.WriteError(w, 400, "user.payment.unknownPlan", "The provider returned an unknown plan.")
+		writeErrorParams(w, 400, "user.payment.unknownPlan", "Unknown plan.", providerParams)
 		return
 	}
 	var receipt *string
@@ -394,6 +516,11 @@ func (h handlers) verifyUserPayment(w http.ResponseWriter, r *http.Request, view
 	var props object
 	if err == nil {
 		h.invalidatePlan(viewer.UserID)
+		recordUserEvent(h.resourceEvents, "payment.verified", viewer.UserID, analytics.Properties{
+			"provider":  platform,
+			"productId": firstSet(verified.ProductID, verified.PriceID),
+			"planKey":   plan.Key,
+		})
 		if acknowledger, supported := provider.(payments.ReceiptAcknowledger); supported && flow == payments.StoreReceipt {
 			if acknowledgeErr := acknowledger.AcknowledgeReceipt(ctx, proof); acknowledgeErr != nil {
 				if log, ok := bond.Get[logger.Logger](h.billing.registry, logger.Category); ok {
@@ -402,8 +529,10 @@ func (h handlers) verifyUserPayment(w http.ResponseWriter, r *http.Request, view
 			}
 		}
 		props, err = h.store.user(ctx, viewer.UserID)
+	} else if errors.Is(err, errBillingOwnership) || errors.Is(err, payments.ErrRecordConflict) {
+		recordUserEvent(h.resourceEvents, "payment.verification_ownership_rejected", viewer.UserID, analytics.Properties{"provider": platform})
 	}
-	billingResult(w, err, 200, object{"props": props}, "user.payment.verificationFailed", "Could not verify the payment.")
+	billingResult(w, err, 200, object{"props": props}, "user.payment.verificationFailed", fmt.Sprintf("Payment verification failed for %s.", platform), platform)
 }
 
 func (h handlers) applyVerifiedPlan(ctx context.Context, user, platform string, flow payments.VerificationFlow, plan payments.Plan, verified payments.Verified, receipt *string) error {
@@ -462,21 +591,25 @@ func (h handlers) applyVerifiedPlan(ctx context.Context, user, platform string, 
 	return err
 }
 
-func billingResult(w http.ResponseWriter, err error, status int, result any, key, message string) {
+func billingResult(w http.ResponseWriter, err error, status int, result any, key, message, platform string) {
 	if writeBillingConfiguration(w, err, "Payment provider is not configured.") {
 		return
+	}
+	var params map[string]any
+	if platform != "" {
+		params = map[string]any{"provider": platform}
 	}
 	switch {
 	case err == nil:
 		httpmiddleware.WriteJSON(w, status, result)
 	case errors.Is(err, errBillingOwnership):
-		httpmiddleware.WriteError(w, 403, "user.payment.subscriptionOwnershipMismatch", "This subscription does not belong to your account.")
+		writeErrorParams(w, 403, "user.payment.subscriptionOwnershipMismatch", "This subscription does not belong to your account.", params)
 	case errors.Is(err, payments.ErrRecordConflict):
-		httpmiddleware.WriteError(w, 403, "user.payment.transactionAlreadyClaimed", "This purchase is already associated with another account.")
+		writeErrorParams(w, 403, "user.payment.transactionAlreadyClaimed", "This purchase is already associated with another account.", params)
 	case errors.Is(err, payments.ErrInvalidProof):
-		httpmiddleware.WriteError(w, 400, key, message)
+		writeErrorParams(w, 400, key, message, params)
 	default:
-		httpmiddleware.WriteError(w, 500, key, message)
+		writeErrorParams(w, 500, key, message, params)
 	}
 }
 
@@ -511,5 +644,5 @@ func firstSet(values ...string) string {
 
 func safeBillingURL(value string) bool {
 	result, err := url.Parse(value)
-	return err == nil && result.Scheme == "https" && result.Hostname() != "" && result.User == nil
+	return err == nil && oauth.TrustedURL(result)
 }

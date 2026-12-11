@@ -208,6 +208,9 @@ func (p *Provider) Rotate(ctx context.Context, input []byte, options bondimage.R
 		return nil, err
 	}
 	angle := math.Mod(options.Angle, 360)
+	if angle == 0 {
+		angle = 0
+	}
 	operations := []string{"-background", background, "-rotate", strconv.FormatFloat(angle, 'f', -1, 64)}
 	if math.Mod(angle, 90) != 0 {
 		// ImageMagick includes a filter border. Sharp rounds the rotated image's bounds.

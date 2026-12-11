@@ -134,3 +134,58 @@ func TestPGliteMigrationIdempotencyErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestPGliteMigrationValidationAndIdempotency(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want bool
+	}{
+		{&pgconn.PgError{Code: "42P07"}, true},
+		{&pgconn.PgError{Code: "42701"}, true},
+		{&pgconn.PgError{Code: "42710"}, true},
+		{&pgconn.PgError{Code: "42P06"}, true},
+		{&pgconn.PgError{Code: "42P04"}, true},
+		{&pgconn.PgError{Code: "42723"}, true},
+		{&pgconn.PgError{Code: "42P16", Message: "MULTIPLE PRIMARY KEYS FOR TABLE foo"}, true},
+		{&pgconn.PgError{Code: "42P16", Message: "cannot define primary key"}, false},
+		{&pgconn.PgError{Code: "23505", Message: "duplicate key value violates unique constraint"}, false},
+		{errors.New("duplicate column name: email"), true},
+		{errors.New("duplicate key name: pk"), true},
+		{errors.New("duplicate object name: idx"), true},
+		{errors.New("multiple primary keys for table items are not allowed"), true},
+		{errors.New("syntax error at or near SELECT"), false},
+	} {
+		if got := IsIdempotencyError(tc.err); got != tc.want {
+			t.Errorf("IsIdempotencyError(%v) = %t, want %t", tc.err, got, tc.want)
+		}
+	}
+
+	var emptyPool Pool
+	if res, err := emptyPool.ApplyMigrations(t.Context(), nil); err != nil || res != nil {
+		t.Fatalf("empty ApplyMigrations = %v, %v", res, err)
+	}
+	for _, invalid := range []Migration{
+		{Name: "", SQL: "SELECT 1"},
+		{Name: ".", SQL: "SELECT 1"},
+		{Name: "sub/0001.sql", SQL: "SELECT 1"},
+		{Name: "../escape.sql", SQL: "SELECT 1"},
+		{Name: "0001_huge.sql", SQL: strings.Repeat("a", maxMigrationBytes+1)},
+	} {
+		if _, err := emptyPool.ApplyMigrations(t.Context(), []Migration{invalid}); !errors.Is(err, database.ErrMigration) {
+			t.Fatalf("invalid migration %q was accepted: %v", invalid.Name, err)
+		}
+	}
+
+	if _, err := emptyPool.CreateMigrator(nil, ".")(t.Context()); !errors.Is(err, database.ErrMigration) {
+		t.Fatalf("nil FS CreateMigrator = %v, want ErrMigration", err)
+	}
+	if _, err := emptyPool.CreateMigrator(fstest.MapFS{}, "../bad")(t.Context()); !errors.Is(err, database.ErrMigration) {
+		t.Fatalf("invalid dir CreateMigrator = %v, want ErrMigration", err)
+	}
+	if res, err := emptyPool.CreateMigrator(fstest.MapFS{}, "missing")(t.Context()); err != nil || res != nil {
+		t.Fatalf("missing dir CreateMigrator = %v, %v", res, err)
+	}
+	if res, err := emptyPool.CreateMigrator(fstest.MapFS{"dir/readme.txt": {Data: []byte("noop")}}, "dir")(t.Context()); err != nil || res != nil {
+		t.Fatalf("non-sql dir CreateMigrator = %v, %v", res, err)
+	}
+}

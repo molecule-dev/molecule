@@ -15,6 +15,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/emails"
 	"github.com/molecule-dev/molecule/go/core/i18n"
 	"github.com/molecule-dev/molecule/go/core/logger"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
 
@@ -38,7 +39,11 @@ func (h handlers) forgotPassword(w http.ResponseWriter, r *http.Request) {
 		userError(w, http.StatusBadRequest, "emailRequired", "Email is required.")
 		return
 	}
-	if h.reset.transport == nil {
+	transport := h.reset.transport
+	if bonded, ok := bond.Get[emails.Transport](h.registry, emails.Category); ok {
+		transport = bonded
+	}
+	if transport == nil {
 		userError(w, http.StatusNotImplemented, "passwordResetUnavailable", "Password reset is not available.")
 		return
 	}
@@ -56,7 +61,7 @@ func (h handlers) forgotPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if id != "" {
-		if sendErr := h.reset.send(r, email, token); sendErr != nil && h.reset.log != nil {
+		if sendErr := h.reset.send(r, transport, email, token); sendErr != nil && h.reset.log != nil {
 			h.reset.log.Log(r.Context(), logger.Warn, "Password reset email delivery failed")
 		}
 		recordUserEvent(h.resourceEvents, "user.password_reset_requested", id, nil)
@@ -65,7 +70,7 @@ func (h handlers) forgotPassword(w http.ResponseWriter, r *http.Request) {
 	httpmiddleware.WriteJSON(w, http.StatusOK, object{"success": true})
 }
 
-func (e resetEmail) send(r *http.Request, email, token string) error {
+func (e resetEmail) send(r *http.Request, transport emails.Transport, email, token string) error {
 	localized := func(key, fallback string, values map[string]any) string {
 		return i18n.Translate(e.translator, key, values, i18n.Options{Fallback: fallback})
 	}
@@ -85,8 +90,12 @@ func (e resetEmail) send(r *http.Request, email, token string) error {
 		htmlBody += localized("user.email.passwordResetHtmlLink", `<p><a href="{{url}}">Reset your password</a></p>`,
 			map[string]any{"url": html.EscapeString(link.String())})
 	}
-	_, err := e.transport.SendMail(r.Context(), emails.Message{
-		From: e.from, To: []mail.Address{{Address: email}}, Subject: subject, Text: text, HTML: htmlBody,
+	from := e.from
+	if from.Address == "" {
+		from = mail.Address{Address: "no-reply@molecule.invalid"}
+	}
+	_, err := transport.SendMail(r.Context(), emails.Message{
+		From: from, To: []mail.Address{{Address: email}}, Subject: subject, Text: text, HTML: htmlBody,
 		SubjectKey: subjectKey, TextKey: textKey, HTMLKey: htmlKey,
 	})
 	return err
@@ -108,7 +117,7 @@ func (h handlers) resetPassword(w http.ResponseWriter, r *http.Request) {
 	if !h.validPassword(w, input.Password) {
 		return
 	}
-	if len(input.Token) != 64 {
+	if len(input.Token) > 4096 {
 		userError(w, http.StatusUnauthorized, "invalidToken", "Invalid token.")
 		return
 	}
@@ -149,7 +158,7 @@ func resetDigest(token string) string {
 func checkResetCredential(input string, credential object, now time.Time) (string, bool) {
 	recorded, _ := credential["passwordResetToken"].(string)
 	raw, _ := credential["passwordResetTokenAt"].(string)
-	if len(input) != 64 || recorded == "" || raw == "" {
+	if input == "" || len(input) > 4096 || recorded == "" || raw == "" {
 		return "", false
 	}
 	issued, err := time.Parse(time.RFC3339Nano, raw)

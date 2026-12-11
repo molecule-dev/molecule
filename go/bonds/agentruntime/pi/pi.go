@@ -17,6 +17,18 @@ import (
 const DefaultPackage = "@earendil-works/pi-coding-agent@1.0.0"
 const DefaultModel = "claude-sonnet-5-5"
 
+// RuntimeAllowedHosts returns the baseline outbound hosts Pi needs to clone and install
+// (deliberately omitting pi.dev; the resolved model provider host is added per run).
+func RuntimeAllowedHosts() []string {
+	return []string{
+		"github.com",
+		"api.github.com",
+		"codeload.github.com",
+		"objects.githubusercontent.com",
+		"registry.npmjs.org",
+	}
+}
+
 //go:embed model-data.json
 var catalog []byte
 
@@ -27,13 +39,22 @@ type Access struct {
 	Host   string `json:"host"`
 }
 
+// ResolvedModel describes a Pi model resolved to provider, model ID, qualified name, and access metadata.
+type ResolvedModel struct {
+	Provider  string
+	Model     string
+	Qualified string
+	Access    Access
+}
+
 type Config struct {
 	SandboxConfig
-	CLIPackage   string
-	DefaultModel string
-	ModelMap     map[string]string
-	Providers    map[string]Access
-	Tools        []string
+	CLIPackage          string
+	DefaultModel        string
+	ModelMap            map[string]string
+	Providers           map[string]Access
+	Tools               []string
+	ApproveProjectFiles bool
 }
 
 type Provider struct {
@@ -63,7 +84,7 @@ func New(config Config) (*Provider, error) {
 		config.Tools = []string{"read", "edit", "write"}
 	}
 	for _, name := range config.Tools {
-		if !slices.Contains([]string{"read", "edit", "write", "grep", "find", "ls"}, name) {
+		if !slices.Contains([]string{"read", "bash", "edit", "write", "grep", "find", "ls"}, name) {
 			return nil, agentrun.ErrSpec
 		}
 	}
@@ -94,17 +115,53 @@ func New(config Config) (*Provider, error) {
 
 func (*Provider) Name() string { return "pi" }
 
-func (p *Provider) resolve(input string) (string, Access, error) {
-	qualified := p.models[input]
+// DefaultModelMap returns a copy of the built-in catalog-id to qualified Pi model map.
+func DefaultModelMap() map[string]string {
+	var data struct {
+		Models map[string]string `json:"models"`
+	}
+	if json.Unmarshal(catalog, &data) != nil {
+		return map[string]string{}
+	}
+	return maps.Clone(data.Models)
+}
+
+// DefaultProviders returns a copy of the built-in Pi provider credential & host table.
+func DefaultProviders() map[string]Access {
+	var data struct {
+		Providers map[string]Access `json:"providers"`
+	}
+	if json.Unmarshal(catalog, &data) != nil {
+		return map[string]Access{}
+	}
+	return maps.Clone(data.Providers)
+}
+
+// ResolveModel resolves a catalog id or fully qualified Pi id ("provider/model[:thinking]").
+func ResolveModel(input string, modelMap map[string]string, providers map[string]Access) (ResolvedModel, error) {
+	qualified := modelMap[input]
 	if qualified == "" {
 		qualified = input
 	}
 	provider, model, ok := strings.Cut(qualified, "/")
-	access, exists := p.providers[provider]
+	access, exists := providers[provider]
 	if !ok || !exists || !modelName.MatchString(model) || strings.HasSuffix(model, "/") || strings.Contains(model, "//") {
-		return "", Access{}, agentrun.ErrSpec
+		return ResolvedModel{}, agentrun.ErrSpec
 	}
-	return qualified, access, nil
+	return ResolvedModel{
+		Provider:  provider,
+		Model:     model,
+		Qualified: qualified,
+		Access:    access,
+	}, nil
+}
+
+func (p *Provider) resolve(input string) (string, Access, error) {
+	resolved, err := ResolveModel(input, p.models, p.providers)
+	if err != nil {
+		return "", Access{}, err
+	}
+	return resolved.Qualified, resolved.Access, nil
 }
 
 func (p *Provider) Run(ctx context.Context, spec agentrun.Spec, options agentrun.Options) (agentrun.Artifact, error) {
@@ -121,9 +178,13 @@ func (p *Provider) Run(ctx context.Context, spec agentrun.Spec, options agentrun
 		return agentrun.Artifact{ExitStatus: agentrun.Failed}, agentrun.ErrNoProvider
 	}
 	env := map[string]string{access.KeyEnv: key, "PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1", "PI_TELEMETRY": "0"}
-	args := []string{"--mode", "json", "--no-session", "--offline", "--no-approve", "--model", qualified, "--tools", strings.Join(p.config.Tools, ",")}
+	approveFlag := "--no-approve"
+	if p.config.ApproveProjectFiles {
+		approveFlag = "--approve"
+	}
+	args := []string{"--mode", "json", "--no-session", "--offline", approveFlag, "--model", qualified, "--tools", strings.Join(p.config.Tools, ",")}
 	expectedModel := thinkingSuffix.ReplaceAllString(qualified, "")
 	return agentruntime.Execute(ctx, p.config.SandboxConfig, spec, options, agentruntime.Prepared{Package: p.config.CLIPackage, Binary: "pi", Args: args,
-		ModelHost: access.Host, ModelEnv: env, ConfigDirEnv: "PI_CODING_AGENT_DIR", InstallNode: true,
+		ModelHost: access.Host, ModelEnv: env, ConfigDirEnv: "PI_CODING_AGENT_DIR", InstallNode: true, IgnoreScripts: true,
 		Parse: func(stdout string) agentruntime.Summary { return summarize(stdout, expectedModel) }})
 }

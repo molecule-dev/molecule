@@ -2,8 +2,10 @@ package handlebars_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -285,5 +287,206 @@ process.stdout.write(JSON.stringify(result));
 		if published := expected[name]; output != published {
 			t.Errorf("%s: Go output %q differs from the published provider output %q", name, output, published)
 		}
+	}
+}
+
+func TestHandlebarsZeroArgAndVariadicHelpers(t *testing.T) {
+	ctx := t.Context()
+	p, err := handlebars.New(handlebars.Config{
+		Helpers: map[string]templating.Helper{
+			"greet": func(args ...any) string {
+				if len(args) == 0 {
+					return "<b>Hello</b>"
+				}
+				parts := make([]string, len(args))
+				for i, a := range args {
+					if a == nil {
+						parts[i] = "guest"
+					} else {
+						parts[i] = fmt.Sprint(a)
+					}
+				}
+				return "Hi " + strings.Join(parts, " ")
+			},
+		},
+		Partials: map[string]string{
+			"banner": "{{greet}}|{{greet name}}",
+			"tag":    "TAG:{{label}}",
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Zero-arg helper alone (escaped, unescaped, and inside #if subexpression).
+	out, err := p.Render(ctx, "{{greet}}|{{{greet}}}|{{#if (greet)}}ok{{/if}}", nil, templating.RenderOptions{})
+	if err != nil || out != "&lt;b&gt;Hello&lt;/b&gt;|<b>Hello</b>|ok" {
+		t.Fatalf("zero-arg helper render = %q, %v", out, err)
+	}
+
+	// Overriding a zero-arg helper via RegisterHelper (exact TS provider.test.ts case).
+	if err := p.RegisterHelper("hello", func(...any) string { return "Hello" }); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.RegisterHelper("hello", func(...any) string { return "Hi" }); err != nil {
+		t.Fatal(err)
+	}
+	out, err = p.Render(ctx, "{{hello}}", nil, templating.RenderOptions{})
+	if err != nil || out != "Hi" {
+		t.Fatalf("overridden zero-arg helper = %q, %v", out, err)
+	}
+
+	// Mixed 0-arg, 1-arg, 2-arg, missing-arg (nil), subexpression, and partial calls to the SAME helper.
+	const mixedSource = `{{greet}}|{{greet name}}|{{greet "Dr" name}}|{{greet missing}}|{{> banner}}|{{#if (greet)}}Y{{/if}}`
+	out, err = p.Render(ctx, mixedSource, map[string]any{"name": "Ada"}, templating.RenderOptions{})
+	const wantMixed = `&lt;b&gt;Hello&lt;/b&gt;|Hi Ada|Hi Dr Ada|Hi guest|&lt;b&gt;Hello&lt;/b&gt;|Hi Ada|Y`
+	if err != nil || out != wantMixed {
+		t.Fatalf("mixed-arity helper = %q, want %q, err=%v", out, wantMixed, err)
+	}
+
+	// Dynamic partial name AND partial hash value using a mixed-arity helper.
+	if err := p.RegisterHelper("pick", func(args ...any) string {
+		if len(args) == 0 {
+			return "tag"
+		}
+		return fmt.Sprint(args[0])
+	}); err != nil {
+		t.Fatal(err)
+	}
+	out, err = p.Render(ctx, `{{> (pick) label=(pick)}}|{{pick "v"}}`, nil, templating.RenderOptions{})
+	if err != nil || out != "TAG:tag|v" {
+		t.Fatalf("mixed-arity helper in dynamic partial/hash = %q, %v", out, err)
+	}
+
+	// Zero-arg and multi-arg {{log}} both stay silent without crashing.
+	out, err = p.Render(ctx, `{{log}}{{log "a" "b"}}clean`, nil, templating.RenderOptions{})
+	if err != nil || out != "clean" {
+		t.Fatalf("log helper render = %q, %v", out, err)
+	}
+
+	// Panicking user helper (runtime.Error or string panic) returns ErrRender instead of crashing.
+	if err := p.RegisterHelper("boom", func(args ...any) string { return args[0].(string) }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Render(ctx, "{{boom missing}}", nil, templating.RenderOptions{}); !errors.Is(err, handlebars.ErrRender) {
+		t.Fatalf("panicking helper = %v, want ErrRender", err)
+	}
+}
+
+func TestHandlebarsConfigEscapeBuiltinsAndErrors(t *testing.T) {
+	ctx := t.Context()
+	noEscape, doEscape := false, true
+	raw, err := handlebars.New(handlebars.Config{
+		Escape:   &noEscape,
+		Partials: map[string]string{"box": "<div>{{body}}</div>"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw.Name() != "handlebars" {
+		t.Fatalf("provider name = %q, want handlebars", raw.Name())
+	}
+
+	// Config Escape=false applies to both Render and Compile/RenderCompiled.
+	compiledA, err := raw.Compile(ctx, "{{body}}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	compiledB, err := raw.Compile(ctx, "{{body}}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if compiledA.ID == compiledB.ID || !strings.HasPrefix(compiledA.ID, "hbs-") {
+		t.Fatalf("compiled IDs not unique: %q vs %q", compiledA.ID, compiledB.ID)
+	}
+	data := map[string]any{"body": "<b>ok</b>"}
+	if out, err := raw.RenderCompiled(ctx, compiledA, data); err != nil || out != "<b>ok</b>" {
+		t.Fatalf("RenderCompiled with Escape=false = %q, %v", out, err)
+	}
+	// Per-render Escape=true overrides config Escape=false without leaking.
+	if out, err := raw.Render(ctx, "{{> box}}", data, templating.RenderOptions{Escape: &doEscape}); err != nil || out != "<div>&lt;b&gt;ok&lt;/b&gt;</div>" {
+		t.Fatalf("per-render Escape=true = %q, %v", out, err)
+	}
+	if out, err := raw.Render(ctx, "{{> box}}", data, templating.RenderOptions{}); err != nil || out != "<div><b>ok</b></div>" {
+		t.Fatalf("subsequent raw render leaked Escape=true: %q, %v", out, err)
+	}
+
+	// Cross-provider compiled template is rejected with ErrTemplate.
+	other, err := handlebars.New(handlebars.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.RenderCompiled(ctx, compiledA, data); !errors.Is(err, handlebars.ErrTemplate) {
+		t.Fatalf("cross-provider RenderCompiled = %v, want ErrTemplate", err)
+	}
+
+	// Builtins: #if, #unless, #with, #each, lookup, interpolation of structured values, partial hash merge.
+	const tpl = `{{#if emptyObj}}T{{else}}F{{/if}}|{{#if zero includeZero=true}}Z{{/if}}|{{#unless zero}}U{{/unless}}|` +
+		`{{#with user}}{{name}}:{{../top}}{{else}}none{{/with}}|{{#each list}}{{@index}}={{this}};{{/each}}|` +
+		`{{lookup list 1}}|{{lookup list "length"}}|{{lookup text "length"}}|{{lookup text 0}}|{{obj}}|{{list}}|{{> item label="override"}}`
+	out, err := other.Render(ctx, tpl, map[string]any{
+		"emptyObj": map[string]any{},
+		"zero":     0,
+		"top":      "root",
+		"user":     map[string]any{"name": "<Ada>"},
+		"list":     []any{"a", "<b>"},
+		"text":     "🌱x",
+		"obj":      map[string]any{"k": 1},
+		"label":    "orig",
+		"suffix":   "end",
+	}, templating.RenderOptions{
+		Partials: map[string]string{"item": "{{label}}-{{suffix}}"},
+	})
+	const wantBuiltins = `T|Z|U|&lt;Ada&gt;:root|0=a;1=&lt;b&gt;;|&lt;b&gt;|2|3|` + "\ufffd" + `|[object Object]|a,&lt;b&gt;|override-end`
+	if err != nil {
+		t.Fatalf("builtins render failed: %v", err)
+	}
+	// Note: UTF-16 code unit 0 of "🌱" is high surrogate 0xD83C -> Go string(rune(0xD83C)) -> U+FFFD replacement char.
+	if out != wantBuiltins {
+		t.Fatalf("builtins render = %q, want %q", out, wantBuiltins)
+	}
+
+	// Disabled branch referencing an unregistered partial succeeds; active branch returns ErrTemplate.
+	const optPartial = `{{#if show}}{{> missing}}{{else}}safe{{/if}}`
+	if out, err := other.Render(ctx, optPartial, map[string]any{"show": false}, templating.RenderOptions{}); err != nil || out != "safe" {
+		t.Fatalf("disabled missing partial = %q, %v", out, err)
+	}
+	if _, err := other.Render(ctx, optPartial, map[string]any{"show": true}, templating.RenderOptions{}); !errors.Is(err, handlebars.ErrTemplate) {
+		t.Fatalf("active missing partial = %v, want ErrTemplate", err)
+	}
+
+	// Validation, cancellation, and nil-receiver safety.
+	if err := other.RegisterHelper("bad name", func(...any) string { return "" }); !errors.Is(err, handlebars.ErrTemplate) {
+		t.Fatalf("invalid helper name = %v, want ErrTemplate", err)
+	}
+	if err := other.RegisterHelper("nilHelper", nil); !errors.Is(err, handlebars.ErrTemplate) {
+		t.Fatalf("nil helper = %v, want ErrTemplate", err)
+	}
+	if err := other.RegisterPartial("bad name", "x"); !errors.Is(err, handlebars.ErrTemplate) {
+		t.Fatalf("invalid partial name = %v, want ErrTemplate", err)
+	}
+	if _, err := other.Render(ctx, "{{#if a}}", nil, templating.RenderOptions{}); !errors.Is(err, handlebars.ErrTemplate) {
+		t.Fatalf("unclosed block = %v, want ErrTemplate", err)
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := other.Render(canceled, "{{a}}", nil, templating.RenderOptions{}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled Render = %v, want context.Canceled", err)
+	}
+	if _, err := other.Compile(canceled, "{{a}}"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled Compile = %v, want context.Canceled", err)
+	}
+	var nilProvider *handlebars.Provider
+	if _, err := nilProvider.Render(ctx, "hi", nil, templating.RenderOptions{}); !errors.Is(err, handlebars.ErrTemplate) {
+		t.Fatalf("nil provider Render = %v, want ErrTemplate", err)
+	}
+	if _, err := nilProvider.Compile(ctx, "hi"); !errors.Is(err, handlebars.ErrTemplate) {
+		t.Fatalf("nil provider Compile = %v, want ErrTemplate", err)
+	}
+	if err := nilProvider.RegisterHelper("h", func(...any) string { return "" }); !errors.Is(err, handlebars.ErrTemplate) {
+		t.Fatalf("nil provider RegisterHelper = %v, want ErrTemplate", err)
+	}
+	if err := nilProvider.RegisterPartial("p", "hi"); !errors.Is(err, handlebars.ErrTemplate) {
+		t.Fatalf("nil provider RegisterPartial = %v, want ErrTemplate", err)
 	}
 }

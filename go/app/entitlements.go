@@ -21,9 +21,11 @@ func loadEntitlementPlan(store database.DataStore) entitlements.PlanLoader {
 		key, _ := row["planKey"].(string)
 		plan := entitlements.StoredPlan{PlanKey: key, Anonymous: resourcewire.Bool(row["isAnonymous"])}
 		if row["planExpiresAt"] != nil {
-			plan.ExpiresAt, err = time.Parse(time.RFC3339Nano, resourcewire.Time(row["planExpiresAt"]))
+			if expires, parseErr := time.Parse(time.RFC3339Nano, resourcewire.Time(row["planExpiresAt"])); parseErr == nil {
+				plan.ExpiresAt = expires
+			}
 		}
-		return plan, err == nil, err
+		return plan, true, nil
 	}
 }
 

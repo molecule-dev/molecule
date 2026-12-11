@@ -12,7 +12,13 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
-const table = "payments"
+const (
+	// ResourceName is the canonical Molecule resource name for payment records.
+	ResourceName = "Payment"
+	// TableName is the database table storing verified payment records.
+	TableName = "payments"
+	table     = TableName
+)
 
 var customerField = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,63}$`)
 var columns = []string{"id", "userId", "platformKey", "productId", "transactionId", "data", "receipt", "createdAt", "updatedAt"}

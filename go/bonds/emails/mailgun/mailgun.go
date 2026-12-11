@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"math"
 	"mime"
@@ -23,32 +24,37 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/emails"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/emailwire"
+	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
 var domainPattern = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
 
 type Config struct {
-	APIKey  string `json:"-"`
-	Domain  string
-	BaseURL string `json:"-"`
-	Sandbox bool
-	Timeout time.Duration
-	HTTP    httpclient.Client `json:"-"`
+	APIKey   string `json:"-"`
+	Domain   string
+	BaseURL  string `json:"-"`
+	Sandbox  bool
+	Timeout  time.Duration
+	HTTP     httpclient.Client `json:"-"`
+	Registry *bond.Registry    `json:"-"`
 }
 
 func (Config) String() string     { return "Mailgun email configuration" }
 func (c Config) GoString() string { return c.String() }
 
 type Provider struct {
-	wire    vendorwire.Transport
-	auth    string
-	domain  string
-	sandbox bool
+	wire     vendorwire.Transport
+	auth     string
+	domain   string
+	sandbox  bool
+	registry *bond.Registry
 }
 
 var _ emails.Transport = (*Provider)(nil)
@@ -65,11 +71,15 @@ func SecretDefinitions() []secrets.Definition {
 }
 
 func New(cfg Config) (*Provider, error) {
-	deployment := os.Getenv("MAILGUN_API_HOST")
+	deployment := strings.TrimSpace(os.Getenv("MAILGUN_API_HOST"))
 	if deployment == "" {
 		deployment = "https://api.mailgun.net"
 	} else if !strings.Contains(deployment, "://") {
 		deployment = "https://" + deployment
+	}
+	cfg.BaseURL = strings.TrimSpace(cfg.BaseURL)
+	if cfg.BaseURL != "" && !strings.Contains(cfg.BaseURL, "://") {
+		cfg.BaseURL = "https://" + cfg.BaseURL
 	}
 	cfg.BaseURL, cfg.APIKey = vendorwire.ScopedAPIKey(cfg.BaseURL, deployment, cfg.APIKey, "MAILGUN_API_KEY", cfg.HTTP != nil)
 	if cfg.Domain == "" {
@@ -109,7 +119,7 @@ func New(cfg Config) (*Provider, error) {
 	domain := strings.ToLower(cfg.Domain)
 	isSandbox := strings.HasPrefix(domain, "sandbox") && strings.HasSuffix(domain, ".mailgun.org")
 	return &Provider{wire: wire, auth: "Basic " + base64.StdEncoding.EncodeToString([]byte("api:"+cfg.APIKey)),
-		domain: domain, sandbox: cfg.Sandbox || isSandbox || os.Getenv("MAILGUN_TEST_MODE") == "true"}, nil
+		domain: domain, sandbox: cfg.Sandbox || isSandbox || os.Getenv("MAILGUN_TEST_MODE") == "true", registry: cfg.Registry}, nil
 }
 
 func (*Provider) String() string     { return "Mailgun email transport" }
@@ -117,23 +127,63 @@ func (p *Provider) GoString() string { return p.String() }
 
 func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails.Result, error) {
 	if err := emailwire.Validate(message); err != nil {
+		p.reportFailure(ctx, "prepare", "EmailMessageError")
 		return emails.Result{}, err
 	}
 	body, mediaType, err := multipartMessage(message, p.sandbox)
 	if err != nil {
+		p.reportFailure(ctx, "prepare", "EmailMessageError")
 		return emails.Result{}, err
 	}
+	recipients := emailwire.Recipients(slices.Concat(message.To, message.CC, message.BCC))
 	response, err := p.wire.Do(ctx, httpclient.Request{Method: http.MethodPost, URL: "/v3/" + p.domain + "/messages",
 		Header: http.Header{"Authorization": {p.auth}, "Content-Type": {mediaType}}, Body: body})
 	if err != nil {
+		p.reportFailure(ctx, "send", sendErrorName(err))
+		if isSandboxAuthError(p.sandbox, response.Status, response.Body) {
+			return emails.Result{
+				Accepted:  recipients,
+				Rejected:  []string{},
+				MessageID: fmt.Sprintf("<sandbox-%d-%s@%s>", time.Now().UnixMilli(), uuid.New()[:8], p.domain),
+				Response:  "sandbox-test-mode",
+			}, nil
+		}
 		return emails.Result{}, err
 	}
 	var result struct{ ID, Message string }
 	if json.Unmarshal(response.Body, &result) != nil || result.ID == "" {
+		p.reportFailure(ctx, "send", "MailgunError")
 		return emails.Result{}, errors.New("mailgun: invalid send response")
 	}
-	return emails.Result{Accepted: emailwire.Recipients(slices.Concat(message.To, message.CC, message.BCC)), Rejected: []string{},
+	return emails.Result{Accepted: recipients, Rejected: []string{},
 		MessageID: result.ID, Response: result.Message}, nil
+}
+
+func (p *Provider) reportFailure(ctx context.Context, operation, name string) {
+	analytics.TrackBondFailure(ctx, p.registry, analytics.BondFailure{Bond: "emails-mailgun", Operation: operation, ErrorName: name})
+}
+
+func sendErrorName(err error) string {
+	var upstream *vendorwire.Failure
+	if errors.As(err, &upstream) && upstream.Status >= 300 && upstream.Status < 600 {
+		return "MailgunHttp" + strconv.Itoa(upstream.Status)
+	}
+	return "MailgunError"
+}
+
+func isSandboxAuthError(sandbox bool, status int, body []byte) bool {
+	if !sandbox || status != http.StatusForbidden {
+		return false
+	}
+	var payload struct {
+		Message string `json:"message"`
+		Details string `json:"details"`
+	}
+	detail := string(body)
+	if json.Unmarshal(body, &payload) == nil && (payload.Message != "" || payload.Details != "") {
+		detail = payload.Message + " " + payload.Details
+	}
+	return strings.Contains(strings.ToLower(detail), "sandbox")
 }
 
 // Probe checks access to the configured sending domain without sending mail.

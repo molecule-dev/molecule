@@ -93,19 +93,61 @@ func (p *Provider) descriptor(value inspection) codesandbox.Descriptor {
 		Template: labels[labelTemplate], TemplateRef: template, VolumeName: labels[labelVolume], Ports: p.previewMappings(value)}
 }
 
+func mergePorts(a, b []int) []int {
+	if len(a) == 0 && len(b) == 0 {
+		return nil
+	}
+	seen := make(map[int]struct{}, len(a)+len(b))
+	out := make([]int, 0, len(a)+len(b))
+	for _, list := range [][]int{a, b} {
+		for _, port := range list {
+			if port < 1 || port > 65535 {
+				continue
+			}
+			if _, ok := seen[port]; ok {
+				continue
+			}
+			seen[port] = struct{}{}
+			out = append(out, port)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func (p *Provider) allowedPreviewPorts(value inspection) []int {
+	var extra []int
+	if raw := value.Config.Labels[labelPorts]; raw != "" {
+		for part := range strings.SplitSeq(raw, ",") {
+			if port, err := strconv.Atoi(strings.TrimSpace(part)); err == nil && port >= 1 && port <= 65535 {
+				extra = append(extra, port)
+			}
+		}
+	}
+	return mergePorts(p.config.PreviewPorts, extra)
+}
+
 func (p *Provider) previewMappings(value inspection) []codesandbox.PortMapping {
 	ports := []codesandbox.PortMapping{}
 	if !value.State.Running || value.State.Paused {
 		return ports
 	}
 	seen := make(map[codesandbox.PortMapping]bool)
-	for _, guest := range p.config.PreviewPorts {
+	for _, guest := range p.allowedPreviewPorts(value) {
 		for _, binding := range value.NetworkSettings.Ports[strconv.Itoa(guest)+"/tcp"] {
 			hostPort, err := strconv.Atoi(binding.HostPort)
-			if err != nil || hostPort < 1 || hostPort > 65535 || binding.HostIP != "127.0.0.1" {
+			if err != nil || hostPort < 1 || hostPort > 65535 || binding.HostIP != p.publishHostIP {
 				continue
 			}
-			mapping := codesandbox.PortMapping{SandboxPort: guest, Host: binding.HostIP, Port: hostPort}
+			host := binding.HostIP
+			if isWildcardIP(host) {
+				if p.remoteHost != "" {
+					host = p.remoteHost
+				} else {
+					host = "127.0.0.1"
+				}
+			}
+			mapping := codesandbox.PortMapping{SandboxPort: guest, Host: host, Port: hostPort}
 			if !seen[mapping] {
 				ports = append(ports, mapping)
 				seen[mapping] = true
@@ -187,17 +229,20 @@ func (s *sandbox) usable(ctx context.Context, running bool) (inspection, error) 
 }
 
 func (s *sandbox) PreviewURL(port int) (string, error) {
-	if !slices.Contains(s.provider.config.PreviewPorts, port) {
-		return "", codesandbox.ErrUnsupported
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	value, err := s.usable(ctx, true)
 	if err != nil {
 		return "", err
 	}
+	if !slices.Contains(s.provider.allowedPreviewPorts(value), port) {
+		return "", codesandbox.ErrUnsupported
+	}
 	for _, binding := range s.provider.previewMappings(value) {
 		if binding.SandboxPort == port {
+			if tpl := s.provider.config.PreviewURLTemplate; tpl != "" {
+				return strings.ReplaceAll(tpl, "{port}", strconv.Itoa(binding.Port)), nil
+			}
 			return "http://" + binding.Host + ":" + strconv.Itoa(binding.Port), nil
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 )
@@ -22,10 +23,31 @@ const (
 	Refunded   Status = "refunded"
 )
 
+// MaxOrderCents is the largest monetary amount, in hundredths, supported by the order schema.
+const MaxOrderCents int64 = 999_999_999_999
+
+var allStatuses = []Status{Pending, Confirmed, Processing, Shipped, Delivered, Cancelled, Refunded}
+
 var transitions = map[Status][]Status{
 	Pending: {Confirmed, Cancelled}, Confirmed: {Processing, Cancelled}, Processing: {Shipped, Cancelled},
 	Shipped: {Delivered}, Delivered: {Refunded}, Cancelled: {}, Refunded: {},
 }
+
+var buyerTransitions = map[Status][]Status{
+	Pending: {Cancelled}, Confirmed: {}, Processing: {}, Shipped: {}, Delivered: {}, Cancelled: {}, Refunded: {},
+}
+
+// Statuses returns all valid order statuses in lifecycle order.
+func Statuses() []Status { return slices.Clone(allStatuses) }
+
+// AllowedTransitions returns the valid next statuses from the given status.
+func AllowedTransitions(from Status) []Status { return slices.Clone(transitions[from]) }
+
+// BuyerAllowedTransitions returns the transitions an order owner (buyer) may perform directly.
+func BuyerAllowedTransitions(from Status) []Status { return slices.Clone(buyerTransitions[from]) }
+
+// CanTransition reports whether moving directly from `from` to `to` is a valid lifecycle transition.
+func CanTransition(from, to Status) bool { return slices.Contains(transitions[from], to) }
 
 var (
 	ErrUnauthorized   = errors.New("order: authentication required")

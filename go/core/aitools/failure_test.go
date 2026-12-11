@@ -57,3 +57,21 @@ func TestBoundedFailureTextPrioritizesDiagnostics(t *testing.T) {
 		t.Fatal("bounded diagnostic exceeded a small or empty character budget")
 	}
 }
+
+func TestBoundedFailureTextOmitsStrayNewlineWhenNoContextFits(t *testing.T) {
+	const notice = "\n… [failure details truncated]"
+	const critical = "Error: boom"
+	const longContext = "context line that is definitely too long to fit inside the budget"
+	// Exact boundary: room == len(critical) + 1 (only 1 rune left, which cannot fit '\n' + any context rune).
+	limit := utf8.RuneCountInString(critical) + 1 + utf8.RuneCountInString(notice)
+	got := BoundedFailureText(critical+"\n"+longContext, limit)
+	want := critical + notice
+	if got != want {
+		t.Fatalf("stray newline emitted when zero context fits: got=%q want=%q", got, want)
+	}
+	// With one additional rune of room, '\n' + 1 rune of context fits cleanly within limit.
+	gotWithContext := BoundedFailureText(critical+"\n"+longContext, limit+1)
+	if gotWithContext != critical+"\nc"+notice || utf8.RuneCountInString(gotWithContext) != limit+1 {
+		t.Fatalf("single context rune boundary failed: got=%q", gotWithContext)
+	}
+}

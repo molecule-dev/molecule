@@ -41,3 +41,27 @@ func DecodeChatInput(raw json.RawMessage) (Input, error) {
 	}
 	return input, nil
 }
+
+// DecodeUpdateInput reads the conversation context update body.
+// When aiContext is omitted, nil is returned without error; when present it must be a JSON object.
+func DecodeUpdateInput(raw json.RawMessage) (*Context, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	var fields map[string]json.RawMessage
+	if validation.JSONType(raw) != "object" || json.Unmarshal(raw, &fields) != nil {
+		return nil, ErrContext
+	}
+	value, present := fields["aiContext"]
+	if !present || len(value) == 0 {
+		return nil, nil
+	}
+	if validation.JSONType(value) != "object" {
+		return nil, ErrContext
+	}
+	var ctx Context
+	if err := json.Unmarshal(value, &ctx); err != nil {
+		return nil, ErrContext
+	}
+	return &ctx, nil
+}

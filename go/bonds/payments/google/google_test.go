@@ -214,3 +214,152 @@ func TestGooglePlayConfiguredCredentialLive(t *testing.T) {
 		}
 	})
 }
+
+func TestGooglePlayParitySecretsNotificationsAndMetadata(t *testing.T) {
+	defs := SecretDefinitions()
+	if len(defs) != 2 || defs[0].Key != "GOOGLE_API_SERVICE_KEY_OBJECT" || defs[1].Key != "GOOGLE_PLAY_PACKAGE_NAME" {
+		t.Fatalf("unexpected Google Play secret definitions: %+v", defs)
+	}
+
+	// Missing credentials return tagged ConfigNotConfigured errors before network calls.
+	t.Setenv("GOOGLE_API_SERVICE_KEY_OBJECT", "")
+	t.Setenv("GOOGLE_PLAY_PACKAGE_NAME", "")
+	emptyProvider, err := New(Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := emptyProvider.VerifyPayment(t.Context(), payments.Proof{Receipt: "tok", ProductID: "pro"}); !payments.IsConfigNotConfiguredError(err) {
+		t.Fatalf("expected ConfigNotConfigured for missing package name, got %v", err)
+	}
+	if err := emptyProvider.ProbeToken(t.Context()); !payments.IsConfigNotConfiguredError(err) {
+		t.Fatalf("expected ConfigNotConfigured for missing service account key, got %v", err)
+	}
+
+	// PKCS#8 service account key (as Google Cloud exports) + stub server.
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkcs8DER, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	credentials, err := json.Marshal(map[string]string{
+		"type":           "service_account",
+		"client_email":   "go-pkcs8@example.test",
+		"private_key_id": "go-pkcs8-key",
+		"private_key":    string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: pkcs8DER})),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const app = "com.example.parity"
+	const product = "pro_monthly"
+	const token = "parity-purchase-token"
+	const orderFamilyID = "GPA.9999-8888-7777-66666"
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+
+	var productAcks atomic.Int32
+	var failProductAck atomic.Bool
+	var publisherCalls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/oauth/token" {
+			fmt.Fprint(w, `{"access_token":"go-pkcs8-access","token_type":"Bearer","expires_in":3600}`)
+			return
+		}
+		publisherCalls.Add(1)
+		switch r.Method + " " + r.URL.EscapedPath() {
+		case "GET /applications/" + app + "/purchases/subscriptionsv2/tokens/" + token:
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"subscriptionState": "SUBSCRIPTION_STATE_ACTIVE",
+				"lineItems": []map[string]any{{
+					"productId":               product,
+					"latestSuccessfulOrderId": orderFamilyID + "..0",
+					"expiryTime":              now.Add(2 * time.Hour).Format(time.RFC3339),
+				}},
+			})
+		case "GET /applications/" + app + "/purchases/products/coins_100/tokens/ot-token":
+			fmt.Fprint(w, `{"orderId":"GPA.ot-1","purchaseState":0,"acknowledgementState":0,"consumptionState":0,"purchaseTimeMillis":"1700000000000"}`)
+		case "POST /applications/" + app + "/purchases/products/coins_100/tokens/ot-token:acknowledge":
+			productAcks.Add(1)
+			if failProductAck.Load() {
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			fmt.Fprint(w, `{}`)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	provider, err := New(Config{
+		ServiceAccountJSON: credentials,
+		PackageName:        app,
+		APIBaseURL:         server.URL,
+		TokenURL:           server.URL + "/oauth/token",
+		Clock:              func() time.Time { return now },
+		AuthenticatePush:   func(context.Context, http.Header) error { return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// VerifyPayment populates CustomerID (sha256 of purchaseToken), Data, and AutoRenews=&false when autoRenewingPlan absent.
+	verified, err := provider.VerifyPayment(t.Context(), payments.Proof{Receipt: token, ProductID: product})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantCustomer := tokenHash(token)
+	if verified.CustomerID != wantCustomer || verified.Data["customerId"] != wantCustomer ||
+		verified.Data["subscriptionState"] != "SUBSCRIPTION_STATE_ACTIVE" ||
+		verified.AutoRenews == nil || *verified.AutoRenews {
+		t.Fatalf("VerifyPayment parity fields mismatch: %+v", verified)
+	}
+
+	// VerifyNotification accepts already-parsed object message.data and binds CustomerID == sha256(token).
+	objBody := fmt.Sprintf(`{"message":{"messageId":"msg-obj","data":{"packageName":%q,"eventTimeMillis":%q,"subscriptionNotification":{"notificationType":2,"purchaseToken":%q,"subscriptionId":%q}}}}`,
+		app, fmt.Sprint(now.UnixMilli()), token, product)
+	subNotice, err := provider.VerifyNotification(t.Context(), nil, []byte(objBody), now)
+	if err != nil || subNotice.CustomerID != wantCustomer || subNotice.TransactionID != orderFamilyID || subNotice.Revoked {
+		t.Fatalf("subscriptionNotification object data parity failed: %+v err=%v", subNotice, err)
+	}
+
+	// testNotification returns zero notification without error.
+	testPayload := fmt.Sprintf(`{"packageName":%q,"eventTimeMillis":%q,"testNotification":{"version":"1.0"}}`, app, fmt.Sprint(now.UnixMilli()))
+	testBody := fmt.Sprintf(`{"message":{"messageId":"msg-test","data":%q}}`, base64.StdEncoding.EncodeToString([]byte(testPayload)))
+	if got, err := provider.VerifyNotification(t.Context(), nil, []byte(testBody), now); err != nil || got.ID != "" {
+		t.Fatalf("testNotification should be ignored, got %+v err=%v", got, err)
+	}
+
+	// voidedPurchaseNotification handles omitted refundType, refundType=1, and refundType=2 without calling Publisher API.
+	callsBeforeVoided := publisherCalls.Load()
+	for idx, refundField := range []string{"", `,"refundType":1`, `,"refundType":2`} {
+		vp := fmt.Sprintf(`{"packageName":%q,"eventTimeMillis":%q,"voidedPurchaseNotification":{"purchaseToken":"pt-v","orderId":"%s..3"%s}}`,
+			app, fmt.Sprint(now.UnixMilli()), orderFamilyID, refundField)
+		body := fmt.Sprintf(`{"message":{"messageId":"msg-void-%d","data":%q}}`, idx, base64.StdEncoding.EncodeToString([]byte(vp)))
+		got, err := provider.VerifyNotification(t.Context(), nil, []byte(body), now)
+		if err != nil || !got.Revoked || got.TransactionID != orderFamilyID || got.Status != payments.Canceled {
+			t.Fatalf("voidedPurchaseNotification case %d failed: %+v err=%v", idx, got, err)
+		}
+	}
+	if publisherCalls.Load() != callsBeforeVoided {
+		t.Fatal("voidedPurchaseNotification should not call Publisher API")
+	}
+
+	// oneTimeProductNotification (type=1, purchaseState=0) acknowledges product, non-fatal when ack fails.
+	otPayload := fmt.Sprintf(`{"packageName":%q,"eventTimeMillis":%q,"oneTimeProductNotification":{"notificationType":1,"purchaseToken":"ot-token","sku":"coins_100"}}`,
+		app, fmt.Sprint(now.UnixMilli()))
+	otBody := fmt.Sprintf(`{"message":{"messageId":"msg-ot-1","data":%q}}`, base64.StdEncoding.EncodeToString([]byte(otPayload)))
+	gotOT, err := provider.VerifyNotification(t.Context(), nil, []byte(otBody), now)
+	if err != nil || gotOT.TransactionID != "GPA.ot-1" || gotOT.ProductID != "coins_100" || gotOT.Revoked || productAcks.Load() != 1 {
+		t.Fatalf("oneTimeProductNotification purchase + ack failed: %+v err=%v acks=%d", gotOT, err, productAcks.Load())
+	}
+	failProductAck.Store(true)
+	gotOT2, err := provider.VerifyNotification(t.Context(), nil, []byte(otBody), now)
+	if err != nil || gotOT2.TransactionID != "GPA.ot-1" || productAcks.Load() != 2 {
+		t.Fatalf("oneTimeProductNotification ack failure should be non-fatal: %+v err=%v acks=%d", gotOT2, err, productAcks.Load())
+	}
+}

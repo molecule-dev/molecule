@@ -76,8 +76,20 @@ func (p *Provider) quotaExhausted(body []byte) bool {
 			return false
 		}
 	}
-	var problem struct{ Error struct{ Type string } }
-	return p.cfg.QuotaSemantics == MoonshotQuota && json.Unmarshal(body, &problem) == nil && problem.Error.Type == "exceeded_current_quota_error"
+	var problem struct {
+		Error struct {
+			Type *string
+			Code string
+		}
+	}
+	if p.cfg.QuotaSemantics != MoonshotQuota || json.Unmarshal(body, &problem) != nil {
+		return false
+	}
+	kind := problem.Error.Code
+	if problem.Error.Type != nil {
+		kind = *problem.Error.Type
+	}
+	return kind == "exceeded_current_quota_error"
 }
 
 func openAIQuotaExhausted(body []byte) bool {
@@ -157,7 +169,7 @@ func (p *Provider) retry(ctx context.Context, input ai.Chat, model string,
 				delay = min(time.Duration(min(seconds, 60))*time.Second, policy.MaxDelay)
 				event.RetryAfterSeconds = new(float64(seconds))
 			}
-		} else if p.cfg.Name == "minimax" || p.cfg.Name == "moonshot" {
+		} else if p.cfg.Name == "minimax" || p.cfg.Name == "moonshot" || p.cfg.Name == "alibaba" {
 			// The published clients apply exponential backoff for HTTP-date headers.
 			if seconds, err := strconv.ParseUint(strings.TrimSpace(retryHeader), 10, 64); err == nil {
 				limit = time.Minute

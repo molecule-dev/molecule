@@ -49,6 +49,7 @@ type responsesItem struct {
 	Type, ID, Name, Arguments string
 	CallID                    string `json:"call_id"`
 	Content                   []struct{ Type, Text string }
+	Summary                   []struct{ Type, Text string }
 }
 
 type responsesFrame struct {
@@ -126,8 +127,29 @@ func (s *responsesState) complete(response responsesEnvelope) error {
 					}
 				}
 			}
+		case "reasoning":
+			if s.provider == "alibaba" {
+				for _, part := range item.Summary {
+					if part.Type == "summary_text" && part.Text != "" {
+						if err := s.emit(ai.Event{Type: "thinking", Content: part.Text}); err != nil {
+							return err
+						}
+					}
+				}
+			} else if s.provider == "minimax" {
+				for _, part := range item.Content {
+					if part.Type == "reasoning_text" && part.Text != "" {
+						if err := s.emit(ai.Event{Type: "thinking", Content: part.Text}); err != nil {
+							return err
+						}
+					}
+				}
+			}
+			if err := s.finishItem(item, raw); err != nil {
+				return err
+			}
 		case "web_search_call":
-			if s.provider != "xai" {
+			if s.provider != "xai" && (s.provider != "moonshot" || s.reportSearch) {
 				s.searches++
 			}
 			fallthrough
@@ -175,6 +197,14 @@ func (s *responsesState) accept(frame responsesFrame) (bool, error) {
 		if frame.Delta != "" {
 			return false, s.emit(ai.Event{Type: "text", Content: frame.Delta})
 		}
+	case "response.reasoning_text.delta":
+		if (s.provider == "alibaba" || s.provider == "minimax") && frame.Delta != "" {
+			return false, s.emit(ai.Event{Type: "thinking", Content: frame.Delta})
+		}
+	case "response.reasoning_summary_text.delta":
+		if s.provider == "moonshot" && frame.Delta != "" {
+			return false, s.emit(ai.Event{Type: "thinking", Content: frame.Delta})
+		}
 	case "response.output_item.added", "response.output_item.done":
 		var item responsesItem
 		if err := json.Unmarshal(frame.Item, &item); err != nil {
@@ -184,10 +214,10 @@ func (s *responsesState) accept(frame responsesFrame) (bool, error) {
 			return false, s.finishItem(item, frame.Item)
 		}
 		if item.Type == "web_search_call" && s.provider != "xai" {
-			s.searches++
-			if s.provider == "alibaba" && !s.reportSearch {
+			if (s.provider == "alibaba" || s.provider == "moonshot") && !s.reportSearch {
 				return false, nil
 			}
+			s.searches++
 			return false, s.emit(ai.Event{Type: "usage", Usage: &ai.Usage{WebSearchRequests: s.searches}})
 		}
 		if item.Type == "function_call" {
@@ -234,7 +264,14 @@ func (s *responsesState) finishItem(item responsesItem, raw json.RawMessage) err
 	case "function_call":
 		pending, found := s.calls[item.ID]
 		_, duplicate := s.completed[item.CallID]
-		if item.CallID == "" || item.Name == "" || len(item.Arguments) > 1<<20 || !json.Valid([]byte(item.Arguments)) ||
+		args := item.Arguments
+		if len(args) > 1<<20 {
+			return ai.ErrProvider
+		}
+		if (s.provider == "alibaba" || s.provider == "minimax" || s.provider == "moonshot") && !json.Valid([]byte(args)) {
+			args = "{}"
+		}
+		if item.CallID == "" || item.Name == "" || !json.Valid([]byte(args)) ||
 			duplicate || len(s.completed) >= 64 || found && (item.CallID != pending.CallID || item.Name != pending.Name) {
 			return ai.ErrProvider
 		}
@@ -250,7 +287,7 @@ func (s *responsesState) finishItem(item responsesItem, raw json.RawMessage) err
 			signature = s.replayPrefix + string(encoded)
 		}
 		return s.emit(ai.Event{Type: "tool_use", ID: item.CallID, Name: item.Name,
-			Input: json.RawMessage(item.Arguments), Signature: signature})
+			Input: json.RawMessage(args), Signature: signature})
 	}
 	return nil
 }
@@ -262,6 +299,10 @@ func (s *responsesState) done(response responsesEnvelope) error {
 	switch s.provider {
 	case "xai":
 		searches = max(0, current.ServerTools.WebSearchCalls)
+	case "moonshot":
+		if !s.reportSearch {
+			searches = 0
+		}
 	case "alibaba":
 		if !s.reportSearch {
 			searches = 0

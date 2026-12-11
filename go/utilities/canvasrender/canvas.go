@@ -29,6 +29,10 @@ const (
 	SVG Format = "svg"
 	PNG Format = "png"
 	PDF Format = "pdf"
+
+	PNGContentType = "image/png"
+	SVGContentType = "image/svg+xml"
+	PDFContentType = "application/pdf"
 )
 
 var (
@@ -137,13 +141,13 @@ func (r *Renderer) Render(ctx context.Context, doc Document, options Options) (R
 	}
 	switch options.Format {
 	case SVG:
-		return Result{contents, "image/svg+xml", string(SVG)}, nil
+		return Result{contents, SVGContentType, string(SVG)}, nil
 	case PDF:
 		provider := r.config.PDF
 		if provider == nil {
 			provider, err = pdf.GetProvider(r.config.Registry)
 			if errors.Is(err, pdf.ErrUnbonded) {
-				return Result{portablePDF(doc, contents, width, height), "application/pdf", string(PDF)}, nil
+				return Result{portablePDF(doc, contents, width, height), PDFContentType, string(PDF)}, nil
 			}
 			if err != nil {
 				return Result{}, err
@@ -158,7 +162,7 @@ func (r *Renderer) Render(ctx context.Context, doc Document, options Options) (R
 		if !bytes.HasPrefix(result, []byte("%PDF-")) {
 			return Result{}, ErrRender
 		}
-		return Result{result, "application/pdf", string(PDF)}, nil
+		return Result{result, PDFContentType, string(PDF)}, nil
 	}
 	return Result{}, ErrDocument
 }
@@ -214,7 +218,7 @@ func (r *Renderer) renderPNG(ctx context.Context, doc Document, width, height, d
 		}
 		result = output.Bytes()
 	}
-	return Result{result, "image/png", string(PNG)}, nil
+	return Result{result, PNGContentType, string(PNG)}, nil
 }
 
 func renderError(ctx context.Context) error {
@@ -363,7 +367,7 @@ func (r *Renderer) layer(ctx context.Context, encoder *xml.Encoder, scene *svgSc
 		coord("y1", layer.Y1)
 		coord("y2", layer.Y2)
 	case "path":
-		if len(layer.D) > 128<<10 || !pathData.MatchString(layer.D) {
+		if len(layer.D) > 128<<10 || (layer.D != "" && !pathData.MatchString(layer.D)) {
 			return ErrDocument
 		}
 		add("d", layer.D)
@@ -553,7 +557,11 @@ func (r *Renderer) image(ctx context.Context, layer Layer) (string, error) {
 	}
 	if layer.Data != "" {
 		count++
-		header, encoded, ok := strings.Cut(layer.Data, ",")
+		raw := layer.Data
+		if !strings.HasPrefix(raw, "data:") {
+			raw = "data:" + raw
+		}
+		header, encoded, ok := strings.Cut(raw, ",")
 		if !ok || len(encoded) > 4<<20 || header != "data:image/png;base64" && header != "data:image/jpeg;base64" {
 			return "", ErrImage
 		}

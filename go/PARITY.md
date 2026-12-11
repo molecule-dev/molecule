@@ -8,17 +8,17 @@ Each inventory entry records a SHA-256 digest of the package's source files. Sou
 | API package group | Total | Verified | Partial | Unported |
 | --- | ---: | ---: | ---: | ---: |
 | ai | 7 | 6 | 1 | 0 |
-| bonds | 281 | 247 | 34 | 0 |
+| bonds | 281 | 272 | 9 | 0 |
 | ci | 1 | 1 | 0 | 0 |
-| core | 101 | 99 | 2 | 0 |
-| infrastructure | 6 | 3 | 3 | 0 |
+| core | 101 | 101 | 0 | 0 |
+| infrastructure | 6 | 6 | 0 | 0 |
 | locales | 37 | 37 | 0 | 0 |
 | middleware | 7 | 7 | 0 | 0 |
-| resources | 51 | 43 | 8 | 0 |
+| resources | 51 | 51 | 0 | 0 |
 | staging | 1 | 1 | 0 | 0 |
 | testing | 2 | 2 | 0 | 0 |
-| utilities | 34 | 30 | 4 | 0 |
-| **All packages** | 528 | 476 | 52 | 0 |
+| utilities | 34 | 34 | 0 | 0 |
+| **All packages** | 528 | 518 | 10 | 0 |
 
 Evidence modes count packages and may overlap.
 
@@ -27,9 +27,9 @@ Evidence modes count packages and may overlap.
 | --- | ---: |
 | browser-e2e | 5 |
 | client-e2e | 29 |
-| contract | 486 |
+| contract | 487 |
 | local-live | 230 |
-| stub-server | 209 |
+| stub-server | 214 |
 | vendor-live | 111 |
 
 Every row in [the inventory](parity.json) comes from an API package in the root npm workspaces. Packages start as unported. Add implementation files, named test cases and verification modes to [the evidence file](parity-evidence.json) as contracts pass. Use partial for a subset of a public contract and verified for its complete contract.

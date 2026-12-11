@@ -3,8 +3,10 @@ package message
 import (
 	"context"
 	"errors"
+	"math"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -115,6 +117,7 @@ func (s *Service) ListThreads(ctx context.Context, actor string, limit, offset i
 	if !uuid.Valid(actor) {
 		return ThreadPage{}, ErrUnauthorized
 	}
+	actor = strings.ToLower(actor)
 	limit, offset = pageLimit(limit), max(0, min(maxUnread, offset))
 	result := ThreadPage{Data: []Thread{}, Limit: limit, Offset: offset}
 	activity := database.TimestampExpression(s.query, `"lastMessageAt"`)
@@ -190,6 +193,7 @@ func (s *Service) Send(ctx context.Context, actor, id, body string, attachments 
 	}
 	var result Message
 	err = s.lock(ctx, actor, id, func(ctx context.Context, tx database.DataStore, parent Thread) error {
+		actor := strings.ToLower(actor)
 		field, unread := "unreadCountA", parent.UnreadA
 		if actor == parent.ParticipantA {
 			field, unread = "unreadCountB", parent.UnreadB
@@ -222,6 +226,7 @@ func (s *Service) MarkRead(ctx context.Context, actor, id string) error {
 	now := s.clock().UTC()
 	var notice ReadNotice
 	err := s.lock(ctx, actor, id, func(ctx context.Context, tx database.DataStore, parent Thread) error {
+		actor := strings.ToLower(actor)
 		field := "unreadCountB"
 		if actor == parent.ParticipantA {
 			field = "unreadCountA"
@@ -252,6 +257,7 @@ func (s *Service) mutate(ctx context.Context, actor, id string, values database.
 	if !uuid.Valid(actor) {
 		return Message{}, ErrUnauthorized
 	}
+	actor = strings.ToLower(actor)
 	id = storedID(id)
 	if id == "" {
 		return Message{}, ErrMessage
@@ -288,6 +294,7 @@ func (s *Service) Unread(ctx context.Context, actor string) (int64, error) {
 	if !uuid.Valid(actor) {
 		return 0, ErrUnauthorized
 	}
+	actor = strings.ToLower(actor)
 	result, err := s.query.Query(ctx, `SELECT COALESCE(SUM(CASE WHEN "participantAId" = $1 THEN "unreadCountA" ELSE "unreadCountB" END), 0)
 		FROM "message_threads" WHERE "participantAId" = $1 OR "participantBId" = $1`, actor)
 	if err != nil {
@@ -324,6 +331,7 @@ func participantThread(ctx context.Context, store database.DataStore, actor, id 
 	if !uuid.Valid(actor) {
 		return Thread{}, ErrUnauthorized
 	}
+	actor = strings.ToLower(actor)
 	id = storedID(id)
 	if id == "" {
 		return Thread{}, ErrThread
@@ -425,6 +433,24 @@ func whole(value any) int64 {
 		return number
 	case int32:
 		return int64(number)
+	case int:
+		return int64(number)
+	case uint64:
+		if number <= math.MaxInt64 {
+			return int64(number)
+		}
+		return 0
+	case uint32:
+		return int64(number)
+	case uint:
+		return int64(number)
+	case float64:
+		return int64(number)
+	case string:
+		if parsed, err := strconv.ParseInt(number, 10, 64); err == nil {
+			return parsed
+		}
+		return 0
 	default:
 		return 0
 	}

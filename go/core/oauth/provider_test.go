@@ -2,7 +2,9 @@ package oauth_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
 	"net/url"
 	"testing"
 
@@ -73,5 +75,113 @@ func TestOAuthProviderBindingAndOptionalAuthorization(t *testing.T) {
 	}
 	if _, err := noInitiator.Authorize(oauth.Authorization{State: "go-state"}); !errors.Is(err, oauth.ErrAuthorizationUnavailable) {
 		t.Fatal("missing initiation callback did not return its configuration signal")
+	}
+}
+
+func TestOAuthUserServerAndAuthorizeErrorParity(t *testing.T) {
+	ctx := t.Context()
+	verify := oauth.VerifyFunc(func(_ context.Context, exchange oauth.Exchange) (oauth.User, error) {
+		if exchange.Code == "explicit" {
+			return oauth.User{Subject: "sub-2", OAuthServer: "custom-server"}, nil
+		}
+		return oauth.User{Subject: "sub-1", Email: "user@example.test", EmailVerified: true}, nil
+	})
+
+	// 1. User.OAuthServer serializes as "oauthServer" with omitempty.
+	emptyJSON, err := json.Marshal(oauth.User{Subject: "sub-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var emptyMap map[string]any
+	if err := json.Unmarshal(emptyJSON, &emptyMap); err != nil {
+		t.Fatal(err)
+	}
+	if _, present := emptyMap["oauthServer"]; present {
+		t.Fatalf("expected empty OAuthServer to be omitted from JSON: %s", emptyJSON)
+	}
+
+	populatedJSON, err := json.Marshal(oauth.User{Subject: "sub-1", OAuthServer: "github"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var populatedMap map[string]any
+	if err := json.Unmarshal(populatedJSON, &populatedMap); err != nil {
+		t.Fatal(err)
+	}
+	if populatedMap["oauthServer"] != "github" {
+		t.Fatalf("expected oauthServer=github in JSON, got %s", populatedJSON)
+	}
+
+	// 2. ConfiguredProvider.Verify populates OAuthServer from ServerName when omitted and preserves explicit values.
+	provider, err := oauth.NewProvider(oauth.ProviderConfig{ServerName: "github", Verify: verify})
+	if err != nil {
+		t.Fatal(err)
+	}
+	user, err := provider.Verify(ctx, oauth.Exchange{Code: "default"})
+	if err != nil || user.OAuthServer != "github" {
+		t.Fatalf("expected OAuthServer defaulted to github, got user=%+v err=%v", user, err)
+	}
+	explicitUser, err := provider.Verify(ctx, oauth.Exchange{Code: "explicit"})
+	if err != nil || explicitUser.OAuthServer != "custom-server" {
+		t.Fatalf("expected explicit OAuthServer preserved, got user=%+v err=%v", explicitUser, err)
+	}
+
+	// 3. Unconfigured GetAuthorizeURL (nil) -> ErrAuthorizationNotConfigured (404), backward-compatible with ErrAuthorizationUnavailable.
+	statusFor := func(err error) int {
+		switch {
+		case errors.Is(err, oauth.ErrAuthorizationNotConfigured):
+			return http.StatusNotFound
+		case errors.Is(err, oauth.ErrAuthorizationUnavailable):
+			return http.StatusServiceUnavailable
+		default:
+			return http.StatusInternalServerError
+		}
+	}
+
+	_, noBuilderErr := provider.Authorize(oauth.Authorization{State: "state-1"})
+	if !errors.Is(noBuilderErr, oauth.ErrAuthorizationNotConfigured) {
+		t.Fatalf("expected ErrAuthorizationNotConfigured when GetAuthorizeURL is nil, got %v", noBuilderErr)
+	}
+	if !errors.Is(noBuilderErr, oauth.ErrAuthorizationUnavailable) {
+		t.Fatalf("expected backward compatibility with ErrAuthorizationUnavailable, got %v", noBuilderErr)
+	}
+	if statusFor(noBuilderErr) != http.StatusNotFound {
+		t.Fatalf("expected 404 mapping for unconfigured GetAuthorizeURL, got %d", statusFor(noBuilderErr))
+	}
+
+	// 4. Configured GetAuthorizeURL returning nil or empty URL -> ErrAuthorizationUnavailable (503), NOT ErrAuthorizationNotConfigured.
+	nilBuilder, err := oauth.NewProvider(oauth.ProviderConfig{
+		ServerName:      "github",
+		Verify:          verify,
+		GetAuthorizeURL: func(oauth.Authorization) (*url.URL, error) { return nil, nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, nilURLErr := nilBuilder.Authorize(oauth.Authorization{State: "state-2"})
+	if !errors.Is(nilURLErr, oauth.ErrAuthorizationUnavailable) {
+		t.Fatalf("expected ErrAuthorizationUnavailable when GetAuthorizeURL returns nil, got %v", nilURLErr)
+	}
+	if errors.Is(nilURLErr, oauth.ErrAuthorizationNotConfigured) {
+		t.Fatalf("nil URL from GetAuthorizeURL must not match ErrAuthorizationNotConfigured: %v", nilURLErr)
+	}
+	if statusFor(nilURLErr) != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 mapping for nil URL, got %d", statusFor(nilURLErr))
+	}
+
+	emptyBuilder, err := oauth.NewProvider(oauth.ProviderConfig{
+		ServerName:      "github",
+		Verify:          verify,
+		GetAuthorizeURL: func(oauth.Authorization) (*url.URL, error) { return &url.URL{}, nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, emptyURLErr := emptyBuilder.Authorize(oauth.Authorization{State: "state-3"})
+	if !errors.Is(emptyURLErr, oauth.ErrAuthorizationUnavailable) || errors.Is(emptyURLErr, oauth.ErrAuthorizationNotConfigured) {
+		t.Fatalf("expected ErrAuthorizationUnavailable (not NotConfigured) for empty URL, got %v", emptyURLErr)
+	}
+	if statusFor(emptyURLErr) != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 mapping for empty URL, got %d", statusFor(emptyURLErr))
 	}
 }

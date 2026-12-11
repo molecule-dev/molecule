@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/oauth"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
@@ -72,11 +74,16 @@ func flowDigest(value string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+func oauthServerNotConfigured(w http.ResponseWriter, status int, server string) {
+	writeErrorParams(w, status, "user.error.oauthServerNotConfigured",
+		fmt.Sprintf("OAuth server %q is not configured.", server), map[string]any{"server": server})
+}
+
 func (h handlers) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 	server := chi.URLParam(r, "provider")
 	provider, ok := oauth.GetAuthorizer(h.oauth.registry, server)
 	if !ok {
-		userError(w, http.StatusNotFound, "oauthServerNotConfigured", "OAuth provider is unavailable.")
+		oauthServerNotConfigured(w, http.StatusNotFound, server)
 		return
 	}
 	state, verifier, challenge := flowTokens()
@@ -84,7 +91,7 @@ func (h handlers) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 	redirectURI := h.oauth.appOrigin
 	if form, ok := provider.(oauth.FormPostAuthorizer); ok && form.UsesFormPost() {
 		if redirectURI == "" || !h.auth.cookiesEnabled() {
-			userError(w, http.StatusServiceUnavailable, "oauthServerNotConfigured", "OAuth provider is unavailable.")
+			oauthServerNotConfigured(w, http.StatusServiceUnavailable, server)
 			return
 		}
 		redirectURI += oauthFormPostPath(server)
@@ -93,11 +100,11 @@ func (h handlers) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 	}
 	authorizeURL, err := provider.Authorize(oauth.Authorization{State: state, Challenge: challenge, ChallengeMethod: oauth.S256, RedirectURI: redirectURI})
 	if errors.Is(err, oauth.ErrAuthorizationUnavailable) {
-		userError(w, http.StatusNotFound, "oauthServerNotConfigured", "OAuth provider is unavailable.")
+		oauthServerNotConfigured(w, http.StatusNotFound, server)
 		return
 	}
 	if err != nil || !oauth.TrustedURL(authorizeURL) {
-		userError(w, http.StatusServiceUnavailable, "oauthServerNotConfigured", "OAuth provider is unavailable.")
+		oauthServerNotConfigured(w, http.StatusServiceUnavailable, server)
 		return
 	}
 	if err = h.store.createOAuthFlow(r.Context(), h.clock().UTC(), state, verifier, server, redirectURI); err != nil {
@@ -131,6 +138,9 @@ func (h handlers) completeOAuthLogin(w http.ResponseWriter, r *http.Request, inp
 	verifier, validVerifier := httpmiddleware.Cookie(r, h.auth.cookieName("oauth_verifier"))
 	for _, name := range []string{"oauth_state", "oauth_verifier", "oauth_redirect"} {
 		h.auth.cookie(w, h.auth.cookieName(name), "", true, -1)
+		if h.auth.secure {
+			http.SetCookie(w, &http.Cookie{Name: name, Path: "/", MaxAge: -1, HttpOnly: true})
+		}
 	}
 	if !validState || !validVerifier || len(state) != 64 || len(verifier) != 43 || subtle.ConstantTimeCompare([]byte(state), []byte(input.State)) != 1 {
 		userError(w, http.StatusForbidden, "oauthStateMismatch", "OAuth state mismatch.")
@@ -138,7 +148,7 @@ func (h handlers) completeOAuthLogin(w http.ResponseWriter, r *http.Request, inp
 	}
 	provider, known := oauth.GetVerifier(h.oauth.registry, input.Server)
 	if !known {
-		userError(w, http.StatusBadRequest, "oauthServerNotConfigured", "OAuth provider is unavailable.")
+		oauthServerNotConfigured(w, http.StatusBadRequest, input.Server)
 		return
 	}
 	now := h.clock().UTC()
@@ -153,11 +163,12 @@ func (h handlers) completeOAuthLogin(w http.ResponseWriter, r *http.Request, inp
 	}
 	user, err := provider.Verify(r.Context(), oauth.Exchange{Code: input.Code, Verifier: verifier, RedirectURI: redirectURI})
 	if errors.Is(err, oauth.ErrRejected) || err == nil && (user.Subject == "" || len(user.Subject) > 255) {
+		recordUserEvent(h.resourceEvents, "user.login_failed", "", analytics.Properties{"reason": "oauth_verification_failed", "provider": input.Server})
 		userError(w, http.StatusForbidden, "oauthVerificationFailed", "OAuth verification failed.")
 		return
 	}
 	if err != nil {
-		userError(w, http.StatusInternalServerError, "oauthVerificationFailed", "OAuth verification failed.")
+		userError(w, http.StatusInternalServerError, "oauthLoginFailed", "OAuth login failed.")
 		return
 	}
 	deviceID := randomID()
@@ -167,7 +178,7 @@ func (h handlers) completeOAuthLogin(w http.ResponseWriter, r *http.Request, inp
 			avatar = &image
 		}
 	}
-	account, err := h.store.oauthLogin(r.Context(), input.Server, user, avatar, deviceID, input.Device, now, h.oauth.revokeAPI)
+	account, outcome, err := h.store.oauthLogin(r.Context(), input.Server, user, avatar, deviceID, input.Device, now, h.oauth.revokeAPI)
 	if errors.Is(err, errOAuthTwoFactorRequired) {
 		const key = "user.error.twoFactorRequiresPassword"
 		httpmiddleware.WriteJSON(w, http.StatusForbidden, object{
@@ -177,6 +188,7 @@ func (h handlers) completeOAuthLogin(w http.ResponseWriter, r *http.Request, inp
 		return
 	}
 	if errors.Is(err, errOAuthEmailCollision) {
+		recordUserEvent(h.resourceEvents, "user.login_failed", "", analytics.Properties{"reason": "oauth_email_collision", "provider": input.Server})
 		userError(w, http.StatusConflict, "oauthEmailCollision", "An account already exists for this email.")
 		return
 	}
@@ -185,6 +197,23 @@ func (h handlers) completeOAuthLogin(w http.ResponseWriter, r *http.Request, inp
 		return
 	}
 	id, _ := account["id"].(string)
+	switch outcome {
+	case oauthOutcomeCreated:
+		recordUserEvent(h.resourceEvents, "user.signup", id, analytics.Properties{"method": "oauth", "provider": input.Server})
+		var emailPtr, namePtr *string
+		if raw, ok := account["email"].(string); ok && raw != "" {
+			emailPtr = &raw
+		}
+		if raw, ok := account["name"].(string); ok && raw != "" {
+			namePtr = &raw
+		}
+		identifyUser(r.Context(), h.registry, id, emailPtr, namePtr)
+	case oauthOutcomeClaimed:
+		recordUserEvent(h.resourceEvents, "user.oauth_linked", id, analytics.Properties{"provider": input.Server, "reason": "verified_email_claimed_unverified_account"})
+		recordUserEvent(h.resourceEvents, "user.login", id, analytics.Properties{"method": "oauth", "provider": input.Server})
+	default:
+		recordUserEvent(h.resourceEvents, "user.login", id, analytics.Properties{"method": "oauth", "provider": input.Server})
+	}
 	if browserLocation != "" {
 		if _, err := h.auth.issue(w, id, deviceID); err != nil {
 			userError(w, http.StatusInternalServerError, "failedToCreateSession", "Could not create the session.")

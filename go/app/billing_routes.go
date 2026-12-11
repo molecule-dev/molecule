@@ -121,6 +121,18 @@ func (h handlers) billingRouteProvider(platform string, native payments.Verifier
 			}
 			return err == nil && value.ID == record.TransactionID && value.Status == payments.Canceled, err
 		}
+	} else if canceller, ok := native.(payments.CancellationProvider); ok {
+		billing.CancelSubscription = func(ctx context.Context, user string) (bool, error) {
+			record, err := h.billing.ledger.FindByUser(ctx, user, platform)
+			if err != nil || record == nil || record.TransactionID == "" {
+				return false, err
+			}
+			value, err := canceller.CancelSubscription(ctx, record.TransactionID)
+			if errors.Is(err, payments.ErrSubscriptionEnded) {
+				return false, nil
+			}
+			return err == nil && value.ID == record.TransactionID && value.Status == payments.Canceled, err
+		}
 	}
 	if portal, ok := native.(payments.PortalProvider); ok {
 		billing.Portal = func(ctx context.Context, user, returnURL string) (string, error) {

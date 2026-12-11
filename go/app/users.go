@@ -7,8 +7,13 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/core/analytics"
+	"github.com/molecule-dev/molecule/go/core/logger"
+	"github.com/molecule-dev/molecule/go/core/password"
+	"github.com/molecule-dev/molecule/go/core/payments"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/wiretext"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	userresource "github.com/molecule-dev/molecule/go/resources/user"
@@ -18,9 +23,26 @@ func userError(w http.ResponseWriter, status int, suffix, message string) {
 	httpmiddleware.WriteError(w, status, "user.error."+suffix, message)
 }
 
-func normalizeIdentity(w http.ResponseWriter, input *accountInput) bool {
+func writeErrorParams(w http.ResponseWriter, status int, key, fallback string, params map[string]any) {
+	httpmiddleware.WriteJSON(w, status, httpmiddleware.ErrorBody{
+		Error:    httpmiddleware.ErrorMessage(w, key, fallback, params),
+		ErrorKey: key,
+	})
+}
+
+func passwordMaxLimit(provider password.Provider) int {
+	maxBytes := userresource.MaxPasswordBytes
+	if policy, ok := provider.(password.CredentialPolicy); ok {
+		if limit := policy.MaxPasswordBytes(""); limit > 0 {
+			maxBytes = limit
+		}
+	}
+	return min(maxBytes, userresource.MaxPasswordCharacters)
+}
+
+func (h handlers) normalizeIdentity(w http.ResponseWriter, input *accountInput) bool {
 	if err := normalizeAccount(input); err != nil {
-		writeAccountError(w, err)
+		h.writeAccountError(w, err)
 		return false
 	}
 	return true
@@ -28,15 +50,15 @@ func normalizeIdentity(w http.ResponseWriter, input *accountInput) bool {
 
 func (h handlers) validPassword(w http.ResponseWriter, value string) bool {
 	if failure := passwordFailure(value, h.passwords); failure != nil {
-		writeAccountError(w, failure)
+		h.writeAccountError(w, failure)
 		return false
 	}
 	return true
 }
 
-func credentialConflict(w http.ResponseWriter, err error) bool {
+func (h handlers) credentialConflict(w http.ResponseWriter, err error) bool {
 	if failure := accountConflict(err); failure != nil {
-		writeAccountError(w, failure)
+		h.writeAccountError(w, failure)
 		return true
 	}
 	return false
@@ -56,7 +78,7 @@ func (h handlers) signUp(w http.ResponseWriter, r *http.Request) {
 		_ = json.Unmarshal(request.User, &nested)
 		if _, hasPassword := nested["password"]; hasPassword {
 			if err := normalizeAccountUsername(&input); err != nil {
-				writeAccountError(w, err)
+				h.writeAccountError(w, err)
 				return
 			}
 			userError(w, http.StatusBadRequest, "bodyNestedUnderUser", `This body nests its fields under "user"; send username, email and password at the top level.`)
@@ -80,7 +102,7 @@ func (h handlers) signUp(w http.ResponseWriter, r *http.Request) {
 		httpmiddleware.WriteJSON(w, http.StatusCreated, object{"props": props, "user": props, "accessToken": session.Token})
 		return
 	}
-	writeAccountResult(w, http.StatusCreated, session, err)
+	h.writeAccountResult(w, http.StatusCreated, session, err)
 }
 
 func (h handlers) logIn(w http.ResponseWriter, r *http.Request) {
@@ -106,7 +128,7 @@ func (h handlers) logIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	session, err := h.accounts.SignIn(r.Context(), w, input)
-	writeAccountResult(w, http.StatusOK, session, err)
+	h.writeAccountResult(w, http.StatusOK, session, err)
 }
 
 // nestedLoginCredentials recognizes an envelope before looking up any account.
@@ -151,7 +173,7 @@ func nestedLoginCredentials(raw json.RawMessage) (string, bool) {
 	return envelope, found
 }
 
-func writeAccountResult(w http.ResponseWriter, status int, session userresource.AccountSession, err error) {
+func (h handlers) writeAccountResult(w http.ResponseWriter, status int, session userresource.AccountSession, err error) {
 	if err == nil {
 		httpmiddleware.WriteJSON(w, status, object{"props": session.User, "user": session.User, "accessToken": session.Token})
 		return
@@ -162,14 +184,21 @@ func writeAccountResult(w http.ResponseWriter, status int, session userresource.
 			httpmiddleware.WriteJSON(w, http.StatusPartialContent, object{"twoFactorRequired": true})
 			return
 		}
-		writeAccountError(w, failure)
+		h.writeAccountError(w, failure)
 		return
 	}
 	userError(w, http.StatusInternalServerError, "loginFailed", "Login failed.")
 }
 
-func writeAccountError(w http.ResponseWriter, err *userresource.AccountError) {
-	httpmiddleware.WriteError(w, err.Status, err.ErrorKey, err.Message)
+func (h handlers) writeAccountError(w http.ResponseWriter, err *userresource.AccountError) {
+	switch err.ErrorKey {
+	case "user.error.passwordTooShort":
+		writeErrorParams(w, err.Status, err.ErrorKey, err.Message, map[string]any{"min": userresource.MinPasswordCharacters})
+	case "user.error.passwordTooLong":
+		writeErrorParams(w, err.Status, err.ErrorKey, err.Message, map[string]any{"max": passwordMaxLimit(h.passwords)})
+	default:
+		httpmiddleware.WriteError(w, err.Status, err.ErrorKey, err.Message)
+	}
 }
 
 func (h handlers) writeSignedIn(w http.ResponseWriter, status int, user object, userID, deviceID string) {
@@ -182,12 +211,12 @@ func (h handlers) writeSignedIn(w http.ResponseWriter, status int, user object, 
 }
 
 func (h handlers) logOut(w http.ResponseWriter, r *http.Request, session identity) {
-	_, err := h.store.deleteDevice(r.Context(), session.UserID, session.DeviceID)
-	h.auth.clear(w)
-	if err != nil {
-		userError(w, http.StatusInternalServerError, "logoutFailed", "Could not revoke the session.")
-		return
+	if _, err := h.store.deleteDevice(r.Context(), session.UserID, session.DeviceID); err != nil {
+		if log, ok := bond.Get[logger.Logger](h.registry, logger.Category); ok {
+			log.Log(r.Context(), logger.Warn, "Failed to delete device on logout", logger.Field{Key: "userId", Value: session.UserID})
+		}
 	}
+	h.auth.clear(w)
 	httpmiddleware.WriteJSON(w, http.StatusOK, object{"success": true})
 }
 
@@ -212,10 +241,34 @@ func (h handlers) profile(w http.ResponseWriter, r *http.Request, session identi
 			body["accessToken"] = session.headerToken
 		}
 	}
+	if plans, ok := bond.Get[payments.PlanService](h.registry, payments.PlanCategory); ok {
+		planKey, _ := user["planKey"].(string)
+		if plan, found := plans.FindByKey(planKey); found {
+			info := struct {
+				payments.Plan
+				IsExpired  bool    `json:"isExpired"`
+				ExpiresAt  *string `json:"expiresAt,omitempty"`
+				AutoRenews bool    `json:"autoRenews"`
+			}{
+				Plan:       plan,
+				AutoRenews: user["planAutoRenews"] == true,
+			}
+			if raw, ok := user["planExpiresAt"].(string); ok && raw != "" {
+				info.ExpiresAt = &raw
+				if parsed, parseErr := time.Parse(time.RFC3339Nano, raw); parseErr == nil {
+					info.IsExpired = parsed.Before(h.clock())
+				}
+			}
+			body["plan"] = info
+		} else {
+			body["plan"] = plans.Default()
+		}
+	}
 	secrets, err := h.store.userSecrets(r.Context(), session.UserID)
 	if err == nil && secrets != nil {
 		body["twoFactorEnabled"] = user["twoFactorEnabled"] == true
-		body["hasPendingTwoFactor"] = secrets["pendingTwoFactorSecret"] != nil
+		pending, _ := secrets["pendingTwoFactorSecret"].(string)
+		body["hasPendingTwoFactor"] = pending != ""
 	}
 	httpmiddleware.WriteJSON(w, http.StatusOK, body)
 }
@@ -258,7 +311,7 @@ func (h handlers) updateUser(w http.ResponseWriter, r *http.Request, session ide
 		userError(w, http.StatusBadRequest, "usernameCannotBeEmpty", "Username cannot be empty.")
 		return
 	}
-	if !normalizeIdentity(w, &profile) {
+	if !h.normalizeIdentity(w, &profile) {
 		return
 	}
 	fields := object{}
@@ -313,8 +366,7 @@ func (h handlers) updateUser(w http.ResponseWriter, r *http.Request, session ide
 		}
 		if next != email {
 			var verified bool
-			provider, _ := current["oauthServer"].(string)
-			expectedPassword, verified = h.authorizeEmailChange(w, r, session.UserID, input.CurrentPassword, provider != "")
+			expectedPassword, verified = h.authorizeEmailChange(w, r, session.UserID, input.CurrentPassword)
 			if !verified {
 				return
 			}
@@ -332,7 +384,7 @@ func (h handlers) updateUser(w http.ResponseWriter, r *http.Request, session ide
 			userError(w, http.StatusForbidden, "currentPasswordIncorrect", "Current password is incorrect.")
 			return
 		}
-		if !credentialConflict(w, err) {
+		if !h.credentialConflict(w, err) {
 			userError(w, http.StatusInternalServerError, "failedToUpdateUser", "Could not update the user.")
 		}
 		return
@@ -360,14 +412,14 @@ func userProfileLimit(w http.ResponseWriter, suffix, message string, limit int) 
 	})
 }
 
-func (h handlers) authorizeEmailChange(w http.ResponseWriter, r *http.Request, userID, password string, oauthBacked bool) (string, bool) {
+func (h handlers) authorizeEmailChange(w http.ResponseWriter, r *http.Request, userID, password string) (string, bool) {
 	row, err := h.store.userSecrets(r.Context(), userID)
 	if err != nil {
 		userError(w, http.StatusInternalServerError, "failedToReadUser", "Could not read the user.")
 		return "", false
 	}
 	oldHash, _ := row["passwordHash"].(string)
-	if row != nil && oldHash == "" && oauthBacked {
+	if row != nil && oldHash == "" {
 		return "", true
 	}
 	if password == "" {
@@ -438,8 +490,13 @@ func (h handlers) updatePassword(w http.ResponseWriter, r *http.Request, session
 }
 
 func (h handlers) deleteUser(w http.ResponseWriter, r *http.Request, session identity) {
-	if err := h.store.deleteUser(r.Context(), session.UserID); err != nil {
+	deleted, err := h.store.deleteUser(r.Context(), session.UserID)
+	if err != nil {
 		userError(w, http.StatusInternalServerError, "failedToDeleteUser", "Could not delete the user.")
+		return
+	}
+	if !deleted {
+		userError(w, http.StatusNotFound, "notFound", "User not found.")
 		return
 	}
 	h.invalidatePlan(session.UserID)

@@ -97,6 +97,9 @@ func (p *Provider) Send(ctx context.Context, to, message string, options sms.Opt
 	if err := sms.Validate(to, message, options); err != nil {
 		return sms.Result{}, err
 	}
+	if err := p.validateCredentials(); err != nil {
+		return sms.Result{}, err
+	}
 	from := options.From
 	if from == "" {
 		from = p.config.DefaultFrom
@@ -121,7 +124,7 @@ func (p *Provider) Send(ctx context.Context, to, message string, options sms.Opt
 	}
 	if !options.ScheduledAt.IsZero() {
 		if p.config.MessagingServiceSID == "" {
-			return sms.Result{}, errors.New("sms twilio: scheduled messages require a messaging service SID")
+			return sms.Result{}, fmt.Errorf("%w: twilio scheduled messages require a messaging service SID", sms.ErrScheduling)
 		}
 		values.Set("SendAt", options.ScheduledAt.UTC().Format("2006-01-02T15:04:05.000Z"))
 		values.Set("ScheduleType", "fixed")
@@ -164,9 +167,11 @@ func (p *Provider) GetStatus(ctx context.Context, id string) (sms.Delivery, erro
 			stamp, err = time.Parse(time.RFC3339Nano, remote.Updated)
 		}
 		if err != nil {
-			stamp, _ = http.ParseTime(remote.Updated)
+			stamp, err = http.ParseTime(remote.Updated)
 		}
-		result.DeliveredAt = stamp.UTC()
+		if err == nil && !stamp.IsZero() {
+			result.DeliveredAt = stamp.UTC()
+		}
 	}
 	message := strings.TrimSpace(remote.ErrorMessage)
 	if len(message) <= 2048 {
@@ -186,15 +191,22 @@ func (p *Provider) GetStatus(ctx context.Context, id string) (sms.Delivery, erro
 	return result, nil
 }
 
-func (p *Provider) request(ctx context.Context, method, suffix string, values url.Values) (messageResponse, error) {
+func (p *Provider) validateCredentials() error {
 	if p.config.AccountSID == "" {
-		return messageResponse{}, p.secrets.NotConfigured(accountName, "SMS delivery")
+		return p.secrets.NotConfigured(accountName, "SMS delivery")
 	}
 	if !sid.MatchString(p.config.AccountSID) {
-		return messageResponse{}, errors.New("sms twilio: invalid account SID")
+		return errors.New("sms twilio: invalid account SID")
 	}
 	if p.config.AuthToken == "" {
-		return messageResponse{}, p.secrets.NotConfigured(tokenName, "SMS delivery")
+		return p.secrets.NotConfigured(tokenName, "SMS delivery")
+	}
+	return nil
+}
+
+func (p *Provider) request(ctx context.Context, method, suffix string, values url.Values) (messageResponse, error) {
+	if err := p.validateCredentials(); err != nil {
+		return messageResponse{}, err
 	}
 	headers := http.Header{"Accept": {"application/json"}, "Authorization": {
 		"Basic " + base64.StdEncoding.EncodeToString([]byte(p.config.AccountSID+":"+p.config.AuthToken)),

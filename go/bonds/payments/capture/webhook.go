@@ -181,8 +181,11 @@ func (p *Provider) BuildWebhookRequest(input BuildWebhook) (WebhookRequest, erro
 	}
 	headers := make(http.Header)
 	headers.Set("Content-Type", "application/json")
-	headers.Set(SignatureHeader, SignWebhookPayload(payload, fallback(input.Secret, p.secret), when))
-	p.ledger.records.WebhookEvents = append(p.ledger.records.WebhookEvents, WebhookEvent{ID: eventID, Type: input.Type, CreatedAt: p.now()})
+	signature := SignWebhookPayload(payload, fallback(input.Secret, p.secret), when)
+	headers.Set(SignatureHeader, signature)
+	p.ledger.records.WebhookEvents = append(p.ledger.records.WebhookEvents, WebhookEvent{
+		ID: eventID, Type: input.Type, RawBody: string(payload), Signature: signature, CreatedAt: p.now(),
+	})
 	return WebhookRequest{Body: payload, Headers: headers, ID: eventID}, nil
 }
 
@@ -257,7 +260,7 @@ func parseWebhookEvent(event payments.Webhook) (parsedWebhook, error) {
 	return result, nil
 }
 
-func (p *Provider) verifyWebhook(headers http.Header, payload []byte, now time.Time) (payments.Webhook, error) {
+func (p *Provider) verifyWebhook(headers http.Header, payload []byte, now time.Time) (payments.Webhook, parsedWebhook, error) {
 	var input struct {
 		ID, Type string
 		Created  int64
@@ -268,15 +271,44 @@ func (p *Provider) verifyWebhook(headers http.Header, payload []byte, now time.T
 	signed := len(values) == 1 && VerifyWebhookSignature(payload, values[0], p.secret, now, p.config.WebhookTolerance)
 	valid := signed && json.Unmarshal(payload, &input) == nil && input.Type != "" && input.ID != "" &&
 		input.Created > 0 && !input.LiveMode
+	var event payments.Webhook
+	var parsed parsedWebhook
+	if valid {
+		event = payments.Webhook{ID: input.ID, Type: input.Type, Created: time.Unix(input.Created, 0).UTC(), Data: input.Data.Object}
+		var err error
+		parsed, err = parseWebhookEvent(event)
+		if err != nil {
+			valid = false
+		}
+	}
+	delivery := Delivery{ID: input.ID, Type: input.Type, Verified: valid, ReceivedAt: now}
+	if valid {
+		delivery.Result = cloneParsedWebhookEvent(&parsed.ParsedWebhookEvent)
+	}
 	p.ledger.mu.Lock()
-	p.ledger.records.Deliveries = append(p.ledger.records.Deliveries, Delivery{ID: input.ID, Type: input.Type, Verified: valid, ReceivedAt: now})
+	p.ledger.records.Deliveries = append(p.ledger.records.Deliveries, delivery)
 	defer p.ledger.mu.Unlock()
 	if !valid {
 		p.log("handleWebhookEvent", "", "null")
-		return payments.Webhook{}, payments.ErrInvalidSignature
+		return payments.Webhook{}, parsedWebhook{}, payments.ErrInvalidSignature
 	}
 	p.log("handleWebhookEvent", input.ID, "ok")
-	return payments.Webhook{ID: input.ID, Type: input.Type, Created: time.Unix(input.Created, 0).UTC(), Data: input.Data.Object}, nil
+	return event, parsed, nil
+}
+
+// HandleWebhookEvent verifies a signed capture webhook request and returns the normalized event.
+func (p *Provider) HandleWebhookEvent(ctx context.Context, headers http.Header, payload []byte, now time.Time) (ParsedWebhookEvent, error) {
+	if err := ctx.Err(); err != nil {
+		return ParsedWebhookEvent{}, err
+	}
+	if now.IsZero() {
+		now = p.now()
+	}
+	_, parsed, err := p.verifyWebhook(headers, payload, now.UTC())
+	if err != nil {
+		return ParsedWebhookEvent{}, err
+	}
+	return parsed.ParsedWebhookEvent, nil
 }
 
 func (p *Provider) VerifyNotification(ctx context.Context, headers http.Header, payload []byte, now time.Time) (payments.Notification, error) {
@@ -286,7 +318,7 @@ func (p *Provider) VerifyNotification(ctx context.Context, headers http.Header, 
 	if now.IsZero() {
 		now = p.now()
 	}
-	event, err := p.verifyWebhook(headers, payload, now.UTC())
+	event, parsed, err := p.verifyWebhook(headers, payload, now.UTC())
 	if err != nil {
 		return payments.Notification{}, err
 	}
@@ -298,8 +330,7 @@ func (p *Provider) VerifyNotification(ctx context.Context, headers http.Header, 
 	default:
 		return payments.Notification{}, nil
 	}
-	parsed, err := parseWebhookEvent(event)
-	if err != nil || parsed.Subscription == nil || parsed.subscriptionID == "" || parsed.Subscription.CustomerID == "" {
+	if parsed.Subscription == nil || parsed.subscriptionID == "" || parsed.Subscription.CustomerID == "" {
 		return payments.Notification{}, payments.ErrInvalidSignature
 	}
 	subscription := parsed.Subscription

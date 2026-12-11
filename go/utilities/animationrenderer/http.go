@@ -46,9 +46,15 @@ func NewHTTPHandler(queue *Queue, options HTTPOptions) (http.Handler, error) {
 			writeAnimationJSON(w, http.StatusBadRequest, errorBody{message})
 			return
 		}
-		if options.Validate != nil && options.Validate(r.Context(), doc, render) != nil {
-			writeAnimationJSON(w, http.StatusBadRequest, errorBody{"Validation failed"})
-			return
+		if options.Validate != nil {
+			if err := options.Validate(r.Context(), doc, render); err != nil {
+				message := err.Error()
+				if message == "" {
+					message = "Validation failed"
+				}
+				writeAnimationJSON(w, http.StatusBadRequest, errorBody{message})
+				return
+			}
 		}
 		job, err := queue.submit(owner, id, doc, render)
 		switch {
@@ -99,6 +105,21 @@ func parseRenderRequest(body json.RawMessage) (Document, Options, string, string
 	if json.Unmarshal(fields["duration"], &duration) != nil || duration <= 0 {
 		return Document{}, Options{}, "", "doc.duration must be a positive number"
 	}
+	if fpsRaw, exists := fields["fps"]; exists && resourcewire.JSONType(fpsRaw) != "number" {
+		return Document{}, Options{}, "", "doc has invalid dimensions, duration, fps or background"
+	}
+	if bgRaw, exists := fields["background"]; exists && resourcewire.JSONType(bgRaw) != "string" {
+		return Document{}, Options{}, "", "doc has invalid dimensions, duration, fps or background"
+	}
+	var rawLayers []json.RawMessage
+	if json.Unmarshal(fields["layers"], &rawLayers) != nil {
+		return Document{}, Options{}, "", "doc.layers must be an array"
+	}
+	for _, rawLayer := range rawLayers {
+		if !validRequestLayer(rawLayer, 0) {
+			return Document{}, Options{}, "", "doc.layers contains a malformed animation layer"
+		}
+	}
 	var doc Document
 	if err := json.Unmarshal(docRaw, &doc); err != nil {
 		return Document{}, Options{}, "", "doc has invalid dimensions, duration, fps or background"
@@ -112,8 +133,21 @@ func parseRenderRequest(body json.RawMessage) (Document, Options, string, string
 		_ = json.Unmarshal(raw, &rawOptions)
 		if value, exists := rawOptions["format"]; exists {
 			var format Format
-			if json.Unmarshal(value, &format) != nil || format != Lottie && format != MP4 && format != GIF {
+			if resourcewire.JSONType(value) != "string" || json.Unmarshal(value, &format) != nil || format != Lottie && format != MP4 && format != GIF {
 				return Document{}, Options{}, "", "options.format must be one of: lottie, mp4, gif"
+			}
+		}
+		if value, exists := rawOptions["fps"]; exists && resourcewire.JSONType(value) != "number" {
+			return Document{}, Options{}, "", "options has an invalid resolution, fps or jobId"
+		}
+		if value, exists := rawOptions["jobId"]; exists && resourcewire.JSONType(value) != "string" {
+			return Document{}, Options{}, "", "options has an invalid resolution, fps or jobId"
+		}
+		if value, exists := rawOptions["resolution"]; exists {
+			var res map[string]json.RawMessage
+			if resourcewire.JSONType(value) != "object" || json.Unmarshal(value, &res) != nil ||
+				resourcewire.JSONType(res["width"]) != "number" || resourcewire.JSONType(res["height"]) != "number" {
+				return Document{}, Options{}, "", "options has an invalid resolution, fps or jobId"
 			}
 		}
 		if json.Unmarshal(raw, &options) != nil {
@@ -121,6 +155,80 @@ func parseRenderRequest(body json.RawMessage) (Document, Options, string, string
 		}
 	}
 	return doc, options.Options, options.ID, ""
+}
+
+func validRequestLayer(raw json.RawMessage, depth int) bool {
+	if depth >= 64 || resourcewire.JSONType(raw) != "object" {
+		return false
+	}
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return false
+	}
+	if resourcewire.JSONType(fields["id"]) != "string" || resourcewire.JSONType(fields["shape"]) != "object" {
+		return false
+	}
+	var kind string
+	if resourcewire.JSONType(fields["kind"]) != "string" || json.Unmarshal(fields["kind"], &kind) != nil || !layerKind(kind) {
+		return false
+	}
+	if childrenRaw, exists := fields["children"]; exists {
+		var children []json.RawMessage
+		if resourcewire.JSONType(childrenRaw) != "array" || json.Unmarshal(childrenRaw, &children) != nil {
+			return false
+		}
+		for _, child := range children {
+			if !validRequestLayer(child, depth+1) {
+				return false
+			}
+		}
+	}
+	if transformRaw, exists := fields["transform"]; exists {
+		var transform map[string]json.RawMessage
+		if resourcewire.JSONType(transformRaw) != "object" || json.Unmarshal(transformRaw, &transform) != nil {
+			return false
+		}
+		for _, key := range []string{"x", "y", "rotation", "scaleX", "scaleY", "opacity"} {
+			if value, ok := transform[key]; ok && resourcewire.JSONType(value) != "number" {
+				return false
+			}
+		}
+	}
+	if tracksRaw, exists := fields["tracks"]; exists {
+		var tracks map[string]json.RawMessage
+		if resourcewire.JSONType(tracksRaw) != "object" || json.Unmarshal(tracksRaw, &tracks) != nil {
+			return false
+		}
+		for _, trackRaw := range tracks {
+			var frames []json.RawMessage
+			if resourcewire.JSONType(trackRaw) != "array" || json.Unmarshal(trackRaw, &frames) != nil {
+				return false
+			}
+			for _, frameRaw := range frames {
+				var frame map[string]json.RawMessage
+				if resourcewire.JSONType(frameRaw) != "object" || json.Unmarshal(frameRaw, &frame) != nil {
+					return false
+				}
+				if resourcewire.JSONType(frame["time"]) != "number" {
+					return false
+				}
+				valueType := resourcewire.JSONType(frame["value"])
+				if valueType != "number" && valueType != "string" {
+					return false
+				}
+				if easingRaw, ok := frame["easing"]; ok {
+					var easing Easing
+					if resourcewire.JSONType(easingRaw) != "string" || json.Unmarshal(easingRaw, &easing) != nil {
+						return false
+					}
+					if _, err := ApplyEasing(.5, easing); err != nil {
+						return false
+					}
+				}
+			}
+		}
+	}
+	return true
 }
 
 func (q *Queue) serveJob(w http.ResponseWriter, r *http.Request, owner string) {

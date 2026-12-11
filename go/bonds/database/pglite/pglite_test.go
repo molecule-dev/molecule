@@ -181,3 +181,69 @@ func TestLivePGliteSocketCRUDAndDurability(t *testing.T) {
 		t.Fatalf("restarting the PGlite engine lost the row or retained a rolled-back write: %+v %v", row, err)
 	}
 }
+
+func TestPGliteChooseDataDirAndCapabilities(t *testing.T) {
+	t.Setenv(DataDirectoryKey, "")
+	if got := ChooseDataDir(EmbeddedConfig{}); got != DefaultDataDir {
+		t.Fatalf("default dataDir = %q, want %q", got, DefaultDataDir)
+	}
+	t.Setenv(DataDirectoryKey, MemoryDirectory)
+	if got := ChooseDataDir(EmbeddedConfig{}); got != MemoryDirectory {
+		t.Fatalf("env dataDir = %q, want %q", got, MemoryDirectory)
+	}
+	if got := ChooseDataDir(EmbeddedConfig{DataDir: "./custom-pglite"}); got != "./custom-pglite" {
+		t.Fatalf("explicit dataDir = %q, want ./custom-pglite", got)
+	}
+	caps := SQLCapabilities()
+	if !reflect.DeepEqual(caps, (&Pool{}).SQLCapabilities()) {
+		t.Fatal("package SQLCapabilities diverged from Pool.SQLCapabilities")
+	}
+	for _, feature := range []database.SQLFeature{database.ForeignKeyAction, database.PartialIndex, database.UniquePartialIndex} {
+		if caps[feature].Support != database.SQLNative || caps[feature].Note == "" {
+			t.Errorf("expected native support and note for %s", feature)
+		}
+	}
+}
+
+func TestPGliteConfigAndURLValidation(t *testing.T) {
+	t.Setenv(SocketURLKey, "")
+	if _, err := OpenConfig(t.Context(), Config{}); !errors.Is(err, ErrConfig) {
+		t.Fatalf("empty socket URL = %v, want ErrConfig", err)
+	}
+	if _, err := OpenConfig(t.Context(), Config{URL: "postgres://postgres@127.0.0.1:5432/postgres", AcquireTimeout: -time.Second}); !errors.Is(err, ErrConfig) {
+		t.Fatalf("negative acquire timeout = %v, want ErrConfig", err)
+	}
+	for _, valid := range []string{
+		"postgres://postgres@localhost:5432/postgres",
+		"postgresql://postgres@LOCALHOST:5432/postgres",
+		"postgres://postgres@[::1]:5432/postgres?connect_timeout=5&statement_timeout=1000",
+	} {
+		out, err := connectionURL(valid)
+		if err != nil {
+			t.Fatalf("valid loopback URL %q rejected: %v", valid, err)
+		}
+		parsed, err := url.Parse(out)
+		if err != nil || parsed.Query().Get("pool_max_conns") != "1" || parsed.Query().Get("sslmode") != "disable" {
+			t.Fatalf("normalized socket URL lost single-connection policy: %s", out)
+		}
+	}
+	for _, invalid := range []string{
+		"http://postgres@127.0.0.1:5432/postgres",
+		"postgres://127.0.0.1:5432/postgres",
+		"postgres://postgres@127.0.0.1:5432/postgres#frag",
+		"postgres://postgres@127.0.0.1:5432/postgres?unknown_opt=1",
+	} {
+		if _, err := connectionURL(invalid); !errors.Is(err, ErrConfig) {
+			t.Fatalf("invalid socket URL %q accepted: %v", invalid, err)
+		}
+	}
+	var observed database.Failure
+	wrap := failureObserver(func(f database.Failure) { observed = f })
+	wrap(database.Failure{Bond: "database-postgresql", Operation: "query", Code: "23505"})
+	if observed.Bond != "database-pglite" || observed.Operation != "query" || observed.Code != "23505" {
+		t.Fatalf("failureObserver did not rewrite bond: %+v", observed)
+	}
+	if failureObserver(nil) != nil {
+		t.Fatal("failureObserver(nil) should return nil")
+	}
+}

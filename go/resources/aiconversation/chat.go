@@ -24,8 +24,9 @@ func prepareAttachments(source []Attachment) ([]ai.Block, []AttachmentInfo, erro
 	metadata := make([]AttachmentInfo, 0, len(source))
 	for _, attachment := range source {
 		media, params, err := mime.ParseMediaType(attachment.MediaType)
+		kind, sub, hasSubtype := strings.Cut(media, "/")
 		filename := attachment.Filename
-		if err != nil || len(params) != 0 || len(filename) > 255 || strings.ContainsAny(filename, "\x00\r\n") ||
+		if err != nil || !hasSubtype || kind == "" || sub == "" || len(params) != 0 || len(filename) > 255 || strings.ContainsAny(filename, "\x00\r\n") ||
 			attachment.Data == "" || len(attachment.Data) > 1<<20 {
 			return nil, nil, ErrAttachment
 		}
@@ -33,12 +34,12 @@ func prepareAttachments(source []Attachment) ([]ai.Block, []AttachmentInfo, erro
 		if err != nil {
 			return nil, nil, ErrAttachment
 		}
-		kind, _, _ := strings.Cut(media, "/")
 		block := ai.Block{Type: kind, MediaType: media, Data: attachment.Data, Filename: filename}
 		switch {
 		case media == "application/pdf":
 			block.Type = "document"
 		case kind == "image", kind == "audio", kind == "video":
+			block.Filename = ""
 		default:
 			label := filename
 			if label == "" {
@@ -79,7 +80,7 @@ func (s *Service) Chat(ctx context.Context, user, project string, input Input, e
 		return err
 	}
 	if s.provider == nil {
-		return finishWithError(emit, "conversation.error.aiNotConfigured", "AI provider is not configured")
+		return finishWithError(emit, "conversation.error.aiNotConfigured", "AI provider not configured")
 	}
 	model := input.Model
 	if model == "" && slices.Contains(s.models, conversation.Context.Model) {
@@ -167,7 +168,11 @@ func (s *Service) reply(ctx context.Context, user string, conversation Conversat
 			if len(tools) >= 128 || len(event.Input) > 1<<16 {
 				return ErrReplyLimit
 			}
-			tools = append(tools, ToolCall{ID: event.ID, Name: event.Name, Input: slices.Clone(event.Input)})
+			toolInput := slices.Clone(event.Input)
+			if len(toolInput) == 0 {
+				toolInput = json.RawMessage("null")
+			}
+			tools = append(tools, ToolCall{ID: event.ID, Name: event.Name, Input: toolInput})
 		case "usage", "done":
 			if event.Usage != nil {
 				value := *event.Usage
@@ -194,7 +199,7 @@ func (s *Service) reply(ctx context.Context, user string, conversation Conversat
 	}
 	if err != nil || !terminal {
 		s.track(ctx, "conversation.ai_error", conversation.ProjectID, conversation.ID, nil)
-		return finishWithError(emit, "conversation.error.streamError", "AI response could not be completed")
+		return finishWithError(emit, "conversation.error.streamError", "AI streaming error")
 	}
 	if usage != nil && (usage.InputTokens > 0 || usage.OutputTokens > 0) {
 		s.track(ctx, "conversation.ai_response", conversation.ProjectID, conversation.ID, analytics.Properties{

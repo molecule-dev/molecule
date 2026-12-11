@@ -137,7 +137,7 @@ func userBillingHTTP(t *testing.T, pool database.Pool) {
 		}
 		return fmt.Errorf("store endpoint unavailable in the fixture")
 	}}
-	captured := &capturedAnalytics{events: make(chan analytics.Event, 16)}
+	captured := &capturedAnalytics{events: make(chan analytics.Event, 64)}
 	f := newResourceFixture(t, Config{Database: pool, Clock: func() time.Time { return now }, Resources: []Resource{ResourceUser, ResourcePayment}, Analytics: captured,
 		BillingProviders: map[string]payments.Verifier{"stripe": provider, "go-store": receipts,
 			"go-verification-off": verificationOff, "go-notifications-off": notificationsOff},

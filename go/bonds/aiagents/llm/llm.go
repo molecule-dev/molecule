@@ -201,6 +201,14 @@ func addUsage(total *ai.Usage, current ai.Usage) {
 	total.CacheCreationTokens += current.CacheCreationTokens
 	total.ReasoningTokens += current.ReasoningTokens
 	total.WebSearchRequests += current.WebSearchRequests
+	if current.MeteredOutputTokens != nil {
+		if total.MeteredOutputTokens == nil {
+			sum := *current.MeteredOutputTokens
+			total.MeteredOutputTokens = &sum
+		} else {
+			*total.MeteredOutputTokens += *current.MeteredOutputTokens
+		}
+	}
 }
 
 func run(ctx context.Context, provider ai.Provider, request ai.Chat, input aiagents.Input, ready map[string]tool, limit int) (aiagents.Result, error) {
@@ -239,15 +247,18 @@ func run(ctx context.Context, provider ai.Provider, request ai.Chat, input aiage
 		assistant = append(assistant, current.tools...)
 		request.Messages = append(request.Messages, ai.Message{Role: ai.Assistant, Blocks: assistant, Reasoning: current.thinking})
 		step, blocks, err := invokeTools(ctx, ready, current, input.MaxToolResultChars)
-		result.Steps = append(result.Steps, step)
 		if err != nil {
 			return failed(err)
 		}
+		result.Steps = append(result.Steps, step)
 		request.Messages = append(request.Messages, ai.Message{Role: ai.User, Blocks: blocks})
 	}
 	if !input.FinalSynthesisOnBudgetExhaustion {
 		result.Output = lastText
 		return result, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return failed(err)
 	}
 	request.Tools = nil
 	instruction := synthesisRequest

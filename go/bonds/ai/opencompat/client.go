@@ -43,17 +43,17 @@ type Config struct {
 	// DisableServerTools supports Zhipu model rehosts that accept only function tools.
 	DisableServerTools bool
 	// WaitForCredit retries DeepSeek account-balance rejections with a cancelable caller context.
-	WaitForCredit   bool
-	ModelAliases    map[string]string
-	QuotaSemantics  QuotaSemantics
-	Retry           RetryPolicy
-	OnRateLimit     func(ai.RateLimitEvent)
-	StreamTimeouts  StreamTimeouts
-	OnStreamStall   func(ai.StreamStallEvent)
-	Timeout         time.Duration
-	Client          httpclient.StreamingClient `json:"-"`
-	localContract   bool
-	miniMaxChatPath string
+	WaitForCredit  bool
+	ModelAliases   map[string]string
+	QuotaSemantics QuotaSemantics
+	Retry          RetryPolicy
+	OnRateLimit    func(ai.RateLimitEvent)
+	StreamTimeouts StreamTimeouts
+	OnStreamStall  func(ai.StreamStallEvent)
+	Timeout        time.Duration
+	Client         httpclient.StreamingClient `json:"-"`
+	localContract  bool
+	chatPath       string
 }
 
 // Provider implements one OpenAI-compatible chat endpoint.
@@ -90,7 +90,7 @@ func New(cfg Config) (*Provider, error) {
 			cfg.MaxTokens = 4096
 		}
 	}
-	if cfg.Name == "minimax" {
+	if cfg.Name == "minimax" || cfg.Name == "alibaba" || cfg.Name == "moonshot" {
 		cfg.IncludeUsage = true
 	}
 	if cfg.QuotaSemantics == "" {
@@ -102,7 +102,7 @@ func New(cfg Config) (*Provider, error) {
 		if cfg.Name == "moonshot" {
 			cfg.QuotaSemantics = MoonshotQuota
 		}
-		if cfg.Name == "alibaba" && canUseToolResponsesHost(cfg.Name, host) {
+		if cfg.Name == "alibaba" {
 			cfg.QuotaSemantics = AlibabaQuota
 		}
 		if cfg.Name == "zhipu" {
@@ -167,15 +167,11 @@ func toolResponsesEndpoint(config Config, endpoint *url.URL) string {
 	host := strings.ToLower(strings.TrimSuffix(endpoint.Hostname(), "."))
 	path := "/v1/responses"
 	switch name {
-	case "moonshot":
-		if host != "api.moonshot.ai" && host != "api.moonshot.cn" {
-			return ""
-		}
-	case "minimax":
+	case "moonshot", "minimax", "alibaba":
 		if !canUseToolResponsesHost(name, host) {
 			return ""
 		}
-		chatPath := config.miniMaxChatPath
+		chatPath := config.chatPath
 		if chatPath == "" {
 			chatPath = "/v1/chat/completions"
 		}
@@ -185,7 +181,10 @@ func toolResponsesEndpoint(config Config, endpoint *url.URL) string {
 			address.Path, _ = url.PathUnescape(address.RawPath)
 			return address.String()
 		}
-	case "xai", "alibaba":
+		if name == "alibaba" {
+			return ""
+		}
+	case "xai":
 		const completionsPath = "/v1/chat/completions"
 		if !canUseToolResponsesHost(name, host) || !strings.HasSuffix(endpoint.Path, completionsPath) {
 			return ""
@@ -201,6 +200,8 @@ func canUseToolResponsesHost(name, host string) bool {
 	switch name {
 	case "xai":
 		return host == "api.x.ai"
+	case "moonshot":
+		return host == "api.moonshot.ai" || host == "api.moonshot.cn"
 	case "minimax":
 		return host == "api.minimax.io" || host == "api.minimaxi.com"
 	case "alibaba":
@@ -306,8 +307,8 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 			}
 			return reply.Status, reply.Header, nil, err
 		})
-		if p.cfg.Name == "minimax" && response.Status == http.StatusBadRequest {
-			return emitMiniMaxBadRequest(ctx, input, response.Body, emit)
+		if disambiguatesBadRequest(p.cfg.Name) && response.Status == http.StatusBadRequest {
+			return emitVendorBadRequest(ctx, p.cfg.Name, input, response.Body, emit)
 		}
 		if err != nil {
 			var upstream *httpclient.Error
@@ -378,12 +379,12 @@ func (p *Provider) streamAttempt(ctx context.Context, input ai.Chat, model strin
 	if response.Body != nil {
 		defer response.Body.Close()
 	}
-	if p.cfg.Name == "minimax" && response.Status == http.StatusBadRequest {
+	if disambiguatesBadRequest(p.cfg.Name) && response.Status == http.StatusBadRequest {
 		var body []byte
 		if response.Body != nil {
-			body, _ = io.ReadAll(io.LimitReader(response.Body, maxMiniMaxErrorBody+1))
+			body, _ = io.ReadAll(io.LimitReader(response.Body, maxVendorErrorBody+1))
 		}
-		return nil, emitMiniMaxBadRequest(streamContext, input, body, emit)
+		return nil, emitVendorBadRequest(streamContext, p.cfg.Name, input, body, emit)
 	}
 	if err != nil {
 		var upstream *httpclient.Error
@@ -456,7 +457,8 @@ func (p *Provider) chatStream(input ai.Chat, meta ai.Meta, emit ai.Emit) streamS
 	conventions := vendorChatConventions(p.cfg.Name)
 	return streamState{meta: meta, emit: emit, tools: make(map[int]*toolState), reasoningFirst: conventions,
 		checkIdentity: conventions, alibaba: p.cfg.Name == "alibaba", deepSeek: p.cfg.Name == "deepseek",
-		zhipu: p.cfg.Name == "zhipu", xai: p.cfg.Name == "xai", minimax: p.cfg.Name == "minimax", user: input.EndUserID.Value()}
+		zhipu: p.cfg.Name == "zhipu", xai: p.cfg.Name == "xai", minimax: p.cfg.Name == "minimax",
+		moonshot: p.cfg.Name == "moonshot", user: input.EndUserID.Value()}
 }
 
 func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, error) {

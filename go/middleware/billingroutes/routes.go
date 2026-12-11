@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -62,19 +64,20 @@ type PlanState struct {
 }
 
 type Config struct {
-	Tiers         *Tiers
-	Provider      *Provider
-	ProviderName  string
-	ResolveUser   func(*http.Request) string
-	GetPricing    func() []PricingTier
-	FormatPrice   func(int64, string) string
-	ResolveStatus func(context.Context, string, *http.Request) (*Status, error)
-	UserPlan      func(context.Context, string) (PlanState, error)
-	Plans         payments.PlanService
-	Redirects     payments.Redirects
-	Clock         func() time.Time
-	Logger        logger.Logger
-	Secrets       *secrets.Service
+	Tiers              *Tiers
+	Provider           *Provider
+	ProviderName       string
+	AllowLocalCheckout bool
+	ResolveUser        func(*http.Request) string
+	GetPricing         func() []PricingTier
+	FormatPrice        func(int64, string) string
+	ResolveStatus      func(context.Context, string, *http.Request) (*Status, error)
+	UserPlan           func(context.Context, string) (PlanState, error)
+	Plans              payments.PlanService
+	Redirects          payments.Redirects
+	Clock              func() time.Time
+	Logger             logger.Logger
+	Secrets            *secrets.Service
 }
 
 type handler struct{ config Config }
@@ -203,7 +206,7 @@ func (h handler) checkout(w http.ResponseWriter, r *http.Request, user string) {
 	if configError(w, err) {
 		return
 	}
-	if err == nil && hostedURL(result.CheckoutURL) {
+	if err == nil && h.hostedURL(result.CheckoutURL) {
 		httpmiddleware.WriteJSON(w, 200, map[string]string{"checkoutUrl": result.CheckoutURL})
 		return
 	}
@@ -268,7 +271,7 @@ func (h handler) portal(w http.ResponseWriter, r *http.Request, user string) {
 	if configError(w, err) {
 		return
 	}
-	if err != nil || !hostedURL(target) {
+	if err != nil || !h.hostedURL(target) {
 		failed(w, 502, "billing.portalFailed", "Could not create customer-portal session. Try again later.")
 		return
 	}
@@ -358,7 +361,38 @@ func statusFor(id, name string, limits json.RawMessage, free bool) Status {
 	return Status{id, category, name, limits, free}
 }
 
-func hostedURL(raw string) bool {
+func (h handler) hostedURL(raw string) bool {
 	uri, err := url.Parse(raw)
-	return err == nil && uri.Scheme == "https" && uri.Hostname() != "" && uri.User == nil
+	if err != nil || uri.Hostname() == "" || uri.User != nil || uri.Opaque != "" || strings.ContainsAny(uri.Path, "\\\r\n\t") {
+		return false
+	}
+	loopback := isLoopbackHost(uri.Hostname())
+	if uri.Scheme == "https" && !loopback {
+		return true
+	}
+	if strings.EqualFold(os.Getenv("NODE_ENV"), "production") || !loopback {
+		return false
+	}
+	if uri.Scheme != "http" && uri.Scheme != "https" {
+		return false
+	}
+	if h.config.AllowLocalCheckout {
+		return true
+	}
+	if origin := h.config.Redirects.Origin(); origin != "" {
+		base, err := url.Parse(origin)
+		if err == nil && isLoopbackHost(base.Hostname()) &&
+			uri.Scheme == base.Scheme && strings.EqualFold(uri.Host, base.Host) {
+			return true
+		}
+	}
+	return false
+}
+
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

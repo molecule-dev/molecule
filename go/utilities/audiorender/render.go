@@ -28,9 +28,10 @@ const (
 )
 
 var (
-	ErrOptions = errors.New("audio render: invalid session or options")
-	ErrPath    = errors.New("audio render: file is outside the allowed media or output directory")
-	ErrRender  = errors.New("audio render: could not complete the mix")
+	ErrOptions           = errors.New("audio render: invalid session or options")
+	ErrPath              = errors.New("audio render: file is outside the allowed media or output directory")
+	ErrRender            = errors.New("audio render: could not complete the mix")
+	ErrFFmpegUnavailable = errors.New("audio render: ffmpeg was not found. Install ffmpeg or configure FFMPEG_PATH")
 )
 
 type Clip struct {
@@ -101,7 +102,10 @@ func Open(config Config) (*Renderer, error) {
 		return nil, err
 	}
 	if config.FFmpeg == "" {
-		config.FFmpeg = "ffmpeg"
+		config.FFmpeg = os.Getenv("FFMPEG_PATH")
+		if config.FFmpeg == "" {
+			config.FFmpeg = "ffmpeg"
+		}
 	}
 	if config.Timeout < 0 || config.MaxOutputBytes < 0 || config.MaxOutputBytes > 1<<30 ||
 		config.MaxRemoteBytes < 0 || config.MaxRemoteBytes > 1<<30 {
@@ -577,6 +581,9 @@ func (r *Renderer) stage(ctx context.Context, session Session, options Options) 
 	if err := ffmpeg.Run(); err != nil {
 		if ctx.Err() != nil {
 			return stagedAudio{}, ctx.Err()
+		}
+		if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
+			return stagedAudio{}, ErrFFmpegUnavailable
 		}
 		return stagedAudio{}, ErrRender
 	}

@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/mail"
 	"strings"
@@ -11,12 +13,16 @@ import (
 
 	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/i18n"
+	"github.com/molecule-dev/molecule/go/core/logger"
 	"github.com/molecule-dev/molecule/go/core/password"
+	"github.com/molecule-dev/molecule/go/core/pushnotifications"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	requestanalytics "github.com/molecule-dev/molecule/go/middleware/analytics"
 	deviceresource "github.com/molecule-dev/molecule/go/resources/device"
 	userresource "github.com/molecule-dev/molecule/go/resources/user"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 type accountManager struct {
@@ -76,7 +82,7 @@ func normalizeAccountProfile(input *accountInput) *userresource.AccountError {
 			input.Email = nil
 		} else {
 			parsed, err := mail.ParseAddress(email)
-			if err != nil || parsed.Address != email || !strings.Contains(email, ".") || len(email) > 1023 {
+			if err != nil || parsed.Address != email || !validation.IsEmail(email, false) || len(email) > 1023 {
 				return accountFailure(http.StatusBadRequest, "emailInvalid", "Invalid email address.", "email-invalid", "email")
 			}
 			input.Email = &email
@@ -91,9 +97,11 @@ func normalizeAccountProfile(input *accountInput) *userresource.AccountError {
 func passwordFailure(value string, provider password.Provider) *userresource.AccountError {
 	switch {
 	case userresource.PasswordTooShort(value):
-		return accountFailure(http.StatusBadRequest, "passwordTooShort", "Password must be at least 8 characters.", "password-too-short", "password")
+		return accountFailure(http.StatusBadRequest, "passwordTooShort",
+			fmt.Sprintf("Password must be at least %d characters", userresource.MinPasswordCharacters), "password-too-short", "password")
 	case userresource.PasswordTooLong(value, provider, ""):
-		return accountFailure(http.StatusBadRequest, "passwordTooLong", "Password is too long.", "password-too-long", "password")
+		return accountFailure(http.StatusBadRequest, "passwordTooLong",
+			fmt.Sprintf("Password must be at most %d characters", passwordMaxLimit(provider)), "password-too-long", "password")
 	}
 	return nil
 }
@@ -142,6 +150,7 @@ func (a *accountManager) CreateAccount(ctx context.Context, writer http.Response
 		return userresource.AccountSession{}, accountFailure(http.StatusInternalServerError, "failedToCreateUser", "Could not create the user.", "", "")
 	}
 	recordUserEvent(a.events, "user.signup", userID, analytics.Properties{"method": "password"})
+	identifyUser(ctx, a.registry, userID, input.Email, input.Name)
 	return a.session(writer, row, token, deviceID), nil
 }
 
@@ -209,7 +218,51 @@ func (a *accountManager) SignIn(ctx context.Context, writer http.ResponseWriter,
 		method = "reset_token"
 	}
 	recordUserEvent(a.events, "user.login", userID, analytics.Properties{"method": method})
+	a.notifyOtherDevices(ctx, userID, deviceID, input.Device)
 	return a.session(writer, user, token, deviceID), nil
+}
+
+func (a *accountManager) notifyOtherDevices(ctx context.Context, userID, currentDeviceID, deviceName string) {
+	if a.registry == nil || a.store.devicesService == nil {
+		return
+	}
+	provider, ok := pushnotifications.GetProvider(a.registry)
+	if !ok {
+		return
+	}
+	devices, err := a.store.devicesService.GetWithPushSubscription(ctx, userID)
+	if err != nil || len(devices) == 0 {
+		return
+	}
+	if strings.TrimSpace(deviceName) == "" {
+		deviceName = "Unknown"
+	}
+	translator, _ := bond.Get[i18n.Provider](a.registry, i18n.Category)
+	title := i18n.Translate(translator, "user.notification.newLogin", nil, i18n.Options{Fallback: "New Login"})
+	body := i18n.Translate(translator, "user.notification.newLoginBody", map[string]any{"deviceName": deviceName}, i18n.Options{Fallback: "New login from " + deviceName + "."})
+	payload := pushnotifications.Payload{
+		Title: title,
+		Options: &pushnotifications.Display{
+			Body: body,
+			Data: map[string]any{
+				"titleKey": "user.notification.newLogin",
+				"bodyKey":  "user.notification.newLoginBody",
+			},
+		},
+	}
+	log, hasLog := bond.Get[logger.Logger](a.registry, logger.Category)
+	for _, dev := range devices {
+		if dev.ID == currentDeviceID || len(dev.PushSubscription) == 0 {
+			continue
+		}
+		var sub pushnotifications.Subscription
+		if err := json.Unmarshal(dev.PushSubscription, &sub); err != nil {
+			continue
+		}
+		if _, err := provider.Send(ctx, sub, payload, nil); err != nil && hasLog {
+			log.Log(ctx, logger.Warn, "Failed to send login push notification", logger.Field{Key: "deviceId", Value: dev.ID})
+		}
+	}
 }
 
 func (a *accountManager) rejectSignIn() (userresource.AccountSession, error) {

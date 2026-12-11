@@ -12,8 +12,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/bonds/database/internal/lifecycle"
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/processlifecycle"
 )
 
 var ErrConfig = errors.New("pglite: configure a local PGlite PostgreSQL socket URL")
@@ -77,6 +79,25 @@ func failureObserver(observe database.Observer) database.Observer {
 		failure.Bond = "database-pglite"
 		observe(failure)
 	}
+}
+
+func reportConnectFailure(observe database.Observer, err error) {
+	if observe == nil || err == nil {
+		return
+	}
+	code := "DatabaseError"
+	switch {
+	case errors.Is(err, context.Canceled):
+		code = "canceled"
+	case errors.Is(err, context.DeadlineExceeded):
+		code = "deadline"
+	}
+	observe(database.Failure{Bond: "database-pglite", Operation: "connect", Code: code})
+}
+
+// RegisterLifecycle installs PGlite's readiness check and ordered shutdown hook.
+func (p *Pool) RegisterLifecycle(bindings *processlifecycle.Bindings) (func(), error) {
+	return lifecycle.Register(bindings, p, "the local PGlite engine accepts a query")
 }
 
 func connectionURL(raw string) (string, error) {

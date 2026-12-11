@@ -92,6 +92,26 @@ func (p *Provider) verifyWebhook(ctx context.Context, session remote, headers ht
 	return event, nil
 }
 
+// EventType maps a PayPal webhook event type to the shared simplified payment event vocabulary.
+func EventType(eventType string) string {
+	switch eventType {
+	case "BILLING.SUBSCRIPTION.CREATED", "BILLING.SUBSCRIPTION.ACTIVATED":
+		return "created"
+	case "BILLING.SUBSCRIPTION.UPDATED", "BILLING.SUBSCRIPTION.RE-ACTIVATED", "PAYMENT.SALE.COMPLETED":
+		return "renewed"
+	case "BILLING.SUBSCRIPTION.CANCELLED":
+		return "canceled"
+	case "BILLING.SUBSCRIPTION.SUSPENDED":
+		return "paused"
+	case "BILLING.SUBSCRIPTION.EXPIRED":
+		return "expired"
+	case "PAYMENT.SALE.REFUNDED", "PAYMENT.SALE.REVERSED":
+		return "refund"
+	default:
+		return eventType
+	}
+}
+
 func (p *Provider) VerifyNotification(ctx context.Context, headers http.Header, raw []byte, now time.Time) (payments.Notification, error) {
 	session, err := p.connect()
 	if err != nil {
@@ -131,12 +151,15 @@ func (p *Provider) VerifyNotification(ctx context.Context, headers http.Header, 
 	}
 	when := parseTime(event.Created)
 	if when == nil || when.Unix() <= 0 || when.After(now.Add(5*time.Minute)) || !validID(row.ID, "I-") ||
-		!validID(row.PlanID, "P-") || !validID(row.Subscriber.PayerID, "") {
+		!validID(row.PlanID, "P-") {
 		return payments.Notification{}, payments.ErrInvalidSignature
 	}
 	status := NormalizeStatus(row.Status)
 	if status == payments.Pending || status == payments.Unknown {
 		return payments.Notification{}, nil
+	}
+	if !validID(row.Subscriber.PayerID, "") {
+		return payments.Notification{}, payments.ErrInvalidSignature
 	}
 	plan, err := p.planOrFallback(ctx, session, row.PlanID)
 	if err != nil {

@@ -305,3 +305,156 @@ func TestPortableSafeConditionSyntax(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkflowCustomEvaluatorTriggersAndTemplates(t *testing.T) {
+	// Custom Evaluator override.
+	customEvalCalled := false
+	engine, err := New(Options{
+		Evaluator: func(expr string, ctx map[string]any) bool {
+			customEvalCalled = true
+			return expr == "custom-ok" && ctx["flag"] == true
+		},
+		Triggers: map[string]Trigger{
+			"ok": func(_ context.Context, _ map[string]any) (map[string]any, error) {
+				return map[string]any{
+					"flag":  true,
+					"title": "hello",
+					"rows":  []any{"first", nil, "third"},
+				}, nil
+			},
+			"fail": func(_ context.Context, values map[string]any) (map[string]any, error) {
+				values["mutated"] = "before-error"
+				return nil, errors.New("trigger failed")
+			},
+		},
+		Actions: map[string]Handler{
+			"capture": func(_ context.Context, params map[string]any) (any, error) {
+				return params, nil
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Custom evaluator + template edge cases (string .length is "", array .length is "3",
+	// indexed elements including nil -> "", missing -> "", nested arrays/maps).
+	run := engine.Execute(t.Context(), Definition{
+		Trigger: "ok",
+		Steps: []Step{
+			Condition{Expression: "custom-ok"},
+			Action{
+				Name: "capture",
+				Params: map[string]any{
+					"strLen":  "${$.title.length}",
+					"arrLen":  "${$.rows.length}",
+					"row0":    "${$.rows.0}",
+					"row1":    "${$.rows.1}",
+					"missing": "${$.does.not.exist}",
+					"nested":  []any{"a-${$.rows.2}", map[string]any{"k": "${$.title}"}},
+				},
+				Output: "captured",
+			},
+		},
+	})
+	if !run.OK || !customEvalCalled || len(run.Trace) != 2 {
+		t.Fatalf("custom evaluator or template run failed: ok=%v called=%v trace=%+v", run.OK, customEvalCalled, run.Trace)
+	}
+	captured, _ := run.Context["captured"].(map[string]any)
+	if captured["strLen"] != "" || captured["arrLen"] != "3" || captured["row0"] != "first" ||
+		captured["row1"] != "" || captured["missing"] != "" {
+		t.Fatalf("unexpected template resolution values: %+v", captured)
+	}
+	nested, _ := captured["nested"].([]any)
+	nestedMap, _ := nested[1].(map[string]any)
+	if len(nested) != 2 || nested[0] != "a-third" || nestedMap["k"] != "hello" {
+		t.Fatalf("nested template resolution failed: %+v", nested)
+	}
+
+	// Unknown trigger produces index -1 and Errored trace.
+	unknown := engine.Execute(t.Context(), Definition{Trigger: "missing-trigger"})
+	if unknown.OK || len(unknown.Trace) != 1 || unknown.Trace[0].Index != -1 || unknown.Trace[0].Outcome != Errored {
+		t.Fatalf("unknown trigger did not report index -1 error: %+v", unknown)
+	}
+
+	// Failing trigger preserves pre-error mutations on the run context without mutating TriggerInput.
+	input := map[string]any{"initial": "seed"}
+	failed := engine.Execute(t.Context(), Definition{Trigger: "fail", TriggerInput: input, Steps: []Step{Action{Name: "capture"}}})
+	if failed.OK || len(failed.Trace) != 1 || failed.Trace[0].Index != -1 || failed.Trace[0].Outcome != Errored ||
+		failed.Context["mutated"] != "before-error" || input["mutated"] != nil {
+		t.Fatalf("failing trigger did not isolate or preserve context properly: run=%+v input=%+v", failed, input)
+	}
+}
+
+func TestWorkflowHTTPAndOptionValidation(t *testing.T) {
+	// New(Options) validation errors.
+	for name, opts := range map[string]Options{
+		"negative timeout":  {RunTimeout: -time.Second},
+		"negative maxDelay": {MaxDelay: -time.Second},
+		"origin with path":  {HTTPOrigins: []string{"https://approved.example/path"}},
+		"origin with query": {HTTPOrigins: []string{"https://approved.example?a=1"}},
+		"origin with user":  {HTTPOrigins: []string{"https://user@approved.example"}},
+		"non-http scheme":   {HTTPOrigins: []string{"ftp://approved.example"}},
+	} {
+		if _, err := New(opts); !errors.Is(err, ErrDefinition) {
+			t.Errorf("%s: expected ErrDefinition, got %v", name, err)
+		}
+	}
+
+	// HTTP stub verifying default GET, query params, plain-text response, and malformed JSON error.
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/text":
+			if r.Method != http.MethodGet || r.URL.Query().Get("q") != "go" {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("plain-body"))
+		case "/bad-json":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte("{not-json"))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer stub.Close()
+
+	client, err := nethttp.New(nethttp.Config{RejectRedirects: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine, err := New(Options{
+		HTTP:        client,
+		HTTPOrigins: []string{stub.URL},
+		Triggers: map[string]Trigger{
+			"start": func(context.Context, map[string]any) (map[string]any, error) {
+				return map[string]any{"term": "go"}, nil
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	textRun := engine.Execute(t.Context(), Definition{
+		Trigger: "start",
+		Steps: []Step{
+			HTTP{URL: stub.URL + "/text", Params: map[string]any{"q": "${$.term}"}, Output: "resp"},
+		},
+	})
+	resp, _ := textRun.Context["resp"].(map[string]any)
+	if !textRun.OK || resp["data"] != "plain-body" || resp["status"] != json.Number("200") {
+		t.Fatalf("HTTP default GET with plain-text body failed: %+v", textRun)
+	}
+
+	badJSONRun := engine.Execute(t.Context(), Definition{
+		Trigger: "start",
+		Steps: []Step{
+			HTTP{URL: stub.URL + "/bad-json", Output: "resp"},
+		},
+	})
+	if badJSONRun.OK || len(badJSONRun.Trace) != 1 || badJSONRun.Trace[0].Outcome != Errored {
+		t.Fatalf("HTTP invalid JSON response did not fail step: %+v", badJSONRun)
+	}
+}

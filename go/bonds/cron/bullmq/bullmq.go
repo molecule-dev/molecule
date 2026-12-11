@@ -46,7 +46,7 @@ type registered struct {
 }
 
 type Provider struct {
-	remote           *bridge
+	remote           bridgeTransport
 	life             context.Context
 	stop             context.CancelFunc
 	zone             string
@@ -72,7 +72,11 @@ func New(ctx context.Context, cfg Config) (*Provider, error) {
 	if err != nil {
 		return nil, err
 	}
-	security, err := redisTLS(cfg.TLS)
+	tlsOptions := cfg.TLS
+	if tlsOptions == nil && cfg.Connection != nil {
+		tlsOptions = cfg.Connection.TLS
+	}
+	security, err := redisTLS(tlsOptions)
 	if err != nil {
 		return nil, err
 	}

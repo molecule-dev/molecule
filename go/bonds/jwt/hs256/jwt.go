@@ -39,8 +39,11 @@ func (p Provider) GoString() string                    { return p.String() }
 func (p *Provider) ClaimsProvider() jwt.ClaimsProvider { return p.claims }
 
 type wireClaims struct {
-	UserID   string `json:"userId"`
-	DeviceID string `json:"deviceId"`
+	SessionID   string `json:"id,omitempty"`
+	UserID      string `json:"userId"`
+	DeviceID    string `json:"deviceId"`
+	OAuthServer string `json:"oauthServer,omitempty"`
+	OAuthID     string `json:"oauthId,omitempty"`
 	*jwt.AuthorizationClaims
 	library.RegisteredClaims
 }
@@ -51,7 +54,12 @@ func (p *Provider) Sign(claims jwt.Claims) (string, error) {
 		return "", errors.New("jwt: complete device-bound claims and a valid lifespan are required")
 	}
 	wire := wireClaims{
-		UserID: claims.UserID, DeviceID: claims.DeviceID, AuthorizationClaims: claims.Authorization,
+		SessionID:           claims.ID,
+		UserID:              claims.UserID,
+		DeviceID:            claims.DeviceID,
+		OAuthServer:         claims.OAuthServer,
+		OAuthID:             claims.OAuthID,
+		AuthorizationClaims: claims.Authorization,
 		RegisteredClaims: library.RegisteredClaims{
 			IssuedAt: library.NewNumericDate(claims.IssuedAt), ExpiresAt: library.NewNumericDate(claims.ExpiresAt),
 		},
@@ -79,13 +87,24 @@ func (p *Provider) Verify(token string, now time.Time) (jwt.Claims, error) {
 	if err != nil || !parsed.Valid {
 		return jwt.Claims{}, errors.New("jwt: invalid token")
 	}
+	id, _ := wire["id"].(string)
 	userID, _ := wire["userId"].(string)
 	deviceID, _ := wire["deviceId"].(string)
+	oauthServer, _ := wire["oauthServer"].(string)
+	oauthID, _ := wire["oauthId"].(string)
 	issued, issuedErr := wire.GetIssuedAt()
 	expires, expiresErr := wire.GetExpirationTime()
 	if userID == "" || deviceID == "" || issuedErr != nil || expiresErr != nil || issued == nil || expires == nil {
 		return jwt.Claims{}, errors.New("jwt: invalid token")
 	}
-	return jwt.Claims{UserID: userID, DeviceID: deviceID, IssuedAt: issued.Time, ExpiresAt: expires.Time,
-		Authorization: jwt.AuthorizationFromVerifiedPayload(wire)}, nil
+	return jwt.Claims{
+		ID:            id,
+		UserID:        userID,
+		DeviceID:      deviceID,
+		OAuthServer:   oauthServer,
+		OAuthID:       oauthID,
+		IssuedAt:      issued.Time,
+		ExpiresAt:     expires.Time,
+		Authorization: jwt.AuthorizationFromVerifiedPayload(wire),
+	}, nil
 }

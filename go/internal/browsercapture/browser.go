@@ -139,6 +139,7 @@ func (b *Browser) allocator(ctx context.Context, proxyAddress string) (context.C
 		chromedp.Flag("disable-quic", true),
 		chromedp.Flag("force-webrtc-ip-handling-policy", "disable_non_proxied_udp"),
 		chromedp.Flag("no-sandbox", b.config.DisableSandbox),
+		chromedp.Flag("disable-setuid-sandbox", b.config.DisableSandbox),
 		chromedp.ModifyCmdFunc(func(command *exec.Cmd) {
 			command.Env = []string{"PATH=" + os.Getenv("PATH"), "LANG=C.UTF-8", "TZ=UTC"}
 		}),

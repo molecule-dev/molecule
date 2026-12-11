@@ -11,7 +11,7 @@ import (
 
 var timeoutArgument = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)?[smhd]?$`)
 
-var knownShellUtilities = strings.Fields(`: basename cat cd chmod chown column comm cp cut date df diff dirname du echo egrep export expr false fgrep file fold grep head hostname id jq kill less ln ls md5sum mkdir mktemp more mv nl od paste printf pwd readlink realpath rev rg rm rmdir seq set sha256sum sleep sort stat tac tail tee test touch tr true type uname uniq unset wait wc which whoami xxd`)
+var knownShellUtilities = strings.Fields(`[ : awk base64 basename cat cd chmod chown column comm cp cut date df diff dirname du echo egrep export expr false fgrep file fold grep head hostname id jq kill less ln ls md5sum mkdir mktemp more mv nl od paste printf pwd readlink realpath rev rg rm rmdir seq set sha256sum sleep sort stat tac tail tee test touch tr true type uname uniq unset wait wc which whoami xxd`)
 
 // CommandRunsNoTests reports whether the script invokes a known test runner only
 // in informational modes. Parsing never expands variables or executes a command.

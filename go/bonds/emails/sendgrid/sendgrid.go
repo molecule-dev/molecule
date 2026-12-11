@@ -3,6 +3,7 @@ package sendgrid
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -13,28 +14,32 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/emails"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/emailwire"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
 type Config struct {
-	APIKey  string `json:"-"`
-	BaseURL string `json:"-"`
-	Sandbox bool
-	Timeout time.Duration
-	HTTP    httpclient.Client `json:"-"`
+	APIKey   string `json:"-"`
+	BaseURL  string `json:"-"`
+	Sandbox  bool
+	Timeout  time.Duration
+	HTTP     httpclient.Client `json:"-"`
+	Registry *bond.Registry    `json:"-"`
 }
 
 func (Config) String() string     { return "SendGrid email configuration" }
 func (c Config) GoString() string { return c.String() }
 
 type Provider struct {
-	wire    vendorwire.Transport
-	apiKey  string
-	sandbox bool
+	wire     vendorwire.Transport
+	apiKey   string
+	sandbox  bool
+	registry *bond.Registry
 }
 
 var _ emails.Transport = (*Provider)(nil)
@@ -75,7 +80,7 @@ func New(cfg Config) (*Provider, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{wire: wire, apiKey: cfg.APIKey, sandbox: cfg.Sandbox || os.Getenv("SENDGRID_TEST_MODE") == "true"}, nil
+	return &Provider{wire: wire, apiKey: cfg.APIKey, sandbox: cfg.Sandbox || os.Getenv("SENDGRID_TEST_MODE") == "true", registry: cfg.Registry}, nil
 }
 
 func (*Provider) String() string     { return "SendGrid email transport" }
@@ -99,7 +104,7 @@ type content struct {
 
 type attachment struct {
 	Filename    string `json:"filename"`
-	Content     []byte `json:"content"`
+	Content     string `json:"content"`
 	Type        string `json:"type,omitempty"`
 	Disposition string `json:"disposition"`
 	ContentID   string `json:"content_id,omitempty"`
@@ -124,7 +129,12 @@ type sandboxMode struct {
 	Enable bool `json:"enable"`
 }
 
-func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails.Result, error) {
+func (p *Provider) SendMail(ctx context.Context, message emails.Message) (_ emails.Result, err error) {
+	defer func() {
+		if err != nil {
+			p.reportFailure(ctx, err)
+		}
+	}()
 	if err := emailwire.Validate(message); err != nil {
 		return emails.Result{}, err
 	}
@@ -145,7 +155,7 @@ func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails
 		if file.ContentID != "" {
 			disposition = "inline"
 		}
-		input.Attachments = append(input.Attachments, attachment{Filename: file.Filename, Content: file.Content,
+		input.Attachments = append(input.Attachments, attachment{Filename: file.Filename, Content: base64.StdEncoding.EncodeToString(file.Content),
 			Type: file.MIMEType, Disposition: disposition, ContentID: file.ContentID})
 	}
 	if p.sandbox {
@@ -158,6 +168,15 @@ func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails
 	}
 	return emails.Result{Accepted: emailwire.Recipients(message.To), Rejected: []string{},
 		MessageID: response.Header.Get("X-Message-Id"), Response: strconv.Itoa(response.Status)}, nil
+}
+
+func (p *Provider) reportFailure(ctx context.Context, err error) {
+	name := "SendGridError"
+	var upstream *vendorwire.Failure
+	if errors.As(err, &upstream) && upstream.Status >= 300 && upstream.Status < 600 {
+		name = "SendGridHttp" + strconv.Itoa(upstream.Status)
+	}
+	analytics.TrackBondFailure(ctx, p.registry, analytics.BondFailure{Bond: "emails-sendgrid", Operation: "send", ErrorName: name})
 }
 
 // Probe checks the key's Mail Send permission without sending mail.

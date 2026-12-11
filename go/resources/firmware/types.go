@@ -11,7 +11,11 @@ import (
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
+	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
+
+// IsUUID reports whether value is a syntactically valid canonical UUID.
+func IsUUID(value string) bool { return uuid.Valid(value) }
 
 var (
 	ErrNotFound     = errors.New("firmware: version not found")

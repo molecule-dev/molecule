@@ -2,6 +2,8 @@ package google
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -48,8 +50,15 @@ type ProductPurchase struct {
 	OrderID              string `json:"orderId"`
 	PurchaseState        *int   `json:"purchaseState"`
 	AcknowledgementState *int   `json:"acknowledgementState"`
+	ConsumptionState     *int   `json:"consumptionState,omitempty"`
+	PurchaseTimeMillis   string `json:"purchaseTimeMillis,omitempty"`
 	PurchaseType         *int   `json:"purchaseType"`
 	Buyer                string `json:"obfuscatedExternalAccountId"`
+}
+
+func tokenHash(purchaseToken string) string {
+	digest := sha256.Sum256([]byte(purchaseToken))
+	return hex.EncodeToString(digest[:])
 }
 
 func (*Provider) VerificationFlow() payments.VerificationFlow { return payments.StoreReceipt }
@@ -203,8 +212,20 @@ func (p *Provider) VerifyPayment(ctx context.Context, proof payments.Proof) (pay
 		expires == nil || !expires.After(p.config.Clock()) {
 		return payments.Verified{}, payments.ErrInvalidProof
 	}
-	return payments.Verified{ProductID: item.ProductID, TransactionID: orderFamily(item.LatestSuccessfulOrderID), BuyerRef: purchase.ExternalAccounts.Buyer,
-		ExpiresAt: expires, AutoRenews: item.renews()}, nil
+	customerID := tokenHash(proof.Receipt)
+	autoRenews := item.AutoRenewingPlan != nil && item.AutoRenewingPlan.Enabled
+	return payments.Verified{
+		ProductID:     item.ProductID,
+		TransactionID: orderFamily(item.LatestSuccessfulOrderID),
+		CustomerID:    customerID,
+		BuyerRef:      purchase.ExternalAccounts.Buyer,
+		ExpiresAt:     expires,
+		AutoRenews:    &autoRenews,
+		Data: map[string]any{
+			"customerId":        customerID,
+			"subscriptionState": purchase.State,
+		},
+	}, nil
 }
 
 // AcknowledgeReceipt checks the latest acknowledgement state before writing to Play.

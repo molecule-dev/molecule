@@ -2,9 +2,11 @@ package user
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/mail"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,14 +15,28 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/internal/wiretext"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
+// ProvisionProps covers the safe columns accepted when provisioning a user
+// (matching TS ProvisionUserProps = Omit<Props, 'id' | 'createdAt' | 'updatedAt'> & Record<string, unknown>).
 type ProvisionProps struct {
-	Username *string
-	Email    *string
-	Name     *string
-	Bio      *string
-	Avatar   *string
+	Username         *string        `json:"username,omitempty"`
+	Email            *string        `json:"email,omitempty"`
+	Name             *string        `json:"name,omitempty"`
+	EmailVerified    *bool          `json:"emailVerified,omitempty"`
+	Bio              *string        `json:"bio,omitempty"`
+	Avatar           *string        `json:"avatar,omitempty"`
+	TwoFactorEnabled *bool          `json:"twoFactorEnabled,omitempty"`
+	OAuthServer      *string        `json:"oauthServer,omitempty"`
+	OAuthID          *string        `json:"oauthId,omitempty"`
+	OAuthData        map[string]any `json:"oauthData,omitempty"`
+	PlanKey          *string        `json:"planKey,omitempty"`
+	PlanExpiresAt    *string        `json:"planExpiresAt,omitempty"`
+	PlanAutoRenews   *bool          `json:"planAutoRenews,omitempty"`
+	// Extra carries optional app-defined columns for custom schemas.
+	// Sensitive columns and server-controlled fields (id, createdAt, updatedAt) are always ignored.
+	Extra map[string]any `json:"-"`
 }
 
 type ProvisionInput struct {
@@ -49,8 +65,11 @@ type ProvisionResult struct {
 }
 
 type ProvisionConfig struct {
-	Table string
-	Clock func() time.Time
+	Table        string
+	Clock        func() time.Time
+	OAuthServers []string
+	PlanKeys     []string
+	Validate     func(database.Record) (database.Record, []validation.Issue)
 }
 
 type Provisioner struct {
@@ -74,6 +93,8 @@ func NewProvisioner(store database.DataStore, passwords password.Provider, confi
 	if config.Clock == nil {
 		config.Clock = time.Now
 	}
+	config.OAuthServers = slices.Clone(config.OAuthServers)
+	config.PlanKeys = slices.Clone(config.PlanKeys)
 	return &Provisioner{store: store, passwords: passwords, config: config}, nil
 }
 
@@ -81,8 +102,10 @@ func rejectedProvision(reason, key, message string) ProvisionResult {
 	return ProvisionResult{Status: "failed", Reason: reason, ErrorKey: key, Error: message}
 }
 
-func provisionLookupFailure() ProvisionResult {
-	return rejectedProvision("lookupFailed", "user.error.failedToReadUser", "Could not read the user.")
+func provisionLookupFailure(id string) ProvisionResult {
+	result := rejectedProvision("lookupFailed", "user.error.failedToReadUser", "Could not read the user.")
+	result.ID = id
+	return result
 }
 
 func provisionCredentialsFailure() ProvisionResult {
@@ -116,7 +139,7 @@ func (p *Provisioner) ProvisionUser(ctx context.Context, input ProvisionInput) P
 			return rejectedProvision("invalidPassword", "user.error.passwordTooShort", "Password is too short.")
 		}
 	}
-	row, failure := provisionProperties(input.Props)
+	row, failure := p.provisionProperties(input.Props)
 	if failure.Status != "" {
 		return failure
 	}
@@ -170,29 +193,35 @@ func (p *Provisioner) ProvisionUser(ctx context.Context, input ProvisionInput) P
 	return rejectedProvision("userNotCreated", "resource.error.unableToCreate", "Could not create the user.")
 }
 
-func provisionProperties(input ProvisionProps) (database.Record, ProvisionResult) {
+func (p *Provisioner) provisionProperties(input ProvisionProps) (database.Record, ProvisionResult) {
 	row := make(database.Record)
+	if len(input.Extra) > 0 {
+		sensitive := SensitiveUserColumns()
+		for key, value := range input.Extra {
+			if key == "id" || key == "createdAt" || key == "updatedAt" || slices.Contains(sensitive, key) {
+				continue
+			}
+			row[key] = value
+		}
+	}
 	if input.Username != nil {
 		name, _ := wiretext.Prefix(strings.TrimSpace(*input.Username), 255)
 		if name != "" {
-			if !ValidUsername(name) {
-				return nil, rejectedProvision("invalidUsername", "user.error.usernameInvalid", "Invalid username.")
-			}
 			row["username"] = name
 		}
 	}
 	if input.Email != nil {
-		email := strings.ToLower(strings.TrimSpace(*input.Email))
+		email := NormalizeEmail(*input.Email)
 		if email != "" {
+			if len(email) > 1023 {
+				return nil, rejectedProvision("invalidProps", "user.error.emailInvalid", "Invalid email address.")
+			}
 			address, err := mail.ParseAddress(email)
-			if err != nil || address.Address != email || !strings.Contains(email, ".") || len(email) > 1023 {
+			if err != nil || address.Address != email || !validation.IsEmail(email, false) {
 				return nil, rejectedProvision("invalidProps", "user.error.emailInvalid", "Invalid email address.")
 			}
 			row["email"] = email
 		}
-	}
-	if len(row) == 0 {
-		return nil, rejectedProvision("identityRequired", "user.error.identityRequired", "Provisioning needs a username or an email.")
 	}
 	for _, field := range []struct {
 		name  string
@@ -206,6 +235,98 @@ func provisionProperties(input ProvisionProps) (database.Record, ProvisionResult
 			row[field.name] = *field.value
 		}
 	}
+	if input.EmailVerified != nil {
+		row["emailVerified"] = *input.EmailVerified
+	}
+	if input.TwoFactorEnabled != nil {
+		row["twoFactorEnabled"] = *input.TwoFactorEnabled
+	}
+	if input.OAuthServer != nil {
+		if len(p.config.OAuthServers) > 0 && !slices.Contains(p.config.OAuthServers, *input.OAuthServer) {
+			return nil, rejectedProvision("invalidProps", "resource.error.unknownError", "Invalid OAuth server.")
+		}
+		row["oauthServer"] = *input.OAuthServer
+	}
+	if input.OAuthID != nil {
+		row["oauthId"] = *input.OAuthID
+	}
+	if input.OAuthData != nil {
+		encoded, err := json.Marshal(input.OAuthData)
+		if err != nil {
+			return nil, rejectedProvision("invalidProps", "resource.error.unknownError", "Invalid OAuth data.")
+		}
+		row["oauthData"] = string(encoded)
+	}
+	if input.PlanKey != nil {
+		if len(p.config.PlanKeys) > 0 && !slices.Contains(p.config.PlanKeys, *input.PlanKey) {
+			return nil, rejectedProvision("invalidProps", "resource.error.unknownError", "Invalid plan key.")
+		}
+		row["planKey"] = *input.PlanKey
+	}
+	if input.PlanExpiresAt != nil {
+		parsed, err := time.Parse(time.RFC3339Nano, *input.PlanExpiresAt)
+		if err != nil {
+			return nil, rejectedProvision("invalidProps", "resource.error.unknownError", "Invalid plan expiration timestamp.")
+		}
+		row["planExpiresAt"] = parsed.UTC()
+	}
+	if input.PlanAutoRenews != nil {
+		row["planAutoRenews"] = *input.PlanAutoRenews
+	}
+
+	if p.config.Validate != nil {
+		candidate := make(database.Record, len(row)+3)
+		for k, v := range row {
+			candidate[k] = v
+		}
+		stamp := p.config.Clock().UTC().Format("2006-01-02T15:04:05.000Z")
+		candidate["id"] = uuid.New()
+		candidate["createdAt"] = stamp
+		candidate["updatedAt"] = stamp
+		if ts, ok := candidate["planExpiresAt"].(time.Time); ok {
+			candidate["planExpiresAt"] = ts.UTC().Format(time.RFC3339Nano)
+		}
+		validated, issues := p.config.Validate(candidate)
+		if len(issues) > 0 {
+			return nil, rejectedProvision("invalidProps", "resource.error.unknownError", (&validation.IssuesError{Issues: issues}).Error())
+		}
+		delete(validated, "id")
+		delete(validated, "createdAt")
+		delete(validated, "updatedAt")
+		if rawTS, ok := validated["planExpiresAt"].(string); ok {
+			if parsed, err := time.Parse(time.RFC3339Nano, rawTS); err == nil {
+				validated["planExpiresAt"] = parsed.UTC()
+			}
+		}
+		row = validated
+	}
+
+	var username string
+	if raw, ok := row["username"].(string); ok {
+		username = raw
+	}
+	var email string
+	if raw, ok := row["email"].(string); ok {
+		email = NormalizeEmail(raw)
+		if email != "" {
+			if len(email) > 1023 {
+				return nil, rejectedProvision("invalidProps", "user.error.emailInvalid", "Invalid email address.")
+			}
+			address, err := mail.ParseAddress(email)
+			if err != nil || address.Address != email || !validation.IsEmail(email, false) {
+				return nil, rejectedProvision("invalidProps", "user.error.emailInvalid", "Invalid email address.")
+			}
+			row["email"] = email
+		} else {
+			delete(row, "email")
+		}
+	}
+	if username == "" && email == "" {
+		return nil, rejectedProvision("identityRequired", "user.error.identityRequired", "Provisioning needs a username or an email.")
+	}
+	if username != "" && !ValidUsername(username) {
+		return nil, rejectedProvision("invalidUsername", "user.error.usernameInvalid", "Invalid username.")
+	}
 	return row, ProvisionResult{}
 }
 
@@ -217,7 +338,11 @@ func (p *Provisioner) lookup(ctx context.Context, identity database.Record) (dat
 		}
 		row, err := p.store.FindOne(ctx, p.config.Table, []database.Condition{{Field: field, Operator: database.Equal, Value: identity[field]}})
 		if err != nil {
-			return nil, provisionLookupFailure()
+			knownID := ""
+			if existing != nil {
+				knownID = resourcewire.ID(existing["id"])
+			}
+			return nil, provisionLookupFailure(knownID)
 		}
 		if row != nil {
 			if existing != nil && resourcewire.ID(existing["id"]) != resourcewire.ID(row["id"]) {
@@ -230,9 +355,10 @@ func (p *Provisioner) lookup(ctx context.Context, identity database.Record) (dat
 }
 
 func (p *Provisioner) existing(ctx context.Context, row database.Record) ProvisionResult {
-	secret, err := p.store.FindByID(ctx, p.config.Table+"Secrets", resourcewire.ID(row["id"]))
+	id := resourcewire.ID(row["id"])
+	secret, err := p.store.FindByID(ctx, p.config.Table+"Secrets", id)
 	if err != nil {
-		return provisionLookupFailure()
+		return provisionLookupFailure(id)
 	}
 	return provisionSuccess("existing", row, credentialHash(secret) != "")
 }
@@ -242,8 +368,12 @@ func (p *Provisioner) hash(candidate *string) (string, ProvisionResult) {
 		return "", ProvisionResult{}
 	}
 	if p.passwords != nil {
-		if hash, err := p.passwords.Hash(*candidate); err == nil && hash != "" {
+		hash, err := p.passwords.Hash(*candidate)
+		if err == nil && hash != "" {
 			return hash, ProvisionResult{}
+		}
+		if isPasswordTooLongError(err) {
+			return "", rejectedProvision("invalidPassword", "user.error.passwordTooLong", "Password is too long.")
 		}
 	}
 	return "", rejectedProvision("credentialsFailed", "user.error.failedToHashPassword", "Could not hash the password.")
@@ -277,7 +407,7 @@ func (p *Provisioner) completeProvision(ctx context.Context, id string, identity
 	secrets := p.config.Table + "Secrets"
 	current, err := p.store.FindByID(ctx, secrets, id)
 	if err != nil {
-		return provisionLookupFailure()
+		return provisionLookupFailure(id)
 	}
 	if credentialHash(current) != "" || current != nil && candidate == nil {
 		return provisionSuccess("existing", row, credentialHash(current) != "")
@@ -288,11 +418,13 @@ func (p *Provisioner) completeProvision(ctx context.Context, id string, identity
 		return failure
 	}
 	updated := false
+	stage := "lock"
 	transactional, canTransact := p.store.(database.TransactionalDataStore)
 	write := func(ctx context.Context, target database.DataStore) error {
 		if canTransact {
 			// Keep the same account-then-credentials lock order as OAuth linking.
 			// A no-op write lets portable SQL stores acquire the account lock.
+			stage = "lock"
 			_, err := target.UpdateMany(ctx, p.config.Table, []database.Condition{{Field: "id", Operator: database.Equal, Value: id}}, database.Record{"id": id})
 			if err != nil {
 				return err
@@ -303,12 +435,14 @@ func (p *Provisioner) completeProvision(ctx context.Context, id string, identity
 			return errors.New("user: the account cannot be completed")
 		}
 		if current == nil {
+			stage = "create"
 			if err := p.addCredentials(ctx, target, id, hash); err != nil {
 				return err
 			}
 			updated = true
 			return nil
 		}
+		stage = "update"
 		unchanged := database.Condition{Field: "passwordHash", Operator: database.IsNull}
 		if current["passwordHash"] != nil {
 			unchanged.Operator, unchanged.Value = database.Equal, ""
@@ -328,11 +462,20 @@ func (p *Provisioner) completeProvision(ctx context.Context, id string, identity
 	if err == nil && updated {
 		return provisionSuccess("completed", row, hash != "")
 	}
-	stored, err := p.store.FindByID(ctx, secrets, id)
-	if err != nil {
-		failure := provisionLookupFailure()
-		failure.ID = id
-		return failure
+	// A DB write error on UpdateMany (or account lock) must fail as credentialsFailed
+	// rather than falling through to a FindByID read that silently masks the error as existing.
+	if err != nil && stage != "create" {
+		errKey := "user.error.failedToCreateUser"
+		if candidate != nil {
+			errKey = "user.error.failedToHashPassword"
+		}
+		result := rejectedProvision("credentialsFailed", errKey, err.Error())
+		result.ID = id
+		return result
+	}
+	stored, readErr := p.store.FindByID(ctx, secrets, id)
+	if readErr != nil {
+		return provisionLookupFailure(id)
 	}
 	if stored == nil {
 		return provisionPartial(id, candidate != nil)
@@ -343,13 +486,20 @@ func (p *Provisioner) completeProvision(ctx context.Context, id string, identity
 func (p *Provisioner) completionAccount(ctx context.Context, target database.DataStore, id string, identity database.Record) (database.Record, ProvisionResult) {
 	row, err := target.FindByID(ctx, p.config.Table, id)
 	if err != nil {
-		return nil, provisionLookupFailure()
+		return nil, provisionLookupFailure(id)
 	}
 	if row == nil {
 		return nil, rejectedProvision("completeTargetMissing", "user.error.completeTargetMissing", "No account exists with the completion ID.")
 	}
-	for _, field := range []string{"username", "email"} {
-		if identity[field] != nil && identity[field] != row[field] {
+	if wantUsername, ok := identity["username"].(string); ok && wantUsername != "" {
+		storedUsername, _ := row["username"].(string)
+		if storedUsername != wantUsername {
+			return nil, rejectedProvision("completeIdentityMismatch", "user.error.completeIdentityMismatch", "The supplied identity does not match this account.")
+		}
+	}
+	if wantEmail, ok := identity["email"].(string); ok && wantEmail != "" {
+		rawStoredEmail, _ := row["email"].(string)
+		if NormalizeEmail(rawStoredEmail) != NormalizeEmail(wantEmail) {
 			return nil, rejectedProvision("completeIdentityMismatch", "user.error.completeIdentityMismatch", "The supplied identity does not match this account.")
 		}
 	}

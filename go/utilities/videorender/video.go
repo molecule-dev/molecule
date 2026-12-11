@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/url"
 	"os"
 	"os/exec"
@@ -298,7 +299,13 @@ func (r *Renderer) probe(ctx context.Context, name, container string) (source, e
 	args = append(args, "-show_entries", "stream=codec_type", "-of", "json", name)
 	command := mediaCommand(ctx, r.config.FFprobe, args...)
 	stdout, err := command.StdoutPipe()
-	if err != nil || command.Start() != nil {
+	if err != nil {
+		return source{}, ErrRender
+	}
+	if err := command.Start(); err != nil {
+		if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
+			return source{}, ErrFFmpegUnavailable
+		}
 		return source{}, ErrRender
 	}
 	data, err := io.ReadAll(io.LimitReader(stdout, 128<<10))
@@ -363,7 +370,7 @@ func normalize(timeline Timeline, options Options) (Timeline, Options, error) {
 	if timeline.Background == "" {
 		timeline.Background = "#000000"
 	}
-	if !within(timeline.Duration, 0.01, 86400) || !within(timeline.FPS, 1, 240) || !validSize(timeline.Resolution) ||
+	if !within(timeline.Duration, 0.01, 86400) || !(timeline.FPS > 0 && timeline.FPS <= 240) || !validSize(timeline.Resolution) ||
 		len(timeline.Tracks) > 32 || !backgroundColor.MatchString(timeline.Background) {
 		return Timeline{}, Options{}, ErrTimeline
 	}
@@ -439,6 +446,28 @@ func (r *Renderer) render(ctx context.Context, timeline Timeline, options Option
 		return "", ErrPath
 	}
 	return final, nil
+}
+
+var ffmpegTimePattern = regexp.MustCompile(`time=(\d+):(\d{2}):(\d{2}(?:\.\d+)?)`)
+
+// ParseFFmpegProgressSeconds extracts the most recent `time=HH:MM:SS.SS` timestamp from FFmpeg stderr.
+func ParseFFmpegProgressSeconds(chunk string) (float64, bool) {
+	matches := ffmpegTimePattern.FindAllStringSubmatch(chunk, -1)
+	if len(matches) == 0 {
+		return 0, false
+	}
+	last := matches[len(matches)-1]
+	hours, hErr := strconv.ParseFloat(last[1], 64)
+	minutes, mErr := strconv.ParseFloat(last[2], 64)
+	seconds, sErr := strconv.ParseFloat(last[3], 64)
+	if hErr != nil || mErr != nil || sErr != nil {
+		return 0, false
+	}
+	total := hours*3600 + minutes*60 + seconds
+	if math.IsNaN(total) || math.IsInf(total, 0) {
+		return 0, false
+	}
+	return total, true
 }
 
 func runComposition(command *exec.Cmd, seconds float64, progress func(float64)) error {

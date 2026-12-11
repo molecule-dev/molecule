@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/mail"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -68,8 +69,39 @@ func MountPortableAccountRoutes(ctx context.Context, router chi.Router, registry
 			options.AllowedOrigins = append(options.AllowedOrigins, origin)
 		}
 	}
+	if options.AppName == "" {
+		options.AppName = strings.TrimSpace(config.Get(settings, "APP_NAME", ""))
+	}
+	if options.EmailFrom.Address == "" {
+		if configuredFrom := strings.TrimSpace(config.Get(settings, "EMAIL_FROM", "")); configuredFrom != "" {
+			if parsed, err := mail.ParseAddress(configuredFrom); err == nil {
+				options.EmailFrom = *parsed
+			}
+		}
+	}
 	if _, local := options.Emails.(*capture.Provider); local && options.EmailFrom.Address == "" {
 		options.EmailFrom = mail.Address{Address: "no-reply@molecule.invalid"}
+	}
+	siteOrigin := strings.TrimSpace(config.Get(settings, "SITE_ORIGIN", ""))
+	if siteOrigin == "" {
+		siteOrigin = strings.TrimSpace(config.Get(settings, "APP_ORIGIN", ""))
+	}
+	if siteOrigin != "" {
+		if parsed, err := url.Parse(siteOrigin); err == nil && parsed.User == nil && parsed.Hostname() != "" &&
+			parsed.RawQuery == "" && parsed.Fragment == "" && (parsed.Scheme == "https" || parsed.Scheme == "http") &&
+			(parsed.Path == "" || parsed.Path == "/") {
+			if options.PasswordResetOrigin == "" {
+				options.PasswordResetOrigin = siteOrigin
+			}
+			if options.OAuthOrigin == "" {
+				if _, err := configuredOrigin(siteOrigin); err == nil {
+					options.OAuthOrigin = siteOrigin
+				}
+			}
+		}
+	}
+	if options.PaymentNotificationSecret == "" {
+		options.PaymentNotificationSecret = strings.TrimSpace(config.Get(settings, "PAYMENT_NOTIFICATION_SECRET", ""))
 	}
 	application, err := New(ctx, options)
 	if err != nil {

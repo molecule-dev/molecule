@@ -2,6 +2,7 @@ package pi
 
 import (
 	"encoding/json"
+	"fmt"
 	"iter"
 	"slices"
 	"strings"
@@ -17,16 +18,41 @@ type usage struct {
 	CacheWrite int64 `json:"cacheWrite"`
 }
 
+// RunSummary captures the full parsed outcome of a Pi `--mode json` JSONL stream.
+type RunSummary struct {
+	Complete         bool
+	Cancelled        bool
+	Settled          bool
+	SawSessionHeader bool
+	AnsweredBy       string
+	LastStopReason   string
+	LastErrorMessage string
+	RetryFailure     string
+	Unparsed         int
+	Usage            *agentrun.Usage
+	Text             string
+	Lines            []string
+}
+
 type event struct {
-	Kind    string `json:"type"`
-	Success *bool  `json:"success"`
-	Message struct {
-		Role       string `json:"role"`
-		Provider   string `json:"provider"`
-		Model      string `json:"model"`
-		StopReason string `json:"stopReason"`
-		Usage      *usage `json:"usage"`
-		Content    []struct {
+	Kind         string         `json:"type"`
+	Success      *bool          `json:"success"`
+	FinalError   string         `json:"finalError"`
+	Attempt      int            `json:"attempt"`
+	MaxAttempts  int            `json:"maxAttempts"`
+	ErrorMessage string         `json:"errorMessage"`
+	Reason       string         `json:"reason"`
+	ToolName     string         `json:"toolName"`
+	IsError      bool           `json:"isError"`
+	Args         map[string]any `json:"args"`
+	Message      struct {
+		Role         string `json:"role"`
+		Provider     string `json:"provider"`
+		Model        string `json:"model"`
+		StopReason   string `json:"stopReason"`
+		ErrorMessage string `json:"errorMessage"`
+		Usage        *usage `json:"usage"`
+		Content      []struct {
 			Type string          `json:"type"`
 			Text json.RawMessage `json:"text"`
 		} `json:"content"`
@@ -52,41 +78,101 @@ func jsonlRecords(stdout string) iter.Seq[string] {
 	}
 }
 
-func summarize(stdout, expectedModel string) agentruntime.Summary {
-	var result agentruntime.Summary
-	if len(stdout) > 2<<20 {
-		return result
+func toolDetail(args map[string]any) string {
+	for _, key := range []string{"path", "file_path", "command", "pattern"} {
+		if raw, ok := args[key]; ok {
+			if s, ok := raw.(string); ok && strings.TrimSpace(s) != "" {
+				s = strings.TrimSpace(s)
+				if len(s) > 120 {
+					s = s[:120]
+				}
+				return s
+			}
+		}
 	}
-	var session, settled, retryFailed, wrongModel bool
-	var stopReason string
+	return ""
+}
+
+// SummarizeEvents parses Pi's JSONL event stream into usage, log lines, and completion status.
+func SummarizeEvents(stdout, expectedModel string) RunSummary {
+	var out RunSummary
+	if len(stdout) > 2<<20 {
+		return out
+	}
+	var retryFailed, wrongModel bool
 	records := 0
 	for line := range jsonlRecords(stdout) {
 		records++
 		var message event
 		if json.Unmarshal([]byte(line), &message) != nil {
+			out.Unparsed++
 			continue
 		}
 		switch message.Kind {
 		case "session":
 			if records == 1 {
-				session = true
+				out.SawSessionHeader = true
 			}
 		case "agent_settled":
-			settled = true
+			out.Settled = true
+		case "tool_execution_start":
+			if message.ToolName != "" {
+				if detail := toolDetail(message.Args); detail != "" {
+					out.Lines = append(out.Lines, fmt.Sprintf("[pi] %s %s", message.ToolName, detail))
+				} else {
+					out.Lines = append(out.Lines, fmt.Sprintf("[pi] %s", message.ToolName))
+				}
+			}
+		case "tool_execution_end":
+			if message.IsError && message.ToolName != "" {
+				out.Lines = append(out.Lines, fmt.Sprintf("[pi] %s failed", message.ToolName))
+			}
+		case "auto_retry_start":
+			if message.Attempt > 0 {
+				out.Lines = append(out.Lines, fmt.Sprintf("[pi] retry %d/%d: %s", message.Attempt, message.MaxAttempts, strings.TrimSpace(message.ErrorMessage)))
+			}
 		case "auto_retry_end":
 			if message.Success != nil {
 				retryFailed = !*message.Success
+				if retryFailed {
+					out.RetryFailure = strings.TrimSpace(message.FinalError)
+					if out.RetryFailure == "" {
+						out.RetryFailure = "retries exhausted"
+					}
+					out.Lines = append(out.Lines, "[pi] retries exhausted: "+out.RetryFailure)
+				}
 			}
 		case "compaction_end":
-			addUsage(&result, message.Compaction.Usage)
+			addUsage(&out.Usage, message.Compaction.Usage)
+			if message.Reason != "" {
+				out.Lines = append(out.Lines, fmt.Sprintf("[pi] context compacted (%s)", message.Reason))
+			} else {
+				out.Lines = append(out.Lines, "[pi] context compacted")
+			}
 		case "message_end":
 			if message.Message.Role != "assistant" {
 				continue
 			}
-			addUsage(&result, message.Message.Usage)
-			stopReason = message.Message.StopReason
-			if message.Message.Provider != "" && message.Message.Model != "" && message.Message.Provider+"/"+message.Message.Model != expectedModel {
-				wrongModel = true
+			addUsage(&out.Usage, message.Message.Usage)
+			out.LastStopReason = message.Message.StopReason
+			if message.Message.ErrorMessage != "" {
+				out.LastErrorMessage = message.Message.ErrorMessage
+			}
+			if message.Message.Provider != "" && message.Message.Model != "" {
+				answered := message.Message.Provider + "/" + message.Message.Model
+				out.AnsweredBy = answered
+				if expectedModel != "" && answered != expectedModel {
+					wrongModel = true
+					out.Lines = append(out.Lines, fmt.Sprintf("[pi] model %s answered, not the requested %s", answered, expectedModel))
+				}
+			}
+			if out.LastStopReason == "error" || out.LastStopReason == "aborted" {
+				msg := strings.TrimSpace(message.Message.ErrorMessage)
+				if msg != "" {
+					out.Lines = append(out.Lines, fmt.Sprintf("[pi] assistant %s: %s", out.LastStopReason, msg))
+				} else {
+					out.Lines = append(out.Lines, fmt.Sprintf("[pi] assistant %s", out.LastStopReason))
+				}
 			}
 			var text []string
 			for _, part := range message.Message.Content {
@@ -95,24 +181,38 @@ func summarize(stdout, expectedModel string) agentruntime.Summary {
 					text = append(text, *value)
 				}
 			}
-			result.Text = strings.Join(text, "\n\n")
+			out.Text = strings.Join(text, "\n\n")
 		}
 	}
-	result.Complete = session && settled && !retryFailed && !wrongModel && stopReason == "stop"
-	result.Cancelled = session && settled && !wrongModel && stopReason == "aborted"
-	return result
+	if !out.Settled {
+		out.Lines = append(out.Lines, "[pi] stream ended before agent_settled")
+	}
+	out.Complete = out.SawSessionHeader && out.Settled && !retryFailed && !wrongModel && out.LastStopReason == "stop"
+	out.Cancelled = out.SawSessionHeader && out.Settled && !wrongModel && out.LastStopReason == "aborted"
+	return out
 }
 
-func addUsage(output *agentruntime.Summary, item *usage) {
+func summarize(stdout, expectedModel string) agentruntime.Summary {
+	s := SummarizeEvents(stdout, expectedModel)
+	return agentruntime.Summary{
+		Complete:  s.Complete,
+		Cancelled: s.Cancelled,
+		Usage:     s.Usage,
+		Text:      s.Text,
+		Lines:     s.Lines,
+	}
+}
+
+func addUsage(dst **agentrun.Usage, item *usage) {
 	if item == nil || item.Input < 0 || item.Output < 0 || item.CacheRead < 0 || item.CacheWrite < 0 {
 		return
 	}
-	if output.Usage == nil {
-		output.Usage = &agentrun.Usage{}
+	if *dst == nil {
+		*dst = &agentrun.Usage{}
 	}
 	const largest = int64(1<<63 - 1)
-	output.Usage.InputTokens += min(item.Input, largest-output.Usage.InputTokens)
-	output.Usage.OutputTokens += min(item.Output, largest-output.Usage.OutputTokens)
-	output.Usage.CacheReadTokens += min(item.CacheRead, largest-output.Usage.CacheReadTokens)
-	output.Usage.CacheCreationTokens += min(item.CacheWrite, largest-output.Usage.CacheCreationTokens)
+	(*dst).InputTokens += min(item.Input, largest-(*dst).InputTokens)
+	(*dst).OutputTokens += min(item.Output, largest-(*dst).OutputTokens)
+	(*dst).CacheReadTokens += min(item.CacheRead, largest-(*dst).CacheReadTokens)
+	(*dst).CacheCreationTokens += min(item.CacheWrite, largest-(*dst).CacheCreationTokens)
 }

@@ -51,9 +51,9 @@ func New(config Config) (*Provider, error) {
 		return nil, err
 	}
 	endpoint, err := url.Parse(config.BaseURL)
-	trusted := strings.TrimRight(config.BaseURL, "/") == environmentURL ||
+	trusted := config.Client == nil && (strings.TrimRight(config.BaseURL, "/") == environmentURL ||
 		err == nil && endpoint.Scheme == "https" && strings.EqualFold(endpoint.Hostname(), "api.openweathermap.org") &&
-			(endpoint.Port() == "" || endpoint.Port() == "443")
+			(endpoint.Port() == "" || endpoint.Port() == "443"))
 	return &Provider{key: config.APIKey, useEnvKey: trusted, transport: transport}, nil
 }
 
@@ -63,7 +63,7 @@ func (p *Provider) fetch(ctx context.Context, location weather.Location, exclude
 		key = os.Getenv("OPENWEATHER_API_KEY")
 	}
 	if key == "" {
-		return response{}, ErrMissingKey
+		return response{}, missingKey()
 	}
 	params, err := weatherwire.Coordinates(location, "lat", "lon")
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -15,6 +16,18 @@ import (
 
 const DefaultPackage = "@anthropic-ai/claude-code@2.1.289"
 const DefaultModel = "claude-sonnet-5-5"
+
+// RuntimeAllowedHosts returns the baseline outbound hosts Claude Code needs to run.
+func RuntimeAllowedHosts() []string {
+	return []string{
+		"api.anthropic.com",
+		"github.com",
+		"api.github.com",
+		"codeload.github.com",
+		"objects.githubusercontent.com",
+		"registry.npmjs.org",
+	}
+}
 
 type SandboxConfig = agentruntime.Config
 
@@ -51,11 +64,23 @@ func (p *Provider) Run(ctx context.Context, spec agentrun.Spec, options agentrun
 	if model == "" {
 		model = p.config.DefaultModel
 	}
-	base := options.Env["ANTHROPIC_BASE_URL"]
-	if !modelName.MatchString(model) || base != "" && strings.TrimSuffix(base, "/") != "https://api.anthropic.com" {
+	if !modelName.MatchString(model) {
 		return agentrun.Artifact{ExitStatus: agentrun.Failed}, agentrun.ErrSpec
 	}
+	modelHost := "api.anthropic.com"
 	environment := map[string]string{"DISABLE_TELEMETRY": "1", "DISABLE_NONESSENTIAL_TRAFFIC": "1"}
+	if base := strings.TrimSpace(options.Env["ANTHROPIC_BASE_URL"]); base != "" {
+		parsed, err := url.Parse(base)
+		if err != nil || parsed.Scheme != "https" || parsed.User != nil || parsed.Hostname() == "" || strings.ContainsAny(base, "\x00\r\n\t ") {
+			return agentrun.Artifact{ExitStatus: agentrun.Failed}, agentrun.ErrSpec
+		}
+		host := strings.ToLower(parsed.Hostname())
+		if !agentruntime.IsPublicHost(host) || (host != "api.anthropic.com" && !slices.Contains(p.config.ApprovedHosts, host)) {
+			return agentrun.Artifact{ExitStatus: agentrun.Failed}, agentrun.ErrSpec
+		}
+		modelHost = host
+		environment["ANTHROPIC_BASE_URL"] = base
+	}
 	credential := false
 	for _, name := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"} {
 		if token := options.Env[name]; token != "" {
@@ -71,7 +96,7 @@ func (p *Provider) Run(ctx context.Context, spec agentrun.Spec, options agentrun
 	args := []string{"-p", "--output-format", "json", "--model", model, "--permission-mode", "acceptEdits", "--tools", "Read,Edit,Write,Glob,Grep",
 		"--strict-mcp-config", "--mcp-config", `{"mcpServers":{}}`, "--setting-sources", "user"}
 	return agentruntime.Execute(ctx, p.config.SandboxConfig, spec, options, agentruntime.Prepared{Package: p.config.CLIPackage, Binary: "claude", Args: args,
-		ModelHost: "api.anthropic.com", ModelEnv: environment, ConfigDirEnv: "CLAUDE_CONFIG_DIR", Parse: summarize})
+		ModelHost: modelHost, ModelEnv: environment, ConfigDirEnv: "CLAUDE_CONFIG_DIR", Parse: summarize})
 }
 
 type reportedUsage struct {

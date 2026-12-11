@@ -14,14 +14,22 @@ type RedisConnectionOptions struct {
 	Username string `json:"-"`
 	Password string `json:"-"`
 	Database *int
+	URL      string      `json:"-"`
+	TLS      *TLSOptions `json:"-"`
 }
 
 func (RedisConnectionOptions) String() string           { return "BullMQ Redis connection options" }
 func (options RedisConnectionOptions) GoString() string { return options.String() }
 
 func resolveRedisURL(raw string, fallback *RedisConnectionOptions) (string, error) {
+	if raw == "" && fallback != nil && fallback.URL != "" {
+		raw = fallback.URL
+	}
 	if raw == "" && fallback == nil {
 		return "redis://localhost:6379/0", nil
+	}
+	if fallback != nil && fallback.Database != nil && *fallback.Database < 0 {
+		return "", ErrConfig
 	}
 	if raw == "" {
 		host := strings.TrimSpace(fallback.Host)
@@ -44,6 +52,12 @@ func resolveRedisURL(raw string, fallback *RedisConnectionOptions) (string, erro
 	if err != nil || address.Hostname() == "" || address.Fragment != "" || address.Scheme != "redis" && address.Scheme != "rediss" {
 		return "", ErrConfig
 	}
+	if address.Path != "" && address.Path != "/" {
+		dbText := strings.TrimPrefix(address.Path, "/")
+		if db, err := strconv.Atoi(dbText); err != nil || db < 0 || strconv.Itoa(db) != dbText {
+			return "", ErrConfig
+		}
+	}
 	if fallback == nil {
 		return raw, nil
 	}
@@ -65,9 +79,6 @@ func resolveRedisURL(raw string, fallback *RedisConnectionOptions) (string, erro
 		address.User = url.User(username)
 	}
 	if fallback.Database != nil && (address.Path == "" || address.Path == "/") {
-		if *fallback.Database < 0 {
-			return "", ErrConfig
-		}
 		address.Path = "/" + strconv.Itoa(*fallback.Database)
 		address.RawPath = ""
 	}

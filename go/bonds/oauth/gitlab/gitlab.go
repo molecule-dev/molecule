@@ -24,7 +24,21 @@ func New(config Config) (*Provider, error) {
 		Name: Name, Label: "GitLab", Scopes: "read_user",
 		AuthorizeURL: "https://gitlab.com/oauth/authorize", TokenURL: "https://gitlab.com/oauth/token",
 		ProfileURL: "https://gitlab.com/api/v4/user", Definitions: SecretDefinitions(), Normalize: normalize,
+		RejectGrant: rejectGrant,
 	})
+}
+
+func rejectGrant(status int, body []byte) bool {
+	if oauthwire.InvalidGrant(status, body) {
+		return true
+	}
+	if status < 200 || status >= 300 {
+		return false
+	}
+	var response struct {
+		AccessToken string `json:"access_token"`
+	}
+	return json.Unmarshal(body, &response) == nil && response.AccessToken == ""
 }
 
 func normalize(profile oauthwire.Fields) oauth.User {

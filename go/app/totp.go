@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/molecule-dev/molecule/go/core/twofactor"
@@ -56,6 +57,10 @@ func (h handlers) twoFactor(w http.ResponseWriter, r *http.Request, session iden
 			Secret: secret, Token: input.Token, Now: h.clock(), AfterTimeStep: &after,
 		})
 		if err != nil {
+			if errors.Is(err, twofactor.ErrUnbonded) {
+				userError(w, http.StatusInternalServerError, "twoFactorNotAvailable", "Two-factor authentication is not available.")
+				return
+			}
 			userError(w, http.StatusInternalServerError, "twoFactorOperationFailed", "Two-factor operation failed.")
 			return
 		}
@@ -66,6 +71,10 @@ func (h handlers) twoFactor(w http.ResponseWriter, r *http.Request, session iden
 		}
 		updated, err := h.store.changeTOTP(r.Context(), session.UserID, secret, verified.TimeStep, enabled, h.clock().UTC())
 		if err != nil {
+			if errors.Is(err, twofactor.ErrUnbonded) {
+				userError(w, http.StatusInternalServerError, "twoFactorNotAvailable", "Two-factor authentication is not available.")
+				return
+			}
 			userError(w, http.StatusInternalServerError, "twoFactorOperationFailed", "Two-factor operation failed.")
 			return
 		}
@@ -97,14 +106,23 @@ func (h handlers) setupTOTP(w http.ResponseWriter, r *http.Request, session iden
 	}
 	secret, err := twofactor.GenerateSecret(h.registry)
 	if err != nil {
+		if errors.Is(err, twofactor.ErrUnbonded) {
+			userError(w, http.StatusInternalServerError, "twoFactorNotAvailable", "Two-factor authentication is not available.")
+			return
+		}
 		userError(w, http.StatusInternalServerError, "twoFactorOperationFailed", "Two-factor operation failed.")
 		return
 	}
 	urls, err := twofactor.GetURLs(h.registry, h.reset.appName, name, secret)
-	if err == nil {
-		err = h.store.setPendingTOTP(r.Context(), session.UserID, secret)
-	}
 	if err != nil {
+		if errors.Is(err, twofactor.ErrUnbonded) {
+			userError(w, http.StatusInternalServerError, "twoFactorNotAvailable", "Two-factor authentication is not available.")
+			return
+		}
+		userError(w, http.StatusInternalServerError, "twoFactorOperationFailed", "Two-factor operation failed.")
+		return
+	}
+	if err = h.store.setPendingTOTP(r.Context(), session.UserID, secret); err != nil {
 		userError(w, http.StatusInternalServerError, "twoFactorOperationFailed", "Two-factor operation failed.")
 		return
 	}

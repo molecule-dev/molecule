@@ -40,7 +40,11 @@ func (input Update) values() (database.Record, error) {
 			if err != nil {
 				return nil, err
 			}
-			values[name] = date
+			if date == nil {
+				values[name] = nil
+			} else {
+				values[name] = *date
+			}
 		}
 	}
 	for name, optional := range map[string]resourcewire.Optional[*string]{
@@ -49,19 +53,28 @@ func (input Update) values() (database.Record, error) {
 		if !optional.Set {
 			continue
 		}
-		if optional.Value != nil && (name == "description" && !bounded(*optional.Value, 2000) ||
-			name == "recording_url" && !safeRecording(*optional.Value) || !bounded(*optional.Value, 2<<20)) {
-			return nil, ErrInput
+		if optional.Value != nil {
+			if name == "description" && !bounded(*optional.Value, 2000) ||
+				name == "recording_url" && !safeRecording(*optional.Value) || !bounded(*optional.Value, 2<<20) {
+				return nil, ErrInput
+			}
+			values[name] = *optional.Value
+		} else {
+			values[name] = nil
 		}
-		values[name] = optional.Value
 	}
 	return values, nil
 }
 
 func setDuration(row, values database.Record) error {
 	lookup := func(key string) (*time.Time, error) {
-		if date, ok := values[key].(*time.Time); ok && date != nil {
-			return date, nil
+		switch date := values[key].(type) {
+		case time.Time:
+			return &date, nil
+		case *time.Time:
+			if date != nil {
+				return date, nil
+			}
 		}
 		return timestamp(resourcewire.OptionalTime(row[key]))
 	}

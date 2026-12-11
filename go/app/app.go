@@ -42,6 +42,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/esign"
 	"github.com/molecule-dev/molecule/go/core/externalauth"
 	"github.com/molecule-dev/molecule/go/core/featureflags"
+	"github.com/molecule-dev/molecule/go/core/geolocation"
 	"github.com/molecule-dev/molecule/go/core/i18n"
 	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/core/logger"
@@ -63,6 +64,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/uploads"
 	"github.com/molecule-dev/molecule/go/core/vectorstore"
 	"github.com/molecule-dev/molecule/go/core/videorooms"
+	"github.com/molecule-dev/molecule/go/core/weather"
 	"github.com/molecule-dev/molecule/go/core/webhook"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
@@ -248,6 +250,10 @@ type Config struct {
 	Uploads uploads.Provider
 	// Search supplies the application-scoped full-text search provider.
 	Search search.Provider
+	// Geolocation supplies geocoding, reverse geocoding, and location lookup to application handlers.
+	Geolocation geolocation.Provider
+	// Weather supplies metric weather observations and forecasts to application handlers.
+	Weather weather.Provider
 	// Channel is the explicit default, with optional named messaging providers.
 	Channel          channel.Provider
 	ChannelProviders map[string]channel.Provider
@@ -317,10 +323,14 @@ type Config struct {
 	// BillingTiers enables the frontend pricing and customer billing routes.
 	BillingTiers         *billingroutes.Tiers
 	BillingRouteProvider string
+	// PaymentNotificationSecret protects non-signature payment notification webhooks.
+	PaymentNotificationSecret string
 	// EntitlementCache configures the app-scoped effective plan cache.
 	EntitlementCache entitlements.CacheConfig
 	// RateLimiter optionally shares account-route rate limits across app instances.
-	RateLimiter    ratelimit.Provider
+	RateLimiter ratelimit.Provider
+	// AuthRateLimits overrides per-scope windows and dual IP+account ceilings for auth endpoints.
+	AuthRateLimits AuthRateLimitConfig
 	OAuthProviders map[string]oauth.Provider
 	OAuthVerifiers map[string]oauth.Verifier
 	OAuthOrigin    string
@@ -368,6 +378,9 @@ type Application struct {
 func New(ctx context.Context, cfg Config) (*Application, error) {
 	if cfg.SessionRefreshAfter < 0 {
 		return nil, errors.New("app: session refresh age must be positive")
+	}
+	if err := cfg.AuthRateLimits.validate(); err != nil {
+		return nil, err
 	}
 	if cfg.PartitionedCookies && (!cfg.SecureCookies || len(cfg.AllowedOrigins) == 0) {
 		return nil, fmt.Errorf("app: partitioned cookies require secure cookies and explicit allowed origins")
@@ -771,6 +784,16 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	if cfg.Geolocation != nil {
+		if err = geolocation.New(registry).SetProvider(cfg.Geolocation); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.Weather != nil {
+		if err = weather.SetProvider(registry, cfg.Weather); err != nil {
+			return nil, err
+		}
+	}
 	if cfg.Channel != nil {
 		if err = channel.SetProvider(registry, cfg.Channel); err != nil {
 			return nil, err
@@ -895,7 +918,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	h := handlers{
 		store: s, registry: registry, clock: clock, reset: reset, billing: billing, planCache: planCache, bookmarks: bookmark.New(dataStore, clock),
 		addresses: address.New(transactionalStore, clock), follows: follow.New(dataStore, clock),
-		passwords: passwords, limiter: accountLimiter{provider: limiter, log: cfg.Logger},
+		passwords: passwords, limiter: accountLimiter{provider: limiter, log: cfg.Logger, config: cfg.AuthRateLimits},
 		auth: sessions{store: s, tokens: tokens, clock: clock, origins: policy, scheme: authScheme, useCookies: cookieSessions,
 			secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies, refreshAge: refreshAge, refreshPolicy: cfg.ShouldRefreshSession},
 	}
@@ -1413,8 +1436,8 @@ type handlers struct {
 func (h handlers) mountAccountResources(r chi.Router, resources map[Resource]bool, portable bool) {
 	h.auth.honoContract = portable
 	if resources[ResourceUser] {
-		r.Post("/users", h.limiter.wrap("signup", 10, h.signUp))
-		r.Post("/users/log-in", h.limiter.wrap("login", 30, h.logIn))
+		r.Post("/users", h.limiter.wrapAuth("signup", 10, 10, extractLoginAccountKeys, h.signUp))
+		r.Post("/users/log-in", h.limiter.wrapAuth("login", 30, 10, extractLoginAccountKeys, h.logIn))
 		if portable || h.oauth.registry != nil {
 			r.Get("/users/oauth/{provider}", h.limiter.wrap("oauth-authorize", 60, h.oauthAuthorize))
 			r.Post("/users/log-in/oauth", h.limiter.wrap("oauth-login", 60, h.logInOAuth))
@@ -1422,18 +1445,18 @@ func (h handlers) mountAccountResources(r chi.Router, resources map[Resource]boo
 		r.Post("/users/logout", h.auth.require(h.logOut))
 		r.Get("/users/me", h.auth.require(h.readSelf))
 		r.Get("/users/{id}", h.auth.self(h.readUser))
-		r.Patch("/users/{id}", h.auth.self(h.updateUser))
+		r.Patch("/users/{id}", h.auth.self(h.limiter.wrapEmailChange(h.updateUser)))
 		r.Delete("/users/{id}", h.auth.self(h.deleteUser))
-		updatePassword := h.limiter.wrap("password", 10, h.auth.self(h.updatePassword))
+		updatePassword := h.auth.self(h.limiter.wrapSelf("password", 10, 10, h.updatePassword))
 		r.Patch("/users/{id}/password", updatePassword)
 		r.Post("/users/{id}/password", updatePassword)
-		r.Post("/users/{id}/verify-two-factor", h.limiter.wrap("totp", 10, h.auth.self(h.twoFactor)))
+		r.Post("/users/{id}/verify-two-factor", h.auth.self(h.limiter.wrapSelf("totp", 10, 5, h.twoFactor)))
 		if h.billing != nil {
 			h.mountUserBilling(r)
 		} else if portable {
 			h.mountPortableBillingFallbacks(r)
 		}
-		r.Post("/users/forgot-password", h.limiter.wrap("forgot-password", 10, h.forgotPassword))
+		r.Post("/users/forgot-password", h.limiter.wrapAuth("forgot-password", 10, 10, extractEmailAccountKeys, h.forgotPassword))
 		r.Post("/users/reset-password", h.limiter.wrap("reset-password", 10, h.resetPassword))
 	}
 	if resources[ResourceDevice] {

@@ -26,7 +26,9 @@ func NewHTTP(jobs *Jobs, options RouteOptions) (http.Handler, error) {
 	routes := audioRoutes{jobs: jobs, options: options}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /render/audio", routes.protect(routes.enqueue))
+	mux.HandleFunc("GET /render/jobs", routes.protect(routes.status))
 	mux.HandleFunc("GET /render/jobs/{id}", routes.protect(routes.status))
+	mux.HandleFunc("DELETE /render/jobs", routes.protect(routes.cancel))
 	mux.HandleFunc("DELETE /render/jobs/{id}", routes.protect(routes.cancel))
 	return mux, nil
 }
@@ -54,18 +56,18 @@ func (routes audioRoutes) enqueue(w http.ResponseWriter, r *http.Request, owner 
 		writeRouteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if routes.options.Validate != nil {
-		for i := range session.Channels {
-			for j := range session.Channels[i].Clips {
-				clip := &session.Channels[i].Clips[j]
-				path, _, err := routes.jobs.renderer.source(clip.AudioURL)
-				if err != nil {
-					writeRouteError(w, http.StatusBadRequest, err.Error())
-					return
-				}
-				clip.AudioURL = path
+	for i := range session.Channels {
+		for j := range session.Channels[i].Clips {
+			clip := &session.Channels[i].Clips[j]
+			path, _, err := routes.jobs.renderer.source(clip.AudioURL)
+			if err != nil {
+				writeRouteError(w, http.StatusBadRequest, err.Error())
+				return
 			}
+			clip.AudioURL = path
 		}
+	}
+	if routes.options.Validate != nil {
 		if err := routes.options.Validate(r.Context(), session, render); err != nil {
 			writeRouteError(w, http.StatusBadRequest, err.Error())
 			return
@@ -85,7 +87,12 @@ func (routes audioRoutes) enqueue(w http.ResponseWriter, r *http.Request, owner 
 }
 
 func (routes audioRoutes) status(w http.ResponseWriter, r *http.Request, owner string) {
-	job, found := routes.jobs.status(r.PathValue("id"), owner)
+	id := r.PathValue("id")
+	if id == "" {
+		writeRouteError(w, http.StatusBadRequest, "Missing :id parameter")
+		return
+	}
+	job, found := routes.jobs.status(id, owner)
 	if !found {
 		writeRouteError(w, http.StatusNotFound, "Job not found")
 		return
@@ -95,6 +102,10 @@ func (routes audioRoutes) status(w http.ResponseWriter, r *http.Request, owner s
 
 func (routes audioRoutes) cancel(w http.ResponseWriter, r *http.Request, owner string) {
 	id := r.PathValue("id")
+	if id == "" {
+		writeRouteError(w, http.StatusBadRequest, "Missing :id parameter")
+		return
+	}
 	cancelled := routes.jobs.cancel(id, owner)
 	job, found := routes.jobs.status(id, owner)
 	switch {
@@ -128,11 +139,97 @@ func parseAudioRequest(w http.ResponseWriter, r *http.Request) (Session, Options
 	var session Session
 	if validation.JSONType(fields["duration"]) != "number" ||
 		len(fields["masterVolume"]) != 0 && validation.JSONType(fields["masterVolume"]) != "number" ||
+		!validAudioChannels(channels) ||
 		json.Unmarshal(parts["session"], &session) != nil {
 		return Session{}, Options{}, errors.New("session has an invalid duration, masterVolume, channel or clip")
 	}
 	resolved, err := normalize(options)
 	return session, resolved, err
+}
+
+func validAudioChannels(rawChannels []json.RawMessage) bool {
+	for _, rawChannel := range rawChannels {
+		if validation.JSONType(rawChannel) != "object" {
+			return false
+		}
+		var ch map[string]json.RawMessage
+		if json.Unmarshal(rawChannel, &ch) != nil {
+			return false
+		}
+		if validation.JSONType(ch["id"]) != "string" || validation.JSONType(ch["clips"]) != "array" {
+			return false
+		}
+		if v, ok := ch["label"]; ok && validation.JSONType(v) != "string" {
+			return false
+		}
+		if v, ok := ch["volume"]; ok && validation.JSONType(v) != "number" {
+			return false
+		}
+		if v, ok := ch["pan"]; ok && validation.JSONType(v) != "number" {
+			return false
+		}
+		if v, ok := ch["muted"]; ok && validation.JSONType(v) != "boolean" {
+			return false
+		}
+		var rawClips []json.RawMessage
+		if json.Unmarshal(ch["clips"], &rawClips) != nil {
+			return false
+		}
+		for _, rawClip := range rawClips {
+			if validation.JSONType(rawClip) != "object" {
+				return false
+			}
+			var clip map[string]json.RawMessage
+			if json.Unmarshal(rawClip, &clip) != nil {
+				return false
+			}
+			if validation.JSONType(clip["audioUrl"]) != "string" ||
+				validation.JSONType(clip["startTime"]) != "number" ||
+				validation.JSONType(clip["duration"]) != "number" {
+				return false
+			}
+			if v, ok := clip["sourceOffset"]; ok && validation.JSONType(v) != "number" {
+				return false
+			}
+			if v, ok := clip["id"]; ok && validation.JSONType(v) != "string" {
+				return false
+			}
+		}
+		if effectsRaw, ok := ch["effects"]; ok {
+			if validation.JSONType(effectsRaw) != "array" {
+				return false
+			}
+			var rawEffects []json.RawMessage
+			if json.Unmarshal(effectsRaw, &rawEffects) != nil {
+				return false
+			}
+			for _, rawEffect := range rawEffects {
+				if validation.JSONType(rawEffect) != "object" {
+					return false
+				}
+				var effect map[string]json.RawMessage
+				if json.Unmarshal(rawEffect, &effect) != nil || validation.JSONType(effect["kind"]) != "string" {
+					return false
+				}
+				if paramsRaw, hasParams := effect["params"]; hasParams {
+					if validation.JSONType(paramsRaw) != "object" {
+						return false
+					}
+					var params map[string]json.RawMessage
+					if json.Unmarshal(paramsRaw, &params) != nil {
+						return false
+					}
+					for _, paramRaw := range params {
+						kind := validation.JSONType(paramRaw)
+						if kind != "number" && kind != "string" {
+							return false
+						}
+					}
+				}
+			}
+		}
+	}
+	return true
 }
 
 func parseAudioOptions(raw json.RawMessage) (Options, error) {

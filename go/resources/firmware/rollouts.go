@@ -109,6 +109,7 @@ func (s *Service) CreateRollout(ctx context.Context, owner string, input CreateR
 		targets := make([]string, 0, len(eligible))
 		seen := make(map[string]bool, len(eligible))
 		for _, id := range eligible {
+			id = strings.ToLower(id)
 			if uuid.Valid(id) && !seen[id] {
 				targets = append(targets, id)
 				seen[id] = true
@@ -121,9 +122,13 @@ func (s *Service) CreateRollout(ctx context.Context, owner string, input CreateR
 		if err != nil {
 			return err
 		}
+		var fleetValue any
+		if input.FleetID != nil {
+			fleetValue = *input.FleetID
+		}
 		now, rolloutID := s.clock().UTC(), uuid.New()
 		record, err := tx.Create(ctx, rollouts, database.Record{"id": rolloutID, "owner_id": owner, "firmware_id": input.FirmwareID,
-			"fleet_id": input.FleetID, "device_ids": targetData, "strategy": input.Strategy, "status": Active, "target_count": len(targets),
+			"fleet_id": fleetValue, "device_ids": targetData, "strategy": input.Strategy, "status": Active, "target_count": len(targets),
 			"completed_count": 0, "failed_count": 0, "progress_percent": 0, "created_at": now, "updated_at": now})
 		if err != nil {
 			return err
@@ -217,12 +222,18 @@ func (s *Service) RecordStatus(ctx context.Context, device DeviceIdentity, rollo
 				return err
 			}
 		}
-		values := database.Record{"status": input.Status, "error_message": input.ErrorMessage, "updated_at": now}
+		var errMsg any
+		if input.ErrorMessage != nil {
+			errMsg = *input.ErrorMessage
+		}
+		values := database.Record{"status": input.Status, "error_message": errMsg, "updated_at": now}
 		if input.Status.terminal() {
 			values["completed_at"] = task["completed_at"]
 			if values["completed_at"] == nil {
 				values["completed_at"] = now
 			}
+		} else {
+			values["completed_at"] = nil
 		}
 		if _, err := tx.UpdateByID(ctx, tasks, resourcewire.ID(task["id"]), values); err != nil {
 			return err

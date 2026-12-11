@@ -178,7 +178,11 @@ func metadata(reader *pdf.Reader) (value *documenttext.Info) {
 	stringFilter := encrypted.Key("StrF").Name()
 	aesStrings := encrypted.Key("CF").Key(stringFilter).Key("CFM").Name() == "AESV2"
 	field := func(name string) string {
-		raw := dict.Key(name).RawString()
+		entry := dict.Key(name)
+		if entry.Kind() != pdf.String {
+			return ""
+		}
+		raw := entry.RawString()
 		if aesStrings {
 			raw = unpadMetadataString(raw)
 		}

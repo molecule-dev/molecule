@@ -74,8 +74,11 @@ func (p *Provider) ChangeSubscription(ctx context.Context, input payments.Subscr
 		return payments.Subscription{}, err
 	}
 	if prior == "" {
-		if !payments.IsActiveStatus(sub.Status) || !p.now().Before(sub.PeriodEnd) {
+		if sub.Status == payments.Canceled || sub.Status == payments.Expired {
 			return payments.Subscription{}, payments.ErrSubscriptionEnded
+		}
+		if !payments.IsActiveStatus(sub.Status) || !p.now().Before(sub.PeriodEnd) {
+			return payments.Subscription{}, ErrInvalidState
 		}
 		sub.ProductID, sub.PriceID, sub.Quantity = price.ProductID, input.PriceID, input.Quantity
 		p.remember("changeSubscription", input.IdempotencyKey, sub.ID, hash)

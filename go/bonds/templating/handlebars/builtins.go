@@ -29,7 +29,11 @@ func mergePartialContext(context any, options *raymond.Options) map[string]any {
 	return fields
 }
 
-func registerBuiltins(engine *raymond.Template, overrides map[string]templating.Helper) {
+func registerBuiltins(engine *raymond.Template, overrides map[string]templating.Helper, zeroArgLog bool) {
+	var logHelper any = func(...any) string { return "" }
+	if zeroArgLog {
+		logHelper = func(*raymond.Options) string { return "" }
+	}
 	builtins := map[string]any{
 		"if":     conditional(false),
 		"unless": conditional(true),
@@ -42,7 +46,7 @@ func registerBuiltins(engine *raymond.Template, overrides map[string]templating.
 		"lookup": lookup,
 		// Template data can contain private values. Applications may register an
 		// explicit log helper when they control what it sends to their logger.
-		"log":  func(...any) string { return "" },
+		"log":  logHelper,
 		"ifGt": comparison(func(left, right float64) bool { return left > right }),
 		"ifLt": comparison(func(left, right float64) bool { return left < right }),
 		"ifEq": comparison(func(left, right float64) bool { return left == right }),

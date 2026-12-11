@@ -75,7 +75,13 @@ func (Provider) RunInPlace(ctx context.Context, opts deployrollout.InPlaceOption
 			serving := 0
 			for _, other := range machines {
 				if machine.ID != other.ID {
-					if healthy, probeErr := probe(ctx, other); probeErr == nil && healthy {
+					var healthy bool
+					probeErr := bounded(ctx, policy.ReadinessTimeout, func(request context.Context) error {
+						var err error
+						healthy, err = probe(request, other)
+						return err
+					})
+					if probeErr == nil && healthy {
 						serving++
 					}
 				}

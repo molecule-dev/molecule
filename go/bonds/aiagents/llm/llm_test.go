@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -207,5 +208,190 @@ func TestLiveLLMWithKnownTool(t *testing.T) {
 	if err != nil || !strings.Contains(result.Output, "go-cedar-verified") || executed.Load() != 1 ||
 		result.Usage.InputTokens <= 0 || result.Usage.OutputTokens <= 0 || len(result.Steps) != 1 {
 		t.Fatal("live model did not execute the scoped lookup and return a metered answer")
+	}
+}
+
+func TestLLMAgentBudgetExhaustionAndSynthesisErrors(t *testing.T) {
+	runWith := func(model ai.Provider, input aiagents.Input) (aiagents.Result, error) {
+		registry := new(bond.Registry)
+		if err := bond.Register(registry, ai.Category, model); err != nil {
+			t.Fatal(err)
+		}
+		return New(registry).Run(t.Context(), input)
+	}
+
+	tool := sampleTool(func(_ context.Context, _ json.RawMessage) (any, error) {
+		return map[string]any{"status": "ok"}, nil
+	})
+
+	// Budget exhausted without FinalSynthesisOnBudgetExhaustion returns last assistant text when present.
+	m1 := 4
+	withText := scriptedChat(func(_ context.Context, _ ai.Chat, emit ai.Emit) error {
+		return events(emit,
+			ai.Event{Type: "text", Content: "partial finding"},
+			ai.Event{Type: "tool_use", ID: "call-1", Name: "lookup_fixture", Input: json.RawMessage(`{"key":"a"}`)},
+			ai.Event{Type: "done", Usage: &ai.Usage{InputTokens: 3, OutputTokens: 2, MeteredOutputTokens: &m1}})
+	})
+	res, err := runWith(withText, aiagents.Input{Task: "Inspect", MaxSteps: 1, Tools: []aiagents.Tool{tool}})
+	if err != nil || res.Output != "partial finding" || len(res.Steps) != 1 ||
+		res.Usage.MeteredOutputTokens == nil || *res.Usage.MeteredOutputTokens != 4 {
+		t.Fatalf("budget exhaustion did not return prior text or metered tokens: %+v %v", res, err)
+	}
+
+	// Budget exhausted without prior assistant text falls back to exhaustedOutput.
+	noText := scriptedChat(func(_ context.Context, _ ai.Chat, emit ai.Emit) error {
+		return events(emit,
+			ai.Event{Type: "tool_use", ID: "call-2", Name: "lookup_fixture", Input: json.RawMessage(`{"key":"b"}`)},
+			ai.Event{Type: "done", Usage: &ai.Usage{InputTokens: 1, OutputTokens: 1}})
+	})
+	res, err = runWith(noText, aiagents.Input{Task: "Inspect", MaxSteps: 1, Tools: []aiagents.Tool{tool}})
+	if err != nil || res.Output != exhaustedOutput || len(res.Steps) != 1 {
+		t.Fatalf("budget exhaustion without prior text did not return default exhausted message: %+v %v", res, err)
+	}
+
+	// Final synthesis producing only reasoning returns ErrSynthesisThoughtOnly.
+	turnCount := 0
+	thoughtOnly := scriptedChat(func(_ context.Context, _ ai.Chat, emit ai.Emit) error {
+		turnCount++
+		if turnCount == 1 {
+			return events(emit,
+				ai.Event{Type: "tool_use", ID: "call-3", Name: "lookup_fixture", Input: json.RawMessage(`{"key":"c"}`)},
+				ai.Event{Type: "done", Usage: &ai.Usage{InputTokens: 2, OutputTokens: 1, MeteredOutputTokens: &m1}})
+		}
+		m2 := 6
+		return events(emit,
+			ai.Event{Type: "thinking", Content: "still thinking"},
+			ai.Event{Type: "text", Content: "   \n  "},
+			ai.Event{Type: "done", Usage: &ai.Usage{InputTokens: 3, OutputTokens: 2, MeteredOutputTokens: &m2}})
+	})
+	_, err = runWith(thoughtOnly, aiagents.Input{Task: "Inspect", MaxSteps: 1, FinalSynthesisOnBudgetExhaustion: true, Tools: []aiagents.Tool{tool}})
+	var partial *RunError
+	if !errors.Is(err, ErrSynthesisThoughtOnly) || !errors.As(err, &partial) ||
+		partial.Usage.MeteredOutputTokens == nil || *partial.Usage.MeteredOutputTokens != 10 {
+		t.Fatalf("expected ErrSynthesisThoughtOnly with summed metered output tokens: %v", err)
+	}
+
+	// Final synthesis producing neither text nor thinking returns ErrSynthesisEmpty.
+	turnCount = 0
+	emptySynth := scriptedChat(func(_ context.Context, _ ai.Chat, emit ai.Emit) error {
+		turnCount++
+		if turnCount == 1 {
+			return events(emit,
+				ai.Event{Type: "tool_use", ID: "call-4", Name: "lookup_fixture", Input: json.RawMessage(`{"key":"d"}`)},
+				ai.Event{Type: "done", Usage: &ai.Usage{InputTokens: 2, OutputTokens: 1}})
+		}
+		return events(emit, ai.Event{Type: "done", Usage: &ai.Usage{InputTokens: 1, OutputTokens: 0}})
+	})
+	_, err = runWith(emptySynth, aiagents.Input{Task: "Inspect", MaxSteps: 1, FinalSynthesisOnBudgetExhaustion: true, Tools: []aiagents.Tool{tool}})
+	if !errors.Is(err, ErrSynthesisEmpty) {
+		t.Fatalf("expected ErrSynthesisEmpty, got: %v", err)
+	}
+}
+
+func TestLLMAgentToolErrorsCancellationAndValidation(t *testing.T) {
+	registry := new(bond.Registry)
+	// Tool execution error + unserializable tool result + Messages history + Temperature + NonStreaming.
+	turnCount := 0
+	model := scriptedChat(func(_ context.Context, request ai.Chat, emit ai.Emit) error {
+		turnCount++
+		if turnCount == 1 {
+			if !request.NonStreaming || request.Temperature == nil || *request.Temperature != 0.25 ||
+				len(request.Messages) != 2 || request.Messages[0].Role != ai.User || request.Messages[1].Role != ai.Assistant {
+				t.Fatalf("request options or Messages history not forwarded: %+v", request)
+			}
+			return events(emit,
+				ai.Event{Type: "tool_use", ID: "err-call", Name: "fail_tool", Input: json.RawMessage(`{}`)},
+				ai.Event{Type: "tool_use", ID: "bad-json", Name: "chan_tool", Input: json.RawMessage(`{}`)},
+				ai.Event{Type: "done", Usage: &ai.Usage{InputTokens: 4, OutputTokens: 3}})
+		}
+		blocks := request.Messages[len(request.Messages)-1].Blocks
+		if len(blocks) != 2 || !strings.Contains(string(blocks[0].Result), "tool execution failed") ||
+			!strings.Contains(string(blocks[1].Result), "could not be serialized") {
+			t.Fatalf("tool error or serialization fallback missing: %+v", blocks)
+		}
+		return events(emit,
+			ai.Event{Type: "text", Content: "recovered"},
+			ai.Event{Type: "done", Usage: &ai.Usage{InputTokens: 5, OutputTokens: 2}})
+	})
+	if err := bond.Register(registry, ai.Category, model); err != nil {
+		t.Fatal(err)
+	}
+	temp := 0.25
+	u1, a1 := "prior user", "prior assistant"
+	res, err := New(registry).Run(t.Context(), aiagents.Input{
+		Messages:     []ai.Message{{Role: ai.User, Text: &u1}, {Role: ai.Assistant, Text: &a1}},
+		Temperature:  &temp,
+		NonStreaming: true,
+		Tools: []aiagents.Tool{
+			{
+				Name: "fail_tool", Schema: json.RawMessage(`{"type":"object"}`),
+				Execute: func(context.Context, json.RawMessage) (any, error) { return nil, errors.New("boom") },
+			},
+			{
+				Name: "chan_tool", Schema: json.RawMessage(`{"type":"object"}`),
+				Execute: func(context.Context, json.RawMessage) (any, error) { return make(chan int), nil },
+			},
+		},
+	})
+	if err != nil || res.Output != "recovered" || len(res.Steps) != 1 ||
+		!res.Steps[0].ToolCalls[0].IsError || res.Steps[0].ToolCalls[1].IsError {
+		t.Fatalf("unexpected recovery result: %+v %v", res, err)
+	}
+
+	// Context cancellation during tool execution does NOT append an incomplete step to RunError.Steps.
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	cancelRegistry := new(bond.Registry)
+	cancelModel := scriptedChat(func(_ context.Context, _ ai.Chat, emit ai.Emit) error {
+		return events(emit,
+			ai.Event{Type: "tool_use", ID: "c-1", Name: "lookup_fixture", Input: json.RawMessage(`{"key":"k1"}`)},
+			ai.Event{Type: "tool_use", ID: "c-2", Name: "lookup_fixture", Input: json.RawMessage(`{"key":"k2"}`)},
+			ai.Event{Type: "done", Usage: &ai.Usage{InputTokens: 10, OutputTokens: 5}})
+	})
+	if err := bond.Register(cancelRegistry, ai.Category, cancelModel); err != nil {
+		t.Fatal(err)
+	}
+	secondRan := false
+	_, err = New(cancelRegistry).Run(ctx, aiagents.Input{
+		Task: "Cancel mid-step",
+		Tools: []aiagents.Tool{sampleTool(func(_ context.Context, raw json.RawMessage) (any, error) {
+			if strings.Contains(string(raw), "k2") {
+				secondRan = true
+			}
+			cancel()
+			return "done", nil
+		})},
+	})
+	var partial *RunError
+	if !errors.Is(err, context.Canceled) || !errors.As(err, &partial) || secondRan ||
+		len(partial.Steps) != 0 || partial.Usage.InputTokens != 10 {
+		t.Fatalf("mid-step cancellation appended incomplete step or lost usage: err=%v steps=%d usage=%+v", err, len(partial.Steps), partial.Usage)
+	}
+
+	// OnEvent error propagation.
+	sentinel := errors.New("stop stream")
+	_, err = New(cancelRegistry).Run(t.Context(), aiagents.Input{
+		Task:    "Stop via OnEvent",
+		OnEvent: func(ai.Event) error { return sentinel },
+	})
+	if !errors.Is(err, sentinel) {
+		t.Fatalf("expected OnEvent sentinel error, got: %v", err)
+	}
+
+	// Input validation checks.
+	zero := 0
+	nan := math.NaN()
+	inf := math.Inf(1)
+	dupTool := sampleTool(func(context.Context, json.RawMessage) (any, error) { return "ok", nil })
+	for name, bad := range map[string]aiagents.Input{
+		"zero maxToolResultChars": {Task: "t", MaxToolResultChars: &zero},
+		"nan temperature":         {Task: "t", Temperature: &nan},
+		"inf temperature":         {Task: "t", Temperature: &inf},
+		"empty thinking":          {Task: "t", Thinking: &ai.Thinking{}},
+		"duplicate tools":         {Task: "t", Tools: []aiagents.Tool{dupTool, dupTool}},
+	} {
+		if _, err := New(registry).Run(t.Context(), bad); !errors.Is(err, aiagents.ErrInput) {
+			t.Errorf("%s: expected ErrInput, got %v", name, err)
+		}
 	}
 }

@@ -192,7 +192,7 @@ func (Provider) Run(ctx context.Context, opts deployrollout.Options) (deployroll
 		}
 		if err := p.Drain(ctx, old, policy.Drain); err != nil {
 			out.Failures = append(out.Failures, deployrollout.Failure{Instance: old, Step: deployrollout.Drain, Err: err})
-			continue
+			hooks.progress("An old instance did not finish draining cleanly; continuing to destroy it.")
 		}
 		if err := p.Destroy(ctx, old); err != nil {
 			out.Failures = append(out.Failures, deployrollout.Failure{Instance: old, Step: deployrollout.Destroy, Err: err})

@@ -1,10 +1,13 @@
 package sprites
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"maps"
 	"net/http"
 	"net/url"
@@ -13,7 +16,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/molecule-dev/molecule/go/core/codesandbox"
+	"github.com/molecule-dev/molecule/go/internal/sandboxarchive"
 	fly "github.com/superfly/sprites-go"
 )
 
@@ -23,7 +28,13 @@ type sandbox struct {
 	url      string
 }
 
-var _ codesandbox.Sandbox = (*sandbox)(nil)
+var (
+	_ codesandbox.Sandbox             = (*sandbox)(nil)
+	_ codesandbox.LifecycleController = (*sandbox)(nil)
+	_ codesandbox.ResourceAdjuster    = (*sandbox)(nil)
+	_ codesandbox.ArchiveImporter     = (*sandbox)(nil)
+	_ codesandbox.FileWatcher         = (*sandbox)(nil)
+)
 
 func (s *sandbox) ID() string   { return s.name }
 func (s *sandbox) path() string { return "/v1/sprites/" + s.name }
@@ -43,7 +54,76 @@ func (s *sandbox) PreviewURL(port int) (string, error) {
 	return preview.String(), nil
 }
 
+func (*sandbox) Start(context.Context) error { return nil }
+func (*sandbox) Stop(context.Context) error  { return nil }
 func (*sandbox) Sleep(context.Context) error { return codesandbox.ErrUnsupported }
+func (*sandbox) OnFileChange(func(codesandbox.FileChangeEvent)) func() {
+	return func() {}
+}
+
+// SetResources updates the Sprite's memory limit via POST /v1/sprites/{name}/policy/resources.
+// Rejects CPU, DiskMB, CPUKind, and PIDsLimit with ErrUnsupported instead of silently ignoring them.
+func (s *sandbox) SetResources(ctx context.Context, limits codesandbox.ResourceLimits) error {
+	if limits.CPU != 0 || limits.DiskMB != 0 || limits.CPUKind != "" || limits.PIDsLimit != 0 {
+		return fmt.Errorf("%w: Sprites only supports runtime memory policy adjustments", codesandbox.ErrUnsupported)
+	}
+	if limits.MemoryMB <= 0 {
+		return codesandbox.ErrInput
+	}
+	if err := s.ensureActive(ctx); err != nil {
+		return err
+	}
+	payload := map[string]any{
+		"memory": map[string]any{
+			"limit_mb": limits.MemoryMB,
+		},
+	}
+	return s.provider.request(ctx, http.MethodPost, s.path()+"/policy/resources", nil, payload, nil)
+}
+
+// ImportFiles sanitizes a tar archive, uploads it via the Filesystem API, and extracts it
+// with ownership and privileged permission bits masked.
+func (s *sandbox) ImportFiles(ctx context.Context, destination string, source io.Reader, options codesandbox.ArchiveOptions) error {
+	dest, err := guestPath(destination, true)
+	if err != nil || source == nil {
+		return codesandbox.ErrInput
+	}
+	maxBytes := options.MaxBytes
+	if maxBytes == 0 {
+		maxBytes = 8 << 20
+	}
+	if maxBytes < 0 {
+		return codesandbox.ErrInput
+	}
+	var buf bytes.Buffer
+	if err := sandboxarchive.Sanitize(ctx, &buf, source, maxBytes); err != nil {
+		return err
+	}
+	tmpPath := "/tmp/mol-import-" + uuid.NewString() + ".tar"
+	query := fileQuery(tmpPath)
+	query.Set("mode", "0600")
+	query.Set("mkdirParents", "true")
+	if _, err := s.files(ctx, http.MethodPut, "write", query, buf.Bytes()); err != nil {
+		return err
+	}
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		_, _ = s.files(cleanup, http.MethodDelete, "delete", fileQuery(tmpPath), nil)
+	}()
+
+	quotedDest := "'" + strings.ReplaceAll(dest, "'", `'"'"'`) + "'"
+	quotedTmp := "'" + strings.ReplaceAll(tmpPath, "'", `'"'"'`) + "'"
+	cmd := fmt.Sprintf("mkdir -p %s && tar -xf %s -C %s --no-same-owner --no-same-permissions", quotedDest, quotedTmp, quotedDest)
+	res, err := s.Exec(ctx, cmd, codesandbox.ExecOptions{Timeout: options.Timeout})
+	if err != nil {
+		return err
+	}
+	if res.ExitCode != 0 {
+		return fmt.Errorf("%w: Sprite archive extract exited with %d: %s", codesandbox.ErrUpstream, res.ExitCode, strings.TrimSpace(res.Stderr))
+	}
+	return nil
+}
 
 func (s *sandbox) Wake(ctx context.Context) error {
 	result, err := s.run(ctx, "true", nil, codesandbox.ExecOptions{Timeout: 10 * time.Second})

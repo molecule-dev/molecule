@@ -92,6 +92,23 @@ func (c *Catalog) FindByIdentifier(platform, identifier string) (payments.Plan, 
 	return clonePlan(c.plans[key]), true
 }
 
+// FindByProductID looks up a plan by platform product or price identifier across
+// platforms in deterministic key order, matching planService.findPlanByProductId.
+func (c *Catalog) FindByProductID(identifier string) (payments.Plan, bool) {
+	if identifier == "" {
+		return payments.Plan{}, false
+	}
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	for _, key := range c.keys {
+		plan := c.plans[key]
+		if (plan.ProductID != "" && plan.ProductID == identifier) || slices.Contains(plan.PriceIDs, identifier) {
+			return clonePlan(plan), true
+		}
+	}
+	return payments.Plan{}, false
+}
+
 func (c *Catalog) Default() payments.Plan {
 	plan, _ := c.FindByKey("")
 	return plan

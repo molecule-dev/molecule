@@ -337,7 +337,7 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 				if name == "database-motherduck" {
 					guarded = guarded || strings.Contains(string(output), "molecule database-duckdb is server-only")
 				}
-				if name == "code-sandbox-e2b" {
+				if name == "code-sandbox-e2b" || name == "ai-tools" {
 					guarded = guarded || strings.Contains(string(output), "molecule code-sandbox is server-only")
 				}
 				if name == "content-moderation-molecule" || name == "content-moderation-openai" {

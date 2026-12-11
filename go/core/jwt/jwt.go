@@ -17,8 +17,11 @@ const ClaimsCategory = "jwt:claims"
 
 // Claims holds device-bound identity and standard JWT times.
 type Claims struct {
+	ID            string `json:"id,omitempty"`
 	UserID        string
 	DeviceID      string
+	OAuthServer   string `json:"oauthServer,omitempty"`
+	OAuthID       string `json:"oauthId,omitempty"`
 	IssuedAt      time.Time
 	ExpiresAt     time.Time
 	Authorization *AuthorizationClaims

@@ -44,7 +44,7 @@ func (p *ConfiguredProvider) Name() string { return p.config.ServerName }
 
 func (p *ConfiguredProvider) Authorize(params Authorization) (*url.URL, error) {
 	if p.config.GetAuthorizeURL == nil {
-		return nil, ErrAuthorizationUnavailable
+		return nil, ErrAuthorizationNotConfigured
 	}
 	if params.Challenge != "" && params.ChallengeMethod == "" {
 		params.ChallengeMethod = S256
@@ -53,7 +53,7 @@ func (p *ConfiguredProvider) Authorize(params Authorization) (*url.URL, error) {
 		return nil, ErrProvider
 	}
 	address, err := p.config.GetAuthorizeURL(params)
-	if err == nil && address == nil {
+	if err == nil && (address == nil || address.String() == "") {
 		return nil, ErrAuthorizationUnavailable
 	}
 	if err == nil && !TrustedURL(address) {
@@ -72,6 +72,9 @@ func (p *ConfiguredProvider) Verify(ctx context.Context, exchange Exchange) (Use
 	}
 	if user.Subject == "" {
 		return User{}, ErrRejected
+	}
+	if user.OAuthServer == "" {
+		user.OAuthServer = p.config.ServerName
 	}
 	return user, nil
 }

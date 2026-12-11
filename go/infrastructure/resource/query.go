@@ -27,6 +27,7 @@ func (c *CRUD) Query(ctx context.Context, query url.Values) Response {
 	}
 	rows, err := c.store.FindMany(ctx, c.config.Table, options)
 	if err != nil {
+		c.logError(ctx, "resource query failed", err)
 		return c.failure(http.StatusBadRequest, "badRequest", "Bad request.")
 	}
 	props := make([]database.Record, 0, len(rows))

@@ -258,3 +258,235 @@ func TestAppleClientSecretLifetimeAndCredentialScope(t *testing.T) {
 		t.Fatal("Apple client secret accepted a validity above the vendor maximum")
 	}
 }
+
+func TestAppleOAuthParityAuthorizeURLAndVerifyIDToken(t *testing.T) {
+	if apple.ServerName != "apple" || apple.Issuer != "https://appleid.apple.com" || apple.DefaultScope != "name email" ||
+		apple.DefaultAuthorizeURL != "https://appleid.apple.com/auth/authorize" ||
+		apple.DefaultTokenURL != "https://appleid.apple.com/auth/token" ||
+		apple.DefaultJWKSURL != "https://appleid.apple.com/auth/keys" ||
+		apple.JWKSCacheTTL != time.Hour {
+		t.Fatal("Apple OAuth exported constants diverged from the canonical contract")
+	}
+
+	rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	validJWK := apple.JWK{
+		Kty: "RSA",
+		Kid: "go-parity-kid",
+		Use: "sig",
+		Alg: "RS256",
+		N:   base64.RawURLEncoding.EncodeToString(rsaKey.N.Bytes()),
+		E:   base64.RawURLEncoding.EncodeToString(big.NewInt(int64(rsaKey.E)).Bytes()),
+	}
+	pemText, err := validJWK.PEM()
+	if err != nil || !strings.HasPrefix(pemText, "-----BEGIN PUBLIC KEY-----") {
+		t.Fatalf("valid JWK.PEM() failed: %v", err)
+	}
+	encJWK := validJWK
+	encJWK.Use = "enc"
+	if _, err := encJWK.PEM(); !errors.Is(err, apple.ErrIdentity) {
+		t.Fatalf("encryption JWK should be rejected, got %v", err)
+	}
+
+	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	var jwksFetches atomic.Int32
+	var serveEncKey atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "GET /auth/keys":
+			jwksFetches.Add(1)
+			k := validJWK
+			if serveEncKey.Load() {
+				k.Use = "enc"
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"keys": []apple.JWK{k}})
+		case "POST /auth/token":
+			_ = r.ParseForm()
+			switch r.Form.Get("code") {
+			case "go-invalid-client":
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = w.Write([]byte(`{"error":"invalid_client"}`))
+			case "go-500-invalid-grant":
+				w.WriteHeader(http.StatusInternalServerError)
+				_, _ = w.Write([]byte(`{"error":"invalid_grant"}`))
+			case "go-no-email":
+				tok := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
+					"iss":            apple.Issuer,
+					"aud":            "go-parity-client",
+					"sub":            "001234.apple.user",
+					"iat":            now.Unix(),
+					"exp":            now.Add(10 * time.Minute).Unix(),
+					"email_verified": "true",
+				})
+				tok.Header["kid"] = validJWK.Kid
+				signed, _ := tok.SignedString(rsaKey)
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"access_token": "go-access",
+					"id_token":     signed,
+					"expires_in":   3600,
+					"token_type":   "Bearer",
+				})
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	p, err := apple.New(apple.Config{
+		ClientID:     "go-parity-client",
+		ClientSecret: "go-synthetic-client-secret",
+		AuthorizeURL: server.URL + "/auth/authorize",
+		TokenURL:     server.URL + "/auth/token",
+		JWKSURL:      server.URL + "/auth/keys",
+		RedirectURI:  "https://go.invalid/callback",
+		Clock:        func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// AuthorizationURL defaults & options parity with TS getAuthorizationUrl.
+	u, err := p.AuthorizationURL(apple.AuthorizationOptions{
+		State:       "xyz",
+		RedirectURI: "https://app.example.com/auth/apple/callback",
+	})
+	if err != nil {
+		t.Fatalf("AuthorizationURL default failed: %v", err)
+	}
+	if q := u.Query(); q.Get("client_id") != "go-parity-client" ||
+		q.Get("redirect_uri") != "https://app.example.com/auth/apple/callback" ||
+		q.Get("response_type") != "code id_token" ||
+		q.Get("response_mode") != "form_post" ||
+		q.Get("scope") != "name email" ||
+		q.Get("state") != "xyz" ||
+		q.Has("nonce") {
+		t.Fatalf("unexpected default AuthorizationURL query: %s", u.RawQuery)
+	}
+
+	uQuery, err := p.AuthorizationURL(apple.AuthorizationOptions{
+		State:       "s",
+		RedirectURI: "https://app.example.com/cb",
+		Scope:       "openid",
+	})
+	if err != nil || uQuery.Query().Get("response_mode") != "query" {
+		t.Fatalf("expected query response_mode for non-name/email scope, got %v %v", uQuery, err)
+	}
+
+	uFrag, err := p.AuthorizationURL(apple.AuthorizationOptions{
+		State:        "s",
+		RedirectURI:  "https://app.example.com/cb",
+		ResponseMode: "fragment",
+		Nonce:        "n-0S6_WzA2Mj",
+	})
+	if err != nil || uFrag.Query().Get("response_mode") != "fragment" || uFrag.Query().Get("nonce") != "n-0S6_WzA2Mj" {
+		t.Fatalf("expected explicit fragment mode and nonce, got %v %v", uFrag, err)
+	}
+
+	for _, bad := range []apple.AuthorizationOptions{
+		{State: "  ", RedirectURI: "https://app.example.com/cb"},
+		{State: "s", RedirectURI: ""},
+		{State: "s", RedirectURI: "https://app.example.com/cb", ResponseMode: "invalid"},
+	} {
+		if _, err := p.AuthorizationURL(bad); err == nil {
+			t.Fatalf("expected AuthorizationURL to reject %+v", bad)
+		}
+	}
+
+	// VerifyIDToken and GetUserInfo parity with TS verifyIdToken / getUserInfo.
+	signID := func(claims jwt.MapClaims) string {
+		tok := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
+		tok.Header["kid"] = validJWK.Kid
+		signed, signErr := tok.SignedString(rsaKey)
+		if signErr != nil {
+			t.Fatal(signErr)
+		}
+		return signed
+	}
+
+	validToken := signID(jwt.MapClaims{
+		"iss":              apple.Issuer,
+		"aud":              "go-parity-client",
+		"sub":              "001234.apple.user",
+		"iat":              now.Unix(),
+		"exp":              now.Add(10 * time.Minute).Unix(),
+		"nonce":            "nonce-abc",
+		"nonce_supported":  true,
+		"email":            "tester@privaterelay.appleid.com",
+		"email_verified":   true,
+		"is_private_email": "true",
+		"real_user_status": 2,
+	})
+	claims, err := p.VerifyIDToken(t.Context(), validToken)
+	if err != nil {
+		t.Fatalf("VerifyIDToken failed: %v", err)
+	}
+	if claims.Issuer != apple.Issuer || claims.Audience != "go-parity-client" ||
+		claims.Subject != "001234.apple.user" || claims.Nonce != "nonce-abc" ||
+		claims.NonceSupported == nil || !*claims.NonceSupported ||
+		claims.Email != "tester@privaterelay.appleid.com" || !claims.EmailVerified ||
+		!claims.PrivateEmail || claims.RealUserStatus == nil || *claims.RealUserStatus != 2 {
+		t.Fatalf("unexpected IDTokenClaims: %+v", claims)
+	}
+	userInfo, err := p.GetUserInfo(t.Context(), validToken)
+	if err != nil || userInfo.Subject != claims.Subject || userInfo.Email != claims.Email {
+		t.Fatalf("GetUserInfo mismatch: %+v, err=%v", userInfo, err)
+	}
+
+	// Reject HS256 alg confusion, expired token, missing exp/iat, wrong issuer, multi-audience.
+	hsForged := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"iss": apple.Issuer, "aud": "go-parity-client", "sub": "u1",
+		"iat": now.Unix(), "exp": now.Add(10 * time.Minute).Unix(),
+	})
+	hsForged.Header["kid"] = validJWK.Kid
+	hsStr, _ := hsForged.SignedString([]byte("attacker-key"))
+	for name, badToken := range map[string]string{
+		"empty":       "",
+		"hs256":       hsStr,
+		"wrong_iss":   signID(jwt.MapClaims{"iss": "https://evil.invalid", "aud": "go-parity-client", "sub": "u1", "iat": now.Unix(), "exp": now.Add(time.Minute).Unix()}),
+		"multi_aud":   signID(jwt.MapClaims{"iss": apple.Issuer, "aud": []string{"go-parity-client", "other"}, "sub": "u1", "iat": now.Unix(), "exp": now.Add(time.Minute).Unix()}),
+		"missing_exp": signID(jwt.MapClaims{"iss": apple.Issuer, "aud": "go-parity-client", "sub": "u1", "iat": now.Unix()}),
+		"missing_iat": signID(jwt.MapClaims{"iss": apple.Issuer, "aud": "go-parity-client", "sub": "u1", "exp": now.Add(time.Minute).Unix()}),
+		"expired":     signID(jwt.MapClaims{"iss": apple.Issuer, "aud": "go-parity-client", "sub": "u1", "iat": now.Add(-time.Hour).Unix(), "exp": now.Add(-time.Minute).Unix()}),
+		"blank_sub":   signID(jwt.MapClaims{"iss": apple.Issuer, "aud": "go-parity-client", "sub": "   ", "iat": now.Unix(), "exp": now.Add(time.Minute).Unix()}),
+	} {
+		if _, err := p.VerifyIDToken(t.Context(), badToken); !errors.Is(err, apple.ErrIdentity) {
+			t.Fatalf("VerifyIDToken(%s) expected ErrIdentity, got %v", name, err)
+		}
+	}
+
+	// SigningKeys cache + ResetJWKSCache + enc-only JWKS rejection.
+	keys, err := p.SigningKeys(t.Context(), false)
+	if err != nil || keys[validJWK.Kid] == nil || jwksFetches.Load() != 1 {
+		t.Fatalf("SigningKeys expected cached hit, fetches=%d, err=%v", jwksFetches.Load(), err)
+	}
+	p.ResetJWKSCache()
+	keys, err = p.SigningKeys(t.Context(), false)
+	if err != nil || keys[validJWK.Kid] == nil || jwksFetches.Load() != 2 {
+		t.Fatalf("SigningKeys after ResetJWKSCache expected refetch, fetches=%d, err=%v", jwksFetches.Load(), err)
+	}
+	p.ResetJWKSCache()
+	serveEncKey.Store(true)
+	if _, err := p.VerifyIDToken(t.Context(), validToken); !errors.Is(err, apple.ErrIdentity) {
+		t.Fatalf("expected enc-only JWKS to fail verification, got %v", err)
+	}
+	serveEncKey.Store(false)
+	p.ResetJWKSCache()
+
+	// Verify edge cases: omitted email falls back to sub@apple with EmailVerified=false;
+	// only 400 invalid_grant maps to oauth.ErrRejected (not 400 invalid_client or 500 invalid_grant).
+	noEmailUser, err := p.Verify(t.Context(), oauth.Exchange{Code: "go-no-email"})
+	if err != nil || noEmailUser.Email != "" || noEmailUser.EmailVerified || noEmailUser.Username != "001234.apple.user@apple" {
+		t.Fatalf("unexpected Verify result without email: %+v, err=%v", noEmailUser, err)
+	}
+	if _, err := p.Verify(t.Context(), oauth.Exchange{Code: "go-invalid-client"}); err == nil || errors.Is(err, oauth.ErrRejected) {
+		t.Fatalf("400 invalid_client must not map to oauth.ErrRejected, got %v", err)
+	}
+	if _, err := p.Verify(t.Context(), oauth.Exchange{Code: "go-500-invalid-grant"}); err == nil || errors.Is(err, oauth.ErrRejected) {
+		t.Fatalf("500 invalid_grant must not map to oauth.ErrRejected, got %v", err)
+	}
+}

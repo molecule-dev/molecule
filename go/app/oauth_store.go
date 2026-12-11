@@ -13,6 +13,15 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/wiretext"
 	deviceresource "github.com/molecule-dev/molecule/go/resources/device"
 	userresource "github.com/molecule-dev/molecule/go/resources/user"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
+)
+
+type oauthLoginOutcome string
+
+const (
+	oauthOutcomeExisting oauthLoginOutcome = "existing"
+	oauthOutcomeClaimed  oauthLoginOutcome = "claimed"
+	oauthOutcomeCreated  oauthLoginOutcome = "created"
 )
 
 var (
@@ -44,7 +53,7 @@ func (s store) consumeOAuthFlow(ctx context.Context, now time.Time, state, verif
 func oauthEmail(input string) *string {
 	email := strings.ToLower(strings.TrimSpace(input))
 	parsed, err := mail.ParseAddress(email)
-	if err != nil || parsed.Address != email || !strings.Contains(email, ".") || len(email) > 1023 {
+	if err != nil || parsed.Address != email || !validation.IsEmail(email, false) || len(email) > 1023 {
 		return nil
 	}
 	return &email
@@ -98,12 +107,12 @@ func (s store) needsOAuthAvatar(ctx context.Context, server, subject string) boo
 	return err == nil && avatar == ""
 }
 
-func (s store) oauthLogin(ctx context.Context, server string, profile oauth.User, avatar *string, deviceID, deviceName string, now time.Time, revokeAPI bool) (object, error) {
+func (s store) oauthLogin(ctx context.Context, server string, profile oauth.User, avatar *string, deviceID, deviceName string, now time.Time, revokeAPI bool) (object, oauthLoginOutcome, error) {
 	email := oauthEmail(profile.Email)
 	verified := email != nil && profile.EmailVerified
 	name, bio := oauthName(profile.Name, email), oauthText(profile.Bio, userresource.MaxBioLength)
 	var user object
-	claimed := false
+	outcome := oauthOutcomeExisting
 	err := s.atomic(ctx, func(tx database.Transaction) error {
 		var err error
 		user, err = oauthExistingUser(ctx, tx, server, profile, email, verified, name, bio, avatar, now)
@@ -115,12 +124,18 @@ func (s store) oauthLogin(ctx context.Context, server string, profile oauth.User
 			if err != nil {
 				return err
 			}
-			claimed = user != nil
+			if user != nil {
+				outcome = oauthOutcomeClaimed
+			}
 		}
 		if user == nil {
-			user, err = oauthCreateUser(ctx, tx, server, profile, email, verified, name, bio, avatar, now)
+			var created bool
+			user, created, err = oauthCreateUser(ctx, tx, server, profile, email, verified, name, bio, avatar, now)
 			if err != nil {
 				return err
+			}
+			if created {
+				outcome = oauthOutcomeCreated
 			}
 		}
 		// Enforce two-factor policy in the transaction that creates the device.
@@ -133,11 +148,11 @@ func (s store) oauthLogin(ctx context.Context, server string, profile oauth.User
 		}
 		return deviceresource.Insert(ctx, tx, userID, deviceID, deviceName, now)
 	})
-	if err == nil && claimed {
+	if err == nil && outcome == oauthOutcomeClaimed {
 		id, _ := user["id"].(string)
 		s.devicesService.NotifyRevoked(deviceresource.Revocation{UserID: id})
 	}
-	return user, err
+	return user, outcome, err
 }
 
 func oauthExistingUser(ctx context.Context, tx database.Executor, server string, profile oauth.User, email *string, verified bool, name, bio, avatar *string, now time.Time) (object, error) {
@@ -153,7 +168,7 @@ func oauthClaimEmail(ctx context.Context, tx database.Executor, server string, p
 	user, err := readOne(ctx, tx, `UPDATE "users" SET "oauthServer" = $1, "oauthId" = $2, "emailVerified" = TRUE,
 		"twoFactorEnabled" = FALSE, "name" = COALESCE(NULLIF("name", ''), $4), "bio" = COALESCE(NULLIF("bio", ''), $5), "updatedAt" = $6,
 		"avatar" = COALESCE(NULLIF("avatar", ''), $7), "oauthData" = $8
-		WHERE "email" = $3 AND "emailVerified" = FALSE AND "oauthServer" IS NULL RETURNING `+userColumns, server, profile.Subject, email, name, bio, now, avatar, oauthProfileJSON(profile))
+		WHERE "email" = $3 AND "emailVerified" = FALSE RETURNING `+userColumns, server, profile.Subject, email, name, bio, now, avatar, oauthProfileJSON(profile))
 	if err != nil || user == nil {
 		return user, err
 	}
@@ -173,7 +188,7 @@ func oauthClaimEmail(ctx context.Context, tx database.Executor, server string, p
 	return user, nil
 }
 
-func oauthCreateUser(ctx context.Context, tx database.Executor, server string, profile oauth.User, email *string, verified bool, name, bio, avatar *string, now time.Time) (object, error) {
+func oauthCreateUser(ctx context.Context, tx database.Executor, server string, profile oauth.User, email *string, verified bool, name, bio, avatar *string, now time.Time) (object, bool, error) {
 	id := randomID()
 	base := oauthUsername(profile, id)
 	for attempt := range 21 {
@@ -181,7 +196,7 @@ func oauthCreateUser(ctx context.Context, tx database.Executor, server string, p
 		if attempt > 0 {
 			suffix := strconv.Itoa(attempt + 1)
 			if attempt > 10 {
-				suffix = id[:8] + suffix
+				suffix = id[:8] + strconv.Itoa(attempt)
 			}
 			username = base[:min(len(base), 255-len(suffix))] + suffix
 		}
@@ -189,25 +204,25 @@ func oauthCreateUser(ctx context.Context, tx database.Executor, server string, p
 			VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT DO NOTHING RETURNING `+userColumns,
 			id, now, username, name, email, verified, bio, server, profile.Subject, avatar, oauthProfileJSON(profile))
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if user != nil {
 			_, err = tx.Exec(ctx, `INSERT INTO "usersSecrets" ("id") VALUES ($1)`, id)
-			return user, err
+			return user, true, err
 		}
 		user, err = oauthExistingUser(ctx, tx, server, profile, email, verified, name, bio, avatar, now)
 		if err != nil || user != nil {
-			return user, err
+			return user, false, err
 		}
 		if email != nil {
 			existing, err := readOne(ctx, tx, `SELECT "id" FROM "users" WHERE "email" = $1`, email)
 			if err != nil {
-				return nil, err
+				return nil, false, err
 			}
 			if existing != nil {
-				return nil, errOAuthEmailCollision
+				return nil, false, errOAuthEmailCollision
 			}
 		}
 	}
-	return nil, errors.New("app: OAuth username attempts exhausted")
+	return nil, false, errors.New("app: OAuth username attempts exhausted")
 }

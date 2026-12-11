@@ -237,3 +237,107 @@ func blockCartQuantityUpdate(t *testing.T, pool database.Pool) {
 		}
 	}
 }
+
+func TestCartContractEdgeCases(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-cart-edge.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	access := custom.New(custom.Config{})
+	limiter, err := memory.New(memory.Config{Options: ratelimit.Options{Limits: ratelimit.Limits{Max: 20, Window: time.Minute}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newResourceFixture(t, Config{
+		Database: pool, Permissions: access, RateLimiter: limiter,
+		Resources: []Resource{ResourceUser, ResourceProduct, ResourceCart},
+	})
+	owner, ownerID := f.signup("cart-edge-owner")
+	fresh, _ := f.signup("cart-edge-fresh")
+	role, err := access.CreateRole(t.Context(), permissions.CreateRole{
+		Name:        "cart-edge-catalog",
+		Permissions: []permissions.Permission{{Action: "manage", Resource: "product"}},
+	})
+	if err != nil || access.Assign(t.Context(), "user:"+ownerID, role.Name, "") != nil {
+		t.Fatal(err)
+	}
+	var prod product.Product
+	if err := json.Unmarshal(f.call(201, "POST", "/api/products", owner, `{"name":"Widget","price":1000,"status":"active"}`).Body.Bytes(), &prod); err != nil {
+		t.Fatal(err)
+	}
+	store := pool.(database.Stores).DataStore().(database.TransactionalDataStore)
+
+	// Operations on a user with no cart yet return 404 cart.error.notFound.
+	for _, tc := range []struct {
+		method, path, body string
+	}{
+		{"PUT", "/api/cart/items/" + uuid.New(), `{"quantity":2}`},
+		{"DELETE", "/api/cart/items/" + uuid.New(), ""},
+		{"DELETE", "/api/cart/coupon", ""},
+	} {
+		resp := f.call(404, tc.method, tc.path, fresh, tc.body)
+		if !strings.Contains(resp.Body.String(), `"errorKey":"cart.error.notFound"`) {
+			t.Fatalf("%s %s without cart returned %s", tc.method, tc.path, resp.Body.String())
+		}
+	}
+
+	// Negative or out-of-range price hints return 400 cart.error.invalidPrice.
+	for _, body := range []string{
+		fmt.Sprintf(`{"productId":%q,"quantity":1,"price":-0.01}`, prod.ID),
+		fmt.Sprintf(`{"productId":%q,"quantity":1,"price":100000000}`, prod.ID),
+	} {
+		resp := f.call(400, "POST", "/api/cart/items", owner, body)
+		if !strings.Contains(resp.Body.String(), `"errorKey":"cart.error.invalidPrice"`) {
+			t.Fatalf("expected invalidPrice for %s, got %s", body, resp.Body.String())
+		}
+	}
+
+	// Add item, verify malformed itemId returns 404 itemNotFound.
+	var current cart.Cart
+	if err := json.Unmarshal(f.call(201, "POST", "/api/cart/items", owner, fmt.Sprintf(`{"productId":%q,"quantity":2}`, prod.ID)).Body.Bytes(), &current); err != nil {
+		t.Fatal(err)
+	}
+	if resp := f.call(404, "DELETE", "/api/cart/items/not-a-uuid", owner, ""); !strings.Contains(resp.Body.String(), `"errorKey":"cart.error.itemNotFound"`) {
+		t.Fatalf("malformed itemId returned %s", resp.Body.String())
+	}
+
+	// Quantity overflow on merge returns 400 cart.error.invalidQuantity.
+	overflowResp := f.call(400, "POST", "/api/cart/items", owner, fmt.Sprintf(`{"productId":%q,"quantity":2147483647}`, prod.ID))
+	if !strings.Contains(overflowResp.Body.String(), `"errorKey":"cart.error.invalidQuantity"`) {
+		t.Fatalf("quantity overflow returned %s", overflowResp.Body.String())
+	}
+
+	// Inactive coupon returns 404; fixed coupon clamps discount to subtotal; replacing coupon works; summary reflects totals.
+	for _, rec := range []database.Record{
+		{"id": uuid.New(), "code": "INACTIVE", "type": "fixed", "value": "5.00", "active": false},
+		{"id": uuid.New(), "code": "FIXED50", "type": "fixed", "value": "50.00", "active": true},
+		{"id": uuid.New(), "code": "FIXED5", "type": "fixed", "value": "5.00", "active": true},
+	} {
+		if _, err := store.Create(t.Context(), "coupons", rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if resp := f.call(404, "POST", "/api/cart/coupon", owner, `{"code":"INACTIVE"}`); !strings.Contains(resp.Body.String(), `"errorKey":"cart.error.couponNotFound"`) {
+		t.Fatalf("inactive coupon accepted or wrong error: %s", resp.Body.String())
+	}
+	if err := json.Unmarshal(f.call(200, "POST", "/api/cart/coupon", owner, `{"code":"FIXED50"}`).Body.Bytes(), &current); err != nil {
+		t.Fatal(err)
+	}
+	if current.Subtotal != 20 || current.Discount != 20 || current.Total != 0 {
+		t.Fatalf("fixed coupon did not clamp to subtotal: %+v", current)
+	}
+	// Replace coupon with FIXED5.
+	if err := json.Unmarshal(f.call(200, "POST", "/api/cart/coupon", owner, `{"code":"FIXED5"}`).Body.Bytes(), &current); err != nil {
+		t.Fatal(err)
+	}
+	if current.Coupon == nil || current.Coupon.Code != "FIXED5" || current.Discount != 5 || current.Total != 15 {
+		t.Fatalf("coupon replacement mismatch: %+v", current)
+	}
+	var summary cart.Summary
+	if err := json.Unmarshal(f.call(200, "GET", "/api/cart/summary", owner, "").Body.Bytes(), &summary); err != nil {
+		t.Fatal(err)
+	}
+	if summary.ItemCount != 2 || summary.UniqueItems != 1 || summary.Subtotal != 20 || summary.Total != 15 {
+		t.Fatalf("summary with discount mismatch: %+v", summary)
+	}
+}

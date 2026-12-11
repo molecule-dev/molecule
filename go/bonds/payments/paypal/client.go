@@ -73,15 +73,33 @@ func New(config Config) *Provider {
 func (*Provider) String() string     { return "PayPal payment provider" }
 func (p *Provider) GoString() string { return p.String() }
 
-func RegisterSecrets(service *secrets.Service) error {
+// SecretDefinitions returns the PayPal REST configuration declarations for an application registry.
+func SecretDefinitions() []secrets.Definition {
+	required := true
 	optional := false
 	const help = "https://developer.paypal.com/dashboard/applications/sandbox"
-	return service.Register(
-		secrets.Definition{Key: clientIDEnv, Description: "PayPal REST application client ID", HelpURL: help},
-		secrets.Definition{Key: secretEnv, Description: "PayPal REST application secret", HelpURL: help},
-		secrets.Definition{Key: baseEnv, Description: "PayPal API base URL", Required: &optional},
-		secrets.Definition{Key: webhookEnv, Description: "PayPal webhook ID", HelpURL: help, Required: &optional},
-	)
+	return []secrets.Definition{
+		{Key: clientIDEnv, Description: "PayPal REST application client ID", HelpURL: help, Required: &required, Example: "AXx..."},
+		{Key: secretEnv, Description: "PayPal REST application secret", HelpURL: help, Required: &required, Example: "ELx..."},
+		{Key: baseEnv, Description: "PayPal API base URL", Required: &optional, Example: DefaultBaseURL},
+		{Key: webhookEnv, Description: "PayPal webhook ID", HelpURL: help, Required: &optional, Example: "5WH..."},
+	}
+}
+
+func RegisterSecrets(service *secrets.Service) error {
+	return service.Register(SecretDefinitions()...)
+}
+
+// BaseURL returns the configured PayPal API base URL with trailing slashes removed.
+func (p *Provider) BaseURL() string {
+	base := p.config.BaseURL
+	if base == "" {
+		base = os.Getenv(baseEnv)
+	}
+	if base == "" {
+		base = DefaultBaseURL
+	}
+	return strings.TrimRight(strings.TrimSpace(base), "/")
 }
 
 type APIError struct {

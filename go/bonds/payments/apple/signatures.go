@@ -36,6 +36,28 @@ var (
 	appStoreIntermediateOID = asn1.ObjectIdentifier{1, 2, 840, 113635, 100, 6, 2, 1}
 )
 
+// RootCAG3DER returns the pinned DER bytes of Apple Root CA - G3.
+func RootCAG3DER() []byte {
+	decoded, err := base64.StdEncoding.DecodeString(rootG3)
+	if err != nil {
+		return nil
+	}
+	return decoded
+}
+
+// DecodeAndVerifyJWS verifies an ES256 App Store compact JWS and x5c chain against trustedRootDER.
+func DecodeAndVerifyJWS(compactJWS string, trustedRootDER []byte, now ...time.Time) ([]byte, error) {
+	root, err := x509.ParseCertificate(trustedRootDER)
+	if err != nil {
+		return nil, payments.ErrInvalidSignature
+	}
+	at := time.Now()
+	if len(now) > 0 && !now[0].IsZero() {
+		at = now[0]
+	}
+	return verifySigned(compactJWS, root, at)
+}
+
 func signingRoot() (*x509.Certificate, error) {
 	decoded, err := base64.StdEncoding.DecodeString(rootG3)
 	if err != nil {
@@ -73,6 +95,9 @@ func verifySigned(compact string, root *x509.Certificate, now time.Time) ([]byte
 	}
 	chain := make([]*x509.Certificate, 0, len(header.Chain))
 	for _, value := range header.Chain {
+		if len(value) > 16384 {
+			return nil, payments.ErrInvalidSignature
+		}
 		der, err := base64.StdEncoding.Strict().DecodeString(value)
 		if err != nil {
 			return nil, payments.ErrInvalidSignature
@@ -84,8 +109,10 @@ func verifySigned(compact string, root *x509.Certificate, now time.Time) ([]byte
 		chain = append(chain, cert)
 	}
 	leaf, intermediate := chain[0], chain[1]
-	if leaf.IsCA || leaf.KeyUsage != 0 && leaf.KeyUsage&x509.KeyUsageDigitalSignature == 0 || !hasExtension(leaf, appStoreLeafOID) ||
-		!hasExtension(intermediate, appStoreIntermediateOID) || len(chain) == 3 && !bytes.Equal(chain[2].Raw, root.Raw) ||
+	if leaf.IsCA || leaf.KeyUsage&x509.KeyUsageDigitalSignature == 0 || !hasExtension(leaf, appStoreLeafOID) ||
+		!intermediate.IsCA || intermediate.KeyUsage&x509.KeyUsageCertSign == 0 || !hasExtension(intermediate, appStoreIntermediateOID) ||
+		!root.IsCA || root.KeyUsage&x509.KeyUsageCertSign == 0 ||
+		len(chain) == 3 && !bytes.Equal(chain[2].Raw, root.Raw) ||
 		leaf.CheckSignatureFrom(intermediate) != nil || intermediate.CheckSignatureFrom(root) != nil {
 		return nil, payments.ErrInvalidSignature
 	}

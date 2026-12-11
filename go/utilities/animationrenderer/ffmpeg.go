@@ -17,7 +17,7 @@ import (
 type FFmpegEncoder struct{ Executable string }
 
 func (encoder FFmpegEncoder) Encode(ctx context.Context, format Format, frames [][]byte, resolution Resolution, fps float64) ([]byte, error) {
-	if len(frames) == 0 || len(frames) > 3600 || !(fps >= 1 && fps <= 120) || format != MP4 && format != GIF ||
+	if len(frames) == 0 || len(frames) > 3600 || !(fps > 0 && fps <= 120) || format != MP4 && format != GIF ||
 		resolution.Width < 1 || resolution.Height < 1 || resolution.Width > 4096 || resolution.Height > 4096 ||
 		format == MP4 && (resolution.Width%2 != 0 || resolution.Height%2 != 0) {
 		return nil, ErrDocument

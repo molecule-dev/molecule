@@ -354,3 +354,72 @@ func TestCapturePortableWebhookHelpersAndTaggedErrors(t *testing.T) {
 		t.Fatal("an unrelated event was treated as a subscription update")
 	}
 }
+
+func TestCaptureHandleWebhookEventAndDelinquentChange(t *testing.T) {
+	p, now := captureFixture(t, false)
+	ctx := t.Context()
+	session, err := p.CreateCheckout(ctx, payments.Checkout{PriceID: "price_go-monthly", ReferenceID: "go-buyer-delinquent"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	verified, err := p.VerifyPayment(ctx, payments.Proof{Reference: session.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if verified.Data["customerId"] != verified.CustomerID || verified.Data["subscriptionId"] != verified.TransactionID || verified.Data["viaCheckoutSession"] != true {
+		t.Fatalf("VerifyPayment did not populate trusted Data metadata: %+v", verified.Data)
+	}
+
+	// Build and verify both subscription and non-subscription webhook events via HandleWebhookEvent.
+	checkoutEvt, err := p.BuildWebhookRequest(BuildWebhook{CheckoutSessionID: session.ID, Type: "checkout.session.completed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handledCheckout, err := p.HandleWebhookEvent(ctx, checkoutEvt.Headers, checkoutEvt.Body, *now)
+	if err != nil || handledCheckout.Type != "checkout.session.completed" || handledCheckout.Subscription != nil {
+		t.Fatalf("HandleWebhookEvent failed on checkout event: %+v %v", handledCheckout, err)
+	}
+	trialEvt, err := p.BuildWebhookRequest(BuildWebhook{SubscriptionID: verified.TransactionID, Type: "customer.subscription.trial_will_end"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handledTrial, err := p.HandleWebhookEvent(ctx, trialEvt.Headers, trialEvt.Body, *now)
+	if err != nil || handledTrial.Type != "trial_ending" || handledTrial.Subscription == nil || handledTrial.Subscription.CustomerID != verified.CustomerID {
+		t.Fatalf("HandleWebhookEvent failed on trial_will_end: %+v %v", handledTrial, err)
+	}
+
+	// Verify snapshot records RawBody/Signature on WebhookEvents and deep-copied Result on Deliveries.
+	snap := p.Snapshot()
+	if len(snap.WebhookEvents) != 2 || snap.WebhookEvents[0].RawBody == "" || snap.WebhookEvents[0].Signature == "" {
+		t.Fatalf("WebhookEvents missing raw body or signature: %+v", snap.WebhookEvents)
+	}
+	if len(snap.Deliveries) != 2 || snap.Deliveries[1].Result == nil || snap.Deliveries[1].Result.Subscription == nil {
+		t.Fatalf("Deliveries missing parsed result: %+v", snap.Deliveries)
+	}
+	snap.Deliveries[1].Result.Subscription.CustomerID = "mutated"
+	if p.Snapshot().Deliveries[1].Result.Subscription.CustomerID == "mutated" {
+		t.Fatal("mutating Delivery.Result in snapshot mutated the underlying ledger")
+	}
+
+	// Delinquent (past_due) subscription returns ErrInvalidState, NOT ErrSubscriptionEnded, so callers do not start a second checkout.
+	if _, err := p.FailRenewal(verified.TransactionID); err != nil {
+		t.Fatal(err)
+	}
+	_, err = p.ChangeSubscription(ctx, payments.SubscriptionChange{
+		SubscriptionID: verified.TransactionID, CustomerID: verified.CustomerID, PriceID: "price_go-yearly",
+	})
+	if !errors.Is(err, ErrInvalidState) || errors.Is(err, payments.ErrSubscriptionEnded) {
+		t.Fatalf("expected ErrInvalidState (not ErrSubscriptionEnded) for past_due ChangeSubscription, got %v", err)
+	}
+
+	// Canceled subscription returns ErrSubscriptionEnded so callers may start a new checkout.
+	if _, err := p.Refund(RefundInput{SubscriptionID: verified.TransactionID}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = p.ChangeSubscription(ctx, payments.SubscriptionChange{
+		SubscriptionID: verified.TransactionID, CustomerID: verified.CustomerID, PriceID: "price_go-yearly",
+	})
+	if !errors.Is(err, payments.ErrSubscriptionEnded) {
+		t.Fatalf("expected ErrSubscriptionEnded for canceled ChangeSubscription, got %v", err)
+	}
+}

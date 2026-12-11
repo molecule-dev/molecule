@@ -44,8 +44,8 @@ func (c Config) GoString() string { return c.String() }
 func SecretDefinitions() []secrets.Definition {
 	const console = "https://console.aws.amazon.com/ses/"
 	return []secrets.Definition{
-		{Key: "AWS_SES_INBOUND_TOPIC_ARN", Description: "Approved SNS topic for inbound SES notifications", Required: new(false), HelpURL: console},
-		{Key: "AWS_SES_INBOUND_ACCOUNT_ID", Description: "Approved AWS account when the deployment uses account-wide SNS verification", Required: new(false), HelpURL: console, Pattern: accountPattern.String()},
+		{Key: "AWS_SES_INBOUND_TOPIC_ARN", Description: "Approved SNS topic for inbound SES notifications", Required: new(false), HelpURL: console, Example: "arn:aws:sns:us-east-1:123456789012:ses-inbound"},
+		{Key: "AWS_SES_INBOUND_ACCOUNT_ID", Description: "Approved AWS account when the deployment uses account-wide SNS verification", Required: new(false), HelpURL: console, Pattern: accountPattern.String(), Example: "123456789012"},
 	}
 }
 
@@ -66,9 +66,11 @@ var _ emailsinbound.Provider = (*Provider)(nil)
 var _ emailsinbound.ReplyProvider = (*Provider)(nil)
 
 func New(config Config) *Provider {
+	config.TopicARN = strings.TrimSpace(config.TopicARN)
+	config.AccountID = strings.TrimSpace(config.AccountID)
 	if config.TopicARN == "" && config.AccountID == "" {
-		config.TopicARN = os.Getenv("AWS_SES_INBOUND_TOPIC_ARN")
-		config.AccountID = os.Getenv("AWS_SES_INBOUND_ACCOUNT_ID")
+		config.TopicARN = strings.TrimSpace(os.Getenv("AWS_SES_INBOUND_TOPIC_ARN"))
+		config.AccountID = strings.TrimSpace(os.Getenv("AWS_SES_INBOUND_ACCOUNT_ID"))
 	}
 	client := &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
@@ -118,7 +120,9 @@ func (p *Provider) VerifySignature(ctx context.Context, _ http.Header, body []by
 		return false, nil
 	}
 	if p.topic == "" && p.account == "" {
-		return false, secrets.New(nil).NotConfigured("AWS_SES_INBOUND_TOPIC_ARN", "inbound email")
+		service := secrets.New(nil)
+		_ = service.Register(SecretDefinitions()...)
+		return false, service.NotConfigured("AWS_SES_INBOUND_TOPIC_ARN", "inbound email")
 	}
 	if (p.topic == "" || message.TopicARN != p.topic) && (p.account == "" || topicAccount(message.TopicARN) != p.account) {
 		return false, nil
@@ -186,7 +190,7 @@ func (m notification) canonical() (string, bool) {
 func allowedCertificateURL(raw string) bool {
 	address, err := url.Parse(raw)
 	return err == nil && address.Scheme == "https" && address.User == nil && address.RawQuery == "" && !address.ForceQuery &&
-		address.Fragment == "" && (address.Port() == "" || address.Port() == "443") && snsHost.MatchString(address.Hostname()) &&
+		address.Fragment == "" && (address.Port() == "" || address.Port() == "443") && snsHost.MatchString(strings.ToLower(address.Hostname())) &&
 		strings.HasSuffix(strings.ToLower(address.Path), ".pem")
 }
 

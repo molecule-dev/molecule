@@ -120,6 +120,9 @@ func (s *Service) History(ctx context.Context, user, project string) ([]Message,
 }
 
 func (s *Service) UpdateContext(ctx context.Context, user, project string, next *Context) (Conversation, error) {
+	if err := s.Authorize(ctx, user, project); err != nil {
+		return Conversation{}, err
+	}
 	var result Conversation
 	err := s.edit(ctx, user, project, func(ctx context.Context, tx database.DataStore) error {
 		value, err := lookup(ctx, tx, project, "")
@@ -150,6 +153,9 @@ func (s *Service) UpdateContext(ctx context.Context, user, project string, next 
 }
 
 func (s *Service) Clear(ctx context.Context, user, project, id string) error {
+	if err := s.Authorize(ctx, user, project); err != nil {
+		return err
+	}
 	var removed string
 	err := s.edit(ctx, user, project, func(ctx context.Context, tx database.DataStore) error {
 		where := []database.Condition{eq("projectId", project)}

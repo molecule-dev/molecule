@@ -99,7 +99,7 @@ func (j *Jobs) Enqueue(ctx context.Context, owner string, timeline Timeline, opt
 		var oldest time.Time
 		var evict string
 		for id, prior := range j.jobs {
-			if finished := prior.status.FinishedAt; !finished.IsZero() && (evict == "" || finished.Before(oldest)) {
+			if finished := prior.status.FinishedAt; !finished.IsZero() && prior.cancel == nil && (evict == "" || finished.Before(oldest)) {
 				oldest, evict = finished, id
 			}
 		}
@@ -116,6 +116,7 @@ func (j *Jobs) Enqueue(ctx context.Context, owner string, timeline Timeline, opt
 		if record.status.Status == Queued {
 			record.status = Status{Status: Failed, Error: ErrDispatch.Error(), FinishedAt: time.Now().UTC()}
 			record.spec = nil
+			delete(j.jobs, id)
 		}
 		j.mu.Unlock()
 		if err := ctx.Err(); err != nil {

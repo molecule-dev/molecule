@@ -40,7 +40,15 @@ func (p *Provider) VerifyPayment(ctx context.Context, proof payments.Proof) (pay
 	if err != nil || row.ID != subscription || checkout.ID != "" && (checkout.Customer != row.Customer || checkout.LiveMode != row.LiveMode) {
 		return payments.Verified{}, payments.ErrInvalidProof
 	}
+	if p.clock != nil && (verified.ExpiresAt == nil || !verified.ExpiresAt.After(p.clock())) {
+		return payments.Verified{}, payments.ErrInvalidProof
+	}
 	verified.ViaCheckout, verified.BuyerRef = checkout.ID != "", checkout.ClientReference
+	verified.Data = map[string]any{
+		"customerId":         row.Customer,
+		"subscriptionId":     row.ID,
+		"viaCheckoutSession": verified.ViaCheckout,
+	}
 	return verified, nil
 }
 

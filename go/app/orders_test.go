@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -247,4 +249,114 @@ func orderHTTP(t *testing.T, pool database.Pool, jsonb bool) {
 			}
 		}
 	})
+}
+
+func TestOrdersContractEdgeCases(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-orders-edge.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	access := custom.New(custom.Config{})
+	var merchantID string
+	merchant := func(_ context.Context, actor, _ string, buyer string) bool {
+		return actor == merchantID && actor != buyer
+	}
+	f := newResourceFixture(t, Config{
+		Database: pool, Permissions: access, OrderMerchant: merchant,
+		Resources: []Resource{ResourceUser, ResourceProduct, ResourceOrder},
+	})
+	buyer, _ := f.signup("order-edge-buyer")
+	merchantToken, mID := f.signup("order-edge-merchant")
+	merchantID = mID
+	role, err := access.CreateRole(t.Context(), permissions.CreateRole{
+		Name:        "order-edge-catalog",
+		Permissions: []permissions.Permission{{Action: "manage", Resource: "product"}},
+	})
+	if err != nil || access.Assign(t.Context(), "user:"+merchantID, role.Name, "") != nil {
+		t.Fatal(err)
+	}
+	var prod product.Product
+	if err := json.Unmarshal(f.call(201, "POST", "/api/products", merchantToken, `{"name":"Lamp","price":5000,"status":"active"}`).Body.Bytes(), &prod); err != nil {
+		t.Fatal(err)
+	}
+
+	place := func() order.Order {
+		t.Helper()
+		var o order.Order
+		body := fmt.Sprintf(`{"items":[{"productId":%q,"name":"Lamp","price":50.005,"quantity":1}],"billingAddress":{"line1":"10 Main","city":"NYC","postalCode":"10001","country":"US"},"notes":"Leave at door"}`, prod.ID)
+		if err := json.Unmarshal(f.call(201, "POST", "/api/orders", buyer, body).Body.Bytes(), &o); err != nil {
+			t.Fatal(err)
+		}
+		return o
+	}
+
+	// BillingAddress & Notes round-trip, merchant can cancel confirmed order with reason.
+	o1 := place()
+	if o1.BillingAddress == nil || o1.BillingAddress.City != "NYC" || o1.Notes == nil || *o1.Notes != "Leave at door" {
+		t.Fatalf("billingAddress/notes did not round-trip: %+v", o1)
+	}
+	f.call(200, "PUT", "/api/orders/"+o1.ID+"/status", merchantToken, `{"status":"confirmed"}`)
+	var cancelled order.Order
+	if err := json.Unmarshal(f.call(200, "POST", "/api/orders/"+o1.ID+"/cancel", merchantToken, `{"reason":"out of stock"}`).Body.Bytes(), &cancelled); err != nil || cancelled.Status != order.Cancelled {
+		t.Fatalf("merchant could not cancel confirmed order: %+v", cancelled)
+	}
+	// Re-cancelling a cancelled order as merchant returns 409 order.error.cannotCancel.
+	if resp := f.call(409, "POST", "/api/orders/"+o1.ID+"/cancel", merchantToken, ""); !strings.Contains(resp.Body.String(), `"errorKey":"order.error.cannotCancel"`) {
+		t.Fatalf("cancelling cancelled order returned %s", resp.Body.String())
+	}
+	var hist []order.Event
+	if err := json.Unmarshal(f.call(200, "GET", "/api/orders/"+o1.ID+"/history", buyer, "").Body.Bytes(), &hist); err != nil || len(hist) != 3 || !strings.Contains(string(hist[2].Metadata), "out of stock") {
+		t.Fatalf("cancel reason missing in history: %+v", hist)
+	}
+
+	// Merchant cannot cancel shipped order (409 cannotCancel), cannot refund shipped order (409 cannotRefund).
+	o2 := place()
+	for _, st := range []order.Status{order.Confirmed, order.Processing, order.Shipped} {
+		f.call(200, "PUT", "/api/orders/"+o2.ID+"/status", merchantToken, fmt.Sprintf(`{"status":%q}`, st))
+	}
+	if resp := f.call(409, "POST", "/api/orders/"+o2.ID+"/cancel", merchantToken, ""); !strings.Contains(resp.Body.String(), `"errorKey":"order.error.cannotCancel"`) {
+		t.Fatalf("cancelling shipped order returned %s", resp.Body.String())
+	}
+	if resp := f.call(409, "POST", "/api/orders/"+o2.ID+"/refund", merchantToken, ""); !strings.Contains(resp.Body.String(), `"errorKey":"order.error.cannotRefund"`) {
+		t.Fatalf("refunding shipped order returned %s", resp.Body.String())
+	}
+
+	// Deliver o2, test invalid refund amounts (0, negative, string, 0.004 -> 0), then half-up partial refund 10.005 -> 10.01.
+	f.call(200, "PUT", "/api/orders/"+o2.ID+"/status", merchantToken, `{"status":"delivered"}`)
+	for _, bad := range []string{`{"amount":0}`, `{"amount":-5}`, `{"amount":"10"}`, `{"amount":0.004}`} {
+		if resp := f.call(400, "POST", "/api/orders/"+o2.ID+"/refund", merchantToken, bad); !strings.Contains(resp.Body.String(), `"errorKey":"order.error.invalidRefundAmount"`) {
+			t.Fatalf("invalid refund %s returned %s", bad, resp.Body.String())
+		}
+	}
+	var partial order.Refund
+	if err := json.Unmarshal(f.call(200, "POST", "/api/orders/"+o2.ID+"/refund", merchantToken, `{"amount":10.005}`).Body.Bytes(), &partial); err != nil || partial.Amount != 10.01 {
+		t.Fatalf("half-up partial refund mismatch: %+v", partial)
+	}
+
+	// Deliver o3, full refund with empty body defaults to order.Total.
+	o3 := place()
+	for _, st := range []order.Status{order.Confirmed, order.Processing, order.Shipped, order.Delivered} {
+		f.call(200, "PUT", "/api/orders/"+o3.ID+"/status", merchantToken, fmt.Sprintf(`{"status":%q}`, st))
+	}
+	var full order.Refund
+	if err := json.Unmarshal(f.call(200, "POST", "/api/orders/"+o3.ID+"/refund", merchantToken, "").Body.Bytes(), &full); err != nil || full.Amount != o3.Total || full.Status != order.Refunded {
+		t.Fatalf("default full refund mismatch: %+v (want %v)", full, o3.Total)
+	}
+
+	// Pagination across multiple orders.
+	var p2 order.Page
+	if err := json.Unmarshal(f.call(200, "GET", "/api/orders?page=2&limit=2", buyer, "").Body.Bytes(), &p2); err != nil || p2.Total != 3 || p2.Page != 2 || p2.Limit != 2 || len(p2.Data) != 1 {
+		t.Fatalf("order pagination page 2 mismatch: %+v", p2)
+	}
+
+	// Chunked empty body (ContentLength == -1 with 0 bytes) succeeds on POST /api/orders/{id}/cancel.
+	o4 := place()
+	cancelReq := httptest.NewRequest("POST", "/api/orders/"+o4.ID+"/cancel", io.NopCloser(strings.NewReader("")))
+	cancelReq.ContentLength = -1
+	cancelReq.Header.Set("Authorization", "Bearer "+buyer)
+	cancelRec := httptest.NewRecorder()
+	f.runtime.ServeHTTP(cancelRec, cancelReq)
+	if cancelRec.Code != 200 || !strings.Contains(cancelRec.Body.String(), `"status":"cancelled"`) {
+		t.Fatalf("chunked empty body cancel failed: %d %s", cancelRec.Code, cancelRec.Body.String())
+	}
 }

@@ -49,6 +49,18 @@ func TestCommandRunsNoTestsParsesInvocationsWithoutExecutingThem(t *testing.T) {
 	}
 }
 
+func TestCommandRunsNoTestsRecognizesAwkBase64AndTestBracket(t *testing.T) {
+	for _, cmd := range []string{
+		`if [ -f playwright.config.ts ]; then npx playwright test --list; fi`,
+		`npx playwright test --list | awk '{print $1}'`,
+		`hurl --version | base64`,
+	} {
+		if !CommandRunsNoTests(cmd) {
+			t.Errorf("expected informational command to be recognized: %q", cmd)
+		}
+	}
+}
+
 func TestPublishedInformationalCommandsMatchGo(t *testing.T) {
 	fixture := os.Getenv("MOLECULE_TEST_GO_AI_TOOLS_NODE_DIR")
 	if fixture == "" {

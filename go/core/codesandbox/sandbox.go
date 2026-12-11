@@ -4,6 +4,7 @@ package codesandbox
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -43,16 +44,45 @@ func (s Status) valid() bool {
 	}
 }
 
+// IdleAction controls what the provider does when an active sandbox goes idle.
+type IdleAction string
+
+const (
+	IdleOff     IdleAction = "off"
+	IdleStop    IdleAction = "stop"
+	IdleSuspend IdleAction = "suspend"
+)
+
+// Valid reports whether action is a recognized idle policy.
+func (a IdleAction) Valid() bool {
+	switch a {
+	case IdleOff, IdleStop, IdleSuspend:
+		return true
+	default:
+		return false
+	}
+}
+
+const (
+	CPUKindShared      = "shared"
+	CPUKindPerformance = "performance"
+)
+
 type Create struct {
-	ProjectID       string
-	Template        string
-	Env             map[string]string
-	Labels          map[string]string
-	VolumeName      string
-	VolumeMountPath string
-	Lifetime        time.Duration
-	Ephemeral       bool
-	Resources       ResourceLimits
+	ProjectID        string
+	Template         string
+	Env              map[string]string
+	SelfDeliveredEnv map[string]string
+	Labels           map[string]string
+	VolumeName       string
+	VolumeMountPath  string
+	Lifetime         time.Duration
+	Ephemeral        bool
+	Resources        ResourceLimits
+	Region           string
+	Image            string
+	PublishPorts     []int
+	IdleAction       IdleAction
 	// Command is an optional startup argument vector. Providers pass it through without shell parsing.
 	Command       []string
 	RestartPolicy RestartPolicy
@@ -66,7 +96,7 @@ const (
 	RestartAlways    RestartPolicy = "always"
 )
 
-// ValidateStartup rejects invalid or contradictory process and restart settings.
+// ValidateStartup rejects invalid or contradictory process, idle, port, and restart settings.
 func (input Create) ValidateStartup() error {
 	if input.RestartPolicy != "" && input.RestartPolicy != RestartNever && input.RestartPolicy != RestartOnFailure && input.RestartPolicy != RestartAlways {
 		return ErrInput
@@ -74,13 +104,28 @@ func (input Create) ValidateStartup() error {
 	if (input.RestartPolicy == RestartOnFailure || input.RestartPolicy == RestartAlways) && (len(input.Command) == 0 || input.Ephemeral) {
 		return ErrInput
 	}
-	if input.Command == nil {
-		return nil
-	}
-	if len(input.Command) == 0 || len(input.Command) > 256 || strings.TrimSpace(input.Command[0]) == "" {
+	if input.IdleAction != "" && !input.IdleAction.Valid() {
 		return ErrInput
 	}
-	for _, argument := range input.Command {
+	if input.Resources.CPUKind != "" && input.Resources.CPUKind != CPUKindShared && input.Resources.CPUKind != CPUKindPerformance {
+		return ErrInput
+	}
+	for _, port := range input.PublishPorts {
+		if port < 1 || port > 65535 {
+			return ErrInput
+		}
+	}
+	return validateCommandArgv(input.Command)
+}
+
+func validateCommandArgv(command []string) error {
+	if command == nil {
+		return nil
+	}
+	if len(command) == 0 || len(command) > 256 || strings.TrimSpace(command[0]) == "" {
+		return ErrInput
+	}
+	for _, argument := range command {
 		if len(argument) > 32768 || strings.ContainsRune(argument, 0) {
 			return ErrInput
 		}
@@ -179,6 +224,51 @@ type TemplateProvider interface {
 	GetTemplate(context.Context, string) (*Template, error)
 	ListTemplates(context.Context, string) ([]Template, error)
 	RemoveTemplate(context.Context, string) error
+}
+
+// TemplatePublisher pushes and fetches templates across a remote registry.
+type TemplatePublisher interface {
+	TemplateProvider
+	PublishTemplate(context.Context, string) error
+	FetchTemplate(context.Context, string) (*Template, error)
+}
+
+// IdlePolicyProvider exposes the provider's configured default idle behavior.
+type IdlePolicyProvider interface {
+	Provider
+	DefaultIdleAction() IdleAction
+}
+
+// IdleActionController changes the idle policy of an existing sandbox.
+type IdleActionController interface {
+	Sandbox
+	SetIdleAction(context.Context, IdleAction) error
+}
+
+// ActivateOptions switches a parked sandbox to a live workload command and idle policy.
+type ActivateOptions struct {
+	Command    []string
+	IdleAction IdleAction
+}
+
+// Validate checks the activation command vector and optional idle policy.
+func (opts ActivateOptions) Validate() error {
+	if len(opts.Command) == 0 {
+		return ErrInput
+	}
+	if err := validateCommandArgv(opts.Command); err != nil {
+		return err
+	}
+	if opts.IdleAction != "" && !opts.IdleAction.Valid() {
+		return ErrInput
+	}
+	return nil
+}
+
+// Activator promotes an idle or parked sandbox to a live command without recreating it.
+type Activator interface {
+	Provider
+	Activate(context.Context, string, ActivateOptions) error
 }
 
 type Query struct {
@@ -374,6 +464,39 @@ type SignedArchiveExporter interface {
 	ExportArchive(context.Context, string, SignedArchiveOptions) (ArchiveReadLease, error)
 }
 
+// DirectTransferOptions bounds a sandbox-to-sandbox archive transfer without streaming through the caller.
+type DirectTransferOptions struct {
+	MaxBytes        int64
+	MaxArchiveBytes int64
+	Timeout         time.Duration
+	AfterExtract    string
+}
+
+// DirectArchiveImporter transfers an archive directly from a SignedArchiveExporter into this sandbox.
+// It returns (false, nil) only when the transfer could not start before touching destination files.
+type DirectArchiveImporter interface {
+	Sandbox
+	ImportFilesFrom(ctx context.Context, targetPath string, source Sandbox, sourcePath string, opts DirectTransferOptions) (bool, error)
+}
+
+type FileChangeType string
+
+const (
+	FileCreate FileChangeType = "create"
+	FileModify FileChangeType = "modify"
+	FileDelete FileChangeType = "delete"
+)
+
+type FileChangeEvent struct {
+	Type FileChangeType `json:"type"`
+	Path string         `json:"path"`
+}
+
+// FileWatcher subscribes to workspace file-change events and returns an unsubscribe callback.
+type FileWatcher interface {
+	OnFileChange(func(FileChangeEvent)) func()
+}
+
 // LifecycleController can stop or suspend a sandbox and start it again.
 // A stopped handle remains valid. Hibernator and Resumer report whether the
 // provider can preserve processes across suspension.
@@ -461,6 +584,9 @@ func HasProvider(registry *bond.Registry, name string) bool {
 func RequireProvider(registry *bond.Registry, name string) (Provider, error) {
 	if provider, exists := GetProvider(registry, name); exists {
 		return provider, nil
+	}
+	if name != "" {
+		return nil, fmt.Errorf("%w (named provider: %q)", ErrNoProvider, name)
 	}
 	return nil, ErrNoProvider
 }

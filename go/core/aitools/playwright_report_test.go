@@ -72,3 +72,52 @@ func TestPlaywrightReportBoundsDetailsAndPreservesMissingEvidence(t *testing.T) 
 		}
 	}
 }
+
+func TestPlaywrightReportHelpersAndCommandPath(t *testing.T) {
+	if !ReportCarriesIdentities(PlaywrightReportComplete) || !ReportCarriesIdentities(PlaywrightReportPartial) ||
+		ReportCarriesIdentities(PlaywrightReportMalformed) || ReportCarriesIdentities(PlaywrightReportMissing) {
+		t.Fatal("ReportCarriesIdentities misclassified report status")
+	}
+	test := PlaywrightReportTest{
+		Attachments: []PlaywrightReportAttachment{
+			{Name: "empty", Path: ""},
+			{Name: "trace", Path: "/workspace/test-results/auth-login/trace.zip"},
+			{Name: "screenshot", Path: "/workspace/test-results/auth-login/shot.png"},
+		},
+	}
+	if got := ReportTestAttachmentPaths(test); !slices.Equal(got, []string{
+		"/workspace/test-results/auth-login/trace.zip",
+		"/workspace/test-results/auth-login/shot.png",
+	}) {
+		t.Fatalf("unexpected attachment paths: %v", got)
+	}
+	if dir := ReportTestArtifactDir(test); dir != "/workspace/test-results/auth-login" {
+		t.Fatalf("unexpected artifact dir: %q", dir)
+	}
+	if dir := ReportTestArtifactDir(PlaywrightReportTest{}); dir != "" {
+		t.Fatalf("expected empty artifact dir for empty attachments, got %q", dir)
+	}
+
+	reportPath := PlaywrightReportPathFor("mol-bg-abc123")
+	if reportPath != "/tmp/mol-bg-abc123.playwright.json" {
+		t.Fatalf("unexpected report path: %q", reportPath)
+	}
+	for _, cmd := range []string{
+		PlaywrightReportEnv + "=" + reportPath + " npx playwright test",
+		"export " + PlaywrightReportEnv + "='" + reportPath + "'; npx playwright test",
+		`cd app && ` + PlaywrightReportEnv + `="` + reportPath + `" npx playwright test`,
+	} {
+		if !CommandWritesReportTo(cmd, reportPath) {
+			t.Errorf("expected CommandWritesReportTo true for %q", cmd)
+		}
+	}
+	for _, cmd := range []string{
+		PlaywrightReportEnv + "=" + reportPath + ".other npx playwright test",
+		PlaywrightReportEnv + `='` + reportPath + `" npx playwright test`,
+		"npx playwright test",
+	} {
+		if CommandWritesReportTo(cmd, reportPath) {
+			t.Errorf("expected CommandWritesReportTo false for %q", cmd)
+		}
+	}
+}

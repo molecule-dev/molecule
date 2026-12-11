@@ -51,8 +51,10 @@ type FileDiff struct {
 
 type EditResult struct {
 	WriteResult
-	ReplacementsApplied int `json:"replacementsApplied"`
-	AlreadyApplied      int `json:"alreadyApplied,omitempty"`
+	ReplacementsApplied int    `json:"replacementsApplied"`
+	AlreadyApplied      int    `json:"alreadyApplied,omitempty"`
+	Note                string `json:"note,omitempty"`
+	SkippedNote         string `json:"skippedNote,omitempty"`
 }
 
 func (p *Project) writeTools() []Tool {
@@ -108,10 +110,27 @@ func (p *Project) Edit(ctx context.Context, options EditOptions) (EditResult, er
 	content := before
 	var spans []charSpan
 	var result EditResult
+	var skippedNotes []string
+	identical := 0
 	for index, replacement := range replacements {
-		next, replayed, err := replaceText(content, replacement)
+		if replacement.Old != nil && replacement.New != nil && *replacement.Old == *replacement.New {
+			identical++
+		}
+		next, replayed, skippedShape, err := replaceText(content, replacement)
 		if err != nil {
 			return EditResult{}, fmt.Errorf("replacement %d: %w", index+1, err)
+		}
+		if skippedShape != "" {
+			if skippedShape == "removed" {
+				skippedNotes = append(skippedNotes, fmt.Sprintf(
+					"replacement %d was skipped, nothing was changed for it: its new_string is its old_string minus the trailing newline, so the only thing it changes is the line break between that text and the line after it — applying it would run the two lines together. To join two lines on purpose, include the next line in old_string.",
+					index+1))
+			} else {
+				skippedNotes = append(skippedNotes, fmt.Sprintf(
+					"replacement %d was skipped, nothing was changed for it: its new_string is its old_string plus a trailing newline, so the only thing it changes is the line break after that text — applying it would move the rest of that line down. To split a line on purpose, include the text that follows it in old_string.",
+					index+1))
+			}
+			continue
 		}
 		if replayed {
 			result.AlreadyApplied++
@@ -121,7 +140,28 @@ func (p *Project) Edit(ctx context.Context, options EditOptions) (EditResult, er
 		}
 		content = next
 	}
-	if content != before {
+	if len(skippedNotes) > 0 {
+		result.SkippedNote = strings.Join(skippedNotes, "\n")
+	}
+	if content == before {
+		if result.SkippedNote != "" {
+			result.Note = result.SkippedNote
+		} else if result.AlreadyApplied > 0 {
+			if result.AlreadyApplied == 1 {
+				result.Note = "1 of these edits was already in the file (its new_string is there and its old_string is not) — nothing to do for it."
+			} else {
+				result.Note = fmt.Sprintf("%d of these edits were already in the file (its new_string is there and its old_string is not) — nothing to do for them.", result.AlreadyApplied)
+			}
+		} else if identical > 0 {
+			if identical == 1 {
+				result.Note = "Nothing changed: the replacement’s new_string is identical to old_string, so the file is exactly as it was. Write the text you want in new_string."
+			} else {
+				result.Note = fmt.Sprintf("Nothing changed: %d replacements’ new_string are identical to old_string, so the file is exactly as it was. Write the text you want in new_string.", identical)
+			}
+		} else {
+			result.Note = "Nothing changed: the file is exactly as it was."
+		}
+	} else {
 		if err := p.commitFile(ctx, name, before, content, options.IntentionalRedactionPlaceholder); err != nil {
 			return EditResult{}, err
 		}
@@ -130,40 +170,63 @@ func (p *Project) Edit(ctx context.Context, options EditOptions) (EditResult, er
 	return result, nil
 }
 
-func replaceText(content string, replacement Replacement) (string, bool, error) {
+func boundaryNewlineOnly(oldText, newText string) string {
+	oldBody := oldText
+	if strings.HasSuffix(oldBody, "\r\n") {
+		oldBody = oldBody[:len(oldBody)-2]
+	} else if strings.HasSuffix(oldBody, "\n") {
+		oldBody = oldBody[:len(oldBody)-1]
+	}
+	if newText != "" && oldBody != oldText && newText == oldBody {
+		return "removed"
+	}
+	if !strings.HasSuffix(oldText, "\n") && newText == oldText+"\n" {
+		return "added"
+	}
+	return ""
+}
+
+func replaceText(content string, replacement Replacement) (string, bool, string, error) {
 	if replacement.Old == nil || replacement.New == nil || *replacement.Old == "" {
-		return "", false, fmt.Errorf("%w: provide old_string and new_string", ErrInput)
+		return "", false, "", fmt.Errorf("%w: provide old_string and new_string", ErrInput)
 	}
 	old, updated := *replacement.Old, *replacement.New
 	if len(old) > maxReadSize || len(updated) > maxReadSize {
-		return "", false, fmt.Errorf("%w: replacement exceeds the file size limit", ErrInput)
-	}
-	if old+"\n" == updated || updated+"\n" == old {
-		return "", false, fmt.Errorf("%w: the edit only changes the trailing line break", ErrInput)
+		return "", false, "", fmt.Errorf("%w: replacement exceeds the file size limit", ErrInput)
 	}
 	count := strings.Count(content, old)
 	if count == 0 && old != updated && wireLength(strings.TrimSpace(updated)) >= 20 && strings.Count(content, updated) == 1 {
-		return content, true, nil
+		return content, true, "", nil
 	}
 	if count == 0 && !strings.Contains(old, `\n`) {
 		if start, end, matched := findWhitespaceRun(content, old); matched {
 			if len(content)-(end-start)+len(updated) > maxReadSize {
-				return "", false, fmt.Errorf("%w: replacement exceeds the file size limit", ErrInput)
+				return "", false, "", fmt.Errorf("%w: replacement exceeds the file size limit", ErrInput)
 			}
-			return content[:start] + updated + content[end:], false, nil
+			return content[:start] + updated + content[end:], false, "", nil
 		}
 	}
 	if count == 0 || count > 1 && !replacement.ReplaceAll {
-		return "", false, fmt.Errorf("%w: old_string matched %d times", ErrInput, count)
+		return "", false, "", fmt.Errorf("%w: old_string matched %d times", ErrInput, count)
 	}
 	limit := 1
 	if replacement.ReplaceAll {
 		limit = count
 	}
 	if increase := len(updated) - len(old); increase > 0 && limit > (maxReadSize-len(content))/increase {
-		return "", false, fmt.Errorf("%w: replacement exceeds the file size limit", ErrInput)
+		return "", false, "", fmt.Errorf("%w: replacement exceeds the file size limit", ErrInput)
 	}
-	return strings.Replace(content, old, updated, limit), false, nil
+	if count == 1 {
+		at := strings.Index(content, old)
+		if shape := boundaryNewlineOnly(old, updated); shape != "" {
+			after := at + len(old)
+			if after < len(content) && content[after] != '\n' {
+				return content, false, shape, nil
+			}
+		}
+		return content[:at] + updated + content[at+len(old):], false, "", nil
+	}
+	return strings.Replace(content, old, updated, limit), false, "", nil
 }
 
 func (p *Project) mutablePath(raw string) (string, error) {

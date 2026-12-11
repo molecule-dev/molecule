@@ -234,3 +234,137 @@ func TestTwilioConfiguredSenderLive(t *testing.T) {
 		t.Fatal("Twilio did not return the configured sender as an SMS-capable account number")
 	}
 }
+
+func TestTwilioParityLazyCredentialsStatusAndBulk(t *testing.T) {
+	// Verify SecretDefinitions match the canonical Twilio secret keys.
+	defs := SecretDefinitions()
+	if len(defs) != 3 || defs[0].Key != "TWILIO_ACCOUNT_SID" || defs[1].Key != "TWILIO_AUTH_TOKEN" || defs[2].Key != "TWILIO_FROM_NUMBER" {
+		t.Fatalf("unexpected Twilio SecretDefinitions: %+v", defs)
+	}
+	for _, d := range defs {
+		if d.Required == nil || !*d.Required || d.HelpURL == "" || d.Description == "" {
+			t.Fatalf("Twilio secret definition %q missing required metadata: %+v", d.Key, d)
+		}
+	}
+
+	var calls atomic.Int32
+	var lastFrom atomic.Value
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		switch {
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/Messages.json"):
+			_ = r.ParseForm()
+			lastFrom.Store(r.Form.Get("From"))
+			status := r.Form.Get("Body")
+			if !strings.HasPrefix(status, "status:") {
+				status = "queued"
+			} else {
+				status = strings.TrimPrefix(status, "status:")
+			}
+			w.WriteHeader(http.StatusCreated)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"sid":    "SM-" + status,
+				"status": status,
+				"to":     r.Form.Get("To"),
+			})
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/Messages/SM-bad-date.json"):
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"sid":          "SM-bad-date",
+				"status":       "delivered",
+				"date_updated": "not-a-timestamp",
+			})
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/Messages/SM-sent-date.json"):
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"sid":          "SM-sent-date",
+				"status":       "sent",
+				"date_updated": "Mon, 07 Dec 2026 10:00:00 GMT",
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	// Lazy credential validation: New succeeds with missing credentials; Send fails
+	// with TWILIO_ACCOUNT_SID -> TWILIO_AUTH_TOKEN -> TWILIO_FROM_NUMBER in order.
+	noCreds, err := New(Config{BaseURL: server.URL})
+	if err != nil {
+		t.Fatalf("New must not eagerly reject missing credentials: %v", err)
+	}
+	var cfgErr *secrets.ConfigError
+	if _, err := noCreds.Send(t.Context(), "+15005550006", "hello", sms.Options{}); !errors.As(err, &cfgErr) || !strings.Contains(cfgErr.Error(), "TWILIO_ACCOUNT_SID") {
+		t.Fatalf("expected TWILIO_ACCOUNT_SID error before sender check, got %v", err)
+	}
+	noToken, err := New(Config{BaseURL: server.URL, AccountSID: "go-fixture-account"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := noToken.Send(t.Context(), "+15005550006", "hello", sms.Options{}); !errors.As(err, &cfgErr) || !strings.Contains(cfgErr.Error(), "TWILIO_AUTH_TOKEN") {
+		t.Fatalf("expected TWILIO_AUTH_TOKEN error before sender check, got %v", err)
+	}
+
+	p, err := New(Config{
+		BaseURL:     server.URL,
+		AccountSID:  "go-fixture-account",
+		AuthToken:   "go-fixture-auth",
+		DefaultFrom: "+15005550001",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// ScheduledAt without MessagingServiceSID must wrap sms.ErrScheduling without hitting network.
+	if _, err := p.Send(t.Context(), "+15005550006", "scheduled", sms.Options{
+		ScheduledAt: time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC),
+	}); !errors.Is(err, sms.ErrScheduling) || calls.Load() != 0 {
+		t.Fatalf("expected sms.ErrScheduling with zero calls, got err=%v calls=%d", err, calls.Load())
+	}
+
+	// Verify complete Twilio status mapping parity and Options.From override.
+	statusCases := []struct {
+		raw  string
+		want sms.Status
+	}{
+		{"queued", sms.Queued},
+		{"accepted", sms.Queued},
+		{"scheduled", sms.Queued},
+		{"sending", sms.Sent},
+		{"sent", sms.Sent},
+		{"delivered", sms.Delivered},
+		{"read", sms.Delivered},
+		{"failed", sms.Failed},
+		{"undelivered", sms.Failed},
+		{"canceled", sms.Failed},
+		{"unknown-future-state", sms.Queued},
+	}
+	for _, tc := range statusCases {
+		res, sendErr := p.Send(t.Context(), "+15005550006", "status:"+tc.raw, sms.Options{From: "+15005559999"})
+		if sendErr != nil || res.Status != tc.want || res.ID != "SM-"+tc.raw || lastFrom.Load() != "+15005559999" {
+			t.Fatalf("Send(status=%q) got (%+v, %v, from=%v), want status=%q", tc.raw, res, sendErr, lastFrom.Load(), tc.want)
+		}
+	}
+
+	// SendBulk: empty input returns empty non-nil results; returned failed status counts as failed.
+	empty := p.SendBulk(t.Context(), nil)
+	if empty.Total != 0 || empty.Successful != 0 || empty.Failed != 0 || empty.Results == nil || len(empty.Results) != 0 {
+		t.Fatalf("unexpected empty SendBulk result: %+v", empty)
+	}
+	bulk := p.SendBulk(t.Context(), []sms.Message{
+		{To: "+15005550006", Message: "status:queued", Options: sms.Options{From: "+15005558888"}},
+		{To: "+15005550007", Message: "status:undelivered"},
+	})
+	if bulk.Total != 2 || bulk.Successful != 1 || bulk.Failed != 1 ||
+		bulk.Results[0].Status != sms.Queued || bulk.Results[1].Status != sms.Failed || bulk.Results[1].ID != "SM-undelivered" {
+		t.Fatalf("unexpected SendBulk result: %+v", bulk)
+	}
+
+	// GetStatus: non-delivered omits DeliveredAt even with date_updated; unparseable date leaves zero time.
+	sentStatus, err := p.GetStatus(t.Context(), "SM-sent-date")
+	if err != nil || sentStatus.Status != sms.Sent || sentStatus.DeliveredAt != (time.Time{}) {
+		t.Fatalf("non-delivered status should not set DeliveredAt: %+v, err=%v", sentStatus, err)
+	}
+	badDateStatus, err := p.GetStatus(t.Context(), "SM-bad-date")
+	if err != nil || badDateStatus.Status != sms.Delivered || badDateStatus.DeliveredAt != (time.Time{}) {
+		t.Fatalf("unparseable date_updated should leave zero DeliveredAt: %+v, err=%v", badDateStatus, err)
+	}
+}

@@ -376,3 +376,210 @@ func TestInPlaceRolloutSoakBoundsBlockingProbe(t *testing.T) {
 		t.Fatal("a blocking soak probe exhausted the rollout context or prevented rollback")
 	}
 }
+
+type noProbeFixture struct {
+	inner *fixture
+}
+
+func (n noProbeFixture) Create(ctx context.Context, index int) (deployrollout.Instance, error) {
+	return n.inner.Create(ctx, index)
+}
+func (n noProbeFixture) WaitReady(ctx context.Context, inst deployrollout.Instance, d time.Duration) (bool, error) {
+	return n.inner.WaitReady(ctx, inst, d)
+}
+func (n noProbeFixture) Join(ctx context.Context, inst deployrollout.Instance) error {
+	return n.inner.Join(ctx, inst)
+}
+func (n noProbeFixture) Leave(ctx context.Context, inst deployrollout.Instance) error {
+	return n.inner.Leave(ctx, inst)
+}
+func (n noProbeFixture) Drain(ctx context.Context, inst deployrollout.Instance, d time.Duration) error {
+	return n.inner.Drain(ctx, inst, d)
+}
+func (n noProbeFixture) Destroy(ctx context.Context, inst deployrollout.Instance) error {
+	return n.inner.Destroy(ctx, inst)
+}
+
+func TestGrowRolloutDrainAndDestroyFailures(t *testing.T) {
+	f := newFixture("old-1", "old-2")
+	f.fail["drain/old-1"] = errFixture
+	f.fail["destroy/old-2"] = errFixture
+	out, err := (Provider{}).Run(t.Context(), deployrollout.Options{
+		Provider: f,
+		Current:  f.listed,
+		Policy:   deployrollout.Policy{Replicas: 3, Drain: new(time.Duration)},
+	})
+	if err != nil || out.Status != deployrollout.Completed {
+		t.Fatalf("retirement drain/destroy failure aborted rollout: %+v %v", out, err)
+	}
+	// A failed drain after leave still destroys old-1 and records the drain failure.
+	// A failed destroy on old-2 records the destroy failure without stopping the rollout.
+	if len(out.Retired) != 1 || out.Retired[0].ID != "old-1" || f.serving["old-1"] {
+		t.Fatalf("failed drain did not proceed to destroy old-1: retired=%+v events=%v", out.Retired, f.events)
+	}
+	if len(out.Failures) != 2 ||
+		out.Failures[0].Step != deployrollout.Drain || out.Failures[0].Instance.ID != "old-1" ||
+		out.Failures[1].Step != deployrollout.Destroy || out.Failures[1].Instance.ID != "old-2" {
+		t.Fatalf("unexpected retirement failures: %+v", out.Failures)
+	}
+}
+
+func TestGrowRolloutSoakPrimaryCapacityAndEdgeCases(t *testing.T) {
+	// Soak without ServingProbe is rejected.
+	if _, err := (Provider{}).Run(t.Context(), deployrollout.Options{
+		Provider: noProbeFixture{newFixture("old-1")},
+		Current:  instances("old-1"),
+		Policy:   deployrollout.Policy{Replicas: 2, Soak: time.Second},
+	}); !errors.Is(err, deployrollout.ErrInput) {
+		t.Fatalf("soak without probe = %v, want ErrInput", err)
+	}
+
+	// Single-replica deploy is a no-op.
+	single := newFixture("old-1")
+	out, err := (Provider{}).Run(t.Context(), deployrollout.Options{
+		Provider: single,
+		Current:  single.listed,
+		Policy:   deployrollout.Policy{Replicas: 1, DisableResume: true},
+	})
+	if err != nil || out.Status != deployrollout.Completed || len(operations(single.events)) != 0 {
+		t.Fatalf("single-replica rollout changed instances: %+v %v events=%v", out, err, single.events)
+	}
+
+	// PrimaryServing counts toward MinHealthy capacity floor.
+	withPrimary := newFixture("old-1", "old-2")
+	out, err = (Provider{}).Run(t.Context(), deployrollout.Options{
+		Provider:       withPrimary,
+		Current:        withPrimary.listed,
+		PrimaryServing: true,
+		Policy:         deployrollout.Policy{Replicas: 2, MinHealthy: 2, DisableResume: true},
+	})
+	if err != nil || len(out.Retired) != 2 || len(out.Upstreams) != 1 {
+		t.Fatalf("PrimaryServing did not count toward MinHealthy: %+v %v", out, err)
+	}
+
+	// Resume does not short-circuit when provider lists MORE instances than target replicas.
+	oversized := newFixture("a", "b", "c")
+	out, err = (Provider{}).Run(t.Context(), deployrollout.Options{
+		Provider: oversized,
+		Current:  instances("old-1"),
+		Policy:   deployrollout.Policy{Replicas: 2},
+	})
+	if err != nil || len(out.Retired) != 1 || len(out.Upstreams) != 1 {
+		t.Fatalf("oversized list short-circuited resume: %+v %v", out, err)
+	}
+
+	// Grow-then-shrink soak advances virtual clock across replicas; transient IsCanceled error and panicking Progress do not abort.
+	clock := time.Unix(1_700_000_000, 0)
+	f := newFixture("old-1")
+	var createTimes []time.Duration
+	start := clock
+	wrapped := &soakCreateRecorder{fixture: f, now: func() time.Time { return clock }, onCreate: func(at time.Time) {
+		createTimes = append(createTimes, at.Sub(start))
+	}}
+	out, err = (Provider{}).Run(t.Context(), deployrollout.Options{
+		Provider: wrapped,
+		Current:  instances("old-1"),
+		Policy:   deployrollout.Policy{Replicas: 3, Soak: 10 * time.Second, SoakProbe: 2 * time.Second, DisableResume: true},
+		Hooks: deployrollout.Hooks{
+			Now:        func() time.Time { return clock },
+			Sleep:      func(_ context.Context, d time.Duration) error { clock = clock.Add(d); return nil },
+			IsCanceled: func(context.Context) (bool, error) { return true, errors.New("transient cancel probe error") },
+			Progress:   func(string) { panic("broken log sink") },
+		},
+	})
+	if err != nil || len(out.Upstreams) != 2 || len(createTimes) != 2 || createTimes[0] != 0 || createTimes[1] != 10*time.Second {
+		t.Fatalf("grow soak timing: out=%+v err=%v createTimes=%v", out, err, createTimes)
+	}
+}
+
+type soakCreateRecorder struct {
+	*fixture
+	now      func() time.Time
+	onCreate func(time.Time)
+}
+
+func (s *soakCreateRecorder) Create(ctx context.Context, index int) (deployrollout.Instance, error) {
+	s.onCreate(s.now())
+	return s.fixture.Create(ctx, index)
+}
+
+func TestInPlaceRolloutSoakGraceBetweenAndBounds(t *testing.T) {
+	// ResolvePolicy allows SoakGrace < Soak (matching TypeScript resolveRolloutPolicy).
+	resolved, err := ResolvePolicy(deployrollout.Policy{Soak: 30 * time.Second, SoakGrace: 6 * time.Second, SoakProbe: 2 * time.Second}, 2)
+	if err != nil || resolved.Soak != 30*time.Second || resolved.SoakGrace != 6*time.Second {
+		t.Fatalf("ResolvePolicy SoakGrace < Soak: %+v %v", resolved, err)
+	}
+
+	// Unhealthy instance during soak with SoakGrace < Soak aborts with Ready and rolls back.
+	clock := time.Unix(1_700_000_000, 0)
+	var rolledBack []string
+	var probeCalls int
+	_, err = (Provider{}).RunInPlace(t.Context(), deployrollout.InPlaceOptions{
+		Machines: instances("m1", "m2"),
+		Apply:    func(context.Context, deployrollout.Instance) error { return nil },
+		Rollback: func(_ context.Context, inst deployrollout.Instance) error {
+			rolledBack = append(rolledBack, inst.ID)
+			return nil
+		},
+		ProbeServing: func(_ context.Context, id string) (bool, error) {
+			if id == "m1" {
+				probeCalls++
+				return false, errors.New("probe error")
+			}
+			return true, nil
+		},
+		Policy: deployrollout.Policy{Soak: 30 * time.Second, SoakGrace: 6 * time.Second, SoakProbe: 2 * time.Second},
+		Hooks: deployrollout.Hooks{
+			Now:   func() time.Time { return clock },
+			Sleep: func(_ context.Context, d time.Duration) error { clock = clock.Add(d); return nil },
+		},
+	})
+	aborted := expectAbort(t, err, deployrollout.Ready, "m1")
+	if probeCalls == 0 || !reflect.DeepEqual(rolledBack, []string{"m1"}) || !reflect.DeepEqual(aborted.RolledBack, []string{"m1"}) {
+		t.Fatalf("in-place soak grace abort: calls=%d rolledBack=%v abort=%+v", probeCalls, rolledBack, aborted)
+	}
+
+	// Between pauses only between instances (not after last), and Rollback=None skips restore.
+	var sleeps []time.Duration
+	out, err := (Provider{}).RunInPlace(t.Context(), deployrollout.InPlaceOptions{
+		Machines:     instances("m1", "m2", "m3"),
+		Apply:        func(context.Context, deployrollout.Instance) error { return nil },
+		ProbeServing: func(context.Context, string) (bool, error) { return true, nil },
+		Policy:       deployrollout.Policy{Rollback: deployrollout.None},
+		Between:      5 * time.Second,
+		Hooks: deployrollout.Hooks{
+			Sleep: func(_ context.Context, d time.Duration) error { sleeps = append(sleeps, d); return nil },
+		},
+	})
+	if err != nil || !reflect.DeepEqual(out.Applied, []string{"m1", "m2", "m3"}) || !reflect.DeepEqual(sleeps, []time.Duration{5 * time.Second, 5 * time.Second}) {
+		t.Fatalf("Between pause: out=%+v err=%v sleeps=%v", out, err, sleeps)
+	}
+
+	// Capacity failure on 2nd instance rolls back 1st instance; hanging sibling probe is bounded by ReadinessTimeout.
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	rolledBack = nil
+	_, err = (Provider{}).RunInPlace(ctx, deployrollout.InPlaceOptions{
+		Machines: instances("m1", "m2"),
+		Apply:    func(context.Context, deployrollout.Instance) error { return nil },
+		Rollback: func(rctx context.Context, inst deployrollout.Instance) error {
+			if rctx.Err() != nil {
+				return rctx.Err()
+			}
+			rolledBack = append(rolledBack, inst.ID)
+			return nil
+		},
+		ProbeServing: func(pctx context.Context, id string) (bool, error) {
+			if id == "m1" {
+				<-pctx.Done()
+				return false, pctx.Err()
+			}
+			return true, nil
+		},
+		Policy: deployrollout.Policy{ReadinessTimeout: 20 * time.Millisecond},
+	})
+	expectAbort(t, err, deployrollout.Capacity, "m2")
+	if ctx.Err() != nil || !reflect.DeepEqual(rolledBack, []string{"m1"}) {
+		t.Fatalf("bounded sibling probe failure: ctxErr=%v rolledBack=%v", ctx.Err(), rolledBack)
+	}
+}

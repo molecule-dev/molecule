@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -62,8 +63,33 @@ func number(value any) int64 {
 		return n
 	case int32:
 		return int64(n)
+	case int16:
+		return int64(n)
+	case int8:
+		return int64(n)
 	case int:
 		return int64(n)
+	case uint64:
+		if n <= math.MaxInt64 {
+			return int64(n)
+		}
+		return 0
+	case uint32:
+		return int64(n)
+	case uint:
+		return int64(n)
+	case float64:
+		return int64(n)
+	case json.Number:
+		if parsed, err := n.Int64(); err == nil {
+			return parsed
+		}
+		return 0
+	case string:
+		if parsed, err := strconv.ParseInt(n, 10, 64); err == nil {
+			return parsed
+		}
+		return 0
 	default:
 		return 0
 	}
@@ -138,16 +164,24 @@ func versionFields(input VersionInput) (database.Record, error) {
 		values["release_notes"] = *input.ReleaseNotes
 	}
 	if input.DownloadURL.Set || input.DownloadURL.Value != nil {
-		if input.DownloadURL.Value != nil && !validURL(*input.DownloadURL.Value) {
-			return nil, &FieldError{Field: "download_url"}
+		if input.DownloadURL.Value != nil {
+			if !validURL(*input.DownloadURL.Value) {
+				return nil, &FieldError{Field: "download_url"}
+			}
+			values["download_url"] = *input.DownloadURL.Value
+		} else {
+			values["download_url"] = nil
 		}
-		values["download_url"] = input.DownloadURL.Value
 	}
 	if input.Checksum.Set || input.Checksum.Value != nil {
-		if input.Checksum.Value != nil && (len(*input.Checksum.Value) > 4096 || !text(*input.Checksum.Value)) {
-			return nil, &FieldError{Field: "checksum"}
+		if input.Checksum.Value != nil {
+			if len(*input.Checksum.Value) > 4096 || !text(*input.Checksum.Value) {
+				return nil, &FieldError{Field: "checksum"}
+			}
+			values["checksum"] = *input.Checksum.Value
+		} else {
+			values["checksum"] = nil
 		}
-		values["checksum"] = input.Checksum.Value
 	}
 	if input.FileSize != nil {
 		if *input.FileSize < 0 || *input.FileSize > (1<<53)-1 {
@@ -173,6 +207,19 @@ func (s *Service) CreateVersion(ctx context.Context, owner string, input CreateV
 		return Version{}, err
 	}
 	now := s.clock().UTC()
+	if _, ok := values["release_notes"]; !ok {
+		values["release_notes"] = ""
+	}
+	if _, ok := values["download_url"]; !ok {
+		values["download_url"] = nil
+	}
+	if _, ok := values["checksum"]; !ok {
+		values["checksum"] = nil
+	}
+	if _, ok := values["file_size"]; !ok {
+		values["file_size"] = int64(0)
+	}
+	values["released_at"] = nil
 	values["id"], values["owner_id"], values["version"], values["device_type"] = uuid.New(), owner, input.Version, input.DeviceType
 	values["status"], values["created_at"], values["updated_at"] = Draft, now, now
 	row, err := s.store.Create(ctx, versions, values)

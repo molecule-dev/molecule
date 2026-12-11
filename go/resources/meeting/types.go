@@ -147,7 +147,7 @@ func parseDateTime(value string) (time.Time, error) {
 	input := strings.TrimSpace(value)
 	// Browser datetime-local controls omit an offset. Interpret them in UTC,
 	// consistently with the default timestamp storage of the API.
-	for _, format := range []string{time.RFC3339Nano, "2006-01-02 15:04:05Z07:00", "2006-01-02T15:04:05",
+	for _, format := range []string{time.RFC3339Nano, "2006-01-02 15:04:05.999999999Z07:00", "2006-01-02 15:04:05Z07:00", "2006-01-02T15:04:05",
 		"2006-01-02T15:04", time.DateTime, "2006-01-02 15:04", time.DateOnly} {
 		if date, err := time.Parse(format, input); err == nil {
 			return date, nil
@@ -171,6 +171,8 @@ func fromRow(row database.Record) (Meeting, error) {
 	case int32:
 		duration = int64(seconds)
 	case int:
+		duration = int64(seconds)
+	case float64:
 		duration = int64(seconds)
 	}
 	attendees, err := resourcewire.DecodeJSON[[]Attendee](row["attendees"])

@@ -216,11 +216,12 @@ func (p *Provider) Timezone(ctx context.Context, point geolocation.Coordinates) 
 	if !geowire.Valid(point) {
 		return geolocation.Timezone{}, geolocation.ErrCoordinates
 	}
-	if p.clock == nil {
-		return geolocation.Timezone{}, geolocation.ErrMissingKey
+	now := time.Now()
+	if p.clock != nil {
+		now = p.clock()
 	}
 	data, err := p.fetch(ctx, "/maps/api/timezone/json", url.Values{
-		"location": {geowire.String(point, false)}, "timestamp": {strconv.FormatInt(p.clock().Unix(), 10)},
+		"location": {geowire.String(point, false)}, "timestamp": {strconv.FormatInt(now.Unix(), 10)},
 	})
 	if err != nil {
 		return geolocation.Timezone{}, err

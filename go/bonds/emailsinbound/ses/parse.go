@@ -43,7 +43,7 @@ func (p *Provider) ParseWebhookPayload(ctx context.Context, _ http.Header, body 
 		return emailsinbound.Message{}, err
 	}
 	if sns.Type == "SubscriptionConfirmation" || sns.Type == "UnsubscribeConfirmation" {
-		date, err := time.Parse(time.RFC3339, sns.Timestamp)
+		date, err := time.Parse(time.RFC3339Nano, sns.Timestamp)
 		if err != nil {
 			return emailsinbound.Message{}, emailsinbound.ErrPayload
 		}
@@ -63,14 +63,14 @@ func (p *Provider) ParseWebhookPayload(ctx context.Context, _ http.Header, body 
 	if json.Unmarshal([]byte(*sns.Message), &payload) != nil || payload.Mail == nil || payload.Mail.MessageID == "" {
 		return emailsinbound.Message{}, emailsinbound.ErrPayload
 	}
-	date, err := time.Parse(time.RFC3339, payload.Mail.Timestamp)
+	date, err := time.Parse(time.RFC3339Nano, payload.Mail.Timestamp)
 	if err != nil {
 		return emailsinbound.Message{}, emailsinbound.ErrPayload
 	}
 	if payload.Content == "" {
 		return headerOnly(payload.Mail, date.UTC()), nil
 	}
-	raw, err := base64.StdEncoding.DecodeString(payload.Content)
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(payload.Content))
 	if err != nil {
 		return emailsinbound.Message{}, emailsinbound.ErrPayload
 	}
@@ -87,7 +87,9 @@ func (p *Provider) ParseWebhookPayload(ctx context.Context, _ http.Header, body 
 }
 
 func headerOnly(mail *mailMetadata, date time.Time) emailsinbound.Message {
-	message := emailsinbound.Message{ID: mail.MessageID, From: mail.Source, To: append([]string{}, mail.Destination...),
+	to := make([]string, len(mail.Destination))
+	copy(to, mail.Destination)
+	message := emailsinbound.Message{ID: mail.MessageID, From: mail.Source, To: to,
 		Headers: make(map[string]emailsinbound.HeaderValues), ReceivedAt: date}
 	for _, header := range mail.Headers {
 		if header.Name != "" {
@@ -197,9 +199,6 @@ func readParts(ctx context.Context, reader *mail.Reader, message *emailsinbound.
 		}
 		remaining -= int64(len(body))
 		kind, params, _ := mime.ParseMediaType(part.Header.Get("Content-Type"))
-		if kind == "" {
-			kind = "text/plain"
-		}
 		disposition, attributes, _ := mime.ParseMediaType(part.Header.Get("Content-Disposition"))
 		name := attributes["filename"]
 		if name == "" {
@@ -207,6 +206,9 @@ func readParts(ctx context.Context, reader *mail.Reader, message *emailsinbound.
 		}
 		contentID := inboundmail.MessageID(part.Header.Get("Content-ID"))
 		if disposition != "attachment" && name == "" && contentID == "" {
+			if kind == "" {
+				kind = "text/plain"
+			}
 			switch kind {
 			case "text/plain":
 				hasPlain = true
@@ -217,6 +219,9 @@ func readParts(ctx context.Context, reader *mail.Reader, message *emailsinbound.
 				html.Write(body)
 				continue
 			}
+		}
+		if kind == "" {
+			kind = "application/octet-stream"
 		}
 		if name == "" {
 			name = "attachment"

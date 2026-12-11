@@ -516,15 +516,20 @@ func (s store) userSecrets(ctx context.Context, id string) (object, error) {
 		FROM "usersSecrets" WHERE "id" = $1`, id)
 }
 
-func (s store) deleteUser(ctx context.Context, id string) error {
+func (s store) deleteUser(ctx context.Context, id string) (bool, error) {
+	var deleted bool
 	var err error
 	if !s.comments && !s.paymentRecords && !s.paymentMethods {
-		_, err = s.db.Exec(ctx, `DELETE FROM "users" WHERE "id" = $1`, id)
+		var count int64
+		count, err = s.db.Exec(ctx, `DELETE FROM "users" WHERE "id" = $1`, id)
+		deleted = err == nil && count > 0
 	} else {
 		err = s.atomic(ctx, func(tx database.Transaction) error {
-			if _, err := tx.Exec(ctx, `DELETE FROM "users" WHERE "id" = $1`, id); err != nil {
+			count, err := tx.Exec(ctx, `DELETE FROM "users" WHERE "id" = $1`, id)
+			if err != nil {
 				return err
 			}
+			deleted = count > 0
 			if s.comments {
 				if _, err := tx.Exec(ctx, `DELETE FROM "comments" WHERE "resourceType" IN ('user', 'users') AND "resourceId" = $1`, id); err != nil {
 					return err
@@ -545,10 +550,10 @@ func (s store) deleteUser(ctx context.Context, id string) error {
 			return nil
 		})
 	}
-	if err == nil {
+	if err == nil && deleted {
 		s.devicesService.NotifyRevoked(deviceresource.Revocation{UserID: id})
 	}
-	return err
+	return deleted, err
 }
 
 func (s store) changePassword(ctx context.Context, id, device, oldHash, newHash string) (bool, error) {

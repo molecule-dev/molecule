@@ -165,7 +165,14 @@ func hexColor(input string) ([]byte, error) {
 	return hex.DecodeString(value)
 }
 
-func blendColor(left, right string, progress float64) string {
+// Lerp linearly interpolates between two numbers.
+func Lerp(a, b, progress float64) float64 {
+	return a + (b-a)*progress
+}
+
+// LerpColor interpolates between two CSS hex colors (#rgb, #rrggbb, or #rrggbbaa).
+// Non-hex strings snap at the midpoint.
+func LerpColor(left, right string, progress float64) string {
 	a, aErr := hexColor(left)
 	b, bErr := hexColor(right)
 	if aErr != nil || bErr != nil {
@@ -182,7 +189,8 @@ func blendColor(left, right string, progress float64) string {
 		b = append(b, 255)
 	}
 	for index := range count {
-		a[index] = byte(math.Round(float64(a[index]) + (float64(b[index])-float64(a[index]))*progress))
+		channel := math.Round(Lerp(float64(a[index]), float64(b[index]), progress))
+		a[index] = byte(min(255, max(0, channel)))
 	}
 	return "#" + hex.EncodeToString(a)
 }
@@ -234,12 +242,12 @@ func sample(track []Keyframe, seconds float64) any {
 	progress, _ := ApplyEasing((seconds-a.Time)/(b.Time-a.Time), a.Easing)
 	if x, ok := scalar(a.Value); ok {
 		if y, ok := scalar(b.Value); ok {
-			return x + (y-x)*progress
+			return Lerp(x, y, progress)
 		}
 	}
 	if x, ok := a.Value.(string); ok {
 		if y, ok := b.Value.(string); ok {
-			return blendColor(x, y, progress)
+			return LerpColor(x, y, progress)
 		}
 	}
 	if progress >= 1 {
@@ -259,7 +267,8 @@ func layerKind(kind string) bool {
 
 func trackKey(key string) bool {
 	switch key {
-	case "x", "y", "width", "height", "x1", "y1", "x2", "y2", "radius", "fill", "stroke", "strokeWidth", "d", "text", "fontSize", "fontWeight",
+	case "x", "y", "width", "height", "x1", "y1", "x2", "y2", "radius", "fill", "stroke", "strokeWidth", "d", "text",
+		"fontFamily", "fontSize", "fontWeight", "align", "baseline", "rotation", "scaleX", "scaleY", "opacity",
 		"transform.x", "transform.y", "transform.rotation", "transform.scaleX", "transform.scaleY", "transform.opacity":
 		return true
 	default:
@@ -302,22 +311,30 @@ func snapshotLayer(layer Layer, seconds float64) (canvasrender.Layer, error) {
 			return canvasrender.Layer{}, ErrDocument
 		}
 	}
+	topTransform := map[string]any{}
+	explicitTransform := map[string]any{}
 	for key, track := range layer.Tracks {
 		value := sample(track, seconds)
 		if value == nil {
 			continue
 		}
 		if property, ok := strings.CutPrefix(key, "transform."); ok {
-			if transform == nil {
-				transform = make(map[string]any)
-			}
-			transform[property] = value
+			explicitTransform[property] = value
+		} else if key == "rotation" || key == "scaleX" || key == "scaleY" || key == "opacity" {
+			topTransform[key] = value
 		} else {
 			fields[key] = value
 		}
 	}
-	if transform != nil {
+	if transform != nil || len(explicitTransform) > 0 {
+		if transform == nil {
+			transform = make(map[string]any, len(topTransform)+len(explicitTransform))
+		}
+		maps.Copy(transform, topTransform)
+		maps.Copy(transform, explicitTransform)
 		fields["transform"] = transform
+	} else {
+		maps.Copy(fields, topTransform)
 	}
 	data, err := json.Marshal(fields)
 	if err != nil || len(data) > 4<<20 {
@@ -374,7 +391,7 @@ func plan(doc Document, options Options) (Resolution, float64, int, Format, erro
 	if format == "" {
 		format = Lottie
 	}
-	if !(fps >= 1 && fps <= 120) || !(doc.Duration > 0 && doc.Duration <= 120) || doc.Width <= 0 || doc.Height <= 0 ||
+	if !(fps > 0 && fps <= 120) || !(doc.Duration > 0 && doc.Duration <= 120) || doc.Width <= 0 || doc.Height <= 0 ||
 		resolution.Width <= 0 || resolution.Height <= 0 || resolution.Width > 4096 || resolution.Height > 4096 ||
 		resolution.Width*resolution.Height > 16<<20 || (format == MP4 && (resolution.Width%2 != 0 || resolution.Height%2 != 0)) {
 		return Resolution{}, 0, 0, "", ErrDocument
@@ -409,6 +426,7 @@ func (r *Renderer) render(ctx context.Context, doc Document, options Options, pr
 		if err != nil {
 			return Result{}, err
 		}
+		progress(frames)
 		return Result{data, "application/json", "json", frames}, nil
 	}
 	if r.canvas == nil || r.encoder == nil {

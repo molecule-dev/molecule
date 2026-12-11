@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	posixpath "path"
 	"regexp"
 	"sort"
 	"strings"
@@ -12,6 +13,8 @@ import (
 )
 
 const (
+	PlaywrightReportEnv      = "PLAYWRIGHT_JSON_OUTPUT_FILE"
+	PlaywrightReportSuffix   = ".playwright.json"
 	maxPlaywrightReportChars = 8_000_000
 	maxReportedFailures      = 12
 	maxReportedAttachments   = 4
@@ -325,4 +328,50 @@ func reportLimitOffset(text string, limit int) int {
 		}
 	}
 	return len(text)
+}
+
+// ReportCarriesIdentities reports whether a report's parsed test identities and
+// attachments come from the runner itself (complete or partial).
+func ReportCarriesIdentities(status PlaywrightReportStatus) bool {
+	return status == PlaywrightReportComplete || status == PlaywrightReportPartial
+}
+
+// ReportTestAttachmentPaths returns every non-empty attachment path recorded on a test.
+func ReportTestAttachmentPaths(test PlaywrightReportTest) []string {
+	paths := make([]string, 0, len(test.Attachments))
+	for _, attachment := range test.Attachments {
+		if attachment.Path != "" {
+			paths = append(paths, attachment.Path)
+		}
+	}
+	return paths
+}
+
+// ReportTestArtifactDir returns the POSIX directory of the first recorded attachment
+// path for a test, or "" when none is recorded.
+func ReportTestArtifactDir(test PlaywrightReportTest) string {
+	for _, attachment := range test.Attachments {
+		if attachment.Path != "" {
+			return posixpath.Dir(attachment.Path)
+		}
+	}
+	return ""
+}
+
+// CommandWritesReportTo reports whether a launched command sets PlaywrightReportEnv
+// to the exact expectedPath (unquoted, single-quoted, or double-quoted).
+func CommandWritesReportTo(command, expectedPath string) bool {
+	escaped := regexp.QuoteMeta(expectedPath)
+	for _, quote := range []string{"", `'`, `"`} {
+		pattern := `(?:^|[\s;])` + PlaywrightReportEnv + `=` + quote + escaped + quote + `(?:[\s;]|$)`
+		if regexp.MustCompile(pattern).MatchString(command) {
+			return true
+		}
+	}
+	return false
+}
+
+// PlaywrightReportPathFor returns the per-task machine report path beside its scratch files.
+func PlaywrightReportPathFor(taskID string) string {
+	return "/tmp/" + taskID + PlaywrightReportSuffix
 }

@@ -8,13 +8,16 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/molecule-dev/molecule/go/core/cron"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -309,5 +312,406 @@ func TestBullMQCloseDrainsRedisHandler(t *testing.T) {
 	failed, failErr := client.ZCard(ctx, base+"failed").Result()
 	if doneErr != nil || failErr != nil || completed != 1 || failed != 0 {
 		t.Fatal("Redis did not record a successful result from the drained handler")
+	}
+}
+
+type stubAck struct {
+	tick string
+	ok   bool
+}
+
+type stubBridge struct {
+	mu          sync.Mutex
+	schedulers  map[string]map[string]any
+	paused      map[string]bool
+	nextRunMs   int64
+	failNextOp  string
+	closeCalled bool
+	listChunks  int
+	acks        chan stubAck
+}
+
+func newStubBridge() *stubBridge {
+	return &stubBridge{
+		schedulers: make(map[string]map[string]any),
+		paused:     make(map[string]bool),
+		nextRunMs:  time.Date(2027, 1, 1, 8, 0, 0, 0, time.UTC).UnixMilli(),
+		acks:       make(chan stubAck, 32),
+	}
+}
+
+func (s *stubBridge) Invoke(_ context.Context, fields map[string]any) (response, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	op, _ := fields["op"].(string)
+	if s.failNextOp != "" && s.failNextOp == op {
+		s.failNextOp = ""
+		return response{OK: false}, nil
+	}
+	switch op {
+	case "schedule":
+		name := fields["name"].(string)
+		s.schedulers[name] = fields["repeat"].(map[string]any)
+		return response{OK: true, Result: cronResult{Paused: s.paused[name]}}, nil
+	case "cancel":
+		name := fields["name"].(string)
+		_, existed := s.schedulers[name]
+		if existed {
+			delete(s.schedulers, name)
+			delete(s.paused, name)
+		}
+		return response{OK: true, Result: cronResult{Removed: existed}}, nil
+	case "pause":
+		name := fields["name"].(string)
+		s.paused[name] = true
+		return response{OK: true}, nil
+	case "resume":
+		name := fields["name"].(string)
+		delete(s.paused, name)
+		return response{OK: true}, nil
+	case "list":
+		s.listChunks++
+		names := fields["names"].([]string)
+		var out cronResult
+		for _, name := range names {
+			isPaused := s.paused[name]
+			next := s.nextRunMs
+			if isPaused {
+				next = 0
+			}
+			out.Jobs = append(out.Jobs, struct {
+				Paused bool  `json:"paused"`
+				Next   int64 `json:"next"`
+			}{Paused: isPaused, Next: next})
+		}
+		return response{OK: true, Result: out}, nil
+	case "close":
+		s.closeCalled = true
+		return response{OK: true}, nil
+	default:
+		return response{OK: false}, nil
+	}
+}
+
+func (s *stubBridge) Write(_ context.Context, value any) error {
+	payload, _ := value.(map[string]any)
+	tick, _ := payload["ack"].(string)
+	ok, _ := payload["ok"].(bool)
+	s.acks <- stubAck{tick: tick, ok: ok}
+	return nil
+}
+
+func newStubProvider(t *testing.T, onError func(error)) (*Provider, *stubBridge) {
+	t.Helper()
+	life, stop := context.WithCancel(context.Background())
+	stub := newStubBridge()
+	p := &Provider{
+		remote:         stub,
+		life:           life,
+		stop:           stop,
+		zone:           "UTC",
+		requestTimeout: 2 * time.Second,
+		handlerTimeout: 2 * time.Second,
+		jobs:           make(map[string]*registered),
+	}
+	if onError != nil {
+		p.connectionErrors = make(chan error, 3)
+		go p.watchConnectionErrors(onError)
+	}
+	t.Cleanup(func() { _ = p.Close(context.Background()) })
+	return p, stub
+}
+
+func TestBullMQProviderContract(t *testing.T) {
+	ctx := t.Context()
+	reported := make(chan error, 8)
+	var panicOnce atomic.Bool
+	p, stub := newStubProvider(t, func(err error) {
+		if panicOnce.CompareAndSwap(false, true) {
+			panic("caller callback panic must not crash watcher")
+		}
+		reported <- err
+	})
+
+	// Core cron bond registration & Schedule input validation.
+	registry := new(bond.Registry)
+	if err := cron.SetProvider(registry, p); err != nil || !cron.HasProvider(registry) {
+		t.Fatalf("cron.SetProvider failed: %v", err)
+	}
+	start := time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, bad := range []struct {
+		name, expr string
+		fn         func(context.Context) error
+		opts       cron.Options
+	}{
+		{"invalid:name", "* * * * *", func(context.Context) error { return nil }, cron.Options{}},
+		{"valid-name", "", func(context.Context) error { return nil }, cron.Options{}},
+		{"valid-name", "* * * * *", nil, cron.Options{}},
+		{"valid-name", "* * * * *", func(context.Context) error { return nil }, cron.Options{MaxRuns: -1}},
+		{"valid-name", "* * * * *", func(context.Context) error { return nil }, cron.Options{Timezone: "Mars/Olympus"}},
+		{"valid-name", "* * * * *", func(context.Context) error { return nil }, cron.Options{Start: start, End: end}},
+	} {
+		if _, err := p.Schedule(ctx, bad.name, bad.expr, bad.fn, bad.opts); !errors.Is(err, ErrConfig) {
+			t.Fatalf("Schedule(%q, %q) = %v, want ErrConfig", bad.name, bad.expr, err)
+		}
+	}
+
+	// Schedule rollback on bridge failure leaves no stale local entry.
+	stub.failNextOp = "schedule"
+	if _, err := p.Schedule(ctx, "rolled-back", "0 3 * * *", func(context.Context) error { return nil }, cron.Options{}); !errors.Is(err, errBridge) {
+		t.Fatalf("failed schedule = %v, want errBridge", err)
+	}
+	if len(p.List()) != 0 {
+		t.Fatal("failed schedule leaked a local job record")
+	}
+
+	// Schedule with options, RunOnInit error propagation, and RunCount/LastRun tracking.
+	initBoom := errors.New("init boom")
+	if _, err := p.Schedule(ctx, "init-fail", "0 3 * * *", func(context.Context) error { return initBoom }, cron.Options{
+		RunOnInit: true,
+		Timezone:  "America/New_York",
+		Start:     end,
+		End:       start,
+	}); !errors.Is(err, initBoom) {
+		t.Fatalf("RunOnInit error = %v, want initBoom", err)
+	}
+	stub.mu.Lock()
+	repeat := stub.schedulers["init-fail"]
+	stub.mu.Unlock()
+	if repeat["tz"] != "America/New_York" || repeat["startDate"] != end.UnixMilli() || repeat["endDate"] != start.UnixMilli() {
+		t.Fatalf("schedule repeat options not forwarded: %+v", repeat)
+	}
+	jobs, err := p.ListContext(ctx)
+	if err != nil || len(jobs) != 1 || jobs[0].RunCount != 1 || jobs[0].LastRun.IsZero() || jobs[0].NextRun.IsZero() {
+		t.Fatalf("unexpected job state after RunOnInit: %+v %v", jobs, err)
+	}
+
+	// Pause / Resume cluster-wide state & error checks.
+	if err := p.Pause("missing"); !errors.Is(err, cron.ErrNotFound) {
+		t.Fatalf("Pause unknown = %v, want ErrNotFound", err)
+	}
+	if err := p.Resume("missing"); !errors.Is(err, cron.ErrNotFound) {
+		t.Fatalf("Resume unknown = %v, want ErrNotFound", err)
+	}
+	if err := p.Pause("bad:id"); !errors.Is(err, ErrConfig) {
+		t.Fatalf("Pause invalid = %v, want ErrConfig", err)
+	}
+	if err := p.Pause("init-fail"); err != nil {
+		t.Fatal(err)
+	}
+	jobs, err = p.ListContext(ctx)
+	if err != nil || jobs[0].Status != cron.Paused || !jobs[0].NextRun.IsZero() {
+		t.Fatalf("paused job state = %+v %v", jobs, err)
+	}
+	if err := p.Resume("init-fail"); err != nil {
+		t.Fatal(err)
+	}
+	jobs, err = p.ListContext(ctx)
+	if err != nil || jobs[0].Status != cron.Active || jobs[0].NextRun.IsZero() {
+		t.Fatalf("resumed job state = %+v %v", jobs, err)
+	}
+
+	// Post-restart remote-only Cancel succeeds when Redis reports removed=true and fails with ErrNotFound otherwise.
+	stub.mu.Lock()
+	stub.schedulers["remote-only"] = map[string]any{"pattern": "* * * * *"}
+	stub.mu.Unlock()
+	if err := p.Cancel("remote-only"); err != nil {
+		t.Fatalf("remote-only Cancel failed: %v", err)
+	}
+	if err := p.Cancel("remote-only"); !errors.Is(err, cron.ErrNotFound) {
+		t.Fatalf("missing Cancel = %v, want ErrNotFound", err)
+	}
+	if err := p.Cancel("init-fail"); err != nil {
+		t.Fatal(err)
+	}
+
+	// onTick: noOverlap skips overlapping ticks (ack ok=true), handler error acks ok=false and clears running flag,
+	// panic acks ok=false, unknown job acks ok=true, and MaxRuns transitions to Completed.
+	started := make(chan struct{}, 1)
+	release := make(chan struct{})
+	var runs atomic.Int32
+	if _, err := p.Schedule(ctx, "slow", "* * * * *", func(context.Context) error {
+		if runs.Add(1) == 1 {
+			started <- struct{}{}
+			<-release
+			return errors.New("first run failed")
+		}
+		return nil
+	}, cron.Options{NoOverlap: true, MaxRuns: 2}); err != nil {
+		t.Fatal(err)
+	}
+	p.onTick("tick-1", "slow")
+	<-started
+	p.onTick("tick-overlap", "slow")
+	ack := <-stub.acks
+	if ack.tick != "tick-overlap" || !ack.ok {
+		t.Fatalf("overlapping tick ack = %+v, want ok=true", ack)
+	}
+	close(release)
+	ack = <-stub.acks
+	if ack.tick != "tick-1" || ack.ok {
+		t.Fatalf("failed handler tick ack = %+v, want ok=false", ack)
+	}
+	// After failed run, running flag is cleared so the second tick executes and completes MaxRuns=2.
+	p.onTick("tick-2", "slow")
+	ack = <-stub.acks
+	if ack.tick != "tick-2" || !ack.ok {
+		t.Fatalf("second tick ack = %+v, want ok=true", ack)
+	}
+	if runs.Load() != 2 {
+		t.Fatalf("runs = %d, want 2", runs.Load())
+	}
+	// Extra tick after MaxRuns returns ErrComplete -> ack ok=true and status stays Completed with zero NextRun.
+	p.onTick("tick-3", "slow")
+	ack = <-stub.acks
+	if ack.tick != "tick-3" || !ack.ok {
+		t.Fatalf("post-MaxRuns tick ack = %+v, want ok=true", ack)
+	}
+	jobs, err = p.ListContext(ctx)
+	if err != nil || len(jobs) != 1 || jobs[0].Status != cron.Completed || !jobs[0].NextRun.IsZero() {
+		t.Fatalf("completed job state = %+v %v", jobs, err)
+	}
+	if err := p.RunNow(ctx, "slow"); !errors.Is(err, cron.ErrComplete) {
+		t.Fatalf("RunNow on completed job = %v, want ErrComplete", err)
+	}
+	// Unknown job tick acks ok=true without error.
+	p.onTick("tick-ghost", "ghost")
+	ack = <-stub.acks
+	if ack.tick != "tick-ghost" || !ack.ok {
+		t.Fatalf("unknown job tick ack = %+v, want ok=true", ack)
+	}
+	// Panicking handler is recovered and acks ok=false.
+	if _, err := p.Schedule(ctx, "panicker", "* * * * *", func(context.Context) error { panic("secret panic") }, cron.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	p.onTick("tick-panic", "panicker")
+	ack = <-stub.acks
+	if ack.tick != "tick-panic" || ack.ok {
+		t.Fatalf("panicking tick ack = %+v, want ok=false", ack)
+	}
+
+	// ListContext error fallback preserves last known jobs & chunking splits >64 jobs.
+	stub.failNextOp = "list"
+	fallbackJobs, err := p.ListContext(ctx)
+	if !errors.Is(err, errBridge) || len(fallbackJobs) != 2 {
+		t.Fatalf("ListContext error fallback = %d jobs, %v", len(fallbackJobs), err)
+	}
+	for i := range 65 {
+		name := fmt.Sprintf("bulk-%02d", i)
+		if _, err := p.Schedule(ctx, name, "0 0 * * *", func(context.Context) error { return nil }, cron.Options{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stub.mu.Lock()
+	stub.listChunks = 0
+	stub.mu.Unlock()
+	allJobs, err := p.ListContext(ctx)
+	if err != nil || len(allJobs) != 67 {
+		t.Fatalf("chunked ListContext = %d, %v", len(allJobs), err)
+	}
+	stub.mu.Lock()
+	chunks := stub.listChunks
+	stub.mu.Unlock()
+	if chunks != 2 {
+		t.Fatalf("chunked ListContext issued %d RPCs, want 2", chunks)
+	}
+
+	// Connection error dispatch covers all 3 documented sources + recovers panics + ignores unknown sources.
+	p.onConnectionError("unknown_source")
+	p.onConnectionError("redis_connection")
+	p.onConnectionError("redis_queue")
+	p.onConnectionError("redis_worker")
+	var messages []string
+	for range 2 {
+		select {
+		case err := <-reported:
+			messages = append(messages, err.Error())
+		case <-time.After(2 * time.Second):
+			t.Fatal("timed out waiting for sanitized connection error callbacks")
+		}
+	}
+	wantMessages := []string{"bullmq cron: Redis queue is unavailable", "bullmq cron: Redis worker is unavailable"}
+	if !slices.Equal(messages, wantMessages) {
+		t.Fatalf("connection errors = %v, want %v", messages, wantMessages)
+	}
+
+	// Close is idempotent and blocks subsequent mutations with cron.ErrClosed.
+	if err := p.Close(ctx); err != nil || p.Close(ctx) != nil {
+		t.Fatalf("Close failed: %v", err)
+	}
+	if _, err := p.Schedule(ctx, "after-close", "* * * * *", func(context.Context) error { return nil }, cron.Options{}); !errors.Is(err, cron.ErrClosed) {
+		t.Fatalf("Schedule after Close = %v, want ErrClosed", err)
+	}
+	if err := p.Cancel("slow"); !errors.Is(err, cron.ErrClosed) {
+		t.Fatalf("Cancel after Close = %v, want ErrClosed", err)
+	}
+	if err := p.RunNow(ctx, "slow"); !errors.Is(err, cron.ErrClosed) {
+		t.Fatalf("RunNow after Close = %v, want ErrClosed", err)
+	}
+	if _, err := p.ListContext(ctx); !errors.Is(err, cron.ErrClosed) {
+		t.Fatalf("ListContext after Close = %v, want ErrClosed", err)
+	}
+}
+
+func TestBullMQConnectionURLAndTLSValidation(t *testing.T) {
+	// Connection.URL is used when RedisURL is empty; RedisURL takes precedence.
+	const marker = "go-bullmq-conn-secret"
+	conn := &RedisConnectionOptions{
+		URL:      "rediss://user:" + marker + "@redis.internal:6380/3",
+		Host:     "ignored.internal",
+		Port:     6379,
+		Password: "fallback-password",
+		TLS:      &TLSOptions{ServerName: "redis.internal"},
+	}
+	got, err := resolveRedisURL("", conn)
+	if err != nil {
+		t.Fatalf("Connection.URL rejected: %v", err)
+	}
+	parsed, err := url.Parse(got)
+	if err != nil || parsed.Scheme != "rediss" || parsed.Hostname() != "redis.internal" || parsed.Port() != "6380" || parsed.Path != "/3" {
+		t.Fatalf("Connection.URL not honored: %s", got)
+	}
+	if pw, ok := parsed.User.Password(); !ok || pw != marker {
+		t.Fatal("Connection.URL password lost")
+	}
+
+	// Negative fallback DB is rejected even when URL already specifies a path, and non-numeric URL DB paths are rejected.
+	if _, err := resolveRedisURL("redis://localhost:6379/0", &RedisConnectionOptions{Database: new(-1)}); !errors.Is(err, ErrConfig) {
+		t.Fatalf("negative fallback DB with explicit URL path = %v, want ErrConfig", err)
+	}
+	for _, badURL := range []string{"redis://localhost:6379/abc", "redis://localhost:6379/1/2", "redis://localhost:6379/-1"} {
+		if _, err := resolveRedisURL(badURL, nil); !errors.Is(err, ErrConfig) {
+			t.Fatalf("invalid Redis DB URL %q accepted: %v", badURL, err)
+		}
+	}
+
+	// Empty TLSOptions enables default verified TLS (equivalent to tls: true in TS).
+	tlsMap, err := redisTLS(&TLSOptions{})
+	if err != nil || tlsMap == nil || len(tlsMap) != 0 {
+		t.Fatalf("empty TLSOptions = %#v, %v", tlsMap, err)
+	}
+	if tlsMap, err := redisTLS(nil); err != nil || tlsMap != nil {
+		t.Fatalf("nil TLSOptions = %#v, %v", tlsMap, err)
+	}
+	if _, err := redisTLS(&TLSOptions{ServerName: "bad host"}); !errors.Is(err, ErrConfig) {
+		t.Fatalf("invalid TLS ServerName accepted: %v", err)
+	}
+	_, certPEM, keyPEM := testClientIdentity(t)
+	tlsMap, err = redisTLS(&TLSOptions{ServerName: "redis.internal", RootCAPEM: certPEM, ClientCertPEM: certPEM, ClientKeyPEM: keyPEM})
+	if err != nil || tlsMap["servername"] != "redis.internal" || tlsMap["ca"] == "" || tlsMap["cert"] == "" || tlsMap["key"] == "" {
+		t.Fatalf("valid TLSOptions rejected: %v", err)
+	}
+
+	// Redaction check across Config, RedisConnectionOptions, and TLSOptions.
+	for _, sensitive := range []any{
+		conn,
+		Config{RedisURL: conn.URL, Connection: conn, TLS: &TLSOptions{ClientKeyPEM: []byte(marker)}},
+		TLSOptions{ClientKeyPEM: []byte(marker), RootCAPEM: []byte(marker)},
+	} {
+		raw, err := json.Marshal(sensitive)
+		if err != nil || strings.Contains(string(raw), marker) || strings.Contains(fmt.Sprintf("%v %+v %#v", sensitive, sensitive, sensitive), marker) {
+			t.Fatalf("sensitive BullMQ config leaked marker: %T", sensitive)
+		}
 	}
 }

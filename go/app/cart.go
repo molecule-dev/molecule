@@ -180,7 +180,7 @@ func cartQuantity(raw json.RawMessage) (int64, error) {
 
 func (h handlers) removeCartItem(w http.ResponseWriter, r *http.Request, viewer identity) {
 	result, err := h.carts.RemoveItem(r.Context(), viewer.UserID, chi.URLParam(r, "itemId"))
-	cartResponse(w, 200, result, err, "removeItemFailed", "Failed to remove cart item")
+	cartResponse(w, 200, result, err, "removeItemFailed", "Failed to remove item from cart")
 }
 
 func (h handlers) clearCart(w http.ResponseWriter, r *http.Request, viewer identity) {
@@ -228,7 +228,7 @@ func cartResponse(w http.ResponseWriter, status int, result any, err error, code
 	case errors.Is(err, cart.ErrInvalidQuantity):
 		httpmiddleware.WriteError(w, 400, "cart.error.invalidQuantity", "Quantity must be an integer of at least 1")
 	case errors.Is(err, cart.ErrInvalidPrice):
-		httpmiddleware.WriteError(w, 400, "cart.error.invalidPrice", "A valid price is required")
+		httpmiddleware.WriteError(w, 400, "cart.error.invalidPrice", "Price must be a non-negative number")
 	case errors.Is(err, cart.ErrCouponRequired):
 		httpmiddleware.WriteError(w, 400, "cart.error.couponCodeRequired", "Coupon code is required")
 	case errors.Is(err, cart.ErrCouponMissing):

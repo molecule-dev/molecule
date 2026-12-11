@@ -342,3 +342,126 @@ func mediaReferenceWave() []byte {
 	}
 	return wave
 }
+
+func TestGemmaConfigEnvValidationAndPrefixToggle(t *testing.T) {
+	t.Setenv("MOL_EMBEDDINGS_EMBEDDINGGEMMA_MODEL", "onnx-community/custom-gemma")
+	t.Setenv("MOL_EMBEDDINGS_EMBEDDINGGEMMA_DTYPE", "fp16")
+	t.Setenv("MOL_EMBEDDINGS_EMBEDDINGGEMMA_DEVICE", "wasm")
+	t.Setenv("MOL_EMBEDDINGS_EMBEDDINGGEMMA_MODALITIES", "image, audio")
+	t.Setenv("MOL_EMBEDDINGS_EMBEDDINGGEMMA_DIMENSIONS", "256")
+	t.Setenv("MOL_EMBEDDINGS_EMBEDDINGGEMMA_TASK", string(embeddings.CodeRetrieval))
+	t.Setenv("MOL_EMBEDDINGS_EMBEDDINGGEMMA_BATCH_SIZE", "4")
+
+	engine := &recordingEngine{}
+	disablePrefixes := false
+	provider, err := New(Config{Engine: engine, ApplyPrefixes: &disablePrefixes})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if provider.Name() != "embeddinggemma" {
+		t.Fatalf("unexpected provider name: %q", provider.Name())
+	}
+	if !reflect.DeepEqual(provider.Modalities(), []embeddings.Modality{embeddings.Text, embeddings.Image, embeddings.Audio}) {
+		t.Fatalf("env modalities not loaded: %+v", provider.Modalities())
+	}
+	res, err := provider.Embed(t.Context(), []string{"raw text"}, embeddings.Options{InputType: embeddings.QueryInput})
+	if err != nil || res.Model != "onnx-community/custom-gemma" || len(res.Vectors) != 1 || len(res.Vectors[0]) != 256 ||
+		*engine.calls[0][0].Text != "raw text" {
+		t.Fatalf("env config or ApplyPrefixes=false failed: res=%+v err=%v", res, err)
+	}
+	if _, err := provider.EmbedQuery(t.Context(), "raw query"); err != nil || *engine.calls[1][0].Text != "raw query" {
+		t.Fatalf("EmbedQuery with ApplyPrefixes=false prefixed text: %v", err)
+	}
+	if _, err := provider.EmbedDocuments(t.Context(), []string{"raw doc"}); err != nil || *engine.calls[2][0].Text != "raw doc" {
+		t.Fatalf("EmbedDocuments with ApplyPrefixes=false prefixed text: %v", err)
+	}
+
+	// Non-nil empty Modalities slice ignores env MODALITIES and stays text-only.
+	textOnly, err := New(Config{Engine: engine, Modalities: []embeddings.Modality{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(textOnly.Modalities(), []embeddings.Modality{embeddings.Text}) {
+		t.Fatalf("explicit empty Modalities slice did not stay text-only: %+v", textOnly.Modalities())
+	}
+
+	// Config validation errors.
+	for name, cfg := range map[string]Config{
+		"video modality":   {Engine: engine, Modalities: []embeddings.Modality{embeddings.Video}},
+		"invalid dtype":    {Engine: engine, Dtype: "int2"},
+		"invalid device":   {Engine: engine, Device: "tpu"},
+		"invalid task":     {Engine: engine, Task: embeddings.Task("unknown")},
+		"invalid dims":     {Engine: engine, Dimensions: 384},
+		"negative timeout": {Engine: engine, RequestTimeout: -time.Second},
+	} {
+		if _, err := New(cfg); err == nil {
+			t.Errorf("%s: expected validation error", name)
+		}
+	}
+
+	// Zero-vector TruncateEmbedding returns zero vector without NaN.
+	zero := make([]float64, 768)
+	truncated := TruncateEmbedding(zero, 128)
+	if len(truncated) != 128 || math.IsNaN(truncated[0]) || truncated[0] != 0 {
+		t.Fatalf("zero vector truncation produced unexpected output: %v", truncated[:4])
+	}
+	if err := provider.Close(); err != nil {
+		t.Fatalf("Close failed: %v", err)
+	}
+}
+
+func TestGemmaEmbedContentMarkersAndModalities(t *testing.T) {
+	var pngBuf bytes.Buffer
+	if err := png.Encode(&pngBuf, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	img := &embeddings.Media{Bytes: pngBuf.Bytes(), MIMEType: "image/png"}
+	aud := &embeddings.Media{Bytes: mediaReferenceWave(), MIMEType: "audio/wav"}
+
+	engine := &recordingEngine{}
+	disablePrefixes := false
+	provider, err := New(Config{
+		Modalities:    []embeddings.Modality{embeddings.Image, embeddings.Audio},
+		ApplyPrefixes: &disablePrefixes,
+		Engine:        engine,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Empty content slice still validates dimensions and skips inference when valid.
+	if _, err := provider.EmbedContent(t.Context(), []embeddings.Content{}, embeddings.Options{Dimensions: 300}); err == nil {
+		t.Fatal("empty EmbedContent did not validate dimensions")
+	}
+	emptyRes, err := provider.EmbedContent(t.Context(), []embeddings.Content{}, embeddings.Options{Dimensions: 128})
+	if err != nil || len(emptyRes.Vectors) != 0 || len(engine.calls) != 0 {
+		t.Fatalf("empty valid EmbedContent failed or called engine: %+v %v", emptyRes, err)
+	}
+
+	// Existing <|image|> / <|audio|> markers are not duplicated; missing markers are appended.
+	_, err = provider.EmbedContent(t.Context(), []embeddings.Content{
+		{Text: "Look <|image|> and listen <|audio|>", Image: img, Audio: aud},
+		{Text: "Combined", Image: img, Audio: aud},
+	}, embeddings.Options{})
+	if err != nil || len(engine.calls) != 2 {
+		t.Fatalf("combined multimodal EmbedContent failed: %v", err)
+	}
+	if *engine.calls[0][0].Text != "Look <|image|> and listen <|audio|>" {
+		t.Fatalf("existing markers were duplicated: %q", *engine.calls[0][0].Text)
+	}
+	if *engine.calls[1][0].Text != "Combined <|image|> <|audio|>" {
+		t.Fatalf("missing markers were not appended: %q", *engine.calls[1][0].Text)
+	}
+
+	// Text-only provider rejects unloaded image and audio modalities.
+	textOnly, err := New(Config{Modalities: []embeddings.Modality{}, Engine: engine})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := textOnly.EmbedContent(t.Context(), []embeddings.Content{{Image: img}}, embeddings.Options{}); err == nil {
+		t.Fatal("text-only provider accepted image input")
+	}
+	if _, err := textOnly.EmbedContent(t.Context(), []embeddings.Content{{Audio: aud}}, embeddings.Options{}); err == nil {
+		t.Fatal("text-only provider accepted audio input")
+	}
+}

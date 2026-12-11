@@ -40,22 +40,49 @@ var _ translation.Provider = (*Provider)(nil)
 
 // SecretDefinitions declares the binding for a caller-owned secrets service.
 func SecretDefinitions() []secrets.Definition {
-	return []secrets.Definition{{Key: "DEEPL_API_KEY",
-		Description: "DeepL API key. Copy the authentication key from your DeepL account. Free keys end with :fx.",
-		HelpURL:     "https://www.deepl.com/en/your-account/keys"}}
+	required := true
+	return []secrets.Definition{{
+		Key:         "DEEPL_API_KEY",
+		Required:    &required,
+		Description: `DeepL API key — Copy the authentication key from your DeepL account (free keys end with ":fx").`,
+		HelpURL:     "https://www.deepl.com/en/your-account/keys",
+		Example:     "279a2e9d-...:fx",
+	}}
 }
 
+func missingKey() error {
+	service := secrets.New(nil)
+	_ = service.Register(SecretDefinitions()...)
+	return errors.Join(errors.New("deepl: DEEPL_API_KEY is required"), service.NotConfigured("DEEPL_API_KEY", "translation"))
+}
+
+const (
+	proBaseURL  = "https://api.deepl.com"
+	freeBaseURL = "https://api-free.deepl.com"
+)
+
 func New(config Config) (*Provider, error) {
-	if config.APIKey == "" {
-		config.APIKey = os.Getenv("DEEPL_API_KEY")
+	deploymentBase := strings.TrimRight(os.Getenv("DEEPL_BASE_URL"), "/")
+	explicitBase := strings.TrimRight(config.BaseURL, "/")
+	if config.APIKey == "" && config.Client == nil {
+		trustedEndpoint := explicitBase == "" ||
+			deploymentBase != "" && explicitBase == deploymentBase ||
+			explicitBase == proBaseURL || explicitBase == freeBaseURL
+		if trustedEndpoint {
+			config.APIKey = os.Getenv("DEEPL_API_KEY")
+		}
 	}
-	if config.BaseURL == "" {
-		config.BaseURL = os.Getenv("DEEPL_BASE_URL")
+	if strings.ContainsAny(config.APIKey, "\r\n\x00") {
+		return nil, errors.New("deepl: invalid API key")
 	}
-	if config.BaseURL == "" {
-		config.BaseURL = "https://api.deepl.com"
+	if explicitBase != "" {
+		config.BaseURL = explicitBase
+	} else if deploymentBase != "" {
+		config.BaseURL = deploymentBase
+	} else {
+		config.BaseURL = proBaseURL
 		if strings.HasSuffix(config.APIKey, ":fx") {
-			config.BaseURL = "https://api-free.deepl.com"
+			config.BaseURL = freeBaseURL
 		}
 	}
 	transport, err := vendorwire.NewWithoutRedirects(config.BaseURL, config.Timeout, config.Client)
@@ -70,7 +97,7 @@ func (*Provider) Name() string { return "deepl" }
 func call[T any](ctx context.Context, p *Provider, request httpclient.Request) (T, error) {
 	if p.key == "" {
 		var zero T
-		return zero, errors.New("deepl: DEEPL_API_KEY is required")
+		return zero, missingKey()
 	}
 	request.Header = http.Header{"Authorization": {"DeepL-Auth-Key " + p.key}, "Accept": {"application/json"}}
 	value, err := vendorwire.RequestJSON[T](ctx, p.transport, request, 4, func(response httpclient.Response) bool {

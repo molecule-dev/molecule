@@ -11,6 +11,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/i18n"
+	"github.com/molecule-dev/molecule/go/core/logger"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
@@ -29,6 +30,7 @@ type CRUDConfig struct {
 	ValidateUpdate ValidateRecord
 	Clock          func() time.Time
 	Translator     i18n.Provider
+	Logger         logger.Logger
 }
 
 // CRUD builds the base resource responses over an app's bonded store.
@@ -64,6 +66,7 @@ func (c *CRUD) Create(ctx context.Context, id string, input database.Record) Res
 	stored["createdAt"], stored["updatedAt"] = now, now
 	result, err := c.store.Create(ctx, c.config.Table, stored)
 	if err != nil || result.Affected == 0 {
+		c.logError(ctx, "resource create failed", err)
 		return c.failure(mutationStatus(err), "unableToCreate", "Unable to create {{name}}.")
 	}
 	return propsResponse(http.StatusCreated, props)
@@ -78,6 +81,9 @@ func (c *CRUD) Read(ctx context.Context, id string, authorized database.Record) 
 	if resourcewire.ID(row["id"]) != id {
 		var err error
 		row, err = c.store.FindByID(ctx, c.config.Table, id)
+		if err != nil {
+			c.logError(ctx, "resource read failed", err)
+		}
 		if err != nil || resourcewire.ID(row["id"]) != id {
 			return c.failure(http.StatusNotFound, "notFound", "Not found.")
 		}
@@ -102,6 +108,7 @@ func (c *CRUD) Update(ctx context.Context, id string, patch database.Record) Res
 	stored["updatedAt"] = now
 	result, err := c.store.UpdateByID(ctx, c.config.Table, id, stored)
 	if err != nil || result.Affected == 0 {
+		c.logError(ctx, "resource update failed", err)
 		return c.failure(mutationStatus(err), "unableToUpdate", "Unable to update {{name}}.")
 	}
 	return propsResponse(http.StatusOK, props)
@@ -111,12 +118,24 @@ func (c *CRUD) Update(ctx context.Context, id string, patch database.Record) Res
 func (c *CRUD) Delete(ctx context.Context, id string) Response {
 	result, err := c.store.DeleteByID(ctx, c.config.Table, id)
 	if err != nil {
+		c.logError(ctx, "resource delete failed", err)
 		return c.failure(mutationStatus(err), "unableToDelete", "Unable to delete {{name}}.")
 	}
 	if result.Affected == 0 {
 		return c.failure(http.StatusNotFound, "notFound", "Not found.")
 	}
 	return propsResponse(http.StatusOK, database.Record{"id": id})
+}
+
+func (c *CRUD) logError(ctx context.Context, message string, err error) {
+	if c.config.Logger == nil {
+		return
+	}
+	fields := []logger.Field{{Key: "resource", Value: c.config.Name}, {Key: "table", Value: c.config.Table}}
+	if err != nil {
+		fields = append(fields, logger.Field{Key: "error", Value: err.Error()})
+	}
+	c.config.Logger.Log(ctx, logger.Error, message, fields...)
 }
 
 func mutationProps(input, metadata database.Record, validate ValidateRecord) (database.Record, []validation.Issue) {

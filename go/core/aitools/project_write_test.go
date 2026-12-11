@@ -112,12 +112,73 @@ func TestProjectEditIsAtomicBoundedAndSyntaxChecked(t *testing.T) {
 	}
 	large := replacement("x", strings.Repeat("x", 1024))
 	large.ReplaceAll = true
-	if _, _, err := replaceText(strings.Repeat("x", maxReadSize/1024+1), large); !errors.Is(err, ErrInput) {
+	if _, _, _, err := replaceText(strings.Repeat("x", maxReadSize/1024+1), large); !errors.Is(err, ErrInput) {
 		t.Fatal("replacement expansion exceeded the file limit")
 	}
-	if _, _, err := replaceText("go   ambiguous\ngo  ambiguous", replacement("go ambiguous", "go-replacement")); !errors.Is(err, ErrInput) {
+	if _, _, _, err := replaceText("go   ambiguous\ngo  ambiguous", replacement("go ambiguous", "go-replacement")); !errors.Is(err, ErrInput) {
 		t.Fatal("ambiguous whitespace-normalized match was applied")
 	}
+}
+
+func TestProjectEditBoundaryNewlineSkipsAndAllowsSafeBoundaries(t *testing.T) {
+	directory := t.TempDir()
+	project, err := OpenProject(directory, ProjectOptions{AllowWrites: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = project.Close() })
+	replacement := func(old, updated string) Replacement { return Replacement{Old: &old, New: &updated} }
+
+	const path = "notes.txt"
+	const initial = "alpha\nbeta\n\ngamma\n"
+	if _, err := project.Write(t.Context(), WriteOptions{Path: path, Content: initial}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Removing trailing newline before non-newline text ("beta") is skipped with SkippedNote,
+	// while other replacements in the same batch still apply.
+	res, err := project.Edit(t.Context(), EditOptions{
+		Path: path,
+		Replacements: []Replacement{
+			replacement("alpha\n", "alpha"),
+			replacement("gamma", "delta"),
+		},
+	})
+	if err != nil || res.ReplacementsApplied != 1 || !strings.Contains(res.SkippedNote, "replacement 1 was skipped") {
+		t.Fatalf("boundary-newline join was not skipped cleanly: res=%+v err=%v", res, err)
+	}
+	assertProjectFile(t, directory, path, "alpha\nbeta\n\ndelta\n")
+
+	// Adding trailing newline in the middle of a line is skipped and reports Note == SkippedNote when unchanged.
+	splitRes, err := project.Edit(t.Context(), EditOptions{
+		Path:        path,
+		Replacement: replacement("bet", "bet\n"),
+	})
+	if err != nil || splitRes.ReplacementsApplied != 0 || splitRes.Diff.Type != "unchanged" ||
+		!strings.Contains(splitRes.SkippedNote, "plus a trailing newline") || splitRes.Note != splitRes.SkippedNote {
+		t.Fatalf("boundary-newline split did not leave file unchanged with SkippedNote: %+v %v", splitRes, err)
+	}
+	assertProjectFile(t, directory, path, "alpha\nbeta\n\ndelta\n")
+
+	// Removing trailing newline before a blank line (after == '\n') is allowed.
+	blankRes, err := project.Edit(t.Context(), EditOptions{
+		Path:        path,
+		Replacement: replacement("beta\n", "beta"),
+	})
+	if err != nil || blankRes.ReplacementsApplied != 1 || blankRes.SkippedNote != "" {
+		t.Fatalf("boundary-newline edit before blank line was wrongly skipped: %+v %v", blankRes, err)
+	}
+	assertProjectFile(t, directory, path, "alpha\nbeta\ndelta\n")
+
+	// Removing trailing newline at EOF is allowed.
+	eofRes, err := project.Edit(t.Context(), EditOptions{
+		Path:        path,
+		Replacement: replacement("delta\n", "delta"),
+	})
+	if err != nil || eofRes.ReplacementsApplied != 1 || eofRes.SkippedNote != "" {
+		t.Fatalf("boundary-newline edit at EOF was wrongly skipped: %+v %v", eofRes, err)
+	}
+	assertProjectFile(t, directory, path, "alpha\nbeta\ndelta")
 }
 
 func TestEditExcerptUsesUTF16AndNamesOmittedRanges(t *testing.T) {

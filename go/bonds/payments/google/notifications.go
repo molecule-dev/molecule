@@ -1,6 +1,7 @@
 package google
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -40,15 +41,31 @@ func (p *Provider) VerifyNotification(ctx context.Context, headers http.Header, 
 	}
 	var envelope struct {
 		Message struct {
-			MessageID string `json:"messageId"`
-			Data      string
+			MessageID string          `json:"messageId"`
+			Data      json.RawMessage `json:"data"`
 		}
 	}
 	if len(raw) > 2<<20 || json.Unmarshal(raw, &envelope) != nil || envelope.Message.MessageID == "" {
 		return payments.Notification{}, payments.ErrInvalidSignature
 	}
-	data, err := base64.StdEncoding.DecodeString(envelope.Message.Data)
-	if err != nil {
+	trimmed := bytes.TrimSpace(envelope.Message.Data)
+	if len(trimmed) == 0 {
+		return payments.Notification{}, payments.ErrInvalidSignature
+	}
+	var data []byte
+	if trimmed[0] == '"' {
+		var encoded string
+		if json.Unmarshal(trimmed, &encoded) != nil {
+			return payments.Notification{}, payments.ErrInvalidSignature
+		}
+		var err error
+		data, err = base64.StdEncoding.DecodeString(encoded)
+		if err != nil {
+			return payments.Notification{}, payments.ErrInvalidSignature
+		}
+	} else if trimmed[0] == '{' {
+		data = trimmed
+	} else {
 		return payments.Notification{}, payments.ErrInvalidSignature
 	}
 	var event struct {
@@ -94,9 +111,6 @@ func (p *Provider) VerifyNotification(ctx context.Context, headers http.Header, 
 		if voided.PurchaseToken == "" || voided.OrderID == "" {
 			return payments.Notification{}, payments.ErrInvalidSignature
 		}
-		if voided.RefundType != 1 {
-			return payments.Notification{}, nil
-		}
 		result.TransactionID, result.Status, result.Revoked = orderFamily(voided.OrderID), payments.Canceled, true
 		return result, nil
 	default:
@@ -131,7 +145,8 @@ func (p *Provider) subscriptionNotification(ctx context.Context, result payments
 	if status == payments.Canceled && entitled {
 		status = payments.Active
 	}
-	result.TransactionID, result.ProductID, result.ExpiresAt = orderFamily(item.LatestSuccessfulOrderID), item.ProductID, expires
+	result.TransactionID, result.ProductID, result.CustomerID, result.ExpiresAt =
+		orderFamily(item.LatestSuccessfulOrderID), item.ProductID, tokenHash(notice.PurchaseToken), expires
 	result.Status, result.Revoked = status, terminal
 	if renews := item.renews(); renews != nil {
 		result.AutoRenews = *renews
@@ -152,6 +167,10 @@ func (p *Provider) productNotification(ctx context.Context, result payments.Noti
 	}
 	switch {
 	case notice.NotificationType == 1 && *purchase.PurchaseState == 0:
+		if purchase.AcknowledgementState == nil || *purchase.AcknowledgementState != 1 {
+			// Acknowledgement is non-fatal after verification, mirroring verifyPurchase.
+			_ = p.AcknowledgeProduct(ctx, notice.SKU, notice.PurchaseToken)
+		}
 		result.Status = payments.Active
 	case notice.NotificationType == 2 && *purchase.PurchaseState == 1:
 		result.Status, result.Revoked = payments.Canceled, true

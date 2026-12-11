@@ -142,7 +142,7 @@ func inches(raw string, fallback float64) float64 {
 	if raw == "" {
 		return fallback
 	}
-	match := lengthSyntax.FindStringSubmatch(strings.TrimSpace(raw))
+	match := lengthSyntax.FindStringSubmatch(strings.ToLower(strings.TrimSpace(raw)))
 	if match == nil {
 		return math.NaN()
 	}

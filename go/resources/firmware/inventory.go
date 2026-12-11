@@ -38,7 +38,7 @@ func (SQLInventory) Targets(ctx context.Context, tx database.DataStore, owner st
 				return nil, err
 			}
 			for _, member := range members {
-				id := resourcewire.ID(member["device_id"])
+				id := strings.ToLower(resourcewire.ID(member["device_id"]))
 				if uuid.Valid(id) && !seen[id] && len(ids) < maximum {
 					seen[id] = true
 					ids = append(ids, id)
@@ -56,7 +56,7 @@ func (SQLInventory) Targets(ctx context.Context, tx database.DataStore, owner st
 	}
 	owned := make(map[string]bool, len(rows))
 	for _, row := range rows {
-		owned[resourcewire.ID(row["id"])] = true
+		owned[strings.ToLower(resourcewire.ID(row["id"]))] = true
 	}
 	targets := make([]string, 0, len(rows))
 	for _, id := range ids {

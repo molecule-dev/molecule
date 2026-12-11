@@ -165,6 +165,19 @@ func (q *Queue) Snapshot(id string) (JobSnapshot, bool) {
 	return JobSnapshot{}, false
 }
 
+// Result returns a caller-owned copy of a completed job's output buffer.
+func (q *Queue) Result(id string) (Result, bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	job := q.jobs[jobKey{id: id}]
+	if job == nil || job.snapshot.Status != Complete {
+		return Result{}, false
+	}
+	result := job.result
+	result.Buffer = slices.Clone(result.Buffer)
+	return result, true
+}
+
 func (q *Queue) Cancel(id string) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()

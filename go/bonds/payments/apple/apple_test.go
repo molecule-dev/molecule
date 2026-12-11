@@ -251,3 +251,260 @@ func TestApplePaymentsLive(t *testing.T) {
 		}
 	})
 }
+
+func TestAppleParityHelpersAndBundleValidation(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	defs := SecretDefinitions()
+	if len(defs) != 2 || defs[0].Key != "APPLE_SHARED_SECRET" || defs[0].Required == nil || !*defs[0].Required ||
+		defs[1].Key != "APPLE_IAP_BUNDLE_ID" || defs[1].Required == nil || *defs[1].Required {
+		t.Fatalf("unexpected Apple secret definitions: %+v", defs)
+	}
+
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/prod":
+			fmt.Fprint(w, `{"status":21007}`)
+		case "/sandbox":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"status":      0,
+				"environment": "Sandbox",
+				"receipt":     map[string]any{"bundle_id": "dev.other.app"},
+				"latest_receipt_info": []map[string]string{{
+					"original_transaction_id": "orig-1",
+					"transaction_id":          "tx-1",
+					"product_id":              "pro-monthly",
+					"expires_date_ms":         fmt.Sprint(now.Add(time.Hour).UnixMilli()),
+				}},
+			})
+		}
+	}))
+	defer server.Close()
+
+	// Missing APPLE_SHARED_SECRET fails closed before any network call.
+	t.Setenv("APPLE_SHARED_SECRET", "")
+	unconfigured, err := New(Config{ProductionURL: server.URL + "/prod", SandboxURL: server.URL + "/sandbox"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := unconfigured.VerifyReceipt(t.Context(), "receipt-data", false); !payments.IsConfigNotConfiguredError(err) || calls.Load() != 0 {
+		t.Fatalf("expected missing secret config error before network call, got err=%v calls=%d", err, calls.Load())
+	}
+
+	// APPLE_IAP_BUNDLE_ID is enforced on VerifyReceipt including after 21007 sandbox retry.
+	t.Setenv("APPLE_IAP_BUNDLE_ID", "dev.molecule.expected")
+	provider, err := New(Config{
+		SharedSecret:  "fixture-secret",
+		AllowSandbox:  true,
+		ProductionURL: server.URL + "/prod",
+		SandboxURL:    server.URL + "/sandbox",
+		Clock:         func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.VerifyReceipt(t.Context(), "receipt-data", false); !errors.Is(err, payments.ErrInvalidProof) {
+		t.Fatalf("expected ErrInvalidProof for mismatched bundle_id on sandbox retry, got %v", err)
+	}
+
+	// Helpers: GetLatestSubscription, IsSubscriptionActive, GetAutoRenewStatus, NormalizeSubscription, SubscriptionEvent.
+	futureMS := fmt.Sprint(now.Add(2 * time.Hour).UnixMilli())
+	pastMS := fmt.Sprint(now.Add(-2 * time.Hour).UnixMilli())
+	purchaseMS := fmt.Sprint(now.Add(-time.Hour).UnixMilli())
+	cancelMS := fmt.Sprint(now.Add(-30 * time.Minute).UnixMilli())
+	receipt := Receipt{
+		PendingRenewalInfo: []PendingRenewal{
+			{OriginalTransactionID: "orig-off", AutoRenewStatus: "0"},
+			{OriginalTransactionID: "orig-on", AutoRenewStatus: "1"},
+			{OriginalTransactionID: "orig-unknown", AutoRenewStatus: ""},
+		},
+	}
+	receipt.Receipt.Purchases = []Purchase{
+		{OriginalTransactionID: "orig-old", ProductID: "pro", ExpiresDateMS: pastMS},
+		{OriginalTransactionID: "orig-off", ProductID: "pro", PurchaseDateMS: purchaseMS, ExpiresDateMS: futureMS, IsTrial: "true"},
+	}
+	latestSub, ok := GetLatestSubscription(receipt)
+	if !ok || latestSub.OriginalTransactionID != "orig-off" {
+		t.Fatalf("GetLatestSubscription picked wrong item: %+v ok=%v", latestSub, ok)
+	}
+	if !IsSubscriptionActive(latestSub, now) {
+		t.Fatal("expected future uncanceled subscription to be active")
+	}
+	if off := GetAutoRenewStatus(receipt, "orig-off"); off == nil || *off {
+		t.Fatalf("expected false for auto_renew_status=0, got %v", off)
+	}
+	if on := GetAutoRenewStatus(receipt, "orig-on"); on == nil || !*on {
+		t.Fatalf("expected true for auto_renew_status=1, got %v", on)
+	}
+	if unk := GetAutoRenewStatus(receipt, "orig-unknown"); unk != nil {
+		t.Fatalf("expected nil for unknown auto_renew_status, got %v", *unk)
+	}
+	if !autoRenews(receipt, Purchase{OriginalTransactionID: "orig-unknown", ExpiresDateMS: futureMS}, now) {
+		t.Fatal("expected autoRenews to fall back to active status when auto_renew_status is unrecognized")
+	}
+
+	normWithRenewal := NormalizeSubscription(latestSub, &receipt, now)
+	if normWithRenewal.Provider != "apple" || normWithRenewal.Status != payments.Trialing || !normWithRenewal.Active ||
+		normWithRenewal.WillRenew || normWithRenewal.CurrentPeriodStart == nil || normWithRenewal.CurrentPeriodEnd == nil ||
+		len(normWithRenewal.RawData) == 0 {
+		t.Fatalf("unexpected NormalizeSubscription with renewal info: %+v", normWithRenewal)
+	}
+	normInferred := NormalizeSubscription(latestSub, nil, now)
+	if !normInferred.WillRenew {
+		t.Fatal("expected WillRenew to infer true for active subscription when renewalResponse is nil")
+	}
+	canceledNorm := NormalizeSubscription(Purchase{
+		OriginalTransactionID: "orig-cancel",
+		ProductID:             "pro",
+		ExpiresDateMS:         futureMS,
+		CancellationDateMS:    cancelMS,
+	}, nil, now)
+	if canceledNorm.Status != payments.Canceled || canceledNorm.Active || canceledNorm.CanceledAt == nil || canceledNorm.WillRenew {
+		t.Fatalf("unexpected canceled NormalizeSubscription: %+v", canceledNorm)
+	}
+	if SubscriptionEvent("SUBSCRIBED") != "renewed" || SubscriptionEvent("REFUND") != "refund" ||
+		SubscriptionEvent("REVOKE") != "canceled" || SubscriptionEvent("EXPIRED") != "expired" ||
+		SubscriptionEvent("METADATA_UPDATE") != "metadata_update" {
+		t.Fatal("SubscriptionEvent mapping did not match canonical vocabulary")
+	}
+	if !strings.Contains(DescribeStatus(21004), "shared secret") || !strings.Contains(DescribeStatus(99999), "99999") {
+		t.Fatal("DescribeStatus output mismatch")
+	}
+}
+
+func TestAppleJWSCertificateUsageAndV2EdgeCases(t *testing.T) {
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	rootDigest := sha256.Sum256(RootCAG3DER())
+	if hex.EncodeToString(rootDigest[:]) != "63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179" {
+		t.Fatal("RootCAG3DER fingerprint mismatch")
+	}
+
+	root, rootKey := newCertificate(t, 10, now, nil, nil, true, nil)
+	intermediate, intermediateKey := newCertificate(t, 11, now, root, rootKey, true, appStoreIntermediateOID)
+	leaf, leafKey := newCertificate(t, 12, now, intermediate, intermediateKey, false, appStoreLeafOID)
+
+	// Leaf missing KeyUsageDigitalSignature must be rejected.
+	badLeafKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	badLeafTmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(13),
+		Subject:               pkix.Name{CommonName: "no-key-usage"},
+		NotBefore:             now.Add(-time.Hour),
+		NotAfter:              now.Add(time.Hour),
+		BasicConstraintsValid: true,
+		IsCA:                  false,
+		ExtraExtensions:       []pkix.Extension{{Id: appStoreLeafOID, Value: []byte{5, 0}}},
+	}
+	badLeafRaw, err := x509.CreateCertificate(rand.Reader, badLeafTmpl, intermediate, &badLeafKey.PublicKey, intermediateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	badLeaf, err := x509.ParseCertificate(badLeafRaw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jwsNoUsage := signFixture(t, badLeafKey, []*x509.Certificate{badLeaf, intermediate, root}, "ES256", map[string]any{"ok": true})
+	if _, err := DecodeAndVerifyJWS(jwsNoUsage, root.Raw, now); !errors.Is(err, payments.ErrInvalidSignature) {
+		t.Fatalf("expected ErrInvalidSignature for leaf lacking KeyUsageDigitalSignature, got %v", err)
+	}
+
+	// Valid 3-cert chain works via DecodeAndVerifyJWS.
+	validJWS := signFixture(t, leafKey, []*x509.Certificate{leaf, intermediate, root}, "ES256", map[string]any{"hello": "world"})
+	decoded, err := DecodeAndVerifyJWS(validJWS, root.Raw, now)
+	if err != nil || !strings.Contains(string(decoded), `"hello":"world"`) {
+		t.Fatalf("DecodeAndVerifyJWS failed on valid 3-cert chain: err=%v payload=%s", err, decoded)
+	}
+
+	const bundle = "dev.molecule.v2"
+	provider, err := New(Config{BundleID: bundle})
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider.verifyJWS = func(payload string, at time.Time) ([]byte, error) { return verifySigned(payload, root, at) }
+
+	// V1 TEST and CONSUMPTION_REQUEST are ignored cleanly without receipt lookup.
+	for _, legacyType := range []string{"TEST", "CONSUMPTION_REQUEST"} {
+		n, err := provider.VerifyNotification(t.Context(), nil, []byte(fmt.Sprintf(`{"notification_type":%q}`, legacyType)), now)
+		if err != nil || n.ID != "" {
+			t.Fatalf("v1 %s should be ignored, got n=%+v err=%v", legacyType, n, err)
+		}
+	}
+
+	chain := []*x509.Certificate{leaf, intermediate, root}
+	// V2 CONSUMPTION_REQUEST without signedTransactionInfo is ignored cleanly.
+	consumptionOuter := signFixture(t, leafKey, chain, "ES256", map[string]any{
+		"notificationUUID": "uuid-cr",
+		"notificationType": "CONSUMPTION_REQUEST",
+		"signedDate":       now.UnixMilli(),
+		"data":             map[string]any{"bundleId": bundle, "environment": "Production"},
+	})
+	if n, err := provider.VerifyNotification(t.Context(), nil, []byte(fmt.Sprintf(`{"signedPayload":%q}`, consumptionOuter)), now); err != nil || n.ID != "" {
+		t.Fatalf("v2 CONSUMPTION_REQUEST should be ignored, got n=%+v err=%v", n, err)
+	}
+
+	// V2 fallback to transactionId when originalTransactionId is absent + minimal signedRenewalInfo.
+	txnFallback := signFixture(t, leafKey, chain, "ES256", map[string]any{
+		"transactionId": "tx-only-1",
+		"productId":     "pro-monthly",
+		"bundleId":      bundle,
+		"environment":   "Production",
+		"expiresDate":   now.Add(time.Hour).UnixMilli(),
+	})
+	minimalRenewal := signFixture(t, leafKey, chain, "ES256", map[string]any{"autoRenewStatus": 1})
+	outerFallback := signFixture(t, leafKey, chain, "ES256", map[string]any{
+		"notificationUUID": "uuid-fallback",
+		"notificationType": "DID_RENEW",
+		"signedDate":       now.UnixMilli(),
+		"data": map[string]any{
+			"bundleId":              bundle,
+			"environment":           "Production",
+			"signedTransactionInfo": txnFallback,
+			"signedRenewalInfo":     minimalRenewal,
+		},
+	})
+	n, err := provider.VerifyNotification(t.Context(), nil, []byte(fmt.Sprintf(`{"signedPayload":%q}`, outerFallback)), now)
+	if err != nil || n.TransactionID != "tx-only-1" || !n.AutoRenews || n.Revoked {
+		t.Fatalf("v2 fallback transaction/minimal renewal failed: n=%+v err=%v", n, err)
+	}
+
+	// V2 EXPIRED with future expiresDate is ignored (matches TS notificationV2 consistency guard).
+	futureExpiredOuter := signFixture(t, leafKey, chain, "ES256", map[string]any{
+		"notificationUUID": "uuid-expired-future",
+		"notificationType": "EXPIRED",
+		"signedDate":       now.UnixMilli(),
+		"data": map[string]any{
+			"bundleId":              bundle,
+			"environment":           "Production",
+			"signedTransactionInfo": txnFallback,
+		},
+	})
+	if n, err := provider.VerifyNotification(t.Context(), nil, []byte(fmt.Sprintf(`{"signedPayload":%q}`, futureExpiredOuter)), now); err != nil || n.ID != "" {
+		t.Fatalf("v2 EXPIRED with future expiry should be ignored, got n=%+v err=%v", n, err)
+	}
+
+	// V2 DID_RENEW with past expiresDate is ignored.
+	pastTxn := signFixture(t, leafKey, chain, "ES256", map[string]any{
+		"originalTransactionId": "orig-past",
+		"productId":             "pro-monthly",
+		"bundleId":              bundle,
+		"environment":           "Production",
+		"expiresDate":           now.Add(-time.Minute).UnixMilli(),
+	})
+	pastRenewOuter := signFixture(t, leafKey, chain, "ES256", map[string]any{
+		"notificationUUID": "uuid-renew-past",
+		"notificationType": "DID_RENEW",
+		"signedDate":       now.UnixMilli(),
+		"data": map[string]any{
+			"bundleId":              bundle,
+			"environment":           "Production",
+			"signedTransactionInfo": pastTxn,
+		},
+	})
+	if n, err := provider.VerifyNotification(t.Context(), nil, []byte(fmt.Sprintf(`{"signedPayload":%q}`, pastRenewOuter)), now); err != nil || n.ID != "" {
+		t.Fatalf("v2 DID_RENEW with past expiry should be ignored, got n=%+v err=%v", n, err)
+	}
+}

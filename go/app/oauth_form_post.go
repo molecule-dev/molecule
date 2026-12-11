@@ -32,7 +32,7 @@ func (h handlers) oauthFormPost(w http.ResponseWriter, r *http.Request) {
 	authorizer, _ := oauth.GetAuthorizer(h.oauth.registry, server)
 	form, available := authorizer.(oauth.FormPostAuthorizer)
 	if !available || !form.UsesFormPost() || h.oauth.appOrigin == "" || !h.auth.cookiesEnabled() {
-		userError(w, http.StatusNotFound, "oauthServerNotConfigured", "OAuth provider is unavailable.")
+		oauthServerNotConfigured(w, http.StatusNotFound, server)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")

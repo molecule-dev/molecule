@@ -41,3 +41,13 @@ func RespondError(ctx context.Context, log logger.Logger, err error, fallback Er
 	}
 	return Response{StatusCode: fallback.Status, Body: httpmiddleware.ErrorBody{Error: fallback.Message, ErrorKey: fallback.ErrorKey}}
 }
+
+// WriteRespondError writes the classified error response directly to an HTTP response writer.
+func WriteRespondError(w http.ResponseWriter, r *http.Request, log logger.Logger, err error, fallback ErrorFallback) {
+	ctx := context.Background()
+	if r != nil {
+		ctx = r.Context()
+	}
+	response := RespondError(ctx, log, err, fallback)
+	httpmiddleware.WriteJSON(w, response.StatusCode, response.Body)
+}

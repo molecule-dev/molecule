@@ -18,6 +18,7 @@ var (
 	ErrAttachment = errors.New("conversation: invalid attachment")
 	ErrModel      = errors.New("conversation: requested model is unavailable")
 	ErrReplyLimit = errors.New("conversation: reply exceeded storage limit")
+	ErrContext    = errors.New("conversation: invalid AI context")
 )
 
 type ToolCall struct {

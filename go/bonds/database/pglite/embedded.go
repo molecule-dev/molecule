@@ -86,6 +86,11 @@ func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error
 	if cfg.StartupTimeout < 0 || cfg.AcquireTimeout < 0 || runtime.GOOS == "windows" || runtime.GOOS == "js" {
 		return nil, ErrConfig
 	}
+	for oid, decoder := range cfg.ColumnDecoders {
+		if oid == 0 || decoder == nil {
+			return nil, ErrConfig
+		}
+	}
 	if len(cfg.Options.ContribExtensions) > 64 || len(cfg.Options.Extensions) > 6 {
 		return nil, ErrConfig
 	}
@@ -118,15 +123,11 @@ func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error
 	if cfg.ModulesDir == "" {
 		cfg.ModulesDir = "."
 	}
-	if cfg.DataDir == "" {
-		cfg.DataDir = os.Getenv(DataDirectoryKey)
-	}
-	if cfg.DataDir == "" {
-		cfg.DataDir = defaultDataDir
-	}
+	cfg.DataDir = ChooseDataDir(cfg)
 	startup, cancel := context.WithTimeout(ctx, cfg.StartupTimeout)
 	defer cancel()
 	if err := startup.Err(); err != nil {
+		reportConnectFailure(cfg.ObserveFailure, err)
 		return nil, err
 	}
 	dir, err := resolveDirectory(cfg.DataDir)
@@ -135,6 +136,7 @@ func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error
 	}
 	engine, release, err := acquireEngine(startup, dir, cfg.ModulesDir, string(engineOptions))
 	if err != nil {
+		reportConnectFailure(cfg.ObserveFailure, err)
 		return nil, err
 	}
 	timeout := cfg.AcquireTimeout
@@ -212,7 +214,7 @@ func resolveDirectory(raw string) (string, error) {
 	if raw == MemoryDirectory {
 		return raw, nil
 	}
-	if strings.Contains(raw, "://") {
+	if strings.TrimSpace(raw) == "" || strings.ContainsRune(raw, 0) || strings.Contains(raw, "://") {
 		return "", ErrConfig
 	}
 	path, err := filepath.Abs(raw)

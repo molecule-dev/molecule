@@ -15,6 +15,35 @@ import (
 
 var _ payments.NotificationVerifier = (*Provider)(nil)
 
+var subscriptionEventTypes = map[string]string{
+	"SUBSCRIBED":                "renewed",
+	"DID_RENEW":                 "renewed",
+	"DID_CHANGE_RENEWAL_STATUS": "renewed",
+	"DID_CHANGE_RENEWAL_PREF":   "renewed",
+	"OFFER_REDEEMED":            "renewed",
+	"PRICE_INCREASE":            "renewed",
+	"RENEWAL_EXTENDED":          "renewed",
+	"REFUND_REVERSED":           "renewed",
+	"INITIAL_BUY":               "renewed",
+	"INTERACTIVE_RENEWAL":       "renewed",
+	"DID_RECOVER":               "renewed",
+	"PRICE_INCREASE_CONSENT":    "renewed",
+	"DID_FAIL_TO_RENEW":         "expired",
+	"EXPIRED":                   "expired",
+	"GRACE_PERIOD_EXPIRED":      "expired",
+	"CANCEL":                    "canceled",
+	"REFUND":                    "refund",
+	"REVOKE":                    "canceled",
+}
+
+// SubscriptionEvent maps an authenticated App Store notification type to the shared payment vocabulary.
+func SubscriptionEvent(event string) string {
+	if mapped, ok := subscriptionEventTypes[event]; ok {
+		return mapped
+	}
+	return strings.ToLower(event)
+}
+
 func (p *Provider) VerifyNotification(ctx context.Context, _ http.Header, raw []byte, now time.Time) (payments.Notification, error) {
 	var body struct {
 		SignedPayload string
@@ -35,6 +64,9 @@ func (p *Provider) VerifyNotification(ctx context.Context, _ http.Header, raw []
 	}
 	if body.LegacyType == "" {
 		return payments.Notification{}, payments.ErrInvalidSignature
+	}
+	if body.LegacyType == "TEST" || body.LegacyType == "CONSUMPTION_REQUEST" {
+		return payments.Notification{}, nil
 	}
 	receipt := body.Unified.LatestReceipt
 	if receipt == "" {
@@ -125,7 +157,7 @@ func (p *Provider) verifyV2(payload string, now time.Time) (payments.Notificatio
 		outer.Data.Environment == "Production" && p.config.AppAppleID != 0 && outer.Data.AppAppleID != p.config.AppAppleID {
 		return payments.Notification{}, payments.ErrInvalidSignature
 	}
-	if outer.NotificationType == "TEST" {
+	if outer.NotificationType == "TEST" || outer.NotificationType == "CONSUMPTION_REQUEST" {
 		return payments.Notification{}, nil
 	}
 	return p.verifyV2Transaction(now, outer)
@@ -134,11 +166,18 @@ func (p *Provider) verifyV2(payload string, now time.Time) (payments.Notificatio
 func (p *Provider) verifyV2Transaction(now time.Time, outer signedNotification) (payments.Notification, error) {
 	raw, err := p.verifyJWS(outer.Data.SignedTransactionInfo, now)
 	var item signedTransaction
-	if err != nil || json.Unmarshal(raw, &item) != nil || item.OriginalTransactionID == "" || item.ProductID == "" ||
+	if err != nil || json.Unmarshal(raw, &item) != nil {
+		return payments.Notification{}, payments.ErrInvalidSignature
+	}
+	txID := item.OriginalTransactionID
+	if txID == "" {
+		txID = item.TransactionID
+	}
+	if txID == "" || item.ProductID == "" ||
 		item.BundleID != outer.Data.BundleID || item.Environment != outer.Data.Environment {
 		return payments.Notification{}, payments.ErrInvalidSignature
 	}
-	result := payments.Notification{ID: outer.NotificationUUID, TransactionID: item.OriginalTransactionID, ProductID: item.ProductID,
+	result := payments.Notification{ID: outer.NotificationUUID, TransactionID: txID, ProductID: item.ProductID,
 		OccurredAt: time.UnixMilli(outer.SignedDate).UTC(), Status: payments.Active}
 	if item.ExpiresDate > 0 && item.ExpiresDate < 253402300800000 {
 		date := time.UnixMilli(item.ExpiresDate).UTC()
@@ -148,12 +187,15 @@ func (p *Provider) verifyV2Transaction(now time.Time, outer signedNotification) 
 		var renewal struct {
 			OriginalTransactionID  string
 			Environment            string
-			AutoRenewStatus        int
+			AutoRenewStatus        *int
 			GracePeriodExpiresDate int64
 		}
 		if update, err := p.verifyJWS(outer.Data.SignedRenewalInfo, now); err == nil && json.Unmarshal(update, &renewal) == nil &&
-			renewal.OriginalTransactionID == item.OriginalTransactionID && renewal.Environment == item.Environment {
-			result.AutoRenews = renewal.AutoRenewStatus == 1
+			(renewal.OriginalTransactionID == "" || renewal.OriginalTransactionID == txID) &&
+			(renewal.Environment == "" || renewal.Environment == item.Environment) {
+			if renewal.AutoRenewStatus != nil && (*renewal.AutoRenewStatus == 0 || *renewal.AutoRenewStatus == 1) {
+				result.AutoRenews = *renewal.AutoRenewStatus == 1
+			}
 			if outer.Data.Status == 4 && renewal.GracePeriodExpiresDate > item.ExpiresDate && renewal.GracePeriodExpiresDate < 253402300800000 {
 				grace := time.UnixMilli(renewal.GracePeriodExpiresDate).UTC()
 				result.ExpiresAt = &grace
@@ -161,13 +203,23 @@ func (p *Provider) verifyV2Transaction(now time.Time, outer signedNotification) 
 		}
 	}
 	switch outer.NotificationType {
-	case "REFUND", "REVOKE", "EXPIRED", "GRACE_PERIOD_EXPIRED":
+	case "REFUND", "REVOKE", "CANCEL":
+		result.Revoked = true
+	case "EXPIRED", "GRACE_PERIOD_EXPIRED":
+		if result.ExpiresAt != nil && result.ExpiresAt.After(now) {
+			return payments.Notification{}, nil
+		}
 		result.Revoked = true
 	case "DID_FAIL_TO_RENEW":
 		result.Revoked = outer.Subtype != "GRACE_PERIOD" && (result.ExpiresAt == nil || !result.ExpiresAt.After(now))
 	case "SUBSCRIBED", "DID_RENEW", "DID_CHANGE_RENEWAL_STATUS", "DID_CHANGE_RENEWAL_PREF",
-		"OFFER_REDEEMED", "PRICE_INCREASE", "RENEWAL_EXTENDED", "REFUND_REVERSED":
-		result.Revoked = item.RevocationDate != 0 || outer.Data.Status == 5
+		"OFFER_REDEEMED", "PRICE_INCREASE", "RENEWAL_EXTENDED", "REFUND_REVERSED",
+		"INITIAL_BUY", "INTERACTIVE_RENEWAL", "DID_RECOVER", "PRICE_INCREASE_CONSENT":
+		if item.RevocationDate != 0 || outer.Data.Status == 5 {
+			result.Revoked = true
+		} else if result.ExpiresAt == nil || !result.ExpiresAt.After(now) {
+			return payments.Notification{}, nil
+		}
 	default:
 		return payments.Notification{}, nil
 	}
