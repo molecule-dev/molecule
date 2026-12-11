@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "6b40c3e84492c8202312c37a7404bc605f12b791",
+  "sourceTree": "528388e5e02ab6a7b41ff70e953c6dfabe4646f4",
+  "verifiedAt": "2026-12-11T04:04:54Z",
+  "mode": "vendor-live",
+  "case": "elevenlabs_live_streaming_produces_mp3_audio",
+  "environment": "saved molecule Codex Cloud",
+  "scope": {
+    "operation": "streamed one short synthetic sentence from the canonical TTS endpoint using a stock voice",
+    "credentialSlots": 1,
+    "audioEncoding": "MP3",
+    "fixture": "synthetic Rust verification phrase",
+    "separateLiveChecks": [
+      "buffered MP3 synthesis",
+      "read-only voice listing"
+    ]
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

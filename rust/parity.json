@@ -2165,7 +2165,7 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "elevenlabs_formats_synthesis_streaming_and_voice_requests",
@@ -2183,6 +2183,18 @@
           "mode": "vendor-live",
           "path": "rust/crates/speech-elevenlabs/tests/elevenlabs_contract.rs",
           "receipt": "rust/evidence/elevenlabs-voices-live.json"
+        },
+        {
+          "case": "elevenlabs_matches_published_speech_streaming_and_voice_contracts",
+          "mode": "contract",
+          "path": "rust/crates/speech-elevenlabs/tests/elevenlabs_contract.rs",
+          "receipt": "rust/evidence/elevenlabs-published-contract.json"
+        },
+        {
+          "case": "elevenlabs_live_streaming_produces_mp3_audio",
+          "mode": "vendor-live",
+          "path": "rust/crates/speech-elevenlabs/tests/elevenlabs_contract.rs",
+          "receipt": "rust/evidence/elevenlabs-streaming-live.json"
         }
       ],
       "implementation": [
