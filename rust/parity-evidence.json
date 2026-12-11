@@ -1858,12 +1858,18 @@
         "case": "hosted_summarization_sends_exact_protocol_to_loopback_and_sanitizes_refusal",
         "mode": "stub-server",
         "path": "rust/crates/ai-text/tests/hosted_contract.rs"
+      },
+      {
+        "case": "hosted_summarization_matches_the_published_gateway",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-text/tests/hosted_contract.rs",
+        "receipt": "rust/evidence/hosted-summarization-published-gateway-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/ai-text/src/summarization/hosted.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-tools": {
     "checks": [

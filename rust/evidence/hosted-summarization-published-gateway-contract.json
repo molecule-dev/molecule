@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "d49a9574b5d4a96e1757898f86bebc8a8f9535b1",
+  "sourceTree": "dd4162e7b3f4212b6da8c45193523624ef31d628",
+  "verifiedAt": "2026-12-11T03:41:18Z",
+  "scope": "The pinned public provider matched the Rust gateway in 17 success, refusal, retry, malformed payload, response cap, timeout, and local validation cases using a live loopback server and synthetic inputs. The bearer request shape, project-key setup metadata, and UTF-16 limits matched. The ordinary native contract and strict Clippy passed. The saved environment has zero configured project-key slots for this service.",
+  "reference": {
+    "package": "@molecule/api-ai-summarization-molecule@1.1.2",
+    "node": "24.22.3"
+  },
+  "cases": [
+    "hosted_summarization_matches_the_published_gateway"
+  ],
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "comparisons": 17
+}
