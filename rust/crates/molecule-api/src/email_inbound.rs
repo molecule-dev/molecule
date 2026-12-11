@@ -4,10 +4,13 @@ mod client;
 
 pub use client::{InboundEmailClient, InboundEmailClientError};
 
-use std::{collections::BTreeMap, fmt, sync::Arc};
+use std::{borrow::Cow, collections::BTreeMap, fmt, sync::Arc};
 
 use async_trait::async_trait;
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::{
+    Engine, alphabet,
+    engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig},
+};
 use chrono::{DateTime, Utc};
 use http::{HeaderMap, HeaderName, HeaderValue};
 use serde::{Deserialize, Serialize};
@@ -209,9 +212,7 @@ pub async fn dispatch_bonded_reply(
         .into_iter()
         .flatten()
         .map(|attachment| {
-            let bytes = STANDARD
-                .decode(&attachment.content_base64)
-                .map_err(|_| InboundError::InvalidReply)?;
+            let bytes = decode_attachment(&attachment.content_base64)?;
             Ok(OutboundAttachment {
                 filename: attachment.name,
                 content: Content::Bytes(bytes),
@@ -251,4 +252,25 @@ pub async fn dispatch_bonded_reply(
 
 fn as_header(value: &str) -> Result<HeaderValue> {
     HeaderValue::from_str(value).map_err(|_| InboundError::InvalidReply)
+}
+
+fn decode_attachment(content: &str) -> Result<Vec<u8>> {
+    const CONFIG: GeneralPurposeConfig =
+        GeneralPurposeConfig::new().with_decode_padding_mode(DecodePaddingMode::Indifferent);
+    const STANDARD: GeneralPurpose = GeneralPurpose::new(&alphabet::STANDARD, CONFIG);
+    const URL_SAFE: GeneralPurpose = GeneralPurpose::new(&alphabet::URL_SAFE, CONFIG);
+    let symbols = if content.bytes().any(|byte| byte.is_ascii_whitespace()) {
+        Cow::Owned(
+            content
+                .bytes()
+                .filter(|byte| !byte.is_ascii_whitespace())
+                .collect(),
+        )
+    } else {
+        Cow::Borrowed(content.as_bytes())
+    };
+    STANDARD
+        .decode(&symbols)
+        .or_else(|_| URL_SAFE.decode(&symbols))
+        .map_err(|_| InboundError::InvalidReply)
 }

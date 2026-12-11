@@ -51,7 +51,7 @@ impl MailgunInbound {
             .map(SecretValue::new);
         let window = std::env::var("MAILGUN_INBOUND_REPLAY_WINDOW_SECONDS")
             .ok()
-            .and_then(|value| value.parse::<u64>().ok());
+            .and_then(|value| decimal_prefix(&value).and_then(|prefix| prefix.parse().ok()));
         Self::new(key, window, bonds)
     }
 
@@ -125,6 +125,7 @@ impl InboundEmailProvider for MailgunInbound {
             fallback_id(from, headers.get("date").and_then(Header::first), subject)
         });
         let received_at = get("timestamp")
+            .and_then(decimal_prefix)
             .and_then(|timestamp| timestamp.parse().ok())
             .and_then(|seconds| DateTime::<Utc>::from_timestamp(seconds, 0))
             .unwrap_or_else(Utc::now);
@@ -179,11 +180,10 @@ fn fields(payload: Payload<'_>) -> Result<Fields<'_>> {
             let mut result = Fields::new();
             let mut length = 0_usize;
             for (name, value) in input {
-                let value = match value {
-                    Value::String(value) => Cow::Borrowed(value.as_str()),
-                    Value::Bool(_) | Value::Number(_) => Cow::Owned(value.to_string()),
-                    _ => continue,
-                };
+                if value.is_null() {
+                    continue;
+                }
+                let value = field_text(value, 0)?;
                 length = length
                     .saturating_add(name.len())
                     .saturating_add(value.len());
@@ -195,6 +195,47 @@ fn fields(payload: Payload<'_>) -> Result<Fields<'_>> {
             Ok(result)
         }
     }
+}
+
+fn field_text(value: &Value, depth: usize) -> Result<Cow<'_, str>> {
+    if depth > 128 {
+        return Err(InboundError::TooLarge);
+    }
+    Ok(match value {
+        Value::Null => Cow::Borrowed(""),
+        Value::Bool(true) => Cow::Borrowed("true"),
+        Value::Bool(false) => Cow::Borrowed("false"),
+        Value::Number(number) => Cow::Owned(
+            ryu_js::Buffer::new()
+                .format(number.as_f64().ok_or(InboundError::InvalidPayload)?)
+                .to_owned(),
+        ),
+        Value::String(value) => Cow::Borrowed(value),
+        Value::Object(_) => Cow::Borrowed("[object Object]"),
+        Value::Array(values) => {
+            let mut result = String::new();
+            for (index, value) in values.iter().enumerate() {
+                let field = field_text(value, depth + 1)?;
+                if result.len().saturating_add(field.len()).saturating_add(1) > MAX_BYTES {
+                    return Err(InboundError::TooLarge);
+                }
+                if index > 0 {
+                    result.push(',');
+                }
+                result.push_str(&field);
+            }
+            Cow::Owned(result)
+        }
+    })
+}
+
+fn decimal_prefix(value: &str) -> Option<&str> {
+    let value = value.trim_start_matches(|character: char| {
+        (character.is_whitespace() && character != '\u{0085}') || character == '\u{feff}'
+    });
+    let digits = value.strip_prefix(['+', '-']).unwrap_or(value);
+    let length = digits.bytes().take_while(u8::is_ascii_digit).count();
+    (length > 0).then(|| &value[..value.len() - digits.len() + length])
 }
 
 fn split_addresses(value: &str) -> Vec<String> {
@@ -242,7 +283,7 @@ fn message_headers(input: Option<&str>) -> BTreeMap<String, Header> {
         else {
             continue;
         };
-        let name = name.to_ascii_lowercase();
+        let name = name.to_lowercase();
         match headers.get_mut(&name) {
             None => {
                 headers.insert(name, Header::Single(value.to_owned()));
@@ -280,6 +321,7 @@ fn fallback_id(from: &str, date: Option<&str>, subject: &str) -> String {
 fn attachments(fields: &Fields<'_>) -> Vec<Attachment> {
     let declared = fields
         .get("attachment-count")
+        .and_then(|count| decimal_prefix(count))
         .and_then(|count| count.parse::<usize>().ok())
         .unwrap_or(0);
     let mut indexed = fields

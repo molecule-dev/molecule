@@ -5727,6 +5727,7 @@ dependencies = [
  "http",
  "molecule-api",
  "molecule-api-email",
+ "ryu-js",
  "serde",
  "serde_json",
  "sha2 0.10.9",

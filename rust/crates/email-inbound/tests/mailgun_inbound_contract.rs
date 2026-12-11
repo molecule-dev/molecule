@@ -319,24 +319,27 @@ async fn mailgun_inbound_checks_a_synthetic_signature_with_configured_key() {
 struct CapturedReply(Mutex<Option<Value>>);
 
 impl EmailTransport for CapturedReply {
-    fn send_mail(&self, _: Message) -> SendFuture<'_> {
-        panic!("a threaded reply must use send_mail_with_headers")
+    fn send_mail(&self, message: Message) -> SendFuture<'_> {
+        self.send_mail_with_headers(message, http::HeaderMap::new())
     }
 
     fn send_mail_with_headers(&self, message: Message, headers: http::HeaderMap) -> SendFuture<'_> {
         let mut sent = serde_json::to_value(&message).unwrap();
-        sent["headers"] = Value::Object(
-            headers
-                .iter()
-                .map(|(name, value)| (name.as_str().to_owned(), json!(value.to_str().unwrap())))
-                .collect(),
-        );
+        if !headers.is_empty() {
+            sent["headers"] = Value::Object(
+                headers
+                    .iter()
+                    .map(|(name, value)| (name.as_str().to_owned(), json!(value.to_str().unwrap())))
+                    .collect(),
+            );
+        }
         *self.0.lock().unwrap() = Some(sent);
         Box::pin(async move {
             Ok(SendResult {
                 accepted: vec![message.to.as_slice()[0].as_str().to_owned()],
                 rejected: vec![],
-                message_id: Some("rust-reference-reply".into()),
+                message_id: (message.subject != "rust-no-thread")
+                    .then(|| "rust-reference-reply".to_owned()),
                 response: None,
             })
         })
@@ -372,7 +375,7 @@ async fn mailgun_inbound_matches_published_form_and_threaded_reply_contract() {
             "message-headers",
             r#"[["Received","rust-a"],["Received","rust-b"],["Date","Thu, 12 Feb 2026 10:00:00 +0000"]]"#,
         ),
-        ("attachment-count", "4"),
+        ("attachment-count", "4 files"),
         ("attachment-01", r#"{"name":"rust-leading-zero.txt"}"#),
         ("attachment-+1", r#"{"name":"rust-plus-index.txt"}"#),
         (
@@ -383,8 +386,15 @@ async fn mailgun_inbound_matches_published_form_and_threaded_reply_contract() {
         ("attachment-4", r#"{"content-type":"image/png"}"#),
     ];
     let valid = String::from_utf8(signed(key, now, &values)).unwrap();
-    let fallback = json!({"sender":"rust-fallback@example.invalid","recipient":"rust-inbox@example.invalid",
-        "subject":43,"body-plain":true,"timestamp":1770880000,"message-headers":"invalid JSON"});
+    let fallback = json!({
+        "sender":"rust-fallback@example.invalid",
+        "recipient":["rust-inbox@example.invalid", "rust-other@example.invalid"],
+        "subject":43.0,
+        "body-plain":true,
+        "body-html":{"text":"rust-form-object"},
+        "timestamp":"\u{feff}+1770880000s",
+        "message-headers":"invalid JSON"
+    });
     let deliveries = [json!(valid), fallback];
     let signatures = [
         valid,
@@ -392,11 +402,15 @@ async fn mailgun_inbound_matches_published_form_and_threaded_reply_contract() {
         String::from_utf8(signed(key, now - 3600, &values)).unwrap(),
         "timestamp=invalid&token=rust-invalid".to_owned(),
     ];
-    let reply_data = json!({"textBody":"rust-reply","htmlBody":"<p>rust-reply</p>",
+    let reply_data = [
+        json!({"textBody":"rust-reply","htmlBody":"<p>rust-reply</p>",
         "attachments":[{"name":"rust-response.txt","contentType":"text/plain","contentBase64":"cnVzdA==","contentId":"rust-response-inline"}],
-        "headers":{"X-Rust-Thread":"rust-reference"}});
+        "headers":{"References":"<rust-override@example.invalid>","X-Rust-Thread":"rust-reference"}}),
+        json!({"from":"rust-override@example.invalid","subject":"rust-no-thread",
+            "attachments":[{"name":"rust-binary.txt","contentType":"application/octet-stream","contentBase64":" -_8\r\n"}]}),
+    ];
     let input = json!({"deliveries":deliveries,"signatures":signatures});
-    let reply_input = reply_data.to_string();
+    let reply_input = json!(reply_data).to_string();
     let reference = tokio::task::spawn_blocking(move || {
         Command::new("node")
             .env_clear()
@@ -442,13 +456,18 @@ async fn mailgun_inbound_matches_published_form_and_threaded_reply_contract() {
     assert_eq!(expected["signatures"], json!(native_signatures));
     assert_eq!(expected["messages"], json!(native_messages));
     assert_eq!(expected["supportsReply"], mail.supports_reply());
-    let result = mail
-        .reply_to(
-            &native_messages[0],
-            serde_json::from_value(reply_data).unwrap(),
-        )
-        .await
-        .unwrap();
-    assert_eq!(expected["reply"], json!(result));
-    assert_eq!(expected["sent"], capture.0.lock().unwrap().take().unwrap());
+    for (index, data) in reply_data.into_iter().enumerate() {
+        let result = mail
+            .reply_to(
+                &native_messages[index],
+                serde_json::from_value(data).unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(expected["replies"][index]["result"], json!(result));
+        assert_eq!(
+            expected["replies"][index]["sent"],
+            capture.0.lock().unwrap().take().unwrap()
+        );
+    }
 }

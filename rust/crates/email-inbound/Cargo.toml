@@ -13,6 +13,7 @@ hex.workspace = true
 hmac.workspace = true
 http.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+ryu-js = "=1.0.2"
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
