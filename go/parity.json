@@ -161,6 +161,12 @@
           "mode": "contract",
           "path": "go/bonds/agentruntime/conformance/runtime_test.go",
           "case": "TestAgentRunTimeoutStillDestroysTheGuest"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/agentruntime/conformance/vendor_live_test.go",
+          "case": "TestHostedAgentProducesScopedPatch/claude-code",
+          "receipt": "go/evidence/vendor-live-coding-agents-a72da784e3.json"
         }
       ],
       "implementation": [
@@ -211,6 +217,12 @@
           "path": "go/bonds/agentruntime/pi/events_test.go",
           "case": "TestPiJSONLCompletionMatchesPublishedEvents/published",
           "receipt": "go/evidence/local-live-pi-events-cancellation-7c9a98a27a.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/agentruntime/conformance/vendor_live_test.go",
+          "case": "TestHostedAgentProducesScopedPatch/pi",
+          "receipt": "go/evidence/vendor-live-coding-agents-a72da784e3.json"
         }
       ],
       "implementation": [
@@ -219,7 +231,8 @@
         "go/bonds/agentruntime/pi/model-data.json",
         "go/scripts/sync-ai-models.mjs",
         "go/internal/agentruntime/runtime.go",
-        "go/core/codesandbox/sandbox.go"
+        "go/core/codesandbox/sandbox.go",
+        "go/internal/agentruntime/node.go"
       ]
     },
     "@molecule/api-agent-transcript": {
