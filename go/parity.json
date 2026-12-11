@@ -19188,7 +19188,19 @@
         {
           "mode": "stub-server",
           "path": "go/bonds/payments/google/google_test.go",
-          "case": "TestGooglePlayPurchaseVerificationAndAcknowledgement"
+          "case": "TestGooglePlayPurchaseVerificationAndAcknowledgement",
+          "receipt": "go/evidence/stub-server-google-play-notifications-d902f20745.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/payments/google/normalization_test.go",
+          "case": "TestGooglePlayKeepsTheRequestedSubscriptionLine"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/payments/google/normalization_test.go",
+          "case": "TestGooglePlayKeepsTheRequestedSubscriptionLine/published",
+          "receipt": "go/evidence/local-live-google-play-normalization-d902f20745.json"
         },
         {
           "mode": "contract",
@@ -19206,6 +19218,18 @@
           "path": "go/bonds/payments/google/google_test.go",
           "case": "TestGooglePlayConfiguredCredentialLive/PublisherCatalog",
           "receipt": "go/evidence/vendor-live-play-414756e667.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/payments/google/google_test.go",
+          "case": "TestGooglePlayConfiguredCredentialLive/OAuthToken",
+          "receipt": "go/evidence/vendor-live-google-play-catalog-d902f20745.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/payments/google/google_test.go",
+          "case": "TestGooglePlayConfiguredCredentialLive/PublisherCatalog",
+          "receipt": "go/evidence/vendor-live-google-play-catalog-d902f20745.json"
         }
       ],
       "implementation": [
