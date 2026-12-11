@@ -264,64 +264,69 @@ describe('a raised version ships with its CHANGELOG section', () => {
     expect(result.stdout).toContain('no push or pull-request base')
   })
 
-  it('known-bad: refuses molecule 923334bb5d itself, for its three document-text packages', async () => {
-    // The commit's 1039 changed manifests, as the fields this check reads, rebuilt in a scratch
-    // repo. CI's tests job checks out one commit, so the case cannot read molecule's history.
-    const { commit, rows } = JSON.parse(
-      readFileSync(
-        join(import.meta.dirname, 'fixtures/version-changelogs-923334bb5d.json'),
-        'utf8',
-      ),
-    )
-    expect(commit).toMatch(/^923334bb5d/)
-    expect(rows).toHaveLength(1039)
-    const manifest = (name, version, isPrivate, revision) => ({
-      name,
-      version,
-      ...(isPrivate ? { private: true } : {}),
-      revision,
-    })
-    const root = mkdtempSync(join(tmpdir(), 'version-changelogs-923334bb5d-'))
-    roots.push(root)
-    // Write two real Git trees in one stream. The replay needs revisions and blobs,
-    // so a bare repository avoids creating, staging and hashing a full worktree twice.
-    const data = (text) => `data ${Buffer.byteLength(text)}\n${text}\n`
-    const blob = (path, text) => `M 100644 inline ${JSON.stringify(path)}\n${data(text)}`
-    const revision = (time, message, files) =>
-      `commit refs/heads/main\ncommitter Fixture <fixture@example.com> ${time} +0000\n` +
-      `${data(message)}deleteall\n${files.join('')}\n`
-    const before = []
-    const after = []
-    for (const [file, name, from, to, isPrivate, changelog] of rows) {
-      if (from !== null)
-        before.push(blob(file, JSON.stringify(manifest(name, from, isPrivate, 'parent'))))
-      if (to !== null)
-        after.push(blob(file, JSON.stringify(manifest(name, to, isPrivate, 'commit'))))
-      const log = file.replace(/package\.json$/, 'CHANGELOG.md')
-      if (changelog === 'section') after.push(blob(log, `# ${name}\n\n## ${to}\n`))
-      if (changelog === 'no-section') after.push(blob(log, `# ${name}\n`))
-    }
-    git(root, 'init', '-q', '--bare', '--initial-branch=main')
-    execFileSync('git', ['-C', root, 'fast-import', '--quiet'], {
-      input: revision(1, 'parent', before) + revision(2, 'chore: version packages', after),
-    })
-    const base = git(root, 'rev-parse', 'HEAD^')
-    const changed = git(root, 'diff-tree', '-r', '--no-commit-id', '--name-only', base, 'HEAD')
-      .split('\n')
-      .filter((file) => file.endsWith('/package.json'))
-    expect(changed).toHaveLength(rows.length)
-    // Exercise CI's own step against the full recorded change.
-    const ci = await run(root, ['--base=ci'], {
-      GITHUB_EVENT_NAME: 'push',
-      GITHUB_EVENT_BEFORE: base,
-    })
-    expect(ci.status).toBe(1)
-    expect(ci.stderr.match(/^✗ \S+/gm)).toEqual([
-      '✗ @molecule/api-document-text:',
-      '✗ @molecule/api-document-text-molecule:',
-      '✗ @molecule/api-document-text-pdfjs:',
-    ])
-  })
+  // Fast-imports 1,039 changed manifests across two revisions and spawns git/Node child processes (~2.6s in CI).
+  it(
+    'known-bad: refuses molecule 923334bb5d itself, for its three document-text packages',
+    { timeout: 15_000 },
+    async () => {
+      // The commit's 1039 changed manifests, as the fields this check reads, rebuilt in a scratch
+      // repo. CI's tests job checks out one commit, so the case cannot read molecule's history.
+      const { commit, rows } = JSON.parse(
+        readFileSync(
+          join(import.meta.dirname, 'fixtures/version-changelogs-923334bb5d.json'),
+          'utf8',
+        ),
+      )
+      expect(commit).toMatch(/^923334bb5d/)
+      expect(rows).toHaveLength(1039)
+      const manifest = (name, version, isPrivate, revision) => ({
+        name,
+        version,
+        ...(isPrivate ? { private: true } : {}),
+        revision,
+      })
+      const root = mkdtempSync(join(tmpdir(), 'version-changelogs-923334bb5d-'))
+      roots.push(root)
+      // Write two real Git trees in one stream. The replay needs revisions and blobs,
+      // so a bare repository avoids creating, staging and hashing a full worktree twice.
+      const data = (text) => `data ${Buffer.byteLength(text)}\n${text}\n`
+      const blob = (path, text) => `M 100644 inline ${JSON.stringify(path)}\n${data(text)}`
+      const revision = (time, message, files) =>
+        `commit refs/heads/main\ncommitter Fixture <fixture@example.com> ${time} +0000\n` +
+        `${data(message)}deleteall\n${files.join('')}\n`
+      const before = []
+      const after = []
+      for (const [file, name, from, to, isPrivate, changelog] of rows) {
+        if (from !== null)
+          before.push(blob(file, JSON.stringify(manifest(name, from, isPrivate, 'parent'))))
+        if (to !== null)
+          after.push(blob(file, JSON.stringify(manifest(name, to, isPrivate, 'commit'))))
+        const log = file.replace(/package\.json$/, 'CHANGELOG.md')
+        if (changelog === 'section') after.push(blob(log, `# ${name}\n\n## ${to}\n`))
+        if (changelog === 'no-section') after.push(blob(log, `# ${name}\n`))
+      }
+      git(root, 'init', '-q', '--bare', '--initial-branch=main')
+      execFileSync('git', ['-C', root, 'fast-import', '--quiet'], {
+        input: revision(1, 'parent', before) + revision(2, 'chore: version packages', after),
+      })
+      const base = git(root, 'rev-parse', 'HEAD^')
+      const changed = git(root, 'diff-tree', '-r', '--no-commit-id', '--name-only', base, 'HEAD')
+        .split('\n')
+        .filter((file) => file.endsWith('/package.json'))
+      expect(changed).toHaveLength(rows.length)
+      // Exercise CI's own step against the full recorded change.
+      const ci = await run(root, ['--base=ci'], {
+        GITHUB_EVENT_NAME: 'push',
+        GITHUB_EVENT_BEFORE: base,
+      })
+      expect(ci.status).toBe(1)
+      expect(ci.stderr.match(/^✗ \S+/gm)).toEqual([
+        '✗ @molecule/api-document-text:',
+        '✗ @molecule/api-document-text-molecule:',
+        '✗ @molecule/api-document-text-pdfjs:',
+      ])
+    },
+  )
 
   it('reads files at revisions and in the index by bytes, and a name that resolves to nothing as null', () => {
     const root = fixture()
