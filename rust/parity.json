@@ -1305,6 +1305,12 @@
           "case": "embeddinggemma_preserves_task_context_modalities_and_unit_length_prefixes",
           "mode": "stub-server",
           "path": "rust/crates/embeddings/tests/local_embeddings_contract.rs"
+        },
+        {
+          "case": "embeddinggemma_defaults_bound_batches_and_register_text_first",
+          "mode": "stub-server",
+          "path": "rust/crates/embeddings/tests/local_embeddings_contract.rs",
+          "receipt": "rust/evidence/embeddinggemma-worker-defaults-contract.json"
         }
       ],
       "implementation": [
@@ -1368,6 +1374,12 @@
           "case": "local_embeddings_preserve_order_bound_batches_and_close_without_more_requests",
           "mode": "stub-server",
           "path": "rust/crates/embeddings/tests/local_embeddings_contract.rs"
+        },
+        {
+          "case": "local_embedding_shutdown_cancels_queued_work_before_starting_the_worker",
+          "mode": "contract",
+          "path": "rust/crates/embeddings/tests/local_embeddings_contract.rs",
+          "receipt": "rust/evidence/local-embeddings-shutdown-contract.json"
         }
       ],
       "implementation": [

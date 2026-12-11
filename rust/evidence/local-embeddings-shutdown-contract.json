@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "08034981b2857d0b36354aac38599946752c12ca",
+  "sourceTree": "541a11849b8d1d59cbf50a4f2f19ad876486bf77",
+  "cases": [
+    "local_embedding_shutdown_cancels_queued_work_before_starting_the_worker"
+  ],
+  "scope": "A held inference request and a queued caller both observed shutdown. The queued and subsequent calls never started the worker. The worker's close operation ran once.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
