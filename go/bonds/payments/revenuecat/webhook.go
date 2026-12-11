@@ -103,7 +103,7 @@ func (p *Provider) VerifyNotification(ctx context.Context, headers http.Header, 
 		return payments.Notification{}, err
 	}
 	if p.webhookAuthorization == "" && p.webhookSecret == "" {
-		return payments.Notification{}, payments.ErrProviderConfig
+		return payments.Notification{}, missingConfiguration(webhookAuthorizationEnv, "RevenueCat webhook authentication")
 	}
 	if len(raw) == 0 || len(raw) > 2<<20 {
 		return payments.Notification{}, payments.ErrInvalidSignature

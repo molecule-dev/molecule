@@ -83,6 +83,53 @@ func TestRevenueCatVerificationBindsAuthenticatedSubscriber(t *testing.T) {
 	}
 }
 
+func TestRevenueCatMissingCredentialsHaveSetupGuidance(t *testing.T) {
+	t.Setenv(apiKeyEnv, "")
+	t.Setenv(webhookAuthorizationEnv, "")
+	t.Setenv(webhookSigningEnv, "")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		t.Error("RevenueCat tried to contact the vendor without its required credentials")
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer server.Close()
+	provider, err := New(Config{BaseURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(err error, key string) {
+		t.Helper()
+		configuration, ok := payments.ConfigNotConfigured(err)
+		if !ok || !strings.Contains(configuration.Error(), key) || !strings.Contains(configuration.Error(), "https://app.revenuecat.com/") {
+			t.Fatal("RevenueCat did not return its tagged credential guidance")
+		}
+	}
+	_, err = provider.GetSubscriber(t.Context(), "go-subscriber")
+	check(err, apiKeyEnv)
+	_, err = provider.VerifyNotification(t.Context(), nil, nil, time.Time{})
+	check(err, webhookAuthorizationEnv)
+}
+
+func TestRevenueCatDoesNotFollowCredentialRedirects(t *testing.T) {
+	var calls atomic.Int32
+	redirected := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer redirected.Close()
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, redirected.URL+"/go-redirect", http.StatusTemporaryRedirect)
+	}))
+	defer upstream.Close()
+	client, err := New(Config{BaseURL: upstream.URL, APIKey: "go-revenuecat-redirect-fixture"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var failure *APIError
+	if _, err := client.GetSubscriber(t.Context(), "go-subscriber"); !errors.As(err, &failure) || failure.Status != 307 || calls.Load() != 0 {
+		t.Fatal("RevenueCat followed a redirect outside the configured request")
+	}
+}
+
 func TestRevenueCatWebhookRequiresAllConfiguredProofs(t *testing.T) {
 	t.Setenv("REVENUECAT_WEBHOOK_AUTHORIZATION", "")
 	t.Setenv("REVENUECAT_WEBHOOK_SIGNING_SECRET", "")

@@ -18,7 +18,6 @@ import (
 
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/payments"
-	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
@@ -86,13 +85,13 @@ func (e *APIError) Error() string {
 
 func New(config Config) (*Provider, error) {
 	if config.APIKey == "" {
-		config.APIKey = os.Getenv("REVENUECAT_SECRET_API_KEY")
+		config.APIKey = os.Getenv(apiKeyEnv)
 	}
 	if config.WebhookAuthorization == "" {
-		config.WebhookAuthorization = os.Getenv("REVENUECAT_WEBHOOK_AUTHORIZATION")
+		config.WebhookAuthorization = os.Getenv(webhookAuthorizationEnv)
 	}
 	if config.WebhookSecret == "" {
-		config.WebhookSecret = os.Getenv("REVENUECAT_WEBHOOK_SIGNING_SECRET")
+		config.WebhookSecret = os.Getenv(webhookSigningEnv)
 	}
 	if config.BaseURL == "" {
 		config.BaseURL = os.Getenv("REVENUECAT_BASE_URL")
@@ -115,7 +114,7 @@ func New(config Config) (*Provider, error) {
 	if config.ResolveAppUserID == nil {
 		config.ResolveAppUserID = func(_ context.Context, user string) (string, error) { return user, nil }
 	}
-	wire, err := vendorwire.New(config.BaseURL, config.Timeout, config.Client)
+	wire, err := vendorwire.NewWithoutRedirects(config.BaseURL, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +136,7 @@ func validID(id string) bool {
 
 func (p *Provider) GetSubscriber(ctx context.Context, id string) (Subscriber, error) {
 	if p.apiKey == "" {
-		return Subscriber{}, errors.Join(payments.ErrProviderConfig, secrets.New(nil).NotConfigured("REVENUECAT_SECRET_API_KEY", "purchase verification"))
+		return Subscriber{}, missingConfiguration(apiKeyEnv, "purchase verification")
 	}
 	if !validID(id) {
 		return Subscriber{}, payments.ErrInvalidProof
