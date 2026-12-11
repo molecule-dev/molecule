@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "df761182a140c950445420417d3f26bb87e4cabb",
+  "sourceTree": "57922d3298effd26b17f1cf39edcea937ac7702d",
+  "environment": "Saved molecule Codex Cloud, Docker MySQL 8.4",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "npm": "@molecule/api-notification-center-database@1.0.4",
+    "databaseNpm": "@molecule/api-database-mysql@1.6.0",
+    "path": "rust/crates/notification-resource/tests/notification-mysql-reference.mjs"
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 },
+  "services": {
+    "MySQL": {
+      "cases": [
+        {
+          "case": "mysql_notifications_are_shared_with_the_published_database_provider",
+          "path": "rust/crates/notification-resource/tests/notification_mysql_interop.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Rust and the published Node provider exchanged JSON notifications and applied preference patches on a shared isolated MySQL database using application-managed tables. Both read markers and unread counts reflected live rows, and the public JSON including the timestamp compared exactly. The fixture database was removed."
+}

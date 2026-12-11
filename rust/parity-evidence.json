@@ -10219,6 +10219,12 @@
         "receipt": "rust/evidence/d1-workerd-native-published-local-live.json"
       },
       {
+        "case": "mysql_notifications_are_shared_with_the_published_database_provider",
+        "mode": "local-live",
+        "path": "rust/crates/notification-resource/tests/notification_mysql_interop.rs",
+        "receipt": "rust/evidence/mysql-notification-provider-published-interoperability.json"
+      },
+      {
         "case": "Notification preferences persisted through the injected database bond in the four scaffold cases",
         "mode": "client-e2e",
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/47797929621/job/146556457382",
