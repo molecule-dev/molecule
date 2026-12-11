@@ -59,6 +59,18 @@ pub struct MicrosoftKeys {
     cache: Mutex<KeyCache>,
 }
 
+pub(super) enum KeyFailure {
+    Validation(HttpError),
+    Request(HttpError),
+    Empty,
+}
+
+impl From<HttpError> for KeyFailure {
+    fn from(error: HttpError) -> Self {
+        Self::Validation(error)
+    }
+}
+
 impl MicrosoftKeys {
     pub fn new(client: ServiceClient, tenant: String) -> Self {
         Self {
@@ -72,11 +84,11 @@ impl MicrosoftKeys {
         *self.cache.lock().await = KeyCache::default();
     }
 
-    pub async fn verify(
+    pub(super) async fn verify(
         &self,
         token: &SecretValue,
         audience: &str,
-    ) -> Result<MicrosoftClaims, HttpError> {
+    ) -> Result<MicrosoftClaims, KeyFailure> {
         let token = token.expose();
         let header = decode_header(token).map_err(|_| HttpError::InvalidRequest)?;
         let kid = header
@@ -85,7 +97,7 @@ impl MicrosoftKeys {
             .filter(|value| !value.is_empty())
             .ok_or(HttpError::InvalidRequest)?;
         if header.alg != Algorithm::RS256 {
-            return Err(HttpError::InvalidRequest);
+            return Err(HttpError::InvalidRequest.into());
         }
         let key = self.find_key(kid).await?;
         if key.kty != "RSA"
@@ -98,7 +110,7 @@ impl MicrosoftKeys {
                 .as_deref()
                 .is_some_and(|purpose| purpose != "sig")
         {
-            return Err(HttpError::InvalidResponse);
+            return Err(HttpError::InvalidResponse.into());
         }
         let decoding = DecodingKey::from_rsa_components(&key.n, &key.e)
             .map_err(|_| HttpError::InvalidResponse)?;
@@ -133,7 +145,7 @@ impl MicrosoftKeys {
             || (!multi && self.tenant != tid)
             || claims.get("nbf").is_some_and(|_| number("nbf").is_none())
         {
-            return Err(HttpError::InvalidRequest);
+            return Err(HttpError::InvalidRequest.into());
         }
         if (key.issuer.is_some() || multi)
             && !key
@@ -141,7 +153,7 @@ impl MicrosoftKeys {
                 .as_ref()
                 .is_some_and(|value| value.replace("{tenantid}", tid) == issuer)
         {
-            return Err(HttpError::InvalidRequest);
+            return Err(HttpError::InvalidRequest.into());
         }
         Ok(MicrosoftClaims {
             sub: sub.to_owned(),
@@ -158,7 +170,7 @@ impl MicrosoftKeys {
         })
     }
 
-    async fn find_key(&self, kid: &str) -> Result<SigningKey, HttpError> {
+    async fn find_key(&self, kid: &str) -> Result<SigningKey, KeyFailure> {
         let now = Instant::now();
         let mut cache = self.cache.lock().await;
         let current = cache.expires.is_some_and(|expires| expires > now);
@@ -167,21 +179,22 @@ impl MicrosoftKeys {
                 return Ok(key.clone());
             }
             if cache.refresh_after.is_some_and(|wait| wait > now) {
-                return Err(HttpError::InvalidRequest);
+                return Err(HttpError::InvalidRequest.into());
             }
             cache.refresh_after = Some(now + ROTATION_WAIT);
         }
-        let keys: Jwks = json(accepted(
-            send(
-                self.client
-                    .request(Method::GET, &[])?
-                    .header(ACCEPT, "application/json"),
-            )
-            .await?,
-        )?)
-        .await?;
+        let request = self
+            .client
+            .request(Method::GET, &[])
+            .map_err(KeyFailure::Request)?
+            .header(ACCEPT, "application/json");
+        let response = send(request)
+            .await
+            .and_then(accepted)
+            .map_err(KeyFailure::Request)?;
+        let keys: Jwks = json(response).await.map_err(KeyFailure::Request)?;
         if keys.keys.is_empty() {
-            return Err(HttpError::InvalidResponse);
+            return Err(KeyFailure::Empty);
         }
         cache.expires = Some(now + CACHE_TTL);
         cache.keys = keys.keys;
@@ -190,7 +203,7 @@ impl MicrosoftKeys {
             .iter()
             .find(|key| key.kid == kid)
             .cloned()
-            .ok_or(HttpError::InvalidRequest)
+            .ok_or_else(|| HttpError::InvalidRequest.into())
     }
 }
 

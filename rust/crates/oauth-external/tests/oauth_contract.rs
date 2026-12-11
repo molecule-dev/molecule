@@ -51,6 +51,14 @@ async fn boot(fixture: Arc<Fixture>) -> (Url, tokio::task::JoinHandle<std::io::R
         .route("/{provider}/profile", get(profile))
         .route("/github/emails", get(github_emails))
         .route("/microsoft/jwks", get(jwks))
+        .route(
+            "/microsoft/jwks-unavailable",
+            get(|| async { StatusCode::SERVICE_UNAVAILABLE }),
+        )
+        .route(
+            "/microsoft/jwks-empty",
+            get(|| async { Json(json!({"keys":[]})) }),
+        )
         .with_state(fixture);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
@@ -561,8 +569,9 @@ async fn microsoft_matches_published_token_refresh_and_graph_profiles() {
     let registry = Arc::new(Registry::default());
     let (sender, mut events) = mpsc::unbounded_channel();
     registry.bond(ANALYTICS, Arc::new(SocialFailureEvents(sender)));
-    let provider = configured(&base, Kind::Microsoft, Some(TENANT))
-        .with_failure_tracking(Arc::new(BondFailures::attached(&registry)));
+    let failures = Arc::new(BondFailures::attached(&registry));
+    let provider =
+        configured(&base, Kind::Microsoft, Some(TENANT)).with_failure_tracking(failures.clone());
     let authorization = ExternalOAuth::new(
         Kind::Microsoft,
         Some("rust-client".into()),
@@ -624,22 +633,6 @@ async fn microsoft_matches_published_token_refresh_and_graph_profiles() {
             Err(_) => json!("error"),
         });
     }
-    let mut telemetry = BTreeMap::new();
-    for _ in 0..6 {
-        let event = timeout(Duration::from_secs(2), events.recv())
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(event.name, "bond.failure");
-        let properties = event.properties.unwrap();
-        let key = format!(
-            "{}:{}",
-            properties["operation"].as_str().unwrap(),
-            properties["errorName"].as_str().unwrap(),
-        );
-        assert!(telemetry.insert(key, properties).is_none());
-    }
-    assert!(events.try_recv().is_err());
     let der = private.to_pkcs1_der().unwrap();
     let key = EncodingKey::from_rsa_der(der.as_bytes());
     let now = SystemTime::now()
@@ -659,6 +652,42 @@ async fn microsoft_matches_published_token_refresh_and_graph_profiles() {
         verified.sub
     );
     assert_eq!(state.jwks_calls.load(Ordering::SeqCst), 2);
+    let mut jwks_failures = vec![
+        provider
+            .verify_id_token(&SecretValue::new("rust-malformed"))
+            .await
+            .is_err(),
+    ];
+    for path in ["microsoft/jwks-unavailable", "microsoft/jwks-empty"] {
+        let mut options = Options::for_provider(Kind::Microsoft, Some(TENANT)).unwrap();
+        options.jwks_endpoint = Some(base.join(path).unwrap());
+        let provider = ExternalOAuth::new(
+            Kind::Microsoft,
+            Some("rust-client".into()),
+            Some(SecretValue::new("rust-example-only=&")),
+            options,
+        )
+        .unwrap()
+        .with_failure_tracking(failures.clone());
+        jwks_failures.push(provider.verify_id_token(&id_token).await.is_err());
+    }
+    assert_eq!(jwks_failures, [true, true, true]);
+    let mut telemetry = BTreeMap::new();
+    for _ in 0..8 {
+        let event = timeout(Duration::from_secs(2), events.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(event.name, "bond.failure");
+        let properties = event.properties.unwrap();
+        let key = format!(
+            "{}:{}",
+            properties["operation"].as_str().unwrap(),
+            properties["errorName"].as_str().unwrap(),
+        );
+        assert!(telemetry.insert(key, properties).is_none());
+    }
+    assert!(events.try_recv().is_err());
     let issuers = [
         microsoft_issuers(TENANT, Some(OTHER_TENANT)),
         microsoft_issuers("common", Some(TENANT)),
@@ -693,21 +722,29 @@ async fn microsoft_matches_published_token_refresh_and_graph_profiles() {
         output.status.success(),
         "published Microsoft OAuth fixture failed"
     );
-    assert_eq!(
-        json!({
-            "definitions": setup_definitions(Kind::Microsoft, &["CLIENT_ID", "CLIENT_SECRET", "TENANT_ID"]),
-            "path": authorize.path(),
-            "query": authorize.query_pairs().into_owned().collect::<BTreeMap<_, _>>(),
-            "token": token_json(token),
-            "refreshed": token_json(refreshed),
-            "refreshRefused": refresh_refused,
-            "outcomes": outcomes,
-            "telemetry": telemetry,
-            "issuers": issuers,
-            "claims": {"sub":verified.sub, "iss":verified.iss, "aud":verified.aud, "tid":verified.tid, "name":verified.name},
-        }),
-        serde_json::from_slice::<Value>(&output.stdout).unwrap()
-    );
+    let native = json!({
+        "definitions": setup_definitions(Kind::Microsoft, &["CLIENT_ID", "CLIENT_SECRET", "TENANT_ID"]),
+        "path": authorize.path(),
+        "query": authorize.query_pairs().into_owned().collect::<BTreeMap<_, _>>(),
+        "token": token_json(token),
+        "refreshed": token_json(refreshed),
+        "refreshRefused": refresh_refused,
+        "outcomes": outcomes,
+        "telemetry": telemetry,
+        "issuers": issuers,
+        "jwksFailures": jwks_failures,
+        "claims": {"sub":verified.sub, "iss":verified.iss, "aud":verified.aud, "tid":verified.tid, "name":verified.name},
+    });
+    let published = serde_json::from_slice::<Value>(&output.stdout).unwrap();
+    let native_fields = native.as_object().unwrap();
+    let published_fields = published.as_object().unwrap();
+    assert_eq!(native_fields.len(), published_fields.len());
+    for (field, value) in native_fields {
+        assert!(
+            published_fields.get(field) == Some(value),
+            "published Microsoft OAuth differs for {field}"
+        );
+    }
     assert_eq!(state.profile_calls.load(Ordering::SeqCst), 6);
     assert_eq!(state.jwks_calls.load(Ordering::SeqCst), 4);
     server.abort();

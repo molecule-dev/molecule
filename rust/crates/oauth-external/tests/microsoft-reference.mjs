@@ -5,9 +5,10 @@ import { pathToFileURL } from 'node:url'
 const [modules, base, tenant, otherTenant, personalTenant] = process.argv.slice(2)
 assert.equal(new URL(base).hostname, '127.0.0.1')
 const originalFetch = globalThis.fetch
+const discovery = `https://login.microsoftonline.com/${tenant}/discovery/v2.0/keys`
 const upstream = new Map([
   [`https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`, 'token'],
-  [`https://login.microsoftonline.com/${tenant}/discovery/v2.0/keys`, 'jwks'],
+  [discovery, 'jwks'],
   ['https://graph.microsoft.com/v1.0/me', 'profile'],
 ])
 globalThis.fetch = (input, options) => {
@@ -79,6 +80,21 @@ const claims = await provider.verifyIdToken(idToken)
 assert.deepEqual(await provider.verifyIdToken(idToken), claims)
 clearJwksCache()
 assert.deepEqual(await provider.verifyIdToken(idToken), claims)
+async function rejected(token) {
+  try {
+    await provider.verifyIdToken(token)
+    return false
+  } catch {
+    return true
+  }
+}
+const jwksFailures = [await rejected('rust-malformed')]
+for (const path of ['jwks-unavailable', 'jwks-empty']) {
+  clearJwksCache()
+  upstream.set(discovery, path)
+  jwksFailures.push(await rejected(idToken))
+}
+assert.deepEqual(jwksFailures, [true, true, true])
 const { sub, iss, aud, tid, name } = claims
 const issuers = [
   allowedIssuers(tenant, otherTenant),
@@ -97,6 +113,7 @@ process.stdout.write(
     outcomes,
     telemetry,
     issuers,
+    jwksFailures,
     claims: { sub, iss, aud, tid, name },
   }),
 )

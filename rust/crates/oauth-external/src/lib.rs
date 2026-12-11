@@ -22,7 +22,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use url::{Url, form_urlencoded};
 
-use jwks::MicrosoftKeys;
+use jwks::{KeyFailure, MicrosoftKeys};
 pub use jwks::{MicrosoftClaims, microsoft_issuers};
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
@@ -513,7 +513,35 @@ impl ExternalOAuth {
             .client_id
             .as_deref()
             .ok_or(HttpError::InvalidConfiguration)?;
-        keys.verify(token, audience).await
+        keys.verify(token, audience).await.map_err(|failure| {
+            let report =
+                |operation: &'static str, error_name: &'static str, message: &'static str| {
+                    if let Some(failures) = &self.failures {
+                        failures.track(BondFailure {
+                            bond: "oauth-microsoft",
+                            operation,
+                            error_name,
+                            message: Some(message),
+                            detail: None,
+                        });
+                    }
+                };
+            match failure {
+                KeyFailure::Validation(error) => {
+                    report("verifyIdToken", "Error", "ID token validation failed");
+                    error
+                }
+                KeyFailure::Request(error) => {
+                    report("getJwks", "Error", "Signing key request failed");
+                    error
+                }
+                KeyFailure::Empty => {
+                    report("getJwks", "Error", "Empty signing key response");
+                    report("verifyIdToken", "Error", "ID token validation failed");
+                    HttpError::InvalidResponse
+                }
+            }
+        })
     }
 
     pub async fn clear_jwks_cache(&self) -> Result<(), HttpError> {
