@@ -4,10 +4,15 @@ use axum::{Json, Router, extract::State, http::HeaderMap, routing::post};
 use molecule_api::{
     bond::Registry,
     database::{Cell, DATABASE, Database, ErrorKind, Parameter, ParameterType},
+    notification_center::{
+        BulkNotification, CreateNotification, NotificationCenter, NotificationQuery,
+    },
 };
 use molecule_api_database_d1::{D1, RestBinding, RestOptions};
+use molecule_api_notification_center_database::DatabaseNotificationCenter;
 use molecule_api_sqlx::{FailureReporter, Sqlite};
 use serde_json::{Map, Value, json};
+use uuid::Uuid;
 
 #[tokio::test]
 async fn d1_rest_contract_runs_sqlite_with_real_reordered_parameters_and_normalized_rows() {
@@ -20,6 +25,7 @@ async fn d1_rest_contract_runs_sqlite_with_real_reordered_parameters_and_normali
         ))),
     );
     let db = registry.require(DATABASE).unwrap();
+    assert!(!db.supports_interactive_transactions());
     assert_eq!(
         db.begin().await.err().unwrap().code(),
         Some("D1_INTERACTIVE_TRANSACTION_UNSUPPORTED")
@@ -86,6 +92,56 @@ async fn d1_rest_contract_runs_sqlite_with_real_reordered_parameters_and_normali
         Some(0)
     );
     db.close().await;
+}
+
+#[tokio::test]
+async fn notification_bulk_is_atomic_on_sqlite_and_sequential_on_d1() {
+    let sqlite: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let d1: Arc<dyn Database> = Arc::new(D1::new(Arc::new(
+        RestBinding::new("rust-d1-fixture-token", sqlite_fixture().await).unwrap(),
+    )));
+    for (database, expected) in [(sqlite, 0), (d1, 1)] {
+        let provider = DatabaseNotificationCenter::open(database.clone())
+            .await
+            .unwrap();
+        database
+            .query(
+                "CREATE TRIGGER rust_reject_notification BEFORE INSERT ON notifications
+                 WHEN NEW.title = 'rust-denied' BEGIN SELECT RAISE(ABORT, 'rust fixture'); END",
+                &[],
+            )
+            .await
+            .unwrap();
+        let user = Uuid::new_v4();
+        assert!(provider.send_bulk(Vec::new()).await.unwrap().is_empty());
+        let notifications = ["rust-first", "rust-denied", "rust-last"]
+            .into_iter()
+            .map(|title| BulkNotification {
+                user_id: user,
+                notification: CreateNotification {
+                    kind: "rust-bulk".into(),
+                    title: title.into(),
+                    body: "rust-fixture".into(),
+                    data: None,
+                    channels: None,
+                },
+            })
+            .collect();
+        assert!(provider.send_bulk(notifications).await.is_err());
+        let page = provider
+            .get_all(user, NotificationQuery::default())
+            .await
+            .unwrap();
+        assert_eq!(page.total, expected);
+        assert_eq!(
+            page.items.first().map(|item| item.title.as_str()),
+            (expected == 1).then_some("rust-first")
+        );
+    }
 }
 
 #[tokio::test]
@@ -195,7 +251,15 @@ async fn handle(
             _ => panic!("unexpected D1 fixture binding"),
         })
         .collect::<Vec<_>>();
-    let result = db.query(sql, &params).await.unwrap();
+    let result = match db.query(sql, &params).await {
+        Ok(result) => result,
+        Err(_) if values.iter().any(|value| value == "rust-denied") => {
+            return Json(
+                json!({"success":false,"errors":[{"code":7500,"message":"D1_ERROR: fixture constraint"}]}),
+            );
+        }
+        Err(error) => panic!("unexpected D1 fixture error: {error}"),
+    };
     let rows = result
         .rows
         .into_iter()

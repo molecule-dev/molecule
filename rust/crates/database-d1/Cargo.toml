@@ -17,8 +17,10 @@ url.workspace = true
 
 [dev-dependencies]
 axum.workspace = true
+molecule-api-notification-center-database = { path = "../notification-center", version = "=0.1.0" }
 molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
 tokio.workspace = true
+uuid.workspace = true
 
 [lints]
 workspace = true

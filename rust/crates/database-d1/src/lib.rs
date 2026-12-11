@@ -76,6 +76,10 @@ impl D1 {
 }
 
 impl Database for D1 {
+    fn supports_interactive_transactions(&self) -> bool {
+        false
+    }
+
     fn query<'a>(
         &'a self,
         text: &'a str,

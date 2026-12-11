@@ -19,6 +19,12 @@ const STATEMENTS: [&str; 4] = [
 ];
 
 pub(super) async fn ensure(database: &dyn Database) -> Result<(), DatabaseError> {
+    if !database.supports_interactive_transactions() {
+        for sql in STATEMENTS {
+            database.schema_query("notification-center", sql).await?;
+        }
+        return Ok(());
+    }
     let mut transaction = database.begin_schema("notification-center").await?;
     for sql in STATEMENTS {
         transaction.query(sql, &[]).await?;

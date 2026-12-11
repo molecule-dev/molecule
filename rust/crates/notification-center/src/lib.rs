@@ -103,6 +103,13 @@ impl NotificationCenter for DatabaseNotificationCenter {
         if notifications.is_empty() {
             return Ok(Vec::new());
         }
+        if !self.database.supports_interactive_transactions() {
+            let mut rows = Vec::with_capacity(notifications.len());
+            for entry in notifications {
+                rows.push(self.send(entry.user_id, entry.notification).await?);
+            }
+            return Ok(rows);
+        }
         let table = self.notifications.clone();
         with_transaction(self.database.as_ref(), |transaction| {
             Box::pin(async move {

@@ -174,6 +174,11 @@ pub trait Database: Send + Sync {
         SqlDialect::default()
     }
 
+    /// Whether a caller can open a transaction and issue individual statements on it.
+    fn supports_interactive_transactions(&self) -> bool {
+        true
+    }
+
     fn query<'a>(
         &'a self,
         text: &'a str,
