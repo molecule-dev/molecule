@@ -8936,10 +8936,35 @@
           "mode": "contract",
           "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
           "case": "workspace_bundle_restores_sha256_object_format"
+        },
+        {
+          "case": "workspace_restore_matches_published_branches_detached_head_and_unborn_head",
+          "mode": "contract",
+          "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
+          "receipt": "rust/evidence/git-workspace-published-restore-contract.json"
+        },
+        {
+          "case": "workspace_bundle_integrity_matches_published_restore_verification",
+          "mode": "contract",
+          "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
+          "receipt": "rust/evidence/git-workspace-published-restore-contract.json"
+        },
+        {
+          "case": "workspace_restores_all_refs_and_explicit_head_states_without_overwriting_files",
+          "mode": "contract",
+          "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
+          "receipt": "rust/evidence/git-workspace-published-restore-contract.json"
+        },
+        {
+          "case": "workspace_bundle_restores_sha256_object_format",
+          "mode": "contract",
+          "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
+          "receipt": "rust/evidence/git-workspace-published-restore-contract.json"
         }
       ],
       "implementation": [
-        "rust/crates/git-workspace/src/lib.rs"
+        "rust/crates/git-workspace/src/lib.rs",
+        "rust/crates/git-workspace/src/restore.rs"
       ]
     },
     "@molecule/api-hotels": {
