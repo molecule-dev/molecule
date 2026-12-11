@@ -3302,6 +3302,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "audio_jobs_require_ownership_in_standalone_and_shared_render_routes",
+          "mode": "contract",
+          "path": "rust/crates/video-render/tests/video_web_contract.rs",
+          "receipt": "rust/evidence/audio-render-owned-shared-routes-contract.json"
+        },
+        {
           "case": "audio_http_validation_matches_published_optional_wire_fields",
           "mode": "contract",
           "path": "rust/crates/audio-render/tests/audio_render_contract.rs",
@@ -20184,6 +20190,12 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "audio_jobs_require_ownership_in_standalone_and_shared_render_routes",
+          "mode": "contract",
+          "path": "rust/crates/video-render/tests/video_web_contract.rs",
+          "receipt": "rust/evidence/audio-render-owned-shared-routes-contract.json"
+        },
         {
           "case": "video_http_confines_inputs_and_matches_the_status_contract",
           "mode": "contract",
