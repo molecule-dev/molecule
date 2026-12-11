@@ -4550,6 +4550,18 @@
         "path": "go/bonds/codesandbox/e2b/live_test.go",
         "case": "TestE2BIsolatedSandboxLive",
         "receipt": "go/evidence/vendor-live-e2b-startup-557c03ebb1.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/protocol_test.go",
+        "case": "TestE2BScopedControlPlaneAndProcessProtocol",
+        "receipt": "go/evidence/stub-server-e2b-hibernation-f86712dbe5.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BIsolatedSandboxLive",
+        "receipt": "go/evidence/vendor-live-e2b-hibernation-f86712dbe5.json"
       }
     ]
   },
