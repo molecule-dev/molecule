@@ -2,6 +2,8 @@ package pi
 
 import (
 	"encoding/json"
+	"iter"
+	"slices"
 	"strings"
 
 	"github.com/molecule-dev/molecule/go/core/agentrun"
@@ -20,11 +22,13 @@ type event struct {
 	Success *bool  `json:"success"`
 	Message struct {
 		Role       string `json:"role"`
+		Provider   string `json:"provider"`
+		Model      string `json:"model"`
 		StopReason string `json:"stopReason"`
 		Usage      *usage `json:"usage"`
 		Content    []struct {
-			Type string `json:"type"`
-			Text string `json:"text"`
+			Type string          `json:"type"`
+			Text json.RawMessage `json:"text"`
 		} `json:"content"`
 	} `json:"message"`
 	Compaction struct {
@@ -32,19 +36,31 @@ type event struct {
 	} `json:"result"`
 }
 
-func summarize(stdout string) agentruntime.Summary {
+// SplitJSONLRecords keeps each nonblank record with its original spacing.
+func SplitJSONLRecords(stdout string) []string {
+	return slices.AppendSeq([]string{}, jsonlRecords(stdout))
+}
+
+func jsonlRecords(stdout string) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for line := range strings.SplitSeq(stdout, "\n") {
+			line = strings.TrimSuffix(line, "\r")
+			if strings.TrimSpace(line) != "" && !yield(line) {
+				return
+			}
+		}
+	}
+}
+
+func summarize(stdout, expectedModel string) agentruntime.Summary {
 	var result agentruntime.Summary
 	if len(stdout) > 2<<20 {
 		return result
 	}
-	var session, settled, retryFailed bool
+	var session, settled, retryFailed, wrongModel bool
 	var stopReason string
 	records := 0
-	for line := range strings.SplitSeq(stdout, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
+	for line := range jsonlRecords(stdout) {
 		records++
 		var message event
 		if json.Unmarshal([]byte(line), &message) != nil {
@@ -52,7 +68,9 @@ func summarize(stdout string) agentruntime.Summary {
 		}
 		switch message.Kind {
 		case "session":
-			session = records == 1
+			if records == 1 {
+				session = true
+			}
 		case "agent_settled":
 			settled = true
 		case "auto_retry_end":
@@ -67,16 +85,20 @@ func summarize(stdout string) agentruntime.Summary {
 			}
 			addUsage(&result, message.Message.Usage)
 			stopReason = message.Message.StopReason
+			if message.Message.Provider != "" && message.Message.Model != "" && message.Message.Provider+"/"+message.Message.Model != expectedModel {
+				wrongModel = true
+			}
 			var text []string
 			for _, part := range message.Message.Content {
-				if part.Type == "text" && part.Text != "" {
-					text = append(text, part.Text)
+				var value *string
+				if part.Type == "text" && json.Unmarshal(part.Text, &value) == nil && value != nil {
+					text = append(text, *value)
 				}
 			}
 			result.Text = strings.Join(text, "\n\n")
 		}
 	}
-	result.Complete = session && settled && !retryFailed && stopReason == "stop"
+	result.Complete = session && settled && !retryFailed && !wrongModel && stopReason == "stop"
 	return result
 }
 

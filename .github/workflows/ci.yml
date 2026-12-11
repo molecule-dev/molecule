@@ -1134,12 +1134,13 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-flights-amadeus@1.0.3 @molecule/api-hotels-amadeus@1.0.3 @molecule/api-travel-amadeus@1.0.3
           printf 'MOLECULE_TEST_AMADEUS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
-      - name: Install the published suite summary reference
+      - name: Install the published agent and suite summary references
         run: |
           fixture="$RUNNER_TEMP/go-ai-tools-reference"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
-            @molecule/api-ai-tools@2.2.4
+            @molecule/api-ai-tools@2.2.4 @molecule/api-agent-runtime-pi@1.0.11
           printf 'MOLECULE_TEST_GO_AI_TOOLS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_PI_RUNTIME_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_GO_PLAYWRIGHT_TRACE=%s\n' \
             "$GITHUB_WORKSPACE/packages/api/core/ai-tools/src/__tests__/fixtures/trace-follow-401.zip" >> "$GITHUB_ENV"
       - name: Install the pinned Yjs clients and published collaboration provider

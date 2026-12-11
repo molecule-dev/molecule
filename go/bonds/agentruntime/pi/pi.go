@@ -47,6 +47,7 @@ var npmPackage = regexp.MustCompile(`^@earendil-works/pi-coding-agent@[0-9]+\.[0
 var modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$`)
 var providerName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 var environmentName = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,63}$`)
+var thinkingSuffix = regexp.MustCompile(`:(off|minimal|low|medium|high|xhigh|max)$`)
 
 func New(config Config) (*Provider, error) {
 	if config.CLIPackage == "" {
@@ -121,6 +122,7 @@ func (p *Provider) Run(ctx context.Context, spec agentrun.Spec, options agentrun
 	}
 	env := map[string]string{access.KeyEnv: key, "PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1", "PI_TELEMETRY": "0", "PI_CODING_AGENT_DIR": "/workspace/.go-agent-config"}
 	args := []string{"--mode", "json", "--no-session", "--offline", "--no-approve", "--model", qualified, "--tools", strings.Join(p.config.Tools, ",")}
+	expectedModel := thinkingSuffix.ReplaceAllString(qualified, "")
 	return agentruntime.Execute(ctx, p.config.SandboxConfig, spec, options, agentruntime.Prepared{Package: p.config.CLIPackage, Binary: "pi", Args: args,
-		ModelHost: access.Host, ModelEnv: env, Parse: summarize})
+		ModelHost: access.Host, ModelEnv: env, Parse: func(stdout string) agentruntime.Summary { return summarize(stdout, expectedModel) }})
 }

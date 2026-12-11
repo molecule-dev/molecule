@@ -36,6 +36,7 @@ type fixture struct {
 	model          bool
 	emitCredential bool
 	block          bool
+	piModel        string
 }
 
 func (*fixture) Name() string { return "go-agent-test-sandbox" }
@@ -117,10 +118,14 @@ func (f *fixture) Exec(ctx context.Context, command string, options codesandbox.
 				!strings.Contains(command, "'openai/gpt-6.2-sol'") || !strings.Contains(command, "--no-approve") {
 				f.t.Fatal("Pi model or credential selection diverged")
 			}
+			model := f.piModel
+			if model == "" {
+				model = "gpt-6.2-sol"
+			}
 			result.Stdout = fmt.Sprintf(`{"type":"session"}
-{"type":"message_end","message":{"role":"assistant","stopReason":"stop","usage":{"input":21,"output":12,"cacheRead":4},"content":[{"type":"text","text":%q}]}}
+{"type":"message_end","message":{"role":"assistant","provider":"openai","model":%q,"stopReason":"stop","usage":{"input":21,"output":12,"cacheRead":4},"content":[{"type":"text","text":%q}]}}
 {"type":"agent_settled"}
-`, "Finished edit. "+modelToken)
+`, model, "Finished edit. "+modelToken)
 		} else {
 			if options.Environment["ANTHROPIC_API_KEY"] != modelToken || options.Environment["OPENAI_API_KEY"] != "" || !strings.Contains(command, "'--permission-mode' 'acceptEdits'") {
 				f.t.Fatal("Claude invocation did not use the confined edit permission mode")
@@ -243,5 +248,17 @@ func TestAgentRunTimeoutStillDestroysTheGuest(t *testing.T) {
 	out, err := provider.Run(ctx, testSpec(), agentrun.Options{Env: credentials()})
 	if err == nil || errors.Is(err, agentrun.ErrSpec) || out.ExitStatus != agentrun.TimedOut || !guest.destroyed || !guest.model || out.Patch != "" {
 		t.Fatalf("whole-run deadline or cleanup was lost: %v", err)
+	}
+}
+
+func TestPiRefusesACompletedResultFromAnotherModel(t *testing.T) {
+	guest := &fixture{t: t, variant: "pi", piModel: "go-unexpected-model"}
+	provider, err := pi.New(pi.Config{SandboxConfig: pi.SandboxConfig{Sandbox: guest, CLIPath: "/usr/local/bin/pi"}, DefaultModel: "gpt-6.2-sol"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := provider.Run(t.Context(), testSpec(), agentrun.Options{Env: credentials()})
+	if err == nil || out.ExitStatus != agentrun.Failed || out.Patch != "" || !guest.destroyed || !guest.model {
+		t.Fatal("a substituted model produced a completed run or left the sandbox open")
 	}
 }
