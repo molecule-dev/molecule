@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "c699607fd0c8f0df2fb1acbe7cc74b1cab7cbb94",
+  "sourceTree": "0cde0b6308340826c1acd62ba2659fe18adc8edc",
+  "reference": {
+    "npm": "@molecule/api-resource-event-type@1.1.0",
+    "fixture": "rust/crates/event-type/tests/event-type-reference.mjs"
+  },
+  "scope": "The published Express router and Axum shared an isolated PostgreSQL 16 database in Docker. Both matched 21 HTTP outcomes across the nine routes for authenticated event CRUD, owner isolation, published details, availability, weekly rule replacement, rule ordering, multi-field validation, and repeated dates. Rust and Express each changed or read rows written by the other. Native SQLite and PostgreSQL passed booking-window validation, serialized concurrent schema and rule updates, and strict Clippy.",
+  "referenceDifference": "A reversed interval passes the published Zod shape but fails its PostgreSQL constraint after a preceding rule has already been inserted. The published endpoint responds 500 and leaves a partial replacement. Rust responds 400 and preserves the prior schedule. The reversed-interval behavior remains a documented public-contract difference.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_event_catalog_and_atomic_availability",
+          "path": "rust/crates/event-type/tests/event_type_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "event_types_share_http_and_availability_with_the_published_provider",
+          "path": "rust/crates/event-type/tests/event_type_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}
