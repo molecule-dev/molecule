@@ -15387,13 +15387,19 @@
         "case": "hosted_screenshot_rejects_unbounded_requests_and_preserves_service_errors",
         "mode": "stub-server",
         "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+      },
+      {
+        "case": "hosted_screenshot_matches_published_sources_formats_limits_and_refusals",
+        "mode": "stub-server",
+        "path": "rust/crates/render-hosted/tests/hosted_contract.rs",
+        "receipt": "rust/evidence/molecule-screenshots-published-broker-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/render-hosted/src/screenshot.rs",
       "rust/crates/render-hosted/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-screenshots-puppeteer": {
     "status": "partial",

@@ -18771,7 +18771,7 @@
         "@molecule/api-screenshots",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "hosted_screenshot_sends_typed_sources_and_returns_verified_image_metadata",
@@ -18782,6 +18782,12 @@
           "case": "hosted_screenshot_rejects_unbounded_requests_and_preserves_service_errors",
           "mode": "stub-server",
           "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+        },
+        {
+          "case": "hosted_screenshot_matches_published_sources_formats_limits_and_refusals",
+          "mode": "stub-server",
+          "path": "rust/crates/render-hosted/tests/hosted_contract.rs",
+          "receipt": "rust/evidence/molecule-screenshots-published-broker-contract.json"
         }
       ],
       "implementation": [
