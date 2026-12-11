@@ -22,6 +22,65 @@ type httpMetadata struct {
 	Data       any    `json:"data"`
 }
 
+func TestWorkflowCustomEvaluatorAndStopMatchPublishedEngine(t *testing.T) {
+	reference := os.Getenv("MOLECULE_TEST_WORKFLOW_ENGINE_NODE_DIR")
+	if reference == "" {
+		t.Skip("requires the pinned published TypeScript workflow engine")
+	}
+	if !filepath.IsAbs(reference) {
+		t.Fatal("use an absolute path for the TypeScript workflow fixture")
+	}
+	workflow := Definition{Trigger: "go-start", TriggerInput: map[string]any{"initial": "go-input"}, Steps: []Step{
+		Delay{Milliseconds: 1},
+		Condition{Expression: "go initial gate"},
+		Action{Name: "go-capture", Params: map[string]any{"label": "${$.initial}/${$.ready}"}, Output: "observed"},
+		Condition{Expression: "go stop gate"},
+		Action{Name: "go-forbidden"},
+	}}
+	engine, err := New(Options{
+		Triggers: map[string]Trigger{"go-start": func(_ context.Context, values map[string]any) (map[string]any, error) {
+			values["ready"] = "go-ready"
+			return map[string]any{"go-trigger-return": true}, nil
+		}},
+		Actions: map[string]Handler{"go-capture": func(_ context.Context, params map[string]any) (any, error) {
+			return params["label"], nil
+		}},
+		Evaluator: func(expression string, values map[string]any) bool {
+			return expression == "go initial gate" && values["ready"] == "go-ready"
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual := engine.Execute(t.Context(), workflow)
+	encoded, err := json.Marshal(workflow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", `
+import {readFileSync} from 'node:fs';
+import {createWorkflowEngine} from '@molecule/api-ai-workflow-engine';
+const engine = createWorkflowEngine({
+  triggers:{'go-start':values=>{values.ready='go-ready';return {'go-trigger-return':true};}},
+  actions:{'go-capture':params=>params.label},
+  conditionEvaluator:(expression,values)=>expression==='go initial gate'&&values.ready==='go-ready',
+});
+process.stdout.write(JSON.stringify(await engine.execute(JSON.parse(readFileSync(0,'utf8')))));
+`)
+	command.Dir = reference
+	command.Env = []string{"PATH=" + os.Getenv("PATH")}
+	command.Stdin = bytes.NewReader(encoded)
+	output, err := command.Output()
+	var expected Run
+	if err != nil || json.Unmarshal(output, &expected) != nil {
+		t.Fatal("could not compare the workflow with the published engine")
+	}
+	if !reflect.DeepEqual(actual, expected) || !actual.OK || len(actual.Trace) != 4 || actual.Trace[3].Outcome != Skipped ||
+		actual.Context["observed"] != "go-input/go-ready" {
+		t.Fatal("the custom gate, delay, or stopped workflow output differed from the published engine")
+	}
+}
+
 func TestWorkflowHTTPPreservesResponseMetadata(t *testing.T) {
 	fixture := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/go-empty" {
