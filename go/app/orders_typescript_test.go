@@ -102,8 +102,10 @@ func verifyPublishedOrders(t *testing.T, fixture string, publishedSchema bool) {
 		Native, Foreign order.Order
 		Errors          []map[string]any
 		History         []order.Event
+		Pages           []order.Page
 	}
-	if json.Unmarshal(output, &reference) != nil || !isID(reference.Foreign.ID) || len(reference.Errors) != 5 || len(reference.History) != 6 {
+	if json.Unmarshal(output, &reference) != nil || !isID(reference.Foreign.ID) || len(reference.Errors) != 5 || len(reference.History) != 6 ||
+		len(reference.Pages) != 4 {
 		t.Fatal("the published order provider returned an invalid result")
 	}
 	if !reflect.DeepEqual(reference.Native, created) {
@@ -144,6 +146,18 @@ func verifyPublishedOrders(t *testing.T, fixture string, publishedSchema bool) {
 	var foreign order.Order
 	if json.Unmarshal(app.call(200, "GET", foreignPath, buyerToken, "").Body.Bytes(), &foreign) != nil || !reflect.DeepEqual(foreign, reference.Foreign) {
 		t.Fatal("Go read a different order from the published provider's persisted version")
+	}
+	for index, query := range []string{
+		"?page=0x2&limit=0b1",
+		"?page=%EF%BB%BF0o1&limit=-5&status=pending",
+		"?page=2&page=1&limit=1&limit=2",
+		"?page=NaN&limit=Infinity",
+	} {
+		var actual order.Page
+		if json.Unmarshal(app.call(200, "GET", route+query, buyerToken, "").Body.Bytes(), &actual) != nil ||
+			!reflect.DeepEqual(actual, reference.Pages[index]) {
+			t.Fatalf("order listing query %d differed from the published provider", index+1)
+		}
 	}
 	if json.Unmarshal(app.call(200, "POST", foreignPath+"/cancel", buyerToken, `{"reason":"go-reference-cancel"}`).Body.Bytes(), &foreign) != nil || foreign.Status != order.Cancelled {
 		t.Fatal("the buyer could not cancel its pending published order through Go")
@@ -235,7 +249,9 @@ try {
   assert.equal(foreign.total,native.total);
   assert.deepEqual((await call('GET','?status=pending&limit=1',buyer,200)).data,[foreign]);
   assert.deepEqual((await call('GET','',outsider,200)).data,[]);
-  process.stdout.write(JSON.stringify({native,foreign,errors,history}));
+  const queries=['?page=0x2&limit=0b1','?page=%EF%BB%BF0o1&limit=-5&status=pending','?page=2&page=1&limit=1&limit=2','?page=NaN&limit=Infinity'];
+  const pages=await Promise.all(queries.map(query=>call('GET',query,buyer,200)));
+  process.stdout.write(JSON.stringify({native,foreign,errors,history,pages}));
 } finally {
   await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
   await pool.end();

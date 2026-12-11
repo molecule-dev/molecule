@@ -16,6 +16,7 @@ import (
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/order"
 	"github.com/molecule-dev/molecule/go/resources/product"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 const orderStatusCheck = `CHECK ("status" IN ('pending','confirmed','processing','shipped','delivered','cancelled','refunded'))`
@@ -147,14 +148,25 @@ func (h handlers) createOrder(w http.ResponseWriter, r *http.Request, viewer ide
 
 func (h handlers) listOrders(w http.ResponseWriter, r *http.Request, viewer identity) {
 	query := r.URL.Query()
-	page, _ := queryNumber(query.Get("page"))
-	limit, _ := queryNumber(query.Get("limit"))
+	page := orderListNumber(query["page"])
+	limit := orderListNumber(query["limit"])
 	if limit == 0 {
 		limit = 20
 	}
 	result, err := h.orders.List(r.Context(), viewer.UserID, order.Status(query.Get("status")),
 		int(min(21_474_836, max(1, math.Trunc(page)))), int(min(100, max(1, math.Trunc(limit)))))
 	orderResponse(w, 200, result, err, "listFailed", "Failed to list orders")
+}
+
+func orderListNumber(values []string) float64 {
+	if len(values) != 1 {
+		return 0
+	}
+	value := validation.QueryNumber(values[0])
+	if math.IsNaN(value) {
+		return 0
+	}
+	return value
 }
 
 func (h handlers) readOrder(w http.ResponseWriter, r *http.Request, viewer identity) {
