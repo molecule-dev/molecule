@@ -26730,6 +26730,24 @@
         "path": "go/ai/workflowengine/published_typescript_test.go",
         "case": "TestWorkflowHTTPPreservesResponseMetadata/published-fetch",
         "receipt": "go/evidence/local-live-workflow-condition-comparisons-8f3e33c1a4.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/ai/workflowengine/published_typescript_test.go",
+        "case": "TestWorkflowConditionComparisonsMatchPublishedEngine",
+        "receipt": "go/evidence/local-live-workflow-templates-aacd82d3c5.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/ai/workflowengine/published_typescript_test.go",
+        "case": "TestWorkflowHTTPPreservesResponseMetadata/published-fetch",
+        "receipt": "go/evidence/local-live-workflow-templates-aacd82d3c5.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/ai/workflowengine/published_typescript_test.go",
+        "case": "TestWorkflowTemplateValuesMatchPublishedEngine",
+        "receipt": "go/evidence/local-live-workflow-templates-aacd82d3c5.json"
       }
     ]
   },
