@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "cd79705651b77eb077032f8ca60a084107f75fbf",
+  "sourceTree": "a7e57bf6862e14faad5ed8cc196eee7503a4733d",
+  "environment": "Saved molecule Codex Cloud",
+  "cases": ["notification_bulk_is_atomic_on_sqlite_and_sequential_on_d1"],
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 },
+  "scope": "The native D1 bond used a loopback REST fixture backed by a real SQLite engine. A database trigger rejected the second notification in a batch on both providers. Transactional SQLite rolled back the first notification. The D1 bond declared that interactive transactions are unavailable, preserved the first committed notification, and stopped at the rejected entry. Empty batches performed no writes."
+}

@@ -12471,6 +12471,12 @@
           "receipt": "rust/evidence/sqlite-notification-provider-published-interoperability.json"
         },
         {
+          "case": "notification_bulk_is_atomic_on_sqlite_and_sequential_on_d1",
+          "mode": "stub-server",
+          "path": "rust/crates/database-d1/tests/d1_contract.rs",
+          "receipt": "rust/evidence/d1-notification-bulk-capability-stub.json"
+        },
+        {
           "case": "Notification preferences persisted through the injected database bond in the four scaffold cases",
           "mode": "client-e2e",
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/47797929621/job/146556457382",
