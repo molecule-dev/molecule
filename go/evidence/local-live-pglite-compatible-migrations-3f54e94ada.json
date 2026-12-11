@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "3f54e94adaeefb066b5ede6f02e19707704d1aae",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T17:02:47Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/database/pglite/migrate_test.go",
+      "case": "TestPGliteCompatibleMigrations/ordered-concurrent-and-repeatable",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/pglite/migrate_test.go",
+      "case": "TestPGliteCompatibleMigrations/legacy-and-unapplied-duplicate",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/pglite/migrate_test.go",
+      "case": "TestPGliteCompatibleMigrations/collects-failures-without-exposing-sql",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/pglite/migrate_test.go",
+      "case": "TestPGliteMigrationIdempotencyErrors",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/pglite/published_typescript_test.go",
+      "case": "TestPGlitePublishedTypeScriptRoundTrip",
+      "status": "passed"
+    }
+  ]
+}

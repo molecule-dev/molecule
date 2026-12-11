@@ -6174,7 +6174,8 @@
       "go/bonds/database/pglite/browser_js.go",
       "go/bonds/database/pglite/instances.go",
       "go/bonds/database/postgresql/lease.go",
-      "go/bonds/database/pglite/extensions.go"
+      "go/bonds/database/pglite/extensions.go",
+      "go/bonds/database/pglite/migrate.go"
     ],
     "checks": [
       {
@@ -6447,6 +6448,35 @@
         "path": "go/bonds/database/pglite/extensions_test.go",
         "case": "TestPGlitePackagedExtensionsShareDiskWithPublishedProvider",
         "receipt": "go/evidence/local-live-pglite-extensions-15122a881b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/pglite/migrate_test.go",
+        "case": "TestPGliteCompatibleMigrations/ordered-concurrent-and-repeatable",
+        "receipt": "go/evidence/local-live-pglite-compatible-migrations-3f54e94ada.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/pglite/migrate_test.go",
+        "case": "TestPGliteCompatibleMigrations/legacy-and-unapplied-duplicate",
+        "receipt": "go/evidence/local-live-pglite-compatible-migrations-3f54e94ada.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/pglite/migrate_test.go",
+        "case": "TestPGliteCompatibleMigrations/collects-failures-without-exposing-sql",
+        "receipt": "go/evidence/local-live-pglite-compatible-migrations-3f54e94ada.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/pglite/published_typescript_test.go",
+        "case": "TestPGlitePublishedTypeScriptRoundTrip",
+        "receipt": "go/evidence/local-live-pglite-compatible-migrations-3f54e94ada.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/database/pglite/migrate_test.go",
+        "case": "TestPGliteMigrationIdempotencyErrors"
       }
     ]
   },
