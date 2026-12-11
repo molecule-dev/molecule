@@ -293,8 +293,12 @@ type Config struct {
 	OrderCurrency string
 	// OrderTerms supplies trusted tax, shipping, discounts and verified payment references.
 	OrderTerms order.TermsResolver
-	// OrderMerchant controls merchant lifecycle actions. A nil policy denies these actions.
+	// OrderMerchant controls merchant lifecycle actions by actor and order ID.
 	OrderMerchant order.MerchantAuthorizer
+	// OrderLifecyclePolicy authorizes merchant actions with the persisted order
+	// and originating HTTP request. Configure only one order merchant policy.
+	// Without a policy, merchant actions are denied.
+	OrderLifecyclePolicy func(context.Context, order.LifecycleChange, *http.Request) (bool, error)
 	// ReputationThresholds overrides the default score levels when selected.
 	ReputationThresholds []int64
 	// StreakRules provides server-side reset windows and freezes for the streak resource.
@@ -927,7 +931,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		}
 	}
 	if resources[ResourceOrder] {
-		h.orders, err = order.New(transactionalStore, orderPricing, cfg.OrderTerms, cfg.OrderMerchant, clock)
+		h.orders, err = newOrderService(cfg, transactionalStore, orderPricing, clock)
 		if err != nil {
 			return nil, err
 		}

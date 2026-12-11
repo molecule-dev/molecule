@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -53,8 +56,12 @@ func verifyPublishedOrders(t *testing.T, fixture string, publishedSchema bool) {
 	access := custom.New(custom.Config{})
 	var merchantID string
 	config := Config{Database: pool, Permissions: access, Resources: []Resource{ResourceUser, ResourceProduct, ResourceOrder},
-		OrderMerchant: func(_ context.Context, actor, id, buyer string) bool {
-			return actor == merchantID && actor != buyer && isID(id)
+		OrderLifecyclePolicy: func(_ context.Context, change order.LifecycleChange, request *http.Request) (bool, error) {
+			row := change.Order
+			return request != nil && request.Header.Get("X-Go-Fixture-Scope") == "go-order-merchant" &&
+				change.ActorID == merchantID && change.ActorID != row.UserID && isID(row.ID) &&
+				row.Total == 419300 && row.Notes != nil && *row.Notes == "go-reference-order" &&
+				row.ShippingAddressJSON != nil && strings.Contains(*row.ShippingAddressJSON, "Go Fixture Lane"), nil
 		}}
 	app := newResourceFixture(t, config)
 	buyerToken, buyer := app.signup("go-order-reference-buyer")
@@ -141,6 +148,26 @@ func verifyPublishedOrders(t *testing.T, fixture string, publishedSchema bool) {
 	if json.Unmarshal(app.call(200, "POST", foreignPath+"/cancel", buyerToken, `{"reason":"go-reference-cancel"}`).Body.Bytes(), &foreign) != nil || foreign.Status != order.Cancelled {
 		t.Fatal("the buyer could not cancel its pending published order through Go")
 	}
+	var scoped order.Order
+	if json.Unmarshal(app.call(201, "POST", route, buyerToken, input).Body.Bytes(), &scoped) != nil || !isID(scoped.ID) {
+		t.Fatal("could not create the scoped merchant fixture")
+	}
+	scopedPath := route + "/" + scoped.ID
+	var denial map[string]any
+	if json.Unmarshal(app.call(403, "PUT", scopedPath+"/status", merchantToken, `{"status":"confirmed"}`).Body.Bytes(), &denial) != nil ||
+		!reflect.DeepEqual(denial, reference.Errors[2]) {
+		t.Fatal("the request-aware policy admitted a merchant without the request scope")
+	}
+	request := httptest.NewRequest("PUT", scopedPath+"/status", strings.NewReader(`{"status":"confirmed"}`))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Authorization", "Bearer "+merchantToken)
+	request.Header.Set("X-Go-Fixture-Scope", "go-order-merchant")
+	reply := httptest.NewRecorder()
+	app.runtime.ServeHTTP(reply, request)
+	var allowed order.Order
+	if reply.Code != http.StatusOK || json.Unmarshal(reply.Body.Bytes(), &allowed) != nil || allowed.Status != order.Confirmed {
+		t.Fatal("the persisted row and scoped request did not authorize the merchant change")
+	}
 }
 
 const publishedOrdersProgram = `
@@ -166,9 +193,10 @@ const server = app.listen(0,'127.0.0.1');
 try {
   await once(server,'listening');
   const base = 'http://127.0.0.1:'+server.address().port+'/api/orders';
-  const call = async(method,path,user,status,body)=>{
+  const call = async(method,path,user,status,body,scope)=>{
     const headers={'Content-Type':'application/json'};
     if (user) headers['X-Go-Fixture-User']=user;
+    if (scope) headers['X-Go-Fixture-Scope']=scope;
     const response=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
     assert.equal(response.status,status,method+' '+path);
     return response.json();
@@ -185,15 +213,19 @@ try {
     await call('POST','',buyer,400,{items:[]}),
   ];
   await call('PUT',path+'/status',merchant,403,{status:'confirmed'});
-  setOrderMerchantAuthorizer((row,user)=>user===merchant&&user!==row.userId);
-  await call('PUT',path+'/status',merchant,409,{status:'shipped'});
+  const scope='go-order-merchant';
+  setOrderMerchantAuthorizer((row,user,req)=>user===merchant&&user!==row.userId&&
+    Number(row.total)===4193&&row.notes==='go-reference-order'&&
+    JSON.stringify(row.shippingAddress).includes('Go Fixture Lane')&&req.headers['x-go-fixture-scope']===scope);
+  await call('PUT',path+'/status',merchant,403,{status:'confirmed'});
+  await call('PUT',path+'/status',merchant,409,{status:'shipped'},scope);
   for (const status of ['confirmed','processing','shipped','delivered']) {
-    const changed=await call('PUT',path+'/status',merchant,200,{status,metadata:{reference:'go-reference-'+status}});
+    const changed=await call('PUT',path+'/status',merchant,200,{status,metadata:{reference:'go-reference-'+status}},scope);
     assert.equal(changed.status,status);
     assert.deepEqual(changed.items,native.items);
     assert.equal(changed.total,native.total);
   }
-  const refund=await call('POST',path+'/refund',merchant,200,{amount:34.56,reason:'go-reference-refund'});
+  const refund=await call('POST',path+'/refund',merchant,200,{amount:34.56,reason:'go-reference-refund'},scope);
   assert.equal(refund.amount,34.56);
   assert.equal(refund.status,'refunded');
   const history=await call('GET',path+'/history',buyer,200);

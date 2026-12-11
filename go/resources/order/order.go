@@ -28,6 +28,7 @@ type Service struct {
 	price    PriceResolver
 	terms    TermsResolver
 	merchant MerchantAuthorizer
+	policy   LifecyclePolicy
 	clock    func() time.Time
 }
 
@@ -39,6 +40,16 @@ func New(store database.TransactionalDataStore, price PriceResolver, terms Terms
 		clock = time.Now
 	}
 	return &Service{store: store, price: price, terms: terms, merchant: merchant, clock: clock}, nil
+}
+
+// NewWithLifecyclePolicy supplies a policy with access to the persisted order.
+func NewWithLifecyclePolicy(store database.TransactionalDataStore, price PriceResolver, terms TermsResolver, policy LifecyclePolicy, clock func() time.Time) (*Service, error) {
+	service, err := New(store, price, terms, nil, clock)
+	if err != nil {
+		return nil, err
+	}
+	service.policy = policy
+	return service, nil
 }
 
 func (s *Service) Create(ctx context.Context, buyer string, input CreateInput) (Order, error) {
@@ -279,8 +290,14 @@ func (s *Service) transition(ctx context.Context, actor, id string, next Status,
 			if buyer != actor {
 				return ErrForbidden
 			}
-		} else if !s.authorizeMerchant(ctx, actor, id, buyer) {
-			return ErrMerchant
+		} else {
+			allowed, authErr := s.authorizeMerchant(ctx, actor, id, buyer, row, next)
+			if authErr != nil {
+				return authErr
+			}
+			if !allowed {
+				return ErrMerchant
+			}
 		}
 		if !slices.Contains(transitions[current], next) {
 			return &TransitionError{From: current, To: next}
@@ -298,16 +315,23 @@ func (s *Service) transition(ctx context.Context, actor, id string, next Status,
 	})
 }
 
-func (s *Service) authorizeMerchant(ctx context.Context, actor, id, buyer string) (allowed bool) {
-	if s.merchant == nil || ctx.Err() != nil {
-		return false
+func (s *Service) authorizeMerchant(ctx context.Context, actor, id, buyer string, row database.Record, next Status) (allowed bool, err error) {
+	if ctx.Err() != nil {
+		return false, ctx.Err()
 	}
 	defer func() {
 		if recover() != nil {
 			allowed = false
 		}
 	}()
-	return s.merchant(ctx, actor, id, buyer)
+	if s.policy != nil {
+		snapshot, err := orderRow(row)
+		if err != nil {
+			return false, err
+		}
+		return s.policy(ctx, LifecycleChange{ActorID: actor, Order: snapshot, Next: next})
+	}
+	return s.merchant != nil && s.merchant(ctx, actor, id, buyer), nil
 }
 
 func writeEvent(ctx context.Context, tx database.DataStore, id string, status Status, metadata map[string]any, now time.Time) error {
@@ -348,23 +372,17 @@ func load(ctx context.Context, store database.DataStore, id, buyer string) (Orde
 }
 
 func assemble(ctx context.Context, store database.DataStore, row database.Record) (Order, error) {
-	out := Order{ID: resourcewire.ID(row["id"]), UserID: resourcewire.ID(row["userId"]), Status: Status(text(row["status"])),
+	snapshot, err := orderRow(row)
+	if err != nil {
+		return Order{}, err
+	}
+	out := Order{ID: snapshot.ID, UserID: snapshot.UserID, Status: snapshot.Status,
 		PaymentID: nonempty(row["paymentId"]), Notes: nonempty(row["notes"]),
-		CreatedAt: resourcewire.Time(row["createdAt"]), UpdatedAt: resourcewire.Time(row["updatedAt"])}
+		CreatedAt: snapshot.CreatedAt, UpdatedAt: snapshot.UpdatedAt,
+		Subtotal: wireAmount(snapshot.Subtotal), Tax: wireAmount(snapshot.Tax), Shipping: wireAmount(snapshot.Shipping),
+		Discount: wireAmount(snapshot.Discount), Total: wireAmount(snapshot.Total)}
 	out.ShippingAddress, _ = resourcewire.DecodeJSON[*Address](row["shippingAddress"])
 	out.BillingAddress, _ = resourcewire.DecodeJSON[*Address](row["billingAddress"])
-	for _, field := range []struct {
-		name   string
-		target *float64
-	}{
-		{"subtotal", &out.Subtotal}, {"tax", &out.Tax}, {"shipping", &out.Shipping}, {"discount", &out.Discount}, {"total", &out.Total},
-	} {
-		amount, err := storedMoney(text(row[field.name]))
-		if err != nil {
-			return Order{}, err
-		}
-		*field.target = wireAmount(amount)
-	}
 	rows, err := store.FindMany(ctx, itemTable, database.FindOptions{Select: itemColumns, AsText: []string{"price"},
 		Where: []database.Condition{equal("orderId", out.ID)}, Order: []database.Order{{Field: "position"}, {Field: "id"}}})
 	if err != nil {
@@ -380,6 +398,27 @@ func assemble(ctx context.Context, store database.DataStore, row database.Record
 			VariantID: nonempty(row["variantId"]), Name: text(row["name"]), Price: wireAmount(price), Quantity: integer(row["quantity"]), Image: nonempty(row["image"])})
 	}
 	return out, nil
+}
+
+func orderRow(row database.Record) (OrderRow, error) {
+	result := OrderRow{ID: resourcewire.ID(row["id"]), UserID: resourcewire.ID(row["userId"]), Status: Status(text(row["status"])),
+		PaymentID: nullableText(row["paymentId"]), Notes: nullableText(row["notes"]),
+		ShippingAddressJSON: nullableText(row["shippingAddress"]), BillingAddressJSON: nullableText(row["billingAddress"]),
+		CreatedAt: resourcewire.Time(row["createdAt"]), UpdatedAt: resourcewire.Time(row["updatedAt"])}
+	for _, field := range []struct {
+		name   string
+		target *int64
+	}{
+		{"subtotal", &result.Subtotal}, {"tax", &result.Tax}, {"shipping", &result.Shipping},
+		{"discount", &result.Discount}, {"total", &result.Total},
+	} {
+		amount, err := storedMoney(text(row[field.name]))
+		if err != nil {
+			return OrderRow{}, err
+		}
+		*field.target = amount
+	}
+	return result, nil
 }
 
 func validInputAmount(amount json.RawMessage, optional bool) bool {
@@ -402,6 +441,13 @@ func storedMoney(raw string) (int64, error) {
 }
 
 func text(value any) string { str, _ := value.(string); return str }
+
+func nullableText(value any) *string {
+	if str, ok := value.(string); ok {
+		return &str
+	}
+	return nil
+}
 
 func nonempty(value any) *string {
 	if str := text(value); str != "" {

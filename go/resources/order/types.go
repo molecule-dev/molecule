@@ -153,3 +153,25 @@ type TermsResolver func(context.Context, database.DataStore, TermsInput) (Terms,
 
 // MerchantAuthorizer controls transitions beyond the buyer's pending cancellation.
 type MerchantAuthorizer func(ctx context.Context, actor, orderID, buyerID string) bool
+
+// OrderRow is the persisted order at the moment a lifecycle change is authorized.
+// Amounts are represented in hundredths of the order's stored currency unit.
+type OrderRow struct {
+	ID, UserID                               string
+	Status                                   Status
+	Subtotal, Tax, Shipping, Discount, Total int64
+	ShippingAddressJSON, BillingAddressJSON  *string
+	PaymentID, Notes                         *string
+	CreatedAt, UpdatedAt                     string
+}
+
+// LifecycleChange carries the authenticated actor and proposed change.
+type LifecycleChange struct {
+	ActorID string
+	Order   OrderRow
+	Next    Status
+}
+
+// LifecyclePolicy is called within the order transaction before a merchant
+// update. A false result denies the update and an error aborts it.
+type LifecyclePolicy func(context.Context, LifecycleChange) (bool, error)

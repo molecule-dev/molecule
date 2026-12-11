@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"golang.org/x/text/currency"
@@ -86,6 +87,25 @@ func catalogOrderPricing(code string) (order.PriceResolver, error) {
 	}, nil
 }
 
+type orderRequestKey struct{}
+
+func newOrderService(cfg Config, store database.TransactionalDataStore, price order.PriceResolver, clock func() time.Time) (*order.Service, error) {
+	if cfg.OrderLifecyclePolicy == nil {
+		return order.New(store, price, cfg.OrderTerms, cfg.OrderMerchant, clock)
+	}
+	if cfg.OrderMerchant != nil {
+		return nil, errors.New("app: configure only one order merchant policy")
+	}
+	return order.NewWithLifecyclePolicy(store, price, cfg.OrderTerms, func(ctx context.Context, change order.LifecycleChange) (bool, error) {
+		request, _ := ctx.Value(orderRequestKey{}).(*http.Request)
+		return cfg.OrderLifecyclePolicy(ctx, change, request)
+	}, clock)
+}
+
+func orderRequestContext(request *http.Request) context.Context {
+	return context.WithValue(request.Context(), orderRequestKey{}, request)
+}
+
 func (h handlers) mountOrders(r chi.Router) {
 	require := func(next authenticatedHandler) http.HandlerFunc {
 		return h.auth.requireWithError(next, func(w http.ResponseWriter) {
@@ -160,7 +180,7 @@ func (h handlers) changeOrderStatus(w http.ResponseWriter, r *http.Request, view
 		orderResponse(w, 400, nil, order.ErrInvalidStatus, "", "")
 		return
 	}
-	result, err := h.orders.UpdateStatus(r.Context(), viewer.UserID, chi.URLParam(r, "id"), status, input.Metadata)
+	result, err := h.orders.UpdateStatus(orderRequestContext(r), viewer.UserID, chi.URLParam(r, "id"), status, input.Metadata)
 	orderResponse(w, 200, result, err, "updateStatusFailed", "Failed to update order status")
 }
 
@@ -175,7 +195,7 @@ func (h handlers) cancelOrder(w http.ResponseWriter, r *http.Request, viewer ide
 	if input.Reason != "" {
 		metadata = map[string]any{"reason": input.Reason}
 	}
-	result, err := h.orders.UpdateStatus(r.Context(), viewer.UserID, chi.URLParam(r, "id"), order.Cancelled, metadata)
+	result, err := h.orders.UpdateStatus(orderRequestContext(r), viewer.UserID, chi.URLParam(r, "id"), order.Cancelled, metadata)
 	orderResponse(w, 200, result, err, "cancelFailed", "Failed to cancel order")
 }
 
@@ -191,7 +211,7 @@ func (h handlers) refundOrder(w http.ResponseWriter, r *http.Request, viewer ide
 	if amount == "null" {
 		amount = ""
 	}
-	result, err := h.orders.Refund(r.Context(), viewer.UserID, chi.URLParam(r, "id"), amount, input.Reason)
+	result, err := h.orders.Refund(orderRequestContext(r), viewer.UserID, chi.URLParam(r, "id"), amount, input.Reason)
 	orderResponse(w, 200, result, err, "refundFailed", "Failed to refund order")
 }
 
