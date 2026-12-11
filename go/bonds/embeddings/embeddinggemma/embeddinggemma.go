@@ -66,8 +66,38 @@ var tasks = map[embeddings.Task]string{
 }
 
 func validDimensions(dimensions int) bool {
-	return dimensions == 128 || dimensions == 256 || dimensions == 512 || dimensions == 768
+	sizes := MatryoshkaDimensions()
+	return slices.Contains(sizes[:], dimensions)
 }
+
+// MatryoshkaDimensions returns the output sizes the model was trained for.
+func MatryoshkaDimensions() [4]int { return [4]int{768, 512, 256, 128} }
+
+// TruncateEmbedding returns the vector's prefix normalized to unit length.
+// A vector already within the requested size is returned unchanged.
+func TruncateEmbedding(vector []float64, dimensions int) []float64 {
+	if len(vector) <= dimensions {
+		return vector
+	}
+	end := dimensions
+	if end < 0 {
+		end = max(0, len(vector)+end)
+	}
+	short := slices.Clone(vector[:end])
+	var length float64
+	for _, value := range short {
+		length = math.Hypot(length, value)
+	}
+	if length > 0 {
+		for index := range short {
+			short[index] /= length
+		}
+	}
+	return short
+}
+
+// IsEmbeddingTask reports whether EmbeddingGemma supports the task's prefix.
+func IsEmbeddingTask(task embeddings.Task) bool { return tasks[task] != "" }
 
 func dimensionSetting(dimensions int) (int, error) {
 	if dimensions == 0 {
@@ -89,7 +119,7 @@ func New(cfg Config) (*Provider, error) {
 	device := localembedding.StringSetting(cfg.Device, prefix+"DEVICE", "cpu")
 	task := embeddings.Task(localembedding.StringSetting(string(cfg.Task), prefix+"TASK", string(embeddings.Search)))
 	dimensions, err := dimensionSetting(cfg.Dimensions)
-	if err != nil || !localembedding.ValidModel(model) || tasks[task] == "" || cfg.RequestTimeout < 0 ||
+	if err != nil || !localembedding.ValidModel(model) || !IsEmbeddingTask(task) || cfg.RequestTimeout < 0 ||
 		!slices.Contains([]string{"fp32", "fp16", "q8", "q4", "q4f16"}, dtype) || !slices.Contains([]string{"cpu", "webgpu", "wasm"}, device) {
 		return nil, localembedding.ErrInput
 	}
@@ -152,6 +182,9 @@ func (p *Provider) EmbedDocuments(ctx context.Context, texts []string) ([][]floa
 }
 
 func (p *Provider) Embed(ctx context.Context, texts []string, options embeddings.Options) (embeddings.Result, error) {
+	if len(texts) == 0 {
+		return embeddings.Result{Model: p.model, Vectors: [][]float64{}}, nil
+	}
 	options, err := p.options(options)
 	if err != nil {
 		return embeddings.Result{}, err
@@ -178,10 +211,11 @@ func (p *Provider) EmbedContent(ctx context.Context, content []embeddings.Conten
 		if err := ctx.Err(); err != nil {
 			return embeddings.Result{}, err
 		}
-		if item.Video != nil || !localembedding.ValidText(item.Text) || item.Text == "" && item.Audio == nil && item.Image == nil {
+		hasText := item.Text != "" || item.TextPresent
+		if item.Video != nil || !localembedding.ValidText(item.Text) || !hasText && item.Audio == nil && item.Image == nil {
 			return embeddings.Result{}, localembedding.ErrInput
 		}
-		if item.Text != "" {
+		if hasText {
 			text := item.Text
 			if item.Image != nil && !strings.Contains(text, "<|image|>") {
 				text += " <|image|>"
@@ -210,20 +244,8 @@ func (p *Provider) embed(ctx context.Context, input []InferenceInput, batch, dim
 	if err != nil {
 		return embeddings.Result{}, err
 	}
-	if dimensions != 768 {
-		for i, vector := range vectors {
-			short := slices.Clone(vector[:dimensions])
-			var length float64
-			for _, value := range short {
-				length = math.Hypot(length, value)
-			}
-			if length > 0 {
-				for j := range short {
-					short[j] /= length
-				}
-			}
-			vectors[i] = short
-		}
+	for index, vector := range vectors {
+		vectors[index] = TruncateEmbedding(vector, dimensions)
 	}
 	return embeddings.Result{Model: p.model, Vectors: vectors}, nil
 }
@@ -238,18 +260,26 @@ func (p *Provider) options(input embeddings.Options) (embeddings.Options, error)
 	if input.InputType == "" {
 		input.InputType = embeddings.DocumentInput
 	}
-	if tasks[input.Task] == "" || !validDimensions(input.Dimensions) || input.InputType != embeddings.DocumentInput && input.InputType != embeddings.QueryInput {
+	if !IsEmbeddingTask(input.Task) || !validDimensions(input.Dimensions) || input.InputType != embeddings.DocumentInput && input.InputType != embeddings.QueryInput {
 		return embeddings.Options{}, localembedding.ErrInput
 	}
 	return input, nil
 }
 
 func (p *Provider) prompt(text string, options embeddings.Options) string {
-	if !p.prefixes || strings.HasPrefix(text, "task: ") || strings.HasPrefix(text, "title: ") {
+	if !p.prefixes {
 		return text
 	}
-	if options.InputType == embeddings.QueryInput || options.Task == embeddings.Classification || options.Task == embeddings.Clustering || options.Task == embeddings.Similarity {
-		return "task: " + tasks[options.Task] + " | query: " + text
+	return ApplyTaskPrefix(text, options.Task, options.InputType)
+}
+
+// ApplyTaskPrefix prepares text for a supported task, preserving existing prefixes.
+func ApplyTaskPrefix(text string, task embeddings.Task, inputType embeddings.InputType) string {
+	if strings.HasPrefix(text, "task: ") || strings.HasPrefix(text, "title: ") {
+		return text
+	}
+	if inputType == embeddings.QueryInput || task == embeddings.Classification || task == embeddings.Clustering || task == embeddings.Similarity {
+		return "task: " + tasks[task] + " | query: " + text
 	}
 	return "title: none | text: " + text
 }

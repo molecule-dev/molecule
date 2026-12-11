@@ -67,6 +67,9 @@ func TestGemmaPrefixesAndMatryoshka(t *testing.T) {
 	if vectors, err := provider.EmbedDocuments(t.Context(), nil); err != nil || vectors == nil || len(vectors) != 0 || len(engine.calls) != 6 {
 		t.Fatal("the empty document helper invoked inference or returned a nil list")
 	}
+	if result, err := provider.Embed(t.Context(), nil, embeddings.Options{Dimensions: 300}); err != nil || result.Vectors == nil || len(result.Vectors) != 0 || len(engine.calls) != 6 {
+		t.Fatal("an empty text batch should return before inference and dimensions checks")
+	}
 }
 
 func TestGemmaTypedMediaAndScope(t *testing.T) {
@@ -106,6 +109,95 @@ func TestGemmaTypedMediaAndScope(t *testing.T) {
 	}
 	if _, err := noResolver.EmbedContent(t.Context(), []embeddings.Content{{Image: &trusted}}, embeddings.Options{}); err == nil {
 		t.Fatal("reference was accepted without an owned resolver")
+	}
+	if _, err := provider.EmbedContent(t.Context(), []embeddings.Content{{TextPresent: true}, {TextPresent: true, Image: &trusted}, {Image: &trusted}}, embeddings.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(engine.calls) != 4 || *engine.calls[1][0].Text != "title: none | text: " ||
+		*engine.calls[2][0].Text != "title: none | text:  <|image|>" || engine.calls[3][0].Text != nil {
+		t.Fatal("explicit empty text and omitted text took the same inference path")
+	}
+}
+
+func TestGemmaHelpersMatchPublishedProvider(t *testing.T) {
+	modules := os.Getenv("MOLECULE_TEST_EMBEDDINGGEMMA_NODE_DIR")
+	if modules == "" {
+		t.Skip("requires the pinned published EmbeddingGemma provider")
+	}
+	type taskFixture struct {
+		Task embeddings.Task
+		Side embeddings.InputType
+		Text string
+	}
+	var cases []taskFixture
+	for _, task := range []embeddings.Task{embeddings.Search, embeddings.QuestionAnswering, embeddings.FactChecking, embeddings.CodeRetrieval,
+		embeddings.Classification, embeddings.Clustering, embeddings.Similarity} {
+		for _, side := range []embeddings.InputType{embeddings.QueryInput, embeddings.DocumentInput} {
+			for _, text := range []string{"go embedding", "", "task: go-custom | query: text", "title: Go | text: agenda"} {
+				cases = append(cases, taskFixture{task, side, text})
+			}
+		}
+	}
+	vector := make([]float64, 768)
+	for index := range vector {
+		vector[index] = float64(index%17-8) / 8192
+	}
+	input, err := json.Marshal(struct {
+		Cases  []taskFixture
+		Vector []float64
+	}{cases, vector})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const program = `
+import {readFileSync} from 'node:fs';
+import {MATRYOSHKA_DIMENSIONS, applyTaskPrefix, isEmbeddingTask, truncateEmbedding} from '@molecule/api-ai-embeddings-embeddinggemma';
+const {Cases, Vector} = JSON.parse(readFileSync(0, 'utf8'));
+process.stdout.write(JSON.stringify({
+  dimensions: MATRYOSHKA_DIMENSIONS,
+  prefixes: Cases.map(({Text, Task, Side}) => applyTaskPrefix(Text, Task, Side)),
+  tasks: [...Cases.map(({Task}) => Task), 'go-invalid-task'].map(isEmbeddingTask),
+  vectors: [...MATRYOSHKA_DIMENSIONS, 0, -2].map(dimensions => truncateEmbedding(Vector, dimensions)),
+}));`
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", program)
+	command.Dir = modules
+	command.Env = []string{"PATH=" + os.Getenv("PATH")}
+	command.Stdin = bytes.NewReader(input)
+	output, err := command.Output()
+	var published struct {
+		Dimensions []int
+		Prefixes   []string
+		Tasks      []bool
+		Vectors    [][]float64
+	}
+	if err != nil || json.Unmarshal(output, &published) != nil || len(published.Prefixes) != len(cases) ||
+		len(published.Tasks) != len(cases)+1 || len(published.Vectors) != 6 {
+		t.Fatalf("published helper fixture failed: %v", err)
+	}
+	for index, fixture := range cases {
+		if IsEmbeddingTask(fixture.Task) != published.Tasks[index] || ApplyTaskPrefix(fixture.Text, fixture.Task, fixture.Side) != published.Prefixes[index] {
+			t.Fatalf("prefix differs for %q / %q / %q", fixture.Task, fixture.Side, fixture.Text)
+		}
+	}
+	if IsEmbeddingTask("go-invalid-task") != published.Tasks[len(cases)] {
+		t.Fatal("unrecognized task check differs")
+	}
+	dimensions := MatryoshkaDimensions()
+	if !reflect.DeepEqual(dimensions[:], published.Dimensions) {
+		t.Fatal("supported dimensions differ")
+	}
+	for index, size := range append(dimensions[:], 0, -2) {
+		actual := TruncateEmbedding(vector, size)
+		if len(actual) != len(published.Vectors[index]) {
+			t.Fatalf("output size differs for %d", size)
+		}
+		for coefficient, value := range actual {
+			if math.Abs(value-published.Vectors[index][coefficient]) > 1e-12 {
+				t.Fatalf("vector coefficient differs at dimension %d, index %d", size, coefficient)
+			}
+		}
 	}
 }
 
@@ -183,18 +275,18 @@ const bytes = JSON.parse(readFileSync(0, 'utf8'));
 const image = {data: Buffer.from(bytes.image, 'base64'), mimeType:'image/png'};
 const audio = {data: Buffer.from(bytes.audio, 'base64'), mimeType:'audio/wav'};
 const provider = createProvider({localModelPath, allowRemoteModels:false, modalities:['text','image','audio'], device:'cpu', dtype:'q8'});
-process.stdout.write(JSON.stringify(await provider.embedContent({inputs:[{image},{audio},{text,image,audio}], dimensions:128})));`
+process.stdout.write(JSON.stringify(await provider.embedContent({inputs:[{image},{audio},{text,image,audio},{text:''},{text:'',image}], dimensions:128})));`
 	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", program, modelPath, description)
 	command.Dir = modules
 	command.Env = []string{"PATH=" + os.Getenv("PATH")}
 	command.Stdin = bytes.NewReader(input)
 	publishedOutput, err := command.Output()
 	var published embeddings.Result
-	if err != nil || json.Unmarshal(publishedOutput, &published) != nil || len(published.Vectors) != 3 {
+	if err != nil || json.Unmarshal(publishedOutput, &published) != nil || len(published.Vectors) != 5 {
 		if failure, ok := err.(*exec.ExitError); ok {
 			t.Logf("Published provider diagnostics with synthetic media: %s", failure.Stderr)
 		}
-		t.Fatal("the published provider could not embed all three offline media inputs")
+		t.Fatal("the published provider could not embed all offline inputs")
 	}
 	allowRemote := false
 	provider, err := New(Config{Model: DefaultModel, Dtype: "q8", Device: "cpu", NodeDir: modules, LocalModelPath: modelPath,
@@ -207,11 +299,12 @@ process.stdout.write(JSON.stringify(await provider.embedContent({inputs:[{image}
 	audioMedia := &embeddings.Media{Bytes: wave, MIMEType: "audio/wav"}
 	actual, err := provider.EmbedContent(ctx, []embeddings.Content{
 		{Image: imageMedia}, {Audio: audioMedia}, {Text: description, Image: imageMedia, Audio: audioMedia},
+		{TextPresent: true}, {TextPresent: true, Image: imageMedia},
 	}, embeddings.Options{Dimensions: 128})
-	if err != nil || len(actual.Vectors) != 3 || actual.Model != published.Model || actual.Usage != published.Usage {
+	if err != nil || len(actual.Vectors) != len(published.Vectors) || actual.Model != published.Model || actual.Usage != published.Usage {
 		t.Fatalf("Go changed the published multimodal result envelope: %v", err)
 	}
-	for i, name := range []string{"image", "audio", "interleaved text, image and audio"} {
+	for i, name := range []string{"image", "audio", "interleaved text, image and audio", "empty text", "empty text and image"} {
 		got, want := actual.Vectors[i], published.Vectors[i]
 		if len(got) != 128 || len(want) != 128 {
 			t.Fatalf("%s did not return a 128-dimensional vector", name)

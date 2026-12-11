@@ -84,6 +84,8 @@ type Media struct {
 type Content struct {
 	Text                string
 	Image, Audio, Video *Media
+	// TextPresent distinguishes explicit empty text from a media-only input.
+	TextPresent bool `json:"-"`
 }
 
 // Provider generates text vectors. Pass QueryInput or DocumentInput for
