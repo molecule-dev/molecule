@@ -8187,6 +8187,36 @@
           "path": "go/bonds/database/pglite/published_typescript_test.go",
           "case": "TestPGlitePublishedTypeScriptRoundTrip",
           "receipt": "go/evidence/local-live-pglite-shared-b966480de7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/conformance_test.go",
+          "case": "TestPGliteConformance",
+          "receipt": "go/evidence/local-live-pglite-bigint-4f909adb59.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/store_test.go",
+          "case": "TestPGliteDataStore",
+          "receipt": "go/evidence/local-live-pglite-bigint-4f909adb59.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/pglite/embedded_test.go",
+          "case": "TestEmbeddedPGliteBoundsConnectionWait",
+          "receipt": "go/evidence/local-live-pglite-bigint-4f909adb59.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/pglite/embedded_test.go",
+          "case": "TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines",
+          "receipt": "go/evidence/local-live-pglite-bigint-4f909adb59.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/pglite/published_typescript_test.go",
+          "case": "TestPGlitePublishedTypeScriptRoundTrip",
+          "receipt": "go/evidence/local-live-pglite-bigint-4f909adb59.json"
         }
       ],
       "implementation": [
