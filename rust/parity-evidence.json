@@ -12600,6 +12600,12 @@
   "@molecule/api-resource-device": {
     "checks": [
       {
+        "case": "postgres_auth_opens_existing_typescript_user_and_device_tables",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs",
+        "receipt": "rust/evidence/device-published-postgres-null-fields-local-live.json"
+      },
+      {
         "case": "sqlite_auth_contract",
         "mode": "contract",
         "path": "rust/crates/auth/tests/auth_contract.rs"
