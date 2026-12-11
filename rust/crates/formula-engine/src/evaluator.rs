@@ -51,6 +51,9 @@ fn value(
             Ok(binary(*op, &left, &right).unwrap_or_else(Value::Error))
         }
         Ast::Call(name, arguments) => {
+            let Some(builtin) = functions::Builtin::named(name) else {
+                return Ok(Value::Error(Error::Name));
+            };
             let args = arguments
                 .iter()
                 .map(|arg| {
@@ -70,7 +73,7 @@ fn value(
                     }
                 })
                 .collect::<Result<Vec<_>, Error>>()?;
-            Ok(functions::call(name, &args, now).unwrap_or_else(Value::Error))
+            Ok(builtin.call(&args, now).unwrap_or_else(Value::Error))
         }
     }
 }

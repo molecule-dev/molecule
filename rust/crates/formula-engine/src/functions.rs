@@ -29,21 +29,43 @@ fn all(args: &[Argument]) -> impl Iterator<Item = &Value> {
     args.iter().flat_map(Argument::values)
 }
 
-pub(crate) fn call(name: &str, args: &[Argument], now: DateTime<Utc>) -> Result<Value, Error> {
-    match name {
-        "SUM" | "AVERAGE" | "AVG" | "MIN" | "MAX" | "COUNT" | "COUNTA" => aggregate(name, args),
-        "COUNTIF" | "SUMIF" => count_if(name, args),
-        "IF" | "IFS" | "SWITCH" | "IFERROR" | "AND" | "OR" | "NOT" | "ISERROR" | "ISNUMBER"
-        | "ISBLANK" => logic(name, args),
-        "CONCAT" | "CONCATENATE" | "LEFT" | "RIGHT" | "MID" | "LEN" | "TRIM" | "UPPER"
-        | "LOWER" | "SUBSTITUTE" => text(name, args),
-        "ROUND" | "ABS" | "MOD" | "POWER" | "SQRT" | "INT" | "CEILING" | "FLOOR" => {
-            math(name, args)
+pub(crate) enum Builtin<'a> {
+    Aggregate(&'a str),
+    ConditionalAggregate(&'a str),
+    Logic(&'a str),
+    Text(&'a str),
+    Math(&'a str),
+    Date(&'a str),
+}
+
+impl<'a> Builtin<'a> {
+    pub(crate) fn named(name: &'a str) -> Option<Self> {
+        Some(match name {
+            "SUM" | "AVERAGE" | "AVG" | "MIN" | "MAX" | "COUNT" | "COUNTA" => Self::Aggregate(name),
+            "COUNTIF" | "SUMIF" => Self::ConditionalAggregate(name),
+            "IF" | "IFS" | "SWITCH" | "IFERROR" | "AND" | "OR" | "NOT" | "ISERROR" | "ISNUMBER"
+            | "ISBLANK" => Self::Logic(name),
+            "CONCAT" | "CONCATENATE" | "LEFT" | "RIGHT" | "MID" | "LEN" | "TRIM" | "UPPER"
+            | "LOWER" | "SUBSTITUTE" => Self::Text(name),
+            "ROUND" | "ABS" | "MOD" | "POWER" | "SQRT" | "INT" | "CEILING" | "FLOOR" => {
+                Self::Math(name)
+            }
+            "DATE" | "TODAY" | "NOW" | "YEAR" | "MONTH" | "DAY" | "DATEDIFF" | "DATEDIF" => {
+                Self::Date(name)
+            }
+            _ => return None,
+        })
+    }
+
+    pub(crate) fn call(self, args: &[Argument], now: DateTime<Utc>) -> Result<Value, Error> {
+        match self {
+            Self::Aggregate(name) => aggregate(name, args),
+            Self::ConditionalAggregate(name) => count_if(name, args),
+            Self::Logic(name) => logic(name, args),
+            Self::Text(name) => text(name, args),
+            Self::Math(name) => math(name, args),
+            Self::Date(name) => dates(name, args, now),
         }
-        "DATE" | "TODAY" | "NOW" | "YEAR" | "MONTH" | "DAY" | "DATEDIFF" | "DATEDIF" => {
-            dates(name, args, now)
-        }
-        _ => Err(Error::Name),
     }
 }
 

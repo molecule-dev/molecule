@@ -15,7 +15,6 @@ use serde_json::json;
 #[test]
 #[ignore = "requires the pinned published formula engine"]
 fn formula_criteria_matches_the_published_sheet_and_utf16_wildcards() {
-    let fixture = std::env::var_os("MOLECULE_TEST_FORMULA_JS_DIR").unwrap();
     let cells = json!({
         "A1":16, "A2":8, "A3":16, "A4":0, "A5":false,
         "B1":"éclair", "B2":"ÉCLAIR", "B3":"😀", "B4":"x", "B5":"x\nz",
@@ -23,37 +22,18 @@ fn formula_criteria_matches_the_published_sheet_and_utf16_wildcards() {
         "C1":"word\n*", "C2":"FALſE", "D1":10, "D2":20, "D3":30
     });
     let formulas = [
-        r#"=COUNTIF(A1:A3,"0x10")"#.to_owned(),
-        r#"=SUMIF(A1:A3,">=0b10000",D1:D3)"#.to_owned(),
-        "=COUNTIF(A1:A3,\"\u{feff}0o20\")".to_owned(),
-        r#"=COUNTIF(B1:B2,"é*")"#.to_owned(),
-        r#"=COUNTIF(B3:B4,"?")"#.to_owned(),
-        r#"=COUNTIF(B3:B4,"??")"#.to_owned(),
-        r#"=COUNTIF(B4:B8,"x*")"#.to_owned(),
-        r#"=COUNTIF(B6:B7,"s*")"#.to_owned(),
-        "=COUNTIF(A4:A5,C2)".to_owned(),
-        "=COUNTIF(B1:B8,C1)".to_owned(),
+        r#"=COUNTIF(A1:A3,"0x10")"#,
+        r#"=SUMIF(A1:A3,">=0b10000",D1:D3)"#,
+        "=COUNTIF(A1:A3,\"\u{feff}0o20\")",
+        r#"=COUNTIF(B1:B2,"é*")"#,
+        r#"=COUNTIF(B3:B4,"?")"#,
+        r#"=COUNTIF(B3:B4,"??")"#,
+        r#"=COUNTIF(B4:B8,"x*")"#,
+        r#"=COUNTIF(B6:B7,"s*")"#,
+        "=COUNTIF(A4:A5,C2)",
+        "=COUNTIF(B1:B8,C1)",
     ];
-    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/criteria-reference.mjs");
-    let mut process = Command::new("node")
-        .env_clear()
-        .env("PATH", std::env::var_os("PATH").unwrap())
-        .arg(script)
-        .arg(fixture)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let payload = json!({"cells":&cells,"formulas":&formulas});
-    process
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(&serde_json::to_vec(&payload).unwrap())
-        .unwrap();
-    let output = process.wait_with_output().unwrap();
-    assert!(output.status.success());
-    let expected: Vec<f64> = serde_json::from_slice(&output.stdout).unwrap();
+    let expected = published_formulas(&cells, &formulas);
 
     let mut sheet = Sheet::new(Config::default());
     let options = EvaluateOptions::default();
@@ -70,10 +50,84 @@ fn formula_criteria_matches_the_published_sheet_and_utf16_wildcards() {
     for (formula, expected) in formulas.iter().zip(expected) {
         assert_eq!(
             sheet.evaluate_formula(formula, options),
-            Value::Number(expected),
+            Value::Number(expected.as_f64().unwrap()),
             "{formula}"
         );
     }
+}
+
+#[test]
+fn formula_unknown_functions_never_resolve_arguments() {
+    let options = EvaluateOptions::default();
+    for formula in [
+        "=UNRECOGNIZED(A1,B2:C3)",
+        "=UNRECOGNIZED(A1:XFD1048576)",
+        "=UNRECOGNIZED(SUM(A1:A10),1/0)",
+    ] {
+        assert_eq!(
+            evaluate(
+                &parse_formula(formula).unwrap(),
+                |_| panic!("unknown function must skip cell resolution"),
+                options,
+            ),
+            Value::Error(Error::Name),
+            "{formula}",
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires the pinned published formula engine"]
+fn formula_unknown_function_errors_match_the_published_sheet() {
+    let options = EvaluateOptions::default();
+    let sheet = Sheet::default();
+    let formulas = [
+        "=UNRECOGNIZED(A1,B2:C3)",
+        "=SUM(UNRECOGNIZED(A1:XFD1048576))",
+        "=IFERROR(UNRECOGNIZED(A1:XFD1048576),42)",
+        "=IF(TRUE,7,UNRECOGNIZED(A1:XFD1048576))",
+    ];
+    let expected = published_formulas(&json!({}), &formulas);
+    assert_eq!(expected.len(), formulas.len());
+    for (formula, expected) in formulas.into_iter().zip(expected) {
+        let actual = match sheet.evaluate_formula(formula, options) {
+            Value::Error(error) => {
+                assert_eq!(expected["type"], "error");
+                json!(error.code())
+            }
+            Value::Number(number) => json!(number),
+            other => panic!("unexpected fixture result {other:?}"),
+        };
+        let expected = match expected.get("code") {
+            Some(code) => code.clone(),
+            None => json!(expected.as_f64().unwrap()),
+        };
+        assert_eq!(actual, expected, "{formula}");
+    }
+}
+
+fn published_formulas(cells: &serde_json::Value, formulas: &[&str]) -> Vec<serde_json::Value> {
+    let fixture = std::env::var_os("MOLECULE_TEST_FORMULA_JS_DIR").unwrap();
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/criteria-reference.mjs");
+    let mut process = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(script)
+        .arg(fixture)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let payload = json!({"cells":cells,"formulas":formulas});
+    process
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(&serde_json::to_vec(&payload).unwrap())
+        .unwrap();
+    let output = process.wait_with_output().unwrap();
+    assert!(output.status.success());
+    serde_json::from_slice(&output.stdout).unwrap()
 }
 
 #[test]
