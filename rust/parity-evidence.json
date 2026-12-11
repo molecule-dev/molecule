@@ -15757,12 +15757,24 @@
         "mode": "vendor-live",
         "path": "rust/crates/sms-twilio/tests/twilio_contract.rs",
         "receipt": "rust/evidence/twilio-synthetic-status-live.json"
+      },
+      {
+        "case": "twilio_encodes_scheduling_and_callback_options_and_normalizes_delivery",
+        "mode": "contract",
+        "path": "rust/crates/sms-twilio/tests/twilio_contract.rs",
+        "receipt": "rust/evidence/twilio-published-delivery-contract.json"
+      },
+      {
+        "case": "twilio_live_verifies_the_configured_sms_sender",
+        "mode": "vendor-live",
+        "path": "rust/crates/sms-twilio/tests/twilio_contract.rs",
+        "receipt": "rust/evidence/twilio-configured-sender-live.json"
       }
     ],
     "implementation": [
       "rust/crates/sms-twilio/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-sms-vonage": {
     "checks": [
