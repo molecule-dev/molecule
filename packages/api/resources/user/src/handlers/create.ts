@@ -112,7 +112,7 @@ export const create = ({ name, tableName, schema = propsSchema }: types.HandlerR
         }
       }
 
-      if (!body.password) {
+      if (typeof body.password !== 'string' || !body.password) {
         return {
           statusCode: 400,
           body: {
@@ -231,6 +231,44 @@ export const create = ({ name, tableName, schema = propsSchema }: types.HandlerR
     // a self-read of `users` still succeeds.
     const id = randomUUID()
 
+    // If `schema` lacks `safeParse` (e.g. a stub `{}`), let `createResource`
+    // reject the request before running the password KDF.
+    if (typeof (schema as { safeParse?: unknown })?.safeParse !== 'function') {
+      return createResource({ props, id: id as string })
+    }
+
+    // Hash the password BEFORE inserting the user row so a hashing rejection
+    // (such as bcrypt's 72-byte UTF-8 ceiling) never leaves an orphaned
+    // passwordless user row behind.
+    let passwordHash: string
+    try {
+      passwordHash = await hash(body.password!)
+    } catch (error) {
+      if (error instanceof RangeError) {
+        return {
+          statusCode: 400,
+          body: {
+            error: t(
+              'user.error.passwordTooLong',
+              { max: 72 },
+              {
+                defaultValue: 'Password must be at most {{max}} characters',
+              },
+            ),
+            errorKey: 'user.error.passwordTooLong',
+          },
+        }
+      }
+      logger.error(error)
+      return {
+        statusCode: 500,
+        body: {
+          error: t('user.error.failedToHashPassword'),
+          errorKey: 'user.error.failedToHashPassword',
+        },
+      }
+    }
+
     // Create the user, then the secrets row under that same id.
     const createdResponse = await createResource({ props, id: id as string })
 
@@ -238,9 +276,8 @@ export const create = ({ name, tableName, schema = propsSchema }: types.HandlerR
       return createdResponse
     }
 
-    // Hash and store the password.
+    // Store the password hash.
     try {
-      const passwordHash = await hash(body.password!)
       const result = await storeCreate(`${tableName}Secrets`, { id, passwordHash })
 
       if (!result?.affected) {

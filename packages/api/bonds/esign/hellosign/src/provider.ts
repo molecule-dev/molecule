@@ -160,7 +160,11 @@ const normalizeSignatureRequest = (raw: HelloSignSignatureRequestRaw): Signature
       status,
     }
     if (s.signer_role) result.role = s.signer_role
-    if (typeof s.signed_at === 'number') {
+    if (
+      typeof s.signed_at === 'number' &&
+      Number.isFinite(s.signed_at * 1000) &&
+      Math.abs(s.signed_at * 1000) <= 8.64e15
+    ) {
       result.signedAt = new Date(s.signed_at * 1000).toISOString()
     }
     return result

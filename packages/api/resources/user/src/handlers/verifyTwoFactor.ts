@@ -36,7 +36,9 @@ export const verifyTwoFactor = ({
   return async (req: VerifyTwoFactorRequest) => {
     try {
       const id = req.params.id as string
-      const { token, action } = req.body
+      const rawBody =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
+      const { token, action } = rawBody
 
       // Get user secrets.
       const secrets = await findById<types.SecretProps>(`${tableName}Secrets`, id)
@@ -81,7 +83,7 @@ export const verifyTwoFactor = ({
       }
 
       if (action === 'enable') {
-        if (!token) {
+        if (typeof token !== 'string' || !token) {
           return {
             statusCode: 400,
             body: { error: t('user.error.tokenRequired'), errorKey: 'user.error.tokenRequired' },
@@ -170,7 +172,7 @@ export const verifyTwoFactor = ({
       }
 
       if (action === 'disable') {
-        if (!token) {
+        if (typeof token !== 'string' || !token) {
           return {
             statusCode: 400,
             body: { error: t('user.error.tokenRequired'), errorKey: 'user.error.tokenRequired' },

@@ -128,10 +128,19 @@ export interface LogInRequest extends MoleculeRequest {
  */
 export const logIn = ({ tableName }: types.HandlerResource) => {
   return async (req: LogInRequest, res: MoleculeResponse) => {
-    const { body } = req
+    const rawBody =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
+    const username = typeof rawBody.username === 'string' ? rawBody.username : ''
+    const email = typeof rawBody.email === 'string' ? rawBody.email : ''
+    const password = typeof rawBody.password === 'string' ? rawBody.password : ''
+    const passwordResetToken =
+      typeof rawBody.passwordResetToken === 'string' ? rawBody.passwordResetToken : ''
+    const rawTwoFactorToken = (rawBody as { twoFactorToken?: unknown }).twoFactorToken
+    const deviceName =
+      typeof rawBody.deviceName === 'string' && rawBody.deviceName ? rawBody.deviceName : 'Unknown'
 
     try {
-      const envelope = nestedCredentialsEnvelope(body)
+      const envelope = nestedCredentialsEnvelope(req.body)
       if (envelope !== undefined) {
         return {
           statusCode: 400,
@@ -152,16 +161,16 @@ export const logIn = ({ tableName }: types.HandlerResource) => {
       // Get the user by username or email.
       let user: types.Props | undefined
 
-      if (body.username) {
+      if (username) {
         user =
           (await findOne<types.Props>(tableName, [
-            { field: 'username', operator: '=', value: body.username },
+            { field: 'username', operator: '=', value: username },
           ])) ?? undefined
-      } else if (body.email) {
+      } else if (email) {
         // Emails are stored normalized (lowercased) at signup — look them up the
         // same way, or a mixed-case login (`User@x.com`) never matches its stored
         // lowercase form and the user is locked out of their own account.
-        const normalizedEmail = normalizeEmail(body.email)
+        const normalizedEmail = normalizeEmail(email)
         if (normalizedEmail) {
           user =
             (await findOne<types.Props>(tableName, [
@@ -176,7 +185,7 @@ export const logIn = ({ tableName }: types.HandlerResource) => {
         // and "wrong password" (bcrypt cost) reveals whether an account exists.
         // The dummy hash MUST be a real, correctly-costed hash so the KDF actually
         // runs at the same work factor as the wrong-password path (see dummyHash docs).
-        if (body.password) await compareDummyHash(body.password)
+        if (password) await compareDummyHash(password)
         analytics
           .track({ name: 'user.login_failed', properties: { reason: 'invalid_credentials' } })
           .catch((error) => {
@@ -202,7 +211,7 @@ export const logIn = ({ tableName }: types.HandlerResource) => {
         // the same oracle the other invalid-credentials paths fill (see
         // {@link compareDummyHash}). The failure is tracked like them too: a
         // probe against this account was refused either way.
-        if (body.password) await compareDummyHash(body.password)
+        if (password) await compareDummyHash(password)
         analytics
           .track({ name: 'user.login_failed', properties: { reason: 'invalid_credentials' } })
           .catch((error) => {
@@ -234,16 +243,16 @@ export const logIn = ({ tableName }: types.HandlerResource) => {
       let authenticatedByResetToken = false
 
       // Try password authentication.
-      if (body.password && secrets.passwordHash) {
+      if (password && secrets.passwordHash) {
         ranPasswordCompare = true
-        authenticated = await compare(body.password, secrets.passwordHash)
+        authenticated = await compare(password, secrets.passwordHash)
       }
 
       // Try password reset token (constant-time comparison to prevent timing
       // attacks). The stored value is sha256(token) — hash the incoming one.
       // Read-only here: the TTL is checked, but the token is NOT consumed yet.
-      if (!authenticated && body.passwordResetToken && secrets.passwordResetToken) {
-        const a = Buffer.from(hashResetToken(body.passwordResetToken), 'utf-8')
+      if (!authenticated && passwordResetToken && secrets.passwordResetToken) {
+        const a = Buffer.from(hashResetToken(passwordResetToken), 'utf-8')
         const b = Buffer.from(secrets.passwordResetToken, 'utf-8')
         if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
           // Check if the token is still valid (within 1 hour). The SAME gate
@@ -270,7 +279,7 @@ export const logIn = ({ tableName }: types.HandlerResource) => {
         // known email disclosed exactly which accounts are passwordless. Fill
         // every no-KDF invalid-credentials path with the dummy compare (see
         // {@link compareDummyHash}); never stack it on a real compare.
-        if (body.password && !ranPasswordCompare) await compareDummyHash(body.password)
+        if (password && !ranPasswordCompare) await compareDummyHash(password)
         analytics
           .track({ name: 'user.login_failed', properties: { reason: 'invalid_credentials' } })
           .catch((error) => {
@@ -309,7 +318,11 @@ export const logIn = ({ tableName }: types.HandlerResource) => {
             },
           }
         }
-        if (!body.twoFactorToken) {
+        if (
+          rawTwoFactorToken === undefined ||
+          rawTwoFactorToken === null ||
+          rawTwoFactorToken === ''
+        ) {
           analytics.track({ name: 'user.two_factor_required', userId: user.id }).catch((error) => {
             logger.debug('user.two_factor_required analytics track failed', {
               error,
@@ -319,11 +332,27 @@ export const logIn = ({ tableName }: types.HandlerResource) => {
           return { statusCode: 206, body: { twoFactorRequired: true } }
         }
 
+        if (typeof rawTwoFactorToken !== 'string') {
+          analytics.track({ name: 'user.two_factor_failed', userId: user.id }).catch((error) => {
+            logger.debug('user.two_factor_failed analytics track failed', {
+              error,
+              userId: user.id,
+            })
+          })
+          return {
+            statusCode: 403,
+            body: {
+              error: t('user.error.invalidTwoFactorToken'),
+              errorKey: 'user.error.invalidTwoFactorToken',
+            },
+          }
+        }
+
         try {
           const twoFactor = await import('@molecule/api-two-factor')
           const verifyResult = await twoFactor.verify({
             secret: secrets.twoFactorSecret,
-            token: body.twoFactorToken,
+            token: rawTwoFactorToken,
             // Reject a code whose time step was already consumed (replay protection).
             afterTimeStep: secrets.lastTwoFactorTimeStep,
           })
@@ -440,10 +469,7 @@ export const logIn = ({ tableName }: types.HandlerResource) => {
       // `get<{ createOrUpdate(): … }>` generic (a wrong one compiles and returns
       // `undefined` for a field you invented, which mints a token no request accepts).
       // `createOrUpdate` resolves to the device id STRING, or null on failure.
-      const deviceId = await get<DeviceService>('device')?.createOrUpdate(
-        user.id,
-        body.deviceName || 'Unknown',
-      )
+      const deviceId = await get<DeviceService>('device')?.createOrUpdate(user.id, deviceName)
 
       if (!deviceId) {
         return {
@@ -468,7 +494,7 @@ export const logIn = ({ tableName }: types.HandlerResource) => {
         titleKey: 'user.notification.newLogin',
         body: t(
           'user.notification.newLoginBody',
-          { deviceName: body.deviceName || 'Unknown' },
+          { deviceName },
           { locale: ((user as Record<string, unknown>)?.locale as string) || 'en' },
         ),
         bodyKey: 'user.notification.newLoginBody',

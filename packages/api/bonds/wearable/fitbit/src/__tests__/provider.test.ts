@@ -978,4 +978,28 @@ describe('fromFitbitWeight', () => {
     expect(result[0].recordedAt).toBe('2026-04-14T00:00:00Z')
     expect(result[0].id).toBeUndefined()
   })
+
+  it('skips malformed sleep segments instead of throwing RangeError on Invalid Date', async () => {
+    const { fromFitbitSleep } = await import('../provider.js')
+    const sessions = fromFitbitSleep('2026-04-14', {
+      sleep: [
+        {
+          logId: 42,
+          dateOfSleep: '2026-04-14',
+          startTime: '2026-04-14T00:00:00.000',
+          endTime: '2026-04-14T08:00:00.000',
+          duration: 28_800_000,
+          levels: {
+            data: [
+              { dateTime: 'not-a-date', level: 'deep', seconds: 300 },
+              { dateTime: '2026-04-14T01:00:00.000Z', level: 'rem', seconds: Number.NaN },
+              { dateTime: '2026-04-14T02:00:00.000Z', level: 'light', seconds: 600 },
+            ],
+          },
+        },
+      ],
+    })
+    expect(sessions[0].segments).toHaveLength(1)
+    expect(sessions[0].segments?.[0].start).toBe('2026-04-14T02:00:00.000Z')
+  })
 })

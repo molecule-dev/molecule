@@ -345,15 +345,27 @@ export const fromFitbitSleep = (date: WearableDate, raw: FitbitSleepResponse): S
   const sessions = raw.sleep ?? []
   return sessions
     .map((entry): SleepSession => {
-      const segments: SleepStageSegment[] | undefined = entry.levels?.data?.map((d) => {
-        const start = new Date(d.dateTime)
-        const end = new Date(start.getTime() + d.seconds * 1000)
-        return {
-          stage: mapSleepStage(d.level),
-          start: start.toISOString(),
-          end: end.toISOString(),
-          durationSeconds: d.seconds,
+      const segments: SleepStageSegment[] | undefined = entry.levels?.data?.flatMap((d) => {
+        const startMs = new Date(d.dateTime).getTime()
+        const durationSeconds =
+          typeof d.seconds === 'number' && Number.isFinite(d.seconds) ? d.seconds : Number.NaN
+        const endMs = startMs + durationSeconds * 1000
+        if (
+          !Number.isFinite(startMs) ||
+          Math.abs(startMs) > 8.64e15 ||
+          !Number.isFinite(endMs) ||
+          Math.abs(endMs) > 8.64e15
+        ) {
+          return []
         }
+        return [
+          {
+            stage: mapSleepStage(d.level),
+            start: new Date(startMs).toISOString(),
+            end: new Date(endMs).toISOString(),
+            durationSeconds,
+          },
+        ]
       })
 
       return {

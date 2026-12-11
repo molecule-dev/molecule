@@ -600,6 +600,28 @@ describe('PayPal Bond Adapter', () => {
       })
     })
 
+    it('omits expiresAt instead of throwing when revise returns an unparseable next_billing_time', async () => {
+      const { paymentProvider } = await import('../bondAdapter.js')
+      mockReviseSubscription.mockResolvedValue({
+        subscription: {
+          ...mockSubscription,
+          billing_info: { next_billing_time: 'not-a-timestamp' },
+        },
+        approveUrl: null,
+      })
+
+      const result = await paymentProvider.updateSubscription!({
+        userId: 'user_123',
+        newProductId: 'P-NEWPLAN123',
+      })
+
+      expect(result.updated).toBe(true)
+      expect(result.subscription).toEqual({
+        expiresAt: undefined,
+        autoRenews: true,
+      })
+    })
+
     it('creates a new subscription + approval URL when the user has none', async () => {
       const { paymentProvider } = await import('../bondAdapter.js')
       mockFindByUserId.mockResolvedValue(null)
