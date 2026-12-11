@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{path::Path, process::Command, sync::Arc};
 
 use async_trait::async_trait;
 use axum::{
@@ -39,6 +39,264 @@ async fn postgres_orders_reprice_and_serialize_owned_lifecycle() {
         .await
         .unwrap();
     contract(Arc::new(database), Dialect::Postgres).await;
+}
+
+#[tokio::test]
+#[ignore = "requires the published Express order package and a disposable PostgreSQL database"]
+async fn orders_share_catalog_and_lifecycle_with_the_published_provider() {
+    let modules = std::env::var_os("MOLECULE_TEST_ORDER_JS_MODULES").unwrap();
+    let address = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").unwrap();
+    let endpoint =
+        url::Url::parse(&address).expect("configure an isolated PostgreSQL test database");
+    assert!(matches!(endpoint.scheme(), "postgres" | "postgresql"));
+    assert!(matches!(
+        endpoint.host_str(),
+        Some("127.0.0.1" | "localhost" | "[::1]")
+    ));
+    assert!(
+        endpoint
+            .path()
+            .strip_prefix("/rust-")
+            .is_some_and(|name| !name.is_empty() && !name.contains('/'))
+    );
+    assert!(!endpoint.query_pairs().any(|(key, _)| matches!(
+        key.to_ascii_lowercase().as_str(),
+        "host" | "hostaddr" | "port" | "database" | "dbname" | "service" | "servicefile"
+    )));
+    let database: Arc<dyn Database> = Arc::new(
+        Postgres::open(&address, FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let secret = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database.clone(), &secret, AuthConfig::default())
+        .await
+        .unwrap();
+    let app = auth.router();
+    let (buyer, buyer_token) = register(&app, "published-buyer").await;
+    let (merchant, merchant_token) = register(&app, "published-merchant").await;
+    let buyer_token = Some(buyer_token.as_str());
+    let merchant_token = Some(merchant_token.as_str());
+    let product = Uuid::new_v4();
+    let variant = Uuid::new_v4();
+    product_fixture(database.clone(), ProductDialect::Postgres, product, variant).await;
+    let store = OrderStore::open(database.clone(), Dialect::Postgres)
+        .await
+        .unwrap();
+    let routes = OrderRoutes::new(store, auth, Arc::new(Registry::default()));
+    let default = app.clone().merge(routes.router());
+    let app = app.merge(
+        routes
+            .with_merchant_authorization(Arc::new(Merchant(merchant)))
+            .router(),
+    );
+    let root = "/orders";
+    let (status, seeded) = call(&app, "POST", root, buyer_token, json!({
+        "items":[
+            {"productId":product,"variantId":variant,"name":"Rust variant", "price":0.01,"quantity":2},
+            {"productId":product,"name":"Rust base", "price":0.01,"quantity":1},
+        ],
+        "shippingAddress":{"line1":"Rust address","city":"Tallinn","postalCode":"10111","country":"EE"},
+        "tax":0.75,"notes":"rust axum seed",
+    })).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(seeded["total"].as_f64(), Some(42.75));
+    let seed_id = seeded["id"].as_str().unwrap().to_owned();
+    let path = format!("{root}/{seed_id}");
+    let history = format!("{path}/history");
+    let status = format!("{path}/status");
+    let refund = format!("{path}/refund");
+    let missing = Uuid::new_v4();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/order-reference.mjs");
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("TZ", "Etc/UTC")
+            .env("MOLECULE_TEST_POSTGRESQL_URL", address)
+            .arg(fixture)
+            .arg(modules)
+            .arg(buyer.to_string())
+            .arg(merchant.to_string())
+            .arg(seed_id)
+            .arg(product.to_string())
+            .arg(variant.to_string())
+            .arg(missing.to_string())
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    let diagnostics = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success(),
+        "published order failed at {}",
+        diagnostics
+            .lines()
+            .find(|line| line.starts_with("rust-order-check-"))
+            .unwrap_or("initialization")
+    );
+    let published: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        comparable_order(published["initial"][1].clone()),
+        comparable_order(seeded)
+    );
+    let disjoint = format!(
+        "{root}/{}",
+        published["cancelled"][1]["id"].as_str().unwrap()
+    );
+    for (field, target) in [
+        ("refundedOrder", path.as_str()),
+        ("cancelled", disjoint.as_str()),
+    ] {
+        let (status, actual) = call(&app, "GET", target, buyer_token, Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            comparable_order(actual),
+            comparable_order(published[field][1].clone()),
+            "published order {field}"
+        );
+    }
+    for (field, method, target, actor, body) in [
+        ("unauthorized", "GET", root, None, Value::Null),
+        ("foreignRead", "GET", &path, merchant_token, Value::Null),
+        (
+            "foreignHistory",
+            "GET",
+            &history,
+            merchant_token,
+            Value::Null,
+        ),
+        ("history", "GET", &history, buyer_token, Value::Null),
+        (
+            "buyerRefund",
+            "POST",
+            &refund,
+            buyer_token,
+            json!({"amount":2.75}),
+        ),
+        (
+            "terminalTransition",
+            "PUT",
+            &status,
+            merchant_token,
+            json!({"status":"shipped"}),
+        ),
+        (
+            "invalidStatus",
+            "PUT",
+            &status,
+            merchant_token,
+            json!({"status":"rust-invalid"}),
+        ),
+        (
+            "unknownProduct",
+            "POST",
+            root,
+            buyer_token,
+            json!({"items":[{"productId":missing,"name":"rust missing","price":0,"quantity":1}]}),
+        ),
+    ] {
+        let (status, actual) = call(&app, method, target, actor, body).await;
+        assert_eq!(
+            json!([status.as_u16(), actual]),
+            published[field],
+            "published order response for {field}"
+        );
+    }
+    let (status, actual) = call(
+        &default,
+        "PUT",
+        &status,
+        merchant_token,
+        json!({"status":"confirmed"}),
+    )
+    .await;
+    assert_eq!(
+        json!([status.as_u16(), actual]),
+        published["defaultMerchantDenied"]
+    );
+    let (status, list) = call(
+        &app,
+        "GET",
+        "/orders?status=refunded&page=1&limit=1",
+        buyer_token,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let expected_list = &published["list"][1];
+    for field in ["page", "limit", "total"] {
+        assert_eq!(list[field], expected_list[field]);
+    }
+    assert_eq!(
+        comparable_order(list["data"][0].clone()),
+        comparable_order(expected_list["data"][0].clone())
+    );
+    database
+        .query(
+            r#"DELETE FROM orders WHERE "userId" = $1"#,
+            &[Parameter::Uuid(buyer)],
+        )
+        .await
+        .unwrap();
+    database
+        .query(
+            "DELETE FROM products WHERE id = $1",
+            &[Parameter::Uuid(product)],
+        )
+        .await
+        .unwrap();
+    for actor in [buyer, merchant] {
+        database
+            .query(
+                "DELETE FROM users WHERE id = $1",
+                &[Parameter::Text(&actor.to_string())],
+            )
+            .await
+            .unwrap();
+    }
+    database.close().await;
+}
+
+fn comparable_order(mut value: Value) -> Value {
+    let sample = serde_json::from_value::<Order>(value.clone()).expect("public order record");
+    for (field, amount) in [
+        ("subtotal", sample.subtotal),
+        ("tax", sample.tax),
+        ("shipping", sample.shipping),
+        ("discount", sample.discount),
+        ("total", sample.total),
+    ] {
+        value[field] = Value::from(amount);
+    }
+    for (item, normalized) in value["items"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .zip(sample.items)
+    {
+        item["price"] = Value::from(normalized.price);
+    }
+    value
+}
+
+async fn product_fixture(
+    database: Arc<dyn Database>,
+    dialect: ProductDialect,
+    product: Uuid,
+    variant: Uuid,
+) {
+    ProductStore::open(database.clone(), dialect).await.unwrap();
+    let slug = format!("rust-order-{}", product.simple());
+    database.query(
+        r#"INSERT INTO products (id, name, slug, price, "createdAt", "updatedAt") VALUES ($1, 'Base', $2, 12, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"#,
+        &[Parameter::Uuid(product), Parameter::Text(&slug)],
+    ).await.unwrap();
+    database.query(
+        r#"INSERT INTO product_variants (id, "productId", name, price, "createdAt", "updatedAt") VALUES ($1, $2, 'Variant', 15, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"#,
+        &[Parameter::Uuid(variant), Parameter::Uuid(product)],
+    ).await.unwrap();
 }
 
 async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
@@ -158,16 +416,7 @@ async fn exercise(fixture: Fixture) {
         Dialect::Sqlite => ProductDialect::Sqlite,
         Dialect::Postgres => ProductDialect::Postgres,
     };
-    ProductStore::open(database.clone(), dialect).await.unwrap();
-    let slug = format!("rust-order-{}", product.simple());
-    database.query(
-        r#"INSERT INTO products (id, name, slug, price, "createdAt", "updatedAt") VALUES ($1, 'Base', $2, 12, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"#,
-        &[Parameter::Uuid(product), Parameter::Text(&slug)],
-    ).await.unwrap();
-    database.query(
-        r#"INSERT INTO product_variants (id, "productId", name, price, "createdAt", "updatedAt") VALUES ($1, $2, 'Variant', 15, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"#,
-        &[Parameter::Uuid(variant), Parameter::Uuid(product)],
-    ).await.unwrap();
+    product_fixture(database.clone(), dialect, product, variant).await;
 
     let bad = call(
         &app,

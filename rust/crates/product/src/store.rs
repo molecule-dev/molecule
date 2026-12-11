@@ -33,7 +33,7 @@ impl ProductStore {
             Dialect::Sqlite => include_str!("../schema/sqlite.sql"),
             Dialect::Postgres => include_str!("../schema/postgresql.sql"),
         };
-        let mut transaction = database.begin().await?;
+        let mut transaction = database.begin_schema("products").await?;
         for statement in schema
             .split(';')
             .map(str::trim)

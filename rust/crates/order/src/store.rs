@@ -4,7 +4,8 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::{
     data_store::{Comparison, DataStore, Filter, Identifier, Order as Sort, Page},
     database::{
-        Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, with_transaction,
+        Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, Transaction,
+        with_transaction,
     },
 };
 use serde::de::DeserializeOwned;
@@ -46,7 +47,7 @@ impl OrderStore {
         database: Arc<dyn Database>,
         dialect: Dialect,
     ) -> Result<Self, DatabaseError> {
-        let mut transaction = database.begin().await?;
+        let mut transaction = database.begin_schema("orders").await?;
         for statement in include_str!("schema.sql")
             .split(';')
             .map(str::trim)
@@ -68,6 +69,7 @@ impl OrderStore {
         }
         if matches!(dialect, Dialect::Postgres) {
             transaction.query("ALTER TABLE order_items ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0)", &[]).await?;
+            restore_postgres_defaults(transaction.as_mut()).await?;
         }
         transaction.commit().await?;
         Ok(Self { database, dialect })
@@ -334,6 +336,39 @@ impl OrderStore {
     fn data(&self) -> DataStore<'static> {
         DataStore::new(self.database.clone())
     }
+}
+
+async fn restore_postgres_defaults(transaction: &mut dyn Transaction) -> Result<(), DatabaseError> {
+    let missing = transaction.query(
+        "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema() \
+         AND table_name IN ('orders', 'order_items', 'order_events') AND column_default IS NULL",
+        &[],
+    ).await?;
+    // The published PostgreSQL resource delegates identifiers and timestamps to these defaults.
+    for (table, column, expression) in [
+        ("orders", "id", "gen_random_uuid()"),
+        ("orders", "createdAt", "CURRENT_TIMESTAMP"),
+        ("orders", "updatedAt", "CURRENT_TIMESTAMP"),
+        ("order_items", "id", "gen_random_uuid()"),
+        ("order_events", "id", "gen_random_uuid()"),
+        ("order_events", "createdAt", "CURRENT_TIMESTAMP"),
+    ] {
+        let unset = missing.rows.iter().any(|row| {
+            matches!(row.get("table_name"), Some(Cell::Text(name)) if name == table)
+                && matches!(row.get("column_name"), Some(Cell::Text(name)) if name == column)
+        });
+        if unset {
+            transaction
+                .query(
+                    &format!(
+                        r#"ALTER TABLE "{table}" ALTER COLUMN "{column}" SET DEFAULT {expression}"#
+                    ),
+                    &[],
+                )
+                .await?;
+        }
+    }
+    Ok(())
 }
 
 async fn items(data: &DataStore<'_>, id: Uuid) -> Result<Vec<OrderItem>, DatabaseError> {
