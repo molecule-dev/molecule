@@ -25847,6 +25847,12 @@
         "path": "go/bonds/templating/handlebars/handlebars_test.go",
         "case": "TestHandlebarsNodeCompatibilityLive",
         "receipt": "go/evidence/local-live-handlebars-optional-partials-5f5ce3beda.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/templating/handlebars/handlebars_test.go",
+        "case": "TestHandlebarsNodeCompatibilityLive",
+        "receipt": "go/evidence/local-live-handlebars-interpolation-9a0d68ef65.json"
       }
     ]
   },
