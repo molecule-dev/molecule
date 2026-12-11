@@ -15,7 +15,10 @@ import (
 	userresource "github.com/molecule-dev/molecule/go/resources/user"
 )
 
-var errOAuthEmailCollision = errors.New("app: email is already tied to another account")
+var (
+	errOAuthEmailCollision    = errors.New("app: email is already tied to another account")
+	errOAuthTwoFactorRequired = errors.New("app: this OAuth account requires two-factor sign-in")
+)
 
 func (s store) createOAuthFlow(ctx context.Context, now time.Time, state, verifier, provider, redirectURI string) error {
 	return s.atomic(ctx, func(tx database.Transaction) error {
@@ -119,6 +122,10 @@ func (s store) oauthLogin(ctx context.Context, server string, profile oauth.User
 			if err != nil {
 				return err
 			}
+		}
+		// Enforce two-factor policy in the transaction that creates the device.
+		if user["twoFactorEnabled"] == true {
+			return errOAuthTwoFactorRequired
 		}
 		userID, _ := user["id"].(string)
 		if !isID(userID) {

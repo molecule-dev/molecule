@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base32"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -278,6 +279,44 @@ func oauthHTTP(t *testing.T, pool database.Pool, legacyJSONB bool) {
 	if accepted != 1 || denied != 1 || provider.calls.Load() != before+1 {
 		t.Fatal("concurrent OAuth callbacks did not consume state exactly once")
 	}
+	totpPath := "/api/users/" + fresh.Props.ID + "/verify-two-factor"
+	setup := call("POST", totpPath, `{"action":"setup"}`, fresh.AccessToken)
+	must(setup, 200, "")
+	var credentials struct{ Secret string }
+	if err := json.Unmarshal(setup.Body.Bytes(), &credentials); err != nil {
+		t.Fatal("the protected account could not initialize two-factor authentication")
+	}
+	secret, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(credentials.Secret)
+	if err != nil || len(secret) == 0 {
+		t.Fatal("the two-factor fixture did not produce a credential")
+	}
+	code := totpCode(secret, clock.Unix()/30)
+	must(call("POST", totpPath, `{"action":"enable","token":"`+code+`"}`, fresh.AccessToken), 200, "")
+	countDevices := func() int64 {
+		t.Helper()
+		row, err := readOne(t.Context(), pool, `SELECT COUNT(*) AS total FROM "devices" WHERE "userId" = $1`, fresh.Props.ID)
+		total, ok := row["total"].(int64)
+		if err != nil || !ok {
+			t.Fatal("could not count the protected account's devices")
+		}
+		return total
+	}
+	deviceCount := countDevices()
+	state, cookies = start("/login?next=1")
+	blocked := callback("go-new-user", state, cookies...)
+	must(blocked, 403, "user.error.twoFactorRequiresPassword")
+	var refusal struct{ TwoFactorRequired bool }
+	if err := json.Unmarshal(blocked.Body.Bytes(), &refusal); err != nil || !refusal.TwoFactorRequired ||
+		blocked.Header().Get("Authorization") != "" || strings.Contains(blocked.Body.String(), "accessToken") || countDevices() != deviceCount {
+		t.Fatal("the OAuth refusal issued credentials or created a device")
+	}
+	for _, cookie := range blocked.Result().Cookies() {
+		name := strings.TrimPrefix(cookie.Name, "__Host-")
+		if (name == "token" || name == "sessionId" || name == "mol_auth") && cookie.Value != "" {
+			t.Fatal("the OAuth refusal issued a session cookie")
+		}
+	}
+	must(call("GET", "/api/users/me", "", fresh.AccessToken), 200, "")
 	state, cookies = start("/login?next=1")
 	clock = clock.Add(6 * time.Minute)
 	must(callback("go-new-user", state, cookies...), 403, "user.error.oauthStateMismatch")

@@ -156,6 +156,14 @@ func (h handlers) logInOAuth(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	account, err := h.store.oauthLogin(r.Context(), input.Server, user, avatar, deviceID, input.Device, now, h.oauth.revokeAPI)
+	if errors.Is(err, errOAuthTwoFactorRequired) {
+		const key = "user.error.twoFactorRequiresPassword"
+		httpmiddleware.WriteJSON(w, http.StatusForbidden, object{
+			"error":    httpmiddleware.ErrorMessage(w, key, "Two-factor authentication is enabled on this account. Sign in with your email and password to continue."),
+			"errorKey": key, "twoFactorRequired": true,
+		})
+		return
+	}
 	if errors.Is(err, errOAuthEmailCollision) {
 		userError(w, http.StatusConflict, "oauthEmailCollision", "An account already exists for this email.")
 		return
