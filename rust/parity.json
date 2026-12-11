@@ -9341,7 +9341,7 @@
         "@molecule/api-image",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "hosted_image_chains_typed_operations_in_one_scoped_request",
@@ -9352,6 +9352,12 @@
           "case": "hosted_image_rejects_empty_oversize_and_invalid_operations_before_network",
           "mode": "stub-server",
           "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+        },
+        {
+          "case": "hosted_image_operations_match_the_published_gateway",
+          "mode": "stub-server",
+          "path": "rust/crates/render-hosted/tests/hosted_contract.rs",
+          "receipt": "rust/evidence/molecule-image-published-broker-contract.json"
         }
       ],
       "implementation": [

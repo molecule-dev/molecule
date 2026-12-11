@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "7455a360deada253306becef45bf20db7038e409",
+  "sourceTree": "5b9c8807baf8ff52e469d5eae72c782c62f19106",
+  "cases": ["hosted_image_operations_match_the_published_gateway"],
+  "reference": {
+    "package": "@molecule/api-image-molecule@1.1.1",
+    "fixture": "rust/crates/render-hosted/tests/molecule-image-reference.mjs"
+  },
+  "scope": "Both providers made eleven matching requests to an isolated HTTP fixture. All eight single-operation helpers, a composed pipeline, returned bytes and image metadata, input limits, keyless use, metadata-only refusal, supported service errors and eleven gateway URL cases were checked. Native render tests and strict Clippy passed.",
+  "configuredCredentialBindings": 0,
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

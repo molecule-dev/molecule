@@ -7603,12 +7603,18 @@
         "case": "hosted_image_rejects_empty_oversize_and_invalid_operations_before_network",
         "mode": "stub-server",
         "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+      },
+      {
+        "case": "hosted_image_operations_match_the_published_gateway",
+        "mode": "stub-server",
+        "path": "rust/crates/render-hosted/tests/hosted_contract.rs",
+        "receipt": "rust/evidence/molecule-image-published-broker-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/render-hosted/src/image.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-image-sharp": {
     "checks": [
