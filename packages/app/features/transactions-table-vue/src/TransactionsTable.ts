@@ -128,15 +128,19 @@ export const TransactionsTable = defineComponent({
       const currency = props.currency ?? 'USD'
       const formatAmount =
         props.formatAmount ??
-        ((n: number): string =>
-          new Intl.NumberFormat(activeLocale.value, { style: 'currency', currency }).format(
+        ((n: number): string => {
+          if (!Number.isFinite(n)) return ''
+          return new Intl.NumberFormat(activeLocale.value, { style: 'currency', currency }).format(
             Math.abs(n),
-          ))
+          )
+        })
       const formatDate =
         props.formatDate ??
         ((d: string | Date): string => {
           if (!d) return ''
-          return new Date(d).toLocaleDateString(activeLocale.value, {
+          const parsed = new Date(d)
+          if (!Number.isFinite(parsed.getTime())) return ''
+          return parsed.toLocaleDateString(activeLocale.value, {
             month: 'short',
             day: 'numeric',
             year: 'numeric',
@@ -403,7 +407,10 @@ export const TransactionsTable = defineComponent({
                           isIncome ? cm.textPrimary : cm.transactionsTableTertiaryText,
                         ),
                       },
-                      [`${isIncome ? '+' : '-'}${formatAmount(tx.amount)}`],
+                      (() => {
+                        const formatted = formatAmount(tx.amount)
+                        return [formatted ? `${isIncome ? '+' : '-'}${formatted}` : '']
+                      })(),
                     ),
                   ],
                 )

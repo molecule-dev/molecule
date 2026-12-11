@@ -93,4 +93,21 @@ describe('ComparisonRow', () => {
     expect(markup).toContain('vs. last week')
     expect(markup).toContain('cr-cls')
   })
+
+  it('omits the delta chip when deltaPct is not finite', () => {
+    const nanMarkup = html(
+      createElement(ComparisonRow, { label: 'R', current: '$1', deltaPct: Number.NaN }),
+    )
+    expect(nanMarkup).not.toContain('NaN')
+    expect(nanMarkup).not.toContain('%')
+    const infMarkup = html(
+      createElement(ComparisonRow, {
+        label: 'R',
+        current: '$1',
+        deltaPct: Number.POSITIVE_INFINITY,
+      }),
+    )
+    expect(infMarkup).not.toContain('Infinity')
+    expect(infMarkup).not.toContain('%')
+  })
 })

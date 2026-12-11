@@ -1,5 +1,7 @@
+// @vitest-environment jsdom
 import type { ReactNode } from 'react'
-import { createElement } from 'react'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -109,5 +111,38 @@ describe('VideoPlayer', () => {
   it('forwards className', () => {
     const markup = html(createElement(VideoPlayer, { src: 's', className: 'vp-cls' }))
     expect(markup).toContain('vp-cls')
+  })
+
+  it('clamps negative and non-finite media times to 0:00', () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    try {
+      act(() => {
+        root.render(createElement(VideoPlayer, { src: 's' }))
+      })
+      const video = host.querySelector('video')
+      if (!video) throw new Error('expected <video>')
+      Object.defineProperty(video, 'duration', {
+        configurable: true,
+        value: Number.POSITIVE_INFINITY,
+      })
+      Object.defineProperty(video, 'currentTime', { configurable: true, value: -5 })
+      act(() => {
+        video.dispatchEvent(new Event('loadedmetadata'))
+        video.dispatchEvent(new Event('timeupdate'))
+      })
+      expect(host.textContent).toContain('0:00 / 0:00')
+      expect(host.textContent).not.toContain('-1:')
+      expect(host.textContent).not.toContain('NaN')
+      expect(host.textContent).not.toContain('Infinity')
+    } finally {
+      act(() => {
+        root.unmount()
+      })
+      host.remove()
+      vi.unstubAllGlobals()
+    }
   })
 })

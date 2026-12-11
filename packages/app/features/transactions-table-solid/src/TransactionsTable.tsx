@@ -189,16 +189,20 @@ export const TransactionsTable: Component<TransactionsTableProps> = (props) => {
                     const isIncome = (): boolean => tx.isIncome ?? tx.amount >= 0
                     const formatAmount = (): ((amount: number) => string) =>
                       props.formatAmount ??
-                      ((n: number): string =>
-                        new Intl.NumberFormat(activeLocale(), {
+                      ((n: number): string => {
+                        if (!Number.isFinite(n)) return ''
+                        return new Intl.NumberFormat(activeLocale(), {
                           style: 'currency',
                           currency: props.currency ?? 'USD',
-                        }).format(Math.abs(n)))
+                        }).format(Math.abs(n))
+                      })
                     const formatDate = (): ((date: string | Date) => string) =>
                       props.formatDate ??
                       ((d: string | Date): string => {
                         if (!d) return ''
-                        return new Date(d).toLocaleDateString(activeLocale(), {
+                        const parsed = new Date(d)
+                        if (!Number.isFinite(parsed.getTime())) return ''
+                        return parsed.toLocaleDateString(activeLocale(), {
                           month: 'short',
                           day: 'numeric',
                           year: 'numeric',
@@ -299,7 +303,10 @@ export const TransactionsTable: Component<TransactionsTableProps> = (props) => {
                             isIncome() ? cm.textPrimary : cm.transactionsTableTertiaryText,
                           )}
                         >
-                          {`${isIncome() ? '+' : '-'}${formatAmount()(tx.amount)}`}
+                          {(() => {
+                            const formatted = formatAmount()(tx.amount)
+                            return formatted ? `${isIncome() ? '+' : '-'}${formatted}` : ''
+                          })()}
                         </td>
                       </tr>
                     )

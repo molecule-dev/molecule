@@ -1,5 +1,7 @@
+// @vitest-environment jsdom
 import type { ReactNode } from 'react'
-import { createElement } from 'react'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -156,5 +158,38 @@ describe('AudioPlayer', () => {
     expect(withCaptions).toMatch(/<p aria-live="polite" data-mol-id="audio-player-captions"/)
     const without = html(createElement(AudioPlayer, { src: 's' }))
     expect(without).not.toContain('audio-player-captions')
+  })
+
+  it('clamps negative and non-finite media times to 0:00', () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    try {
+      act(() => {
+        root.render(createElement(AudioPlayer, { src: 's' }))
+      })
+      const audio = host.querySelector('audio')
+      if (!audio) throw new Error('expected <audio>')
+      Object.defineProperty(audio, 'duration', {
+        configurable: true,
+        value: Number.POSITIVE_INFINITY,
+      })
+      Object.defineProperty(audio, 'currentTime', { configurable: true, value: -5 })
+      act(() => {
+        audio.dispatchEvent(new Event('loadedmetadata'))
+        audio.dispatchEvent(new Event('timeupdate'))
+      })
+      expect(host.textContent).toContain('0:00 / 0:00')
+      expect(host.textContent).not.toContain('-1:')
+      expect(host.textContent).not.toContain('NaN')
+      expect(host.textContent).not.toContain('Infinity')
+    } finally {
+      act(() => {
+        root.unmount()
+      })
+      host.remove()
+      vi.unstubAllGlobals()
+    }
   })
 })

@@ -40,8 +40,10 @@ export const TickerRow: Component<TickerRowProps> = (props) => {
   const locale = useLocale()
   /** The id that names the open button (Solid's `createUniqueId`), on the symbol. */
   const nameId = createUniqueId()
-  const positive = (): boolean => props.changePct !== undefined && props.changePct > 0
-  const negative = (): boolean => props.changePct !== undefined && props.changePct < 0
+  const hasChangePct = (): boolean =>
+    props.changePct !== undefined && Number.isFinite(props.changePct)
+  const positive = (): boolean => hasChangePct() && props.changePct! > 0
+  const negative = (): boolean => hasChangePct() && props.changePct! < 0
   const colorClass = (): string | undefined =>
     positive() ? cm.textSuccess : negative() ? cm.textError : undefined
   const arrow = (): string => (positive() ? '▲' : negative() ? '▼' : '–')
@@ -57,11 +59,13 @@ export const TickerRow: Component<TickerRowProps> = (props) => {
   // both absent when this renders).
   const changeText = (): JSX.Element | string =>
     props.changeDisplay ??
-    new Intl.NumberFormat(locale(), {
-      style: 'percent',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(props.changePct! / 100)
+    (hasChangePct()
+      ? new Intl.NumberFormat(locale(), {
+          style: 'percent',
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }).format(props.changePct! / 100)
+      : '')
   /**
    * The open button's native resets. Read through a call so the DOM style
    * runtime applies it through the CSSOM, exactly as React does.
@@ -111,7 +115,7 @@ export const TickerRow: Component<TickerRowProps> = (props) => {
       </PresentWhileNode>
       <div class={cm.cn(cm.textCenter, cm.stack(0))}>
         <span class={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>{props.price}</span>
-        {(props.changeDisplay !== undefined || props.changePct !== undefined) && (
+        {(props.changeDisplay !== undefined || hasChangePct()) && (
           <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), colorClass())}>
             <span aria-hidden="true">{arrow()}</span>
             {/* The direction in words for screen readers; the arrow is read

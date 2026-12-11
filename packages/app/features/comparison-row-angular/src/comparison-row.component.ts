@@ -187,7 +187,7 @@ export class ComparisonRow {
    * @returns True when `deltaPct` is set.
    */
   get hasDelta(): boolean {
-    return this.deltaPct !== undefined
+    return this.deltaPct !== undefined && Number.isFinite(this.deltaPct)
   }
 
   /**
@@ -204,7 +204,9 @@ export class ComparisonRow {
    * @returns The formatted magnitude.
    */
   pct(): string {
-    return this.deltaPct === undefined ? '' : Math.abs(this.deltaPct).toFixed(1)
+    return this.deltaPct === undefined || !Number.isFinite(this.deltaPct)
+      ? ''
+      : Math.abs(this.deltaPct).toFixed(1)
   }
 
   /**

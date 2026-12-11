@@ -63,7 +63,7 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
   }
 })
 
-import { createApp, defineComponent, h } from 'vue'
+import { createApp, defineComponent, h, nextTick } from 'vue'
 
 import type { VideoPlayerProps } from '../types.js'
 import { VideoPlayer } from '../VideoPlayer.js'
@@ -145,5 +145,28 @@ describe('VideoPlayer', () => {
   it('forwards className', () => {
     const markup = render({ src: 's', className: 'vp-cls' })
     expect(markup).toContain('vp-cls')
+  })
+
+  it('clamps negative and non-finite media times to 0:00', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(defineComponent({ render: () => h(VideoPlayer, { src: 's' }) }))
+    app.mount(host)
+    const video = host.querySelector('video')
+    if (!video) throw new Error('expected <video>')
+    Object.defineProperty(video, 'duration', {
+      configurable: true,
+      value: Number.POSITIVE_INFINITY,
+    })
+    Object.defineProperty(video, 'currentTime', { configurable: true, value: -5 })
+    video.dispatchEvent(new Event('loadedmetadata'))
+    video.dispatchEvent(new Event('timeupdate'))
+    await nextTick()
+    expect(host.textContent).toContain('0:00 / 0:00')
+    expect(host.textContent).not.toContain('-1:')
+    expect(host.textContent).not.toContain('NaN')
+    expect(host.textContent).not.toContain('Infinity')
+    app.unmount()
+    host.remove()
   })
 })

@@ -320,4 +320,22 @@ describe('AudioPlayer', () => {
     expect(shape()).toBe('I,DIV,I')
     expect(viz()).toBeNull()
   })
+
+  it('clamps negative and non-finite media times to 0:00', async () => {
+    const m = await mount('', { src: 's' })
+    const audio = m.host.querySelector('audio')
+    if (!audio) throw new Error('expected <audio>')
+    Object.defineProperty(audio, 'duration', {
+      configurable: true,
+      value: Number.POSITIVE_INFINITY,
+    })
+    Object.defineProperty(audio, 'currentTime', { configurable: true, value: -5 })
+    audio.dispatchEvent(new Event('loadedmetadata'))
+    audio.dispatchEvent(new Event('timeupdate'))
+    await m.setProps({})
+    expect(m.host.textContent).toContain('0:00 / 0:00')
+    expect(m.host.textContent).not.toContain('-1:')
+    expect(m.host.textContent).not.toContain('NaN')
+    expect(m.host.textContent).not.toContain('Infinity')
+  })
 })

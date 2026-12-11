@@ -78,7 +78,7 @@ export function ComparisonRow({
             {previous}
           </Text>
         )}
-        {deltaPct !== undefined && (
+        {deltaPct !== undefined && Number.isFinite(deltaPct) && (
           <Text
             as="span"
             className={cm.cn(

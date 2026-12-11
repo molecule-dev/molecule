@@ -120,4 +120,15 @@ describe('ComparisonRow', () => {
     expect(markup).toContain('vs. last week')
     expect(markup).toContain('cr-cls')
   })
+
+  it('omits the delta chip when deltaPct is not finite', () => {
+    const nanContainer = mount(() => <ComparisonRow label="R" current="$1" deltaPct={Number.NaN} />)
+    expect(nanContainer.innerHTML).not.toContain('NaN')
+    expect(nanContainer.innerHTML).not.toContain('%')
+    const infContainer = mount(() => (
+      <ComparisonRow label="R" current="$1" deltaPct={Number.POSITIVE_INFINITY} />
+    ))
+    expect(infContainer.innerHTML).not.toContain('Infinity')
+    expect(infContainer.innerHTML).not.toContain('%')
+  })
 })

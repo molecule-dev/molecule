@@ -63,7 +63,7 @@ vi.mock('@molecule/app-ui-vue', async (importOriginal) => {
   }
 })
 
-import { createApp, defineComponent, h, type VNodeChild } from 'vue'
+import { createApp, defineComponent, h, nextTick, type VNodeChild } from 'vue'
 
 import { AudioPlayer } from '../AudioPlayer.js'
 import type { AudioPlayerProps } from '../types.js'
@@ -180,5 +180,28 @@ describe('AudioPlayer', () => {
     expect(withCaptions).toMatch(/<p aria-live="polite" data-mol-id="audio-player-captions"/)
     const without = render({ src: 's' })
     expect(without).not.toContain('audio-player-captions')
+  })
+
+  it('clamps negative and non-finite media times to 0:00', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(defineComponent({ render: () => h(AudioPlayer, { src: 's' }) }))
+    app.mount(host)
+    const audio = host.querySelector('audio')
+    if (!audio) throw new Error('expected <audio>')
+    Object.defineProperty(audio, 'duration', {
+      configurable: true,
+      value: Number.POSITIVE_INFINITY,
+    })
+    Object.defineProperty(audio, 'currentTime', { configurable: true, value: -5 })
+    audio.dispatchEvent(new Event('loadedmetadata'))
+    audio.dispatchEvent(new Event('timeupdate'))
+    await nextTick()
+    expect(host.textContent).toContain('0:00 / 0:00')
+    expect(host.textContent).not.toContain('-1:')
+    expect(host.textContent).not.toContain('NaN')
+    expect(host.textContent).not.toContain('Infinity')
+    app.unmount()
+    host.remove()
   })
 })

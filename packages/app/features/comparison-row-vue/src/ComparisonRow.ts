@@ -106,7 +106,7 @@ export const ComparisonRow = defineComponent({
                   ),
                 ]
               : []),
-            ...(deltaPct !== undefined
+            ...(deltaPct !== undefined && Number.isFinite(deltaPct)
               ? [
                   h(
                     'span',
