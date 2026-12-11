@@ -9333,6 +9333,18 @@
         "python/src/molecule_api/push_notifications.py"
       ]
     },
+    "@molecule/api-push-notifications-fcm": {
+      "group": "bonds",
+      "source": "packages/api/bonds/push-notifications/fcm",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-push-notifications",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-push-notifications-molecule": {
       "group": "bonds",
       "source": "packages/api/bonds/push-notifications/molecule",
