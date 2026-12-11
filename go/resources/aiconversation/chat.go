@@ -81,7 +81,11 @@ func (s *Service) Chat(ctx context.Context, user, project string, input Input, e
 	if s.provider == nil {
 		return finishWithError(emit, "conversation.error.aiNotConfigured", "AI provider is not configured")
 	}
-	return s.reply(ctx, user, conversation, input.Model, blocks, emit)
+	model := input.Model
+	if model == "" && slices.Contains(s.models, conversation.Context.Model) {
+		model = conversation.Context.Model
+	}
+	return s.reply(ctx, user, conversation, model, blocks, emit)
 }
 
 func (s *Service) appendMessage(ctx context.Context, user, project, id string, message Message) (Conversation, error) {
@@ -121,9 +125,6 @@ func (s *Service) appendMessage(ctx context.Context, user, project, id string, m
 }
 
 func providerRequest(value Conversation, model string, attachments []ai.Block) ai.Chat {
-	if model == "" {
-		model = value.Context.Model
-	}
 	messages := make([]ai.Message, 0, len(value.Messages)+1)
 	if value.Context.System != "" {
 		messages = append(messages, ai.Message{Role: ai.System, Text: &value.Context.System})

@@ -171,7 +171,7 @@ func conversationHTTP(t *testing.T, pool database.Pool) {
 	if !ok {
 		t.Fatal("project conversation service was not registered")
 	}
-	value, err := service.UpdateContext(t.Context(), ownerID, project, &aiconversation.Context{System: "go-system"})
+	value, err := service.UpdateContext(t.Context(), ownerID, project, &aiconversation.Context{System: "go-system", Model: "go-unapproved"})
 	if err != nil || value.Context.System != "go-system" {
 		t.Fatal("could not update an owned conversation's context")
 	}
@@ -203,8 +203,8 @@ func conversationHTTP(t *testing.T, pool database.Pool) {
 	case <-ctx.Done():
 		t.Fatal("test provider did not receive its follow-up message")
 	}
-	if request := <-seen; len(request.Messages) != 4 || request.Messages[0].Text == nil || *request.Messages[0].Text != "go-system" {
-		t.Fatal("updated context and saved turns did not reach the next provider call")
+	if request := <-seen; len(request.Messages) != 4 || request.Messages[0].Text == nil || *request.Messages[0].Text != "go-system" || request.Model != "" {
+		t.Fatal("the provider did not receive the stored turns and system context with its default model")
 	}
 	f.call(204, "DELETE", path, owner, "")
 	close(continueReply)
@@ -242,5 +242,12 @@ func conversationHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("legacy context should return a readable empty state")
 	}
 	f.call(403, "GET", path, outsider, "")
+	if _, err := service.UpdateContext(t.Context(), ownerID, project, &aiconversation.Context{Model: "go-model"}); err != nil {
+		t.Fatal("could not set an approved conversation model")
+	}
+	f.call(200, "POST", path, owner, `{"message":"go-legacy-recovery"}`)
+	if request := <-seen; request.Model != "go-model" || len(request.Messages) != 1 {
+		t.Fatal("the provider did not receive the approved stored model and repaired history")
+	}
 	f.call(204, "DELETE", path, owner, "")
 }
