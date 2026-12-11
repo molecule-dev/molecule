@@ -403,6 +403,67 @@ async fn sqlite_search_shares_fts_and_numeric_queries_with_the_published_provide
             .unwrap()
             .is_empty()
     );
+
+    let replacement_schema: IndexSchema =
+        serde_json::from_value(json!({"searchableFields":["summary"]})).unwrap();
+    let query = |text: &str| SearchQuery {
+        text: text.into(),
+        ..SearchQuery::default()
+    };
+    search
+        .create_index(index, Some(&replacement_schema))
+        .await
+        .unwrap();
+    assert_eq!(
+        search.search(index, &query("label")).await.unwrap().total,
+        1
+    );
+    for _ in 0..2 {
+        search.delete(index, "rust-string-number").await.unwrap();
+    }
+    assert_eq!(
+        search.search(index, &query("label")).await.unwrap().total,
+        0
+    );
+    for _ in 0..2 {
+        search.delete_index(index).await.unwrap();
+    }
+    search
+        .create_index(index, Some(&replacement_schema))
+        .await
+        .unwrap();
+    search
+        .index(
+            index,
+            "rust-native-new",
+            &object(json!({"title":"Fir","summary":"Orchid"})),
+        )
+        .await
+        .unwrap();
+    let indexed = search.search(index, &query("orchid")).await.unwrap();
+    let excluded = search.search(index, &query("fir")).await.unwrap();
+    assert_eq!((indexed.total, excluded.total), (1, 0));
+    let lifecycle = json!({
+        "indexed": stable(json!(indexed)),
+        "excluded": stable(json!(excluded)),
+        "deleted": search.get_document(index, "rust-string-number").await.unwrap(),
+    });
+    published_sqlite_search(&fixture, &file, index, "lifecycle", Some(&lifecycle));
+
+    let node_index = format!("{index}-node-lifecycle");
+    let node_indexed = search.search(&node_index, &query("aster")).await.unwrap();
+    assert_eq!(node_indexed.total, 1);
+    assert_eq!(node_indexed.hits[0].id, "rust-node-new");
+    for excluded in ["larch", "willow"] {
+        assert_eq!(
+            search
+                .search(&node_index, &query(excluded))
+                .await
+                .unwrap()
+                .total,
+            0
+        );
+    }
     pool.close().await;
 }
 

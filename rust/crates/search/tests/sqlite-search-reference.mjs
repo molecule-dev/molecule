@@ -13,6 +13,7 @@ const pool = createPool({ path: database })
 setPool(pool)
 const provider = createProvider()
 const writeIndex = `${index}-write`
+const nodeLifecycleIndex = `${index}-node-lifecycle`
 
 async function stableResult(query, name = index) {
   const result = await provider.search(name, query)
@@ -43,6 +44,25 @@ try {
     const docs = `molecule_search_docs_${Buffer.from(writeIndex, 'utf16le').toString('hex')}`
     await pool.query(`CREATE TRIGGER rust_reject_search_reference BEFORE INSERT ON ${docs}
       WHEN NEW.id='rust-rejected' BEGIN SELECT RAISE(ABORT, 'rejected fixture'); END`)
+  } else if (phase === 'lifecycle') {
+    const native = JSON.parse(await text(process.stdin))
+    assert.deepEqual(native, {
+      indexed: await stableResult({ text: 'orchid' }),
+      excluded: await stableResult({ text: 'fir' }),
+      deleted: await provider.getDocument(index, 'rust-string-number'),
+    })
+
+    await provider.createIndex(nodeLifecycleIndex, { searchableFields: ['title'] })
+    await provider.index(nodeLifecycleIndex, 'rust-node-old', { title: 'Willow' })
+    await provider.createIndex(nodeLifecycleIndex, { searchableFields: ['summary'] })
+    assert.equal((await provider.search(nodeLifecycleIndex, { text: 'willow' })).total, 1)
+    await provider.delete(nodeLifecycleIndex, 'rust-node-old')
+    await provider.delete(nodeLifecycleIndex, 'rust-node-old')
+    assert.equal((await provider.search(nodeLifecycleIndex, { text: 'willow' })).total, 0)
+    await provider.deleteIndex(nodeLifecycleIndex)
+    await provider.deleteIndex(nodeLifecycleIndex)
+    await provider.createIndex(nodeLifecycleIndex, { searchableFields: ['summary'] })
+    await provider.index(nodeLifecycleIndex, 'rust-node-new', { title: 'Larch', summary: 'Aster' })
   } else {
     assert.equal(phase, 'compare')
     const native = JSON.parse(await text(process.stdin))
