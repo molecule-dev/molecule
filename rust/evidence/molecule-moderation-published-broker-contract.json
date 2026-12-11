@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "d76916604f9a6a35f0b0e3c89b9f27289b256af1",
+  "sourceTree": "c0f78affb5d952af303092b0a1df3baa7029bb1a",
+  "cases": ["hosted_classifier_matches_published_wire_failures_and_setup"],
+  "reference": {
+    "package": "@molecule/api-content-moderation-molecule@1.1.4",
+    "fixture": "rust/crates/moderation/tests/molecule-reference.mjs"
+  },
+  "scope": "Both providers made twelve matching HTTP requests to an isolated fixture with benign text and synthetic image bytes. Text, image MIME defaults and overrides, category filtering and threshold inputs, returned verdicts, missing credentials, oversize images, timeouts, redirect refusal, malformed responses, public error keys and retry delays matched. The comparison also checked eleven URL cases, exported limits and project-key registration. Native contracts and strict Clippy passed.",
+  "configuredCredentialBindings": 0,
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

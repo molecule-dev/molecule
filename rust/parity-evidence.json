@@ -4004,12 +4004,18 @@
         "case": "hosted_classifier_preserves_wire_options_size_limits_and_service_error_keys",
         "mode": "stub-server",
         "path": "rust/crates/moderation/tests/classifier_contract.rs"
+      },
+      {
+        "case": "hosted_classifier_matches_published_wire_failures_and_setup",
+        "mode": "stub-server",
+        "path": "rust/crates/moderation/tests/classifier_contract.rs",
+        "receipt": "rust/evidence/molecule-moderation-published-broker-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/moderation/src/molecule.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-content-moderation-openai": {
     "checks": [
