@@ -12003,6 +12003,12 @@
         "case": "sqlite_external_state_fails_whole_capture_and_stages_every_database_before_restore",
         "mode": "local-live",
         "path": "rust/crates/project-archive-sqlite/tests/sqlite_state_contract.rs"
+      },
+      {
+        "case": "sqlite_archives_round_trip_with_the_published_provider",
+        "mode": "local-live",
+        "path": "rust/crates/project-archive-sqlite/tests/sqlite_state_contract.rs",
+        "receipt": "rust/evidence/sqlite-archive-published-round-trip-local-live.json"
       }
     ],
     "implementation": [
