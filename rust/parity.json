@@ -13845,7 +13845,7 @@
         "@molecule/api-pdf",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "hosted_pdf_uses_exact_render_merge_and_watermark_protocol_and_local_metadata",
@@ -13856,6 +13856,12 @@
           "case": "hosted_pdf_refuses_invalid_document_requests_before_billing",
           "mode": "stub-server",
           "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+        },
+        {
+          "case": "hosted_pdf_matches_published_operations_limits_and_local_metadata",
+          "mode": "stub-server",
+          "path": "rust/crates/render-hosted/tests/hosted_contract.rs",
+          "receipt": "rust/evidence/molecule-pdf-published-broker-contract.json"
         }
       ],
       "implementation": [

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "7f5aaebb29eb521a7ec216337589b881f13503da",
+  "sourceTree": "cb0f077f4bd186dc064a35dda50a47627f2b1199",
+  "cases": ["hosted_pdf_matches_published_operations_limits_and_local_metadata"],
+  "reference": {
+    "package": "@molecule/api-pdf-molecule@1.1.2",
+    "fixture": "rust/crates/render-hosted/tests/molecule-pdf-reference.mjs"
+  },
+  "scope": "Both providers made six matching requests to an isolated HTTP fixture. The comparison covered HTML render, its document-only helper, merge, watermark, options, size limits, missing credentials, template refusal, service error keys, eleven URL cases, and project-key registration. Both read page counts and dates from the same generated PDF without a network request. Native render contracts and strict Clippy passed.",
+  "configuredCredentialBindings": 0,
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

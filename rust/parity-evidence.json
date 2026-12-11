@@ -11259,13 +11259,19 @@
         "case": "hosted_pdf_refuses_invalid_document_requests_before_billing",
         "mode": "stub-server",
         "path": "rust/crates/render-hosted/tests/hosted_contract.rs"
+      },
+      {
+        "case": "hosted_pdf_matches_published_operations_limits_and_local_metadata",
+        "mode": "stub-server",
+        "path": "rust/crates/render-hosted/tests/hosted_contract.rs",
+        "receipt": "rust/evidence/molecule-pdf-published-broker-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/render-hosted/src/pdf.rs",
       "rust/crates/render-hosted/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-pdf-pdfkit": {
     "checks": [
