@@ -11235,6 +11235,24 @@
           "path": "go/bonds/encryption/aes/provider_test.go",
           "case": "TestAESGoStreamOpensInNode",
           "receipt": "go/evidence/local-live-aes-node-4181097364.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/encryption/aes/provider_test.go",
+          "case": "TestAESConfigRedactsKeys",
+          "receipt": "go/evidence/local-live-configured-aes-4ac27b9428.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/encryption/aes/provider_test.go",
+          "case": "TestAESConfiguredKeyLocal",
+          "receipt": "go/evidence/local-live-configured-aes-4ac27b9428.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/encryption/aes/provider_test.go",
+          "case": "TestAESGoStreamOpensInNode",
+          "receipt": "go/evidence/local-live-configured-aes-4ac27b9428.json"
         }
       ],
       "implementation": [
