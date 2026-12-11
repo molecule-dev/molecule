@@ -67,12 +67,18 @@ func (s *Service) CreateRollout(ctx context.Context, owner string, input CreateR
 	if !strategy(input.Strategy) {
 		return Rollout{}, &FieldError{Field: "strategy"}
 	}
-	if input.FleetID != nil && !uuid.Valid(*input.FleetID) || len(input.DeviceIDs) > 10_000 {
+	if len(input.DeviceIDs) > 10_000 {
 		return Rollout{}, &FieldError{Field: "targets"}
 	}
 	if input.FleetID != nil {
-		fleet := strings.ToLower(*input.FleetID)
-		input.FleetID = &fleet
+		if uuid.Valid(*input.FleetID) {
+			fleet := strings.ToLower(*input.FleetID)
+			input.FleetID = &fleet
+		} else {
+			// The published database service ignores fleet references that cannot
+			// be UUIDs. Explicit devices still go through ownership checks.
+			input.FleetID = nil
+		}
 	}
 	var result Rollout
 	var version Version

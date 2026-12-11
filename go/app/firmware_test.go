@@ -70,6 +70,7 @@ func firmwareHTTP(t *testing.T, pool database.Pool, dsn string) {
 	inventory := &fixtureFirmwareInventory{failDevice: max(aID, bID)}
 	fixtureTokens := make(map[string]firmware.DeviceIdentity)
 	var broadcasts atomic.Int32
+	expectedCommands := 2
 	var seconds atomic.Int64
 	start := time.Now()
 	f := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser, ResourceFirmware}, FirmwareInventory: inventory,
@@ -83,7 +84,7 @@ func firmwareHTTP(t *testing.T, pool database.Pool, dsn string) {
 		},
 		Realtime: messageBroadcast(func(ctx context.Context, room, event string, _ any) error {
 			commandRows, err := pool.Query(ctx, `SELECT "id" FROM "device_commands"`)
-			if err != nil || len(commandRows.Values) != 2 || !strings.HasSuffix(room, aID) && !strings.HasSuffix(room, bID) ||
+			if err != nil || len(commandRows.Values) != expectedCommands || !strings.HasSuffix(room, aID) && !strings.HasSuffix(room, bID) ||
 				event != "rollout" && event != "command" {
 				t.Error("firmware broadcast happened before commit or escaped its target")
 			}
@@ -264,6 +265,23 @@ func firmwareHTTP(t *testing.T, pool database.Pool, dsn string) {
 		t.Fatal("could not reassign the device for the stale-token fixture")
 	}
 	checkReport(404, bID, "go-device-b", `{"status":"failed"}`)
+	t.Run("invalid_fleet_reference", func(t *testing.T) {
+		fixture := f
+		fixture.t = t
+		withoutTargets := fixture.call(400, "POST", root+"/rollouts", owner,
+			`{"firmware_id":"`+version.ID+`","fleet_id":"go-invalid-fleet"}`)
+		if !strings.Contains(withoutTargets.Body.String(), "At least one owned device id") {
+			t.Fatal("a malformed fleet reference did not produce the no-targets error")
+		}
+		expectedCommands++
+		result := fixture.call(201, "POST", root+"/rollouts", owner,
+			`{"firmware_id":"`+version.ID+`","fleet_id":"go-invalid-fleet","device_ids":["`+aID+`","`+cID+`"]}`)
+		var direct firmware.Rollout
+		if json.Unmarshal(result.Body.Bytes(), &direct) != nil || direct.FleetID != nil || direct.TargetCount != 1 ||
+			len(direct.DeviceIDs) != 1 || direct.DeviceIDs[0] != aID || broadcasts.Load() != 6 {
+			t.Fatal("a malformed fleet reference prevented dispatch to the explicitly selected owned device")
+		}
+	})
 	if dsn != "" {
 		t.Run("published_interoperability", func(t *testing.T) {
 			f.t = t

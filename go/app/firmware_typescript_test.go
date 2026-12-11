@@ -53,10 +53,13 @@ try {
   assert.equal(new Date(release.released_at).toISOString(),new Date(release.updated_at).toISOString());
   const filtered = await listFirmwareForOwner(owner,{device_type:'go-target',status:'published'});
   assert.deepEqual(filtered.map(row=>row.id),[release.id]);
-  const created = await createRolloutForOwner(owner,{firmware_id:release.id,device_ids:[target.toUpperCase(),foreign,target]});
+  const noTargets = await createRolloutForOwner(owner,{firmware_id:release.id,fleet_id:'go-invalid-fleet'});
+  assert.deepEqual(noTargets,{ok:false,reason:'no_targets'});
+  const created = await createRolloutForOwner(owner,{firmware_id:release.id,fleet_id:'go-invalid-fleet',device_ids:[target.toUpperCase(),foreign,target]});
   assert.equal(created.ok,true);
   assert.deepEqual(created.targets,[target]);
   assert.equal(created.rollout.target_count,1);
+  assert.equal(created.rollout.fleet_id,null);
   process.stdout.write(JSON.stringify({FirmwareID:release.id,RolloutID:created.rollout.id}));
 } finally {
   await pool.end();
