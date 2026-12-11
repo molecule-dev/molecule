@@ -13764,6 +13764,24 @@
         "mode": "contract",
         "path": "go/core/password/password_test.go",
         "case": "TestDefaultBcryptCost"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_published_test.go",
+        "case": "TestPublishedHonoDefaultAccountRoutes",
+        "receipt": "go/evidence/local-live-hono-password-limits-52b20e2d8c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultAccountRoutes/sqlite",
+        "receipt": "go/evidence/local-live-hono-password-limits-52b20e2d8c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultAccountRoutes/postgresql",
+        "receipt": "go/evidence/local-live-hono-password-limits-52b20e2d8c.json"
       }
     ]
   },
@@ -13782,6 +13800,18 @@
         "mode": "contract",
         "path": "go/bonds/password/bcrypt/bcrypt_test.go",
         "case": "TestBcryptTypeScriptCompatibility"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultAccountRoutes/sqlite",
+        "receipt": "go/evidence/local-live-hono-password-limits-52b20e2d8c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultAccountRoutes/postgresql",
+        "receipt": "go/evidence/local-live-hono-password-limits-52b20e2d8c.json"
       }
     ]
   },
@@ -22766,6 +22796,42 @@
         "path": "go/infrastructure/defaultbonds/portable_test.go",
         "case": "TestPortableDefaultAccountRoutes/sqlite",
         "receipt": "go/evidence/local-live-hono-plan-databases-fed31884cc.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_published_test.go",
+        "case": "TestPublishedHonoDefaultAccountRoutes",
+        "receipt": "go/evidence/local-live-hono-password-limits-52b20e2d8c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultAccountRoutes/sqlite",
+        "receipt": "go/evidence/local-live-hono-password-limits-52b20e2d8c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultAccountRoutes/postgresql",
+        "receipt": "go/evidence/local-live-hono-password-limits-52b20e2d8c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/user_provision_test.go",
+        "case": "TestSQLiteUserProvisioning",
+        "receipt": "go/evidence/local-live-hono-password-limits-52b20e2d8c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/user_provision_test.go",
+        "case": "TestPostgreSQLUserProvisioning",
+        "receipt": "go/evidence/local-live-hono-password-limits-52b20e2d8c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_capture_test.go",
+        "case": "TestActivityCaptureRoutesPasswordResetEmail",
+        "receipt": "go/evidence/local-live-hono-password-limits-52b20e2d8c.json"
       }
     ]
   },
@@ -28364,6 +28430,24 @@
         "mode": "contract",
         "path": "go/bonds/password/scrypt/scrypt_test.go",
         "case": "TestPortableScryptAndLegacyBcrypt"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_published_test.go",
+        "case": "TestPublishedHonoDefaultAccountRoutes",
+        "receipt": "go/evidence/local-live-hono-password-limits-52b20e2d8c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultAccountRoutes/sqlite",
+        "receipt": "go/evidence/local-live-hono-password-limits-52b20e2d8c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultAccountRoutes/postgresql",
+        "receipt": "go/evidence/local-live-hono-password-limits-52b20e2d8c.json"
       }
     ]
   },
@@ -29413,6 +29497,24 @@
         "path": "go/infrastructure/defaultbonds/portable_test.go",
         "case": "TestPortableDefaultAccountRoutes/sqlite",
         "receipt": "go/evidence/local-live-hono-plan-databases-fed31884cc.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_published_test.go",
+        "case": "TestPublishedHonoDefaultAccountRoutes",
+        "receipt": "go/evidence/local-live-hono-password-limits-52b20e2d8c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultAccountRoutes/sqlite",
+        "receipt": "go/evidence/local-live-hono-password-limits-52b20e2d8c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultAccountRoutes/postgresql",
+        "receipt": "go/evidence/local-live-hono-password-limits-52b20e2d8c.json"
       }
     ]
   },
