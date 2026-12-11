@@ -1101,7 +1101,7 @@ jobs:
         run: |
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
-          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ocr-llm@1.1.2
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ocr-llm@1.1.2 @molecule/api-ai@1.6.3 @molecule/api-ocr@1.1.1
           export MOLECULE_TEST_LLM_OCR_JS_MODULE="$fixture/node_modules/@molecule/api-ocr-llm/dist/index.js"
           cargo +stable test -p molecule-api-ai-text --locked --test ocr_contract llm_ocr_matches_published_transcription_and_safe_model_errors -- --exact --ignored
       - name: Compare SMS request and delivery handling with the published providers

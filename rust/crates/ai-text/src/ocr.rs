@@ -104,7 +104,6 @@ impl OcrProvider for LlmOcr {
         );
         let chat = Chat {
             system: Some(system_prompt(self.config.instructions.as_deref())),
-            stream: false,
             messages: vec![Message {
                 role: Role::User,
                 content: Content::Blocks(vec![
