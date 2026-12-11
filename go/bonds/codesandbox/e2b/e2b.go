@@ -7,7 +7,6 @@ import (
 	"errors"
 	"maps"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"os"
 	"path"
@@ -96,11 +95,8 @@ func New(config Config) (*Provider, error) {
 		config.PreviewPort < 1 || config.PreviewPort > 65535 || !validLifetime(config.Lifetime) || config.RequestTimeout < 0 {
 		return nil, codesandbox.ErrInput
 	}
-	for _, destination := range config.AllowOut {
-		prefix, parseErr := netip.ParsePrefix(destination)
-		if (!domainPattern.MatchString(strings.TrimPrefix(destination, "*.")) && parseErr != nil) || parseErr == nil && prefix.Bits() == 0 {
-			return nil, codesandbox.ErrInput
-		}
+	if !validEgressDestinations(config.AllowOut) {
+		return nil, codesandbox.ErrInput
 	}
 	config.AllowOut = slices.Clone(config.AllowOut)
 	if config.Client == nil {
@@ -229,6 +225,10 @@ func (p *Provider) lookup(ctx context.Context, id string) (sandboxWire, error) {
 }
 
 func (p *Provider) Create(ctx context.Context, input codesandbox.Create) (codesandbox.Sandbox, error) {
+	return p.create(ctx, input, p.config.AllowOut)
+}
+
+func (p *Provider) create(ctx context.Context, input codesandbox.Create, allowOut []string) (codesandbox.Sandbox, error) {
 	if err := input.ValidateStartup(); err != nil {
 		return nil, err
 	}
@@ -262,12 +262,12 @@ func (p *Provider) Create(ctx context.Context, input codesandbox.Create) (codesa
 		memory := true
 		body.AutoPauseMemory = &memory
 	}
-	if len(p.config.AllowOut) == 0 {
+	if len(allowOut) == 0 {
 		allow := false
 		body.AllowInternet = &allow
 	} else {
-		body.Network.AllowOut = p.config.AllowOut
-		body.Network.DenyOut = []string{"0.0.0.0/0"}
+		body.Network.AllowOut = allowOut
+		body.Network.DenyOut = []string{denyAllEgress}
 	}
 	if input.VolumeName != "" {
 		if !segmentPattern.MatchString(input.VolumeName) || !validPath(input.VolumeMountPath) || input.VolumeMountPath == "/" {

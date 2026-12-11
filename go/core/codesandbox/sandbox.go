@@ -374,6 +374,25 @@ type RestrictedNetwork interface {
 	VerifyNetwork(context.Context, string) error
 }
 
+type EgressState string
+
+const (
+	EgressFiltered     EgressState = "filtered"
+	EgressOpen         EgressState = "open"
+	EgressInconclusive EgressState = "inconclusive"
+)
+
+type EgressVerdict struct {
+	State  EgressState `json:"state"`
+	Detail string      `json:"detail"`
+}
+
+// EgressVerifier checks actual traffic in an isolated sandbox.
+type EgressVerifier interface {
+	Provider
+	VerifyEgress(context.Context) (EgressVerdict, error)
+}
+
 func SetProvider(registry *bond.Registry, name string, provider Provider) error {
 	if name == "" {
 		return bond.Replace(registry, Category, provider)

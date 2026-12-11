@@ -589,3 +589,17 @@ func TestE2BArchiveImportLive(t *testing.T) {
 		}
 	}
 }
+
+func TestE2BDenyByDefaultEgressLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_E2B_EGRESS") != "1" || os.Getenv("E2B_API_KEY") == "" {
+		t.Skip("E2B egress verification requires configured credentials and explicit opt-in")
+	}
+	p, err := New(Config{Scope: "go-" + strings.ToLower(rand.Text()), Template: "base"})
+	if err != nil {
+		t.Fatal("could not configure the isolated E2B egress probe")
+	}
+	result, err := p.VerifyEgress(t.Context())
+	if err != nil || result.State != codesandbox.EgressFiltered {
+		t.Fatalf("the live E2B probe did not demonstrate filtering (%s): %v", result.State, err)
+	}
+}
