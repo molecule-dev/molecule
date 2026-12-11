@@ -17425,8 +17425,14 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "postgres_subscribers_verify_private_admin_crud_and_replay_safe_capabilities",
+          "mode": "local-live",
+          "path": "rust/crates/subscriber/tests/subscriber_contract.rs",
+          "receipt": "rust/evidence/subscriber-published-throttle-sqlite-postgres-live.json"
+        },
         {
           "case": "sqlite_subscribers_verify_private_admin_crud_and_replay_safe_capabilities",
           "mode": "contract",
