@@ -167,6 +167,12 @@
           "path": "go/bonds/agentruntime/conformance/vendor_live_test.go",
           "case": "TestHostedAgentProducesScopedPatch/claude-code",
           "receipt": "go/evidence/vendor-live-coding-agents-a72da784e3.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/agentruntime/conformance/vendor_live_test.go",
+          "case": "TestHostedAgentProducesScopedPatch/claude-code",
+          "receipt": "go/evidence/vendor-live-coding-agents-d4dfff3dfa.json"
         }
       ],
       "implementation": [
@@ -223,6 +229,12 @@
           "path": "go/bonds/agentruntime/conformance/vendor_live_test.go",
           "case": "TestHostedAgentProducesScopedPatch/pi",
           "receipt": "go/evidence/vendor-live-coding-agents-a72da784e3.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/agentruntime/conformance/vendor_live_test.go",
+          "case": "TestHostedAgentProducesScopedPatch/pi",
+          "receipt": "go/evidence/vendor-live-coding-agents-d4dfff3dfa.json"
         }
       ],
       "implementation": [
