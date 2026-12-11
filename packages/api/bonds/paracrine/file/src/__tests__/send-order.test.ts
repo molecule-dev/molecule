@@ -17,7 +17,8 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-it('keeps send order for messages sent in the same millisecond', async () => {
+// 40 sequential lock+write+rename sends plus 20 claim writes routinely take 3-4s under CI I/O load.
+it('keeps send order for messages sent in the same millisecond', { timeout: 15_000 }, async () => {
   vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-13T02:00:00.000Z'))
   const store = createProvider({ rootDir: root })
   const sent: string[] = []
