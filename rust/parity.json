@@ -8439,7 +8439,7 @@
       "dependencies": [
         "@molecule/api-geolocation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "nominatim_maps_coordinates_and_address_and_biases_self_hosted_search",
@@ -8450,13 +8450,13 @@
           "case": "nominatim_matches_the_published_provider_against_loopback",
           "mode": "stub-server",
           "path": "rust/crates/geolocation-open/tests/open_geolocation_contract.rs",
-          "receipt": "rust/evidence/nominatim-published-geolocation-stub.json"
+          "receipt": "rust/evidence/nominatim-published-complete-contract.json"
         },
         {
           "case": "nominatim_live_locates_public_city",
           "mode": "vendor-live",
           "path": "rust/crates/geolocation-open/tests/open_geolocation_contract.rs",
-          "receipt": "rust/evidence/nominatim-public-geocode-and-reverse-live.json"
+          "receipt": "rust/evidence/nominatim-complete-public-geocoding-live.json"
         }
       ],
       "implementation": [
