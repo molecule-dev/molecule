@@ -4,14 +4,75 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
+
+func TestVideoHTTPResponsesMatchPublishedHandlers(t *testing.T) {
+	fixture := os.Getenv("MOLECULE_TEST_VIDEO_NODE_DIR")
+	if fixture == "" {
+		t.Skip("requires the pinned TypeScript video renderer")
+	}
+	jobs, output := videoJobs(t)
+	handler, err := Handler(jobs, HTTPOptions{Owner: func(*http.Request) (string, bool) { return "go-video", true }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	type result struct {
+		Code int
+		Body map[string]any
+	}
+	var expected []result
+	for _, request := range []struct{ method, url, body string }{
+		{http.MethodPost, "/render/video", "null"},
+		{http.MethodPost, "/render/video", "{}"},
+		{http.MethodGet, "/render/jobs/go-unknown", ""},
+		{http.MethodDelete, "/render/jobs/go-unknown", ""},
+	} {
+		reply := httptest.NewRecorder()
+		handler.ServeHTTP(reply, httptest.NewRequestWithContext(t.Context(), request.method, request.url, strings.NewReader(request.body)))
+		var response map[string]any
+		if err := json.Unmarshal(reply.Body.Bytes(), &response); err != nil {
+			t.Fatal(err)
+		}
+		expected = append(expected, result{Code: reply.Code, Body: response})
+	}
+	const script = `
+import {createCancelRenderHandler,createEnqueueRenderHandler,createGetRenderStatusHandler} from '@molecule/api-video-render';
+const [mediaRoot,outputDir]=process.argv.slice(1);
+const enqueue=createEnqueueRenderHandler({mediaRoot,outputDir});
+const get=createGetRenderStatusHandler();
+const cancel=createCancelRenderHandler();
+const results=[];
+for (const [handle,req] of [
+  [enqueue,{body:null}], [enqueue,{body:{}}],
+  [get,{params:{id:'go-unknown'}}], [cancel,{params:{id:'go-unknown'}}],
+]) {
+  const response={};
+  await handle(req,{setStatus(code){response.Code=code},sendJson(body){response.Body=body}});
+  results.push(response);
+}
+process.stdout.write(JSON.stringify(results));`
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", script, t.TempDir(), output)
+	command.Dir = fixture
+	command.Env = []string{"PATH=" + os.Getenv("PATH")}
+	data, err := command.Output()
+	var published []result
+	if err != nil || json.Unmarshal(data, &published) != nil || !reflect.DeepEqual(expected, published) {
+		t.Fatalf("Go and published video handler responses differ: Go %v, published %v", expected, published)
+	}
+}
 
 func TestPublishedVideoWorkerRendersWithFFmpeg(t *testing.T) {
 	fixture := os.Getenv("MOLECULE_TEST_VIDEO_NODE_DIR")

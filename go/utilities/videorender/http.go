@@ -20,19 +20,19 @@ func Handler(jobs *Jobs, options HTTPOptions) (http.Handler, error) {
 		return nil, ErrTimeline
 	}
 	routes := http.NewServeMux()
-	routes.HandleFunc("POST /render", func(w http.ResponseWriter, r *http.Request) {
+	enqueue := func(w http.ResponseWriter, r *http.Request) {
 		owner, ok := options.Owner(r)
 		if !ok || owner == "" {
 			errorJSON(w, http.StatusUnauthorized, "Authentication required")
 			return
 		}
-		var request struct {
+		var request *struct {
 			Timeline *Timeline `json:"timeline"`
 			Video    *Timeline `json:"video"`
 			Options  Options   `json:"options"`
 		}
 		body := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
-		if err := body.Decode(&request); err != nil || body.Decode(new(json.RawMessage)) != io.EOF {
+		if err := body.Decode(&request); err != nil || request == nil || body.Decode(new(json.RawMessage)) != io.EOF {
 			errorJSON(w, http.StatusBadRequest, "Request body must be a JSON object")
 			return
 		}
@@ -55,7 +55,9 @@ func Handler(jobs *Jobs, options HTTPOptions) (http.Handler, error) {
 			return
 		}
 		writeJSON(w, http.StatusAccepted, job)
-	})
+	}
+	routes.HandleFunc("POST /render/video", enqueue)
+	routes.HandleFunc("POST /render", enqueue)
 	routes.HandleFunc("GET /render/jobs/{id}", func(w http.ResponseWriter, r *http.Request) {
 		owner, ok := options.Owner(r)
 		if !ok || owner == "" {
@@ -69,7 +71,7 @@ func Handler(jobs *Jobs, options HTTPOptions) (http.Handler, error) {
 		}
 		writeJSON(w, http.StatusOK, status)
 	})
-	routes.HandleFunc("POST /render/jobs/{id}/cancel", func(w http.ResponseWriter, r *http.Request) {
+	cancel := func(w http.ResponseWriter, r *http.Request) {
 		owner, ok := options.Owner(r)
 		if !ok || owner == "" {
 			errorJSON(w, http.StatusUnauthorized, "Authentication required")
@@ -81,7 +83,9 @@ func Handler(jobs *Jobs, options HTTPOptions) (http.Handler, error) {
 			return
 		}
 		writeJSON(w, http.StatusOK, status)
-	})
+	}
+	routes.HandleFunc("DELETE /render/jobs/{id}", cancel)
+	routes.HandleFunc("POST /render/jobs/{id}/cancel", cancel)
 	return routes, nil
 }
 

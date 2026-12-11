@@ -60,21 +60,26 @@ func TestVideoHTTPJobsAreOwnerScoped(t *testing.T) {
 	if response := request("", http.MethodPost, "/render", timeline); response.Code != http.StatusUnauthorized {
 		t.Fatalf("anonymous render status %d", response.Code)
 	}
-	response := request("go-owner", http.MethodPost, "/render", timeline)
-	var job Job
-	if response.Code != http.StatusAccepted || json.Unmarshal(response.Body.Bytes(), &job) != nil || job.Status != Queued ||
-		job.QueueName != "go-video-render" || !strings.HasPrefix(job.ID, "vrj_") {
-		t.Fatalf("valid render request returned %d", response.Code)
-	}
-	path := "/render/jobs/" + job.ID
-	if response := request("go-other", http.MethodGet, path, ""); response.Code != http.StatusNotFound || !strings.Contains(response.Body.String(), "Unknown jobId") {
-		t.Fatalf("cross-owner status returned %d", response.Code)
-	}
-	if response := request("go-other", http.MethodPost, path+"/cancel", ""); response.Code != http.StatusNotFound {
-		t.Fatalf("cross-owner cancel returned %d", response.Code)
-	}
-	if response := request("go-owner", http.MethodPost, path+"/cancel", ""); response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "cancelled") {
-		t.Fatalf("owner cancel returned %d", response.Code)
+	for _, fixture := range []struct{ path, method, suffix string }{
+		{"/render/video", http.MethodDelete, ""},
+		{"/render", http.MethodPost, "/cancel"},
+	} {
+		response := request("go-owner", http.MethodPost, fixture.path, timeline)
+		var job Job
+		if response.Code != http.StatusAccepted || json.Unmarshal(response.Body.Bytes(), &job) != nil || job.Status != Queued ||
+			job.QueueName != "go-video-render" || !strings.HasPrefix(job.ID, "vrj_") {
+			t.Fatalf("valid render request returned %d", response.Code)
+		}
+		path := "/render/jobs/" + job.ID
+		if response := request("go-other", http.MethodGet, path, ""); response.Code != http.StatusNotFound || !strings.Contains(response.Body.String(), "Unknown jobId") {
+			t.Fatalf("cross-owner status returned %d", response.Code)
+		}
+		if response := request("go-other", fixture.method, path+fixture.suffix, ""); response.Code != http.StatusNotFound {
+			t.Fatalf("cross-owner cancel returned %d", response.Code)
+		}
+		if response := request("go-owner", fixture.method, path+fixture.suffix, ""); response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "cancelled") {
+			t.Fatalf("owner cancel returned %d", response.Code)
+		}
 	}
 }
 
