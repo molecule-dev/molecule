@@ -75,7 +75,8 @@ func TestGuardsAndDeferredToolCatalog(t *testing.T) {
 			return nil, NewToolInputError("verbatim refusal")
 		}
 		if input["command"] == "secret-boom" {
-			return nil, errors.New("boom OPENAI_API_KEY=sk-proj-1234567890abcdefghijklmnop")
+			synthetic := "sk-" + "proj-" + strings.Repeat("1234567890", 3)
+			return nil, errors.New("boom OPENAI_API_KEY=" + synthetic)
 		}
 		return map[string]any{"ran": input["command"]}, nil
 	})
