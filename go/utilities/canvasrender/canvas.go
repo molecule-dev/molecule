@@ -227,6 +227,21 @@ func renderError(ctx context.Context) error {
 func bounded(value, minimum, maximum float64) bool { return value >= minimum && value <= maximum }
 func number(value float64) string                  { return strconv.FormatFloat(value, 'f', -1, 64) }
 
+func svgNumber(value float64) string {
+	if value == 0 {
+		return "0"
+	}
+	positive := math.Abs(value)
+	scaled := positive * 10000
+	whole, fraction := math.Modf(scaled)
+	// Use the unrounded multiplication error at a tie to match toFixed(4).
+	if fraction > .5 || fraction == .5 && math.FMA(positive, 10000, -scaled) >= 0 {
+		whole++
+	}
+	result := strconv.FormatFloat(math.Copysign(whole/10000, value), 'f', 4, 64)
+	return strings.TrimRight(strings.TrimRight(result, "0"), ".")
+}
+
 func htmlPage(svg []byte, width, height float64) string {
 	return fmt.Sprintf(`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><style>@page{size:%spx %spx;margin:0}html,body{margin:0;padding:0;overflow:hidden}svg{display:block}</style>`, number(width), number(height)) + string(svg)
 }
@@ -247,9 +262,13 @@ func (buffer *documentBuffer) Write(data []byte) (int, error) {
 func (r *Renderer) svg(ctx context.Context, doc Document, width, height float64, stretch bool) ([]byte, error) {
 	var output documentBuffer
 	encoder := xml.NewEncoder(&output)
+	formatNumber := svgNumber
+	if stretch {
+		formatNumber = number
+	}
 	root := xml.StartElement{Name: xml.Name{Local: "svg"}, Attr: []xml.Attr{attribute("xmlns", "http://www.w3.org/2000/svg"),
-		attribute("width", number(width)), attribute("height", number(height)),
-		attribute("viewBox", "0 0 "+number(doc.Width)+" "+number(doc.Height))}}
+		attribute("width", formatNumber(width)), attribute("height", formatNumber(height)),
+		attribute("viewBox", "0 0 "+formatNumber(doc.Width)+" "+formatNumber(doc.Height))}}
 	if stretch {
 		root.Attr = append(root.Attr, attribute("preserveAspectRatio", "none"))
 	}
@@ -259,12 +278,12 @@ func (r *Renderer) svg(ctx context.Context, doc Document, width, height float64,
 	count := 0
 	if doc.Background != "" {
 		layer := Layer{Kind: "rect", Width: doc.Width, Height: doc.Height, Fill: doc.Background}
-		if err := r.layer(ctx, encoder, layer, 0, &count); err != nil {
+		if err := r.layer(ctx, encoder, formatNumber, layer, 0, &count); err != nil {
 			return nil, err
 		}
 	}
 	for _, layer := range doc.Layers {
-		if err := r.layer(ctx, encoder, layer, 0, &count); err != nil {
+		if err := r.layer(ctx, encoder, formatNumber, layer, 0, &count); err != nil {
 			return nil, err
 		}
 		if output.Len() > 8<<20 {
@@ -281,7 +300,7 @@ var paint = regexp.MustCompile(`^(?:#[0-9a-fA-F]{3,8}|[a-zA-Z]+|(?:rgb|rgba|hsl|
 var pathData = regexp.MustCompile(`^[MmZzLlHhVvCcSsQqTtAa0-9eE+., \t\r\n-]+$`)
 var fontWeight = regexp.MustCompile(`^(normal|bold|bolder|lighter|[1-9]00)$`)
 
-func (r *Renderer) layer(ctx context.Context, encoder *xml.Encoder, layer Layer, depth int, count *int) error {
+func (r *Renderer) layer(ctx context.Context, encoder *xml.Encoder, formatNumber func(float64) string, layer Layer, depth int, count *int) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -301,7 +320,7 @@ func (r *Renderer) layer(ctx context.Context, encoder *xml.Encoder, layer Layer,
 	name := layer.Kind
 	attrs := []xml.Attr{}
 	add := func(key, value string) { attrs = append(attrs, attribute(key, value)) }
-	coord := func(key string, value float64) { add(key, number(value)) }
+	coord := func(key string, value float64) { add(key, formatNumber(value)) }
 	switch layer.Kind {
 	case "rect", "image":
 		coord("x", layer.X)
@@ -396,7 +415,7 @@ func (r *Renderer) layer(ctx context.Context, encoder *xml.Encoder, layer Layer,
 			coord("stroke-width", width)
 		}
 	}
-	transform, err := transforms(layer)
+	transform, err := transforms(layer, formatNumber)
 	if err != nil {
 		return err
 	}
@@ -407,7 +426,7 @@ func (r *Renderer) layer(ctx context.Context, encoder *xml.Encoder, layer Layer,
 	}
 	if layer.Kind == "group" {
 		for _, child := range layer.Children {
-			if err := r.layer(ctx, encoder, child, depth+1, count); err != nil {
+			if err := r.layer(ctx, encoder, formatNumber, child, depth+1, count); err != nil {
 				return err
 			}
 		}
@@ -421,7 +440,7 @@ func (r *Renderer) layer(ctx context.Context, encoder *xml.Encoder, layer Layer,
 	return nil
 }
 
-func transforms(layer Layer) ([]xml.Attr, error) {
+func transforms(layer Layer, formatNumber func(float64) string) ([]xml.Attr, error) {
 	style := Transform{X: layer.X, Y: layer.Y, Rotation: layer.Rotation, ScaleX: layer.ScaleX, ScaleY: layer.ScaleY, Opacity: layer.Opacity}
 	if layer.Transform != nil {
 		style = *layer.Transform
@@ -431,10 +450,10 @@ func transforms(layer Layer) ([]xml.Attr, error) {
 	}
 	segments := []string{}
 	if style.X != 0 || style.Y != 0 {
-		segments = append(segments, "translate("+number(style.X)+","+number(style.Y)+")")
+		segments = append(segments, "translate("+formatNumber(style.X)+","+formatNumber(style.Y)+")")
 	}
 	if style.Rotation != 0 {
-		segments = append(segments, "rotate("+number(style.Rotation)+")")
+		segments = append(segments, "rotate("+formatNumber(style.Rotation)+")")
 	}
 	sx, sy := 1.0, 1.0
 	if style.ScaleX != nil {
@@ -447,7 +466,7 @@ func transforms(layer Layer) ([]xml.Attr, error) {
 		return nil, ErrDocument
 	}
 	if style.ScaleX != nil || style.ScaleY != nil {
-		segments = append(segments, "scale("+number(sx)+","+number(sy)+")")
+		segments = append(segments, "scale("+formatNumber(sx)+","+formatNumber(sy)+")")
 	}
 	attrs := []xml.Attr{}
 	if len(segments) != 0 {
@@ -458,7 +477,7 @@ func transforms(layer Layer) ([]xml.Attr, error) {
 			return nil, ErrDocument
 		}
 		if *style.Opacity != 1 {
-			attrs = append(attrs, attribute("opacity", number(*style.Opacity)))
+			attrs = append(attrs, attribute("opacity", formatNumber(*style.Opacity)))
 		}
 	}
 	return attrs, nil

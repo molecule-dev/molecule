@@ -177,6 +177,57 @@ func TestCanvasSVGShapesAndScopedImageResolution(t *testing.T) {
 	}
 }
 
+func TestCanvasSVGFractionalCoordinates(t *testing.T) {
+	doc := Document{Width: 22.03125, Height: 16.123456, Layers: []Layer{{Kind: "group", X: .03125, Y: -.00001,
+		Children: []Layer{{Kind: "rect", X: -.03125, Y: 2.500049, Width: 3, Height: 4}}}}}
+	options := Options{Format: SVG, Width: 30.03125}
+	result, err := New(Config{}).Render(t.Context(), doc, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{`width="30.0313"`, `height="16.1235"`, `viewBox="0 0 22.0313 16.1235"`,
+		`transform="translate(0.0313,-0)"`, `x="-0.0313"`, `y="2.5"`}
+	for _, expected := range want {
+		if !bytes.Contains(result.Buffer, []byte(expected)) {
+			t.Fatalf("SVG did not include the rounded coordinate %s", expected)
+		}
+	}
+	t.Run("published-svg", func(t *testing.T) {
+		reference := os.Getenv("MOLECULE_TEST_CANVAS_NODE_DIR")
+		if reference == "" {
+			t.Skip("requires the pinned TypeScript canvas package")
+		}
+		if !filepath.IsAbs(reference) {
+			t.Fatal("use an absolute path for the pinned canvas package")
+		}
+		input, err := json.Marshal(map[string]any{"document": doc, "options": options})
+		if err != nil {
+			t.Fatal(err)
+		}
+		const script = `
+import { readFileSync } from 'node:fs';
+import { renderSvg } from '@molecule/api-canvas-render';
+const { document, options } = JSON.parse(readFileSync(0,'utf8'));
+process.stdout.write(renderSvg(document, options));
+`
+		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+		defer cancel()
+		command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", script)
+		command.Dir = reference
+		command.Env = []string{"PATH=" + os.Getenv("PATH")}
+		command.Stdin = bytes.NewReader(input)
+		published, err := command.Output()
+		if err != nil {
+			t.Fatal("the published canvas renderer could not render the fractional fixture")
+		}
+		for _, expected := range want {
+			if !bytes.Contains(published, []byte(expected)) {
+				t.Fatalf("the published SVG did not include the same fractional coordinate %s", expected)
+			}
+		}
+	})
+}
+
 func TestCanvasPortablePDF(t *testing.T) {
 	doc := Document{Width: 80, Height: 64, Background: "#e02020", Layers: []Layer{{Kind: "text", X: 4, Y: 13, Text: "go vector"}}}
 	options := Options{Format: PDF, Width: 100, Height: 83.5}
