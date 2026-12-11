@@ -6474,6 +6474,36 @@
           "path": "go/bonds/codesandbox/e2b/live_test.go",
           "case": "TestE2BScopedSnapshotLive",
           "receipt": "go/evidence/vendor-live-e2b-capture-3761e73176.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/docker_test.go",
+          "case": "TestLiveDockerSandbox",
+          "receipt": "go/evidence/local-live-docker-passive-9e1b5399d9.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/volumes_test.go",
+          "case": "TestLiveDockerVolumes",
+          "receipt": "go/evidence/local-live-docker-passive-9e1b5399d9.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/volumes_test.go",
+          "case": "TestLiveDockerVolumes/HibernatePersistentWorkspace",
+          "receipt": "go/evidence/local-live-docker-passive-9e1b5399d9.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/volumes_test.go",
+          "case": "TestLiveDockerVolumes/StopStartPersistentWorkspace",
+          "receipt": "go/evidence/local-live-docker-passive-9e1b5399d9.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/codesandbox/docker/readonly_test.go",
+          "case": "TestDockerPassiveWorkspaceArchiveUsesNoExec",
+          "receipt": "go/evidence/stub-server-docker-passive-9e1b5399d9.json"
         }
       ],
       "implementation": [
@@ -6564,6 +6594,36 @@
           "path": "go/bonds/codesandbox/docker/volumes_test.go",
           "case": "TestLiveDockerVolumes/StopStartPersistentWorkspace",
           "receipt": "go/evidence/local-live-docker-startup-557c03ebb1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/docker_test.go",
+          "case": "TestLiveDockerSandbox",
+          "receipt": "go/evidence/local-live-docker-passive-9e1b5399d9.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/volumes_test.go",
+          "case": "TestLiveDockerVolumes",
+          "receipt": "go/evidence/local-live-docker-passive-9e1b5399d9.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/volumes_test.go",
+          "case": "TestLiveDockerVolumes/HibernatePersistentWorkspace",
+          "receipt": "go/evidence/local-live-docker-passive-9e1b5399d9.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/volumes_test.go",
+          "case": "TestLiveDockerVolumes/StopStartPersistentWorkspace",
+          "receipt": "go/evidence/local-live-docker-passive-9e1b5399d9.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/codesandbox/docker/readonly_test.go",
+          "case": "TestDockerPassiveWorkspaceArchiveUsesNoExec",
+          "receipt": "go/evidence/stub-server-docker-passive-9e1b5399d9.json"
         }
       ],
       "implementation": [
@@ -6574,7 +6634,9 @@
         "go/bonds/codesandbox/docker/network.go",
         "go/bonds/codesandbox/docker/resources.go",
         "go/bonds/codesandbox/docker/volumes.go",
-        "go/bonds/codesandbox/docker/capacity_linux.go"
+        "go/bonds/codesandbox/docker/capacity_linux.go",
+        "go/bonds/codesandbox/docker/archive.go",
+        "go/bonds/codesandbox/docker/readonly.go"
       ]
     },
     "@molecule/api-code-sandbox-e2b": {

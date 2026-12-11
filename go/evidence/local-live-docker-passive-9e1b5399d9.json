@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "9e1b5399d9c9db9092fd076f0373a8a01463c1fd",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T05:48:58Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/codesandbox/docker/docker_test.go",
+      "case": "TestLiveDockerSandbox",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/codesandbox/docker/volumes_test.go",
+      "case": "TestLiveDockerVolumes",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/codesandbox/docker/volumes_test.go",
+      "case": "TestLiveDockerVolumes/HibernatePersistentWorkspace",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/codesandbox/docker/volumes_test.go",
+      "case": "TestLiveDockerVolumes/StopStartPersistentWorkspace",
+      "status": "passed"
+    }
+  ]
+}
