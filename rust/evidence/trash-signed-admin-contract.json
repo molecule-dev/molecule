@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "5c9edc6e9364ea7fbc090860fee697dd20ea7caf",
+  "sourceTree": "672ecc7c6f874b4855f30bb508f23c89d8e7898e",
+  "verifiedAt": "2026-12-11T04:25:03Z",
+  "mode": "contract",
+  "scope": "The authenticated SQLite fixture granted cross-owner trash access only on an explicitly opted-in router with signed administrative claims. It exercised isAdmin, role, roles and trash:manage separately, then confirmed that ordinary claims remain owner-scoped. The default router stays owner-scoped with the same valid administrative sessions.",
+  "cases": [
+    "trash_admin_requires_an_opted_in_router_and_signed_session_claims"
+  ],
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -19857,6 +19857,18 @@
           "runtimeCommit": "85652ef5bcf2bcf1c6801a5bef6c926bebc629de",
           "url": "https://github.com/molecule-dev/mlcl/blob/079846d2d49548e53ebdfb6ce93d6b0bc8bdac64/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-grade-history-trash-live.json"
+        },
+        {
+          "case": "trash_admin_requires_an_opted_in_router_and_signed_session_claims",
+          "mode": "contract",
+          "path": "rust/crates/trash/tests/trash_contract.rs",
+          "receipt": "rust/evidence/trash-signed-admin-contract.json"
+        },
+        {
+          "case": "postgres_trash_covers_restore_rollback_and_ownership",
+          "mode": "local-live",
+          "path": "rust/crates/trash/tests/trash_contract.rs",
+          "receipt": "rust/evidence/trash-published-query-postgres-live.json"
         }
       ],
       "implementation": [

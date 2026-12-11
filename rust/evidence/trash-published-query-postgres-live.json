@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "5c9edc6e9364ea7fbc090860fee697dd20ea7caf",
+  "sourceTree": "672ecc7c6f874b4855f30bb508f23c89d8e7898e",
+  "verifiedAt": "2026-12-11T04:25:03Z",
+  "mode": "local-live",
+  "scope": "The pinned published Express fixture and native Axum contracts exercised owner-scoped filters, repeated and decimal-prefix pagination, aggregated Zod-shaped validation messages, integral floating-point retention, opt-in administrative reads, restore, and purge. Rust also passed rollback, concurrent restore and strict Clippy.",
+  "reference": {
+    "package": "@molecule/api-trash@1.0.10",
+    "path": "rust/crates/trash/tests/trash-reference.mjs",
+    "database": "Docker PostgreSQL",
+    "result": "passed"
+  },
+  "isolationPrefix": "rust-",
+  "observations": {
+    "publishedPostgresqlJsonNullSnapshotStatus": 500,
+    "publishedPostgresqlJsonNullSnapshotSqlState": "23502",
+    "rustJsonNullSnapshot": "stored as JSON data"
+  },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_trash_covers_restore_rollback_and_ownership",
+          "path": "rust/crates/trash/tests/trash_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
