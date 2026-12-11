@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::{path::Path, process::Command, sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use axum::{
@@ -58,6 +58,166 @@ async fn postgres_projects_preserve_owner_isolation_and_merge_configuration() {
         .await
         .unwrap();
     check.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires pinned Express projects and an isolated PostgreSQL database"]
+async fn projects_share_rust_initialized_postgres_with_the_published_service() {
+    let target = std::env::var("MOLECULE_TEST_POSTGRESQL_URL")
+        .expect("configure the isolated project database");
+    assert!(
+        target
+            .rsplit_once('/')
+            .is_some_and(|(_, name)| name.starts_with("rust-"))
+    );
+    let database: Arc<dyn Database> = Arc::new(
+        Postgres::open(&target, FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let prefix = format!("rust-project-{}", Uuid::new_v4().simple());
+    let check = {
+        let database = database.clone();
+        let prefix = prefix.clone();
+        tokio::spawn(async move { compare_projects(database, &target, &prefix).await }).await
+    };
+    database
+        .query(
+            "DELETE FROM users WHERE username LIKE $1",
+            &[Parameter::Text(&format!("{prefix}%"))],
+        )
+        .await
+        .unwrap();
+    check.unwrap();
+}
+
+async fn compare_projects(database: Arc<dyn Database>, target: &str, prefix: &str) {
+    let key = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::new(database.clone(), &key, AuthConfig::default())
+        .await
+        .unwrap();
+    let store = ProjectStore::open(database, Dialect::Postgres)
+        .await
+        .unwrap();
+    let app = auth
+        .router()
+        .merge(Projects::new(store, auth, Arc::new(Registry::default())).router());
+    let owner = signup(&app, &format!("{prefix}-owner")).await;
+    let stranger = signup(&app, &format!("{prefix}-stranger")).await;
+    let created = request(
+        &app,
+        "POST",
+        "/projects",
+        Some(&owner),
+        json!({
+            "name":prefix, "projectType":"api", "packages":["rust-alpha"],
+            "framework":"axum", "productionRegion":"rust-region",
+        }),
+    )
+    .await;
+    assert_eq!(created.status, StatusCode::CREATED);
+    let native_id = created.body["id"].as_str().unwrap();
+    let native_path = format!("/projects/{native_id}");
+    let first_update = request(
+        &app,
+        "PATCH",
+        &native_path,
+        Some(&owner),
+        json!({
+            "settings":{"native":true}, "envVars":{"RUST_FIXTURE":"native"},
+        }),
+    )
+    .await;
+    assert_eq!(first_update.status, StatusCode::OK);
+    let disposable = request(
+        &app,
+        "POST",
+        "/projects",
+        Some(&owner),
+        json!({"name":format!("{prefix}-delete"),"projectType":"static"}),
+    )
+    .await;
+    assert_eq!(disposable.status, StatusCode::CREATED);
+    let disposable_id = disposable.body["id"].as_str().unwrap();
+    let output = tokio::task::spawn_blocking({
+        let target = target.to_owned();
+        let prefix = prefix.to_owned();
+        let owner = owner.id.clone();
+        let stranger = stranger.id.clone();
+        let native_id = native_id.to_owned();
+        let disposable_id = disposable_id.to_owned();
+        move || {
+            let fixture = std::env::var_os("MOLECULE_TEST_PROJECT_JS_MODULES").unwrap();
+            let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/project-reference.mjs");
+            Command::new("node")
+                .env_clear()
+                .env("PATH", std::env::var_os("PATH").unwrap())
+                .env("MOLECULE_TEST_POSTGRESQL_URL", target)
+                .arg(script)
+                .arg(fixture)
+                .arg(prefix)
+                .arg(owner)
+                .arg(stranger)
+                .arg(native_id)
+                .arg(disposable_id)
+                .output()
+                .unwrap()
+        }
+    })
+    .await
+    .unwrap();
+    assert!(output.status.success(), "published projects fixture failed");
+    let published: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        published["createStatus"], 201,
+        "published PostgreSQL create"
+    );
+    let read = request(&app, "GET", &native_path, Some(&owner), Value::Null).await;
+    assert_eq!(read.status, StatusCode::OK);
+    assert_eq!(read.body, published["nativeUpdated"]);
+    assert_eq!(
+        read.body["settings"],
+        json!({"native":true,"published":"rust-value"})
+    );
+    assert_eq!(
+        read.body["envVars"],
+        json!({"RUST_FIXTURE":"native","RUST_FIXTURE_SECOND":"published"})
+    );
+    let published_id = published["createdId"].as_str().unwrap();
+    let published_path = format!("/projects/{published_id}");
+    let read_published = request(&app, "GET", &published_path, Some(&owner), Value::Null).await;
+    assert_eq!(read_published.status, StatusCode::OK);
+    assert_eq!(read_published.body, published["created"]);
+    assert_eq!(read_published.body["slug"], format!("{prefix}-2"));
+    let denied = request(&app, "GET", &published_path, Some(&stranger), Value::Null).await;
+    assert_eq!(
+        json!([denied.status.as_u16(), denied.body]),
+        published["denied"]
+    );
+    let deleted = request(
+        &app,
+        "GET",
+        &format!("/projects/{disposable_id}"),
+        Some(&owner),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(
+        json!([deleted.status.as_u16(), deleted.body]),
+        published["deleted"]
+    );
+    let listed = request(&app, "GET", "/projects", Some(&owner), Value::Null).await;
+    assert_eq!(listed.status, StatusCode::OK);
+    let mut projects = listed.body.as_array().unwrap().clone();
+    projects.sort_by(|first, second| {
+        first["slug"]
+            .as_str()
+            .unwrap()
+            .cmp(second["slug"].as_str().unwrap())
+    });
+    assert_eq!(json!(projects), published["ownerProjects"]);
+    let removed = request(&app, "DELETE", &published_path, Some(&owner), Value::Null).await;
+    assert_eq!(removed.status, StatusCode::NO_CONTENT);
 }
 
 async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {

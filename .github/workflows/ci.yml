@@ -1720,7 +1720,7 @@ jobs:
           cargo +stable test -p molecule-api-payment-resource --locked --test payment_contract postgres -- --ignored
           cargo +stable test -p molecule-api-payment-resource --locked --test verification_contract postgres -- --ignored
           cargo +stable test -p molecule-api-product --locked --test product_contract postgres -- --ignored
-          cargo +stable test -p molecule-api-project --locked --test project_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-project --locked --test project_contract postgres_projects_preserve_owner_isolation_and_merge_configuration -- --exact --ignored
           cargo +stable test -p molecule-api-property --locked --test property_contract postgres -- --ignored
           cargo +stable test -p molecule-api-reaction --locked --test reaction_contract postgres -- --ignored
           cargo +stable test -p molecule-api-readings --locked --test readings_contract postgres -- --ignored --skip postgres_readings_interoperate_with_published_service_in_one_schema
@@ -1837,6 +1837,16 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-activity-feed@1.0.8 @molecule/api-resource@1.6.0 @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5 @molecule/api-bond@1.0.5 express@5.3.0
           export MOLECULE_TEST_ACTIVITY_FEED_JS_MODULES="$fixture/node_modules"
           cargo +stable test -p molecule-api-activity-feed --locked --test activity_feed_contract activity_feed_matches_published_routes_on_live_postgres -- --exact --ignored
+      - name: Compare shared PostgreSQL project routes with the published service
+        working-directory: rust
+        env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-project@1.0.15 @molecule/api-resource@1.6.0 @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5 @molecule/api-bond@1.0.5 express@5.3.0
+          export MOLECULE_TEST_PROJECT_JS_MODULES="$fixture/node_modules"
+          cargo +stable test -p molecule-api-project --locked --test project_contract projects_share_rust_initialized_postgres_with_the_published_service -- --exact --ignored
       - name: Compare resource throttling with the published Express adapter
         working-directory: rust
         run: |
