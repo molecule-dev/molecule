@@ -187,6 +187,20 @@ async fn complete(
     collect_chat(provider, params, InBandErrors::Fail).await
 }
 
+async fn complete_final(
+    provider: &dyn AiProvider,
+    mut params: Chat,
+) -> Result<(String, Option<Usage>), TextError> {
+    params.stream = false;
+    collect_chat_usage(
+        provider,
+        params,
+        InBandErrors::Fail,
+        UsageSelection::FinalOnly,
+    )
+    .await
+}
+
 enum InBandErrors {
     Fail,
     Ignore,

@@ -14,27 +14,58 @@ use molecule_api_ai_text::{
     TextError,
     classification::{self, Classifier, ClassifyInput, ClassifyResult},
     summarization::{
-        self, CachedSummary, ChatSource, LlmConfig, SummarizeInput, Summarizer, SummaryCache,
-        SummaryFormat,
+        self, CachedSummary, ChatSource, LlmConfig, SummarizeInput, SummarizeResult, Summarizer,
+        SummaryCache, SummaryFormat,
     },
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+#[derive(Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct RecordedCall {
+    name: String,
+    messages: Vec<Value>,
+    system: Option<String>,
+    stream: bool,
+    model: Option<String>,
+    temperature: Option<f64>,
+    max_tokens: Option<u32>,
+}
+
+fn recorded_calls(name: &str, chat: &FakeChat) -> Vec<RecordedCall> {
+    chat.calls
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|call| {
+            let messages = call
+                .messages
+                .iter()
+                .map(|message| {
+                    let Content::Text(content) = &message.content else {
+                        panic!("expected a text prompt");
+                    };
+                    json!({"role":message.role,"content":content})
+                })
+                .collect();
+            RecordedCall {
+                name: name.to_owned(),
+                messages,
+                system: call.system.clone(),
+                stream: call.stream,
+                model: call.model.clone(),
+                temperature: call.temperature,
+                max_tokens: call.max_tokens,
+            }
+        })
+        .collect()
+}
+
 #[tokio::test]
 #[ignore = "requires the pinned published classification and AI provider packages"]
 async fn classifier_matches_published_prompt_routing_and_score_contracts() {
-    #[derive(Debug, Deserialize, PartialEq)]
-    struct Call {
-        name: String,
-        messages: Vec<Value>,
-        system: Option<String>,
-        stream: bool,
-        model: Option<String>,
-        temperature: Option<f64>,
-    }
-
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct Case {
@@ -43,7 +74,7 @@ async fn classifier_matches_published_prompt_routing_and_score_contracts() {
         provider_fails: bool,
         only_usage: bool,
         expected: Value,
-        calls: Vec<Call>,
+        calls: Vec<RecordedCall>,
     }
 
     let reference = Command::new("node")
@@ -107,31 +138,199 @@ async fn classifier_matches_published_prompt_routing_and_score_contracts() {
                 }
             ),
         }
-        let mut calls = Vec::new();
-        for (name, chat) in [("rust-default", default), ("rust-named", named)] {
-            for call in chat.calls.lock().unwrap().iter() {
-                let messages: Vec<_> = call
-                    .messages
-                    .iter()
-                    .map(|message| {
-                        let Content::Text(content) = &message.content else {
-                            panic!("expected a text prompt");
-                        };
-                        json!({"role":message.role,"content":content})
-                    })
-                    .collect();
-                calls.push(Call {
-                    name: name.to_owned(),
-                    messages,
-                    system: call.system.clone(),
-                    stream: call.stream,
-                    model: call.model.clone(),
-                    temperature: call.temperature,
-                });
-            }
-        }
+        let mut calls = recorded_calls("rust-default", &default);
+        calls.extend(recorded_calls("rust-named", &named));
         assert_eq!(calls, case.calls);
     }
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published summarization and AI provider packages"]
+async fn summarizer_matches_published_text_and_prompt_contracts() {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Utility {
+        text: String,
+        clean: String,
+        words: usize,
+        sentences: String,
+        within_cap: bool,
+        cache_key: String,
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Comparison {
+        input: SummarizeInput,
+        replies: Vec<String>,
+        config: Option<String>,
+        calls: Vec<RecordedCall>,
+        expected: Value,
+        cache_key: String,
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Reference {
+        utilities: Vec<Utility>,
+        comparisons: Vec<Comparison>,
+        node_cache_key: String,
+    }
+
+    let directory = std::env::temp_dir().join(format!("rust-summary-reference-{}", Uuid::new_v4()));
+    let path = directory.join("summaries.json");
+    let rust_key = summarization::summary_key(&SummarizeInput {
+        text: "rust cached source".into(),
+        ..SummarizeInput::default()
+    });
+    let mut cache = SummaryCache::open(&path).unwrap();
+    cache.set(
+        rust_key,
+        CachedSummary {
+            summary: "The Rust cache wrote this summary.".into(),
+            within_cap: None,
+        },
+    );
+    cache.save().unwrap();
+    let reference = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/summarization-reference.mjs"
+        ))
+        .arg(
+            std::env::var_os("MOLECULE_TEST_SUMMARIZATION_LLM_JS_MODULE")
+                .expect("set the published summarization provider path"),
+        )
+        .arg(&path)
+        .output()
+        .expect("the published provider fixture starts");
+    assert!(
+        reference.status.success(),
+        "published summarization fixture failed"
+    );
+    let reference: Reference = serde_json::from_slice(&reference.stdout).unwrap();
+    let cache = SummaryCache::open(&path).unwrap();
+    assert_eq!(cache.entries().len(), 2);
+    assert_eq!(
+        cache.get(&reference.node_cache_key).unwrap().summary,
+        "The published cache wrote this summary."
+    );
+    std::fs::remove_dir_all(directory).unwrap();
+    assert_eq!(reference.utilities.len(), 15);
+    assert_eq!(reference.comparisons.len(), 9);
+    for utility in reference.utilities {
+        assert_eq!(
+            summarization::clean_summary(&utility.text),
+            utility.clean,
+            "{:?}",
+            utility.text
+        );
+        assert_eq!(
+            summarization::count_words(&utility.text),
+            utility.words,
+            "{:?}",
+            utility.text
+        );
+        assert_eq!(
+            summarization::first_sentences(&utility.text, 2),
+            utility.sentences,
+            "{:?}",
+            utility.text
+        );
+        assert_eq!(
+            summarization::meets_cap(&utility.text, Some(7)),
+            utility.within_cap,
+            "{:?}",
+            utility.text
+        );
+        assert_eq!(
+            summarization::summary_key(&SummarizeInput {
+                text: utility.text,
+                ..SummarizeInput::default()
+            }),
+            utility.cache_key
+        );
+    }
+    for case in reference.comparisons {
+        assert_eq!(summarization::summary_key(&case.input), case.cache_key);
+        let responses = case
+            .replies
+            .iter()
+            .map(|reply| {
+                vec![
+                    text(reply),
+                    Event::Usage {
+                        usage: Usage {
+                            input_tokens: 37,
+                            output_tokens: 29,
+                            ..Usage::default()
+                        },
+                    },
+                    done(17, 9),
+                ]
+            })
+            .collect::<Vec<_>>();
+        let default = Arc::new(FakeChat::new(responses.clone()));
+        let named = Arc::new(FakeChat::new(responses.clone()));
+        let direct = Arc::new(FakeChat::new(responses));
+        let registry = Arc::new(Registry::default());
+        registry.bond(AI, default.clone());
+        registry.bond_named(AI, "rust-named", named.clone());
+        let ai_provider = match case.config.as_deref() {
+            None => None,
+            Some("named") => Some(ChatSource::Named("rust-named".into())),
+            Some("direct") => Some(ChatSource::Instance(direct.clone())),
+            _ => panic!("unknown fixture provider configuration"),
+        };
+        let summary = summarization::Llm::new(
+            &registry,
+            LlmConfig {
+                ai_provider,
+                model: Some("rust-default-model".into()),
+            },
+        )
+        .summarize(case.input)
+        .await;
+        match case.expected.as_str() {
+            Some("no-summary") => assert_eq!(summary.unwrap_err(), TextError::NoSummary),
+            Some("provider") => assert_eq!(summary.unwrap_err(), TextError::MissingChatProvider),
+            None => assert_eq!(
+                summary.unwrap(),
+                serde_json::from_value::<SummarizeResult>(case.expected).unwrap()
+            ),
+            _ => panic!("unknown fixture outcome"),
+        }
+        let mut calls = recorded_calls("rust-default", &default);
+        calls.extend(recorded_calls("rust-named", &named));
+        calls.extend(recorded_calls("rust-direct", &direct));
+        assert_eq!(calls, case.calls);
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the configured OpenAI sandbox credential"]
+async fn summarizer_live_openai_returns_a_capped_synthetic_summary() {
+    let key = std::env::var("OPENAI_API_KEY").expect("configure the OpenAI sandbox credential");
+    let provider = OpenAi::new(Some(&key), OpenAiOptions::default())
+        .unwrap_or_else(|_| panic!("OpenAI configuration unavailable"));
+    let registry = Arc::new(Registry::default());
+    registry.bond(AI, Arc::new(provider));
+    let summary = summarization::Llm::new(&registry, LlmConfig::default()).summarize(SummarizeInput {
+        text: "The synthetic Rust workshop introduced safe HTTP handlers. Attendees ran three local tests and verified that all three passed.".into(),
+        format: Some(SummaryFormat::Tldr),
+        max_words: Some(20),
+        attempts: Some(2),
+        focus: Some("the synthetic Rust workshop".into()),
+        model: Some("gpt-4.1-mini".into()),
+        ..SummarizeInput::default()
+    }).await.unwrap_or_else(|_| panic!("live summarization failed"));
+    assert_eq!(summary.within_cap, Some(true));
+    assert!(summarization::count_words(&summary.summary) <= 20);
+    assert!(summary.summary.to_ascii_lowercase().contains("rust"));
+    let usage = summary
+        .usage
+        .expect("live summarization reports token usage");
+    assert!(usage.input_tokens > 0 && usage.output_tokens > 0);
 }
 
 #[tokio::test]
@@ -332,7 +531,7 @@ async fn summarizer_enforces_caps_retries_complete_sentences_and_aggregates_usag
             done(10, 20),
         ],
         vec![
-            text("TL;DR: **Rust tests pass.** Trailing fragment"),
+            text("TL;DR: Rust **tests** pass. Trailing fragment"),
             done(30, 40),
         ],
         vec![

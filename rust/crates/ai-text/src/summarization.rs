@@ -1,18 +1,24 @@
 mod cache;
 pub mod hosted;
 
-use std::sync::{Arc, LazyLock, Weak};
+use std::{
+    borrow::Cow,
+    sync::{Arc, LazyLock, Weak},
+};
 
 use async_trait::async_trait;
 use molecule_api::{
     ai::{AiProvider, Chat, Role, Usage},
     bond::{Category, Registry},
+    middleware::validation::{is_javascript_whitespace, trim_coercion_whitespace},
 };
 use regex_lite::Regex;
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use crate::{ProviderAccess, TextError, chat_provider, complete, message, resolve, set_named};
+use crate::{
+    ProviderAccess, TextError, chat_provider, complete_final, message, resolve, set_named,
+};
 
 pub use cache::{CachedSummary, SummaryCache, SummaryOutcome, summarize_cached, summary_key};
 
@@ -132,10 +138,18 @@ impl Summarizer for Llm {
     async fn summarize(&self, mut input: SummarizeInput) -> Result<SummarizeResult, TextError> {
         let ai = match &self.config.ai_provider {
             Some(ChatSource::Instance(provider)) => provider.clone(),
-            Some(ChatSource::Named(name)) => {
-                chat_provider(&self.registry, input.provider.as_deref().or(Some(name)))?
+            configuration => {
+                let configured = match configuration {
+                    Some(ChatSource::Named(name)) => Some(name.as_str()),
+                    _ => None,
+                };
+                let target = input
+                    .provider
+                    .as_deref()
+                    .or(configured)
+                    .filter(|name| !name.is_empty());
+                chat_provider(&self.registry, target)?
             }
-            None => chat_provider(&self.registry, input.provider.as_deref())?,
         };
         input.model = input.model.or_else(|| self.config.model.clone());
         let sentences = input
@@ -152,9 +166,9 @@ impl Summarizer for Llm {
             cancellation: input.cancellation,
             ..Chat::default()
         };
-        let (text, usage) = complete(ai.as_ref(), params).await?;
+        let (text, usage) = complete_final(ai.as_ref(), params).await?;
         Ok(SummarizeResult {
-            summary: text.trim().to_owned(),
+            summary: trim_coercion_whitespace(&text).to_owned(),
             usage,
             within_cap: None,
             attempts: None,
@@ -217,22 +231,22 @@ async fn capped(
     let mut candidates = Vec::new();
     let mut usage = None;
     for attempt in 1..=attempts {
-        let (text, tokens) = complete(ai, params.clone()).await?;
+        let (text, tokens) = complete_final(ai, params.clone()).await?;
         usage = add_usage(usage, tokens);
         let cleaned = clean_summary(&text);
         let kept = first_sentences(&cleaned, max_sentences);
-        if meets_cap(kept, word_cap) {
-            return Ok(result(kept.to_owned(), true, attempt, usage));
+        if meets_cap(&kept, word_cap) {
+            return Ok(result(kept.into_owned(), true, attempt, usage));
         }
         if !kept.is_empty() {
-            candidates.push(kept.to_owned());
+            candidates.push(kept.to_string());
         }
         let instruction = if kept.is_empty() {
             format!("Reply with the summary only, as {shape}{maximum}.")
         } else {
             format!(
                 "That is {} words. Rewrite it as {shape}{maximum}, ending with a full stop. Reply with the summary only.",
-                count_words(kept)
+                count_words(&kept)
             )
         };
         let previous = if cleaned.is_empty() {
@@ -245,8 +259,8 @@ async fn capped(
     }
     for candidate in &candidates {
         let first = first_sentences(candidate, 1);
-        if meets_cap(first, word_cap) {
-            return Ok(result(first.to_owned(), true, attempts, usage));
+        if meets_cap(&first, word_cap) {
+            return Ok(result(first.into_owned(), true, attempts, usage));
         }
     }
     let shortest = candidates
@@ -282,83 +296,95 @@ fn add_usage(total: Option<Usage>, next: Option<Usage>) -> Option<Usage> {
 }
 
 pub fn count_words(text: &str) -> usize {
-    text.split_whitespace().count()
+    text.split(is_javascript_whitespace)
+        .filter(|word| !word.is_empty())
+        .count()
 }
 
 pub fn clean_summary(text: &str) -> String {
     static THINK: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?is)<think(?:ing)?>.*?</think(?:ing)?>").unwrap());
     static LABEL: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"(?i)^(?:\*\*)?(?:tl;? ?dr|summary)(?:\*\*)? *[:\-–—](?:\*\*)? *").unwrap()
+        Regex::new(r"(?i)^(?:\*\*)?(?:tl;? ?dr|summary)(?:\*\*)? *[:\-–—] *").unwrap()
     });
+    static PREFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"^(\*\*|__|["“'‘])+"#).unwrap());
+    static SUFFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(\*\*|__|["”'’])+$"#).unwrap());
     static EMPHASIS: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(^|[ (])[*_]([^*_ ][^*_]*?)[*_]([ ).,;:!?]|$)").unwrap());
-    static MARKUP: LazyLock<[Regex; 4]> = LazyLock::new(|| {
+        LazyLock::new(|| Regex::new(r"(^|[ (])[*_]([^*_ ][^*_]*?)[*_]").unwrap());
+    static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[([^\]]+)\]\([^)]*\)").unwrap());
+    static MARKUP: LazyLock<[Regex; 3]> = LazyLock::new(|| {
         [
             Regex::new(r"`([^`]*)`").unwrap(),
             Regex::new(r"\*\*([^*]+)\*\*").unwrap(),
             Regex::new(r"__([^_]+)__").unwrap(),
-            Regex::new(r"\[([^\]]+)\]\([^)]*\)").unwrap(),
         ]
     });
     let no_thought = THINK.replace_all(text, "");
-    let normalized = no_thought.split_whitespace().collect::<Vec<_>>().join(" ");
-    let normalized = LABEL.replace(&normalized, "");
-    let mut cleaned = normalized.into_owned();
+    let normalized = no_thought
+        .split(is_javascript_whitespace)
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let unlabeled = LABEL.replace(&normalized, "");
+    let unwrapped = PREFIX.replace(&unlabeled, "");
+    let mut cleaned = SUFFIX.replace(&unwrapped, "").into_owned();
     for pattern in MARKUP.iter() {
         cleaned = pattern.replace_all(&cleaned, "$1").into_owned();
     }
-    let emphasis = EMPHASIS.replace_all(&cleaned, "$1$2$3");
-    EMPHASIS
-        .replace_all(&emphasis, "$1$2$3")
-        .trim_start_matches(['"', '“', '\'', '‘'])
-        .trim_end_matches(['"', '”', '\'', '’'])
-        .replace('`', "")
-        .trim()
-        .to_owned()
+    let emphasized = EMPHASIS.replace_all(&cleaned, |groups: &regex_lite::Captures<'_>| {
+        let matched = groups.get(0).expect("the whole emphasis match");
+        let tail = cleaned[matched.end()..].chars().next();
+        if tail.is_none_or(|value| {
+            is_javascript_whitespace(value)
+                || matches!(value, ')' | '.' | ',' | ';' | ':' | '!' | '?')
+        }) {
+            format!("{}{}", &groups[1], &groups[2])
+        } else {
+            matched.as_str().to_owned()
+        }
+    });
+    let links_removed = LINK.replace_all(&emphasized, "$1");
+    let output = links_removed.replace('`', "");
+    trim_coercion_whitespace(&output).to_owned()
 }
 
 /// Returns the leading run of complete sentences, up to the requested count.
-pub fn first_sentences(text: &str, count: usize) -> &str {
+pub fn first_sentences(text: &str, count: usize) -> Cow<'_, str> {
     if count == 0 {
-        return "";
+        return Cow::Borrowed("");
     }
-    let text = text.trim();
-    let mut remaining = count;
+    let mut start = 0;
+    let mut parts = Vec::new();
     for (index, character) in text.char_indices() {
-        if !character.is_whitespace() || !has_terminal(&text[..index]) {
+        if index < start
+            || !is_javascript_whitespace(character)
+            || !has_terminal(&text[start..index])
+        {
             continue;
         }
-        let after = text[index..].trim_start();
+        let after = text[index..].trim_start_matches(is_javascript_whitespace);
         let next = after
-            .trim_start_matches(['"', '\'', '(', '“', '‘'])
+            .strip_prefix(['"', '\'', '(', '“', '‘'])
+            .unwrap_or(after)
             .chars()
             .next();
         if next.is_none_or(|value| !(value.is_ascii_uppercase() || value.is_ascii_digit())) {
             continue;
         }
-        remaining -= 1;
-        if remaining == 0 {
-            return &text[..index];
+        parts.push(&text[start..index]);
+        start = text.len() - after.len();
+        if parts.len() == count {
+            break;
         }
     }
-    if has_terminal(text) {
-        return text;
+    if parts.len() < count && has_terminal(&text[start..]) {
+        parts.push(&text[start..]);
     }
-    // When the text ends in a fragment, keep only the last complete prefix.
-    text.char_indices()
-        .rev()
-        .find(|(index, character)| {
-            character.is_whitespace()
-                && has_terminal(&text[..*index])
-                && text[*index..]
-                    .trim_start()
-                    .trim_start_matches(['"', '\'', '(', '“', '‘'])
-                    .chars()
-                    .next()
-                    .is_some_and(|value| value.is_ascii_uppercase() || value.is_ascii_digit())
-        })
-        .map_or("", |(index, _)| &text[..index])
+    match parts.as_slice() {
+        [] => Cow::Borrowed(""),
+        [single] => Cow::Borrowed(single),
+        _ => Cow::Owned(parts.join(" ")),
+    }
 }
 
 fn has_terminal(text: &str) -> bool {
@@ -376,11 +402,12 @@ pub fn meets_cap(text: &str, cap: Option<u32>) -> bool {
         return false;
     }
     text.trim_end_matches(['.', '!', '?', '"', '\'', ')', ']', '”', '’'])
-        .split_whitespace()
-        .next_back()
+        .rsplit(is_javascript_whitespace)
+        .next()
         .is_some_and(|last| {
-            !FUNCTION_WORDS
-                .split_ascii_whitespace()
-                .any(|word| word.eq_ignore_ascii_case(last))
+            !last.is_empty()
+                && !FUNCTION_WORDS
+                    .split_ascii_whitespace()
+                    .any(|word| word.eq_ignore_ascii_case(last))
         })
 }

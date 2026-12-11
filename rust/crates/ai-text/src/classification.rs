@@ -15,8 +15,7 @@ use serde_json::value::RawValue;
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    InBandErrors, ProviderAccess, TextError, UsageSelection, chat_provider, collect_chat_usage,
-    message, resolve, set_named,
+    ProviderAccess, TextError, chat_provider, complete_final, message, resolve, set_named,
 };
 
 pub const CLASSIFICATION: Category<dyn Classifier> = Category::new("ai-classification");
@@ -143,19 +142,16 @@ impl Classifier for Llm {
             "Candidate labels: {labels}\n\nText to classify:\n{}",
             input.text
         );
-        let (text, usage) = collect_chat_usage(
+        let (text, usage) = complete_final(
             provider.as_ref(),
             Chat {
                 messages: vec![message(Role::User, user)],
                 system: Some(system.join("\n")),
                 temperature: Some(0.0),
                 model: input.model,
-                stream: false,
                 cancellation: input.cancellation,
                 ..Chat::default()
             },
-            InBandErrors::Fail,
-            UsageSelection::FinalOnly,
         )
         .await?;
         normalize(&text, input.labels, usage)

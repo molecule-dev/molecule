@@ -7,6 +7,7 @@ use std::{
 };
 
 use fs2::FileExt;
+use molecule_api::middleware::validation::is_javascript_whitespace;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -26,7 +27,6 @@ pub struct CachedSummary {
 
 #[derive(Deserialize, Serialize)]
 struct CacheFile {
-    version: u32,
     #[serde(default)]
     entries: BTreeMap<String, CachedSummary>,
 }
@@ -96,7 +96,6 @@ fn read_entries(path: &Path) -> Result<BTreeMap<String, CachedSummary>, TextErro
     match fs::read(path) {
         Ok(data) => Ok(serde_json::from_slice::<CacheFile>(&data)
             .ok()
-            .filter(|cache| cache.version == 1)
             .map(|cache| cache.entries)
             .unwrap_or_default()),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(BTreeMap::new()),
@@ -146,7 +145,12 @@ fn write_cache(
 }
 
 pub fn summary_key(input: &SummarizeInput) -> String {
-    let text = input.text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let text = input
+        .text
+        .split(is_javascript_whitespace)
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
     let basis = json!([
         text,
         input.max_words,

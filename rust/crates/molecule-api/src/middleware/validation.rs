@@ -460,12 +460,15 @@ pub fn coerce_number(mut value: &Value) -> f64 {
 
 /// Trim the whitespace that JavaScript string coercion recognizes.
 pub fn trim_coercion_whitespace(raw: &str) -> &str {
-    raw.trim_matches(|ch| {
-        matches!(ch,
-            '\u{0009}'..='\u{000d}' | ' ' | '\u{00a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}'
-            | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
-        )
-    })
+    raw.trim_matches(is_javascript_whitespace)
+}
+
+/// The whitespace and line terminators matched by JavaScript trim and `\s`.
+pub fn is_javascript_whitespace(ch: char) -> bool {
+    matches!(ch,
+        '\u{0009}'..='\u{000d}' | ' ' | '\u{00a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}'
+        | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
+    )
 }
 
 /// Parse a string with JavaScript's `Number` conversion rules.
