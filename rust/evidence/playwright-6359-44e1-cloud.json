@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "framework": "react",
+  "appServer": "vite",
+  "apiServer": "axum",
+  "playwrightVersion": "1.64.1",
+  "meilisearchHealth": "passed",
+  "cases": [
+    {
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    },
+    {
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    }
+  ],
+  "result": "passed",
+  "environment": "Saved molecule Codex Cloud",
+  "runtimeCommit": "6359a32f12a8e4069e51c960eeb2b59bbc4d55b0",
+  "runtimeSourceTree": "a0f7af5b1e201cf8b5fdd3a3f9a643e36443baed",
+  "cliCommit": "44e139205cb94262dbb5bf0350adfc4a6f6a88db",
+  "cliSourceTree": "a09ccf07f26af3f7e9deecbd7c6efd54162693b8",
+  "isolationPrefix": "rust-",
+  "cloudReportSha256": "753a16ce6bc8d702fe69b694b1342f91d952cb2ca4195d509311c163a9c44c9f",
+  "scope": {
+    "runner": "The generated Vite application’s own Playwright Chromium suite used the live Axum backend and the unchanged Molecule client.",
+    "scaffolds": "Standalone and React scaffolds each passed mlcl check, package injection, and the SQLite-to-PostgreSQL swap. The standalone PostgreSQL scaffold started with an absent database and provisioned it.",
+    "vectors": "Both scaffold shapes wrote and queried an embedding through the live Chroma Docker service while on SQLite, then through Docker PostgreSQL and pgvector after the database and vector store swaps.",
+    "browser": "Signup, authenticated redirect, hard reload and HttpOnly session renewal, settings, signout, private-route redirects, valid and invalid login, Redis-backed comment CRUD, and realtime presence ran on both databases.",
+    "services": "Redis, Memcached, RabbitMQ, Meilisearch, Typesense, Chroma, PostgreSQL with pgvector, and native Tesseract participated in the live verifier. The SQS check created and retired its dedicated codex-test-rust fixture queue."
+  }
+}

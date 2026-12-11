@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "13022eaabf9cd2be1c57ecf1382b4b1e7b64d6fc",
+  "sourceTree": "b332c07a3fd19fb1386668d99d0c9676b51b6e9e",
+  "cases": ["memory_batch_fifo_operations_match_the_published_queue"],
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 },
+  "reference": {
+    "npm": "@molecule/api-queue-memory@1.0.6",
+    "path": "rust/crates/queue/tests/memory-operations-reference.mjs"
+  },
+  "scope": "Rust and the published provider matched on FIFO batch sends, deduplication, leasing, acknowledgement, redelivery, purge, deletion, queue creation order, and provider reuse after close. Both closed old handles, reopened the same queue name with empty state, and delivered a new fixture message. Native queue and test-fixture isolation regressions and strict Clippy passed."
+}
