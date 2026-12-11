@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "04d39f5d0a990e82e0ea9e803f7f8599c61412f6",
+  "sourceTree": "e2f90092a28270d239b45befbc61ca3e6ca572f1",
+  "environment": "Saved molecule Codex Cloud, Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "npm": "@molecule/api-reporting-database@1.0.6",
+    "databaseNpm": "@molecule/api-database-postgresql@1.4.5",
+    "path": "rust/crates/reporting-database/tests/reporting-reference.mjs"
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 },
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_reporting_schedules_are_interoperable_with_the_published_provider",
+          "path": "rust/crates/reporting-database/tests/reporting_interop.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "Rust migrated an isolated pre-existing schedules table that had no creation timestamp default. The real published Node provider then created a schedule with a persisted creation timestamp and delivered a Rust-created schedule. Rust delivered the Node-created schedule, both runtimes read the same delivery timestamps and suppressed duplicates in the same minute, and each runtime cancelled the schedule created by the other. The test compared live CSV bytes and used fixture-scoped database tables and a synthetic recipient."
+}

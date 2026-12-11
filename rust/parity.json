@@ -16015,6 +16015,12 @@
           "mode": "local-live",
           "path": "rust/crates/reporting-database/tests/reporting_contract.rs",
           "receipt": "rust/evidence/reporting-database-postgres-local-live.json"
+        },
+        {
+          "case": "postgres_reporting_schedules_are_interoperable_with_the_published_provider",
+          "mode": "local-live",
+          "path": "rust/crates/reporting-database/tests/reporting_interop.rs",
+          "receipt": "rust/evidence/postgres-reporting-schedule-published-interoperability.json"
         }
       ],
       "implementation": [
