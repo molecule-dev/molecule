@@ -240,4 +240,17 @@ describe('TickerRow', () => {
     expect(m.host.querySelector('button')).toBeNull()
     expect(m.host.querySelector('div')?.getAttribute('style') ?? '').not.toContain('relative')
   })
+
+  it('ignores non-finite changePct values', async () => {
+    const nanView = await render({ symbol: 'BTC', price: '$1', changePct: Number.NaN })
+    expect(nanView.host.innerHTML).not.toContain('NaN')
+    expect(nanView.host.innerHTML).not.toContain('%')
+    const infView = await render({
+      symbol: 'BTC',
+      price: '$1',
+      changePct: Number.POSITIVE_INFINITY,
+    })
+    expect(infView.host.innerHTML).not.toContain('Infinity')
+    expect(infView.host.innerHTML).not.toContain('%')
+  })
 })

@@ -484,7 +484,8 @@ export class TransactionsTable {
    * @returns The signed, formatted amount.
    */
   amountText(tx: TransactionRowData): string {
-    return `${this.isIncome(tx) ? '+' : '-'}${this.formatAmountValue(tx.amount)}`
+    const formatted = this.formatAmountValue(tx.amount)
+    return formatted ? `${this.isIncome(tx) ? '+' : '-'}${formatted}` : ''
   }
 
   /**
@@ -515,8 +516,10 @@ export class TransactionsTable {
   private defaultAmountFormat(): (n: number) => string {
     const locale = this.activeLocale()
     const currency = this.currency ?? 'USD'
-    return (n: number): string =>
-      new Intl.NumberFormat(locale, { style: 'currency', currency }).format(Math.abs(n))
+    return (n: number): string => {
+      if (!Number.isFinite(n)) return ''
+      return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(Math.abs(n))
+    }
   }
 
   /**
@@ -528,7 +531,9 @@ export class TransactionsTable {
     const locale = this.activeLocale()
     return (d: string | Date): string => {
       if (!d) return ''
-      return new Date(d).toLocaleDateString(locale, {
+      const parsed = new Date(d)
+      if (!Number.isFinite(parsed.getTime())) return ''
+      return parsed.toLocaleDateString(locale, {
         month: 'short',
         day: 'numeric',
         year: 'numeric',

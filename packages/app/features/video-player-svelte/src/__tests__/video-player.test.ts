@@ -137,4 +137,27 @@ describe('VideoPlayer', () => {
     const markup = render({ src: 's', className: 'vp-cls' })
     expect(markup).toContain('vp-cls')
   })
+
+  it('clamps negative and non-finite media times to 0:00', () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    const component = mount(VideoPlayer, { target, props: { src: 's' } })
+    flushSync()
+    const video = target.querySelector('video')
+    if (!video) throw new Error('expected <video>')
+    Object.defineProperty(video, 'duration', {
+      configurable: true,
+      value: Number.POSITIVE_INFINITY,
+    })
+    Object.defineProperty(video, 'currentTime', { configurable: true, value: -5 })
+    video.dispatchEvent(new Event('loadedmetadata'))
+    video.dispatchEvent(new Event('timeupdate'))
+    flushSync()
+    expect(target.textContent).toContain('0:00 / 0:00')
+    expect(target.textContent).not.toContain('-1:')
+    expect(target.textContent).not.toContain('NaN')
+    expect(target.textContent).not.toContain('Infinity')
+    void unmount(component)
+    target.remove()
+  })
 })

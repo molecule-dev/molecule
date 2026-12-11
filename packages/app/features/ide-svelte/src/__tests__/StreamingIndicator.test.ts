@@ -101,4 +101,16 @@ describe('StreamingIndicator — token counter labelling', () => {
     const mounted_ = renderIndicator()
     expect(mounted_.textContent ?? '').not.toContain('tokens')
   })
+
+  it('omits non-finite token estimates and clamps invalid start times', () => {
+    const mounted_ = renderIndicator({
+      startedAt: Number.NaN,
+      tokens: Number.POSITIVE_INFINITY,
+    })
+    const text = mounted_.textContent ?? ''
+    expect(text).not.toContain('tokens')
+    expect(text).not.toContain('NaN')
+    expect(text).not.toContain('Infinity')
+    expect(text).toContain('0.0s')
+  })
 })

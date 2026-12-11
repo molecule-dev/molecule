@@ -43,7 +43,7 @@ function badgeStyle(light: boolean): Record<string, string> {
     display: 'inline-block',
     padding: '2px 6px',
     fontSize: '11px',
-    fontFamily: 'system-ui, sans-serif',
+    fontFamily: 'var(--mol-font-sans, system-ui, sans-serif)',
     lineHeight: '16px',
     borderRadius: '4px',
     border: `1px solid ${light ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.15)'}`,
@@ -110,16 +110,22 @@ export const KeyboardShortcutsPanel = defineComponent({
      * @param e - The key press.
      */
     function handleKeyDown(e: KeyboardEvent): void {
+      if (e.altKey || e.ctrlKey || e.metaKey) return
       switch (e.key) {
         case 'ArrowDown':
+          if (flatEntries.value.length === 0) break
           e.preventDefault()
           selectedIndex.value = Math.min(selectedIndex.value + 1, flatEntries.value.length - 1)
           break
         case 'ArrowUp':
+          if (flatEntries.value.length === 0) break
           e.preventDefault()
           selectedIndex.value = Math.max(selectedIndex.value - 1, 0)
           break
         case 'Enter': {
+          if (e.target instanceof Element && e.target.closest('button:not([data-shortcut-row])')) {
+            break
+          }
           e.preventDefault()
           const entry = flatEntries.value[selectedIndex.value]
           if (entry?.execute) {

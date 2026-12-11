@@ -79,6 +79,7 @@ const MIN_TOKENS_SHOWN = 20
  * @returns The formatted elapsed string.
  */
 function formatElapsed(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return '0.0s'
   const totalSec = ms / 1000
   if (totalSec < 10) return `${totalSec.toFixed(1)}s`
   const sec = Math.floor(totalSec)
@@ -91,6 +92,7 @@ function formatElapsed(ms: number): string {
  * @returns The compact string.
  */
 function formatTokens(n: number): string {
+  if (!Number.isFinite(n) || n < 0) return '0'
   if (n < 1000) return String(n)
   return `${(n / 1000).toFixed(1)}k`
 }
@@ -366,7 +368,7 @@ export class StreamingIndicator implements OnChanges {
    */
   protected showTokens(): boolean {
     const tokens = this.tokens
-    return !this.narrow() && tokens != null && tokens >= MIN_TOKENS_SHOWN
+    return !this.narrow() && tokens != null && Number.isFinite(tokens) && tokens >= MIN_TOKENS_SHOWN
   }
 
   /**

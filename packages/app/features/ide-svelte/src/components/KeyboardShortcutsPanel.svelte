@@ -48,7 +48,7 @@
    * @returns The style attribute text.
    */
   function badgeStyle(light: boolean): string {
-    return `display: inline-block; padding: 2px 6px; font-size: 11px; font-family: system-ui, sans-serif; line-height: 16px; border-radius: 4px; border: 1px solid ${
+    return `display: inline-block; padding: 2px 6px; font-size: 11px; font-family: var(--mol-font-sans, system-ui, sans-serif); line-height: 16px; border-radius: 4px; border: 1px solid ${
       light ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.15)'
     }; background: ${light ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.08)'}; color: var(--mol-color-text, currentColor); min-width: 20px; text-align: center`
   }
@@ -104,16 +104,25 @@
    * @param event - The key press.
    */
   function handleKeyDown(event: KeyboardEvent): void {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     switch (event.key) {
       case 'ArrowDown':
+        if (flatEntries.length === 0) break
         event.preventDefault()
         selectedIndex = Math.min(selectedIndex + 1, flatEntries.length - 1)
         break
       case 'ArrowUp':
+        if (flatEntries.length === 0) break
         event.preventDefault()
         selectedIndex = Math.max(selectedIndex - 1, 0)
         break
       case 'Enter': {
+        if (
+          event.target instanceof Element &&
+          event.target.closest('button:not([data-shortcut-row])')
+        ) {
+          break
+        }
         event.preventDefault()
         const entry = flatEntries[selectedIndex]
         if (entry?.execute) {

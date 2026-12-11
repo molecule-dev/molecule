@@ -61,8 +61,9 @@ export function TickerRow({
   const locale = useLocale()
   /** The id that names the open button (React's `useId`), on the symbol. */
   const nameId = useId()
-  const positive = changePct !== undefined && changePct > 0
-  const negative = changePct !== undefined && changePct < 0
+  const hasChangePct = changePct !== undefined && Number.isFinite(changePct)
+  const positive = hasChangePct && changePct > 0
+  const negative = hasChangePct && changePct < 0
   const colorClass = positive ? cm.textSuccess : negative ? cm.textError : undefined
   const arrow = positive ? '▲' : negative ? '▼' : '–'
   const directionLabel = positive
@@ -70,14 +71,13 @@ export function TickerRow({
     : negative
       ? t('tickerRow.change.down', {}, { defaultValue: 'Down' })
       : t('tickerRow.change.flat', {}, { defaultValue: 'Unchanged' })
-  const formattedChange =
-    changePct !== undefined
-      ? new Intl.NumberFormat(locale, {
-          style: 'percent',
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        }).format(changePct / 100)
-      : ''
+  const formattedChange = hasChangePct
+    ? new Intl.NumberFormat(locale, {
+        style: 'percent',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(changePct / 100)
+    : ''
   return (
     <Box
       as="div"
@@ -131,7 +131,7 @@ export function TickerRow({
         <Box as="span" className={cm.cn(cm.textSize('sm'), cm.fontWeight('semibold'))}>
           {price}
         </Box>
-        {(changeDisplay !== undefined || changePct !== undefined) && (
+        {(changeDisplay !== undefined || hasChangePct) && (
           <Box
             as="span"
             className={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), colorClass)}

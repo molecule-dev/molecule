@@ -96,4 +96,9 @@ describe('ChatTimestamp', () => {
     flushSync()
     expect(label(host)).toBe('il y a 5 minutes')
   })
+
+  it('renders nothing for out-of-range timestamps', () => {
+    const host = mountTimestamp(1e16)
+    expect(host.querySelector('[data-mol-id="chat-timestamp"]')).toBeNull()
+  })
 })

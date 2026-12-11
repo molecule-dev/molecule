@@ -61,4 +61,24 @@ describe('background progress', () => {
     expect(container.textContent).not.toContain('failed')
     expect(container.textContent).not.toContain('done')
   })
+
+  it('clamps non-finite task timestamps to 0s', () => {
+    const { container } = render(
+      <BackgroundTasksStrip
+        tasks={[
+          {
+            id: 'bad-time',
+            kind: 'agent',
+            command: 'Check timestamps',
+            status: 'done',
+            startedAt: Number.NaN,
+            finishedAt: Number.NaN,
+          },
+        ]}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button'))
+    expect(container.textContent).toContain('done · 0s')
+    expect(container.textContent).not.toContain('NaN')
+  })
 })

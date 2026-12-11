@@ -146,12 +146,22 @@
    * @param event - The key press.
    */
   function handleKeyDown(event: KeyboardEvent): void {
+    if (
+      event.isComposing ||
+      event.keyCode === 229 ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    )
+      return
     switch (event.key) {
       case 'ArrowDown':
+        if (filtered.length === 0) break
         event.preventDefault()
         selectedIndex = Math.min(selectedIndex + 1, filtered.length - 1)
         break
       case 'ArrowUp':
+        if (filtered.length === 0) break
         event.preventDefault()
         selectedIndex = Math.max(selectedIndex - 1, 0)
         break

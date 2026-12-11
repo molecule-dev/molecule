@@ -56,6 +56,7 @@
    * @returns The formatted elapsed string.
    */
   function formatElapsed(ms: number): string {
+    if (!Number.isFinite(ms) || ms < 0) return '0.0s'
     const totalSec = ms / 1000
     if (totalSec < 10) return `${totalSec.toFixed(1)}s`
     const sec = Math.floor(totalSec)
@@ -68,6 +69,7 @@
    * @returns The compact string.
    */
   function formatTokens(n: number): string {
+    if (!Number.isFinite(n) || n < 0) return '0'
     if (n < 1000) return String(n)
     return `${(n / 1000).toFixed(1)}k`
   }
@@ -136,7 +138,9 @@
   // bound re-renders on long turns.
   const tickFast = $derived(startedAt !== undefined && elapsedMs < 10_000)
   const elapsed = $derived(startedAt !== undefined ? formatElapsed(elapsedMs) : null)
-  const showTokens = $derived(!$narrow && tokens != null && tokens >= MIN_TOKENS_SHOWN)
+  const showTokens = $derived(
+    !$narrow && tokens != null && Number.isFinite(tokens) && tokens >= MIN_TOKENS_SHOWN,
+  )
   const text = $derived(
     hasLabel && label
       ? label

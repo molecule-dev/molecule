@@ -184,4 +184,17 @@ describe('TickerRow', () => {
     expect(container.querySelector('button')).toBeNull()
     expect(container.querySelector('div')?.getAttribute('style') ?? '').not.toContain('relative')
   })
+
+  it('ignores non-finite changePct values', () => {
+    const nanMarkup = markupOf({ symbol: 'BTC', price: '$1', changePct: Number.NaN })
+    expect(nanMarkup).not.toContain('NaN')
+    expect(nanMarkup).not.toContain('%')
+    const infMarkup = markupOf({
+      symbol: 'BTC',
+      price: '$1',
+      changePct: Number.POSITIVE_INFINITY,
+    })
+    expect(infMarkup).not.toContain('Infinity')
+    expect(infMarkup).not.toContain('%')
+  })
 })

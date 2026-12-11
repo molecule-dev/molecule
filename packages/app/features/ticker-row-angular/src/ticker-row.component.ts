@@ -298,7 +298,7 @@ export class TickerRow {
    * @returns True when `changePct` is set.
    */
   get hasChangePct(): boolean {
-    return this.changePct !== undefined
+    return this.changePct !== undefined && Number.isFinite(this.changePct)
   }
 
   /**
@@ -324,7 +324,7 @@ export class TickerRow {
    * @returns True for a positive `changePct`.
    */
   get positive(): boolean {
-    return this.changePct !== undefined && this.changePct > 0
+    return this.hasChangePct && this.changePct! > 0
   }
 
   /**
@@ -332,7 +332,7 @@ export class TickerRow {
    * @returns True for a negative `changePct`.
    */
   get negative(): boolean {
-    return this.changePct !== undefined && this.changePct < 0
+    return this.hasChangePct && this.changePct! < 0
   }
 
   /**
@@ -363,6 +363,7 @@ export class TickerRow {
    * @returns The formatted change.
    */
   formattedChange(): string {
+    if (!this.hasChangePct) return ''
     return new Intl.NumberFormat(this.locale(), {
       style: 'percent',
       minimumFractionDigits: 2,

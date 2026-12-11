@@ -72,7 +72,7 @@ export const ChatTimestamp = defineComponent({
     const locale = useLocale()
 
     return (): VNodeChild => {
-      if (!Number.isFinite(props.timestamp)) return null
+      if (!Number.isFinite(props.timestamp) || Math.abs(props.timestamp) > 8.64e15) return null
       const label = h(
         'time',
         {

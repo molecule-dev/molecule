@@ -177,4 +177,20 @@ describe('QuickPicker keyboard', () => {
     expect(onSelect).toHaveBeenCalledTimes(2)
     expect(onSelect.mock.calls[1][0]).toMatchObject({ id: 'c' })
   })
+
+  it('ignores IME composition keydown events and ArrowDown on empty results', () => {
+    const [items, setItems] = createSignal(itemsOf('a', 'b'))
+    const container = renderPicker(() => items(), onSelect, onDismiss)
+    const input = container.ownerDocument.querySelector('input') as HTMLInputElement
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }),
+    )
+    expect(onSelect).not.toHaveBeenCalled()
+
+    setItems([])
+    press(input, 'ArrowDown')
+    setItems(itemsOf('c'))
+    press(input, 'Enter')
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'c' }))
+  })
 })

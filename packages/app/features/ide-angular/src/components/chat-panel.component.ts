@@ -411,8 +411,14 @@ export class ChatPanel implements OnInit, OnChanges, AfterViewInit {
    */
   ngOnInit(): void {
     const storageKey = chatConversationStorageKey(this.projectId)
-    this.internalActiveConversationId.set(localStorage.getItem(storageKey))
-    this.internalChatKey.set(localStorage.getItem(storageKey) ?? 'default')
+    let savedId: string | null = null
+    try {
+      savedId = localStorage.getItem(storageKey)
+    } catch (_error) {
+      // localStorage unavailable (private mode, SSR) — start without a saved conversation id.
+    }
+    this.internalActiveConversationId.set(savedId)
+    this.internalChatKey.set(savedId ?? 'default')
   }
 
   /**
@@ -660,8 +666,12 @@ export class ChatPanel implements OnInit, OnChanges, AfterViewInit {
    */
   private readonly persistConversationId = (id: string | null): void => {
     this.internalActiveConversationId.set(id)
-    if (id) localStorage.setItem(chatConversationStorageKey(this.projectId), id)
-    else localStorage.removeItem(chatConversationStorageKey(this.projectId))
+    try {
+      if (id) localStorage.setItem(chatConversationStorageKey(this.projectId), id)
+      else localStorage.removeItem(chatConversationStorageKey(this.projectId))
+    } catch (_error) {
+      // localStorage unavailable — keep the active conversation in memory only.
+    }
   }
 
   /**

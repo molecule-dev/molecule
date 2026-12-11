@@ -22,17 +22,18 @@
   }: ComparisonRowProps = $props()
 
   const cm = $derived(getClassMap())
+  const hasDelta = $derived(deltaPct !== undefined && Number.isFinite(deltaPct))
   const arrow = $derived(
-    deltaPct === undefined ? '' : deltaPct > 0 ? '▲' : deltaPct < 0 ? '▼' : '–',
+    !hasDelta || deltaPct === undefined ? '' : deltaPct > 0 ? '▲' : deltaPct < 0 ? '▼' : '–',
   )
   // The delta's tone class: the theme's success green for a rise, its error
   // red for a fall, its secondary grey for no change.
   const deltaToneClass = $derived(
-    deltaPct === undefined
+    !hasDelta || deltaPct === undefined
       ? ''
       : cm.textTone(deltaPct > 0 ? 'success' : deltaPct < 0 ? 'error' : 'secondary'),
   )
-  const pct = $derived(deltaPct === undefined ? '' : Math.abs(deltaPct).toFixed(1))
+  const pct = $derived(!hasDelta || deltaPct === undefined ? '' : Math.abs(deltaPct).toFixed(1))
 </script>
 
 <div class={cm.cn(cm.flex({ align: 'baseline', justify: 'between', gap: 'md' }), className)}>
@@ -59,7 +60,7 @@
         {#if typeof previous === 'function'}{@render previous?.()}{:else}{previous}{/if}
       </PresentWhileContent>
     {/if}
-    {#if deltaPct !== undefined}
+    {#if hasDelta && deltaPct !== undefined}
       <span class={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'), deltaToneClass)}>
         {#if formatDelta}{@render formatDelta?.(deltaPct)}{:else}{arrow} {pct}%{/if}
       </span>

@@ -373,12 +373,22 @@ export class QuickPicker implements OnInit, OnChanges {
    * @param event - The key press.
    */
   protected handleKeyDown(event: KeyboardEvent): void {
+    if (
+      event.isComposing ||
+      event.keyCode === 229 ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    )
+      return
     switch (event.key) {
       case 'ArrowDown':
+        if (this.filtered().length === 0) break
         event.preventDefault()
         this.selectedIndex = Math.min(this.selectedIndex + 1, this.filtered().length - 1)
         break
       case 'ArrowUp':
+        if (this.filtered().length === 0) break
         event.preventDefault()
         this.selectedIndex = Math.max(this.selectedIndex - 1, 0)
         break

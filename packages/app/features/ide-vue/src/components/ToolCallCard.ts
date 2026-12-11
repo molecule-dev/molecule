@@ -2027,6 +2027,7 @@ export const ToolCallCard = defineComponent({
                         freeText.value = (e.target as HTMLInputElement).value
                       },
                       onKeydown: (e: KeyboardEvent) => {
+                        if (e.isComposing || e.keyCode === 229) return
                         if (e.key === 'Enter' && freeText.value.trim()) {
                           const answer = freeText.value.trim()
                           localAnswer.value = answer

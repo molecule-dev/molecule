@@ -189,4 +189,16 @@ describe('TransactionsTable text', () => {
     expect(glyph?.getAttribute('aria-hidden')).toBe('true')
     expect(glyph?.textContent).toBe('receipt')
   })
+
+  it('handles invalid dates and non-finite amounts without rendering NaN', async () => {
+    const badRow: TransactionRowData = {
+      ...row,
+      id: 't-bad',
+      date: 'not-a-date',
+      amount: Number.NaN,
+    }
+    const container = await mount({ transactions: [badRow] })
+    expect(container.textContent).not.toContain('Invalid Date')
+    expect(container.textContent).not.toContain('NaN')
+  })
 })
