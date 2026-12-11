@@ -92,6 +92,24 @@ func deviceResourceContract(t *testing.T, pool database.Pool) {
 	if bindings, err := service.GetWithPushSubscription(ctx, otherUser); err != nil || len(bindings) != 0 {
 		t.Fatal("push lookup included another account's device")
 	}
+	t.Run("web push", func(t *testing.T) {
+		const endpoint = "https://go-push.example.test/go-browser"
+		props := propsFrom(fixture.call(200, "PATCH", path, token, `{"pushPlatform":"web","hasPushSubscription":true,"pushSubscription":{"endpoint":"`+endpoint+`","keys":{"p256dh":"go-public-key","auth":"go-auth-fixture"}}}`))
+		if props["pushPlatform"] != "web" {
+			t.Fatal("the device route did not return the web push platform")
+		}
+		bindings, err := service.GetWithPushSubscription(ctx, user)
+		if err != nil || len(bindings) != 1 || bindings[0].ID != id || bindings[0].PushPlatform != "web" {
+			t.Fatal("web push binding did not persist for the current device")
+		}
+		var browser struct {
+			Endpoint string
+			Keys     map[string]string
+		}
+		if err := json.Unmarshal(bindings[0].PushSubscription, &browser); err != nil || browser.Endpoint != endpoint || browser.Keys["p256dh"] != "go-public-key" || browser.Keys["auth"] != "go-auth-fixture" {
+			t.Fatal("the persisted browser push subscription lost its endpoint or keys")
+		}
+	})
 	props = propsFrom(fixture.call(200, "PATCH", path, token, `{"hasPushSubscription":false,"pushSubscription":null}`))
 	if value, present := props["pushSubscription"]; !present || value != nil || props["hasPushSubscription"] != false {
 		t.Fatal("the API did not preserve an explicit subscription clear")

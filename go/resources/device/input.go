@@ -27,7 +27,12 @@ func ParseUpdate(raw json.RawMessage) (Update, error) {
 	}
 	if field, present := fields["pushPlatform"]; present {
 		update.PushPlatform = valueOf[string](field)
-		if update.PushPlatform == nil || *update.PushPlatform != "fcm" && *update.PushPlatform != "apn" {
+		if update.PushPlatform == nil {
+			return Update{}, ErrDevice
+		}
+		switch *update.PushPlatform {
+		case "web", "fcm", "apn":
+		default:
 			return Update{}, ErrDevice
 		}
 	}
