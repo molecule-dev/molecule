@@ -8251,6 +8251,12 @@
         "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
         "case": "TestPublishedPDFTextWire/bidirectional-text",
         "receipt": "go/evidence/local-live-pdf-bidi-e2e7fa85ae.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+        "case": "TestPublishedPDFTextWire/positioned-text-on-one-line",
+        "receipt": "go/evidence/local-live-pdf-positioned-text-bc5cfbe5db.json"
       }
     ]
   },
