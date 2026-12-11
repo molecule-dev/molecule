@@ -244,7 +244,8 @@
       "go/core/aitools/no_test_run.go",
       "go/core/aitools/playwright_artifacts.go",
       "go/core/aitools/playwright_trace.go",
-      "go/core/aitools/sleep_peek.go"
+      "go/core/aitools/sleep_peek.go",
+      "go/core/aitools/command_plan.go"
     ],
     "checks": [
       {
@@ -407,6 +408,18 @@
         "path": "go/core/aitools/playwright_trace_test.go",
         "case": "TestReadRealChromiumTraceRequests",
         "receipt": "go/evidence/stub-server-go-trace-c8e52c1a58.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/core/aitools/command_plan_test.go",
+        "case": "TestCommandPlanTransitionsAndLimits",
+        "receipt": "go/evidence/local-live-command-plans-3f578a90eb.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/core/aitools/command_plan_test.go",
+        "case": "TestPublishedCommandPlansRoundTrip",
+        "receipt": "go/evidence/local-live-command-plans-3f578a90eb.json"
       }
     ]
   },
