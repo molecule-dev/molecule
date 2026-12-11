@@ -1641,6 +1641,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-channel-slack@1.0.4
           cp crates/channels/tests/slack-reference.mjs "$fixture/reference.mjs"
           MOLECULE_TEST_SLACK_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-channels --locked --test slack_contract
+      - name: Compare Discord REST and interactions with the published bond
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-channel-discord@1.0.4 @molecule/api-channel@1.0.4 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_DISCORD_JS_MODULE="$fixture/node_modules/@molecule/api-channel-discord/dist/index.js"
+          cargo +stable test -p molecule-api-channels --locked --test discord_contract discord_matches_published_delivery_and_interactions -- --ignored --exact
       - name: Compare encrypted Web Push requests and refusals with the published bond
         working-directory: rust
         run: |

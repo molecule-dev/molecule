@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -8,12 +8,26 @@ use molecule_api::channel::{
     Attachment, AttachmentSource, ChannelError, ChannelProvider, Content, Features, InboundMessage,
     OutboundMessage, SendResult,
 };
+use molecule_api::secrets::{Definition, Definitions};
 use molecule_api_http::ai_transport::secure_endpoint;
 use molecule_api_http::{ServiceClient, json, send};
-use serde_json::{Value, json};
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+use serde_json::{Map, Value, json};
 use url::Url;
 
 const DEFAULT_ENDPOINT: &str = "https://discord.com/api/v10";
+const CHANNEL_ID_ENCODING: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'_')
+    .remove(b'.')
+    .remove(b'!')
+    .remove(b'~')
+    .remove(b'*')
+    .remove(b'\'')
+    .remove(b'(')
+    .remove(b')');
+const BOT_TOKEN: &str = "CHANNEL_DISCORD_BOT_TOKEN";
+const PUBLIC_KEY: &str = "CHANNEL_DISCORD_PUBLIC_KEY";
 
 pub struct DiscordOptions {
     pub base_url: String,
@@ -32,7 +46,20 @@ impl Default for DiscordOptions {
 /// Discord interaction signatures and bot-authenticated REST messages.
 pub struct Discord {
     http: Option<ServiceClient>,
+    rest: Option<Arc<dyn DiscordRest>>,
     verifying_key: Option<VerifyingKey>,
+}
+
+/// An injected Discord client can use the application's existing REST connection.
+#[async_trait]
+pub trait DiscordRest: Send + Sync {
+    async fn post(&self, route: &str, body: Value) -> Result<DiscordDelivery, ChannelError>;
+}
+
+#[derive(Default)]
+pub struct DiscordDelivery {
+    pub id: Option<String>,
+    pub timestamp: Option<String>,
 }
 
 impl Discord {
@@ -66,13 +93,19 @@ impl Discord {
             .transpose()?;
         Ok(Self {
             http,
+            rest: None,
             verifying_key,
         })
     }
 
+    pub fn with_rest(mut self, rest: Arc<dyn DiscordRest>) -> Self {
+        self.rest = Some(rest);
+        self
+    }
+
     pub fn from_env() -> Result<Self, ChannelError> {
-        let token = std::env::var("CHANNEL_DISCORD_BOT_TOKEN").ok();
-        let public_key = std::env::var("CHANNEL_DISCORD_PUBLIC_KEY").ok();
+        let token = std::env::var(BOT_TOKEN).ok();
+        let public_key = std::env::var(PUBLIC_KEY).ok();
         Self::new(
             token.as_deref(),
             public_key.as_deref(),
@@ -80,17 +113,39 @@ impl Discord {
         )
     }
 
+    pub fn register_secrets(definitions: &Definitions) {
+        for (key, description) in [
+            (
+                BOT_TOKEN,
+                "Discord bot token — Create an application → Bot → Reset Token, then copy the bot token.",
+            ),
+            (
+                PUBLIC_KEY,
+                "Discord public key — Your application → General Information → Public Key (verifies interaction signatures).",
+            ),
+        ] {
+            let mut definition = Definition::required(key, description);
+            definition.help_url = Some("https://discord.com/developers/applications".into());
+            definitions.register(definition);
+        }
+    }
+
     /// Validate the installed bot and its public interaction key via the application read API.
     pub async fn verify_credentials(&self) -> Result<(), ChannelError> {
         let result = self
             .request(Method::GET, &["oauth2", "applications", "@me"], None)
             .await?;
-        if !result["id"].as_str().is_some_and(|id| !id.is_empty()) {
+        if !result
+            .get("id")
+            .and_then(Value::as_str)
+            .is_some_and(|id| !id.is_empty())
+        {
             return Err(ChannelError::Unavailable);
         }
         if let Some(key) = self.verifying_key {
-            let actual = result["verify_key"]
-                .as_str()
+            let actual = result
+                .get("verify_key")
+                .and_then(Value::as_str)
                 .ok_or(ChannelError::Unavailable)?;
             let mut raw = [0; 32];
             hex::decode_to_slice(actual, &mut raw).map_err(|_| ChannelError::Unavailable)?;
@@ -106,7 +161,7 @@ impl Discord {
         method: Method,
         path: &[&str],
         body: Option<Value>,
-    ) -> Result<Value, ChannelError> {
+    ) -> Result<Map<String, Value>, ChannelError> {
         let http = self.http.as_ref().ok_or(ChannelError::Unavailable)?;
         let mut request = http
             .request(method, path)
@@ -118,7 +173,7 @@ impl Discord {
         if !response.status().is_success() {
             return Err(ChannelError::Unavailable);
         }
-        json::<Value>(response)
+        json::<Map<String, Value>>(response)
             .await
             .map_err(|_| ChannelError::Unavailable)
     }
@@ -135,23 +190,40 @@ impl ChannelProvider for Discord {
         recipient: &str,
         message: &OutboundMessage,
     ) -> Result<SendResult, ChannelError> {
-        if recipient.is_empty() {
+        if matches!(recipient, "" | "." | "..") {
             return Err(ChannelError::InvalidMessage);
         }
-        let response = self
-            .request(
-                Method::POST,
-                &["channels", recipient, "messages"],
-                Some(outbound(message)),
-            )
-            .await?;
-        let message_id = response["id"].as_str().unwrap_or_default().to_owned();
-        let delivered_at = response["timestamp"]
-            .as_str()
+        let body = outbound(message);
+        let response = if let Some(rest) = &self.rest {
+            let recipient = utf8_percent_encode(recipient, CHANNEL_ID_ENCODING);
+            rest.post(&format!("/channels/{recipient}/messages"), body)
+                .await?
+        } else {
+            let response = self
+                .request(
+                    Method::POST,
+                    &["channels", recipient, "messages"],
+                    Some(body),
+                )
+                .await?;
+            DiscordDelivery {
+                id: response
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
+                timestamp: response
+                    .get("timestamp")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
+            }
+        };
+        let delivered_at = response
+            .timestamp
+            .as_deref()
             .and_then(|value| value.parse::<DateTime<Utc>>().ok())
             .unwrap_or_else(Utc::now);
         Ok(SendResult {
-            message_id,
+            message_id: response.id.unwrap_or_default(),
             delivered_at,
         })
     }
@@ -261,6 +333,9 @@ fn outbound(message: &OutboundMessage) -> Value {
             let Some(AttachmentSource::Url { url }) = &file.source else {
                 return None;
             };
+            if url.is_empty() {
+                return None;
+            }
             let mut embed = json!({"url":url});
             if let Some(caption) = file.caption.as_deref().filter(|value| !value.is_empty()) {
                 embed["description"] = caption.into();

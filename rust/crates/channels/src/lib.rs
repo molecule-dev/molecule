@@ -7,7 +7,7 @@ mod slack;
 mod telegram;
 mod whatsapp;
 
-pub use discord::{Discord, DiscordOptions};
+pub use discord::{Discord, DiscordDelivery, DiscordOptions, DiscordRest};
 pub use graph::GraphOptions;
 pub use messenger::{MessagingType, Messenger};
 pub use slack::{Slack, SlackOptions};
