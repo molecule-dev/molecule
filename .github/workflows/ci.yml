@@ -1916,6 +1916,7 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-workflow-engine@1.0.4
           cp crates/ai-workflow-engine/tests/workflow-safe-reference.mjs "$fixture/reference.mjs"
           MOLECULE_TEST_WORKFLOW_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-ai-workflow-engine --locked --test workflow_engine_contract workflow_safe_numeric_and_template_coercion_matches_the_published_engine -- --ignored --exact
+          MOLECULE_TEST_WORKFLOW_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-ai-workflow-engine --locked --test workflow_engine_contract workflow_http_bodies_match_the_published_engine -- --ignored --exact
       - name: Compare activity feed routes and seen markers with the published service
         working-directory: rust
         env:

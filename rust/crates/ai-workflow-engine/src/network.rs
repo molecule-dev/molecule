@@ -99,16 +99,23 @@ pub(super) async fn request(
         }
         request = request.header(name, value);
     }
-    let bytes = if let Some(body) = body {
-        if !request
-            .headers_ref()
-            .is_some_and(|headers| headers.contains_key(header::CONTENT_TYPE))
-        {
-            request = request.header(header::CONTENT_TYPE, "application/json");
+    let has_content_type = request
+        .headers_ref()
+        .is_some_and(|headers| headers.contains_key(header::CONTENT_TYPE));
+    let bytes = match body {
+        Some(Value::String(text)) => {
+            if !has_content_type {
+                request = request.header(header::CONTENT_TYPE, "text/plain;charset=UTF-8");
+            }
+            text.into_bytes()
         }
-        serde_json::to_vec(&body).map_err(|_| Error::InvalidInput)?
-    } else {
-        Vec::new()
+        Some(body @ (Value::Object(_) | Value::Array(_))) => {
+            if !has_content_type {
+                request = request.header(header::CONTENT_TYPE, "application/json");
+            }
+            serde_json::to_vec(&body).map_err(|_| Error::InvalidInput)?
+        }
+        _ => Vec::new(),
     };
     if bytes.len() > MAX_VALUE_BYTES {
         return Err(Error::SizeLimit);

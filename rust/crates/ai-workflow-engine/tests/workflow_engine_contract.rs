@@ -7,6 +7,7 @@ use std::{
 
 use axum::{
     Json, Router,
+    body::Bytes,
     extract::Path,
     http::{HeaderMap, StatusCode, Uri},
     routing::post,
@@ -165,6 +166,76 @@ async fn workflow_safe_numeric_and_template_coercion_matches_the_published_engin
         trigger_runs.push(make_engine(output).execute(definition).await);
     }
     assert_eq!(reference["triggerRuns"], json!(trigger_runs));
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published workflow engine fixture"]
+async fn workflow_http_bodies_match_the_published_engine() {
+    let fixture = PathBuf::from(std::env::var_os("MOLECULE_TEST_WORKFLOW_JS_FIXTURE").unwrap());
+    let router = Router::new().route(
+        "/rust-message",
+        post(|headers: HeaderMap, body: Bytes| async move {
+            Json(json!({
+                "body": std::str::from_utf8(&body).unwrap(),
+                "contentType": headers.get("content-type").map(|value| value.to_str().unwrap()),
+            }))
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}/rust-message", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let definition = json!({
+        "trigger": "rust-fixture-trigger", "triggerInput": {"city":"雪"},
+        "steps": [
+            {"type":"http","method":"POST","url":endpoint,"body":"rust-body-${$.city}","output":"default"},
+            {"type":"http","method":"POST","url":endpoint,"headers":{"content-type":"text/custom"},"body":"rust-custom","output":"explicit"},
+            {"type":"http","method":"POST","url":endpoint,"body":{"city":"${$.city}"},"output":"json"},
+            {"type":"http","method":"POST","url":endpoint,"body":42,"output":"scalar"},
+        ]
+    });
+    let definition_text = definition.to_string();
+    let reference = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(fixture.join("reference.mjs"))
+            .args(["{}", "[]", &definition_text])
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        reference.status.success(),
+        "published workflow HTTP fixture failed"
+    );
+    let published: Value = serde_json::from_slice(&reference.stdout).unwrap();
+    let registry = Arc::new(Registry::default());
+    registry.bond(HTTP, Arc::new(Fetch::new(Duration::from_secs(2)).unwrap()));
+    let engine = Engine::new(
+        registry,
+        Options {
+            triggers: [(
+                "rust-fixture-trigger".into(),
+                handler(|_| async { Ok(json!({})) }),
+            )]
+            .into(),
+            http_targets: vec![HttpTarget::new(&endpoint).unwrap()],
+            ..Options::default()
+        },
+    );
+    let run = engine
+        .execute(serde_json::from_value(definition).unwrap())
+        .await;
+    server.abort();
+    assert!(run.ok && published["run"]["ok"] == true);
+    assert_eq!(json!(run.trace), published["run"]["trace"]);
+    for key in ["default", "explicit", "json", "scalar"] {
+        assert_eq!(
+            run.context[key]["data"],
+            published["run"]["context"][key]["data"]
+        );
+    }
 }
 
 #[tokio::test]
