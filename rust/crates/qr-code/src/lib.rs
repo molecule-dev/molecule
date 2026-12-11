@@ -6,6 +6,7 @@ mod mask;
 use std::{borrow::Cow, fmt, fmt::Write as _};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use molecule_api::middleware::validation::trim_coercion_whitespace;
 use qrcodegen::{Mask, QrCode, QrCodeEcc, QrSegment, Version};
 
 pub use handler::{Handler, HandlerOptions, Validator, router};
@@ -318,7 +319,7 @@ fn checked_size(size: u32) -> Result<u32, QrError> {
 }
 
 pub fn parse_color(value: &str) -> Result<[u8; 3], QrError> {
-    let value = value.trim();
+    let value = trim_coercion_whitespace(value);
     let value = value.strip_prefix('#').unwrap_or(value);
     let number = u32::from_str_radix(value, 16).map_err(|_| QrError::InvalidColor)?;
     if !value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
@@ -336,19 +337,16 @@ pub fn parse_color(value: &str) -> Result<[u8; 3], QrError> {
 }
 
 fn safe_fill(value: &str) -> Result<&str, QrError> {
-    let value = value.trim();
-    if !value.is_empty()
-        && value.len() <= 64
-        && value.bytes().all(|byte| byte.is_ascii_alphabetic())
-    {
+    let fill = trim_coercion_whitespace(value);
+    if !fill.is_empty() && fill.len() <= 64 && fill.bytes().all(|byte| byte.is_ascii_alphabetic()) {
         return Ok(value);
     }
-    if let Some(hex) = value.strip_prefix('#') {
+    if let Some(hex) = fill.strip_prefix('#') {
         if matches!(hex.len(), 3 | 4 | 6 | 8) && hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return Ok(value);
         }
     }
-    if let Some((scheme, parameters)) = value.split_once('(') {
+    if let Some((scheme, parameters)) = fill.split_once('(') {
         if ["rgb", "rgba", "hsl", "hsla"]
             .iter()
             .any(|name| scheme.eq_ignore_ascii_case(name))

@@ -1,5 +1,6 @@
-use std::{io::Cursor, process::Command};
+use std::{io::Cursor, process::Command, sync::Arc};
 
+use async_trait::async_trait;
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -7,8 +8,8 @@ use axum::{
     http::{Request, header},
 };
 use molecule_api_qr_code::{
-    Correction, Encoding, HandlerOptions, Options, build_matrix_with_encoding, render_png,
-    render_svg, router,
+    Correction, Encoding, Format, HandlerOptions, Options, Validator, build_matrix_with_encoding,
+    render_png, render_svg, router,
 };
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use serde_json::{Value, json};
@@ -18,7 +19,12 @@ use tower::ServiceExt;
 #[tokio::test]
 #[ignore = "requires the pinned published JavaScript provider"]
 async fn legacy_byte_mode_matches_published_qr_modules_svgs_pixels_and_route() {
+    let module = std::env::var_os("MOLECULE_TEST_QR_CODE_JS_MODULE")
+        .expect("set the fixture's published QR package entry point");
     let output = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .env("MOLECULE_TEST_QR_CODE_JS_MODULE", module)
         .arg(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/tests/published_encoding_reference.mjs"
@@ -26,7 +32,8 @@ async fn legacy_byte_mode_matches_published_qr_modules_svgs_pixels_and_route() {
         .output()
         .expect("published QR comparison launches");
     assert!(output.status.success(), "published QR fixture failed");
-    let entries: Vec<Value> = serde_json::from_slice(&output.stdout).unwrap();
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let entries = reference["entries"].as_array().unwrap();
     assert_eq!(entries.len(), 6);
     let app = Router::new().nest("/api", router(HandlerOptions::default()));
     for entry in entries {
@@ -94,7 +101,7 @@ async fn legacy_byte_mode_matches_published_qr_modules_svgs_pixels_and_route() {
             .to_owned();
         let body = to_bytes(reply.into_body(), 128 * 1024).await.unwrap();
         assert_eq!(
-            entry,
+            *entry,
             json!({
                 "value":value, "errorCorrection":level, "modules":digest(&modules), "svg":digest(svg.as_bytes()),
                 "png":digest(&pixels[..frame.buffer_size()]), "routeSize":route_size, "routeMargin":route_margin,
@@ -102,6 +109,81 @@ async fn legacy_byte_mode_matches_published_qr_modules_svgs_pixels_and_route() {
             })
         );
     }
+    compare_configured_routes(&reference["routes"]).await;
+}
+
+struct RouteValidator;
+
+#[async_trait]
+impl Validator for RouteValidator {
+    async fn validate(&self, value: &str) -> Result<(), String> {
+        if value.starts_with("rust-allowed/") {
+            Ok(())
+        } else {
+            Err("rust-validator-rejection".to_owned())
+        }
+    }
+}
+
+async fn compare_configured_routes(expected: &Value) {
+    let app = Router::new().nest(
+        "/api",
+        router(HandlerOptions {
+            default_format: Format::Svg,
+            default_size: 75,
+            max_size: 96,
+            validator: Some(Arc::new(RouteValidator)),
+        }),
+    );
+    let paths = [
+        "/api/qr/rust-allowed%2Fprofile",
+        "/api/qr/rust-allowed%2Fprofile?format=png&size=83&fgColor=%EF%BB%BF468&bgColor=fed",
+        "/api/qr/rust-allowed%2Fprofile?format=svg&fgColor=+rgba(0%2C0%2C0%2C0.75)+",
+        "/api/qr/rust-denied?format=unknown",
+        "/api/qr/rust-allowed%2Fprofile?format=unknown",
+        "/api/qr/rust-allowed%2Fprofile?size=97",
+        "/api/qr/rust-allowed%2Fprofile?size=0",
+        "/api/qr/rust-allowed%2Fprofile?margin=-1",
+        "/api/qr/rust-allowed%2Fprofile?errorCorrection=R",
+        "/api/qr",
+    ];
+    let mut actual = Vec::new();
+    for path in paths {
+        let reply = app
+            .clone()
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let status = reply.status().as_u16();
+        let content_type = reply.headers()[header::CONTENT_TYPE]
+            .to_str()
+            .unwrap()
+            .to_owned();
+        let content_length = reply.headers().get(header::CONTENT_LENGTH).cloned();
+        let body = to_bytes(reply.into_body(), 128 * 1024).await.unwrap();
+        let mut result = json!({"status": status, "contentType": content_type});
+        if status == 400 {
+            result["json"] = serde_json::from_slice(&body).unwrap();
+        } else if content_type == "image/png" {
+            assert_eq!(
+                content_length
+                    .unwrap()
+                    .to_str()
+                    .unwrap()
+                    .parse::<usize>()
+                    .unwrap(),
+                body.len(),
+            );
+            let mut reader = png::Decoder::new(Cursor::new(body)).read_info().unwrap();
+            let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+            let frame = reader.next_frame(&mut pixels).unwrap();
+            result["png"] = json!(digest(&pixels[..frame.buffer_size()]));
+        } else {
+            result["digest"] = json!(digest(&body));
+        }
+        actual.push(result);
+    }
+    assert_eq!(json!(actual), *expected);
 }
 
 fn digest(bytes: &[u8]) -> String {

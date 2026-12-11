@@ -79,4 +79,53 @@ for (const [value, errorCorrection] of fixtures) {
     response,
   })
 }
-process.stdout.write(JSON.stringify(results))
+const configured = createQrCodeHandler({
+  defaultFormat: 'svg',
+  defaultSize: 75,
+  maxSize: 96,
+  async validate(value) {
+    if (!value.startsWith('rust-allowed/')) throw new Error('rust-validator-rejection')
+  },
+})
+const routeFixtures = [
+  ['rust-allowed%2Fprofile', {}],
+  ['rust-allowed%2Fprofile', { format: 'png', size: '83', fgColor: '\ufeff468', bgColor: 'fed' }],
+  ['rust-allowed%2Fprofile', { format: 'svg', fgColor: ' rgba(0,0,0,0.75) ' }],
+  ['rust-denied', { format: 'unknown' }],
+  ['rust-allowed%2Fprofile', { format: 'unknown' }],
+  ['rust-allowed%2Fprofile', { size: '97' }],
+  ['rust-allowed%2Fprofile', { size: '0' }],
+  ['rust-allowed%2Fprofile', { margin: '-1' }],
+  ['rust-allowed%2Fprofile', { errorCorrection: 'R' }],
+  [undefined, undefined],
+]
+const routes = []
+for (const [value, query] of routeFixtures) {
+  const response = {}
+  let contentLength
+  await configured(
+    { params: { value }, query },
+    {
+      setHeader(key, value) {
+        if (key === 'Content-Type') response.contentType = value
+        if (key === 'Content-Length') contentLength = Number(value)
+      },
+      setStatus(status) {
+        response.status = status
+      },
+      sendBuffer(body) {
+        if (contentLength !== body.length) throw new Error('Incorrect PNG length')
+        response.png = pngPixels(body)
+      },
+      sendText(body) {
+        response.digest = sha(body)
+      },
+      sendJson(body) {
+        response.contentType = 'application/json; charset=utf-8'
+        response.json = body
+      },
+    },
+  )
+  routes.push(response)
+}
+process.stdout.write(JSON.stringify({ entries: results, routes }))
