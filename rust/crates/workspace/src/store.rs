@@ -13,9 +13,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
-use crate::model::{
-    Invite, Member, NewInvite, NewWorkspace, Role, Workspace, WorkspacePatch, validate,
-};
+use crate::model::{Invite, Member, NewInvite, NewWorkspace, Role, Workspace, WorkspacePatch};
 
 const WORKSPACES: &str = "workspaces";
 const MEMBERS: &str = "workspace_members";
@@ -42,7 +40,6 @@ pub(crate) enum Failure {
     LastOwner,
     SlugTaken,
     InvalidInvite,
-    Invalid(String),
 }
 
 impl From<DatabaseError> for Failure {
@@ -90,9 +87,6 @@ impl WorkspaceStore {
     }
 
     pub(crate) async fn create(&self, user: Uuid, input: NewWorkspace) -> Result<Workspace> {
-        if let Some(error) = validate(Some(&input.name), input.slug.as_deref()) {
-            return Err(Failure::Invalid(error));
-        }
         with_transaction(self.database.as_ref(), move |transaction| {
             Box::pin(async move {
                 let store = DataStore::in_transaction(transaction);
@@ -203,9 +197,6 @@ impl WorkspaceStore {
         user: Uuid,
         patch: WorkspacePatch,
     ) -> Result<Workspace> {
-        if let Some(error) = validate(patch.name.as_deref(), patch.slug.as_deref()) {
-            return Err(Failure::Invalid(error));
-        }
         self.authorized(
             workspace,
             user,
@@ -334,9 +325,6 @@ impl WorkspaceStore {
         user: Uuid,
         input: NewInvite,
     ) -> Result<Invite> {
-        if !input.valid() {
-            return Err(Failure::Invalid("email: Invalid email address".into()));
-        }
         self.authorized(workspace, user, Role::Admin, Lock::Write, move |transaction, workspace, caller| Box::pin(async move {
             if caller.role < input.role {
                 return Err(Failure::CannotGrant);

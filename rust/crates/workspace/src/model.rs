@@ -1,5 +1,6 @@
 use chrono::{DateTime, SecondsFormat, Utc};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use uuid::Uuid;
 
 /// Workspace roles in increasing order of authority.
@@ -63,85 +64,205 @@ pub struct Invite {
     pub accepted_at: Option<DateTime<Utc>>,
 }
 
-#[derive(Deserialize)]
 pub(crate) struct NewInvite {
     pub email: String,
-    #[serde(default)]
     pub role: Role,
 }
 
 impl NewInvite {
-    pub fn valid(&self) -> bool {
-        let Some((local, domain)) = self.email.split_once('@') else {
-            return false;
-        };
-        self.email.len() <= 255
-            && !local.is_empty()
-            && !local.starts_with('.')
-            && !local.ends_with('.')
-            && !local.contains("..")
-            && local
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || b"._'+-".contains(&byte))
-            && domain.rsplit_once('.').is_some_and(|(labels, tld)| {
-                tld.len() >= 2
-                    && tld.bytes().all(|byte| byte.is_ascii_alphabetic())
-                    && labels.split('.').all(|label| {
-                        !label.is_empty()
-                            && !label.starts_with('-')
-                            && !label.ends_with('-')
-                            && label
-                                .bytes()
-                                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-                    })
-            })
+    pub fn parse(value: &Value) -> Result<Self, String> {
+        let mut input = Input::object(value)?;
+        let email = input.text("email", true);
+        if let Some(email) = email {
+            if !valid_email(email) {
+                input.issues.push("email: Invalid email address".into());
+            }
+            input.length("email", email, 0, 255);
+        }
+        let role = input.role(Some(Role::Member));
+        input.finish(|| Self {
+            email: email.expect("validated email").to_owned(),
+            role: role.expect("validated role"),
+        })
     }
 }
 
-#[derive(Deserialize)]
 pub(crate) struct NewWorkspace {
     pub name: String,
-    #[serde(default, deserialize_with = "present")]
     pub slug: Option<String>,
 }
 
-#[derive(Deserialize)]
+impl NewWorkspace {
+    pub fn parse(value: &Value) -> Result<Self, String> {
+        let mut input = Input::object(value)?;
+        let name = input.workspace_name(true);
+        let slug = input.workspace_slug();
+        input.finish(|| Self {
+            name: name.expect("validated workspace name").to_owned(),
+            slug: slug.map(str::to_owned),
+        })
+    }
+}
+
 pub(crate) struct WorkspacePatch {
-    #[serde(default, deserialize_with = "present")]
     pub name: Option<String>,
-    #[serde(default, deserialize_with = "present")]
     pub slug: Option<String>,
 }
 
-pub(crate) fn validate(name: Option<&str>, slug: Option<&str>) -> Option<String> {
-    let mut issues = Vec::new();
-    for (field, value) in [("name", name), ("slug", slug)] {
-        let Some(value) = value else { continue };
-        match value.encode_utf16().count() {
-            0 => issues.push(format!(
-                "{field}: Too small: expected string to have >=1 characters"
-            )),
-            256.. => issues.push(format!(
-                "{field}: Too big: expected string to have <=255 characters"
-            )),
-            _ => (),
+impl WorkspacePatch {
+    pub fn parse(value: &Value) -> Result<Self, String> {
+        let mut input = Input::object(value)?;
+        let name = input.workspace_name(false);
+        let slug = input.workspace_slug();
+        input.finish(|| Self {
+            name: name.map(str::to_owned),
+            slug: slug.map(str::to_owned),
+        })
+    }
+}
+
+pub(crate) fn parse_role(value: &Value) -> Result<Role, String> {
+    let mut input = Input::object(value)?;
+    let role = input.role(None);
+    input.finish(|| role.expect("validated role"))
+}
+
+pub(crate) fn parse_token(value: &Value) -> Option<&str> {
+    value
+        .get("token")
+        .and_then(Value::as_str)
+        .filter(|token| (1..=128).contains(&token.encode_utf16().count()))
+}
+
+struct Input<'a> {
+    fields: &'a Map<String, Value>,
+    issues: Vec<String>,
+}
+
+impl<'a> Input<'a> {
+    fn object(value: &'a Value) -> Result<Self, String> {
+        let fields = value.as_object().ok_or_else(|| {
+            format!(
+                ": Invalid input: expected object, received {}",
+                kind(Some(value))
+            )
+        })?;
+        Ok(Self {
+            fields,
+            issues: Vec::new(),
+        })
+    }
+
+    fn text(&mut self, name: &str, required: bool) -> Option<&'a str> {
+        let value = self.fields.get(name);
+        let text = value.and_then(Value::as_str);
+        if text.is_none() && (required || value.is_some()) {
+            self.issues.push(format!(
+                "{name}: Invalid input: expected string, received {}",
+                kind(value)
+            ));
+        }
+        text
+    }
+
+    fn length(&mut self, name: &str, value: &str, min: usize, max: usize) {
+        let size = value.encode_utf16().count();
+        if size < min {
+            self.issues.push(format!(
+                "{name}: Too small: expected string to have >={min} characters"
+            ));
+        } else if size > max {
+            self.issues.push(format!(
+                "{name}: Too big: expected string to have <={max} characters"
+            ));
         }
     }
-    if slug.is_some_and(|slug| {
-        slug.is_empty()
+
+    fn workspace_name(&mut self, required: bool) -> Option<&'a str> {
+        let name = self.text("name", required)?;
+        self.length("name", name, 1, 255);
+        Some(name)
+    }
+
+    fn workspace_slug(&mut self) -> Option<&'a str> {
+        let slug = self.text("slug", false)?;
+        self.length("slug", slug, 1, 255);
+        if slug.is_empty()
             || !slug
                 .bytes()
                 .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
-    }) {
-        issues.push("slug: Invalid string: must match pattern /^[a-z0-9-]+$/".into());
+        {
+            self.issues
+                .push("slug: Invalid string: must match pattern /^[a-z0-9-]+$/".into());
+        }
+        Some(slug)
     }
-    (!issues.is_empty()).then(|| issues.join(", "))
+
+    fn role(&mut self, default: Option<Role>) -> Option<Role> {
+        let role = match self.fields.get("role") {
+            None => default,
+            Some(value) => match value.as_str() {
+                Some("member") => Some(Role::Member),
+                Some("admin") => Some(Role::Admin),
+                Some("owner") => Some(Role::Owner),
+                _ => None,
+            },
+        };
+        if role.is_none() {
+            self.issues
+                .push(r#"role: Invalid option: expected one of "member"|"admin"|"owner""#.into());
+        }
+        role
+    }
+
+    fn finish<T>(self, output: impl FnOnce() -> T) -> Result<T, String> {
+        if self.issues.is_empty() {
+            Ok(output())
+        } else {
+            Err(self.issues.join(", "))
+        }
+    }
 }
 
-fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
-    input: D,
-) -> Result<Option<T>, D::Error> {
-    T::deserialize(input).map(Some)
+fn kind(value: Option<&Value>) -> &'static str {
+    match value {
+        None => "undefined",
+        Some(Value::Null) => "null",
+        Some(Value::Bool(_)) => "boolean",
+        Some(Value::Number(_)) => "number",
+        Some(Value::String(_)) => "string",
+        Some(Value::Array(_)) => "array",
+        Some(Value::Object(_)) => "object",
+    }
+}
+
+fn valid_email(email: &str) -> bool {
+    let Some((local, domain)) = email.split_once('@') else {
+        return false;
+    };
+    local
+        .as_bytes()
+        .last()
+        .is_some_and(|byte| byte.is_ascii_alphanumeric() || b"_+-".contains(byte))
+        && local.split('.').all(|segment| {
+            !segment.is_empty()
+                && segment
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"_'+-".contains(&byte))
+        })
+        && domain.rsplit_once('.').is_some_and(|(labels, tld)| {
+            tld.len() >= 2
+                && tld.bytes().all(|byte| byte.is_ascii_alphabetic())
+                && labels.split('.').all(|label| {
+                    label
+                        .as_bytes()
+                        .first()
+                        .is_some_and(u8::is_ascii_alphanumeric)
+                        && label
+                            .bytes()
+                            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+                })
+        })
 }
 
 pub(crate) fn iso<S: serde::Serializer>(at: &DateTime<Utc>, out: S) -> Result<S::Ok, S::Error> {

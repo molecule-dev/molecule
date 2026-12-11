@@ -65,6 +65,24 @@ try {
   const initial = await check('initial', 200, 'GET', main, owner)
   const unauthorized = await check('unauthorized', 401, 'GET', root)
   const invalidName = await check('invalidName', 400, 'POST', root, owner, { name: '', slug: '' })
+  const missingName = await check('missing-name', 400, 'POST', root, owner, {})
+  const invalidPatch = await check('invalid-patch', 400, 'PATCH', main, owner, {
+    name: null,
+    slug: 3,
+  })
+  const invalidInvite = await check('invalid-invite', 400, 'POST', invites, owner, {
+    email: 'rust-address-without-domain',
+    role: 3,
+  })
+  const invalidRole = await check(
+    'invalid-role',
+    400,
+    'PATCH',
+    `${main}/members/${owner}`,
+    owner,
+    {},
+  )
+  const invalidToken = await check('invalid-token', 400, 'POST', accept, owner, { token: 3 })
   const duplicateSlug = await check('duplicate-slug', 409, 'POST', root, owner, {
     name: `${prefix}-duplicate`,
     slug: prefix,
@@ -140,11 +158,23 @@ try {
   await check('remove-workspace', 204, 'DELETE', extra, owner)
   const removed = await check('removed', 403, 'GET', extra, owner)
   const empty = await check('empty', 200, 'GET', root, outsider)
+  const ownerList = await check(
+    'pagination',
+    200,
+    'GET',
+    `${root}?limit=1extra&limit=3&offset=1&offset=0`,
+    owner,
+  )
   process.stdout.write(
     JSON.stringify({
       initial,
       unauthorized,
       invalidName,
+      missingName,
+      invalidPatch,
+      invalidInvite,
+      invalidRole,
+      invalidToken,
       duplicateSlug,
       isolated,
       changed,
@@ -154,6 +184,7 @@ try {
       takenOnUpdate,
       removed,
       empty,
+      ownerList,
       removedId: disposable.id,
       crossInvite: prospective.token,
     }),

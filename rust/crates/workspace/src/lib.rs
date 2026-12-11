@@ -7,7 +7,7 @@ use std::{num::NonZeroU32, sync::Arc};
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, Query, Request, State},
+    extract::{Path, RawQuery, Request, State},
     http::{StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -17,18 +17,22 @@ use molecule_api::{
     bond::Registry,
     data_store::Page,
     i18n::{TranslateOptions, translate},
-    middleware::body::{BodyRejection, JsonBody},
+    middleware::{
+        body::{BodyRejection, JsonBody},
+        validation::query_values,
+    },
     rate_limit::{Throttle, throttle},
     resource::Error,
 };
 use molecule_api_auth::{Auth, AuthenticationError, ResourceUser};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
+use serde_json::Value;
 use uuid::Uuid;
 
 pub use model::{Invite, Member, Role, Workspace};
 pub use store::{Dialect, WorkspaceStore};
 
-use model::{NewInvite, NewWorkspace, WorkspacePatch};
+use model::{NewInvite, NewWorkspace, WorkspacePatch, parse_role, parse_token};
 use store::{Failure, Listing};
 
 #[derive(Clone)]
@@ -142,11 +146,6 @@ impl Workspaces {
                 "workspace.error.slugTaken",
                 "Workspace slug already in use",
             ),
-            Failure::Invalid(message) => Error::new(
-                StatusCode::BAD_REQUEST,
-                "workspace.error.validationFailed",
-                message,
-            ),
             Failure::InvalidInvite => self.error(
                 StatusCode::BAD_REQUEST,
                 "workspace.error.invalidInvite",
@@ -159,27 +158,21 @@ impl Workspaces {
         id.parse()
             .map_err(|_| self.failed(Failure::Missing, operation))
     }
+}
 
-    fn input<T>(
-        &self,
-        body: Result<JsonBody<T>, BodyRejection>,
-        operation: Operation,
-    ) -> Result<T, Response> {
-        body.map(|body| body.value)
-            .map_err(|failure| match failure {
-                BodyRejection::InvalidField { .. } => self
-                    .failed(
-                        if operation.database.0 == ACCEPT.database.0 {
-                            Failure::InvalidInvite
-                        } else {
-                            Failure::Invalid(operation.input.into())
-                        },
-                        operation,
-                    )
-                    .into_response(),
-                other => other.into_response(),
-            })
-    }
+fn parse_input<T>(
+    body: Result<JsonBody<Value>, BodyRejection>,
+    parse: impl FnOnce(&Value) -> Result<T, String>,
+) -> Result<T, Response> {
+    let body = body.map_err(IntoResponse::into_response)?;
+    parse(&body.value).map_err(|message| {
+        Error::new(
+            StatusCode::BAD_REQUEST,
+            "workspace.error.validationFailed",
+            message,
+        )
+        .into_response()
+    })
 }
 
 #[derive(Clone, Copy)]
@@ -188,7 +181,6 @@ struct Operation {
     role: &'static str,
     grant: &'static str,
     owner: &'static str,
-    input: &'static str,
     read: bool,
 }
 
@@ -199,7 +191,6 @@ impl Operation {
             role: "Insufficient role for this workspace",
             grant: "Cannot assign a role higher than your own",
             owner: "Cannot demote the last owner",
-            input: "Invalid workspace input",
             read: false,
         }
     }
@@ -226,13 +217,10 @@ const MEMBERS: Operation = Operation {
         "Failed to list members",
     )
 };
-const CHANGE_ROLE: Operation = Operation {
-    input: "role: Invalid workspace role",
-    ..Operation::new(
-        "workspace.error.updateRoleFailed",
-        "Failed to update member role",
-    )
-};
+const CHANGE_ROLE: Operation = Operation::new(
+    "workspace.error.updateRoleFailed",
+    "Failed to update member role",
+);
 const REMOVE_MEMBER: Operation = Operation {
     owner: "Cannot remove the last owner",
     ..Operation::new(
@@ -243,7 +231,6 @@ const REMOVE_MEMBER: Operation = Operation {
 const INVITE: Operation = Operation {
     role: "Insufficient role to invite members",
     grant: "Cannot invite with a role higher than your own",
-    input: "Invalid workspace invite input",
     ..Operation::new("workspace.error.inviteFailed", "Failed to invite member")
 };
 const INVITES: Operation = Operation::new(
@@ -253,25 +240,9 @@ const INVITES: Operation = Operation::new(
 const REVOKE: Operation = Operation::new("workspace.error.revokeFailed", "Failed to revoke invite");
 const ACCEPT: Operation = Operation::new("workspace.error.acceptFailed", "Failed to accept invite");
 
-#[derive(Deserialize)]
-struct Pagination {
-    limit: Option<String>,
-    offset: Option<String>,
-}
-
 #[derive(Serialize)]
 struct Data<T> {
     data: Vec<T>,
-}
-
-#[derive(Deserialize)]
-struct RoleInput {
-    role: Role,
-}
-
-#[derive(Deserialize)]
-struct InviteToken {
-    token: String,
 }
 
 async fn authenticate(
@@ -304,11 +275,17 @@ async fn authenticate(
 async fn list(
     State(app): State<Workspaces>,
     Extension(user): Extension<ResourceUser>,
-    Query(query): Query<Pagination>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<Listing>, Error> {
+    let query = query_values(query.as_deref().unwrap_or_default());
+    let first = |name| match query.get(name) {
+        Some(Value::Array(values)) => values.first().and_then(Value::as_str),
+        Some(value) => value.as_str(),
+        None => None,
+    };
     let page = Page::from_query(
-        query.limit.as_deref(),
-        query.offset.as_deref(),
+        first("limit"),
+        first("offset"),
         NonZeroU32::new(20).expect("nonzero workspace page size"),
         NonZeroU32::new(500).expect("nonzero maximum workspace page size"),
     );
@@ -322,10 +299,10 @@ async fn list(
 async fn create(
     State(app): State<Workspaces>,
     Extension(user): Extension<ResourceUser>,
-    input: Result<JsonBody<NewWorkspace>, BodyRejection>,
+    input: Result<JsonBody<Value>, BodyRejection>,
 ) -> Result<(StatusCode, Json<Workspace>), Response> {
     app.store
-        .create(user.0, app.input(input, CREATE)?)
+        .create(user.0, parse_input(input, NewWorkspace::parse)?)
         .await
         .map(|row| (StatusCode::CREATED, Json(row)))
         .map_err(|error| app.failed(error, CREATE).into_response())
@@ -347,11 +324,11 @@ async fn update(
     State(app): State<Workspaces>,
     Extension(user): Extension<ResourceUser>,
     Path(id): Path<String>,
-    input: Result<JsonBody<WorkspacePatch>, BodyRejection>,
+    input: Result<JsonBody<Value>, BodyRejection>,
 ) -> Result<Json<Workspace>, Response> {
     let id = app.id(&id, UPDATE).map_err(IntoResponse::into_response)?;
     app.store
-        .update(id, user.0, app.input(input, UPDATE)?)
+        .update(id, user.0, parse_input(input, WorkspacePatch::parse)?)
         .await
         .map(Json)
         .map_err(|error| app.failed(error, UPDATE).into_response())
@@ -385,7 +362,7 @@ async fn change_role(
     State(app): State<Workspaces>,
     Extension(user): Extension<ResourceUser>,
     Path((id, target)): Path<(String, String)>,
-    input: Result<JsonBody<RoleInput>, BodyRejection>,
+    input: Result<JsonBody<Value>, BodyRejection>,
 ) -> Result<Json<Member>, Response> {
     let id = app
         .id(&id, CHANGE_ROLE)
@@ -393,7 +370,7 @@ async fn change_role(
     let target = app
         .id(&target, CHANGE_ROLE)
         .map_err(IntoResponse::into_response)?;
-    let role = app.input(input, CHANGE_ROLE)?.role;
+    let role = parse_input(input, parse_role)?;
     app.store
         .change_role(id, user.0, target, role)
         .await
@@ -421,12 +398,12 @@ async fn invite(
     State(app): State<Workspaces>,
     Extension(user): Extension<ResourceUser>,
     Path(id): Path<String>,
-    input: Result<JsonBody<NewInvite>, BodyRejection>,
+    input: Result<JsonBody<Value>, BodyRejection>,
 ) -> Result<Response, Response> {
     let id = app.id(&id, INVITE).map_err(IntoResponse::into_response)?;
     let invite = app
         .store
-        .invite(id, user.0, app.input(input, INVITE)?)
+        .invite(id, user.0, parse_input(input, NewInvite::parse)?)
         .await
         .map_err(|error| app.failed(error, INVITE).into_response())?;
     Ok((
@@ -465,11 +442,20 @@ async fn revoke(
 async fn accept(
     State(app): State<Workspaces>,
     Extension(user): Extension<ResourceUser>,
-    input: Result<JsonBody<InviteToken>, BodyRejection>,
+    input: Result<JsonBody<Value>, BodyRejection>,
 ) -> Result<Response, Response> {
+    let input = input.map_err(IntoResponse::into_response)?;
+    let token = parse_token(&input.value).ok_or_else(|| {
+        app.error(
+            StatusCode::BAD_REQUEST,
+            "workspace.error.invalidInvite",
+            "Invalid invite",
+        )
+        .into_response()
+    })?;
     let member = app
         .store
-        .accept(user.0, app.input(input, ACCEPT)?.token)
+        .accept(user.0, token.to_owned())
         .await
         .map_err(|error| app.failed(error, ACCEPT).into_response())?;
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(member)).into_response())
