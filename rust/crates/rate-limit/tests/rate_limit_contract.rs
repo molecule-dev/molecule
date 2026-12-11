@@ -1,19 +1,24 @@
+use std::net::SocketAddr;
 use std::num::{NonZeroU16, NonZeroU32, NonZeroUsize};
+use std::path::Path;
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use axum::Router;
+use async_trait::async_trait;
 use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
 use axum::middleware::from_fn_with_state;
 use axum::routing::get;
+use axum::{Json, Router};
 use molecule_api::bond::Registry;
 use molecule_api::i18n::{I18N, TranslateOptions, Translator, Values};
-use molecule_api::logger::{Entry, Logger};
+use molecule_api::logger::{Entry, LOGGER, Logger};
 use molecule_api::rate_limit::{
-    BondedRateLimiter, Limit, Limiter, Options, Override, RATE_LIMIT, RateLimitAccessError,
-    RateLimitError, Throttle, throttle,
+    BondedRateLimiter, Decision, Limit, Limiter, Options, Override, RATE_LIMIT,
+    RateLimitAccessError, RateLimitError, Throttle, throttle,
 };
 use molecule_api::secrets::SecretValue;
 use molecule_api_rate_limit::{FailMode, Memory, Redis, RedisOptions};
@@ -190,6 +195,121 @@ async fn request(app: &Router, path: &str) -> axum::response::Response {
         )
         .await
         .unwrap()
+}
+
+#[derive(Default)]
+struct ResourceLimitFixture(Mutex<Vec<String>>);
+
+#[async_trait]
+impl Limiter for ResourceLimitFixture {
+    async fn check(&self, _: &str) -> Result<Decision, RateLimitError> {
+        Err(RateLimitError::Unavailable)
+    }
+
+    async fn consume(
+        &self,
+        key: &str,
+        cost: NonZeroU32,
+        _: Override,
+    ) -> Result<Decision, RateLimitError> {
+        assert_eq!(cost, NonZeroU32::MIN);
+        let mut keys = self.0.lock().unwrap();
+        keys.push(key.to_owned());
+        match keys.len() {
+            4 => Err(RateLimitError::Unavailable),
+            count => Ok(Decision {
+                allowed: count != 2,
+                remaining: 0,
+                total: 1,
+                reset_at: chrono::DateTime::from_timestamp_millis(5_501).unwrap(),
+                retry_after: (count == 2).then_some(3),
+            }),
+        }
+    }
+
+    async fn reset(&self, _: &str) -> Result<(), RateLimitError> {
+        Ok(())
+    }
+
+    async fn refund(&self, _: &str, _: u32) -> Result<(), RateLimitError> {
+        Ok(())
+    }
+
+    fn configure(&self, _: Options) {}
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published resource route adapter"]
+async fn resource_scope_matches_the_published_actor_and_address_throttle() {
+    let registry = Arc::new(Registry::default());
+    let logs = Arc::new(LogRecords::default());
+    registry.bond(LOGGER, logs.clone());
+    let provider = Arc::new(ResourceLimitFixture::default());
+    let policy =
+        Throttle::for_resource_scope(registry.clone(), "rust-resource:upload", |request| {
+            request.extensions().get::<Uuid>().copied()
+        });
+    let app = Router::new()
+        .route("/{which}", get(|| async { Json(json!({"ok":true})) }))
+        .layer(from_fn_with_state(policy, throttle));
+    let mut responses = Vec::new();
+    for (index, route) in ["guest", "guest", "guest", "guest", "actor", "guest"]
+        .into_iter()
+        .enumerate()
+    {
+        if index == 2 {
+            registry.bond(RATE_LIMIT, provider.clone());
+        }
+        let mut request = Request::get(format!("/{route}"))
+            .header("x-forwarded-for", "192.0.2.1")
+            .extension(ConnectInfo("127.0.0.1:7890".parse::<SocketAddr>().unwrap()))
+            .body(Body::empty())
+            .unwrap();
+        if route == "actor" {
+            request.extensions_mut().insert(Uuid::nil());
+        }
+        let response = app.clone().oneshot(request).await.unwrap();
+        let mut headers = serde_json::Map::new();
+        for name in [
+            "ratelimit-limit",
+            "ratelimit-remaining",
+            "ratelimit-reset",
+            "retry-after",
+        ] {
+            if let Some(value) = response.headers().get(name) {
+                headers.insert(name.to_owned(), value.to_str().unwrap().into());
+            }
+        }
+        let status = response.status().as_u16();
+        let body: Value =
+            serde_json::from_slice(&to_bytes(response.into_body(), 1024).await.unwrap()).unwrap();
+        responses.push(json!({"status":status,"headers":headers,"body":body}));
+    }
+    let messages = logs.0.lock().unwrap().clone();
+    let actual = json!({
+        "responses": responses,
+        "keys": *provider.0.lock().unwrap(),
+        "logs": messages,
+    });
+    assert_eq!(messages.len(), 2);
+    let module = std::env::var_os("MOLECULE_TEST_RESOURCE_RATE_LIMIT_JS_MODULES").unwrap();
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/resource-rate-limit-reference.mjs");
+    let published = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(fixture)
+        .arg(module)
+        .output()
+        .unwrap();
+    assert!(
+        published.status.success(),
+        "published resource throttle fixture failed"
+    );
+    assert_eq!(
+        actual,
+        serde_json::from_slice::<Value>(&published.stdout).unwrap()
+    );
 }
 
 #[tokio::test]

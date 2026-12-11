@@ -3,7 +3,10 @@
 use std::fmt;
 use std::net::SocketAddr;
 use std::num::NonZeroU32;
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 use async_trait::async_trait;
 use axum::Json;
@@ -13,6 +16,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Utc};
 use serde_json::{Map, json};
+use uuid::Uuid;
 
 use crate::bond::{Category, MissingBond, Registry};
 use crate::i18n::{TranslateOptions, translate};
@@ -216,6 +220,11 @@ impl<'a> BondedRateLimiter<'a> {
 
 type Key = Arc<dyn Fn(&Request) -> String + Send + Sync>;
 
+struct ResourceScope {
+    name: &'static str,
+    warned_missing: AtomicBool,
+}
+
 /// Axum admission policy with optional response-based token refunds.
 #[derive(Clone)]
 pub struct Throttle {
@@ -226,6 +235,7 @@ pub struct Throttle {
     skip_failed: bool,
     skip_successful: bool,
     resource_route: bool,
+    resource_scope: Option<Arc<ResourceScope>>,
 }
 
 impl Throttle {
@@ -234,19 +244,12 @@ impl Throttle {
         Self {
             registry,
             prefix: String::new(),
-            key: Arc::new(|request| {
-                request
-                    .extensions()
-                    .get::<ConnectInfo<SocketAddr>>()
-                    .map_or_else(
-                        || "unknown".to_owned(),
-                        |address| address.0.ip().to_string(),
-                    )
-            }),
+            key: Arc::new(client_ip),
             overrides: Override::default(),
             skip_failed: false,
             skip_successful: false,
             resource_route: false,
+            resource_scope: None,
         }
     }
 
@@ -260,6 +263,25 @@ impl Throttle {
             resource_route: true,
             ..Self::by_client_ip(registry)
         }
+    }
+
+    /// Scope a resource bucket to its route and a trusted actor, falling back to the connection IP.
+    pub fn for_resource_scope(
+        registry: Arc<Registry>,
+        scope: &'static str,
+        actor: impl Fn(&Request) -> Option<Uuid> + Send + Sync + 'static,
+    ) -> Self {
+        let mut policy = Self::for_resource(registry, move |request| {
+            actor(request).map_or_else(
+                || format!("resource:{scope}:ip:{}", client_ip(request)),
+                |actor| format!("resource:{scope}:actor:{actor}"),
+            )
+        });
+        policy.resource_scope = Some(Arc::new(ResourceScope {
+            name: scope,
+            warned_missing: AtomicBool::new(false),
+        }));
+        policy
     }
 
     pub fn with_overrides(mut self, overrides: Override) -> Self {
@@ -284,6 +306,15 @@ impl Throttle {
 pub async fn throttle(State(policy): State<Throttle>, request: Request, next: Next) -> Response {
     let Some(provider) = policy.registry.get(RATE_LIMIT) else {
         if policy.resource_route {
+            if let Some(scope) = &policy.resource_scope
+                && !scope.warned_missing.swap(true, Ordering::Relaxed)
+            {
+                policy.registry.logger().emit(Entry {
+                    level: Level::Warn,
+                    message: "Rate-limit provider is unavailable for resource route",
+                    fields: &Map::from_iter([("scope".into(), scope.name.into())]),
+                });
+            }
             return next.run(request).await;
         }
         return unavailable();
@@ -299,7 +330,16 @@ pub async fn throttle(State(policy): State<Throttle>, request: Request, next: Ne
         .await
     {
         Ok(decision) => decision,
-        Err(_) if policy.resource_route => return next.run(request).await,
+        Err(_) if policy.resource_route => {
+            if let Some(scope) = &policy.resource_scope {
+                policy.registry.logger().emit(Entry {
+                    level: Level::Error,
+                    message: "Rate limit could not be checked for resource route",
+                    fields: &Map::from_iter([("scope".into(), scope.name.into())]),
+                });
+            }
+            return next.run(request).await;
+        }
         Err(_) => return unavailable(),
     };
     let mut response = if decision.allowed {
@@ -346,6 +386,16 @@ pub async fn throttle(State(policy): State<Throttle>, request: Request, next: Ne
     };
     attach_headers(response.headers_mut(), decision);
     response
+}
+
+fn client_ip(request: &Request) -> String {
+    request
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map_or_else(
+            || "unknown".to_owned(),
+            |address| address.0.ip().to_string(),
+        )
 }
 
 fn unavailable() -> Response {

@@ -1,9 +1,9 @@
-use std::{net::SocketAddr, num::NonZeroU32, sync::Arc};
+use std::{num::NonZeroU32, sync::Arc};
 
 use async_trait::async_trait;
 use axum::{
     Extension, Json, Router,
-    extract::{ConnectInfo, Path, RawQuery, Request, State},
+    extract::{Path, RawQuery, State},
     http::{HeaderValue, StatusCode, header},
     middleware,
     response::Response,
@@ -59,15 +59,8 @@ impl ShareRoutes {
 
     /// Mount the safe default routes. Full ACL and link lists require ownership.
     pub fn router(&self) -> Router {
-        let limiter = Throttle::for_resource(self.registry.clone(), |request: &Request| {
-            request
-                .extensions()
-                .get::<ConnectInfo<SocketAddr>>()
-                .map_or_else(
-                    || "resource:share:resolve-link:ip:unknown".to_owned(),
-                    |address| format!("resource:share:resolve-link:ip:{}", address.0.ip()),
-                )
-        });
+        let limiter =
+            Throttle::for_resource_scope(self.registry.clone(), "share:resolve-link", |_| None);
         let resolution = get(resolve)
             .route_layer(middleware::from_fn_with_state(limiter, throttle))
             .layer(middleware::map_response(no_store));
