@@ -467,6 +467,12 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/ai-agents-llm"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/aiagents/llm/llm_test.go",
+        "case": "TestLiveLLMWithKnownTool",
+        "receipt": "go/evidence/vendor-live-agent-tool-shape-697e014d2f.json"
       }
     ]
   },
