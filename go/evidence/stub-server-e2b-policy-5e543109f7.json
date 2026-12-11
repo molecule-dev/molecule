@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "5e543109f78125275228cd884ad7e24da025f501",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T04:37:30Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/codesandbox/e2b/network_test.go",
+      "case": "TestE2BNetworkScopeAndEgressObservations",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/codesandbox/e2b/protocol_test.go",
+      "case": "TestE2BScopedControlPlaneAndProcessProtocol",
+      "status": "passed"
+    }
+  ]
+}

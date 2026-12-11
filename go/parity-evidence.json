@@ -4472,6 +4472,90 @@
         "path": "go/bonds/codesandbox/e2b/live_test.go",
         "case": "TestE2BArchiveStreamLive",
         "receipt": "go/evidence/vendor-live-e2b-export-6bf1318794.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/archive_import_test.go",
+        "case": "TestE2BArchiveImportSanitizesMetadataAndPaths",
+        "receipt": "go/evidence/stub-server-e2b-import-6000f88101.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/archive_test.go",
+        "case": "TestE2BArchiveStreamsBoundedBytesAndCleansScratch",
+        "receipt": "go/evidence/stub-server-e2b-import-6000f88101.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BArchiveImportLive",
+        "receipt": "go/evidence/vendor-live-e2b-import-6000f88101.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BArchiveStreamLive",
+        "receipt": "go/evidence/vendor-live-e2b-import-6000f88101.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/network_test.go",
+        "case": "TestE2BNetworkScopeAndEgressObservations",
+        "receipt": "go/evidence/stub-server-e2b-egress-cd0e220058.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BDenyByDefaultEgressLive",
+        "receipt": "go/evidence/vendor-live-e2b-egress-cd0e220058.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/archive_lease_test.go",
+        "case": "TestE2BSignedArchiveURLScopesReadAndRedactsSignature",
+        "receipt": "go/evidence/stub-server-e2b-lease-34c9cb902e.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BSignedArchiveReadLeaseLive",
+        "receipt": "go/evidence/vendor-live-e2b-lease-34c9cb902e.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/network_test.go",
+        "case": "TestE2BNetworkScopeAndEgressObservations",
+        "receipt": "go/evidence/stub-server-e2b-policy-5e543109f7.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/protocol_test.go",
+        "case": "TestE2BScopedControlPlaneAndProcessProtocol",
+        "receipt": "go/evidence/stub-server-e2b-policy-5e543109f7.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BDenyByDefaultEgressLive",
+        "receipt": "go/evidence/vendor-live-e2b-policy-5e543109f7.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BPublicInternetRetainsPrivateNetworkDenialsLive",
+        "receipt": "go/evidence/vendor-live-e2b-policy-5e543109f7.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BReadOnlyLive",
+        "receipt": "go/evidence/vendor-live-e2b-policy-5e543109f7.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BScopedVolumeAPILive",
+        "receipt": "go/evidence/vendor-live-e2b-policy-5e543109f7.json"
       }
     ]
   },
@@ -4574,7 +4658,10 @@
       "go/bonds/codesandbox/e2b/readonly.go",
       "go/bonds/codesandbox/e2b/browser_js.go",
       "go/bonds/codesandbox/e2b/spawn.go",
-      "go/bonds/codesandbox/e2b/archive.go"
+      "go/bonds/codesandbox/e2b/archive.go",
+      "go/bonds/codesandbox/e2b/archive_import.go",
+      "go/bonds/codesandbox/e2b/network.go",
+      "go/bonds/codesandbox/e2b/archive_lease.go"
     ],
     "checks": [
       {
@@ -4705,6 +4792,90 @@
         "path": "go/bonds/codesandbox/e2b/live_test.go",
         "case": "TestE2BArchiveStreamLive",
         "receipt": "go/evidence/vendor-live-e2b-export-6bf1318794.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/archive_import_test.go",
+        "case": "TestE2BArchiveImportSanitizesMetadataAndPaths",
+        "receipt": "go/evidence/stub-server-e2b-import-6000f88101.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/archive_test.go",
+        "case": "TestE2BArchiveStreamsBoundedBytesAndCleansScratch",
+        "receipt": "go/evidence/stub-server-e2b-import-6000f88101.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BArchiveImportLive",
+        "receipt": "go/evidence/vendor-live-e2b-import-6000f88101.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BArchiveStreamLive",
+        "receipt": "go/evidence/vendor-live-e2b-import-6000f88101.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/network_test.go",
+        "case": "TestE2BNetworkScopeAndEgressObservations",
+        "receipt": "go/evidence/stub-server-e2b-egress-cd0e220058.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BDenyByDefaultEgressLive",
+        "receipt": "go/evidence/vendor-live-e2b-egress-cd0e220058.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/archive_lease_test.go",
+        "case": "TestE2BSignedArchiveURLScopesReadAndRedactsSignature",
+        "receipt": "go/evidence/stub-server-e2b-lease-34c9cb902e.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BSignedArchiveReadLeaseLive",
+        "receipt": "go/evidence/vendor-live-e2b-lease-34c9cb902e.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/network_test.go",
+        "case": "TestE2BNetworkScopeAndEgressObservations",
+        "receipt": "go/evidence/stub-server-e2b-policy-5e543109f7.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/protocol_test.go",
+        "case": "TestE2BScopedControlPlaneAndProcessProtocol",
+        "receipt": "go/evidence/stub-server-e2b-policy-5e543109f7.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BDenyByDefaultEgressLive",
+        "receipt": "go/evidence/vendor-live-e2b-policy-5e543109f7.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BPublicInternetRetainsPrivateNetworkDenialsLive",
+        "receipt": "go/evidence/vendor-live-e2b-policy-5e543109f7.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BReadOnlyLive",
+        "receipt": "go/evidence/vendor-live-e2b-policy-5e543109f7.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BScopedVolumeAPILive",
+        "receipt": "go/evidence/vendor-live-e2b-policy-5e543109f7.json"
       }
     ]
   },
