@@ -2,6 +2,7 @@ package docker
 
 import (
 	"archive/tar"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -159,6 +160,41 @@ func TestLiveDockerVolumes(t *testing.T) {
 	if reader, err := other.ReadOnly(ctx, first.ID()); err != nil || reader != nil {
 		t.Fatal("another scope observed the named workspace")
 	}
+	t.Run("ImportPersistentWorkspace", func(t *testing.T) {
+		payload := bytes.Repeat([]byte("go-docker-workspace\x00"), 1<<18)
+		var data bytes.Buffer
+		writer := tar.NewWriter(&data)
+		if err := writer.WriteHeader(&tar.Header{Name: "go-imported.bin", Mode: 06755,
+			Uid: 12345, Gid: 12345, Size: int64(len(payload))}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := writer.Write(payload); err != nil {
+			t.Fatal(err)
+		}
+		if err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+		importer := first.(codesandbox.ArchiveImporter)
+		if err := importer.ImportFiles(ctx, "go-restore", bytes.NewReader(data.Bytes()),
+			codesandbox.ArchiveOptions{MaxBytes: int64(data.Len() - 1)}); !errors.Is(err, codesandbox.ErrInput) {
+			t.Fatalf("an oversized import was accepted: %v", err)
+		}
+		if err := importer.ImportFiles(ctx, "go-restore", &data, codesandbox.ArchiveOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		got, err := passive.ReadFile(ctx, "go-restore/go-imported.bin")
+		if err != nil || !bytes.Equal(got, payload) {
+			t.Fatalf("imported file has %d bytes: %v", len(got), err)
+		}
+		result, err := first.Exec(ctx, `test "$(stat -c '%u:%g' go-restore/go-imported.bin)" = '65534:65534' && test -w go-restore/go-imported.bin && test ! -u go-restore/go-imported.bin && test ! -g go-restore/go-imported.bin`, codesandbox.ExecOptions{})
+		if err != nil || result.ExitCode != 0 {
+			t.Fatalf("the sandbox user does not own an unprivileged imported file: %v", err)
+		}
+		items, err := first.ReadDir(ctx, "/workspace")
+		if err != nil || len(items) != 2 {
+			t.Fatalf("the imported workspace retained unexpected files: %v", err)
+		}
+	})
 	t.Run("HibernatePersistentWorkspace", func(t *testing.T) {
 		suspended, err := first.(codesandbox.Hibernator).Hibernate(ctx)
 		if err != nil || suspended.Mechanism != "pause" && suspended.Mechanism != "stop" ||

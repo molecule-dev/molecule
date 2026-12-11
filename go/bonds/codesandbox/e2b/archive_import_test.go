@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/molecule-dev/molecule/go/core/codesandbox"
+	"github.com/molecule-dev/molecule/go/internal/sandboxarchive"
 )
 
 type tarFixture struct {
@@ -43,7 +44,7 @@ func TestE2BArchiveImportSanitizesMetadataAndPaths(t *testing.T) {
 		tarFixture{header: tar.Header{Name: "go-source/go-hardlink", Typeflag: tar.TypeLink, Linkname: "go-source/go-bin"}},
 	)
 	var result bytes.Buffer
-	if err := sanitizeArchive(t.Context(), &result, bytes.NewReader(input), int64(len(input))); err != nil {
+	if err := sandboxarchive.Sanitize(t.Context(), &result, bytes.NewReader(input), int64(len(input))); err != nil {
 		t.Fatal("valid archive contents did not survive normalization")
 	}
 	reader := tar.NewReader(&result)
@@ -76,12 +77,12 @@ func TestE2BArchiveImportSanitizesMetadataAndPaths(t *testing.T) {
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
 			input := createTarFixture(t, fixture.items...)
-			if err := sanitizeArchive(t.Context(), io.Discard, bytes.NewReader(input), 16<<10); !errors.Is(err, codesandbox.ErrInput) {
+			if err := sandboxarchive.Sanitize(t.Context(), io.Discard, bytes.NewReader(input), 16<<10); !errors.Is(err, codesandbox.ErrInput) {
 				t.Fatal("the unsupported archive member was accepted")
 			}
 		})
 	}
-	if err := sanitizeArchive(t.Context(), io.Discard, bytes.NewReader(input), int64(len(input)-1)); !errors.Is(err, codesandbox.ErrInput) {
+	if err := sandboxarchive.Sanitize(t.Context(), io.Discard, bytes.NewReader(input), int64(len(input)-1)); !errors.Is(err, codesandbox.ErrInput) {
 		t.Fatal("the decoder accepted an archive above its input budget")
 	}
 }

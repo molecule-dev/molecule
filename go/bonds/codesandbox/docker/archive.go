@@ -38,14 +38,8 @@ func (s *sandbox) exportWorkspace(ctx context.Context, file string, options code
 	if err != nil {
 		return nil, err
 	}
-	if options.MaxBytes == 0 {
-		options.MaxBytes = maxReply
-	}
-	if options.Timeout == 0 {
-		options.Timeout = 30 * time.Second
-	}
-	if options.MaxBytes < 1 || options.MaxBytes > maxPassiveScanBytes ||
-		options.Timeout < 0 || options.Timeout > 5*time.Minute {
+	options, valid := workspaceArchiveOptions(options)
+	if !valid {
 		return nil, codesandbox.ErrInput
 	}
 	state, err := s.usable(ctx, running)
@@ -70,6 +64,17 @@ func (s *sandbox) exportWorkspace(ctx context.Context, file string, options code
 		_ = writer.CloseWithError(copyWorkspaceArchive(writer, archive, strings.TrimPrefix(target, "/"), options.MaxBytes))
 	}()
 	return &workspaceArchive{PipeReader: reader, cancel: cancel}, nil
+}
+
+func workspaceArchiveOptions(options codesandbox.ArchiveOptions) (codesandbox.ArchiveOptions, bool) {
+	if options.MaxBytes == 0 {
+		options.MaxBytes = maxReply
+	}
+	if options.Timeout == 0 {
+		options.Timeout = 30 * time.Second
+	}
+	return options, options.MaxBytes > 0 && options.MaxBytes <= maxPassiveScanBytes &&
+		options.Timeout > 0 && options.Timeout <= 5*time.Minute
 }
 
 type boundedArchiveWriter struct {
