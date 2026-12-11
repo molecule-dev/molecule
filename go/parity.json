@@ -1647,6 +1647,18 @@
           "path": "go/internal/localembedding/gemma_audio_test.go",
           "case": "TestGemmaWorkerAudioMatchesPublishedProvider/five-minute-audio",
           "receipt": "go/evidence/local-live-gemma-five-minute-wav-ef9a93f7bc.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+          "case": "TestGemmaMultimodalONNXMatchesPublishedProvider",
+          "receipt": "go/evidence/local-live-embeddinggemma-multimodal-38a7d280a1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+          "case": "TestGemmaONNXPythonReferenceLive",
+          "receipt": "go/evidence/local-live-embeddinggemma-multimodal-38a7d280a1.json"
         }
       ],
       "implementation": [
