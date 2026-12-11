@@ -10,7 +10,7 @@ type document struct {
 
 func (workflow *Definition) UnmarshalJSON(data []byte) error {
 	var input document
-	if len(data) > maxPayload || readJSON(data, &input) != nil || len(input.Steps) > maxSteps || input.Trigger == "" {
+	if len(data) > maxPayload || readJSON(data, &input) != nil || input.Steps == nil || len(input.Steps) > maxSteps || input.Trigger == "" {
 		return ErrDefinition
 	}
 	steps := make([]Step, 0, len(input.Steps))

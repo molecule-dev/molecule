@@ -208,26 +208,33 @@ func (engine *Engine) Execute(ctx context.Context, workflow Definition) Run {
 		result.Trace = append(result.Trace, failure(-1, ConditionType, ctx.Err().Error()))
 		return result
 	}
-	output, err := trigger(ctx, result.Context)
+	working, err := copyValue(result.Context)
+	if err != nil {
+		result.Trace = append(result.Trace, failure(-1, ConditionType, ErrDefinition.Error()))
+		return result
+	}
+	triggerContext := working.(map[string]any)
+	output, triggerErr := trigger(ctx, triggerContext)
 	if ctx.Err() != nil {
 		result.Trace = append(result.Trace, failure(-1, ConditionType, ctx.Err().Error()))
 		return result
 	}
-	if err != nil {
-		result.Trace = append(result.Trace, failure(-1, ConditionType, "trigger failed"))
-		return result
-	}
-	if output != nil {
-		cloned, err := copyValue(output)
-		if err != nil {
-			result.Trace = append(result.Trace, failure(-1, ConditionType, "invalid trigger output"))
-			return result
-		}
-		for key, value := range cloned.(map[string]any) {
+	if triggerErr == nil {
+		for key, value := range output {
 			if allowedKey(key) {
-				result.Context[key] = value
+				triggerContext[key] = value
 			}
 		}
+	}
+	working, err = copyValue(triggerContext)
+	if err != nil {
+		result.Trace = append(result.Trace, failure(-1, ConditionType, "invalid trigger output"))
+		return result
+	}
+	result.Context = working.(map[string]any)
+	if triggerErr != nil {
+		result.Trace = append(result.Trace, failure(-1, ConditionType, "trigger failed"))
+		return result
 	}
 	for index, step := range workflow.Steps {
 		kind := kindOf(step)
@@ -574,15 +581,21 @@ func write(values map[string]any, path string, output any) error {
 		return errors.New("invalid workflow step output")
 	}
 	keys := strings.Split(path, ".")
+	updated := maps.Clone(values)
+	parent := updated
 	for _, key := range keys[:len(keys)-1] {
-		child, ok := values[key].(map[string]any)
-		if !ok || child == nil {
+		original, _ := parent[key].(map[string]any)
+		child := maps.Clone(original)
+		if child == nil {
 			child = make(map[string]any)
-			values[key] = child
 		}
-		values = child
+		parent[key], parent = child, child
 	}
-	values[keys[len(keys)-1]] = data
+	parent[keys[len(keys)-1]] = data
+	if serialized, err := json.Marshal(updated); err != nil || len(serialized) > maxPayload {
+		return errors.New("workflow context exceeds the size limit")
+	}
+	values[keys[0]] = updated[keys[0]]
 	return nil
 }
 

@@ -145,9 +145,11 @@ func TestWorkflowFailsClosedAndStopsAtFirstError(t *testing.T) {
 	if run := engine.Execute(ctx, Definition{Trigger: "go-start", Steps: []Step{Delay{Milliseconds: 5000}, Action{Name: "go-done"}}}); run.OK || run.Trace[0].Error != context.DeadlineExceeded.Error() || calls.Load() != 1 {
 		t.Fatal("the delay did not respect cancellation")
 	}
-	var decoded Definition
-	if err := json.Unmarshal([]byte(`{"trigger":"go-start","steps":[{"type":"unexpected"}]}`), &decoded); !errors.Is(err, ErrDefinition) {
-		t.Fatal("an unknown JSON step was accepted")
+	for _, payload := range []string{`{"trigger":"go-start","steps":[{"type":"unexpected"}]}`, `{"trigger":"go-start"}`, `{"trigger":"go-start","steps":null}`} {
+		var decoded Definition
+		if err := json.Unmarshal([]byte(payload), &decoded); !errors.Is(err, ErrDefinition) {
+			t.Fatal("an unknown step or a missing JSON workflow was accepted")
+		}
 	}
 }
 
@@ -189,6 +191,47 @@ func TestWorkflowTemplateBudgetStopsBeforeActionsAndIO(t *testing.T) {
 	summary, _ := result.Context["summary"].(string)
 	if !result.OK || calls.Load() != 1 || !strings.HasPrefix(summary, "Review Go fixture. ") {
 		t.Fatal("the workflow did not render an ordinary template within its budget")
+	}
+}
+
+func TestWorkflowContextBudgetPreservesCommittedStepOutputs(t *testing.T) {
+	chunk := strings.Repeat("g", maxPayload*3/5)
+	var triggerData map[string]any
+	var laterCalls int
+	engine, err := New(Options{
+		Triggers: map[string]Trigger{
+			"go-start": func(_ context.Context, values map[string]any) (map[string]any, error) {
+				triggerData = values
+				values["phase"] = "go-mutated"
+				return nil, nil
+			},
+			"go-oversized": func(_ context.Context, values map[string]any) (map[string]any, error) {
+				values["go-first"] = chunk
+				return map[string]any{"go-second": chunk}, nil
+			},
+		},
+		Actions: map[string]Handler{
+			"go-chunk": func(context.Context, map[string]any) (any, error) { return chunk, nil },
+			"go-later": func(context.Context, map[string]any) (any, error) { laterCalls++; return nil, nil },
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := map[string]any{"phase": "go-original", "record": map[string]any{"second": "go-existing"}}
+	result := engine.Execute(t.Context(), Definition{Trigger: "go-start", TriggerInput: input,
+		Steps: []Step{Action{Name: "go-chunk", Output: "record.first"}, Action{Name: "go-chunk", Output: "record.second"}, Action{Name: "go-later"}}})
+	triggerData["phase"] = "go-retained-reference"
+	record, _ := result.Context["record"].(map[string]any)
+	if result.OK || laterCalls != 0 || len(result.Trace) != 2 || result.Trace[0].Outcome != Executed || result.Trace[1].Outcome != Errored ||
+		result.Trace[1].Error != "workflow context exceeds the size limit" || record["first"] != chunk || record["second"] != "go-existing" ||
+		result.Context["phase"] != "go-mutated" || input["phase"] != "go-original" {
+		t.Fatal("a failed output changed the last valid context or leaked the trigger's reference")
+	}
+	result = engine.Execute(t.Context(), Definition{Trigger: "go-oversized", TriggerInput: input, Steps: []Step{Action{Name: "go-later"}}})
+	if result.OK || laterCalls != 0 || len(result.Trace) != 1 || result.Trace[0].Error != "invalid trigger output" ||
+		result.Context["phase"] != "go-original" || len(result.Context) != len(input) {
+		t.Fatal("an oversized trigger mutation escaped into the workflow context")
 	}
 }
 

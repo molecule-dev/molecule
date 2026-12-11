@@ -4336,6 +4336,11 @@
           "path": "go/ai/workflowengine/engine_test.go",
           "case": "TestWorkflowRoundTripWithScopedHTTPAndAI",
           "receipt": "go/evidence/local-live-workflow-http-6aaade65b5.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/ai/workflowengine/engine_test.go",
+          "case": "TestWorkflowContextBudgetPreservesCommittedStepOutputs"
         }
       ],
       "implementation": [
