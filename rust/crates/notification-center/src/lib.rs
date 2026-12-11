@@ -100,6 +100,9 @@ impl NotificationCenter for DatabaseNotificationCenter {
         &self,
         notifications: Vec<BulkNotification>,
     ) -> Result<Vec<Notification>, DatabaseError> {
+        if notifications.is_empty() {
+            return Ok(Vec::new());
+        }
         let table = self.notifications.clone();
         with_transaction(self.database.as_ref(), |transaction| {
             Box::pin(async move {

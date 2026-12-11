@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const [modules, owner, other, nativeId] = process.argv.slice(2)
+const endpoint = process.env.MOLECULE_TEST_POSTGRESQL_URL
+assert.ok(endpoint && /^\/rust-notification-[a-f0-9]{32}$/u.test(new URL(endpoint).pathname))
+const load = (name) => import(pathToFileURL(join(modules, '@molecule', name, 'dist', 'index.js')))
+const { setPool, setStore } = await load('api-database')
+const { createPool, createStore } = await load('api-database-postgresql')
+const { createProvider } = await load('api-notification-center-database')
+const pool = createPool({ connectionString: endpoint, max: 3 })
+setPool(pool)
+setStore(createStore(pool))
+const provider = createProvider()
+const notice = {
+  type: 'rust-published-notice',
+  title: 'rust-published-title',
+  body: 'rust-published-body',
+  data: { source: 'rust-published', nested: [false, null, 3] },
+  channels: ['inApp'],
+}
+
+try {
+  assert.deepEqual(await provider.sendBulk([]), [])
+  const before = await provider.getAll(owner, { type: 'rust-native-notice', read: false })
+  assert.equal(before.total, 1)
+  assert.equal(before.items[0].id, nativeId)
+  assert.deepEqual(before.items[0].data, { source: 'rust-native' })
+  assert.equal(await provider.markRead(other, nativeId), false)
+  assert.equal(await provider.delete(other, nativeId), false)
+  assert.equal(await provider.markRead(owner, nativeId), true)
+  const initial = await provider.getPreferences(owner)
+  assert.deepEqual(initial, { email: true, push: true, sms: false, channels: {} })
+  await provider.setPreferences(owner, { email: false, channels: { 'rust-reminders': true } })
+  const [published, foreign] = await provider.sendBulk([
+    { userId: owner, notification: notice },
+    { userId: other, notification: { ...notice, type: 'rust-foreign-notice' } },
+  ])
+  assert.equal(await provider.getUnreadCount(owner), 1)
+  assert.equal(await provider.getUnreadCount(other), 1)
+  assert.equal(await provider.delete(owner, foreign.id), false)
+  const page = await provider.getAll(owner, { limit: 1, offset: 0, read: false, type: notice.type })
+  assert.deepEqual(page, { items: [published], total: 1, limit: 1, offset: 0 })
+  process.stdout.write(JSON.stringify({ published, foreign }))
+} finally {
+  await pool.end()
+}
