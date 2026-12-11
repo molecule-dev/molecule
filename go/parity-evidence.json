@@ -1788,6 +1788,30 @@
         "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
         "case": "TestMiniMaxChatStreamingLive",
         "receipt": "go/evidence/vendor-live-minimax-sse-9c07f0ac0d.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+        "case": "TestMiniMaxOfficialResponsesRouteIgnoresChatPathOverride/china/published",
+        "receipt": "go/evidence/stub-server-minimax-native-path-a6ab0aaffc.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+        "case": "TestMiniMaxOfficialResponsesRouteIgnoresChatPathOverride/escaped-prefix/published",
+        "receipt": "go/evidence/stub-server-minimax-native-path-a6ab0aaffc.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+        "case": "TestMiniMaxOfficialResponsesRouteIgnoresChatPathOverride/international/published",
+        "receipt": "go/evidence/stub-server-minimax-native-path-a6ab0aaffc.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+        "case": "TestMiniMaxOfficialResponsesRouteIgnoresChatPathOverride/rehost/published",
+        "receipt": "go/evidence/stub-server-minimax-native-path-a6ab0aaffc.json"
       }
     ]
   },
