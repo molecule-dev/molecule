@@ -12,6 +12,7 @@ chrono.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 molecule-api-auth = { path = "../auth", version = "=0.1.0" }
 molecule-api-utilities = { path = "../utilities", version = "=0.1.0" }
+regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
@@ -21,6 +22,7 @@ uuid.workspace = true
 molecule-api-comment = { path = "../comment", version = "=0.1.0" }
 molecule-api-follow = { path = "../follow", version = "=0.1.0" }
 molecule-api-reaction = { path = "../reaction", version = "=0.1.0" }
+molecule-api-search = { path = "../search", version = "=0.1.0" }
 molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
 tower.workspace = true
 

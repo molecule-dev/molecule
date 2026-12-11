@@ -8,18 +8,21 @@ use std::{
 };
 
 use chrono::{DateTime, TimeDelta, Utc};
+use molecule_api::bond::Registry;
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier};
 use molecule_api::database::{
     Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, with_transaction,
 };
+use molecule_api::search::Document;
 use molecule_api_utilities::slug::{UniqueError, UniqueOptions, unique_slug};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 use crate::model::{
     Article, AuthorChange, Fields, NewArticle, PreserveSlug, PublicAuthor, Status, UpdateArticle,
     iso,
 };
+use crate::{SEARCH_INDEX, search::ArticleSearch};
 
 const SCHEMA: &str = r#"CREATE TABLE IF NOT EXISTS articles (
     id UUID PRIMARY KEY NOT NULL, slug VARCHAR(255) NOT NULL UNIQUE,
@@ -67,7 +70,8 @@ pub enum Dialect {
 #[derive(Clone)]
 pub struct ArticlesStore {
     pub(crate) database: Arc<dyn Database>,
-    dialect: Dialect,
+    pub(crate) dialect: Dialect,
+    pub(crate) search: Option<Arc<ArticleSearch>>,
     last_created_millis: Arc<AtomicI64>,
 }
 
@@ -104,8 +108,23 @@ impl ArticlesStore {
         Ok(Self {
             database,
             dialect,
+            search: None,
             last_created_millis: Arc::new(AtomicI64::new(0)),
         })
+    }
+
+    /// Use the application's search bond with an explicitly named index.
+    pub fn with_search_index(mut self, registry: Arc<Registry>, index: impl Into<String>) -> Self {
+        self.search = Some(Arc::new(ArticleSearch::new(registry, index.into())));
+        self
+    }
+
+    pub(crate) fn with_default_search(self, registry: Arc<Registry>) -> Self {
+        if self.search.is_some() {
+            self
+        } else {
+            self.with_search_index(registry, SEARCH_INDEX)
+        }
     }
 
     pub async fn unique_slug(
@@ -199,6 +218,9 @@ impl ArticlesStore {
             })
             .await?;
             if let Some(created) = created {
+                if let Some(search) = &self.search {
+                    search.sync(self, created.id).await?;
+                }
                 return self.hydrate_one(created, Some(author)).await;
             }
         }
@@ -337,6 +359,9 @@ impl ArticlesStore {
             .await;
             match result {
                 Ok(Some(row)) => {
+                    if let Some(search) = &self.search {
+                        search.sync(self, row.id).await?;
+                    }
                     return self
                         .hydrate_one(row, Some(author))
                         .await
@@ -363,7 +388,8 @@ impl ArticlesStore {
         let (comments, reactions) =
             tokio::try_join!(self.has_table("comments"), self.has_table("reactions"))?;
         let slug = slug.to_owned();
-        with_transaction(self.database.as_ref(), |transaction| {
+        let id = current.id;
+        let deleted = with_transaction(self.database.as_ref(), |transaction| {
             Box::pin(async move {
                 let data = DataStore::in_transaction(transaction);
                 let removed = data
@@ -377,7 +403,7 @@ impl ArticlesStore {
                     )
                     .await?;
                 if removed.is_empty() {
-                    return Ok(AuthorChange::NotFound);
+                    return Ok::<_, DatabaseError>(AuthorChange::NotFound);
                 }
                 let id = current.id.to_string();
                 let filters = resource_filters(&id);
@@ -393,7 +419,13 @@ impl ArticlesStore {
                 Ok(AuthorChange::Changed(()))
             })
         })
-        .await
+        .await?;
+        if matches!(deleted, AuthorChange::Changed(()))
+            && let Some(search) = &self.search
+        {
+            search.sync(self, id).await?;
+        }
+        Ok(deleted)
     }
 
     pub async fn set_favorite(
@@ -459,7 +491,7 @@ impl ArticlesStore {
             .is_empty())
     }
 
-    fn data(&self) -> DataStore<'static> {
+    pub(crate) fn data(&self) -> DataStore<'static> {
         DataStore::new(self.database.clone())
     }
 
@@ -653,6 +685,19 @@ pub(crate) struct Stored {
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
     metadata: Option<Map<String, Value>>,
+}
+
+impl Stored {
+    pub(crate) fn search_document(&self) -> Document {
+        [
+            ("title".into(), json!(self.title)),
+            ("description".into(), json!(self.description)),
+            ("body".into(), json!(self.body)),
+            ("tagList".into(), json!(self.tags)),
+        ]
+        .into_iter()
+        .collect()
+    }
 }
 
 impl Stored {

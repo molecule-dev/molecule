@@ -49,7 +49,7 @@ impl Articles {
     ) -> Self {
         register_article_resource_access(&registry, false);
         Self {
-            store,
+            store: store.with_default_search(registry.clone()),
             auth,
             registry,
             options,

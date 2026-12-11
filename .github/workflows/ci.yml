@@ -1689,7 +1689,7 @@ jobs:
         run: |
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
-          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-medication@1.1.0 @molecule/api-resource-subscriber@1.0.9 @molecule/api-resource-event-type@1.1.0 @molecule/api-resource-booking@1.0.9 @molecule/api-resource-review@1.0.9 @molecule/api-resource-room-type@1.0.8 @molecule/api-resource-article@1.10.1 @molecule/api-database-postgresql@1.4.5 express@5.3.0 zod@4.6.7
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-resource-medication@1.1.0 @molecule/api-resource-subscriber@1.0.9 @molecule/api-resource-event-type@1.1.0 @molecule/api-resource-booking@1.0.9 @molecule/api-resource-review@1.0.9 @molecule/api-resource-room-type@1.0.8 @molecule/api-resource-article@1.10.1 @molecule/api-database-postgresql@1.4.5 @molecule/api-search@1.0.5 express@5.3.0 zod@4.6.7
           node crates/medication/tests/medication-owner-reference.mjs \
             "$fixture/node_modules/@molecule/api-resource-medication/dist/index.js" \
             "$fixture/node_modules/@molecule/api-database-postgresql/dist/index.js"
@@ -1822,12 +1822,14 @@ jobs:
       - name: Run live search contracts
         working-directory: rust
         env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
           MEILISEARCH_URL: http://127.0.0.1:${{ job.services.meilisearch.ports[7700] }}
           MEILISEARCH_API_KEY: rust-conformance
           TYPESENSE_URL: http://127.0.0.1:${{ job.services.typesense.ports[8108] }}
           TYPESENSE_API_KEY: rust-conformance
         run: |
           curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 "$MEILISEARCH_URL/health" > /dev/null
+          cargo +stable test -p molecule-api-article --locked --test article_contract articles_index_and_filter_visibility_with_live_meilisearch -- --exact --ignored
           curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 "$TYPESENSE_URL/health" > /dev/null
           cargo +stable test -p molecule-api-search --locked --test search_contract -- --ignored
       - name: Run live Chroma contract

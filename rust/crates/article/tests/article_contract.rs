@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use axum::{
     Router,
@@ -8,12 +8,17 @@ use axum::{
 use molecule_api::{
     bond::Registry,
     database::{Cell, Database, Parameter},
+    search::{SEARCH, SearchProvider},
 };
-use molecule_api_article::{ArticleRoutes, Articles, ArticlesStore, Dialect};
+use molecule_api_article::{
+    ArticleRoutes, Articles, ArticlesStore, AuthorChange, Dialect, ListArticles, NewArticle,
+    StatusFilter, UpdateArticle,
+};
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_comment::{Author, CommentError, Comments, Target};
 use molecule_api_follow::Follows;
 use molecule_api_reaction::Reactions;
+use molecule_api_search::Meilisearch;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -114,6 +119,130 @@ async fn sqlite_article_schema_upgrades_legacy_published_rows_and_tag_order() {
     ArticlesStore::open(database, Dialect::Sqlite)
         .await
         .unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires live Meilisearch and an isolated rust-prefixed PostgreSQL database"]
+async fn articles_index_and_filter_visibility_with_live_meilisearch() {
+    let endpoint = std::env::var("MEILISEARCH_URL").expect("configure live Meilisearch");
+    let key = std::env::var("MEILISEARCH_API_KEY").expect("configure Meilisearch credentials");
+    let provider =
+        Arc::new(Meilisearch::new(&endpoint, Some(&key), Duration::from_secs(15)).unwrap());
+    let address =
+        std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("configure the isolated database");
+    assert!(
+        address
+            .rsplit_once('/')
+            .is_some_and(|(_, database)| database.starts_with("rust-"))
+    );
+    let sqlite = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let postgres = Arc::new(
+        Postgres::open(&address, FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    for (database, dialect) in [
+        (sqlite as Arc<dyn Database>, Dialect::Sqlite),
+        (postgres as Arc<dyn Database>, Dialect::Postgres),
+    ] {
+        let prefix = format!("rust-article-search-{}", Uuid::new_v4().simple());
+        let registry = Arc::new(Registry::default());
+        registry.bond(SEARCH, provider.clone());
+        let store = ArticlesStore::open(database.clone(), dialect)
+            .await
+            .unwrap()
+            .with_search_index(registry, prefix.clone());
+        let outcome = tokio::spawn(verify_article_search(
+            store,
+            provider.clone(),
+            prefix.clone(),
+        ))
+        .await;
+        let pattern = format!("{prefix}%");
+        database
+            .query(
+                "DELETE FROM articles WHERE slug LIKE $1",
+                &[Parameter::Text(&pattern)],
+            )
+            .await
+            .unwrap();
+        let cleanup = provider.delete_index(&prefix).await;
+        outcome.unwrap();
+        cleanup.unwrap();
+    }
+}
+
+async fn verify_article_search(store: ArticlesStore, provider: Arc<Meilisearch>, index: String) {
+    let author = Uuid::new_v4();
+    let public = store.create(author, NewArticle::from_request(&json!({
+        "title":format!("{index} SQLite handbook"), "description":"Rust indexing guide", "body":"A synthetic chapter.",
+        "tagList":["sqlite","rust-search"], "status":"published"
+    })).unwrap()).await.unwrap();
+    let draft = store.create(author, NewArticle::from_request(&json!({
+        "title":format!("{index} SQLite draft"), "body":"Rust draft notes.", "status":"draft"
+    })).unwrap()).await.unwrap();
+    let document = provider
+        .get_document(&index, &public.id.to_string())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(document["tagList"], json!(["sqlite", "rust-search"]));
+
+    let query = |text: &str| ListArticles {
+        q: Some(text.into()),
+        ..ListArticles::default()
+    };
+    let visible = store.list(query("\u{feff}sqlite\u{00a0}")).await.unwrap();
+    assert_eq!(visible.total, 1);
+    assert_eq!(visible.data[0].id, public.id);
+    let by_author = store
+        .list(ListArticles {
+            viewer: Some(author),
+            status: StatusFilter::All,
+            ..query("sqlite")
+        })
+        .await
+        .unwrap();
+    assert_eq!(by_author.total, 2);
+    assert_eq!(by_author.data[0].id, draft.id);
+    assert_eq!(
+        store
+            .list(ListArticles {
+                tag: Some("rust-missing-tag".into()),
+                ..query("sqlite")
+            })
+            .await
+            .unwrap()
+            .total,
+        0
+    );
+    assert_eq!(store.list(query("%")).await.unwrap().total, 0);
+
+    let updated = store.update(&public.slug, author, UpdateArticle::from_request(&json!({
+        "title":format!("{index} Postgres handbook"), "body":"A synthetic chapter about indexes.",
+        "tagList":["postgres"], "preserveSlug":true
+    })).unwrap()).await.unwrap();
+    assert!(matches!(updated, AuthorChange::Changed(row) if row.slug == public.slug));
+    assert_eq!(store.list(query("sqlite")).await.unwrap().total, 0);
+    let fuzzy = store.list(query("postgrez")).await.unwrap();
+    assert_eq!(fuzzy.total, 1);
+    assert_eq!(fuzzy.data[0].id, public.id);
+    assert!(matches!(
+        store.delete(&public.slug, author).await.unwrap(),
+        AuthorChange::Changed(())
+    ));
+    assert!(
+        provider
+            .get_document(&index, &public.id.to_string())
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(store.list(query("postgres")).await.unwrap().total, 0);
 }
 
 struct Fixture {

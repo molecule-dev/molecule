@@ -1,11 +1,15 @@
 use std::fmt::Write;
 
-use molecule_api::database::{DatabaseError, Parameter};
+use molecule_api::{
+    database::{DatabaseError, Parameter},
+    middleware::validation::is_javascript_whitespace,
+};
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::{
     model::{ArticlePage, ListArticles, Status, StatusFilter, TagCount},
-    store::{ArticlesStore, Stored, count, text},
+    store::{ArticlesStore, Dialect, Stored, count, text},
 };
 
 impl ArticlesStore {
@@ -37,9 +41,17 @@ impl ArticlesStore {
         let search = options
             .q
             .as_deref()
-            .map(str::trim)
-            .filter(|text| !text.is_empty())
-            .map(literal_pattern);
+            .map(|text| text.trim_matches(is_javascript_whitespace))
+            .filter(|text| !text.is_empty());
+        let search_ids = match (search, &self.search) {
+            (Some(text), Some(provider)) => provider.matching_ids(text).await?,
+            _ => None,
+        };
+        if search_ids.as_ref().is_some_and(|ids| ids.is_empty()) {
+            return Ok(empty(limit, offset));
+        }
+        let ids = search_ids.map(|ids| json!(ids));
+        let pattern = search.filter(|_| ids.is_none()).map(literal_pattern);
         let mut filter = Filter::default();
         if let Some(status) = status {
             filter.compare("a.status = ", Parameter::Text(status.as_str()), "");
@@ -65,8 +77,15 @@ impl ArticlesStore {
                 Parameter::Text(user), ")",
             );
         }
-        if let Some(search) = &search {
-            filter.search(search);
+        if let Some(ids) = &ids {
+            let predicate = match self.dialect {
+                Dialect::Sqlite => "CAST(a.id AS TEXT) IN (SELECT value FROM json_each(",
+                Dialect::Postgres => "CAST(a.id AS TEXT) IN (SELECT jsonb_array_elements_text(",
+            };
+            filter.compare(predicate, Parameter::Json(ids), "))");
+        }
+        if let Some(pattern) = &pattern {
+            filter.search(pattern);
         }
         self.page(filter, limit, offset, options.viewer).await
     }

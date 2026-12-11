@@ -19,6 +19,7 @@ async function checkPublishedArticle(fixture, dialect) {
   const { default: router } = await import(pathToFileURL(runnable))
   const express = createRequire(packageJson)('express')
   const { setPool, setStore } = await import(new URL('../api-database/dist/index.js', published))
+  const { setProvider: setSearch } = await import(new URL('../api-search/dist/index.js', published))
   const { createMigrator, createPool, createStore } = await import(
     new URL(`../api-database-${dialect}/dist/index.js`, published)
   )
@@ -56,6 +57,36 @@ async function checkPublishedArticle(fixture, dialect) {
     }
     setPool(pool)
     setStore(createStore(pool))
+    const indexed = new Map()
+    let searchCalls = 0
+    setSearch({
+      async createIndex(name, schema) {
+        assert.equal(name, 'articles')
+        const fields = ['title', 'description', 'body', 'tagList']
+        assert.deepEqual(schema.searchableFields, fields)
+        assert.deepEqual(schema.fields, Object.fromEntries(fields.map((field) => [field, 'text'])))
+      },
+      async index(name, id, document) {
+        assert.equal(name, 'articles')
+        indexed.set(id, document)
+      },
+      async search(name, { text, page, perPage }) {
+        assert.equal(name, 'articles')
+        assert.equal(page, 1)
+        assert.equal(perPage, 1_000)
+        searchCalls++
+        const hits = [...indexed]
+          .filter(([, document]) =>
+            JSON.stringify(document).toLowerCase().includes(text.toLowerCase()),
+          )
+          .map(([id, document]) => ({ id, document, score: 1 }))
+        return { hits, total: hits.length }
+      },
+      async delete(name, id) {
+        assert.equal(name, 'articles')
+        indexed.delete(id)
+      },
+    })
     const owner = randomUUID()
     const reader = randomUUID()
     const app = express()
@@ -92,6 +123,12 @@ async function checkPublishedArticle(fixture, dialect) {
     assert.equal(draft.slug, title)
     assert.equal(draft.status, 'draft')
     assert.equal('metadata' in draft, false)
+    assert.deepEqual(indexed.get(draft.id), {
+      title,
+      description: '',
+      body: 'Draft text',
+      tagList: [],
+    })
     const path = `/articles/${title}`
     for (const status of ['draft', 'all']) {
       const list = `/articles?status=${status}&authorId=${owner}`
@@ -116,6 +153,18 @@ async function checkPublishedArticle(fixture, dialect) {
         [draft.id],
       )
     }
+    const search = '/articles?q=Draft'
+    const [, anonymousSearch] = await call(search, 'GET')
+    assert.equal(anonymousSearch.total, 0)
+    const [, ownerSearch] = await call(`${search}&status=all&authorId=${owner}`, 'GET', owner)
+    assert.deepEqual(
+      ownerSearch.data.map(({ id }) => id),
+      [draft.id],
+    )
+    assert.equal(searchCalls, 2)
+    const [, literalSearch] = await call('/articles?q=%25', 'GET')
+    assert.equal(literalSearch.total, 0)
+    assert.equal(searchCalls, 2)
     const [publishedStatus, publication] = await call(path, 'PUT', owner, { status: 'published' })
     assert.equal(publishedStatus, 200)
     assert.equal(publication.status, 'published')
@@ -129,6 +178,7 @@ async function checkPublishedArticle(fixture, dialect) {
     assert.equal(edit.title, nextTitle)
     assert.equal(edit.slug, title)
     assert.equal('metadata' in edit, false)
+    assert.equal(indexed.get(draft.id).title, nextTitle)
     const movedTitle = `${title}-moved`
     const [moved, move] = await call(path, 'PUT', owner, { title: movedTitle, preserveSlug: false })
     assert.equal(moved, 200)
@@ -141,6 +191,7 @@ async function checkPublishedArticle(fixture, dialect) {
       },
     ])
     assert.deepEqual(await call(`/articles/${movedTitle}`, 'DELETE', owner), [204, null])
+    assert.equal(indexed.has(draft.id), false)
   } finally {
     try {
       if (server) {
@@ -164,7 +215,7 @@ async function checkPublishedArticle(fixture, dialect) {
 try {
   await checkPublishedArticle(process.argv[2], process.argv[3])
   process.stdout.write(
-    'Published Article scaffold metadata, draft listing, and permalink contracts passed\n',
+    'Published Article scaffold metadata, draft listing, search, and permalink contracts passed\n',
   )
 } catch {
   process.stderr.write('Published Article scaffold contract failed\n')

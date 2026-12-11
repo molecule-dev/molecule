@@ -3,6 +3,7 @@
 mod model;
 mod queries;
 mod routes;
+mod search;
 mod store;
 
 use std::sync::Arc;
@@ -23,6 +24,7 @@ pub use routes::{ArticleRoutes, Articles};
 pub use store::{ArticlesStore, Dialect};
 
 pub const RESOURCE_TYPE: &str = "article";
+pub const SEARCH_INDEX: &str = "articles";
 
 pub fn register_article_resource_access(registry: &Registry, force: bool) {
     let policy: Arc<dyn ParentPolicy> = Arc::new(ArticleAccess);
