@@ -400,3 +400,68 @@ process.stdout.write(JSON.stringify({brand:detached.brand,last4:detached.last4,m
 		t.Fatal("Go and the published provider recorded different card or refund transitions")
 	}
 }
+
+func TestCaptureOptionalCatalogDefaultsMatchPublishedProvider(t *testing.T) {
+	const price = "price_go-basic"
+	const user = "go-catalog-user"
+	clock := time.Date(2026, time.January, 31, 14, 17, 3, 250_000_000, time.UTC)
+	provider, err := New(Config{StrictCatalog: true, Catalog: map[string]Price{price: {}}, Now: func() time.Time { return clock }})
+	if err != nil {
+		t.Fatal("the simulator refused a registered price without optional catalog properties")
+	}
+	if absent, err := provider.UpdateUserSubscription(t.Context(), UserSubscriptionUpdate{UserID: user, NewProductID: "price_go-absent"}); err != nil || absent.Updated || absent.CheckoutURL != "" {
+		t.Fatal("the strict simulator accepted an unlisted price")
+	}
+	if next, err := provider.UpdateUserSubscription(t.Context(), UserSubscriptionUpdate{UserID: user, NewProductID: price}); err != nil || next.Updated || next.CheckoutURL == "" {
+		t.Fatal("the simulator did not create a checkout for the registered price")
+	}
+	records := provider.Snapshot()
+	if len(records.Checkouts) != 1 || len(records.Subscriptions) != 1 {
+		t.Fatal("the simulator did not create exactly one subscription and checkout")
+	}
+	verified, err := provider.VerifyPayment(t.Context(), payments.Proof{Reference: records.Checkouts[0].ID})
+	if err != nil || verified.ProductID != price {
+		t.Fatal("the registered price did not serve as its default product ID")
+	}
+	retain := false
+	refund, err := provider.Refund(RefundInput{SubscriptionID: records.Subscriptions[0].ID, CancelSubscription: &retain})
+	if err != nil || refund.Amount != nil || refund.Currency != "usd" {
+		t.Fatal("the simulator invented an unconfigured refund amount or lost the default currency")
+	}
+	type defaults struct {
+		ProductID, Currency string
+		End                 int64
+		Amount              *int64
+	}
+	actual := defaults{verified.ProductID, refund.Currency, records.Subscriptions[0].PeriodEnd.Unix(), refund.Amount}
+	if actual.End != time.Date(2026, time.March, 3, 14, 17, 3, 0, time.UTC).Unix() {
+		t.Fatal("the default monthly period did not use the calendar rollover")
+	}
+	t.Run("published", func(t *testing.T) {
+		directory := os.Getenv("MOLECULE_TEST_PAYMENT_CAPTURE_NODE_DIR")
+		if directory == "" {
+			t.Skip("requires the pinned published TypeScript payments capture provider")
+		}
+		command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", `
+import assert from 'node:assert/strict';
+import {createPaymentsCaptureProvider,PaymentsCaptureLedger} from '@molecule/api-payments-capture';
+const price=process.argv[1], userId=process.argv[2];
+const p=createPaymentsCaptureProvider({ledger:new PaymentsCaptureLedger(),strictCatalog:true,catalog:{[price]:{}},
+  now:()=>Date.UTC(2026,0,31,14,17,3,250)});
+const absent=await p.updateSubscription({userId,newProductId:'price_go-absent'});
+assert.equal(absent.checkoutUrl,undefined);
+await p.updateSubscription({userId,newProductId:price});
+const rows=p.getCaptured(), checkout=rows.checkoutSessions[0], sub=rows.subscriptions[0];
+const verified=await p.verifySubscription(checkout.id);
+const refund=p.refund({subscriptionId:sub.id,cancelSubscription:false});
+process.stdout.write(JSON.stringify({ProductID:verified.productId,Currency:refund.currency,End:sub.currentPeriodEnd,Amount:refund.amount}));
+`, price, user)
+		command.Dir = directory
+		command.Env = []string{"PATH=" + os.Getenv("PATH"), "TZ=UTC", "APP_ORIGIN=https://example.test"}
+		output, err := command.Output()
+		var reference defaults
+		if err != nil || json.Unmarshal(output, &reference) != nil || !reflect.DeepEqual(actual, reference) {
+			t.Fatal("the Go and published providers resolved different optional catalog defaults")
+		}
+	})
+}

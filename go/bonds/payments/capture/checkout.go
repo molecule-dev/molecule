@@ -106,8 +106,11 @@ func New(config Config) (*Provider, error) {
 	}
 	catalog := make(map[string]Price, len(config.Catalog))
 	for id, price := range config.Catalog {
-		if id == "" || price.ProductID == "" || price.UnitAmount != nil && *price.UnitAmount < 0 {
+		if id == "" || price.UnitAmount != nil && *price.UnitAmount < 0 {
 			return nil, payments.ErrProviderConfig
+		}
+		if price.ProductID == "" {
+			price.ProductID = id
 		}
 		switch price.Interval {
 		case "", "day", "week", "month", "year":
