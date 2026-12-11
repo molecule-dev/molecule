@@ -97,7 +97,16 @@ try {
   const unauthorized = await call('GET','',null,401);
   const hidden = await call('GET',path,other,404);
   const malformed = await call('POST','',owner,400,{title:'',attendees:[{name:'',email:'go-invalid'}]});
-  const changed = await call('PUT',path,owner,200,{started_at:'2026-12-08T08:00:00Z',ended_at:'2026-12-08T08:01:10.500Z',status:'completed'});
+  const end = '2026-12-08T08:01:10.500Z';
+  await call('PUT',path,owner,200,{started_at:'2026-12-08T08:00:00Z',ended_at:end,status:'completed'});
+  const earlier = await call('PUT',path,owner,200,{ended_at:'2026-12-08T07:00:00Z'});
+  const equal = await call('PUT',path,owner,200,{ended_at:'2026-12-08T08:00:00Z'});
+  const cleared = await call('PUT',path,owner,200,{ended_at:null});
+  assert.equal(earlier.duration_seconds,71);
+  assert.equal(equal.duration_seconds,71);
+  assert.equal(cleared.duration_seconds,71);
+  assert.equal(cleared.ended_at,null);
+  const changed = await call('PUT',path,owner,200,{ended_at:end});
   assert.equal(changed.duration_seconds,71);
   const goAction = await call('PUT',path+'/action-items/'+action,owner,200,{is_completed:true});
   assert.equal(goAction.due_date,'2026-12-12');
@@ -110,7 +119,7 @@ try {
   assert.deepEqual((await call('GET','?status=completed',other,200)).data,[]);
   const local = await call('POST','',owner,201,{title:'go-local-time',scheduled_at:'2026-12-08T08:00'});
   assert.equal(local.scheduled_at,goMeeting.scheduled_at);
-  process.stdout.write(JSON.stringify({goMeeting,goAction,changed,reference,referenceAction,local,errors:[unauthorized,hidden,malformed]}));
+  process.stdout.write(JSON.stringify({goMeeting,goAction,changed,reference,referenceAction,local,earlier,equal,cleared,errors:[unauthorized,hidden,malformed]}));
 } finally {
   await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
   await pool.end();
@@ -123,8 +132,8 @@ try {
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "TZ=UTC", "GO_REFERENCE_DATABASE_URL=" + dsn}
 	output, err := command.Output()
 	var result struct {
-		GoMeeting, GoAction, Changed, Reference, ReferenceAction, Local map[string]any
-		Errors                                                          []map[string]any
+		GoMeeting, GoAction, Changed, Reference, ReferenceAction, Local, Earlier, Equal, Cleared map[string]any
+		Errors                                                                                   []map[string]any
 	}
 	if err != nil || json.Unmarshal(output, &result) != nil || len(result.Errors) != 3 {
 		t.Fatal("the published meeting router did not finish the shared PostgreSQL fixture")
@@ -143,6 +152,24 @@ try {
 	}
 	match(f.call(200, "GET", route+"/"+localID, owner, "").Body.Bytes(), result.Local, "Meeting created with a local timestamp")
 	match(f.call(200, "GET", path, owner, "").Body.Bytes(), result.Changed, "TypeScript meeting update")
+	for _, transition := range []struct {
+		body string
+		want map[string]any
+	}{
+		{`{"ended_at":"2026-12-08T07:00:00Z"}`, result.Earlier},
+		{`{"ended_at":"2026-12-08T08:00:00Z"}`, result.Equal},
+		{`{"ended_at":null}`, result.Cleared},
+	} {
+		var actual map[string]any
+		if json.Unmarshal(f.call(200, "PUT", path, owner, transition.body).Body.Bytes(), &actual) != nil {
+			t.Fatal("Go did not return the changed meeting")
+		}
+		delete(actual, "updated_at")
+		delete(transition.want, "updated_at")
+		if !reflect.DeepEqual(actual, transition.want) {
+			t.Fatal("Go and TypeScript changed different fields for the meeting timestamps")
+		}
+	}
 	var actions []map[string]any
 	if json.Unmarshal(f.call(200, "GET", path+"/action-items", owner, "").Body.Bytes(), &actions) != nil || len(actions) != 1 || !reflect.DeepEqual(actions[0], result.GoAction) {
 		t.Fatal("Go could not read the action update made by the TypeScript router")

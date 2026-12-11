@@ -74,17 +74,14 @@ func setDuration(row, values database.Record) error {
 	if err != nil {
 		return err
 	}
-	var duration int64
-	if start != nil && end != nil {
-		if end.Before(*start) {
-			return ErrInput
-		}
-		seconds := math.Round(end.Sub(*start).Seconds())
-		if seconds > math.MaxInt32 {
-			return ErrInput
-		}
-		duration = int64(seconds)
+	// Retain the last measured duration until the meeting has a valid new interval.
+	if start == nil || end == nil || !end.After(*start) {
+		return nil
 	}
-	values["duration_seconds"] = duration
+	seconds := math.Round(end.Sub(*start).Seconds())
+	if seconds > math.MaxInt32 {
+		return ErrInput
+	}
+	values["duration_seconds"] = int64(seconds)
 	return nil
 }

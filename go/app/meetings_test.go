@@ -141,10 +141,17 @@ func meetingHTTP(t *testing.T, pool database.Pool) {
 	if stored.Title != title || stored.Description == nil || *stored.Description != description {
 		t.Fatal("meeting did not retain text at the Unicode character limit")
 	}
-	f.call(400, "PUT", path, owner, `{"ended_at":"2026-12-08T07:00:00Z"}`)
+	earlier := read(f.call(200, "PUT", path, owner, `{"ended_at":"2026-12-08T07:00:00Z"}`))
+	if earlier.DurationSeconds != updated.DurationSeconds || earlier.EndedAt == nil || *earlier.EndedAt != "2026-12-08T07:00:00.000Z" {
+		t.Fatal("an earlier end changed the last measured duration")
+	}
+	same := read(f.call(200, "PUT", path, owner, `{"ended_at":"2026-12-08T08:03:00Z"}`))
+	if same.DurationSeconds != updated.DurationSeconds || same.EndedAt == nil || updated.StartedAt == nil || *same.EndedAt != *updated.StartedAt {
+		t.Fatal("equal timestamps changed the last measured duration")
+	}
 	reset := read(f.call(200, "PUT", path, owner, `{"ended_at":null}`))
-	if reset.DurationSeconds != 0 || reset.EndedAt != nil || reset.StartedAt == nil {
-		t.Fatal("explicit null did not clear the end and its derived duration")
+	if reset.DurationSeconds != updated.DurationSeconds || reset.EndedAt != nil || reset.StartedAt == nil {
+		t.Fatal("clearing the end discarded the last measured duration or changed the start")
 	}
 	items := path + "/action-items"
 	f.call(404, "GET", items, other, "")
