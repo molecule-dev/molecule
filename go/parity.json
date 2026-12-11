@@ -6306,6 +6306,18 @@
           "path": "go/bonds/codesandbox/e2b/live_test.go",
           "case": "TestE2BScopedSnapshotLive",
           "receipt": "go/evidence/vendor-live-e2b-snapshot-b163bb4d66.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/codesandbox/e2b/readonly_test.go",
+          "case": "TestE2BReadOnlyDoesNotConnectOrWake",
+          "receipt": "go/evidence/stub-server-e2b-readonly-20c73cfbe9.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/codesandbox/e2b/live_test.go",
+          "case": "TestE2BReadOnlyLive",
+          "receipt": "go/evidence/vendor-live-e2b-readonly-20c73cfbe9.json"
         }
       ],
       "implementation": [
@@ -6501,6 +6513,18 @@
           "path": "go/bonds/codesandbox/e2b/live_test.go",
           "case": "TestE2BScopedSnapshotLive",
           "receipt": "go/evidence/vendor-live-e2b-snapshot-b163bb4d66.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/codesandbox/e2b/readonly_test.go",
+          "case": "TestE2BReadOnlyDoesNotConnectOrWake",
+          "receipt": "go/evidence/stub-server-e2b-readonly-20c73cfbe9.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/codesandbox/e2b/live_test.go",
+          "case": "TestE2BReadOnlyLive",
+          "receipt": "go/evidence/vendor-live-e2b-readonly-20c73cfbe9.json"
         }
       ],
       "implementation": [
@@ -6508,7 +6532,8 @@
         "go/bonds/codesandbox/e2b/guest.go",
         "go/bonds/codesandbox/e2b/exec.go",
         "go/bonds/codesandbox/e2b/volumes.go",
-        "go/bonds/codesandbox/e2b/templates.go"
+        "go/bonds/codesandbox/e2b/templates.go",
+        "go/bonds/codesandbox/e2b/readonly.go"
       ]
     },
     "@molecule/api-code-sandbox-flyio": {
