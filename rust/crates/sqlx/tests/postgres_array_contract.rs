@@ -70,6 +70,12 @@ const NESTED_VALUE_ARRAYS: &str = r#"
            ARRAY[['{"rust":false}', NULL], ['[3,4]', 'null']]::jsonb[][] AS binary_documents
 "#;
 
+const NESTED_DATE_ARRAYS: &str = r#"
+    SELECT ARRAY[['2024-02-29', NULL], ['0002-01-01 BC', 'infinity']]::date[][] AS days,
+           ARRAY[['2026-07-07 02:03:04.5678', NULL], ['1999-12-31 23:59:59.9999', '-infinity']]::timestamp[][] AS clocks,
+           ARRAY[['2026-07-07 02:03:04.5678+02', NULL], ['10000-01-01 00:00:00+00', 'infinity']]::timestamptz[][] AS instants
+"#;
+
 #[tokio::test]
 #[ignore = "requires isolated PostgreSQL and the published database driver"]
 async fn postgres_nested_value_arrays_match_the_published_driver() {
@@ -97,6 +103,34 @@ async fn postgres_nested_value_arrays_match_the_published_driver() {
         json!([[1, null], [-2147483648, 3]])
     );
     assert_eq!(expected["rows"][0]["big_values"][1][0], "-9007199254740993");
+}
+
+#[tokio::test]
+#[ignore = "requires isolated PostgreSQL and the published database driver"]
+async fn postgres_nested_dates_match_published_driver_iso_output() {
+    let url = test_url();
+    let database = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    let plain = database.query(NESTED_DATE_ARRAYS, &[]).await;
+    let bound = database
+        .query(
+            &format!("{NESTED_DATE_ARRAYS} WHERE $1::text = 'rust-date-array'"),
+            &[Parameter::Text("rust-date-array")],
+        )
+        .await;
+    let expected = decode_reference(
+        published_result(url, NESTED_DATE_ARRAYS.to_owned())
+            .await
+            .unwrap(),
+    );
+    database.close().await;
+    assert_eq!(wire_report(plain.unwrap()), expected);
+    assert_eq!(wire_report(bound.unwrap()), expected);
+    let row = &expected["rows"][0];
+    assert_eq!(row["days"][1][0], "-000001-01-01T00:00:00.000Z");
+    assert_eq!(row["instants"][1][0], "+010000-01-01T00:00:00.000Z");
+    assert!(row["clocks"][1][1].is_null());
 }
 
 #[tokio::test]

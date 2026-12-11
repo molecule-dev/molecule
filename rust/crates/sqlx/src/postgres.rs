@@ -9,7 +9,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, SecondsFormat, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, NaiveTime, SecondsFormat, Utc};
 use futures_util::TryStreamExt;
 use molecule_api::config::ConfigProvider;
 use molecule_api::database::{
@@ -954,6 +954,14 @@ fn array_element_decoder(oid: i32) -> Option<ArrayElementDecoder> {
             )
         },
         701 => |bytes| Some(Value::from(f64::from_be_bytes(bytes.try_into().ok()?))),
+        1082 => |bytes| {
+            let days = i64::from(i32::from_be_bytes(bytes.try_into().ok()?));
+            Some(postgres_array_date_time(days * 86_400_000))
+        },
+        1114 | 1184 => |bytes| {
+            let micros = i64::from_be_bytes(bytes.try_into().ok()?);
+            Some(postgres_array_date_time(micros.div_euclid(1000)))
+        },
         2950 => |bytes| {
             Some(Value::String(
                 Uuid::from_bytes(bytes.try_into().ok()?).to_string(),
@@ -967,6 +975,29 @@ fn array_element_decoder(oid: i32) -> Option<ArrayElementDecoder> {
         },
         _ => return None,
     })
+}
+
+fn postgres_array_date_time(postgres_millis: i64) -> Value {
+    const EPOCH_DIFFERENCE: i64 = 946_684_800_000;
+    const JAVASCRIPT_DATE_LIMIT: u64 = 8_640_000_000_000_000;
+    const GREGORIAN_CYCLE: i64 = 146_097 * 86_400_000;
+
+    let unix_millis = postgres_millis + EPOCH_DIFFERENCE;
+    if unix_millis.unsigned_abs() > JAVASCRIPT_DATE_LIMIT {
+        return Value::Null;
+    }
+    // Format the time within one Gregorian cycle, then restore the year. This
+    // covers JavaScript dates outside Chrono's calendar range as well.
+    let stamp = DateTime::from_timestamp_millis(unix_millis.rem_euclid(GREGORIAN_CYCLE))
+        .expect("one Gregorian cycle fits in Chrono");
+    let year = i64::from(stamp.year()) + 400 * unix_millis.div_euclid(GREGORIAN_CYCLE);
+    let date_time = stamp.format("-%m-%dT%H:%M:%S%.3fZ");
+    let value = if (0..=9999).contains(&year) {
+        format!("{year:04}{date_time}")
+    } else {
+        format!("{year:+07}{date_time}")
+    };
+    Value::String(value)
 }
 
 #[cfg(test)]
