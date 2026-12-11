@@ -57,6 +57,8 @@ type Provider struct {
 	jobs             map[string]*registered
 	jobOrder         []string
 	closed           bool
+	closeDone        chan struct{}
+	closeErr         error
 }
 
 var _ cron.Provider = (*Provider)(nil)
@@ -256,7 +258,7 @@ func (p *Provider) onTick(tick, name string) {
 
 func (p *Provider) execute(ctx context.Context, name string, scheduled bool) error {
 	p.mu.Lock()
-	if p.closed || ctx.Err() != nil {
+	if p.closed && !scheduled || ctx.Err() != nil {
 		p.mu.Unlock()
 		if err := ctx.Err(); err != nil {
 			return err
@@ -321,11 +323,18 @@ func (p *Provider) ListContext(ctx context.Context) ([]cron.Job, error) {
 	defer p.ops.Unlock()
 	p.mu.Lock()
 	names := slices.Clone(p.jobOrder)
+	closed := p.closed
 	p.mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, p.requestTimeout)
 	defer cancel()
 	var refreshError error
+	if closed {
+		refreshError = cron.ErrClosed
+	}
 	for group := range slices.Chunk(names, 64) {
+		if refreshError != nil {
+			break
+		}
 		result, err := p.request(ctx, map[string]any{"op": "list", "names": group})
 		if err != nil {
 			refreshError = err
@@ -407,15 +416,27 @@ func (p *Provider) alter(name, operation string, state cron.Status) error {
 
 func (p *Provider) Close(ctx context.Context) error {
 	p.ops.Lock()
-	defer p.ops.Unlock()
 	p.mu.Lock()
 	if p.closed {
+		done := p.closeDone
 		p.mu.Unlock()
-		return nil
+		p.ops.Unlock()
+		select {
+		case <-done:
+			return p.closeErr
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 	p.closed = true
+	p.closeDone = make(chan struct{})
 	p.mu.Unlock()
-	defer p.stop()
+	p.ops.Unlock()
+	// Keep the bridge alive until BullMQ records the in-flight handler outcomes.
+	// Closing the provider's context below forces cleanup if the drain times out.
 	_, err := p.request(ctx, map[string]any{"op": "close"})
+	p.stop()
+	p.closeErr = err
+	close(p.closeDone)
 	return err
 }

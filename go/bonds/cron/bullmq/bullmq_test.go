@@ -204,3 +204,72 @@ func TestBullMQRedisLive(t *testing.T) {
 		}
 	}
 }
+
+func TestBullMQCloseDrainsRedisHandler(t *testing.T) {
+	directory, endpoint := os.Getenv("MOLECULE_TEST_BULLMQ_NODE_DIR"), os.Getenv("MOLECULE_TEST_BULLMQ_REDIS_URL")
+	if directory == "" || endpoint == "" {
+		t.Skip("BullMQ node directory and Redis URL are not configured")
+	}
+	redisOptions, err := redis.ParseURL(endpoint)
+	if err != nil {
+		t.Fatal("invalid configured BullMQ test Redis URL")
+	}
+	client := redis.NewClient(redisOptions)
+	defer client.Close()
+	prefix := "go-bullmq-drain-" + uuid.NewString()
+	defer removeRedisPrefix(client, prefix)
+	const queueName = "go-close-drain"
+	provider, err := New(t.Context(), Config{RedisURL: endpoint, QueueName: queueName, Prefix: prefix, NodeDir: directory})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, release := make(chan struct{}, 1), make(chan struct{})
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer func() {
+		cancel()
+		shutdown, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = provider.Close(shutdown)
+	}()
+	_, err = provider.Schedule(ctx, "go-in-flight", "*/1 * * * * *", func(jobCtx context.Context) error {
+		started <- struct{}{}
+		select {
+		case <-release:
+			return jobCtx.Err()
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-jobCtx.Done():
+			return jobCtx.Err()
+		}
+	}, cron.Options{MaxRuns: 1})
+	if err != nil {
+		t.Fatal("could not schedule the worker drain fixture")
+	}
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal("BullMQ did not start the worker drain fixture")
+	}
+	closed := make(chan error, 1)
+	go func() { closed <- provider.Close(ctx) }()
+	select {
+	case <-closed:
+		t.Fatal("BullMQ closed before its running handler could finish")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(release)
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Fatal("BullMQ did not drain its running handler")
+		}
+	case <-ctx.Done():
+		t.Fatal("BullMQ did not finish closing after the handler returned")
+	}
+	base := prefix + ":" + queueName + ":"
+	completed, doneErr := client.ZCard(ctx, base+"completed").Result()
+	failed, failErr := client.ZCard(ctx, base+"failed").Result()
+	if doneErr != nil || failErr != nil || completed != 1 || failed != 0 {
+		t.Fatal("Redis did not record a successful result from the drained handler")
+	}
+}

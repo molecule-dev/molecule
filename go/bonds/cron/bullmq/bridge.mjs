@@ -106,11 +106,15 @@ async function operate(message) {
         ),
       }
     case 'close':
-      for (const resolve of running.values()) resolve(false)
-      running.clear()
-      await worker.close(true)
-      await queue.close()
-      connection.disconnect()
+      try {
+        await worker.close()
+      } finally {
+        try {
+          await queue.close()
+        } finally {
+          connection.disconnect()
+        }
+      }
       return {}
     default:
       throw new Error('unknown operation')
