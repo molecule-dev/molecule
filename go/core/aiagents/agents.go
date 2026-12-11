@@ -54,7 +54,7 @@ type ToolCall struct {
 	Name    string          `json:"name"`
 	Input   json.RawMessage `json:"input"`
 	Result  any             `json:"result"`
-	IsError bool            `json:"isError,omitempty"`
+	IsError bool            `json:"isError"`
 }
 
 type Step struct {

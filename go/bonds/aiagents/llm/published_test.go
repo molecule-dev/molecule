@@ -21,7 +21,7 @@ func TestPublishedAgentSynthesisAndToolResult(t *testing.T) {
 	}
 	type trace struct {
 		Instruction, Excerpt, Output string
-		Retained                     map[string]string
+		ToolCall                     map[string]any
 		Usage                        ai.Usage
 	}
 	const node = `
@@ -51,7 +51,7 @@ const result = await provider.run({task:'Look up the Go fixture.',maxSteps:1,max
   name:'lookup_fixture', description:'Read a fixture', input_schema:{type:'object'}, execute:({key})=>{assert.equal(key,'go-key'); return retained;}
 }]});
 assert.equal(turns,2);
-process.stdout.write(JSON.stringify({...trace,output:result.output,retained:result.steps[0].toolCalls[0].result,usage:result.usage}));
+process.stdout.write(JSON.stringify({...trace,output:result.output,toolCall:result.steps[0].toolCalls[0],usage:result.usage}));
 `
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
@@ -96,7 +96,10 @@ process.stdout.write(JSON.stringify({...trace,output:result.output,retained:resu
 	if err != nil || turns != 2 || len(result.Steps) != 1 || len(result.Steps[0].ToolCalls) != 1 {
 		t.Fatal("the Go agent did not finish its isolated two-turn fixture")
 	}
-	actual.Retained, _ = result.Steps[0].ToolCalls[0].Result.(map[string]string)
+	toolCall, err := json.Marshal(result.Steps[0].ToolCalls[0])
+	if err != nil || json.Unmarshal(toolCall, &actual.ToolCall) != nil {
+		t.Fatal("the Go tool call could not be serialized")
+	}
 	actual.Output, actual.Usage = result.Output, result.Usage
 	if !reflect.DeepEqual(actual, published) {
 		t.Fatal("the Go and published agent differed on final synthesis, result truncation, retention, or metering")
