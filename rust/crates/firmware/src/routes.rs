@@ -3,7 +3,7 @@ use std::{net::SocketAddr, num::NonZeroU32, sync::Arc};
 use async_trait::async_trait;
 use axum::{
     Extension, Json, Router,
-    extract::{ConnectInfo, FromRequest, Path, Query, Request, State},
+    extract::{ConnectInfo, FromRequest, Path, RawQuery, Request, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -13,7 +13,10 @@ use molecule_api::{
     bond::Registry,
     data_store::Page,
     i18n::{TranslateOptions, translate},
-    middleware::{body::JsonBody, validation::ValidationIssue},
+    middleware::{
+        body::JsonBody,
+        validation::{ValidationIssue, coerce_number, query_values},
+    },
     rate_limit::{Throttle, throttle},
 };
 use molecule_api_auth::{Auth, AuthenticationError, ResourceUser};
@@ -141,26 +144,21 @@ impl FirmwareRoutes {
 struct ArtifactQuery {
     device_type: Option<String>,
     status: Option<ArtifactStatus>,
-    page: Option<u32>,
-    limit: Option<u32>,
 }
 
 #[derive(Deserialize)]
 struct RolloutQuery {
     firmware_id: Option<String>,
     status: Option<RolloutStatus>,
-    page: Option<u32>,
-    limit: Option<u32>,
 }
 
 async fn list(
     State(app): State<FirmwareRoutes>,
     Extension(ResourceUser(owner)): Extension<ResourceUser>,
-    query: Result<Query<ArtifactQuery>, axum::extract::rejection::QueryRejection>,
+    RawQuery(raw): RawQuery,
 ) -> Result<Json<Vec<Artifact>>, Response> {
-    let Query(query) =
-        query.map_err(|_| app.validation(issue("query", "Invalid query", "invalid_type")))?;
-    let page = pagination(query.page, query.limit).map_err(|issue| app.validation(issue))?;
+    let (query, page): (ArtifactQuery, _) =
+        list_query(raw.as_deref().unwrap_or_default()).map_err(|issue| app.validation(issue))?;
     app.firmware
         .artifacts(owner, query.device_type.as_deref(), query.status, page)
         .await
@@ -268,11 +266,10 @@ async fn start(
 async fn rollouts(
     State(app): State<FirmwareRoutes>,
     Extension(ResourceUser(owner)): Extension<ResourceUser>,
-    query: Result<Query<RolloutQuery>, axum::extract::rejection::QueryRejection>,
+    RawQuery(raw): RawQuery,
 ) -> Result<Json<Vec<Rollout>>, Response> {
-    let Query(query) =
-        query.map_err(|_| app.validation(issue("query", "Invalid query", "invalid_type")))?;
-    let page = pagination(query.page, query.limit).map_err(|issue| app.validation(issue))?;
+    let (query, page): (RolloutQuery, _) =
+        list_query(raw.as_deref().unwrap_or_default()).map_err(|issue| app.validation(issue))?;
     let artifact = match query.firmware_id.filter(|id| !id.is_empty()) {
         Some(value) => {
             let Ok(id) = value.parse() else {
@@ -358,18 +355,68 @@ async fn device_report_no_store(request: Request, next: Next) -> Response {
     response
 }
 
-fn pagination(page: Option<u32>, limit: Option<u32>) -> Result<Page, ValidationIssue> {
-    let page = page.unwrap_or(1);
-    if page == 0 {
-        return Err(issue("page", "Page must be positive", "too_small"));
+fn list_query<T: DeserializeOwned>(raw: &str) -> Result<(T, Page), ValidationIssue> {
+    let mut fields = query_values(raw);
+    let page = positive_integer(fields.remove("page").as_ref(), "page", 1)?;
+    let limit = positive_integer(fields.remove("limit").as_ref(), "limit", 50)?;
+    if limit > 500 {
+        return Err(issue(
+            "limit",
+            "Too big: expected number to be <=500",
+            "too_big",
+        ));
     }
-    let limit = NonZeroU32::new(limit.unwrap_or(50))
-        .filter(|value| value.get() <= 500)
-        .ok_or_else(|| issue("limit", "Limit must be between one and 500", "out_of_range"))?;
-    Ok(Page {
-        offset: (page - 1).saturating_mul(limit.get()),
-        limit,
-    })
+    let offset = (page - 1).saturating_mul(limit);
+    let page = Page {
+        offset: u32::try_from(offset).unwrap_or(u32::MAX),
+        limit: NonZeroU32::new(limit as u32).expect("validated nonzero limit"),
+    };
+    Ok((parse(Value::Object(fields))?, page))
+}
+
+fn positive_integer(
+    value: Option<&Value>,
+    key: &str,
+    default: u64,
+) -> Result<u64, ValidationIssue> {
+    let Some(value) = value else {
+        return Ok(default);
+    };
+    let value = coerce_number(value);
+    if !value.is_finite() {
+        let received = match value {
+            f64::INFINITY => "Infinity",
+            f64::NEG_INFINITY => "-Infinity",
+            _ => "NaN",
+        };
+        return Err(issue(
+            key,
+            &format!("Invalid input: expected number, received {received}"),
+            "invalid_type",
+        ));
+    }
+    if value.fract() != 0.0 {
+        return Err(issue(
+            key,
+            "Invalid input: expected int, received number",
+            "invalid_type",
+        ));
+    }
+    if value <= 0.0 {
+        return Err(issue(
+            key,
+            "Too small: expected number to be >0",
+            "too_small",
+        ));
+    }
+    if value > 9_007_199_254_740_991.0 {
+        return Err(issue(
+            key,
+            "Too big: expected int to be <=9007199254740991",
+            "too_big",
+        ));
+    }
+    Ok(value as u64)
 }
 
 fn require_text(value: &str, field: &str) -> Result<(), ValidationIssue> {

@@ -253,6 +253,32 @@ async fn exercise(fixture: Fixture) {
     assert_eq!(draft["file_size"], 42);
     assert_eq!(draft["status"], "draft");
     let id = draft["id"].as_str().unwrap();
+    let (status, listed) = call(
+        &app,
+        "GET",
+        "/firmware?page=1e0&limit=0x1&status=draft",
+        Some(owner),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(listed.as_array().unwrap().len(), 1);
+    assert_eq!(listed[0]["id"], id);
+    let invalid_page = call(
+        &app,
+        "GET",
+        "/firmware?limit=1&limit=2",
+        Some(owner),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(invalid_page.0, 400);
+    assert_eq!(
+        invalid_page.1["errors"][0],
+        json!({
+            "field": "limit", "message": "Invalid input: expected number, received NaN", "code": "invalid_type",
+        })
+    );
     let path = format!("{ROOT}/{id}");
     let rollouts = format!("{ROOT}/rollouts");
     let publish = format!("{path}/publish");
@@ -304,7 +330,7 @@ async fn exercise(fixture: Fixture) {
     assert_eq!(active["strategy"], "canary");
     assert_eq!(active["device_ids"], json!([first, second]));
     let rollout = active["id"].as_str().unwrap();
-    let list = format!("{rollouts}/list?firmware_id={id}");
+    let list = format!("{rollouts}/list?firmware_id={id}&page=1e0&limit=0x1");
     assert_eq!(
         call(&app, "GET", &list, Some(other), Value::Null).await.1,
         json!([])
