@@ -173,12 +173,14 @@ func handler(ctx context.Context, options Options, registry *bond.Registry) (htt
 	if clock == nil {
 		clock = time.Now
 	}
-	routes.Get("/health", func(w http.ResponseWriter, _ *http.Request) {
+	health := func(w http.ResponseWriter, _ *http.Request) {
 		httpmiddleware.WriteJSON(w, http.StatusOK, struct {
 			Status    string `json:"status"`
 			Timestamp string `json:"timestamp"`
 		}{"ok", clock().UTC().Format("2006-01-02T15:04:05.000Z")})
-	})
+	}
+	routes.Get("/health", health)
+	routes.Head("/health", health)
 	return root, nil
 }
 

@@ -108,7 +108,7 @@ func TestPublishedExpressServerLifecycleAndResponses(t *testing.T) {
 	command.Dir = directory
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "NODE_ENV=production", "APP_ORIGIN=" + origin, "TZ=UTC"}
 	if output, err := command.Output(); err != nil {
-		for _, name := range []string{"startup", "hook-order", "health", "go-raw", "api/go-echo", "api/go-unauthorized", "api/go-tagged", "api/go-unexpected"} {
+		for _, name := range []string{"startup", "hook-order", "health", "head-health", "go-raw", "api/go-echo", "api/go-unauthorized", "api/go-tagged", "api/go-unexpected"} {
 			if bytes.Contains(output, []byte("go-express-failed:"+name+"\n")) {
 				t.Fatalf("the published Express server differed from the live Go fixture at %s", name)
 			}
@@ -171,8 +171,9 @@ try {
   const request=async(base,path,method,body)=>{
     const response=await fetch(base+path,{method,body,headers:{'content-type':'application/json',origin:process.env.APP_ORIGIN,cookie:'go-test=go-cookie'}});
     const text=await response.text();
-    let content=response.headers.get('content-type')?.startsWith('application/json')?JSON.parse(text):text;
-    if (path==='/health') {
+    let content=method!=='HEAD'&&response.headers.get('content-type')?.startsWith('application/json')?JSON.parse(text):text;
+    if (method==='HEAD') assert.equal(content,'');
+    if (path==='/health'&&method==='GET') {
       assert.equal(content.status,'ok'); assert.ok(Number.isFinite(Date.parse(content.timestamp)));
       content={status:content.status};
     }
@@ -180,13 +181,14 @@ try {
   };
   for (const [path,method,body,status] of [
     ['/health','GET',undefined,200],
+    ['/health','HEAD',undefined,200],
     ['/go-raw','POST','go-unparsed-raw',200],
     ['/api/go-echo','POST','{"message":"go-body"}',200],
     ['/api/go-unauthorized','GET',undefined,401],
     ['/api/go-tagged','GET',undefined,503],
     ['/api/go-unexpected','GET',undefined,500],
   ]) {
-    step=path.slice(1);
+    step=(method==='HEAD'?'head-':'')+path.slice(1);
     const actual=await request(goOrigin,path,method,body);
     const expected=await request(nodeOrigin,path,method,body);
     assert.equal(expected.status,status,path);
