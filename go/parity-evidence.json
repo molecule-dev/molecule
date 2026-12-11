@@ -4658,6 +4658,18 @@
         "path": "go/bonds/codesandbox/e2b/live_test.go",
         "case": "TestE2BArchiveImportLive",
         "receipt": "go/evidence/vendor-live-e2b-shared-archive-7b58c927b0.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/codesandbox/docker/volumes_test.go",
+        "case": "TestLiveDockerVolumes/StopStartPersistentWorkspace",
+        "receipt": "go/evidence/local-live-docker-stopped-read-2a966d0a18.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/docker/readonly_test.go",
+        "case": "TestDockerPassiveWorkspaceArchiveUsesNoExec",
+        "receipt": "go/evidence/stub-server-docker-stopped-read-2a966d0a18.json"
       }
     ]
   },
@@ -4786,6 +4798,18 @@
         "path": "go/bonds/codesandbox/docker/volumes_test.go",
         "case": "TestLiveDockerVolumes/ImportPersistentWorkspace",
         "receipt": "go/evidence/local-live-docker-import-7b58c927b0.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/codesandbox/docker/volumes_test.go",
+        "case": "TestLiveDockerVolumes/StopStartPersistentWorkspace",
+        "receipt": "go/evidence/local-live-docker-stopped-read-2a966d0a18.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/docker/readonly_test.go",
+        "case": "TestDockerPassiveWorkspaceArchiveUsesNoExec",
+        "receipt": "go/evidence/stub-server-docker-stopped-read-2a966d0a18.json"
       }
     ]
   },
