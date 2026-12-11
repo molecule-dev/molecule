@@ -48,6 +48,22 @@ func (h handlers) signUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	session, err := h.accounts.CreateAccount(r.Context(), w, input)
+	if err == nil && h.auth.honoContract {
+		user := session.User
+		props := object{"id": user.ID, "createdAt": user.CreatedAt, "updatedAt": user.UpdatedAt}
+		if user.Username != nil {
+			props["username"] = user.Username
+		}
+		if user.Name != nil {
+			props["name"] = user.Name
+		}
+		fields, _ := httpmiddleware.ParsedBody(r).Value.(map[string]any)
+		if _, emailProvided := fields["email"]; emailProvided || input.Email != nil {
+			props["email"] = user.Email
+		}
+		httpmiddleware.WriteJSON(w, http.StatusCreated, object{"props": props, "user": props, "accessToken": session.Token})
+		return
+	}
 	writeAccountResult(w, http.StatusCreated, session, err)
 }
 

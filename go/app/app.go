@@ -1411,6 +1411,7 @@ type handlers struct {
 }
 
 func (h handlers) mountAccountResources(r chi.Router, resources map[Resource]bool, portable bool) {
+	h.auth.honoContract = portable
 	if resources[ResourceUser] {
 		r.Post("/users", h.limiter.wrap("signup", 10, h.signUp))
 		r.Post("/users/log-in", h.limiter.wrap("login", 30, h.logIn))

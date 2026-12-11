@@ -1,6 +1,7 @@
 package app
 
 import (
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -35,6 +36,7 @@ type sessions struct {
 	scheme              string
 	useCookies          *bool
 	secure, partitioned bool
+	honoContract        bool
 	refreshAge          time.Duration
 	refreshPolicy       func(userresource.SessionRefreshState, *http.Request) bool
 }
@@ -42,7 +44,7 @@ type sessions struct {
 type authenticatedHandler func(http.ResponseWriter, *http.Request, identity)
 
 func (s sessions) require(next authenticatedHandler) http.HandlerFunc {
-	return s.requireWithError(next, unauthorized)
+	return s.requireWithError(next, s.rejectUnauthorized)
 }
 
 func (s sessions) requireWithError(next authenticatedHandler, reject func(http.ResponseWriter)) http.HandlerFunc {
@@ -89,11 +91,24 @@ func (s sessions) canRefresh(session identity, request *http.Request) (allowed b
 func (s sessions) self(next authenticatedHandler) http.HandlerFunc {
 	return s.require(func(w http.ResponseWriter, r *http.Request, session identity) {
 		if chi.URLParam(r, "id") != session.UserID {
-			unauthorized(w)
+			s.rejectUnauthorized(w)
 			return
 		}
 		next(w, r, session)
 	})
+}
+
+func (s sessions) rejectUnauthorized(w http.ResponseWriter) {
+	if !s.honoContract {
+		unauthorized(w)
+		return
+	}
+	for _, key := range []string{"Authorization", "Set-Cookie", "Content-Length"} {
+		w.Header().Del(key)
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusUnauthorized)
+	_, _ = io.WriteString(w, "Unauthorized.")
 }
 
 func (s sessions) authenticate(r *http.Request) (identity, bool) {
