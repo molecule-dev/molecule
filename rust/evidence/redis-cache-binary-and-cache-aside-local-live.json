@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "b5f48c9f9bc9db8493bcfe35b0cf8bfc04ff9a77",
+  "sourceTree": "59a44420f0447b2586f57b39f1c15fd8c20001dc",
+  "environment": "saved molecule Codex Cloud",
+  "reference": {
+    "npm": "@molecule/api-cache-redis@1.1.3",
+    "server": "Docker Redis 7.4.12",
+    "fixture": "rust/crates/cache/tests/fixtures/redis-published-client.mjs"
+  },
+  "scope": "Rust and the published provider shared a unique rust-prefixed Redis namespace. Both read and wrote through the cache-aside API and preserved cached null through bulk reads. Rust rejected an invalid batch before changing any entry and cleared a legacy binary key without changing a neighboring namespace. The installed published provider confirmed both entries were absent after clear. Native cache tests and strict Clippy passed.",
+  "tests": {
+    "passed": 4,
+    "failed": 0,
+    "ignored": 0
+  },
+  "isolationPrefix": "rust-",
+  "services": {
+    "Redis": {
+      "cases": [
+        {
+          "case": "redis_typescript_cache_keys_and_tag_index_remain_interoperable",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "redis_live_typescript_published_package_interoperates",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "redis_live_contract",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "redis_rejected_expiration_preserves_value_and_tag_membership",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  }
+}

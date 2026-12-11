@@ -3962,6 +3962,18 @@
           "runtimeCommit": "8c23f9feb044b17dcdc1839108af1cc2720bb933",
           "url": "https://github.com/molecule-dev/mlcl/blob/0d96bd270c05dd1b4a6167bbebbdc01c621b9d52/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-database-bonds-ci-live.json"
+        },
+        {
+          "case": "redis_typescript_cache_keys_and_tag_index_remain_interoperable",
+          "mode": "local-live",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "receipt": "rust/evidence/redis-cache-binary-and-cache-aside-local-live.json"
+        },
+        {
+          "case": "redis_live_typescript_published_package_interoperates",
+          "mode": "local-live",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "receipt": "rust/evidence/redis-cache-binary-and-cache-aside-local-live.json"
         }
       ],
       "implementation": [
