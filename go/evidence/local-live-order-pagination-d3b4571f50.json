@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "d3b4571f5077464adab923e13b6469f77664100f",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T09:24:00Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/orders_test.go",
+      "case": "TestPostgreSQLOrdersHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/orders_typescript_test.go",
+      "case": "TestPublishedOrdersSharePostgreSQL/Go",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/orders_typescript_test.go",
+      "case": "TestPublishedOrdersSharePostgreSQL/Published",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/orders_test.go",
+      "case": "TestSQLiteOrdersHTTP",
+      "status": "passed"
+    }
+  ]
+}
