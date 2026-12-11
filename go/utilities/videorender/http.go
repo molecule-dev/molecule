@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"path/filepath"
 )
 
 type HTTPOptions struct {
@@ -44,6 +45,21 @@ func Handler(jobs *Jobs, options HTTPOptions) (http.Handler, error) {
 			return
 		}
 		if options.Validate != nil {
+			renderer := jobs.renderer
+			if err := renderer.checkSources(*request.Timeline, request.Options); err != nil {
+				errorJSON(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			for i := range request.Timeline.Tracks {
+				for j := range request.Timeline.Tracks[i].Clips {
+					clip := &request.Timeline.Tracks[i].Clips[j]
+					if filepath.IsAbs(clip.Source) {
+						clip.Source = filepath.Clean(clip.Source)
+					} else {
+						clip.Source = filepath.Join(renderer.config.MediaRoot, clip.Source)
+					}
+				}
+			}
 			if err := options.Validate(r.Context(), owner, *request.Timeline, request.Options); err != nil {
 				errorJSON(w, http.StatusBadRequest, err.Error())
 				return

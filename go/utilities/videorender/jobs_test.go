@@ -83,6 +83,47 @@ func TestVideoHTTPJobsAreOwnerScoped(t *testing.T) {
 	}
 }
 
+func TestVideoHTTPValidatorReceivesConfinedSources(t *testing.T) {
+	jobs, _ := videoJobs(t)
+	media := filepath.Join(jobs.renderer.config.MediaRoot, "go-local-media.mp4")
+	if err := os.WriteFile(media, []byte("go fixture media"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	handler, err := Handler(jobs, HTTPOptions{
+		Owner: func(*http.Request) (string, bool) { return "go-owner", true },
+		Validate: func(_ context.Context, owner string, timeline Timeline, _ Options) error {
+			calls++
+			if owner != "go-owner" || timeline.Tracks[0].Clips[0].Source != media {
+				t.Fatal("validation did not receive the authenticated owner and confined media path")
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, source := range []string{"../go-outside.mp4", "https://go-media.example.test/go-remote.mp4", "go-local-media.mp4"} {
+		body, err := json.Marshal(map[string]Timeline{"timeline": {
+			Duration: 1, Resolution: Resolution{96, 64}, Tracks: []Track{{ID: "go-track", Kind: "video",
+				Clips: []Clip{{ID: "go-clip", Source: source, Duration: 1}}}},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/render/video", bytes.NewReader(body))
+		reply := httptest.NewRecorder()
+		handler.ServeHTTP(reply, request)
+		if source == "go-local-media.mp4" {
+			if reply.Code != http.StatusAccepted || calls != 1 {
+				t.Fatal("the confined local render did not reach the authenticated validation hook and queue")
+			}
+		} else if reply.Code != http.StatusBadRequest || calls != 0 {
+			t.Fatal("an unapproved media source reached the application's validation hook")
+		}
+	}
+}
+
 func TestVideoRemoteMediaRequiresTrustedQueueOptions(t *testing.T) {
 	if os.Getenv("MOLECULE_TEST_FFMPEG") != "1" {
 		t.Skip("requires live FFmpeg")
