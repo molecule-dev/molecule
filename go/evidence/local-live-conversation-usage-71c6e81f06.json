@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "71c6e81f06263a4469a226543af309025d0e01f6",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T13:06:41Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/conversations_test.go",
+      "case": "TestPostgreSQLConversationHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/conversation_typescript_test.go",
+      "case": "TestPublishedConversationHistorySharesPostgreSQL",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/conversations_test.go",
+      "case": "TestSQLiteConversationHTTP",
+      "status": "passed"
+    }
+  ]
+}

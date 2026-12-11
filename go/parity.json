@@ -23766,6 +23766,24 @@
           "path": "go/app/conversations_test.go",
           "case": "TestSQLiteConversationUnconfigured",
           "receipt": "go/evidence/local-live-conversation-request-validation-60d8c34532.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/conversations_test.go",
+          "case": "TestPostgreSQLConversationHTTP",
+          "receipt": "go/evidence/local-live-conversation-usage-71c6e81f06.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/conversation_typescript_test.go",
+          "case": "TestPublishedConversationHistorySharesPostgreSQL",
+          "receipt": "go/evidence/local-live-conversation-usage-71c6e81f06.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/conversations_test.go",
+          "case": "TestSQLiteConversationHTTP",
+          "receipt": "go/evidence/local-live-conversation-usage-71c6e81f06.json"
         }
       ],
       "implementation": [
