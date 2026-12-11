@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "744e2f529d7f6191d2f883a1b502b957240a4955",
+  "sourceTree": "d7eed1f89635bdf176b643c0803a554eef92d486",
+  "cases": [
+    "pinecone_matches_the_published_provider_on_the_same_protocol_fixture"
+  ],
+  "reference": {
+    "npm": [
+      "@molecule/api-ai-vector-store-pinecone@1.0.3",
+      "@pinecone-database/pinecone@8.1.0"
+    ],
+    "fixture": "rust/crates/vector/tests/pinecone-reference.mjs"
+  },
+  "scope": "The published SDK provider and Rust shared one loopback Pinecone index using API version 2026-04. The fixture verified scoped collection creation, listing and deletion, 100-record batching, compound filters, Euclidean score normalization, metadata and content recovery, fetch, deletes, and bidirectional reads. The native provider separately verified same-dimension idempotency, dimensional conflicts, unsupported nested metadata, and rejection of a foreign data host. Strict Clippy passed. The saved Cloud had no configured Pinecone key, and the fixture used only a synthetic key.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
