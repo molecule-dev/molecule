@@ -113,7 +113,8 @@ function decodeWave(bytes) {
       if (!Number.isFinite(value)) throw new Error('invalid WAV sample')
       sum += value
     }
-    return sum / channels
+    // The published decoder writes each mono frame to Float32 before resampling.
+    return Math.fround(sum / channels)
   }
   const ratio = rate / 16000
   const result = new Float32Array(Math.floor(frames / ratio))

@@ -870,10 +870,12 @@ jobs:
           model_root="$RUNNER_TEMP/go-models"
           bash ../scripts/download-bge-onnx.sh "$model_root"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
-            @molecule/api-ai-embeddings-local@1.0.5 @huggingface/transformers@4.3.1 \
+            @molecule/api-ai-embeddings-local@1.0.5 @molecule/api-ai-embeddings-embeddinggemma@1.0.4 \
+            @huggingface/transformers@4.3.1 \
             @huggingface/tokenizers@0.2.0 sharp@0.35.5
           printf 'MOLECULE_TEST_LOCAL_EMBEDDINGS_NODE_DIR=%s\nMOLECULE_TEST_EMBEDDINGS_NODE_DIR=%s\nMOLECULE_TEST_LOCAL_EMBEDDINGS_MODEL_PATH=%s\n' \
             "$fixture" "$fixture" "$model_root" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_EMBEDDINGGEMMA_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install pinned SQLite archive interoperability fixtures
         run: |
           fixture="$RUNNER_TEMP/go-sqlite-archive"
