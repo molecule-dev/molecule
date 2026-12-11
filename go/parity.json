@@ -4562,6 +4562,12 @@
           "path": "go/ai/workflowengine/published_typescript_test.go",
           "case": "TestWorkflowTemplateValuesMatchPublishedEngine",
           "receipt": "go/evidence/local-live-workflow-templates-aacd82d3c5.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/ai/workflowengine/published_typescript_test.go",
+          "case": "TestWorkflowCustomEvaluatorAndStopMatchPublishedEngine",
+          "receipt": "go/evidence/local-live-workflow-custom-gates-ea5c1980ce.json"
         }
       ],
       "implementation": [
@@ -5726,6 +5732,18 @@
           "path": "go/infrastructure/defaultbonds/portable_published_test.go",
           "case": "TestPublishedHonoDefaultAccountRoutes",
           "receipt": "go/evidence/local-live-hono-payment-routes-13c3df31e2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/portable_test.go",
+          "case": "TestPortableDefaultAccountRoutes/postgresql",
+          "receipt": "go/evidence/local-live-hono-plan-databases-fed31884cc.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/portable_test.go",
+          "case": "TestPortableDefaultAccountRoutes/sqlite",
+          "receipt": "go/evidence/local-live-hono-plan-databases-fed31884cc.json"
         }
       ],
       "implementation": [
@@ -30157,6 +30175,18 @@
           "path": "go/infrastructure/defaultbonds/portable_published_test.go",
           "case": "TestPublishedHonoDefaultAccountRoutes",
           "receipt": "go/evidence/local-live-hono-payment-routes-13c3df31e2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/portable_test.go",
+          "case": "TestPortableDefaultAccountRoutes/postgresql",
+          "receipt": "go/evidence/local-live-hono-plan-databases-fed31884cc.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/portable_test.go",
+          "case": "TestPortableDefaultAccountRoutes/sqlite",
+          "receipt": "go/evidence/local-live-hono-plan-databases-fed31884cc.json"
         }
       ],
       "implementation": [
