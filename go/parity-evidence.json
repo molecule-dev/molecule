@@ -12757,6 +12757,18 @@
         "path": "go/bonds/payments/revenuecat/published_typescript_test.go",
         "case": "TestPublishedRevenueCatSubscriberContract",
         "receipt": "go/evidence/stub-server-revenuecat-published-328d8133e2.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/payments/revenuecat/published_typescript_test.go",
+        "case": "TestPublishedRevenueCatSubscriberContract",
+        "receipt": "go/evidence/stub-server-revenuecat-claims-904476bf4e.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/payments/revenuecat/revenuecat_test.go",
+        "case": "TestRevenueCatVerificationBindsAuthenticatedSubscriber",
+        "receipt": "go/evidence/stub-server-revenuecat-claims-904476bf4e.json"
       }
     ]
   },
