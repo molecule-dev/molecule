@@ -168,7 +168,13 @@ impl InboundEmailProvider for MailgunInbound {
 fn fields(payload: Payload<'_>) -> Result<Fields<'_>> {
     match payload {
         Payload::Raw(input) if input.len() > MAX_BYTES => Err(InboundError::TooLarge),
-        Payload::Raw(input) => Ok(form_urlencoded::parse(input).collect()),
+        Payload::Raw(input) => {
+            let mut fields = Fields::new();
+            for (name, value) in form_urlencoded::parse(input) {
+                fields.entry(name).or_insert(value);
+            }
+            Ok(fields)
+        }
         Payload::Fields(input) => {
             let mut result = Fields::new();
             let mut length = 0_usize;
@@ -279,7 +285,11 @@ fn attachments(fields: &Fields<'_>) -> Vec<Attachment> {
     let mut indexed = fields
         .iter()
         .filter_map(|(key, value)| {
-            let index = key.strip_prefix("attachment-")?.parse::<usize>().ok()?;
+            let suffix = key.strip_prefix("attachment-")?;
+            if suffix.starts_with('0') || !suffix.bytes().all(|byte| byte.is_ascii_digit()) {
+                return None;
+            }
+            let index = suffix.parse::<usize>().ok()?;
             (index > 0 && index <= declared).then_some((index, value))
         })
         .collect::<Vec<_>>();

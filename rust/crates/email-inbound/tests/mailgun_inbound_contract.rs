@@ -1,11 +1,15 @@
-use std::sync::Arc;
+use std::{
+    path::PathBuf,
+    process::Command,
+    sync::{Arc, Mutex},
+};
 
 use axum::{Json, Router, body::to_bytes, extract::Request, http::header, routing::post};
 use chrono::Utc;
 use hmac::{Hmac, Mac};
 use molecule_api::{
     bond::Registry,
-    email::EMAILS,
+    email::{EMAILS, EmailTransport, Message, SendFuture, SendResult},
     email_inbound::{
         Header, InboundEmail, InboundEmailClient, InboundEmailClientError, InboundEmailProvider,
         InboundError, Payload, Reply,
@@ -14,7 +18,7 @@ use molecule_api::{
 };
 use molecule_api_email::{Mailgun, MailgunOptions};
 use molecule_api_email_inbound_mailgun::MailgunInbound;
-use serde_json::json;
+use serde_json::{Value, json};
 use sha2::Sha256;
 use tokio::net::TcpListener;
 
@@ -309,4 +313,142 @@ async fn mailgun_inbound_checks_a_synthetic_signature_with_configured_key() {
             .await
             .is_ok()
     );
+}
+
+#[derive(Default)]
+struct CapturedReply(Mutex<Option<Value>>);
+
+impl EmailTransport for CapturedReply {
+    fn send_mail(&self, _: Message) -> SendFuture<'_> {
+        panic!("a threaded reply must use send_mail_with_headers")
+    }
+
+    fn send_mail_with_headers(&self, message: Message, headers: http::HeaderMap) -> SendFuture<'_> {
+        let mut sent = serde_json::to_value(&message).unwrap();
+        sent["headers"] = Value::Object(
+            headers
+                .iter()
+                .map(|(name, value)| (name.as_str().to_owned(), json!(value.to_str().unwrap())))
+                .collect(),
+        );
+        *self.0.lock().unwrap() = Some(sent);
+        Box::pin(async move {
+            Ok(SendResult {
+                accepted: vec![message.to.as_slice()[0].as_str().to_owned()],
+                rejected: vec![],
+                message_id: Some("rust-reference-reply".into()),
+                response: None,
+            })
+        })
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published Mailgun inbound fixture"]
+async fn mailgun_inbound_matches_published_form_and_threaded_reply_contract() {
+    let fixture =
+        PathBuf::from(std::env::var_os("MOLECULE_TEST_MAILGUN_INBOUND_JS_FIXTURE").unwrap());
+    let now = Utc::now().timestamp();
+    let key = "rust-reference-mailgun-signing";
+    let values = [
+        ("From", "rust-sender@example.invalid"),
+        ("From", "rust-duplicate@example.invalid"),
+        (
+            "To",
+            "\"Rust Inbox, Primary\" <rust-inbox@example.invalid>, rust-other@example.invalid",
+        ),
+        ("Cc", "rust-review@example.invalid"),
+        ("Subject", "rust-primary"),
+        ("Subject", "rust-shadow"),
+        ("body-plain", "rust-plain"),
+        ("body-html", "<p>rust-html</p>"),
+        ("Message-Id", "<rust-message@example.invalid>"),
+        ("In-Reply-To", "<rust-previous@example.invalid>"),
+        (
+            "References",
+            "<rust-original@example.invalid> <rust-previous@example.invalid>",
+        ),
+        (
+            "message-headers",
+            r#"[["Received","rust-a"],["Received","rust-b"],["Date","Thu, 12 Feb 2026 10:00:00 +0000"]]"#,
+        ),
+        ("attachment-count", "4"),
+        ("attachment-01", r#"{"name":"rust-leading-zero.txt"}"#),
+        ("attachment-+1", r#"{"name":"rust-plus-index.txt"}"#),
+        (
+            "attachment-1",
+            r#"{"name":"rust-inbound.txt","content":"cnVzdA==","size":4,"content-id":"rust-inline"}"#,
+        ),
+        ("attachment-2", "invalid JSON"),
+        ("attachment-4", r#"{"content-type":"image/png"}"#),
+    ];
+    let valid = String::from_utf8(signed(key, now, &values)).unwrap();
+    let fallback = json!({"sender":"rust-fallback@example.invalid","recipient":"rust-inbox@example.invalid",
+        "subject":43,"body-plain":true,"timestamp":1770880000,"message-headers":"invalid JSON"});
+    let deliveries = [json!(valid), fallback];
+    let signatures = [
+        valid,
+        String::from_utf8(signed("rust-forged-mailgun-signing", now, &values)).unwrap(),
+        String::from_utf8(signed(key, now - 3600, &values)).unwrap(),
+        "timestamp=invalid&token=rust-invalid".to_owned(),
+    ];
+    let reply_data = json!({"textBody":"rust-reply","htmlBody":"<p>rust-reply</p>",
+        "attachments":[{"name":"rust-response.txt","contentType":"text/plain","contentBase64":"cnVzdA==","contentId":"rust-response-inline"}],
+        "headers":{"X-Rust-Thread":"rust-reference"}});
+    let input = json!({"deliveries":deliveries,"signatures":signatures});
+    let reply_input = reply_data.to_string();
+    let reference = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("MAILGUN_API_KEY", key)
+            .arg(fixture.join("reference.mjs"))
+            .arg(input.to_string())
+            .arg(reply_input)
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        reference.status.success(),
+        "published inbound email fixture failed"
+    );
+    let expected: Value = serde_json::from_slice(&reference.stdout).unwrap();
+
+    let bonds = Arc::new(Registry::default());
+    let capture = Arc::new(CapturedReply::default());
+    bonds.bond(EMAILS, capture.clone());
+    let mail = MailgunInbound::new(Some(SecretValue::new(key)), None, bonds);
+    let headers = http::HeaderMap::new();
+    let mut native_messages = Vec::new();
+    for delivery in &deliveries {
+        let payload = match delivery {
+            Value::String(form) => Payload::Raw(form.as_bytes()),
+            Value::Object(fields) => Payload::Fields(fields),
+            _ => unreachable!("fixture uses a raw form or object"),
+        };
+        native_messages.push(mail.parse_webhook(&headers, payload).await.unwrap());
+    }
+    let mut native_signatures = Vec::new();
+    for body in &signatures {
+        native_signatures.push(
+            mail.verify_signature(&headers, body.as_bytes())
+                .await
+                .unwrap(),
+        );
+    }
+    assert_eq!(native_signatures, [true, false, false, false]);
+    assert_eq!(expected["signatures"], json!(native_signatures));
+    assert_eq!(expected["messages"], json!(native_messages));
+    assert_eq!(expected["supportsReply"], mail.supports_reply());
+    let result = mail
+        .reply_to(
+            &native_messages[0],
+            serde_json::from_value(reply_data).unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(expected["reply"], json!(result));
+    assert_eq!(expected["sent"], capture.0.lock().unwrap().take().unwrap());
 }

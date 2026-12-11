@@ -1590,6 +1590,14 @@ jobs:
           cp crates/auth/tests/device-postgres-reference.mjs "$fixture/device-reference.mjs"
           MOLECULE_TEST_API_KEY_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-auth --locked --test auth_contract postgres_api_keys_share_rust_generated_tables_with_the_published_service -- --ignored --exact
           MOLECULE_TEST_DEVICE_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-auth --locked --test auth_contract postgres_auth_opens_existing_typescript_user_and_device_tables -- --ignored --exact
+      - name: Compare Mailgun inbound forms and replies with the published bond
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-emails-inbound-mailgun@1.0.5 @molecule/api-emails@1.0.4
+          cp crates/email-inbound/tests/mailgun-inbound-reference.mjs "$fixture/reference.mjs"
+          MOLECULE_TEST_MAILGUN_INBOUND_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-email-inbound-mailgun --locked --test mailgun_inbound_contract mailgun_inbound_matches_published_form_and_threaded_reply_contract -- --ignored --exact
       - name: Compare resource HTTP contracts with published Express packages
         working-directory: rust
         env:
