@@ -10242,6 +10242,24 @@
           "path": "go/bonds/emails/ses/ses_test.go",
           "case": "TestSESMailboxSimulatorLive",
           "receipt": "go/evidence/vendor-live-ses-preflight-4f4635e488.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/emails/ses/published_test.go",
+          "case": "TestPublishedSESMail/attachment-only",
+          "receipt": "go/evidence/stub-server-ses-attachments-917e51825b.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/emails/ses/published_test.go",
+          "case": "TestPublishedSESMail/attachments-only",
+          "receipt": "go/evidence/stub-server-ses-attachments-917e51825b.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/emails/ses/ses_test.go",
+          "case": "TestSESMailboxSimulatorLive/attachment-only",
+          "receipt": "go/evidence/vendor-live-ses-attachment-917e51825b.json"
         }
       ],
       "implementation": [
