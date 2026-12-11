@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -17,6 +18,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/bonds/payments/stripe"
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/entitlements"
 	"github.com/molecule-dev/molecule/go/core/payments"
@@ -135,7 +137,8 @@ func userBillingHTTP(t *testing.T, pool database.Pool) {
 		}
 		return fmt.Errorf("store endpoint unavailable in the fixture")
 	}}
-	f := newResourceFixture(t, Config{Database: pool, Clock: func() time.Time { return now }, Resources: []Resource{ResourceUser, ResourcePayment},
+	captured := &capturedAnalytics{events: make(chan analytics.Event, 16)}
+	f := newResourceFixture(t, Config{Database: pool, Clock: func() time.Time { return now }, Resources: []Resource{ResourceUser, ResourcePayment}, Analytics: captured,
 		BillingProviders: map[string]payments.Verifier{"stripe": provider, "go-store": receipts,
 			"go-verification-off": verificationOff, "go-notifications-off": notificationsOff},
 		BillingRedirects: payments.RedirectConfig{AppOrigin: "https://example.test", BillingReturn: "/go-billing"},
@@ -271,5 +274,24 @@ func userBillingHTTP(t *testing.T, pool database.Pool) {
 		"user.payment.transactionAlreadyClaimed")
 	if acknowledgements != 1 {
 		t.Fatal("only the accepted owner should trigger receipt acknowledgement")
+	}
+	if err := f.runtime.Close(); err != nil {
+		t.Fatal("the app did not drain payment analytics")
+	}
+	close(captured.events)
+	var recorded []analytics.Event
+	for event := range captured.events {
+		if strings.HasPrefix(event.Name, "payment.record_") {
+			recorded = append(recorded, event)
+		}
+	}
+	want := []analytics.Event{
+		{Name: "payment.record_stored", UserID: userID, Properties: analytics.Properties{"platformKey": "stripe", "productId": "prod_go_plan"}},
+		{Name: "payment.record_store_conflict", UserID: otherID, Properties: analytics.Properties{"platformKey": "stripe", "productId": "prod_go_plan"}},
+		{Name: "payment.record_stored", UserID: otherID, Properties: analytics.Properties{"platformKey": "go-store", "productId": "go-native-product"}},
+		{Name: "payment.record_store_conflict", UserID: thirdID, Properties: analytics.Properties{"platformKey": "go-store", "productId": "go-native-product"}},
+	}
+	if !reflect.DeepEqual(recorded, want) {
+		t.Fatalf("payment analytics captured %d events, expected %d first claims and conflicts with public fields", len(recorded), len(want))
 	}
 }

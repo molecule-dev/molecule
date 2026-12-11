@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/logger"
 	"github.com/molecule-dev/molecule/go/core/payments"
@@ -365,7 +366,9 @@ func (h handlers) verifyUserPayment(w http.ResponseWriter, r *http.Request, view
 }
 
 func (h handlers) applyVerifiedPlan(ctx context.Context, user, platform string, flow payments.VerificationFlow, plan payments.Plan, verified payments.Verified, receipt *string) error {
-	return h.billing.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
+	productID := firstSet(verified.ProductID, verified.PriceID)
+	attemptedRecord := false
+	err := h.billing.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
 		locked, err := resourcewire.LockOwner(ctx, tx, user)
 		if err != nil {
 			return err
@@ -395,7 +398,7 @@ func (h handlers) applyVerifiedPlan(ctx context.Context, user, platform string, 
 			}
 		}
 		if bound == nil {
-			productID := firstSet(verified.ProductID, verified.PriceID)
+			attemptedRecord = true
 			if err := h.billing.ledger.StoreIn(ctx, tx, payments.Record{UserID: user, Platform: platform, ProductID: productID,
 				TransactionID: verified.TransactionID, Receipt: receipt, Data: map[string]any{"customerId": verified.CustomerID}}); err != nil {
 				return err
@@ -408,6 +411,20 @@ func (h handlers) applyVerifiedPlan(ctx context.Context, user, platform string, 
 		}
 		return err
 	})
+	// A successful record event represents a committed claim and entitlement.
+	var event string
+	switch {
+	case errors.Is(err, payments.ErrRecordConflict):
+		event = "payment.record_store_conflict"
+	case attemptedRecord && err != nil:
+		event = "payment.record_store_failed"
+	case attemptedRecord:
+		event = "payment.record_stored"
+	}
+	if event != "" {
+		recordUserEvent(h.resourceEvents, event, user, analytics.Properties{"platformKey": platform, "productId": productID})
+	}
+	return err
 }
 
 func billingResult(w http.ResponseWriter, err error, status int, result any, key, message string) {
