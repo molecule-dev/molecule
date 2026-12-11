@@ -2258,6 +2258,12 @@
         "case": "pgvector_live_collection_and_similarity_contract",
         "mode": "local-live",
         "path": "rust/crates/vector/tests/pgvector_contract.rs",
+        "receipt": "rust/evidence/pgvector-serialized-bootstrap-local-live.json"
+      },
+      {
+        "case": "pgvector_live_collection_and_similarity_contract",
+        "mode": "local-live",
+        "path": "rust/crates/vector/tests/pgvector_contract.rs",
         "receipt": "rust/evidence/pgvector-published-interoperation-local-live.json"
       },
       {
