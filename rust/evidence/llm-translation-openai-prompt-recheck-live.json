@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "4a66f30158f676504eafdbfd5790a90096e6846d",
+  "sourceTree": "f738b4dadf5d8f9b530f8df6d157e677b05dc8d3",
+  "environment": "saved molecule Codex Cloud",
+  "path": "rust/crates/ai-text/tests/translation_contract.rs",
+  "case": "llm_translation_live_openai_keeps_protected_text",
+  "scope": {
+    "configuredCredentialBindings": 1,
+    "operation": "Translate one synthetic sentence via gpt-4o-mini and preserve the exact protected literal once",
+    "fixturePrefix": "rust-"
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

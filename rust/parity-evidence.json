@@ -2112,6 +2112,18 @@
   "@molecule/api-ai-translation-llm": {
     "checks": [
       {
+        "case": "llm_translation_matches_published_batch_routing_prompts_and_catalog",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-text/tests/translation_contract.rs",
+        "receipt": "rust/evidence/llm-translation-published-prompt-and-routing-contract.json"
+      },
+      {
+        "case": "llm_translation_live_openai_keeps_protected_text",
+        "mode": "vendor-live",
+        "path": "rust/crates/ai-text/tests/translation_contract.rs",
+        "receipt": "rust/evidence/llm-translation-openai-prompt-recheck-live.json"
+      },
+      {
         "case": "llm_translation_retries_batches_and_keeps_protected_literals",
         "mode": "contract",
         "path": "rust/crates/ai-text/tests/translation_contract.rs"
