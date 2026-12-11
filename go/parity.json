@@ -4883,7 +4883,7 @@
           "mode": "local-live",
           "path": "go/utilities/audiorender/http_test.go",
           "case": "TestAudioHTTPJobsLive",
-          "receipt": "go/evidence/local-live-audio-capacity-f69e68d705.json"
+          "receipt": "go/evidence/local-live-audio-route-validation-ba442a9b85.json"
         },
         {
           "mode": "local-live",
@@ -4943,6 +4943,12 @@
           "path": "go/utilities/audiorender/render_test.go",
           "case": "TestAudioQueuedRemoteMediaRequiresTrustedOptions",
           "receipt": "go/evidence/local-live-audio-remote-media-4f5dc20440.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/audiorender/published_typescript_test.go",
+          "case": "TestAudioRequestValidationMatchesPublishedHandler/published-handler",
+          "receipt": "go/evidence/local-live-audio-route-validation-ba442a9b85.json"
         }
       ],
       "implementation": [
