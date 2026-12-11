@@ -3,10 +3,16 @@ package bullmq
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/json"
 	"encoding/pem"
 	"io"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -44,7 +50,11 @@ func TestBullMQCustomCARedisLive(t *testing.T) {
 	certificateHost := httptest.NewTLSServer(http.NotFoundHandler())
 	certificate := certificateHost.TLS.Certificates[0]
 	certificateHost.Close()
-	listener, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{certificate}, MinVersion: tls.VersionTLS12})
+	clientRoots, clientCertificate, clientKey := testClientIdentity(t)
+	listener, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{
+		Certificates: []tls.Certificate{certificate}, MinVersion: tls.VersionTLS12,
+		ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: clientRoots,
+	})
 	if err != nil {
 		t.Fatal("could not start the private Redis TLS listener")
 	}
@@ -56,7 +66,15 @@ func TestBullMQCustomCARedisLive(t *testing.T) {
 	}
 	address.Host = listener.Addr().String()
 	rootCA := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certificate.Certificate[0]})
-	options := Config{RedisURL: address.String(), NodeDir: directory, QueueName: queue, TLS: &TLSOptions{RootCAPEM: rootCA}}
+	options := Config{RedisURL: address.String(), NodeDir: directory, QueueName: queue,
+		TLS: &TLSOptions{RootCAPEM: rootCA, ServerName: "example.com", ClientCertPEM: clientCertificate, ClientKeyPEM: clientKey}}
+	withoutIdentity := options
+	withoutIdentity.TLS = &TLSOptions{RootCAPEM: rootCA, ServerName: options.TLS.ServerName}
+	withoutIdentity.RequestTimeout = time.Second
+	if unverified, err := New(t.Context(), withoutIdentity); err == nil {
+		_ = unverified.Close(t.Context())
+		t.Fatal("the mutual TLS listener accepted a worker without a client identity")
+	}
 	provider, err := New(t.Context(), options)
 	if err != nil {
 		t.Fatal("the BullMQ worker did not connect through the configured private CA")
@@ -70,7 +88,8 @@ func TestBullMQCustomCARedisLive(t *testing.T) {
 	if err != nil || len(jobs) != 1 || jobs[0].ID != job {
 		t.Fatal("the private TLS connection could not read the persisted schedule")
 	}
-	input, err := json.Marshal(map[string]string{"endpoint": address.String(), "queue": queue, "ca": string(rootCA)})
+	input, err := json.Marshal(map[string]string{"endpoint": address.String(), "queue": queue, "ca": string(rootCA),
+		"cert": string(clientCertificate), "key": string(clientKey), "servername": options.TLS.ServerName})
 	if err != nil {
 		t.Fatal("could not encode the private Redis TLS fixture")
 	}
@@ -78,8 +97,8 @@ func TestBullMQCustomCARedisLive(t *testing.T) {
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createProvider} from '@molecule/api-cron-bullmq';
-const {endpoint,queue,ca} = JSON.parse(readFileSync(0));
-const provider = createProvider({connection:{url:endpoint,tls:{ca}},queueName:queue});
+const {endpoint,queue,ca,cert,key,servername} = JSON.parse(readFileSync(0));
+const provider = createProvider({connection:{url:endpoint,tls:{ca,cert,key,servername}},queueName:queue});
 try {
   await provider.cancel('go-tls-cron');
   await provider.schedule('go-tls-cron-ts','0 0 1 1 *',async()=>{});
@@ -100,6 +119,34 @@ try {
 	if err := provider.Cancel("go-tls-cron-ts"); err != nil {
 		t.Fatal("the Go worker could not remove the published provider's Redis scheduler through TLS")
 	}
+}
+
+func testClientIdentity(t *testing.T) (*x509.CertPool, []byte, []byte) {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal("could not generate a synthetic Redis client key")
+	}
+	issued := time.Now()
+	identity := &x509.Certificate{
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "go-cron-tls-client"},
+		NotBefore: issued.Add(-time.Minute), NotAfter: issued.Add(time.Hour),
+		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	}
+	certificate, err := x509.CreateCertificate(rand.Reader, identity, identity, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal("could not create the trusted synthetic Redis client identity")
+	}
+	encodedKey, err := x509.MarshalECPrivateKey(key)
+	if err != nil {
+		t.Fatal("could not encode the synthetic Redis client key")
+	}
+	encodedCertificate := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certificate})
+	roots := x509.NewCertPool()
+	if !roots.AppendCertsFromPEM(encodedCertificate) {
+		t.Fatal("could not trust the synthetic Redis client identity")
+	}
+	return roots, encodedCertificate, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: encodedKey})
 }
 
 func serveRedisTLS(listener net.Listener, address string) {
