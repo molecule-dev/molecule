@@ -9367,6 +9367,12 @@
   "@molecule/api-media-streaming-hls": {
     "checks": [
       {
+        "case": "hls_live_ffmpeg_segments_and_transcodes_local_media",
+        "mode": "local-live",
+        "path": "rust/crates/media-streaming/tests/streaming_contract.rs",
+        "receipt": "rust/evidence/hls-ffmpeg-published-wire-local-live.json"
+      },
+      {
         "case": "hls_playlists_match_wire_text_and_reject_invalid_atoms",
         "mode": "contract",
         "path": "rust/crates/media-streaming/tests/streaming_contract.rs"
@@ -9387,7 +9393,7 @@
       "rust/crates/media-streaming/src/hls.rs",
       "rust/crates/media-streaming/src/hls/playlist.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-middleware-analytics": {
     "checks": [

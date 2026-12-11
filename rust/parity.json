@@ -11466,8 +11466,14 @@
       "dependencies": [
         "@molecule/api-media-streaming"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "hls_live_ffmpeg_segments_and_transcodes_local_media",
+          "mode": "local-live",
+          "path": "rust/crates/media-streaming/tests/streaming_contract.rs",
+          "receipt": "rust/evidence/hls-ffmpeg-published-wire-local-live.json"
+        },
         {
           "case": "hls_playlists_match_wire_text_and_reject_invalid_atoms",
           "mode": "contract",
