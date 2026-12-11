@@ -35,6 +35,48 @@ func TestStandardProcessServesLiveReadinessAndDrains(t *testing.T) {
 	t.Run("https", func(t *testing.T) { standardProcess(t, true) })
 }
 
+func TestStandardProcessCleansUpFailedStartup(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	var closed atomic.Int32
+	startupFailure := errors.New("go-startup-fixture")
+	options := defaulthttp.Options{
+		Setup: func(_ context.Context, registry *bond.Registry) error {
+			provider, err := processlifecycle.GetProvider(registry)
+			if err != nil {
+				return err
+			}
+			_, err = provider.RegisterShutdownHook(processlifecycle.ShutdownHook{Name: "go-resource", Run: func(ctx context.Context) error {
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+				closed.Add(1)
+				return nil
+			}})
+			return err
+		},
+		AfterSetup: func(context.Context, *bond.Registry) error {
+			cancel()
+			return startupFailure
+		},
+		Mount: func(context.Context, chi.Router) error { return nil },
+	}
+	report, err := defaulthttp.Serve(ctx, listener, options, nethttp.ServeOptions{DrainTimeout: time.Second})
+	if !errors.Is(err, startupFailure) || report.State != processlifecycle.Stopped || report.Reason != "startup failed" ||
+		closed.Load() != 1 || len(report.Hooks) != 1 || !report.Hooks[0].OK {
+		t.Fatal("the canceled startup did not report and release its registered resource")
+	}
+	if conn, err := net.DialTimeout("tcp", listener.Addr().String(), time.Second); err == nil {
+		_ = conn.Close()
+		t.Fatal("the failed startup retained its listener")
+	}
+}
+
 func TestStandardProcessCanLeaveLifecycleWithCaller(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()

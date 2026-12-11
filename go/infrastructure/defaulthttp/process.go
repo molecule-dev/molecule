@@ -33,7 +33,20 @@ func Serve(ctx context.Context, listener net.Listener, options Options, lifecycl
 	}
 	server, err := NewHTTPServer(ctx, listener.Addr().String(), options, hooks...)
 	if err != nil {
-		return processlifecycle.ShutdownReport{}, err
+		_ = listener.Close()
+		if options.DisableLifecycle {
+			return processlifecycle.ShutdownReport{}, err
+		}
+		provider, providerErr := processlifecycle.GetProvider(options.Registry)
+		if providerErr != nil {
+			return processlifecycle.ShutdownReport{}, err
+		}
+		// Startup may have opened resources before a later hook returned an
+		// error or the caller canceled. Release them before returning ownership.
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), nethttp.ResolveShutdownTimings(lifecycle).DrainTimeout)
+		defer cancel()
+		report, cleanupErr := provider.RunShutdownHooks(cleanup, "startup failed")
+		return report, errors.Join(err, cleanupErr)
 	}
 	if options.Configuration != nil {
 		go logStartupReport(ctx, options.Configuration)
