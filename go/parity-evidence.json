@@ -4017,7 +4017,7 @@
         "mode": "local-live",
         "path": "go/utilities/canvasrender/canvas_test.go",
         "case": "TestCanvasChromiumPNGAndPDFLive",
-        "receipt": "go/evidence/local-live-canvas-export-12afcc03be.json"
+        "receipt": "go/evidence/local-live-canvas-svg-precision-e2322f0a45.json"
       },
       {
         "mode": "local-live",
@@ -4030,6 +4030,12 @@
         "path": "go/utilities/canvasrender/canvas_test.go",
         "case": "TestCanvasPortablePDF",
         "receipt": "go/evidence/local-live-canvas-export-12afcc03be.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/canvasrender/canvas_test.go",
+        "case": "TestCanvasSVGFractionalCoordinates/published-svg",
+        "receipt": "go/evidence/local-live-canvas-svg-precision-e2322f0a45.json"
       }
     ]
   },
