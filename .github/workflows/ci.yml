@@ -1615,6 +1615,14 @@ jobs:
           openssl req -new -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 1 -subj /CN=rust-web-push-fixture -addext 'subjectAltName=IP:127.0.0.1' -addext 'basicConstraints=critical,CA:TRUE' -keyout "$fixture/key.pem" -out "$fixture/cert.pem"
           cp crates/web-push/tests/web-push-reference.mjs "$fixture/reference.mjs"
           MOLECULE_TEST_WEB_PUSH_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-push-notifications-web-push --locked --test web_push_contract
+      - name: Compare link previews with the published HTTP utility
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-link-preview@1.0.6
+          cp crates/page-metadata/tests/link-preview-reference.mjs "$fixture/reference.mjs"
+          MOLECULE_TEST_LINK_PREVIEW_JS_FIXTURE="$fixture" cargo +stable test -p molecule-api-page-metadata --locked --test link_preview_contract --test oembed_contract
       - name: Compare resource HTTP contracts with published Express packages
         working-directory: rust
         env:

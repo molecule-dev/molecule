@@ -31,15 +31,20 @@ pub(crate) struct Metadata {
 
 impl Metadata {
     pub fn parse(html: &str) -> Self {
-        Self::parse_with_limit(html, HEAD_LIMIT)
+        let limit = if html.len() > HEAD_LIMIT && HEAD_END.is_match(html) {
+            TAGS.captures_iter(html)
+                .find_map(|capture| capture.name("end").and_then(|_| capture.get(0)))
+                .map(|tag| tag.start())
+                .filter(|end| *end > 0)
+                .unwrap_or(HEAD_LIMIT)
+        } else {
+            HEAD_LIMIT
+        };
+        Self::parse_with_limit(html, limit)
     }
 
     pub fn discover_oembed(html: &str) -> Option<String> {
-        let limit = HEAD_END
-            .find(html)
-            .filter(|head| head.start() > 0)
-            .map_or(HEAD_LIMIT, |head| head.start());
-        Self::parse_with_limit(html, limit).oembed
+        Self::parse(html).oembed
     }
 
     fn parse_with_limit(html: &str, limit: usize) -> Self {

@@ -1,5 +1,7 @@
 use std::{
     collections::HashMap,
+    path::PathBuf,
+    process::Command,
     sync::{
         Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
@@ -87,6 +89,49 @@ async fn preview_follows_a_checked_redirect_caps_bodies_and_caches_successes() {
     assert_eq!(service.hits.load(Ordering::SeqCst), 1);
     let ttl = cache.entries.lock().unwrap()[&input].1;
     assert_eq!(ttl, Duration::from_millis(15_125));
+    let complete = client.preview(&service.uri("/late-head")).await.unwrap();
+    assert_eq!(
+        complete.title.as_deref(),
+        Some("Rust closed head with late metadata")
+    );
+    assert_eq!(
+        complete.description.as_deref(),
+        Some("Rust late description")
+    );
+    let incomplete = late_head_markup().trim_end_matches("</head>").to_owned();
+    assert!(parse_html(&incomplete, &input).title.is_none());
+    if let Some(reference) = std::env::var_os("MOLECULE_TEST_LINK_PREVIEW_JS_FIXTURE") {
+        let observed = published_preview(PathBuf::from(reference), &service).await;
+        assert_eq!(observed["redirected"], json!(preview));
+        assert_eq!(observed["lateHead"], json!(complete));
+        assert_eq!(observed["ttl"], json!(ttl.as_millis()));
+        assert_eq!(
+            observed["image"],
+            json!(resolve_url(Some("../cover.png"), &preview.url))
+        );
+        let limited = LinkPreviews::new(PreviewOptions {
+            fetch: FetchOptions {
+                network: NetworkPolicy::LoopbackOnly(service.address),
+                max_redirects: 1,
+                ..FetchOptions::default()
+            },
+            ..PreviewOptions::default()
+        })
+        .unwrap();
+        let mut refusals = Vec::new();
+        for path in ["/json", "/loop", "/unavailable"] {
+            refusals.push(
+                limited
+                    .preview(&service.uri(path))
+                    .await
+                    .unwrap_err()
+                    .code
+                    .as_str(),
+            );
+        }
+        assert_eq!(observed["refusals"], json!(refusals));
+        assert_eq!(service.hits.load(Ordering::SeqCst), 2);
+    }
 
     let truncated = LinkPreviews::new(PreviewOptions {
         fetch: FetchOptions {
@@ -106,6 +151,26 @@ async fn preview_follows_a_checked_redirect_caps_bodies_and_caches_successes() {
             .as_deref(),
         Some("Usable prefix")
     );
+}
+
+async fn published_preview(fixture: PathBuf, service: &Receiver) -> serde_json::Value {
+    let origin = service.uri("/");
+    let result = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(fixture.join("reference.mjs"))
+            .arg(origin)
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        result.status.success(),
+        "published link preview fixture failed"
+    );
+    serde_json::from_slice(&result.stdout).unwrap()
 }
 
 #[tokio::test]
@@ -225,6 +290,7 @@ impl Receiver {
                 get(|| async { Redirect::temporary("/pages/final") }),
             )
             .route("/pages/final", get(final_page))
+            .route("/late-head", get(|| async { Html(late_head_markup()) }))
             .route("/large", get(large_page))
             .route("/utf8", get(|| async { Html("\u{feff}A📖Z") }))
             .route(
@@ -258,6 +324,13 @@ impl Receiver {
     fn uri(&self, path: &str) -> String {
         format!("http://{}{path}", self.address)
     }
+}
+
+fn late_head_markup() -> String {
+    format!(
+        r#"<head><!-- {} --><title>Rust closed head with late metadata</title><meta name="description" content="Rust late description"></head>"#,
+        "x".repeat(270_000)
+    )
 }
 
 impl Drop for Receiver {
