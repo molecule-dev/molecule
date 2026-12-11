@@ -26626,6 +26626,18 @@
         "path": "go/bonds/realtime/yjs/yjs_test.go",
         "case": "TestServerAwarenessSynchronizesWithExistingAndLatePeers",
         "receipt": "go/evidence/local-live-yjs-server-awareness-4a29a151e8.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/realtime/yjs/node_test.go",
+        "case": "TestPublishedYjsRoomLifecycle",
+        "receipt": "go/evidence/local-live-yjs-room-lifecycle-b77b90967e.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/realtime/yjs/node_test.go",
+        "case": "TestYjsNodePeerConvergenceLive",
+        "receipt": "go/evidence/local-live-yjs-room-lifecycle-b77b90967e.json"
       }
     ]
   },
