@@ -25,6 +25,7 @@ const maxFileBytes = 16 << 20
 type guest struct {
 	endpoint string
 	token    string
+	version  string
 	client   httpclient.Client
 }
 
@@ -63,7 +64,7 @@ func (p *Provider) guestFor(wire sandboxWire) (guest, error) {
 			return guest{}, codesandbox.ErrInput
 		}
 	}
-	return guest{endpoint: endpoint, token: wire.GuestToken, client: client}, nil
+	return guest{endpoint: endpoint, token: wire.GuestToken, version: wire.GuestVersion, client: client}, nil
 }
 
 func (p *Provider) handle(wire sandboxWire) (*handle, error) {

@@ -339,6 +339,24 @@ type ArchiveImporter interface {
 	ImportFiles(context.Context, string, io.Reader, ArchiveOptions) error
 }
 
+type SignedArchiveOptions struct {
+	ArchiveOptions
+	MaxSourceBytes int64
+}
+
+// ArchiveReadLease authorizes reading one prepared archive until ExpiresAt.
+// Keep ReadURL private and close the lease to remove the provider's scratch.
+type ArchiveReadLease interface {
+	ReadURL() string
+	ExpiresAt() time.Time
+	Close() error
+}
+
+type SignedArchiveExporter interface {
+	Sandbox
+	ExportArchive(context.Context, string, SignedArchiveOptions) (ArchiveReadLease, error)
+}
+
 // LifecycleController can stop a sandbox's processes and start it again.
 // A stopped handle remains valid. Only persistent storage survives a stop.
 type LifecycleController interface {

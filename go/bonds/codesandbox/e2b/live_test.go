@@ -3,10 +3,13 @@ package e2b
 import (
 	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"errors"
 	"io"
+	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -601,5 +604,94 @@ func TestE2BDenyByDefaultEgressLive(t *testing.T) {
 	result, err := p.VerifyEgress(t.Context())
 	if err != nil || result.State != codesandbox.EgressFiltered {
 		t.Fatalf("the live E2B probe did not demonstrate filtering (%s): %v", result.State, err)
+	}
+}
+
+func TestE2BSignedArchiveReadLeaseLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_E2B_SIGNED_ARCHIVE") != "1" || os.Getenv("E2B_API_KEY") == "" {
+		t.Skip("E2B signed archive verification requires configured credentials and explicit opt-in")
+	}
+	p, err := New(Config{Scope: "go-" + strings.ToLower(rand.Text()), Template: "base", Lifetime: 2 * time.Minute})
+	if err != nil {
+		t.Fatal("could not configure the signed archive fixture")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	instance, err := p.Create(ctx, codesandbox.Create{ProjectID: "go-signed-archive", Ephemeral: true})
+	if err != nil {
+		t.Fatal("could not allocate the signed archive fixture")
+	}
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if err := p.Destroy(cleanup, instance.ID()); err != nil {
+			t.Error("could not clean up the signed archive sandbox")
+		}
+	})
+	const root = "/tmp/go-signed-archive"
+	const content = "go-signed-read-only"
+	result, err := instance.Exec(ctx, "mkdir -- "+root, codesandbox.ExecOptions{})
+	if err != nil || result.ExitCode != 0 || instance.WriteFile(ctx, root+"/go-proof", []byte(content)) != nil {
+		t.Fatal("could not prepare the signed archive data")
+	}
+	const budget = 30 * time.Second
+	start := time.Now()
+	lease, err := instance.(codesandbox.SignedArchiveExporter).ExportArchive(ctx, root,
+		codesandbox.SignedArchiveOptions{ArchiveOptions: codesandbox.ArchiveOptions{MaxBytes: 32 << 10, Timeout: budget}, MaxSourceBytes: 32 << 10})
+	if err != nil {
+		t.Fatal("could not prepare an expiring archive read lease")
+	}
+	defer lease.Close()
+	url, err := url.Parse(lease.ReadURL())
+	if err != nil || url.Scheme != "https" || url.Query().Get("signature") == "" ||
+		url.Query().Get("signature_expiration") != strconv.FormatInt(lease.ExpiresAt().Unix(), 10) ||
+		!lease.ExpiresAt().After(start) || lease.ExpiresAt().After(start.Add(budget)) {
+		t.Fatal("the read lease did not enforce the requested archive deadline")
+	}
+	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	get := func() *http.Response {
+		t.Helper()
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, lease.ReadURL(), nil)
+		if err != nil {
+			t.Fatal("could not construct the read lease request")
+		}
+		response, err := client.Do(request)
+		if err != nil {
+			t.Fatal("the signed read lease could not be reached")
+		}
+		return response
+	}
+	response := get()
+	if response.StatusCode != http.StatusOK {
+		_ = response.Body.Close()
+		t.Fatalf("the signed read lease returned HTTP %d", response.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(response.Body, 32<<10))
+	_ = response.Body.Close()
+	if err != nil {
+		t.Fatal("could not read the signed compressed archive")
+	}
+	zipped, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal("the signed read lease did not serve a gzip archive")
+	}
+	defer zipped.Close()
+	reader := tar.NewReader(zipped)
+	base, err := reader.Next()
+	if err != nil || base.Name != "go-signed-archive/" || base.Typeflag != tar.TypeDir {
+		t.Fatal("the signed archive did not retain its root directory")
+	}
+	entry, err := reader.Next()
+	if err != nil || entry.Name != "go-signed-archive/go-proof" || entry.Size != int64(len(content)) {
+		t.Fatal("the signed archive did not serve the expected member")
+	}
+	proof, err := io.ReadAll(reader)
+	if err != nil || string(proof) != content || lease.Close() != nil {
+		t.Fatal("the signed archive did not restore its bytes or clean up")
+	}
+	response = get()
+	_ = response.Body.Close()
+	if response.StatusCode == http.StatusOK {
+		t.Fatal("the signed URL remained usable after cleanup")
 	}
 }

@@ -54,6 +54,7 @@ type Provider struct {
 }
 
 var _ codesandbox.Provider = (*Provider)(nil)
+var _ codesandbox.HostingProvider = (*Provider)(nil)
 
 var segmentPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$`)
 var referencePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,199}$`)
@@ -120,6 +121,10 @@ func New(config Config) (*Provider, error) {
 
 func (*Provider) Name() string { return "e2b" }
 
+func (*Provider) HostingCapabilities() codesandbox.HostingCapabilities {
+	return codesandbox.HostingCapabilities{}
+}
+
 type mount struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
@@ -153,17 +158,18 @@ type createWire struct {
 }
 
 type sandboxWire struct {
-	ID         string            `json:"sandboxID"`
-	Template   string            `json:"templateID"`
-	Alias      string            `json:"alias"`
-	Domain     string            `json:"domain"`
-	GuestToken string            `json:"envdAccessToken"`
-	State      string            `json:"state"`
-	Metadata   map[string]string `json:"metadata"`
-	StartedAt  time.Time         `json:"startedAt"`
-	EndsAt     time.Time         `json:"endAt"`
-	Mounts     []mount           `json:"volumeMounts"`
-	Lifecycle  *sandboxLifecycle `json:"lifecycle"`
+	ID           string            `json:"sandboxID"`
+	Template     string            `json:"templateID"`
+	Alias        string            `json:"alias"`
+	Domain       string            `json:"domain"`
+	GuestToken   string            `json:"envdAccessToken"`
+	GuestVersion string            `json:"envdVersion"`
+	State        string            `json:"state"`
+	Metadata     map[string]string `json:"metadata"`
+	StartedAt    time.Time         `json:"startedAt"`
+	EndsAt       time.Time         `json:"endAt"`
+	Mounts       []mount           `json:"volumeMounts"`
+	Lifecycle    *sandboxLifecycle `json:"lifecycle"`
 }
 
 func validLifetime(value time.Duration) bool {
