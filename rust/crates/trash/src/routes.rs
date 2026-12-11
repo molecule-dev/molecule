@@ -2,7 +2,7 @@ use std::{num::NonZeroU32, sync::Arc};
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, Query, State},
+    extract::{Path, RawQuery, State},
     http::StatusCode,
     middleware,
     routing::{get, post},
@@ -11,12 +11,15 @@ use molecule_api::{
     bond::Registry,
     data_store::Page,
     i18n::{TranslateOptions, translate},
-    middleware::body::{BodyRejection, JsonBody},
+    middleware::{
+        body::{BodyRejection, JsonBody},
+        validation::query_values,
+    },
     resource::Error,
 };
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use crate::{RESTORE_CALLBACK, Trash, TrashFilter, TrashItem, TrashPage, TrashedItem};
@@ -119,28 +122,22 @@ struct Parent {
     resource_id: String,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ListQuery {
-    resource_type: Option<String>,
-    user_id: Option<Uuid>,
-    include_inactive: Option<String>,
-    limit: Option<String>,
-    offset: Option<String>,
-}
-
-impl ListQuery {
-    fn scope(self, user: Uuid, admin: Admin) -> TrashFilter {
-        TrashFilter {
-            resource_type: self.resource_type.filter(|kind| !kind.is_empty()),
-            user_id: if is_admin(user, admin) {
-                self.user_id
-            } else {
-                Some(user)
-            },
-            include_inactive: matches!(self.include_inactive.as_deref(), Some("1" | "true")),
-        }
-    }
+fn scope(query: &Map<String, Value>, user: Uuid, admin: Admin) -> Result<TrashFilter, uuid::Error> {
+    let field = |key| {
+        query
+            .get(key)
+            .and_then(Value::as_str)
+            .filter(|text| !text.is_empty())
+    };
+    Ok(TrashFilter {
+        resource_type: field("resourceType").map(str::to_owned),
+        user_id: if is_admin(user, admin) {
+            field("userId").map(str::parse::<Uuid>).transpose()?
+        } else {
+            Some(user)
+        },
+        include_inactive: matches!(field("includeInactive"), Some("1" | "true")),
+    })
 }
 
 #[derive(Serialize)]
@@ -171,63 +168,118 @@ async fn create(
             _ => invalid("snapshot: Invalid input"),
         })?
         .value;
+    let item = app
+        .store
+        .trash_item(parse_item(value, parent, user)?)
+        .await
+        .map_err(|_| app.failed("trash.error.trashFailed", "Failed to trash item"))?;
+    Ok((StatusCode::CREATED, Json(item)))
+}
+
+fn parse_item(value: Value, parent: Parent, user: Uuid) -> Result<TrashItem, Error> {
     let Value::Object(mut fields) = value else {
-        return Err(invalid("snapshot: Invalid input"));
+        return Err(invalid(format!(
+            ": Invalid input: expected object, received {}",
+            json_kind(&value)
+        )));
     };
-    let snapshot = fields
-        .remove("snapshot")
-        .ok_or_else(|| invalid("snapshot: Invalid input"))?;
+    let mut issues = Vec::new();
+    let snapshot = fields.remove("snapshot");
+    if snapshot.is_none() {
+        issues.push("snapshot: Invalid input".to_owned());
+    }
     let reason = match fields.remove("reason") {
         None | Some(Value::Null) => None,
         Some(Value::String(reason)) if reason.encode_utf16().count() <= 2_000 => Some(reason),
         Some(Value::String(_)) => {
-            return Err(invalid(
-                "reason: Too big: expected string to have <=2000 characters",
-            ));
+            issues.push("reason: Too big: expected string to have <=2000 characters".to_owned());
+            None
         }
-        _ => return Err(invalid("reason: Invalid input: expected string")),
+        Some(reason) => {
+            issues.push(format!(
+                "reason: Invalid input: expected string, received {}",
+                json_kind(&reason)
+            ));
+            None
+        }
     };
-    let ttl_ms = match fields.remove("ttlMs") {
-        None | Some(Value::Null) => None,
-        Some(value) => Some(
-            value
-                .as_u64()
-                .filter(|ttl| *ttl > 0)
-                .ok_or_else(|| invalid("ttlMs: Expected a positive integer"))?,
-        ),
+    let ttl_ms = retention(fields.get("ttlMs"), &mut issues);
+    if !issues.is_empty() {
+        return Err(invalid(issues.join(", ")));
+    }
+    Ok(TrashItem {
+        resource_type: parent.resource_type,
+        resource_id: parent.resource_id,
+        snapshot: snapshot.expect("missing snapshot recorded as a validation issue"),
+        user_id: Some(user),
+        reason,
+        ttl_ms,
+    })
+}
+
+fn retention(value: Option<&Value>, issues: &mut Vec<String>) -> Option<u64> {
+    const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
+    let value = value.filter(|value| !value.is_null())?;
+    let Some(ttl) = value.as_f64() else {
+        issues.push(format!(
+            "ttlMs: Invalid input: expected number, received {}",
+            json_kind(value)
+        ));
+        return None;
     };
-    let item = app
-        .store
-        .trash_item(TrashItem {
-            resource_type: parent.resource_type,
-            resource_id: parent.resource_id,
-            snapshot,
-            user_id: Some(user),
-            reason,
-            ttl_ms,
-        })
-        .await
-        .map_err(|_| app.failed("trash.error.trashFailed", "Failed to trash item"))?;
-    Ok((StatusCode::CREATED, Json(item)))
+    if ttl.fract() != 0.0 {
+        issues.push("ttlMs: Invalid input: expected int, received number".to_owned());
+        return None;
+    }
+    if ttl > MAX_SAFE_INTEGER {
+        issues.push("ttlMs: Too big: expected int to be <=9007199254740991".to_owned());
+        return None;
+    }
+    if ttl < -MAX_SAFE_INTEGER {
+        issues.push("ttlMs: Too small: expected int to be >=-9007199254740991".to_owned());
+    }
+    if ttl <= 0.0 {
+        issues.push("ttlMs: Too small: expected number to be >0".to_owned());
+        return None;
+    }
+    Some(ttl as u64)
+}
+
+fn json_kind(value: &Value) -> &'static str {
+    match value {
+        Value::Null => "null",
+        Value::Bool(_) => "boolean",
+        Value::Number(_) => "number",
+        Value::String(_) => "string",
+        Value::Array(_) => "array",
+        Value::Object(_) => "object",
+    }
 }
 
 async fn list(
     State(app): State<TrashRoutes>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     admin: Admin,
-    Query(query): Query<ListQuery>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<TrashPage>, Error> {
+    let query = query_values(query.as_deref().unwrap_or_default());
+    let first = |key| match query.get(key) {
+        Some(Value::Array(values)) => values.first().and_then(Value::as_str),
+        value => value.and_then(Value::as_str),
+    };
     let page = Page::from_query(
-        query.limit.as_deref(),
-        query.offset.as_deref(),
+        first("limit"),
+        first("offset"),
         NonZeroU32::new(20).unwrap(),
         NonZeroU32::new(500).unwrap(),
     );
+    let failure = || app.failed("trash.error.listFailed", "Failed to list trashed items");
+    let scoped = scope(&query, user, admin).map_err(|_| failure())?;
     let result = app
         .store
-        .list_trashed_items(query.scope(user, admin), page)
+        .list_trashed_items(scoped, page)
         .await
-        .map_err(|_| app.failed("trash.error.listFailed", "Failed to list trashed items"))?;
+        .map_err(|_| failure())?;
     Ok(Json(result))
 }
 
@@ -235,13 +287,16 @@ async fn count(
     State(app): State<TrashRoutes>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     admin: Admin,
-    Query(query): Query<ListQuery>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<Count>, Error> {
+    let query = query_values(query.as_deref().unwrap_or_default());
+    let failure = || app.failed("trash.error.countFailed", "Failed to count trashed items");
+    let scoped = scope(&query, user, admin).map_err(|_| failure())?;
     let total = app
         .store
-        .count_trashed_items(query.scope(user, admin))
+        .count_trashed_items(scoped)
         .await
-        .map_err(|_| app.failed("trash.error.countFailed", "Failed to count trashed items"))?;
+        .map_err(|_| failure())?;
     Ok(Json(Count { total }))
 }
 
@@ -331,10 +386,10 @@ async fn purge(
     Ok(Json(item))
 }
 
-fn invalid(message: &'static str) -> Error {
+fn invalid(message: impl Into<String>) -> Error {
     Error::new(
         StatusCode::BAD_REQUEST,
         "trash.error.validationFailed",
-        message,
+        message.into(),
     )
 }

@@ -92,6 +92,42 @@ async fn run_contract(database: Arc<dyn Database>, fixture: String, isolate_expi
             "POST",
             &path,
             Some(&token),
+            json!({"reason":7,"ttlMs":0})
+        )
+        .await
+        .1,
+        json!({"error":"snapshot: Invalid input, reason: Invalid input: expected string, received number, ttlMs: Too small: expected number to be >0","errorKey":"trash.error.validationFailed"})
+    );
+    assert_eq!(
+        call(
+            &app,
+            "POST",
+            &path,
+            Some(&token),
+            json!({"snapshot":{},"ttlMs":1.25})
+        )
+        .await
+        .1["error"],
+        "ttlMs: Invalid input: expected int, received number"
+    );
+    assert_eq!(
+        call(
+            &app,
+            "POST",
+            &path,
+            Some(&token),
+            json!({"snapshot":{},"ttlMs":1e16})
+        )
+        .await
+        .1["error"],
+        "ttlMs: Too big: expected int to be <=9007199254740991"
+    );
+    assert_eq!(
+        call(
+            &app,
+            "POST",
+            &path,
+            Some(&token),
             json!({"snapshot":{},"ttlMs":0})
         )
         .await
@@ -150,6 +186,52 @@ async fn run_contract(database: Arc<dyn Database>, fixture: String, isolate_expi
             .1["total"],
         0
     );
+    assert_eq!(
+        call(
+            &app,
+            "GET",
+            "/trash/count?userId=rust-malformed",
+            Some(&token),
+            Value::Null
+        )
+        .await,
+        (StatusCode::OK, json!({"total":1}))
+    );
+    assert_eq!(
+        call(
+            &app,
+            "GET",
+            "/trash/count?resourceType=note&resourceType=folder",
+            Some(&token),
+            Value::Null
+        )
+        .await,
+        (StatusCode::OK, json!({"total":1}))
+    );
+    assert_eq!(
+        call(
+            &app,
+            "GET",
+            "/trash?limit=1draft&limit=2&offset=%EF%BB%BF1draft&offset=0",
+            Some(&token),
+            Value::Null
+        )
+        .await,
+        (
+            StatusCode::OK,
+            json!({"data":[],"total":1,"limit":1,"offset":1})
+        )
+    );
+    let (bad_filter, body) = call(
+        &admin,
+        "GET",
+        "/trash/count?userId=rust-malformed",
+        Some(&other_token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(bad_filter, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(body["errorKey"], "trash.error.countFailed");
 
     let callback = Arc::new(Callback {
         table: Identifier::new(&fixture).unwrap(),
@@ -205,6 +287,18 @@ async fn run_contract(database: Arc<dyn Database>, fixture: String, isolate_expi
         .1,
         json!({"total":1})
     );
+    assert_eq!(
+        call(
+            &app,
+            "GET",
+            "/trash/count?includeInactive=1&includeInactive=true",
+            Some(&token),
+            Value::Null
+        )
+        .await
+        .1,
+        json!({"total":0})
+    );
 
     let (status, purged) = call(&app, "POST", &purge, Some(&token), Value::Null).await;
     assert_eq!(status, 200);
@@ -226,6 +320,24 @@ async fn run_contract(database: Arc<dyn Database>, fixture: String, isolate_expi
     );
     assert!(store.purge_item_hard(item_id).await.unwrap());
     assert!(!store.purge_item_hard(item_id).await.unwrap());
+    let (created, row) = call(
+        &app,
+        "POST",
+        &path,
+        Some(&token),
+        json!({"snapshot":{"title":"rust decimal"},"ttlMs":1.0}),
+    )
+    .await;
+    assert_eq!(created, StatusCode::CREATED);
+    let ttl = chrono::DateTime::parse_from_rfc3339(row["expiresAt"].as_str().unwrap()).unwrap()
+        - chrono::DateTime::parse_from_rfc3339(row["trashedAt"].as_str().unwrap()).unwrap();
+    assert_eq!(ttl.num_milliseconds(), 1);
+    assert!(
+        store
+            .purge_item_hard(row["id"].as_str().unwrap().parse().unwrap())
+            .await
+            .unwrap()
+    );
 
     if isolate_expiry {
         let expiring = store
