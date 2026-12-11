@@ -1,5 +1,6 @@
-use std::sync::Arc;
+use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::extract::{Path, State};
@@ -11,9 +12,11 @@ use molecule_api::ai_image_generation::ImageInput;
 use molecule_api::ai_video_generation::{Generate, JobState, VIDEO_GENERATION, VideoProvider};
 use molecule_api::bond::Registry;
 use molecule_api::http::HttpError;
-use molecule_api::secrets::SecretValue;
+use molecule_api::secrets::{Definitions, SecretValue};
 use molecule_api_video_generation::{
-    MINIMAX_MODELS, MiniMaxVideo, MiniMaxVideoConfig, PromptExpansion,
+    DEFAULT_BASE_URL, DEFAULT_DURATION_SECONDS, DEFAULT_MODEL, DEFAULT_RATIO, DEFAULT_RESOLUTION,
+    DEFAULT_TIMEOUT, MINIMAX_MODELS, MINIMAX_RATIOS, MINIMAX_RESOLUTIONS, MiniMaxVideo,
+    MiniMaxVideoConfig, PromptExpansion,
 };
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -23,6 +26,7 @@ use url::Url;
 struct Calls {
     submit: AtomicUsize,
     poll: AtomicUsize,
+    wire: Mutex<Vec<Value>>,
 }
 
 async fn submit(
@@ -37,8 +41,15 @@ async fn submit(
     );
     let prompt = body["content"][0]["text"].as_str().unwrap();
     assert_eq!(body["content"][0]["type"], "text");
+    calls.wire.lock().unwrap().push(json!(["POST", body]));
     match prompt {
-        "rust-no-retry" => StatusCode::TOO_MANY_REQUESTS.into_response(),
+        "rust-no-retry" => (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({
+                "error":{"code":"rate_limited","message":"rust-private-fixture-diagnostic"}
+            })),
+        )
+            .into_response(),
         "rust-bad-id" => Json(json!({"task_id":"rust/%2e%2e/item"})).into_response(),
         "rust-no-id" => Json(json!({"base_resp":{"status_code":1004}})).into_response(),
         "rust-text" => {
@@ -61,6 +72,8 @@ async fn submit(
             assert_eq!(body["ratio"], "adaptive");
             Json(json!({"task_id":"rust/image"})).into_response()
         }
+        "rust-portrait" => Json(json!({"task_id":"rust/portrait"})).into_response(),
+        "rust-public-frame" => Json(json!({"task_id":"rust/public-frame"})).into_response(),
         _ => StatusCode::NOT_IMPLEMENTED.into_response(),
     }
 }
@@ -76,12 +89,14 @@ async fn status(
     );
     assert!(!headers.contains_key(header::CONTENT_TYPE));
     calls.poll.fetch_add(1, Ordering::SeqCst);
+    calls.wire.lock().unwrap().push(json!(["GET", id]));
     let payload = match id.as_str() {
         "rust/tasks/text%2Fclip" => {
             json!({"id":id,"status":"succeeded","model":"MiniMax-H3","created_at":1770000000,"updated_at":1770000030,"duration":5,"content":{"url":"https://download.example.test/rust-clip.mp4"}})
         }
         "rust/pending" => json!({"id":id,"status":"queued","updated_at":1770000030}),
         "rust/running" => json!({"id":id,"status":"running"}),
+        "rust/epoch" => json!({"id":id,"status":"cancelled","created_at":0,"updated_at":1.234}),
         "rust/cancelled" => json!({"id":id,"status":"cancelled"}),
         "rust/failed" => {
             json!({"id":id,"status":"failed","error":{"code":101,"message":"rust-fixture-error"}})
@@ -93,8 +108,7 @@ async fn status(
     Json(json!({"task":payload}))
 }
 
-#[tokio::test]
-async fn minimax_video_validates_inputs_and_normalizes_async_task_lifecycle() {
+async fn fixture() -> (String, Arc<Calls>, tokio::task::JoinHandle<()>) {
     let calls = Arc::new(Calls::default());
     let router = Router::new()
         .route("/v2/video_generation", post(submit))
@@ -103,6 +117,12 @@ async fn minimax_video_validates_inputs_and_normalizes_async_task_lifecycle() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base_url = format!("http://{}/", listener.local_addr().unwrap());
     let task = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    (base_url, calls, task)
+}
+
+#[tokio::test]
+async fn minimax_video_validates_inputs_and_normalizes_async_task_lifecycle() {
+    let (base_url, calls, task) = fixture().await;
     let key = SecretValue::new("rust-minimax-video-fixture");
     let registry = Registry::default();
     assert!(registry.get(VIDEO_GENERATION).is_none());
@@ -261,6 +281,184 @@ async fn minimax_video_validates_inputs_and_normalizes_async_task_lifecycle() {
     assert_eq!(result.id, "rust/image");
     assert_eq!(calls.poll.load(Ordering::SeqCst), 7);
     assert_eq!(calls.submit.load(Ordering::SeqCst), 5);
+    task.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published MiniMax video provider"]
+async fn minimax_video_matches_published_tasks_and_safe_diagnostics() {
+    let (base, calls, task) = fixture().await;
+    let base = format!("{base}//");
+    let endpoint = base.clone();
+    let module = std::env::var_os("MOLECULE_TEST_MINIMAX_VIDEO_JS_MODULE").unwrap();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/minimax-video-reference.mjs"
+            ))
+            .arg(module)
+            .arg(endpoint)
+            .env_remove("MINIMAX_API_KEY")
+            .env_remove("MINIMAX_BASE_URL")
+            .env_remove("MINIMAX_VIDEO_MODEL")
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let mut reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let definitions = Definitions::default();
+    MiniMaxVideo::register_secrets(&definitions);
+    let keys = ["MINIMAX_API_KEY", "MINIMAX_BASE_URL", "MINIMAX_VIDEO_MODEL"].map(|key| {
+        let key = definitions.get(key).unwrap();
+        let mut metadata = json!({"key":key.key,"description":key.description,"helpUrl":key.help_url,"required":key.required});
+        if let Some(example) = key.example {
+            metadata["example"] = json!(example);
+        }
+        metadata
+    });
+    assert_eq!(
+        reference["setup"],
+        json!({
+            "name":"minimax","base":DEFAULT_BASE_URL,"model":DEFAULT_MODEL,"duration":DEFAULT_DURATION_SECONDS,
+            "resolution":DEFAULT_RESOLUTION,"ratio":DEFAULT_RATIO,"timeoutMs":DEFAULT_TIMEOUT.as_millis(),
+            "models":MINIMAX_MODELS,"resolutions":MINIMAX_RESOLUTIONS,"ratios":MINIMAX_RATIOS,"keys":keys,
+            "supportsUpscale":false,
+        })
+    );
+    let key = SecretValue::new("rust-minimax-video-fixture");
+    let default = || MiniMaxVideoConfig {
+        base_url: base.clone(),
+        ..MiniMaxVideoConfig::default()
+    };
+    let provider = MiniMaxVideo::new(&key, default()).unwrap();
+    assert!(!provider.supports_upscale());
+    let max = MiniMaxVideo::new(
+        &key,
+        MiniMaxVideoConfig {
+            default_model: MINIMAX_MODELS[3].to_owned(),
+            prompt_expansion: Some(PromptExpansion::Quality),
+            ..default()
+        },
+    )
+    .unwrap();
+    let jobs = [
+        provider
+            .generate(Generate {
+                prompt: "rust-text",
+                ..Generate::default()
+            })
+            .await
+            .unwrap(),
+        provider
+            .generate(Generate {
+                prompt: "rust-portrait",
+                resolution: Some("1440x2560"),
+                duration_seconds: Some(14.9),
+                seed: Some(10),
+                generate_audio: Some(false),
+                ..Generate::default()
+            })
+            .await
+            .unwrap(),
+        max.generate(Generate {
+            prompt: "rust-image",
+            image: Some(ImageInput::Bytes(&[0xff, 0xd8, 0xff, 0])),
+            width: Some(640),
+            height: Some(480),
+            duration_seconds: Some(5.6),
+            ..Generate::default()
+        })
+        .await
+        .unwrap(),
+        provider
+            .generate(Generate {
+                prompt: "rust-public-frame",
+                model: Some(MINIMAX_MODELS[1]),
+                image: Some(ImageInput::Uri("https://example.invalid/rust-input.png")),
+                ..Generate::default()
+            })
+            .await
+            .unwrap(),
+    ];
+    let mut status = Vec::new();
+    for id in [
+        jobs[0].id.as_str(),
+        "rust/pending",
+        "rust/running",
+        "rust/failed",
+        "rust/epoch",
+    ] {
+        status.push(provider.status(id).await.unwrap());
+    }
+    reference["status"][0]["result"]["durationSeconds"] = json!(
+        reference["status"][0]["result"]["durationSeconds"]
+            .as_f64()
+            .unwrap()
+    );
+    assert_eq!(json!(jobs), reference["jobs"]);
+    assert_eq!(json!(status), reference["status"]);
+    let mut errors = Vec::new();
+    for generate in [
+        Generate {
+            prompt: "rust-no-retry",
+            ..Generate::default()
+        },
+        Generate {
+            prompt: "rust-no-id",
+            ..Generate::default()
+        },
+        Generate {
+            prompt: "rust-invalid",
+            model: Some("rust-no-such-model"),
+            ..Generate::default()
+        },
+        Generate {
+            prompt: "rust-invalid",
+            resolution: Some("640x480"),
+            ..Generate::default()
+        },
+        Generate {
+            prompt: "rust-invalid",
+            resolution: Some("+640x480"),
+            ..Generate::default()
+        },
+        Generate {
+            prompt: "rust-invalid",
+            duration_seconds: Some(3.4),
+            ..Generate::default()
+        },
+    ] {
+        let error = provider
+            .generate_with_diagnostics(generate)
+            .await
+            .err()
+            .unwrap();
+        let code = match error.http {
+            HttpError::Rejected(status) => status,
+            HttpError::InvalidRequest => 400,
+            _ => panic!("unexpected video error"),
+        };
+        assert!(!format!("{error:?}").contains("rust-private-fixture-diagnostic"));
+        errors.push(json!([code, error.code()]));
+    }
+    let missing = provider
+        .status_with_diagnostics("rust/no-output")
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(missing.http, HttpError::Rejected(502));
+    errors.push(json!([502, missing.code()]));
+    assert_eq!(json!(errors), reference["failures"]);
+    let wire = calls.wire.lock().unwrap();
+    assert_eq!(wire.len(), 24);
+    assert_eq!(wire[..12], wire[12..]);
     task.abort();
 }
 

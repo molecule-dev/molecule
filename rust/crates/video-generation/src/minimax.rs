@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{fmt, time::Duration};
 
 use async_trait::async_trait;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -9,9 +9,10 @@ use molecule_api::ai_video_generation::{
     Generate, JobError, JobResult, JobState, JobStatus, VideoJob, VideoProvider,
 };
 use molecule_api::http::HttpError;
-use molecule_api::secrets::{Definition, Definitions, SecretValue};
+use molecule_api::middleware::validation::trim_coercion_whitespace;
+use molecule_api::secrets::{Definition, Definitions, SecretValue, environment};
 use molecule_api_http::ai_transport::secure_endpoint;
-use molecule_api_http::{ServiceClient, accepted, json, send};
+use molecule_api_http::{Incoming, ServiceClient, json, json_with_limit, send};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use url::{Host, Url};
@@ -26,7 +27,41 @@ pub const MINIMAX_MODELS: [&str; 4] = [
 ];
 pub const MINIMAX_RESOLUTIONS: [&str; 3] = ["480P", "768P", "2K"];
 pub const MINIMAX_RATIOS: [&str; 6] = ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"];
+pub const DEFAULT_BASE_URL: &str = "https://api.minimax.io";
+pub const DEFAULT_MODEL: &str = MINIMAX_MODELS[0];
+pub const DEFAULT_DURATION_SECONDS: u8 = 5;
+pub const DEFAULT_RESOLUTION: &str = "768P";
+pub const DEFAULT_RATIO: &str = "16:9";
+pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
 const MAX_REFERENCE_BYTES: usize = 40 * 1024 * 1024;
+const MAX_ERROR_BYTES: usize = 8 * 1024;
+
+/// MiniMax request failure with an optional public vendor code.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MiniMaxVideoError {
+    pub http: HttpError,
+    code: Option<String>,
+}
+
+impl MiniMaxVideoError {
+    pub fn code(&self) -> Option<&str> {
+        self.code.as_deref()
+    }
+}
+
+impl From<HttpError> for MiniMaxVideoError {
+    fn from(http: HttpError) -> Self {
+        Self { http, code: None }
+    }
+}
+
+impl fmt::Display for MiniMaxVideoError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.http.fmt(formatter)
+    }
+}
+
+impl std::error::Error for MiniMaxVideoError {}
 
 #[derive(Clone, Copy, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -46,9 +81,9 @@ pub struct MiniMaxVideoConfig {
 impl Default for MiniMaxVideoConfig {
     fn default() -> Self {
         Self {
-            base_url: "https://api.minimax.io".to_owned(),
-            default_model: MINIMAX_MODELS[0].to_owned(),
-            timeout: Duration::from_secs(120),
+            base_url: DEFAULT_BASE_URL.to_owned(),
+            default_model: DEFAULT_MODEL.to_owned(),
+            timeout: DEFAULT_TIMEOUT,
             prompt_expansion: None,
         }
     }
@@ -61,8 +96,8 @@ pub struct MiniMaxVideo {
 
 impl MiniMaxVideo {
     pub fn new(key: &SecretValue, config: MiniMaxVideoConfig) -> Result<Self, HttpError> {
-        let mut endpoint =
-            Url::parse(config.base_url.trim()).map_err(|_| HttpError::InvalidConfiguration)?;
+        let mut endpoint = Url::parse(config.base_url.trim().trim_end_matches('/'))
+            .map_err(|_| HttpError::InvalidConfiguration)?;
         if !secure_endpoint(&endpoint)
             || key.expose().trim().is_empty()
             || !MINIMAX_MODELS.contains(&config.default_model.as_str())
@@ -85,9 +120,7 @@ impl MiniMaxVideo {
     }
 
     pub fn from_environment() -> Result<Self, HttpError> {
-        let key = SecretValue::new(
-            std::env::var("MINIMAX_API_KEY").map_err(|_| HttpError::InvalidConfiguration)?,
-        );
+        let key = environment("MINIMAX_API_KEY").ok_or(HttpError::InvalidConfiguration)?;
         let mut config = MiniMaxVideoConfig::default();
         if let Ok(url) = std::env::var("MINIMAX_BASE_URL") {
             config.base_url = url;
@@ -101,10 +134,33 @@ impl MiniMaxVideo {
     }
 
     pub fn register_secrets(definitions: &Definitions) {
-        definitions.register(Definition::required(
-            "MINIMAX_API_KEY",
-            "MiniMax API bearer key for video generation.",
-        ));
+        definitions.register_many([
+            Definition {
+                help_url: Some("https://platform.minimax.io/".to_owned()),
+                ..Definition::required(
+                    "MINIMAX_API_KEY",
+                    "MiniMax API key — Create an interface key in the MiniMax platform user center.",
+                )
+            },
+            Definition {
+                required: false,
+                help_url: Some("https://platform.minimax.io/docs".to_owned()),
+                example: Some(DEFAULT_BASE_URL.to_owned()),
+                ..Definition::required(
+                    "MINIMAX_BASE_URL",
+                    "MiniMax API base URL — Override only for a broker or compatible endpoint. Defaults to https://api.minimax.io.",
+                )
+            },
+            Definition {
+                required: false,
+                help_url: Some("https://platform.minimax.io/docs/guides/video-generation".to_owned()),
+                example: Some(DEFAULT_MODEL.to_owned()),
+                ..Definition::required(
+                    "MINIMAX_VIDEO_MODEL",
+                    "MiniMax video model id — One of MiniMax-H3, MiniMax-H3-Highspeed, MiniMax-H3-Lite, MiniMax-H3-Max. Defaults to MiniMax-H3.",
+                )
+            },
+        ]);
     }
 }
 
@@ -163,8 +219,8 @@ struct Task {
     model: Option<String>,
     status: Option<String>,
     error: Option<TaskError>,
-    created_at: Option<i64>,
-    updated_at: Option<i64>,
+    created_at: Option<f64>,
+    updated_at: Option<f64>,
     content: Option<TaskContent>,
     duration: Option<f64>,
 }
@@ -176,24 +232,34 @@ struct TaskError {
 }
 
 #[derive(Deserialize)]
+struct VendorFailure {
+    error: Option<VendorCode>,
+}
+
+#[derive(Deserialize)]
+struct VendorCode {
+    code: Option<Value>,
+    #[serde(rename = "type")]
+    category: Option<Value>,
+}
+
+#[derive(Deserialize)]
 struct TaskContent {
     url: Option<String>,
 }
 
-#[async_trait]
-impl VideoProvider for MiniMaxVideo {
-    fn name(&self) -> &'static str {
-        "minimax"
-    }
-
-    async fn generate(&self, params: Generate<'_>) -> Result<VideoJob, HttpError> {
+impl MiniMaxVideo {
+    pub async fn generate_with_diagnostics(
+        &self,
+        params: Generate<'_>,
+    ) -> Result<VideoJob, MiniMaxVideoError> {
         let model = params.model.unwrap_or(&self.config.default_model);
         let expansion = self.config.prompt_expansion;
         if !MINIMAX_MODELS.contains(&model)
             || params.prompt.trim().is_empty()
             || (expansion.is_some() && model != MINIMAX_MODELS[3])
         {
-            return Err(HttpError::InvalidRequest);
+            return Err(HttpError::InvalidRequest.into());
         }
         let duration = duration(model, params.duration_seconds)?;
         let dimensions = dimensions(&params)?;
@@ -203,7 +269,7 @@ impl VideoProvider for MiniMaxVideo {
         }];
         let ratio = if let Some(source) = params.image {
             if model == MINIMAX_MODELS[2] {
-                return Err(HttpError::InvalidRequest);
+                return Err(HttpError::InvalidRequest.into());
             }
             content.push(Content::ImageUrl {
                 image_url: Reference {
@@ -213,7 +279,9 @@ impl VideoProvider for MiniMaxVideo {
             });
             "adaptive"
         } else {
-            dimensions.map_or("16:9", |(width, height)| nearest_ratio(width, height))
+            dimensions.map_or(DEFAULT_RATIO, |(width, height)| {
+                nearest_ratio(width, height)
+            })
         };
         let request = Request {
             model,
@@ -231,14 +299,14 @@ impl VideoProvider for MiniMaxVideo {
                 .json(&request),
         )
         .await?;
-        let payload: Submitted = json(accepted(response)?)
+        let payload: Submitted = json(accepted(response).await?)
             .await
             .map_err(|_| HttpError::Rejected(502))?;
         if payload
             .base_resp
             .is_some_and(|value| value.status_code.is_some_and(|code| code != 0))
         {
-            return Err(HttpError::Rejected(502));
+            return Err(HttpError::Rejected(502).into());
         }
         let id = payload
             .task_id
@@ -251,16 +319,16 @@ impl VideoProvider for MiniMaxVideo {
         })
     }
 
-    async fn status(&self, id: &str) -> Result<JobStatus, HttpError> {
+    pub async fn status_with_diagnostics(&self, id: &str) -> Result<JobStatus, MiniMaxVideoError> {
         if !pollable(id) {
-            return Err(HttpError::InvalidRequest);
+            return Err(HttpError::InvalidRequest.into());
         }
         let path = ["query", "video_generation"]
             .into_iter()
             .chain(id.split('/'))
             .collect::<Vec<_>>();
         let response = send(self.client.request(Method::GET, &path)?).await?;
-        let reply: Queried = json(accepted(response)?)
+        let reply: Queried = json(accepted(response).await?)
             .await
             .map_err(|_| HttpError::Rejected(502))?;
         let task = reply
@@ -272,7 +340,7 @@ impl VideoProvider for MiniMaxVideo {
             Some("running") => JobState::Processing,
             Some("succeeded") => JobState::Completed,
             Some("failed" | "cancelled") => JobState::Failed,
-            _ => return Err(HttpError::InvalidResponse),
+            _ => return Err(HttpError::InvalidResponse.into()),
         };
         let result = if status == JobState::Completed {
             let url = task
@@ -334,6 +402,43 @@ impl VideoProvider for MiniMaxVideo {
     }
 }
 
+#[async_trait]
+impl VideoProvider for MiniMaxVideo {
+    fn name(&self) -> &'static str {
+        "minimax"
+    }
+
+    async fn generate(&self, params: Generate<'_>) -> Result<VideoJob, HttpError> {
+        self.generate_with_diagnostics(params)
+            .await
+            .map_err(|error| error.http)
+    }
+
+    async fn status(&self, id: &str) -> Result<JobStatus, HttpError> {
+        self.status_with_diagnostics(id)
+            .await
+            .map_err(|error| error.http)
+    }
+}
+
+async fn accepted(response: Incoming) -> Result<Incoming, MiniMaxVideoError> {
+    let status = response.status();
+    if status.is_success() {
+        return Ok(response);
+    }
+    let code = json_with_limit::<VendorFailure>(response, MAX_ERROR_BYTES)
+        .await
+        .ok()
+        .and_then(|failure| failure.error)
+        .and_then(|error| error.code.or(error.category))
+        .as_ref()
+        .and_then(public_code);
+    Err(MiniMaxVideoError {
+        http: HttpError::Rejected(status.as_u16()),
+        code,
+    })
+}
+
 fn public_code(value: &Value) -> Option<String> {
     match value {
         Value::Number(number) => Some(number.to_string()),
@@ -350,16 +455,18 @@ fn public_code(value: &Value) -> Option<String> {
     }
 }
 
-fn iso(seconds: Option<i64>) -> Option<String> {
+fn iso(seconds: Option<f64>) -> Option<String> {
     seconds
-        .filter(|seconds| *seconds > 0)
-        .and_then(|seconds| DateTime::<Utc>::from_timestamp(seconds, 0))
+        .filter(|seconds| seconds.is_finite() && *seconds >= 0.0)
+        .and_then(|seconds| DateTime::<Utc>::from_timestamp_millis((seconds * 1000.0) as i64))
         .map(|date| date.to_rfc3339_opts(SecondsFormat::Millis, true))
 }
 
 fn duration(model: &str, seconds: Option<f64>) -> Result<u8, HttpError> {
     let min = if model == MINIMAX_MODELS[3] { 5.0 } else { 4.0 };
-    let seconds = seconds.unwrap_or(5.0).round();
+    let seconds = seconds
+        .unwrap_or(f64::from(DEFAULT_DURATION_SECONDS))
+        .round();
     if !(min..=15.0).contains(&seconds) {
         return Err(HttpError::InvalidRequest);
     }
@@ -368,10 +475,16 @@ fn duration(model: &str, seconds: Option<f64>) -> Result<u8, HttpError> {
 
 fn dimensions(params: &Generate<'_>) -> Result<Option<(u32, u32)>, HttpError> {
     let dims = if let Some(size) = params.resolution {
-        let (width, height) = size
-            .trim()
+        let (width, height) = trim_coercion_whitespace(size)
             .split_once('x')
             .ok_or(HttpError::InvalidRequest)?;
+        if !width
+            .bytes()
+            .chain(height.bytes())
+            .all(|byte| byte.is_ascii_digit())
+        {
+            return Err(HttpError::InvalidRequest);
+        }
         let (width, height) = (
             width
                 .parse::<u32>()
@@ -394,7 +507,7 @@ fn resolution(model: &str, dims: Option<(u32, u32)>) -> Result<&'static str, Htt
     let bucket = match dims.map(|(width, height)| width.min(height)) {
         Some(0..=624) => "480P",
         Some(1105..) => "2K",
-        _ => "768P",
+        _ => DEFAULT_RESOLUTION,
     };
     if (bucket == "2K" && model != MINIMAX_MODELS[0])
         || (bucket == "480P" && model == MINIMAX_MODELS[0])
@@ -418,7 +531,7 @@ fn nearest_ratio(width: u32, height: u32) -> &'static str {
     options
         .into_iter()
         .min_by(|left, right| distance(left.1).total_cmp(&distance(right.1)))
-        .map_or("16:9", |(name, _)| name)
+        .map_or(DEFAULT_RATIO, |(name, _)| name)
 }
 
 fn reference_url(input: ImageInput<'_>) -> Result<String, HttpError> {

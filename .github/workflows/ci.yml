@@ -1440,6 +1440,14 @@ jobs:
           cargo +stable test -p molecule-api-media-streaming --locked --test streaming_contract hls_live_ffmpeg_segments_and_transcodes_local_media -- --exact --ignored
           export MOLECULE_TEST_FFMPEG="$(command -v ffmpeg)"
           cargo +stable test -p molecule-api-video-render --locked --test video_contract video_ffmpeg_renders_local_fixture_and_preserves_completed_output -- --exact --ignored
+      - name: Compare MiniMax video tasks with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-video-generation-minimax@1.1.0
+          export MOLECULE_TEST_MINIMAX_VIDEO_JS_MODULE="$fixture/node_modules/@molecule/api-ai-video-generation-minimax/dist/index.js"
+          cargo +stable test -p molecule-api-video-generation --locked --test minimax_contract minimax_video_matches_published_tasks_and_safe_diagnostics -- --exact --ignored
       - name: Compare video render HTTP handlers with the published package
         working-directory: rust
         run: |
