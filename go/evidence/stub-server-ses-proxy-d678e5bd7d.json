@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "d678e5bd7daa72b89ca75c474418f8859e25c5bf",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T04:11:46Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/emails/ses/published_test.go",
+      "case": "TestPublishedSESMail",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/emails/ses/ses_test.go",
+      "case": "TestSESRejectsInvalidMessagesAndDoesNotRetryDelivery",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/emails/ses/ses_test.go",
+      "case": "TestSESReportsSanitizedDeliveryDiagnostics",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/emails/ses/ses_test.go",
+      "case": "TestSESResolvesProxyAgainstItsEndpoint",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/emails/ses/ses_test.go",
+      "case": "TestSESUsesSignedRawMIMEAndPreservesEnvelope",
+      "status": "passed"
+    }
+  ]
+}

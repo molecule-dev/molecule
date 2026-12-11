@@ -10522,6 +10522,36 @@
           "path": "go/bonds/emails/ses/ses_test.go",
           "case": "TestSESMailboxSimulatorLive/attachment-only",
           "receipt": "go/evidence/vendor-live-ses-attachment-917e51825b.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/emails/ses/published_test.go",
+          "case": "TestPublishedSESMail",
+          "receipt": "go/evidence/stub-server-ses-proxy-d678e5bd7d.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/emails/ses/ses_test.go",
+          "case": "TestSESRejectsInvalidMessagesAndDoesNotRetryDelivery",
+          "receipt": "go/evidence/stub-server-ses-proxy-d678e5bd7d.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/emails/ses/ses_test.go",
+          "case": "TestSESReportsSanitizedDeliveryDiagnostics",
+          "receipt": "go/evidence/stub-server-ses-proxy-d678e5bd7d.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/emails/ses/ses_test.go",
+          "case": "TestSESResolvesProxyAgainstItsEndpoint",
+          "receipt": "go/evidence/stub-server-ses-proxy-d678e5bd7d.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/emails/ses/ses_test.go",
+          "case": "TestSESUsesSignedRawMIMEAndPreservesEnvelope",
+          "receipt": "go/evidence/stub-server-ses-proxy-d678e5bd7d.json"
         }
       ],
       "implementation": [
@@ -10529,6 +10559,22 @@
         "go/bonds/emails/ses/secrets.go",
         "go/internal/emailwire/mime.go",
         "go/bonds/emails/ses/browser_js.go"
+      ],
+      "vendorBlockers": [
+        {
+          "path": "go/bonds/emails/ses/ses_test.go",
+          "case": "TestSESCredentialLive",
+          "receipt": "go/evidence/vendor-attempt-ses-outbound-d678e5bd7d.json",
+          "httpStatus": 403,
+          "errorCode": "ACCESS_DENIED"
+        },
+        {
+          "path": "go/bonds/emails/ses/ses_test.go",
+          "case": "TestSESMailboxSimulatorLive",
+          "receipt": "go/evidence/vendor-attempt-ses-outbound-d678e5bd7d.json",
+          "httpStatus": 403,
+          "errorCode": "ACCESS_DENIED"
+        }
       ]
     },
     "@molecule/api-encryption": {

@@ -44,6 +44,8 @@ The listed requests reached their configured vendors and returned a refusal. The
 | `@molecule/api-emails-inbound-ses` | `TestLiveSESReceiptRulesPermission` | `HTTP 403` | [JSON](evidence/vendor-attempt-ses-inbound-5a7eea510e.json) |
 | `@molecule/api-emails-mailgun` | `TestMailgunSandboxLive` | `HTTP 403` | [JSON](evidence/vendor-attempt-mailgun-sendgrid-sandbox-55e62874d1.json) |
 | `@molecule/api-emails-sendgrid` | `TestSendGridSandboxLive` | `HTTP 401` | [JSON](evidence/vendor-attempt-mailgun-sendgrid-sandbox-55e62874d1.json) |
+| `@molecule/api-emails-ses` | `TestSESCredentialLive` | `HTTP 403` | [JSON](evidence/vendor-attempt-ses-outbound-d678e5bd7d.json) |
+| `@molecule/api-emails-ses` | `TestSESMailboxSimulatorLive` | `HTTP 403` | [JSON](evidence/vendor-attempt-ses-outbound-d678e5bd7d.json) |
 | `@molecule/api-geolocation-google` | `TestGoogleMapsLive/geocode` | `REQUEST_DENIED` | [JSON](evidence/vendor-live-google-maps-denial-7b5cd32d4d.json) |
 | `@molecule/api-geolocation-google` | `TestGoogleMapsLive/places` | `REQUEST_DENIED` | [JSON](evidence/vendor-live-google-maps-denial-7b5cd32d4d.json) |
 | `@molecule/api-geolocation-google` | `TestGoogleMapsLive/timezone` | `REQUEST_DENIED` | [JSON](evidence/vendor-live-google-maps-denial-7b5cd32d4d.json) |
