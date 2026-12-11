@@ -73,6 +73,9 @@ var (
 )
 
 func New(config Config) (*Provider, error) {
+	if config.Production || strings.EqualFold(os.Getenv("NODE_ENV"), "production") {
+		return nil, payments.ErrProviderConfig
+	}
 	if config.Name == "" {
 		config.Name = "stripe"
 	}
@@ -82,10 +85,9 @@ func New(config Config) (*Provider, error) {
 	if config.Now == nil {
 		config.Now = time.Now
 	}
-	config.Production = config.Production || strings.EqualFold(os.Getenv("NODE_ENV"), "production")
 	if config.Redirects.Origin() == "" {
 		var err error
-		config.Redirects, err = payments.NewRedirects(payments.RedirectConfig{LocalDevelopment: !config.Production})
+		config.Redirects, err = payments.NewRedirects(payments.RedirectConfig{LocalDevelopment: true})
 		if err != nil {
 			return nil, err
 		}
@@ -329,6 +331,15 @@ func (p *Provider) VerifyPayment(ctx context.Context, proof payments.Proof) (pay
 	sub := p.subscription(actual)
 	if sub == nil || !payments.IsActiveStatus(sub.Status) || !p.now().Before(sub.PeriodEnd) {
 		return payments.Verified{}, payments.ErrInvalidProof
+	}
+	if proof.BuyerRef != "" {
+		buyer := owner
+		if customer := p.customer(sub.CustomerID); buyer == "" && customer != nil {
+			buyer = customer.UserID
+		}
+		if buyer != "" && buyer != proof.BuyerRef {
+			return payments.Verified{}, payments.ErrInvalidProof
+		}
 	}
 	end, auto := sub.PeriodEnd, !sub.CancelAtPeriodEnd
 	p.log("verifyPayment", sub.ID, "ok")

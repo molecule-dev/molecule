@@ -257,6 +257,14 @@ func TestCaptureSignedNotificationBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, reference := range []string{checkout.ID, proof.TransactionID} {
+		if _, err := p.VerifyPayment(ctx, payments.Proof{Reference: reference, BuyerRef: "go-unrelated-buyer"}); !errors.Is(err, payments.ErrInvalidProof) {
+			t.Fatal("an unrelated authenticated buyer could verify the captured payment")
+		}
+		if _, err := p.VerifyPayment(ctx, payments.Proof{Reference: reference, BuyerRef: "go-user"}); err != nil {
+			t.Fatal("the authenticated buyer could not verify the captured payment")
+		}
+	}
 	event, err := p.BuildWebhookRequest(BuildWebhook{SubscriptionID: proof.TransactionID, Type: "customer.subscription.updated"})
 	if err != nil || !strings.HasPrefix(event.ID, "go-evt_") || event.Headers.Get("Content-Type") != "application/json" {
 		t.Fatalf("signed fixture: %v", err)
@@ -284,12 +292,14 @@ func TestCaptureSignedNotificationBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	production, err := New(Config{Production: true, Redirects: redirects})
-	if err != nil {
-		t.Fatal(err)
+	production := Config{Production: true, Redirects: redirects, WebhookSecret: "go-production-signing-fixture"}
+	if provider, err := New(production); provider != nil || !errors.Is(err, payments.ErrProviderConfig) {
+		t.Fatal("the simulated payments provider started with explicit production configuration")
 	}
-	if _, err := production.VerifyNotification(ctx, event.Headers, event.Body, *now); !errors.Is(err, payments.ErrProviderConfig) {
-		t.Fatalf("public signing fixture accepted in production: %v", err)
+	t.Setenv("NODE_ENV", "production")
+	production.Production = false
+	if provider, err := New(production); provider != nil || !errors.Is(err, payments.ErrProviderConfig) {
+		t.Fatal("the simulated payments provider started under the production runtime environment")
 	}
 }
 

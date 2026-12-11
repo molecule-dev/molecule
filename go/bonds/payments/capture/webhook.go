@@ -133,8 +133,7 @@ func checkoutObject(session *CheckoutSession) ([]byte, error) {
 }
 
 func (p *Provider) BuildWebhookRequest(input BuildWebhook) (WebhookRequest, error) {
-	if input.Type == "" || len(input.Type) > 128 ||
-		p.config.Production && p.secret == DefaultWebhookSecret {
+	if input.Type == "" || len(input.Type) > 128 {
 		return WebhookRequest{}, payments.ErrProviderConfig
 	}
 	p.ledger.mu.Lock()
@@ -259,9 +258,6 @@ func parseWebhookEvent(event payments.Webhook) (parsedWebhook, error) {
 }
 
 func (p *Provider) verifyWebhook(headers http.Header, payload []byte, now time.Time) (payments.Webhook, error) {
-	if p.config.Production && p.secret == DefaultWebhookSecret {
-		return payments.Webhook{}, payments.ErrProviderConfig
-	}
 	var input struct {
 		ID, Type string
 		Created  int64
