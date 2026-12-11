@@ -56,6 +56,8 @@ type EngineOptions struct {
 	ContribExtensions []string `json:"contribExtensions,omitempty"`
 	// RelaxedDurability lets statements finish before pending filesystem writes are flushed.
 	RelaxedDurability bool `json:"relaxedDurability,omitempty"`
+	// Vector makes the pinned @electric-sql/pglite-pgvector module available to SQL migrations.
+	Vector bool `json:"vector,omitempty"`
 }
 
 var extensionName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)

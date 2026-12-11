@@ -2,7 +2,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 
 const [dataDir, path, options] = process.argv.slice(1)
-const { contribExtensions = [], relaxedDurability = false } = JSON.parse(options)
+const { contribExtensions = [], relaxedDurability = false, vector = false } = JSON.parse(options)
 const extensions = Object.fromEntries(
   await Promise.all(
     contribExtensions.map(async (name) => {
@@ -12,6 +12,11 @@ const extensions = Object.fromEntries(
     }),
   ),
 )
+if (vector) {
+  const module = await import('@electric-sql/pglite-pgvector')
+  if (!module.vector) throw new Error('Invalid PGlite vector extension module')
+  extensions.vector = module.vector
+}
 const db = await PGlite.create({ dataDir, extensions, relaxedDurability })
 const server = new PGLiteSocketServer({ db, path, maxConnections: 1 })
 let closing
