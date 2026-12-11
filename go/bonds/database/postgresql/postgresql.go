@@ -5,12 +5,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/molecule-dev/molecule/go/bonds/database/internal/sqlstore"
@@ -28,7 +30,9 @@ type Config struct {
 	// LastSimpleQueryResult returns the final result when an unparameterized SQL
 	// string contains several commands. Used by the PGlite compatibility bond.
 	LastSimpleQueryResult bool
-	ObserveFailure        database.Observer
+	// Int8AsString preserves 64-bit integer precision for callers serializing to JavaScript.
+	Int8AsString   bool
+	ObserveFailure database.Observer
 }
 
 func (Config) String() string       { return "PostgreSQL pool configuration" }
@@ -39,6 +43,7 @@ type Pool struct {
 	pool                  *pgxpool.Pool
 	acquireTimeout        time.Duration
 	lastSimpleQueryResult bool
+	int8AsString          bool
 	observe               database.Observer
 	lease                 *poolLease
 }
@@ -108,7 +113,8 @@ func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 	if err != nil {
 		return nil, err
 	}
-	pool := &Pool{pool: native, acquireTimeout: cfg.AcquireTimeout, lastSimpleQueryResult: cfg.LastSimpleQueryResult, observe: cfg.ObserveFailure}
+	pool := &Pool{pool: native, acquireTimeout: cfg.AcquireTimeout, lastSimpleQueryResult: cfg.LastSimpleQueryResult,
+		int8AsString: cfg.Int8AsString, observe: cfg.ObserveFailure}
 	if err = pool.Ping(ctx); err != nil {
 		native.Close()
 		return nil, &connectionFailure{cause: err}
@@ -312,7 +318,7 @@ func (e executor) Query(ctx context.Context, statement string, args ...any) (res
 	if err != nil {
 		return result, normalizeError(err)
 	}
-	return collectRows(rows)
+	return e.p.collectRows(rows)
 }
 
 func (e executor) lastQueryResult(ctx context.Context, statement string) (database.Rows, error) {
@@ -327,7 +333,7 @@ func (e executor) lastQueryResult(ctx context.Context, statement string) (databa
 	for results.NextResult() {
 		rows := pgx.RowsFromResultReader(conn.TypeMap(), results.ResultReader())
 		var err error
-		last, err = collectRows(rows)
+		last, err = e.p.collectRows(rows)
 		if err != nil {
 			return database.Rows{}, err
 		}
@@ -338,7 +344,7 @@ func (e executor) lastQueryResult(ctx context.Context, statement string) (databa
 	return last, nil
 }
 
-func collectRows(rows pgx.Rows) (result database.Rows, err error) {
+func (p *Pool) collectRows(rows pgx.Rows) (result database.Rows, err error) {
 	defer rows.Close()
 	fields := rows.FieldDescriptions()
 	result.Fields = make([]database.Field, len(fields))
@@ -350,6 +356,15 @@ func collectRows(rows pgx.Rows) (result database.Rows, err error) {
 		values, err := rows.Values()
 		if err != nil {
 			return database.Rows{}, err
+		}
+		if p.int8AsString {
+			for i, field := range fields {
+				if field.DataTypeOID == pgtype.Int8OID {
+					if number, ok := values[i].(int64); ok {
+						values[i] = strconv.FormatInt(number, 10)
+					}
+				}
+			}
 		}
 		result.Values = append(result.Values, values)
 	}

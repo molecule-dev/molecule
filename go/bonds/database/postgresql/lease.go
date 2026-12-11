@@ -27,14 +27,25 @@ func (l *poolLease) close() error {
 	return l.err
 }
 
+// LeaseOptions controls each borrowed pool independently.
+type LeaseOptions struct {
+	AcquireTimeout time.Duration
+	Int8AsString   bool
+	ObserveFailure database.Observer
+}
+
 // Lease returns a separately closable handle with its own settings over the
 // same wire connections. The engine owner keeps the original pool open until
 // all release callbacks have run.
-func (p *Pool) Lease(acquireTimeout time.Duration, observer database.Observer, release func() error) *Pool {
-	return &Pool{
-		pool: p.pool, acquireTimeout: acquireTimeout, lastSimpleQueryResult: p.lastSimpleQueryResult,
-		observe: observer, lease: &poolLease{owner: p, release: release},
+func (p *Pool) Lease(options LeaseOptions, release func() error) (*Pool, error) {
+	if options.AcquireTimeout < 0 || release == nil || p.lease != nil {
+		return nil, errors.New("postgresql: invalid connection pool lease")
 	}
+	return &Pool{
+		pool: p.pool, acquireTimeout: options.AcquireTimeout, lastSimpleQueryResult: p.lastSimpleQueryResult,
+		int8AsString: options.Int8AsString, observe: options.ObserveFailure,
+		lease: &poolLease{owner: p, release: release},
+	}, nil
 }
 
 func (p *Pool) leaseClosed() bool {

@@ -18,6 +18,7 @@ import (
 
 	"github.com/gofrs/flock"
 	"github.com/molecule-dev/molecule/go/bonds/database/internal/lifecycle"
+	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/processlifecycle"
 )
@@ -43,6 +44,8 @@ type EmbeddedConfig struct {
 	StartupTimeout time.Duration
 	// AcquireTimeout defaults to ten seconds for the engine's single connection.
 	AcquireTimeout time.Duration
+	// Int8AsString returns bigint values as decimal text for JavaScript consumers.
+	Int8AsString   bool
 	ObserveFailure database.Observer
 	Options        EngineOptions
 }
@@ -124,7 +127,12 @@ func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error
 	if timeout == 0 {
 		timeout = defaultAcquireTimeout
 	}
-	pool := engine.pool.Pool.Lease(timeout, failureObserver(cfg.ObserveFailure), release)
+	pool, err := engine.pool.Pool.Lease(postgresql.LeaseOptions{
+		AcquireTimeout: timeout, ObserveFailure: failureObserver(cfg.ObserveFailure), Int8AsString: cfg.Int8AsString,
+	}, release)
+	if err != nil {
+		return nil, errors.Join(err, release())
+	}
 	return &EmbeddedPool{Pool: &Pool{Pool: pool}, dataDirectory: dir}, nil
 }
 
@@ -151,7 +159,7 @@ func openEngine(ctx context.Context, dir, modules, options string) (*sharedEngin
 	wire := url.Values{"host": {private}, "port": {"5432"}, "pool_max_conns": {"1"},
 		"pool_min_conns": {"0"}, "default_query_exec_mode": {"describe_exec"}, "sslmode": {"disable"}}
 	address.RawQuery = wire.Encode()
-	pool, err := openPool(ctx, address.String(), 0, nil)
+	pool, err := openPool(ctx, address.String(), Config{})
 	if err != nil {
 		_ = cleanup()
 		return nil, err

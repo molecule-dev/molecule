@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -132,6 +133,7 @@ func TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines(t *testing.T) {
 		}
 		other, err := OpenEmbedded(ctx, EmbeddedConfig{
 			DataDir: alias, ModulesDir: modules, AcquireTimeout: 200 * time.Millisecond,
+			Int8AsString: true,
 		})
 		if err != nil {
 			t.Fatalf("could not share the engine through its physical directory: %v", err)
@@ -157,6 +159,27 @@ func TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := pool.DataStore().Create(ctx, table, database.Record{"id": "go-embedded", "label": "go-persistent"}); err != nil {
+			t.Fatal(err)
+		}
+		const wide = int64(9007199254740993)
+		plain, err := pool.Query(ctx, "SELECT $1::bigint", wide)
+		if err != nil || !reflect.DeepEqual(plain.Values, [][]any{{wide}}) {
+			t.Fatal("the typed handle lost the exact bigint")
+		}
+		text, err := other.Query(ctx, "SELECT 9007199254740993::bigint, 3::int, NULL::bigint")
+		if err != nil || !reflect.DeepEqual(text.Values, [][]any{{"9007199254740993", int32(3), nil}}) {
+			t.Fatal("the text handle changed integer precision, type, or null semantics")
+		}
+		if count, err := other.DataStore().Count(ctx, table, nil); err != nil || count != 1 {
+			t.Fatal("text bigint mode changed the typed datastore count")
+		}
+		if err := other.WithinTransaction(ctx, func(txContext context.Context, tx database.Transaction) error {
+			rows, err := tx.Query(txContext, "SELECT $1::bigint", wide)
+			if err != nil || !reflect.DeepEqual(rows.Values, [][]any{{"9007199254740993"}}) {
+				t.Fatal("a parameterized transaction lost text bigint mode")
+			}
+			return nil
+		}); err != nil {
 			t.Fatal(err)
 		}
 		if err := pool.WithinTransaction(ctx, func(txContext context.Context, _ database.Transaction) error {

@@ -23,6 +23,8 @@ const defaultAcquireTimeout = 10 * time.Second
 type Config struct {
 	URL            string            `json:"-"`
 	ObserveFailure database.Observer `json:"-"`
+	// Int8AsString returns bigint values as decimal text for JavaScript consumers.
+	Int8AsString bool
 	// AcquireTimeout defaults to ten seconds for the engine's single connection.
 	AcquireTimeout time.Duration
 }
@@ -49,18 +51,18 @@ func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 	if err != nil {
 		return nil, err
 	}
-	return openPool(ctx, address, cfg.AcquireTimeout, cfg.ObserveFailure)
+	return openPool(ctx, address, cfg)
 }
 
-func openPool(ctx context.Context, address string, acquireTimeout time.Duration, observe database.Observer) (*Pool, error) {
-	if acquireTimeout < 0 {
+func openPool(ctx context.Context, address string, cfg Config) (*Pool, error) {
+	if cfg.AcquireTimeout < 0 {
 		return nil, ErrConfig
 	}
-	if acquireTimeout == 0 {
-		acquireTimeout = defaultAcquireTimeout
+	if cfg.AcquireTimeout == 0 {
+		cfg.AcquireTimeout = defaultAcquireTimeout
 	}
-	pool, err := postgresql.OpenConfig(ctx, postgresql.Config{URL: address, AcquireTimeout: acquireTimeout,
-		LastSimpleQueryResult: true, ObserveFailure: failureObserver(observe)})
+	pool, err := postgresql.OpenConfig(ctx, postgresql.Config{URL: address, AcquireTimeout: cfg.AcquireTimeout,
+		LastSimpleQueryResult: true, ObserveFailure: failureObserver(cfg.ObserveFailure), Int8AsString: cfg.Int8AsString})
 	if err != nil {
 		return nil, err
 	}

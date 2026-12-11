@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -382,11 +383,15 @@ func (s *Store) Count(ctx context.Context, table string, filters []database.Cond
 	if len(rows.Values) != 1 || len(rows.Values[0]) != 1 {
 		return 0, errors.New("data store: driver returned an invalid count row")
 	}
-	count, ok := rows.Values[0][0].(int64)
-	if !ok {
-		return 0, errors.New("data store: driver returned an invalid count")
+	switch count := rows.Values[0][0].(type) {
+	case int64:
+		return count, nil
+	case string:
+		if number, err := strconv.ParseInt(count, 10, 64); err == nil {
+			return number, nil
+		}
 	}
-	return count, nil
+	return 0, errors.New("data store: driver returned an invalid count")
 }
 
 // Create inserts a record and returns the actual database row.
