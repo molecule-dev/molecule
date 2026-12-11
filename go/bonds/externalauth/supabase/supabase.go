@@ -78,9 +78,20 @@ func New(config Config) (*Provider, error) {
 }
 
 func FromEnv() (*Provider, error) {
-	return New(Config{URL: firstEnv("SUPABASE_URL", "VITE_SUPABASE_URL"),
+	config := Config{URL: firstEnv("SUPABASE_URL", "VITE_SUPABASE_URL"),
 		AnonKey:     firstEnv("SUPABASE_ANON_KEY", "VITE_SUPABASE_ANON_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY"),
-		ServiceRole: os.Getenv("SUPABASE_SERVICE_ROLE_KEY")})
+		ServiceRole: os.Getenv("SUPABASE_SERVICE_ROLE_KEY")}
+	var missing []string
+	if config.URL == "" {
+		missing = append(missing, "SUPABASE_URL (or VITE_SUPABASE_URL)")
+	}
+	if config.AnonKey == "" {
+		missing = append(missing, "SUPABASE_ANON_KEY (or VITE_SUPABASE_ANON_KEY / VITE_SUPABASE_PUBLISHABLE_KEY)")
+	}
+	if len(missing) != 0 {
+		return nil, errors.New("supabase: missing " + strings.Join(missing, " and "))
+	}
+	return New(config)
 }
 
 func firstEnv(names ...string) string {
@@ -133,19 +144,28 @@ func (p *Provider) VerifyUserToken(ctx context.Context, token string) (*external
 	if !validCredential(token) || serviceCredential(token) {
 		return nil, nil
 	}
-	type authUser struct {
-		ID    string          `json:"id"`
-		Email json.RawMessage `json:"email"`
-	}
 	unverified := errors.New("supabase: identity could not be verified")
-	user, _, err := vendorwire.Read[authUser](ctx, p.verification, "/auth/v1/user", nil, http.Header{
+	raw, _, err := vendorwire.Read[json.RawMessage](ctx, p.verification, "/auth/v1/user", nil, http.Header{
 		"Authorization": {"Bearer " + token},
 		"Apikey":        {p.anonymous.key},
 	}, unverified, unverified)
 	if err != nil {
 		return nil, ctx.Err()
 	}
-	if user.ID == "" || user.ID != strings.TrimSpace(user.ID) || strings.ContainsAny(user.ID, "\r\n") {
+	var envelope struct {
+		User json.RawMessage `json:"user"`
+	}
+	if json.Unmarshal(raw, &envelope) != nil {
+		return nil, nil
+	}
+	if len(envelope.User) != 0 && string(envelope.User) != "null" {
+		raw = envelope.User
+	}
+	var user struct {
+		ID    string          `json:"id"`
+		Email json.RawMessage `json:"email"`
+	}
+	if json.Unmarshal(raw, &user) != nil || user.ID == "" || user.ID != strings.TrimSpace(user.ID) || strings.ContainsAny(user.ID, "\r\n") {
 		return nil, nil
 	}
 	var email *string

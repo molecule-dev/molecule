@@ -2,6 +2,7 @@ package supabase
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -16,6 +17,112 @@ import (
 	"github.com/molecule-dev/molecule/go/core/externalauth"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 )
+
+func TestSupabaseConfigurationMatchesPublishedProvider(t *testing.T) {
+	for _, name := range []string{"SUPABASE_URL", "VITE_SUPABASE_URL", "SUPABASE_ANON_KEY", "VITE_SUPABASE_ANON_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SERVICE_ROLE_KEY"} {
+		t.Setenv(name, "")
+	}
+	if _, err := FromEnv(); err == nil || !strings.Contains(err.Error(), "SUPABASE_URL") || !strings.Contains(err.Error(), "SUPABASE_ANON_KEY") {
+		t.Fatal("Supabase did not name both missing environment settings")
+	}
+	project := func(name string, keys ...string) *httptest.Server {
+		t.Helper()
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			key := r.Header.Get("Apikey")
+			allowed := false
+			for _, value := range keys {
+				allowed = allowed || key == value
+			}
+			if !allowed || r.URL.Path != "/rest/v1/settings" || r.Header.Get("Authorization") != "Bearer "+key {
+				t.Error("Supabase used a different project or credential scope")
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `[{"id":"`+name+`/`+key+`"}]`)
+		}))
+		t.Cleanup(server.Close)
+		return server
+	}
+	first := project("go-project-one", "go-publishable", "go-browser")
+	second := project("go-project-two", "go-configured", "go-service")
+	t.Setenv("VITE_SUPABASE_URL", first.URL)
+	if _, err := FromEnv(); err == nil || strings.Contains(err.Error(), "SUPABASE_URL") || !strings.Contains(err.Error(), "SUPABASE_ANON_KEY") {
+		t.Fatal("Supabase did not isolate the missing public key")
+	}
+	t.Setenv("VITE_SUPABASE_PUBLISHABLE_KEY", "go-publishable")
+	initial, err := FromEnv()
+	if err != nil || initial.HasServiceRole() {
+		t.Fatal("a project with only its public key did not configure")
+	}
+	t.Setenv("VITE_SUPABASE_ANON_KEY", "go-browser")
+	browser, err := FromEnv()
+	if err != nil {
+		t.Fatal("the browser key alias did not configure")
+	}
+	t.Setenv("SUPABASE_URL", second.URL)
+	t.Setenv("SUPABASE_ANON_KEY", "go-configured")
+	t.Setenv("SUPABASE_SERVICE_ROLE_KEY", "go-service")
+	current, err := FromEnv()
+	if err != nil {
+		t.Fatal("the server environment did not take precedence")
+	}
+	admin, err := current.ServiceClient()
+	if err != nil {
+		t.Fatal("the newly connected service-role key was not available")
+	}
+	var actual []string
+	for _, client := range []*Client{initial.AnonClient(), browser.AnonClient(), current.AnonClient(), admin, initial.AnonClient()} {
+		response, err := client.Do(t.Context(), httpclient.Request{Method: http.MethodGet, URL: "/rest/v1/settings"})
+		var rows []struct{ ID string }
+		if err != nil || json.Unmarshal(response.Body, &rows) != nil || len(rows) != 1 {
+			t.Fatal("a Supabase client did not read its project settings")
+		}
+		actual = append(actual, rows[0].ID)
+	}
+	if expected := []string{"go-project-one/go-publishable", "go-project-one/go-browser", "go-project-two/go-configured", "go-project-two/go-service", "go-project-one/go-publishable"}; !reflect.DeepEqual(actual, expected) {
+		t.Fatal("configuration precedence changed an existing client or chose the wrong settings")
+	}
+	t.Run("published", func(t *testing.T) {
+		fixture := os.Getenv("MOLECULE_TEST_SUPABASE_AUTH_NODE_DIR")
+		if fixture == "" {
+			t.Skip("requires a pinned published Supabase provider")
+		}
+		command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", publishedSupabaseConfiguration, first.URL, second.URL)
+		command.Dir = fixture
+		command.Env = []string{"PATH=" + os.Getenv("PATH")}
+		output, err := command.Output()
+		var reference []string
+		if err != nil || json.Unmarshal(output, &reference) != nil || !reflect.DeepEqual(actual, reference) {
+			t.Fatal("Go and the published provider resolved different project credentials")
+		}
+	})
+}
+
+const publishedSupabaseConfiguration = `
+import assert from 'node:assert/strict';
+import {configureSupabase,getAnonClient,getServiceClient,hasServiceRole,resetSupabase} from '@molecule/api-external-auth-supabase';
+assert.throws(getAnonClient, /SUPABASE_URL.*SUPABASE_ANON_KEY/);
+process.env.VITE_SUPABASE_URL=process.argv[1];
+process.env.VITE_SUPABASE_PUBLISHABLE_KEY='go-publishable';
+const initial=getAnonClient();
+assert.equal(getAnonClient(),initial);
+assert.equal(hasServiceRole(),false);
+process.env.VITE_SUPABASE_ANON_KEY='go-browser';
+resetSupabase();
+const browser=getAnonClient();
+configureSupabase({url:process.argv[2],anonKey:'go-configured'});
+const current=getAnonClient();
+configureSupabase({serviceRoleKey:'go-service'});
+assert.equal(hasServiceRole(),true);
+const results=[];
+for (const client of [initial,browser,current,getServiceClient(),initial]) {
+  const {data,error}=await client.from('settings').select('id');
+  assert.equal(error,null);
+  results.push(data[0].id);
+}
+process.stdout.write(JSON.stringify(results));
+`
 
 func TestPublishedSupabaseUserVerificationMatchesGo(t *testing.T) {
 	fixture := os.Getenv("MOLECULE_TEST_SUPABASE_AUTH_NODE_DIR")
@@ -41,6 +148,12 @@ func TestPublishedSupabaseUserVerificationMatchesGo(t *testing.T) {
 			_, _ = w.Write([]byte(`{"id":"go-without-email","email":null}`))
 		case "Bearer go-malformed-email":
 			_, _ = w.Write([]byte(`{"id":"go-verified-phone-user","email":42}`))
+		case "Bearer go-wrapped-user":
+			_, _ = w.Write([]byte(`{"id":42,"user":{"id":"go-wrapped-identity","email":"go-wrapped@example.invalid"}}`))
+		case "Bearer go-invalid-wrapped-user":
+			_, _ = w.Write([]byte(`{"id":"go-ignored-bare-identity","user":{"id":42}}`))
+		case "Bearer go-null-wrapped-user":
+			_, _ = w.Write([]byte(`{"id":"go-bare-identity","user":null}`))
 		case "Bearer go-invalid":
 			w.WriteHeader(http.StatusUnauthorized)
 			_, _ = w.Write([]byte(`{"code":"bad_jwt","message":"fixture authorization failed"}`))
@@ -55,7 +168,7 @@ func TestPublishedSupabaseUserVerificationMatchesGo(t *testing.T) {
 		t.Fatal("a public verification key should work without a service role")
 	}
 	var got []*externalauth.User
-	for _, token := range []string{"go-good", "go-no-email", "go-malformed-email", "go-invalid", ""} {
+	for _, token := range []string{"go-good", "go-no-email", "go-malformed-email", "go-wrapped-user", "go-invalid-wrapped-user", "go-null-wrapped-user", "go-invalid", ""} {
 		user, err := provider.VerifyUserToken(t.Context(), token)
 		if err != nil {
 			t.Fatal("Go verification returned a transport error")
@@ -70,8 +183,9 @@ func TestPublishedSupabaseUserVerificationMatchesGo(t *testing.T) {
 	if err != nil || json.Unmarshal(stdout, &reference) != nil || !reflect.DeepEqual(got, reference) {
 		t.Fatal("Go and the published Supabase provider verified different users")
 	}
-	if calls.Load() != 8 || got[0] == nil || got[0].UserID != "go-verified-user" || got[1] == nil || got[1].Email != nil ||
-		got[2] == nil || got[2].UserID != "go-verified-phone-user" || got[2].Email != nil || got[3] != nil || got[4] != nil {
+	if calls.Load() != 14 || got[0] == nil || got[0].UserID != "go-verified-user" || got[1] == nil || got[1].Email != nil ||
+		got[2] == nil || got[2].UserID != "go-verified-phone-user" || got[2].Email != nil ||
+		got[3] == nil || got[3].UserID != "go-wrapped-identity" || got[4] != nil || got[5] == nil || got[5].UserID != "go-bare-identity" || got[6] != nil || got[7] != nil {
 		t.Fatal("the providers did not distinguish verified, anonymous and invalid identities")
 	}
 }
@@ -81,7 +195,7 @@ import {configureSupabase,hasServiceRole,provider} from '@molecule/api-external-
 configureSupabase({url:process.argv[1],anonKey:'go-public-fixture'});
 if (hasServiceRole()) throw Error('unexpected service role');
 const users=[];
-for (const token of ['go-good','go-no-email','go-malformed-email','go-invalid','']) users.push(await provider.verifyUserToken(token));
+for (const token of ['go-good','go-no-email','go-malformed-email','go-wrapped-user','go-invalid-wrapped-user','go-null-wrapped-user','go-invalid','']) users.push(await provider.verifyUserToken(token));
 process.stdout.write(JSON.stringify(users));
 `
 
