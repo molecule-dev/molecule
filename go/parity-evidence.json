@@ -8378,6 +8378,18 @@
         "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
         "case": "TestPublishedPDFTextWire/inherited-form-font",
         "receipt": "go/evidence/local-live-pdf-form-font-e67174a6f8.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+        "case": "TestPublishedPDFTextWire/rotated-text-on-one-line",
+        "receipt": "go/evidence/local-live-pdf-text-matrices-dffa292a7f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+        "case": "TestPublishedPDFTextWire/scaled-text-on-one-line",
+        "receipt": "go/evidence/local-live-pdf-text-matrices-dffa292a7f.json"
       }
     ]
   },
