@@ -41,6 +41,7 @@ pub enum TextError {
     Service {
         status: u16,
         error_key: Option<String>,
+        retry_after_seconds: Option<u64>,
     },
 }
 

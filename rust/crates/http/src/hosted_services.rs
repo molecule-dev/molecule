@@ -97,6 +97,10 @@ impl HostedClient {
         })
     }
 
+    pub fn has_project_key(&self) -> bool {
+        self.authenticated
+    }
+
     pub async fn post<T: DeserializeOwned>(
         &self,
         service: &str,

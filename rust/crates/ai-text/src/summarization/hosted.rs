@@ -3,15 +3,12 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
-use http::{Method, header::AUTHORIZATION};
-use molecule_api::http::HttpError;
-use molecule_api_http::{
-    ServiceClient,
-    hosted_services::{DEFAULT_SERVICES_URL, is_service_key, secure_services_endpoint},
-    json, send,
+use molecule_api::{http::HttpError, secrets::Definitions};
+use molecule_api_http::hosted_services::{
+    DEFAULT_SERVICES_URL, GatewayConfig, HostedClient, project_key_definition,
 };
-use serde::{Deserialize, Serialize};
-use url::Url;
+use serde::Serialize;
+use serde_json::Value;
 
 use super::{SummarizeInput, SummarizeResult, Summarizer, SummaryFormat};
 use crate::TextError;
@@ -22,6 +19,8 @@ pub const MAX_LENGTH: u32 = 1000;
 pub const MAX_SENTENCES: usize = 10;
 pub const MAX_ATTEMPTS: u16 = 5;
 pub const MAX_FOCUS_CHARS: usize = 2000;
+const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
+const INVALID_RESPONSE: &str = "hostedServices.error.invalidResponse";
 
 pub struct HostedConfig {
     pub endpoint: String,
@@ -38,25 +37,19 @@ impl Default for HostedConfig {
 }
 
 pub struct Hosted {
-    client: ServiceClient,
-    authenticated: bool,
+    client: HostedClient,
 }
 
 impl Hosted {
     pub fn new(key: Option<&str>, config: HostedConfig) -> Result<Self, HttpError> {
-        let endpoint = Url::parse(&config.endpoint).map_err(|_| HttpError::InvalidConfiguration)?;
-        if !secure_services_endpoint(&endpoint) {
-            return Err(HttpError::InvalidConfiguration);
-        }
-        let credential = key
-            .filter(|key| !key.is_empty())
-            .map(|key| (AUTHORIZATION, format!("Bearer {key}")));
-        let authenticated = credential.is_some();
-        let client = ServiceClient::new(endpoint.as_str(), credential, config.timeout)?;
-        Ok(Self {
-            client,
-            authenticated,
-        })
+        let client = HostedClient::new(
+            key,
+            GatewayConfig {
+                services_url: config.endpoint,
+                timeout: config.timeout,
+            },
+        )?;
+        Ok(Self { client })
     }
 
     pub fn from_env() -> Result<Self, HttpError> {
@@ -66,6 +59,10 @@ impl Hosted {
             ..HostedConfig::default()
         };
         Self::new(std::env::var("MOLECULE_API_KEY").ok().as_deref(), config)
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register(project_key_definition());
     }
 }
 
@@ -87,12 +84,6 @@ struct Request<'a> {
     focus: Option<&'a str>,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Refusal {
-    error_key: Option<String>,
-}
-
 #[async_trait]
 impl Summarizer for Hosted {
     fn name(&self) -> &str {
@@ -101,7 +92,7 @@ impl Summarizer for Hosted {
 
     async fn summarize(&self, input: SummarizeInput) -> Result<SummarizeResult, TextError> {
         validate(&input)?;
-        if !self.authenticated {
+        if !self.client.has_project_key() {
             return Err(service(401, "hostedServices.error.tokenInvalid"));
         }
         let request = Request {
@@ -113,25 +104,30 @@ impl Summarizer for Hosted {
             format: input.format,
             focus: input.focus.as_deref(),
         };
-        let request = self
-            .client
-            .request(Method::POST, &["summarization", "summarize"])
-            .map_err(TextError::Transport)?
-            .json(&request);
         let operation = async {
-            let response = send(request).await.map_err(TextError::Transport)?;
-            let status = response.status().as_u16();
-            if !(200..300).contains(&status) {
-                let error_key = json::<Refusal>(response)
-                    .await
-                    .ok()
-                    .and_then(|reply| reply.error_key)
-                    .filter(|key| is_service_key(key));
-                return Err(TextError::Service { status, error_key });
-            }
-            json(response)
+            let response: Value = self
+                .client
+                .post_with_error_key_filter(
+                    "summarization",
+                    "summarize",
+                    &request,
+                    "hostedServices.error.tokenInvalid",
+                    MAX_RESPONSE_BYTES,
+                    is_public_key,
+                )
                 .await
-                .map_err(|_| service(status, "hostedServices.error.invalidResponse"))
+                .map_err(|error| TextError::Service {
+                    status: match error.kind {
+                        HttpError::Rejected(status) => status,
+                        _ => 502,
+                    },
+                    error_key: error.error_key,
+                    retry_after_seconds: error.retry_after_seconds,
+                })?;
+            if !response.is_object() {
+                return Err(service(502, "hostedServices.error.upstreamFailed"));
+            }
+            serde_json::from_value(response).map_err(|_| service(502, INVALID_RESPONSE))
         };
         tokio::select! {
             biased;
@@ -139,6 +135,21 @@ impl Summarizer for Hosted {
             result = operation => result,
         }
     }
+}
+
+fn is_public_key(key: &str) -> bool {
+    matches!(
+        key,
+        "hostedServices.error.invalidInput"
+            | "hostedServices.error.inputTooLarge"
+            | "hostedServices.error.tokenInvalid"
+            | INVALID_RESPONSE
+            | "hostedServices.error.allowance"
+            | "broker.error.budgetExceeded"
+            | "broker.error.rateLimited"
+            | "broker.error.disabled"
+            | "broker.error.scopeInsufficient"
+    )
 }
 
 fn validate(input: &SummarizeInput) -> Result<(), TextError> {
@@ -172,5 +183,6 @@ fn service(status: u16, key: &str) -> TextError {
     TextError::Service {
         status,
         error_key: Some(key.to_owned()),
+        retry_after_seconds: None,
     }
 }

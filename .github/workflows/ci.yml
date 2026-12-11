@@ -1227,6 +1227,14 @@ jobs:
           export MOLECULE_TEST_SUMMARIZATION_LLM_JS_MODULE="$fixture/node_modules/@molecule/api-ai-summarization-llm/dist/index.js"
           cargo +stable test -p molecule-api-ai-text --locked --test text_contract classifier_matches_published_prompt_routing_and_score_contracts -- --exact --ignored
           cargo +stable test -p molecule-api-ai-text --locked --test text_contract summarizer_matches_published_text_and_prompt_contracts -- --exact --ignored
+      - name: Compare hosted summarization with the published provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-summarization-molecule@1.1.2 @molecule/api-ai-summarization@1.1.2 @molecule/api-secrets@1.0.2
+          export MOLECULE_TEST_HOSTED_SUMMARIZATION_JS_MODULE="$fixture/node_modules/@molecule/api-ai-summarization-molecule/dist/index.js"
+          cargo +stable test -p molecule-api-ai-text --locked --test hosted_contract hosted_summarization_matches_the_published_gateway -- --exact --ignored
       - name: Compare OpenAI and Gemini embeddings with the published providers
         working-directory: rust
         run: |
