@@ -452,10 +452,13 @@ func (step HTTP) execute(ctx context.Context, engine *Engine, values map[string]
 	if step.Output == "" {
 		return true, nil
 	}
-	var data any = string(response.Body)
-	if strings.Contains(strings.ToLower(response.Header.Get("Content-Type")), "json") && len(response.Body) != 0 {
-		if err := readJSON(response.Body, &data); err != nil {
-			return false, errors.New("HTTP provider returned invalid JSON")
+	var data any
+	if len(response.Body) != 0 {
+		data = string(response.Body)
+		if strings.Contains(strings.ToLower(response.Header.Get("Content-Type")), "json") {
+			if err := readJSON(response.Body, &data); err != nil {
+				return false, errors.New("HTTP provider returned invalid JSON")
+			}
 		}
 	}
 	responseHeaders := make(map[string]string, len(response.Header))
@@ -467,7 +470,11 @@ func (step HTTP) execute(ctx context.Context, engine *Engine, values map[string]
 			responseHeaders[key] = strings.Join(entries, ", ")
 		}
 	}
-	return true, write(values, step.Output, map[string]any{"status": response.Status, "statusText": http.StatusText(response.Status),
+	statusText := response.StatusText
+	if statusText == "" {
+		statusText = http.StatusText(response.Status)
+	}
+	return true, write(values, step.Output, map[string]any{"status": response.Status, "statusText": statusText,
 		"headers": responseHeaders, "data": data})
 }
 
