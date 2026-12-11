@@ -21,6 +21,12 @@ import (
 
 type attachRealtimeFixture func(context.Context, *http.Server) error
 
+type missingFixtureConfiguration struct{}
+
+func (missingFixtureConfiguration) Error() string    { return "Configure the fixture integration." }
+func (missingFixtureConfiguration) StatusCode() int  { return http.StatusServiceUnavailable }
+func (missingFixtureConfiguration) ErrorKey() string { return "config.notConfigured" }
+
 func (attach attachRealtimeFixture) AttachHTTPServer(ctx context.Context, server *http.Server) error {
 	return attach(ctx, server)
 }
@@ -198,6 +204,12 @@ func TestPortableServerMountMiddlewareAndHealth(t *testing.T) {
 				w.Header().Set("Set-Cookie", "go-test=incomplete")
 				panic("go-private-fixture-detail")
 			})
+			router.Get("/go-tagged", func(http.ResponseWriter, *http.Request) {
+				panic(missingFixtureConfiguration{})
+			})
+			router.Get("/go-unauthorized", func(http.ResponseWriter, *http.Request) {
+				panic("Unauthorized.")
+			})
 			return nil
 		},
 	}
@@ -238,6 +250,14 @@ func TestPortableServerMountMiddlewareAndHealth(t *testing.T) {
 	if routeError.Code != http.StatusInternalServerError || routeError.Body.String() != `{"error":"Internal Server Error"}` ||
 		routeError.Header().Get("Set-Cookie") != "" || routeError.Header().Get("Content-Security-Policy") == "" {
 		t.Fatalf("panic response = %d %s %v", routeError.Code, routeError.Body, routeError.Header())
+	}
+	tagged := request(http.MethodGet, "/api/go-tagged", "")
+	if tagged.Code != http.StatusServiceUnavailable || tagged.Body.String() != `{"error":"Configure the fixture integration.","errorKey":"config.notConfigured"}` {
+		t.Fatal("the canonical server did not preserve a tagged setup error")
+	}
+	unauthorized := request(http.MethodGet, "/api/go-unauthorized", "")
+	if unauthorized.Code != http.StatusUnauthorized || unauthorized.Body.String() != "Unauthorized." {
+		t.Fatal("the canonical server did not preserve an authorization failure")
 	}
 }
 

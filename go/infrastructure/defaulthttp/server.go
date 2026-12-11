@@ -151,7 +151,7 @@ func handler(ctx context.Context, options Options, registry *bond.Registry) (htt
 	}
 	responder, found := bond.Get[ErrorResponder](registry, ErrorResponderCategory)
 	if !found {
-		responder = internalServerError
+		responder = ExpressErrorResponder(registry)
 	}
 	root.Use(recoverRequest(responder), secureResponseHeaders(options.Production), addressContext(options.ClientAddress))
 	routes := chi.Router(root)
