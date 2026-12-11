@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "d638a48b433676cb09301ad6df023b180bfeb0b9",
+  "sourceTree": "4f3eefe9bff96725984a0d3fffaa2b1709f8d465",
+  "reference": {
+    "npm": "@molecule/api-content-markdown@1.0.3",
+    "fixture": "rust/crates/content-markdown/tests/markdown-calendar-reference.mjs",
+    "timezone": "Asia/Kolkata"
+  },
+  "cases": [
+    "front_matter_calendar_and_whitespace_match_the_published_provider",
+    "front_matter_dates_follow_iso_precision_and_local_timestamp_rules"
+  ],
+  "scope": "The exact published provider and Rust returned equal records and validation errors on 28 calendar and whitespace inputs, including nine added legacy numeric date cases. The comparison covered slash and dot separators, two-digit years, short-month rollover, a space-separated wall time, and out-of-range components. Four native and two published-package tests passed with strict Clippy.",
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}
