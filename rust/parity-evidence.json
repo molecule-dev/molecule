@@ -10010,7 +10010,7 @@
         "case": "docker_model_hosting_live_deploys_scales_rolls_back_and_removes_scoped_container",
         "mode": "local-live",
         "path": "rust/crates/model-hosting-docker/tests/docker_hosting_contract.rs",
-        "receipt": "rust/evidence/hosted-audio-model-hosting-mysql-archive.json"
+        "receipt": "rust/evidence/docker-model-hosting-published-local-live.json"
       }
     ],
     "implementation": [
