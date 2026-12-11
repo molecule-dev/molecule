@@ -34,6 +34,9 @@ func New(config Config) (*Provider, error) {
 
 func (*Provider) Name() string { return "puppeteer" }
 
+// Close releases the provider's shared Chromium process.
+func (p *Provider) Close() error { return p.browser.Close() }
+
 func ImageDimensions(data []byte) (width, height int, ok bool) {
 	width, height, _, err := screenshotwire.ImageDimensions(data)
 	return width, height, err == nil

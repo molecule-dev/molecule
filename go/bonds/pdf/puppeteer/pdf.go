@@ -74,6 +74,9 @@ func New(config Config) (*Provider, error) {
 
 func (*Provider) Name() string { return "puppeteer" }
 
+// Close releases the provider's shared Chromium process.
+func (p *Provider) Close() error { return p.browser.Close() }
+
 func (p *Provider) FromTemplate(ctx context.Context, template string, values map[string]any, options *pdf.Options) ([]byte, error) {
 	content, err := pdftemplate.Fill(ctx, p.placeholders, template, values)
 	if err != nil {

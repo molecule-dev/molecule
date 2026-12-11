@@ -29,11 +29,14 @@ type Config struct {
 	MaxConcurrent        int
 	AllowPrivateNetworks bool
 	DisableSandbox       bool
+	// ReuseBrowser defaults to true. Each capture still gets an isolated browser context.
+	ReuseBrowser *bool
 }
 
 type Browser struct {
 	config Config
 	gate   chan struct{}
+	cache  *browserCache
 }
 
 type Job struct {
@@ -71,10 +74,14 @@ func New(config Config) (*Browser, error) {
 		return nil, errors.New("browser capture: a Chromium executable is required")
 	}
 	config.Executable = executable
-	return &Browser{config: config, gate: make(chan struct{}, config.MaxConcurrent)}, nil
+	browser := &Browser{config: config, gate: make(chan struct{}, config.MaxConcurrent)}
+	if config.ReuseBrowser == nil || *config.ReuseBrowser {
+		browser.cache = &browserCache{lock: make(chan struct{}, 1)}
+	}
+	return browser, nil
 }
 
-// Run gives action a live, loaded page. Closing the call also closes the browser.
+// Run gives action a live, loaded page and releases its browsing state when it returns.
 func Run[T any](ctx context.Context, b *Browser, job Job, action chromedp.Action[T]) (T, error) {
 	var empty T
 	if b == nil || action == nil || job.Width < 1 || job.Height < 1 || job.Scale < 1 || job.Delay < 0 || (job.URL == nil) == (job.HTML == "") {
@@ -93,26 +100,10 @@ func Run[T any](ctx context.Context, b *Browser, job Job, action chromedp.Action
 			return empty, err
 		}
 	}
-	proxy, err := startProxy(ctx, b.config.AllowPrivateNetworks)
+	pageCtx, closePage, err := b.openPage(ctx)
 	if err != nil {
-		return empty, ErrRender
+		return empty, err
 	}
-	defer proxy.close()
-	flags := append(slices.Clone(chromedp.DefaultExecAllocatorOptions[:]),
-		chromedp.ExecPath(b.config.Executable),
-		chromedp.ProxyServer("http://"+proxy.address),
-		chromedp.Flag("proxy-bypass-list", "<-loopback>"),
-		chromedp.Flag("disable-quic", true),
-		chromedp.Flag("force-webrtc-ip-handling-policy", "disable_non_proxied_udp"),
-		chromedp.Flag("no-sandbox", b.config.DisableSandbox),
-		chromedp.ModifyCmdFunc(func(command *exec.Cmd) {
-			command.Env = []string{"PATH=" + os.Getenv("PATH"), "LANG=C.UTF-8", "TZ=UTC"}
-		}),
-	)
-	allocator, stopAllocator := chromedp.NewExecAllocator(ctx, flags...)
-	defer stopAllocator()
-	discardDiagnostics := func(string, ...any) {}
-	pageCtx, closePage := chromedp.NewContext(allocator, chromedp.WithLogf(discardDiagnostics), chromedp.WithErrorf(discardDiagnostics))
 	defer closePage()
 	if err := guardRequests(pageCtx); err != nil {
 		return empty, safeError(ctx)
@@ -138,6 +129,21 @@ func Run[T any](ctx context.Context, b *Browser, job Job, action chromedp.Action
 		}
 	}
 	return chromedp.Run(pageCtx, action)
+}
+
+func (b *Browser) allocator(ctx context.Context, proxyAddress string) (context.Context, context.CancelFunc) {
+	flags := append(slices.Clone(chromedp.DefaultExecAllocatorOptions[:]),
+		chromedp.ExecPath(b.config.Executable),
+		chromedp.ProxyServer("http://"+proxyAddress),
+		chromedp.Flag("proxy-bypass-list", "<-loopback>"),
+		chromedp.Flag("disable-quic", true),
+		chromedp.Flag("force-webrtc-ip-handling-policy", "disable_non_proxied_udp"),
+		chromedp.Flag("no-sandbox", b.config.DisableSandbox),
+		chromedp.ModifyCmdFunc(func(command *exec.Cmd) {
+			command.Env = []string{"PATH=" + os.Getenv("PATH"), "LANG=C.UTF-8", "TZ=UTC"}
+		}),
+	)
+	return chromedp.NewExecAllocator(ctx, flags...)
 }
 
 func safeError(ctx context.Context) error {
