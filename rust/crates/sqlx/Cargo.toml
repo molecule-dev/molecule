@@ -13,13 +13,14 @@ molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 regex-lite.workspace = true
 serde_json.workspace = true
 sha2 = { workspace = true, optional = true }
+sqlparser = { version = "=0.58.0", features = ["visitor"], optional = true }
 sqlx.workspace = true
 tokio = { workspace = true, features = ["fs"] }
 url.workspace = true
 uuid.workspace = true
 
 [features]
-mysql = ["dep:sha2", "sqlx/mysql"]
+mysql = ["dep:sha2", "dep:sqlparser", "sqlx/mysql"]
 
 [dev-dependencies]
 molecule-api-process-lifecycle-axum = { path = "../process-lifecycle", version = "=0.1.0" }

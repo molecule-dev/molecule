@@ -16,7 +16,12 @@ try {
   const tables = await remote.listTables()
   const archive = await remote.describeTable(schema, 'archive')
   const view = await remote.describeTable(schema, 'summary')
-  process.stdout.write(JSON.stringify({ schemas, tables, archive, view }))
+  const sql = 'SELECT id, title, enabled, sampled, payload FROM archive WHERE id > ? ORDER BY id'
+  const rows = await remote.runQuery(sql, [0], { maxRows: 1 })
+  const empty = await remote.runQuery(sql, [99])
+  delete rows.executionTimeMs
+  delete empty.executionTimeMs
+  process.stdout.write(JSON.stringify({ schemas, tables, archive, view, rows, empty }))
 } finally {
   await remote.disconnect()
 }

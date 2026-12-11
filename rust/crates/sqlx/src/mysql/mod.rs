@@ -17,8 +17,10 @@ use sqlx::{Column, ConnectOptions, Either, Executor, Row as _, TypeInfo, ValueRe
 use url::Url;
 
 use crate::FailureReporter;
+use crate::InspectionResult;
 use crate::adapter::implement_pool;
 
+mod inspection;
 mod migrator;
 mod parameters;
 mod preflight;
@@ -232,6 +234,18 @@ async fn query_on<'a>(
     text: &'a str,
     values: &'a [Parameter<'a>],
 ) -> Result<QueryResult, DatabaseError> {
+    Ok(query_with_limit(connection, reporter, text, values, None)
+        .await?
+        .result)
+}
+
+async fn query_with_limit<'a>(
+    connection: &'a mut sqlx::MySqlConnection,
+    reporter: &'a FailureReporter,
+    text: &'a str,
+    values: &'a [Parameter<'a>],
+    max_rows: Option<usize>,
+) -> Result<InspectionResult, DatabaseError> {
     let syntax = if text.contains('\\') || text.contains("/*!") || text.contains("/*M!") {
         let (mode, version): (String, String) =
             sqlx::query_as("SELECT @@SESSION.sql_mode, VERSION()")
@@ -246,6 +260,22 @@ async fn query_on<'a>(
         Invalid::Parameters => reporter.parameters(),
         Invalid::Transaction => reporter.transaction_required(),
     })?;
+    let fields = if max_rows.is_some() {
+        use sqlx::Statement as _;
+        connection
+            .prepare(text.as_ref())
+            .await
+            .map_err(|error| reporter.driver(Operation::Query, error))?
+            .columns()
+            .iter()
+            .map(|column| Field {
+                name: column.name().to_owned(),
+                data_type_id: inspection::type_code(column.type_info().name()),
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     let mut query = sqlx::query(text.as_ref()).persistent(false);
     for parameter in values {
         query = match parameter {
@@ -262,7 +292,11 @@ async fn query_on<'a>(
         };
     }
     let mut rows = connection.fetch_many(query);
-    let mut output = QueryResult::default();
+    let mut output = QueryResult {
+        fields,
+        ..QueryResult::default()
+    };
+    let mut truncated = false;
     while let Some(item) = rows
         .try_next()
         .await
@@ -277,6 +311,11 @@ async fn query_on<'a>(
                 });
             }
             Either::Right(row) => {
+                if max_rows.is_some_and(|limit| output.rows.len() >= limit) {
+                    truncated = true;
+                    output.row_count = Some(output.rows.len() as u64);
+                    break;
+                }
                 if output.fields.is_empty() {
                     output.fields = row
                         .columns()
@@ -293,7 +332,10 @@ async fn query_on<'a>(
             }
         }
     }
-    Ok(output)
+    Ok(InspectionResult {
+        result: output,
+        truncated,
+    })
 }
 
 fn parse_row(row: &MySqlRow) -> Result<Row, sqlx::Error> {

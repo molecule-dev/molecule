@@ -1,11 +1,16 @@
-use std::sync::Arc;
+use std::{
+    collections::BTreeMap,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
-use molecule_api::database::{Cell, Database, Parameter, Row};
-use molecule_api_sqlx::Mysql;
+use molecule_api::database::{Cell, Database, DatabaseError, Parameter, Row};
+use molecule_api_sqlx::{InspectionAccess, InspectionOptions, Mysql};
+use serde_json::{Value, json};
 
 use crate::{
-    ColumnSchema, ForeignKeySchema, IndexSchema, RemoteDbError, SchemaInfo, TableInfo, TableSchema,
-    TableType,
+    ColumnSchema, ForeignKeySchema, IndexSchema, QueryColumn, QueryResult, RemoteDbError,
+    RunQueryOptions, SchemaInfo, TableInfo, TableSchema, TableType,
 };
 
 /// Inspect MySQL metadata through a pool scoped by the application.
@@ -13,6 +18,7 @@ use crate::{
 pub struct MysqlRemote {
     pool: Arc<Mysql>,
     default_schema: String,
+    access: InspectionAccess,
 }
 
 impl MysqlRemote {
@@ -20,11 +26,80 @@ impl MysqlRemote {
         Self {
             pool: Arc::new(pool),
             default_schema,
+            access: InspectionAccess::ReadOnly,
         }
+    }
+
+    pub fn with_read_write(mut self) -> Self {
+        self.access = InspectionAccess::ReadWrite;
+        self
+    }
+
+    pub fn readonly(&self) -> bool {
+        self.access == InspectionAccess::ReadOnly
     }
 
     pub async fn disconnect(&self) {
         self.pool.close().await;
+    }
+
+    pub async fn run_query(
+        &self,
+        sql: &str,
+        parameters: &[Parameter<'_>],
+        options: RunQueryOptions,
+    ) -> Result<QueryResult, RemoteDbError> {
+        if self.pool.is_closed() {
+            return Err(RemoteDbError::NotConnected);
+        }
+        let start = Instant::now();
+        let output = self
+            .pool
+            .inspect(
+                sql,
+                parameters,
+                InspectionOptions {
+                    access: self.access,
+                    timeout: Duration::from_millis(options.timeout_ms),
+                    max_rows: options.max_rows,
+                },
+            )
+            .await
+            .map_err(|error| self.query_error(&error))?;
+        let types = output
+            .result
+            .fields
+            .iter()
+            .map(|field| (field.name.as_str(), field.data_type_id))
+            .collect::<BTreeMap<_, _>>();
+        let rows = output
+            .result
+            .rows
+            .into_iter()
+            .map(|row| {
+                row.into_iter()
+                    .map(|(name, value)| {
+                        let code = types.get(name.as_str()).copied().flatten();
+                        (name, query_value(value, code))
+                    })
+                    .collect()
+            })
+            .collect::<Vec<_>>();
+        Ok(QueryResult {
+            columns: output
+                .result
+                .fields
+                .into_iter()
+                .map(|field| QueryColumn {
+                    name: field.name,
+                    data_type: field.data_type_id.map(|code| code.to_string()),
+                })
+                .collect(),
+            row_count: output.result.row_count.unwrap_or(rows.len() as u64),
+            execution_time_ms: u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX),
+            rows,
+            truncated: output.truncated,
+        })
     }
 
     pub async fn list_schemas(&self) -> Result<Vec<SchemaInfo>, RemoteDbError> {
@@ -171,14 +246,45 @@ impl MysqlRemote {
             .query(sql, parameters)
             .await
             .map(|result| result.rows)
-            .map_err(|_| {
-                if self.pool.is_closed() {
-                    RemoteDbError::NotConnected
-                } else {
-                    RemoteDbError::QueryFailed
-                }
-            })
+            .map_err(|error| self.query_error(&error))
     }
+
+    fn query_error(&self, error: &DatabaseError) -> RemoteDbError {
+        match error.code() {
+            Some("25006") if self.readonly() => RemoteDbError::ReadonlyViolation,
+            Some("57014") => RemoteDbError::Timeout,
+            _ if self.pool.is_closed() => RemoteDbError::NotConnected,
+            _ => RemoteDbError::QueryFailed,
+        }
+    }
+}
+
+fn query_value(cell: Cell, code: Option<u32>) -> Value {
+    match cell {
+        Cell::Null => Value::Null,
+        Cell::Boolean(flag) => json!(u8::from(flag)),
+        Cell::Integer(value) => json!(value),
+        Cell::Float(value) => json!(value),
+        Cell::Bytes(value) => json!({"type":"Buffer","data":value}),
+        Cell::Json(value) => value,
+        Cell::Text(value) => match code {
+            Some(8) => value
+                .parse::<f64>()
+                .map_or_else(|_| Value::String(value), |number| json!(number)),
+            Some(10) => Value::String(format!("{value}T00:00:00.000Z")),
+            Some(12) => Value::String(iso_datetime(value)),
+            _ => Value::String(value),
+        },
+    }
+}
+
+fn iso_datetime(value: String) -> String {
+    let Some((date, time)) = value.split_once(' ') else {
+        return value;
+    };
+    let (time, fraction) = time.split_once('.').unwrap_or((time, ""));
+    let millis = fraction.chars().chain(['0'; 3]).take(3).collect::<String>();
+    format!("{date}T{time}.{millis}Z")
 }
 
 fn text<'a>(row: &'a Row, name: &str) -> Result<&'a str, RemoteDbError> {
