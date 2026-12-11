@@ -4,12 +4,18 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
+	"io"
 	"math"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -197,6 +203,110 @@ func TestAudioQueuedWorkerAndCancellation(t *testing.T) {
 	cancel()
 	if err := <-worker; !errors.Is(err, context.Canceled) {
 		t.Fatalf("worker shutdown did not respect the context: %v", err)
+	}
+}
+
+func TestAudioQueuedRemoteMediaRequiresTrustedOptions(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_FFMPEG") != "1" {
+		t.Skip("set MOLECULE_TEST_FFMPEG=1 to verify remote media with local FFmpeg")
+	}
+	media, output := t.TempDir(), t.TempDir()
+	tone, err := os.ReadFile(writeTone(t, media))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.URL.Path != "/go-tone.wav" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write(tone)
+	}))
+	defer server.Close()
+	config := Config{MediaRoot: media, OutputRoot: output, MaxRemoteBytes: int64(len(tone)),
+		OpenRemote: func(ctx context.Context, target *url.URL) (io.ReadCloser, error) {
+			if target.String() != server.URL+"/go-tone.wav" {
+				return nil, ErrPath
+			}
+			request, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
+			if err != nil {
+				return nil, err
+			}
+			response, err := server.Client().Do(request)
+			if err != nil {
+				return nil, err
+			}
+			if response.StatusCode != http.StatusOK {
+				_ = response.Body.Close()
+				return nil, ErrPath
+			}
+			return response.Body, nil
+		}}
+	renderer, err := Open(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider, err := memory.New(memory.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer provider.Close()
+	handle, err := provider.Create(t.Context(), "go-remote-audio-jobs", queue.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobs, err := NewJobs(renderer, handle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := server.URL + "/go-tone.wav"
+	session := Session{Duration: .13, Channels: []Channel{{ID: "go-remote", Clips: []Clip{{AudioURL: target, Duration: .12}}}}}
+	options := Options{Format: WAV, SampleRate: 8000}
+	if _, err := jobs.Enqueue(t.Context(), session, options); !errors.Is(err, ErrPath) {
+		t.Fatalf("default options accepted remote audio: %v", err)
+	}
+	routes, err := NewHTTP(jobs, RouteOptions{Authorize: func(*http.Request) (string, bool) { return "go-owner", true }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := fmt.Sprintf(`{"session":{"duration":0.13,"channels":[{"id":"go-remote","clips":[{"audioUrl":%q,"duration":0.12}]}]},"options":{"allowRemoteSources":true}}`, target)
+	response := httptest.NewRecorder()
+	routes.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/render/audio", strings.NewReader(request)))
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("HTTP could opt in to remote audio: status %d", response.Code)
+	}
+	options.AllowRemoteSources = true
+	queued, err := jobs.Enqueue(t.Context(), session, options)
+	if err != nil || requests.Load() != 0 {
+		t.Fatalf("queue did not validate without I/O: %v", err)
+	}
+	deliveries, err := handle.Receive(t.Context(), queue.ReceiveOptions{Limit: 1})
+	if err != nil || len(deliveries) != 1 {
+		t.Fatalf("queue did not provide the render message: %v", err)
+	}
+	if err := jobs.Process(t.Context(), deliveries[0].Message()); err != nil {
+		t.Fatal(err)
+	}
+	state, _ := jobs.Status(queued.ID)
+	if state.Status != Completed || requests.Load() != 1 {
+		t.Fatalf("authorized queue render was not completed: %s", state.Status)
+	}
+	data, err := os.ReadFile(state.OutputPath)
+	if err != nil || len(wavChunk(t, data, "data")) != 1040*4 {
+		t.Fatalf("remote audio did not render the requested track: %v", err)
+	}
+	config.MaxRemoteBytes--
+	bounded, err := Open(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bounded.Render(t.Context(), session, options); !errors.Is(err, ErrPath) {
+		t.Fatalf("oversized remote input was not rejected: %v", err)
+	}
+	if files, err := os.ReadDir(output); err != nil || len(files) != 1 || files[0].Name() != filepath.Base(state.OutputPath) {
+		t.Fatal("the denied render left scratch files or public results")
 	}
 }
 

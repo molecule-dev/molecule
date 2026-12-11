@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -66,6 +68,8 @@ type Options struct {
 	Channels   int    `json:"channels,omitempty"`
 	Bitrate    string `json:"bitrate,omitempty"`
 	OutputPath string `json:"-"`
+	// AllowRemoteSources enables the configured opener for a trusted Go caller.
+	AllowRemoteSources bool `json:"-"`
 }
 
 type Config struct {
@@ -74,12 +78,17 @@ type Config struct {
 	FFmpeg         string
 	Timeout        time.Duration
 	MaxOutputBytes int64
+	MaxRemoteBytes int64
+	// OpenRemote authorizes and opens remote media, including any redirect destinations.
+	OpenRemote func(context.Context, *url.URL) (io.ReadCloser, error)
 }
 
 type Renderer struct {
 	media, output, binary string
 	timeout               time.Duration
 	maxOutputBytes        int64
+	maxRemoteBytes        int64
+	openRemote            func(context.Context, *url.URL) (io.ReadCloser, error)
 }
 
 func Open(config Config) (*Renderer, error) {
@@ -94,7 +103,8 @@ func Open(config Config) (*Renderer, error) {
 	if config.FFmpeg == "" {
 		config.FFmpeg = "ffmpeg"
 	}
-	if config.Timeout < 0 || config.MaxOutputBytes < 0 || config.MaxOutputBytes > 1<<30 {
+	if config.Timeout < 0 || config.MaxOutputBytes < 0 || config.MaxOutputBytes > 1<<30 ||
+		config.MaxRemoteBytes < 0 || config.MaxRemoteBytes > 1<<30 {
 		return nil, ErrOptions
 	}
 	if config.Timeout == 0 {
@@ -103,8 +113,11 @@ func Open(config Config) (*Renderer, error) {
 	if config.MaxOutputBytes == 0 {
 		config.MaxOutputBytes = 128 << 20
 	}
+	if config.MaxRemoteBytes == 0 {
+		config.MaxRemoteBytes = 128 << 20
+	}
 	return &Renderer{media: media, output: output, binary: config.FFmpeg, timeout: config.Timeout,
-		maxOutputBytes: config.MaxOutputBytes}, nil
+		maxOutputBytes: config.MaxOutputBytes, maxRemoteBytes: config.MaxRemoteBytes, openRemote: config.OpenRemote}, nil
 }
 
 func directory(raw string) (string, error) {
@@ -128,6 +141,7 @@ func directory(raw string) (string, error) {
 var channelID = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 var bitrate = regexp.MustCompile(`^(?:[3-9][0-9]|[12][0-9]{2}|3[01][0-9]|320)k$`)
 var scheme = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*:`)
+var demuxers = map[string]string{".wav": "wav", ".mp3": "mp3", ".flac": "flac", ".ogg": "ogg", ".opus": "ogg", ".m4a": "mov", ".aac": "aac"}
 
 func plainPath(value string) bool {
 	if value == "" || strings.HasPrefix(value, "-") || strings.ContainsFunc(value, func(r rune) bool { return r < 32 || r == 127 }) {
@@ -163,7 +177,7 @@ func (r *Renderer) source(value string) (string, string, error) {
 	if info, err := os.Stat(real); err != nil || !info.Mode().IsRegular() {
 		return "", "", ErrPath
 	}
-	demuxer := map[string]string{".wav": "wav", ".mp3": "mp3", ".flac": "flac", ".ogg": "ogg", ".opus": "ogg", ".m4a": "mov", ".aac": "aac"}[strings.ToLower(filepath.Ext(real))]
+	demuxer := demuxers[strings.ToLower(filepath.Ext(real))]
 	if demuxer == "" {
 		return "", "", ErrPath
 	}
@@ -299,8 +313,15 @@ type Command struct {
 	OutputStreamLabel string
 }
 
-// Build validates source placement and produces argv for a single bounded FFmpeg invocation.
+// Build validates local sources and produces argv for a single bounded FFmpeg invocation.
+// Render and Jobs accept authorized remote sources by first staging them as files.
 func (r *Renderer) Build(session Session, options Options, destination string) (Command, error) {
+	return r.build(session, options, destination, func(value string, _ bool) (string, string, error) {
+		return r.source(value)
+	})
+}
+
+func (r *Renderer) build(session Session, options Options, destination string, resolve func(string, bool) (string, string, error)) (Command, error) {
 	options, err := normalize(options)
 	if err != nil || !within(session.Duration, 0, 21600) || !within(gain(session.MasterVolume), 0, 16) || len(session.Channels) > 64 {
 		return Command{}, ErrOptions
@@ -330,15 +351,16 @@ func (r *Renderer) Build(session Session, options Options, destination string) (
 			if !within(clip.StartTime, 0, 21600) || !within(clip.Duration, 0, 21600) || !within(clip.SourceOffset, 0, 21600) {
 				return Command{}, ErrOptions
 			}
-			file, demuxer, err := r.source(clip.AudioURL)
+			active := !channel.Muted && clip.Duration > 0 && clip.StartTime < session.Duration
+			if active && input >= 256 {
+				return Command{}, ErrOptions
+			}
+			file, demuxer, err := resolve(clip.AudioURL, active)
 			if err != nil {
 				return Command{}, err
 			}
-			if channel.Muted || clip.Duration == 0 || clip.StartTime >= session.Duration {
+			if !active {
 				continue
-			}
-			if input >= 256 {
-				return Command{}, ErrOptions
 			}
 			args = append(args, "-protocol_whitelist", "file", "-f", demuxer, "-i", file)
 			label := fmt.Sprintf("[clip%d]", input)
@@ -375,6 +397,84 @@ func (r *Renderer) Build(session Session, options Options, destination string) (
 		args = append(args, "-c:a", "libmp3lame", "-b:a", options.Bitrate, "-f", "mp3")
 	}
 	return Command{Args: append(args, "-fs", strconv.FormatInt(r.maxOutputBytes, 10), destination), FilterGraph: graph, OutputStreamLabel: label}, nil
+}
+
+func (r *Renderer) remoteResolver(ctx context.Context, allowed bool, work string) func(string, bool) (string, string, error) {
+	remaining := r.maxRemoteBytes
+	index := 0
+	return func(value string, active bool) (string, string, error) {
+		if !strings.Contains(value, "://") {
+			return r.source(value)
+		}
+		if !allowed || r.openRemote == nil || len(value) > 4096 {
+			return "", "", ErrPath
+		}
+		target, err := url.Parse(value)
+		if err != nil || target.Hostname() == "" || target.User != nil || target.Fragment != "" ||
+			target.Scheme != "http" && target.Scheme != "https" || strings.ContainsAny(target.Path, "\x00\t\r\n\\") {
+			return "", "", ErrPath
+		}
+		ext := strings.ToLower(path.Ext(target.Path))
+		demuxer := demuxers[ext]
+		if demuxer == "" {
+			return "", "", ErrPath
+		}
+		if work == "" || !active {
+			// Enqueue validates the URL without opening it. Inactive clips need no input.
+			return "", demuxer, nil
+		}
+		name := filepath.Join(work, fmt.Sprintf("input-%03d%s", index, ext))
+		index++
+		if err := r.copyRemote(ctx, target, name, &remaining); err != nil {
+			return "", "", err
+		}
+		return name, demuxer, nil
+	}
+}
+
+func (r *Renderer) copyRemote(ctx context.Context, target *url.URL, name string, remaining *int64) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if *remaining == 0 {
+		return ErrPath
+	}
+	input, err := r.openRemote(ctx, target)
+	if input != nil {
+		defer input.Close()
+	}
+	if err != nil || input == nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return ErrPath
+	}
+	file, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return ErrRender
+	}
+	written, copyErr := io.Copy(file, io.LimitReader(remoteInput{ctx: ctx, Reader: input}, *remaining+1))
+	closeErr := file.Close()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if copyErr != nil || closeErr != nil || written == 0 || written > *remaining {
+		return ErrPath
+	}
+	*remaining -= written
+	return nil
+}
+
+type remoteInput struct {
+	ctx context.Context
+	io.Reader
+}
+
+func (input remoteInput) Read(buffer []byte) (int, error) {
+	if err := input.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return input.Reader.Read(buffer)
 }
 
 func mixFilter(inputs, post []string, output string) string {
@@ -460,7 +560,7 @@ func (r *Renderer) stage(ctx context.Context, session Session, options Options) 
 			staged.discard()
 		}
 	}()
-	command, err := r.Build(session, options, temporary)
+	command, err := r.build(session, options, temporary, r.remoteResolver(ctx, options.AllowRemoteSources, work))
 	if err != nil {
 		return stagedAudio{}, err
 	}

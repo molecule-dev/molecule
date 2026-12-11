@@ -84,7 +84,8 @@ func (jobs *Jobs) enqueue(ctx context.Context, session Session, options Options,
 		return Job{}, ErrOptions
 	}
 	id := uuid.NewString()
-	if _, err := jobs.renderer.Build(session, options, filepath.Join(jobs.renderer.output, "go-audio-"+id)); err != nil {
+	validate := jobs.renderer.remoteResolver(ctx, options.AllowRemoteSources, "")
+	if _, err := jobs.renderer.build(session, options, filepath.Join(jobs.renderer.output, "go-audio-"+id), validate); err != nil {
 		return Job{}, err
 	}
 	encoded, err := json.Marshal(session)
