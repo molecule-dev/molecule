@@ -69,6 +69,17 @@ async function run() {
     const stranger = await call('POST', '', input, 'stranger')
     assert.equal(stranger.status, 403)
     assert.equal(stranger.body.errorKey, 'roomType.error.forbidden')
+    for (const [field, value, key] of [
+      ['propertyId', '', 'roomType.error.fieldsRequired'],
+      ['capacity', 0, 'roomType.error.invalidCapacity'],
+      ['baseRateCents', -1, 'roomType.error.invalidRate'],
+      ['totalUnits', -1, 'roomType.error.invalidTotalUnits'],
+    ]) {
+      assert.deepEqual(await call('POST', '', { ...input, [field]: value }, 'admin'), {
+        status: 400,
+        body: { error: 'Invalid room-type payload', errorKey: key },
+      })
+    }
     stage = 'creating and reading room-type collections'
     const created = await call('POST', '', input, 'admin')
     stage = `checking the creation status ${created.status}`
@@ -89,6 +100,49 @@ async function run() {
     }
     stage = 'checking the stored creation payload'
     assert.deepEqual(await stored(), { amenities: input.amenities, photos: input.photos })
+    const second = await call('POST', '', { ...input, capacity: 8, active: false }, 'admin')
+    assert.equal(second.status, 201)
+    assert.deepEqual(await call('GET', `/${second.body.id}`), { status: 200, body: second.body })
+    stage = 'checking public filtering and pagination'
+    const list = `?propertyId=${propertyId}`
+    for (const [suffix, expected] of [
+      ['&activeOnly=false&limit=1x&page=2', { data: [created.body], total: 2, page: 2, limit: 1 }],
+      ['&activeOnly=&minCapacity=5', { data: [], total: 0, page: 1, limit: 20 }],
+      ['&minCapacity=5x', { data: [second.body], total: 1, page: 1, limit: 20 }],
+      [
+        '&activeOnly=true&activeOnly=true&minCapacity=5&minCapacity=9&page=1&page=2&limit=12&limit=1',
+        { data: [second.body], total: 1, page: 1, limit: 12 },
+      ],
+      ['&limit=0&page=-2', { data: [second.body, created.body], total: 2, page: 1, limit: 20 }],
+      ['&limit=999&page=1', { data: [second.body, created.body], total: 2, page: 1, limit: 100 }],
+    ]) {
+      assert.deepEqual(await call('GET', `${list}${suffix}`), { status: 200, body: expected })
+    }
+    const repeated = await call('GET', '?propertyId=rust-absent-one&propertyId=rust-absent-two')
+    assert.equal(repeated.status, 200)
+    assert.ok(repeated.body.total >= 2)
+    stage = 'checking rejected price and inventory changes'
+    for (const [field, message, key, value] of [
+      ['capacity', 'capacity must be a positive number', 'roomType.error.invalidCapacity', 0],
+      [
+        'baseRateCents',
+        'baseRateCents must be a non-negative number',
+        'roomType.error.invalidRate',
+        -1,
+      ],
+      [
+        'totalUnits',
+        'totalUnits must be a non-negative number',
+        'roomType.error.invalidTotalUnits',
+        -1,
+      ],
+    ]) {
+      assert.deepEqual(await call('PATCH', `/${id}`, { [field]: value }, 'admin'), {
+        status: 400,
+        body: { error: message, errorKey: key },
+      })
+    }
+    assert.deepEqual(await call('GET', `/${id}`), { status: 200, body: created.body })
     stage = 'updating and reading room-type collections'
     const patch = { amenities: ['rust-sauna', 42], photos: null, propertyId: 'rust-outside' }
     const changed = await call('PATCH', `/${id}`, patch, 'admin')
@@ -116,7 +170,7 @@ async function run() {
 
 try {
   await run()
-  process.stdout.write('Published PostgreSQL room-type storage and lifecycle passed\n')
+  process.stdout.write('Published PostgreSQL room-type storage, filtering and lifecycle passed\n')
 } catch {
   process.stderr.write(`Published PostgreSQL room-type collection contract failed while ${stage}\n`)
   process.exitCode = 1

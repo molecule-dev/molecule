@@ -125,7 +125,10 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, fixture: &str) 
         let (status, result) =
             call(&admin_app, "POST", "/room-types", Some(&admin_token), bad).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
-        assert_eq!(result["errorKey"], key);
+        assert_eq!(
+            result,
+            json!({"error":"Invalid room-type payload", "errorKey":key})
+        );
     }
     let (status, first) = call(
         &app,
@@ -237,6 +240,52 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, fixture: &str) 
     assert_eq!(result["total"], 1);
     assert_eq!(result["page"], 1);
     assert_eq!(result["limit"], 12);
+
+    for (suffix, limit) in [("&limit=0&page=-2", 20), ("&limit=999&page=1", 100)] {
+        let (status, result) =
+            call(&app, "GET", &format!("{list}{suffix}"), None, Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            result,
+            json!({"data":[second, first], "total":2, "page":1, "limit":limit})
+        );
+    }
+
+    for (field, message, key, value) in [
+        (
+            "capacity",
+            "capacity must be a positive number",
+            "roomType.error.invalidCapacity",
+            0,
+        ),
+        (
+            "baseRateCents",
+            "baseRateCents must be a non-negative number",
+            "roomType.error.invalidRate",
+            -1,
+        ),
+        (
+            "totalUnits",
+            "totalUnits must be a non-negative number",
+            "roomType.error.invalidTotalUnits",
+            -1,
+        ),
+    ] {
+        let (status, result) = call(
+            &app,
+            "PATCH",
+            &path,
+            Some(&delegate_token),
+            json!({(field):value}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(result, json!({"error":message, "errorKey":key}));
+    }
+    assert_eq!(
+        call(&app, "GET", &path, None, Value::Null).await,
+        (StatusCode::OK, first)
+    );
 
     let (status, result) = call(
         &app,
