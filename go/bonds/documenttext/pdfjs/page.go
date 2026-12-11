@@ -48,36 +48,50 @@ type textState struct {
 	wordSpace, scale              float64
 }
 
+type textPosition struct{ x, y float64 }
+
+// textBasis is the linear part of the PDF text and line matrices.
+type textBasis struct{ a, b, c, d float64 }
+
+func (basis textBasis) translate(origin textPosition, x, y float64) textPosition {
+	return textPosition{origin.x + basis.a*x + basis.c*y, origin.y + basis.b*x + basis.d*y}
+}
+
 func interpretText(ctx context.Context, text *strings.Builder, content, resources pdf.Value, remainingForms *int, depth int, state textState) {
 	// PDF.js starts a fresh text run when entering a form. Its first run is
 	// appended directly, and explicit line moves within the form still emit EOLs.
 	start := text.Len()
 	var saved []textState
 	fonts := make(map[string]*pdf.Font)
-	var baseline, spacing, cursor, lineX float64
-	horizontal, knownPosition := true, true
+	var position, lineOrigin textPosition
+	var spacing float64
+	identity := textBasis{a: 1, d: 1}
+	basis, knownPosition := identity, true
 	newLine := false
 	moveLine := func() {
-		baseline -= state.leading
-		cursor, knownPosition = lineX, horizontal
+		lineOrigin = basis.translate(lineOrigin, 0, -state.leading)
+		position, knownPosition = lineOrigin, basis.a != 0 || basis.b != 0
 		newLine = true
 		spacing = 0
 	}
-	movePosition := func(x, y float64, horizontalMatrix bool) {
+	movePosition := func(next textPosition, nextBasis textBasis) {
 		spacing = 0
-		if y != baseline {
+		perpendicular := basis.a*(next.y-lineOrigin.y) - basis.b*(next.x-lineOrigin.x)
+		if perpendicular != 0 {
 			newLine = true
-		} else if !newLine && knownPosition && horizontalMatrix && state.size > 0 && state.scale > 0 {
-			spacing = (x - cursor) * 1000 / (state.size * state.scale)
+		} else if !newLine && knownPosition && basis == nextBasis && state.size > 0 && state.scale > 0 {
+			advance := basis.a*(next.x-position.x) + basis.b*(next.y-position.y)
+			matrixScale := basis.a*basis.a + basis.b*basis.b
+			spacing = advance * 1000 / (matrixScale * state.size * state.scale)
 		}
-		cursor, lineX, baseline = x, x, y
-		horizontal, knownPosition = horizontalMatrix, horizontalMatrix
+		position, lineOrigin, basis = next, next, nextBasis
+		knownPosition = basis.a != 0 || basis.b != 0
 	}
 	show := func(raw string) {
 		if font := state.font; font != nil {
 			if knownPosition {
 				advance, measured := textAdvance(ctx, font, raw, state.size, state.characterSpace, state.wordSpace)
-				cursor += advance * state.scale
+				position = basis.translate(position, advance*state.scale, 0)
 				knownPosition = measured
 			}
 			if encoder := font.Encoder(); encoder != nil {
@@ -123,9 +137,8 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 				saved = saved[:len(saved)-1]
 			}
 		case "BT":
-			baseline = 0
-			cursor, lineX = 0, 0
-			horizontal, knownPosition = true, true
+			position, lineOrigin = textPosition{}, textPosition{}
+			basis, knownPosition = identity, true
 			newLine = true
 			spacing = 0
 		case "T*":
@@ -148,12 +161,12 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 			if operator == "TD" {
 				state.leading = -dy
 			}
-			movePosition(lineX+dx, baseline+dy, horizontal)
+			movePosition(basis.translate(lineOrigin, dx, dy), basis)
 		case "Tm":
 			require(6)
 			y, x := args.Pop().Float64(), args.Pop().Float64()
 			d, c, b, a := args.Pop().Float64(), args.Pop().Float64(), args.Pop().Float64(), args.Pop().Float64()
-			movePosition(x, y, a == 1 && b == 0 && c == 0 && d == 1)
+			movePosition(textPosition{x, y}, textBasis{a, b, c, d})
 		case "Tf":
 			require(2)
 			state.size = args.Pop().Float64()
@@ -206,7 +219,7 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 				case pdf.Integer, pdf.Real:
 					adjustment := item.Float64()
 					spacing -= adjustment
-					cursor -= adjustment * state.size * state.scale / 1000
+					position = basis.translate(position, -adjustment*state.size*state.scale/1000, 0)
 				}
 			}
 		}
