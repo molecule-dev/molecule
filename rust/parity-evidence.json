@@ -3989,6 +3989,12 @@
   "@molecule/api-database": {
     "checks": [
       {
+        "case": "postgres_nested_decimal_arrays_use_published_number_semantics",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+        "receipt": "rust/evidence/postgres-published-nested-decimals-local-live.json"
+      },
+      {
         "case": "postgres_nested_dates_match_published_driver_iso_output",
         "mode": "local-live",
         "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
@@ -4470,6 +4476,12 @@
   },
   "@molecule/api-database-postgresql": {
     "checks": [
+      {
+        "case": "postgres_nested_decimal_arrays_use_published_number_semantics",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+        "receipt": "rust/evidence/postgres-published-nested-decimals-local-live.json"
+      },
       {
         "case": "postgres_nested_dates_match_published_driver_iso_output",
         "mode": "local-live",

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "a7c01a3e10787ed516ca1d94e49cb0e55acea231",
+  "sourceTree": "6e046fefb1b99a0f54487d9e44cd83b5a426af9d",
+  "mode": "local-live",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_nested_decimal_arrays_use_published_number_semantics",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The Rust decoder matched the published driver's nested numeric array output and field metadata with and without bound parameters. Cases covered decimal scale, rounding beyond JavaScript's safe integer range, underflow, overflow, NaN, infinity and SQL nulls. Eight comparisons passed against a disposable rust-prefixed Docker PostgreSQL database. Strict Clippy passed.",
+  "reference": {
+    "package": "@molecule/api-database-postgresql@1.4.5",
+    "node": "24.22.3"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
