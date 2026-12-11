@@ -13,8 +13,10 @@ use molecule_api::embeddings::{
 };
 use molecule_api::http::HttpError;
 use molecule_api::secrets::Definitions;
+use molecule_api::vector::Embedding;
 use molecule_api_embeddings::{
-    Gemini, GeminiError, GeminiOptions, Molecule, MoleculeOptions, OpenAi, OpenAiOptions, prefix,
+    Gemini, GeminiError, GeminiOptions, Molecule, MoleculeError, MoleculeOptions, OpenAi,
+    OpenAiOptions, prefix,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -47,9 +49,33 @@ async fn molecule(
             Json(json!({"errorKey":"broker.error.budgetExceeded","error":"rust-private-body"})),
         )
             .into_response(),
-        "rust-proxy-refusal" => {
-            (StatusCode::SERVICE_UNAVAILABLE, "rust-proxy-page").into_response()
-        }
+        "rust-proxy-refusal" => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            [(header::RETRY_AFTER, "2.5")],
+            "rust-proxy-page",
+        )
+            .into_response(),
+        "rust-body-code" => (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, "Thu, 01 Jan 1970 00:00:00 GMT")],
+            Json(
+                json!({"errorKey":"broker.error.unknownDetail","code":"broker.error.rateLimited"}),
+            ),
+        )
+            .into_response(),
+        "rust-overlong-error" => (
+            StatusCode::PAYMENT_REQUIRED,
+            [(header::RETRY_AFTER, "-1")],
+            Json(json!({"errorKey":"broker.error.budgetExceeded","error":"z".repeat(8192)})),
+        )
+            .into_response(),
+        "rust-invalid-vectors" => Json(json!({"embeddings":[[]]})).into_response(),
+        "rust-wrong-response-object" => Json(json!([])).into_response(),
+        "rust-bad-json" => "rust-invalid-response".into_response(),
+        "rust-partial-usage" => Json(json!({
+            "embeddings": [[1.0,0.0]], "usage":{"promptTokens":3.0,"totalTokens":-7}
+        }))
+        .into_response(),
         _ => Json(json!({
             "embeddings":vec![[1.0,0.0];count], "model":body["model"],
             "usage":{"promptTokens":count*2,"totalTokens":count*3}
@@ -190,6 +216,166 @@ async fn molecule_hosted_rejects_public_cleartext_and_preserves_service_error_ke
     assert_eq!(error.status(), Some(503));
     assert_eq!(error.error_key(), None);
     assert!(!format!("{error} {error:?}").contains("rust-proxy-page"));
+    worker.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published Molecule embeddings package"]
+async fn molecule_hosted_embedding_contract_matches_the_published_provider() {
+    let module = std::env::var_os("MOLECULE_TEST_MOLECULE_EMBEDDINGS_JS_MODULE").unwrap();
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let app = Router::new()
+        .route("/api/v1/services/embeddings/embed", post(molecule))
+        .with_state(observed);
+    let (base_url, worker) = serve(app).await;
+    let endpoint = format!("{base_url}/api/v1/services/");
+    let reference: Value = published_embeddings(
+        "molecule-embeddings-reference.mjs",
+        Path::new(&module),
+        &endpoint,
+        &[],
+    )
+    .await;
+    let configure = |key| {
+        Molecule::new(
+            key,
+            MoleculeOptions {
+                services_url: endpoint.clone(),
+                dimensions: NonZeroUsize::new(2),
+                ..MoleculeOptions::default()
+            },
+        )
+        .unwrap()
+    };
+    let provider = configure(Some("rust-molecule-fixture"));
+    let wide_inputs = vec!["🦀".repeat(16_000); 13];
+    let partitions = Molecule::batch_inputs(&wide_inputs).unwrap();
+    assert_eq!(
+        reference["partitions"],
+        json!(
+            partitions
+                .iter()
+                .map(|batch| batch.len())
+                .collect::<Vec<_>>()
+        )
+    );
+    let empty = provider.embed(&[], Options::default()).await.unwrap();
+    let batch = provider
+        .embed(
+            &(0..257)
+                .map(|index| format!("rust-input-{index}"))
+                .collect::<Vec<_>>(),
+            Options::default(),
+        )
+        .await
+        .unwrap();
+    let unicode = provider
+        .embed(&wide_inputs, Options::default())
+        .await
+        .unwrap();
+    let query = provider.embed_query("rust-query".to_owned()).await.unwrap();
+    let documents = provider
+        .embed_documents(&["rust-doc".to_owned()])
+        .await
+        .unwrap();
+    let overridden = provider
+        .embed(
+            &["rust-override".to_owned()],
+            Options {
+                model: Some("rust-model".to_owned()),
+                ..Options::default()
+            },
+        )
+        .await
+        .unwrap();
+    let usage = provider
+        .embed(&["rust-partial-usage".to_owned()], Options::default())
+        .await
+        .unwrap();
+    for (name, actual) in [
+        ("empty", empty),
+        ("batch", batch),
+        ("unicode", unicode),
+        ("override", overridden),
+        ("usage", usage),
+    ] {
+        let expected: Batch = serde_json::from_value(reference[name].clone()).unwrap();
+        assert_eq!(
+            actual.model, expected.model,
+            "Molecule model mismatch for {name}"
+        );
+        assert_eq!(
+            actual.usage, expected.usage,
+            "Molecule usage mismatch for {name}"
+        );
+        assert!(
+            actual.embeddings == expected.embeddings,
+            "Molecule vectors differ for {name}"
+        );
+    }
+    let expected_query: Embedding = serde_json::from_value(reference["query"].clone()).unwrap();
+    let expected_documents: Vec<Embedding> =
+        serde_json::from_value(reference["documents"].clone()).unwrap();
+    assert_eq!(query, expected_query);
+    assert_eq!(documents, expected_documents);
+    let describe = |error: MoleculeError| {
+        assert!(!format!("{error} {error:?}").contains("rust-private"));
+        json!([
+            error.status(),
+            error.error_key(),
+            error.retry_after_seconds()
+        ])
+    };
+    let mut failures = vec![
+        describe(
+            configure(None)
+                .embed_text(&[], Options::default())
+                .await
+                .unwrap_err(),
+        ),
+        describe(
+            provider
+                .embed_text(
+                    &["rust-first".to_owned(), "🦀".repeat(16_001)],
+                    Options::default(),
+                )
+                .await
+                .unwrap_err(),
+        ),
+    ];
+    for input in [
+        "rust-budget-refusal",
+        "rust-proxy-refusal",
+        "rust-body-code",
+        "rust-overlong-error",
+        "rust-invalid-vectors",
+        "rust-wrong-response-object",
+        "rust-bad-json",
+    ] {
+        failures.push(describe(
+            provider
+                .embed_text(&[input.to_owned()], Options::default())
+                .await
+                .unwrap_err(),
+        ));
+    }
+    assert_eq!(json!(failures), reference["failures"]);
+
+    let definitions = Definitions::default();
+    Molecule::register_secrets(&definitions);
+    let secret = &reference["secrets"][0];
+    let definition = definitions.get(secret["key"].as_str().unwrap()).unwrap();
+    assert_eq!(secret["description"], definition.description);
+    assert_eq!(secret["required"], definition.required);
+    assert_eq!(secret["helpUrl"], json!(definition.help_url));
+    assert_eq!(secret["example"], json!(definition.example));
+
+    let calls = std::iter::from_fn(|| requests.try_recv().ok()).collect::<Vec<_>>();
+    assert_eq!(calls.len(), 30);
+    assert!(
+        calls[..15] == calls[15..],
+        "Molecule embedding request bodies differ"
+    );
     worker.abort();
 }
 

@@ -1276,19 +1276,21 @@ jobs:
           export MOLECULE_TEST_ALIBABA_JS_MODULE="$fixture/node_modules/@molecule/api-ai-alibaba/dist/index.js"
           cargo +stable test -p molecule-api-ai-openai --locked --test alibaba_contract alibaba_matches_published_chat_controls_and_usage -- --exact --ignored
           cargo +stable test -p molecule-api-ai-openai --locked --lib alibaba::tests::alibaba_responses_matches_published_usage_and_replay -- --exact --ignored
-      - name: Compare OpenAI and Gemini embeddings with the published providers
+      - name: Compare embeddings with the published OpenAI, Gemini and Molecule providers
         working-directory: rust
         run: |
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
-          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-embeddings-openai@1.0.7 @molecule/api-ai-embeddings-gemini@1.0.4
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ai-embeddings-openai@1.0.7 @molecule/api-ai-embeddings-gemini@1.0.4 @molecule/api-ai-embeddings-molecule@1.1.4
           export MOLECULE_TEST_OPENAI_EMBEDDINGS_JS_MODULE="$fixture/node_modules/@molecule/api-ai-embeddings-openai/dist/index.js"
           export MOLECULE_TEST_GEMINI_EMBEDDINGS_JS_MODULE="$fixture/node_modules/@molecule/api-ai-embeddings-gemini/dist/index.js"
+          export MOLECULE_TEST_MOLECULE_EMBEDDINGS_JS_MODULE="$fixture/node_modules/@molecule/api-ai-embeddings-molecule/dist/index.js"
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract openai_gateway_matches_the_published_embedding_provider -- --exact --ignored
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract openai_keyless_batches_and_refusals_match_the_published_provider -- --exact --ignored
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract gemini_multimodal_payload_and_usage_match_the_published_provider -- --exact --ignored
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract gemini_bounded_vendor_errors_match_the_published_provider -- --exact --ignored
           cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract gemini_gateway_controls_and_task_prefixes_match_the_published_provider -- --exact --ignored
+          cargo +stable test -p molecule-api-embeddings --locked --test embedding_contract molecule_hosted_embedding_contract_matches_the_published_provider -- --exact --ignored
       - name: Compare Polygon equity prices with the published provider
         working-directory: rust
         run: |
