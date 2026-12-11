@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "environment": "saved molecule Codex Cloud",
+  "runtimeCommit": "a2f23c694bdea7492483b3cf4a9918e52a3da49c",
+  "sourceTree": "13f686957ba5af2ca70e1ffbf7485411f58368c1",
+  "reference": "@molecule/api-smtp@1.0.7",
+  "services": {
+    "Mailpit": {
+      "image": "axllent/mailpit:v1.24.0",
+      "cases": [
+        {
+          "case": "live_smtp_delivery_matches_published_mailbox_and_mime_shapes",
+          "path": "rust/crates/email/tests/email_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "mailpit_captures_smtp_delivery_with_mime_and_recipients",
+          "path": "rust/crates/email/tests/email_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The new native multi-recipient SMTP path and the published provider both delivered synthetic mail to the local Mailpit Docker service. Mailpit verified the recipients, named addresses, text and HTML MIME variants, attachments, and repeated headers. The fixture used rust-prefixed mail subjects and test addresses.",
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}

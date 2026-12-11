@@ -16945,6 +16945,18 @@
   "@molecule/api-smtp": {
     "checks": [
       {
+        "case": "smtp_delivers_once_to_accepted_recipients_and_preserves_refusals",
+        "mode": "stub-server",
+        "path": "rust/crates/email/tests/email_contract.rs",
+        "receipt": "rust/evidence/smtp-mixed-recipient-published-loopback.json"
+      },
+      {
+        "case": "mailpit_captures_smtp_delivery_with_mime_and_recipients",
+        "mode": "local-live",
+        "path": "rust/crates/email/tests/email_contract.rs",
+        "receipt": "rust/evidence/smtp-multi-recipient-mailpit-local-live.json"
+      },
+      {
         "case": "live_smtp_delivery_matches_published_mailbox_and_mime_shapes",
         "mode": "local-live",
         "path": "rust/crates/email/tests/email_contract.rs",
