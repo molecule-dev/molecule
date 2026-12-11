@@ -1,9 +1,11 @@
 """Translate the two archived MLCL Chromium results into a Go parity receipt."""
 
 import argparse
+import hashlib
 import json
 import re
 from pathlib import Path
+from zipfile import ZipFile
 
 DATABASES = {"sqlite": "SQLite", "postgresql": "PostgreSQL"}
 JOURNEY = {
@@ -18,6 +20,7 @@ PROVENANCE_FIELDS = {"runtime", "unchangedClient", "mlclCheck"}
 MODULE_CHECKSUM = re.compile(r"h1:[A-Za-z0-9+/]{43}=")
 MODULE_VERSION = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?")
 REPOSITORY = "molecule-dev/mlcl"
+MAX_RECEIPT_BYTES = 32 * 1024
 
 
 def verify_run(result, database, runtime, module_provenance):
@@ -75,6 +78,8 @@ def receipt(revision, runtime, run, job, artifact, digest, results):
     module_provenance = any(isinstance(result, dict) and "runtime" in result for result in results.values())
     for database in DATABASES:
         verify_run(results[database], database, runtime, module_provenance)
+    if module_provenance and results["sqlite"]["runtime"] != results["postgresql"]["runtime"]:
+        raise ValueError("Both browser journeys must use the same signed Go module")
     source = f"https://github.com/{REPOSITORY}/blob/{revision}/scripts/verify-go-backend.mjs"
     return {
         "schemaVersion": 1,
@@ -104,9 +109,33 @@ def verify_receipt(data):
         raise ValueError("Invalid browser receipt source or test evidence")
 
 
+def archive_results(path, digest):
+    expected = {f"go-browser-{database}.json": database for database in DATABASES}
+    with path.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+            raise ValueError("The browser archive does not match the GitHub Actions digest")
+        stream.seek(0)
+        with ZipFile(stream) as archive:
+            entries = archive.infolist()
+            if len(entries) != len(expected) or {entry.filename for entry in entries} != expected.keys():
+                raise ValueError("The archive must contain exactly the SQLite and PostgreSQL browser receipts")
+            results = {}
+            for entry in entries:
+                if entry.file_size > MAX_RECEIPT_BYTES:
+                    raise ValueError("The browser receipt exceeds the size limit")
+                with archive.open(entry) as member:
+                    data = member.read(MAX_RECEIPT_BYTES + 1)
+                if len(data) > MAX_RECEIPT_BYTES:
+                    raise ValueError("The browser receipt exceeds the size limit")
+                results[expected[entry.filename]] = json.loads(data)
+    return {database: results[database] for database in DATABASES}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--directory", type=Path, required=True, help="directory containing the two downloaded MLCL workflow receipts")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--archive", type=Path, help="original MLCL workflow artifact ZIP to verify and read")
+    source.add_argument("--directory", type=Path, help="directory with receipts from an independently verified archive")
     parser.add_argument("--revision", required=True, help="full Git SHA of the verified MLCL run")
     parser.add_argument("--runtime", required=True, help="full Git SHA of the published Go module used by MLCL")
     parser.add_argument("--run", type=int, required=True)
@@ -115,7 +144,7 @@ def main():
     parser.add_argument("--sha256", required=True, help="verified GitHub archive hash, without the sha256 prefix")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    results = {
+    results = archive_results(args.archive, args.sha256) if args.archive else {
         database: json.loads((args.directory / f"go-browser-{database}.json").read_text(encoding="utf-8"))
         for database in DATABASES
     }
