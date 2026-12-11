@@ -16,6 +16,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/oauth"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
+	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	deviceresource "github.com/molecule-dev/molecule/go/resources/device"
 	userresource "github.com/molecule-dev/molecule/go/resources/user"
 )
@@ -91,6 +92,89 @@ func TestSQLiteUserAuthorizationScheme(t *testing.T) {
 	if !strings.HasPrefix(response.Header().Get("Authorization"), "Token ") || len(response.Result().Cookies()) != 0 {
 		t.Fatal("custom environment scheme did not default to a token-only session")
 	}
+}
+
+func TestSessionRefreshPolicy(t *testing.T) {
+	t.Run("sqlite", func(t *testing.T) {
+		pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-session-refresh.sqlite"))
+		if err != nil {
+			t.Fatal("could not open isolated SQLite")
+		}
+		verifySessionRefreshPolicy(t, pool)
+	})
+	t.Run("postgresql", func(t *testing.T) {
+		pool, err := postgresql.Open(t.Context(), dbtest.PostgreSQLURL(t))
+		if err != nil {
+			t.Fatal("could not open isolated PostgreSQL")
+		}
+		verifySessionRefreshPolicy(t, pool)
+	})
+}
+
+func verifySessionRefreshPolicy(t *testing.T, pool database.Pool) {
+	t.Helper()
+	now := time.Date(2026, 8, 8, 12, 30, 0, 0, time.UTC)
+	issuedAt := now
+	var sessions []userresource.SessionRefreshState
+	fixture := newResourceFixture(t, Config{Database: pool, AuthScheme: "Bearer", Clock: func() time.Time { return now },
+		SessionRefreshAfter: 10 * time.Minute, Resources: []Resource{ResourceUser, ResourceDevice},
+		ShouldRefreshSession: func(session userresource.SessionRefreshState, request *http.Request) bool {
+			sessions = append(sessions, session)
+			switch request.Header.Get("X-Go-Fixture-Refresh") {
+			case "go-refused":
+				return false
+			case "go-failure":
+				panic("go-fixture refresh policy failure")
+			default:
+				return true
+			}
+		}})
+	signup := fixture.call(201, "POST", "/api/users", "", `{"username":"go-session-refresh","password":"go-fixture-passphrase"}`)
+	call := func(policy string, refreshed bool) {
+		t.Helper()
+		request := httptest.NewRequest(http.MethodGet, "/api/users/me", nil)
+		request.Header.Set("X-Go-Fixture-Refresh", policy)
+		for _, cookie := range signup.Result().Cookies() {
+			request.AddCookie(cookie)
+		}
+		reply := httptest.NewRecorder()
+		fixture.runtime.ServeHTTP(reply, request)
+		var result struct{ AccessToken string }
+		if reply.Code != http.StatusOK || json.Unmarshal(reply.Body.Bytes(), &result) != nil || result.AccessToken != "" {
+			t.Fatal("the refresh policy invalidated or exposed the cookie session")
+		}
+		if (reply.Header().Get("Authorization") != "") != refreshed || (len(reply.Result().Cookies()) != 0) != refreshed {
+			t.Fatal("the session cookies or authorization header were reissued unexpectedly")
+		}
+	}
+	now = now.Add(10 * time.Minute)
+	call("go-accepted", false)
+	if len(sessions) != 0 {
+		t.Fatal("the session was eligible before it passed the refresh age")
+	}
+	now = now.Add(time.Second)
+	call("go-refused", false)
+	call("go-failure", false)
+	if len(sessions) != 2 {
+		t.Fatal("the policy was not called for both eligible sessions")
+	}
+	seen := sessions[0]
+	if !isID(seen.UserID) || !isID(seen.DeviceID) || seen.Source != userresource.SessionCookie ||
+		!seen.IssuedAt.Equal(issuedAt) || !seen.ExpiresAt.Equal(issuedAt.Add(sessionLifetime)) {
+		t.Fatal("the policy did not receive the verified session's public metadata")
+	}
+	store := pool.(database.Stores).DataStore()
+	assertLastSeen := func(want time.Time) {
+		t.Helper()
+		record, err := store.FindByID(t.Context(), "devices", seen.DeviceID)
+		actual, parseErr := time.Parse(time.RFC3339Nano, resourcewire.Time(record["updatedAt"]))
+		if err != nil || parseErr != nil || !actual.Equal(want) {
+			t.Fatal("last seen did not reflect the device's last successful refresh")
+		}
+	}
+	assertLastSeen(issuedAt)
+	call("go-accepted", true)
+	assertLastSeen(now)
 }
 
 func userProfilesHTTP(t *testing.T, pool database.Pool) {

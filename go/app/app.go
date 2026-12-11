@@ -339,6 +339,11 @@ type Config struct {
 	AuthScheme string
 	// AllowCookieSession overrides the cookie policy for a customized scheme.
 	AllowCookieSession *bool
+	// SessionRefreshAfter sets the minimum session age for automatic refresh.
+	// Zero uses the default of 30 minutes.
+	SessionRefreshAfter time.Duration
+	// ShouldRefreshSession can deny automatic reissue for a verified session.
+	ShouldRefreshSession func(userresource.SessionRefreshState, *http.Request) bool
 	// PartitionedCookies requires secure cookies and explicit trusted origins.
 	PartitionedCookies bool
 	// Clock optionally supplies the application clock for deterministic tests.
@@ -347,19 +352,23 @@ type Config struct {
 
 // Application is a net/http handler with an application-scoped bond registry.
 type Application struct {
-	handler  http.Handler
-	pool     database.Pool
-	bonds    *bond.Registry
-	secrets  *secrets.Service
-	realtime *realtime.Service
-	metrics  *requestanalytics.Middleware
-	accounts userresource.AccountService
-	sessions *sessions
+	handler       http.Handler
+	pool          database.Pool
+	bonds         *bond.Registry
+	secrets       *secrets.Service
+	realtime      *realtime.Service
+	metrics       *requestanalytics.Middleware
+	accounts      userresource.AccountService
+	sessions      *sessions
+	accountRoutes func(chi.Router)
 }
 
 // New assembles the app and applies its schema. On success the application owns
 // the pool. On failure ownership remains with the caller.
 func New(ctx context.Context, cfg Config) (*Application, error) {
+	if cfg.SessionRefreshAfter < 0 {
+		return nil, errors.New("app: session refresh age must be positive")
+	}
 	if cfg.PartitionedCookies && (!cfg.SecureCookies || len(cfg.AllowedOrigins) == 0) {
 		return nil, fmt.Errorf("app: partitioned cookies require secure cookies and explicit allowed origins")
 	}
@@ -879,12 +888,16 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		allowed := *cfg.AllowCookieSession
 		cookieSessions = &allowed
 	}
+	refreshAge := cfg.SessionRefreshAfter
+	if refreshAge == 0 {
+		refreshAge = 30 * time.Minute
+	}
 	h := handlers{
 		store: s, registry: registry, clock: clock, reset: reset, billing: billing, planCache: planCache, bookmarks: bookmark.New(dataStore, clock),
 		addresses: address.New(transactionalStore, clock), follows: follow.New(dataStore, clock),
 		passwords: passwords, limiter: accountLimiter{provider: limiter, log: cfg.Logger},
 		auth: sessions{store: s, tokens: tokens, clock: clock, origins: policy, scheme: authScheme, useCookies: cookieSessions,
-			secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies},
+			secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies, refreshAge: refreshAge, refreshPolicy: cfg.ShouldRefreshSession},
 	}
 	var accounts *accountManager
 	if resources[ResourceUser] {
@@ -1228,6 +1241,13 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceUser] {
 		application.sessions = &h.auth
 	}
+	if resources[ResourceUser] && resources[ResourceDevice] {
+		application.accountRoutes = func(router chi.Router) {
+			router.With(httpmiddleware.TranslateErrors(translator)).Group(func(accounts chi.Router) {
+				h.mountAccountResources(accounts, resources)
+			})
+		}
+	}
 	return application, nil
 }
 
@@ -1387,7 +1407,7 @@ type handlers struct {
 	oauth                   oauthConfig
 }
 
-func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
+func (h handlers) mountAccountResources(r chi.Router, resources map[Resource]bool) {
 	if resources[ResourceUser] {
 		r.Post("/users", h.limiter.wrap("signup", 10, h.signUp))
 		r.Post("/users/log-in", h.limiter.wrap("login", 30, h.logIn))
@@ -1400,7 +1420,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 		r.Get("/users/{id}", h.auth.self(h.readUser))
 		r.Patch("/users/{id}", h.auth.self(h.updateUser))
 		r.Delete("/users/{id}", h.auth.self(h.deleteUser))
-		r.Patch("/users/{id}/password", h.limiter.wrap("password", 10, h.auth.self(h.updatePassword)))
+		updatePassword := h.limiter.wrap("password", 10, h.auth.self(h.updatePassword))
+		r.Patch("/users/{id}/password", updatePassword)
+		r.Post("/users/{id}/password", updatePassword)
 		r.Post("/users/{id}/verify-two-factor", h.limiter.wrap("totp", 10, h.auth.self(h.twoFactor)))
 		if h.billing != nil {
 			h.mountUserBilling(r)
@@ -1415,6 +1437,10 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 		r.Patch("/devices/{id}", h.auth.require(h.updateDevice))
 		r.Delete("/devices/{id}", h.auth.require(h.deleteDevice))
 	}
+}
+
+func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
+	h.mountAccountResources(r, resources)
 	if resources[ResourceBookmark] {
 		r.Post("/bookmarks", h.auth.require(h.createBookmark))
 		r.Get("/bookmarks", h.auth.require(h.listBookmarks))

@@ -3,6 +3,7 @@ package user
 import (
 	"regexp"
 	"strings"
+	"time"
 )
 
 const DefaultAuthScheme = "Bearer"
@@ -30,6 +31,13 @@ type AuthenticatedUser struct {
 	UserID   string
 	DeviceID string
 	Source   SessionSource
+}
+
+// SessionRefreshState describes a verified session eligible for reissue.
+type SessionRefreshState struct {
+	AuthenticatedUser
+	IssuedAt  time.Time
+	ExpiresAt time.Time
 }
 
 type SessionSource string

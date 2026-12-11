@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/molecule-dev/molecule/go/app"
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/bonds/emails/capture"
@@ -45,6 +46,106 @@ func TestPortableDefaultsWirePostgreSQLSessionsAndServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	testPortableDefaults(t, pool)
+}
+
+func TestPortableDefaultAccountRoutes(t *testing.T) {
+	t.Run("sqlite", func(t *testing.T) {
+		pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-portable-accounts.sqlite"))
+		if err != nil {
+			t.Fatal("could not open isolated SQLite")
+		}
+		verifyPortableDefaultAccountRoutes(t, pool, false)
+	})
+	t.Run("postgresql", func(t *testing.T) {
+		pool, err := postgresql.Open(t.Context(), dbtest.PostgreSQLURL(t))
+		if err != nil {
+			t.Fatal("could not open isolated PostgreSQL")
+		}
+		verifyPortableDefaultAccountRoutes(t, pool, true)
+	})
+}
+
+func verifyPortableDefaultAccountRoutes(t *testing.T, pool database.Pool, preview bool) {
+	t.Helper()
+	t.Cleanup(func() { _ = pool.Close() })
+	const origin = "https://go-portable.example.test"
+	env := map[string]string{"JWT_HMAC_SECRET": strings.Repeat("go-portable-", 4), "APP_ORIGIN": origin, "AUTH_SCHEME": "Bearer"}
+	if preview {
+		env["NODE_ENV"], env["MOL_CROSS_SITE_COOKIES"] = "production", "1"
+	}
+	registry, err := defaultbonds.NewPortable(defaultbonds.PortableOptions{
+		Pool: pool, Store: pool.(database.Stores).DataStore(),
+		Env: env,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, err := defaulthttp.New(t.Context(), defaulthttp.Options{Registry: registry, Mount: func(ctx context.Context, router chi.Router) error {
+		application, err := app.MountPortableAccountRoutes(ctx, router, registry, app.Config{
+			PasswordResetOrigin: origin,
+		})
+		if err == nil {
+			t.Cleanup(func() { _ = application.Close() })
+		}
+		return err
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	live := httptest.NewTLSServer(server)
+	t.Cleanup(live.Close)
+	call := func(method, path, input string, cookies []*http.Cookie, status int) (*http.Response, []byte) {
+		t.Helper()
+		request, err := http.NewRequestWithContext(t.Context(), method, live.URL+"/api"+path, strings.NewReader(input))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Origin", origin)
+		request.Header.Set("Sec-Fetch-Site", "cross-site")
+		for _, cookie := range cookies {
+			request.AddCookie(cookie)
+		}
+		reply, err := live.Client().Do(request)
+		if err != nil {
+			t.Fatal("could not reach the portable account server")
+		}
+		defer reply.Body.Close()
+		body, err := io.ReadAll(io.LimitReader(reply.Body, 16<<10))
+		if err != nil || reply.StatusCode != status || reply.Header.Get("Access-Control-Allow-Origin") != origin {
+			t.Fatalf("%s %s returned status %d, wanted %d", method, path, reply.StatusCode, status)
+		}
+		return reply, body
+	}
+	call(http.MethodGet, "/users/me", "", nil, http.StatusUnauthorized)
+	signed, raw := call(http.MethodPost, "/users", `{"username":"go-portable-user","email":"go-portable@example.test","password":"go-login-fixture"}`, nil, http.StatusCreated)
+	var account struct{ Props struct{ ID string } }
+	if json.Unmarshal(raw, &account) != nil || !uuid.Valid(account.Props.ID) || len(signed.Cookies()) == 0 {
+		t.Fatal("portable signup did not establish a cookie session")
+	}
+	if preview {
+		for _, cookie := range signed.Cookies() {
+			if !cookie.Secure || !cookie.Partitioned || cookie.SameSite != http.SameSiteNoneMode ||
+				(cookie.HttpOnly && !strings.HasPrefix(cookie.Name, "__Host-")) {
+				t.Fatal("portable preview did not apply its configured cookie isolation")
+			}
+		}
+	}
+	call(http.MethodGet, "/devices", "", signed.Cookies(), http.StatusOK)
+	call(http.MethodPatch, "/users/"+account.Props.ID, `{"name":"Go Portable Account"}`, signed.Cookies(), http.StatusOK)
+	_, raw = call(http.MethodGet, "/users/me", "", signed.Cookies(), http.StatusOK)
+	if !strings.Contains(string(raw), "Go Portable Account") {
+		t.Fatal("portable account updates did not persist")
+	}
+	call(http.MethodPost, "/users/"+account.Props.ID+"/password", `{"currentPassword":"go-login-fixture","newPassword":"go-new-login-fixture"}`, signed.Cookies(), http.StatusOK)
+	call(http.MethodPost, "/users/logout", "", signed.Cookies(), http.StatusOK)
+	call(http.MethodGet, "/devices", "", signed.Cookies(), http.StatusUnauthorized)
+	call(http.MethodPost, "/users/log-in", `{"username":"go-portable-user","password":"go-new-login-fixture"}`, nil, http.StatusOK)
+	call(http.MethodPost, "/users/forgot-password", `{"email":"go-portable@example.test"}`, nil, http.StatusOK)
+	outbox, err := bond.Require[*capture.Provider](registry, emails.Category)
+	if err != nil || len(outbox.Messages()) != 1 {
+		t.Fatal("portable password recovery did not use the configured capture transport")
+	}
 }
 
 func testPortableDefaults(t *testing.T, pool database.Pool) {

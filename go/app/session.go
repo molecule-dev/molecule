@@ -35,6 +35,8 @@ type sessions struct {
 	scheme              string
 	useCookies          *bool
 	secure, partitioned bool
+	refreshAge          time.Duration
+	refreshPolicy       func(userresource.SessionRefreshState, *http.Request) bool
 }
 
 type authenticatedHandler func(http.ResponseWriter, *http.Request, identity)
@@ -62,12 +64,26 @@ func (s sessions) authenticateAndRefresh(w http.ResponseWriter, r *http.Request)
 	w.Header().Set("Cache-Control", "no-store")
 	// Application-signed authorization expires with the presented token.
 	if session.Authorization == nil && r.URL.Path != "/users/logout" && r.URL.Path != "/api/users/logout" &&
-		s.clock().Sub(session.IssuedAt) >= 30*time.Minute {
+		s.clock().Sub(session.IssuedAt) > s.refreshAge && s.canRefresh(session, r) &&
+		s.store.devicesService.UpdateLastSeen(r.Context(), session.DeviceID) == nil {
 		if token, err := s.issue(w, session.UserID, session.DeviceID); err == nil && session.headerToken != "" {
 			session.headerToken = token
 		}
 	}
 	return session, true
+}
+
+func (s sessions) canRefresh(session identity, request *http.Request) (allowed bool) {
+	if s.refreshPolicy == nil {
+		return true
+	}
+	defer func() {
+		if recover() != nil {
+			allowed = false
+		}
+	}()
+	return s.refreshPolicy(userresource.SessionRefreshState{AuthenticatedUser: session.authenticatedUser(),
+		IssuedAt: session.IssuedAt, ExpiresAt: session.ExpiresAt}, request)
 }
 
 func (s sessions) self(next authenticatedHandler) http.HandlerFunc {
