@@ -694,6 +694,233 @@ async fn sqlite_comments_threading_numbering_and_access_contract() {
     comment_contract(Arc::new(database)).await;
 }
 
+struct WildcardPolicy {
+    moderator: Uuid,
+}
+
+#[async_trait]
+impl ParentPolicy for WildcardPolicy {
+    async fn allows(
+        &self,
+        parent: ParentContext<'_>,
+        _: &DataStore<'_>,
+    ) -> Result<bool, DatabaseError> {
+        Ok(match parent.action {
+            ParentAction::Read | ParentAction::Create => parent.resource_type != "secret",
+            ParentAction::Moderate => parent.viewer == Some(self.moderator),
+        })
+    }
+}
+
+#[tokio::test]
+async fn sqlite_comments_supports_guest_comments_wildcard_policies_ordering_and_validation_bounds()
+{
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database.clone(), &key, AuthConfig::default())
+        .await
+        .unwrap();
+    let registry = Arc::new(Registry::default());
+    let resource = CommentResource::new(database.clone(), auth.clone(), registry.clone())
+        .await
+        .unwrap()
+        .with_guest_comments(true);
+    let app = auth.router().merge(resource.scaffold_router());
+    let (user, user_token, _) = account(&app).await;
+    let (moderator, moderator_token, _) = account(&app).await;
+    registry.bond_named(PARENT_ACCESS, "*", Arc::new(WildcardPolicy { moderator }));
+
+    let path = "/blog/post-1/comments";
+    // Guest comment without authorName fails validation with exact error message.
+    let missing_name = request(&app, "POST", path, None, json!({"body": "Hello guest"})).await;
+    assert_eq!(missing_name.0, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        missing_name.1,
+        json!({"errorKey":"comment.error.validationFailed","error":"authorName: Name is required"})
+    );
+
+    // Body > 10,000 chars and authorName > 120 chars fail validation.
+    let too_long = request(
+        &app,
+        "POST",
+        path,
+        None,
+        json!({"body": "a".repeat(10_001), "authorName": "n".repeat(121)}),
+    )
+    .await;
+    assert_eq!(too_long.0, StatusCode::BAD_REQUEST);
+    assert_eq!(too_long.1["errorKey"], "comment.error.validationFailed");
+
+    // Non-object JSON rejected 400; malformed comment UUID rejected 404.
+    assert_eq!(
+        request(&app, "POST", path, Some(&user_token), json!(["not-obj"]))
+            .await
+            .0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        request(&app, "GET", "/comments/not-a-uuid", None, Value::Null)
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+
+    // Valid guest comment succeeds via HTTP when guest comments are enabled.
+    let guest_comment = request(
+        &app,
+        "POST",
+        path,
+        None,
+        json!({"body": "  First guest comment  ", "authorName": "  Alice Guest  "}),
+    )
+    .await;
+    assert_eq!(guest_comment.0, StatusCode::CREATED);
+    assert_eq!(guest_comment.1["userId"], Value::Null);
+    assert_eq!(guest_comment.1["authorName"], "Alice Guest");
+    assert_eq!(guest_comment.1["body"], "First guest comment");
+    let guest_id = id(&guest_comment.1);
+
+    // Signed-in user ignores client-supplied authorName.
+    let signed_in = request(
+        &app,
+        "POST",
+        path,
+        Some(&user_token),
+        json!({"body": "Second signed comment", "authorName": "Spoofed"}),
+    )
+    .await;
+    assert_eq!(signed_in.0, StatusCode::CREATED);
+    assert_eq!(signed_in.1["userId"], json!(user));
+    assert_eq!(signed_in.1["authorName"], Value::Null);
+    let signed_id = id(&signed_in.1);
+
+    // Set distinct timestamps to verify list ?order=asc vs default desc and replies ?order=desc vs default asc.
+    for (idx, cid) in [guest_id, signed_id].into_iter().enumerate() {
+        let ts = chrono::DateTime::from_timestamp(1_770_000_000 + idx as i64, 0).unwrap();
+        database
+            .query(
+                r#"UPDATE comments SET "createdAt" = $1 WHERE id = $2"#,
+                &[Parameter::Timestamp(ts), Parameter::Uuid(cid)],
+            )
+            .await
+            .unwrap();
+    }
+    let desc_list = request(&app, "GET", path, None, Value::Null).await.1;
+    assert_eq!(desc_list["data"][0]["id"], signed_id.to_string());
+    let asc_list = request(&app, "GET", &format!("{path}?order=asc"), None, Value::Null)
+        .await
+        .1;
+    assert_eq!(asc_list["data"][0]["id"], guest_id.to_string());
+
+    // Replies ordering: asc by default, desc with ?order=desc.
+    let r1 = request(
+        &app,
+        "POST",
+        path,
+        Some(&user_token),
+        json!({"body": "Reply 1", "parentId": guest_id}),
+    )
+    .await
+    .1;
+    let r2 = request(
+        &app,
+        "POST",
+        path,
+        Some(&user_token),
+        json!({"body": "Reply 2", "parentId": guest_id}),
+    )
+    .await
+    .1;
+    for (idx, rid) in [id(&r1), id(&r2)].into_iter().enumerate() {
+        let ts = chrono::DateTime::from_timestamp(1_770_000_100 + idx as i64, 0).unwrap();
+        database
+            .query(
+                r#"UPDATE comments SET "createdAt" = $1 WHERE id = $2"#,
+                &[Parameter::Timestamp(ts), Parameter::Uuid(rid)],
+            )
+            .await
+            .unwrap();
+    }
+    let replies_asc = request(
+        &app,
+        "GET",
+        &format!("/comments/{guest_id}/replies"),
+        None,
+        Value::Null,
+    )
+    .await
+    .1;
+    assert_eq!(replies_asc["data"][0]["id"], r1["id"]);
+    let replies_desc = request(
+        &app,
+        "GET",
+        &format!("/comments/{guest_id}/replies?order=desc"),
+        None,
+        Value::Null,
+    )
+    .await
+    .1;
+    assert_eq!(replies_desc["data"][0]["id"], r2["id"]);
+
+    // Wildcard policy denies "secret" type with 404.
+    assert_eq!(
+        request(&app, "GET", "/secret/item-1/comments", None, Value::Null)
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+
+    // Moderator authorized by wildcard policy can delete guest comment; regular user gets 403 on scaffold.
+    assert_eq!(
+        request(
+            &app,
+            "DELETE",
+            &format!("/comments/{guest_id}"),
+            Some(&user_token),
+            Value::Null
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        request(
+            &app,
+            "DELETE",
+            &format!("/comments/{guest_id}"),
+            Some(&moderator_token),
+            Value::Null
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
+
+    // Unknown comment numbering lookups return NotFound.
+    assert!(matches!(
+        resource.store().number_comment(Uuid::new_v4()).await,
+        Err(CommentError::NotFound)
+    ));
+    assert!(matches!(
+        resource
+            .store()
+            .by_number(NonZeroU32::new(999_999).unwrap(), None)
+            .await,
+        Err(CommentError::NotFound)
+    ));
+
+    // MySQL cleanup plan with cascading articles includes all 3 SQL migrations.
+    let mysql_plan =
+        parent_cleanup_migrations(SqlDialect::Mysql, CommentParents::UsersAndCascadingArticles)
+            .unwrap();
+    assert_eq!(mysql_plan.entries().len(), 3);
+    database.close().await;
+}
+
 #[tokio::test]
 #[ignore = "requires a disposable PostgreSQL database named rust-* in MOLECULE_TEST_POSTGRESQL_URL"]
 async fn postgres_comments_threading_numbering_and_access_contract() {

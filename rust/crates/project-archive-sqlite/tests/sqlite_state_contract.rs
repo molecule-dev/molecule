@@ -10,8 +10,8 @@ use async_trait::async_trait;
 use molecule_api::{
     bond::Registry,
     project_archive::{
-        CaptureInput, Error, ExternalRestore, ExternalStateProvider, bond_external, external,
-        external_providers,
+        CaptureInput, Error, ExternalRecord, ExternalRestore, ExternalStateProvider, bond_external,
+        external, external_providers,
     },
 };
 use molecule_api_project_archive_external_state_sqlite::{DatabasePaths, KIND, SqliteState};
@@ -271,4 +271,222 @@ fn create(path: &Path) {
             "CREATE TABLE rust_data(value TEXT); INSERT INTO rust_data VALUES ('rust fixture');",
         )
         .unwrap();
+}
+
+#[tokio::test]
+async fn sqlite_external_state_enforces_path_limits_size_bounds_and_restore_authorizer() {
+    let root = tempfile::Builder::new()
+        .prefix("rust-sqlite-guards-")
+        .tempdir()
+        .unwrap();
+
+    // Empty database list produces empty capture and no-op restore.
+    let empty_provider = state(vec![]);
+    let empty_cap = empty_provider
+        .capture(CaptureInput {
+            project_id: "rust-project",
+            work_dir: root.path(),
+        })
+        .await
+        .unwrap();
+    assert!(empty_cap.parts.is_empty());
+    assert!(empty_cap.records.is_empty());
+    let no_part = |_: &str| -> Result<PathBuf, Error> { Err(Error::MissingPart) };
+    empty_provider
+        .restore(ExternalRestore {
+            project_id: "rust-project",
+            records: &[],
+            part_path: &no_part,
+        })
+        .await
+        .unwrap();
+
+    // Relative paths and duplicate paths are rejected before touching disk.
+    assert_eq!(
+        state(vec![PathBuf::from("relative/db.sqlite")])
+            .capture(CaptureInput {
+                project_id: "rust-project",
+                work_dir: root.path(),
+            })
+            .await
+            .err(),
+        Some(Error::UnsafePath)
+    );
+    let dup = root.path().join("dup.sqlite");
+    create(&dup);
+    assert_eq!(
+        state(vec![dup.clone(), dup.clone()])
+            .capture(CaptureInput {
+                project_id: "rust-project",
+                work_dir: root.path(),
+            })
+            .await
+            .err(),
+        Some(Error::DuplicatePath)
+    );
+
+    // Rich schema edge cases: quoted identifiers, views, single quotes, and +/-Infinity reals.
+    let rich = root.path().join("rich.sqlite");
+    {
+        let db = Connection::open(&rich).unwrap();
+        db.execute_batch(
+            r#"CREATE TABLE "odd ""tbl""" ("a ""col""" TEXT, metric REAL);
+               CREATE VIEW v_odd AS SELECT "a ""col""" AS name, metric FROM "odd ""tbl""";
+               INSERT INTO "odd ""tbl""" VALUES ('it''s quoted', 9e999);
+               INSERT INTO "odd ""tbl""" VALUES ('neg', -9e999);"#,
+        )
+        .unwrap();
+    }
+    let rich_provider = state(vec![rich.clone()]);
+    let captured = rich_provider
+        .capture(CaptureInput {
+            project_id: "rust-project",
+            work_dir: root.path(),
+        })
+        .await
+        .unwrap();
+    let dump_file = root.path().join("rich.sql");
+    fs::write(&dump_file, &captured.parts[0].content).unwrap();
+    fs::remove_file(&rich).unwrap();
+    let resolve_rich = |_: &str| Ok(dump_file.clone());
+    rich_provider
+        .restore(ExternalRestore {
+            project_id: "rust-project",
+            records: &captured.records,
+            part_path: &resolve_rich,
+        })
+        .await
+        .unwrap();
+    {
+        let restored = Connection::open(&rich).unwrap();
+        let rows: Vec<(String, f64)> = restored
+            .prepare("SELECT name, metric FROM v_odd ORDER BY name")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(rows[0].0, "it's quoted");
+        assert!(rows[0].1.is_infinite() && rows[0].1.is_sign_positive());
+        assert_eq!(rows[1].0, "neg");
+        assert!(rows[1].1.is_infinite() && rows[1].1.is_sign_negative());
+    }
+
+    // Export size limit enforced cleanly.
+    let tiny = SqliteState::new(
+        Arc::new(Paths(vec![rich.clone()])),
+        NonZeroUsize::new(32).unwrap(),
+    );
+    assert_eq!(
+        tiny.capture(CaptureInput {
+            project_id: "rust-project",
+            work_dir: root.path(),
+        })
+        .await
+        .err(),
+        Some(Error::SizeLimit)
+    );
+
+    // Restore validation: undeclared target, missing part, mismatched part path, wrong kind, and import size limit.
+    let target = root.path().join("target.sqlite");
+    let provider = state(vec![target.clone()]);
+    let target_str = target.to_str().unwrap().to_owned();
+    let undeclared = [ExternalRecord {
+        kind: KIND.into(),
+        id: root.path().join("other.sqlite").to_str().unwrap().into(),
+        part: Some("database/sqlite/other.sql".into()),
+        detail: None,
+    }];
+    assert_eq!(
+        provider
+            .restore(ExternalRestore {
+                project_id: "rust-project",
+                records: &undeclared,
+                part_path: &resolve_rich,
+            })
+            .await,
+        Err(Error::InvalidInput)
+    );
+    let missing_part = [ExternalRecord {
+        kind: KIND.into(),
+        id: target_str.clone(),
+        part: None,
+        detail: None,
+    }];
+    assert_eq!(
+        provider
+            .restore(ExternalRestore {
+                project_id: "rust-project",
+                records: &missing_part,
+                part_path: &resolve_rich,
+            })
+            .await,
+        Err(Error::MissingPart)
+    );
+    let wrong_part = [ExternalRecord {
+        kind: KIND.into(),
+        id: target_str.clone(),
+        part: Some("database/sqlite/wrong.sql".into()),
+        detail: None,
+    }];
+    assert_eq!(
+        provider
+            .restore(ExternalRestore {
+                project_id: "rust-project",
+                records: &wrong_part,
+                part_path: &resolve_rich,
+            })
+            .await,
+        Err(Error::InvalidArtifact)
+    );
+
+    // Compute valid part path via capture of an existing temp file, then remove target and test dangerous SQL payloads.
+    create(&target);
+    let valid_capture = provider
+        .capture(CaptureInput {
+            project_id: "rust-project",
+            work_dir: root.path(),
+        })
+        .await
+        .unwrap();
+    fs::remove_file(&target).unwrap();
+    let bad_sql_file = root.path().join("bad.sql");
+    let resolve_bad = |_: &str| Ok(bad_sql_file.clone());
+    for malicious in [
+        "",
+        "PRAGMA writable_schema=ON;\n",
+        "ATTACH DATABASE '/tmp/pwn.db' AS other;\n",
+        "BEGIN TRANSACTION; CREATE TABLE t(x INT);\n", // unclosed transaction
+    ] {
+        fs::write(&bad_sql_file, malicious).unwrap();
+        assert_eq!(
+            provider
+                .restore(ExternalRestore {
+                    project_id: "rust-project",
+                    records: &valid_capture.records,
+                    part_path: &resolve_bad,
+                })
+                .await,
+            Err(Error::InvalidArtifact)
+        );
+        assert!(!target.exists());
+    }
+
+    // Import size limit enforced cleanly.
+    fs::write(&bad_sql_file, "a".repeat(200)).unwrap();
+    let tiny_restore = SqliteState::new(
+        Arc::new(Paths(vec![target.clone()])),
+        NonZeroUsize::new(64).unwrap(),
+    );
+    assert_eq!(
+        tiny_restore
+            .restore(ExternalRestore {
+                project_id: "rust-project",
+                records: &valid_capture.records,
+                part_path: &resolve_bad,
+            })
+            .await,
+        Err(Error::SizeLimit)
+    );
+    assert!(!target.exists());
 }

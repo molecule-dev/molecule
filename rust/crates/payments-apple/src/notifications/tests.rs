@@ -177,7 +177,7 @@ fn config() -> NotificationConfig {
 fn product(bundle_id: &str) -> Value {
     json!({
         "bundleId":bundle_id,"environment":"Sandbox","productId":"rust-catalog-subscription",
-        "originalTransactionId":"rust-store-origin", "transactionId":"rust-store-renewal", "expiresDate":1796688000000_i64,
+        "originalTransactionId":"rust-store-origin", "transactionId":"rust-store-renewal", "expiresDate":Utc::now().timestamp_millis() + 86_400_000,
     })
 }
 
@@ -330,6 +330,134 @@ fn apple_v2_rejects_untrusted_keys_modified_payloads_and_cross_app_replay() {
     let fake_test = uncertified_role.jws(&json!({"notificationType":"TEST"}));
     assert_eq!(
         uncertified_role.verifier().parse(&fake_test),
+        Err(PaymentError::InvalidSignature)
+    );
+}
+
+#[test]
+fn apple_v2_enforces_leaf_constraints_renewal_environment_and_parse_consistency() {
+    let keys = Apples::new(true);
+    let verifier = keys.verifier();
+    let now = Utc::now().timestamp_millis();
+
+    // 2-certificate x5c chain (root omitted, intermediate chains to pinned root) succeeds.
+    let txn_val = product("com.rust.fixture");
+    let sign_two_cert = |value: &Value| {
+        let chain = [keys.signer.der(), keys.intermediate.der()]
+            .map(|certificate| STANDARD.encode(certificate));
+        let header = URL_SAFE_NO_PAD.encode(json!({"alg":"ES256","x5c":chain}).to_string());
+        let payload = URL_SAFE_NO_PAD.encode(value.to_string());
+        let message = format!("{header}.{payload}");
+        let mut signer = Signer::new(MessageDigest::sha256(), &keys.signer.key).unwrap();
+        let sig =
+            EcdsaSig::from_der(&signer.sign_oneshot_to_vec(message.as_bytes()).unwrap()).unwrap();
+        let mut raw = sig.r().to_vec_padded(32).unwrap();
+        raw.extend(sig.s().to_vec_padded(32).unwrap());
+        format!("{message}.{}", URL_SAFE_NO_PAD.encode(raw))
+    };
+    let two_cert_txn = sign_two_cert(&txn_val);
+    let two_cert_env = sign_two_cert(&json!({
+        "notificationType": "DID_RENEW",
+        "data": {
+            "bundleId": "com.rust.fixture",
+            "environment": "Sandbox",
+            "appAppleId": 48866,
+            "signedTransactionInfo": two_cert_txn,
+        }
+    }));
+    let parsed = verifier.parse(&two_cert_env).unwrap().unwrap();
+    assert_eq!(parsed.event_type, "renewed");
+
+    // signedRenewalInfo with omitted originalTransactionId is accepted, while cross-environment renewal is ignored.
+    let omitted_orig = keys.jws(&json!({"autoRenewStatus": 1, "environment": "Sandbox"}));
+    let env_ok = keys.envelope(&keys.jws(&txn_val), Some(&omitted_orig));
+    assert_eq!(
+        verifier.parse(&env_ok).unwrap().unwrap().auto_renews,
+        Some(true)
+    );
+
+    let wrong_env = keys.jws(&json!({
+        "originalTransactionId": "rust-store-origin",
+        "autoRenewStatus": 1,
+        "environment": "Production"
+    }));
+    let env_mismatch = keys.envelope(&keys.jws(&txn_val), Some(&wrong_env));
+    assert_eq!(
+        verifier.parse(&env_mismatch).unwrap().unwrap().auto_renews,
+        None
+    );
+
+    // parse() rejects expired DID_RENEW, revoked DID_RENEW, and unexpired EXPIRED.
+    let mut expired_txn = product("com.rust.fixture");
+    expired_txn["expiresDate"] = json!(now - 60_000);
+    assert_eq!(
+        verifier
+            .parse(&keys.envelope(&keys.jws(&expired_txn), None))
+            .unwrap(),
+        None
+    );
+
+    let mut revoked_txn = product("com.rust.fixture");
+    revoked_txn["revocationDate"] = json!(now);
+    assert_eq!(
+        verifier
+            .parse(&keys.envelope(&keys.jws(&revoked_txn), None))
+            .unwrap(),
+        None
+    );
+
+    let unexpired_expired_evt = keys.jws(&json!({
+        "notificationType": "EXPIRED",
+        "data": {
+            "bundleId": "com.rust.fixture",
+            "environment": "Sandbox",
+            "appAppleId": 48866,
+            "signedTransactionInfo": keys.jws(&txn_val),
+        }
+    }));
+    assert_eq!(verifier.parse(&unexpired_expired_evt).unwrap(), None);
+
+    let real_expired_evt = keys.jws(&json!({
+        "notificationType": "EXPIRED",
+        "data": {
+            "bundleId": "com.rust.fixture",
+            "environment": "Sandbox",
+            "appAppleId": 48866,
+            "signedTransactionInfo": keys.jws(&expired_txn),
+        }
+    }));
+    assert_eq!(
+        verifier
+            .parse(&real_expired_evt)
+            .unwrap()
+            .unwrap()
+            .event_type,
+        "expired"
+    );
+
+    // Leaf with CA:TRUE (even with APP_STORE_SIGNER OID) is rejected.
+    let ca_leaf = Issuer::issue(
+        "rust-ca-leaf",
+        9,
+        Some(&keys.intermediate),
+        true,
+        Some(APP_STORE_SIGNER),
+    );
+    let bad_chain =
+        [ca_leaf.der(), keys.intermediate.der(), keys.root.der()].map(|cert| STANDARD.encode(cert));
+    let header = URL_SAFE_NO_PAD.encode(json!({"alg":"ES256","x5c":bad_chain}).to_string());
+    let payload = URL_SAFE_NO_PAD.encode(json!({"notificationType":"TEST"}).to_string());
+    let msg = format!("{header}.{payload}");
+    let mut signer = Signer::new(MessageDigest::sha256(), &ca_leaf.key).unwrap();
+    let sig = EcdsaSig::from_der(&signer.sign_oneshot_to_vec(msg.as_bytes()).unwrap()).unwrap();
+    let mut raw = sig.r().to_vec_padded(32).unwrap();
+    raw.extend(sig.s().to_vec_padded(32).unwrap());
+    let forged = format!("{msg}.{}", URL_SAFE_NO_PAD.encode(raw));
+    assert_eq!(verifier.parse(&forged), Err(PaymentError::InvalidSignature));
+
+    // 4-part JWS is rejected upfront.
+    assert_eq!(
+        verifier.verify_jws("a.b.c.d"),
         Err(PaymentError::InvalidSignature)
     );
 }

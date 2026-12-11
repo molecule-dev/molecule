@@ -2,15 +2,16 @@
 
 use std::{
     collections::{BTreeMap, HashSet},
-    fs::{self, File},
+    fs::{self, File, OpenOptions},
     io::{self, Read},
     num::NonZeroUsize,
     path::{Component, Path, PathBuf},
+    rc::Rc,
     sync::Arc,
 };
 
 use async_trait::async_trait;
-use flate2::{Compression, read::GzDecoder, write::GzEncoder};
+use flate2::{Compression, read::MultiGzDecoder, write::GzEncoder};
 use molecule_api::{
     database::{Cell, Database},
     project_archive::{
@@ -27,6 +28,7 @@ use crate::{Config, Pglite, persistent_directory};
 pub const KIND: &str = "pglite";
 pub const DUMP_FORMAT: &str = "pglite-datadir-tar-gzip";
 pub const MEMORY_DATA_DIR: &str = "memory://";
+pub const DEFAULT_MAX_DATA_DIR_BYTES: usize = 2 * 1024 * 1024 * 1024;
 const PATH_ENCODE: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'-')
     .remove(b'_')
@@ -43,6 +45,41 @@ type Counts = BTreeMap<String, String>;
 pub enum DataDir {
     Memory,
     Folder(PathBuf),
+}
+
+/// Parse a declared PGlite data directory string (`"memory://"` or an absolute path).
+pub fn parse_data_dir(raw: &str) -> Result<DataDir, Error> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(Error::InvalidInput);
+    }
+    if trimmed == MEMORY_DATA_DIR {
+        return Ok(DataDir::Memory);
+    }
+    if trimmed.contains("://") {
+        return Err(Error::UnsafePath);
+    }
+    let path = normalize_folder_path(Path::new(trimmed))?;
+    Ok(DataDir::Folder(path))
+}
+
+fn normalize_folder_path(path: &Path) -> Result<PathBuf, Error> {
+    if !path.is_absolute() || path.to_str().is_none() {
+        return Err(Error::UnsafePath);
+    }
+    let mut normalized = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::RootDir => normalized.push(component.as_os_str()),
+            Component::CurDir => {}
+            Component::Normal(part) => normalized.push(part),
+            Component::ParentDir | Component::Prefix(_) => return Err(Error::UnsafePath),
+        }
+    }
+    if normalized.file_name().is_none() {
+        return Err(Error::UnsafePath);
+    }
+    Ok(normalized)
 }
 
 #[async_trait]
@@ -71,20 +108,18 @@ impl PgliteArchive {
     }
 
     async fn declared(&self, project: &str) -> Result<Vec<DataDir>, Error> {
-        let directories = self.directories.directories(project).await?;
+        let raw = self.directories.directories(project).await?;
+        let mut directories = Vec::with_capacity(raw.len());
         let mut seen = HashSet::new();
-        for directory in &directories {
-            if let DataDir::Folder(path) = directory {
-                if !path.is_absolute()
-                    || path.to_str().is_none()
-                    || path.components().any(|part| part == Component::ParentDir)
-                {
-                    return Err(Error::UnsafePath);
-                }
-            }
-            if !seen.insert(directory) {
+        for directory in raw {
+            let normalized = match directory {
+                DataDir::Memory => DataDir::Memory,
+                DataDir::Folder(path) => DataDir::Folder(normalize_folder_path(&path)?),
+            };
+            if !seen.insert(normalized.clone()) {
                 return Err(Error::DuplicatePath);
             }
+            directories.push(normalized);
         }
         Ok(directories)
     }
@@ -284,10 +319,16 @@ impl ExternalStateProvider for PgliteArchive {
         }
         for (target, _lease, _staging, staging_target) in plans {
             require_fresh(&target)?;
-            if target.exists() {
+            let was_empty = target.exists();
+            if was_empty {
                 fs::remove_dir(&target).map_err(|_| Error::Unavailable)?;
             }
-            fs::rename(staging_target, target).map_err(|_| Error::Unavailable)?;
+            if fs::rename(&staging_target, &target).is_err() {
+                if was_empty {
+                    let _ = fs::create_dir(&target);
+                }
+                return Err(Error::Unavailable);
+            }
         }
         Ok(())
     }
@@ -431,33 +472,107 @@ fn dump(path: &Path, max: usize) -> Result<Vec<u8>, Error> {
     Ok(bytes)
 }
 
+/// Validate and extract a `pglite-datadir-tar-gzip` archive into `target`,
+/// accepting both relative entries and the leading-slash entries emitted by TypeScript `PGlite.dumpDataDir('gzip')`.
+pub fn extract_archive(data: &[u8], target: &Path, max: usize) -> Result<(), Error> {
+    extract(data, target, max)
+}
+
+struct LimitedReader<R> {
+    inner: R,
+    remaining: u64,
+    exceeded: Rc<std::cell::Cell<bool>>,
+}
+
+impl<R: Read> Read for LimitedReader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        if self.remaining == 0 {
+            let mut probe = [0u8; 1];
+            let n = self.inner.read(&mut probe)?;
+            if n > 0 {
+                self.exceeded.set(true);
+                return Err(io::Error::other("archive size limit exceeded"));
+            }
+            return Ok(0);
+        }
+        let max_len = buf
+            .len()
+            .min(self.remaining.min(usize::MAX as u64) as usize);
+        let n = self.inner.read(&mut buf[..max_len])?;
+        self.remaining -= n as u64;
+        Ok(n)
+    }
+}
+
 fn extract(data: &[u8], target: &Path, max: usize) -> Result<(), Error> {
-    let decoder = GzDecoder::new(data).take((max as u64).saturating_add(1));
+    let exceeded = Rc::new(std::cell::Cell::new(false));
+    let map_read_err = |_| {
+        if exceeded.get() {
+            Error::SizeLimit
+        } else {
+            Error::InvalidArtifact
+        }
+    };
+    let decoder = LimitedReader {
+        inner: MultiGzDecoder::new(data),
+        remaining: max as u64,
+        exceeded: Rc::clone(&exceeded),
+    };
     let mut archive = tar::Archive::new(decoder);
     fs::create_dir(target).map_err(|_| Error::Unavailable)?;
     let mut unique = HashSet::new();
-    for entry in archive.entries().map_err(|_| Error::InvalidArtifact)? {
-        let mut entry = entry.map_err(|_| Error::InvalidArtifact)?;
-        let path = entry
-            .path()
-            .map_err(|_| Error::InvalidArtifact)?
-            .into_owned();
+    for entry in archive.entries().map_err(map_read_err)? {
+        let mut entry = entry.map_err(map_read_err)?;
+        let raw_path = entry.path().map_err(map_read_err)?.into_owned();
         let kind = entry.header().entry_type();
-        if !(kind.is_file() || kind.is_dir())
-            || path
-                .components()
-                .any(|part| !matches!(part, Component::CurDir | Component::Normal(_)))
-            || !unique.insert(path)
-            || !entry
-                .unpack_in(target)
-                .map_err(|_| Error::InvalidArtifact)?
-        {
+        if !(kind.is_file() || kind.is_dir()) {
             return Err(Error::UnsafePath);
+        }
+        let mut clean = PathBuf::new();
+        let mut components = raw_path.components().peekable();
+        // TypeScript PGlite.dumpDataDir('gzip') prefixes every entry with a single leading '/'.
+        if matches!(components.peek(), Some(Component::RootDir)) {
+            components.next();
+        }
+        for component in components {
+            match component {
+                Component::CurDir => {}
+                Component::Normal(part) => clean.push(part),
+                Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                    return Err(Error::UnsafePath);
+                }
+            }
+        }
+        if clean.as_os_str().is_empty() {
+            if kind.is_dir() {
+                continue;
+            }
+            return Err(Error::UnsafePath);
+        }
+        if !unique.insert(clean.clone()) {
+            return Err(Error::UnsafePath);
+        }
+        let destination = target.join(&clean);
+        if kind.is_dir() {
+            fs::create_dir_all(&destination).map_err(|_| Error::InvalidArtifact)?;
+        } else {
+            if let Some(parent) = destination.parent() {
+                fs::create_dir_all(parent).map_err(|_| Error::InvalidArtifact)?;
+            }
+            let mut file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&destination)
+                .map_err(|_| Error::UnsafePath)?;
+            io::copy(&mut entry, &mut file).map_err(map_read_err)?;
         }
     }
     let mut decoder = archive.into_inner();
-    io::copy(&mut decoder, &mut io::sink()).map_err(|_| Error::InvalidArtifact)?;
-    if decoder.limit() == 0 {
+    io::copy(&mut decoder, &mut io::sink()).map_err(map_read_err)?;
+    if exceeded.get() {
         return Err(Error::SizeLimit);
     }
     marker(target)

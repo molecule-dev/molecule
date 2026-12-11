@@ -227,3 +227,208 @@ async fn exercise(pool: &MySqlPool, provider: &MysqlState, database: &str) {
     );
     assert_eq!(sqlx::query_scalar::<_,i64>("SELECT COUNT(*) FROM information_schema.events WHERE event_schema=DATABASE() AND event_name='rust_record'").fetch_one(pool).await.unwrap(),1);
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn mysql_archive_captures_and_restores_via_stub_tools_without_leaking_credentials() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let temp = tempfile::tempdir().unwrap();
+    let dump_log = temp.path().join("dump.log");
+    let restore_log = temp.path().join("restore.log");
+    let restored_sql = temp.path().join("restored.sql");
+    let stub_dump = temp.path().join("stub-mysqldump");
+    let stub_restore = temp.path().join("stub-mysql");
+
+    // Stub mysqldump records argv & MYSQL_PWD (never in argv) and emits MariaDB-compatible dump.
+    std::fs::write(
+        &stub_dump,
+        format!(
+            "#!/bin/sh\nprintf 'PWD=%s\\n' \"${{MYSQL_PWD-UNSET}}\" > \"{}\"\nprintf '%s\\n' \"$@\" >> \"{}\"\nprintf '/*!999999\\- enable the sandbox mode */\\n-- MariaDB dump 10.19\\nSELECT 1;\\n-- Dump completed on 2026-12-11 10:00:00\\n'\n",
+            dump_log.display(),
+            dump_log.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&stub_dump, std::fs::Permissions::from_mode(0o700)).unwrap();
+
+    // Stub mysql records argv, MYSQL_PWD, and stdin.
+    std::fs::write(
+        &stub_restore,
+        format!(
+            "#!/bin/sh\nprintf 'PWD=%s\\n' \"${{MYSQL_PWD-UNSET}}\" > \"{}\"\nprintf '%s\\n' \"$@\" >> \"{}\"\ncat > \"{}\"\n",
+            restore_log.display(),
+            restore_log.display(),
+            restored_sql.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&stub_restore, std::fs::Permissions::from_mode(0o700)).unwrap();
+
+    // Relative tool paths are rejected.
+    assert!(
+        state(vec![])
+            .with_tools(PathBuf::from("mysqldump"), stub_restore.clone())
+            .is_err()
+    );
+
+    // Capture with percent-encoded credentials, IPv6 host, explicit port, ssl-mode, and leading-dash DB name.
+    let provider = state(vec![
+        "mysql://app%20user:s3cr%40t@[::1]:3307/-dash-db?ssl-mode=verify-ca".to_owned(),
+    ])
+    .with_tools(stub_dump.clone(), stub_restore.clone())
+    .unwrap();
+
+    let captured = provider
+        .capture(CaptureInput {
+            project_id: "rust-mysql-archive",
+            work_dir: temp.path(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(captured.parts.len(), 1);
+    assert_eq!(captured.records.len(), 1);
+    assert_eq!(captured.parts[0].path, "database/mysql/-dash-db.sql");
+    assert_eq!(captured.parts[0].kind.as_deref(), Some("database"));
+    assert_eq!(captured.parts[0].mode, Some(0o600));
+    let meta = captured.parts[0].meta.as_ref().unwrap();
+    assert_eq!(meta["engine"], "mysql");
+    assert_eq!(meta["database"], "-dash-db");
+
+    let dump_recorded = std::fs::read_to_string(&dump_log).unwrap();
+    assert!(dump_recorded.contains("PWD=s3cr@t\n"));
+    assert!(!dump_recorded.contains("--password"));
+    assert!(dump_recorded.contains("--host=::1\n"));
+    assert!(dump_recorded.contains("--port=3307\n"));
+    assert!(dump_recorded.contains("--user=app user\n"));
+    assert!(dump_recorded.contains("--ssl-mode=VERIFY_CA\n"));
+    assert!(dump_recorded.contains("--single-transaction\n"));
+    assert!(dump_recorded.contains("--routines\n"));
+    assert!(dump_recorded.contains("--triggers\n"));
+    assert!(dump_recorded.contains("--events\n"));
+    assert!(dump_recorded.contains("--no-tablespaces\n"));
+    assert!(dump_recorded.ends_with("--\n-dash-db\n"));
+
+    // Restore round-trip streams exact dump into stub mysql.
+    let dump_file = temp.path().join("part.sql");
+    std::fs::write(&dump_file, &captured.parts[0].content).unwrap();
+    let resolve = |name: &str| {
+        assert_eq!(name, "database/mysql/-dash-db.sql");
+        Ok(dump_file.clone())
+    };
+    provider
+        .restore(ExternalRestore {
+            project_id: "rust-mysql-archive",
+            records: &captured.records,
+            part_path: &resolve,
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        std::fs::read(&restored_sql).unwrap(),
+        captured.parts[0].content
+    );
+    let restore_recorded = std::fs::read_to_string(&restore_log).unwrap();
+    assert!(restore_recorded.contains("PWD=s3cr@t\n"));
+    assert!(restore_recorded.ends_with("--\n-dash-db\n"));
+
+    // Empty password (`user:@host`) must NOT set MYSQL_PWD.
+    let empty_pw = state(vec!["mysql://user:@127.0.0.1/empty_pw".to_owned()])
+        .with_tools(stub_dump.clone(), stub_restore.clone())
+        .unwrap();
+    empty_pw
+        .capture(CaptureInput {
+            project_id: "rust-mysql-archive",
+            work_dir: temp.path(),
+        })
+        .await
+        .unwrap();
+    assert!(
+        std::fs::read_to_string(&dump_log)
+            .unwrap()
+            .starts_with("PWD=UNSET\n")
+    );
+
+    // Reject relative part_path, symlinked part file, wrong record kind, duplicate record id, and truncated dump.
+    let rel_resolve = |_: &str| Ok(PathBuf::from("relative.sql"));
+    assert_eq!(
+        provider
+            .restore(ExternalRestore {
+                project_id: "rust-mysql-archive",
+                records: &captured.records,
+                part_path: &rel_resolve,
+            })
+            .await,
+        Err(Error::UnsafePath)
+    );
+
+    let link_path = temp.path().join("link.sql");
+    std::os::unix::fs::symlink(&dump_file, &link_path).unwrap();
+    let link_resolve = |_: &str| Ok(link_path.clone());
+    assert_eq!(
+        provider
+            .restore(ExternalRestore {
+                project_id: "rust-mysql-archive",
+                records: &captured.records,
+                part_path: &link_resolve,
+            })
+            .await,
+        Err(Error::UnsafePath)
+    );
+
+    let dup_records = vec![captured.records[0].clone(), captured.records[0].clone()];
+    assert_eq!(
+        provider
+            .restore(ExternalRestore {
+                project_id: "rust-mysql-archive",
+                records: &dup_records,
+                part_path: &resolve,
+            })
+            .await,
+        Err(Error::InvalidInput)
+    );
+
+    let mut bad_kind = captured.records[0].clone();
+    bad_kind.kind = "postgresql".into();
+    assert_eq!(
+        provider
+            .restore(ExternalRestore {
+                project_id: "rust-mysql-archive",
+                records: &[bad_kind],
+                part_path: &resolve,
+            })
+            .await,
+        Err(Error::InvalidInput)
+    );
+
+    // Truncated dump file rejected before replaying.
+    std::fs::write(&dump_file, b"-- MySQL dump 10.13\nSELECT 1;\n").unwrap();
+    assert_eq!(
+        provider
+            .restore(ExternalRestore {
+                project_id: "rust-mysql-archive",
+                records: &captured.records,
+                part_path: &resolve,
+            })
+            .await,
+        Err(Error::InvalidArtifact)
+    );
+
+    // Signalled dump tool and 0-byte dump rejected on capture.
+    let bad_dump = temp.path().join("bad-mysqldump");
+    std::fs::write(&bad_dump, "#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(&bad_dump, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let zero_provider = state(vec!["mysql://127.0.0.1/app".to_owned()])
+        .with_tools(bad_dump, stub_restore)
+        .unwrap();
+    assert_eq!(
+        zero_provider
+            .capture(CaptureInput {
+                project_id: "rust-mysql-archive",
+                work_dir: temp.path(),
+            })
+            .await
+            .err(),
+        Some(Error::InvalidArtifact)
+    );
+}

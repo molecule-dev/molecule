@@ -7,8 +7,11 @@ use http::{HeaderMap, StatusCode};
 use molecule_api::ai_image_generation::ImageInput;
 use molecule_api::ai_video_generation::{CameraMotion, Generate, JobState, VideoProvider};
 use molecule_api::http::HttpError;
-use molecule_api::secrets::SecretValue;
-use molecule_api_video_generation::{Ltx, LtxConfig};
+use molecule_api::secrets::{Definitions, SecretValue};
+use molecule_api_video_generation::{
+    LTX_CAMERA_MOTIONS, LTX_DEFAULT_BASE_URL, LTX_DEFAULT_MODEL, LTX_DEFAULT_RESOLUTION,
+    LTX_DEFAULT_TIMEOUT, LTX_MODELS, Ltx, LtxConfig,
+};
 use serde_json::{Value, json};
 
 const FIXTURE_KEY: &str = "fixture-ltx-key";
@@ -239,6 +242,158 @@ async fn ltx_async_contract_validates_jobs_uploads_and_provider_failures() {
     assert_eq!(
         failed.error.expect("failure").error_type.as_deref(),
         Some("content_filtered_error")
+    );
+    server.abort();
+}
+
+#[tokio::test]
+async fn ltx_constants_secrets_diagnostics_and_integer_serialization() {
+    assert_eq!(
+        LTX_MODELS,
+        ["ltx-2-3-fast", "ltx-2-3-pro", "ltx-2-5-fast", "ltx-2-5-pro"]
+    );
+    assert_eq!(LTX_CAMERA_MOTIONS.len(), 8);
+    assert_eq!(LTX_DEFAULT_BASE_URL, "https://api.ltx.io");
+    assert_eq!(LTX_DEFAULT_MODEL, "ltx-2-5-fast");
+    assert_eq!(LTX_DEFAULT_RESOLUTION, "1280x720");
+    assert_eq!(LTX_DEFAULT_TIMEOUT, std::time::Duration::from_secs(120));
+
+    let definitions = Definitions::default();
+    Ltx::register_secrets(&definitions);
+    let api_key = definitions.get("LTXV_API_KEY").unwrap();
+    assert!(api_key.required);
+    assert_eq!(
+        api_key.help_url.as_deref(),
+        Some("https://console.ltx.video")
+    );
+    let model_def = definitions.get("LTX_MODEL").unwrap();
+    assert!(!model_def.required);
+    assert_eq!(model_def.example.as_deref(), Some(LTX_DEFAULT_MODEL));
+    let base_def = definitions.get("LTX_BASE_URL").unwrap();
+    assert!(!base_def.required);
+    assert_eq!(base_def.example.as_deref(), Some(LTX_DEFAULT_BASE_URL));
+
+    let router = Router::new()
+        .route(
+            "/v2/{endpoint}",
+            post(|Path(endpoint): Path<String>, Json(body): Json<Value>| async move {
+                match body["prompt"].as_str().unwrap_or("") {
+                    "err-402" => (
+                        StatusCode::PAYMENT_REQUIRED,
+                        Json(json!({
+                            "type": "error",
+                            "error": {"type": "insufficient_funds_error", "message": "Not enough credits"}
+                        })),
+                    )
+                        .into_response(),
+                    "err-503-text" => {
+                        (StatusCode::SERVICE_UNAVAILABLE, "temporarily unavailable").into_response()
+                    }
+                    "err-non-json-200" => (StatusCode::OK, "<html>waf</html>").into_response(),
+                    "int-check" => {
+                        assert_eq!(endpoint, "image-to-video");
+                        assert_eq!(body["duration"].as_u64(), Some(8));
+                        assert!(body["duration"].is_u64());
+                        assert_eq!(body["fps"].as_i64(), Some(25));
+                        assert!(body["fps"].is_i64());
+                        assert_eq!(body["image_uri"], "https://cdn.example.com/first.png");
+                        (StatusCode::ACCEPTED, Json(json!({"id": "job-int"}))).into_response()
+                    }
+                    _ => StatusCode::NOT_FOUND.into_response(),
+                }
+            }),
+        )
+        .route(
+            "/v1/upload",
+            post(|| async { Json(json!({})) }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}/", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+    let provider = Ltx::new(
+        &SecretValue::new(FIXTURE_KEY.to_owned()),
+        LtxConfig {
+            base_url,
+            ..LtxConfig::default()
+        },
+    )
+    .unwrap();
+
+    // Integer duration & fps serialization + https:// URI passthrough.
+    let job = provider
+        .generate_with_diagnostics(Generate {
+            prompt: "int-check",
+            model: Some("ltx-2-5-pro"),
+            duration_seconds: Some(7.6),
+            fps: Some(25.0),
+            resolution: Some("1080x1920"),
+            image: Some(ImageInput::Uri("https://cdn.example.com/first.png")),
+            ..Generate::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(job.id, "ltx/image-to-video/ltx-2-5-pro/job-int");
+
+    // Structured error code extraction on 402, absent code on non-JSON 503, 502 on non-JSON 200.
+    let err402 = provider
+        .generate_with_diagnostics(Generate {
+            prompt: "err-402",
+            ..Generate::default()
+        })
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(err402.http, HttpError::Rejected(402));
+    assert_eq!(err402.code(), Some("insufficient_funds_error"));
+
+    let err503 = provider
+        .generate_with_diagnostics(Generate {
+            prompt: "err-503-text",
+            ..Generate::default()
+        })
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(err503.http, HttpError::Rejected(503));
+    assert_eq!(err503.code(), None);
+
+    let err502 = provider
+        .generate_with_diagnostics(Generate {
+            prompt: "err-non-json-200",
+            ..Generate::default()
+        })
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(err502.http, HttpError::Rejected(502));
+
+    // Malformed upload ticket fails with 502; credential-bearing image URI fails locally with 400.
+    assert_eq!(
+        provider
+            .generate_with_diagnostics(Generate {
+                prompt: "int-check",
+                image: Some(ImageInput::Bytes(JPEG)),
+                ..Generate::default()
+            })
+            .await
+            .err()
+            .unwrap()
+            .http,
+        HttpError::Rejected(502)
+    );
+    assert_eq!(
+        provider
+            .generate_with_diagnostics(Generate {
+                prompt: "int-check",
+                image: Some(ImageInput::Uri("https://user:pass@cdn.example.com/a.png")),
+                ..Generate::default()
+            })
+            .await
+            .err()
+            .unwrap()
+            .http,
+        HttpError::InvalidRequest
     );
     server.abort();
 }

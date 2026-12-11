@@ -21,9 +21,11 @@ use molecule_api::secrets::SecretValue;
 use serde_json::json;
 use uuid::Uuid;
 
-pub use cards::Card;
+pub use cards::{CapturedPaymentMethod, CapturedSetupIntent, Card};
 pub use webhook::{
+    CAPTURE_SIGNATURE_HEADER, CapturedWebhookEvent, DEFAULT_WEBHOOK_TOLERANCE_SECONDS,
     SignedWebhook, WebhookDelivery, WebhookEvent, WebhookSource, WebhookSubscription,
+    map_event_type, normalize_status, parse_webhook_event,
 };
 
 const REUSE_WINDOW: TimeDelta = TimeDelta::minutes(5);
@@ -36,6 +38,17 @@ pub enum Interval {
     #[default]
     Month,
     Year,
+}
+
+impl Interval {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Day => "day",
+            Self::Week => "week",
+            Self::Month => "month",
+            Self::Year => "year",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -55,6 +68,9 @@ pub struct Config {
     pub clock: Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>,
     pub webhook_secret: Option<SecretValue>,
     pub webhook_tolerance: Duration,
+    pub plan_updated_path: Option<String>,
+    pub checkout_cancel_path: Option<String>,
+    pub billing_return_path: Option<String>,
 }
 
 impl Config {
@@ -67,7 +83,10 @@ impl Config {
             auto_complete_checkout: true,
             clock: Arc::new(Utc::now),
             webhook_secret: None,
-            webhook_tolerance: Duration::from_secs(300),
+            webhook_tolerance: Duration::from_secs(DEFAULT_WEBHOOK_TOLERANCE_SECONDS),
+            plan_updated_path: None,
+            checkout_cancel_path: None,
+            billing_return_path: None,
         }
     }
 }
@@ -97,6 +116,7 @@ pub struct Checkout {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Subscription {
     pub id: String,
+    pub item_id: String,
     pub user: Uuid,
     pub customer_id: String,
     pub price_id: String,
@@ -107,6 +127,7 @@ pub struct Subscription {
     pub period_end: DateTime<Utc>,
     pub cancel_at_period_end: bool,
     pub canceled_at: Option<DateTime<Utc>>,
+    pub created_at: DateTime<Utc>,
 }
 
 impl Subscription {
@@ -136,6 +157,22 @@ pub struct Refund {
     pub created_at: DateTime<Utc>,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CapturedPortalSession {
+    pub id: String,
+    pub user: Uuid,
+    pub customer_id: String,
+    pub url: String,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CapturedOperation {
+    pub kind: &'static str,
+    pub timestamp: DateTime<Utc>,
+    pub reference_id: Option<String>,
+}
+
 #[derive(Default)]
 struct State {
     counters: BTreeMap<&'static str, u64>,
@@ -143,11 +180,27 @@ struct State {
     checkouts: Vec<Checkout>,
     subscriptions: Vec<Subscription>,
     refunds: Vec<Refund>,
+    portal_sessions: Vec<CapturedPortalSession>,
     cards: cards::CardLedger,
+    webhook_events: Vec<CapturedWebhookEvent>,
     webhook_deliveries: Vec<WebhookDelivery>,
+    operations: Vec<CapturedOperation>,
 }
 
 impl State {
+    fn record_op(
+        &mut self,
+        kind: &'static str,
+        timestamp: DateTime<Utc>,
+        reference_id: Option<String>,
+    ) {
+        self.operations.push(CapturedOperation {
+            kind,
+            timestamp,
+            reference_id,
+        });
+    }
+
     fn id(&mut self, prefix: &'static str) -> String {
         let count = self.counters.entry(prefix).or_default();
         *count += 1;
@@ -197,6 +250,22 @@ impl Capture {
         Ok(self.state()?.checkouts.clone())
     }
 
+    pub fn customers(&self) -> Result<BTreeMap<Uuid, String>, PaymentError> {
+        Ok(self.state()?.customers.clone())
+    }
+
+    pub fn subscriptions(&self) -> Result<Vec<Subscription>, PaymentError> {
+        Ok(self.state()?.subscriptions.clone())
+    }
+
+    pub fn portal_sessions(&self) -> Result<Vec<CapturedPortalSession>, PaymentError> {
+        Ok(self.state()?.portal_sessions.clone())
+    }
+
+    pub fn operations(&self) -> Result<Vec<CapturedOperation>, PaymentError> {
+        Ok(self.state()?.operations.clone())
+    }
+
     pub fn refunds(&self) -> Result<Vec<Refund>, PaymentError> {
         Ok(self.state()?.refunds.clone())
     }
@@ -224,11 +293,14 @@ impl Capture {
                 subscription.price_id = price_id.to_owned();
                 subscription.product_id = product_id.to_owned();
                 subscription.quantity = quantity;
+                let sub_id = subscription.id.clone();
+                let updated = UpdatedSubscription {
+                    expires_at: Some(subscription.expires_at()),
+                    auto_renews: Some(!subscription.cancel_at_period_end),
+                };
+                state.record_op("subscription.update", now, Some(sub_id));
                 return Ok(SubscriptionChange::Updated {
-                    subscription: Some(UpdatedSubscription {
-                        expires_at: Some(subscription.expires_at()),
-                        auto_renews: Some(!subscription.cancel_at_period_end),
-                    }),
+                    subscription: Some(updated),
                 });
             }
             if !matches!(
@@ -255,15 +327,15 @@ impl Capture {
             .checkout_urls(
                 self.config.provider_name,
                 Some(SESSION_PLACEHOLDER),
-                None,
-                None,
+                self.config.plan_updated_path.as_deref(),
+                self.config.checkout_cancel_path.as_deref(),
             )
             .map_err(|_| PaymentError::InvalidInput)?;
         let id = state.id("cs");
         let url = redirects.success_url.replace(SESSION_PLACEHOLDER, &id);
         let customer_id = state.customer(user);
         let mut session = Checkout {
-            id,
+            id: id.clone(),
             user,
             customer_id,
             price_id: price_id.to_owned(),
@@ -279,6 +351,7 @@ impl Capture {
             self.complete(&mut state, &mut session, now)?;
         }
         state.checkouts.push(session);
+        state.record_op("checkout.create", now, Some(id));
         Ok(SubscriptionChange::Checkout { url })
     }
 
@@ -311,8 +384,10 @@ impl Capture {
         let period_start = seconds(now)?;
         let period_end = interval_end(period_start, self.interval(&session.price_id))?;
         let id = state.id("sub");
+        let item_id = state.id("si");
         state.subscriptions.push(Subscription {
             id: id.clone(),
+            item_id,
             user: session.user,
             customer_id: session.customer_id.clone(),
             price_id: session.price_id.clone(),
@@ -323,17 +398,28 @@ impl Capture {
             period_end,
             cancel_at_period_end: false,
             canceled_at: None,
+            created_at: period_start,
         });
         session.state = CheckoutState::Complete;
         session.subscription_id = Some(id);
         Ok(())
     }
 
-    fn interval(&self, price_id: &str) -> Interval {
+    pub(crate) fn interval(&self, price_id: &str) -> Interval {
         self.config
             .catalog
             .get(price_id)
             .map_or(Interval::Month, |price| price.interval)
+    }
+
+    /// Advance a subscription to its next billing period as paid (`active`).
+    pub fn renew_subscription(&self, id: &str) -> Result<Subscription, PaymentError> {
+        self.renew(id, true)
+    }
+
+    /// Advance a subscription's renewal attempt as failed (`past_due`).
+    pub fn fail_renewal(&self, id: &str) -> Result<Subscription, PaymentError> {
+        self.renew(id, false)
     }
 
     pub fn renew(&self, id: &str, paid: bool) -> Result<Subscription, PaymentError> {
@@ -406,7 +492,45 @@ impl Capture {
             created_at: now,
         };
         state.refunds.push(refund.clone());
+        state.record_op("refund.create", now, Some(refund.id.clone()));
         Ok(refund)
+    }
+
+    fn create_portal_session(
+        &self,
+        user: Uuid,
+        return_url: Option<&str>,
+    ) -> Result<Option<PortalSession>, PaymentError> {
+        let now = (self.config.clock)();
+        let mut state = self.state()?;
+        let Some(customer_id) = state.customers.get(&user).cloned() else {
+            return Ok(None);
+        };
+        let (path_arg, url_arg) = match return_url.map(str::trim).filter(|value| !value.is_empty())
+        {
+            Some(value) if value.starts_with('/') => (Some(value), None),
+            Some(value) => (None, Some(value)),
+            None => (None, None),
+        };
+        let url = self
+            .config
+            .origin
+            .portal_url(
+                path_arg,
+                url_arg,
+                self.config.billing_return_path.as_deref(),
+            )
+            .map_err(|_| PaymentError::InvalidInput)?;
+        let id = state.id("bps");
+        state.portal_sessions.push(CapturedPortalSession {
+            id: id.clone(),
+            user,
+            customer_id,
+            url: url.clone(),
+            created_at: now,
+        });
+        state.record_op("portal.create", now, Some(id.clone()));
+        Ok(Some(PortalSession { id, url }))
     }
 }
 
@@ -419,13 +543,23 @@ impl BillingCheckout for Capture {
     ) -> Result<SubscriptionChange, PaymentError> {
         self.change(user, product, NonZeroU32::MIN)
     }
+
+    async fn checkout_quantity(
+        &self,
+        user: Uuid,
+        product: &str,
+        quantity: NonZeroU32,
+    ) -> Result<SubscriptionChange, PaymentError> {
+        self.change(user, product, quantity)
+    }
 }
 
 #[async_trait]
 impl BillingCancellation for Capture {
     async fn cancel(&self, user: Uuid) -> Result<bool, PaymentError> {
+        let now = (self.config.clock)();
         let mut state = self.state()?;
-        let Some(subscription) = state.latest(user, (self.config.clock)()) else {
+        let Some(subscription) = state.latest(user, now) else {
             return Ok(false);
         };
         if matches!(
@@ -435,6 +569,8 @@ impl BillingCancellation for Capture {
             return Ok(false);
         }
         subscription.cancel_at_period_end = true;
+        let sub_id = subscription.id.clone();
+        state.record_op("subscription.cancel", now, Some(sub_id));
         Ok(true)
     }
 }
@@ -446,19 +582,15 @@ impl BillingPortal for Capture {
         user: Uuid,
         return_url: &str,
     ) -> Result<Option<PortalSession>, PaymentError> {
-        let mut state = self.state()?;
-        if !state.customers.contains_key(&user) {
-            return Ok(None);
-        }
-        let url = self
-            .config
-            .origin
-            .portal_url(None, Some(return_url), None)
-            .map_err(|_| PaymentError::InvalidInput)?;
-        Ok(Some(PortalSession {
-            id: state.id("bps"),
-            url,
-        }))
+        self.create_portal_session(user, Some(return_url))
+    }
+
+    async fn portal_optional(
+        &self,
+        user: Uuid,
+        return_url: Option<&str>,
+    ) -> Result<Option<PortalSession>, PaymentError> {
+        self.create_portal_session(user, return_url)
     }
 }
 

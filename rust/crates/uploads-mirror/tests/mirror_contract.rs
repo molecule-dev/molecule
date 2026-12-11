@@ -2,19 +2,27 @@ use std::{
     fs,
     num::NonZeroU64,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
     time::Duration,
 };
 
 use async_trait::async_trait;
-use molecule_api::uploads::{FileStream, Upload, UploadError, UploadProvider, UploadedFile};
+use molecule_api::{
+    analytics::{ANALYTICS, Analytics, AnalyticsError, BondFailures, Event, PageView, User},
+    bond::Registry,
+    uploads::{FileStream, Upload, UploadError, UploadProvider, UploadedFile},
+};
 use molecule_api_uploads_filesystem::Filesystem;
 use molecule_api_uploads_mirror::{
     Mirror, MirrorCopy, Operation, Presence, Target, TargetFailure, decode_id, encode_id,
+    is_mirror_id,
 };
 use tokio::{
     io::{self, AsyncReadExt, AsyncWriteExt},
-    sync::Notify,
+    sync::{Notify, mpsc},
 };
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -267,6 +275,185 @@ async fn mirror_propagates_cancellation_and_validates_node_compatible_ids() {
     assert!(decode_id("mir1.invalid!").is_none());
     assert!(encode_id(&[copies[0].clone(), copies[0].clone()]).is_none());
     assert!(Mirror::new(vec![Target::required("", primary)], None).is_err());
+}
+
+struct FailureCollector(mpsc::UnboundedSender<Event>);
+
+#[async_trait]
+impl Analytics for FailureCollector {
+    async fn identify(&self, _user: User) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+
+    async fn track(&self, event: Event) -> Result<(), AnalyticsError> {
+        let _ = self.0.send(event);
+        Ok(())
+    }
+
+    async fn page(&self, _page: PageView) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+
+    async fn flush(&self) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+}
+
+struct CloseTracker {
+    inner: Arc<Filesystem>,
+    closed: Arc<AtomicUsize>,
+    fail_head: bool,
+}
+
+#[async_trait]
+impl UploadProvider for CloseTracker {
+    async fn upload(&self, upload: Upload) -> Result<UploadedFile, UploadError> {
+        self.inner.upload(upload).await
+    }
+
+    async fn get_file(&self, id: &str) -> Result<Option<FileStream>, UploadError> {
+        self.inner.get_file(id).await
+    }
+
+    async fn delete_file(&self, id: &str) -> Result<(), UploadError> {
+        self.inner.delete_file(id).await
+    }
+
+    async fn head_exists(&self, id: &str) -> Result<Option<bool>, UploadError> {
+        if self.fail_head {
+            return Err(UploadError::Unavailable);
+        }
+        self.inner.head_exists(id).await
+    }
+
+    async fn ping(&self) -> Result<(), UploadError> {
+        self.inner.ping().await
+    }
+
+    async fn close(&self) -> Result<(), UploadError> {
+        self.closed.fetch_add(1, Ordering::SeqCst);
+        self.inner.close().await
+    }
+}
+
+#[tokio::test]
+async fn mirror_tracks_bond_failures_closes_targets_handles_all_optional_failure_and_suppresses_abort_alerts()
+ {
+    let temp = Temp::new();
+    let primary = Arc::new(disk(&temp.0.join("rust-primary")).await);
+    let closed = Arc::new(AtomicUsize::new(0));
+    let tracked = Arc::new(CloseTracker {
+        inner: primary.clone(),
+        closed: closed.clone(),
+        fail_head: true,
+    });
+
+    let registry = Arc::new(Registry::default());
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    registry.bond(ANALYTICS, Arc::new(FailureCollector(tx)));
+    let bond_failures = Arc::new(BondFailures::attached(&registry));
+    let reporter_events = Arc::new(Mutex::new(Vec::<TargetFailure>::new()));
+    let reporter_sink = reporter_events.clone();
+
+    // Panicking reporter callback must never break the operation.
+    let mirror = Mirror::new(
+        vec![
+            Target::required("primary", tracked),
+            Target::optional("opt", Arc::new(Failing::default())),
+        ],
+        Some(Arc::new(move |failure| {
+            reporter_sink.lock().unwrap().push(failure);
+            panic!("reporter panic must be contained");
+        })),
+    )
+    .unwrap()
+    .with_failure_tracking(bond_failures.clone());
+
+    // Optional target fails while required target succeeds -> bond failure tracked & id omits failed target.
+    let saved = mirror
+        .upload(request(Box::pin(&b"hello mirror"[..])))
+        .await
+        .unwrap();
+    assert!(is_mirror_id(&saved.id));
+    assert!(mirror.is_mirror_id(&saved.id));
+    assert!(!is_mirror_id("raw-legacy-id"));
+    assert_eq!(mirror.parse_id(&saved.id).unwrap().len(), 1);
+    let upload_evt = tokio::time::timeout(Duration::from_secs(2), rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    let upload_props = upload_evt.properties.as_ref().unwrap();
+    assert_eq!(upload_props["bond"], "uploads-mirror");
+    assert_eq!(upload_props["operation"], "upload");
+    assert_eq!(upload_props["errorName"], "UploadTooLargeError");
+
+    // locate() with a throwing head_exists reports bond failure ("head") and returns Presence::Unknown.
+    let locs = mirror.locate(&saved.id).await;
+    assert_eq!(locs[0].present, Presence::Unknown);
+    let head_evt = tokio::time::timeout(Duration::from_secs(2), rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(head_evt.properties.as_ref().unwrap()["operation"], "head");
+
+    // Active MIME type refused upfront when allow_active_types is false.
+    let mut html_upload = request(Box::pin(&b"<script>"[..]));
+    html_upload.mime_type = "text/html".into();
+    assert_eq!(
+        mirror.upload(html_upload).await.unwrap_err(),
+        UploadError::RefusedType
+    );
+
+    // Deliberate caller cancellation does NOT emit target-failure alerts.
+    let before_abort = reporter_events.lock().unwrap().len();
+    let (mut writer, reader) = io::duplex(8);
+    let cancelled_req = request(Box::pin(reader));
+    let token = cancelled_req.cancel.clone();
+    let mirror_arc = Arc::new(mirror);
+    let m2 = mirror_arc.clone();
+    let task = tokio::spawn(async move { m2.upload(cancelled_req).await });
+    writer.write_all(b"ab").await.unwrap();
+    token.cancel();
+    assert_eq!(task.await.unwrap().unwrap_err(), UploadError::Aborted);
+    assert_eq!(reporter_events.lock().unwrap().len(), before_abort);
+
+    // close() closes all underlying targets.
+    mirror_arc.close().await.unwrap();
+    assert_eq!(closed.load(Ordering::SeqCst), 1);
+
+    // All-optional mirror where every target fails must fail the upload (never return empty mirror id).
+    let all_optional_fail = Mirror::new(
+        vec![
+            Target::optional("opt-a", Arc::new(Failing::default())),
+            Target::optional("opt-b", Arc::new(Failing::default())),
+        ],
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        all_optional_fail
+            .upload(request(Box::pin(&b"all fail"[..])))
+            .await
+            .unwrap_err(),
+        UploadError::TooLarge
+    );
+
+    // Reject duplicate target names and invalid target names (>32 chars or bad chars).
+    assert_eq!(
+        Mirror::new(
+            vec![
+                Target::required("dup", primary.clone()),
+                Target::required("dup", primary.clone()),
+            ],
+            None,
+        )
+        .err(),
+        Some(UploadError::InvalidConfiguration)
+    );
+    assert_eq!(
+        Mirror::new(vec![Target::required("bad.name", primary)], None).err(),
+        Some(UploadError::InvalidConfiguration)
+    );
 }
 
 fn request(stream: FileStream) -> Upload {

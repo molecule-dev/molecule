@@ -12,7 +12,8 @@ use std::{
 };
 
 use async_trait::async_trait;
-use connection::{Connection, part_path};
+use connection::part_path;
+pub use connection::{Connection, parse_connection};
 use molecule_api::project_archive::{
     CaptureInput, Error, ExternalCapture, ExternalRecord, ExternalRestore, ExternalStateProvider,
     Metadata, Part,
@@ -132,9 +133,14 @@ impl PostgresState {
             .await;
         let mut command = command(&self.restore);
         command.arg("--list").stdin(Stdio::from(clone));
-        finish(&mut command, DEADLINE)
+        let mut child = command.spawn().map_err(|_| Error::Unavailable)?;
+        let status = tokio::time::timeout(DEADLINE, child.wait())
             .await
-            .map_err(|_| Error::InvalidArtifact)?;
+            .map_err(|_| Error::Unavailable)?
+            .map_err(|_| Error::Unavailable)?;
+        if !status.success() {
+            return Err(Error::InvalidArtifact);
+        }
         file.rewind().await.map_err(|_| Error::Unavailable)?;
         Ok(file.into_std().await)
     }

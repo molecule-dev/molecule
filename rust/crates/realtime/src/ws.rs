@@ -3,6 +3,7 @@
 pub mod sse;
 
 use std::{
+    net::SocketAddr,
     num::NonZeroUsize,
     panic::AssertUnwindSafe,
     sync::{Arc, Mutex, RwLock, Weak},
@@ -11,9 +12,9 @@ use std::{
 
 use async_trait::async_trait;
 use axum::{
-    Router,
+    Extension, Router,
     extract::{
-        RawQuery, State, WebSocketUpgrade,
+        ConnectInfo, RawQuery, State, WebSocketUpgrade,
         ws::{Message, WebSocket},
     },
     http::HeaderMap,
@@ -46,7 +47,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             max_clients: NonZeroUsize::new(1024).unwrap(),
-            max_message_bytes: NonZeroUsize::new(64 * 1024).unwrap(),
+            max_message_bytes: NonZeroUsize::new(1_048_576).unwrap(),
             pending_frames: NonZeroUsize::new(128).unwrap(),
             join_deadline: Duration::from_secs(5),
             allow_public_rooms: false,
@@ -226,6 +227,7 @@ impl Ws {
                     }
                 }
             }
+            "" => {}
             reserved if reserved.starts_with("molecule:") => {}
             event => {
                 let state = self.state.lock().expect("realtime state lock poisoned");
@@ -239,8 +241,9 @@ impl Ws {
                     rooms.extend(client.protocol_rooms.iter().cloned());
                 }
                 drop(state);
+                let scope = frame.room.as_deref().filter(|scope| !scope.is_empty());
                 for room in rooms {
-                    if frame.room.as_ref().is_none_or(|scope| scope == &room) {
+                    if scope.is_none_or(|scope| scope == room) {
                         self.dispatch(&room, client_id, event, &frame.data);
                     }
                 }
@@ -554,12 +557,16 @@ impl Provider for Ws {
             state.protocol.clear();
             std::mem::take(&mut state.clients)
         };
-        let callbacks = self
-            .callbacks
-            .read()
-            .expect("realtime callbacks lock poisoned")
-            .disconnection
-            .clone();
+        let callbacks = {
+            let mut callbacks = self
+                .callbacks
+                .write()
+                .expect("realtime callbacks lock poisoned");
+            callbacks.connection.clear();
+            callbacks.messages.clear();
+            callbacks.guards.clear();
+            std::mem::take(&mut callbacks.disconnection)
+        };
         for (name, client) in clients {
             client.cancellation.cancel();
             for callback in &callbacks {
@@ -601,23 +608,38 @@ impl Drop for Connection {
 async fn upgrade(
     State(provider): State<Arc<Ws>>,
     RawQuery(raw): RawQuery,
+    peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     headers: HeaderMap,
     transport: WebSocketUpgrade,
 ) -> Response {
     let auth = url::form_urlencoded::parse(raw.as_deref().unwrap_or_default().as_bytes())
         .map(|(key, value)| (key.into_owned(), Value::String(value.into_owned())))
         .collect();
+    let mut metadata = Metadata::new();
+    if let Some(Extension(ConnectInfo(peer))) = peer {
+        metadata.insert(
+            "remoteAddress".to_owned(),
+            Value::String(peer.ip().to_string()),
+        );
+    }
     transport
         .max_message_size(provider.options.max_message_bytes.get())
         .max_frame_size(provider.options.max_message_bytes.get())
-        .on_upgrade(move |socket| serve(socket, provider, headers, auth))
+        .on_upgrade(move |socket| serve(socket, provider, headers, auth, metadata))
 }
 
-async fn serve(mut socket: WebSocket, provider: Arc<Ws>, headers: HeaderMap, auth: Metadata) {
-    let Ok(mut connection) = provider.connect(headers, auth, Metadata::new()) else {
+async fn serve(
+    mut socket: WebSocket,
+    provider: Arc<Ws>,
+    headers: HeaderMap,
+    auth: Metadata,
+    metadata: Metadata,
+) {
+    let Ok(mut connection) = provider.connect(headers, auth, metadata) else {
         let _ = socket.send(Message::Close(None)).await;
         return;
     };
+    let mut disconnect_reason = None;
     loop {
         tokio::select! {
             biased;
@@ -636,12 +658,20 @@ async fn serve(mut socket: WebSocket, provider: Arc<Ws>, headers: HeaderMap, aut
                 let frame = match &message {
                     Message::Text(text) => serde_json::from_str::<Frame>(text.as_str()),
                     Message::Binary(data) => serde_json::from_slice::<Frame>(data),
-                    Message::Close(_) => break,
+                    Message::Close(frame) => {
+                        if let Some(frame) = frame {
+                            disconnect_reason = Some(format!("close:{}", frame.code));
+                        }
+                        break;
+                    }
                     Message::Ping(_) | Message::Pong(_) => continue,
                 };
                 if let Ok(frame) = frame { provider.receive(&connection.id,frame).await; }
             }
         }
+    }
+    if let Some(reason) = disconnect_reason {
+        provider.disconnect(&connection.id, &reason);
     }
     let _ = timeout(
         Duration::from_millis(150),

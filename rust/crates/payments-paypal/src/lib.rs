@@ -10,5 +10,5 @@ pub use model::{
     OrderInput, Payer, Payments, Plan, PlanInput, ProductType, PurchaseUnit, RevisedSubscription,
     Subscription, subscription_status,
 };
-pub use provider::{Config, PayPal};
+pub use provider::{Config, DEFAULT_BASE_URL, PayPal, register_secrets};
 pub use webhook::{Notification, NotificationSubscription, WebhookEvent};

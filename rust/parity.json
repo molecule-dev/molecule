@@ -781,7 +781,7 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "anthropic_streaming_preserves_request_shape_usage_and_tool_blocks",
@@ -803,6 +803,16 @@
           "mode": "vendor-live",
           "path": "rust/crates/ai-anthropic/tests/anthropic_contract.rs",
           "receipt": "rust/evidence/anthropic-live.json"
+        },
+        {
+          "case": "anthropic_registers_secret_definition_and_enforces_keyless_endpoint_rules",
+          "mode": "contract",
+          "path": "rust/crates/ai-anthropic/tests/anthropic_contract.rs"
+        },
+        {
+          "case": "anthropic_error_sanitization_rate_limit_observer_and_http_error_callbacks",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-anthropic/tests/anthropic_contract.rs"
         }
       ],
       "implementation": [
@@ -1394,7 +1404,7 @@
       "dependencies": [
         "@molecule/api-ai-embeddings"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "embeddinggemma_preserves_task_context_modalities_and_unit_length_prefixes",
@@ -1406,6 +1416,16 @@
           "mode": "stub-server",
           "path": "rust/crates/embeddings/tests/local_embeddings_contract.rs",
           "receipt": "rust/evidence/embeddinggemma-worker-defaults-contract.json"
+        },
+        {
+          "case": "embeddinggemma_env_config_validation_and_prefixes",
+          "mode": "contract",
+          "path": "rust/crates/embeddings/tests/local_embeddings_contract.rs"
+        },
+        {
+          "case": "embeddinggemma_wav_decoding_resampling_and_media_validation",
+          "mode": "stub-server",
+          "path": "rust/crates/embeddings/tests/local_embeddings_contract.rs"
         }
       ],
       "implementation": [
@@ -1487,7 +1507,7 @@
       "dependencies": [
         "@molecule/api-ai-embeddings"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "local_embeddings_preserve_order_bound_batches_and_close_without_more_requests",
@@ -1499,6 +1519,16 @@
           "mode": "contract",
           "path": "rust/crates/embeddings/tests/local_embeddings_contract.rs",
           "receipt": "rust/evidence/local-embeddings-shutdown-contract.json"
+        },
+        {
+          "case": "local_embeddings_env_config_and_timeout_recovery",
+          "mode": "contract",
+          "path": "rust/crates/embeddings/tests/local_embeddings_contract.rs"
+        },
+        {
+          "case": "local_embeddings_forwards_worker_config_over_loopback",
+          "mode": "stub-server",
+          "path": "rust/crates/embeddings/tests/local_embeddings_contract.rs"
         }
       ],
       "implementation": [
@@ -1619,7 +1649,7 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "gemini_replays_tool_signatures_and_accounts_for_search_thinking_and_cache",
@@ -1637,6 +1667,21 @@
           "mode": "vendor-live",
           "path": "rust/crates/ai-google/tests/google_contract.rs",
           "receipt": "rust/evidence/gemini-grounding-live.json"
+        },
+        {
+          "case": "gemini_registers_secrets_and_validates_configuration",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-google/tests/google_contract.rs"
+        },
+        {
+          "case": "gemini_disambiguates_http_errors_retries_rate_limits_and_reports_observers",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-google/tests/google_contract.rs"
+        },
+        {
+          "case": "gemini_handles_non_streaming_keep_alive_malformed_sse_and_identity_mismatch",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-google/tests/google_contract.rs"
         }
       ],
       "implementation": [
@@ -1673,7 +1718,7 @@
         "@molecule/api-bond",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "minimax_images_match_published_requests_and_failure_statuses",
@@ -1709,6 +1754,11 @@
           "mode": "vendor-live",
           "path": "rust/crates/image-generation/tests/minimax_contract.rs",
           "receipt": "rust/evidence/minimax-image-generation-live.json"
+        },
+        {
+          "case": "minimax_registers_secrets_validates_inputs_and_preserves_diagnostic_codes",
+          "mode": "stub-server",
+          "path": "rust/crates/image-generation/tests/minimax_contract.rs"
         }
       ],
       "implementation": [
@@ -1802,10 +1852,15 @@
         "@molecule/api-ai-image-generation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "stability_posts_model_specific_multipart_and_reads_json_and_binary_images",
+          "mode": "stub-server",
+          "path": "rust/crates/image-generation/tests/stability_contract.rs"
+        },
+        {
+          "case": "stability_registers_secrets_routes_ultra_and_enforces_retry_bounds",
           "mode": "stub-server",
           "path": "rust/crates/image-generation/tests/stability_contract.rs"
         }
@@ -1823,10 +1878,15 @@
         "@molecule/api-ai-image-generation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "vllm_omni_uses_native_model_sizes_and_diffusion_payloads",
+          "mode": "stub-server",
+          "path": "rust/crates/image-generation/tests/vllm_contract.rs"
+        },
+        {
+          "case": "vllm_omni_registers_secrets_enforces_model_caps_and_preserves_error_codes",
           "mode": "stub-server",
           "path": "rust/crates/image-generation/tests/vllm_contract.rs"
         }
@@ -2748,7 +2808,7 @@
         "@molecule/api-ai-translation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "deepl_matches_published_batches_options_retries_and_metadata",
@@ -2777,6 +2837,16 @@
           "mode": "vendor-live",
           "path": "rust/crates/translation-deepl/tests/deepl_contract.rs",
           "receipt": "rust/evidence/deepl-usage-languages-live.json"
+        },
+        {
+          "case": "deepl_registers_secrets_validates_config_and_rejects_invalid_requests",
+          "mode": "contract",
+          "path": "rust/crates/translation-deepl/tests/deepl_contract.rs"
+        },
+        {
+          "case": "deepl_retries_transient_statuses_handles_options_and_decodes_entities_strictly",
+          "mode": "stub-server",
+          "path": "rust/crates/translation-deepl/tests/deepl_contract.rs"
         }
       ],
       "implementation": [
@@ -2823,7 +2893,7 @@
         "@molecule/api-ai",
         "@molecule/api-ai-translation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "llm_translation_matches_published_batch_routing_prompts_and_catalog",
@@ -2857,6 +2927,11 @@
           "mode": "vendor-live",
           "path": "rust/crates/ai-text/tests/translation_contract.rs",
           "receipt": "rust/evidence/openai-llm-translation-live.json"
+        },
+        {
+          "case": "llm_translation_splits_batches_isolates_failed_items_and_propagates_errors",
+          "mode": "contract",
+          "path": "rust/crates/ai-text/tests/translation_contract.rs"
         }
       ],
       "implementation": [
@@ -3122,10 +3197,15 @@
         "@molecule/api-ai-video-generation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "kandinsky_video_contract_covers_geometry_auth_and_bounded_content_reuse",
+          "mode": "stub-server",
+          "path": "rust/crates/video-generation/tests/kandinsky_contract.rs"
+        },
+        {
+          "case": "kandinsky_helpers_secrets_and_error_redaction",
           "mode": "stub-server",
           "path": "rust/crates/video-generation/tests/kandinsky_contract.rs"
         }
@@ -3143,10 +3223,15 @@
         "@molecule/api-ai-video-generation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "ltx_async_contract_validates_jobs_uploads_and_provider_failures",
+          "mode": "stub-server",
+          "path": "rust/crates/video-generation/tests/ltx_contract.rs"
+        },
+        {
+          "case": "ltx_constants_secrets_diagnostics_and_integer_serialization",
           "mode": "stub-server",
           "path": "rust/crates/video-generation/tests/ltx_contract.rs"
         }
@@ -3164,7 +3249,7 @@
         "@molecule/api-ai-video-generation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "minimax_video_validates_inputs_and_normalizes_async_task_lifecycle",
@@ -3188,6 +3273,11 @@
           "mode": "vendor-live",
           "path": "rust/crates/video-generation/tests/minimax_contract.rs",
           "receipt": "rust/evidence/minimax-video-current-contract-vendor-live.json"
+        },
+        {
+          "case": "minimax_secrets_diagnostics_buckets_and_reference_uris",
+          "mode": "stub-server",
+          "path": "rust/crates/video-generation/tests/minimax_contract.rs"
         }
       ],
       "implementation": [
@@ -3205,7 +3295,7 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "workflow_safe_numeric_and_template_coercion_matches_the_published_engine",
@@ -3245,6 +3335,16 @@
           "mode": "contract",
           "path": "rust/crates/ai-workflow-engine/tests/workflow_engine_contract.rs",
           "receipt": "rust/evidence/workflow-engine-typescript-composition.json"
+        },
+        {
+          "case": "workflow_handles_unknown_and_failing_triggers_actions_custom_conditions_and_delays",
+          "mode": "contract",
+          "path": "rust/crates/ai-workflow-engine/tests/workflow_engine_contract.rs"
+        },
+        {
+          "case": "workflow_safe_evaluator_coercion_and_http_body_and_target_boundaries",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-workflow-engine/tests/workflow_engine_contract.rs"
         }
       ],
       "implementation": [
@@ -3570,7 +3670,7 @@
         "@molecule/api-analytics",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "posthog_preserves_identity_event_and_group_payloads",
@@ -3642,6 +3742,11 @@
           "mode": "vendor-live",
           "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs",
           "receipt": "rust/evidence/posthog-buffer-deadline-vendor-live.json"
+        },
+        {
+          "case": "posthog_buffered_lifecycle_env_validation_and_missing_key_warning",
+          "mode": "stub-server",
+          "path": "rust/crates/analytics-posthog/tests/posthog_contract.rs"
         }
       ],
       "implementation": [
@@ -5220,7 +5325,7 @@
       "dependencies": [
         "@molecule/api-compliance"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "provider_exports_and_erases_only_the_subjects_eligible_data",
@@ -5229,6 +5334,11 @@
         },
         {
           "case": "provider_reports_unerasable_sources_and_allows_retry_after_failure",
+          "mode": "contract",
+          "path": "rust/crates/compliance-gdpr/tests/gdpr_contract.rs"
+        },
+        {
+          "case": "gdpr_defaults_validation_deduplication_and_mixed_source_atomicity",
           "mode": "contract",
           "path": "rust/crates/compliance-gdpr/tests/gdpr_contract.rs"
         }
@@ -5354,7 +5464,7 @@
       "dependencies": [
         "@molecule/api-content"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "front_matter_calendar_and_whitespace_match_the_published_provider",
@@ -5413,6 +5523,11 @@
           "mode": "contract",
           "path": "rust/crates/content-markdown/tests/content_contract.rs",
           "receipt": "rust/evidence/content-markdown-published-typescript-contract.json"
+        },
+        {
+          "case": "markdown_helpers_custom_extensions_non_directory_and_month_dates",
+          "mode": "contract",
+          "path": "rust/crates/content-markdown/tests/content_contract.rs"
         }
       ],
       "implementation": [
@@ -5546,12 +5661,27 @@
         "@molecule/api-bond",
         "@molecule/api-cron"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "bullmq_live_redis_schedules_pauses_across_workers_and_cancels_after_restart",
           "mode": "local-live",
           "path": "rust/crates/cron-bullmq/tests/redis_contract.rs"
+        },
+        {
+          "case": "bullmq_connection_options_tls_validation_and_error_callbacks",
+          "mode": "contract",
+          "path": "rust/crates/cron-bullmq/tests/redis_contract.rs"
+        },
+        {
+          "case": "repeat_options_validates_cron_timezone_and_windows",
+          "mode": "contract",
+          "path": "rust/crates/cron-bullmq/src/lib.rs"
+        },
+        {
+          "case": "record_enforces_no_overlap_and_recovers_after_error_or_panic",
+          "mode": "contract",
+          "path": "rust/crates/cron-bullmq/src/lib.rs"
         }
       ],
       "implementation": [
@@ -5566,7 +5696,7 @@
         "@molecule/api-cron",
         "@molecule/api-logger"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "cron_matches_published_provider_for_timezones_and_lifecycle",
@@ -5617,6 +5747,11 @@
         {
           "case": "overlapping_natural_ticks_are_skipped_when_requested",
           "mode": "local-live",
+          "path": "rust/crates/cron/tests/cron_contract.rs"
+        },
+        {
+          "case": "cron_supports_nicknames_wrapped_ranges_timezones_and_failure_limits",
+          "mode": "contract",
           "path": "rust/crates/cron/tests/cron_contract.rs"
         }
       ],
@@ -6256,6 +6391,11 @@
           "mode": "local-live",
           "path": "rust/crates/sqlx/tests/database_contract.rs",
           "receipt": "rust/evidence/postgres-resource-and-mysql-config-hosted-live.json"
+        },
+        {
+          "case": "mysql_ddl_translation_read_only_inspection_secrets_and_configured_pool_contract",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/database_contract.rs"
         }
       ],
       "implementation": [
@@ -6296,6 +6436,11 @@
           "mode": "local-live",
           "path": "rust/crates/database-pglite/tests/pglite_contract.rs",
           "receipt": "rust/evidence/hosted-native-duckdb-chromium-pglite-docker-live.json"
+        },
+        {
+          "case": "pglite_declares_capabilities_secrets_data_dir_resolution_and_reports_open_failures",
+          "mode": "contract",
+          "path": "rust/crates/database-pglite/tests/pglite_contract.rs"
         }
       ],
       "implementation": [
@@ -6717,6 +6862,16 @@
           "mode": "local-live",
           "path": "rust/crates/sqlx/tests/database_contract.rs",
           "receipt": "rust/evidence/postgres-manual-transaction-pool-docker-live.json"
+        },
+        {
+          "case": "postgres_configured_pool_capabilities_lifecycle_and_local_url_contract",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/database_contract.rs"
+        },
+        {
+          "case": "transaction_body_accepts_postgres_work_and_start_transaction_and_respects_escape_boundaries",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/src/migrations.rs"
         }
       ],
       "implementation": [
@@ -6770,6 +6925,16 @@
           "mode": "local-live",
           "path": "rust/crates/database-remote/tests/postgres_contract.rs",
           "receipt": "rust/evidence/postgres-remote-inspection-published-local-live.json"
+        },
+        {
+          "case": "remote_server_target_enforces_ssrf_url_firewall_and_error_codes",
+          "mode": "contract",
+          "path": "rust/crates/database-remote/tests/remote_contract.rs"
+        },
+        {
+          "case": "remote_is_mutating_and_sqlite_roots_edge_cases",
+          "mode": "contract",
+          "path": "rust/crates/database-remote/tests/remote_contract.rs"
         }
       ],
       "implementation": [
@@ -6778,7 +6943,9 @@
         "rust/crates/database-remote/src/postgres.rs",
         "rust/crates/database-remote/src/mysql.rs",
         "rust/crates/sqlx/src/mysql/inspection.rs",
-        "rust/crates/sqlx/src/postgres/inspection.rs"
+        "rust/crates/sqlx/src/postgres/inspection.rs",
+        "rust/crates/database-remote/src/keywords.rs",
+        "rust/crates/database-remote/src/target.rs"
       ]
     },
     "@molecule/api-database-sqlite": {
@@ -7630,7 +7797,7 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "agentmail_checks_raw_signature_freshness_and_inbox_scope",
@@ -7644,6 +7811,11 @@
         },
         {
           "case": "agentmail_retains_upstream_rate_limit_status_and_delay",
+          "mode": "stub-server",
+          "path": "rust/crates/email-inbound-agentmail/tests/agentmail_contract.rs"
+        },
+        {
+          "case": "agentmail_registers_secrets_enforces_header_precedence_and_handles_edge_cases",
           "mode": "stub-server",
           "path": "rust/crates/email-inbound-agentmail/tests/agentmail_contract.rs"
         }
@@ -7739,6 +7911,11 @@
           "mode": "stub-server",
           "path": "rust/crates/email-inbound-ses/tests/ses_inbound_contract.rs",
           "receipt": "rust/evidence/ses-inbound-reply-regional-id-stub.json"
+        },
+        {
+          "case": "ses_inbound_registers_secrets_validates_payloads_and_dispatches_reply_overrides",
+          "mode": "stub-server",
+          "path": "rust/crates/email-inbound-ses/tests/ses_inbound_contract.rs"
         }
       ],
       "implementation": [
@@ -7758,7 +7935,7 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "mailgun_submits_mime_and_scopes_synthetic_replies_to_sandbox_policy",
@@ -7787,6 +7964,11 @@
           "mode": "vendor-live",
           "path": "rust/crates/email/tests/http_email_contract.rs",
           "receipt": "rust/evidence/mailgun-domain-recheck-live.json"
+        },
+        {
+          "case": "mailgun_verifies_domains_forwards_headers_and_maps_errors",
+          "mode": "stub-server",
+          "path": "rust/crates/email/tests/http_email_contract.rs"
         }
       ],
       "implementation": [
@@ -7851,7 +8033,7 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sendgrid_preserves_named_addresses_content_inline_parts_and_sandbox_mode",
@@ -7873,6 +8055,11 @@
         },
         {
           "case": "sendgrid_resolves_a_late_application_key_and_preserves_explicit_bonds",
+          "mode": "stub-server",
+          "path": "rust/crates/email/tests/http_email_contract.rs"
+        },
+        {
+          "case": "sendgrid_validates_messages_forwards_headers_and_verifies_scopes",
           "mode": "stub-server",
           "path": "rust/crates/email/tests/http_email_contract.rs"
         }
@@ -7924,7 +8111,7 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "ses_sends_rfc5322_with_private_bcc_and_returns_the_envelope",
@@ -7948,6 +8135,11 @@
           "mode": "stub-server",
           "path": "rust/crates/aws-services/tests/ses_contract.rs",
           "receipt": "rust/evidence/ses-published-wire-mime-stub.json"
+        },
+        {
+          "case": "ses_registers_secrets_formats_regional_message_ids_and_maps_errors",
+          "mode": "stub-server",
+          "path": "rust/crates/aws-services/tests/ses_contract.rs"
         }
       ],
       "implementation": [
@@ -8181,7 +8373,7 @@
         "@molecule/api-equity-prices",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "polygon_maps_trade_timestamp_aggregates_fundamentals_and_exchange_discovery",
@@ -8217,6 +8409,11 @@
           "mode": "vendor-live",
           "path": "rust/crates/equity-prices/tests/equity_contract.rs",
           "receipt": "rust/evidence/polygon-public-symbol-search-vendor-live.json"
+        },
+        {
+          "case": "polygon_enforces_range_caps_error_codes_and_key_redaction",
+          "mode": "stub-server",
+          "path": "rust/crates/equity-prices/tests/equity_contract.rs"
         }
       ],
       "implementation": [
@@ -8272,7 +8469,7 @@
         "@molecule/api-error-tracking",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sentry_events_match_the_published_application_contract",
@@ -8291,6 +8488,11 @@
           "mode": "stub-server",
           "path": "rust/crates/error-tracking/tests/tracking_contract.rs",
           "receipt": "rust/evidence/sentry-published-loopback-contract.json"
+        },
+        {
+          "case": "sentry_config_secrets_traces_sample_rate_and_rate_limits",
+          "mode": "stub-server",
+          "path": "rust/crates/error-tracking/tests/tracking_contract.rs"
         }
       ],
       "implementation": [
@@ -9596,6 +9798,11 @@
           "mode": "contract",
           "path": "rust/crates/i18n/tests/i18n_contract.rs",
           "receipt": "rust/evidence/i18n-published-translation-registry-contract.json"
+        },
+        {
+          "case": "core_i18n_covers_rtl_languages_rfc2822_dates_lists_and_relative_options",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs"
         }
       ],
       "implementation": [
@@ -9708,6 +9915,11 @@
           "mode": "contract",
           "path": "rust/crates/i18n/tests/i18n_contract.rs",
           "receipt": "rust/evidence/i18n-published-translation-registry-contract.json"
+        },
+        {
+          "case": "simple_i18n_sanitizes_initial_locales_formats_compound_units_and_negative_currencies",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs"
         }
       ],
       "implementation": [
@@ -9805,7 +10017,7 @@
       "dependencies": [
         "@molecule/api-image"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "native_image_jimp_dimensions_metadata_crop_and_flips_use_real_decoded_pixels",
@@ -9814,6 +10026,11 @@
         },
         {
           "case": "native_image_jimp_advertises_real_codecs_and_rejects_unsupported_or_oversized_operations",
+          "mode": "contract",
+          "path": "rust/crates/image-jimp/tests/native_image_contract.rs"
+        },
+        {
+          "case": "native_image_jimp_sniffs_avif_avis_and_webp_inputs_and_covers_codec_edge_cases",
           "mode": "contract",
           "path": "rust/crates/image-jimp/tests/native_image_contract.rs"
         }
@@ -9860,7 +10077,7 @@
       "dependencies": [
         "@molecule/api-image"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sharp_rejects_invalid_codecs_and_limits_before_starting_an_image_process",
@@ -9878,6 +10095,11 @@
           "mode": "local-live",
           "path": "rust/crates/image-sharp/tests/sharp_contract.rs",
           "receipt": "rust/evidence/image-sharp-published-thumbnail-local-live.json"
+        },
+        {
+          "case": "sharp_stub_covers_metadata_resize_crop_convert_thumbnail_optimize_and_orientation",
+          "mode": "contract",
+          "path": "rust/crates/image-sharp/tests/sharp_contract.rs"
         }
       ],
       "implementation": [
@@ -9889,7 +10111,7 @@
       "source": "packages/api/utilities/imap",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "imap_uid_listing_decodes_mime_and_scopes_mailbox_changes",
@@ -9910,6 +10132,11 @@
           "case": "imap_authenticates_only_inside_implicit_tls_and_starttls",
           "mode": "stub-server",
           "path": "rust/crates/imap/tests/tls_contract.rs"
+        },
+        {
+          "case": "imap_handles_since_utf8_search_html_inline_cid_and_error_codes",
+          "mode": "stub-server",
+          "path": "rust/crates/imap/tests/imap_contract.rs"
         }
       ],
       "implementation": [
@@ -11617,7 +11844,7 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "pino_matches_published_pretty_error_and_stack_layout",
@@ -11656,6 +11883,11 @@
           "case": "pino_default_resolves_application_mode_once_for_the_provider_and_children",
           "mode": "contract",
           "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+        },
+        {
+          "case": "pino_transports_child_levels_and_pretty_errors_match_contract",
+          "mode": "contract",
+          "path": "rust/crates/logger-providers/tests/logger_contract.rs"
         }
       ],
       "implementation": [
@@ -11669,7 +11901,7 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "winston_console_clock_matches_published_logger_outside_utc",
@@ -11711,6 +11943,16 @@
           "mode": "contract",
           "path": "rust/crates/logger-providers/tests/logger_contract.rs",
           "receipt": "rust/evidence/winston-published-file-retention-contract.json"
+        },
+        {
+          "case": "winston_console_formats_stack_strips_reserved_keys_and_enforces_transport_levels",
+          "mode": "contract",
+          "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+        },
+        {
+          "case": "winston_http_delivers_single_and_batched_records_with_headers_and_recovers",
+          "mode": "stub-server",
+          "path": "rust/crates/logger-providers/tests/logger_contract.rs"
         }
       ],
       "implementation": [
@@ -12389,7 +12631,7 @@
       "source": "packages/api/testing/mock-server",
       "version": "1.2.2",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "mock_directory_bundle_matches_the_published_static_fixture_contract",
@@ -12424,12 +12666,24 @@
           "mode": "stub-server",
           "path": "rust/crates/testing/tests/mock_server_contract.rs",
           "receipt": "rust/evidence/mock-fixture-directory-contract.json"
+        },
+        {
+          "case": "mock_server_preserves_api_prefixed_override_keys_metadata_and_status_edge_cases",
+          "mode": "stub-server",
+          "path": "rust/crates/testing/tests/mock_server_contract.rs"
+        },
+        {
+          "case": "mock_scanner_semantic_generator_and_paginated_merge_match_contract",
+          "mode": "contract",
+          "path": "rust/crates/testing/tests/mock_server_contract.rs"
         }
       ],
       "implementation": [
         "rust/crates/testing/src/mock_server.rs",
         "rust/crates/testing/src/mock_server/fixtures.rs",
-        "rust/crates/testing/src/mock_server/directory.rs"
+        "rust/crates/testing/src/mock_server/directory.rs",
+        "rust/crates/testing/src/mock_server/semantic.rs",
+        "rust/crates/testing/src/mock_server/scanner.rs"
       ]
     },
     "@molecule/api-model-hosting": {
@@ -13459,7 +13713,7 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "oauth_providers_form_encode_exchange_and_verify_profiles_with_correct_email_trust",
@@ -13497,6 +13751,11 @@
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/47905179370/job/146927977801",
           "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
           "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/scripts/verify-rust-backend.mjs"
+        },
+        {
+          "case": "microsoft_env_scope_override_failure_telemetry_and_malformed_jwks",
+          "mode": "stub-server",
+          "path": "rust/crates/oauth-external/tests/oauth_contract.rs"
         }
       ],
       "implementation": [
@@ -13556,7 +13815,7 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "twitter_oauth_contract_uses_pkce_basic_exchange_and_unverified_profile_email",
@@ -13582,6 +13841,11 @@
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/48763039718/job/149907595743",
           "runtimeCommit": "0876e3119cbf108c14e1616a197408305f45416e",
           "url": "https://github.com/molecule-dev/mlcl/blob/4e925005c88783ad5bb0a012a6e6b7b039e46cd9/scripts/verify-rust-backend.mjs"
+        },
+        {
+          "case": "twitter_env_overrides_secrets_and_failure_telemetry",
+          "mode": "stub-server",
+          "path": "rust/crates/oauth-external/tests/twitter_contract.rs"
         }
       ],
       "implementation": [
@@ -14277,6 +14541,16 @@
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/47939986156/job/147050673795",
           "runtimeCommit": "906152934f0afa4614cb8e87ee08366c874b7c8c",
           "url": "https://github.com/molecule-dev/mlcl/blob/fd69f61fd2e4da416e6f339c6092b3c682bd37be/scripts/verify-rust-backend.mjs"
+        },
+        {
+          "case": "apple_v1_notifications_secrets_in_app_fallback_and_normalization_match_contract",
+          "mode": "stub-server",
+          "path": "rust/crates/payments-apple/tests/apple_receipt_contract.rs"
+        },
+        {
+          "case": "apple_v2_enforces_leaf_constraints_renewal_environment_and_parse_consistency",
+          "mode": "contract",
+          "path": "rust/crates/payments-apple/src/notifications/tests.rs"
         }
       ],
       "implementation": [
@@ -14323,6 +14597,16 @@
           "case": "capture_refuses_unsigned_old_changed_and_nondocument_deliveries",
           "mode": "contract",
           "path": "rust/crates/payments-capture/tests/webhook_contract.rs"
+        },
+        {
+          "case": "capture_quantity_checkout_relative_portal_ledger_and_renewal_helpers",
+          "mode": "contract",
+          "path": "rust/crates/payments-capture/tests/capture_contract.rs"
+        },
+        {
+          "case": "capture_webhook_helpers_stripe_status_override_secret_and_notification_verification",
+          "mode": "contract",
+          "path": "rust/crates/payments-capture/tests/webhook_contract.rs"
         }
       ],
       "implementation": [
@@ -14342,7 +14626,7 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_signed_payment_notifications_are_ordered_and_account_scoped",
@@ -14391,6 +14675,11 @@
           "mode": "vendor-live",
           "path": "rust/crates/payments-google/tests/google_play_contract.rs",
           "receipt": "rust/evidence/google-play-subscription-catalog-live.json"
+        },
+        {
+          "case": "google_play_registers_secrets_verifies_one_time_purchases_and_normalizes_all_states",
+          "mode": "stub-server",
+          "path": "rust/crates/payments-google/tests/google_play_contract.rs"
         }
       ],
       "implementation": [
@@ -14407,7 +14696,7 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "paypal_keeps_checkout_idempotent_and_binds_approval_before_capture",
@@ -14416,6 +14705,11 @@
         },
         {
           "case": "paypal_verifies_webhooks_with_the_provider_and_resolves_sale_subscription_details",
+          "mode": "stub-server",
+          "path": "rust/crates/payments-paypal/tests/paypal_contract.rs"
+        },
+        {
+          "case": "paypal_secrets_env_quantity_checkout_and_signed_notifications",
           "mode": "stub-server",
           "path": "rust/crates/payments-paypal/tests/paypal_contract.rs"
         }
@@ -15058,7 +15352,7 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "mysql_archive_refuses_unowned_and_invalid_restore_records",
@@ -15073,6 +15367,16 @@
         },
         {
           "case": "archive_process_rejects_signalled_and_oversized_dumps",
+          "mode": "contract",
+          "path": "rust/crates/project-archive-process/tests/process_contract.rs"
+        },
+        {
+          "case": "mysql_archive_captures_and_restores_via_stub_tools_without_leaking_credentials",
+          "mode": "contract",
+          "path": "rust/crates/project-archive-mysql/tests/mysql_archive_contract.rs"
+        },
+        {
+          "case": "archive_process_enforces_exact_bounds_timeouts_env_isolation_and_finish",
           "mode": "contract",
           "path": "rust/crates/project-archive-process/tests/process_contract.rs"
         }
@@ -15108,6 +15412,11 @@
           "mode": "local-live",
           "path": "rust/crates/database-pglite/tests/pglite_archive_contract.rs",
           "receipt": "rust/evidence/hosted-native-duckdb-chromium-pglite-docker-live.json"
+        },
+        {
+          "case": "pglite_archive_handles_leading_slash_ts_tar_and_rejects_unsafe_or_corrupt_archives",
+          "mode": "contract",
+          "path": "rust/crates/database-pglite/tests/pglite_archive_contract.rs"
         }
       ],
       "implementation": [
@@ -15122,7 +15431,7 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "postgres_archive_validates_scope_and_every_record_before_restore",
@@ -15134,6 +15443,11 @@
           "mode": "local-live",
           "path": "rust/crates/project-archive-postgresql/tests/postgres_archive_contract.rs",
           "receipt": "rust/evidence/docker-postgres-project-archive-hosted.json"
+        },
+        {
+          "case": "postgres_archive_stub_verifies_capture_restore_env_escaping_and_errors",
+          "mode": "contract",
+          "path": "rust/crates/project-archive-postgresql/tests/postgres_archive_contract.rs"
         }
       ],
       "implementation": [
@@ -15148,7 +15462,7 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_external_state_round_trips_wal_schema_data_and_sequence",
@@ -15165,6 +15479,11 @@
           "mode": "local-live",
           "path": "rust/crates/project-archive-sqlite/tests/sqlite_state_contract.rs",
           "receipt": "rust/evidence/sqlite-archive-published-round-trip-local-live.json"
+        },
+        {
+          "case": "sqlite_external_state_enforces_path_limits_size_bounds_and_restore_authorizer",
+          "mode": "contract",
+          "path": "rust/crates/project-archive-sqlite/tests/sqlite_state_contract.rs"
         }
       ],
       "implementation": [
@@ -15181,7 +15500,7 @@
         "@molecule/api-project-archive",
         "@molecule/api-uploads"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "archive_storage_reads_back_and_restores_a_versioned_artifact",
@@ -15208,6 +15527,11 @@
           "mode": "local-live",
           "path": "rust/crates/project-archive-storage/tests/archive_contract.rs",
           "receipt": "rust/evidence/docker-postgres-moderation-minio-archive-live.json"
+        },
+        {
+          "case": "archive_storage_enforces_empty_ids_tamper_guards_and_orphan_cleanup_errors",
+          "mode": "contract",
+          "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
         }
       ],
       "implementation": [
@@ -16156,7 +16480,7 @@
         "@molecule/api-database",
         "@molecule/api-realtime"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_rooms_guard_the_real_websocket_and_serialize_membership",
@@ -16175,6 +16499,11 @@
           "mode": "local-live",
           "path": "rust/crates/realtime/tests/rooms_contract.rs",
           "receipt": "rust/evidence/realtime-rooms-shared-events-postgres-live.json"
+        },
+        {
+          "case": "rooms_validates_inputs_enforces_private_rooms_error_messages_and_subscriber_cleanup",
+          "mode": "stub-server",
+          "path": "rust/crates/realtime/tests/rooms_contract.rs"
         }
       ],
       "implementation": [
@@ -16215,7 +16544,7 @@
         "@molecule/api-bond",
         "@molecule/api-realtime"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sse_stream_scopes_http_posts_to_the_connected_session_and_enforces_membership",
@@ -16227,6 +16556,11 @@
           "mode": "contract",
           "path": "rust/crates/realtime/tests/sse_contract.rs",
           "receipt": "rust/evidence/sse-published-http-lifecycle-contract.json"
+        },
+        {
+          "case": "sse_handles_cors_errors_malformed_payloads_body_limits_multi_room_joins_and_teardown",
+          "mode": "stub-server",
+          "path": "rust/crates/realtime/tests/sse_contract.rs"
         }
       ],
       "implementation": [
@@ -16242,7 +16576,7 @@
         "@molecule/api-bond",
         "@molecule/api-realtime"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "websocket_same_port_enforces_guards_presence_and_room_only_message_dispatch",
@@ -16285,6 +16619,11 @@
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/48256453890/job/148139285519",
           "runtimeCommit": "ad3e1716a08be1473c42cc8285c2bb0fca67ba6a",
           "url": "https://github.com/molecule-dev/mlcl/blob/f262bb67f1806974be2a55d8eca906e8dd4b0624/scripts/verify-rust-backend.mjs"
+        },
+        {
+          "case": "websocket_reports_peer_metadata_close_codes_handles_malformed_frames_and_room_scoping",
+          "mode": "stub-server",
+          "path": "rust/crates/realtime/tests/ws_contract.rs"
         }
       ],
       "implementation": [
@@ -16642,7 +16981,7 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_conversation_scopes_history_and_orders_sse_turns",
@@ -16661,6 +17000,11 @@
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/48038207865/job/147380342546",
           "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
           "url": "https://github.com/molecule-dev/mlcl/blob/d4eb462fb4a2998a35ac0b70f9f85ee2261156f1/scripts/verify-rust-backend.mjs"
+        },
+        {
+          "case": "sqlite_conversation_resolves_named_ai_throttles_after_ownership_and_validates_context",
+          "mode": "contract",
+          "path": "rust/crates/ai-conversation/tests/conversation_contract.rs"
         }
       ],
       "implementation": [
@@ -16800,7 +17144,7 @@
         "@molecule/api-search",
         "@molecule/api-slug"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_article_contract",
@@ -16861,6 +17205,11 @@
           "mode": "local-live",
           "path": "rust/crates/article/tests/article_contract.rs",
           "receipt": "rust/evidence/article-scaffold-query-published-local-live.json"
+        },
+        {
+          "case": "article_programmatic_builders_access_policy_js_whitespace_and_logging_match_ts",
+          "mode": "contract",
+          "path": "rust/crates/article/tests/article_contract.rs"
         }
       ],
       "implementation": [
@@ -17033,7 +17382,7 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_comments_threading_numbering_and_access_contract",
@@ -17139,6 +17488,11 @@
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/48343690392/job/148444819393",
           "runtimeCommit": "99bf8a62cc98e36c9ded141745eea64fd928bcb4",
           "url": "https://github.com/molecule-dev/mlcl/blob/8b7f714d39a30ef0a1c50b7b2988d75ee15447e5/scripts/verify-rust-backend.mjs"
+        },
+        {
+          "case": "sqlite_comments_supports_guest_comments_wildcard_policies_ordering_and_validation_bounds",
+          "mode": "contract",
+          "path": "rust/crates/comment/tests/comment_contract.rs"
         }
       ],
       "implementation": [
@@ -17353,7 +17707,7 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_event_catalog_and_atomic_availability",
@@ -17398,6 +17752,11 @@
           "mode": "local-live",
           "path": "rust/crates/event-type/tests/event_type_contract.rs",
           "receipt": "rust/evidence/event-type-published-express-postgres-live.json"
+        },
+        {
+          "case": "event_type_validation_boundaries_slug_uniqueness_and_slot_generation",
+          "mode": "contract",
+          "path": "rust/crates/event-type/tests/event_type_contract.rs"
         }
       ],
       "implementation": [
@@ -17859,7 +18218,7 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_medications_preserve_schedules_dose_history_ownership_and_adherence",
@@ -17885,6 +18244,11 @@
           "mode": "local-live",
           "path": "rust/crates/medication/tests/medication_contract.rs",
           "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
+        },
+        {
+          "case": "sqlite_medications_translates_errors_accepts_date_only_logs_and_mount_router",
+          "mode": "contract",
+          "path": "rust/crates/medication/tests/medication_contract.rs"
         }
       ],
       "implementation": [
@@ -17954,7 +18318,7 @@
         "@molecule/api-realtime",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "postgres_messages_scope_threads_and_emit_authenticated_realtime_events",
@@ -17992,6 +18356,11 @@
           "mode": "local-live",
           "path": "rust/crates/message/tests/message_contract.rs",
           "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
+        },
+        {
+          "case": "message_parity_error_copy_cursors_limits_corrupt_attachments_and_count",
+          "mode": "contract",
+          "path": "rust/crates/message/tests/message_contract.rs"
         }
       ],
       "implementation": [
@@ -18226,6 +18595,11 @@
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/47976797657/job/147176045854",
           "runtimeCommit": "83dd77e69beeb02c4f51a52003c8bf707458ad8d",
           "url": "https://github.com/molecule-dev/mlcl/blob/9daf6e8306b0057d9ad7288dfd120da04db94a16/scripts/verify-rust-backend.mjs"
+        },
+        {
+          "case": "sqlite_payment_methods_persists_customer_idempotency_validates_provider_and_registers_secrets",
+          "mode": "contract",
+          "path": "rust/crates/payment-method/tests/payment_method_contract.rs"
         }
       ],
       "implementation": [
@@ -18350,7 +18724,7 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "postgres_properties_scope_drafts_mutations_and_transactional_child_writes",
@@ -18387,6 +18761,11 @@
           "mode": "local-live",
           "path": "rust/crates/property/tests/property_contract.rs",
           "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
+        },
+        {
+          "case": "sqlite_property_validation_pagination_nullable_patches_and_auth_boundaries",
+          "mode": "contract",
+          "path": "rust/crates/property/tests/property_contract.rs"
         }
       ],
       "implementation": [
@@ -20781,10 +21160,15 @@
         "@molecule/api-secrets",
         "@molecule/api-shipping"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "easypost_quotes_buys_refunds_and_tracks_without_crossing_the_configured_origin",
+          "mode": "stub-server",
+          "path": "rust/crates/shipping/tests/easypost_contract.rs"
+        },
+        {
+          "case": "easypost_registers_secrets_converts_all_units_and_handles_wire_edge_cases",
           "mode": "stub-server",
           "path": "rust/crates/shipping/tests/easypost_contract.rs"
         }
@@ -21054,7 +21438,7 @@
       "source": "packages/api/utilities/smtp",
       "version": "1.0.7",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "smtp_delivers_once_to_accepted_recipients_and_preserves_refusals",
@@ -21089,6 +21473,11 @@
           "case": "smtp_successful_reply_redacts_raw_and_encoded_credentials",
           "mode": "contract",
           "path": "rust/crates/email/src/smtp.rs"
+        },
+        {
+          "case": "smtp_validates_config_verifies_disconnects_and_guards_headers",
+          "mode": "stub-server",
+          "path": "rust/crates/email/tests/email_contract.rs"
         }
       ],
       "implementation": [
@@ -21155,7 +21544,7 @@
       "dependencies": [
         "@molecule/api-staging"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "staging_compose_driver_manages_branch_lifecycle_and_preserves_failed_cleanup",
@@ -21183,6 +21572,11 @@
           "mode": "local-live",
           "path": "rust/crates/staging-compose/tests/staging_compose_contract.rs",
           "receipt": "rust/evidence/native-backing-contracts-live.json"
+        },
+        {
+          "case": "staging_compose_handles_digit_and_long_slugs_nginx_caching_ndjson_noise_and_not_found",
+          "mode": "contract",
+          "path": "rust/crates/staging-compose/tests/staging_compose_contract.rs"
         }
       ],
       "implementation": [
@@ -21516,7 +21910,7 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_trash_covers_restore_rollback_ownership_and_retention",
@@ -21553,6 +21947,11 @@
           "mode": "local-live",
           "path": "rust/crates/trash/tests/trash_contract.rs",
           "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
+        },
+        {
+          "case": "trash_handles_malformed_ids_validation_bounds_admin_widening_and_filters",
+          "mode": "contract",
+          "path": "rust/crates/trash/tests/trash_contract.rs"
         }
       ],
       "implementation": [
@@ -21918,7 +22317,7 @@
         "@molecule/api-analytics",
         "@molecule/api-uploads"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "mirror_streams_to_disks_and_preserves_preference_locate_and_legacy_ids",
@@ -21958,6 +22357,11 @@
           "mode": "contract",
           "path": "rust/crates/uploads-mirror/tests/mirror_contract.rs",
           "receipt": "rust/evidence/uploads-mirror-published-typescript-contract.json"
+        },
+        {
+          "case": "mirror_tracks_bond_failures_closes_targets_handles_all_optional_failure_and_suppresses_abort_alerts",
+          "mode": "contract",
+          "path": "rust/crates/uploads-mirror/tests/mirror_contract.rs"
         }
       ],
       "implementation": [

@@ -209,12 +209,16 @@ impl Default for Options {
 #[derive(Clone)]
 pub struct StructuredLogger {
     configuration: Arc<Configuration>,
+    level_override: Option<Arc<AtomicU8>>,
     context: Map<String, Value>,
 }
+
+const LEVEL_INHERITED: u8 = u8::MAX;
 
 /// An application-scoped Pino provider and its shared child logger configuration.
 pub struct Pino {
     config: Arc<dyn ConfigProvider>,
+    destination: Option<Arc<dyn Destination>>,
     provider: OnceLock<StructuredLogger>,
 }
 
@@ -222,6 +226,18 @@ impl Pino {
     pub fn new(config: Arc<dyn ConfigProvider>) -> Self {
         Self {
             config,
+            destination: None,
+            provider: OnceLock::new(),
+        }
+    }
+
+    pub fn with_destination(
+        config: Arc<dyn ConfigProvider>,
+        destination: Arc<dyn Destination>,
+    ) -> Self {
+        Self {
+            config,
+            destination: Some(destination),
             provider: OnceLock::new(),
         }
     }
@@ -233,11 +249,58 @@ impl Pino {
     fn provider(&self) -> &StructuredLogger {
         self.provider.get_or_init(|| {
             let mode = self.config.get("NODE_ENV");
-            StructuredLogger::with_pino_options(PinoOptions {
-                pretty: !mode.is_some_and(|value| value.expose() == "production"),
-                ..PinoOptions::default()
-            })
+            let pretty = !mode.is_some_and(|value| value.expose() == "production");
+            match &self.destination {
+                Some(destination) => StructuredLogger::pino(None, pretty, destination.clone()),
+                None => StructuredLogger::with_pino_options(PinoOptions {
+                    pretty,
+                    ..PinoOptions::default()
+                }),
+            }
         })
+    }
+}
+
+/// Default Winston provider using colorized console output and pass-through `Trace` level.
+pub struct Winston(StructuredLogger);
+
+impl Winston {
+    pub fn new(destination: Arc<dyn Destination>) -> Self {
+        Self(StructuredLogger::with_winston_options(WinstonOptions {
+            pretty: true,
+            transports: Some(vec![Transport {
+                destination,
+                minimum: None,
+            }]),
+            ..WinstonOptions::default()
+        }))
+    }
+
+    pub fn set_level(&self, minimum: Level) {
+        self.0.set_level(minimum);
+    }
+
+    pub fn level(&self) -> Level {
+        self.0.level()
+    }
+}
+
+impl Default for Winston {
+    fn default() -> Self {
+        Self(StructuredLogger::with_winston_options(WinstonOptions {
+            pretty: true,
+            ..WinstonOptions::default()
+        }))
+    }
+}
+
+impl Logger for Winston {
+    fn emit(&self, entry: Entry<'_>) {
+        self.0.emit(entry);
+    }
+
+    fn try_emit(&self, entry: Entry<'_>) -> Result<(), LogUnavailable> {
+        self.0.try_emit(entry)
     }
 }
 
@@ -346,6 +409,7 @@ impl StructuredLogger {
                 format: options.format,
                 transports: options.transports,
             }),
+            level_override: None,
             context: Map::new(),
         }
     }
@@ -438,16 +502,25 @@ impl StructuredLogger {
     pub fn child(&self, bindings: Map<String, Value>) -> Self {
         let mut context = self.context.clone();
         context.extend(bindings);
+        let inherited = self
+            .level_override
+            .as_ref()
+            .map_or(LEVEL_INHERITED, |slot| slot.load(Ordering::Relaxed));
         Self {
             configuration: self.configuration.clone(),
+            level_override: Some(Arc::new(AtomicU8::new(inherited))),
             context,
         }
     }
 
     pub fn set_level(&self, minimum: Level) {
-        self.configuration
-            .minimum
-            .store(minimum as u8, Ordering::Relaxed);
+        if let Some(override_slot) = &self.level_override {
+            override_slot.store(minimum as u8, Ordering::Relaxed);
+        } else {
+            self.configuration
+                .minimum
+                .store(minimum as u8, Ordering::Relaxed);
+        }
     }
 
     pub fn level(&self) -> Level {
@@ -459,7 +532,13 @@ impl StructuredLogger {
             Level::Error,
             Level::Silent,
         ];
-        LEVELS[usize::from(self.configuration.minimum.load(Ordering::Relaxed))]
+        let raw = self
+            .level_override
+            .as_ref()
+            .map(|slot| slot.load(Ordering::Relaxed))
+            .filter(|value| *value != LEVEL_INHERITED)
+            .unwrap_or_else(|| self.configuration.minimum.load(Ordering::Relaxed));
+        LEVELS[usize::from(raw)]
     }
 }
 
@@ -525,7 +604,9 @@ fn format_line(
         Format::PinoJson => {
             fields.insert("level".into(), Value::from(pino_level(entry.level)));
             fields.insert("time".into(), Value::from(now.timestamp_millis()));
-            fields.insert("pid".into(), Value::from(std::process::id()));
+            fields
+                .entry("pid".to_owned())
+                .or_insert_with(|| Value::from(std::process::id()));
             fields.insert("msg".into(), Value::from(entry.message));
             if let Some(host) = PINO_HOST.as_deref() {
                 fields
@@ -533,7 +614,9 @@ fn format_line(
                     .or_insert_with(|| Value::from(host));
             }
             if let Some(name) = name {
-                fields.insert("name".into(), Value::from(name));
+                fields
+                    .entry("name".to_owned())
+                    .or_insert_with(|| Value::from(name));
             }
             Value::Object(fields).to_string()
         }
@@ -557,6 +640,17 @@ fn format_line(
                 Level::Error => 31,
                 Level::Silent => 39,
             };
+            fields.remove("level");
+            fields.remove("message");
+            fields.remove("timestamp");
+            let stack = match fields.remove("stack") {
+                Some(Value::String(stack)) => Some(stack),
+                Some(other) => {
+                    fields.insert("stack".into(), other);
+                    None
+                }
+                None => None,
+            };
             let mut line = format!(
                 "{} \x1b[{color}m{level}\x1b[39m: {}",
                 now.with_timezone(&Local).format("%H:%M:%S"),
@@ -565,6 +659,10 @@ fn format_line(
             if !fields.is_empty() {
                 line.push(' ');
                 line.push_str(&Value::Object(fields).to_string());
+            }
+            if let Some(stack) = stack {
+                line.push('\n');
+                line.push_str(&stack);
             }
             line
         }
@@ -589,8 +687,15 @@ fn pino_pretty(
         Level::Error => 31,
         Level::Silent => 39,
     };
-    let name = fields.remove("name");
-    let name = configured_name.or_else(|| name.as_ref().and_then(Value::as_str));
+    let field_name = if fields.get("name").is_some_and(Value::is_string) {
+        fields.remove("name").and_then(|value| match value {
+            Value::String(name) => Some(name),
+            _ => None,
+        })
+    } else {
+        None
+    };
+    let name = field_name.as_deref().or(configured_name);
     let level = level_name(entry.level).to_ascii_uppercase();
     let mut output = format!(
         "[{}] \x1b[{color}m{level}\x1b[39m",
@@ -622,7 +727,7 @@ fn pino_pretty_error(output: &mut String, key: &str, error: Value) {
     use std::fmt::Write as _;
 
     let Value::Object(mut fields) = error else {
-        let _ = write!(output, "\n    {key}: {error}");
+        let _ = write!(output, "\n    \x1b[35m{key}\x1b[39m: {error}");
         return;
     };
     if fields.is_empty() {
@@ -636,6 +741,7 @@ fn pino_pretty_error(output: &mut String, key: &str, error: Value) {
         .collect::<Vec<_>>();
     let mut entries = ordered.into_iter().chain(fields).peekable();
     while let Some((property, value)) = entries.next() {
+        let comma = if entries.peek().is_some() { "," } else { "" };
         if property == "stack"
             && let Some(stack) = value.as_str()
         {
@@ -647,9 +753,9 @@ fn pino_pretty_error(output: &mut String, key: &str, error: Value) {
                     one_line(line.trim_end_matches('\r'))
                 );
             }
+            output.push_str(comma);
         } else if let Ok(json) = serde_json::to_string_pretty(&value) {
             let name = Value::String(property);
-            let comma = if entries.peek().is_some() { "," } else { "" };
             let _ = write!(
                 output,
                 "\n      {name}: {}{comma}",

@@ -2,12 +2,32 @@ use molecule_api::{
     data_store::Identifier,
     database::{Parameter, ParameterType},
 };
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 pub(crate) type Fields<'a> = Vec<(Identifier, Parameter<'a>)>;
 
-#[derive(Clone, Copy, Default, Deserialize)]
+/// All supported property lifecycle statuses.
+pub const PROPERTY_STATUSES: [PropertyStatus; 4] = [
+    PropertyStatus::Draft,
+    PropertyStatus::Active,
+    PropertyStatus::Inactive,
+    PropertyStatus::Archived,
+];
+
+/// All supported real-estate property types.
+pub const PROPERTY_TYPES: [PropertyType; 8] = [
+    PropertyType::Apartment,
+    PropertyType::House,
+    PropertyType::Condo,
+    PropertyType::Townhouse,
+    PropertyType::Hotel,
+    PropertyType::Commercial,
+    PropertyType::Land,
+    PropertyType::Other,
+];
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PropertyStatus {
     #[default]
@@ -28,7 +48,7 @@ impl PropertyStatus {
     }
 }
 
-#[derive(Clone, Copy, Default, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PropertyType {
     #[default]

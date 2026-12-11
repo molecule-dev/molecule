@@ -11,14 +11,16 @@ use std::{
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use futures_util::{StreamExt, future::join_all, stream::FuturesUnordered};
-use molecule_api::uploads::{
-    FileStream, Upload, UploadError, UploadProvider, UploadedFile, is_active_type,
+use molecule_api::{
+    analytics::{BondFailure, BondFailures},
+    uploads::{FileStream, Upload, UploadError, UploadProvider, UploadedFile, is_active_type},
 };
 use serde::{Serialize, Serializer};
 use tokio::io::{self, AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio_util::sync::CancellationToken;
 
 pub const MIRROR_ID_PREFIX: &str = "mir1.";
+const BOND: &str = "uploads-mirror";
 const MAX_ID_BYTES: usize = 64 * 1024;
 const BUFFER_SIZE: usize = 16 * 1024;
 
@@ -36,6 +38,15 @@ impl Target {
             required: true,
         }
     }
+
+    /// Construct an optional mirror target whose failure does not fail the overall operation.
+    pub fn optional(name: impl Into<String>, provider: Arc<dyn UploadProvider>) -> Self {
+        Self {
+            name: name.into(),
+            provider,
+            required: false,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -46,6 +57,19 @@ pub enum Operation {
     Abort,
     Head,
     Ping,
+}
+
+impl Operation {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Upload => "upload",
+            Self::Get => "get",
+            Self::Delete => "delete",
+            Self::Abort => "abort",
+            Self::Head => "head",
+            Self::Ping => "ping",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -91,6 +115,7 @@ pub struct Mirror {
     targets: Vec<Target>,
     indexes: HashMap<String, usize>,
     report: Option<TargetReporter>,
+    failures: Option<Arc<BondFailures>>,
 }
 
 impl Mirror {
@@ -108,7 +133,24 @@ impl Mirror {
             targets,
             indexes,
             report,
+            failures: None,
         })
+    }
+
+    /// Report per-target operational failures to the application's bounded analytics reporter.
+    pub fn with_failure_tracking(mut self, failures: Arc<BondFailures>) -> Self {
+        self.failures = Some(failures);
+        self
+    }
+
+    /// Decode a mirror id into its stored copies, or `None` for raw/malformed ids.
+    pub fn parse_id(&self, id: &str) -> Option<Vec<MirrorCopy>> {
+        decode_id(id)
+    }
+
+    /// Return whether `id` is a well-formed mirror id.
+    pub fn is_mirror_id(&self, id: &str) -> bool {
+        is_mirror_id(id)
     }
 
     pub fn targets(&self) -> impl Iterator<Item = (&str, bool)> {
@@ -168,7 +210,7 @@ impl Mirror {
     }
 
     fn report(&self, target: &str, operation: Operation, error: &UploadError) {
-        report(&self.report, target, operation, error);
+        report(&self.report, &self.failures, target, operation, error);
     }
 
     async fn remove_copies(&self, id: &str, operation: Operation) -> Result<(), UploadError> {
@@ -225,7 +267,7 @@ impl UploadProvider for Mirror {
         let pump = fan_out(&mut upload.stream, branches, &cancel, &ended);
         let collect = async {
             let mut answers = Vec::with_capacity(self.targets.len());
-            let mut completed = Rollback::new(self.report.clone());
+            let mut completed = Rollback::new(self.report.clone(), self.failures.clone());
             while let Some((index, reply)) = uploads.next().await {
                 let target = &self.targets[index];
                 let outcome = reply.and_then(|file| {
@@ -238,7 +280,9 @@ impl UploadProvider for Mirror {
                 match outcome {
                     Ok(file) => completed.add(index, target, file),
                     Err(error) => {
-                        self.report(&target.name, Operation::Upload, &error);
+                        if !upload.cancel.is_cancelled() {
+                            self.report(&target.name, Operation::Upload, &error);
+                        }
                         answers.push((index, error));
                         if target.required {
                             cancel.cancel();
@@ -356,6 +400,18 @@ impl UploadProvider for Mirror {
             .find_map(|(required, result)| required.then_some(result.err()).flatten())
             .map_or(Ok(()), Err)
     }
+
+    async fn close(&self) -> Result<(), UploadError> {
+        let results = join_all(self.targets.iter().map(|target| async {
+            let result = target.provider.close().await;
+            (target.required, result)
+        }))
+        .await;
+        results
+            .into_iter()
+            .find_map(|(required, result)| required.then_some(result.err()).flatten())
+            .map_or(Ok(()), Err)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -417,13 +473,15 @@ struct Completed {
 struct Rollback {
     files: Vec<Completed>,
     notify: Option<TargetReporter>,
+    failures: Option<Arc<BondFailures>>,
 }
 
 impl Rollback {
-    fn new(notify: Option<TargetReporter>) -> Self {
+    fn new(notify: Option<TargetReporter>, failures: Option<Arc<BondFailures>>) -> Self {
         Self {
             files: Vec::new(),
             notify,
+            failures,
         }
     }
 
@@ -437,7 +495,12 @@ impl Rollback {
     }
 
     async fn release(&mut self) -> Result<(), UploadError> {
-        let removed = join_all(self.files.iter().map(|copy| undo(copy, &self.notify))).await;
+        let removed = join_all(
+            self.files
+                .iter()
+                .map(|copy| undo(copy, &self.notify, &self.failures)),
+        )
+        .await;
         self.files.clear();
         if removed.into_iter().any(|result| result.is_err()) {
             return Err(UploadError::CleanupFailed);
@@ -456,26 +519,52 @@ impl Drop for Rollback {
         };
         let files = std::mem::take(&mut self.files);
         let notify = self.notify.clone();
+        let failures = self.failures.clone();
         runtime.spawn(async move {
-            let _ = join_all(files.iter().map(|copy| undo(copy, &notify))).await;
+            let _ = join_all(files.iter().map(|copy| undo(copy, &notify, &failures))).await;
         });
     }
 }
 
-async fn undo(copy: &Completed, notify: &Option<TargetReporter>) -> Result<(), UploadError> {
+async fn undo(
+    copy: &Completed,
+    notify: &Option<TargetReporter>,
+    failures: &Option<Arc<BondFailures>>,
+) -> Result<(), UploadError> {
     let result = copy.provider.delete_file(&copy.file.id).await;
     if let Err(error) = &result {
-        report(notify, &copy.name, Operation::Delete, error);
+        report(notify, failures, &copy.name, Operation::Delete, error);
     }
     result
 }
 
 fn report(
     notify: &Option<TargetReporter>,
+    failures: &Option<Arc<BondFailures>>,
     target: &str,
     operation: Operation,
     error: &UploadError,
 ) {
+    if let Some(failures) = failures {
+        let error_name = match error {
+            UploadError::InvalidConfiguration => "UploadConfigurationError",
+            UploadError::RefusedType | UploadError::Refused(_) => "UploadRefusedError",
+            UploadError::TooLarge => "UploadTooLargeError",
+            UploadError::Aborted => "UploadAbortedError",
+            UploadError::CleanupFailed => "UploadCleanupError",
+            UploadError::EncryptionUnavailable
+            | UploadError::InvalidEncryptionContext
+            | UploadError::EncryptionContextMismatch => "UploadEncryptionError",
+            UploadError::Unavailable => "UploadUnavailableError",
+        };
+        failures.track(BondFailure {
+            bond: BOND,
+            operation: operation.as_str(),
+            error_name,
+            message: Some("Mirrored upload target operation failed"),
+            detail: None,
+        });
+    }
     if let Some(notify) = notify {
         let event = TargetFailure {
             target: target.to_owned(),
@@ -484,6 +573,11 @@ fn report(
         };
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| notify(event)));
     }
+}
+
+/// Return whether `id` is a well-formed mirror id.
+pub fn is_mirror_id(id: &str) -> bool {
+    decode_id(id).is_some()
 }
 
 pub fn encode_id(copies: &[MirrorCopy]) -> Option<String> {

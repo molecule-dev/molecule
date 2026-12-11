@@ -1,6 +1,6 @@
 //! Local text and EmbeddingGemma providers over an isolated inference worker.
 
-use std::{num::NonZeroUsize, sync::Arc, time::Duration};
+use std::{num::NonZeroUsize, str::FromStr, sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -24,7 +24,13 @@ use crate::{Result, add, post};
 
 pub const LOCAL_MODEL: &str = "Xenova/bge-small-en-v1.5";
 pub const EMBEDDINGGEMMA_MODEL: &str = "onnx-community/embeddinggemma-2-ONNX";
+pub const EMBEDDINGGEMMA_DEFAULT_MODEL: &str = EMBEDDINGGEMMA_MODEL;
 pub const MATRYOSHKA_DIMENSIONS: &[usize] = &[768, 512, 256, 128];
+pub const AUDIO_SAMPLE_RATE: u32 = 16_000;
+const DEFAULT_LOCAL_BATCH_SIZE: usize = 32;
+const DEFAULT_GEMMA_BATCH_SIZE: usize = 16;
+const DEFAULT_LOCAL_TIMEOUT_MS: u64 = 300_000;
+const MAX_LOCAL_TIMEOUT_MS: u64 = 2_147_483_647;
 const MAX_MEDIA_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
@@ -36,6 +42,54 @@ pub enum Pooling {
     None,
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EmbeddingGemmaDtype {
+    Fp32,
+    Fp16,
+    #[default]
+    Q8,
+    Q4,
+    Q4f16,
+}
+
+impl FromStr for EmbeddingGemmaDtype {
+    type Err = HttpError;
+
+    fn from_str(value: &str) -> Result<Self> {
+        match value {
+            "fp32" => Ok(Self::Fp32),
+            "fp16" => Ok(Self::Fp16),
+            "q8" => Ok(Self::Q8),
+            "q4" => Ok(Self::Q4),
+            "q4f16" => Ok(Self::Q4f16),
+            _ => Err(HttpError::InvalidConfiguration),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EmbeddingGemmaDevice {
+    #[default]
+    Cpu,
+    Webgpu,
+    Wasm,
+}
+
+impl FromStr for EmbeddingGemmaDevice {
+    type Err = HttpError;
+
+    fn from_str(value: &str) -> Result<Self> {
+        match value {
+            "cpu" => Ok(Self::Cpu),
+            "webgpu" => Ok(Self::Webgpu),
+            "wasm" => Ok(Self::Wasm),
+            _ => Err(HttpError::InvalidConfiguration),
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Config {
     pub model: String,
@@ -43,6 +97,10 @@ pub struct Config {
     pub normalize: bool,
     pub batch_size: NonZeroUsize,
     pub request_timeout: Duration,
+    pub inference_threads: NonZeroUsize,
+    pub cache_dir: Option<String>,
+    pub local_model_path: Option<String>,
+    pub allow_remote_models: Option<bool>,
 }
 
 impl Default for Config {
@@ -51,10 +109,67 @@ impl Default for Config {
             model: LOCAL_MODEL.into(),
             pooling: Pooling::Cls,
             normalize: true,
-            batch_size: NonZeroUsize::new(32).unwrap(),
-            request_timeout: Duration::from_secs(300),
+            batch_size: NonZeroUsize::new(DEFAULT_LOCAL_BATCH_SIZE).unwrap(),
+            request_timeout: Duration::from_millis(DEFAULT_LOCAL_TIMEOUT_MS),
+            inference_threads: NonZeroUsize::new(1).unwrap(),
+            cache_dir: None,
+            local_model_path: None,
+            allow_remote_models: None,
         }
     }
+}
+
+impl Config {
+    pub fn effective_allow_remote_models(&self) -> bool {
+        match self.allow_remote_models {
+            Some(allow) => allow,
+            None => self.local_model_path.as_deref().is_none_or(str::is_empty),
+        }
+    }
+
+    pub fn from_env() -> Self {
+        Self::from_env_with(|key| std::env::var(key).ok())
+    }
+
+    pub fn from_env_with<F>(lookup: F) -> Self
+    where
+        F: Fn(&str) -> Option<String>,
+    {
+        let mut config = Self::default();
+        if let Some(model) = lookup("MOL_EMBEDDINGS_LOCAL_MODEL") {
+            config.model = model;
+        }
+        config.local_model_path = lookup("MOL_EMBEDDINGS_LOCAL_MODEL_PATH");
+        config.cache_dir = lookup("MOL_EMBEDDINGS_LOCAL_CACHE_DIR");
+        let batch_size = parse_positive_int(
+            lookup("MOL_EMBEDDINGS_LOCAL_BATCH_SIZE").as_deref(),
+            DEFAULT_LOCAL_BATCH_SIZE,
+        );
+        config.batch_size = NonZeroUsize::new(batch_size).unwrap();
+        let threads = parse_positive_int(lookup("MOL_EMBEDDINGS_LOCAL_THREADS").as_deref(), 1);
+        config.inference_threads = NonZeroUsize::new(threads).unwrap();
+        let timeout_ms = parse_positive_u64(
+            lookup("MOL_EMBEDDINGS_LOCAL_TIMEOUT_MS").as_deref(),
+            DEFAULT_LOCAL_TIMEOUT_MS,
+        )
+        .min(MAX_LOCAL_TIMEOUT_MS);
+        config.request_timeout = Duration::from_millis(timeout_ms);
+        config
+    }
+}
+
+fn parse_positive_int(raw: Option<&str>, fallback: usize) -> usize {
+    raw.and_then(|value| value.trim().parse::<f64>().ok())
+        .filter(|value| value.is_finite() && *value > 0.0)
+        .map(|value| value.floor().clamp(1.0, usize::MAX as f64) as usize)
+        .unwrap_or(fallback)
+}
+
+fn parse_positive_u64(raw: Option<&str>, fallback: u64) -> u64 {
+    raw.and_then(|value| value.trim().parse::<f64>().ok())
+        .filter(|value| value.is_finite() && *value > 0.0)
+        .map(|value| value.floor().clamp(1.0, u64::MAX as f64) as u64)
+        .unwrap_or(fallback)
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -63,6 +178,18 @@ pub struct InferenceOptions<'a> {
     pub model: &'a str,
     pub pooling: Pooling,
     pub normalize: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inference_threads: Option<NonZeroUsize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cache_dir: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub local_model_path: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub allow_remote_models: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dtype: Option<EmbeddingGemmaDtype>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device: Option<EmbeddingGemmaDevice>,
 }
 
 #[derive(Default)]
@@ -205,7 +332,27 @@ impl Local {
     }
 
     async fn infer(&self, inputs: &[Input<'_>]) -> Result<Vec<Embedding>> {
+        self.infer_with_backend(inputs, None, None).await
+    }
+
+    async fn infer_with_backend(
+        &self,
+        inputs: &[Input<'_>],
+        dtype: Option<EmbeddingGemmaDtype>,
+        device: Option<EmbeddingGemmaDevice>,
+    ) -> Result<Vec<Embedding>> {
         let deadline = self.config.request_timeout;
+        let allow_remote = if self.config.allow_remote_models.is_some()
+            || self
+                .config
+                .local_model_path
+                .as_deref()
+                .is_some_and(|path| !path.is_empty())
+        {
+            Some(self.config.effective_allow_remote_models())
+        } else {
+            None
+        };
         let work = async {
             let _slot = self.queue.lock().await;
             if self.cancellation.is_cancelled() {
@@ -218,6 +365,21 @@ impl Local {
                         model: &self.config.model,
                         pooling: self.config.pooling,
                         normalize: self.config.normalize,
+                        inference_threads: (self.config.inference_threads.get() != 1)
+                            .then_some(self.config.inference_threads),
+                        cache_dir: self
+                            .config
+                            .cache_dir
+                            .as_deref()
+                            .filter(|value| !value.is_empty()),
+                        local_model_path: self
+                            .config
+                            .local_model_path
+                            .as_deref()
+                            .filter(|value| !value.is_empty()),
+                        allow_remote_models: allow_remote,
+                        dtype,
+                        device,
                     },
                 )
                 .await
@@ -273,6 +435,8 @@ pub struct GemmaConfig {
     pub task: Task,
     pub apply_prefixes: bool,
     pub modalities: &'static [Modality],
+    pub dtype: EmbeddingGemmaDtype,
+    pub device: EmbeddingGemmaDevice,
 }
 
 impl Default for GemmaConfig {
@@ -281,15 +445,92 @@ impl Default for GemmaConfig {
             worker: Config {
                 model: EMBEDDINGGEMMA_MODEL.into(),
                 pooling: Pooling::None,
-                batch_size: NonZeroUsize::new(16).unwrap(),
+                batch_size: NonZeroUsize::new(DEFAULT_GEMMA_BATCH_SIZE).unwrap(),
                 ..Config::default()
             },
             dimensions: NonZeroUsize::new(768).unwrap(),
             task: Task::Search,
             apply_prefixes: true,
             modalities: &[Modality::Text],
+            dtype: EmbeddingGemmaDtype::Q8,
+            device: EmbeddingGemmaDevice::Cpu,
         }
     }
+}
+
+impl GemmaConfig {
+    pub fn from_env() -> Result<Self> {
+        Self::from_env_with(|key| std::env::var(key).ok())
+    }
+
+    pub fn from_env_with<F>(lookup: F) -> Result<Self>
+    where
+        F: Fn(&str) -> Option<String>,
+    {
+        let mut config = Self::default();
+        if let Some(model) = lookup("MOL_EMBEDDINGS_EMBEDDINGGEMMA_MODEL") {
+            config.worker.model = model;
+        }
+        if let Some(dtype) = lookup("MOL_EMBEDDINGS_EMBEDDINGGEMMA_DTYPE") {
+            config.dtype = EmbeddingGemmaDtype::from_str(&dtype)?;
+        }
+        if let Some(device) = lookup("MOL_EMBEDDINGS_EMBEDDINGGEMMA_DEVICE") {
+            config.device = EmbeddingGemmaDevice::from_str(&device)?;
+        }
+        if let Some(raw_modalities) = lookup("MOL_EMBEDDINGS_EMBEDDINGGEMMA_MODALITIES") {
+            let mut parsed = Vec::new();
+            for entry in raw_modalities
+                .split(',')
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+            {
+                let modality = match entry {
+                    "text" => Modality::Text,
+                    "image" => Modality::Image,
+                    "audio" => Modality::Audio,
+                    _ => return Err(HttpError::InvalidConfiguration),
+                };
+                parsed.push(modality);
+            }
+            config.modalities = canonical_modalities(&parsed)?;
+        }
+        if let Some(raw_dimensions) = lookup("MOL_EMBEDDINGS_EMBEDDINGGEMMA_DIMENSIONS") {
+            let dimensions = raw_dimensions
+                .trim()
+                .parse::<usize>()
+                .ok()
+                .and_then(NonZeroUsize::new)
+                .ok_or(HttpError::InvalidConfiguration)?;
+            validate_dimensions(dimensions).map_err(|_| HttpError::InvalidConfiguration)?;
+            config.dimensions = dimensions;
+        }
+        if let Some(task) = lookup("MOL_EMBEDDINGS_EMBEDDINGGEMMA_TASK") {
+            config.task = parse_embedding_task(&task)?;
+        }
+        config.worker.cache_dir = lookup("MOL_EMBEDDINGS_EMBEDDINGGEMMA_CACHE_DIR");
+        config.worker.local_model_path = lookup("MOL_EMBEDDINGS_EMBEDDINGGEMMA_MODEL_PATH");
+        let batch_size = parse_positive_int(
+            lookup("MOL_EMBEDDINGS_EMBEDDINGGEMMA_BATCH_SIZE").as_deref(),
+            DEFAULT_GEMMA_BATCH_SIZE,
+        );
+        config.worker.batch_size = NonZeroUsize::new(batch_size).unwrap();
+        Ok(config)
+    }
+}
+
+fn canonical_modalities(configured: &[Modality]) -> Result<&'static [Modality]> {
+    if configured.contains(&Modality::Video) {
+        return Err(HttpError::InvalidConfiguration);
+    }
+    let first = |modality| configured.iter().position(|item| *item == modality);
+    use Modality::{Audio, Image, Text};
+    Ok(match (first(Image), first(Audio)) {
+        (None, None) => &[Text],
+        (Some(_), None) => &[Text, Image],
+        (None, Some(_)) => &[Text, Audio],
+        (Some(image), Some(audio)) if image < audio => &[Text, Image, Audio],
+        (Some(_), Some(_)) => &[Text, Audio, Image],
+    })
 }
 
 pub struct EmbeddingGemma {
@@ -298,30 +539,27 @@ pub struct EmbeddingGemma {
     task: Task,
     apply_prefixes: bool,
     modalities: &'static [Modality],
+    dtype: EmbeddingGemmaDtype,
+    device: EmbeddingGemmaDevice,
 }
 
 impl EmbeddingGemma {
     pub fn new(worker: Arc<dyn Inference>, config: GemmaConfig) -> Result<Self> {
-        validate_dimensions(config.dimensions)?;
-        if config.modalities.contains(&Modality::Video) {
-            return Err(HttpError::InvalidConfiguration);
-        }
-        let first = |modality| config.modalities.iter().position(|item| *item == modality);
-        use Modality::{Audio, Image, Text};
-        let modalities: &'static [Modality] = match (first(Image), first(Audio)) {
-            (None, None) => &[Text],
-            (Some(_), None) => &[Text, Image],
-            (None, Some(_)) => &[Text, Audio],
-            (Some(image), Some(audio)) if image < audio => &[Text, Image, Audio],
-            (Some(_), Some(_)) => &[Text, Audio, Image],
-        };
+        validate_dimensions(config.dimensions).map_err(|_| HttpError::InvalidConfiguration)?;
+        let modalities = canonical_modalities(config.modalities)?;
         Ok(Self {
             local: Local::new(worker, config.worker)?,
             dimensions: config.dimensions,
             task: config.task,
             apply_prefixes: config.apply_prefixes,
             modalities,
+            dtype: config.dtype,
+            device: config.device,
         })
+    }
+
+    pub async fn close(&self) {
+        self.local.close().await;
     }
 
     async fn vectors(
@@ -329,7 +567,9 @@ impl EmbeddingGemma {
         inputs: &[Input<'_>],
         dimensions: NonZeroUsize,
     ) -> Result<Vec<Embedding>> {
-        let vectors = self.local.infer(inputs).await?;
+        let dtype = (self.dtype != EmbeddingGemmaDtype::Q8).then_some(self.dtype);
+        let device = (self.device != EmbeddingGemmaDevice::Cpu).then_some(self.device);
+        let vectors = self.local.infer_with_backend(inputs, dtype, device).await?;
         if vectors.len() != inputs.len()
             || vectors.iter().any(|vector| vector.as_slice().len() != 768)
         {
@@ -399,6 +639,12 @@ impl Embedder for EmbeddingGemma {
             {
                 return Err(HttpError::InvalidRequest);
             }
+            if let Some(audio) = &input.audio
+                && !audio.mime_type.is_empty()
+                && !is_wav_mime_type(&audio.mime_type)
+            {
+                return Err(HttpError::InvalidRequest);
+            }
             let text = input.text.as_ref().map(|text| {
                 let mut text = text.clone();
                 if input.image.is_some() && !text.contains("<|image|>") {
@@ -455,6 +701,23 @@ pub fn truncate_embedding(vector: Embedding, dimensions: NonZeroUsize) -> Result
     Embedding::try_from(normalized).map_err(|_| HttpError::InvalidResponse)
 }
 
+pub fn is_embedding_task(value: &str) -> bool {
+    parse_embedding_task(value).is_ok()
+}
+
+pub fn parse_embedding_task(value: &str) -> Result<Task> {
+    match value {
+        "search" => Ok(Task::Search),
+        "question-answering" => Ok(Task::QuestionAnswering),
+        "fact-checking" => Ok(Task::FactChecking),
+        "code-retrieval" => Ok(Task::CodeRetrieval),
+        "classification" => Ok(Task::Classification),
+        "clustering" => Ok(Task::Clustering),
+        "similarity" => Ok(Task::Similarity),
+        _ => Err(HttpError::InvalidConfiguration),
+    }
+}
+
 pub fn task_prefix(text: &str, task: Task, input_type: InputType) -> String {
     if text.starts_with("task: ") || text.starts_with("title: ") {
         return text.into();
@@ -478,4 +741,161 @@ pub fn task_prefix(text: &str, task: Task, input_type: InputType) -> String {
     } else {
         format!("title: none | text: {text}")
     }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct DecodedAudio {
+    pub samples: Vec<f32>,
+    pub sample_rate: u32,
+}
+
+pub fn is_wav_mime_type(mime_type: &str) -> bool {
+    matches!(
+        mime_type.trim().to_ascii_lowercase().as_str(),
+        "audio/wav" | "audio/wave" | "audio/x-wav" | "audio/vnd.wave"
+    )
+}
+
+pub fn decode_wav(bytes: &[u8]) -> Result<DecodedAudio> {
+    if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
+        return Err(HttpError::InvalidRequest);
+    }
+    let mut format = 0u16;
+    let mut channels = 0u16;
+    let mut sample_rate = 0u32;
+    let mut bits = 0u16;
+    let mut data_start = None;
+    let mut data_length = 0usize;
+    let mut offset = 12usize;
+    while offset + 8 <= bytes.len() {
+        let id = &bytes[offset..offset + 4];
+        let size = u32::from_le_bytes(bytes[offset + 4..offset + 8].try_into().unwrap());
+        let payload_start = offset + 8;
+        if id == b"fmt " {
+            if size < 16 || payload_start + 16 > bytes.len() {
+                return Err(HttpError::InvalidRequest);
+            }
+            format =
+                u16::from_le_bytes(bytes[payload_start..payload_start + 2].try_into().unwrap());
+            channels = u16::from_le_bytes(
+                bytes[payload_start + 2..payload_start + 4]
+                    .try_into()
+                    .unwrap(),
+            );
+            sample_rate = u32::from_le_bytes(
+                bytes[payload_start + 4..payload_start + 8]
+                    .try_into()
+                    .unwrap(),
+            );
+            bits = u16::from_le_bytes(
+                bytes[payload_start + 14..payload_start + 16]
+                    .try_into()
+                    .unwrap(),
+            );
+            if format == 0xfffe && size >= 26 && payload_start + 26 <= bytes.len() {
+                format = u16::from_le_bytes(
+                    bytes[payload_start + 24..payload_start + 26]
+                        .try_into()
+                        .unwrap(),
+                );
+            }
+        } else if id == b"data" {
+            data_start = Some(payload_start);
+            data_length = (size as usize).min(bytes.len().saturating_sub(payload_start));
+            break;
+        }
+        let padded = (size as usize).saturating_add((size % 2) as usize);
+        let Some(next) = payload_start.checked_add(padded) else {
+            break;
+        };
+        offset = next;
+    }
+    let supported = (format == 1 && matches!(bits, 8 | 16 | 24 | 32))
+        || (format == 3 && matches!(bits, 32 | 64));
+    let Some(data_start) = data_start else {
+        return Err(HttpError::InvalidRequest);
+    };
+    if !supported || channels < 1 || sample_rate < 1 {
+        return Err(HttpError::InvalidRequest);
+    }
+    let bytes_per_sample = usize::from(bits / 8);
+    let frame_size = bytes_per_sample * usize::from(channels);
+    let frames = data_length / frame_size;
+    let mut samples = Vec::with_capacity(frames);
+    for frame in 0..frames {
+        let mut sum = 0.0f64;
+        for channel in 0..usize::from(channels) {
+            let sample_offset = data_start + frame * frame_size + channel * bytes_per_sample;
+            sum += read_wav_sample(bytes, sample_offset, format, bits);
+        }
+        samples.push((sum / f64::from(channels)) as f32);
+    }
+    Ok(DecodedAudio {
+        samples,
+        sample_rate,
+    })
+}
+
+fn read_wav_sample(bytes: &[u8], offset: usize, format: u16, bits: u16) -> f64 {
+    if format == 3 {
+        return if bits == 64 {
+            f64::from_le_bytes(bytes[offset..offset + 8].try_into().unwrap())
+        } else {
+            f64::from(f32::from_le_bytes(
+                bytes[offset..offset + 4].try_into().unwrap(),
+            ))
+        };
+    }
+    match bits {
+        8 => (f64::from(bytes[offset]) - 128.0) / 128.0,
+        16 => {
+            f64::from(i16::from_le_bytes(
+                bytes[offset..offset + 2].try_into().unwrap(),
+            )) / 32_768.0
+        }
+        24 => {
+            let value = i32::from(bytes[offset])
+                | (i32::from(bytes[offset + 1]) << 8)
+                | (i32::from(bytes[offset + 2] as i8) << 16);
+            f64::from(value) / 8_388_608.0
+        }
+        _ => {
+            f64::from(i32::from_le_bytes(
+                bytes[offset..offset + 4].try_into().unwrap(),
+            )) / 2_147_483_648.0
+        }
+    }
+}
+
+pub fn resample(audio: &DecodedAudio, target_rate: u32) -> Vec<f32> {
+    if audio.sample_rate == target_rate || target_rate == 0 {
+        return audio.samples.clone();
+    }
+    if audio.samples.is_empty() {
+        return Vec::new();
+    }
+    let ratio = f64::from(audio.sample_rate) / f64::from(target_rate);
+    let length = (audio.samples.len() as f64 / ratio).floor() as usize;
+    let last = audio.samples.len() - 1;
+    let mut out = Vec::with_capacity(length);
+    for index_out in 0..length {
+        let position = index_out as f64 * ratio;
+        let index = position.floor() as usize;
+        let fraction = position - index as f64;
+        let current = f64::from(*audio.samples.get(index).unwrap_or(&0.0));
+        let next = f64::from(*audio.samples.get((index + 1).min(last)).unwrap_or(&0.0));
+        out.push((current * (1.0 - fraction) + next * fraction) as f32);
+    }
+    out
+}
+
+pub fn load_audio_bytes(bytes: &[u8], mime_type: Option<&str>) -> Result<Vec<f32>> {
+    if let Some(mime) = mime_type
+        && !mime.is_empty()
+        && !is_wav_mime_type(mime)
+    {
+        return Err(HttpError::InvalidRequest);
+    }
+    let decoded = decode_wav(bytes)?;
+    Ok(resample(&decoded, AUDIO_SAMPLE_RATE))
 }

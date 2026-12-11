@@ -59,7 +59,7 @@ impl State {
     }
 
     fn update_usage(&mut self, usage: &Value) {
-        if let Some(count) = usage["input_tokens"].as_u64() {
+        if let Some(count) = usage["input_tokens"].as_u64().filter(|&count| count > 0) {
             self.usage.input_tokens = count;
         }
         if let Some(count) = usage["output_tokens"].as_u64() {
@@ -68,11 +68,17 @@ impl State {
         if let Some(count) = usage["output_tokens_details"]["thinking_tokens"].as_u64() {
             self.usage.reasoning_output_tokens = Some(count);
         }
-        if let Some(count) = usage["cache_creation_input_tokens"].as_u64() {
-            self.usage.cache_creation_input_tokens = (count != 0).then_some(count);
+        if let Some(count) = usage["cache_creation_input_tokens"]
+            .as_u64()
+            .filter(|&count| count > 0)
+        {
+            self.usage.cache_creation_input_tokens = Some(count);
         }
-        if let Some(count) = usage["cache_read_input_tokens"].as_u64() {
-            self.usage.cache_read_input_tokens = (count != 0).then_some(count);
+        if let Some(count) = usage["cache_read_input_tokens"]
+            .as_u64()
+            .filter(|&count| count > 0)
+        {
+            self.usage.cache_read_input_tokens = Some(count);
         }
         if let Some(count) = usage["server_tool_use"]["web_search_requests"].as_u64() {
             self.reported_searches = Some(count);

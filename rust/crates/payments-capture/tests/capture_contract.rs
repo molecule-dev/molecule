@@ -312,3 +312,64 @@ async fn capture_reuses_only_open_checkout_and_preserves_owner_isolation() {
             .ends_with("cs_capture_000001")
     );
 }
+
+#[tokio::test]
+async fn capture_quantity_checkout_relative_portal_ledger_and_renewal_helpers() {
+    let (capture, _) = fixture(true);
+    let user = Uuid::new_v4();
+    let billing = capture.billing();
+    let checkout = billing.checkout.unwrap();
+    let portal = billing.portal.unwrap();
+
+    // BillingCheckout::checkout_quantity preserves requested quantity (>1).
+    let change = checkout
+        .checkout_quantity(user, "rust-pro", NonZeroU32::new(5).unwrap())
+        .await
+        .unwrap();
+    assert!(matches!(change, SubscriptionChange::Checkout { .. }));
+    let subs = capture.subscriptions().unwrap();
+    assert_eq!(subs.len(), 1);
+    assert_eq!(subs[0].quantity.get(), 5);
+    assert!(subs[0].item_id.starts_with("si_capture_"));
+
+    // Relative return path and omitted return path both resolve against AppOrigin.
+    let rel_portal = portal
+        .portal(user, "/account/billing")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        rel_portal.url,
+        "https://rust-payments.example.test/account/billing"
+    );
+    let default_portal = portal.portal_optional(user, None).await.unwrap().unwrap();
+    assert_eq!(default_portal.url, "https://rust-payments.example.test");
+    assert_eq!(capture.portal_sessions().unwrap().len(), 2);
+
+    // Ledger exposes customers, setup intents, payment methods with customer_id, and operations.
+    assert_eq!(capture.customers().unwrap().len(), 1);
+    let setup = capture
+        .setup_intent(SetupIntentParams {
+            customer_id: Some(subs[0].customer_id.clone()),
+            ..SetupIntentParams::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(capture.setup_intents().unwrap().len(), 1);
+    let card = capture
+        .confirm_setup_intent(&setup.id, Card::default())
+        .unwrap();
+    assert_eq!(
+        capture.payment_methods().unwrap()[0].customer_id.as_deref(),
+        Some(subs[0].customer_id.as_str())
+    );
+    assert!(capture.detach_payment_method(&card.id).await.unwrap());
+    assert_eq!(capture.payment_methods().unwrap()[0].customer_id, None);
+
+    // fail_renewal & renew_subscription aliases match renew(id, false/true).
+    let failed = capture.fail_renewal(&subs[0].id).unwrap();
+    assert_eq!(failed.status, SubscriptionStatus::PastDue);
+    let renewed = capture.renew_subscription(&subs[0].id).unwrap();
+    assert_eq!(renewed.status, SubscriptionStatus::Active);
+    assert!(!capture.operations().unwrap().is_empty());
+}

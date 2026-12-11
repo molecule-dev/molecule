@@ -25,6 +25,23 @@ impl Default for Card {
     }
 }
 
+/// Captured setup intent record for ledger inspection.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CapturedSetupIntent {
+    pub id: String,
+    pub client_secret: String,
+    pub customer_id: String,
+    pub metadata: BTreeMap<String, String>,
+    pub payment_method: Option<String>,
+}
+
+/// Captured saved card record including its current attachment state (`customer_id`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CapturedPaymentMethod {
+    pub customer_id: Option<String>,
+    pub method: PaymentMethod,
+}
+
 #[derive(Default)]
 pub(super) struct CardLedger {
     customers: BTreeSet<String>,
@@ -108,8 +125,38 @@ impl Capture {
         if let Some(key) = input.idempotency_key {
             state.cards.idempotency.insert(key, id.clone());
         }
-        state.cards.setups.insert(id, setup);
+        state.cards.setups.insert(id.clone(), setup);
+        state.record_op("setup_intent.create", (self.config.clock)(), Some(id));
         Ok(response)
+    }
+
+    pub fn setup_intents(&self) -> Result<Vec<CapturedSetupIntent>, PaymentError> {
+        Ok(self
+            .state()?
+            .cards
+            .setups
+            .iter()
+            .map(|(id, setup)| CapturedSetupIntent {
+                id: id.clone(),
+                client_secret: format!("{id}_secret_capture"),
+                customer_id: setup.customer_id.clone(),
+                metadata: setup.metadata.clone(),
+                payment_method: setup.payment_method.clone(),
+            })
+            .collect())
+    }
+
+    pub fn payment_methods(&self) -> Result<Vec<CapturedPaymentMethod>, PaymentError> {
+        Ok(self
+            .state()?
+            .cards
+            .methods
+            .values()
+            .map(|saved| CapturedPaymentMethod {
+                customer_id: saved.customer_id.clone(),
+                method: saved.method.clone(),
+            })
+            .collect())
     }
 
     pub fn confirm_setup_intent(
@@ -159,7 +206,8 @@ impl Capture {
             .setups
             .get_mut(setup_id)
             .ok_or(PaymentError::RecordsUnavailable)?
-            .payment_method = Some(id);
+            .payment_method = Some(id.clone());
+        state.record_op("setup_intent.confirm", (self.config.clock)(), Some(id));
         Ok(method)
     }
 
@@ -177,11 +225,19 @@ impl Capture {
 
     pub(super) fn detach_captured_method(&self, method_id: &str) -> Result<bool, PaymentError> {
         let mut state = self.state()?;
-        Ok(state
+        let detached = state
             .cards
             .methods
             .get_mut(method_id)
             .and_then(|entry| entry.customer_id.take())
-            .is_some())
+            .is_some();
+        if detached {
+            state.record_op(
+                "payment_method.detach",
+                (self.config.clock)(),
+                Some(method_id.to_owned()),
+            );
+        }
+        Ok(detached)
     }
 }

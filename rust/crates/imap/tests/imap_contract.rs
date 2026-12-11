@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
+use chrono::{TimeZone, Utc};
 use molecule_api::secrets::SecretValue;
 use molecule_api_imap::{
     HeaderValue, ImapAuth, ImapConfig, ImapError, ListMessagesOptions, TransportSecurity,
@@ -206,4 +207,188 @@ async fn expect(peer: &mut BufReader<TcpStream>, wanted: &str) -> (String, Strin
 
 async fn reply(peer: &mut BufReader<TcpStream>, tag: &str) {
     send(peer, format!("{tag} OK complete\r\n").as_bytes()).await;
+}
+
+#[tokio::test]
+async fn imap_handles_since_utf8_search_html_inline_cid_and_error_codes() {
+    assert_eq!(ImapError::AuthFailed.code(), "auth-failed");
+    assert_eq!(ImapError::ConnectionFailed.code(), "connection-failed");
+    assert_eq!(ImapError::FolderNotFound.code(), "folder-not-found");
+    assert_eq!(ImapError::MessageNotFound.code(), "message-not-found");
+    assert_eq!(ImapError::NotConnected.code(), "not-connected");
+    assert_eq!(ImapError::NoFolderSelected.code(), "no-folder-selected");
+    assert_eq!(ImapError::ProtocolError.code(), "protocol-error");
+
+    const RICH_HEADERS: &[u8] = b"From: Sender <s@example.invalid>\r\nTo: Recv <r@example.invalid>\r\nCc: Copy <c@example.invalid>\r\nSubject:   Trimmed Subject  \r\nDate: Mon, 07 Dec 2026 10:00:00 +0000\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=OUTER\r\n\r\n";
+    const RICH_BODY: &[u8] = concat!(
+        "--OUTER\r\n",
+        "Content-Type: multipart/alternative; boundary=ALT\r\n\r\n",
+        "--ALT\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nPlain text\r\n",
+        "--ALT\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n<p>HTML</p>\r\n",
+        "--ALT--\r\n",
+        "--OUTER\r\n",
+        "Content-Type: IMAGE/PNG\r\n",
+        "Content-ID: <logo@example.invalid>\r\n",
+        "Content-Transfer-Encoding: base64\r\n\r\n",
+        "iVBORw==\r\n",
+        "--OUTER\r\n",
+        "Content-Type: APPLICATION/PDF; name=doc.pdf\r\n",
+        "Content-Disposition: attachment; filename=doc.pdf\r\n",
+        "Content-ID: <attach@example.invalid>\r\n",
+        "Content-Transfer-Encoding: base64\r\n\r\n",
+        "JVBERg==\r\n",
+        "--OUTER--\r\n",
+    )
+    .as_bytes();
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = tokio::spawn(async move {
+        let (socket, _) = listener.accept().await.unwrap();
+        let mut peer = BufReader::new(socket);
+        send(&mut peer, b"* OK fixture ready\r\n").await;
+        let (tag, _) = command(&mut peer).await;
+        reply(&mut peer, &tag).await;
+
+        // Selecting missing folder returns NO -> FolderNotFound.
+        let (tag, _) = expect(&mut peer, "SELECT \"Missing\"").await;
+        send(
+            &mut peer,
+            format!("{tag} NO [NONEXISTENT] no such mailbox\r\n").as_bytes(),
+        )
+        .await;
+
+        // list_messages selects INBOX and runs UTF-8 SINCE+TEXT search.
+        let (tag, _) = expect(&mut peer, "SELECT \"INBOX\"").await;
+        reply(&mut peer, &tag).await;
+        let (tag, _) = expect(
+            &mut peer,
+            "UID SEARCH CHARSET UTF-8 SINCE 01-Dec-2026 TEXT \"café\"",
+        )
+        .await;
+        send(&mut peer, b"* SEARCH 10 20\r\n").await;
+        reply(&mut peer, &tag).await;
+        let (tag, _) = expect(
+            &mut peer,
+            "UID FETCH 20,10 (UID FLAGS INTERNALDATE BODYSTRUCTURE BODY.PEEK[HEADER])",
+        )
+        .await;
+        let hdr_len = RICH_HEADERS.len();
+        let line1 = format!(
+            "* 1 FETCH (UID 10 FLAGS () INTERNALDATE \"07-Dec-2026 10:00:00 +0000\" BODYSTRUCTURE ((\"text\" \"plain\" (\"charset\" \"utf-8\") NIL NIL \"7bit\" 10 1 NIL NIL NIL NIL)(\"image\" \"png\" (\"name\" \"inline.png\") \"<logo>\" NIL \"base64\" 10 NIL (\"inline\" (\"filename\" \"inline.png\")) NIL NIL) \"related\") BODY[HEADER] {{{hdr_len}}}\r\n"
+        );
+        send(&mut peer, line1.as_bytes()).await;
+        send(&mut peer, RICH_HEADERS).await;
+        send(&mut peer, b")\r\n").await;
+        let line2 = format!(
+            "* 2 FETCH (UID 20 FLAGS (\\Flagged) INTERNALDATE \"07-Dec-2026 10:00:00 +0000\" BODYSTRUCTURE ((\"text\" \"plain\" (\"charset\" \"utf-8\") NIL NIL \"7bit\" 10 1 NIL NIL NIL NIL)(\"application\" \"pdf\" (\"name\" \"doc.pdf\") NIL NIL \"base64\" 10 NIL (\"attachment\" (\"filename\" \"doc.pdf\")) NIL NIL) \"mixed\") BODY[HEADER] {{{hdr_len}}}\r\n"
+        );
+        send(&mut peer, line2.as_bytes()).await;
+        send(&mut peer, RICH_HEADERS).await;
+        send(&mut peer, b")\r\n").await;
+        reply(&mut peer, &tag).await;
+
+        // Fetch full rich message UID 20.
+        let (tag, cmd) = command(&mut peer).await;
+        assert!(cmd.starts_with("UID FETCH 20 "));
+        let total = RICH_HEADERS.len() + RICH_BODY.len();
+        let head = format!("* 2 FETCH (UID 20 RFC822.SIZE {total} BODY[]<0> {{{total}}}\r\n");
+        send(&mut peer, head.as_bytes()).await;
+        send(&mut peer, RICH_HEADERS).await;
+        send(&mut peer, RICH_BODY).await;
+        send(&mut peer, b")\r\n").await;
+        reply(&mut peer, &tag).await;
+
+        // Fetch missing UID 99 -> server returns no matching FETCH -> MessageNotFound.
+        let (tag, cmd) = command(&mut peer).await;
+        assert!(cmd.starts_with("UID FETCH 99 "));
+        reply(&mut peer, &tag).await;
+
+        // Move to missing folder -> NO -> FolderNotFound.
+        let (tag, _) = expect(&mut peer, "UID MOVE 20 \"NoSuch\"").await;
+        send(
+            &mut peer,
+            format!("{tag} NO [NONEXISTENT] missing\r\n").as_bytes(),
+        )
+        .await;
+
+        // Delete without UIDPLUS -> ProtocolError (does not expunge).
+        let (tag, _) = expect(&mut peer, "CAPABILITY").await;
+        send(&mut peer, b"* CAPABILITY IMAP4rev1\r\n").await;
+        reply(&mut peer, &tag).await;
+    });
+
+    let mut config = ImapConfig::new(
+        "127.0.0.1",
+        port,
+        ImapAuth::Password {
+            user: "rust-user".into(),
+            password: SecretValue::new("fixture"),
+        },
+    );
+    config.security = TransportSecurity::LoopbackFixture;
+    config.timeout = Duration::from_secs(3);
+    let client = connect_imap(config).await.unwrap();
+
+    assert_eq!(
+        client.select_folder("Missing").await,
+        Err(ImapError::FolderNotFound)
+    );
+
+    let mut opts = ListMessagesOptions::new("INBOX");
+    opts.since = Some(Utc.with_ymd_and_hms(2026, 12, 1, 0, 0, 0).unwrap());
+    opts.search = Some("café".into());
+    let summaries = client.list_messages(opts).await.unwrap();
+    assert_eq!(summaries.len(), 2);
+    // Newest-first ordering (UID 20 before UID 10).
+    assert_eq!(summaries[0].uid, 20);
+    assert_eq!(summaries[0].subject, "Trimmed Subject");
+    assert!(summaries[0].has_attachments);
+    assert_eq!(summaries[0].flags, ["\\Flagged"]);
+    assert_eq!(summaries[1].uid, 10);
+    // Inline image does NOT trigger has_attachments.
+    assert!(!summaries[1].has_attachments);
+
+    let full = client.fetch_message(20).await.unwrap();
+    assert_eq!(full.subject, "Trimmed Subject");
+    assert_eq!(full.cc.len(), 1);
+    assert_eq!(full.cc[0].address, "c@example.invalid");
+    assert_eq!(full.text.as_deref().map(str::trim), Some("Plain text"));
+    assert_eq!(full.html.as_deref().map(str::trim), Some("<p>HTML</p>"));
+    assert_eq!(full.attachments.len(), 2);
+    // Inline part with Content-ID and no Content-Disposition has inline=true, angle brackets stripped, lowercase MIME.
+    assert_eq!(full.attachments[0].content_type, "image/png");
+    assert_eq!(
+        full.attachments[0].content_id.as_deref(),
+        Some("logo@example.invalid")
+    );
+    assert!(full.attachments[0].inline);
+    // Attachment part with explicit Content-Disposition: attachment AND Content-ID has inline=false!
+    assert_eq!(full.attachments[1].content_type, "application/pdf");
+    assert_eq!(full.attachments[1].filename.as_deref(), Some("doc.pdf"));
+    assert_eq!(
+        full.attachments[1].content_id.as_deref(),
+        Some("attach@example.invalid")
+    );
+    assert!(!full.attachments[1].inline);
+
+    assert_eq!(
+        client.fetch_message(99).await,
+        Err(ImapError::MessageNotFound)
+    );
+    assert_eq!(
+        client.fetch_message(0).await,
+        Err(ImapError::MessageNotFound)
+    );
+    assert_eq!(
+        client.move_message(20, "NoSuch").await,
+        Err(ImapError::FolderNotFound)
+    );
+    assert_eq!(
+        client.delete_message(20).await,
+        Err(ImapError::ProtocolError)
+    );
+    // After ProtocolError, connection is dropped so subsequent calls return NotConnected.
+    assert_eq!(client.list_folders().await, Err(ImapError::NotConnected));
+    server.await.unwrap();
 }

@@ -31,19 +31,18 @@ pub struct MicrosoftClaims {
 
 #[derive(Clone, Deserialize)]
 struct SigningKey {
+    #[serde(default)]
     kty: String,
     #[serde(rename = "use")]
     purpose: Option<String>,
+    #[serde(default)]
     kid: String,
+    #[serde(default)]
     n: String,
+    #[serde(default)]
     e: String,
     alg: Option<String>,
     issuer: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct Jwks {
-    keys: Vec<SigningKey>,
 }
 
 #[derive(Default)]
@@ -192,12 +191,19 @@ impl MicrosoftKeys {
             .await
             .and_then(accepted)
             .map_err(KeyFailure::Request)?;
-        let keys: Jwks = json(response).await.map_err(KeyFailure::Request)?;
-        if keys.keys.is_empty() {
+        let payload: Value = json(response).await.map_err(KeyFailure::Request)?;
+        let Some(raw_keys) = payload.get("keys").and_then(Value::as_array) else {
+            return Err(KeyFailure::Empty);
+        };
+        let keys: Vec<SigningKey> = raw_keys
+            .iter()
+            .filter_map(|entry| serde_json::from_value::<SigningKey>(entry.clone()).ok())
+            .collect();
+        if keys.is_empty() {
             return Err(KeyFailure::Empty);
         }
         cache.expires = Some(now + CACHE_TTL);
-        cache.keys = keys.keys;
+        cache.keys = keys;
         cache
             .keys
             .iter()

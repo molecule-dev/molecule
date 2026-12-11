@@ -1,8 +1,8 @@
-use std::{net::SocketAddr, sync::Arc};
+use std::sync::Arc;
 
 use axum::{
     Extension, Json, Router,
-    extract::{ConnectInfo, Path, RawQuery, Request, State},
+    extract::{Path, RawQuery, Request, State},
     http::StatusCode,
     middleware::{self, Next},
     response::Response,
@@ -11,6 +11,7 @@ use axum::{
 use molecule_api::{
     bond::Registry,
     i18n::{TranslateOptions, translate},
+    logger::{Entry, Level, Logger},
     middleware::{
         body::JsonBody,
         validation::{query_values, trim_coercion_whitespace},
@@ -19,12 +20,12 @@ use molecule_api::{
     resource::Error,
 };
 use molecule_api_auth::{Auth, AuthenticationError, ResourceUser, authenticate_resource};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use crate::{
-    Article, ArticlePage, ArticlesStore, AuthorChange, ListArticles, NewArticle, StatusFilter,
-    TagCount, UpdateArticle, register_article_resource_access,
+    Article, ArticlePage, ArticlesStore, AuthorChange, ListArticles, MAX_ARTICLES_PAGE, NewArticle,
+    StatusFilter, TagCount, UpdateArticle, register_article_resource_access,
 };
 
 /// Optional routes made available by the corresponding composed resources.
@@ -87,7 +88,16 @@ impl Articles {
             writes
                 .route_layer(middleware::from_fn(require_scaffold_user))
                 .route_layer(middleware::from_fn_with_state(
-                    Throttle::for_resource(self.registry.clone(), article_write_bucket),
+                    Throttle::for_resource_scope(
+                        self.registry.clone(),
+                        "article:write",
+                        |request| {
+                            request
+                                .extensions()
+                                .get::<ResourceUser>()
+                                .map(|ResourceUser(actor)| *actor)
+                        },
+                    ),
                     throttle,
                 ))
                 .route_layer(middleware::from_fn_with_state(
@@ -128,7 +138,20 @@ impl Articles {
         )
     }
 
-    fn failed(&self, key: &'static str, fallback: &'static str) -> Error {
+    fn failed(
+        &self,
+        key: &'static str,
+        fallback: &'static str,
+        detail: &dyn std::fmt::Display,
+    ) -> Error {
+        self.registry.logger().emit(Entry {
+            level: Level::Error,
+            message: fallback,
+            fields: &Map::from_iter([
+                ("errorKey".to_owned(), Value::String(key.to_owned())),
+                ("error".to_owned(), Value::String(detail.to_string())),
+            ]),
+        });
         self.translated(StatusCode::INTERNAL_SERVER_ERROR, key, fallback)
     }
 
@@ -186,21 +209,8 @@ async fn require_scaffold_user(
     Ok(next.run(request).await)
 }
 
-fn article_write_bucket(request: &Request) -> String {
-    if let Some(ResourceUser(actor)) = request.extensions().get::<ResourceUser>() {
-        return format!("resource:article:write:actor:{actor}");
-    }
-    let address = request
-        .extensions()
-        .get::<ConnectInfo<SocketAddr>>()
-        .map_or_else(
-            || "unknown".to_owned(),
-            |address| address.0.ip().to_string(),
-        );
-    format!("resource:article:write:ip:{address}")
-}
-
 async fn optional_viewer(State(auth): State<Auth>, mut request: Request, next: Next) -> Response {
+    request.extensions_mut().remove::<ResourceUser>();
     if let Ok(session) = auth
         .verify_session(request.headers(), request.method())
         .await
@@ -223,11 +233,13 @@ async fn create(
         fields.remove("metadata");
     }
     let input = NewArticle::from_request(&value).map_err(|error| invalid(error.to_string()))?;
-    let created = app
-        .store
-        .create(author, input)
-        .await
-        .map_err(|_| app.failed("article.error.createFailed", "Failed to create article"))?;
+    let created = app.store.create(author, input).await.map_err(|error| {
+        app.failed(
+            "article.error.createFailed",
+            "Failed to create article",
+            &error,
+        )
+    })?;
     Ok((StatusCode::CREATED, Json(created)))
 }
 
@@ -237,11 +249,13 @@ async fn read(
     viewer: Option<Extension<ResourceUser>>,
 ) -> Result<Json<Article>, Error> {
     let viewer = viewer.map(|Extension(ResourceUser(viewer))| viewer);
-    let row = app
-        .store
-        .read(&slug, viewer)
-        .await
-        .map_err(|_| app.failed("article.error.readFailed", "Failed to load the article"))?;
+    let row = app.store.read(&slug, viewer).await.map_err(|error| {
+        app.failed(
+            "article.error.readFailed",
+            "Failed to load the article",
+            &error,
+        )
+    })?;
     row.map(Json).ok_or_else(|| app.missing())
 }
 
@@ -264,7 +278,13 @@ async fn update(
         .store
         .update(&slug, author, input)
         .await
-        .map_err(|_| app.failed("article.error.updateFailed", "Failed to update article"))?;
+        .map_err(|error| {
+            app.failed(
+                "article.error.updateFailed",
+                "Failed to update article",
+                &error,
+            )
+        })?;
     app.author_change(change).map(Json)
 }
 
@@ -273,11 +293,13 @@ async fn remove(
     Path(slug): Path<String>,
     Extension(ResourceUser(author)): Extension<ResourceUser>,
 ) -> Result<StatusCode, Error> {
-    let change = app
-        .store
-        .delete(&slug, author)
-        .await
-        .map_err(|_| app.failed("article.error.deleteFailed", "Failed to delete article"))?;
+    let change = app.store.delete(&slug, author).await.map_err(|error| {
+        app.failed(
+            "article.error.deleteFailed",
+            "Failed to delete article",
+            &error,
+        )
+    })?;
     app.author_change(change)?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -326,7 +348,9 @@ impl Filters {
 
     fn page(&self) -> (u32, u32) {
         (
-            self.limit.unwrap_or(20).clamp(1, 100) as u32,
+            self.limit
+                .unwrap_or(20)
+                .clamp(1, i64::from(MAX_ARTICLES_PAGE)) as u32,
             self.offset.unwrap_or(0).clamp(0, u32::MAX.into()) as u32,
         )
     }
@@ -380,7 +404,13 @@ async fn list(
         })
         .await
         .map(Json)
-        .map_err(|_| app.failed("article.error.listFailed", "Failed to list articles"))
+        .map_err(|error| {
+            app.failed(
+                "article.error.listFailed",
+                "Failed to list articles",
+                &error,
+            )
+        })
 }
 
 async fn feed(
@@ -393,7 +423,13 @@ async fn feed(
         .get_feed(viewer, limit, offset)
         .await
         .map(Json)
-        .map_err(|_| app.failed("article.error.feedFailed", "Failed to load the feed"))
+        .map_err(|error| {
+            app.failed(
+                "article.error.feedFailed",
+                "Failed to load the feed",
+                &error,
+            )
+        })
 }
 
 async fn tags(
@@ -401,7 +437,7 @@ async fn tags(
     RawQuery(query): RawQuery,
 ) -> Result<Json<Vec<TagCount>>, Error> {
     let maximum = if app.scaffold_defaults {
-        100
+        i64::from(MAX_ARTICLES_PAGE)
     } else {
         u32::MAX.into()
     };
@@ -412,7 +448,7 @@ async fn tags(
         .tags(limit)
         .await
         .map(Json)
-        .map_err(|_| app.failed("article.error.tagsFailed", "Failed to list tags"))
+        .map_err(|error| app.failed("article.error.tagsFailed", "Failed to list tags", &error))
 }
 
 async fn favorite(
@@ -441,10 +477,11 @@ async fn set_favorite(
         .store
         .set_favorite(slug, viewer, enabled)
         .await
-        .map_err(|_| {
+        .map_err(|error| {
             app.failed(
                 "article.error.favoriteFailed",
                 "Failed to update the favorite",
+                &error,
             )
         })?;
     row.map(Json).ok_or_else(|| app.missing())

@@ -20,8 +20,8 @@ use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_jwt_jsonwebtoken::JsonWebToken;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use molecule_api_trash::{
-    RESTORE_CALLBACK, RestoreCallback, Trash, TrashItem, TrashRoutes, TrashedItem,
-    TrustedTrashAdmin,
+    RESTORE_CALLBACK, RestoreCallback, TRASH_ADMIN_PERMISSION, TRASH_PERMISSION_ACTION,
+    TRASH_PERMISSION_RESOURCE, Trash, TrashItem, TrashRoutes, TrashedItem, TrustedTrashAdmin,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -121,6 +121,234 @@ async fn trash_admin_requires_an_opted_in_router_and_signed_session_claims() {
             .0,
         StatusCode::NOT_FOUND
     );
+}
+
+struct RecordingRestore {
+    restored: std::sync::Mutex<Vec<String>>,
+}
+
+#[async_trait]
+impl RestoreCallback for RecordingRestore {
+    async fn restore(
+        &self,
+        item: &TrashedItem,
+        _data: &DataStore<'_>,
+    ) -> Result<(), DatabaseError> {
+        self.restored.lock().unwrap().push(item.resource_id.clone());
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn trash_handles_malformed_ids_validation_bounds_admin_widening_and_filters() {
+    assert_eq!(TRASH_PERMISSION_ACTION, "manage");
+    assert_eq!(TRASH_PERMISSION_RESOURCE, "trash");
+    assert_eq!(TRASH_ADMIN_PERMISSION, "trash:manage");
+
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database.clone(), &key, AuthConfig::default())
+        .await
+        .unwrap();
+    let registry = Arc::new(Registry::default());
+    let recorder = Arc::new(RecordingRestore {
+        restored: std::sync::Mutex::new(Vec::new()),
+    });
+    registry.bond_named(RESTORE_CALLBACK, "note", recorder.clone());
+
+    let store = Trash::open(database.clone()).await.unwrap();
+    let app = auth
+        .router()
+        .merge(TrashRoutes::new(store, auth.clone(), registry.clone()).router());
+    let (owner_a, token_a) = register(&app, "alpha").await;
+    let (owner_b, token_b) = register(&app, "beta").await;
+    let admin_app = app.clone().layer(Extension(TrustedTrashAdmin(owner_b)));
+
+    // Malformed non-UUID trashId on read, restore, and purge returns JSON 404 trash.error.notFound.
+    for (method, path) in [
+        ("GET", "/trash/not-a-uuid"),
+        ("POST", "/trash/not-a-uuid/restore"),
+        ("POST", "/trash/not-a-uuid/purge"),
+    ] {
+        let (status, body) = call(&app, method, path, Some(&token_a), Value::Null).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(body["errorKey"], "trash.error.notFound");
+    }
+
+    // Validation bounds: reason > 2000 chars, non-object JSON, negative ttlMs.
+    let (s_reason, b_reason) = call(
+        &app,
+        "POST",
+        "/note/n1/trash",
+        Some(&token_a),
+        json!({"snapshot":{"ok":true},"reason":"r".repeat(2001)}),
+    )
+    .await;
+    assert_eq!(s_reason, StatusCode::BAD_REQUEST);
+    assert_eq!(b_reason["errorKey"], "trash.error.validationFailed");
+    assert!(b_reason["error"].as_str().unwrap().contains("<=2000"));
+
+    let (s_arr, b_arr) = call(
+        &app,
+        "POST",
+        "/note/n1/trash",
+        Some(&token_a),
+        json!(["not-object"]),
+    )
+    .await;
+    assert_eq!(s_arr, StatusCode::BAD_REQUEST);
+    assert_eq!(b_arr["errorKey"], "trash.error.validationFailed");
+
+    let (s_neg, b_neg) = call(
+        &app,
+        "POST",
+        "/note/n1/trash",
+        Some(&token_a),
+        json!({"snapshot":{},"ttlMs":-10}),
+    )
+    .await;
+    assert_eq!(s_neg, StatusCode::BAD_REQUEST);
+    assert_eq!(b_neg["errorKey"], "trash.error.validationFailed");
+
+    // Create items across resource types and users.
+    let (_, note_a) = call(
+        &app,
+        "POST",
+        "/note/n1/trash",
+        Some(&token_a),
+        json!({"snapshot":{"title":"Note A"}}),
+    )
+    .await;
+    let (_, doc_a) = call(
+        &app,
+        "POST",
+        "/doc/d1/trash",
+        Some(&token_a),
+        json!({"snapshot":{"title":"Doc A"}}),
+    )
+    .await;
+    let (_, note_b) = call(
+        &app,
+        "POST",
+        "/note/n2/trash",
+        Some(&token_b),
+        json!({"snapshot":{"title":"Note B"}}),
+    )
+    .await;
+
+    // Filter by resourceType for owner_a.
+    let (s_filter, filtered) = call(
+        &app,
+        "GET",
+        "/trash?resourceType=note",
+        Some(&token_a),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(s_filter, StatusCode::OK);
+    assert_eq!(filtered["total"], 1);
+    assert_eq!(filtered["data"][0]["id"], note_a["id"]);
+
+    // Admin without userId spans all users' items; admin can filter by owner_a specifically.
+    let (_, all_admin) = call(&admin_app, "GET", "/trash", Some(&token_b), Value::Null).await;
+    assert_eq!(all_admin["total"], 3);
+    let (_, scoped_admin) = call(
+        &admin_app,
+        "GET",
+        &format!("/trash?userId={owner_a}&resourceType=doc"),
+        Some(&token_b),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(scoped_admin["total"], 1);
+    assert_eq!(scoped_admin["data"][0]["id"], doc_a["id"]);
+
+    // Admin restores owner_a's note and stamps restoredBy = admin (owner_b); restoring again returns 409.
+    let note_a_id = note_a["id"].as_str().unwrap();
+    let (s_restore, restored) = call(
+        &admin_app,
+        "POST",
+        &format!("/trash/{note_a_id}/restore"),
+        Some(&token_b),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(s_restore, StatusCode::OK);
+    assert_eq!(restored["restoredBy"], json!(owner_b));
+    assert_eq!(*recorder.restored.lock().unwrap(), ["n1"]);
+
+    let (s_again, b_again) = call(
+        &admin_app,
+        "POST",
+        &format!("/trash/{note_a_id}/restore"),
+        Some(&token_b),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(s_again, StatusCode::CONFLICT);
+    assert_eq!(b_again["errorKey"], "trash.error.alreadyResolved");
+
+    // Admin purges owner_a's doc; includeInactive=true returns both resolved items.
+    let doc_a_id = doc_a["id"].as_str().unwrap();
+    let (s_purge, purged) = call(
+        &admin_app,
+        "POST",
+        &format!("/trash/{doc_a_id}/purge"),
+        Some(&token_b),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(s_purge, StatusCode::OK);
+    assert!(!purged["purgedAt"].is_null());
+
+    // Restoring a purged item returns 409 alreadyResolved.
+    let (s_purged_restore, b_purged_restore) = call(
+        &app,
+        "POST",
+        &format!("/trash/{doc_a_id}/restore"),
+        Some(&token_a),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(s_purged_restore, StatusCode::CONFLICT);
+    assert_eq!(b_purged_restore["errorKey"], "trash.error.alreadyResolved");
+
+    let (_, active_a) = call(&app, "GET", "/trash/count", Some(&token_a), Value::Null).await;
+    assert_eq!(active_a, json!({"total": 0}));
+    let (_, all_a) = call(
+        &app,
+        "GET",
+        "/trash/count?includeInactive=true",
+        Some(&token_a),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(all_a, json!({"total": 2}));
+
+    // Verify get_active_trashed_item returns newest active entry when same resource is trashed twice.
+    let store = Trash::open(database).await.unwrap();
+    let newer = store
+        .trash_item(TrashItem {
+            resource_type: "note".into(),
+            resource_id: "n2".into(),
+            snapshot: json!({"title": "Note B v2"}),
+            user_id: Some(owner_b),
+            reason: Some("second trash".into()),
+            ttl_ms: None,
+        })
+        .await
+        .unwrap();
+    let active = store
+        .get_active_trashed_item("note", "n2")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(active.id, newer.id);
+    assert_ne!(active.id.to_string(), note_b["id"].as_str().unwrap());
 }
 
 async fn contract(database: Arc<dyn Database>, isolate_expiry: bool) {

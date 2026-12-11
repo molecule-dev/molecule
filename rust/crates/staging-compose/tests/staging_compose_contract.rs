@@ -7,8 +7,10 @@ use molecule_api::staging::{
 };
 use molecule_api_staging_docker_compose::{
     API_DOCKERFILE, APP_DOCKERFILE, ComposeDriver, ComposeOptions, Database, Layout,
-    REQUIRED_COMPOSE_VERSION, Version, fallback_port, generate_compose,
-    generate_compose_with_database, parse_compose_version, parse_service_status,
+    NODE_DEPLOYMENT_IMAGE, REQUIRED_COMPOSE_VERSION, Version, container_status, fallback_port,
+    generate_compose, generate_compose_with_database, generate_nginx_conf,
+    is_compose_version_sufficient, is_container_healthy, parse_compose_version,
+    parse_service_status,
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -443,4 +445,95 @@ fn staging_compose_live_cli_validates_standalone_and_react_plans() {
         }
     }
     fs::remove_dir_all(root).unwrap();
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn staging_compose_handles_digit_and_long_slugs_nginx_caching_ndjson_noise_and_not_found() {
+    use std::os::unix::fs::PermissionsExt;
+
+    assert!(NODE_DEPLOYMENT_IMAGE.starts_with("node:"));
+    assert!(is_compose_version_sufficient(REQUIRED_COMPOSE_VERSION));
+    assert!(!is_compose_version_sufficient(Version {
+        major: 2,
+        minor: 23
+    }));
+
+    let nginx = generate_nginx_conf();
+    assert!(nginx.contains("add_header Cache-Control \"no-cache\";"));
+    assert!(nginx.contains("location ~ ^/(assets|_app/immutable)/"));
+    assert!(nginx.contains("public, max-age=31536000, immutable"));
+    assert!(APP_DOCKERFILE.contains("add_header Cache-Control \"no-cache\";"));
+    assert!(APP_DOCKERFILE.contains("public, max-age=31536000, immutable"));
+
+    // parse_service_status ignores non-JSON warning lines in NDJSON output.
+    let noisy = parse_service_status(concat!(
+        "level=warning msg=\"orphan containers found\"\n",
+        "{\"Service\":\"api\",\"State\":\"running\",\"Health\":\"healthy\"}\n",
+        "some extra warning\n",
+    ))
+    .unwrap();
+    assert_eq!(noisy.len(), 1);
+    assert!(is_container_healthy(&noisy[0]));
+    assert_eq!(container_status(&noisy[0]), "healthy");
+
+    // Digit-leading and 63-char slugs + 1-port SQLite range + absent container "not found" status.
+    let mut fixture = Fixture::new();
+    let config = &mut fixture.0;
+    let docker = config.project_path.join("docker-stub");
+    fs::write(
+        &docker,
+        r#"#!/bin/sh
+set -eu
+case "$*" in
+    '--version') printf '%s\n' 'Docker version 28.0.0' ;;
+    'compose version') printf '%s\n' 'Docker Compose version v2.20.0' ;;
+    *' up -d --build --wait') : ;;
+    *' ps --format json') printf '%s\n' 'level=warning msg="ignore"' '{"Service":"api","State":"running"}' ;;
+    *' down --volumes') : ;;
+    *) exit 11 ;;
+esac
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&docker, fs::Permissions::from_mode(0o700)).unwrap();
+
+    // Outdated Compose version reported cleanly by check_prerequisites.
+    let driver = ComposeDriver::new(Layout::Standalone, "rust-api")
+        .unwrap()
+        .with_docker_path(docker.clone());
+    let prereqs = driver.check_prerequisites().await.unwrap();
+    assert!(!prereqs.met);
+    assert!(
+        prereqs
+            .missing
+            .iter()
+            .any(|item| item.contains("docker-compose >= 2.24"))
+    );
+
+    // SQLite standalone works with a 1-port range AND a digit-leading 63-char slug!
+    fs::write(
+        config.project_path.join("molecule.rust.json"),
+        br#"{"version":1,"database":"@molecule/api-database-sqlite","injected":[]}"#,
+    )
+    .unwrap();
+    config.port_range = Some(port(49200)..=port(49200));
+    let long_slug = format!("2026-{}", "a".repeat(58));
+    assert_eq!(long_slug.len(), 63);
+    let mut env = environment();
+    env.slug = Slug::try_from(long_slug).unwrap();
+    let urls = driver.up(&env, config).await.unwrap();
+    assert_eq!(urls.api.as_deref(), Some("http://localhost:49200"));
+    assert!(urls.app.is_none());
+
+    // React driver health check reports "not found" when app container is absent from ps output.
+    let react = ComposeDriver::new(Layout::React, "rust-api")
+        .unwrap()
+        .with_docker_path(docker);
+    let health = react.health(&env, config).await.unwrap();
+    assert!(!health.healthy);
+    assert_eq!(health.api.as_ref().unwrap().status, "running");
+    assert_eq!(health.app.as_ref().unwrap().status, "not found");
+
+    driver.down(&env, config).await.unwrap();
 }

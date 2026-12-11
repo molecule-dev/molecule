@@ -19,7 +19,8 @@ use tokio::sync::Mutex;
 
 use crate::{
     ColumnSchema, ForeignKeySchema, IndexSchema, QueryColumn, QueryResult, RemoteDbError,
-    RunQueryOptions, SchemaInfo, SqliteValue, TableInfo, TableSchema, TableType,
+    RemoteDbType, RunQueryOptions, SchemaInfo, SqliteValue, TableInfo, TableSchema, TableType,
+    is_mutating,
 };
 
 const SCHEMA_TIMEOUT: Duration = Duration::from_secs(30);
@@ -36,40 +37,67 @@ impl SqliteRoots {
         let mut paths = Vec::new();
         for root in roots {
             let root = root.as_ref();
-            let root = root
-                .canonicalize()
-                .map_err(|_| RemoteDbError::InvalidConfig)?;
-            if !root.is_dir() {
+            if root.exists() && !root.is_dir() {
                 return Err(RemoteDbError::InvalidConfig);
             }
-            paths.push(root);
+            let resolved = resolve_nearest_ancestor(root)?;
+            paths.push(resolved);
         }
         Ok(Self(paths))
     }
 
+    /// Resolve `path` and verify that it stays strictly inside one of the configured roots.
+    pub fn resolve(&self, path: impl AsRef<Path>) -> Result<PathBuf, RemoteDbError> {
+        self.checked_file(path.as_ref())
+    }
+
     fn checked_file(&self, path: &Path) -> Result<PathBuf, RemoteDbError> {
-        let path = match fs::symlink_metadata(path) {
+        let resolved = match fs::symlink_metadata(path) {
             Ok(_) => path
                 .canonicalize()
                 .map_err(|_| RemoteDbError::InvalidConfig)?,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                let parent = path.parent().ok_or(RemoteDbError::InvalidConfig)?;
-                let parent = if parent.as_os_str().is_empty() {
-                    Path::new(".")
-                } else {
-                    parent
-                };
-                parent
-                    .canonicalize()
-                    .map_err(|_| RemoteDbError::InvalidConfig)?
-                    .join(path.file_name().ok_or(RemoteDbError::InvalidConfig)?)
+                resolve_nearest_ancestor(path)?
             }
             Err(_) => return Err(RemoteDbError::InvalidConfig),
         };
-        if self.0.iter().any(|root| path.starts_with(root)) && (!path.exists() || path.is_file()) {
-            Ok(path)
+        if self.0.iter().any(|root| resolved.starts_with(root))
+            && (!resolved.exists() || resolved.is_file())
+        {
+            Ok(resolved)
         } else {
             Err(RemoteDbError::InvalidConfig)
+        }
+    }
+}
+
+fn resolve_nearest_ancestor(path: &Path) -> Result<PathBuf, RemoteDbError> {
+    let absolute = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .map_err(|_| RemoteDbError::InvalidConfig)?
+            .join(path)
+    };
+    let mut missing = Vec::new();
+    let mut current = absolute.as_path();
+    loop {
+        match fs::symlink_metadata(current) {
+            Ok(_) => {
+                let mut canonical = current
+                    .canonicalize()
+                    .map_err(|_| RemoteDbError::InvalidConfig)?;
+                for component in missing.into_iter().rev() {
+                    canonical.push(component);
+                }
+                return Ok(canonical);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let name = current.file_name().ok_or(RemoteDbError::InvalidConfig)?;
+                missing.push(name.to_os_string());
+                current = current.parent().ok_or(RemoteDbError::InvalidConfig)?;
+            }
+            Err(_) => return Err(RemoteDbError::InvalidConfig),
         }
     }
 }
@@ -117,6 +145,10 @@ impl SqliteRemote {
             connection: Arc::new(Mutex::new(Some(connection))),
             readonly,
         })
+    }
+
+    pub const fn engine_type(&self) -> RemoteDbType {
+        RemoteDbType::Sqlite
     }
 
     pub fn readonly(&self) -> bool {
@@ -245,6 +277,15 @@ fn authorize(context: AuthContext<'_>) -> Authorization {
                     | "foreign_keys"
                     | "integrity_check"
                     | "user_version"
+                    | "journal_mode"
+                    | "page_count"
+                    | "page_size"
+                    | "encoding"
+                    | "table_list"
+                    | "auto_vacuum"
+                    | "synchronous"
+                    | "cache_size"
+                    | "schema_version"
             )) =>
         {
             Authorization::Deny
@@ -266,6 +307,9 @@ fn run_query(
     readonly: bool,
 ) -> Result<QueryResult, RemoteDbError> {
     let start = Instant::now();
+    if readonly && is_mutating(sql) {
+        return Err(RemoteDbError::ReadonlyViolation);
+    }
     let mut batch = Batch::new(connection, sql);
     let mut statement = batch.next()?.ok_or(RemoteDbError::QueryFailed)?;
     if batch.next()?.is_some() {

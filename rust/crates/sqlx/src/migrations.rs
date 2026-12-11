@@ -201,16 +201,19 @@ pub(crate) fn transaction_body(sql: &str, dialect: Dialect) -> Option<&str> {
             ["BEGIN"]
             | [
                 "BEGIN",
-                "TRANSACTION" | "DEFERRED" | "IMMEDIATE" | "EXCLUSIVE",
+                "TRANSACTION" | "WORK" | "DEFERRED" | "IMMEDIATE" | "EXCLUSIVE",
             ]
             | [
                 "BEGIN",
                 "DEFERRED" | "IMMEDIATE" | "EXCLUSIVE",
                 "TRANSACTION",
-            ] if first => {
+            ]
+            | ["START", "TRANSACTION"]
+                if first =>
+            {
                 begin = Some(offset);
             }
-            ["COMMIT" | "END"] | ["COMMIT" | "END", "TRANSACTION"] if begin.is_some() => {
+            ["COMMIT" | "END"] | ["COMMIT" | "END", "TRANSACTION" | "WORK"] if begin.is_some() => {
                 end = Some(start);
             }
             [
@@ -254,8 +257,7 @@ pub(crate) fn mask_tokens(sql: &str, dialect: Dialect, retain_identifiers: bool)
             [quote @ (b'\'' | b'"'), ..] => {
                 let escape = dialect == Dialect::Postgres
                     && quote == b'\''
-                    && cursor > 0
-                    && matches!(bytes[cursor - 1], b'e' | b'E');
+                    && is_escape_string_prefix(bytes, cursor);
                 Some(skip_quote(bytes, cursor + 1, quote, escape))
             }
             [quote @ (b'`' | b'['), ..] if dialect == Dialect::Sqlite => Some(skip_quote(
@@ -334,4 +336,44 @@ pub(crate) fn dollar_delimiter(bytes: &[u8], start: usize) -> Option<Range<usize
         .take_while(|byte| byte.is_ascii_alphanumeric() || **byte == b'_')
         .count();
     (rest.get(tag) == Some(&b'$')).then_some(start..start + tag + 2)
+}
+
+pub(crate) fn is_escape_string_prefix(bytes: &[u8], quote_pos: usize) -> bool {
+    quote_pos > 0
+        && matches!(bytes[quote_pos - 1], b'e' | b'E')
+        && (quote_pos == 1
+            || !matches!(
+                bytes[quote_pos - 2],
+                b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_' | b'$'
+            ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn transaction_body_accepts_postgres_work_and_start_transaction_and_respects_escape_boundaries()
+    {
+        assert_eq!(
+            transaction_body("BEGIN WORK; SELECT 1; COMMIT WORK;", Dialect::Postgres)
+                .map(str::trim),
+            Some("SELECT 1;")
+        );
+        assert_eq!(
+            transaction_body("START TRANSACTION; SELECT 2; END WORK;", Dialect::Postgres)
+                .map(str::trim),
+            Some("SELECT 2;")
+        );
+        assert_eq!(
+            transaction_body("BEGIN; SAVEPOINT s; COMMIT;", Dialect::Postgres),
+            None
+        );
+        // Word-boundary check: WHERE'a\\' is a regular string (NOT E'...'), so the closing quote ends at '\''.
+        let masked = mask("SELECT 1 WHERE'a\\' OR 1=1; BEGIN;", Dialect::Postgres);
+        assert!(masked.contains("BEGIN"));
+        // Real E'a\'' escapes the inner single quote, so BEGIN stays inside the literal and is masked.
+        let escaped = mask("SELECT E'a\\' BEGIN';", Dialect::Postgres);
+        assert!(!escaped.contains("BEGIN"));
+    }
 }

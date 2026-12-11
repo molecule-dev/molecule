@@ -14,7 +14,7 @@ use serde_json::{Map, Value};
 use tokio::{io::AsyncWriteExt, process::Command};
 use uuid::Uuid;
 
-use crate::smtp::{apply_headers, mime_message};
+use crate::smtp::{format_mime_with_headers, mime_message};
 
 pub struct SendmailConfig {
     pub path: PathBuf,
@@ -67,8 +67,8 @@ impl Sendmail {
         headers: http::HeaderMap,
     ) -> Result<SendResult, EmailError> {
         let message_id = format!("<{}@molecule.local>", Uuid::new_v4());
-        let mut encoded = mime_message(message, &message_id)?;
-        apply_headers(&mut encoded, &headers)?;
+        let encoded = mime_message(message, &message_id)?;
+        let raw = format_mime_with_headers(&encoded, &headers)?;
         let envelope = encoded.envelope();
         let from = envelope
             .from()
@@ -79,7 +79,7 @@ impl Sendmail {
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>();
-        let bytes = unix_newlines(&encoded.formatted());
+        let bytes = unix_newlines(&raw);
         tokio::time::timeout(self.config.timeout, async {
             let mut child = Command::new(&self.config.path)
                 .args(["-i", "-f", &from, "--"])

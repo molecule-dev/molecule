@@ -11,7 +11,6 @@ pub(crate) struct State {
     tool_calls: u64,
     invoked_queries: u64,
     grounded_queries: u64,
-    pub(crate) complete: bool,
     pub(crate) response: ResponseMeta,
 }
 
@@ -54,12 +53,6 @@ impl State {
                 .flatten()
             {
                 self.part(part, &mut events);
-            }
-            if candidate["finishReason"]
-                .as_str()
-                .is_some_and(|reason| reason != "FINISH_REASON_UNSPECIFIED")
-            {
-                self.complete = true;
             }
         }
         let usage = &data["usageMetadata"];

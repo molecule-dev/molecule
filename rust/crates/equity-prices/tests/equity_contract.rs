@@ -11,7 +11,8 @@ use molecule_api::equity_prices::{
 };
 use molecule_api::secrets::Definitions;
 use molecule_api_equity_prices::{
-    AlphaVantage, AlphaVantageConfig, Iex, IexConfig, Polygon, PolygonConfig, sanitize_polygon_url,
+    AlphaVantage, AlphaVantageConfig, Iex, IexConfig, POLYGON_MISSING_API_KEY,
+    POLYGON_RATE_LIMITED, POLYGON_UPSTREAM_ERROR, Polygon, PolygonConfig, sanitize_polygon_url,
 };
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -541,4 +542,135 @@ async fn polygon_live_reads_public_equity_fundamentals() {
     assert_eq!(fundamentals.symbol, "IBM");
     assert!(fundamentals.market_cap.is_some_and(|value| value > 0.0));
     assert!(fundamentals.eps.is_some_and(f64::is_finite));
+}
+
+#[tokio::test]
+async fn polygon_enforces_range_caps_error_codes_and_key_redaction() {
+    assert_eq!(POLYGON_RATE_LIMITED, "RATE_LIMITED");
+    assert_eq!(POLYGON_MISSING_API_KEY, "MISSING_API_KEY");
+    assert_eq!(POLYGON_UPSTREAM_ERROR, "UPSTREAM_ERROR");
+
+    let (observed_tx, mut observed_rx) = mpsc::unbounded_channel::<String>();
+    let app = Router::new()
+        .fallback(
+            |State(tx): State<mpsc::UnboundedSender<String>>, OriginalUri(uri): OriginalUri| async move {
+                let path = uri.path().to_owned();
+                tx.send(path.clone()).unwrap();
+                if path.ends_with("/RUST-ERR-STATUS") {
+                    return Json(json!({"status": "ERROR", "error": "unauthorized"})).into_response();
+                }
+                if path.ends_with("/RUST-HTTP-500") {
+                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                }
+                if path.ends_with("/RUST-NO-PRICE") {
+                    return Json(json!({"status": "OK", "results": {"t": 1767326400000000000_i64}}))
+                        .into_response();
+                }
+                if path.ends_with("/RUST-ZERO-EPS") && path.contains("/last/trade/") {
+                    return Json(json!({"status": "OK", "ticker": "RUST-ZERO-EPS", "results": {"p": 50.0, "t": 1767326400000000000_i64}})).into_response();
+                }
+                if path == "/vX/reference/financials" {
+                    return Json(json!({"status": "OK", "results": [{"financials": {"income_statement": {"diluted_earnings_per_share": {"value": 0.0}}}}]})).into_response();
+                }
+                if path.starts_with("/v3/reference/tickers/") {
+                    return Json(json!({"status": "OK", "results": {"ticker": "RUST-ZERO-EPS", "market_cap": 1000}})).into_response();
+                }
+                if path.ends_with("/RUST-LIMIT-NONE") {
+                    return StatusCode::TOO_MANY_REQUESTS.into_response();
+                }
+                if path.ends_with("/RUST-LIMIT-FLOAT") {
+                    return (
+                        StatusCode::TOO_MANY_REQUESTS,
+                        [(header::RETRY_AFTER, "2.2")],
+                    )
+                        .into_response();
+                }
+                if path.contains("/aggs/ticker/MANY/") {
+                    let bars: Vec<Value> = (0..30)
+                        .map(|i| json!({"c": 100.0 + f64::from(i), "t": 1767300000000_i64 + i64::from(i) * 86_400_000}))
+                        .collect();
+                    return Json(json!({"status": "OK", "results": bars})).into_response();
+                }
+                Json(json!({"status": "OK", "results": []})).into_response()
+            },
+        )
+        .with_state(observed_tx);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let secret_key = "polygon-fixture-secret-val";
+    let provider = Polygon::new(
+        Some(secret_key),
+        PolygonConfig {
+            base_url,
+            ..PolygonConfig::default()
+        },
+    )
+    .unwrap();
+
+    // All 8 HistoricalRange values produce exact Polygon aggregate windows.
+    for (range, expected_segment) in [
+        (HistoricalRange::OneDay, "/range/5/minute/"),
+        (HistoricalRange::FiveDays, "/range/30/minute/"),
+        (HistoricalRange::OneMonth, "/range/1/day/"),
+        (HistoricalRange::ThreeMonths, "/range/1/day/"),
+        (HistoricalRange::SixMonths, "/range/1/day/"),
+        (HistoricalRange::OneYear, "/range/1/day/"),
+        (HistoricalRange::FiveYears, "/range/1/week/"),
+        (HistoricalRange::Max, "/range/1/month/"),
+    ] {
+        provider.historical("AAPL", range).await.unwrap();
+        let path = observed_rx.try_recv().unwrap();
+        assert!(
+            path.contains(expected_segment),
+            "expected {expected_segment} in {path}"
+        );
+    }
+
+    // OneMonth slices to the trailing 22 bars.
+    let sliced = provider
+        .historical("MANY", HistoricalRange::OneMonth)
+        .await
+        .unwrap();
+    assert_eq!(sliced.len(), 22);
+    assert_eq!(sliced[0].close, 108.0);
+    assert_eq!(sliced[21].close, 129.0);
+    observed_rx.try_recv().unwrap();
+
+    // Zero EPS does not divide by zero (pe_ratio is None).
+    let zero_eps = provider.fundamentals("RUST-ZERO-EPS").await.unwrap();
+    assert_eq!(zero_eps.eps, Some(0.0));
+    assert_eq!(zero_eps.pe_ratio, None);
+    for _ in 0..3 {
+        observed_rx.try_recv().unwrap();
+    }
+
+    // Error codes & key redaction across status ERROR, HTTP 500, missing price, and 429 variants.
+    for sym in ["RUST-ERR-STATUS", "RUST-HTTP-500", "RUST-NO-PRICE"] {
+        let err = provider.quote(sym).await.unwrap_err();
+        assert_eq!(err.code(), Some(POLYGON_UPSTREAM_ERROR));
+        assert!(!format!("{err:?} {err}").contains(secret_key));
+        observed_rx.try_recv().unwrap();
+    }
+    let no_retry = provider.quote("RUST-LIMIT-NONE").await.unwrap_err();
+    assert_eq!(
+        no_retry,
+        EquityError::RateLimited {
+            retry_after_seconds: None
+        }
+    );
+    assert_eq!(no_retry.code(), Some(POLYGON_RATE_LIMITED));
+    observed_rx.try_recv().unwrap();
+
+    let float_retry = provider.quote("RUST-LIMIT-FLOAT").await.unwrap_err();
+    assert_eq!(
+        float_retry,
+        EquityError::RateLimited {
+            retry_after_seconds: Some(3)
+        }
+    );
+    observed_rx.try_recv().unwrap();
+
+    server.abort();
 }

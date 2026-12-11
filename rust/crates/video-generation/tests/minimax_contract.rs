@@ -285,6 +285,167 @@ async fn minimax_video_validates_inputs_and_normalizes_async_task_lifecycle() {
 }
 
 #[tokio::test]
+async fn minimax_secrets_diagnostics_buckets_and_reference_uris() {
+    let definitions = Definitions::default();
+    MiniMaxVideo::register_secrets(&definitions);
+    assert!(definitions.get("MINIMAX_API_KEY").unwrap().required);
+    let base_def = definitions.get("MINIMAX_BASE_URL").unwrap();
+    assert!(!base_def.required);
+    assert_eq!(base_def.example.as_deref(), Some(DEFAULT_BASE_URL));
+    let model_def = definitions.get("MINIMAX_VIDEO_MODEL").unwrap();
+    assert!(!model_def.required);
+    assert_eq!(model_def.example.as_deref(), Some(DEFAULT_MODEL));
+
+    let (base_url, calls, task) = fixture().await;
+    let key = SecretValue::new("rust-minimax-video-fixture");
+    let provider = MiniMaxVideo::new(
+        &key,
+        MiniMaxVideoConfig {
+            base_url: format!("{base_url}//"),
+            ..MiniMaxVideoConfig::default()
+        },
+    )
+    .unwrap();
+
+    // Diagnostics capture safe vendor error code without leaking private diagnostic text.
+    let err = provider
+        .generate_with_diagnostics(Generate {
+            prompt: "rust-no-retry",
+            ..Generate::default()
+        })
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(err.http, HttpError::Rejected(429));
+    assert_eq!(err.code(), Some("rate_limited"));
+    assert!(!format!("{err:?}").contains("rust-private-fixture-diagnostic"));
+
+    // 2K portrait on base MiniMax-H3 resolves to 2K + 9:16; 2K rejected on other tiers.
+    let portrait = provider
+        .generate(Generate {
+            prompt: "rust-portrait",
+            resolution: Some("1440x2560"),
+            duration_seconds: Some(14.9),
+            ..Generate::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(portrait.id, "rust/portrait");
+    assert_eq!(
+        provider
+            .generate(Generate {
+                prompt: "rust-portrait",
+                model: Some(MINIMAX_MODELS[1]),
+                resolution: Some("1440x2560"),
+                ..Generate::default()
+            })
+            .await
+            .err(),
+        Some(HttpError::InvalidRequest)
+    );
+
+    // Reference URL passthroughs: https://, mm_file://, data:image/png;base64,...; SSRF local URL rejected.
+    for uri in [
+        "https://example.invalid/rust-input.png",
+        "mm_file://file_123-abc",
+        "data:image/png;base64,AQID",
+    ] {
+        let job = provider
+            .generate(Generate {
+                prompt: "rust-public-frame",
+                model: Some(MINIMAX_MODELS[1]),
+                image: Some(ImageInput::Uri(uri)),
+                ..Generate::default()
+            })
+            .await
+            .unwrap();
+        assert_eq!(job.id, "rust/public-frame");
+    }
+    for bad_uri in [
+        "https://user:pass@example.invalid/a.png",
+        "http://service.internal/a.png",
+        "mm_file://bad/slash",
+    ] {
+        assert_eq!(
+            provider
+                .generate(Generate {
+                    prompt: "rust-public-frame",
+                    model: Some(MINIMAX_MODELS[1]),
+                    image: Some(ImageInput::Uri(bad_uri)),
+                    ..Generate::default()
+                })
+                .await
+                .err(),
+            Some(HttpError::InvalidRequest)
+        );
+    }
+
+    // Epoch timestamps on cancelled tasks preserve 1970-01-01T00:00:00.000Z and millisecond precision.
+    let epoch = provider
+        .status_with_diagnostics("rust/epoch")
+        .await
+        .unwrap();
+    assert_eq!(epoch.status, JobState::Failed);
+    assert_eq!(
+        epoch.created_at.as_deref(),
+        Some("1970-01-01T00:00:00.000Z")
+    );
+    assert_eq!(
+        epoch.completed_at.as_deref(),
+        Some("1970-01-01T00:00:01.234Z")
+    );
+    assert_eq!(
+        epoch.error.as_ref().unwrap().error_type.as_deref(),
+        Some("cancelled")
+    );
+
+    // Duration & prompt_expansion validation across tiers.
+    for bad in [
+        Generate {
+            prompt: "rust-text",
+            duration_seconds: Some(3.4),
+            ..Generate::default()
+        },
+        Generate {
+            prompt: "rust-text",
+            model: Some(MINIMAX_MODELS[3]),
+            duration_seconds: Some(4.0),
+            ..Generate::default()
+        },
+        Generate {
+            prompt: "rust-text",
+            duration_seconds: Some(16.0),
+            ..Generate::default()
+        },
+        Generate {
+            prompt: "rust-text",
+            duration_seconds: Some(f64::NAN),
+            ..Generate::default()
+        },
+        Generate {
+            prompt: "   ",
+            ..Generate::default()
+        },
+    ] {
+        assert_eq!(
+            provider.generate(bad).await.err(),
+            Some(HttpError::InvalidRequest)
+        );
+    }
+
+    // Verify wire payloads recorded for portrait (2K / 9:16 / duration 15) and mm_file / data URIs.
+    let wire = calls.wire.lock().unwrap();
+    let portrait_req = wire
+        .iter()
+        .find(|entry| entry[1]["content"][0]["text"] == "rust-portrait")
+        .unwrap();
+    assert_eq!(portrait_req[1]["resolution"], "2K");
+    assert_eq!(portrait_req[1]["ratio"], "9:16");
+    assert_eq!(portrait_req[1]["duration"], 15);
+    task.abort();
+}
+
+#[tokio::test]
 #[ignore = "requires the pinned published MiniMax video provider"]
 async fn minimax_video_matches_published_tasks_and_safe_diagnostics() {
     let (base, calls, task) = fixture().await;

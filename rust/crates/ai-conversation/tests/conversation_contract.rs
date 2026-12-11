@@ -440,3 +440,335 @@ async fn call(
         },
     )
 }
+
+#[tokio::test]
+async fn sqlite_conversation_resolves_named_ai_throttles_after_ownership_and_validates_context() {
+    use std::future::Future;
+    use std::pin::Pin;
+    use std::sync::Mutex;
+
+    use molecule_api::{
+        ai::AiClient,
+        analytics::{
+            ANALYTICS, Analytics, AnalyticsError, Event as AnalyticsEvent, PageView, User,
+        },
+        rate_limit::{Limit, Options, RATE_LIMIT},
+    };
+    use molecule_api_rate_limit::Memory;
+
+    type SeenChats = Arc<Mutex<Vec<(Option<String>, Option<String>)>>>;
+    type TrackedEvents = Arc<Mutex<Vec<(String, Option<serde_json::Map<String, Value>>)>>>;
+
+    struct UsageAi {
+        label: &'static str,
+        seen: SeenChats,
+    }
+
+    impl AiProvider for UsageAi {
+        fn name(&self) -> &str {
+            self.label
+        }
+
+        fn chat(&self, chat: Chat) -> ChatStream<'_> {
+            self.seen
+                .lock()
+                .unwrap()
+                .push((chat.system.clone(), chat.model.clone()));
+            let label = self.label;
+            Box::pin(stream::iter([
+                Ok(Event::Text {
+                    content: format!("named:{label}"),
+                }),
+                Ok(Event::Usage {
+                    usage: Usage {
+                        input_tokens: 11,
+                        output_tokens: 17,
+                        ..Usage::default()
+                    },
+                }),
+            ]))
+        }
+    }
+
+    struct CaptureAnalytics(TrackedEvents);
+
+    impl Analytics for CaptureAnalytics {
+        fn identify<'life0, 'async_trait>(
+            &'life0 self,
+            _: User,
+        ) -> Pin<Box<dyn Future<Output = Result<(), AnalyticsError>> + Send + 'async_trait>>
+        where
+            'life0: 'async_trait,
+            Self: 'async_trait,
+        {
+            Box::pin(async { Ok(()) })
+        }
+
+        fn track<'life0, 'async_trait>(
+            &'life0 self,
+            event: AnalyticsEvent,
+        ) -> Pin<Box<dyn Future<Output = Result<(), AnalyticsError>> + Send + 'async_trait>>
+        where
+            'life0: 'async_trait,
+            Self: 'async_trait,
+        {
+            self.0.lock().unwrap().push((event.name, event.properties));
+            Box::pin(async { Ok(()) })
+        }
+
+        fn page<'life0, 'async_trait>(
+            &'life0 self,
+            _: PageView,
+        ) -> Pin<Box<dyn Future<Output = Result<(), AnalyticsError>> + Send + 'async_trait>>
+        where
+            'life0: 'async_trait,
+            Self: 'async_trait,
+        {
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let registry = Arc::new(Registry::default());
+    let tracked = Arc::new(Mutex::new(Vec::new()));
+    registry.bond(ANALYTICS, Arc::new(CaptureAnalytics(tracked.clone())));
+
+    let secret = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database.clone(), &secret, AuthConfig::default())
+        .await
+        .unwrap();
+    let projects = ProjectStore::open(database.clone(), Dialect::Sqlite)
+        .await
+        .unwrap();
+    let conversations = Conversations::open(database.clone()).await.unwrap();
+    let routes = ConversationRoutes::new(conversations, auth.clone(), registry.clone());
+    let app = auth
+        .router()
+        .merge(Projects::new(projects, auth, registry.clone()).router())
+        .merge(routes.router())
+        .merge(routes.context_router());
+
+    let (_owner, token) = register(&app, "named-owner").await;
+    let (_other, other) = register(&app, "named-other").await;
+    let project = create_project(&app, &token, "named").await;
+    let route = format!("/projects/{project}/chat");
+    let context = format!("{route}/context");
+
+    // 1. Named AI provider resolution + Event::Usage + SSE proxy headers + empty model omitted.
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    AiClient::new(&registry)
+        .set_named_provider(
+            "primary",
+            Arc::new(UsageAi {
+                label: "primary",
+                seen: seen.clone(),
+            }),
+        )
+        .unwrap();
+    let response = raw(
+        &app,
+        "POST",
+        &route,
+        Some(&token),
+        json!({"message": "hello", "model": ""}),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response
+            .headers()
+            .get("x-accel-buffering")
+            .and_then(|v| v.to_str().ok()),
+        Some("no")
+    );
+    assert_eq!(
+        response
+            .headers()
+            .get(header::CONNECTION)
+            .and_then(|v| v.to_str().ok()),
+        Some("keep-alive")
+    );
+    let frames = events(response).await;
+    assert_eq!(frames[0]["type"], "conversation");
+    assert_eq!(frames[1]["content"], "named:primary");
+    assert_eq!(frames[2]["type"], "done");
+    assert_eq!(seen.lock().unwrap().as_slice(), [(None, None)]);
+
+    // Update aiContext and verify validation + ownership-before-body-parse.
+    let (status, bad_other) = call(
+        &app,
+        "PUT",
+        &context,
+        Some(&other),
+        json!({"aiContext": null}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(bad_other["errorKey"], "conversation.error.forbidden");
+
+    for bad_ctx in [
+        json!({"aiContext": null}),
+        json!({"aiContext": []}),
+        json!({"aiContext": "bad"}),
+    ] {
+        let (status, err) = call(&app, "PUT", &context, Some(&token), bad_ctx).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(err["errorKey"], "conversation.error.invalidContext");
+    }
+    let (status, updated) = call(
+        &app,
+        "PUT",
+        &context,
+        Some(&token),
+        json!({"aiContext": {"system": "Be concise"}}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(updated["aiContext"]["system"], "Be concise");
+    // Empty `{}` preserves existing aiContext.
+    let (status, preserved) = call(&app, "PUT", &context, Some(&token), json!({})).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(preserved["aiContext"]["system"], "Be concise");
+
+    // Verify system prompt is forwarded to AI provider.
+    let _ = sse(&app, &route, &token, json!({"message": "with system"})).await;
+    assert_eq!(
+        seen.lock().unwrap().last().unwrap(),
+        &(Some("Be concise".to_owned()), None)
+    );
+
+    // 2. Unbonded RATE_LIMIT passes through (>20 requests with zero 429s).
+    for index in 0..22 {
+        let resp = raw(
+            &app,
+            "POST",
+            &route,
+            Some(&token),
+            json!({"message": format!("burst-{index}")}),
+        )
+        .await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert!(resp.headers().get("ratelimit-limit").is_none());
+        let _ = events(resp).await;
+    }
+
+    // 3. Late-bonded RATE_LIMIT after router() construction is honored, and non-owner 403 runs BEFORE throttle.
+    registry.bond(
+        RATE_LIMIT,
+        Arc::new(Memory::new(Options {
+            limit: Limit {
+                max: 1,
+                ..Limit::default()
+            },
+            ..Options::default()
+        })),
+    );
+    // Non-owner gets 403 and does not burn owner's quota.
+    assert_eq!(
+        call(
+            &app,
+            "POST",
+            &route,
+            Some(&other),
+            json!({"message": "nope"})
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    let allowed = raw(
+        &app,
+        "POST",
+        &route,
+        Some(&token),
+        json!({"message": "one"}),
+    )
+    .await;
+    assert_eq!(allowed.status(), StatusCode::OK);
+    assert_eq!(
+        allowed
+            .headers()
+            .get("ratelimit-limit")
+            .and_then(|v| v.to_str().ok()),
+        Some("1")
+    );
+    let _ = events(allowed).await;
+    let denied = raw(
+        &app,
+        "POST",
+        &route,
+        Some(&token),
+        json!({"message": "two"}),
+    )
+    .await;
+    assert_eq!(denied.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert!(denied.headers().get(header::RETRY_AFTER).is_some());
+
+    // 4. Multi-named AI providers become ambiguous -> aiNotConfigured.
+    registry.bond(
+        RATE_LIMIT,
+        Arc::new(Memory::new(Options {
+            limit: Limit {
+                max: 100,
+                ..Limit::default()
+            },
+            ..Options::default()
+        })),
+    );
+    AiClient::new(&registry)
+        .set_named_provider(
+            "secondary",
+            Arc::new(UsageAi {
+                label: "secondary",
+                seen: seen.clone(),
+            }),
+        )
+        .unwrap();
+    let ambiguous = sse(&app, &route, &token, json!({"message": "ambiguous"})).await;
+    assert_eq!(
+        ambiguous[1]["errorKey"],
+        "conversation.error.aiNotConfigured"
+    );
+
+    // 5. Non-UUID ?conversationId returns 204 for owner, 403 for non-owner.
+    assert_eq!(
+        call(
+            &app,
+            "DELETE",
+            &format!("{route}?conversationId=not-a-uuid"),
+            Some(&token),
+            Value::Null
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        call(
+            &app,
+            "DELETE",
+            &format!("{route}?conversationId=not-a-uuid"),
+            Some(&other),
+            Value::Null
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+
+    // Wait briefly for spawned analytics tasks and verify Event::Usage produced conversation.ai_response.
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let events_logged = tracked.lock().unwrap();
+    assert!(events_logged.iter().any(|(name, props)| {
+        name == "conversation.ai_response"
+            && props.as_ref().is_some_and(|p| {
+                p.get("inputTokens") == Some(&json!(11))
+                    && p.get("outputTokens") == Some(&json!(17))
+                    && p.get("model").is_none()
+            })
+    }));
+}

@@ -43,6 +43,40 @@ impl Default for Options {
     }
 }
 
+impl Options {
+    /// Resolves `cors_origin` from `NODE_ENV`, `APP_ORIGIN`, and `SITE_ORIGIN`
+    /// matching the TypeScript SSE provider default rules.
+    pub fn with_env_cors_origin(mut self) -> Self {
+        let origin = resolve_env_cors_origin(
+            std::env::var("NODE_ENV").ok().as_deref(),
+            std::env::var("APP_ORIGIN").ok().as_deref(),
+            std::env::var("SITE_ORIGIN").ok().as_deref(),
+        );
+        self.cors_origin = HeaderValue::from_str(&origin).ok();
+        self
+    }
+}
+
+/// Resolves the default `Access-Control-Allow-Origin` value from environment inputs.
+///
+/// Outside `production`, returns `"*"`. In `production`, returns `APP_ORIGIN`,
+/// then `SITE_ORIGIN`, falling back to `"*"` if neither is set.
+pub fn resolve_env_cors_origin(
+    node_env: Option<&str>,
+    app_origin: Option<&str>,
+    site_origin: Option<&str>,
+) -> String {
+    if node_env == Some("production") {
+        if let Some(origin) = app_origin.filter(|value| !value.is_empty()) {
+            return origin.to_owned();
+        }
+        if let Some(origin) = site_origin.filter(|value| !value.is_empty()) {
+            return origin.to_owned();
+        }
+    }
+    "*".to_owned()
+}
+
 #[derive(Clone)]
 pub struct Sse {
     rooms: Arc<Ws>,
@@ -260,15 +294,21 @@ impl Subscriber {
             let data = json!({"clientId":self.connection.id});
             return Some((Ok(event("connected", &data)), self));
         }
-        if let Some(room) = self.rooms.pop_front() {
-            let join = self.provider.join_request(&self.connection.id, Some(&room));
-            tokio::select! {
-                biased;
-                () = self.connection.cancellation.cancelled() => return None,
-                () = join => {}
-            }
-        }
         loop {
+            while let Ok(frame) = self.connection.incoming.try_recv() {
+                if valid_event(&frame.event) {
+                    return Some((Ok(event(&frame.event, &frame.data)), self));
+                }
+            }
+            if let Some(room) = self.rooms.pop_front() {
+                let join = self.provider.join_request(&self.connection.id, Some(&room));
+                tokio::select! {
+                    biased;
+                    () = self.connection.cancellation.cancelled() => return None,
+                    () = join => {}
+                }
+                continue;
+            }
             let frame = tokio::select! {
                 biased;
                 () = self.connection.cancellation.cancelled() => return None,

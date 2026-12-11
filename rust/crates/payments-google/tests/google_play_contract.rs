@@ -22,9 +22,12 @@ use molecule_api::{
         NotificationEntitlement, PaymentError, PaymentProvider, SubscriptionStatus,
         VerificationFlow,
     },
+    secrets::Definitions,
 };
 use molecule_api_jwt_jsonwebtoken::JsonWebToken;
-use molecule_api_payments_google::{Config, GooglePlay, normalize_subscription};
+use molecule_api_payments_google::{
+    Config, GooglePlay, is_subscription_active, normalize_subscription,
+};
 use rand::rngs::OsRng;
 use rsa::{
     RsaPrivateKey,
@@ -548,4 +551,146 @@ async fn google_play_live_refuses_synthetic_purchase_without_acknowledgement() {
         outcome.expect("credentialed publisher read accepted and purchase rejected"),
         None
     );
+}
+
+#[tokio::test]
+async fn google_play_registers_secrets_verifies_one_time_purchases_and_normalizes_all_states() {
+    let definitions = Definitions::default();
+    GooglePlay::register_secrets(&definitions);
+    let key_def = definitions
+        .get("GOOGLE_API_SERVICE_KEY_OBJECT")
+        .expect("GOOGLE_API_SERVICE_KEY_OBJECT must be registered");
+    assert!(key_def.required);
+    assert_eq!(
+        key_def.help_url.as_deref(),
+        Some("https://console.cloud.google.com/iam-admin/serviceaccounts")
+    );
+    assert_eq!(
+        key_def.example.as_deref(),
+        Some("{\"type\":\"service_account\",...}")
+    );
+    let pkg_def = definitions
+        .get("GOOGLE_PLAY_PACKAGE_NAME")
+        .expect("GOOGLE_PLAY_PACKAGE_NAME must be registered");
+    assert!(pkg_def.required);
+    assert_eq!(pkg_def.example.as_deref(), Some("com.example.app"));
+
+    // Invalid config validation (bad package name, bad JSON, insecure endpoint).
+    assert_eq!(
+        GooglePlay::new(Config::new("{}".to_owned(), "invalidpackage".to_owned())).err(),
+        Some(PaymentError::Transport(HttpError::InvalidConfiguration))
+    );
+    assert_eq!(
+        GooglePlay::new(Config::new(
+            "not-json".to_owned(),
+            "com.example.app".to_owned()
+        ))
+        .err(),
+        Some(PaymentError::Transport(HttpError::InvalidConfiguration))
+    );
+
+    // is_subscription_active + normalize_subscription across all Google Play states.
+    for (state, expected_status, expected_active) in [
+        (
+            "SUBSCRIPTION_STATE_PENDING",
+            SubscriptionStatus::Pending,
+            false,
+        ),
+        (
+            "SUBSCRIPTION_STATE_ACTIVE",
+            SubscriptionStatus::Active,
+            true,
+        ),
+        (
+            "SUBSCRIPTION_STATE_PAUSED",
+            SubscriptionStatus::Paused,
+            false,
+        ),
+        (
+            "SUBSCRIPTION_STATE_IN_GRACE_PERIOD",
+            SubscriptionStatus::Active,
+            true,
+        ),
+        (
+            "SUBSCRIPTION_STATE_ON_HOLD",
+            SubscriptionStatus::PastDue,
+            false,
+        ),
+        (
+            "SUBSCRIPTION_STATE_CANCELED",
+            SubscriptionStatus::Canceled,
+            false,
+        ),
+        (
+            "SUBSCRIPTION_STATE_EXPIRED",
+            SubscriptionStatus::Expired,
+            false,
+        ),
+        (
+            "SUBSCRIPTION_STATE_UNSPECIFIED",
+            SubscriptionStatus::Unknown,
+            false,
+        ),
+    ] {
+        let payload = json!({
+            "subscriptionState": state,
+            "startTime": "2026-12-01T00:00:00Z",
+            "canceledStateContext": {
+                "userInitiatedCancellation": { "cancelTime": "2026-12-02T00:00:00Z" }
+            },
+            "lineItems": [{
+                "productId": "pro_monthly",
+                "expiryTime": "2099-12-01T00:00:00Z",
+                "latestSuccessfulOrderId": "GPA.1234",
+                "autoRenewingPlan": { "autoRenewEnabled": expected_active }
+            }]
+        });
+        assert_eq!(is_subscription_active(&payload), expected_active);
+        let normalized = normalize_subscription(payload, "pro_monthly");
+        assert_eq!(normalized.provider, "google");
+        assert_eq!(normalized.subscription_id, "GPA.1234");
+        assert_eq!(normalized.status, expected_status);
+        assert_eq!(normalized.is_active, expected_active);
+        assert_eq!(normalized.will_renew, Some(expected_active));
+        assert!(normalized.current_period_start.is_some());
+        assert!(normalized.current_period_end.is_some());
+        assert!(normalized.canceled_at.is_some());
+    }
+
+    // One-time product verification via PaymentProvider::verify_purchase + UTC ms expiry normalization.
+    let local = LocalGoogle::start().await;
+    let provider = &local.provider;
+    assert_eq!(provider.provider_name(), "google");
+
+    let proof = provider
+        .verify_receipt("rust-ok", "rust-product")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        proof.expires_at.as_deref(),
+        Some("2099-12-01T00:00:00.000Z")
+    );
+
+    let one_time = provider
+        .verify_purchase("rust-product-ok", "rust-product")
+        .await
+        .unwrap()
+        .expect("purchased one-time item must verify");
+    assert_eq!(one_time.provider, "google");
+    assert_eq!(one_time.purchase_id, "rust-one-time");
+    assert_eq!(one_time.product_id, "rust-product");
+    assert!(one_time.is_valid);
+    // verify_receipt acknowledged the subscription + verify_purchase acknowledged the one-time product.
+    assert_eq!(local.fixture.acknowledgements.load(Ordering::SeqCst), 2);
+
+    // Canceled one-time purchase returns None without acknowledging.
+    assert!(
+        provider
+            .verify_purchase("rust-product-canceled", "rust-product")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(local.fixture.acknowledgements.load(Ordering::SeqCst), 2);
 }

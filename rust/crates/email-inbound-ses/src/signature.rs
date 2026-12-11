@@ -30,6 +30,18 @@ pub struct PublisherPin {
 }
 
 impl PublisherPin {
+    fn normalized(self) -> Self {
+        let clean = |value: Option<String>| {
+            value
+                .map(|raw| raw.trim().to_owned())
+                .filter(|trimmed| !trimmed.is_empty())
+        };
+        Self {
+            topic_arn: clean(self.topic_arn),
+            account_id: clean(self.account_id),
+        }
+    }
+
     fn validate(&self) -> Result<()> {
         if self
             .topic_arn
@@ -134,6 +146,7 @@ pub(crate) struct Verifier {
 
 impl Verifier {
     pub(crate) fn new(pin: PublisherPin) -> Result<Self> {
+        let pin = pin.normalized();
         pin.validate()?;
         let client = Client::builder()
             .timeout(CERTIFICATE_TIMEOUT)
@@ -145,6 +158,12 @@ impl Verifier {
             client,
             certificates: Mutex::new(IndexMap::new()),
         })
+    }
+
+    pub(crate) fn clear_certificate_cache(&self) {
+        if let Ok(mut cache) = self.certificates.lock() {
+            cache.clear();
+        }
     }
 
     pub(crate) async fn verify(&self, payload: &Notification) -> Result<bool> {

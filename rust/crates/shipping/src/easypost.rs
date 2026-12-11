@@ -6,6 +6,7 @@ use chrono::DateTime;
 use http::{Method, header};
 use molecule_api::{
     http::HttpError,
+    secrets::{Definition, Definitions},
     shipping::{
         DeliveryEstimate, DistanceUnit, MassUnit, MonetaryAmount, Parcel, Shipment, ShipmentQuote,
         ShippingError, ShippingLabel, ShippingProvider, ShippingRate, TrackingEvent,
@@ -50,11 +51,24 @@ impl Default for EasyPostConfig {
 pub struct EasyPost(ServiceClient);
 
 impl EasyPost {
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register(Definition {
+            help_url: Some("https://app.easypost.com/account/api-keys".to_owned()),
+            example: Some("EZAK...".to_owned()),
+            ..Definition::required(
+                "EASYPOST_API_KEY",
+                "EasyPost API key — Copy the test or production API key from EasyPost → Account → API Keys.",
+            )
+        });
+    }
+
     pub fn new(api_key: &str, config: EasyPostConfig) -> Result<Self, ShippingError> {
-        if api_key.trim().is_empty() {
+        let api_key = api_key.trim();
+        if api_key.is_empty() {
             return Err(ShippingError::MissingApiKey);
         }
-        let endpoint = Url::parse(&config.base_url).map_err(|_| HttpError::InvalidConfiguration)?;
+        let base_url = config.base_url.trim_end_matches('/');
+        let endpoint = Url::parse(base_url).map_err(|_| HttpError::InvalidConfiguration)?;
         if !secure_endpoint(&endpoint) {
             return Err(HttpError::InvalidConfiguration.into());
         }

@@ -56,6 +56,25 @@ pub(super) struct Statement {
     pub conditional: Option<ConditionalDdl>,
 }
 
+static PG_CAST: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)::\s*(?:[A-Z_][A-Z0-9_]*\.)?[A-Z_][A-Z0-9_]*(?:\s+(?:VARYING|PRECISION|WITH\s+TIME\s+ZONE|WITHOUT\s+TIME\s+ZONE))?(?:\s*\([^)]*\))?(?:\s*\[\s*\])*",
+    )
+    .expect("fixed PostgreSQL cast pattern")
+});
+static CURRENT_TEMPORAL_DEFAULT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\bDEFAULT\s+(?<expr>CURRENT_DATE|CURRENT_TIME)\b")
+        .expect("fixed temporal default pattern")
+});
+
+/// Translate PostgreSQL-dialect DDL statements into MySQL 8-compatible statements.
+pub fn translate_ddl_to_mysql(sql: &str) -> Vec<String> {
+    translate(sql)
+        .into_iter()
+        .map(|statement| statement.sql)
+        .collect()
+}
+
 pub(super) fn translate(sql: &str) -> Vec<Statement> {
     let code = mask(sql, Dialect::Postgres);
     let mut offset = 0;
@@ -64,23 +83,30 @@ pub(super) fn translate(sql: &str) -> Vec<Statement> {
             let start = offset;
             offset += masked.len();
             let statement = &sql[start..offset];
-            (!masked.trim().trim_end_matches(';').trim().is_empty())
-                .then(|| translate_statement(statement, masked))
+            if masked.trim().trim_end_matches(';').trim().is_empty() {
+                return None;
+            }
+            translate_statement(statement, masked)
         })
         .collect()
 }
 
-fn translate_statement(statement: &str, masked: &str) -> Statement {
+fn translate_statement(statement: &str, masked: &str) -> Option<Statement> {
     let tokens = mask_tokens(statement, Dialect::Postgres, true);
     let mut conditional = None;
     let sql = if let Some(table) = CREATE_TABLE.captures(&tokens) {
         let head = table.get(0).expect("complete table match");
         conditional = table.name("condition").map(|_| ConditionalDdl::Table);
-        translate_table(statement, masked, head.end())
+        strip_pg_casts(&translate_table(statement, masked, head.end()))
     } else if let Some(index) = CREATE_INDEX.captures(&tokens) {
         let columns = index.get(0).expect("complete index match");
         let mut result = statement.to_owned();
         if let Some(end) = closing_paren(masked, columns.end()) {
+            // Functional / expression indexes contain nested '(' inside the index column list;
+            // MySQL rejects PostgreSQL expression indexes without matching syntax, so omit them.
+            if masked[columns.end()..end].contains('(') {
+                return None;
+            }
             // Preflight has already refused a unique partial index.
             if WHERE.is_match(&masked[end + 1..]) {
                 result.truncate(end + 1);
@@ -93,16 +119,16 @@ fn translate_statement(statement: &str, masked: &str) -> Statement {
             result.replace_range(condition.range(), "");
             conditional = Some(ConditionalDdl::Index);
         }
-        result
+        strip_pg_casts(&result)
     } else if let Some(add) = ADD_COLUMN.captures(&tokens) {
         let head = add.get(0).expect("complete ADD COLUMN match");
         // MySQL aborts the whole ALTER if any column is a duplicate.
         // A guarded single-column operation is the only safe duplicate to skip.
         if top_level_commas(&masked[head.end()..]).next().is_some() {
-            return Statement {
-                sql: statement.to_owned(),
+            return Some(Statement {
+                sql: strip_pg_casts(statement),
                 conditional: None,
-            };
+            });
         }
         let mut result = statement[..head.end()].to_owned();
         if let Some(condition) = add.name("condition") {
@@ -117,11 +143,23 @@ fn translate_statement(statement: &str, masked: &str) -> Statement {
         } else {
             result.push_str(&column);
         }
-        result
+        strip_pg_casts(&result)
     } else {
-        statement.to_owned()
+        strip_pg_casts(statement)
     };
-    Statement { sql, conditional }
+    Some(Statement { sql, conditional })
+}
+
+fn strip_pg_casts(sql: &str) -> String {
+    let code = mask(sql, Dialect::Postgres);
+    let mut output = String::with_capacity(sql.len());
+    let mut cursor = 0;
+    for found in PG_CAST.find_iter(&code) {
+        output.push_str(&sql[cursor..found.start()]);
+        cursor = found.end();
+    }
+    output.push_str(&sql[cursor..]);
+    output
 }
 
 fn closing_paren(masked: &str, start: usize) -> Option<usize> {
@@ -233,6 +271,13 @@ fn translate_column(source: &str) -> (String, Option<String>) {
         .map(|function| function.range());
     if let Some(function) = uuid_default {
         translated.replace_range(function, "(UUID())");
+    } else if let Some(temporal) = CURRENT_TEMPORAL_DEFAULT
+        .captures(&code)
+        .and_then(|caps| caps.name("expr"))
+    {
+        let range = temporal.range();
+        let expr = translated[range.clone()].to_owned();
+        translated.replace_range(range, &format!("({expr})"));
     } else if ["JSONB", "JSON", "TEXT", "BLOB", "LONGTEXT", "MEDIUMTEXT"]
         .iter()
         .any(|kind| data_type.as_str().eq_ignore_ascii_case(kind))

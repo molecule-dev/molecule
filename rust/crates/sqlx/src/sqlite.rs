@@ -304,6 +304,14 @@ impl Database for Sqlite {
         })
     }
 
+    fn stats(&self) -> Option<molecule_api::database::PoolStats> {
+        Some(molecule_api::database::PoolStats {
+            total: self.pool.size() as usize,
+            idle: self.pool.num_idle(),
+            waiting: 0,
+        })
+    }
+
     fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
         Box::pin(self.pool.close())
     }

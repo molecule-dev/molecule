@@ -21,6 +21,11 @@ use crate::{
     thread_room_id,
 };
 
+/// Realtime event emitted when a direct message is sent.
+pub const MESSAGE_SENT: &str = "message:sent";
+/// Realtime event emitted when a thread is marked read.
+pub const MESSAGE_READ: &str = "message:read";
+
 #[derive(Debug)]
 pub enum ConversationError {
     Database(DatabaseError),
@@ -42,7 +47,7 @@ impl fmt::Display for ConversationError {
             Self::Database(error) => fmt::Display::fmt(error, output),
             Self::ThreadNotFound => output.write_str("Thread not found"),
             Self::NotParticipant => output.write_str("You are not a participant in this thread"),
-            Self::SelfThread => output.write_str("Cannot create a message thread with yourself"),
+            Self::SelfThread => output.write_str("Cannot start a thread with yourself"),
             Self::InvalidInput => output.write_str("Invalid message input"),
         }
     }
@@ -179,7 +184,7 @@ impl MessageStore {
             ],&[]).await?.ok_or_else(decode_error)?;
             Ok::<Message,ConversationError>(decode(row)?)
         })).await?;
-        self.broadcast(thread, "message:sent", json!(message)).await;
+        self.broadcast(thread, MESSAGE_SENT, json!(message)).await;
         Ok(message)
     }
 
@@ -201,7 +206,7 @@ impl MessageStore {
         })).await?;
         self.broadcast(
             thread,
-            "message:read",
+            MESSAGE_READ,
             json!({"threadId":thread,"readerId":user,"readAt":iso_date(now)}),
         )
         .await;
@@ -356,9 +361,10 @@ fn decode<T: DeserializeOwned>(row: Row) -> Result<T, DatabaseError> {
     for (name, value) in row {
         let value = match value {
             Cell::Null => Value::Null,
-            Cell::Text(text) if name == "attachments" => {
-                serde_json::from_str(&text).map_err(|_| decode_error())?
-            }
+            Cell::Text(text) if name == "attachments" => serde_json::from_str::<Value>(&text)
+                .ok()
+                .filter(Value::is_array)
+                .unwrap_or_else(|| Value::Array(Vec::new())),
             Cell::Text(text) => Value::String(text),
             Cell::Integer(number) => json!(number),
             Cell::Json(value) => value,

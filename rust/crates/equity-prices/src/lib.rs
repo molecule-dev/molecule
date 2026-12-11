@@ -19,7 +19,10 @@ use url::Url;
 
 pub use alpha_vantage::{AlphaVantage, AlphaVantageConfig};
 pub use iex::{Iex, IexConfig};
-pub use polygon::{Polygon, PolygonConfig, sanitize_polygon_url};
+pub use polygon::{
+    POLYGON_MISSING_API_KEY, POLYGON_RATE_LIMITED, POLYGON_UPSTREAM_ERROR, Polygon, PolygonConfig,
+    sanitize_polygon_url,
+};
 
 struct EquityClient {
     client: ServiceClient,

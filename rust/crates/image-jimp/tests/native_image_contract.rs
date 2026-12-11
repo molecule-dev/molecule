@@ -6,7 +6,7 @@ use molecule_api::{
     http::HttpError,
     image::{Crop, Format, IMAGE, ImageProvider, Optimize, Resize, Rotate},
 };
-use molecule_api_image_jimp::{NativeImage, SUPPORTED_FORMATS};
+use molecule_api_image_jimp::{Config, NativeImage, SUPPORTED_FORMATS, get_supported_formats};
 
 #[tokio::test]
 async fn native_image_jimp_dimensions_metadata_crop_and_flips_use_real_decoded_pixels() {
@@ -209,4 +209,214 @@ fn fixture() -> Vec<u8> {
         .write_to(&mut bytes, ImageFormat::Png)
         .unwrap();
     bytes.into_inner()
+}
+
+#[tokio::test]
+async fn native_image_jimp_sniffs_avif_avis_and_webp_inputs_and_covers_codec_edge_cases() {
+    assert_eq!(get_supported_formats(), SUPPORTED_FORMATS);
+    assert_eq!(
+        NativeImage::new(0).unwrap_err().kind,
+        HttpError::Rejected(400)
+    );
+    assert_eq!(
+        NativeImage::new(101).unwrap_err().kind,
+        HttpError::Rejected(400)
+    );
+    let provider = NativeImage::with_config(Config {
+        default_jpeg_quality: 85,
+    })
+    .unwrap();
+
+    // Unsupported WebP, AVIF (avif), and AVIF sequence (avis) inputs all fail early with 415.
+    let webp_magic = b"RIFF\x00\x00\x00\x00WEBP";
+    let avif_magic = b"\x00\x00\x00\x14ftypavif";
+    let avis_magic = b"\x00\x00\x00\x14ftypavis";
+    for magic in [
+        webp_magic.as_slice(),
+        avif_magic.as_slice(),
+        avis_magic.as_slice(),
+    ] {
+        let meta_err = provider.metadata(magic).await.unwrap_err();
+        assert_eq!(meta_err.kind, HttpError::Rejected(415));
+        assert_eq!(
+            meta_err.error_key.as_deref(),
+            Some("image.error.unsupportedFormat")
+        );
+
+        let resize_err = provider
+            .resize(
+                magic,
+                Resize {
+                    width: NonZeroU32::new(4),
+                    ..Resize::default()
+                },
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(resize_err.kind, HttpError::Rejected(415));
+        assert_eq!(
+            resize_err.error_key.as_deref(),
+            Some("image.error.unsupportedFormat")
+        );
+    }
+
+    // Optimize validates output format BEFORE decoding invalid bytes.
+    let opt_err = provider
+        .optimize(
+            b"not-an-image",
+            Some(Optimize {
+                format: Some(Format::Webp),
+                ..Optimize::default()
+            }),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(opt_err.kind, HttpError::Rejected(415));
+    assert_eq!(
+        opt_err.error_key.as_deref(),
+        Some("image.error.unsupportedFormat")
+    );
+
+    // Empty and corrupt buffers fail with 400.
+    assert_eq!(
+        provider.metadata(&[]).await.unwrap_err().kind,
+        HttpError::Rejected(400)
+    );
+    assert_eq!(
+        provider.metadata(b"not an image").await.unwrap_err().kind,
+        HttpError::Rejected(400)
+    );
+
+    // Height-only and empty resize preserve proportions.
+    let input = fixture();
+    let by_height = provider
+        .resize(
+            &input,
+            Resize {
+                height: NonZeroU32::new(4),
+                ..Resize::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        image::load_from_memory(&by_height).unwrap().dimensions(),
+        (8, 4)
+    );
+    let unchanged = provider.resize(&input, Resize::default()).await.unwrap();
+    assert_eq!(
+        image::load_from_memory(&unchanged).unwrap().dimensions(),
+        (4, 2)
+    );
+
+    // Optimize with None preserves PNG format; invalid quality rejected.
+    let optimized_same = provider.optimize(&input, None).await.unwrap();
+    assert_eq!(
+        provider.metadata(&optimized_same).await.unwrap().format,
+        "png"
+    );
+    assert_eq!(
+        provider
+            .convert(&input, Format::Jpeg, Some(0))
+            .await
+            .unwrap_err()
+            .kind,
+        HttpError::Rejected(400)
+    );
+    assert_eq!(
+        provider
+            .optimize(
+                &input,
+                Some(Optimize {
+                    quality: Some(101),
+                    ..Optimize::default()
+                })
+            )
+            .await
+            .unwrap_err()
+            .kind,
+        HttpError::Rejected(400)
+    );
+
+    // BMP decode + metadata format name == "bmp" + opaque has_alpha == false.
+    let opaque = RgbaImage::from_fn(2, 4, |x, y| Rgba([(x * 80) as u8, (y * 50) as u8, 10, 255]));
+    let mut bmp_bytes = Cursor::new(Vec::new());
+    DynamicImage::from(opaque)
+        .write_to(&mut bmp_bytes, ImageFormat::Bmp)
+        .unwrap();
+    let bmp_bytes = bmp_bytes.into_inner();
+    let bmp_meta = provider.metadata(&bmp_bytes).await.unwrap();
+    assert_eq!(
+        (
+            bmp_meta.width,
+            bmp_meta.height,
+            bmp_meta.format.as_str(),
+            bmp_meta.has_alpha
+        ),
+        (2, 4, "bmp", false)
+    );
+
+    // Portrait thumbnail & rotation angles (0, 180, 270, -90, 360, NaN, Inf).
+    let thumb = provider
+        .thumbnail(&bmp_bytes, NonZeroU32::new(2).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(
+        image::load_from_memory(&thumb).unwrap().dimensions(),
+        (2, 2)
+    );
+    let rot_neg90 = provider
+        .rotate(
+            &input,
+            Rotate {
+                angle: -90.0,
+                background: None,
+            },
+        )
+        .await
+        .unwrap();
+    let rot_270 = provider
+        .rotate(
+            &input,
+            Rotate {
+                angle: 270.0,
+                background: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        image::load_from_memory(&rot_neg90).unwrap().to_rgba8(),
+        image::load_from_memory(&rot_270).unwrap().to_rgba8()
+    );
+    let rot_180 = provider
+        .rotate(
+            &input,
+            Rotate {
+                angle: 180.0,
+                background: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        image::load_from_memory(&rot_180).unwrap().dimensions(),
+        (4, 2)
+    );
+    for bad_angle in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert_eq!(
+            provider
+                .rotate(
+                    &input,
+                    Rotate {
+                        angle: bad_angle,
+                        background: None,
+                    }
+                )
+                .await
+                .unwrap_err()
+                .kind,
+            HttpError::Rejected(400)
+        );
+    }
 }

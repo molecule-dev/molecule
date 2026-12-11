@@ -6,12 +6,13 @@ use http::HeaderMap;
 use molecule_api::{
     bond::Registry,
     email::EMAILS,
-    email_inbound::{Header, InboundEmailProvider, InboundError, Payload, Reply},
-    secrets::SecretValue,
+    email_inbound::{Attachment, Header, InboundEmailProvider, InboundError, Payload, Reply},
+    secrets::{Definitions, SecretValue},
 };
 use molecule_api_aws_services::{AwsCredentials, Config, Ses};
 use molecule_api_email_inbound_ses::{
     MimeOverrides, Notification, PublisherPin, SesInbound, canonical_fields, parse_raw_mime,
+    register_secrets, split_references, unwrap_message_id,
 };
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -226,4 +227,252 @@ async fn ses_inbound_reply_retains_threading_in_signed_outbound_ses_request() {
         .unwrap();
     assert_eq!(result.id, "<rust-reply-fixture@email.amazonses.com>");
     task.abort();
+}
+
+#[tokio::test]
+async fn ses_inbound_registers_secrets_validates_payloads_and_dispatches_reply_overrides() {
+    let definitions = Definitions::default();
+    register_secrets(&definitions);
+    for (key, required) in [
+        ("AWS_ACCESS_KEY_ID", true),
+        ("AWS_SECRET_ACCESS_KEY", true),
+        ("AWS_SES_REGION", true),
+        ("AWS_SES_INBOUND_TOPIC_ARN", false),
+        ("AWS_SES_INBOUND_ACCOUNT_ID", false),
+    ] {
+        let def = definitions
+            .get(key)
+            .unwrap_or_else(|| panic!("missing {key}"));
+        assert_eq!(def.required, required);
+    }
+
+    assert_eq!(
+        unwrap_message_id(Some(" <msg-1@example.test> ")).as_deref(),
+        Some("msg-1@example.test")
+    );
+    assert_eq!(unwrap_message_id(Some("<>")), None);
+    assert_eq!(unwrap_message_id(None), None);
+    assert_eq!(
+        split_references(Some("<a@x>   <b@x>")),
+        vec!["<a@x>".to_owned(), "<b@x>".to_owned()]
+    );
+    assert!(split_references(None).is_empty());
+
+    // Invalid pin configuration fails closed at construction time.
+    assert!(matches!(
+        SesInbound::new(
+            PublisherPin {
+                topic_arn: Some("not-an-arn".to_owned()),
+                account_id: None,
+            },
+            Arc::new(Registry::default()),
+        ),
+        Err(InboundError::NotConfigured)
+    ));
+    assert!(matches!(
+        SesInbound::new(
+            PublisherPin {
+                topic_arn: None,
+                account_id: Some("123".to_owned()),
+            },
+            Arc::new(Registry::default()),
+        ),
+        Err(InboundError::NotConfigured)
+    ));
+
+    // UnsubscribeConfirmation + malformed payloads + invalid signature bodies.
+    let provider = SesInbound::new(
+        PublisherPin {
+            topic_arn: Some(TOPIC.to_owned()),
+            account_id: None,
+        },
+        Arc::new(Registry::default()),
+    )
+    .unwrap();
+    assert!(
+        !provider
+            .verify_signature(&HeaderMap::new(), b"not-json")
+            .await
+            .unwrap()
+    );
+    assert!(provider.supports_reply());
+
+    let mut unsub = notification("UnsubscribeConfirmation", "unsubscribed".to_owned());
+    unsub["SubscribeURL"] = json!("https://sns.us-east-1.amazonaws.com/?Action=Confirm");
+    unsub["Token"] = json!("tok-unsub");
+    let unsub_email = provider
+        .parse_webhook(
+            &HeaderMap::new(),
+            Payload::Fields(unsub.as_object().unwrap()),
+        )
+        .await
+        .unwrap();
+    assert_eq!(unsub_email.subject, "__sns:UnsubscribeConfirmation");
+    assert_eq!(
+        unsub_email.headers["x-sns-subscribe-url"].first(),
+        Some("https://sns.us-east-1.amazonaws.com/?Action=Confirm")
+    );
+
+    for bad in [
+        b"not json".as_slice(),
+        br#"{"foo":"bar"}"#.as_slice(),
+        serde_json::to_vec(&notification("Notification", "not-json".to_owned()))
+            .unwrap()
+            .as_slice(),
+        serde_json::to_vec(&envelope(Some("!!!not-base64!!!".to_owned())))
+            .unwrap()
+            .as_slice(),
+    ] {
+        assert_eq!(
+            provider
+                .parse_webhook(&HeaderMap::new(), Payload::Raw(bad))
+                .await
+                .unwrap_err(),
+            InboundError::InvalidPayload
+        );
+    }
+
+    // reply_to without a bonded outbound email transport fails with NotConfigured.
+    let mut no_recipient = parse_raw_mime(MIME.as_bytes(), MimeOverrides::default()).unwrap();
+    no_recipient.to.clear();
+    assert_eq!(
+        provider
+            .reply_to(
+                &no_recipient,
+                Reply {
+                    text_body: Some("hi".to_owned()),
+                    ..Reply::default()
+                },
+            )
+            .await
+            .unwrap_err(),
+        InboundError::NotConfigured
+    );
+
+    // Explicit null mail fields and line-wrapped base64 SES content parse cleanly.
+    let wrapped_mime = STANDARD.encode(MIME.as_bytes());
+    let wrapped_mime = wrapped_mime
+        .as_bytes()
+        .chunks(64)
+        .map(|chunk| std::str::from_utf8(chunk).unwrap())
+        .collect::<Vec<_>>()
+        .join("\r\n");
+    let wrapped_sns = serde_json::to_vec(&json!({
+        "Type": "Notification",
+        "MessageId": "sns-wrapped",
+        "TopicArn": "arn:aws:sns:us-east-1:123456789012:inbound",
+        "Message": serde_json::to_string(&json!({
+            "mail": {
+                "messageId": "ses-wrapped",
+                "timestamp": "2026-04-03T02:01:00.000Z",
+                "source": null,
+                "destination": null,
+                "headers": null,
+                "commonHeaders": null
+            },
+            "content": wrapped_mime
+        })).unwrap(),
+        "Timestamp": "2026-04-03T02:01:00.000Z",
+        "SignatureVersion": "1",
+        "Signature": "AAAA",
+        "SigningCertURL": "https://sns.us-east-1.amazonaws.com/SimpleNotificationService.pem"
+    }))
+    .unwrap();
+    let parsed_wrapped = provider
+        .parse_webhook(&HeaderMap::new(), Payload::Raw(&wrapped_sns))
+        .await
+        .unwrap();
+    assert_eq!(parsed_wrapped.id, "ses-wrapped");
+    assert_eq!(parsed_wrapped.subject, "Rust thread");
+
+    // Whitespace-only PublisherPin normalizes to empty/unconfigured cleanly, and cache clear works.
+    let blank_pin = SesInbound::new(
+        PublisherPin {
+            topic_arn: Some("   ".to_owned()),
+            account_id: Some(String::new()),
+        },
+        Arc::new(Registry::default()),
+    )
+    .unwrap();
+    blank_pin.clear_certificate_cache();
+    assert_eq!(
+        blank_pin
+            .verify_signature(&HeaderMap::new(), &wrapped_sns)
+            .await
+            .unwrap_err(),
+        InboundError::NotConfigured
+    );
+
+    // reply_to with explicit from override and attachment dispatches cleanly.
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let handler = post(|Json(request): Json<Value>| async move {
+            assert_eq!(request["FromEmailAddress"], "override@desk.example");
+            let raw = STANDARD
+                .decode(request["Content"]["Raw"]["Data"].as_str().unwrap())
+                .unwrap();
+            let text = String::from_utf8_lossy(&raw);
+            assert!(text.contains("note.txt"));
+            Json(json!({"MessageId": "override-id"}))
+        });
+        axum::serve(
+            listener,
+            Router::new().route("/v2/email/outbound-emails", handler),
+        )
+        .await
+        .unwrap();
+    });
+    let outbound = Ses::new(
+        AwsCredentials {
+            access_key_id: SecretValue::new("rust-ses-synthetic-id"),
+            secret_access_key: SecretValue::new("rust-ses-synthetic-signing"),
+            session_token: None,
+        },
+        Config {
+            region: "eu-west-1".to_owned(),
+            endpoint: Some(format!("http://{address}")),
+            timeout: Duration::from_secs(3),
+        },
+    )
+    .unwrap();
+    let bonds = Arc::new(Registry::default());
+    bonds.bond(EMAILS, Arc::new(outbound));
+    let inbound = SesInbound::new(PublisherPin::default(), bonds).unwrap();
+    // With an outbound transport bonded, missing reply `from` and empty `original.to` returns InvalidReply.
+    assert_eq!(
+        inbound
+            .reply_to(
+                &no_recipient,
+                Reply {
+                    text_body: Some("hi".to_owned()),
+                    ..Reply::default()
+                },
+            )
+            .await
+            .unwrap_err(),
+        InboundError::InvalidReply
+    );
+    let original = parse_raw_mime(MIME.as_bytes(), MimeOverrides::default()).unwrap();
+    let sent = inbound
+        .reply_to(
+            &original,
+            Reply {
+                from: Some("override@desk.example".to_owned()),
+                subject: Some("Custom subject".to_owned()),
+                text_body: Some("Attached".to_owned()),
+                attachments: Some(vec![Attachment {
+                    name: "note.txt".to_owned(),
+                    content_type: "text/plain".to_owned(),
+                    content_base64: STANDARD.encode("hello attachment"),
+                    size_bytes: Some(16),
+                    content_id: Some("cid-1".to_owned()),
+                }]),
+                ..Reply::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(sent.id, "<override-id@eu-west-1.amazonses.com>");
+    server.abort();
 }

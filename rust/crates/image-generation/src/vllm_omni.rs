@@ -1,6 +1,6 @@
 //! OpenAI-compatible image operations against a self-hosted vLLM-Omni server.
 
-use std::time::Duration;
+use std::{fmt, time::Duration};
 
 use async_trait::async_trait;
 use http::{Method, header::AUTHORIZATION};
@@ -11,12 +11,16 @@ use molecule_api::ai_image_generation::{
 use molecule_api::http::HttpError;
 use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use molecule_api_http::hosted_services::secure_services_endpoint;
-use molecule_api_http::{Incoming, ServiceClient, accepted, json, send};
+use molecule_api_http::{Incoming, ServiceClient, json, json_with_limit, send};
 use reqwest::multipart::{Form, Part};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use url::Url;
 
 use super::decode_image;
+
+pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(300);
+const MAX_ERROR_BYTES: usize = 8 * 1024;
 
 pub const QWEN_IMAGE_2_1_MODEL: &str = "Qwen/Qwen-Image-2.1";
 pub const QWEN_IMAGE_2_1_MAX_REFERENCE_IMAGES: usize = 10;
@@ -46,6 +50,34 @@ pub const MINIMAX_H3_IMAGE_SIZES: [(&str, &str); 8] = [
 ];
 const MAX_REFERENCE_BYTES: usize = 20 * 1024 * 1024;
 
+/// Bounded failure details from a vLLM-Omni server (HTTP status and optional error code).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VllmOmniImageError {
+    pub http: HttpError,
+    code: Option<String>,
+}
+
+impl VllmOmniImageError {
+    /// Returns a bounded error code or type from the server's error body, when present.
+    pub fn code(&self) -> Option<&str> {
+        self.code.as_deref()
+    }
+}
+
+impl From<HttpError> for VllmOmniImageError {
+    fn from(http: HttpError) -> Self {
+        Self { http, code: None }
+    }
+}
+
+impl fmt::Display for VllmOmniImageError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.http.fmt(formatter)
+    }
+}
+
+impl std::error::Error for VllmOmniImageError {}
+
 pub struct VllmConfig {
     pub base_url: String,
     pub default_model: String,
@@ -57,7 +89,7 @@ impl VllmConfig {
         Self {
             base_url: base_url.into(),
             default_model: QWEN_IMAGE_2_1_MODEL.to_owned(),
-            timeout: Duration::from_secs(300),
+            timeout: DEFAULT_TIMEOUT,
         }
     }
 }
@@ -93,38 +125,58 @@ impl VllmOmni {
     pub fn from_environment() -> Result<Self, HttpError> {
         let base =
             std::env::var("VLLM_OMNI_BASE_URL").map_err(|_| HttpError::InvalidConfiguration)?;
+        if base.trim().is_empty() {
+            return Err(HttpError::InvalidConfiguration);
+        }
         let mut config = VllmConfig::new(base);
-        if let Ok(model) = std::env::var("VLLM_OMNI_MODEL") {
-            if !model.is_empty() {
-                config.default_model = model;
-            }
+        if let Ok(model) = std::env::var("VLLM_OMNI_MODEL")
+            && !model.is_empty()
+        {
+            config.default_model = model;
         }
         let secret = std::env::var("VLLM_OMNI_API_KEY")
             .ok()
+            .filter(|value| !value.is_empty())
             .map(SecretValue::new);
         Self::new(secret.as_ref(), config)
     }
 
     pub fn register_secrets(definitions: &Definitions) {
-        definitions.register(Definition::required(
-            "VLLM_OMNI_BASE_URL",
-            "Endpoint of the self-hosted vLLM-Omni server.",
-        ));
-        for (key, description) in [
-            ("VLLM_OMNI_API_KEY", "Optional bearer key for vLLM-Omni."),
-            ("VLLM_OMNI_MODEL", "Optional default vLLM-Omni image model."),
-        ] {
-            let mut item = Definition::required(key, description);
-            item.required = false;
-            definitions.register(item);
-        }
+        definitions.register_many([
+            Definition {
+                help_url: Some("https://github.com/vllm-project/vllm-omni".to_owned()),
+                example: Some("http://localhost:8091".to_owned()),
+                ..Definition::required(
+                    "VLLM_OMNI_BASE_URL",
+                    "vLLM-Omni server URL — The base URL of your own vLLM-Omni server (started with `vllm serve <model> --omni --port <port>`), without the /v1 path.",
+                )
+            },
+            Definition {
+                required: false,
+                help_url: Some("https://github.com/vllm-project/vllm-omni".to_owned()),
+                example: Some("my-server-key".to_owned()),
+                ..Definition::required(
+                    "VLLM_OMNI_API_KEY",
+                    "vLLM-Omni API key — Only if your vLLM-Omni server is started with an API key; sent as a Bearer token. Leave unset for a server without auth.",
+                )
+            },
+            Definition {
+                required: false,
+                help_url: Some("https://github.com/vllm-project/vllm-omni".to_owned()),
+                example: Some(QWEN_IMAGE_2_1_MODEL.to_owned()),
+                ..Definition::required(
+                    "VLLM_OMNI_MODEL",
+                    "vLLM-Omni model id — The model your vLLM-Omni server serves. Defaults to Qwen/Qwen-Image-2.1.",
+                )
+            },
+        ]);
     }
 
     async fn generate_request(
         &self,
         payload: Generation<'_>,
         seed: Option<u32>,
-    ) -> Result<GenerationResult, ImageError> {
+    ) -> Result<GenerationResult, VllmOmniImageError> {
         let response = send(
             self.client
                 .request(Method::POST, &["images", "generations"])?
@@ -140,7 +192,7 @@ impl VllmOmni {
         model: &str,
         format: OutputFormat,
         seed: Option<u32>,
-    ) -> Result<GenerationResult, ImageError> {
+    ) -> Result<GenerationResult, VllmOmniImageError> {
         let response = send(
             self.client
                 .request(Method::POST, &["images", "edits"])?
@@ -148,6 +200,58 @@ impl VllmOmni {
         )
         .await?;
         parse(response, model, format, seed).await
+    }
+
+    /// Generates an image while preserving bounded vLLM-Omni failure status and error code.
+    pub async fn generate_with_diagnostics(
+        &self,
+        params: Generate<'_>,
+    ) -> Result<GenerationResult, VllmOmniImageError> {
+        let model = params.model.unwrap_or(&self.default_model);
+        let family = ModelFamily::of(model);
+        self.generate_request(
+            Generation {
+                model,
+                prompt: params.prompt,
+                n: params.count.unwrap_or(1),
+                response_format: "b64_json",
+                size: family.size(params.size),
+                negative_prompt: None,
+                num_inference_steps: None,
+                true_cfg_scale: None,
+                seed: None,
+            },
+            None,
+        )
+        .await
+    }
+
+    /// Edits an image while preserving bounded vLLM-Omni failure status and error code.
+    pub async fn edit_with_diagnostics(
+        &self,
+        params: Edit<'_>,
+    ) -> Result<GenerationResult, VllmOmniImageError> {
+        let model = params.model.unwrap_or(&self.default_model);
+        let family = ModelFamily::of(model);
+        if (family == ModelFamily::H3 && params.mask.is_some())
+            || family
+                .reference_cap()
+                .is_some_and(|cap| params.images.len() >= cap)
+        {
+            return Err(HttpError::InvalidRequest.into());
+        }
+        let mut form = edit_form(model, params.prompt, params.count, family.size(params.size));
+        for (index, reference) in std::iter::once(params.image)
+            .chain(params.images.iter().copied())
+            .enumerate()
+        {
+            form = form.part("image", image_part(reference, &format!("image-{index}"))?);
+        }
+        if let Some(mask) = params.mask {
+            form = form.part("mask_image", image_part(mask, "mask")?);
+        }
+        self.edit_request(form, model, OutputFormat::Png, None)
+            .await
     }
 }
 
@@ -313,13 +417,47 @@ struct ReplyImage {
     revised_prompt: Option<String>,
 }
 
+#[derive(Deserialize)]
+struct VendorFailure {
+    error: Option<Value>,
+}
+
+fn vendor_code(error: &Value) -> Option<String> {
+    let raw = error
+        .get("code")
+        .filter(|value| !value.is_null())
+        .or_else(|| error.get("type").filter(|value| !value.is_null()))?;
+    let text = match raw {
+        Value::Number(number) => number.to_string(),
+        Value::String(text) => text.clone(),
+        _ => return None,
+    };
+    (!text.is_empty()
+        && text.len() <= 64
+        && text
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-')))
+    .then_some(text)
+}
+
 async fn parse(
     response: Incoming,
     model: &str,
     format: OutputFormat,
     seed: Option<u32>,
-) -> Result<GenerationResult, ImageError> {
-    let result: Reply = json(accepted(response)?).await?;
+) -> Result<GenerationResult, VllmOmniImageError> {
+    let status = response.status();
+    if !status.is_success() {
+        let code = json_with_limit::<VendorFailure>(response, MAX_ERROR_BYTES)
+            .await
+            .ok()
+            .and_then(|reply| vendor_code(&reply.error?));
+        return Err(VllmOmniImageError {
+            http: HttpError::Rejected(status.as_u16()),
+            code,
+        });
+    }
+    let result: Reply = json(response).await?;
     let images = result
         .data
         .unwrap_or_default()
@@ -353,19 +491,26 @@ fn edit_form(model: &str, prompt: &str, count: Option<u32>, size: Option<String>
     form
 }
 
-fn image_part(input: ImageInput<'_>, name: &str) -> Result<Part, ImageError> {
+fn image_part(input: ImageInput<'_>, name: &str) -> Result<Part, HttpError> {
+    let is_data_uri = |value: &str| {
+        value
+            .trim()
+            .get(..5)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("data:"))
+    };
     let input = match input {
-        ImageInput::Uri(value) if value.starts_with("data:") => ImageInput::Base64(value),
+        ImageInput::Uri(value) if is_data_uri(value) => ImageInput::Base64(value.trim()),
         value => value,
     };
     let input = match input {
-        ImageInput::Base64(value) if value.starts_with("data:") => {
-            let (prefix, data) = value.split_once(',').ok_or(HttpError::InvalidRequest)?;
-            if !matches!(
-                prefix,
-                "data:image/png;base64" | "data:image/jpeg;base64" | "data:image/webp;base64"
-            ) {
-                return Err(HttpError::InvalidRequest.into());
+        ImageInput::Base64(value) if is_data_uri(value) => {
+            let trimmed = value.trim();
+            let (prefix, data) = trimmed.split_once(',').ok_or(HttpError::InvalidRequest)?;
+            if !prefix.eq_ignore_ascii_case("data:image/png;base64")
+                && !prefix.eq_ignore_ascii_case("data:image/jpeg;base64")
+                && !prefix.eq_ignore_ascii_case("data:image/webp;base64")
+            {
+                return Err(HttpError::InvalidRequest);
             }
             ImageInput::Base64(data)
         }
@@ -379,10 +524,10 @@ fn image_part(input: ImageInput<'_>, name: &str) -> Result<Part, ImageError> {
     } else {
         ("image/png", "png")
     };
-    Ok(Part::bytes(bytes)
+    Part::bytes(bytes)
         .file_name(format!("{name}.{extension}"))
         .mime_str(mime)
-        .map_err(|_| HttpError::InvalidRequest)?)
+        .map_err(|_| HttpError::InvalidRequest)
 }
 
 #[async_trait]
@@ -401,23 +546,9 @@ impl ImageProvider for VllmOmni {
     }
 
     async fn generate(&self, params: Generate<'_>) -> Result<GenerationResult, ImageError> {
-        let model = params.model.unwrap_or(&self.default_model);
-        let family = ModelFamily::of(model);
-        self.generate_request(
-            Generation {
-                model,
-                prompt: params.prompt,
-                n: params.count.unwrap_or(1),
-                response_format: "b64_json",
-                size: family.size(params.size),
-                negative_prompt: None,
-                num_inference_steps: None,
-                true_cfg_scale: None,
-                seed: None,
-            },
-            None,
-        )
-        .await
+        self.generate_with_diagnostics(params)
+            .await
+            .map_err(|error| error.http.into())
     }
 
     async fn generate_detailed(
@@ -445,30 +576,13 @@ impl ImageProvider for VllmOmni {
             params.seed,
         )
         .await
+        .map_err(|error| error.http.into())
     }
 
     async fn edit(&self, params: Edit<'_>) -> Result<GenerationResult, ImageError> {
-        let model = params.model.unwrap_or(&self.default_model);
-        let family = ModelFamily::of(model);
-        if (family == ModelFamily::H3 && params.mask.is_some())
-            || family
-                .reference_cap()
-                .is_some_and(|cap| params.images.len() >= cap)
-        {
-            return Err(HttpError::InvalidRequest.into());
-        }
-        let mut form = edit_form(model, params.prompt, params.count, family.size(params.size));
-        for (index, reference) in std::iter::once(params.image)
-            .chain(params.images.iter().copied())
-            .enumerate()
-        {
-            form = form.part("image", image_part(reference, &format!("image-{index}"))?);
-        }
-        if let Some(mask) = params.mask {
-            form = form.part("mask_image", image_part(mask, "mask")?);
-        }
-        self.edit_request(form, model, OutputFormat::Png, None)
+        self.edit_with_diagnostics(params)
             .await
+            .map_err(|error| error.http.into())
     }
 
     async fn transform(&self, params: Transform<'_>) -> Result<GenerationResult, ImageError> {
@@ -504,6 +618,8 @@ impl ImageProvider for VllmOmni {
             form = form.text("seed", seed.to_string());
         }
         form = form.part("image", image_part(params.image, "image")?);
-        self.edit_request(form, model, format, settings.seed).await
+        self.edit_request(form, model, format, settings.seed)
+            .await
+            .map_err(|error| error.http.into())
     }
 }

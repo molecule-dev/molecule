@@ -388,3 +388,248 @@ async fn deepl_live_reads_supported_languages_and_usage() {
             .any(|entry| entry.language == "DE" && !entry.name.is_empty())
     );
 }
+
+#[tokio::test]
+async fn deepl_registers_secrets_validates_config_and_rejects_invalid_requests() {
+    let definitions = Definitions::default();
+    DeepL::register_secrets(&definitions);
+    let definition = definitions.get("DEEPL_API_KEY").unwrap();
+    assert!(definition.required);
+    assert_eq!(
+        definition.help_url.as_deref(),
+        Some("https://www.deepl.com/en/your-account/keys")
+    );
+    assert_eq!(definition.example.as_deref(), Some("279a2e9d-...:fx"));
+
+    assert_eq!(
+        DeepL::new("", Config::default()).err(),
+        Some(HttpError::InvalidConfiguration)
+    );
+    assert_eq!(
+        DeepL::new(
+            "rust-deepl-fixture",
+            Config {
+                base_url: Some("http://example.test".to_owned()),
+                ..Config::default()
+            },
+        )
+        .err(),
+        Some(HttpError::InvalidConfiguration)
+    );
+    assert_eq!(
+        DeepL::new(
+            "rust-deepl-fixture",
+            Config {
+                base_url: Some("https://api.deepl.com?foo=bar".to_owned()),
+                ..Config::default()
+            },
+        )
+        .err(),
+        Some(HttpError::InvalidConfiguration)
+    );
+    assert_eq!(
+        DeepL::new(
+            "rust-deepl-fixture",
+            Config {
+                timeout: std::time::Duration::ZERO,
+                ..Config::default()
+            },
+        )
+        .err(),
+        Some(HttpError::InvalidConfiguration)
+    );
+    assert!(DeepL::new("rust-deepl-fixture:fx", Config::default()).is_ok());
+    assert!(DeepL::new("rust-deepl-fixture", Config::default()).is_ok());
+
+    let (base, mut observed, task) = listener().await;
+    let provider = DeepL::new(
+        "rust-deepl-fixture",
+        Config {
+            base_url: Some(base),
+            ..Config::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        provider
+            .translate(&TranslateParams::new(Text::One("hello".to_owned()), ""))
+            .await,
+        Err(HttpError::InvalidRequest)
+    );
+    assert!(observed.try_recv().is_err());
+    task.abort();
+}
+
+#[tokio::test]
+async fn deepl_retries_transient_statuses_handles_options_and_decodes_entities_strictly() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let observed_bodies = Arc::new(std::sync::Mutex::new(Vec::<Value>::new()));
+    let observed_paths = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+
+    let app_calls = calls.clone();
+    let app_bodies = observed_bodies.clone();
+    let app_paths = observed_paths.clone();
+    let app = Router::new()
+        .route(
+            "/v2/translate",
+            post(move |Json(body): Json<Value>| {
+                let calls = app_calls.clone();
+                let bodies = app_bodies.clone();
+                async move {
+                    let first = body["text"][0].as_str().unwrap().to_owned();
+                    bodies.lock().unwrap().push(body);
+                    let attempt = calls.fetch_add(1, Ordering::Relaxed);
+                    match first.as_str() {
+                        "rust-529" if attempt == 0 => (
+                            StatusCode::from_u16(529).unwrap(),
+                            [(header::RETRY_AFTER, "0")],
+                        )
+                            .into_response(),
+                        "rust-exhaust" => (
+                            StatusCode::TOO_MANY_REQUESTS,
+                            [(header::RETRY_AFTER, "0")],
+                        )
+                            .into_response(),
+                        "rust-403" => StatusCode::FORBIDDEN.into_response(),
+                        "rust-dup <x>0</x>" => Json(json!({
+                            "translations": [{"text": "<x>0</x> <x>0</x>", "detected_source_language": "EN"}]
+                        }))
+                        .into_response(),
+                        "rust-oob <x>0</x>" => Json(json!({
+                            "translations": [{"text": "<x>9</x>", "detected_source_language": "EN"}]
+                        }))
+                        .into_response(),
+                        "rust-entities <x>0</x>" => Json(json!({
+                            "translations": [{
+                                "text": "&#39; &#x27; &quot; &apos; &nbsp; &#+65; &#x+41; &unknown; &#99999999; &lt;x&gt;0&lt;/x&gt; <x>0</x>",
+                                "detected_source_language": "EN"
+                            }]
+                        }))
+                        .into_response(),
+                        other => Json(json!({
+                            "translations": [{"text": other, "detected_source_language": "EN"}]
+                        }))
+                        .into_response(),
+                    }
+                }
+            }),
+        )
+        .route(
+            "/v2/languages",
+            get(move |OriginalUri(uri): OriginalUri| {
+                let paths = app_paths.clone();
+                async move {
+                    paths
+                        .lock()
+                        .unwrap()
+                        .push(uri.path_and_query().unwrap().to_string());
+                    Json(json!([{"language": "EN", "name": "English"}]))
+                }
+            }),
+        );
+    let tcp = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", tcp.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(tcp, app).await.unwrap() });
+
+    let provider = DeepL::new(
+        "rust-deepl-fixture",
+        Config {
+            base_url: Some(base),
+            default_formality: Formality::More,
+            default_model_type: ModelType::QualityOptimized,
+            ..Config::default()
+        },
+    )
+    .unwrap();
+
+    // Transient 529 retries and succeeds on second attempt.
+    let ok = provider
+        .translate(&TranslateParams::new(
+            Text::One("rust-529".to_owned()),
+            "DE",
+        ))
+        .await
+        .unwrap();
+    assert_eq!(ok.translations[0].text, "rust-529");
+    assert_eq!(calls.load(Ordering::Relaxed), 2);
+
+    // Retry exhaustion stops after 4 total attempts (1 initial + 3 retries).
+    calls.store(0, Ordering::Relaxed);
+    assert_eq!(
+        provider
+            .translate(&TranslateParams::new(
+                Text::One("rust-exhaust".to_owned()),
+                "DE"
+            ))
+            .await,
+        Err(HttpError::Rejected(429))
+    );
+    assert_eq!(calls.load(Ordering::Relaxed), 4);
+
+    // Non-retryable 403 fails on first attempt.
+    calls.store(0, Ordering::Relaxed);
+    assert_eq!(
+        provider
+            .translate(&TranslateParams::new(
+                Text::One("rust-403".to_owned()),
+                "DE"
+            ))
+            .await,
+        Err(HttpError::Rejected(403))
+    );
+    assert_eq!(calls.load(Ordering::Relaxed), 1);
+
+    // Param-level default overrides omit formality and model_type on the wire.
+    let mut override_params = TranslateParams::new(Text::One("rust-override".to_owned()), "FR");
+    override_params.formality = Some(Formality::Default);
+    override_params.model_type = Some(ModelType::LatencyOptimized);
+    override_params.preserve_formatting = Some(true);
+    override_params.tag_handling = Some(TagHandling::Xml);
+    override_params.source_lang = Some(String::new());
+    override_params.glossary_id = Some(String::new());
+    override_params.context = Some(String::new());
+    provider.translate(&override_params).await.unwrap();
+    let wire = observed_bodies.lock().unwrap().last().unwrap().clone();
+    assert!(wire.get("formality").is_none());
+    assert!(wire.get("model_type").is_none());
+    assert!(wire.get("source_lang").is_none());
+    assert!(wire.get("glossary_id").is_none());
+    assert!(wire.get("context").is_none());
+    assert_eq!(wire["preserve_formatting"], true);
+    assert_eq!(wire["tag_handling"], "xml");
+
+    // Duplicate & out-of-range placeholders fail strictly.
+    let mut dup = TranslateParams::new(Text::One("rust-dup {{a}}".to_owned()), "DE");
+    dup.protect = vec!["{{a}}".to_owned()];
+    assert_eq!(
+        provider.translate(&dup).await,
+        Err(HttpError::InvalidResponse)
+    );
+    let mut oob = TranslateParams::new(Text::One("rust-oob {{a}}".to_owned()), "DE");
+    oob.protect = vec!["{{a}}".to_owned()];
+    assert_eq!(
+        provider.translate(&oob).await,
+        Err(HttpError::InvalidResponse)
+    );
+
+    // Strict entity decoding: valid decimal/hex/named entities decode, leading '+' in numeric entities is NOT decoded, and literal &lt;x&gt;0&lt;/x&gt; is not substituted.
+    let mut ent = TranslateParams::new(Text::One("rust-entities {{a}}".to_owned()), "DE");
+    ent.protect = vec!["{{a}}".to_owned()];
+    let decoded = provider.translate(&ent).await.unwrap();
+    assert_eq!(
+        decoded.translations[0].text,
+        "' ' \" ' \u{a0} &#+65; &#x+41; &unknown; &#99999999; <x>0</x> {{a}}"
+    );
+
+    // Languages without type and with Source type.
+    provider.supported_languages(None).await.unwrap();
+    provider
+        .supported_languages(Some(LanguageType::Source))
+        .await
+        .unwrap();
+    assert_eq!(
+        observed_paths.lock().unwrap().as_slice(),
+        ["/v2/languages", "/v2/languages?type=source"]
+    );
+    server.abort();
+}

@@ -3,6 +3,7 @@ use std::{sync::Arc, time::Duration};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use http::{Method, header};
 use molecule_api::{
+    analytics::{BondFailure, BondFailures},
     bond::Registry,
     email::{EMAILS, EmailError, EmailTransport, Message, Recipients, SendFuture, SendResult},
     http::HttpError,
@@ -16,7 +17,7 @@ use serde_json::Value;
 use url::Url;
 use uuid::Uuid;
 
-use crate::smtp::{apply_headers, mime_message};
+use crate::smtp::{format_mime_with_headers, mime_message};
 
 const API_KEY: &str = "MAILGUN_API_KEY";
 const DOMAIN: &str = "MAILGUN_DOMAIN";
@@ -81,6 +82,7 @@ pub struct Mailgun {
     http: ServiceClient,
     domain: String,
     test_mode: bool,
+    failures: Option<Arc<BondFailures>>,
 }
 
 impl Mailgun {
@@ -102,7 +104,13 @@ impl Mailgun {
             http,
             domain: options.domain,
             test_mode,
+            failures: None,
         })
+    }
+
+    pub fn with_failure_tracking(mut self, failures: Arc<BondFailures>) -> Self {
+        self.failures = Some(failures);
+        self
     }
 
     pub fn from_env() -> Result<Self, EmailError> {
@@ -169,19 +177,32 @@ impl EmailTransport for Mailgun {
 
     fn send_mail_with_headers(&self, message: Message, headers: http::HeaderMap) -> SendFuture<'_> {
         Box::pin(async move {
-            if message.subject.contains(['\r', '\n']) || message.to.as_slice().is_empty() {
-                return Err(EmailError::InvalidMessage);
-            }
-            let recipients = [Some(&message.to), message.cc.as_ref(), message.bcc.as_ref()]
-                .into_iter()
-                .flatten()
-                .flat_map(Recipients::as_slice)
-                .map(|address| address.as_str().to_owned())
-                .collect::<Vec<_>>();
-            let id = format!("<{}@{}>", Uuid::new_v4(), self.domain);
-            let mut encoded = mime_message(message, &id)?;
-            apply_headers(&mut encoded, &headers)?;
-            let encoded = encoded.formatted();
+            let prepare = || -> Result<(Vec<String>, Vec<u8>), EmailError> {
+                if message.subject.contains(['\r', '\n']) || message.to.as_slice().is_empty() {
+                    return Err(EmailError::InvalidMessage);
+                }
+                let recipients = [Some(&message.to), message.cc.as_ref(), message.bcc.as_ref()]
+                    .into_iter()
+                    .flatten()
+                    .flat_map(Recipients::as_slice)
+                    .map(|address| address.as_str().to_owned())
+                    .collect::<Vec<_>>();
+                let id = format!("<{}@{}>", Uuid::new_v4(), self.domain);
+                let encoded = mime_message(message, &id)?;
+                let bytes = format_mime_with_headers(&encoded, &headers)?;
+                Ok((recipients, bytes))
+            };
+            let (recipients, encoded) = prepare().inspect_err(|_| {
+                if let Some(failures) = &self.failures {
+                    failures.track(BondFailure {
+                        bond: "emails-mailgun",
+                        operation: "prepare",
+                        error_name: "EmailMessageError",
+                        message: None,
+                        detail: None,
+                    });
+                }
+            })?;
             let part = Part::bytes(encoded)
                 .file_name("molecule.eml")
                 .mime_str("message/rfc822")
@@ -197,11 +218,23 @@ impl EmailTransport for Mailgun {
                 .http
                 .request(Method::POST, &["v3", &self.domain, "messages.mime"])
                 .map_err(|_| EmailError::InvalidConfig)?;
-            let response = send(request.multipart(form))
-                .await
-                .map_err(transport_error)?;
+            let response = send(request.multipart(form)).await.map_err(|error| {
+                if let Some(failures) = &self.failures {
+                    failures.track(BondFailure {
+                        bond: "emails-mailgun",
+                        operation: "send",
+                        error_name: "MailgunError",
+                        message: None,
+                        detail: None,
+                    });
+                }
+                transport_error(error)
+            })?;
             let status = response.status();
             if !status.is_success() {
+                if let Some(failures) = &self.failures {
+                    failures.track_http("emails-mailgun", "send", "MailgunHttp", status.as_u16());
+                }
                 if self.test_mode
                     && status.as_u16() == 403
                     && body(response).await.is_ok_and(|body| {

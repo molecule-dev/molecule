@@ -12,7 +12,8 @@ use molecule_api::content::{
     CONTENT, CONTENT_VALIDATION, ContentProvider, ContentReadOptions, ContentSource,
 };
 use molecule_api_content_markdown::{
-    Markdown, MarkdownConfig, SlugSource, parse_front_matter, split_front_matter, valid_slug,
+    Markdown, MarkdownConfig, SlugSource, content_error, parse_front_matter, split_front_matter,
+    valid_slug,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -527,4 +528,90 @@ async fn directory_scan_is_sorted_recursive_and_fails_on_duplicate_or_malformed_
         .await
         .expect_err("missing directory");
     assert!(absent.reason.contains("content directory cannot be read"));
+}
+
+#[tokio::test]
+async fn markdown_helpers_custom_extensions_non_directory_and_month_dates() {
+    let err = content_error("/x.md", "because", Some(3));
+    assert_eq!(err.code(), CONTENT_VALIDATION);
+    assert_eq!(err.to_string(), "/x.md:3: because");
+    assert_eq!(
+        content_error("/x.md", "plain", None).to_string(),
+        "/x.md: plain"
+    );
+
+    // Empty front matter parses as empty mapping.
+    let empty_fm = Markdown::default()
+        .parse(
+            ContentSource {
+                source: "---\n---\nBody",
+                path: "/posts/empty-fm.md",
+            },
+            &ContentReadOptions::default(),
+        )
+        .unwrap();
+    assert!(empty_fm.front_matter.is_empty());
+    assert_eq!(empty_fm.body, "Body");
+
+    // Null slug / null draft fail loudly just like TS.
+    for (source, expected) in [
+        ("---\nslug: null\n---\nbody", "slug must be a string"),
+        ("---\ndraft: null\n---\nbody", "draft must be true or false"),
+    ] {
+        let err = Markdown::default()
+            .parse(
+                ContentSource {
+                    source,
+                    path: "/posts/nulls.md",
+                },
+                &ContentReadOptions::default(),
+            )
+            .unwrap_err();
+        assert!(err.reason.contains(expected), "{}", err.reason);
+    }
+
+    // English month-name dates parse as local midnight matching JS Date.
+    for value in ["'Sep 7, 2026'", "'September 7, 2026'", "'7 Sep 2026'"] {
+        let record = Markdown::default()
+            .parse(
+                ContentSource {
+                    source: &format!("---\ndate: {value}\n---\nbody"),
+                    path: "/posts/month.md",
+                },
+                &ContentReadOptions::default(),
+            )
+            .unwrap();
+        let expected = Local
+            .with_ymd_and_hms(2026, 9, 7, 0, 0, 0)
+            .earliest()
+            .unwrap()
+            .to_utc()
+            .to_rfc3339_opts(SecondsFormat::Millis, true);
+        assert_eq!(record.date, Some(expected));
+    }
+
+    // read_directory rejects a regular file path, supports custom extensions + filename slugs + tie-break by slug.
+    let root = Fixture::new();
+    root.write("b-post.mdx", "---\nslug: ignored\ndate: 2026-09-07\n---\nb");
+    root.write("a-post.mdx", "---\nslug: ignored\ndate: 2026-09-07\n---\na");
+    let file_path = root.0.join("a-post.mdx");
+    let not_dir = Markdown::default()
+        .read_directory(file_path.to_str().unwrap(), &ContentReadOptions::default())
+        .await
+        .unwrap_err();
+    assert!(not_dir.reason.contains("content path is not a directory"));
+
+    let custom = Markdown::new(MarkdownConfig {
+        extensions: vec![".MDX".to_owned()],
+        slug_from: SlugSource::Filename,
+        ..MarkdownConfig::default()
+    });
+    let records = custom
+        .read_directory(root.directory(), &ContentReadOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(
+        records.iter().map(|r| r.slug.as_str()).collect::<Vec<_>>(),
+        ["a-post", "b-post"]
+    );
 }

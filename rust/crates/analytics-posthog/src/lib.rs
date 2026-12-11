@@ -7,11 +7,12 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use http::{Request, Uri, header};
 use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, Properties, User};
 use molecule_api::http::{HttpClient, HttpError};
+use molecule_api::logger::{Entry, Level, Logger};
 use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use molecule_api_http::Fetch;
 use serde::Serialize;
 use serde_json::{
-    Value,
+    Map, Value,
     value::{RawValue, to_raw_value},
 };
 use url::Url;
@@ -133,23 +134,52 @@ impl PostHog {
         Ok(provider)
     }
 
+    /// Buffer events like [`Self::buffered`], logging one actionable warning
+    /// naming `POSTHOG_API_KEY` when credentials are missing so callers do not
+    /// experience silent no-op delivery without a log breadcrumb.
+    pub fn buffered_with_logger(
+        api_key: Option<String>,
+        options: Options,
+        buffer: BufferOptions,
+        logger: &dyn Logger,
+    ) -> Result<Self, HttpError> {
+        let provider = Self::buffered(api_key, options, buffer)?;
+        if !provider.is_enabled() {
+            let fields = Map::from_iter([("key".to_owned(), Value::String(API_KEY.to_owned()))]);
+            logger.emit(Entry {
+                level: Level::Warn,
+                message: "[analytics] POSTHOG_API_KEY is not configured; PostHog analytics delivery is disabled.",
+                fields: &fields,
+            });
+        }
+        Ok(provider)
+    }
+
+    /// Whether delivery is active (an API key was provided).
+    pub fn is_enabled(&self) -> bool {
+        self.delivery.is_some()
+    }
+
     /// Read credentials, host, and group type from the environment and start
     /// the default buffered provider on the current Tokio runtime.
     pub fn from_env() -> Result<Self, HttpError> {
+        Self::from_env_with(|key| std::env::var(key).ok())
+    }
+
+    /// Read credentials, host, and group type via a custom environment lookup
+    /// and start the default buffered provider on the current Tokio runtime.
+    pub fn from_env_with<F>(lookup: F) -> Result<Self, HttpError>
+    where
+        F: Fn(&str) -> Option<String>,
+    {
         let mut options = Options::default();
-        if let Ok(host) = std::env::var("POSTHOG_HOST")
-            && !host.is_empty()
-        {
+        if let Some(host) = lookup("POSTHOG_HOST").filter(|value| !value.is_empty()) {
             options.host = host;
         }
-        if let Ok(group) = std::env::var("POSTHOG_GROUP_TYPE") {
+        if let Some(group) = lookup("POSTHOG_GROUP_TYPE").filter(|value| !value.is_empty()) {
             options.group_type = group;
         }
-        Self::buffered(
-            std::env::var(API_KEY).ok(),
-            options,
-            BufferOptions::default(),
-        )
+        Self::buffered(lookup(API_KEY), options, BufferOptions::default())
     }
 
     /// Stop accepting buffered events and confirm queued deliveries.

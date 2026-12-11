@@ -1,13 +1,17 @@
+use chrono::{DateTime, Utc};
 use http::{HeaderMap, Method};
 use molecule_api::{
     middleware::body::MAX_JSON_BYTES,
-    payments::{PaymentError, SubscriptionStatus},
+    payments::{NotificationEntitlement, PaymentError, PaymentNotification, SubscriptionStatus},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use url::Url;
 
-use crate::{PayPal, Subscription, model::timestamp, provider::paypal_host};
+use crate::{
+    BillingInfo, PayPal, Payer, Subscription, model::timestamp, provider::paypal_host,
+    subscription_status,
+};
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct WebhookEvent {
@@ -32,6 +36,8 @@ pub struct NotificationSubscription {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub customer_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub transaction_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub product_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub price_id: Option<String>,
@@ -45,6 +51,35 @@ pub struct NotificationSubscription {
 #[derive(Deserialize)]
 struct VerificationResponse {
     verification_status: Option<String>,
+}
+
+#[derive(Default, Deserialize)]
+struct WebhookSubscription {
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    status: Option<String>,
+    #[serde(default)]
+    plan_id: Option<String>,
+    #[serde(default)]
+    subscriber: Option<Payer>,
+    #[serde(default)]
+    billing_info: Option<BillingInfo>,
+}
+
+fn map_event_type(event_type: &str) -> String {
+    match event_type {
+        "BILLING.SUBSCRIPTION.CREATED" | "BILLING.SUBSCRIPTION.ACTIVATED" => "created",
+        "BILLING.SUBSCRIPTION.UPDATED"
+        | "BILLING.SUBSCRIPTION.RE-ACTIVATED"
+        | "PAYMENT.SALE.COMPLETED" => "renewed",
+        "BILLING.SUBSCRIPTION.CANCELLED" => "canceled",
+        "BILLING.SUBSCRIPTION.SUSPENDED" => "paused",
+        "BILLING.SUBSCRIPTION.EXPIRED" => "expired",
+        "PAYMENT.SALE.REFUNDED" | "PAYMENT.SALE.REVERSED" => "refund",
+        _ => event_type,
+    }
+    .to_owned()
 }
 
 impl PayPal {
@@ -122,27 +157,78 @@ impl PayPal {
         let Some(event) = self.verify_webhook(headers, raw).await? else {
             return Ok(None);
         };
-        let kind = match event.kind.as_str() {
-            "BILLING.SUBSCRIPTION.CREATED" | "BILLING.SUBSCRIPTION.ACTIVATED" => "created",
-            "BILLING.SUBSCRIPTION.UPDATED"
-            | "BILLING.SUBSCRIPTION.RE-ACTIVATED"
-            | "PAYMENT.SALE.COMPLETED" => "renewed",
-            "BILLING.SUBSCRIPTION.CANCELLED" => "canceled",
-            "BILLING.SUBSCRIPTION.SUSPENDED" => "paused",
-            "BILLING.SUBSCRIPTION.EXPIRED" => "expired",
-            "PAYMENT.SALE.REFUNDED" | "PAYMENT.SALE.REVERSED" => "refund",
-            _ => &event.kind,
-        }
-        .to_owned();
+        Ok(Some(self.build_notification(&event).await))
+    }
+
+    pub(crate) async fn verify_payment_notification(
+        &self,
+        headers: &HeaderMap,
+        raw: &[u8],
+    ) -> Result<Option<PaymentNotification>, PaymentError> {
+        let Some(event) = self.verify_webhook(headers, raw).await? else {
+            return Ok(None);
+        };
+        let notification = self.build_notification(&event).await;
+        let Some(subscription) = notification.subscription else {
+            return Ok(None);
+        };
+        let Some(transaction_id) = subscription.transaction_id.filter(|id| !id.is_empty()) else {
+            return Ok(None);
+        };
+        let id = event
+            .id
+            .filter(|id| !id.is_empty())
+            .or_else(|| {
+                headers
+                    .get("paypal-transmission-id")
+                    .and_then(|value| value.to_str().ok())
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_owned)
+            })
+            .ok_or(PaymentError::InvalidEvent)?;
+        let created_at = headers
+            .get("paypal-transmission-time")
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| DateTime::parse_from_rfc3339(value).ok())
+            .map(|value| value.timestamp())
+            .unwrap_or_else(|| Utc::now().timestamp());
+        let entitlement = match notification.kind.as_str() {
+            "canceled" | "expired" | "refund" | "revoked" => NotificationEntitlement::Revoke,
+            _ if subscription.is_active => NotificationEntitlement::Renew {
+                product_id: subscription.product_id,
+                price_id: subscription.price_id,
+                expires_at: subscription.expires_at,
+                auto_renews: subscription.auto_renews,
+            },
+            _ => NotificationEntitlement::Observe,
+        };
+        Ok(Some(PaymentNotification {
+            id,
+            created_at,
+            event_type: notification.kind,
+            transaction_id,
+            customer_id: subscription.customer_id,
+            recurring_receipt: None,
+            entitlement,
+        }))
+    }
+
+    async fn build_notification(&self, event: &WebhookEvent) -> Notification {
+        let kind = map_event_type(&event.kind);
         let subscription = if event.kind.starts_with("BILLING.SUBSCRIPTION.") {
-            serde_json::from_value::<Subscription>(Value::Object(event.resource)).ok()
+            serde_json::from_value::<WebhookSubscription>(Value::Object(event.resource.clone()))
+                .ok()
         } else if event.kind.starts_with("PAYMENT.SALE.") {
             match event
                 .resource
                 .get("billing_agreement_id")
                 .and_then(Value::as_str)
             {
-                Some(id) => self.get_subscription(id).await.ok(),
+                Some(id) => self
+                    .get_subscription(id)
+                    .await
+                    .ok()
+                    .map(WebhookSubscription::from),
                 None => None,
             }
         } else {
@@ -152,25 +238,47 @@ impl PayPal {
             Some(subscription) => Some(self.notification_fields(subscription).await),
             None => None,
         };
-        Ok(Some(Notification { kind, subscription }))
+        Notification { kind, subscription }
     }
 
-    async fn notification_fields(&self, subscription: Subscription) -> NotificationSubscription {
-        let plan = if subscription.plan_id.is_empty() {
-            None
-        } else {
-            self.get_plan(&subscription.plan_id).await.ok()
+    async fn notification_fields(
+        &self,
+        subscription: WebhookSubscription,
+    ) -> NotificationSubscription {
+        let plan_id = subscription.plan_id.filter(|id| !id.is_empty());
+        let plan = match plan_id.as_deref() {
+            Some(id) => self.get_plan(id).await.ok(),
+            None => None,
         };
-        let normalized = subscription.normalize(plan.as_ref());
-        let expires_at = subscription.expiry().map(timestamp);
+        let raw_status = subscription.status.as_deref().unwrap_or_default();
+        let status = subscription_status(raw_status);
+        let is_active = raw_status == "ACTIVE";
+        let expires_at = subscription
+            .billing_info
+            .and_then(|info| info.next_billing_time)
+            .and_then(|value| DateTime::parse_from_rfc3339(&value).ok())
+            .map(|value| timestamp(value.to_utc()));
         NotificationSubscription {
             customer_id: subscription.subscriber.and_then(|payer| payer.payer_id),
+            transaction_id: subscription.id.filter(|id| !id.is_empty()),
             product_id: plan.map(|plan| plan.product_id),
-            price_id: (!subscription.plan_id.is_empty()).then_some(subscription.plan_id),
+            price_id: plan_id,
             expires_at,
-            auto_renews: normalized.will_renew.unwrap_or(false),
-            status: normalized.status,
-            is_active: normalized.is_active,
+            auto_renews: is_active,
+            status,
+            is_active,
+        }
+    }
+}
+
+impl From<Subscription> for WebhookSubscription {
+    fn from(value: Subscription) -> Self {
+        Self {
+            id: Some(value.id),
+            status: Some(value.status),
+            plan_id: Some(value.plan_id),
+            subscriber: value.subscriber,
+            billing_info: value.billing_info,
         }
     }
 }

@@ -167,3 +167,285 @@ async fn pglite_archive_roundtrips_native_rows_and_sequences_with_the_original_e
     assert_eq!(output.rows[0]["id"], Cell::Integer(2));
     restored.close().await;
 }
+
+#[tokio::test]
+async fn pglite_archive_handles_leading_slash_ts_tar_and_rejects_unsafe_or_corrupt_archives() {
+    use std::collections::BTreeMap;
+    use std::io::Write;
+
+    use flate2::{Compression, write::GzEncoder};
+    use molecule_api::project_archive::ExternalRecord;
+    use molecule_api_database_pglite::archive::{
+        DEFAULT_MAX_DATA_DIR_BYTES, DUMP_FORMAT, KIND, extract_archive, parse_data_dir,
+    };
+    use sha2::{Digest, Sha256};
+
+    assert_eq!(DEFAULT_MAX_DATA_DIR_BYTES, 2 * 1024 * 1024 * 1024);
+
+    // parse_data_dir handles memory://, normalizes /a/./b, and rejects schemes and traversal.
+    assert_eq!(parse_data_dir("memory://").unwrap(), DataDir::Memory);
+    assert_eq!(
+        parse_data_dir("/tmp/./pglite/data").unwrap(),
+        DataDir::Folder(PathBuf::from("/tmp/pglite/data"))
+    );
+    assert_eq!(parse_data_dir("idb://app"), Err(Error::UnsafePath));
+    assert_eq!(parse_data_dir("relative/path"), Err(Error::UnsafePath));
+    assert_eq!(parse_data_dir("/tmp/../escape"), Err(Error::UnsafePath));
+    assert_eq!(parse_data_dir("   "), Err(Error::InvalidInput));
+
+    // Build a TypeScript-style tar.gz where every entry has a leading '/' ("/PG_VERSION", "/base/1").
+    let build_tar_gz = |entries: &[(&str, Option<&[u8]>)]| -> Vec<u8> {
+        let mut tar_bytes = Vec::new();
+        {
+            let mut builder = tar::Builder::new(&mut tar_bytes);
+            for (name, data) in entries {
+                let mut header = tar::Header::new_gnu();
+                if let Some(bytes) = data {
+                    header.set_entry_type(tar::EntryType::Regular);
+                    header.set_size(bytes.len() as u64);
+                    header.set_mode(0o600);
+                    header.set_cksum();
+                    builder.append_data(&mut header, *name, *bytes).unwrap();
+                } else {
+                    header.set_entry_type(tar::EntryType::Directory);
+                    header.set_size(0);
+                    header.set_mode(0o700);
+                    header.set_cksum();
+                    builder
+                        .append_data(&mut header, *name, std::io::empty())
+                        .unwrap();
+                }
+            }
+            builder.finish().unwrap();
+        }
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+        encoder.write_all(&tar_bytes).unwrap();
+        encoder.finish().unwrap()
+    };
+
+    // Note: tar::Builder rejects absolute paths by default in append_data, so craft raw GNU header path for leading '/'.
+    let build_raw_leading_slash_tar_gz = |paths: &[(&str, &[u8])]| -> Vec<u8> {
+        let mut tar_bytes = Vec::new();
+        for (name, data) in paths {
+            let mut block = [0u8; 512];
+            block[0..name.len()].copy_from_slice(name.as_bytes());
+            block[100..107].copy_from_slice(b"0000600");
+            block[108..115].copy_from_slice(b"0000000");
+            block[116..123].copy_from_slice(b"0000000");
+            let size_oct = format!("{:011o}", data.len());
+            block[124..135].copy_from_slice(size_oct.as_bytes());
+            block[136..147].copy_from_slice(b"00000000000");
+            block[148..156].fill(b' ');
+            block[156] = b'0';
+            block[257..263].copy_from_slice(b"ustar\0");
+            block[263..265].copy_from_slice(b"00");
+            let sum: u32 = block.iter().map(|b| u32::from(*b)).sum();
+            let cksum = format!("{sum:06o}\0 ");
+            block[148..156].copy_from_slice(cksum.as_bytes());
+            tar_bytes.extend_from_slice(&block);
+            tar_bytes.extend_from_slice(data);
+            let rem = data.len() % 512;
+            if rem != 0 {
+                tar_bytes.extend(std::iter::repeat_n(0u8, 512 - rem));
+            }
+        }
+        tar_bytes.extend(std::iter::repeat_n(0u8, 1024));
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+        encoder.write_all(&tar_bytes).unwrap();
+        encoder.finish().unwrap()
+    };
+
+    let scratch = tempfile::tempdir().unwrap();
+    let ts_archive =
+        build_raw_leading_slash_tar_gz(&[("/PG_VERSION", b"17\n"), ("/base/1", b"ok")]);
+    let ts_dest = scratch.path().join("ts-extracted");
+    extract_archive(&ts_archive, &ts_dest, 64 * 1024).unwrap();
+    assert_eq!(
+        fs::read_to_string(ts_dest.join("PG_VERSION")).unwrap(),
+        "17\n"
+    );
+    assert_eq!(fs::read_to_string(ts_dest.join("base/1")).unwrap(), "ok");
+
+    // Multi-member gzip succeeds.
+    let member_archive = build_tar_gz(&[("PG_VERSION", Some(b"17\n"))]);
+    let mut multi = member_archive.clone();
+    let empty_member = {
+        let enc = GzEncoder::new(Vec::new(), Compression::default());
+        enc.finish().unwrap()
+    };
+    multi.extend_from_slice(&empty_member);
+    let multi_dest = scratch.path().join("multi-extracted");
+    extract_archive(&multi, &multi_dest, 64 * 1024).unwrap();
+    assert_eq!(
+        fs::read_to_string(multi_dest.join("PG_VERSION")).unwrap(),
+        "17\n"
+    );
+
+    // Path traversal inside tar is rejected with UnsafePath.
+    let traversal = build_raw_leading_slash_tar_gz(&[("../escape", b"bad")]);
+    assert_eq!(
+        extract_archive(&traversal, &scratch.path().join("trav"), 64 * 1024),
+        Err(Error::UnsafePath)
+    );
+
+    // Duplicate normalized entries ("PG_VERSION" and "/PG_VERSION") are rejected.
+    let dup = build_raw_leading_slash_tar_gz(&[("PG_VERSION", b"17\n"), ("/PG_VERSION", b"17\n")]);
+    assert_eq!(
+        extract_archive(&dup, &scratch.path().join("dup"), 64 * 1024),
+        Err(Error::UnsafePath)
+    );
+
+    // Size limit enforcement on uncompressed tar.
+    assert_eq!(
+        extract_archive(&ts_archive, &scratch.path().join("tiny"), 100),
+        Err(Error::SizeLimit)
+    );
+
+    // Missing PG_VERSION fails with InvalidArtifact.
+    let no_marker = build_tar_gz(&[("base/1", Some(b"ok"))]);
+    assert_eq!(
+        extract_archive(&no_marker, &scratch.path().join("nomarker"), 64 * 1024),
+        Err(Error::InvalidArtifact)
+    );
+
+    // Corrupt gzip fails with InvalidArtifact.
+    assert_eq!(
+        extract_archive(b"not-a-gzip", &scratch.path().join("corrupt"), 64 * 1024),
+        Err(Error::InvalidArtifact)
+    );
+
+    // Restore record validation: duplicate declared normalized paths, memory record checks, sha256 mismatch, occupied target.
+    let config = Config {
+        node: PathBuf::from("/rust-fixture/node"),
+        engine_directory: scratch.path().to_path_buf(),
+        data_directory: None,
+        acquire_timeout: Duration::from_secs(3),
+    };
+    let dup_provider = PgliteArchive::new(
+        Arc::new(Paths(vec![
+            DataDir::Folder(scratch.path().join("db")),
+            DataDir::Folder(scratch.path().join(".").join("db")),
+        ])),
+        config.clone(),
+        NonZeroUsize::new(64 * 1024).unwrap(),
+    );
+    assert_eq!(
+        dup_provider
+            .capture(CaptureInput {
+                project_id: "rust-pglite-archive",
+                work_dir: scratch.path(),
+            })
+            .await
+            .err(),
+        Some(Error::DuplicatePath)
+    );
+
+    let target = scratch.path().join("occupied-db");
+    fs::create_dir(&target).unwrap();
+    fs::write(target.join("PG_VERSION"), b"17\n").unwrap();
+    let archive_file = scratch.path().join("part.tar.gz");
+    fs::write(&archive_file, &ts_archive).unwrap();
+    let target_str = target.to_str().unwrap().to_owned();
+    const PART_ENCODE: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC
+        .remove(b'-')
+        .remove(b'_')
+        .remove(b'.');
+    let encoded_part = format!(
+        "database/pglite/{}.tar.gz",
+        percent_encoding::utf8_percent_encode(&target_str, PART_ENCODE)
+    );
+    let provider = PgliteArchive::new(
+        Arc::new(Paths(vec![
+            DataDir::Folder(target.clone()),
+            DataDir::Memory,
+        ])),
+        config,
+        NonZeroUsize::new(64 * 1024).unwrap(),
+    );
+    let resolve = |_: &str| Ok(archive_file.clone());
+
+    // Wrong sha256 rejected as InvalidArtifact.
+    let bad_sha = ExternalRecord {
+        kind: KIND.into(),
+        id: target_str.clone(),
+        part: Some(encoded_part.clone()),
+        detail: Some(BTreeMap::from([
+            ("format".into(), Detail::Text(DUMP_FORMAT.into())),
+            (
+                "bytes".into(),
+                Detail::Number(serde_json::Number::from(ts_archive.len())),
+            ),
+            ("sha256".into(), Detail::Text("0".repeat(64))),
+            ("tables".into(), Detail::Text("{}".into())),
+        ])),
+    };
+    assert_eq!(
+        provider
+            .restore(ExternalRestore {
+                project_id: "rust-pglite-archive",
+                records: &[bad_sha],
+                part_path: &resolve,
+            })
+            .await,
+        Err(Error::InvalidArtifact)
+    );
+
+    // Valid sha256 on occupied directory is rejected with InvalidInput before unpacking.
+    let digest = hex::encode(Sha256::digest(&ts_archive));
+    let occupied_record = ExternalRecord {
+        kind: KIND.into(),
+        id: target_str,
+        part: Some(encoded_part),
+        detail: Some(BTreeMap::from([
+            ("format".into(), Detail::Text(DUMP_FORMAT.into())),
+            (
+                "bytes".into(),
+                Detail::Number(serde_json::Number::from(ts_archive.len())),
+            ),
+            ("sha256".into(), Detail::Text(digest)),
+            ("tables".into(), Detail::Text("{}".into())),
+        ])),
+    };
+    assert_eq!(
+        provider
+            .restore(ExternalRestore {
+                project_id: "rust-pglite-archive",
+                records: &[occupied_record],
+                part_path: &resolve,
+            })
+            .await,
+        Err(Error::InvalidInput)
+    );
+
+    // Memory record with part present fails InvalidArtifact; valid memory record succeeds.
+    let bad_mem = ExternalRecord {
+        kind: KIND.into(),
+        id: MEMORY_DATA_DIR.into(),
+        part: Some("database/pglite/mem.tar.gz".into()),
+        detail: Some(BTreeMap::from([("durable".into(), Detail::Boolean(false))])),
+    };
+    assert_eq!(
+        provider
+            .restore(ExternalRestore {
+                project_id: "rust-pglite-archive",
+                records: &[bad_mem],
+                part_path: &resolve,
+            })
+            .await,
+        Err(Error::InvalidArtifact)
+    );
+    let ok_mem = ExternalRecord {
+        kind: KIND.into(),
+        id: MEMORY_DATA_DIR.into(),
+        part: None,
+        detail: Some(BTreeMap::from([("durable".into(), Detail::Boolean(false))])),
+    };
+    provider
+        .restore(ExternalRestore {
+            project_id: "rust-pglite-archive",
+            records: &[ok_mem],
+            part_path: &resolve,
+        })
+        .await
+        .unwrap();
+}

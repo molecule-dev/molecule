@@ -24,7 +24,10 @@ use molecule_api::bond::Registry;
 use molecule_api::http::HttpError;
 use molecule_api::oauth::{AuthorizeParams, OAUTH, OAuthProvider, PkceMethod, VerifyParams};
 use molecule_api::secrets::{Definitions, SecretValue};
-use molecule_api_oauth_external::{ExternalOAuth, Kind, Options, microsoft_issuers};
+use molecule_api_oauth_external::{
+    ExternalOAuth, Kind, MICROSOFT_DEFAULT_SCOPE, MICROSOFT_GRAPH_ME_URL, Options,
+    microsoft_issuers, microsoft_jwks_url,
+};
 use rsa::RsaPrivateKey;
 use rsa::pkcs1::EncodeRsaPrivateKey;
 use rsa::rand_core::OsRng;
@@ -1120,4 +1123,339 @@ async fn github_live_rejects_a_synthetic_grant_with_configured_application() {
         ),
         "GitHub did not report an invalid grant"
     );
+}
+
+#[tokio::test]
+async fn microsoft_env_scope_override_failure_telemetry_and_malformed_jwks() {
+    assert_eq!(MICROSOFT_DEFAULT_SCOPE, "openid email profile User.Read");
+    assert_eq!(
+        MICROSOFT_GRAPH_ME_URL,
+        "https://graph.microsoft.com/v1.0/me"
+    );
+    assert_eq!(
+        microsoft_jwks_url(TENANT).as_str(),
+        format!("https://login.microsoftonline.com/{TENANT}/discovery/v2.0/keys")
+    );
+    assert_eq!(
+        microsoft_jwks_url("").as_str(),
+        "https://login.microsoftonline.com/common/discovery/v2.0/keys"
+    );
+
+    let private = RsaPrivateKey::new(&mut OsRng, 2048).unwrap();
+    let rsa_jwk = json!({
+        "kty": "RSA",
+        "kid": "rust-rsa",
+        "alg": "RS256",
+        "use": "sig",
+        "n": URL_SAFE_NO_PAD.encode(private.n().to_bytes_be()),
+        "e": URL_SAFE_NO_PAD.encode(private.e().to_bytes_be()),
+        "issuer": "https://login.microsoftonline.com/{tenantid}/v2.0"
+    });
+    let enc_jwk = json!({
+        "kty": "RSA",
+        "kid": "rust-enc",
+        "alg": "RS256",
+        "use": "enc",
+        "n": URL_SAFE_NO_PAD.encode(private.n().to_bytes_be()),
+        "e": URL_SAFE_NO_PAD.encode(private.e().to_bytes_be()),
+        "issuer": "https://login.microsoftonline.com/{tenantid}/v2.0"
+    });
+    let ec_jwk = json!({ "kty": "EC", "kid": "rust-ec", "crv": "P-256" });
+    let profile_hits = Arc::new(AtomicUsize::new(0));
+    let profile_hits_handler = profile_hits.clone();
+
+    let app = Router::new()
+        .route(
+            "/token",
+            post(|body: String| async move {
+                let fields: BTreeMap<_, _> = url::form_urlencoded::parse(body.as_bytes())
+                    .into_owned()
+                    .collect();
+                match fields.get("code").map(String::as_str) {
+                    Some("missing-token") => {
+                        Json(json!({ "token_type": "Bearer" })).into_response()
+                    }
+                    Some("plain-400") => {
+                        (StatusCode::BAD_REQUEST, "upstream proxy error").into_response()
+                    }
+                    _ => Json(json!({
+                        "access_token": "ms-access-token",
+                        "token_type": "Bearer",
+                        "expires_in": 3599,
+                    }))
+                    .into_response(),
+                }
+            }),
+        )
+        .route(
+            "/me",
+            get(move || {
+                let hits = profile_hits_handler.clone();
+                async move {
+                    hits.fetch_add(1, Ordering::SeqCst);
+                    Json(json!({
+                        "id": "AAD-456",
+                        "mail": null,
+                        "userPrincipalName": "bob@contoso.onmicrosoft.com",
+                        "givenName": "Bob",
+                        "surname": "Builder",
+                    }))
+                }
+            }),
+        )
+        .route("/jwks-malformed", get(|| async { Json(json!({})) }))
+        .route(
+            "/jwks-mixed",
+            get({
+                let rsa = rsa_jwk.clone();
+                let enc = enc_jwk.clone();
+                let ec = ec_jwk.clone();
+                move || {
+                    let body = json!({ "keys": [ec.clone(), enc.clone(), rsa.clone()] });
+                    async move { Json(body) }
+                }
+            }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, app).await });
+
+    // Environment lookup resolves Microsoft settings and tenant-scoped endpoints.
+    let from_env = ExternalOAuth::from_env_with(Kind::Microsoft, |key| match key {
+        "OAUTH_MICROSOFT_CLIENT_ID" => Some("env-ms-client".to_owned()),
+        "OAUTH_MICROSOFT_CLIENT_SECRET" => Some("env-ms-secret".to_owned()),
+        "OAUTH_MICROSOFT_TENANT_ID" => Some(TENANT.to_owned()),
+        "APP_ORIGIN" => Some("http://localhost:3000".to_owned()),
+        _ => None,
+    })
+    .unwrap();
+    let custom_auth = Url::parse(
+        &from_env
+            .authorize_url_with_scope(
+                AuthorizeParams {
+                    redirect_uri: Some("http://localhost:3000/cb"),
+                    state: "ms-state",
+                    code_challenge: None,
+                    code_challenge_method: PkceMethod::S256,
+                },
+                Some("openid offline_access Mail.Read"),
+            )
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        custom_auth.path(),
+        format!("/{TENANT}/oauth2/v2.0/authorize")
+    );
+    let params: BTreeMap<_, _> = custom_auth.query_pairs().into_owned().collect();
+    assert_eq!(params["scope"], "openid offline_access Mail.Read");
+    assert_eq!(params["response_mode"], "query");
+    assert!(!params.contains_key("code_challenge"));
+
+    // Unconfigured client_id returns Ok(None), blank state returns InvalidRequest.
+    let unconfigured = ExternalOAuth::from_env_with(Kind::Microsoft, |_| None).unwrap();
+    assert!(
+        unconfigured
+            .authorize_url(AuthorizeParams {
+                redirect_uri: None,
+                state: "ok",
+                code_challenge: None,
+                code_challenge_method: PkceMethod::S256,
+            })
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        from_env
+            .authorize_url(AuthorizeParams {
+                redirect_uri: None,
+                state: "   ",
+                code_challenge: None,
+                code_challenge_method: PkceMethod::S256,
+            })
+            .unwrap_err(),
+        HttpError::InvalidRequest
+    );
+
+    let registry = Arc::new(Registry::default());
+    let (sender, mut events) = mpsc::unbounded_channel();
+    registry.bond(ANALYTICS, Arc::new(SocialFailureEvents(sender)));
+    let failures = Arc::new(BondFailures::attached(&registry));
+
+    let mut options = Options::for_provider(Kind::Microsoft, Some(TENANT)).unwrap();
+    options.token_endpoint = base.join("token").unwrap();
+    options.profile_endpoint = base.join("me").unwrap();
+    options.jwks_endpoint = Some(base.join("jwks-malformed").unwrap());
+    let provider = ExternalOAuth::new(
+        Kind::Microsoft,
+        Some("rust-client".to_owned()),
+        Some(SecretValue::new("rust-secret")),
+        options,
+    )
+    .unwrap()
+    .with_failure_tracking(failures.clone());
+
+    // Invalid bearer token fails before contacting Graph and reports OAuthResponseError.
+    assert_eq!(
+        provider
+            .get_user_info(&SecretValue::new("invalid\nvalue"))
+            .await
+            .err(),
+        Some(HttpError::InvalidResponse)
+    );
+    assert_eq!(profile_hits.load(Ordering::SeqCst), 0);
+    let bearer_event = timeout(Duration::from_secs(2), events.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    let bearer_props = bearer_event.properties.as_ref().unwrap();
+    assert_eq!(bearer_props["bond"], "oauth-microsoft");
+    assert_eq!(bearer_props["operation"], "getUserInfo");
+    assert_eq!(bearer_props["errorName"], "OAuthResponseError");
+
+    // mail: null falls back to userPrincipalName; name joins givenName + surname.
+    let info = provider
+        .get_user_info(&SecretValue::new("ms-access-token"))
+        .await
+        .unwrap();
+    assert_eq!(info.email.as_deref(), Some("bob@contoso.onmicrosoft.com"));
+    assert_eq!(info.name.as_deref(), Some("Bob Builder"));
+    assert_eq!(info.email_verified, Some(false));
+    assert_eq!(profile_hits.load(Ordering::SeqCst), 1);
+
+    // 200 without access_token is an error (never Ok(None)) for Microsoft.
+    assert_eq!(
+        provider
+            .verify(VerifyParams {
+                code: "missing-token",
+                code_verifier: None,
+                redirect_uri: Some("http://localhost:3000/cb"),
+            })
+            .await
+            .err(),
+        Some(HttpError::InvalidResponse)
+    );
+    let missing_event = timeout(Duration::from_secs(2), events.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    let missing_props = missing_event.properties.as_ref().unwrap();
+    assert_eq!(missing_props["operation"], "exchangeCodeForTokens");
+    assert_eq!(missing_props["errorName"], "OAuthResponseError");
+
+    // Non-JSON 400 stays Rejected(400) with OAuthTransportError.
+    assert_eq!(
+        provider
+            .verify(VerifyParams {
+                code: "plain-400",
+                code_verifier: None,
+                redirect_uri: Some("http://localhost:3000/cb"),
+            })
+            .await
+            .err(),
+        Some(HttpError::Rejected(400))
+    );
+    let bad_400_event = timeout(Duration::from_secs(2), events.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    let bad_400_props = bad_400_event.properties.as_ref().unwrap();
+    assert_eq!(bad_400_props["operation"], "exchangeCodeForTokens");
+    assert_eq!(bad_400_props["errorName"], "OAuthTransportError");
+
+    // Malformed JWKS (`{}`) yields InvalidResponse and reports getJwks + verifyIdToken.
+    let der = private.to_pkcs1_der().unwrap();
+    let key = EncodingKey::from_rsa_der(der.as_bytes());
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let valid_token = sign(&key, "rust-rsa", TENANT, "rust-client", now + 300);
+    assert_eq!(
+        provider.verify_id_token(&valid_token).await.err(),
+        Some(HttpError::InvalidResponse)
+    );
+    let jwks_empty = timeout(Duration::from_secs(2), events.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    let verify_fail = timeout(Duration::from_secs(2), events.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        jwks_empty.properties.as_ref().unwrap()["operation"],
+        "getJwks"
+    );
+    assert_eq!(
+        verify_fail.properties.as_ref().unwrap()["operation"],
+        "verifyIdToken"
+    );
+
+    // Mixed EC + enc-use RSA + sig-use RSA JWKS verifies sig-use RSA and rejects EC/enc/immature nbf.
+    let mut mixed_options = Options::for_provider(Kind::Microsoft, Some(TENANT)).unwrap();
+    mixed_options.jwks_endpoint = Some(base.join("jwks-mixed").unwrap());
+    let mixed = ExternalOAuth::new(
+        Kind::Microsoft,
+        Some("rust-client".to_owned()),
+        Some(SecretValue::new("rust-secret")),
+        mixed_options,
+    )
+    .unwrap();
+    assert_eq!(
+        mixed.verify_id_token(&valid_token).await.unwrap().sub,
+        "rust-msft-sub"
+    );
+    let enc_token = sign(&key, "rust-enc", TENANT, "rust-client", now + 300);
+    assert_eq!(
+        mixed.verify_id_token(&enc_token).await.err(),
+        Some(HttpError::InvalidResponse)
+    );
+    let ec_token = sign(&key, "rust-ec", TENANT, "rust-client", now + 300);
+    assert_eq!(
+        mixed.verify_id_token(&ec_token).await.err(),
+        Some(HttpError::InvalidResponse)
+    );
+    let mut future_nbf_header = Header::new(Algorithm::RS256);
+    future_nbf_header.kid = Some("rust-rsa".to_owned());
+    let future_nbf = SecretValue::new(
+        encode(
+            &future_nbf_header,
+            &json!({
+                "sub": "rust-msft-sub",
+                "iat": now,
+                "nbf": now + 60,
+                "exp": now + 300,
+                "tid": TENANT,
+                "aud": "rust-client",
+                "iss": format!("https://login.microsoftonline.com/{TENANT}/v2.0"),
+            }),
+            &key,
+        )
+        .unwrap(),
+    );
+    assert_eq!(
+        mixed.verify_id_token(&future_nbf).await.err(),
+        Some(HttpError::InvalidRequest)
+    );
+
+    let definitions = Definitions::default();
+    Kind::Microsoft.register_secrets(&definitions);
+    assert!(
+        definitions
+            .get("OAUTH_MICROSOFT_CLIENT_ID")
+            .unwrap()
+            .required
+    );
+    assert!(
+        definitions
+            .get("OAUTH_MICROSOFT_CLIENT_SECRET")
+            .unwrap()
+            .required
+    );
+    let tenant_def = definitions.get("OAUTH_MICROSOFT_TENANT_ID").unwrap();
+    assert!(!tenant_def.required);
+    assert_eq!(tenant_def.example.as_deref(), Some("common"));
+    server.abort();
 }

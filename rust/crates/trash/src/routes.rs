@@ -340,8 +340,9 @@ async fn read(
     State(app): State<TrashRoutes>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     admin: Admin,
-    Path(id): Path<Uuid>,
+    Path(id): Path<String>,
 ) -> Result<Json<TrashedItem>, Error> {
+    let id: Uuid = id.parse().map_err(|_| app.missing())?;
     app.personally_visible(
         id,
         user,
@@ -357,8 +358,9 @@ async fn restore(
     State(app): State<TrashRoutes>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     admin: Admin,
-    Path(id): Path<Uuid>,
+    Path(id): Path<String>,
 ) -> Result<Json<TrashedItem>, Error> {
+    let id: Uuid = id.parse().map_err(|_| app.missing())?;
     let item = app
         .personally_visible(
             id,
@@ -395,7 +397,13 @@ async fn restore(
                 "Failed to restore trashed item",
             )
         })?
-        .ok_or_else(|| app.missing())?;
+        .ok_or_else(|| {
+            app.error(
+                StatusCode::CONFLICT,
+                "trash.error.alreadyResolved",
+                "Trashed item has already been restored or purged",
+            )
+        })?;
     Ok(Json(result.trashed_item))
 }
 
@@ -403,8 +411,9 @@ async fn purge(
     State(app): State<TrashRoutes>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     admin: Admin,
-    Path(id): Path<Uuid>,
+    Path(id): Path<String>,
 ) -> Result<Json<TrashedItem>, Error> {
+    let id: Uuid = id.parse().map_err(|_| app.missing())?;
     app.personally_visible(
         id,
         user,

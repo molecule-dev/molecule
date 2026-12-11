@@ -8,10 +8,15 @@ use std::{
 
 use chrono::{DateTime, TimeDelta, Utc};
 use molecule_api::{
-    payments::{AppOrigin, PaymentError, sign_stripe_signature},
+    payments::{
+        AppOrigin, NotificationEntitlement, PaymentError, SubscriptionStatus, sign_stripe_signature,
+    },
     secrets::SecretValue,
 };
-use molecule_api_payments_capture::{Capture, Config, WebhookSource};
+use molecule_api_payments_capture::{
+    CAPTURE_SIGNATURE_HEADER, Capture, Config, DEFAULT_WEBHOOK_TOLERANCE_SECONDS, WebhookSource,
+    map_event_type, normalize_status, parse_webhook_event,
+};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
@@ -147,5 +152,110 @@ fn capture_refuses_unsigned_old_changed_and_nondocument_deliveries() {
     assert_eq!(
         no_key.receive_webhook(&good.raw_body, &good.signature),
         Err(PaymentError::InvalidSignature)
+    );
+}
+
+#[test]
+fn capture_webhook_helpers_stripe_status_override_secret_and_notification_verification() {
+    assert_eq!(CAPTURE_SIGNATURE_HEADER, "stripe-signature");
+    assert_eq!(DEFAULT_WEBHOOK_TOLERANCE_SECONDS, 300);
+    assert_eq!(map_event_type("customer.subscription.created"), "created");
+    assert_eq!(map_event_type("customer.subscription.resumed"), "renewed");
+    assert_eq!(map_event_type("customer.subscription.deleted"), "canceled");
+    assert_eq!(map_event_type("customer.subscription.paused"), "paused");
+    assert_eq!(
+        map_event_type("customer.subscription.pending_update_expired"),
+        "expired"
+    );
+    assert_eq!(
+        map_event_type("customer.subscription.trial_will_end"),
+        "trial_ending"
+    );
+    assert_eq!(map_event_type("invoice.paid"), "invoice.paid");
+
+    assert_eq!(
+        normalize_status(Some("incomplete")),
+        SubscriptionStatus::Pending
+    );
+    assert_eq!(
+        normalize_status(Some("incomplete_expired")),
+        SubscriptionStatus::Expired
+    );
+    assert_eq!(
+        normalize_status(Some("unpaid")),
+        SubscriptionStatus::PastDue
+    );
+    assert_eq!(normalize_status(None), SubscriptionStatus::Unknown);
+
+    let (capture, _) = fixture();
+    capture
+        .change(
+            Uuid::new_v4(),
+            "rust-capture-monthly",
+            NonZeroU32::new(2).unwrap(),
+        )
+        .unwrap();
+    let sub = capture.subscriptions().unwrap().remove(0);
+    let built = capture
+        .build_webhook(
+            "customer.subscription.created",
+            WebhookSource::Subscription(&sub.id),
+            None,
+        )
+        .unwrap();
+    let doc: Value = serde_json::from_slice(&built.raw_body).unwrap();
+    let obj = &doc["data"]["object"];
+    assert_eq!(obj["status"], "active");
+    assert_eq!(obj["start_date"], sub.created_at.timestamp());
+    assert_eq!(obj["items"]["data"][0]["id"], sub.item_id);
+    assert_eq!(
+        obj["items"]["data"][0]["price"]["recurring"]["interval"],
+        "month"
+    );
+    assert_eq!(capture.webhook_events().unwrap().len(), 1);
+
+    let parsed = parse_webhook_event(&built.raw_body).unwrap();
+    assert_eq!(parsed.kind, "created");
+    assert_eq!(
+        parsed.subscription.as_ref().unwrap().price_id.as_deref(),
+        Some("rust-capture-monthly")
+    );
+
+    let notification = capture
+        .verify_notification_with_signature(&built.signature, &built.raw_body)
+        .unwrap()
+        .unwrap();
+    assert_eq!(notification.event_type, "created");
+    assert_eq!(notification.transaction_id, sub.id);
+    assert!(matches!(
+        notification.entitlement,
+        NotificationEntitlement::Renew {
+            auto_renews: true,
+            ..
+        }
+    ));
+
+    // Secret override signs independently and fails verification under the default secret.
+    let override_signed = capture
+        .build_webhook_with_secret(
+            "customer.subscription.deleted",
+            WebhookSource::Subscription(&sub.id),
+            None,
+            Some(b"alternate-signing-key"),
+        )
+        .unwrap();
+    assert!(
+        capture
+            .receive_webhook(&override_signed.raw_body, &override_signed.signature)
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        !capture
+            .webhook_deliveries()
+            .unwrap()
+            .last()
+            .unwrap()
+            .verified
     );
 }

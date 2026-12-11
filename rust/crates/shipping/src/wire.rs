@@ -56,7 +56,12 @@ pub(super) fn date(value: Option<&str>) -> Result<Option<DateTime<Utc>>, Shippin
     if let Ok(date) = DateTime::parse_from_rfc3339(value) {
         return Ok(Some(date.to_utc()));
     }
-    if let Ok(date) = NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f") {
+    if let Ok(date) = DateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f%z") {
+        return Ok(Some(date.to_utc()));
+    }
+    if let Ok(date) = NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f")
+        .or_else(|_| NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S%.f"))
+    {
         return Ok(Some(date.and_utc()));
     }
     NaiveDate::parse_from_str(value, "%Y-%m-%d")

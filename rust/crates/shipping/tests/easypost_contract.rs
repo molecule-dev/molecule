@@ -209,3 +209,243 @@ async fn vendor(State(hits): State<Arc<Mutex<Vec<String>>>>, request: Request) -
         _ => StatusCode::NOT_FOUND.into_response(),
     }
 }
+
+#[tokio::test]
+async fn easypost_registers_secrets_converts_all_units_and_handles_wire_edge_cases() {
+    use molecule_api::secrets::Definitions;
+    use molecule_api::shipping::{MonetaryAmount, ShippingRate};
+
+    let definitions = Definitions::default();
+    EasyPost::register_secrets(&definitions);
+    let secret = definitions.get("EASYPOST_API_KEY").unwrap();
+    assert!(secret.required);
+    assert_eq!(
+        secret.help_url.as_deref(),
+        Some("https://app.easypost.com/account/api-keys")
+    );
+    assert_eq!(secret.example.as_deref(), Some("EZAK..."));
+
+    // Configuration validation.
+    assert_eq!(
+        EasyPost::new("   ", EasyPostConfig::default()).err(),
+        Some(ShippingError::MissingApiKey)
+    );
+    assert_eq!(
+        EasyPost::new(
+            TEST_KEY,
+            EasyPostConfig {
+                base_url: "http://example.test/v2".into(),
+                ..EasyPostConfig::default()
+            }
+        )
+        .err(),
+        Some(ShippingError::Transport(HttpError::InvalidConfiguration))
+    );
+    assert_eq!(
+        EasyPost::new(
+            TEST_KEY,
+            EasyPostConfig {
+                timeout: std::time::Duration::ZERO,
+                ..EasyPostConfig::default()
+            }
+        )
+        .err(),
+        Some(ShippingError::Transport(HttpError::InvalidConfiguration))
+    );
+
+    let captured_parcels = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let state_parcels = captured_parcels.clone();
+    let app = Router::new().fallback(any(move |request: Request| {
+        let parcels = state_parcels.clone();
+        async move {
+            let (parts, body) = request.into_parts();
+            assert_eq!(
+                parts.headers[header::AUTHORIZATION],
+                format!("Basic {}", STANDARD.encode(format!("{TEST_KEY}:")))
+            );
+            let bytes = to_bytes(body, 1024 * 1024).await.unwrap();
+            let data: Value = if bytes.is_empty() {
+                Value::Null
+            } else {
+                serde_json::from_slice(&bytes).unwrap()
+            };
+            match parts.uri.path() {
+                "/v2/shipments" => {
+                    parcels
+                        .lock()
+                        .unwrap()
+                        .push(data["shipment"]["parcel"].clone());
+                    axum::Json(json!({
+                        "id": SHIPMENT,
+                        "rates": [{
+                            "id": "rate-1",
+                            "carrier": "FedEx",
+                            "service": "Ground",
+                            "rate": "9.50",
+                            "currency": "USD",
+                            "delivery_days": 3,
+                            "delivery_date": "2026-12-20 14:30:00"
+                        }]
+                    }))
+                    .into_response()
+                }
+                "/v2/shipments/fallback-label/buy" => axum::Json(json!({
+                    "id": "fallback-label",
+                    "tracking_code": null,
+                    "selected_rate": null,
+                    "postage_label": null
+                }))
+                .into_response(),
+                "/v2/shipments/bad-json/refund" => (StatusCode::OK, "not-json").into_response(),
+                "/v2/shipments/http-422/refund" => (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    format!("error with {TEST_KEY}"),
+                )
+                    .into_response(),
+                "/v2/trackers" => {
+                    let code = data["tracker"]["tracking_code"].as_str().unwrap();
+                    axum::Json(json!({
+                        "carrier": "UPS",
+                        "tracking_code": code,
+                        "status": code,
+                        "est_delivery_date": "2026-12-22T09:15:00+0000",
+                        "tracking_details": []
+                    }))
+                    .into_response()
+                }
+                _ => StatusCode::NOT_FOUND.into_response(),
+            }
+        }
+    }));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}/v2///", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    // Trimmed key and multiple trailing slashes on base_url.
+    let provider = EasyPost::new(
+        &format!("  {TEST_KEY}  "),
+        EasyPostConfig {
+            base_url: endpoint,
+            ..EasyPostConfig::default()
+        },
+    )
+    .unwrap();
+
+    let address = ShippingAddress {
+        name: None,
+        company: Some("Rust Co".into()),
+        street1: "1 Main St".into(),
+        street2: None,
+        city: "Fixture".into(),
+        state: None,
+        postal_code: "10001".into(),
+        country: "US".into(),
+        phone: None,
+        email: None,
+    };
+
+    // Test default units (in + lb), oz, and g conversions.
+    for (parcel, expected) in [
+        (
+            Parcel {
+                length: 10.0,
+                width: 6.0,
+                height: 4.0,
+                weight: 2.0,
+                distance_unit: None,
+                mass_unit: None,
+            },
+            json!({"length": 10.0, "width": 6.0, "height": 4.0, "weight": 32.0}),
+        ),
+        (
+            Parcel {
+                length: 5.0,
+                width: 5.0,
+                height: 5.0,
+                weight: 12.0,
+                distance_unit: Some(DistanceUnit::In),
+                mass_unit: Some(MassUnit::Oz),
+            },
+            json!({"length": 5.0, "width": 5.0, "height": 5.0, "weight": 12.0}),
+        ),
+        (
+            Parcel {
+                length: 2.54,
+                width: 2.54,
+                height: 2.54,
+                weight: 28.3495,
+                distance_unit: Some(DistanceUnit::Cm),
+                mass_unit: Some(MassUnit::G),
+            },
+            json!({"length": 1.0, "width": 1.0, "height": 1.0, "weight": 1.0}),
+        ),
+    ] {
+        let quote = provider
+            .create_shipment(&Shipment {
+                from: address.clone(),
+                to: address.clone(),
+                parcels: vec![parcel],
+                service_level: None,
+                declared_value: None,
+            })
+            .await
+            .unwrap();
+        assert_eq!(quote.rates[0].carrier, "fedex");
+        assert_eq!(captured_parcels.lock().unwrap().last().unwrap(), &expected);
+    }
+
+    // Label purchase falls back to input rate when selected_rate / postage_label / tracking_code are null.
+    let fallback_rate = ShippingRate {
+        carrier: "USPS".into(),
+        service: "Priority".into(),
+        amount: MonetaryAmount {
+            amount: "8.25".into(),
+            currency: "USD".into(),
+        },
+        delivery_estimate: None,
+        rate_id: Some("rate-1".into()),
+    };
+    let bought = provider
+        .create_label("fallback-label", &fallback_rate)
+        .await
+        .unwrap();
+    assert_eq!(bought.carrier, "usps");
+    assert_eq!(bought.service, "Priority");
+    assert_eq!(bought.tracking_number, "");
+    assert_eq!(bought.label_url, "");
+    assert_eq!(bought.amount.unwrap().amount, "8.25");
+
+    // All 8 tracking status codes + compact +0000 timestamp.
+    for (raw, expected) in [
+        ("pre_transit", TrackingStatusCode::PreTransit),
+        ("in_transit", TrackingStatusCode::InTransit),
+        ("out_for_delivery", TrackingStatusCode::OutForDelivery),
+        ("delivered", TrackingStatusCode::Delivered),
+        (
+            "available_for_pickup",
+            TrackingStatusCode::AvailableForPickup,
+        ),
+        ("return_to_sender", TrackingStatusCode::ReturnToSender),
+        ("error", TrackingStatusCode::Failure),
+        ("unrecognized_status", TrackingStatusCode::Unknown),
+    ] {
+        let tracked = provider.track_package("ups", raw).await.unwrap();
+        assert_eq!(tracked.status, expected);
+        assert!(tracked.estimated_delivery.unwrap().latest.is_some());
+    }
+
+    // Invalid JSON and HTTP error redaction.
+    assert_eq!(
+        provider.void_label("bad-json").await.unwrap_err(),
+        ShippingError::Transport(HttpError::InvalidResponse)
+    );
+    let err = provider.void_label("http-422").await.unwrap_err();
+    assert_eq!(err, ShippingError::Transport(HttpError::Rejected(422)));
+    assert!(!err.to_string().contains(TEST_KEY));
+    assert_eq!(
+        provider.void_label("..").await.unwrap_err(),
+        ShippingError::Transport(HttpError::InvalidRequest)
+    );
+
+    server.abort();
+}

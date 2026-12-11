@@ -102,13 +102,22 @@ pub(crate) fn decode(bytes: &[u8], options: Options) -> Result<(Manifest, Vec<Pa
     Ok((manifest, parts))
 }
 
-pub(crate) fn verify(bytes: &[u8], options: Options, mut report: Verification) -> Verification {
+pub(crate) fn verify(
+    bytes: &[u8],
+    options: Options,
+    expected_parts: usize,
+    mut report: Verification,
+) -> Verification {
     let (manifest, mut parts) = match unpack(bytes, options) {
         Ok(value) => value,
         Err(error) => return failed(report, error),
     };
     report.manifest_parsed = true;
-    report.entries_matched = manifest.parts.count == parts.len() as u64;
+    report.entries_matched =
+        manifest.parts.count == expected_parts as u64 && parts.len() == expected_parts;
+    if !report.entries_matched {
+        return failed(report, Error::InvalidArtifact);
+    }
     match validate_contents(&manifest, &mut parts) {
         Ok(()) => {
             report.digest_matched = true;
@@ -152,12 +161,15 @@ fn unpack(bytes: &[u8], options: Options) -> Result<(Manifest, Vec<Part>), Error
     if gzip.into_inner().position() != bytes.len() as u64 {
         return Err(Error::InvalidArtifact);
     }
+    if tar.is_empty() || tar.len() % 512 != 0 {
+        return Err(Error::InvalidArtifact);
+    }
     let mut archive = Archive::new(Cursor::new(tar.as_slice()));
     let mut manifest = None;
     let mut parts = Vec::new();
     for entry in archive.entries().map_err(codec_error)?.raw(true) {
         let mut entry = entry.map_err(codec_error)?;
-        if !entry.header().entry_type().is_file() {
+        if entry.header().as_ustar().is_none() || !entry.header().entry_type().is_file() {
             return Err(Error::InvalidArtifact);
         }
         let path = std::str::from_utf8(&entry.path_bytes())
@@ -182,6 +194,7 @@ fn unpack(bytes: &[u8], options: Options) -> Result<(Manifest, Vec<Part>), Error
                 .strip_prefix(PART_PREFIX)
                 .ok_or(Error::InvalidArtifact)?
                 .to_owned();
+            validate_path(&path)?;
             let permissions = entry.header().mode().map_err(codec_error)?;
             parts.push(Part {
                 path,

@@ -19,6 +19,24 @@ const MAX_PIXELS: u64 = 25_000_000;
 
 pub const SUPPORTED_FORMATS: &[Format] = &[Format::Jpeg, Format::Png, Format::Gif, Format::Tiff];
 
+pub const fn get_supported_formats() -> &'static [Format] {
+    SUPPORTED_FORMATS
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Config {
+    pub default_jpeg_quality: u8,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            default_jpeg_quality: 80,
+        }
+    }
+}
+
+#[derive(Debug)]
 pub struct NativeImage {
     slots: Arc<Semaphore>,
     default_jpeg_quality: u8,
@@ -28,14 +46,20 @@ impl Default for NativeImage {
     fn default() -> Self {
         Self {
             slots: Arc::new(Semaphore::new(2)),
-            default_jpeg_quality: 80,
+            default_jpeg_quality: Config::default().default_jpeg_quality,
         }
     }
 }
 
 impl NativeImage {
     pub fn new(default_jpeg_quality: u8) -> Result<Self, ServiceError> {
-        let default_jpeg_quality = quality(default_jpeg_quality)?;
+        Self::with_config(Config {
+            default_jpeg_quality,
+        })
+    }
+
+    pub fn with_config(config: Config) -> Result<Self, ServiceError> {
+        let default_jpeg_quality = quality(config.default_jpeg_quality)?;
         Ok(Self {
             default_jpeg_quality,
             ..Self::default()
@@ -177,10 +201,7 @@ impl ImageProvider for NativeImage {
             Ok(Metadata {
                 width: image.width(),
                 height: image.height(),
-                format: format
-                    .to_mime_type()
-                    .trim_start_matches("image/")
-                    .to_owned(),
+                format: format_name(format).to_owned(),
                 size,
                 has_alpha,
                 channels: None,
@@ -213,6 +234,12 @@ impl ImageProvider for NativeImage {
 }
 
 fn decode(input: &[u8]) -> Result<(DynamicImage, ImageFormat), ServiceError> {
+    if is_unsupported_input_magic(input) {
+        return Err(ServiceError::refused(
+            415,
+            Some("image.error.unsupportedFormat"),
+        ));
+    }
     let mut reader = ImageReader::new(Cursor::new(input))
         .with_guessed_format()
         .map_err(|_| invalid())?;
@@ -319,6 +346,26 @@ fn rotate(image: DynamicImage, angle: f64) -> Result<DynamicImage, ServiceError>
         }
     }
     Ok(output.into())
+}
+
+fn is_unsupported_input_magic(input: &[u8]) -> bool {
+    if input.len() < 12 {
+        return false;
+    }
+    let webp = &input[0..4] == b"RIFF" && &input[8..12] == b"WEBP";
+    let avif = &input[4..8] == b"ftyp" && matches!(&input[8..12], b"avif" | b"avis");
+    webp || avif
+}
+
+fn format_name(format: ImageFormat) -> &'static str {
+    match format {
+        ImageFormat::Jpeg => "jpeg",
+        ImageFormat::Png => "png",
+        ImageFormat::Gif => "gif",
+        ImageFormat::Tiff => "tiff",
+        ImageFormat::Bmp => "bmp",
+        _ => "unknown",
+    }
 }
 
 fn invalid() -> ServiceError {

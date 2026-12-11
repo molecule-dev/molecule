@@ -64,7 +64,11 @@ impl Connection {
         let user = (!url.username().is_empty())
             .then(|| decode(url.username()))
             .transpose()?;
-        let password = url.password().map(decode).transpose()?;
+        let password = url
+            .password()
+            .filter(|value| !value.is_empty())
+            .map(decode)
+            .transpose()?;
         Ok(Self {
             database,
             host,

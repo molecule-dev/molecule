@@ -90,12 +90,13 @@ impl Migrator for Mysql {
                 .await
                 .map_err(connection_failure)?;
 
+            let mut run_failures = Vec::new();
             for ((migration, key), sql) in plan.entries().iter().zip(&keys).zip(bodies) {
                 let fail = |error| MigrationError::WriteFile {
                     file: key.clone(),
                     source: self.reporter.driver(Operation::Migrate, error),
                 };
-                let applied = migrate_file(
+                match migrate_file(
                     &mut connection,
                     plan,
                     &migration.file,
@@ -103,14 +104,18 @@ impl Migrator for Mysql {
                     sql.expect("all migration boundaries verified"),
                     fail,
                 )
-                .await?;
-                if applied {
-                    summary.applied.push(key.clone());
-                } else {
-                    summary.skipped.push(key.clone());
+                .await
+                {
+                    Ok(true) => summary.applied.push(key.clone()),
+                    Ok(false) => summary.skipped.push(key.clone()),
+                    Err(error) => run_failures.push(error),
                 }
             }
-            Ok(summary)
+            match run_failures.len() {
+                0 => Ok(summary),
+                1 => Err(run_failures.pop().expect("one failed migration")),
+                _ => Err(MigrationError::MultipleFiles(run_failures)),
+            }
         })
     }
 }
@@ -118,6 +123,7 @@ impl Migrator for Mysql {
 async fn prepare_session(connection: &mut MySqlConnection) -> Result<(), sqlx::Error> {
     for statement in [
         "SET SESSION sql_mode = CONCAT_WS(',', @@SESSION.sql_mode, 'ANSI_QUOTES', 'NO_BACKSLASH_ESCAPES')",
+        "SET SESSION foreign_key_checks = 0",
         LEDGER,
         PROGRESS,
     ] {

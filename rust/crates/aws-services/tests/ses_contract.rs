@@ -15,9 +15,9 @@ use molecule_api::{
     email::{
         Address, Attachment, Content, EMAILS, EmailError, EmailTransport, Message, Recipients,
     },
-    secrets::SecretValue,
+    secrets::{Definitions, SecretValue},
 };
-use molecule_api_aws_services::{AwsCredentials, Config, Ses};
+use molecule_api_aws_services::{AwsCredentials, Config, Ses, register_ses_definitions};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::mpsc};
 
@@ -360,4 +360,115 @@ async fn ses_live_authenticates_the_configured_region_without_sending_email() {
     let account = provider.account().await.unwrap();
     assert!(account.sending_enabled.is_some());
     assert!(account.production_access_enabled.is_some());
+}
+
+#[tokio::test]
+async fn ses_registers_secrets_formats_regional_message_ids_and_maps_errors() {
+    let definitions = Definitions::default();
+    register_ses_definitions(&definitions);
+    for key in [
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SES_REGION",
+    ] {
+        let def = definitions
+            .get(key)
+            .unwrap_or_else(|| panic!("missing {key}"));
+        assert!(def.required);
+    }
+
+    let router = Router::new().route(
+        "/v2/email/outbound-emails",
+        post(|Json(body): Json<Value>| async move {
+            match body["Destination"]["ToAddresses"][0]
+                .as_str()
+                .unwrap_or_default()
+            {
+                "auth-fail@example.test" => StatusCode::FORBIDDEN.into_response(),
+                "empty-id@example.test" => Json(json!({"MessageId": ""})).into_response(),
+                "with-domain@example.test" => {
+                    Json(json!({"MessageId": "abc@custom.amazonses.com"})).into_response()
+                }
+                _ => Json(json!({"MessageId": "regional-id"})).into_response(),
+            }
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+    let ses = Ses::new(
+        AwsCredentials {
+            access_key_id: SecretValue::new("rust-aws-key-fixture"),
+            secret_access_key: SecretValue::new("rust-signing-secret"),
+            session_token: None,
+        },
+        Config {
+            region: "eu-west-1".to_owned(),
+            endpoint: Some(endpoint),
+            timeout: Duration::from_secs(3),
+        },
+    )
+    .unwrap();
+
+    // Non-us-east-1 regions format messageId with <id>@<region>.amazonses.com.
+    let regional = ses
+        .send_mail(message("regional@example.test"))
+        .await
+        .unwrap();
+    assert_eq!(
+        regional.message_id.as_deref(),
+        Some("<regional-id@eu-west-1.amazonses.com>")
+    );
+
+    // Already-qualified MessageId keeps its domain intact.
+    let qualified = ses
+        .send_mail(message("with-domain@example.test"))
+        .await
+        .unwrap();
+    assert_eq!(
+        qualified.message_id.as_deref(),
+        Some("<abc@custom.amazonses.com>")
+    );
+
+    // Empty MessageId fails with SendFailed, 403 maps to AuthFailed, subject newline maps to InvalidMessage.
+    assert_eq!(
+        ses.send_mail(message("empty-id@example.test")).await.err(),
+        Some(EmailError::SendFailed)
+    );
+    assert_eq!(
+        ses.send_mail(message("auth-fail@example.test")).await.err(),
+        Some(EmailError::AuthFailed)
+    );
+    assert_eq!(
+        ses.send_mail(Message {
+            subject: "bad\nsubject".to_owned(),
+            ..message("regional@example.test")
+        })
+        .await
+        .err(),
+        Some(EmailError::InvalidMessage)
+    );
+
+    // send_mail_with_headers forwards custom headers and with_default_credentials accepts explicit config.
+    let mut custom_headers = HeaderMap::new();
+    custom_headers.insert("in-reply-to", "<orig@example.test>".parse().unwrap());
+    let with_hdr = ses
+        .send_mail_with_headers(message("regional@example.test"), custom_headers)
+        .await
+        .unwrap();
+    assert_eq!(
+        with_hdr.message_id.as_deref(),
+        Some("<regional-id@eu-west-1.amazonses.com>")
+    );
+    let default_chain = Ses::with_default_credentials(Config {
+        region: "eu-west-1".to_owned(),
+        endpoint: Some("http://127.0.0.1:9".to_owned()),
+        timeout: Duration::from_secs(1),
+    })
+    .unwrap();
+    let _ = default_chain.with_failure_tracking(std::sync::Arc::new(
+        molecule_api::analytics::BondFailures::attached(&std::sync::Arc::new(Registry::default())),
+    ));
+    server.abort();
 }

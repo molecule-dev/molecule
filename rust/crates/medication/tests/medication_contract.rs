@@ -442,3 +442,177 @@ async fn postgres_medications_preserve_schedules_dose_history_ownership_and_adhe
         .unwrap();
     assert_contract(Arc::new(db)).await;
 }
+
+#[tokio::test]
+async fn sqlite_medications_translates_errors_accepts_date_only_logs_and_mount_router() {
+    use molecule_api::i18n::{I18N, TranslateOptions, Translator, Values};
+    use molecule_api_medication::{LOG_STATUSES, MEDICATION_FREQUENCIES};
+
+    struct PrefixTranslator;
+    impl Translator for PrefixTranslator {
+        fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
+            format!("i18n:{key}")
+        }
+    }
+
+    assert_eq!(MEDICATION_FREQUENCIES.len(), 8);
+    assert_eq!(LOG_STATUSES, ["taken", "skipped", "late", "missed"]);
+
+    let db: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let seed = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::with_password_provider(
+        db.clone(),
+        &seed,
+        AuthConfig::default(),
+        Arc::new(Bcrypt::new(4).unwrap()),
+    )
+    .await
+    .unwrap();
+    let registry = Arc::new(Registry::default());
+    registry.bond(I18N, Arc::new(PrefixTranslator));
+    let store = MedicationStore::open(db.clone()).await.unwrap();
+    let meds = Medications::new(store.clone(), auth.clone(), registry);
+    let app = auth.router().nest("/custom-meds", meds.mount_router());
+
+    // Unauthenticated requests on all endpoints return translated 401.
+    for (method, path) in [
+        ("GET", "/custom-meds"),
+        ("POST", "/custom-meds"),
+        ("GET", "/custom-meds/adherence"),
+        ("PUT", "/custom-meds/00000000-0000-0000-0000-000000000000"),
+        (
+            "DELETE",
+            "/custom-meds/00000000-0000-0000-0000-000000000000",
+        ),
+        (
+            "GET",
+            "/custom-meds/00000000-0000-0000-0000-000000000000/logs",
+        ),
+        (
+            "POST",
+            "/custom-meds/00000000-0000-0000-0000-000000000000/logs",
+        ),
+    ] {
+        assert_eq!(
+            call(&app, method, path, None, Value::Null).await,
+            (
+                StatusCode::UNAUTHORIZED,
+                json!({"error": "i18n:resource.error.unauthorized"})
+            )
+        );
+    }
+
+    let (_owner, token) = register(&app).await;
+    let as_owner = Some(token.as_str());
+
+    // Not found returns translated medication.notFound.
+    assert_eq!(
+        call(
+            &app,
+            "GET",
+            &format!("/custom-meds/{}", Uuid::new_v4()),
+            as_owner,
+            Value::Null
+        )
+        .await,
+        (
+            StatusCode::NOT_FOUND,
+            json!({"error": "i18n:medication.notFound"})
+        )
+    );
+
+    // Create medication under mounted router.
+    let (status, created) = call(
+        &app,
+        "POST",
+        "/custom-meds",
+        as_owner,
+        json!({"name": "Vitamin D", "dosage": "1000 IU"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let id = created["id"].as_str().unwrap();
+
+    // Empty body PUT succeeds as a no-op patch; empty body POST /logs logs default taken dose at now.
+    let (status, noop_put) = call(
+        &app,
+        "PUT",
+        &format!("/custom-meds/{id}"),
+        as_owner,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(noop_put["name"], "Vitamin D");
+
+    let (status, default_log) = call(
+        &app,
+        "POST",
+        &format!("/custom-meds/{id}/logs"),
+        as_owner,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(default_log["status"], "taken");
+    assert!(default_log["taken_at"].as_str().is_some());
+
+    // Date-only `taken_at` and `late` status are accepted; `late` counts in total but NOT taken.
+    let (status, date_only_log) = call(
+        &app,
+        "POST",
+        &format!("/custom-meds/{id}/logs"),
+        as_owner,
+        json!({"taken_at": "2026-01-05", "status": "late", "notes": null}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(date_only_log["status"], "late");
+    assert_eq!(date_only_log["taken_at"], "2026-01-05T00:00:00.000Z");
+
+    // Default 30-day adherence includes the empty-body "taken" dose logged at now.
+    let (status, recent) = call(&app, "GET", "/custom-meds/adherence", as_owner, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(recent, json!({"taken": 1, "total": 1, "rate": 1.0}));
+
+    // Adherence window over the `late` dose shows taken=0, total=1, rate=0.0.
+    let (status, late_only) = call(
+        &app,
+        "GET",
+        "/custom-meds/adherence?from=2026-01-01&to=2026-01-10",
+        as_owner,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(late_only, json!({"taken": 0, "total": 1, "rate": 0.0}));
+
+    // Duplicate `from` and invalid `to` on adherence return translated validation.failed.
+    let (status, dup_err) = call(
+        &app,
+        "GET",
+        "/custom-meds/adherence?from=2026-01-01&from=2026-01-02",
+        as_owner,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(dup_err["error"], "i18n:validation.failed");
+
+    let (status, bad_err) = call(
+        &app,
+        "GET",
+        "/custom-meds/adherence?to=not-a-date",
+        as_owner,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(bad_err["error"], "i18n:validation.failed");
+
+    db.close().await;
+}

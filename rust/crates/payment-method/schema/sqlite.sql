@@ -18,3 +18,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS "payment_methods_providerPaymentMethodId_idx"
   ON "payment_methods" ("providerPaymentMethodId");
 CREATE UNIQUE INDEX IF NOT EXISTS "payment_methods_userId_default_idx"
   ON "payment_methods" ("userId") WHERE "isDefault" = true;
+
+CREATE TABLE IF NOT EXISTS "payment_method_customers" (
+  "userId" TEXT NOT NULL,
+  "provider" TEXT NOT NULL,
+  "customerId" TEXT NOT NULL,
+  PRIMARY KEY ("userId", "provider"),
+  UNIQUE ("provider", "customerId")
+);

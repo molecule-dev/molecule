@@ -1779,3 +1779,221 @@ async fn mysql_data_store_returns_inserted_updated_and_deleted_rows_in_one_trans
     admin.close().await;
     outcome.unwrap();
 }
+
+#[tokio::test]
+async fn postgres_configured_pool_capabilities_lifecycle_and_local_url_contract() {
+    use molecule_api::{
+        bond::Registry,
+        config::{ConfigProvider, Values},
+        database::sql_compatibility::{SqlFeature, SqlSupport},
+        process_lifecycle::{LifecycleClient, PROCESS_LIFECYCLE},
+        secrets::SecretValue,
+    };
+    use molecule_api_process_lifecycle_axum::Lifecycle;
+    use molecule_api_sqlx::{ConfiguredPostgresPool, Postgres, is_local_url};
+
+    // SQL capabilities declare all 3 features Native.
+    let caps = Postgres::sql_capabilities();
+    for feature in [
+        SqlFeature::FkReferentialAction,
+        SqlFeature::PartialIndex,
+        SqlFeature::UniquePartialIndex,
+    ] {
+        assert_eq!(caps[&feature].support, SqlSupport::Native);
+    }
+
+    // is_local_url parity checks.
+    assert!(is_local_url("postgres://u:p@localhost:5432/app"));
+    assert!(is_local_url("postgres://u:p@127.0.0.1:5432/app"));
+    assert!(is_local_url("postgres://u:p@[::1]:5432/app"));
+    assert!(is_local_url(
+        "postgres://u:p@db.example.test/app?sslmode=disable"
+    ));
+    assert!(is_local_url("postgres://u:p@db.example.test/app?host=/tmp"));
+    assert!(!is_local_url("postgres://u:p@db.example.test:5432/app"));
+
+    // ConfiguredPostgresPool missing DATABASE_URL fails fast with ConfigNotConfigured without opening.
+    struct EmptyConfig;
+    impl ConfigProvider for EmptyConfig {
+        fn get(&self, _: &str) -> Option<SecretValue> {
+            None
+        }
+        fn get_all(&self) -> Values {
+            Values::new()
+        }
+    }
+    let configured = Arc::new(ConfiguredPostgresPool::new(
+        Arc::new(EmptyConfig),
+        FailureReporter::default(),
+    ));
+    assert!(!configured.is_open().await);
+    let err = configured.pool().await.err().unwrap();
+    assert_eq!(err.kind(), ErrorKind::Connection);
+    let source = std::error::Error::source(&err)
+        .expect("missing DATABASE_URL carries ConfigNotConfigured source");
+    assert!(
+        source.to_string().contains("DATABASE_URL"),
+        "unexpected source: {source}"
+    );
+    assert!(!configured.is_open().await);
+
+    // register_lifecycle registers readiness + shutdown without eagerly opening; close() does not open.
+    let registry = Registry::default();
+    let lifecycle_provider = Arc::new(Lifecycle::default());
+    registry.bond(PROCESS_LIFECYCLE, lifecycle_provider.clone());
+    let client = LifecycleClient::new(&registry);
+    let unregister = configured.register_lifecycle(&client);
+    assert!(!configured.is_open().await);
+    configured.close().await;
+    assert!(!configured.is_open().await);
+    unregister();
+
+    // SQLite pool reports real PoolStats via shared adapter implement_pool!.
+    let sqlite = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    let stats = sqlite.stats().expect("pool stats populated");
+    assert!(stats.total >= 1);
+    sqlite.close().await;
+}
+
+#[cfg(feature = "mysql")]
+#[tokio::test]
+async fn mysql_ddl_translation_read_only_inspection_secrets_and_configured_pool_contract() {
+    use molecule_api::{
+        bond::Registry,
+        config::{ConfigProvider, Values},
+        database::sql_compatibility::{SqlFeature, SqlSupport},
+        process_lifecycle::{LifecycleClient, PROCESS_LIFECYCLE},
+        secrets::{Definitions, SecretValue},
+    };
+    use molecule_api_process_lifecycle_axum::Lifecycle;
+    use molecule_api_sqlx::{
+        ConfiguredMysqlPool, Mysql, is_read_only_mysql_statement, translate_ddl_to_mysql,
+    };
+
+    // Secret registration matches TypeScript secrets.ts.
+    let definitions = Definitions::default();
+    Mysql::register_secrets(&definitions);
+    let secret = definitions.get("MYSQL_URL").unwrap();
+    assert!(secret.required);
+    assert_eq!(
+        secret.example.as_deref(),
+        Some("mysql://user:pass@localhost:3306/myapp")
+    );
+
+    // SQL capabilities match TypeScript capabilities.ts.
+    let caps = Mysql::sql_capabilities();
+    assert_eq!(
+        caps[&SqlFeature::FkReferentialAction].support,
+        SqlSupport::Native
+    );
+    assert_eq!(
+        caps[&SqlFeature::PartialIndex].support,
+        SqlSupport::Translated
+    );
+    assert_eq!(
+        caps[&SqlFeature::UniquePartialIndex].support,
+        SqlSupport::Unsupported
+    );
+
+    // Postgres->MySQL DDL translation rules: types, UUID default, temporal default, general ::casts,
+    // inline REFERENCES hoisting, partial non-unique index stripping, functional index dropping.
+    let ddl = r#"
+        CREATE TABLE IF NOT EXISTS "items" (
+            "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            "owner_id" UUID NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+            "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "day" DATE NOT NULL DEFAULT CURRENT_DATE,
+            "payload" JSONB NOT NULL DEFAULT '{}'::jsonb,
+            "count" INTEGER NOT NULL DEFAULT 0::int4
+        );
+        CREATE INDEX IF NOT EXISTS "items_active_idx" ON "items" USING btree ("owner_id") WHERE "count" > 0;
+        CREATE INDEX "items_expr_idx" ON "items" (LOWER("day"));
+    "#;
+    let translated = translate_ddl_to_mysql(ddl);
+    assert_eq!(
+        translated.len(),
+        2,
+        "functional index must be dropped: {translated:?}"
+    );
+    let create = &translated[0];
+    assert!(create.contains("CHAR(36)"));
+    assert!(create.contains("DEFAULT (UUID())"));
+    assert!(create.contains("TIMESTAMP"));
+    assert!(create.contains("DEFAULT (CURRENT_DATE)"));
+    assert!(create.contains("DEFAULT ('{}')"));
+    assert!(create.contains("DEFAULT 0"));
+    assert!(!create.contains("::int4"));
+    assert!(!create.contains("::jsonb"));
+    assert!(
+        create.contains(r#"FOREIGN KEY ("owner_id") REFERENCES "users"("id") ON DELETE CASCADE"#)
+    );
+    let index = &translated[1];
+    assert!(!index.contains("IF NOT EXISTS"));
+    assert!(!index.contains("USING btree"));
+    assert!(!index.contains("WHERE"));
+
+    // Read-only MySQL inspection statement classifier.
+    for allowed in [
+        "SELECT 1",
+        "WITH cte AS (SELECT 1) SELECT * FROM cte",
+        "EXPLAIN SELECT * FROM users",
+        "DESCRIBE users",
+        "DESC users",
+        "SHOW TABLES",
+        "SHOW DATABASES",
+        "SHOW COLUMNS FROM users",
+        "SHOW CREATE TABLE users",
+        "SHOW VARIABLES LIKE 'sql_mode'",
+        "SHOW STATUS LIKE 'Threads_connected'",
+    ] {
+        assert!(
+            is_read_only_mysql_statement(allowed),
+            "expected read-only statement to be allowed: {allowed}"
+        );
+    }
+    for denied in [
+        "INSERT INTO users VALUES (1)",
+        "UPDATE users SET name = 'x'",
+        "DELETE FROM users",
+        "DROP TABLE users",
+        "EXPLAIN ANALYZE SELECT 1",
+        "SELECT * FROM users FOR UPDATE",
+        "SELECT 1; SELECT 2",
+        "/*!50000 DELETE FROM users */ SELECT 1",
+    ] {
+        assert!(
+            !is_read_only_mysql_statement(denied),
+            "expected statement to be denied: {denied}"
+        );
+    }
+
+    // ConfiguredMysqlPool missing config fails fast and lifecycle does not open eagerly.
+    struct EmptyConfig;
+    impl ConfigProvider for EmptyConfig {
+        fn get(&self, _: &str) -> Option<SecretValue> {
+            None
+        }
+        fn get_all(&self) -> Values {
+            Values::new()
+        }
+    }
+    let configured = Arc::new(ConfiguredMysqlPool::new(
+        Arc::new(EmptyConfig),
+        FailureReporter::default(),
+    ));
+    assert!(!configured.is_open().await);
+    assert_eq!(
+        configured.pool().await.err().unwrap().kind(),
+        ErrorKind::Connection
+    );
+    let registry = Registry::default();
+    let lifecycle_provider = Arc::new(Lifecycle::default());
+    registry.bond(PROCESS_LIFECYCLE, lifecycle_provider);
+    let client = LifecycleClient::new(&registry);
+    let unregister = configured.register_lifecycle(&client);
+    assert!(!configured.is_open().await);
+    configured.close().await;
+    unregister();
+}

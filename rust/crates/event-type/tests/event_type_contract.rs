@@ -6,12 +6,16 @@ use axum::{
     extract::Request,
     http::{StatusCode, header},
 };
+use chrono::NaiveDate;
 use molecule_api::{
     bond::Registry,
     database::{Database, Parameter},
 };
 use molecule_api_auth::{Auth, AuthConfig};
-use molecule_api_event_type::{Dialect, EventTypeStore, EventTypes};
+use molecule_api_event_type::{
+    Dialect, EventTypeStore, EventTypes, LOCATION_KINDS, LocationKind, WeeklyRule, generate_slots,
+    is_valid_slug,
+};
 use molecule_api_password_bcrypt::Bcrypt;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde::Deserialize;
@@ -331,6 +335,160 @@ async fn sqlite_event_catalog_and_atomic_availability() {
         .await
         .unwrap();
     contract(Arc::new(database), Dialect::Sqlite).await;
+}
+
+#[tokio::test]
+async fn event_type_validation_boundaries_slug_uniqueness_and_slot_generation() {
+    assert_eq!(
+        LOCATION_KINDS.map(LocationKind::as_str),
+        ["video", "phone", "in_person", "custom"]
+    );
+    for ok in ["a", "0", "30-min", "quick-chat-2"] {
+        assert!(is_valid_slug(ok), "expected valid slug: {ok}");
+    }
+    for bad in ["", "-a", "a-", "Upper", "a_b", "a b"] {
+        assert!(!is_valid_slug(bad), "expected invalid slug: {bad}");
+    }
+
+    // Direct slot generation contract: day_of_week filtering, before+after buffers, partial leftover rejection.
+    let wed = NaiveDate::from_ymd_opt(2026, 5, 13).unwrap();
+    let thu = NaiveDate::from_ymd_opt(2026, 5, 14).unwrap();
+    let fri = NaiveDate::from_ymd_opt(2026, 5, 15).unwrap();
+    let rules = vec![
+        WeeklyRule {
+            day_of_week: 3,
+            start_minute: 9 * 60,
+            end_minute: 12 * 60,
+            timezone: "UTC".into(),
+        },
+        WeeklyRule {
+            day_of_week: 4,
+            start_minute: 13 * 60,
+            end_minute: 17 * 60,
+            timezone: "UTC".into(),
+        },
+    ];
+    assert_eq!(generate_slots(wed, 30, 0, 0, rules.clone()).len(), 6);
+    assert_eq!(generate_slots(thu, 30, 0, 0, rules.clone()).len(), 8);
+    assert!(generate_slots(fri, 30, 0, 0, rules.clone()).is_empty());
+    // 30min + 15 before + 15 after = 60min cadence over 180min window -> 3 slots.
+    assert_eq!(generate_slots(wed, 30, 15, 15, rules.clone()).len(), 3);
+    // 90min fits 2x in 180min; 100min fits 1x (80min leftover rejected).
+    assert_eq!(generate_slots(wed, 90, 0, 0, rules.clone()).len(), 2);
+    assert_eq!(generate_slots(wed, 100, 0, 0, rules.clone()).len(), 1);
+    assert!(generate_slots(wed, 0, 0, 0, rules).is_empty());
+
+    // Store active-only listing + HTTP validation boundaries + duplicate slug + empty PUT.
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let seed = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::with_password_provider(
+        database.clone(),
+        &seed,
+        AuthConfig::default(),
+        Arc::new(Bcrypt::new(4).unwrap()),
+    )
+    .await
+    .unwrap();
+    let store = EventTypeStore::open(database.clone(), Dialect::Sqlite)
+        .await
+        .unwrap();
+    let api = auth
+        .router()
+        .merge(EventTypes::new(store.clone(), auth, Arc::new(Registry::default())).router());
+    let (owner, token) = register(&api).await;
+    let as_owner = Some(token.as_str());
+
+    let (status, active_ev) = call(
+        &api,
+        "POST",
+        "/event-types",
+        as_owner,
+        json!({ "name": "Active consult", "slug": "active-consult", "position": 2 }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let (status, inactive_ev) = call(
+        &api,
+        "POST",
+        "/event-types",
+        as_owner,
+        json!({ "name": "Draft consult", "slug": "draft-consult", "is_active": false, "position": 1 }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(inactive_ev["is_active"], false);
+
+    // Store list(owner, false) returns only active; list(owner, true) returns both ordered by position.
+    let active_only = store.list(owner, false).await.unwrap();
+    assert_eq!(active_only.len(), 1);
+    assert_eq!(active_only[0].slug, "active-consult");
+    let all_owned = store.list(owner, true).await.unwrap();
+    assert_eq!(all_owned.len(), 2);
+    assert_eq!(all_owned[0].slug, "draft-consult");
+    assert_eq!(all_owned[1].slug, "active-consult");
+
+    // Duplicate slug is rejected by unique constraint.
+    assert_eq!(
+        call(
+            &api,
+            "POST",
+            "/event-types",
+            as_owner,
+            json!({ "name": "Dup", "slug": "active-consult" }),
+        )
+        .await
+        .0,
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+
+    // Empty PUT leaves record unchanged and returns 200.
+    let active_path = format!("/event-types/{}", active_ev["id"].as_str().unwrap());
+    assert_eq!(
+        call(&api, "PUT", &active_path, as_owner, json!({})).await,
+        (StatusCode::OK, active_ev)
+    );
+
+    // Validation boundaries for create & rules.
+    for payload in [
+        json!({ "name": "", "slug": "ok-slug" }),
+        json!({ "name": "a".repeat(121), "slug": "ok-slug" }),
+        json!({ "name": "Ok", "slug": "ok-slug", "description": "d".repeat(2001) }),
+        json!({ "name": "Ok", "slug": "ok-slug", "color": "c".repeat(41) }),
+        json!({ "name": "Ok", "slug": "ok-slug", "duration_minutes": 4 }),
+        json!({ "name": "Ok", "slug": "ok-slug", "duration_minutes": 481 }),
+        json!({ "name": "Ok", "slug": "ok-slug", "duration_minutes": 15.5 }),
+        json!({ "name": "Ok", "slug": "ok-slug", "buffer_before_minutes": 241 }),
+        json!({ "name": "Ok", "slug": "ok-slug", "buffer_after_minutes": 241 }),
+        json!({ "name": "Ok", "slug": "ok-slug", "min_notice_minutes": 10081 }),
+        json!({ "name": "Ok", "slug": "ok-slug", "max_per_day": 0 }),
+        json!({ "name": "Ok", "slug": "ok-slug", "max_per_day": 101 }),
+        json!({ "name": "Ok", "slug": "ok-slug", "location_kind": "teleport" }),
+    ] {
+        let (code, body) = call(&api, "POST", "/event-types", as_owner, payload).await;
+        assert_eq!(code, StatusCode::BAD_REQUEST, "{body}");
+        assert_eq!(body["error"], "Validation failed");
+    }
+    for bad_rules in [
+        json!([{ "day_of_week": 7, "start_minute": 0, "end_minute": 60, "timezone": "UTC" }]),
+        json!([{ "day_of_week": 1, "start_minute": 1440, "end_minute": 1440, "timezone": "UTC" }]),
+        json!([{ "day_of_week": 1, "start_minute": 0, "end_minute": 1441, "timezone": "UTC" }]),
+        json!([{ "day_of_week": 1, "start_minute": 0, "end_minute": 60, "timezone": "" }]),
+    ] {
+        let (code, body) = call(
+            &api,
+            "PUT",
+            "/event-types/availability/rules",
+            as_owner,
+            bad_rules,
+        )
+        .await;
+        assert_eq!(code, StatusCode::BAD_REQUEST, "{body}");
+    }
+    database.close().await;
 }
 
 #[tokio::test]

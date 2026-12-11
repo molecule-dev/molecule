@@ -267,3 +267,189 @@ impl Eraser for Fixture {
         Ok(())
     }
 }
+
+#[tokio::test]
+async fn gdpr_defaults_validation_deduplication_and_mixed_source_atomicity() {
+    use DataCategory::*;
+
+    // Blank / whitespace subject IDs are rejected across all 5 methods.
+    let default_gdpr = Gdpr::default();
+    for bad in ["", "   ", "\t\n"] {
+        assert_eq!(
+            default_gdpr.export_user_data(bad, ExportFormat::Json).await,
+            Err(ComplianceError::InvalidSubject)
+        );
+        assert_eq!(
+            default_gdpr
+                .delete_user_data(bad, DeletionOptions::default())
+                .await,
+            Err(ComplianceError::InvalidSubject)
+        );
+        assert_eq!(
+            default_gdpr.get_consent(bad).await,
+            Err(ComplianceError::InvalidSubject)
+        );
+        assert_eq!(
+            default_gdpr
+                .set_consent(bad, consent("marketing", true, None))
+                .await,
+            Err(ComplianceError::InvalidSubject)
+        );
+        assert_eq!(
+            default_gdpr.get_data_processing_log(bad).await,
+            Err(ComplianceError::InvalidSubject)
+        );
+    }
+
+    // Default export covers all 8 categories and omits "consents" when user has none.
+    let export = default_gdpr
+        .export_user_data(USER, ExportFormat::Json)
+        .await
+        .unwrap();
+    assert_eq!(
+        export.categories,
+        [
+            Profile,
+            Activity,
+            Preferences,
+            Communications,
+            Billing,
+            Analytics,
+            Content,
+            Authentication,
+        ]
+    );
+    assert!(export.data.get("consents").is_none());
+
+    // Empty requested categories returns Completed with no deletion log and leaves consents intact.
+    default_gdpr
+        .set_consent(USER, consent("analytics", true, None))
+        .await
+        .unwrap();
+    let empty_del = default_gdpr
+        .delete_user_data(
+            USER,
+            DeletionOptions {
+                categories: Some(Vec::new()),
+                ..DeletionOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(empty_del.status, DeletionStatus::Completed);
+    assert!(empty_del.deleted_categories.is_empty());
+    assert!(empty_del.retained_categories.is_empty());
+    assert!(empty_del.completed_at.is_some());
+    assert_eq!(
+        default_gdpr.get_consent(USER).await.unwrap().consents.len(),
+        1
+    );
+
+    // Only legally retained categories requested -> Partial with completed_at present and no deletion log.
+    let retained_only = default_gdpr
+        .delete_user_data(
+            USER,
+            DeletionOptions {
+                categories: Some(vec![Billing]),
+                ..DeletionOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(retained_only.status, DeletionStatus::Partial);
+    assert!(retained_only.deleted_categories.is_empty());
+    assert_eq!(retained_only.retained_categories, [Billing]);
+    assert!(retained_only.completed_at.is_some());
+
+    // Deleting Activity alone does not clear consents; deleting Preferences clears them even if skipped.
+    let _ = default_gdpr
+        .delete_user_data(
+            USER,
+            DeletionOptions {
+                categories: Some(vec![Activity]),
+                ..DeletionOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        default_gdpr.get_consent(USER).await.unwrap().consents.len(),
+        1
+    );
+    let skipped_prefs = default_gdpr
+        .delete_user_data(
+            USER,
+            DeletionOptions {
+                categories: Some(vec![Preferences]),
+                ..DeletionOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(skipped_prefs.status, DeletionStatus::Failed);
+    assert!(skipped_prefs.completed_at.is_none());
+    assert!(
+        default_gdpr
+            .get_consent(USER)
+            .await
+            .unwrap()
+            .consents
+            .is_empty()
+    );
+
+    // Mixed erasable + collect-only sources for the SAME category must NOT erase the erasable source
+    // while reporting Failed with empty deleted_categories.
+    let erasable = Fixture::new();
+    let collect_only = Fixture::new();
+    let mixed = Gdpr::new(Config {
+        categories: vec![Profile],
+        default_legal_basis: LegalBasis::LegitimateInterests,
+        sources: vec![
+            erasable.source(Profile, true),
+            collect_only.source(Profile, false),
+        ],
+        ..Config::default()
+    });
+    let mixed_result = mixed
+        .delete_user_data(USER, DeletionOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(mixed_result.status, DeletionStatus::Failed);
+    assert!(mixed_result.deleted_categories.is_empty());
+    assert_eq!(
+        erasable.collect(USER).await.unwrap(),
+        json!("rust-user-data")
+    );
+    assert!(
+        mixed
+            .get_data_processing_log(USER)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    // Deduplication and custom default_legal_basis + processor metadata.
+    let dedup_source = Fixture::new();
+    let dedup = Gdpr::new(Config {
+        categories: vec![Profile, Activity],
+        default_legal_basis: LegalBasis::Contract,
+        sources: vec![dedup_source.source(Profile, true)],
+        ..Config::default()
+    });
+    let dedup_result = dedup
+        .delete_user_data(
+            USER,
+            DeletionOptions {
+                categories: Some(vec![Profile, Profile]),
+                ..DeletionOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(dedup_result.status, DeletionStatus::Completed);
+    assert_eq!(dedup_result.deleted_categories, [Profile]);
+    let log = dedup.get_data_processing_log(USER).await.unwrap();
+    assert_eq!(log.len(), 1);
+    assert_eq!(log[0].legal_basis, LegalBasis::Contract);
+    assert_eq!(log[0].processor, "gdpr-compliance-provider");
+}

@@ -27,7 +27,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use tokio::sync::OnceCell;
 use url::Url;
 
-pub use ses::{Ses, SesAccount};
+pub use ses::{Ses, SesAccount, register_ses_definitions};
 pub use textract::Textract;
 pub use translate::AmazonTranslate;
 

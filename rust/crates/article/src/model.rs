@@ -1,6 +1,7 @@
 use std::{collections::HashSet, fmt};
 
 use chrono::{DateTime, Utc};
+use molecule_api::middleware::validation::trim_coercion_whitespace;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use uuid::Uuid;
@@ -32,7 +33,7 @@ pub enum StatusFilter {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum PreserveSlug {
+pub enum PreserveSlug {
     #[default]
     Never,
     Always,
@@ -146,14 +147,115 @@ impl NewArticle {
     pub fn from_request(input: &Value) -> Result<Self, ArticleInputError> {
         Fields::parse(input, true).map(Self)
     }
+
+    /// Construct a validated programmatic article payload (service-layer path without the 20-tag HTTP cap).
+    pub fn new(
+        title: impl Into<String>,
+        body: impl Into<String>,
+    ) -> Result<Self, ArticleInputError> {
+        let title = trim_coercion_whitespace(&title.into()).to_owned();
+        let body = trim_coercion_whitespace(&body.into()).to_owned();
+        if title.is_empty() {
+            return Err(ArticleInputError(
+                "title: Too small: expected string to have >=1 characters".into(),
+            ));
+        }
+        if body.is_empty() {
+            return Err(ArticleInputError(
+                "body: Too small: expected string to have >=1 characters".into(),
+            ));
+        }
+        Ok(Self(Fields {
+            title: Some(title),
+            body: Some(body),
+            ..Fields::default()
+        }))
+    }
+
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
+        self.0.description = Some(description.into());
+        self
+    }
+
+    pub fn with_tags<I, S>(mut self, tags: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        self.0.tags = Some(normalize_tags(tags));
+        self
+    }
+
+    pub fn with_status(mut self, status: Status) -> Self {
+        self.0.status = Some(status);
+        self
+    }
+
+    pub fn with_metadata(mut self, metadata: Map<String, Value>) -> Self {
+        self.0.metadata = Some(metadata);
+        self
+    }
 }
 
+#[derive(Default)]
 pub struct UpdateArticle(pub(crate) Fields);
 
 impl UpdateArticle {
     pub fn from_request(input: &Value) -> Result<Self, ArticleInputError> {
         Fields::parse(input, false).map(Self)
     }
+
+    pub fn with_title(mut self, title: impl Into<String>) -> Self {
+        self.0.title = Some(trim_coercion_whitespace(&title.into()).to_owned());
+        self
+    }
+
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
+        self.0.description = Some(description.into());
+        self
+    }
+
+    pub fn with_body(mut self, body: impl Into<String>) -> Self {
+        self.0.body = Some(trim_coercion_whitespace(&body.into()).to_owned());
+        self
+    }
+
+    pub fn with_tags<I, S>(mut self, tags: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        self.0.tags = Some(normalize_tags(tags));
+        self
+    }
+
+    pub fn with_status(mut self, status: Status) -> Self {
+        self.0.status = Some(status);
+        self
+    }
+
+    pub fn with_preserve_slug(mut self, preserve_slug: PreserveSlug) -> Self {
+        self.0.preserve_slug = preserve_slug;
+        self
+    }
+
+    pub fn with_metadata(mut self, metadata: Map<String, Value>) -> Self {
+        self.0.metadata = Some(metadata);
+        self
+    }
+}
+
+fn normalize_tags<I, S>(values: I) -> Vec<String>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    let mut seen = HashSet::new();
+    values
+        .into_iter()
+        .map(|value| trim_coercion_whitespace(value.as_ref()).to_owned())
+        .filter(|value| !value.is_empty() && seen.insert(value.clone()))
+        .collect()
 }
 
 impl Fields {
@@ -250,7 +352,11 @@ fn checked_string(
         ));
         return None;
     };
-    let value = if trim { raw.trim() } else { raw };
+    let value = if trim {
+        trim_coercion_whitespace(raw)
+    } else {
+        raw
+    };
     if trim && value.is_empty() {
         issues.push(format!(
             "{name}: Too small: expected string to have >=1 characters"

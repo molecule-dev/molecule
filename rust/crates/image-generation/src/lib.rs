@@ -14,6 +14,7 @@ use molecule_api::ai_image_generation::ImageInput;
 use molecule_api::http::HttpError;
 
 pub use minimax::{
+    MINIMAX_DEFAULT_BASE_URL, MINIMAX_DEFAULT_MODEL, MINIMAX_DEFAULT_TIMEOUT,
     MINIMAX_MAX_REFERENCES, MINIMAX_MODELS, MiniMax, MiniMaxConfig, MiniMaxImageError,
 };
 pub use molecule::{

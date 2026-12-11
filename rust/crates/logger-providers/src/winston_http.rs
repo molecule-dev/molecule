@@ -1,6 +1,6 @@
 use std::{io, num::NonZeroUsize, time::Duration};
 
-use http::{Method, StatusCode, header};
+use http::{HeaderName, HeaderValue, Method, StatusCode, header};
 use molecule_api::{http::HttpError, logger::Level, secrets::SecretValue};
 use molecule_api_http::{ServiceClient, ai_transport::secure_endpoint, send};
 use serde_json::{Map, Value};
@@ -20,6 +20,8 @@ const MAX_RECORD_BYTES: usize = 64 * 1024;
 pub struct WinstonHttpOptions {
     /// Optional value for the request's Authorization header.
     pub authorization: Option<SecretValue>,
+    /// Additional HTTP headers sent on each log POST request.
+    pub headers: Vec<(String, SecretValue)>,
     pub timeout: Duration,
     pub batch: Option<WinstonHttpBatch>,
 }
@@ -44,6 +46,7 @@ impl Default for WinstonHttpOptions {
     fn default() -> Self {
         Self {
             authorization: None,
+            headers: Vec::new(),
             timeout: Duration::from_secs(8),
             batch: None,
         }
@@ -74,13 +77,22 @@ impl WinstonHttp {
         }) {
             return Err(HttpError::InvalidConfiguration);
         }
+        let mut extra_headers = Vec::with_capacity(options.headers.len());
+        for (name, value) in options.headers {
+            let name = HeaderName::from_bytes(name.as_bytes())
+                .map_err(|_| HttpError::InvalidConfiguration)?;
+            let mut val = HeaderValue::from_str(value.expose())
+                .map_err(|_| HttpError::InvalidConfiguration)?;
+            val.set_sensitive(true);
+            extra_headers.push((name, val));
+        }
         let authorization = options
             .authorization
             .map(|value| (header::AUTHORIZATION, value.expose().to_owned()));
         let client = ServiceClient::new(endpoint.as_str(), authorization, options.timeout)?;
         let runtime = Handle::try_current().map_err(|_| HttpError::InvalidConfiguration)?;
         let (pending, work) = mpsc::channel(MAX_PENDING);
-        runtime.spawn(deliver(client, work, options.batch));
+        runtime.spawn(deliver(client, extra_headers, work, options.batch));
         Ok(Self { pending })
     }
 
@@ -123,6 +135,7 @@ impl Destination for WinstonHttp {
 
 async fn deliver(
     client: ServiceClient,
+    extra_headers: Vec<(HeaderName, HeaderValue)>,
     mut work: mpsc::Receiver<Delivery>,
     batch: Option<WinstonHttpBatch>,
 ) {
@@ -132,7 +145,7 @@ async fn deliver(
     loop {
         let next = if let Some(at) = deadline {
             if Instant::now() >= at {
-                delivered &= post_batch(&client, &mut pending).await;
+                delivered &= post_batch(&client, &extra_headers, &mut pending).await;
                 deadline = None;
                 continue;
             }
@@ -143,11 +156,11 @@ async fn deliver(
         let item = match next {
             Ok(Some(item)) => item,
             Ok(None) => {
-                post_batch(&client, &mut pending).await;
+                post_batch(&client, &extra_headers, &mut pending).await;
                 break;
             }
             Err(_) => {
-                delivered &= post_batch(&client, &mut pending).await;
+                delivered &= post_batch(&client, &extra_headers, &mut pending).await;
                 deadline = None;
                 continue;
             }
@@ -155,7 +168,7 @@ async fn deliver(
         match item {
             Delivery::Record(record) => {
                 let Some(batch) = batch else {
-                    delivered &= post_record(&client, record).await;
+                    delivered &= post_record(&client, &extra_headers, record).await;
                     continue;
                 };
                 if pending.is_empty() {
@@ -163,12 +176,12 @@ async fn deliver(
                 }
                 pending.push(record);
                 if pending.len() == batch.max_records.get() || deadline.is_none() {
-                    delivered &= post_batch(&client, &mut pending).await;
+                    delivered &= post_batch(&client, &extra_headers, &mut pending).await;
                     deadline = None;
                 }
             }
             Delivery::Flush(signal) => {
-                delivered &= post_batch(&client, &mut pending).await;
+                delivered &= post_batch(&client, &extra_headers, &mut pending).await;
                 deadline = None;
                 if signal.send(delivered).is_ok() {
                     delivered = true;
@@ -178,22 +191,31 @@ async fn deliver(
     }
 }
 
-async fn post_batch(client: &ServiceClient, pending: &mut Vec<String>) -> bool {
+async fn post_batch(
+    client: &ServiceClient,
+    extra_headers: &[(HeaderName, HeaderValue)],
+    pending: &mut Vec<String>,
+) -> bool {
     if pending.is_empty() {
         return true;
     }
     let body = format!("[{}]", pending.join(","));
     pending.clear();
-    post_record(client, body).await
+    post_record(client, extra_headers, body).await
 }
 
-async fn post_record(client: &ServiceClient, body: String) -> bool {
-    send(
-        client
-            .request_endpoint(Method::POST)
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(body),
-    )
-    .await
-    .is_ok_and(|response| response.status() == StatusCode::OK)
+async fn post_record(
+    client: &ServiceClient,
+    extra_headers: &[(HeaderName, HeaderValue)],
+    body: String,
+) -> bool {
+    let mut request = client
+        .request_endpoint(Method::POST)
+        .header(header::CONTENT_TYPE, "application/json");
+    for (name, value) in extra_headers {
+        request = request.header(name, value);
+    }
+    send(request.body(body))
+        .await
+        .is_ok_and(|response| response.status() == StatusCode::OK)
 }

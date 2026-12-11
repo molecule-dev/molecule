@@ -51,8 +51,8 @@ pub fn render_mime_with_headers(
     message_id: &str,
     headers: &http::HeaderMap,
 ) -> Result<MimeEnvelope, molecule_api::email::EmailError> {
-    let mut encoded = smtp::mime_message(message, message_id)?;
-    smtp::apply_headers(&mut encoded, headers)?;
+    let encoded = smtp::mime_message(message, message_id)?;
+    let bytes = smtp::format_mime_with_headers(&encoded, headers)?;
     let envelope = encoded.envelope();
     let from = envelope
         .from()
@@ -64,7 +64,7 @@ pub fn render_mime_with_headers(
     Ok(MimeEnvelope {
         from,
         recipients: envelope.to().iter().map(ToString::to_string).collect(),
-        bytes: encoded.formatted(),
+        bytes,
     })
 }
 

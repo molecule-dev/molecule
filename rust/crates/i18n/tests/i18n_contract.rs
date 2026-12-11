@@ -9,8 +9,8 @@ use molecule_api_catalogs::{locale_catalog, locale_packages};
 use molecule_api_i18n_simple::{
     DateOptions, DateStyle, DateTimeOptions, Direction, FormatError, ListKind, LocaleConfig,
     LocaleSupportRequired, NumberOptions, NumberStyle, NumberUnit, RelativeUnit, Simple, TimeStyle,
-    application_provider, date_interpolation, format_calendar_date, plural_category,
-    with_locale_provider,
+    application_provider, date_interpolation, format_calendar_date, get_plural_form,
+    plural_category, with_locale_provider,
 };
 
 fn messages(entries: &[(&str, &str)]) -> Translations {
@@ -1206,5 +1206,177 @@ fn locale_registration_preserves_native_name_and_explicit_direction() {
     assert_eq!(
         serde_json::to_value(registered).unwrap()["nativeName"],
         "العربية"
+    );
+}
+
+#[test]
+fn core_i18n_covers_rtl_languages_rfc2822_dates_lists_and_relative_options() {
+    for rtl in ["ar", "ar-SA", "he", "he-IL", "fa", "ur", "ps", "sd", "yi"] {
+        assert_eq!(Simple::fallback(rtl).direction(), Direction::Rtl, "{rtl}");
+    }
+    for ltr in ["en", "fr-FR", "zh-TW", "es"] {
+        assert_eq!(Simple::fallback(ltr).direction(), Direction::Ltr, "{ltr}");
+    }
+
+    let core = Simple::fallback("en-US");
+    assert!(!core.add_bundle("@molecule/does-not-exist"));
+
+    // ListKind::Unit plus empty and single-item lists.
+    assert_eq!(core.format_list(&[] as &[&str], ListKind::Conjunction), "");
+    assert_eq!(core.format_list(&["solo"], ListKind::Disjunction), "solo");
+    assert_eq!(
+        core.format_list(&["3 ft", "2 in"], ListKind::Unit),
+        "3 ft, 2 in"
+    );
+
+    // RFC 2822, compact timezone offsets, space separator, and trimmed whitespace parse identically.
+    let options = DateTimeOptions {
+        date_style: Some(DateStyle::Numeric),
+        time_style: Some(TimeStyle::Medium),
+        ..Default::default()
+    };
+    let canonical = core
+        .format_date_time("2026-04-25T10:37:42Z", options)
+        .unwrap();
+    for equivalent in [
+        "  2026-04-25T10:37:42Z  ",
+        "2026-04-25 10:37:42Z",
+        "2026-04-25T12:37:42+0200",
+        "Sat, 25 Apr 2026 10:37:42 GMT",
+    ] {
+        assert_eq!(
+            core.format_date_time(equivalent, options).unwrap(),
+            canonical,
+            "{equivalent}"
+        );
+    }
+
+    // Out-of-ECMAScript-range timestamps fail with InvalidDate on date and relative formatting.
+    assert_eq!(
+        core.format_date(8_640_000_000_000_001_i64, DateOptions::default()),
+        Err(FormatError::InvalidDate)
+    );
+    assert_eq!(
+        core.format_relative_time_at(8_640_000_000_000_001_i64, 0, None),
+        Err(FormatError::InvalidDate)
+    );
+
+    // DateOptions { relative: true } delegates to relative formatting.
+    let now = chrono::Utc::now().timestamp_millis();
+    let rel = core
+        .format_date(
+            now - 120_000,
+            DateOptions {
+                relative: true,
+                ..DateOptions::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(rel, "2 minutes ago");
+
+    // date_interpolation formats calendar dates into Interpolation::Text.
+    let rendered = date_interpolation("en-US", "2026-04-25T12:00:00Z").unwrap();
+    assert!(matches!(rendered, Interpolation::Text(ref s) if s.contains("2026")));
+
+    // get_plural_form mirrors TS (count, locale) argument order.
+    assert_eq!(get_plural_form(1.0, "en"), "one");
+    assert_eq!(get_plural_form(11.0, "ar"), "many");
+}
+
+#[test]
+fn simple_i18n_sanitizes_initial_locales_formats_compound_units_and_negative_currencies() {
+    let polluted: Translations = serde_json::from_value(serde_json::json!({
+        "ok": "Clean",
+        "__proto__": { "leak": "no" },
+        "constructor": { "leak": "no" },
+        "prototype": { "leak": "no" }
+    }))
+    .unwrap();
+    let provider = Simple::new(
+        "en",
+        vec![LocaleConfig {
+            code: "en".to_owned(),
+            name: "English".to_owned(),
+            translations: polluted,
+            ..LocaleConfig::default()
+        }],
+    );
+    assert!(provider.exists("ok", None));
+    assert!(!provider.exists("__proto__.leak", None));
+    assert!(!provider.exists("constructor.leak", None));
+    assert!(!provider.exists("prototype.leak", None));
+
+    // Empty plural variant falls through to _other (and base key if _other absent).
+    provider.add_translations(
+        "en",
+        messages(&[
+            ("msg_one", ""),
+            ("msg_other", "{{count}} messages"),
+            ("onlybase", "Base {{count}}"),
+            ("onlybase_one", ""),
+        ]),
+        None,
+    );
+    assert_eq!(
+        provider.translate(
+            "msg",
+            None,
+            TranslateOptions {
+                count: Some(1.0),
+                ..Default::default()
+            }
+        ),
+        "1 messages"
+    );
+    assert_eq!(
+        provider.translate(
+            "onlybase",
+            None,
+            TranslateOptions {
+                count: Some(1.0),
+                ..Default::default()
+            }
+        ),
+        "Base 1"
+    );
+
+    // Compound units outside ICU's pre-baked set fall back cleanly to numerator/denominator.
+    for (locale, value, unit, expected) in [
+        ("en-US", 42.5, "byte-per-second", "42.5 byte/s"),
+        ("en-US", 42.5, "liter-per-hour", "42.5 L/h"),
+        ("fr-FR", 42.5, "byte-per-second", "42,5\u{202f}o/s"),
+        ("de-DE", 42.5, "byte-per-second", "42,5 Byte/s"),
+    ] {
+        let p = Simple::new(locale, Vec::new());
+        let formatted = p
+            .format_number(
+                value,
+                NumberOptions {
+                    style: NumberStyle::Unit(unit.parse().unwrap()),
+                    ..NumberOptions::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(formatted, expected, "{locale} {unit}");
+    }
+
+    // Infix negative currency locales (nl-NL) place the minus sign after the currency symbol.
+    let nl = Simple::new("nl-NL", Vec::new());
+    assert_eq!(
+        nl.format_number(
+            -1234.5,
+            NumberOptions {
+                style: NumberStyle::Currency("EUR".parse().unwrap()),
+                ..NumberOptions::default()
+            }
+        )
+        .unwrap(),
+        "€\u{a0}-1.234,50"
+    );
+    // nl-NL unpadded numeric date matches Intl.DateTimeFormat.
+    let april5 = chrono::NaiveDate::from_ymd_opt(2026, 4, 5).unwrap();
+    assert_eq!(
+        format_calendar_date("nl-NL", april5, DateStyle::Numeric).unwrap(),
+        "5-4-2026"
     );
 }

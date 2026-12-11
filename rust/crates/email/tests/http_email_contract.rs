@@ -5,7 +5,7 @@ use axum::body::Bytes;
 use axum::extract::OriginalUri;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use molecule_api::{
@@ -644,4 +644,347 @@ async fn mailgun_live_rust_sandbox_test_mode() {
     } else {
         println!("Mailgun accepted the isolated provider-enforced test-mode message.");
     }
+}
+
+#[tokio::test]
+async fn sendgrid_validates_messages_forwards_headers_and_verifies_scopes() {
+    let (observed, mut requests) = mpsc::unbounded_channel::<Value>();
+    let app = Router::new()
+        .route(
+            "/v3/scopes",
+            get(|headers: HeaderMap| async move {
+                match headers["authorization"].to_str().unwrap_or_default() {
+                    "Bearer ok-scope" => (
+                        StatusCode::OK,
+                        Json(json!({"scopes": ["mail.send", "stats.read"]})),
+                    ),
+                    "Bearer no-mail-scope" => {
+                        (StatusCode::OK, Json(json!({"scopes": ["stats.read"]})))
+                    }
+                    "Bearer server-fail" => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({}))),
+                    _ => (StatusCode::UNAUTHORIZED, Json(json!({}))),
+                }
+            }),
+        )
+        .route(
+            "/v3/mail/send",
+            post(
+                |State(tx): State<mpsc::UnboundedSender<Value>>,
+                 headers: HeaderMap,
+                 Json(body): Json<Value>| async move {
+                    match headers["authorization"].to_str().unwrap_or_default() {
+                        "Bearer auth-fail" => (StatusCode::FORBIDDEN, [("x-message-id", "")]),
+                        "Bearer server-fail" => {
+                            (StatusCode::INTERNAL_SERVER_ERROR, [("x-message-id", "")])
+                        }
+                        _ => {
+                            tx.send(body).unwrap();
+                            (StatusCode::ACCEPTED, [("x-message-id", "sg-hdr-1")])
+                        }
+                    }
+                },
+            ),
+        )
+        .with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    // Config validation: empty key or insecure remote URL rejected.
+    assert!(matches!(
+        SendGrid::new("", SendGridOptions::default()),
+        Err(EmailError::InvalidConfig)
+    ));
+    assert!(matches!(
+        SendGrid::new(
+            "key",
+            SendGridOptions {
+                base_url: "http://api.sendgrid.com".to_owned(),
+                ..SendGridOptions::default()
+            },
+        ),
+        Err(EmailError::InvalidConfig)
+    ));
+
+    let opts = || SendGridOptions {
+        base_url: base_url.clone(),
+        ..SendGridOptions::default()
+    };
+    SendGrid::new("ok-scope", opts())
+        .unwrap()
+        .verify_send_scope()
+        .await
+        .unwrap();
+    assert_eq!(
+        SendGrid::new("no-mail-scope", opts())
+            .unwrap()
+            .verify_send_scope()
+            .await
+            .unwrap_err(),
+        EmailError::AuthFailed
+    );
+    assert_eq!(
+        SendGrid::new("bad-key", opts())
+            .unwrap()
+            .verify_send_scope()
+            .await
+            .unwrap_err(),
+        EmailError::AuthFailed
+    );
+    assert_eq!(
+        SendGrid::new("server-fail", opts())
+            .unwrap()
+            .verify_send_scope()
+            .await
+            .unwrap_err(),
+        EmailError::SendFailed
+    );
+
+    // send_mail_with_headers forwards allowed custom headers, omits empty cc/name/cid, and rejects forbidden ones.
+    let sg = SendGrid::new("ok-scope", opts()).unwrap();
+    let mut headers = HeaderMap::new();
+    headers.insert("in-reply-to", "<orig@example.test>".parse().unwrap());
+    headers.insert(
+        "references",
+        "<root@example.test> <orig@example.test>".parse().unwrap(),
+    );
+    let mail = Message {
+        from: Address::Named {
+            name: Some(String::new()),
+            address: "rust-sender@example.test".to_owned(),
+        },
+        cc: Some(Recipients::Many(Vec::new())),
+        bcc: Some(Recipients::One(Address::Plain(
+            "bcc@example.test".to_owned(),
+        ))),
+        attachments: vec![Attachment {
+            filename: "note.txt".to_owned(),
+            content: Content::Text("aGVsbG8=".to_owned()),
+            content_type: Some(String::new()),
+            encoding: Some("BASE64".to_owned()),
+            cid: Some(String::new()),
+        }],
+        ..message()
+    };
+    let sent = sg.send_mail_with_headers(mail, headers).await.unwrap();
+    assert_eq!(sent.message_id.as_deref(), Some("sg-hdr-1"));
+    let body = requests.try_recv().unwrap();
+    assert_eq!(body["headers"]["in-reply-to"], "<orig@example.test>");
+    assert_eq!(
+        body["headers"]["references"],
+        "<root@example.test> <orig@example.test>"
+    );
+    assert!(body["from"].get("name").is_none());
+    assert!(body["personalizations"][0].get("cc").is_none());
+    assert_eq!(
+        body["personalizations"][0]["bcc"][0]["email"],
+        "bcc@example.test"
+    );
+    assert_eq!(body["attachments"][0]["disposition"], "attachment");
+    assert!(body["attachments"][0].get("type").is_none());
+    assert!(body["attachments"][0].get("content_id").is_none());
+
+    let mut forbidden = HeaderMap::new();
+    forbidden.insert("from", "spoof@example.test".parse().unwrap());
+    assert_eq!(
+        sg.send_mail_with_headers(message(), forbidden).await.err(),
+        Some(EmailError::InvalidMessage)
+    );
+
+    // Invalid message validation (empty content, subject newline, address newline).
+    assert_eq!(
+        sg.send_mail(Message {
+            text: None,
+            html: None,
+            ..message()
+        })
+        .await
+        .err(),
+        Some(EmailError::InvalidMessage)
+    );
+    assert_eq!(
+        sg.send_mail(Message {
+            subject: "line1\nline2".to_owned(),
+            ..message()
+        })
+        .await
+        .err(),
+        Some(EmailError::InvalidMessage)
+    );
+    assert_eq!(
+        sg.send_mail(Message {
+            from: Address::Plain("a@b\r\nBcc: evil@x".to_owned()),
+            ..message()
+        })
+        .await
+        .err(),
+        Some(EmailError::InvalidMessage)
+    );
+
+    // HTTP status mapping (403 -> AuthFailed, 500 -> SendFailed).
+    assert_eq!(
+        SendGrid::new("auth-fail", opts())
+            .unwrap()
+            .send_mail(message())
+            .await
+            .err(),
+        Some(EmailError::AuthFailed)
+    );
+    assert_eq!(
+        SendGrid::new("server-fail", opts())
+            .unwrap()
+            .send_mail(message())
+            .await
+            .err(),
+        Some(EmailError::SendFailed)
+    );
+    server.abort();
+}
+
+#[tokio::test]
+async fn mailgun_verifies_domains_forwards_headers_and_maps_errors() {
+    let (observed, mut bodies) = mpsc::unbounded_channel::<Bytes>();
+    let app = Router::new()
+        .route(
+            "/v4/domains/mg.example.test",
+            get(|headers: HeaderMap| async move {
+                if headers["authorization"] == format!("Basic {}", STANDARD.encode("api:ok-key")) {
+                    (
+                        StatusCode::OK,
+                        Json(json!({"domain": {"name": "MG.EXAMPLE.TEST"}})),
+                    )
+                } else {
+                    (StatusCode::UNAUTHORIZED, Json(json!({})))
+                }
+            }),
+        )
+        .route(
+            "/v4/domains/mismatch.example.test",
+            get(|| async {
+                (
+                    StatusCode::OK,
+                    Json(json!({"domain": {"name": "other.test"}})),
+                )
+            }),
+        )
+        .route(
+            "/v3/mg.example.test/messages.mime",
+            post(
+                |State(tx): State<mpsc::UnboundedSender<Bytes>>,
+                 headers: HeaderMap,
+                 body: Bytes| async move {
+                    if headers["authorization"]
+                        == format!("Basic {}", STANDARD.encode("api:fail-500"))
+                    {
+                        return (
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            Json(json!({"message": "internal"})),
+                        );
+                    }
+                    if headers["authorization"]
+                        == format!("Basic {}", STANDARD.encode("api:fail-403"))
+                    {
+                        return (
+                            StatusCode::FORBIDDEN,
+                            Json(json!({"message": "forbidden key"})),
+                        );
+                    }
+                    tx.send(body).unwrap();
+                    (
+                        StatusCode::OK,
+                        Json(json!({"id": "<mg-ok@mg.example.test>", "message": "Queued."})),
+                    )
+                },
+            ),
+        )
+        .with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    // Config validation: empty key, bad domain, insecure remote URL.
+    assert!(matches!(
+        Mailgun::new("", MailgunOptions::new("mg.example.test")),
+        Err(EmailError::InvalidConfig)
+    ));
+    assert!(matches!(
+        Mailgun::new("k", MailgunOptions::new("-bad..domain")),
+        Err(EmailError::InvalidConfig)
+    ));
+    assert!(matches!(
+        Mailgun::new(
+            "k",
+            MailgunOptions {
+                base_url: "http://api.mailgun.net".to_owned(),
+                ..MailgunOptions::new("mg.example.test")
+            },
+        ),
+        Err(EmailError::InvalidConfig)
+    ));
+
+    let opts = |domain| MailgunOptions {
+        base_url: base_url.clone(),
+        ..MailgunOptions::new(domain)
+    };
+    Mailgun::new("ok-key", opts("mg.example.test"))
+        .unwrap()
+        .verify_domain()
+        .await
+        .unwrap();
+    assert_eq!(
+        Mailgun::new("bad-key", opts("mg.example.test"))
+            .unwrap()
+            .verify_domain()
+            .await
+            .unwrap_err(),
+        EmailError::AuthFailed
+    );
+    assert_eq!(
+        Mailgun::new("ok-key", opts("mismatch.example.test"))
+            .unwrap()
+            .verify_domain()
+            .await
+            .unwrap_err(),
+        EmailError::SendFailed
+    );
+
+    // send_mail_with_headers forwards threading + repeated custom headers and rejects forbidden ones.
+    let mg = Mailgun::new("ok-key", opts("mg.example.test")).unwrap();
+    let mut headers = HeaderMap::new();
+    headers.insert("in-reply-to", "<prev@example.test>".parse().unwrap());
+    headers.append("x-tag", "alpha".parse().unwrap());
+    headers.append("x-tag", "beta".parse().unwrap());
+    let res = mg.send_mail_with_headers(message(), headers).await.unwrap();
+    assert_eq!(res.message_id.as_deref(), Some("<mg-ok@mg.example.test>"));
+    assert_eq!(res.response.as_deref(), Some("Queued."));
+    let raw = String::from_utf8_lossy(&bodies.try_recv().unwrap()).to_ascii_lowercase();
+    assert!(raw.contains("in-reply-to: <prev@example.test>"));
+    assert!(raw.contains("x-tag: alpha"));
+    assert!(raw.contains("x-tag: beta"));
+
+    let mut forbidden = HeaderMap::new();
+    forbidden.insert("subject", "hijacked".parse().unwrap());
+    assert_eq!(
+        mg.send_mail_with_headers(message(), forbidden).await.err(),
+        Some(EmailError::InvalidMessage)
+    );
+
+    // 403 non-sandbox -> AuthFailed, 500 -> SendFailed.
+    assert_eq!(
+        Mailgun::new("fail-403", opts("mg.example.test"))
+            .unwrap()
+            .send_mail(message())
+            .await
+            .err(),
+        Some(EmailError::AuthFailed)
+    );
+    assert_eq!(
+        Mailgun::new("fail-500", opts("mg.example.test"))
+            .unwrap()
+            .send_mail(message())
+            .await
+            .err(),
+        Some(EmailError::SendFailed)
+    );
+    server.abort();
 }

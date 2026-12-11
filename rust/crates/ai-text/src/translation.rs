@@ -10,11 +10,12 @@ use std::{
 };
 
 use async_trait::async_trait;
+pub use molecule_api::ai_translation::language_name;
 use molecule_api::{
     ai::{AiProvider, Chat, Role},
     ai_translation::{
         LanguageType, SupportedLanguage, TranslateParams, TranslatedText, TranslationResult,
-        TranslationUsage, Translator, language_name, supported_model_languages,
+        TranslationUsage, Translator, supported_model_languages,
     },
     bond::Registry,
     http::HttpError,

@@ -25,12 +25,14 @@ pub trait Eraser: Send + Sync {
     async fn erase(&self, user: &str) -> Result<(), ComplianceError>;
 }
 
+#[derive(Clone)]
 pub struct Source {
     pub category: DataCategory,
     pub collector: Arc<dyn Collector>,
     pub eraser: Option<Arc<dyn Eraser>>,
 }
 
+#[derive(Clone)]
 pub struct Config {
     pub categories: Vec<DataCategory>,
     pub legal_obligation_categories: Vec<DataCategory>,
@@ -164,21 +166,21 @@ impl ComplianceProvider for Gdpr {
                 continue;
             }
 
-            let mut erased = false;
+            let mut erasers = Vec::new();
             let mut collect_only = false;
             for source in &self.config.sources {
                 if source.category != category {
                     continue;
                 }
                 match &source.eraser {
-                    Some(eraser) => {
-                        eraser.erase(user).await?;
-                        erased = true;
-                    }
+                    Some(eraser) => erasers.push(eraser),
                     None => collect_only = true,
                 }
             }
-            if erased && !collect_only {
+            if !erasers.is_empty() && !collect_only {
+                for eraser in erasers {
+                    eraser.erase(user).await?;
+                }
                 deleted.push(category);
             } else {
                 skipped.push(category);
@@ -191,11 +193,11 @@ impl ComplianceProvider for Gdpr {
             (_, true, _) => DeletionStatus::Completed,
         };
         let mut subjects = self.subjects.lock().await;
-        let subject = subjects.entry(user.into()).or_default();
         if deleted
             .iter()
             .chain(&skipped)
             .any(|category| matches!(category, DataCategory::Profile | DataCategory::Preferences))
+            && let Some(subject) = subjects.get_mut(user)
         {
             subject.consents.retain(|entry| {
                 !retained.is_empty() && entry.legal_basis == Some(LegalBasis::LegalObligation)
@@ -203,7 +205,9 @@ impl ComplianceProvider for Gdpr {
         }
         let now = Utc::now();
         if let Some(category) = deleted.first() {
-            subject
+            subjects
+                .entry(user.into())
+                .or_default()
                 .log
                 .push(self.processing(user, "data_deletion", *category, now));
         }

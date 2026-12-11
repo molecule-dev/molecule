@@ -3,7 +3,7 @@
 mod evaluator;
 mod network;
 
-pub use evaluator::evaluate;
+pub use evaluator::{evaluate, evaluate as safe_evaluate_condition};
 pub use network::HttpTarget;
 
 use std::{

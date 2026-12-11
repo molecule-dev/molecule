@@ -3,7 +3,8 @@ use std::sync::Arc;
 
 use axum::extract::{Path, Query, Request, State};
 use axum::http::StatusCode;
-use axum::middleware;
+use axum::middleware::{self, Next};
+use axum::response::Response;
 use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
 use molecule_api::bond::Registry;
@@ -26,6 +27,7 @@ pub struct CommentResource {
     store: Arc<Comments>,
     registry: Arc<Registry>,
     scaffold: bool,
+    guest_comments: bool,
 }
 
 impl CommentResource {
@@ -43,7 +45,15 @@ impl CommentResource {
             store: Arc::new(store),
             registry,
             scaffold: false,
+            guest_comments: false,
         })
+    }
+
+    /// Enable unauthenticated guest comments (requiring `authorName` on POST).
+    /// Signed-in callers still post under their authenticated account and ignore `authorName`.
+    pub fn with_guest_comments(mut self, allow: bool) -> Self {
+        self.guest_comments = allow;
+        self
     }
 
     /// Access the same comment service for trusted application operations.
@@ -62,15 +72,27 @@ impl CommentResource {
 
     /// Mount the comment paths beneath the API namespace.
     pub fn router(&self) -> Router {
-        let creation = post(create)
-            .route_layer(middleware::from_fn_with_state(
-                self.rate_limit("resource:comment:create"),
-                throttle,
-            ))
-            .route_layer(middleware::from_fn_with_state(
-                self.auth.clone(),
-                authenticate_resource,
-            ));
+        let creation = if self.guest_comments {
+            post(create)
+                .route_layer(middleware::from_fn_with_state(
+                    self.rate_limit("resource:comment:create"),
+                    throttle,
+                ))
+                .route_layer(middleware::from_fn_with_state(
+                    self.auth.clone(),
+                    optional_authenticate_resource,
+                ))
+        } else {
+            post(create)
+                .route_layer(middleware::from_fn_with_state(
+                    self.rate_limit("resource:comment:create"),
+                    throttle,
+                ))
+                .route_layer(middleware::from_fn_with_state(
+                    self.auth.clone(),
+                    authenticate_resource,
+                ))
+        };
         let mut edits = put(update).delete(remove);
         if self.scaffold {
             edits = edits.route_layer(middleware::from_fn_with_state(
@@ -179,7 +201,7 @@ fn validation(message: impl Into<std::borrow::Cow<'static, str>>) -> Error {
 fn validate_body(
     body: Result<JsonBody<Value>, BodyRejection>,
     create: bool,
-) -> Result<(String, Option<Uuid>), Error> {
+) -> Result<(String, Option<Uuid>, Option<String>), Error> {
     let body = body
         .map_err(|error| match error {
             BodyRejection::TooLarge => Error::new(
@@ -196,6 +218,7 @@ fn validate_body(
     let mut failures = Vec::new();
     let text = string_field(object.get("body"), "body", true, 10_000, &mut failures);
     let mut parent = None;
+    let mut author_name = None;
     if create {
         if let Some(value) = object.get("parentId") {
             if let Some(id) = value.as_str() {
@@ -209,13 +232,14 @@ fn validate_body(
                 failures.push("parentId: Invalid input: expected string".to_owned());
             }
         }
-        string_field(
+        author_name = string_field(
             object.get("authorName"),
             "authorName",
             false,
             120,
             &mut failures,
-        );
+        )
+        .map(str::to_owned);
     }
     if !failures.is_empty() {
         return Err(validation(failures.join(", ")));
@@ -223,6 +247,7 @@ fn validate_body(
     Ok((
         text.expect("required validated comment body").to_owned(),
         parent,
+        author_name,
     ))
 }
 
@@ -279,17 +304,58 @@ async fn viewer(
     }
 }
 
+async fn optional_authenticate_resource(
+    State(auth): State<Auth>,
+    mut request: Request,
+    next: Next,
+) -> Result<Response, Error> {
+    match auth
+        .verify_session(request.headers(), request.method())
+        .await
+    {
+        Ok(session) => {
+            request
+                .extensions_mut()
+                .insert(ResourceUser(session.user_id));
+        }
+        Err(AuthenticationError::Unauthorized) => {}
+        Err(AuthenticationError::Unavailable) => {
+            return Err(Error::failed(
+                "comment.error.createFailed",
+                "Failed to create comment",
+            ));
+        }
+    }
+    Ok(next.run(request).await)
+}
+
 async fn create(
     State(resource): State<CommentResource>,
-    Extension(ResourceUser(user)): Extension<ResourceUser>,
+    user: Option<Extension<ResourceUser>>,
     Path(target): Path<Target>,
     body: Result<JsonBody<Value>, BodyRejection>,
 ) -> Result<(StatusCode, Json<Comment>), Error> {
+    if user.is_none() && !resource.guest_comments {
+        return Err(Error::new(
+            StatusCode::UNAUTHORIZED,
+            "resource.error.unauthorized",
+            "Unauthorized.",
+        ));
+    }
     resource.validate_target(&target)?;
-    let (body, parent) = validate_body(body, true)?;
+    let (body, parent, author_name) = validate_body(body, true)?;
+    let author = match user {
+        Some(Extension(ResourceUser(id))) => Author::User(id),
+        None => {
+            let Some(name) = author_name else {
+                return Err(validation("authorName: Name is required"));
+            };
+            Author::Guest(name)
+        }
+    };
     let comment = resource
         .store
-        .create(target, Author::User(user), body, parent)
+        .create(target, author, body, parent)
         .await
         .map_err(|error| {
             resource_error(
@@ -386,7 +452,7 @@ async fn update(
     Path(id): Path<String>,
     body: Result<JsonBody<Value>, BodyRejection>,
 ) -> Result<Json<Comment>, Error> {
-    let (body, _) = validate_body(body, false)?;
+    let (body, _, _) = validate_body(body, false)?;
     resource
         .store
         .edit_visible(comment_id(&id)?, user, body)

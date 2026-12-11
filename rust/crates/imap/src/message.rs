@@ -90,6 +90,7 @@ pub(crate) fn summary(attrs: &[AttributeValue<'_>]) -> Option<MessageSummary> {
         subject: message
             .as_ref()
             .and_then(Message::subject)
+            .map(str::trim)
             .unwrap_or_default()
             .into(),
         date,
@@ -132,25 +133,36 @@ pub(crate) fn full_message(uid: u32, attrs: &[AttributeValue<'_>]) -> Result<Ful
         .attachments()
         .map(|part| {
             let content = part.contents().to_vec();
+            let content_id = part
+                .content_id()
+                .map(|id| {
+                    id.strip_prefix('<')
+                        .and_then(|inner| inner.strip_suffix('>'))
+                        .unwrap_or(id)
+                })
+                .filter(|id| !id.is_empty())
+                .map(str::to_owned);
+            let disposition = part.content_disposition();
+            let inline = disposition.is_some_and(mail_parser::ContentType::is_inline)
+                || (disposition.is_none() && content_id.is_some());
             Attachment {
-                content_id: part.content_id().map(str::to_owned),
+                content_id,
                 filename: part.attachment_name().map(str::to_owned),
                 content_type: part.content_type().map_or_else(
                     || "application/octet-stream".into(),
                     |kind| {
                         format!(
                             "{}/{}",
-                            kind.ctype(),
-                            kind.subtype().unwrap_or("octet-stream")
+                            kind.ctype().to_ascii_lowercase(),
+                            kind.subtype()
+                                .unwrap_or("octet-stream")
+                                .to_ascii_lowercase()
                         )
                     },
                 ),
                 size: content.len(),
                 content,
-                inline: part
-                    .content_disposition()
-                    .is_some_and(mail_parser::ContentType::is_inline)
-                    || part.content_id().is_some(),
+                inline,
             }
         })
         .collect();
@@ -164,7 +176,7 @@ pub(crate) fn full_message(uid: u32, attrs: &[AttributeValue<'_>]) -> Result<Ful
         from: addresses(message.from()),
         to: addresses(message.to()),
         cc: addresses(message.cc()),
-        subject: message.subject().unwrap_or_default().into(),
+        subject: message.subject().map(str::trim).unwrap_or_default().into(),
         date: date_wire(Some(&message), internal_date(attrs)),
         text,
         html,

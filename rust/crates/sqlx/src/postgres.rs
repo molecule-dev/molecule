@@ -17,7 +17,7 @@ use molecule_api::database::{
     sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature},
 };
 use molecule_api::process_lifecycle::{LifecycleClient, Unregister};
-use molecule_api::secrets::{Definition, Definitions, SecretValue};
+use molecule_api::secrets::{ConfigNotConfigured, Definition, Definitions, SecretValue};
 use serde_json::{Map, Value};
 use sqlx::postgres::{
     PgColumn, PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode, PgTypeInfo, PgTypeKind,
@@ -91,8 +91,10 @@ impl ConfiguredPostgresPool {
             .get("DATABASE_URL")
             .filter(|value| !value.expose().trim().is_empty())
             .ok_or_else(|| {
-                let reason =
-                    std::io::Error::other("DATABASE_URL is not set for the PostgreSQL connection");
+                let reason = ConfigNotConfigured::new(
+                    "DATABASE_URL",
+                    Some("the PostgreSQL database connection"),
+                );
                 self.reporter.driver(
                     Operation::Open,
                     sqlx::Error::Configuration(Box::new(reason)),
@@ -100,9 +102,16 @@ impl ConfiguredPostgresPool {
             })?;
         let settings = PostgresSettings::from_config(self.config.as_ref())?;
         let root = self.config.get("PGSSLROOTCERT");
-        let options =
-            connection_options_with_root(url.expose(), root.as_ref().map(SecretValue::expose))
-                .map_err(|error| self.reporter.driver(Operation::Open, error))?;
+        let reject_unauthorized = self
+            .config
+            .get("DATABASE_SSL_REJECT_UNAUTHORIZED")
+            .map(|value| value.expose().trim().to_owned());
+        let options = connection_options_with_tls(
+            url.expose(),
+            root.as_ref().map(SecretValue::expose),
+            reject_unauthorized.as_deref(),
+        )
+        .map_err(|error| self.reporter.driver(Operation::Open, error))?;
         let pool = Arc::new(Postgres::connect(options, settings, self.reporter.clone()).await?);
         *connection = Some(pool.clone());
         Ok(pool)
@@ -346,13 +355,41 @@ fn standard_pool(settings: PostgresSettings) -> PgPoolOptions {
         })
 }
 
-fn connection_options(input: &str) -> Result<PgConnectOptions, sqlx::Error> {
-    connection_options_with_root(input, None)
+/// Return whether a PostgreSQL connection URL targets a local host, Unix socket, or explicitly disables SSL.
+pub fn is_local_url(input: &str) -> bool {
+    let Ok(url) = url::Url::parse(input) else {
+        return false;
+    };
+    if url
+        .query_pairs()
+        .any(|(key, value)| key == "sslmode" && value == "disable")
+    {
+        return true;
+    }
+    if url
+        .query_pairs()
+        .any(|(key, value)| key == "host" && value.starts_with('/'))
+    {
+        return true;
+    }
+    let Some(host) = url.host_str() else {
+        return true;
+    };
+    let host = host.trim_matches(['[', ']']);
+    host.eq_ignore_ascii_case("localhost")
+        || host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
-fn connection_options_with_root(
+fn connection_options(input: &str) -> Result<PgConnectOptions, sqlx::Error> {
+    let root = std::env::var("PGSSLROOTCERT").ok();
+    let reject_unauthorized = std::env::var("DATABASE_SSL_REJECT_UNAUTHORIZED").ok();
+    connection_options_with_tls(input, root.as_deref(), reject_unauthorized.as_deref())
+}
+
+fn connection_options_with_tls(
     input: &str,
     app_root: Option<&str>,
+    reject_unauthorized: Option<&str>,
 ) -> Result<PgConnectOptions, sqlx::Error> {
     let mut url =
         url::Url::parse(input).map_err(|error| sqlx::Error::Configuration(Box::new(error)))?;
@@ -371,13 +408,15 @@ fn connection_options_with_root(
             .append_pair("sslmode", "require");
     }
     let mut options = PgConnectOptions::from_str(url.as_str())?;
-    if let Some(root) = app_root.filter(|path| !path.is_empty()) {
-        if !url
-            .query_pairs()
-            .any(|(key, _)| key == "sslrootcert" || key == "ssl-root-cert")
-        {
-            options = options.ssl_root_cert(root);
-        }
+    let mut has_root_cert = url
+        .query_pairs()
+        .any(|(key, _)| key == "sslrootcert" || key == "ssl-root-cert");
+    if !has_root_cert
+        && let Some(root) = app_root.filter(|path| !path.is_empty())
+        && std::fs::metadata(root).is_ok_and(|meta| meta.is_file())
+    {
+        options = options.ssl_root_cert(root);
+        has_root_cert = true;
     }
     let host = options.get_host().trim_matches(['[', ']']);
     let local = options.get_socket().is_some()
@@ -389,6 +428,11 @@ fn connection_options_with_root(
         Some("verify-ca") => PgSslMode::VerifyCa,
         Some("verify-full" | "require") => PgSslMode::VerifyFull,
         None | Some("allow" | "prefer") if local => PgSslMode::Disable,
+        None | Some("allow" | "prefer")
+            if !has_root_cert && reject_unauthorized == Some("false") =>
+        {
+            PgSslMode::Require
+        }
         _ => PgSslMode::VerifyFull,
     };
     // Normal execution uses unnamed statements. Empty results briefly cache a
@@ -1136,5 +1180,45 @@ mod tests {
                 std::mem::discriminant(&expected),
             );
         }
+
+        // DATABASE_SSL_REJECT_UNAUTHORIZED=false relaxes remote default to Require when no root cert is set.
+        assert_eq!(
+            std::mem::discriminant(
+                &connection_options_with_tls(
+                    "postgres://rust@db.rust.example.test/rust-fixture",
+                    None,
+                    Some("false"),
+                )
+                .unwrap()
+                .get_ssl_mode()
+            ),
+            std::mem::discriminant(&PgSslMode::Require),
+        );
+        // Missing/nonexistent PGSSLROOTCERT falls back gracefully rather than failing.
+        assert_eq!(
+            std::mem::discriminant(
+                &connection_options_with_tls(
+                    "postgres://rust@db.rust.example.test/rust-fixture",
+                    Some("/nonexistent/ca.pem"),
+                    None,
+                )
+                .unwrap()
+                .get_ssl_mode()
+            ),
+            std::mem::discriminant(&PgSslMode::VerifyFull),
+        );
+        // is_local_url matches TypeScript isLocalUrl.
+        assert!(is_local_url("postgres://u:p@localhost:5432/db"));
+        assert!(is_local_url("postgres://u:p@127.0.0.1:5432/db"));
+        assert!(is_local_url("postgres://u:p@[::1]:5432/db"));
+        assert!(is_local_url("postgres:///db"));
+        assert!(is_local_url(
+            "postgres://u:p@db.example.test/db?sslmode=disable"
+        ));
+        assert!(is_local_url(
+            "postgres://u:p@db.example.test/db?host=/var/run/postgresql"
+        ));
+        assert!(!is_local_url("postgres://u:p@db.example.test:5432/db"));
+        assert!(!is_local_url("postgres://u:p@localhost.evil.test:5432/db"));
     }
 }

@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{num::NonZeroU32, sync::Arc};
 
 use async_trait::async_trait;
 use chrono::Utc;
@@ -76,6 +76,27 @@ impl BillingCheckout for PayPal {
         user: Uuid,
         product: &str,
     ) -> Result<SubscriptionChange, PaymentError> {
+        self.checkout_with_quantity(user, product, NonZeroU32::MIN)
+            .await
+    }
+
+    async fn checkout_quantity(
+        &self,
+        user: Uuid,
+        product: &str,
+        quantity: NonZeroU32,
+    ) -> Result<SubscriptionChange, PaymentError> {
+        self.checkout_with_quantity(user, product, quantity).await
+    }
+}
+
+impl PayPal {
+    async fn checkout_with_quantity(
+        &self,
+        user: Uuid,
+        product: &str,
+        quantity: NonZeroU32,
+    ) -> Result<SubscriptionChange, PaymentError> {
         let billing = self.billing.as_ref().ok_or(PaymentError::Unsupported)?;
         if let Some(existing) = self
             .owned_billing_agreement(billing.records.as_ref(), user)
@@ -101,16 +122,20 @@ impl BillingCheckout for PayPal {
             .map_err(|_| PaymentError::InvalidInput)?;
         let user = user.to_string();
         let time_window = Utc::now().timestamp() / 300;
-        let hash = Sha256::digest(format!("checkout:{user}:{product}:{time_window}"));
-        let request_id = hex::encode(hash);
+        let hash = Sha256::digest(format!(
+            "checkout:{user}:{product}:{quantity}:{time_window}"
+        ));
+        let encoded = hex::encode(hash);
+        let request_id = &encoded[..36];
         let session = self
-            .create_subscription(
+            .create_subscription_with_quantity(
                 product,
+                Some(quantity),
                 CheckoutContext {
                     return_url: &returns.success_url,
                     cancel_url: &returns.cancel_url,
                     custom_id: Some(&user),
-                    idempotency_key: Some(&request_id),
+                    idempotency_key: Some(request_id),
                 },
             )
             .await?;

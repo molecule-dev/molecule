@@ -9,8 +9,12 @@ use std::{
 use axum::http::StatusCode;
 use chrono::SecondsFormat;
 use molecule_api_testing::mock_server::{
-    Config, FixtureSet, MockServer, ResponseState, Routes, Scenario,
+    Config, Endpoint, Fixture, FixtureSet, MockServer, ResponseState, Routes, Scenario,
+    scanner::scan_handlers,
     seed::{self, FIXTURE_NOW, FixtureRandom},
+    semantic::{
+        ZodConstraints, ZodSchemaDefinition, apply_semantic_rules, generate_records, walk_schema,
+    },
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -570,4 +574,275 @@ async fn mock_http_fixture_server_enforces_state_precedence_and_shuts_down() {
     let address = server.address();
     server.close().await.unwrap();
     assert!(tokio::net::TcpStream::connect(address).await.is_err());
+}
+
+#[tokio::test]
+async fn mock_server_preserves_api_prefixed_override_keys_metadata_and_status_edge_cases() {
+    assert_eq!(
+        ResponseState::parse_or_default("  ERROR "),
+        ResponseState::error()
+    );
+    assert_eq!(
+        ResponseState::parse_or_default("unauthorized"),
+        ResponseState::unauthorized()
+    );
+    assert_eq!(
+        ResponseState::parse_or_default("empty"),
+        ResponseState::empty()
+    );
+    assert_eq!(
+        ResponseState::parse_or_default("unknown-typo"),
+        ResponseState::success()
+    );
+
+    let fixture_set = FixtureSet {
+        app_type: "rust-keys".to_owned(),
+        endpoints: vec![(
+            "GET /api/api-keys".to_owned(),
+            Fixture {
+                endpoint: Endpoint {
+                    method: "GET".to_owned(),
+                    path: "/api/api-keys".to_owned(),
+                },
+                success_response: json!([{"id": "key-1"}]),
+                empty_response: json!([]),
+                error_response: json!({"error": "api-keys-failed"}),
+            },
+        )],
+    };
+    let server = MockServer::start(
+        Config {
+            address: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+            ..Config::default()
+        },
+        fixture_set,
+    )
+    .await
+    .unwrap();
+    assert_eq!(server.app_type(), "rust-keys");
+    assert_eq!(server.host(), Ipv4Addr::LOCALHOST);
+    assert_eq!(server.port(), server.address().port());
+    assert_eq!(server.fixtures().endpoints.len(), 1);
+
+    let origin = format!("http://{}", server.address());
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .unwrap();
+
+    // Regression: `/api/api-keys` bare key override is `GET /api-keys` (not `GET -keys`).
+    server.set_state("GET /api-keys", ResponseState::error());
+    let overridden = client
+        .get(format!("{origin}/api/api-keys?_state=success"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(overridden.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(
+        overridden.json::<Value>().await.unwrap(),
+        json!({"error": "api-keys-failed"})
+    );
+    server.clear_state("GET /api-keys");
+
+    // HEAD /health and case-insensitive /HEALTH/
+    assert_eq!(
+        client
+            .head(format!("{origin}/health"))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        client
+            .get(format!("{origin}/HEALTH/"))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::OK
+    );
+
+    // Unicode whitespace state trimming, 304 empty body, unmatched DELETE/error, oversized & primitive bodies.
+    let unicode = client
+        .get(format!("{origin}/api/api-keys?_state=%EF%BB%BFEmPtY%C2%A0"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unicode.status(), StatusCode::OK);
+    assert_eq!(unicode.json::<Value>().await.unwrap(), json!([]));
+
+    let not_modified = client
+        .get(format!("{origin}/api/api-keys?_status=304"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(not_modified.status(), StatusCode::NOT_MODIFIED);
+    assert!(not_modified.bytes().await.unwrap().is_empty());
+
+    let unmatched_delete = client
+        .delete(format!("{origin}/api/nonexistent"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unmatched_delete.status(), StatusCode::NO_CONTENT);
+    assert_eq!(unmatched_delete.headers()["x-mock-unmatched"], "true");
+
+    let unmatched_error = client
+        .get(format!("{origin}/api/nonexistent?_state=error&_status=409"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unmatched_error.status(), StatusCode::INTERNAL_SERVER_ERROR);
+
+    let primitive = client
+        .post(format!("{origin}/api/api-keys"))
+        .header("Content-Type", "application/json")
+        .body("42")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(primitive.status(), StatusCode::BAD_REQUEST);
+
+    let oversized = client
+        .post(format!("{origin}/api/api-keys"))
+        .header("Content-Type", "application/json")
+        .body(format!(r#"{{"x":"{}"}}"#, "a".repeat(120 * 1024)))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(oversized.status(), StatusCode::PAYLOAD_TOO_LARGE);
+
+    server.close().await.unwrap();
+}
+
+#[test]
+fn mock_scanner_semantic_generator_and_paginated_merge_match_contract() {
+    let dir = FixtureDirectory(env::temp_dir().join(format!("rust-scan-{}", Uuid::new_v4())));
+    let fixtures_dir = dir.0.join("fixtures");
+    let handlers_dir = dir.0.join("handlers");
+    fs::create_dir_all(&fixtures_dir).unwrap();
+    fs::create_dir_all(&handlers_dir).unwrap();
+
+    fs::write(
+        fixtures_dir.join("posts.json"),
+        r#"[{"id":"p1","title":"Hello"},{"id":"p2","title":"World"}]"#,
+    )
+    .unwrap();
+    fs::write(
+        handlers_dir.join("index.ts"),
+        r#"
+        router.use('/posts', posts)
+        router.use('/analytics', analytics)
+        "#,
+    )
+    .unwrap();
+    fs::write(
+        handlers_dir.join("posts.ts"),
+        r#"
+        const createPostSchema = z.object({
+          title: z.string().min(3),
+          status: z.enum(['draft', 'published']),
+          views: z.number().int().positive(),
+        })
+        router.get('/', async (req, res) => {
+          const userId = getUserId(res)
+          res.json({ data: rows, total: rows.length })
+        })
+        router.post('/', validateBody(createPostSchema), async (req, res) => {
+          res.status(201).json(created)
+        })
+        "#,
+    )
+    .unwrap();
+    fs::write(
+        handlers_dir.join("analytics.ts"),
+        r#"
+        router.get('/summary', async (req, res) => {
+          res.json({ totalViews, revenue, recentPosts, active })
+        })
+        "#,
+    )
+    .unwrap();
+
+    let scan = scan_handlers(&handlers_dir, "blog").unwrap();
+    assert_eq!(scan.resources, vec!["analytics", "posts"]);
+    let post_create = scan
+        .endpoints
+        .iter()
+        .find(|e| e.method == "POST" && e.path == "/posts")
+        .unwrap();
+    assert!(post_create.requires_auth);
+    let schema = post_create.body_schema.as_ref().unwrap();
+    assert_eq!(schema.schema_type, "ZodObject");
+    let generated_a = generate_records(Some(schema), 2, "blog", "/posts", None);
+    let generated_b = generate_records(Some(schema), 2, "blog", "/posts", None);
+    assert_eq!(generated_a, generated_b);
+    assert_eq!(
+        generated_a[0]["updated_at"],
+        FIXTURE_NOW.to_rfc3339_opts(SecondsFormat::Millis, true)
+    );
+    assert!(matches!(
+        generated_a[0]["status"].as_str(),
+        Some("draft" | "published")
+    ));
+
+    // Merged fixture set re-wraps paginated directory GET /api/posts and synthesizes GET /api/analytics/summary.
+    let merged =
+        FixtureSet::from_directory_and_handlers(&fixtures_dir, Some(&handlers_dir), Some("blog"))
+            .unwrap()
+            .unwrap();
+    let by_key: std::collections::BTreeMap<_, _> = merged.endpoints.into_iter().collect();
+    assert_eq!(by_key["GET /api/posts"].success_response["total"], 2);
+    assert_eq!(
+        by_key["GET /api/posts"].success_response["data"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        by_key["GET /api/posts"].empty_response,
+        json!({"data": [], "total": 0})
+    );
+    let summary = &by_key["GET /api/analytics/summary"].success_response;
+    assert!(summary["totalViews"].is_number());
+    assert!(summary["revenue"].is_number());
+    assert!(summary["recentPosts"].is_array());
+    assert!(summary["active"].is_boolean());
+
+    // Direct semantic rules & Zod schema walker coverage.
+    let mut rng = FixtureRandom::new(7);
+    assert!(
+        apply_semantic_rules("email", &mut rng, 0)
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .contains('@')
+    );
+    assert_eq!(
+        apply_semantic_rules("currency", &mut rng, 0),
+        Some(json!("USD"))
+    );
+    let num_schema = ZodSchemaDefinition {
+        schema_type: "ZodNumber".to_owned(),
+        shape: None,
+        enum_values: None,
+        default_value: None,
+        inner_type: None,
+        element_type: None,
+        constraints: Some(ZodConstraints {
+            min: Some(10.0),
+            max: Some(20.0),
+            positive: Some(true),
+            int: Some(true),
+            min_length: None,
+            max_length: None,
+        }),
+    };
+    let walked = walk_schema(&num_schema, "customMetric", &mut rng, 0);
+    let val = walked.as_i64().unwrap();
+    assert!((10..=20).contains(&val));
 }

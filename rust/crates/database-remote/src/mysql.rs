@@ -9,8 +9,9 @@ use molecule_api_sqlx::{InspectionAccess, InspectionOptions, Mysql};
 use serde_json::{Value, json};
 
 use crate::{
-    ColumnSchema, ForeignKeySchema, IndexSchema, QueryColumn, QueryResult, RemoteDbError,
-    RunQueryOptions, SchemaInfo, TableInfo, TableSchema, TableType,
+    ColumnSchema, DEFAULT_TIMEOUT_MS, ForeignKeySchema, IndexSchema, QueryColumn, QueryResult,
+    RemoteDbError, RemoteDbType, RunQueryOptions, SchemaInfo, TableInfo, TableSchema, TableType,
+    is_mutating,
 };
 
 /// Inspect MySQL metadata through a pool scoped by the application.
@@ -35,6 +36,10 @@ impl MysqlRemote {
         self
     }
 
+    pub const fn engine_type(&self) -> RemoteDbType {
+        RemoteDbType::Mysql
+    }
+
     pub fn readonly(&self) -> bool {
         self.access == InspectionAccess::ReadOnly
     }
@@ -51,6 +56,9 @@ impl MysqlRemote {
     ) -> Result<QueryResult, RemoteDbError> {
         if self.pool.is_closed() {
             return Err(RemoteDbError::NotConnected);
+        }
+        if self.readonly() && is_mutating(sql) {
+            return Err(RemoteDbError::ReadonlyViolation);
         }
         let start = Instant::now();
         let output = self
@@ -242,11 +250,14 @@ impl MysqlRemote {
         if self.pool.is_closed() {
             return Err(RemoteDbError::NotConnected);
         }
-        self.pool
-            .query(sql, parameters)
-            .await
-            .map(|result| result.rows)
-            .map_err(|error| self.query_error(&error))
+        tokio::time::timeout(
+            Duration::from_millis(DEFAULT_TIMEOUT_MS),
+            self.pool.query(sql, parameters),
+        )
+        .await
+        .map_err(|_| RemoteDbError::Timeout)?
+        .map(|result| result.rows)
+        .map_err(|error| self.query_error(&error))
     }
 
     fn query_error(&self, error: &DatabaseError) -> RemoteDbError {

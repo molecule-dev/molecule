@@ -7,13 +7,17 @@ use axum::{
 };
 use molecule_api::{
     bond::Registry,
+    data_store::DataStore,
     database::{Cell, Database, Parameter},
+    logger::{Entry, LOGGER, Level, Logger},
     rate_limit::{Limit, Options as LimitOptions, RATE_LIMIT},
+    resource::{ParentAction, ParentContext},
     search::{SEARCH, SearchProvider},
 };
 use molecule_api_article::{
-    ArticleRoutes, Articles, ArticlesStore, AuthorChange, Dialect, ListArticles, NewArticle,
-    StatusFilter, UpdateArticle,
+    ArticleRoutes, Articles, ArticlesStore, AuthorChange, Dialect, FAVORITE_REACTION, ListArticles,
+    MAX_ARTICLES_PAGE, NewArticle, PreserveSlug, RESERVED_ARTICLE_SLUGS, Status, StatusFilter,
+    UpdateArticle, check_article_resource_access,
 };
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_comment::{Author, CommentError, Comments, Target};
@@ -921,4 +925,195 @@ async fn request(
         headers: head.headers,
         body,
     }
+}
+
+#[tokio::test]
+async fn article_programmatic_builders_access_policy_js_whitespace_and_logging_match_ts() {
+    assert_eq!(FAVORITE_REACTION, "favorite");
+    assert_eq!(RESERVED_ARTICLE_SLUGS, ["feed", "tags"]);
+    assert_eq!(MAX_ARTICLES_PAGE, 100);
+
+    // JS whitespace (\u{feff}) is trimmed and rejected when empty.
+    assert!(NewArticle::from_request(&json!({"title": "\u{feff}", "body": "ok"})).is_err());
+    assert!(NewArticle::from_request(&json!({"title": "ok", "body": "\u{feff}"})).is_err());
+    assert!(
+        NewArticle::from_request(&json!({"title": "ok", "body": "ok", "tagList": ["\u{feff}"]}))
+            .is_err()
+    );
+
+    // Minimal users table without bio/avatar/name still hydrates PublicAuthor safely!
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    database
+        .query(
+            "CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT NOT NULL)",
+            &[],
+        )
+        .await
+        .unwrap();
+    let author = Uuid::new_v4();
+    database
+        .query(
+            "INSERT INTO users (id, username) VALUES ($1, $2)",
+            &[Parameter::Uuid(author), Parameter::Text("minimal-user")],
+        )
+        .await
+        .unwrap();
+
+    let store = ArticlesStore::open(database.clone(), Dialect::Sqlite)
+        .await
+        .unwrap();
+
+    // Service-layer programmatic NewArticle allows >20 tags, deduplicating & trimming.
+    let many_tags: Vec<String> = (0..22).map(|i| format!("tag-{i:02}")).collect();
+    let created = store
+        .create(
+            author,
+            NewArticle::new("  Service Article  ", "Body text")
+                .unwrap()
+                .with_description("Desc")
+                .with_tags(many_tags.clone())
+                .with_status(Status::Published),
+        )
+        .await
+        .unwrap();
+    assert_eq!(created.title, "Service Article");
+    assert_eq!(created.tag_list.len(), 22);
+    assert_eq!(
+        created.author.as_ref().unwrap().username.as_deref(),
+        Some("minimal-user")
+    );
+    assert_eq!(created.author.as_ref().unwrap().bio, None);
+
+    // all_tags & popular_tags helpers match TS service surface.
+    assert_eq!(store.all_tags().await.unwrap().len(), 22);
+    assert_eq!(store.popular_tags(5).await.unwrap().len(), 5);
+
+    // Programmatic UpdateArticle preserves slug when PreserveSlug::Always is specified.
+    let changed = store
+        .update(
+            &created.slug,
+            author,
+            UpdateArticle::default()
+                .with_title("Updated Service Title")
+                .with_preserve_slug(PreserveSlug::Always),
+        )
+        .await
+        .unwrap();
+    let AuthorChange::Changed(updated) = changed else {
+        panic!("expected updated article");
+    };
+    assert_eq!(updated.slug, created.slug);
+    assert_eq!(updated.title, "Updated Service Title");
+
+    // check_article_resource_access enforces Read/Create/Moderate by ID and slug.
+    let data = DataStore::new(database.clone());
+    assert!(
+        check_article_resource_access(
+            ParentContext {
+                resource_type: "article",
+                resource_id: &created.slug,
+                viewer: None,
+                action: ParentAction::Read,
+            },
+            &data,
+        )
+        .await
+        .unwrap()
+    );
+    assert!(
+        !check_article_resource_access(
+            ParentContext {
+                resource_type: "article",
+                resource_id: &created.id.to_string(),
+                viewer: Some(Uuid::new_v4()),
+                action: ParentAction::Moderate,
+            },
+            &data,
+        )
+        .await
+        .unwrap()
+    );
+    assert!(
+        check_article_resource_access(
+            ParentContext {
+                resource_type: "article",
+                resource_id: &created.id.to_string(),
+                viewer: Some(author),
+                action: ParentAction::Moderate,
+            },
+            &data,
+        )
+        .await
+        .unwrap()
+    );
+
+    // set_favorite without a reactions table errors (500), NOT 404!
+    assert!(
+        store
+            .set_favorite(&created.slug, author, true)
+            .await
+            .is_err()
+    );
+
+    // Scaffold router without a rate-limit provider emits missing-provider warning via Throttle::for_resource_scope.
+    #[derive(Default)]
+    struct LogCapture(std::sync::Mutex<Vec<(Level, String)>>);
+    impl Logger for LogCapture {
+        fn emit(&self, entry: Entry<'_>) {
+            self.0
+                .lock()
+                .unwrap()
+                .push((entry.level, entry.message.to_owned()));
+        }
+    }
+    let logger = Arc::new(LogCapture::default());
+    let registry = Arc::new(Registry::default());
+    registry.bond(LOGGER, logger.clone());
+    let auth_db = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let key = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::new(auth_db.clone(), &key, AuthConfig::default())
+        .await
+        .unwrap();
+    let route_store = ArticlesStore::open(auth_db.clone(), Dialect::Sqlite)
+        .await
+        .unwrap();
+    let scaffold =
+        Articles::new(route_store, auth, registry, ArticleRoutes::default()).scaffold_router();
+    let _ = request(&scaffold, "POST", "/articles", None, json!({})).await;
+    assert!(
+        logger
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(level, msg)| *level == Level::Warn && msg.contains("Rate-limit provider")),
+        "expected scoped rate-limit missing-provider warning"
+    );
+
+    // Explicit delete cleans up article_tags even when foreign_keys are OFF.
+    database
+        .query("PRAGMA foreign_keys = OFF", &[])
+        .await
+        .unwrap();
+    assert!(matches!(
+        store.delete(&created.slug, author).await.unwrap(),
+        AuthorChange::Changed(())
+    ));
+    let remaining_tags = database
+        .query(
+            r#"SELECT id FROM article_tags WHERE "articleId" = $1"#,
+            &[Parameter::Uuid(created.id)],
+        )
+        .await
+        .unwrap()
+        .rows;
+    assert!(remaining_tags.is_empty());
 }

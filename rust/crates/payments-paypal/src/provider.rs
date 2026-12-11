@@ -1,15 +1,19 @@
 use std::{
-    num::NonZeroU16,
+    num::{NonZeroU16, NonZeroU32},
     time::{Duration, Instant},
 };
 
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use chrono::Utc;
-use http::{HeaderValue, Method, header};
+use http::{HeaderMap, HeaderValue, Method, header};
 use molecule_api::{
     http::HttpError,
-    payments::{BillingOperations, PaymentError, PaymentProvider, VerifiedSubscription},
+    payments::{
+        BillingOperations, NotificationAuthentication, PaymentError, PaymentNotification,
+        PaymentProvider, VerifiedSubscription,
+    },
+    secrets::{Definition, Definitions},
 };
 use molecule_api_http::{
     Incoming, ServiceClient, accepted, ai_transport::secure_endpoint, json, send,
@@ -28,6 +32,47 @@ use crate::{
 
 const REQUEST_ID: &str = "paypal-request-id";
 
+/// Default PayPal REST API host (sandbox).
+pub const DEFAULT_BASE_URL: &str = "https://api-m.sandbox.paypal.com";
+
+/// Register the secret definitions required by the PayPal payments bond.
+pub fn register_secrets(definitions: &Definitions) {
+    let mut client_id = Definition::required(
+        "PAYPAL_CLIENT_ID",
+        "PayPal REST app client ID — PayPal Developer Dashboard → Apps & Credentials → create (or select) a REST app in the Sandbox or Live tab; copy its Client ID.",
+    );
+    client_id.help_url = Some("https://developer.paypal.com/dashboard/applications/sandbox".into());
+    client_id.example = Some("AXx...".into());
+    definitions.register(client_id);
+
+    let mut client_secret = Definition::required(
+        "PAYPAL_CLIENT_SECRET",
+        "PayPal REST app secret — PayPal Developer Dashboard → Apps & Credentials → your REST app; copy the Secret (shown under the Client ID).",
+    );
+    client_secret.help_url =
+        Some("https://developer.paypal.com/dashboard/applications/sandbox".into());
+    client_secret.example = Some("ELx...".into());
+    definitions.register(client_secret);
+
+    let mut base_url = Definition::required(
+        "PAYPAL_BASE_URL",
+        "PayPal API base URL — Defaults to the sandbox host (https://api-m.sandbox.paypal.com); set to https://api-m.paypal.com for live. Must match the environment your REST app credentials came from.",
+    );
+    base_url.required = false;
+    base_url.example = Some(DEFAULT_BASE_URL.into());
+    definitions.register(base_url);
+
+    let mut webhook_id = Definition::required(
+        "PAYPAL_WEBHOOK_ID",
+        "PayPal webhook ID — PayPal Developer Dashboard → Apps & Credentials → your REST app → Add Webhook pointing at {apiUrl}/api/users/payment-notification/paypal, then copy its webhook ID. Required only for webhook signature verification.",
+    );
+    webhook_id.required = false;
+    webhook_id.help_url =
+        Some("https://developer.paypal.com/dashboard/applications/sandbox".into());
+    webhook_id.example = Some("5WH...".into());
+    definitions.register(webhook_id);
+}
+
 pub struct Config {
     pub base_url: String,
     pub timeout: Duration,
@@ -37,7 +82,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            base_url: "https://api-m.sandbox.paypal.com".into(),
+            base_url: DEFAULT_BASE_URL.into(),
             timeout: Duration::from_secs(30),
             webhook_id: None,
         }
@@ -45,6 +90,7 @@ impl Default for Config {
 }
 
 pub struct PayPal {
+    base_url: String,
     client: ServiceClient,
     token_client: Option<ServiceClient>,
     token: Mutex<Option<Token>>,
@@ -74,7 +120,8 @@ impl PayPal {
         secret: Option<&str>,
         config: Config,
     ) -> Result<Self, PaymentError> {
-        let endpoint = Url::parse(&config.base_url).map_err(|_| HttpError::InvalidConfiguration)?;
+        let normalized_base = config.base_url.trim_end_matches('/');
+        let endpoint = Url::parse(normalized_base).map_err(|_| HttpError::InvalidConfiguration)?;
         if !secure_endpoint(&endpoint) {
             return Err(HttpError::InvalidConfiguration.into());
         }
@@ -92,6 +139,7 @@ impl PayPal {
             })
             .transpose()?;
         Ok(Self {
+            base_url: normalized_base.to_owned(),
             client,
             token_client,
             token: Mutex::default(),
@@ -100,17 +148,38 @@ impl PayPal {
         })
     }
 
+    /// Return the configured PayPal API base URL with trailing slashes removed.
+    pub fn base_url(&self) -> &str {
+        &self.base_url
+    }
+
+    /// Register the secret definitions required by this provider.
+    pub fn register_secrets(definitions: &Definitions) {
+        register_secrets(definitions);
+    }
+
     pub fn from_env() -> Result<Self, PaymentError> {
+        Self::from_env_with(|key| std::env::var(key).ok())
+    }
+
+    /// Construct a PayPal provider from an arbitrary environment lookup function.
+    pub fn from_env_with<F>(mut get: F) -> Result<Self, PaymentError>
+    where
+        F: FnMut(&str) -> Option<String>,
+    {
         let config = Config::default();
+        let client_id = get("PAYPAL_CLIENT_ID");
+        let client_secret = get("PAYPAL_CLIENT_SECRET");
+        let base_url = get("PAYPAL_BASE_URL")
+            .filter(|url| !url.is_empty())
+            .unwrap_or(config.base_url);
+        let webhook_id = get("PAYPAL_WEBHOOK_ID");
         Self::new(
-            std::env::var("PAYPAL_CLIENT_ID").ok().as_deref(),
-            std::env::var("PAYPAL_CLIENT_SECRET").ok().as_deref(),
+            client_id.as_deref(),
+            client_secret.as_deref(),
             Config {
-                base_url: std::env::var("PAYPAL_BASE_URL")
-                    .ok()
-                    .filter(|url| !url.is_empty())
-                    .unwrap_or(config.base_url),
-                webhook_id: std::env::var("PAYPAL_WEBHOOK_ID").ok(),
+                base_url,
+                webhook_id,
                 ..config
             },
         )
@@ -243,9 +312,23 @@ impl PayPal {
         plan: &str,
         context: CheckoutContext<'_>,
     ) -> Result<CheckoutSession, PaymentError> {
+        self.create_subscription_with_quantity(plan, None, context)
+            .await
+    }
+
+    /// Create a PayPal billing subscription with an optional seat/unit quantity (> 1).
+    pub async fn create_subscription_with_quantity(
+        &self,
+        plan: &str,
+        quantity: Option<NonZeroU32>,
+        context: CheckoutContext<'_>,
+    ) -> Result<CheckoutSession, PaymentError> {
         let mut payload = value!({"plan_id":plan,"application_context":checkout_context(&context, "SUBSCRIBE_NOW")?});
         if let Some(id) = context.custom_id.filter(|id| !id.is_empty()) {
             payload["custom_id"] = value!(id);
+        }
+        if let Some(qty) = quantity.filter(|qty| qty.get() > 1) {
+            payload["quantity"] = value!(qty.to_string());
         }
         let value: Subscription = self
             .request(
@@ -393,13 +476,23 @@ impl PayPal {
             .map(|plan| plan.product_id)
             .unwrap_or_else(|| subscription.plan_id.clone());
         let customer = subscription.subscriber.and_then(|payer| payer.payer_id);
+        let mut data = value!({
+            "customerId": customer,
+            "planId": subscription.plan_id,
+            "subscriptionId": subscription.id,
+            "viaCheckoutSession": true,
+            "clientReferenceId": reference
+        });
+        if let Some(custom_id) = subscription.custom_id.filter(|id| !id.is_empty()) {
+            data["userId"] = value!(custom_id);
+        }
         Ok(Some(VerifiedSubscription {
             product_id: product,
             price_id: Some(subscription.plan_id.clone()),
             transaction_id: Some(subscription.id.clone()),
             expires_at: expiry.map(timestamp),
             auto_renews: Some(true),
-            data: value!({"customerId":customer,"planId":subscription.plan_id,"subscriptionId":subscription.id,"viaCheckoutSession":true,"clientReferenceId":reference}),
+            data,
         }))
     }
 
@@ -460,13 +553,22 @@ impl PayPal {
             .payer
             .and_then(|payer| payer.payer_id)
             .or(known_customer);
+        let mut data = value!({
+            "customerId": customer,
+            "orderId": order.id,
+            "viaCheckoutSession": true,
+            "clientReferenceId": reference
+        });
+        if let Some(custom_id) = unit.custom_id.as_deref().filter(|id| !id.is_empty()) {
+            data["userId"] = value!(custom_id);
+        }
         Ok(Some(VerifiedSubscription {
             product_id: product.clone(),
             price_id: None,
             transaction_id: Some(capture),
             expires_at: None,
             auto_renews: Some(false),
-            data: value!({"customerId":customer,"orderId":order.id,"viaCheckoutSession":true,"clientReferenceId":reference}),
+            data,
         }))
     }
 }
@@ -485,6 +587,18 @@ impl PaymentProvider for PayPal {
                 cancellation: Some(self),
                 portal: None,
             })
+    }
+
+    fn notification_authentication(&self) -> NotificationAuthentication {
+        NotificationAuthentication::SignedWebhook
+    }
+
+    async fn verify_notification(
+        &self,
+        headers: &HeaderMap,
+        body: &[u8],
+    ) -> Result<Option<PaymentNotification>, PaymentError> {
+        self.verify_payment_notification(headers, body).await
     }
 
     async fn verify_subscription(

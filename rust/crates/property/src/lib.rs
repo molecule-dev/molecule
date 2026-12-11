@@ -4,6 +4,6 @@ mod inputs;
 mod routes;
 mod store;
 
-pub use inputs::{PropertyStatus, PropertyType};
+pub use inputs::{PROPERTY_STATUSES, PROPERTY_TYPES, PropertyStatus, PropertyType};
 pub use routes::PropertyResource;
 pub use store::{Dialect, PropertyStore};

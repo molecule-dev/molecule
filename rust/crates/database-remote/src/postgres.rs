@@ -9,8 +9,9 @@ use molecule_api_sqlx::{InspectionAccess, InspectionOptions, Postgres};
 use serde_json::{Value, json};
 
 use crate::{
-    ColumnSchema, ForeignKeySchema, IndexSchema, QueryColumn, QueryResult, RemoteDbError,
-    RunQueryOptions, SchemaInfo, TableInfo, TableSchema, TableType,
+    ColumnSchema, DEFAULT_TIMEOUT_MS, ForeignKeySchema, IndexSchema, QueryColumn, QueryResult,
+    RemoteDbError, RemoteDbType, RunQueryOptions, SchemaInfo, TableInfo, TableSchema, TableType,
+    is_mutating,
 };
 
 /// A dedicated PostgreSQL inspection pool supplied by the application.
@@ -33,6 +34,10 @@ impl PostgresRemote {
         }
     }
 
+    pub const fn engine_type(&self) -> RemoteDbType {
+        RemoteDbType::Postgresql
+    }
+
     pub fn readonly(&self) -> bool {
         self.access == InspectionAccess::ReadOnly
     }
@@ -48,6 +53,9 @@ impl PostgresRemote {
         options: RunQueryOptions,
     ) -> Result<QueryResult, RemoteDbError> {
         self.ensure_connected()?;
+        if self.readonly() && is_mutating(sql) {
+            return Err(RemoteDbError::ReadonlyViolation);
+        }
         let start = Instant::now();
         let output = self
             .pool
@@ -223,11 +231,14 @@ impl PostgresRemote {
         parameters: &[Parameter<'_>],
     ) -> Result<Vec<Row>, RemoteDbError> {
         self.ensure_connected()?;
-        self.pool
-            .query(sql, parameters)
-            .await
-            .map(|result| result.rows)
-            .map_err(|error| self.query_error(&error))
+        tokio::time::timeout(
+            Duration::from_millis(DEFAULT_TIMEOUT_MS),
+            self.pool.query(sql, parameters),
+        )
+        .await
+        .map_err(|_| RemoteDbError::Timeout)?
+        .map(|result| result.rows)
+        .map_err(|error| self.query_error(&error))
     }
 
     fn ensure_connected(&self) -> Result<(), RemoteDbError> {

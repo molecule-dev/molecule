@@ -86,7 +86,12 @@ impl ObjectStorage {
         Ok((manifest, parts, length))
     }
 
-    async fn verify(&self, storage_id: &str, checksum: [u8; 32]) -> Verification {
+    async fn verify(
+        &self,
+        storage_id: &str,
+        checksum: [u8; 32],
+        expected_parts: usize,
+    ) -> Verification {
         let mut verification = Verification::default();
         let bytes = match self.download(storage_id).await {
             Ok(Some(bytes)) => bytes,
@@ -100,9 +105,11 @@ impl ObjectStorage {
             return failed(verification, Error::InvalidArtifact);
         }
         let options = self.options;
-        tokio::task::spawn_blocking(move || artifact::verify(&bytes, options, verification))
-            .await
-            .unwrap_or_else(|_| failed(Verification::default(), Error::Unavailable))
+        tokio::task::spawn_blocking(move || {
+            artifact::verify(&bytes, options, expected_parts, verification)
+        })
+        .await
+        .unwrap_or_else(|_| failed(Verification::default(), Error::Unavailable))
     }
 }
 
@@ -133,8 +140,9 @@ impl ArchiveProvider for ObjectStorage {
             return Err(Error::Unavailable);
         }
         let mut cleanup = OrphanCleanup::default();
+        let expected_parts = manifest.entries.len();
         let verification = if self.options.verify_on_archive {
-            let verification = self.verify(&uploaded.id, checksum).await;
+            let verification = self.verify(&uploaded.id, checksum, expected_parts).await;
             if !verification.is_complete() {
                 cleanup.attempted = true;
                 match self.storage.delete_file(&uploaded.id).await {
@@ -160,6 +168,9 @@ impl ArchiveProvider for ObjectStorage {
     }
 
     async fn restore(&self, input: RestoreInput) -> Result<RestoreResult, Error> {
+        if input.storage_id.is_empty() {
+            return Err(Error::InvalidInput);
+        }
         let bytes = self
             .download(&input.storage_id)
             .await?
@@ -187,6 +198,9 @@ impl ArchiveProvider for ObjectStorage {
     }
 
     async fn remove(&self, storage_id: &str) -> Result<(), Error> {
+        if storage_id.is_empty() {
+            return Err(Error::InvalidInput);
+        }
         self.storage
             .delete_file(storage_id)
             .await

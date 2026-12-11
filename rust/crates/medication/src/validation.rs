@@ -1,14 +1,13 @@
-use chrono::{DateTime, Utc};
 use molecule_api::middleware::validation::{Schema, SerdeSchema, ValidationIssue};
 use serde_json::{Map, Value};
 
-use crate::{CreateMedication, LogDose, UpdateMedication, parse_calendar_date};
+use crate::{CreateMedication, LogDose, UpdateMedication, parse_calendar_date, parse_timestamp};
 
 pub(crate) struct CreateSchema;
 pub(crate) struct UpdateSchema;
 pub(crate) struct LogSchema;
 
-const FREQUENCIES: &[&str] = &[
+pub const MEDICATION_FREQUENCIES: &[&str] = &[
     "once",
     "daily",
     "twice_daily",
@@ -18,7 +17,7 @@ const FREQUENCIES: &[&str] = &[
     "weekly",
     "custom",
 ];
-const STATUS: &[&str] = &["taken", "skipped", "late", "missed"];
+pub const LOG_STATUSES: &[&str] = &["taken", "skipped", "late", "missed"];
 
 impl Schema for CreateSchema {
     type Output = CreateMedication;
@@ -59,11 +58,11 @@ impl Schema for LogSchema {
     fn parse(input: Value) -> Result<Self::Output, Vec<ValidationIssue>> {
         let mut fields = Fields::new(&input)?;
         if let Some(value) = fields.text("taken_at", false, false, 0, usize::MAX) {
-            if value.parse::<DateTime<Utc>>().is_err() {
+            if parse_timestamp(value).is_none() {
                 fields.issue("taken_at", "Invalid timestamp", "invalid_format");
             }
         }
-        fields.option("status", STATUS);
+        fields.option("status", LOG_STATUSES);
         fields.text("notes", false, true, 0, 2000);
         fields.finish()?;
         SerdeSchema::<Self::Output>::parse(input)
@@ -91,7 +90,7 @@ impl<'a> Fields<'a> {
         self.text("generic_name", false, true, 0, 255);
         self.text("dosage", required, false, 1, 80);
         self.text("unit", false, true, 0, 40);
-        self.option("frequency", FREQUENCIES);
+        self.option("frequency", MEDICATION_FREQUENCIES);
         self.times();
         for key in ["start_date", "end_date"] {
             if let Some(value) = self.text(key, false, true, 0, usize::MAX) {

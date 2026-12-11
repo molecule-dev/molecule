@@ -45,7 +45,17 @@ pub struct Notification {
     pub subject: Option<String>,
     #[serde(rename = "SubscribeURL")]
     pub subscribe_url: Option<String>,
+    #[serde(rename = "UnsubscribeURL")]
+    pub unsubscribe_url: Option<String>,
     pub token: Option<String>,
+}
+
+fn deserialize_null_default<'de, D, T>(deserializer: D) -> std::result::Result<T, D::Error>
+where
+    T: Default + Deserialize<'de>,
+    D: serde::Deserializer<'de>,
+{
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
 }
 
 #[derive(Deserialize)]
@@ -59,13 +69,13 @@ struct SesMessage {
 struct Mail {
     message_id: String,
     timestamp: DateTime<Utc>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     source: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     destination: Vec<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     headers: Vec<Option<MailHeader>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     common_headers: CommonHeaders,
 }
 
@@ -78,9 +88,9 @@ struct MailHeader {
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CommonHeaders {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     from: Vec<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_null_default")]
     to: Vec<String>,
     cc: Option<Vec<String>>,
     subject: Option<String>,
@@ -227,13 +237,33 @@ pub(crate) fn append_header(headers: &mut BTreeMap<String, Header>, name: String
 }
 
 pub(crate) fn unwrap_id(raw: &str) -> Option<String> {
-    let id = raw.trim().trim_start_matches('<').trim_end_matches('>');
+    let trimmed = raw.trim();
+    let stripped = trimmed.strip_prefix('<').unwrap_or(trimmed);
+    let id = stripped.strip_suffix('>').unwrap_or(stripped);
     (!id.is_empty()).then(|| id.to_owned())
 }
 
+/// Strip surrounding angle brackets from a Message-ID value, returning `None` for empty inputs.
+pub fn unwrap_message_id(raw: Option<&str>) -> Option<String> {
+    raw.and_then(unwrap_id)
+}
+
+/// Split a whitespace-separated `References` header into individual message-id tokens.
+pub fn split_references(value: Option<&str>) -> Vec<String> {
+    value
+        .unwrap_or_default()
+        .split_whitespace()
+        .map(str::to_owned)
+        .collect()
+}
+
 pub(crate) fn decode_base64(value: &str) -> Option<Vec<u8>> {
+    let compact: String = value
+        .chars()
+        .filter(|ch| !ch.is_ascii_whitespace())
+        .collect();
     STANDARD
-        .decode(value)
-        .or_else(|_| STANDARD_NO_PAD.decode(value))
+        .decode(&compact)
+        .or_else(|_| STANDARD_NO_PAD.decode(&compact))
         .ok()
 }

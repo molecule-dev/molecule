@@ -634,3 +634,199 @@ async fn cron_application_facade_controls_a_live_job_and_preserves_the_wire_shap
     client.close().await.unwrap();
     assert!(client.list().await.unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn cron_supports_nicknames_wrapped_ranges_timezones_and_failure_limits() {
+    let logger = Arc::new(TestLogger::default());
+    let provider = TokioCron::new("America/New_York", logger.clone()).unwrap();
+
+    // Final manual run enforces max_runs even when the handler fails.
+    let failing_calls = Arc::new(AtomicUsize::new(0));
+    let failing_handler: Handler = Arc::new({
+        let failing_calls = failing_calls.clone();
+        move || {
+            failing_calls.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async { Err("fixture failure".to_owned()) })
+        }
+    });
+    let limited_id = provider
+        .schedule(
+            "limited",
+            "0 3 * * *",
+            failing_handler,
+            Options {
+                max_runs: NonZeroU64::new(1),
+                ..Options::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        provider.run_now(limited_id).await,
+        Err(CronError::HandlerFailed)
+    );
+    assert_eq!(
+        provider.run_now(limited_id).await,
+        Err(CronError::ExecutionLimit)
+    );
+    provider.resume(limited_id).await.unwrap();
+    let limited = provider.list().await.remove(0);
+    assert_eq!(limited.status, Status::Completed);
+    assert_eq!(limited.run_count, 1);
+    assert_eq!(failing_calls.load(Ordering::SeqCst), 1);
+    provider.cancel(limited_id).await.unwrap();
+
+    // Past end_date with run_on_init completes immediately with zero runs.
+    let expired_id = provider
+        .schedule(
+            "expired",
+            "0 0 1 JAN *",
+            noop(),
+            Options {
+                run_on_init: true,
+                end_date: Some("2020-01-01T00:00:00Z".parse().unwrap()),
+                ..Options::default()
+            },
+        )
+        .await
+        .unwrap();
+    let expired = provider.list().await.remove(0);
+    assert_eq!(expired.status, Status::Completed);
+    assert_eq!(expired.run_count, 0);
+    provider.cancel(expired_id).await.unwrap();
+
+    // Nicknames and wrapped ranges (case-insensitive names, 6-field seconds, weekday 7=Sunday).
+    for (expr, expected_hour, expected_day) in [
+        ("@yearly", Some(0), Some(1)),
+        ("@annually", Some(0), Some(1)),
+        ("@monthly", Some(0), Some(1)),
+        ("@weekly", Some(0), None),
+        ("@daily", Some(0), None),
+        ("@midnight", Some(0), None),
+        ("@hourly", None, None),
+        (" @DAILY ", Some(0), None),
+    ] {
+        let id = provider
+            .schedule(
+                "nickname",
+                expr,
+                noop(),
+                Options {
+                    timezone: Some("UTC".into()),
+                    ..Options::default()
+                },
+            )
+            .await
+            .unwrap();
+        let next = provider.list().await.remove(0).next_run.unwrap();
+        assert_eq!(next.minute(), 0);
+        assert_eq!(next.second(), 0);
+        if let Some(hour) = expected_hour {
+            assert_eq!(next.hour(), hour);
+        }
+        if let Some(day) = expected_day {
+            assert_eq!(next.day(), day);
+        }
+        provider.cancel(id).await.unwrap();
+    }
+    for bad_nickname in ["@reboot", "@biweekly", "@daily *"] {
+        assert_eq!(
+            provider
+                .schedule("bad-nick", bad_nickname, noop(), Options::default())
+                .await,
+            Err(CronError::InvalidExpression)
+        );
+    }
+
+    type CalendarField = fn(DateTime<Utc>) -> u32;
+    let wrapped: [(&str, CalendarField, &[u32]); 8] = [
+        ("59-1/2 * * * * *", |d| d.second(), &[59, 1]),
+        ("55-5/5 * * * *", |d| d.minute(), &[55, 0, 5]),
+        ("0 22-2/2 * * *", |d| d.hour(), &[22, 0, 2]),
+        ("0 0 29-3/2 * *", |d| d.day(), &[29, 31, 2]),
+        ("0 0 1 DEC-FEB *", |d| d.month(), &[12, 1, 2]),
+        ("0 0 1 NOVEMBER-FEBRUARY/2 *", |d| d.month(), &[11, 1]),
+        (
+            "0 0 * * FRI-MON/2",
+            |d| d.weekday().num_days_from_sunday(),
+            &[5, 0],
+        ),
+        (
+            "0 0 * * 6-7",
+            |d| d.weekday().num_days_from_sunday(),
+            &[6, 0],
+        ),
+    ];
+    for (expr, read, allowed) in wrapped {
+        let id = provider
+            .schedule(
+                "wrapped",
+                expr,
+                noop(),
+                Options {
+                    timezone: Some("UTC".into()),
+                    ..Options::default()
+                },
+            )
+            .await
+            .unwrap();
+        let next = read(provider.list().await.remove(0).next_run.unwrap());
+        assert!(allowed.contains(&next), "{expr} produced {next}");
+        provider.cancel(id).await.unwrap();
+    }
+
+    // Valid & invalid IANA and numeric offset timezones, blank names, and >256-char expressions.
+    for zone in [
+        "america/new_york",
+        "US/Eastern",
+        "zulu",
+        "+05",
+        "+0500",
+        "+05:30",
+        "-03:30",
+    ] {
+        let id = provider
+            .schedule(
+                "zone-ok",
+                "0 0 1 JAN *",
+                noop(),
+                Options {
+                    timezone: Some(zone.into()),
+                    ..Options::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert!(provider.list().await[0].next_run.is_some());
+        provider.cancel(id).await.unwrap();
+    }
+    for bad_zone in ["+0", "+2400", "+05:60", "+05:", "UTC+05:00", " utc "] {
+        assert_eq!(
+            provider
+                .schedule(
+                    "zone-bad",
+                    "0 0 1 JAN *",
+                    noop(),
+                    Options {
+                        timezone: Some(bad_zone.into()),
+                        ..Options::default()
+                    }
+                )
+                .await,
+            Err(CronError::InvalidTimezone)
+        );
+    }
+    assert_eq!(
+        provider
+            .schedule("   ", "* * * * *", noop(), Options::default())
+            .await,
+        Err(CronError::InvalidName)
+    );
+    assert_eq!(
+        provider
+            .schedule("long", &"* ".repeat(150), noop(), Options::default())
+            .await,
+        Err(CronError::InvalidExpression)
+    );
+    provider.close().await;
+}

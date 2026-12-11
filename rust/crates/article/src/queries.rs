@@ -141,6 +141,16 @@ impl ArticlesStore {
             .collect()
     }
 
+    /// Return all published article tags ordered by count descending then tag ascending.
+    pub async fn all_tags(&self) -> Result<Vec<TagCount>, DatabaseError> {
+        self.tags(None).await
+    }
+
+    /// Return the top `limit` published article tags ordered by count descending then tag ascending.
+    pub async fn popular_tags(&self, limit: u32) -> Result<Vec<TagCount>, DatabaseError> {
+        self.tags(Some(limit)).await
+    }
+
     async fn page(
         &self,
         filter: Filter<'_>,

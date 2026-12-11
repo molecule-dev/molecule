@@ -1,9 +1,10 @@
 use std::{
+    collections::HashMap,
     num::NonZeroUsize,
     path::Path,
     process::Command,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
     time::Duration,
@@ -15,6 +16,7 @@ use axum::{Json, Router, routing::post};
 use chrono::DateTime;
 use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, User};
 use molecule_api::http::HttpError;
+use molecule_api::logger::{Entry, Level, Logger};
 use molecule_api::secrets::Definitions;
 use molecule_api_analytics_posthog::{BufferOptions, Options, PostHog};
 use serde_json::{Value, json};
@@ -395,6 +397,220 @@ async fn buffered_retry_preserves_event_id_and_enqueue_time() {
             .contains(&timestamp.timestamp_millis())
     );
     provider.shutdown().await.unwrap();
+    server.abort();
+}
+
+#[derive(Default)]
+struct CaptureLogger(Mutex<Vec<(Level, String)>>);
+
+impl Logger for CaptureLogger {
+    fn emit(&self, entry: Entry<'_>) {
+        self.0
+            .lock()
+            .unwrap()
+            .push((entry.level, entry.message.to_owned()));
+    }
+}
+
+#[tokio::test]
+async fn posthog_buffered_lifecycle_env_validation_and_missing_key_warning() {
+    let (observed, mut requests) = mpsc::unbounded_channel::<Value>();
+    let app = Router::new()
+        .route("/batch/", post(ingest))
+        .with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let host = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    // Missing API key disables delivery cleanly, emits one warning naming POSTHOG_API_KEY, and resolves all calls.
+    let logger = CaptureLogger::default();
+    let disabled = PostHog::buffered_with_logger(
+        Some(String::new()),
+        Options {
+            host: host.clone(),
+            ..Options::default()
+        },
+        BufferOptions::default(),
+        &logger,
+    )
+    .unwrap();
+    assert!(!disabled.is_enabled());
+    disabled
+        .track(Event {
+            name: "ignored.event".into(),
+            user_id: Some("u_1".into()),
+            ..Event::default()
+        })
+        .await
+        .unwrap();
+    disabled.flush().await.unwrap();
+    disabled.shutdown().await.unwrap();
+    assert!(requests.try_recv().is_err());
+    {
+        let logs = logger.0.lock().unwrap();
+        assert_eq!(logs.len(), 1);
+        assert_eq!(logs[0].0, Level::Warn);
+        assert!(logs[0].1.contains("POSTHOG_API_KEY"));
+    }
+
+    // from_env_with ignores empty POSTHOG_GROUP_TYPE (falls back to "company") and reads POSTHOG_HOST + POSTHOG_API_KEY.
+    let env_empty_group = HashMap::from([
+        ("POSTHOG_API_KEY", "phc_env_key"),
+        ("POSTHOG_HOST", host.as_str()),
+        ("POSTHOG_GROUP_TYPE", ""),
+    ]);
+    let from_env_default_group =
+        PostHog::from_env_with(|k| env_empty_group.get(k).map(|v| (*v).to_owned())).unwrap();
+    assert!(from_env_default_group.is_enabled());
+    from_env_default_group
+        .group(
+            "org-1",
+            Some(serde_json::from_value(json!({"plan": "pro"})).unwrap()),
+        )
+        .await
+        .unwrap();
+    from_env_default_group.shutdown().await.unwrap();
+    let batch = requests.try_recv().unwrap();
+    assert_eq!(batch["api_key"], "phc_env_key");
+    let group_event = &batch["batch"][0];
+    assert_eq!(group_event["event"], "$groupidentify");
+    assert_eq!(group_event["distinct_id"], "$company_org-1");
+    assert_eq!(group_event["properties"]["$group_type"], "company");
+    assert_eq!(group_event["properties"]["$group_key"], "org-1");
+    assert_eq!(group_event["properties"]["$group_set"]["plan"], "pro");
+    assert_eq!(group_event["properties"]["$is_server"], true);
+    assert_eq!(group_event["properties"]["$geoip_disable"], true);
+
+    // Buffered identify/track/page/reset: UTC timestamp normalization, property precedence, anti-spoof server flags, invalid timestamp & oversized event rejection.
+    let env_workspace = HashMap::from([
+        ("POSTHOG_API_KEY", "phc_workspace_key"),
+        ("POSTHOG_HOST", host.as_str()),
+        ("POSTHOG_GROUP_TYPE", "workspace"),
+    ]);
+    let provider =
+        PostHog::from_env_with(|k| env_workspace.get(k).map(|v| (*v).to_owned())).unwrap();
+    provider
+        .identify(User {
+            user_id: "u-9".into(),
+            email: Some("a@example.com".into()),
+            name: Some("Initial".into()),
+            traits: Some(serde_json::from_value(json!({"name": "Override", "tier": 2})).unwrap()),
+        })
+        .await
+        .unwrap();
+    provider
+        .track(Event {
+            name: "checkout.paid".into(),
+            anonymous_id: Some("anon-9".into()),
+            timestamp: Some("2026-03-20T14:45:00+01:00".into()),
+            properties: Some(
+                serde_json::from_value(json!({
+                    "$geoip_disable": false,
+                    "$is_server": false,
+                    "amount": 42
+                }))
+                .unwrap(),
+            ),
+            ..Event::default()
+        })
+        .await
+        .unwrap();
+    provider
+        .page(PageView {
+            path: Some("/pricing".into()),
+            name: Some("Default".into()),
+            properties: Some(serde_json::from_value(json!({"page_name": "Custom"})).unwrap()),
+            ..PageView::default()
+        })
+        .await
+        .unwrap();
+    provider.reset().await.unwrap();
+    assert_eq!(
+        provider
+            .track(Event {
+                name: "bad.time".into(),
+                timestamp: Some("not-a-timestamp".into()),
+                ..Event::default()
+            })
+            .await,
+        Err(AnalyticsError::Transport(HttpError::InvalidRequest))
+    );
+    assert_eq!(
+        provider
+            .track(Event {
+                name: "too.big".into(),
+                properties: Some(
+                    serde_json::from_value(json!({"blob": "x".repeat(70 * 1024)})).unwrap()
+                ),
+                ..Event::default()
+            })
+            .await,
+        Err(AnalyticsError::Transport(HttpError::InvalidRequest))
+    );
+    provider.shutdown().await.unwrap();
+    let payload = requests.try_recv().unwrap();
+    let events = payload["batch"].as_array().unwrap();
+    assert_eq!(events.len(), 3);
+    assert_eq!(events[0]["event"], "$identify");
+    assert_eq!(events[0]["properties"]["$set"]["name"], "Override");
+    assert_eq!(events[0]["properties"]["$set"]["email"], "a@example.com");
+    assert_eq!(events[0]["properties"]["$set_once"], json!({}));
+    assert_eq!(events[1]["event"], "checkout.paid");
+    assert_eq!(events[1]["distinct_id"], "anon-9");
+    assert_eq!(events[1]["timestamp"], "2026-03-20T13:45:00.000Z");
+    assert_eq!(events[1]["properties"]["$is_server"], true);
+    assert_eq!(events[1]["properties"]["$geoip_disable"], true);
+    assert_eq!(events[2]["event"], "$pageview");
+    assert_eq!(events[2]["distinct_id"], "anonymous");
+    assert_eq!(events[2]["properties"]["page_name"], "Custom");
+
+    // Host and buffer option validation rejects insecure remote HTTP, credentials, query/fragment, empty group_type, and huge buffers.
+    for bad_host in [
+        "http://us.i.posthog.com",
+        "https://user:pass@us.i.posthog.com",
+        "https://us.i.posthog.com?q=1",
+        "https://us.i.posthog.com#frag",
+        "not-a-url",
+    ] {
+        assert_eq!(
+            PostHog::new(
+                Some("k".into()),
+                Options {
+                    host: bad_host.into(),
+                    ..Options::default()
+                }
+            )
+            .err(),
+            Some(HttpError::InvalidConfiguration)
+        );
+    }
+    assert_eq!(
+        PostHog::new(
+            Some("k".into()),
+            Options {
+                host: host.clone(),
+                group_type: String::new(),
+                ..Options::default()
+            }
+        )
+        .err(),
+        Some(HttpError::InvalidConfiguration)
+    );
+    assert_eq!(
+        PostHog::buffered(
+            Some("k".into()),
+            Options {
+                host,
+                ..Options::default()
+            },
+            BufferOptions {
+                flush_at: NonZeroUsize::new(2_000).unwrap(),
+                ..BufferOptions::default()
+            }
+        )
+        .err(),
+        Some(HttpError::InvalidConfiguration)
+    );
     server.abort();
 }
 

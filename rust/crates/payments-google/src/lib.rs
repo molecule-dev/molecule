@@ -5,15 +5,17 @@ mod notification;
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, SecondsFormat, Utc};
 use http::{HeaderMap, Method, StatusCode, header};
 use molecule_api::{
     http::HttpError,
     jwt::{Algorithm, JwtProvider, SignOptions},
     payments::{
-        NormalizedSubscription, PaymentError, PaymentNotification, PaymentProvider,
-        RecurringReceipt, SubscriptionStatus, VerificationFlow, VerifiedSubscription,
+        NormalizedPurchase, NormalizedSubscription, PaymentError, PaymentNotification,
+        PaymentProvider, RecurringReceipt, SubscriptionStatus, VerificationFlow,
+        VerifiedSubscription,
     },
+    secrets::{ConfigNotConfigured, Definition, Definitions},
 };
 use molecule_api_http::{
     Incoming, ServiceClient, accepted, ai_transport::secure_endpoint, json, send,
@@ -25,6 +27,29 @@ use tokio::sync::Mutex;
 use url::{Url, form_urlencoded};
 
 const SCOPE: &str = "https://www.googleapis.com/auth/androidpublisher";
+const SERVICE_KEY_ENV: &str = "GOOGLE_API_SERVICE_KEY_OBJECT";
+const PACKAGE_NAME_ENV: &str = "GOOGLE_PLAY_PACKAGE_NAME";
+
+/// Register Google Play's required secret definitions with the application secrets registry.
+pub fn register_secrets(definitions: &Definitions) {
+    definitions.register_many([
+        Definition {
+            help_url: Some("https://console.cloud.google.com/iam-admin/serviceaccounts".to_owned()),
+            example: Some("{\"type\":\"service_account\",...}".to_owned()),
+            ..Definition::required(
+                SERVICE_KEY_ENV,
+                "Google service account key (JSON) — Create a service account with Android Publisher access in Google Cloud Console, create a JSON key, and paste the full JSON.",
+            )
+        },
+        Definition {
+            example: Some("com.example.app".to_owned()),
+            ..Definition::required(
+                PACKAGE_NAME_ENV,
+                "Google Play package name — Your Android application ID as published on Google Play (used to verify purchases).",
+            )
+        },
+    ]);
+}
 
 pub struct Config {
     pub service_key_json: String,
@@ -79,6 +104,35 @@ pub struct GooglePlay {
 }
 
 impl GooglePlay {
+    /// Register Google Play's required secret definitions with the application secrets registry.
+    pub fn register_secrets(definitions: &Definitions) {
+        register_secrets(definitions);
+    }
+
+    /// Build from `GOOGLE_API_SERVICE_KEY_OBJECT` and `GOOGLE_PLAY_PACKAGE_NAME`, surfacing
+    /// `PaymentError::NotConfigured` when either required variable is unset.
+    pub fn from_environment() -> Result<Self, PaymentError> {
+        let key = std::env::var(SERVICE_KEY_ENV)
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .ok_or_else(|| {
+                PaymentError::NotConfigured(ConfigNotConfigured::new(
+                    SERVICE_KEY_ENV,
+                    Some("payments"),
+                ))
+            })?;
+        let package = std::env::var(PACKAGE_NAME_ENV)
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .ok_or_else(|| {
+                PaymentError::NotConfigured(ConfigNotConfigured::new(
+                    PACKAGE_NAME_ENV,
+                    Some("payments"),
+                ))
+            })?;
+        Self::new(Config::new(key, package))
+    }
+
     pub fn new(config: Config) -> Result<Self, PaymentError> {
         if config.service_key_json.len() > 32768 || !valid_package(&config.package_name) {
             return Err(HttpError::InvalidConfiguration.into());
@@ -334,7 +388,9 @@ impl PaymentProvider for GooglePlay {
         let Some(transaction_id) = order_id(&data, item).map(str::to_owned) else {
             return Ok(None);
         };
-        let expires_at = expiry.map(str::to_owned);
+        let expires_at = expiry
+            .and_then(|value| DateTime::parse_from_rfc3339(value).ok())
+            .map(|at| at.to_utc().to_rfc3339_opts(SecondsFormat::Millis, true));
         let auto_renews = item["autoRenewingPlan"]["autoRenewEnabled"].as_bool() == Some(true);
         data["customerId"] = value!(notification::purchase_fingerprint(receipt));
         let verified = VerifiedSubscription {
@@ -352,6 +408,48 @@ impl PaymentProvider for GooglePlay {
         }
         Ok(Some(verified))
     }
+
+    async fn verify_purchase(
+        &self,
+        receipt: &str,
+        product: &str,
+    ) -> Result<Option<NormalizedPurchase>, PaymentError> {
+        let Some(data) = self.read_product(product, receipt).await? else {
+            return Ok(None);
+        };
+        let Some(order_id) = data["orderId"]
+            .as_str()
+            .filter(|id| !id.is_empty())
+            .map(str::to_owned)
+        else {
+            return Ok(None);
+        };
+        if data["purchaseState"].as_u64() != Some(0) {
+            return Ok(None);
+        }
+        if data["acknowledgementState"].as_u64() != Some(1) {
+            let _ = self.acknowledge_product(product, receipt).await;
+        }
+        let purchase_date = data["purchaseTimeMillis"]
+            .as_i64()
+            .or_else(|| data["purchaseTimeMillis"].as_str()?.parse().ok());
+        Ok(Some(NormalizedPurchase {
+            provider: "google".to_owned(),
+            purchase_id: order_id,
+            product_id: product.to_owned(),
+            is_valid: true,
+            purchase_date,
+            raw_data: data,
+        }))
+    }
+}
+
+/// Returns whether a Google Play `SubscriptionPurchaseV2` state grants active access.
+pub fn is_subscription_active(data: &Value) -> bool {
+    matches!(
+        data["subscriptionState"].as_str(),
+        Some("SUBSCRIPTION_STATE_ACTIVE" | "SUBSCRIPTION_STATE_IN_GRACE_PERIOD")
+    )
 }
 
 fn subscription_item<'a>(data: &'a Value, product: &str) -> Option<&'a Value> {

@@ -10,7 +10,8 @@ use molecule_api::{
     payments::{PaymentError, PaymentProvider, SubscriptionStatus, VerificationFlow},
 };
 use molecule_api_payments_apple::{
-    AppleStore, Config, Environment, describe_status, normalize_subscription,
+    APPLE_ROOT_CA_G3_DER, AppleStore, Config, Environment, describe_status, is_subscription_active,
+    normalize_subscription,
 };
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, task::JoinHandle};
@@ -200,4 +201,208 @@ async fn apple_live_sandbox_rejects_invalid_synthetic_receipt() {
     let status = reply.status();
     assert!(matches!(status, 21002..=21004));
     println!("Apple sandbox status for synthetic receipt: {status}");
+}
+
+#[tokio::test]
+async fn apple_v1_notifications_secrets_in_app_fallback_and_normalization_match_contract() {
+    use http::HeaderMap;
+    use molecule_api::payments::NotificationEntitlement;
+    use molecule_api::secrets::Definitions;
+
+    // Pinned Apple Root CA G3 DER matches TS byte length.
+    assert_eq!(APPLE_ROOT_CA_G3_DER.len(), 583);
+
+    // Secret definitions match TypeScript secrets.ts.
+    let definitions = Definitions::default();
+    AppleStore::register_secrets(&definitions);
+    let shared = definitions.get("APPLE_SHARED_SECRET").unwrap();
+    assert!(shared.required);
+    assert_eq!(
+        shared.help_url.as_deref(),
+        Some("https://appstoreconnect.apple.com/")
+    );
+    let bundle = definitions.get("APPLE_IAP_BUNDLE_ID").unwrap();
+    assert!(!bundle.required);
+
+    let fixture = Fixture::start().await;
+    let provider = fixture.provider(false);
+    let headers = HeaderMap::new();
+
+    // V1 notification re-verifies embedded latest_receipt and derives fields ONLY from Apple's response.
+    let v1_renewed = json!({
+        "notification_type": "DID_RENEW",
+        "unified_receipt": { "latest_receipt": "rust-valid" },
+        "auto_renew_product_id": "spoofed-product"
+    })
+    .to_string()
+    .into_bytes();
+    let parsed = provider
+        .parse_notification(&v1_renewed)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(parsed.event_type, "renewed");
+    assert_eq!(parsed.product_id.as_deref(), Some("rust-product"));
+    assert_eq!(parsed.transaction_id.as_deref(), Some("rust-purchase"));
+    assert_eq!(parsed.auto_renews, Some(false));
+
+    let verified = provider
+        .verify_notification(&headers, &v1_renewed)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(verified.event_type, "renewed");
+    assert_eq!(verified.transaction_id, "rust-purchase");
+    assert!(matches!(
+        verified.entitlement,
+        NotificationEntitlement::Renew {
+            product_id: Some(ref product),
+            auto_renews: false,
+            ..
+        } if product == "rust-product"
+    ));
+
+    // V1 root latest_receipt fallback for CANCEL on refunded receipt -> Revoke.
+    let v1_cancel = json!({
+        "notification_type": "CANCEL",
+        "latest_receipt": "rust-refunded"
+    })
+    .to_string()
+    .into_bytes();
+    let canceled_notice = provider
+        .verify_notification(&headers, &v1_cancel)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(canceled_notice.event_type, "canceled");
+    assert!(matches!(
+        canceled_notice.entitlement,
+        NotificationEntitlement::Revoke
+    ));
+
+    // V1 EXPIRED on expired receipt -> Revoke; V1 EXPIRED on active receipt -> None; V1 DID_RENEW on expired -> None.
+    let v1_expired_ok = json!({
+        "notification_type": "EXPIRED",
+        "latest_receipt": "rust-expired"
+    })
+    .to_string()
+    .into_bytes();
+    assert!(matches!(
+        provider
+            .verify_notification(&headers, &v1_expired_ok)
+            .await
+            .unwrap()
+            .unwrap()
+            .entitlement,
+        NotificationEntitlement::Revoke
+    ));
+    let v1_expired_active = json!({
+        "notification_type": "EXPIRED",
+        "latest_receipt": "rust-valid"
+    })
+    .to_string()
+    .into_bytes();
+    assert!(
+        provider
+            .verify_notification(&headers, &v1_expired_active)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let v1_renew_expired = json!({
+        "notification_type": "DID_RENEW",
+        "latest_receipt": "rust-expired"
+    })
+    .to_string()
+    .into_bytes();
+    assert!(
+        provider
+            .verify_notification(&headers, &v1_renew_expired)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let v1_cancel_active = json!({
+        "notification_type": "CANCEL",
+        "latest_receipt": "rust-valid"
+    })
+    .to_string()
+    .into_bytes();
+    assert!(
+        provider
+            .verify_notification(&headers, &v1_cancel_active)
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    // V1 TEST and CONSUMPTION_REQUEST ignored; missing latest_receipt fails InvalidEvent.
+    for ignored in ["TEST", "CONSUMPTION_REQUEST"] {
+        let body = json!({"notification_type": ignored})
+            .to_string()
+            .into_bytes();
+        assert!(
+            provider
+                .verify_notification(&headers, &body)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+    assert_eq!(
+        provider
+            .verify_notification(&headers, br#"{"notification_type":"DID_RENEW"}"#)
+            .await
+            .unwrap_err(),
+        PaymentError::InvalidEvent
+    );
+
+    // Input validation & normalization status matrix + is_subscription_active.
+    assert_eq!(
+        provider
+            .verify_receipt("", "rust-product")
+            .await
+            .unwrap_err(),
+        PaymentError::InvalidInput
+    );
+    assert_eq!(
+        provider
+            .verify_receipt("rust-valid", "   ")
+            .await
+            .unwrap_err(),
+        PaymentError::InvalidInput
+    );
+    let active_sub = json!({
+        "product_id": "p1",
+        "original_transaction_id": "tx1",
+        "expires_date_ms": "4070908800000",
+        "purchase_date_ms": "1796083200000"
+    });
+    assert!(is_subscription_active(&active_sub));
+    let norm_active = normalize_subscription(active_sub, None);
+    assert_eq!(norm_active.status, SubscriptionStatus::Active);
+    assert_eq!(norm_active.will_renew, Some(true));
+
+    let canceled_sub = json!({
+        "product_id": "p1",
+        "original_transaction_id": "tx1",
+        "expires_date_ms": "4070908800000",
+        "cancellation_date": "2026-01-01 00:00:00 Etc/GMT"
+    });
+    assert!(!is_subscription_active(&canceled_sub));
+    assert_eq!(
+        normalize_subscription(canceled_sub, None).status,
+        SubscriptionStatus::Canceled
+    );
+
+    let expired_sub = json!({
+        "product_id": "p1",
+        "original_transaction_id": "tx1",
+        "expires_date_ms": "1606780800000"
+    });
+    assert!(!is_subscription_active(&expired_sub));
+    assert_eq!(
+        normalize_subscription(expired_sub, None).status,
+        SubscriptionStatus::Expired
+    );
 }

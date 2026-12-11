@@ -33,7 +33,8 @@ impl AgentApi {
         base_url: &str,
         trusted_download_sockets: Vec<SocketAddr>,
     ) -> Result<Self> {
-        let base_url = Url::parse(base_url).map_err(|_| InboundError::NotConfigured)?;
+        let base_url =
+            Url::parse(base_url.trim_end_matches('/')).map_err(|_| InboundError::NotConfigured)?;
         validate_url(&base_url).map_err(|_| InboundError::NotConfigured)?;
         if base_url.query().is_some() || base_url.fragment().is_some() {
             return Err(InboundError::NotConfigured);
@@ -104,6 +105,9 @@ impl AgentApi {
         email: &InboundEmail,
         reply: Reply,
     ) -> Result<ReplyResult> {
+        if matches!(email.id.as_str(), "" | "." | "..") {
+            return Err(InboundError::InvalidReply);
+        }
         for (name, value) in reply.headers.iter().flatten() {
             HeaderName::from_bytes(name.as_bytes()).map_err(|_| InboundError::InvalidReply)?;
             HeaderValue::from_str(value).map_err(|_| InboundError::InvalidReply)?;

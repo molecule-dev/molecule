@@ -12,6 +12,7 @@ use molecule_api::error_tracking::{
     Context, ErrorTrackingProvider, Severity, TrackingError, User, sanitized_data,
 };
 use molecule_api::http::HttpError;
+use molecule_api::logger::{Entry, Level, Logger};
 use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, send};
 use serde_json::{Map, Value, json};
@@ -31,6 +32,7 @@ const DEFAULT_RETRY_AFTER: Duration = Duration::from_secs(60);
 
 pub struct SentryConfig {
     pub environment: Option<String>,
+    pub traces_sample_rate: Option<f64>,
     pub timeout: Duration,
 }
 
@@ -38,7 +40,33 @@ impl Default for SentryConfig {
     fn default() -> Self {
         Self {
             environment: None,
+            traces_sample_rate: None,
             timeout: Duration::from_secs(8),
+        }
+    }
+}
+
+pub fn parse_traces_sample_rate(raw: Option<&str>, logger: Option<&dyn Logger>) -> Option<f64> {
+    let raw = raw.filter(|value| !value.is_empty())?;
+    let parsed = raw.trim().parse::<f64>().ok();
+    match parsed {
+        Some(rate) if rate.is_finite() && (0.0..=1.0).contains(&rate) => Some(rate),
+        _ => {
+            if let Some(logger) = logger {
+                let fields = Map::from_iter([
+                    (
+                        "key".to_owned(),
+                        Value::String("SENTRY_TRACES_SAMPLE_RATE".to_owned()),
+                    ),
+                    ("value".to_owned(), Value::String(raw.to_owned())),
+                ]);
+                logger.emit(Entry {
+                    level: Level::Warn,
+                    message: "error-tracking: SENTRY_TRACES_SAMPLE_RATE must be a number between 0 and 1; tracing disabled.",
+                    fields: &fields,
+                });
+            }
+            None
         }
     }
 }
@@ -47,6 +75,7 @@ impl Default for SentryConfig {
 pub struct Sentry {
     queue: Option<mpsc::Sender<Work>>,
     environment: String,
+    traces_sample_rate: Option<f64>,
     user: RwLock<Option<User>>,
 }
 
@@ -64,51 +93,105 @@ impl Sentry {
         let handle = Handle::try_current().map_err(|_| HttpError::InvalidConfiguration)?;
         let (queue, work) = mpsc::channel(EVENT_QUEUE_CAPACITY);
         handle.spawn(deliver(client, project, work));
+        let traces_sample_rate = config
+            .traces_sample_rate
+            .filter(|rate| rate.is_finite() && (0.0..=1.0).contains(rate));
         Ok(Self {
             queue: Some(queue),
             environment: config
                 .environment
                 .filter(|value| !value.is_empty())
                 .unwrap_or_else(|| "production".to_owned()),
+            traces_sample_rate,
             user: RwLock::new(None),
         })
     }
 
     pub fn from_environment() -> Result<Self, HttpError> {
-        Self::from_settings(|key| std::env::var(key).ok().map(SecretValue::new))
+        Self::from_settings(|key| std::env::var(key).ok().map(SecretValue::new), None)
     }
 
     /// Resolve Sentry settings from an application's configuration bond.
     pub fn from_configuration(config: &dyn ConfigProvider) -> Result<Self, HttpError> {
-        Self::from_settings(|key| config.get(key))
+        Self::from_settings(|key| config.get(key), None)
     }
 
-    fn from_settings(setting: impl Fn(&str) -> Option<SecretValue>) -> Result<Self, HttpError> {
+    /// Resolve Sentry settings from an application's configuration bond and log
+    /// warnings (such as an invalid `SENTRY_TRACES_SAMPLE_RATE`) through `logger`.
+    pub fn from_configuration_with_logger(
+        config: &dyn ConfigProvider,
+        logger: &dyn Logger,
+    ) -> Result<Self, HttpError> {
+        Self::from_settings(|key| config.get(key), Some(logger))
+    }
+
+    pub fn is_enabled(&self) -> bool {
+        self.queue.is_some()
+    }
+
+    pub fn environment(&self) -> &str {
+        &self.environment
+    }
+
+    pub fn traces_sample_rate(&self) -> Option<f64> {
+        self.traces_sample_rate
+    }
+
+    fn from_settings(
+        setting: impl Fn(&str) -> Option<SecretValue>,
+        logger: Option<&dyn Logger>,
+    ) -> Result<Self, HttpError> {
         let secret = setting("SENTRY_DSN");
         let environment = setting("SENTRY_ENVIRONMENT")
             .filter(|value| !value.expose().is_empty())
-            .or_else(|| setting("NODE_ENV"))
+            .or_else(|| setting("NODE_ENV").filter(|value| !value.expose().is_empty()))
             .map(|value| value.expose().to_owned());
+        let raw_rate = setting("SENTRY_TRACES_SAMPLE_RATE");
+        let traces_sample_rate = if secret
+            .as_ref()
+            .is_some_and(|dsn| !dsn.expose().trim().is_empty())
+        {
+            parse_traces_sample_rate(raw_rate.as_ref().map(SecretValue::expose), logger)
+        } else {
+            None
+        };
         Self::new(
             secret.as_ref(),
             SentryConfig {
                 environment,
+                traces_sample_rate,
                 ..SentryConfig::default()
             },
         )
     }
 
     pub fn register_secrets(definitions: &Definitions) {
-        definitions.register(Definition::required(
-            "SENTRY_DSN",
-            "Sentry ingestion data source name.",
-        ));
-        let mut environment = Definition::required(
-            "SENTRY_ENVIRONMENT",
-            "Environment label attached to Sentry events.",
-        );
-        environment.required = false;
-        definitions.register(environment);
+        definitions.register_many([
+            Definition {
+                help_url: Some("https://sentry.io/settings/projects/".to_owned()),
+                example: Some("https://examplePublicKey@o0.ingest.sentry.io/0".to_owned()),
+                ..Definition::required(
+                    "SENTRY_DSN",
+                    "Sentry DSN — Sentry → Settings → Projects → your project → Client Keys (DSN); copy the DSN. Until it is set the bond is a no-op (no events are sent).",
+                )
+            },
+            Definition {
+                required: false,
+                example: Some("production".to_owned()),
+                ..Definition::required(
+                    "SENTRY_ENVIRONMENT",
+                    "Sentry environment — Environment tag applied to every event (e.g. production, staging); defaults to NODE_ENV when unset.",
+                )
+            },
+            Definition {
+                required: false,
+                example: Some("0.1".to_owned()),
+                ..Definition::required(
+                    "SENTRY_TRACES_SAMPLE_RATE",
+                    "Sentry traces sample rate — Fraction between 0 and 1 of transactions sampled for performance tracing (e.g. 0.1 = 10%); unset disables tracing.",
+                )
+            },
+        ]);
     }
 
     fn capture(

@@ -18,8 +18,8 @@ use uuid::Uuid;
 
 use crate::{
     API_DOCKERFILE, APP_DOCKERFILE, ComposeOptions, Database, REQUIRED_COMPOSE_VERSION,
-    fallback_port, generate_compose_with_database, literal, package_name, parse_compose_version,
-    parse_service_status,
+    derive_database_name, fallback_port, generate_compose_with_database, literal, package_name,
+    parse_compose_version, parse_service_status,
 };
 
 const QUERY_TIMEOUT: Duration = Duration::from_secs(15);
@@ -150,22 +150,23 @@ impl Driver for ComposeDriver {
         if config.env_overrides.keys().any(|name| !env_name(name)) {
             return Err(StagingError::InvalidConfiguration);
         }
-        let (api_port, app_port, database_port) = ports(env, config, self.layout)?;
         let project = fs::canonicalize(&config.project_path)
             .await
             .map_err(|_| StagingError::InvalidConfiguration)?;
-        let root = stage_root(&project, true).await?;
-        let directory = child_directory(&root, env.slug.as_str(), true).await?;
         let api_directory = if self.layout == Layout::React {
             project.join("api")
         } else {
             project.clone()
         };
+        let database = selected_database(&api_directory).await?;
+        let (api_port, app_port, database_port) = ports(env, config, self.layout, database)?;
+        let root = stage_root(&project, true).await?;
+        let directory = child_directory(&root, env.slug.as_str(), true).await?;
         let api_context = api_directory
             .to_str()
             .ok_or(StagingError::InvalidConfiguration)?;
         let app_context = project.to_str().ok_or(StagingError::InvalidConfiguration)?;
-        let database = selected_database(&api_directory).await?;
+        let database_name = derive_database_name(env.slug.as_str());
         let mut compose = generate_compose_with_database(
             env,
             &ComposeOptions {
@@ -175,7 +176,7 @@ impl Driver for ComposeDriver {
                 api_context,
                 app_context,
                 api_crate: &self.api_crate,
-                database_name: &format!("{}-db", env.slug),
+                database_name: &database_name,
             },
             database,
         )?;
@@ -303,7 +304,7 @@ impl Driver for ComposeDriver {
                 Ok(services) => services
                     .iter()
                     .find(|service| service.service == name)
-                    .map_or((false, "not running"), |service| {
+                    .map_or((false, "not found"), |service| {
                         (service.healthy(), service.status())
                     }),
                 Err(_) => (false, "unreachable"),
@@ -554,19 +555,32 @@ fn ports(
     env: &Environment,
     config: &Config,
     layout: Layout,
+    database: Database,
 ) -> Result<(NonZeroU16, Option<NonZeroU16>, NonZeroU16), StagingError> {
     let fixed = |port| NonZeroU16::new(port).expect("valid staging default port");
+    let needed: u16 = match (layout, database) {
+        (Layout::React, Database::PostgreSql) => 3,
+        (Layout::React, Database::Sqlite) | (Layout::Standalone, Database::PostgreSql) => 2,
+        (Layout::Standalone, Database::Sqlite) => 1,
+    };
     let defaults = if let Some(range) = &config.port_range {
         let first = range.start().get();
-        let width = range
+        let span = range
             .end()
             .get()
             .checked_sub(first)
-            .and_then(|span| span.checked_sub(1))
-            .and_then(NonZeroU16::new)
             .ok_or(StagingError::InvalidConfiguration)?;
-        let start = fallback_port(*range.start(), env.slug.as_str(), width)?.get();
-        [fixed(start), fixed(start + 1), fixed(start + 2)]
+        if span >= 2 {
+            let width = NonZeroU16::new(span - 1).ok_or(StagingError::InvalidConfiguration)?;
+            let start = fallback_port(*range.start(), env.slug.as_str(), width)?.get();
+            [fixed(start), fixed(start + 1), fixed(start + 2)]
+        } else if span == 1 && needed <= 2 {
+            [fixed(first), fixed(first + 1), fixed(first + 1)]
+        } else if span == 0 && needed == 1 {
+            [fixed(first), fixed(first), fixed(first)]
+        } else {
+            return Err(StagingError::InvalidConfiguration);
+        }
     } else {
         [
             fallback_port(fixed(4001), env.slug.as_str(), fixed(100))?,

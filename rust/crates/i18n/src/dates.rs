@@ -23,14 +23,19 @@ use writeable::{Part, PartsWrite, Writeable};
 
 use crate::{DateOptions, DateStyle, DateTimeOptions, DateValue, FormatError, Simple, TimeStyle};
 
+const MAX_JS_DATE_MILLIS: u64 = 8_640_000_000_000_000;
+
 fn timestamp(value: DateValue<'_>) -> Result<DateTime<Utc>, FormatError> {
     let date = match value {
         DateValue::EpochMillis(value) => DateTime::from_timestamp_millis(value),
         DateValue::Iso(value) => parse_date(value),
     };
-    // Chrono can represent a leap second, which the ECMAScript Date parser rejects.
-    date.filter(|timestamp| timestamp.nanosecond() < 1_000_000_000)
-        .ok_or(FormatError::InvalidDate)
+    // Chrono can represent a leap second or out-of-ECMAScript-range epoch, which Date rejects.
+    date.filter(|timestamp| {
+        timestamp.nanosecond() < 1_000_000_000
+            && timestamp.timestamp_millis().unsigned_abs() <= MAX_JS_DATE_MILLIS
+    })
+    .ok_or(FormatError::InvalidDate)
 }
 
 /// Prepare a date placeholder in the caller's locale and the process time zone.
@@ -157,6 +162,7 @@ fn format_clock(
 fn local_zone() -> IcuTimeZone {
     let zone_name = std::env::var("TZ")
         .ok()
+        .filter(|value| !value.is_empty())
         .or_else(|| iana_time_zone::get_timezone().ok());
     zone_name.as_deref().map_or(IcuTimeZone::UNKNOWN, |name| {
         IanaParser::new().parse(name.trim_start_matches(':'))
@@ -173,7 +179,7 @@ pub fn format_calendar_date(
     let date = Date::try_new_iso(date.year(), date.month() as u8, date.day() as u8)
         .map_err(|_| FormatError::InvalidDate)?;
     let presentation = match (style, locale.id.language.as_str()) {
-        (DateStyle::Numeric, "de" | "ja") => DatePresentation::UnpaddedDate,
+        (DateStyle::Numeric, "de" | "ja" | "nl") => DatePresentation::UnpaddedDate,
         _ => DatePresentation::Standard,
     };
     let preferences = locale.into();
@@ -288,25 +294,59 @@ fn format_intl(value: impl Writeable, presentation: DatePresentation) -> String 
 }
 
 fn parse_date(input: &str) -> Option<DateTime<Utc>> {
-    let with_seconds = complete_iso_minutes(input);
-    let input = with_seconds.as_deref().unwrap_or(input);
-    if let Ok(timestamp) = DateTime::parse_from_rfc3339(input) {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let normalized = normalize_iso_input(trimmed);
+    let candidate = normalized.as_deref().unwrap_or(trimmed);
+    if let Ok(timestamp) = DateTime::parse_from_rfc3339(candidate) {
+        return Some(timestamp.to_utc());
+    }
+    if let Ok(timestamp) = DateTime::parse_from_rfc2822(trimmed) {
         return Some(timestamp.to_utc());
     }
     // ECMAScript date-only strings default an omitted month or day to January or day one.
-    let expanded = match input.len() {
-        4 => Some(format!("{input}-01-01")),
-        7 if input.as_bytes()[4] == b'-' => Some(format!("{input}-01")),
+    let expanded = match candidate.len() {
+        4 => Some(format!("{candidate}-01-01")),
+        7 if candidate.as_bytes()[4] == b'-' => Some(format!("{candidate}-01")),
         _ => None,
     };
-    if let Ok(date) = NaiveDate::parse_from_str(expanded.as_deref().unwrap_or(input), "%Y-%m-%d") {
+    if let Ok(date) =
+        NaiveDate::parse_from_str(expanded.as_deref().unwrap_or(candidate), "%Y-%m-%d")
+    {
         return date.and_hms_opt(0, 0, 0).map(|value| value.and_utc());
     }
-    let local = input.parse::<NaiveDateTime>().ok()?;
+    let local = candidate.parse::<NaiveDateTime>().ok()?;
     Local
         .from_local_datetime(&local)
         .earliest()
         .map(|value| value.to_utc())
+}
+
+fn normalize_iso_input(input: &str) -> Option<String> {
+    let mut normalized = if let Some((date, time)) = input.split_once(' ')
+        && date.len() == 10
+        && date.as_bytes().get(4) == Some(&b'-')
+        && date.as_bytes().get(7) == Some(&b'-')
+    {
+        format!("{date}T{time}")
+    } else {
+        input.to_owned()
+    };
+    if let Some(completed) = complete_iso_minutes(&normalized) {
+        normalized = completed;
+    }
+    let bytes = normalized.as_bytes();
+    if bytes.len() >= 5 {
+        let sign_idx = bytes.len() - 5;
+        if matches!(bytes[sign_idx], b'+' | b'-')
+            && bytes[sign_idx + 1..].iter().all(u8::is_ascii_digit)
+        {
+            normalized.insert(bytes.len() - 2, ':');
+        }
+    }
+    (normalized != input).then_some(normalized)
 }
 
 fn complete_iso_minutes(input: &str) -> Option<String> {

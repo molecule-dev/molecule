@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use axum::{
     Extension, Json, Router,
+    body::to_bytes,
     extract::{FromRequest, Path, Query, Request, State},
     http::StatusCode,
     middleware::{self, Next},
@@ -12,7 +13,7 @@ use molecule_api::{
     bond::Registry,
     i18n::{TranslateOptions, translate},
     middleware::body::JsonBody,
-    rate_limit::{Limit, Options, RATE_LIMIT, Throttle, throttle},
+    rate_limit::{Limit, Options, Throttle, throttle},
     resource::Error,
 };
 use molecule_api_auth::{Auth, AuthenticationError, ResourceUser};
@@ -34,44 +35,45 @@ pub struct ConversationRoutes {
     store: Conversations,
     auth: Auth,
     registry: Arc<Registry>,
-    fallback_limiter: Arc<Registry>,
 }
 
 impl ConversationRoutes {
     pub fn new(store: Conversations, auth: Auth, registry: Arc<Registry>) -> Self {
-        let fallback = Arc::new(Registry::default());
-        fallback.bond(
-            RATE_LIMIT,
-            Arc::new(Memory::new(Options {
-                limit: Limit {
-                    max: 20,
-                    ..Limit::default()
-                },
-                ..Options::default()
-            })),
-        );
         Self {
             store,
             auth,
             registry,
-            fallback_limiter: fallback,
         }
     }
 
+    /// Build a standalone in-memory rate limiter suitable for bonding under `RATE_LIMIT`.
+    pub fn memory_limiter(max_per_minute: u32) -> Arc<Memory> {
+        Arc::new(Memory::new(Options {
+            limit: Limit {
+                max: max_per_minute,
+                ..Limit::default()
+            },
+            ..Options::default()
+        }))
+    }
+
     pub fn router(&self) -> Router {
-        let registry = if self.registry.get(RATE_LIMIT).is_some() {
-            self.registry.clone()
-        } else {
-            self.fallback_limiter.clone()
-        };
-        let limiter = Throttle::for_resource(registry, |request: &Request| {
-            request.extensions().get::<ResourceUser>().map_or_else(
-                || "resource:ai-conversation:chat:unknown".to_owned(),
-                |ResourceUser(actor)| format!("resource:ai-conversation:chat:actor:{actor}"),
-            )
-        });
-        let chat =
-            post(send_message).route_layer(middleware::from_fn_with_state(limiter, throttle));
+        let limiter = Throttle::for_resource_scope(
+            self.registry.clone(),
+            "ai-conversation:chat",
+            |request: &Request| {
+                request
+                    .extensions()
+                    .get::<ResourceUser>()
+                    .map(|ResourceUser(actor)| *actor)
+            },
+        );
+        let chat = post(send_message)
+            .route_layer(middleware::from_fn_with_state(limiter, throttle))
+            .route_layer(middleware::from_fn_with_state(
+                self.clone(),
+                authorize_project,
+            ));
         Router::new()
             .route(PATH, get(history).delete(clear).merge(chat))
             .route_layer(middleware::from_fn_with_state(self.clone(), authenticate))
@@ -144,9 +146,14 @@ async fn send_message(
     if !app.store.owns(owner, project).await {
         return Err(app.forbidden().into_response());
     }
-    let JsonBody { value, .. } = JsonBody::<Value>::from_request(request, &())
-        .await
-        .map_err(IntoResponse::into_response)?;
+    let value = parse_optional_json_object(request).await.map_err(|_| {
+        app.error(
+            StatusCode::BAD_REQUEST,
+            "conversation.error.messageRequired",
+            "message is required",
+        )
+        .into_response()
+    })?;
     if value
         .get("message")
         .and_then(Value::as_str)
@@ -160,14 +167,17 @@ async fn send_message(
             )
             .into_response());
     }
-    let input: SendMessage = serde_json::from_value(value).map_err(|_| {
-        Error::new(
+    let mut input: SendMessage = serde_json::from_value(value).map_err(|_| {
+        app.error(
             StatusCode::BAD_REQUEST,
-            "resource.error.badRequest",
-            "Bad request.",
+            "conversation.error.messageRequired",
+            "message is required",
         )
         .into_response()
     })?;
+    if input.model.as_deref() == Some("") {
+        input.model = None;
+    }
     if input.message.len() > 64 * 1024
         || input.model.as_ref().is_some_and(|model| model.len() > 255)
         || input.attachments.len() > 16
@@ -176,12 +186,13 @@ async fn send_message(
             .iter()
             .any(|attachment| !attachment.valid())
     {
-        return Err(Error::new(
-            StatusCode::BAD_REQUEST,
-            "resource.error.badRequest",
-            "Bad request.",
-        )
-        .into_response());
+        return Err(app
+            .error(
+                StatusCode::BAD_REQUEST,
+                "conversation.error.messageRequired",
+                "message is required",
+            )
+            .into_response());
     }
     let turn = app
         .store
@@ -297,22 +308,46 @@ async fn read(
         .ok_or_else(|| app.missing())
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ContextInput {
-    ai_context: Option<Context>,
-}
-
 async fn update(
     State(app): State<ConversationRoutes>,
     Extension(ResourceUser(owner)): Extension<ResourceUser>,
     Path(project): Path<String>,
-    JsonBody { value, .. }: JsonBody<ContextInput>,
+    request: Request,
 ) -> Result<Json<Conversation>, Error> {
     let project = app.project(&project)?;
+    if !app.store.owns(owner, project).await {
+        return Err(app.forbidden());
+    }
+    let body = parse_optional_json_object(request).await.map_err(|_| {
+        Error::new(
+            StatusCode::BAD_REQUEST,
+            "conversation.error.invalidContext",
+            "Invalid AI context",
+        )
+    })?;
+    let ai_context = match body.get("aiContext") {
+        None => None,
+        Some(raw) if raw.is_object() => {
+            let parsed: Context = serde_json::from_value(raw.clone()).map_err(|_| {
+                Error::new(
+                    StatusCode::BAD_REQUEST,
+                    "conversation.error.invalidContext",
+                    "Invalid AI context",
+                )
+            })?;
+            Some(parsed)
+        }
+        Some(_) => {
+            return Err(Error::new(
+                StatusCode::BAD_REQUEST,
+                "conversation.error.invalidContext",
+                "Invalid AI context",
+            ));
+        }
+    };
     let conversation = app
         .store
-        .context(owner, project, value.ai_context)
+        .context(owner, project, ai_context)
         .await
         .map_err(|error| {
             app.failed(
@@ -328,6 +363,55 @@ async fn update(
         identifiers(project, conversation.id),
     );
     Ok(Json(conversation))
+}
+
+async fn parse_optional_json_object(request: Request) -> Result<Value, ()> {
+    if request
+        .headers()
+        .get(axum::http::header::CONTENT_TYPE)
+        .is_some()
+    {
+        let (parts, body) = request.into_parts();
+        let bytes = to_bytes(body, 1024 * 1024).await.map_err(|_| ())?;
+        if bytes.is_empty() {
+            return Ok(Value::Object(serde_json::Map::new()));
+        }
+        let rebuilt = Request::from_parts(parts, axum::body::Body::from(bytes));
+        let JsonBody { value, .. } = JsonBody::<Value>::from_request(rebuilt, &())
+            .await
+            .map_err(|_| ())?;
+        return if value.is_object() {
+            Ok(value)
+        } else {
+            Err(())
+        };
+    }
+    let bytes = to_bytes(request.into_body(), 1024 * 1024)
+        .await
+        .map_err(|_| ())?;
+    if bytes.is_empty() {
+        return Ok(Value::Object(serde_json::Map::new()));
+    }
+    let value: Value = serde_json::from_slice(&bytes).map_err(|_| ())?;
+    if value.is_object() {
+        Ok(value)
+    } else {
+        Err(())
+    }
+}
+
+async fn authorize_project(
+    State(app): State<ConversationRoutes>,
+    Extension(ResourceUser(owner)): Extension<ResourceUser>,
+    Path(project): Path<String>,
+    request: Request,
+    next: Next,
+) -> Result<Response, Error> {
+    let project = app.project(&project)?;
+    if !app.store.owns(owner, project).await {
+        return Err(app.forbidden());
+    }
+    Ok(next.run(request).await)
 }
 
 async fn authenticate(

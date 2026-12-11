@@ -12,8 +12,9 @@ use uuid::Uuid;
 
 pub use routes::Medications;
 pub use store::MedicationStore;
+pub use validation::{LOG_STATUSES, MEDICATION_FREQUENCIES};
 
-#[derive(Clone, Copy, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Frequency {
     Once,
@@ -27,7 +28,7 @@ pub enum Frequency {
     Custom,
 }
 
-#[derive(Clone, Copy, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DoseStatus {
     #[default]
@@ -37,7 +38,7 @@ pub enum DoseStatus {
     Missed,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Medication {
     pub id: Uuid,
     pub owner_id: Uuid,
@@ -57,7 +58,7 @@ pub struct Medication {
     pub updated_at: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq)]
 pub struct CreateMedication {
     pub name: String,
     pub dosage: String,
@@ -65,7 +66,7 @@ pub struct CreateMedication {
     pub details: Details,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 pub struct Details {
     #[serde(default, deserialize_with = "present")]
     pub generic_name: Option<Option<String>>,
@@ -83,7 +84,7 @@ pub struct Details {
     pub notes: Option<Option<String>>,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 pub struct UpdateMedication {
     #[serde(default, deserialize_with = "non_null")]
     pub name: Option<String>,
@@ -95,16 +96,16 @@ pub struct UpdateMedication {
     pub details: Details,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 pub struct LogDose {
-    #[serde(default, deserialize_with = "non_null")]
+    #[serde(default, deserialize_with = "optional_timestamp")]
     pub taken_at: Option<DateTime<Utc>>,
     #[serde(default, deserialize_with = "non_null")]
     pub status: Option<DoseStatus>,
     pub notes: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct DoseLog {
     pub id: Uuid,
     pub medication_id: Uuid,
@@ -115,7 +116,7 @@ pub struct DoseLog {
     pub created_at: String,
 }
 
-#[derive(Default, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
 pub struct Adherence {
     pub taken: u64,
     pub total: u64,
@@ -132,6 +133,24 @@ fn non_null<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
     input: D,
 ) -> Result<Option<T>, D::Error> {
     T::deserialize(input).map(Some)
+}
+
+pub(crate) fn parse_timestamp(value: &str) -> Option<DateTime<Utc>> {
+    value.parse::<DateTime<Utc>>().ok().or_else(|| {
+        NaiveDate::parse_from_str(value, "%Y-%m-%d")
+            .ok()
+            .and_then(|date| date.and_hms_opt(0, 0, 0))
+            .map(|date| date.and_utc())
+    })
+}
+
+fn optional_timestamp<'de, D: Deserializer<'de>>(
+    input: D,
+) -> Result<Option<DateTime<Utc>>, D::Error> {
+    let raw = String::deserialize(input)?;
+    parse_timestamp(&raw)
+        .map(Some)
+        .ok_or_else(|| D::Error::custom("Invalid timestamp"))
 }
 
 pub(crate) fn parse_calendar_date(value: &str) -> Option<NaiveDate> {

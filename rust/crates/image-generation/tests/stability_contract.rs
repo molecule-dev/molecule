@@ -9,10 +9,10 @@ use axum::routing::post;
 use axum::{Json, Router};
 use molecule_api::ai_image_generation::ImageError;
 use molecule_api::ai_image_generation::{
-    DetailedGenerate, ImageInput, ImageProvider, OutputFormat, Transform, Upscale,
+    DetailedGenerate, Generate, ImageInput, ImageProvider, OutputFormat, Transform, Upscale,
 };
 use molecule_api::http::HttpError;
-use molecule_api::secrets::SecretValue;
+use molecule_api::secrets::{Definitions, SecretValue};
 use molecule_api_image_generation::{Stability, StabilityConfig};
 use serde_json::json;
 use tokio::net::TcpListener;
@@ -204,4 +204,169 @@ async fn stability_posts_model_specific_multipart_and_reads_json_and_binary_imag
     assert_eq!(calls.transform.load(Ordering::SeqCst), 1);
     assert_eq!(calls.upscale.load(Ordering::SeqCst), 1);
     task.abort();
+}
+
+#[tokio::test]
+async fn stability_registers_secrets_routes_ultra_and_enforces_retry_bounds() {
+    let definitions = Definitions::default();
+    Stability::register_secrets(&definitions);
+    let definition = definitions
+        .get("STABILITY_API_KEY")
+        .expect("STABILITY_API_KEY must be registered");
+    assert!(definition.required);
+    assert_eq!(
+        definition.description,
+        "Stability AI API key — Create an API key under Account → API keys on the Stability platform."
+    );
+    assert_eq!(
+        definition.help_url.as_deref(),
+        Some("https://platform.stability.ai/account/keys")
+    );
+    assert_eq!(definition.example.as_deref(), Some("sk-..."));
+
+    assert!(Stability::new(&SecretValue::new(""), StabilityConfig::default()).is_err());
+    assert!(
+        Stability::new(
+            &SecretValue::new("key"),
+            StabilityConfig {
+                base_url: "http://api.stability.ai".to_owned(),
+                ..StabilityConfig::default()
+            }
+        )
+        .is_err()
+    );
+
+    #[derive(Default)]
+    struct Counts {
+        ultra: AtomicUsize,
+        non_retryable: AtomicUsize,
+        exhaust: AtomicUsize,
+    }
+    let counts = Arc::new(Counts::default());
+    let router = Router::new()
+        .route(
+            "/v2beta/stable-image/generate/{model}",
+            post(
+                |State(counts): State<Arc<Counts>>,
+                 Path(model): Path<String>,
+                 headers: HeaderMap,
+                 form: Multipart| async move {
+                    let fields = read(headers, form).await;
+                    match fields["prompt"].as_str() {
+                        "ultra-prompt" => {
+                            counts.ultra.fetch_add(1, Ordering::SeqCst);
+                            assert_eq!(model, "ultra");
+                            assert_eq!(fields["aspect_ratio"], "21:9");
+                            assert_eq!(fields["cfg_scale"], "7.5");
+                            assert_eq!(fields["style_preset"], "cinematic");
+                            assert!(!fields.contains_key("model"));
+                            assert!(!fields.contains_key("steps"));
+                            Json(json!({"image": "cnVzdC1pbWFnZS1kYXRh", "seed": 99}))
+                                .into_response()
+                        }
+                        "generate-size" => {
+                            counts.ultra.fetch_add(1, Ordering::SeqCst);
+                            assert_eq!(model, "ultra");
+                            assert_eq!(fields["aspect_ratio"], "21:9");
+                            assert_eq!(fields["style_preset"], "cinematic");
+                            Json(json!({"image": "cnVzdC1pbWFnZS1kYXRh", "seed": 100}))
+                                .into_response()
+                        }
+                        "bad-400" => {
+                            counts.non_retryable.fetch_add(1, Ordering::SeqCst);
+                            (
+                                StatusCode::BAD_REQUEST,
+                                Json(json!({"message": "bad prompt"})),
+                            )
+                                .into_response()
+                        }
+                        "exhaust-503" => {
+                            counts.exhaust.fetch_add(1, Ordering::SeqCst);
+                            (
+                                StatusCode::SERVICE_UNAVAILABLE,
+                                [(header::RETRY_AFTER, "0")],
+                            )
+                                .into_response()
+                        }
+                        _ => StatusCode::NOT_IMPLEMENTED.into_response(),
+                    }
+                },
+            ),
+        )
+        .with_state(counts.clone());
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+    let provider = Stability::new(
+        &SecretValue::new("rust-stability-fixture"),
+        StabilityConfig {
+            base_url,
+            max_retries: 2,
+            ..StabilityConfig::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(provider.name(), "stability");
+    assert!(provider.capabilities().detailed_generate);
+    assert!(provider.capabilities().transform);
+    assert!(provider.capabilities().upscale);
+
+    // Ultra model uses /generate/ultra, explicit aspect_ratio overrides width/height, sends cfg_scale + style_preset.
+    let ultra = provider
+        .generate_detailed(DetailedGenerate {
+            prompt: "ultra-prompt",
+            model: Some("ultra"),
+            width: Some(1024),
+            height: Some(1024),
+            aspect_ratio: Some("21:9"),
+            guidance_scale: Some(7.5),
+            steps: Some(30),
+            style_preset: Some("cinematic"),
+            ..DetailedGenerate::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(ultra.model, "ultra");
+    assert_eq!(ultra.images[0].seed, Some(99));
+    assert_eq!(counts.ultra.load(Ordering::SeqCst), 1);
+
+    // High-level Generate maps size to dimensions and delegates to generate_detailed.
+    let via_generate = provider
+        .generate(Generate {
+            prompt: "generate-size",
+            model: Some("ultra"),
+            size: Some("2100x900"),
+            style: Some("cinematic"),
+            ..Generate::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(via_generate.model, "ultra");
+    assert_eq!(via_generate.images[0].seed, Some(100));
+    assert_eq!(counts.ultra.load(Ordering::SeqCst), 2);
+
+    let bad = provider
+        .generate(Generate {
+            prompt: "bad-400",
+            ..Generate::default()
+        })
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(bad.http, HttpError::Rejected(400));
+    assert_eq!(counts.non_retryable.load(Ordering::SeqCst), 1);
+
+    let exhausted = provider
+        .generate(Generate {
+            prompt: "exhaust-503",
+            ..Generate::default()
+        })
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(exhausted.http, HttpError::Rejected(503));
+    assert_eq!(counts.exhaust.load(Ordering::SeqCst), 3);
+
+    server.abort();
 }

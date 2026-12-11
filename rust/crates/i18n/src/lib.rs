@@ -120,7 +120,11 @@ impl Simple {
     pub fn new(initial_locale: &str, configs: Vec<LocaleConfig>) -> Self {
         let mut configs = configs
             .into_iter()
-            .map(|locale| (locale.code.clone(), locale))
+            .map(|mut locale| {
+                let raw = std::mem::take(&mut locale.translations);
+                merge(&mut locale.translations, raw);
+                (locale.code.clone(), locale)
+            })
             .collect::<IndexMap<_, _>>();
         configs
             .entry("en".to_owned())
@@ -389,6 +393,11 @@ fn translated<'a>(
             .or_else(|| lookup(translations, key))
     };
     find(locale).or_else(|| (locale != "en").then(|| find("en")).flatten())
+}
+
+/// Cardinal CLDR category matching `@molecule/api-i18n`'s `getPluralForm(count, locale)`.
+pub fn get_plural_form(count: f64, locale: &str) -> &'static str {
+    plural_category(locale, count)
 }
 
 /// Cardinal CLDR category using the default three fractional digits of Intl.PluralRules.

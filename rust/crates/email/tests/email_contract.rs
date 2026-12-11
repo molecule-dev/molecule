@@ -11,7 +11,7 @@ use molecule_api::email::{
     Content, EmailError, EmailTransport, Message, SendError, SendFuture, SendResult, has_transport,
     send_mail, set_transport, transport,
 };
-use molecule_api_email::{Capture, Security, Smtp, SmtpConfig};
+use molecule_api_email::{Authentication, Capture, Security, Smtp, SmtpConfig};
 use serde_json::{Value, json};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
@@ -596,4 +596,238 @@ async fn mailpit_mime(mailbox: &reqwest::Client, origin: &str, subject: &str) ->
         "text": detail["Text"].as_str().unwrap().trim(),
         "html": detail["HTML"].as_str().unwrap().trim(),
     })
+}
+
+#[tokio::test]
+async fn smtp_validates_config_verifies_disconnects_and_guards_headers() {
+    // Config validation: empty/whitespace host, port 0, zero timeout.
+    for bad in [
+        SmtpConfig {
+            host: String::new(),
+            port: 587,
+            security: Security::StartTls,
+            auth: None,
+            timeout: Duration::from_secs(5),
+        },
+        SmtpConfig {
+            host: "smtp.example.test bad".to_owned(),
+            port: 587,
+            security: Security::StartTls,
+            auth: None,
+            timeout: Duration::from_secs(5),
+        },
+        SmtpConfig {
+            host: "127.0.0.1".to_owned(),
+            port: 0,
+            security: Security::PlaintextLoopback,
+            auth: None,
+            timeout: Duration::from_secs(5),
+        },
+        SmtpConfig {
+            host: "127.0.0.1".to_owned(),
+            port: 2525,
+            security: Security::PlaintextLoopback,
+            auth: None,
+            timeout: Duration::ZERO,
+        },
+    ] {
+        assert!(matches!(Smtp::new(bad), Err(EmailError::InvalidConfig)));
+    }
+
+    // PlaintextLoopback refuses remote hosts and refuses credentials.
+    assert!(matches!(
+        Smtp::new(SmtpConfig {
+            host: "smtp.example.test".to_owned(),
+            port: 25,
+            security: Security::PlaintextLoopback,
+            auth: None,
+            timeout: Duration::from_secs(5),
+        }),
+        Err(EmailError::TlsRequired)
+    ));
+    assert!(matches!(
+        Smtp::new(SmtpConfig {
+            host: "127.0.0.1".to_owned(),
+            port: 2525,
+            security: Security::PlaintextLoopback,
+            auth: Some(Authentication::Password {
+                user: "u".to_owned(),
+                password: "p".to_owned(),
+            }),
+            timeout: Duration::from_secs(5),
+        }),
+        Err(EmailError::TlsRequired)
+    ));
+
+    // Loopback stub server verifies handshake, accepts custom headers, and honors disconnect().
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (body_tx, mut body_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let server = tokio::spawn(async move {
+        while let Ok((socket, _)) = listener.accept().await {
+            let body_tx = body_tx.clone();
+            tokio::spawn(async move {
+                let (input, mut output) = socket.into_split();
+                let mut input = BufReader::new(input);
+                if output.write_all(b"220 rust-smtp ready\r\n").await.is_err() {
+                    return;
+                }
+                let mut line = String::new();
+                while matches!(input.read_line(&mut line).await, Ok(n) if n > 0) {
+                    let reply = if line.starts_with("EHLO ")
+                        || line.starts_with("NOOP")
+                        || line.starts_with("MAIL FROM:")
+                        || line.starts_with("RCPT TO:")
+                    {
+                        "250 ok\r\n"
+                    } else if line == "DATA\r\n" {
+                        if output.write_all(b"354 go\r\n").await.is_err() {
+                            return;
+                        }
+                        let mut received_body = String::new();
+                        loop {
+                            line.clear();
+                            if !matches!(input.read_line(&mut line).await, Ok(n) if n > 0) {
+                                return;
+                            }
+                            if line == ".\r\n" {
+                                break;
+                            }
+                            received_body.push_str(&line);
+                        }
+                        let _ = body_tx.send(received_body);
+                        "250 queued\r\n"
+                    } else if line == "QUIT\r\n" {
+                        let _ = output.write_all(b"221 bye\r\n").await;
+                        break;
+                    } else {
+                        "250 ok\r\n"
+                    };
+                    if output.write_all(reply.as_bytes()).await.is_err() {
+                        return;
+                    }
+                    line.clear();
+                }
+            });
+        }
+    });
+
+    // STARTTLS required against a plaintext server maps to TlsRequired on both verify and send.
+    let starttls = Smtp::new(SmtpConfig {
+        host: "127.0.0.1".to_owned(),
+        port,
+        security: Security::StartTls,
+        auth: None,
+        timeout: Duration::from_secs(5),
+    })
+    .unwrap();
+    assert_eq!(starttls.verify().await, Err(EmailError::TlsRequired));
+    let mut single_tls = message("tls-needed");
+    single_tls.cc = None;
+    single_tls.bcc = None;
+    assert_eq!(
+        starttls.send_mail(single_tls).await.err(),
+        Some(EmailError::TlsRequired)
+    );
+
+    // Closed port maps 1-recipient send to ConnectionFailed (not SendFailed).
+    let closed_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let closed_port = closed_listener.local_addr().unwrap().port();
+    drop(closed_listener);
+    let closed_client = Smtp::new(SmtpConfig {
+        host: "127.0.0.1".to_owned(),
+        port: closed_port,
+        security: Security::PlaintextLoopback,
+        auth: None,
+        timeout: Duration::from_secs(2),
+    })
+    .unwrap();
+    let mut single_closed = message("unreachable");
+    single_closed.cc = None;
+    single_closed.bcc = None;
+    assert_eq!(
+        closed_client.send_mail(single_closed).await.err(),
+        Some(EmailError::ConnectionFailed)
+    );
+
+    let client = Smtp::new(SmtpConfig {
+        host: "127.0.0.1".to_owned(),
+        port,
+        security: Security::PlaintextLoopback,
+        auth: None,
+        timeout: Duration::from_secs(5),
+    })
+    .unwrap();
+    client.verify().await.unwrap();
+
+    // Subject newline, display-name newline, and forbidden headers are rejected before sending.
+    let mut single = message("bad\nsubject");
+    single.cc = None;
+    single.bcc = None;
+    assert_eq!(
+        client.send_mail(single).await.err(),
+        Some(EmailError::InvalidMessage)
+    );
+    let mut bad_name = message("clean");
+    bad_name.cc = None;
+    bad_name.bcc = None;
+    bad_name.from = molecule_api::email::Address::Named {
+        name: Some("Alice\r\nBcc: evil@example.test".to_owned()),
+        address: "rust-sender@example.test".to_owned(),
+    };
+    assert_eq!(
+        client.send_mail(bad_name).await.err(),
+        Some(EmailError::InvalidMessage)
+    );
+    let mut single_ok = message("clean-headers");
+    single_ok.cc = None;
+    single_ok.bcc = None;
+    single_ok.attachments.push(molecule_api::email::Attachment {
+        filename: "inline.txt".to_owned(),
+        content: Content::Text("68656c6c6f".to_owned()),
+        content_type: Some("text/plain".to_owned()),
+        encoding: Some("hex".to_owned()),
+        cid: Some("<inline-id@example.test>".to_owned()),
+    });
+    let mut forbidden = http::HeaderMap::new();
+    forbidden.insert("content-type", "text/evil".parse().unwrap());
+    assert_eq!(
+        client
+            .send_mail_with_headers(single_ok.clone(), forbidden)
+            .await
+            .err(),
+        Some(EmailError::InvalidMessage)
+    );
+
+    let mut custom = http::HeaderMap::new();
+    custom.insert("in-reply-to", "<orig@example.test>".parse().unwrap());
+    custom.append("x-trace", "one".parse().unwrap());
+    custom.append("x-trace", "two".parse().unwrap());
+    let result = client
+        .send_mail_with_headers(single_ok.clone(), custom)
+        .await
+        .unwrap();
+    assert_eq!(result.accepted, vec!["rust-recipient@example.test"]);
+    assert!(result.message_id.is_some());
+
+    // disconnect() is idempotent and prevents further verify/send calls.
+    client.disconnect().await;
+    client.disconnect().await;
+    assert_eq!(client.verify().await, Err(EmailError::Disconnected));
+    assert_eq!(
+        client.send_mail(single_ok).await.err(),
+        Some(EmailError::Disconnected)
+    );
+
+    let raw = tokio::time::timeout(Duration::from_secs(5), body_rx.recv())
+        .await
+        .unwrap()
+        .unwrap()
+        .to_ascii_lowercase();
+    assert!(raw.contains("in-reply-to: <orig@example.test>"));
+    assert!(raw.contains("x-trace: one"));
+    assert!(raw.contains("x-trace: two"));
+    assert!(raw.contains("content-id: <inline-id@example.test>"));
+    assert!(!raw.contains("<<inline-id@example.test>>"));
+    server.abort();
 }

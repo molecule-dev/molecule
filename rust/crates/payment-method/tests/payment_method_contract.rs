@@ -10,12 +10,15 @@ use molecule_api::{
     bond::Registry,
     database::{Database, Parameter},
     payments::{
-        PAYMENTS, PaymentError, PaymentMethod, PaymentProvider, SetupIntent, SetupIntentParams,
+        CustomerPayment, PAYMENT_RECORDS, PAYMENTS, PaymentAccountLookup, PaymentError,
+        PaymentMethod, PaymentProvider, SetupIntent, SetupIntentParams,
     },
+    secrets::{ConfigNotConfigured, Definitions},
 };
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_payment_method::{
-    Dialect, PaymentMethodStore, PaymentMethods, VerifiedAttachment,
+    CUSTOMERS_TABLE_NAME, Dialect, PROVIDER_NAME, PaymentMethodStore, PaymentMethods,
+    STRIPE_SECRET_KEY, TABLE_NAME, VerifiedAttachment, register_secrets,
 };
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
@@ -314,4 +317,245 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
         [second.provider_payment_method_id]
     );
     assert_eq!(store.list(user).await.unwrap().len(), 1);
+}
+
+struct StoredRecordLookup {
+    user: Uuid,
+    customer_id: String,
+}
+
+#[async_trait]
+impl PaymentAccountLookup for StoredRecordLookup {
+    async fn lookup(
+        &self,
+        user: Uuid,
+        provider: &str,
+    ) -> Result<Option<CustomerPayment>, PaymentError> {
+        if user == self.user && provider == PROVIDER_NAME {
+            Ok(Some(CustomerPayment {
+                data: json!({ "customerId": self.customer_id }),
+                transaction: None,
+            }))
+        } else {
+            Ok(None)
+        }
+    }
+}
+
+enum SetupBehavior {
+    NotConfigured,
+    Unsupported,
+    InvalidEmptySecret,
+    MismatchedCustomer,
+}
+
+struct FaultyProvider(SetupBehavior);
+
+#[async_trait]
+impl PaymentProvider for FaultyProvider {
+    fn provider_name(&self) -> &'static str {
+        PROVIDER_NAME
+    }
+
+    async fn setup_intent(&self, input: SetupIntentParams) -> Result<SetupIntent, PaymentError> {
+        match self.0 {
+            SetupBehavior::NotConfigured => Err(PaymentError::NotConfigured(
+                ConfigNotConfigured::new(STRIPE_SECRET_KEY, Some("payments")),
+            )),
+            SetupBehavior::Unsupported => Err(PaymentError::Unsupported),
+            SetupBehavior::InvalidEmptySecret => Ok(SetupIntent {
+                id: "seti_bad".to_owned(),
+                client_secret: String::new(),
+                customer_id: input.customer_id.unwrap_or_else(|| "cus_bad".to_owned()),
+            }),
+            SetupBehavior::MismatchedCustomer => Ok(SetupIntent {
+                id: "seti_mismatch".to_owned(),
+                client_secret: "secret_fixture".to_owned(),
+                customer_id: "cus_wrong_customer".to_owned(),
+            }),
+        }
+    }
+}
+
+#[tokio::test]
+async fn sqlite_payment_methods_persists_customer_idempotency_validates_provider_and_registers_secrets()
+ {
+    assert_eq!(TABLE_NAME, "payment_methods");
+    assert_eq!(CUSTOMERS_TABLE_NAME, "payment_method_customers");
+
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let key = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::new(database.clone(), &key, AuthConfig::default())
+        .await
+        .unwrap();
+    let store = PaymentMethodStore::open(database.clone(), Dialect::Sqlite)
+        .await
+        .unwrap();
+    let registry = Arc::new(Registry::default());
+    let definitions = Definitions::default();
+    register_secrets(&definitions);
+    let secrets = definitions.all();
+    let stripe_secret = secrets
+        .iter()
+        .find(|def| def.key == STRIPE_SECRET_KEY)
+        .expect("STRIPE_SECRET_KEY should be registered");
+    assert!(stripe_secret.required);
+    assert_eq!(
+        stripe_secret.help_url.as_deref(),
+        Some("https://dashboard.stripe.com/apikeys")
+    );
+
+    let provider = Arc::new(Provider::default());
+    registry.bond_named(PAYMENTS, PROVIDER_NAME, provider.clone());
+    let app = auth
+        .router()
+        .merge(PaymentMethods::new(store.clone(), auth.clone(), registry.clone()).router());
+    let (user_a, token_a) = signup(&app, "rust-pm-cust-a").await;
+    let (user_b, token_b) = signup(&app, "rust-pm-cust-b").await;
+
+    // Two setup-intent calls BEFORE attaching any card persist and reuse the SAME customerId + 64-hex SHA-256 idempotency key.
+    let (s1, _, first_intent) = call(
+        &app,
+        "POST",
+        "/me/payment-methods/setup-intent",
+        Some(&token_a),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(s1, StatusCode::CREATED);
+    let (s2, _, second_intent) = call(
+        &app,
+        "POST",
+        "/me/payment-methods/setup-intent",
+        Some(&token_a),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(s2, StatusCode::CREATED);
+    assert_eq!(first_intent["customerId"], second_intent["customerId"]);
+    let customer_a = first_intent["customerId"].as_str().unwrap().to_owned();
+    assert_eq!(
+        store.customer(user_a).await.unwrap().as_deref(),
+        Some(customer_a.as_str())
+    );
+    {
+        let calls = provider.setup.lock().unwrap();
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls[0].customer_id, None);
+        assert_eq!(calls[1].customer_id.as_deref(), Some(customer_a.as_str()));
+        let key_hex = calls[0].idempotency_key.as_deref().unwrap();
+        assert_eq!(key_hex.len(), 64);
+        assert!(key_hex.chars().all(|ch| ch.is_ascii_hexdigit()));
+    }
+
+    // Attaching a card under a different customerId for user_a fails ownership validation.
+    assert!(
+        store
+            .attach(attachment(user_a, "cus_spoofed", "pm_spoofed"))
+            .await
+            .is_err()
+    );
+
+    // Fallback to PAYMENT_RECORDS lookup for user_b who has no stored customer row yet.
+    registry.bond(
+        PAYMENT_RECORDS,
+        Arc::new(StoredRecordLookup {
+            user: user_b,
+            customer_id: "cus_from_records".to_owned(),
+        }),
+    );
+    let (sb, _, intent_b) = call(
+        &app,
+        "POST",
+        "/me/payment-methods/setup-intent",
+        Some(&token_b),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(sb, StatusCode::CREATED);
+    assert_eq!(intent_b["customerId"], "cus_from_records");
+    assert_eq!(
+        store.customer(user_b).await.unwrap().as_deref(),
+        Some("cus_from_records")
+    );
+
+    // Provider error disambiguation: NotConfigured -> 503 config.notConfigured, Unsupported -> 503 setupIntentFailed,
+    // invalid empty secret or mismatched customer -> 502 setupIntentFailed.
+    for (behavior, expected_status, expected_key) in [
+        (
+            SetupBehavior::NotConfigured,
+            StatusCode::SERVICE_UNAVAILABLE,
+            "config.notConfigured",
+        ),
+        (
+            SetupBehavior::Unsupported,
+            StatusCode::SERVICE_UNAVAILABLE,
+            "paymentMethod.error.setupIntentFailed",
+        ),
+        (
+            SetupBehavior::InvalidEmptySecret,
+            StatusCode::BAD_GATEWAY,
+            "paymentMethod.error.setupIntentFailed",
+        ),
+        (
+            SetupBehavior::MismatchedCustomer,
+            StatusCode::BAD_GATEWAY,
+            "paymentMethod.error.setupIntentFailed",
+        ),
+    ] {
+        registry.bond_named(PAYMENTS, PROVIDER_NAME, Arc::new(FaultyProvider(behavior)));
+        let (status, _, body) = call(
+            &app,
+            "POST",
+            "/me/payment-methods/setup-intent",
+            Some(&token_a),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, expected_status);
+        assert_eq!(body["errorKey"], expected_key);
+    }
+
+    // Attach two methods with set_default promotion, test uuid: prefix on routes, and delete locally even with unbonded provider.
+    let m1 = store
+        .attach(attachment(user_a, &customer_a, "pm_local_one"))
+        .await
+        .unwrap();
+    let mut second = attachment(user_a, &customer_a, "pm_local_two");
+    second.set_default = true;
+    let m2 = store.attach(second).await.unwrap();
+    assert!(m2.is_default);
+    assert!(!store.get(user_a, m1.id).await.unwrap().unwrap().is_default);
+
+    let unbonded_registry = Arc::new(Registry::default());
+    let unbonded_app = auth
+        .router()
+        .merge(PaymentMethods::new(store.clone(), auth, unbonded_registry).router());
+    let (promoted, _, promoted_body) = call(
+        &unbonded_app,
+        "PUT",
+        &format!("/me/payment-methods/uuid:{}/default", m1.id),
+        Some(&token_a),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(promoted, StatusCode::OK);
+    assert_eq!(promoted_body["isDefault"], true);
+
+    let (deleted, _, _) = call(
+        &unbonded_app,
+        "DELETE",
+        &format!("/me/payment-methods/{}", m2.id),
+        Some(&token_a),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(deleted, StatusCode::NO_CONTENT);
+    assert_eq!(store.list(user_a).await.unwrap().len(), 1);
+    assert!(store.remove(user_a, m1.id).await.unwrap().is_some());
+    assert!(store.list(user_a).await.unwrap().is_empty());
 }

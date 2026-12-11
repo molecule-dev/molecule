@@ -2,12 +2,14 @@
 
 mod directory;
 mod fixtures;
+pub mod scanner;
 pub mod seed;
+pub mod semantic;
 
 use std::{
     collections::BTreeMap,
     io,
-    net::{Ipv4Addr, SocketAddr},
+    net::{IpAddr, Ipv4Addr, SocketAddr},
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -58,11 +60,54 @@ impl Scenario {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ResponseState {
     pub state: Scenario,
     pub delay: Option<Duration>,
     pub status: Option<StatusCode>,
+}
+
+impl ResponseState {
+    pub const fn success() -> Self {
+        Self {
+            state: Scenario::Success,
+            delay: None,
+            status: None,
+        }
+    }
+
+    pub const fn empty() -> Self {
+        Self {
+            state: Scenario::Empty,
+            delay: None,
+            status: None,
+        }
+    }
+
+    pub const fn error() -> Self {
+        Self {
+            state: Scenario::Error,
+            delay: None,
+            status: Some(StatusCode::INTERNAL_SERVER_ERROR),
+        }
+    }
+
+    pub const fn unauthorized() -> Self {
+        Self {
+            state: Scenario::Unauthorized,
+            delay: None,
+            status: Some(StatusCode::UNAUTHORIZED),
+        }
+    }
+
+    pub fn parse_or_default(value: &str) -> Self {
+        match Scenario::parse(value) {
+            Some(Scenario::Success) | None => Self::success(),
+            Some(Scenario::Empty) => Self::empty(),
+            Some(Scenario::Error) => Self::error(),
+            Some(Scenario::Unauthorized) => Self::unauthorized(),
+        }
+    }
 }
 
 pub struct Config {
@@ -97,6 +142,7 @@ struct App {
 
 pub struct MockServer {
     address: SocketAddr,
+    fixtures: FixtureSet,
     app: Arc<App>,
     stop: Option<oneshot::Sender<()>>,
     task: JoinHandle<io::Result<()>>,
@@ -104,10 +150,10 @@ pub struct MockServer {
 
 impl MockServer {
     pub async fn start(config: Config, fixtures: FixtureSet) -> io::Result<Self> {
-        let routes = Routes::new(fixtures.endpoints)
+        let routes = Routes::new(fixtures.endpoints.clone())
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
         let app = Arc::new(App {
-            name: fixtures.app_type,
+            name: fixtures.app_type.clone(),
             routes,
             default_delay: config.default_delay,
             settings: Mutex::new(Settings {
@@ -128,6 +174,7 @@ impl MockServer {
         });
         Ok(Self {
             address,
+            fixtures,
             app,
             stop: Some(stop),
             task,
@@ -136,6 +183,22 @@ impl MockServer {
 
     pub fn address(&self) -> SocketAddr {
         self.address
+    }
+
+    pub fn port(&self) -> u16 {
+        self.address.port()
+    }
+
+    pub fn host(&self) -> IpAddr {
+        self.address.ip()
+    }
+
+    pub fn app_type(&self) -> &str {
+        &self.fixtures.app_type
+    }
+
+    pub fn fixtures(&self) -> &FixtureSet {
+        &self.fixtures
     }
 
     pub fn set_state(&self, key: impl Into<String>, state: ResponseState) {
@@ -258,16 +321,15 @@ async fn dispatch(State(app): State<Arc<App>>, request: Request) -> Response {
 fn effective_state(app: &App, route: &MatchedRoute<'_>, request: ResponseState) -> ResponseState {
     let settings = lock(&app.settings);
     let endpoint = &settings.endpoint;
+    let bare_path = route
+        .path
+        .strip_prefix("/api/")
+        .map(|rest| format!("/{rest}"))
+        .unwrap_or_else(|| route.path.to_owned());
     let override_ = endpoint
         .get(route.key)
         .or_else(|| endpoint.get(&format!("{} {}", route.method, route.path)))
-        .or_else(|| {
-            endpoint.get(&format!(
-                "{} {}",
-                route.method,
-                route.path.trim_start_matches("/api")
-            ))
-        });
+        .or_else(|| endpoint.get(&format!("{} {bare_path}", route.method)));
     override_.map_or(request, |endpoint| ResponseState {
         state: endpoint.state,
         status: endpoint.status.or(request.status),

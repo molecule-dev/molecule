@@ -5,7 +5,9 @@ use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
 };
 use chrono::{DateTime, SecondsFormat, Utc};
-use molecule_api::payments::{NotificationEntitlement, PaymentError, PaymentNotification};
+use molecule_api::payments::{
+    NotificationEntitlement, ParsedNotification, PaymentError, PaymentNotification,
+};
 use openssl::{
     bn::BigNum,
     ecdsa::EcdsaSig,
@@ -23,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use x509_cert::{
     Certificate,
-    der::{Decode, asn1::ObjectIdentifier},
+    der::{Decode, SliceReader, asn1::BitStringRef, asn1::ObjectIdentifier},
 };
 
 use super::Environment;
@@ -33,11 +35,15 @@ mod tests;
 
 // The identical public CA pinned by the TypeScript bond. Fingerprint SHA-256
 // 63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179.
-const APPLE_ROOT_G3: &[u8] = include_bytes!("apple-root-ca-g3.der");
+pub const APPLE_ROOT_CA_G3_DER: &[u8] = include_bytes!("apple-root-ca-g3.der");
 const APP_STORE_SIGNER: ObjectIdentifier =
     ObjectIdentifier::new_unwrap("1.2.840.113635.100.6.11.1");
 const APP_STORE_INTERMEDIATE: ObjectIdentifier =
     ObjectIdentifier::new_unwrap("1.2.840.113635.100.6.2.1");
+const OID_KEY_USAGE: ObjectIdentifier = ObjectIdentifier::new_unwrap("2.5.29.15");
+const OID_BASIC_CONSTRAINTS: ObjectIdentifier = ObjectIdentifier::new_unwrap("2.5.29.19");
+const KEY_USAGE_DIGITAL_SIGNATURE: u8 = 0x80;
+const KEY_USAGE_KEY_CERT_SIGN: u8 = 0x04;
 const MAX_JWS_BYTES: usize = 128 * 1024;
 
 pub struct NotificationConfig {
@@ -57,6 +63,22 @@ pub struct Notification {
     pub expires_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub auto_renews: Option<bool>,
+}
+
+impl From<Notification> for ParsedNotification {
+    fn from(notification: Notification) -> Self {
+        Self {
+            event_type: notification.event_type,
+            customer_id: None,
+            product_id: Some(notification.product_id),
+            price_id: None,
+            expires_at: notification.expires_at,
+            auto_renews: notification.auto_renews,
+            transaction_id: Some(notification.transaction_id),
+            status: None,
+            data: None,
+        }
+    }
 }
 
 pub struct NotificationVerifier {
@@ -89,7 +111,7 @@ struct JwsHeader {
 
 impl NotificationVerifier {
     pub fn new(config: NotificationConfig) -> Result<Self, PaymentError> {
-        Self::with_root(config, APPLE_ROOT_G3)
+        Self::with_root(config, APPLE_ROOT_CA_G3_DER)
     }
 
     pub(crate) fn for_receipts(
@@ -105,7 +127,7 @@ impl NotificationVerifier {
         Ok(verifier)
     }
 
-    fn with_root(config: NotificationConfig, root: &[u8]) -> Result<Self, PaymentError> {
+    pub fn with_root(config: NotificationConfig, root: &[u8]) -> Result<Self, PaymentError> {
         if config.bundle_id.trim().is_empty() || config.bundle_id.len() > 256 {
             return Err(PaymentError::InvalidInput);
         }
@@ -126,9 +148,27 @@ impl NotificationVerifier {
     }
 
     /// Authenticate the outer notification and its nested signed transaction independently.
+    ///
+    /// Enforces expiry and revocation consistency matching TypeScript `parseV2Notification`.
     pub fn parse(&self, signed_payload: &str) -> Result<Option<Notification>, PaymentError> {
-        self.parse_verified(signed_payload)
-            .map(|result| result.map(|verified| verified.notification))
+        let Some(verified) = self.parse_verified(signed_payload)? else {
+            return Ok(None);
+        };
+        let notification = verified.notification;
+        let now = Utc::now();
+        let expires = notification
+            .expires_at
+            .as_deref()
+            .and_then(|value| DateTime::parse_from_rfc3339(value).ok());
+        if notification.event_type == "renewed"
+            && (verified.revoked || !expires.is_some_and(|expires| expires > now))
+        {
+            return Ok(None);
+        }
+        if notification.event_type == "expired" && expires.is_some_and(|expires| expires > now) {
+            return Ok(None);
+        }
+        Ok(Some(notification))
     }
 
     pub(crate) fn verify_notification(
@@ -225,13 +265,22 @@ impl NotificationVerifier {
                     .ok_or(PaymentError::InvalidEvent)
             })
             .transpose()?;
+        let expected_env = match environment {
+            Environment::Production => "Production",
+            Environment::Sandbox => "Sandbox",
+        };
         let auto_renews = data
             .get("signedRenewalInfo")
             .and_then(Value::as_str)
             .and_then(|signed| self.verify_jws(signed).ok())
             .and_then(|renewal| {
-                if renewal.get("originalTransactionId").and_then(Value::as_str)
-                    != Some(transaction_id)
+                if let Some(orig) = renewal.get("originalTransactionId")
+                    && orig.as_str() != Some(transaction_id)
+                {
+                    return None;
+                }
+                if let Some(env) = renewal.get("environment")
+                    && env.as_str() != Some(expected_env)
                 {
                     return None;
                 }
@@ -254,9 +303,10 @@ impl NotificationVerifier {
                 .and_then(Value::as_str)
                 .map(str::to_owned),
             created_at: envelope.get("signedDate").and_then(Value::as_i64),
-            revoked: transaction
-                .get("revocationDate")
-                .is_some_and(Value::is_number),
+            revoked: transaction.get("revocationDate").is_some_and(|value| {
+                value.as_i64().is_some_and(|millis| millis != 0)
+                    || value.as_str().is_some_and(|text| !text.is_empty())
+            }),
         }))
     }
 
@@ -275,7 +325,7 @@ impl NotificationVerifier {
         Ok(environment)
     }
 
-    fn verify_jws(&self, input: &str) -> Result<Map<String, Value>, PaymentError> {
+    pub fn verify_jws(&self, input: &str) -> Result<Map<String, Value>, PaymentError> {
         if input.len() > MAX_JWS_BYTES {
             return Err(PaymentError::InvalidSignature);
         }
@@ -285,6 +335,9 @@ impl NotificationVerifier {
         let (header, payload) = signing_input
             .split_once('.')
             .ok_or(PaymentError::InvalidSignature)?;
+        if payload.contains('.') {
+            return Err(PaymentError::InvalidSignature);
+        }
         let header = URL_SAFE_NO_PAD
             .decode(header)
             .map_err(|_| PaymentError::InvalidSignature)?;
@@ -309,8 +362,18 @@ impl NotificationVerifier {
         if chain
             .get(2)
             .is_some_and(|certificate| certificate != &self.root)
-            || !has_extension(&chain[0], APP_STORE_SIGNER)?
-            || !has_extension(&chain[1], APP_STORE_INTERMEDIATE)?
+            || !check_cert_constraints(
+                &chain[0],
+                false,
+                KEY_USAGE_DIGITAL_SIGNATURE,
+                APP_STORE_SIGNER,
+            )?
+            || !check_cert_constraints(
+                &chain[1],
+                true,
+                KEY_USAGE_KEY_CERT_SIGN,
+                APP_STORE_INTERMEDIATE,
+            )?
         {
             return Err(PaymentError::InvalidSignature);
         }
@@ -365,18 +428,57 @@ impl NotificationVerifier {
     }
 }
 
-fn has_extension(encoded: &[u8], oid: ObjectIdentifier) -> Result<bool, PaymentError> {
+fn check_cert_constraints(
+    encoded: &[u8],
+    expect_ca: bool,
+    required_key_usage: u8,
+    role_oid: ObjectIdentifier,
+) -> Result<bool, PaymentError> {
     let certificate = Certificate::from_der(encoded).map_err(|_| PaymentError::InvalidSignature)?;
-    Ok(certificate
-        .tbs_certificate
-        .extensions
-        .is_some_and(|extensions| {
-            extensions
-                .into_iter()
-                .filter(|extension| extension.extn_id == oid)
-                .count()
-                == 1
-        }))
+    let Some(extensions) = certificate.tbs_certificate.extensions else {
+        return Ok(false);
+    };
+    let mut role_count = 0usize;
+    let mut has_usage = false;
+    let mut is_ca = false;
+    for extension in extensions {
+        if extension.extn_id == role_oid {
+            role_count += 1;
+        } else if extension.extn_id == OID_KEY_USAGE {
+            let bits = BitStringRef::from_der(extension.extn_value.as_bytes())
+                .map_err(|_| PaymentError::InvalidSignature)?;
+            has_usage = bits
+                .raw_bytes()
+                .first()
+                .is_some_and(|byte| (byte & required_key_usage) == required_key_usage);
+        } else if extension.extn_id == OID_BASIC_CONSTRAINTS {
+            is_ca = basic_constraints_ca(extension.extn_value.as_bytes())?;
+        }
+    }
+    Ok(role_count == 1 && has_usage && is_ca == expect_ca)
+}
+
+fn basic_constraints_ca(der: &[u8]) -> Result<bool, PaymentError> {
+    use x509_cert::der::{Reader, Tag};
+
+    let mut reader = SliceReader::new(der).map_err(|_| PaymentError::InvalidSignature)?;
+    reader
+        .sequence(|seq| {
+            if seq.is_finished() {
+                return Ok(false);
+            }
+            if seq.peek_tag()? == Tag::Boolean {
+                let ca: bool = seq.decode()?;
+                if !seq.is_finished() {
+                    let _: x509_cert::der::AnyRef<'_> = seq.decode()?;
+                }
+                Ok(ca)
+            } else {
+                let _: x509_cert::der::AnyRef<'_> = seq.decode()?;
+                Ok(false)
+            }
+        })
+        .map_err(|_| PaymentError::InvalidSignature)
 }
 
 fn required<'a>(payload: &'a Map<String, Value>, field: &str) -> Result<&'a str, PaymentError> {
@@ -387,7 +489,7 @@ fn required<'a>(payload: &'a Map<String, Value>, field: &str) -> Result<&'a str,
         .ok_or(PaymentError::InvalidEvent)
 }
 
-fn event_type(input: &str) -> String {
+pub(crate) fn event_type(input: &str) -> String {
     match input {
         "SUBSCRIBED"
         | "DID_RENEW"

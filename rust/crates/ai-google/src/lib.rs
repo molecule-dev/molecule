@@ -6,14 +6,18 @@ mod wire;
 use std::time::Duration;
 
 use http::{HeaderName, HeaderValue, Method, header};
-use molecule_api::ai::{AiProvider, Chat, ChatError, ChatStream, Event, ResponseMeta};
+use molecule_api::ai::{
+    AiProvider, Chat, ChatError, ChatStream, Event, ProviderHttpRejection, RateLimitCallback,
+    RateLimitEvent, RateLimitUpstreamError, ResponseMeta,
+};
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use molecule_api_http::ai_transport::{
     GENERAL_ERROR, OVERLOADED, RATE_LIMITED, Sender, api_error, chat_stream, emit, forward,
-    retry_after, secure_endpoint,
+    retry_delay, secure_endpoint,
 };
 use molecule_api_http::sse::{Frame, Reader};
-use molecule_api_http::{Incoming, ServiceClient, json, send};
+use molecule_api_http::{Incoming, ServiceClient, body as response_body, json, send};
 use serde_json::Value;
 use url::Url;
 use uuid::Uuid;
@@ -21,6 +25,21 @@ use uuid::Uuid;
 const HOST: &str = "generativelanguage.googleapis.com";
 const DEFAULT_ENDPOINT: &str = "https://generativelanguage.googleapis.com/v1beta";
 const MAX_RETRIES: u64 = 3;
+const CONTEXT_LENGTH_ERROR: &str = "Conversation too long for the model's context window. Use /compact to free space, or start a new conversation.";
+const INVALID_REQUEST_ERROR: &str =
+    "AI request was invalid — check the model and request parameters.";
+const CONFIGURATION_ERROR: &str = "AI service configuration error.";
+
+/// Register Google AI's required API key definition with the application secrets registry.
+pub fn register_secrets(definitions: &Definitions) {
+    let mut definition = Definition::required(
+        "GOOGLE_AI_API_KEY",
+        "Google AI (Gemini) API key — Create a Gemini API key in Google AI Studio.",
+    );
+    definition.help_url = Some("https://aistudio.google.com/apikey".to_owned());
+    definition.example = Some("AIza...".to_owned());
+    definitions.register(definition);
+}
 
 /// Connection and bounded request settings for Gemini.
 pub struct Options {
@@ -44,9 +63,15 @@ pub struct Google {
     options: Options,
     endpoint: String,
     http: ServiceClient,
+    rate_limit_observer: Option<RateLimitCallback>,
 }
 
 impl Google {
+    /// Register Google AI's required API key definition with the application secrets registry.
+    pub fn register_secrets(definitions: &Definitions) {
+        register_secrets(definitions);
+    }
+
     /// Install the API key as a sensitive header. Local compatible endpoints can be keyless.
     pub fn new(key: Option<&str>, options: Options) -> Result<Self, HttpError> {
         let url = Url::parse(&options.base_url).map_err(|_| HttpError::InvalidConfiguration)?;
@@ -68,16 +93,27 @@ impl Google {
             options,
             endpoint,
             http,
+            rate_limit_observer: None,
         })
+    }
+
+    /// Observe each upstream rate-limit or overload response (429/503) before retry sleep.
+    pub fn with_rate_limit_observer(mut self, observer: RateLimitCallback) -> Self {
+        self.rate_limit_observer = Some(observer);
+        self
     }
 
     pub fn from_env() -> Result<Self, HttpError> {
         let key = std::env::var("GOOGLE_AI_API_KEY").ok();
         let mut options = Options::default();
-        if let Ok(url) = std::env::var("GOOGLE_AI_BASE_URL") {
+        if let Ok(url) = std::env::var("GOOGLE_AI_BASE_URL")
+            && !url.is_empty()
+        {
             options.base_url = url;
         }
-        if let Ok(model) = std::env::var("GOOGLE_AI_MODEL") {
+        if let Ok(model) = std::env::var("GOOGLE_AI_MODEL")
+            && !model.is_empty()
+        {
             options.model = model;
         }
         Self::new(key.as_deref(), options)
@@ -109,14 +145,14 @@ impl Google {
         };
         let operation = format!("{model}:{method}");
         let body = request::build(&mut params, &model);
-        let response = match self.post(&operation, &header, &body, params.stream).await {
+        let response = match self.post(&operation, &model, &header, &body, &params).await {
             Ok(response) => response,
             Err(message) => return emit(tx, api_error(message)).await,
         };
         let mut state = wire::State::new(ResponseMeta {
             request_id: Some(request_id),
             endpoint: Some(self.endpoint.clone()),
-            trace_id: ["x-request-id", "x-goog-request-id"]
+            trace_id: ["x-request-id", "request-id", "x-goog-request-id"]
                 .iter()
                 .find_map(|name| {
                     response
@@ -133,18 +169,18 @@ impl Google {
             let mut reader = Reader::new(response);
             loop {
                 match reader.next().await {
-                    Ok(Some(Frame::Data { data, .. })) if data == "[DONE]" => {
-                        state.complete = true;
-                        break;
-                    }
+                    Ok(Some(Frame::Data { data, .. })) if data.trim() == "[DONE]" => break,
                     Ok(Some(Frame::Data { data, .. })) => {
                         let Ok(chunk) = serde_json::from_str::<Value>(&data) else {
-                            return emit(tx, api_error(GENERAL_ERROR)).await;
+                            continue;
                         };
-                        if let Some(message) = upstream_error(&chunk) {
+                        if let Some(message) = stream_error_message(&chunk) {
                             return emit(tx, api_error(message)).await;
                         }
                         match state.update(&chunk, end_user, true) {
+                            Ok(events) if events.is_empty() => {
+                                emit(tx, Event::KeepAlive).await?;
+                            }
                             Ok(events) => forward(tx, events).await?,
                             Err(_) => return emit(tx, api_error(GENERAL_ERROR)).await,
                         }
@@ -154,14 +190,11 @@ impl Google {
                     Err(_) => return emit(tx, api_error(GENERAL_ERROR)).await,
                 }
             }
-            if !state.complete {
-                return emit(tx, api_error(GENERAL_ERROR)).await;
-            }
         } else {
             let Ok(data) = json::<Value>(response).await else {
                 return emit(tx, api_error(GENERAL_ERROR)).await;
             };
-            if let Some(message) = upstream_error(&data) {
+            if let Some(message) = stream_error_message(&data) {
                 return emit(tx, api_error(message)).await;
             }
             match state.update(&data, end_user, false) {
@@ -175,16 +208,17 @@ impl Google {
     async fn post(
         &self,
         operation: &str,
+        model: &str,
         request_id: &HeaderValue,
         body: &Value,
-        stream: bool,
+        params: &Chat,
     ) -> Result<Incoming, &'static str> {
         for attempt in 0..=MAX_RETRIES {
             let mut request = self
                 .http
                 .request(Method::POST, &["models", operation])
                 .map_err(|_| GENERAL_ERROR)?;
-            if stream {
+            if params.stream {
                 request = request.query(&[("alt", "sse")]);
             }
             let response = send(request.header("x-mol-request-id", request_id).json(body))
@@ -194,16 +228,63 @@ impl Google {
             if (200..300).contains(&status) {
                 return Ok(response);
             }
-            let delay = retry_after(response.headers().get(header::RETRY_AFTER), attempt);
-            let error = json::<Value>(response).await.ok();
-            if attempt < MAX_RETRIES && matches!(status, 429 | 500 | 503) {
+            let retry_after_secs =
+                parse_retry_after_seconds(response.headers().get(header::RETRY_AFTER));
+            let rejected = response_body(response).await.unwrap_or_default();
+            let parsed = serde_json::from_slice::<Value>(&rejected).ok();
+            let retryable = matches!(status, 429 | 500 | 503);
+            let will_retry = retryable && attempt < MAX_RETRIES;
+            let delay = if will_retry {
+                retry_delay(retry_after_secs, attempt)
+            } else {
+                Duration::ZERO
+            };
+            // 500 INTERNAL is a transient server fault, not a capacity signal —
+            // only 429/503 reach the rate-limit observers.
+            if matches!(status, 429 | 503)
+                && (self.rate_limit_observer.is_some()
+                    || will_retry && params.on_provider_wait.is_some())
+            {
+                let event = RateLimitEvent {
+                    provider: self.name().to_owned(),
+                    model: model.to_owned(),
+                    status,
+                    attempt: attempt + 1,
+                    will_retry,
+                    retry_in_ms: u64::try_from(delay.as_millis()).unwrap_or(u64::MAX),
+                    retry_after_seconds: retry_after_secs,
+                    upstream_error: parse_upstream_error(parsed.as_ref(), &rejected),
+                };
+                if let Some(observer) = self.rate_limit_observer.as_ref() {
+                    event.report(observer);
+                }
+                if will_retry {
+                    params.report_provider_wait(&event);
+                }
+            }
+            if will_retry {
                 tokio::time::sleep(delay).await;
                 continue;
             }
-            return Err(error
+            let raw_text = std::str::from_utf8(&rejected)
+                .ok()
+                .filter(|text| parsed.is_none() && (1..200).contains(&text.len()));
+            let detail = parsed
                 .as_ref()
-                .and_then(upstream_error)
-                .unwrap_or_else(|| rejection(status)));
+                .and_then(|value| value["error"]["message"].as_str())
+                .filter(|text| !text.is_empty())
+                .or(raw_text);
+            if params.on_provider_http_error.is_some() {
+                let excerpt = detail.map_or_else(
+                    || format!("HTTP {status}"),
+                    |text| text.chars().take(500).collect(),
+                );
+                params.report_provider_http_error(&ProviderHttpRejection {
+                    status,
+                    detail: Some(SecretValue::new(excerpt)),
+                });
+            }
+            return Err(http_rejection(status, detail));
         }
         Err(GENERAL_ERROR)
     }
@@ -229,24 +310,98 @@ fn valid_model(model: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
 }
 
-fn upstream_error(data: &Value) -> Option<&'static str> {
-    let error = data.get("error").filter(|error| error.is_object())?;
-    Some(match error["status"].as_str() {
-        Some("RESOURCE_EXHAUSTED") => RATE_LIMITED,
-        Some("UNAVAILABLE") => OVERLOADED,
-        _ => error["code"]
-            .as_u64()
-            .and_then(|status| u16::try_from(status).ok())
-            .map_or(GENERAL_ERROR, rejection),
+fn parse_retry_after_seconds(value: Option<&HeaderValue>) -> Option<u64> {
+    value?.to_str().ok()?.trim().parse::<u64>().ok()
+}
+
+fn parse_upstream_error(parsed: Option<&Value>, raw: &[u8]) -> Option<RateLimitUpstreamError> {
+    if let Some(value) = parsed {
+        let error = value.get("error").filter(|entry| entry.is_object())?;
+        let error_type = error["type"]
+            .as_str()
+            .or_else(|| error["code"].as_str())
+            .or_else(|| error["status"].as_str())
+            .filter(|text| !text.is_empty())
+            .map(|text| SecretValue::new(text.to_owned()));
+        let message = error["message"]
+            .as_str()
+            .filter(|text| !text.is_empty())
+            .map(|text| SecretValue::new(text.chars().take(500).collect::<String>()));
+        if error_type.is_none() && message.is_none() {
+            return None;
+        }
+        return Some(RateLimitUpstreamError {
+            error_type,
+            message,
+        });
+    }
+    let trimmed = std::str::from_utf8(raw).ok()?.trim();
+    if trimmed.is_empty() || trimmed.chars().count() > 500 {
+        return None;
+    }
+    Some(RateLimitUpstreamError {
+        error_type: None,
+        message: Some(SecretValue::new(trimmed.to_owned())),
     })
 }
 
-fn rejection(status: u16) -> &'static str {
+fn stream_error_message(data: &Value) -> Option<&'static str> {
+    let error = data.get("error").filter(|error| error.is_object())?;
+    let status = error["status"].as_str().unwrap_or_default();
+    let code = match &error["code"] {
+        Value::Number(number) => number.to_string(),
+        Value::String(text) => text.clone(),
+        _ => String::new(),
+    };
+    let message = error["message"].as_str().unwrap_or_default();
+    let lower = format!("{status} {code} {message}").to_ascii_lowercase();
+    if lower.contains("unavailable")
+        || lower.contains("overload")
+        || lower.contains("capacity")
+        || lower.contains("503")
+        || lower.contains("529")
+    {
+        Some(OVERLOADED)
+    } else if lower.contains("resource_exhausted")
+        || lower.contains("429")
+        || lower.contains("quota")
+        || contains_rate_limit(&lower)
+    {
+        Some(RATE_LIMITED)
+    } else {
+        Some(GENERAL_ERROR)
+    }
+}
+
+fn contains_rate_limit(lower: &str) -> bool {
+    lower.match_indices("rate").any(|(idx, _)| {
+        let rest = &lower[idx + 4..];
+        rest.starts_with("limit")
+            || rest
+                .chars()
+                .next()
+                .is_some_and(|ch| rest[ch.len_utf8()..].starts_with("limit"))
+    })
+}
+
+fn is_context_length_error(detail: &str) -> bool {
+    let lower = detail.to_ascii_lowercase();
+    lower.contains("token count")
+        || lower.contains("exceeds the maximum")
+        || lower.contains("too many tokens")
+        || lower.contains("input token")
+        || lower
+            .find("context")
+            .is_some_and(|start| lower[start + "context".len()..].contains("length"))
+}
+
+fn http_rejection(status: u16, detail: Option<&str>) -> &'static str {
     match status {
         429 => RATE_LIMITED,
-        503 | 529 => OVERLOADED,
-        400 => "AI request was invalid — check the model and request parameters.",
-        401 | 403 => "AI service configuration error.",
+        401 | 403 => CONFIGURATION_ERROR,
+        400 if detail.is_some_and(is_context_length_error) => CONTEXT_LENGTH_ERROR,
+        400 => INVALID_REQUEST_ERROR,
+        500 | 503 => OVERLOADED,
         _ => GENERAL_ERROR,
     }
 }

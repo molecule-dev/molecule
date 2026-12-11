@@ -1,4 +1,6 @@
-use std::{net::SocketAddr, pin::Pin, process::Command, sync::Arc, time::Duration};
+use std::{
+    net::SocketAddr, num::NonZeroUsize, pin::Pin, process::Command, sync::Arc, time::Duration,
+};
 
 use axum::{
     body::Bytes,
@@ -6,8 +8,8 @@ use axum::{
 };
 use futures_util::{Stream, StreamExt};
 use molecule_api_realtime::{
-    Provider,
-    sse::{Options, Sse},
+    Provider, RealtimeError,
+    sse::{Options, Sse, resolve_env_cors_origin},
     ws,
 };
 use reqwest::{Client, Method, Response, Url};
@@ -247,6 +249,321 @@ async fn sse_stream_scopes_http_posts_to_the_connected_session_and_enforces_memb
     );
     assert!(hub.get_presence(ROOM).await.is_err());
     hub.close().await;
+    server.abort();
+}
+
+#[tokio::test]
+async fn sse_handles_cors_errors_malformed_payloads_body_limits_multi_room_joins_and_teardown() {
+    assert_eq!(
+        resolve_env_cors_origin(
+            Some("development"),
+            Some("https://app.example"),
+            Some("https://site.example")
+        ),
+        "*"
+    );
+    assert_eq!(
+        resolve_env_cors_origin(
+            Some("production"),
+            Some("https://app.example"),
+            Some("https://site.example")
+        ),
+        "https://app.example"
+    );
+    assert_eq!(
+        resolve_env_cors_origin(Some("production"), None, Some("https://site.example")),
+        "https://site.example"
+    );
+    assert_eq!(resolve_env_cors_origin(Some("production"), None, None), "*");
+
+    let provider = Sse::new(
+        Options {
+            keep_alive: Duration::from_millis(40),
+            cors_origin: Some(HeaderValue::from_static("*")),
+            stream_headers: HeaderMap::from_iter([(
+                header::HeaderName::from_static("x-custom-sse"),
+                HeaderValue::from_static("ok"),
+            )]),
+            ..Options::default()
+        },
+        ws::Options {
+            max_message_bytes: NonZeroUsize::new(256).unwrap(),
+            // Small queue exercises draining queued frames between subscribe-time joins.
+            pending_frames: NonZeroUsize::new(2).unwrap(),
+            ..ws::Options::default()
+        },
+    );
+    let hub = provider.provider();
+    hub.on_join_request(Arc::new(|request| {
+        Box::pin(async move {
+            if request.room == "boom" {
+                return Err(RealtimeError::InvalidInput);
+            }
+            Ok(request.auth["token"] == "sse-tok" && request.room != "blocked")
+        })
+    }));
+    let (msg_tx, mut messages) = mpsc::unbounded_channel();
+    hub.on_message(Arc::new(move |room, client, event, data| {
+        msg_tx
+            .send((
+                room.to_owned(),
+                client.to_owned(),
+                event.to_owned(),
+                data.clone(),
+            ))
+            .unwrap();
+    }));
+    let (peer_tx, mut peers) = mpsc::unbounded_channel();
+    hub.on_connection(Arc::new(move |_, meta| {
+        peer_tx.send(meta["remoteAddress"].clone()).unwrap();
+    }));
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}/sse", listener.local_addr().unwrap());
+    let router = provider.router("/sse");
+    let server = tokio::spawn(async move {
+        axum::serve(
+            listener,
+            router.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await
+        .unwrap();
+    });
+    let http = Client::builder().no_proxy().build().unwrap();
+
+    // Wildcard CORS omits Access-Control-Allow-Credentials; unsupported methods return 405.
+    let preflight = http
+        .request(Method::OPTIONS, &endpoint)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(preflight.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        preflight.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
+        "*"
+    );
+    assert!(
+        !preflight
+            .headers()
+            .contains_key(header::ACCESS_CONTROL_ALLOW_CREDENTIALS)
+    );
+    for method in [Method::PUT, Method::HEAD, Method::DELETE] {
+        let resp = http.request(method, &endpoint).send().await.unwrap();
+        assert_eq!(resp.status(), StatusCode::METHOD_NOT_ALLOWED);
+        assert_eq!(resp.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
+    }
+
+    // Subscribe with multiple rooms and token auth; verify ordered draining without drops.
+    let stream_resp = http
+        .get(format!("{endpoint}?token=sse-tok&room=r1,r2&rooms=blocked"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(stream_resp.status(), StatusCode::OK);
+    assert_eq!(stream_resp.headers()["x-custom-sse"], "ok");
+    assert_eq!(
+        timeout(Duration::from_secs(2), peers.recv())
+            .await
+            .unwrap()
+            .unwrap(),
+        json!("127.0.0.1")
+    );
+    let mut sub = Subscription::new(stream_resp);
+    let (ev, body) = sub.next().await;
+    assert_eq!(ev, "connected");
+    let cid = body["clientId"].as_str().unwrap().to_owned();
+    assert_eq!(
+        sub.next().await,
+        ("molecule:joined".into(), json!({"room":"r1"}))
+    );
+    assert_eq!(
+        sub.next().await,
+        (
+            "molecule:presence".into(),
+            json!({"room":"r1","presence":[{"clientId":cid}]})
+        )
+    );
+    assert_eq!(
+        sub.next().await,
+        ("molecule:joined".into(), json!({"room":"r2"}))
+    );
+    assert_eq!(
+        sub.next().await,
+        (
+            "molecule:presence".into(),
+            json!({"room":"r2","presence":[{"clientId":cid}]})
+        )
+    );
+    assert_eq!(
+        sub.next().await,
+        (
+            "molecule:join-denied".into(),
+            json!({"room":"blocked","reason":"denied"})
+        )
+    );
+
+    // Distinct POST validation & auth errors.
+    let auth_url = format!("{endpoint}?token=sse-tok");
+    let bad_json = http.post(&auth_url).body("{bad").send().await.unwrap();
+    assert_eq!(bad_json.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        bad_json.json::<Value>().await.unwrap(),
+        json!({"error":"Invalid JSON"})
+    );
+
+    let no_cid = http
+        .post(&auth_url)
+        .json(&json!({"event":"x"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(no_cid.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        no_cid.json::<Value>().await.unwrap(),
+        json!({"error":"Missing clientId"})
+    );
+
+    let missing_tok = http
+        .post(&endpoint)
+        .json(&json!({"clientId":cid,"event":"ping"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(missing_tok.status(), StatusCode::NOT_FOUND);
+
+    let bad_event = http
+        .post(&auth_url)
+        .json(&json!({"clientId":cid,"event":"bad\nevent"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(bad_event.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        bad_event.json::<Value>().await.unwrap(),
+        json!({"error":"Invalid event"})
+    );
+
+    let bad_join = http
+        .post(&auth_url)
+        .json(&json!({"clientId":cid,"event":"molecule:join","data":{"room":""}}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(bad_join.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        bad_join.json::<Value>().await.unwrap(),
+        json!({"error":"Invalid join payload"})
+    );
+
+    let bad_leave = http
+        .post(&auth_url)
+        .json(&json!({"clientId":cid,"event":"molecule:leave","data":null}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(bad_leave.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        bad_leave.json::<Value>().await.unwrap(),
+        json!({"error":"Invalid leave payload"})
+    );
+
+    let bad_room_send = http
+        .post(&auth_url)
+        .json(&json!({"clientId":cid,"event":"molecule:room-send","data":{"room":"r1","event":"molecule:spoof"}}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(bad_room_send.status(), StatusCode::BAD_REQUEST);
+
+    let unknown_reserved = http
+        .post(&auth_url)
+        .json(&json!({"clientId":cid,"event":"molecule:bogus","data":{}}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unknown_reserved.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        unknown_reserved.json::<Value>().await.unwrap(),
+        json!({"error":"Unknown reserved event \"molecule:bogus\""})
+    );
+
+    let too_large = http
+        .post(&auth_url)
+        .body("x".repeat(300))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(too_large.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(
+        too_large.json::<Value>().await.unwrap(),
+        json!({"error":"Message is too large"})
+    );
+
+    // Bearer header satisfies token handshake; omitted event defaults to "message", room "" is unscoped.
+    let default_msg = http
+        .post(&endpoint)
+        .bearer_auth("sse-tok")
+        .json(&json!({"clientId":cid,"data":{"k":1},"room":""}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(default_msg.status(), StatusCode::OK);
+    let m1 = timeout(Duration::from_secs(2), messages.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    let m2 = timeout(Duration::from_secs(2), messages.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        m1,
+        ("r1".into(), cid.clone(), "message".into(), json!({"k":1}))
+    );
+    assert_eq!(
+        m2,
+        ("r2".into(), cid.clone(), "message".into(), json!({"k":1}))
+    );
+
+    // Guard error vs idempotent re-join on POST molecule:join.
+    let guard_err = http
+        .post(&auth_url)
+        .json(&json!({"clientId":cid,"event":"molecule:join","data":{"room":"boom"}}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(guard_err.status(), StatusCode::ACCEPTED);
+    assert_eq!(
+        sub.next().await,
+        (
+            "molecule:join-denied".into(),
+            json!({"room":"boom","reason":"guard error"})
+        )
+    );
+    let rejoin = http
+        .post(&auth_url)
+        .json(&json!({"clientId":cid,"event":"molecule:join","data":{"room":"r1"}}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(rejoin.status(), StatusCode::ACCEPTED);
+    assert_eq!(
+        sub.next().await,
+        ("molecule:joined".into(), json!({"room":"r1"}))
+    );
+
+    // Teardown: idempotent close, new GET -> 503, POST -> 404.
+    hub.close().await;
+    hub.close().await;
+    let after_get = http.get(&endpoint).send().await.unwrap();
+    assert_eq!(after_get.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let after_post = http
+        .post(&auth_url)
+        .json(&json!({"clientId":cid,"event":"ping"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(after_post.status(), StatusCode::NOT_FOUND);
     server.abort();
 }
 

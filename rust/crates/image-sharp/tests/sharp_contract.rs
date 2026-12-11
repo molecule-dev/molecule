@@ -255,3 +255,275 @@ fn orientation_six(pixels: &[u8]) -> Vec<u8> {
     let app1 = [0xff, 0xe1, 0, (exif.len() + 2) as u8];
     [&jpeg[..2], &app1, &exif, &jpeg[2..]].concat()
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn sharp_stub_covers_metadata_resize_crop_convert_thumbnail_optimize_and_orientation() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let log_path = dir.path().join("invocations.log");
+    let meta_path = dir.path().join("meta.txt");
+    let png_path = dir.path().join("sample.png");
+    let stub_path = dir.path().join("magick-stub");
+
+    let sample_png = png();
+    std::fs::write(&png_path, &sample_png).unwrap();
+    std::fs::write(
+        &meta_path,
+        "100|50|srgba|100|PixelsPerCentimeter|RightTop\n",
+    )
+    .unwrap();
+
+    let script = format!(
+        "#!/bin/sh\n\
+         echo \"ARGS:$*\" >> \"{log}\"\n\
+         echo \"HAS_TEMP:${{MAGICK_TEMPORARY_PATH:+yes}}\" >> \"{log}\"\n\
+         cat >/dev/null\n\
+         if [ \"$1\" = \"identify\" ]; then\n\
+           cat \"{meta}\"\n\
+         else\n\
+           cat \"{sample}\"\n\
+         fi\n",
+        log = log_path.display(),
+        meta = meta_path.display(),
+        sample = png_path.display(),
+    );
+    std::fs::write(&stub_path, script).unwrap();
+    let mut perms = std::fs::metadata(&stub_path).unwrap().permissions();
+    perms.set_mode(0o755);
+    std::fs::set_permissions(&stub_path, perms).unwrap();
+
+    // Relative executable paths are rejected.
+    assert!(
+        NativeSharp::default()
+            .with_executable("magick".into())
+            .is_err()
+    );
+
+    let provider = NativeSharp::new(Config {
+        jpeg_quality: 85,
+        webp_quality: 75,
+        avif_quality: 55,
+        png_compression: 4,
+        strip_metadata: false,
+        progressive: true,
+        max_pixels: 500_000,
+    })
+    .unwrap()
+    .with_executable(stub_path.clone())
+    .unwrap();
+
+    // 1. Metadata: bare IM7 channel name, PixelsPerCentimeter -> DPI, trimmed orientation.
+    let meta = provider.metadata(&sample_png).await.unwrap();
+    assert_eq!(meta.width, 100);
+    assert_eq!(meta.height, 50);
+    assert_eq!(meta.channels, Some(4));
+    assert!(meta.has_alpha);
+    assert_eq!(meta.density, Some(254));
+    assert_eq!(meta.orientation, Some(6));
+    assert_eq!(meta.format, "png");
+    assert_eq!(meta.size, sample_png.len());
+
+    // Bare grayscale without alpha and invalid density produce None density and channels=1.
+    std::fs::write(&meta_path, "20|10|gray|0|Undefined|Undefined\n").unwrap();
+    let gray = provider.metadata(&sample_png).await.unwrap();
+    assert_eq!(gray.channels, Some(1));
+    assert!(!gray.has_alpha);
+    assert_eq!(gray.density, None);
+    assert_eq!(gray.orientation, None);
+
+    // 2. Resize with EXIF orientation 6 swaps 100x50 -> 50x100, plus all Fit modes & without_enlargement.
+    std::fs::write(&meta_path, "100|50|srgb|72|PixelsPerInch|RightTop\n").unwrap();
+    std::fs::write(&log_path, "").unwrap();
+    let _ = provider
+        .resize(
+            &sample_png,
+            Resize {
+                width: NonZeroU32::new(200),
+                height: NonZeroU32::new(200),
+                fit: Some(Fit::Contain),
+                without_enlargement: Some(true),
+                ..Resize::default()
+            },
+        )
+        .await
+        .unwrap();
+    let log = std::fs::read_to_string(&log_path).unwrap();
+    assert!(log.contains("-auto-orient"));
+    // Oriented size is 50x100; without_enlargement=true on Fit::Contain must NOT pad to 200x200!
+    assert!(log.contains("-resize 50x100!"));
+    assert!(!log.contains("-extent 200x200"));
+    assert!(log.contains("HAS_TEMP:yes"));
+
+    // Fit::Contain scaling down pads with -extent and background color.
+    std::fs::write(&log_path, "").unwrap();
+    let _ = provider
+        .resize(
+            &sample_png,
+            Resize {
+                width: NonZeroU32::new(40),
+                height: NonZeroU32::new(40),
+                fit: Some(Fit::Contain),
+                background: Some("#ffffff".into()),
+                ..Resize::default()
+            },
+        )
+        .await
+        .unwrap();
+    let log = std::fs::read_to_string(&log_path).unwrap();
+    assert!(log.contains("-resize 20x40!"));
+    assert!(log.contains("-background #ffffff -gravity center -extent 40x40"));
+
+    // Fit::Fill, Fit::Inside, Fit::Outside, Fit::Cover.
+    for (fit, expected_resize) in [
+        (Fit::Fill, "-resize 40x40!"),
+        (Fit::Inside, "-resize 20x40!"),
+        (Fit::Outside, "-resize 40x80!"),
+        (Fit::Cover, "-resize 40x80!"),
+    ] {
+        std::fs::write(&log_path, "").unwrap();
+        let _ = provider
+            .resize(
+                &sample_png,
+                Resize {
+                    width: NonZeroU32::new(40),
+                    height: NonZeroU32::new(40),
+                    fit: Some(fit),
+                    ..Resize::default()
+                },
+            )
+            .await
+            .unwrap();
+        let log = std::fs::read_to_string(&log_path).unwrap();
+        assert!(
+            log.contains(expected_resize),
+            "fit {fit:?} missing {expected_resize} in {log}"
+        );
+    }
+
+    // Custom max_pixels rejects an intermediate resize exceeding 500_000 pixels.
+    assert!(
+        provider
+            .resize(
+                &sample_png,
+                Resize {
+                    width: NonZeroU32::new(1000),
+                    height: NonZeroU32::new(1000),
+                    fit: Some(Fit::Fill),
+                    ..Resize::default()
+                },
+            )
+            .await
+            .is_err()
+    );
+
+    // 3. Crop bounds checks & valid crop arguments.
+    assert!(
+        provider
+            .crop(
+                &sample_png,
+                Crop {
+                    left: 90,
+                    top: 0,
+                    width: NonZeroU32::new(20).unwrap(),
+                    height: NonZeroU32::new(10).unwrap(),
+                },
+            )
+            .await
+            .is_err()
+    );
+    std::fs::write(&log_path, "").unwrap();
+    let _ = provider
+        .crop(
+            &sample_png,
+            Crop {
+                left: 10,
+                top: 5,
+                width: NonZeroU32::new(20).unwrap(),
+                height: NonZeroU32::new(15).unwrap(),
+            },
+        )
+        .await
+        .unwrap();
+    assert!(
+        std::fs::read_to_string(&log_path)
+            .unwrap()
+            .contains("-crop 20x15+10+5 +repage")
+    );
+
+    // 4. Thumbnail skips -auto-orient and forces -strip even when config.strip_metadata=false.
+    std::fs::write(&log_path, "").unwrap();
+    let _ = provider
+        .thumbnail(&sample_png, NonZeroU32::new(32).unwrap())
+        .await
+        .unwrap();
+    let log = std::fs::read_to_string(&log_path).unwrap();
+    assert!(!log.contains("-auto-orient"));
+    assert!(log.contains("-strip -orient Undefined"));
+    assert!(log.contains("-extent 32x32"));
+
+    // 5. Convert: JPEG alpha flatten, AVIF invalid quality rejected before IM, valid AVIF runs real ravif!
+    std::fs::write(&log_path, "").unwrap();
+    let _ = provider
+        .convert(&sample_png, Format::Jpeg, Some(91))
+        .await
+        .unwrap();
+    let log = std::fs::read_to_string(&log_path).unwrap();
+    assert!(log.contains("-interlace Plane"));
+    assert!(log.contains("-quality 91 -background black -alpha remove jpeg:-"));
+
+    assert!(
+        provider
+            .convert(&sample_png, Format::Avif, Some(0))
+            .await
+            .is_err()
+    );
+    std::fs::write(&log_path, "").unwrap();
+    let avif_bytes = provider
+        .convert(&sample_png, Format::Avif, Some(60))
+        .await
+        .unwrap();
+    let log = std::fs::read_to_string(&log_path).unwrap();
+    assert!(!log.contains("-interlace Plane"));
+    assert!(log.contains("png:compression-level=1 png:-"));
+    assert_eq!(
+        image::guess_format(&avif_bytes).unwrap(),
+        image::ImageFormat::Avif
+    );
+
+    // 6. Optimize overrides, rotate, flip, flop.
+    std::fs::write(&log_path, "").unwrap();
+    let _ = provider
+        .optimize(
+            &sample_png,
+            Some(Optimize {
+                format: Some(Format::Webp),
+                quality: Some(77),
+                progressive: Some(false),
+                strip_metadata: Some(true),
+            }),
+        )
+        .await
+        .unwrap();
+    let log = std::fs::read_to_string(&log_path).unwrap();
+    assert!(log.contains("-auto-orient -strip -orient Undefined -quality 77 webp:-"));
+
+    std::fs::write(&log_path, "").unwrap();
+    let _ = provider
+        .rotate(
+            &sample_png,
+            Rotate {
+                angle: -90.0,
+                background: Some("white".into()),
+            },
+        )
+        .await
+        .unwrap();
+    let _ = provider.flip(&sample_png).await.unwrap();
+    let _ = provider.flop(&sample_png).await.unwrap();
+    let log = std::fs::read_to_string(&log_path).unwrap();
+    assert!(log.contains("-background white -rotate 270"));
+    assert!(log.contains("-flip"));
+    assert!(log.contains("-flop"));
+}

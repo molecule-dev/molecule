@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::{net::SocketAddr, num::NonZeroUsize, sync::Arc, time::Duration};
 
 use futures_util::{SinkExt, StreamExt};
 use molecule_api::bond::Registry;
@@ -14,7 +14,11 @@ use tokio::{
 };
 use tokio_tungstenite::{
     MaybeTlsStream, WebSocketStream, connect_async,
-    tungstenite::{Message, client::IntoClientRequest},
+    tungstenite::{
+        Message,
+        client::IntoClientRequest,
+        protocol::{CloseFrame, frame::coding::CloseCode},
+    },
 };
 
 const ROOM: &str = "rust-channel";
@@ -263,6 +267,171 @@ async fn websocket_public_rooms_require_opt_in_and_late_guards_apply() {
         json!({"event":"molecule:join-denied","data":{"room":"rust-private","reason":"denied"}})
     );
     assert_eq!(realtime.get_presence(ROOM).await.unwrap()[0].client_id, id);
+    realtime.close().await.unwrap();
+    server.abort();
+}
+
+#[tokio::test]
+async fn websocket_reports_peer_metadata_close_codes_handles_malformed_frames_and_room_scoping() {
+    let ws = Arc::new(Ws::new(Options {
+        allow_public_rooms: true,
+        max_clients: NonZeroUsize::new(2).unwrap(),
+        ..Options::default()
+    }));
+    let realtime = Realtime::new(Arc::new(Registry::default()));
+    realtime.set_provider(ws.clone());
+
+    let (conn_tx, mut conns) = mpsc::unbounded_channel();
+    realtime.on_connection(Arc::new(move |id, meta| {
+        conn_tx
+            .send((id.to_owned(), meta["remoteAddress"].clone()))
+            .unwrap();
+    }));
+    let (disc_tx, mut discs) = mpsc::unbounded_channel();
+    realtime.on_disconnection(Arc::new(move |id, reason| {
+        let _ = disc_tx.send((id.to_owned(), reason.to_owned()));
+    }));
+    let (msg_tx, mut msgs) = mpsc::unbounded_channel();
+    realtime.on_message(Arc::new(move |room, client, event, data| {
+        msg_tx
+            .send((
+                room.to_owned(),
+                client.to_owned(),
+                event.to_owned(),
+                data.clone(),
+            ))
+            .unwrap();
+    }));
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/ws", listener.local_addr().unwrap());
+    let router = ws.router("/ws");
+    let server = tokio::spawn(async move {
+        axum::serve(
+            listener,
+            router.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await
+        .unwrap();
+    });
+
+    let mut c1 = client(&url, "a").await;
+    let (id1, addr1) = receive(&mut conns).await;
+    assert_eq!(addr1, json!("127.0.0.1"));
+
+    let mut c2 = client(&url, "b").await;
+    let (_id2, _) = receive(&mut conns).await;
+
+    // 3rd client hits max_clients=2 and is closed immediately.
+    let mut c3 = client(&url, "c").await;
+    let closed_frame = timeout(Duration::from_secs(2), c3.next()).await.unwrap();
+    assert!(matches!(closed_frame, None | Some(Ok(Message::Close(_)))));
+
+    // Malformed molecule:join -> invalid payload denial.
+    write(&mut c1, "molecule:join", json!("not-an-object")).await;
+    assert_eq!(
+        read(&mut c1).await,
+        json!({"event":"molecule:join-denied","data":{"room":"","reason":"invalid payload"}})
+    );
+
+    // Join r1 and r2; re-join r1 is idempotent (only molecule:joined, no duplicate presence).
+    write(&mut c1, "molecule:join", json!({"room":"r1"})).await;
+    assert_eq!(
+        read(&mut c1).await,
+        json!({"event":"molecule:joined","data":{"room":"r1"}})
+    );
+    assert_eq!(
+        read(&mut c1).await,
+        json!({"event":"molecule:presence","data":{"room":"r1","presence":[{"clientId":id1}]}})
+    );
+    write(&mut c1, "molecule:join", json!({"room":"r2"})).await;
+    assert_eq!(
+        read(&mut c1).await,
+        json!({"event":"molecule:joined","data":{"room":"r2"}})
+    );
+    assert_eq!(
+        read(&mut c1).await,
+        json!({"event":"molecule:presence","data":{"room":"r2","presence":[{"clientId":id1}]}})
+    );
+    write(&mut c1, "molecule:join", json!({"room":"r1"})).await;
+    assert_eq!(
+        read(&mut c1).await,
+        json!({"event":"molecule:joined","data":{"room":"r1"}})
+    );
+
+    // Malformed JSON, empty event, reserved bogus event, and reserved room-send inner event are ignored.
+    c1.send(Message::Text("{not-json".into())).await.unwrap();
+    write(&mut c1, "", json!({"ignored":true})).await;
+    write(&mut c1, "molecule:bogus", json!({"room":"r1"})).await;
+    write(
+        &mut c1,
+        "molecule:room-send",
+        json!({"room":"r1","event":"molecule:spoof","data":1}),
+    )
+    .await;
+
+    // Scoped room frame goes only to r2; empty room + omitted event defaults to "message" across r1 & r2.
+    c1.send(Message::Text(
+        json!({"event":"scoped","room":"r2","data":42})
+            .to_string()
+            .into(),
+    ))
+    .await
+    .unwrap();
+    assert_eq!(
+        receive(&mut msgs).await,
+        ("r2".into(), id1.clone(), "scoped".into(), json!(42))
+    );
+
+    c1.send(Message::Text(
+        json!({"room":"","data":"broadcast-all"}).to_string().into(),
+    ))
+    .await
+    .unwrap();
+    let d1 = receive(&mut msgs).await;
+    let d2 = receive(&mut msgs).await;
+    assert_eq!(
+        [d1, d2],
+        [
+            (
+                "r1".into(),
+                id1.clone(),
+                "message".into(),
+                json!("broadcast-all")
+            ),
+            (
+                "r2".into(),
+                id1.clone(),
+                "message".into(),
+                json!("broadcast-all")
+            ),
+        ]
+    );
+
+    // Unknown room/client errors.
+    assert_eq!(
+        realtime.broadcast("missing-room", "ev", json!({})).await,
+        Err(RealtimeError::RoomNotFound)
+    );
+    assert_eq!(
+        realtime.get_presence("missing-room").await,
+        Err(RealtimeError::RoomNotFound)
+    );
+    assert_eq!(
+        realtime.send_to("missing-client", "ev", json!({})).await,
+        Err(RealtimeError::ClientNotFound)
+    );
+
+    // Close frame with code propagates `close:1000` to on_disconnection.
+    c1.close(Some(CloseFrame {
+        code: CloseCode::Normal,
+        reason: "bye".into(),
+    }))
+    .await
+    .unwrap();
+    assert_eq!(receive(&mut discs).await, (id1, "close:1000".into()));
+
+    let _ = c2.close(None).await;
     realtime.close().await.unwrap();
     server.abort();
 }

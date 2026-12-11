@@ -12,10 +12,12 @@ use molecule_api::ai_image_generation::{
     Transform,
 };
 use molecule_api::http::HttpError;
-use molecule_api::secrets::SecretValue;
+use molecule_api::secrets::{Definitions, SecretValue};
 use molecule_api_image_generation::vllm_omni::{
-    MINIMAX_H3_IMAGE_MODEL, QWEN_IMAGE_2_1_MODEL, VllmConfig, VllmOmni,
-    nearest_minimax_h3_image_size, nearest_qwen_image_21_size, transparent_prompt,
+    MINIMAX_H3_IMAGE_MAX_REFERENCE_IMAGES, MINIMAX_H3_IMAGE_MODEL,
+    QWEN_IMAGE_2_1_MAX_REFERENCE_IMAGES, QWEN_IMAGE_2_1_MODEL, VllmConfig, VllmOmni,
+    is_minimax_h3_image, is_qwen_image_21, nearest_minimax_h3_image_size,
+    nearest_qwen_image_21_size, transparent_prompt,
 };
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -217,4 +219,194 @@ async fn vllm_omni_uses_native_model_sizes_and_diffusion_payloads() {
     ));
     assert_eq!(calls.load(Ordering::SeqCst), 5);
     task.abort();
+}
+
+#[tokio::test]
+async fn vllm_omni_registers_secrets_enforces_model_caps_and_preserves_error_codes() {
+    let definitions = Definitions::default();
+    VllmOmni::register_secrets(&definitions);
+    let url_def = definitions.get("VLLM_OMNI_BASE_URL").unwrap();
+    assert!(url_def.required);
+    assert_eq!(url_def.example.as_deref(), Some("http://localhost:8091"));
+    assert_eq!(
+        url_def.help_url.as_deref(),
+        Some("https://github.com/vllm-project/vllm-omni")
+    );
+    assert!(!definitions.get("VLLM_OMNI_API_KEY").unwrap().required);
+    assert_eq!(
+        definitions
+            .get("VLLM_OMNI_MODEL")
+            .unwrap()
+            .example
+            .as_deref(),
+        Some(QWEN_IMAGE_2_1_MODEL)
+    );
+
+    assert!(is_qwen_image_21("Qwen/Qwen-Image-2.1"));
+    assert!(is_qwen_image_21("custom/QWEN-IMAGE-2.1"));
+    assert!(!is_qwen_image_21("Qwen/Qwen-Image-2.0"));
+    assert!(is_minimax_h3_image("MiniMaxAI/MiniMax-H3-Image"));
+    assert!(is_minimax_h3_image("minimax-h3-image-highspeed"));
+    assert!(!is_minimax_h3_image("black-forest-labs/FLUX.1-dev"));
+
+    let calls = Arc::new(AtomicUsize::new(0));
+    let router = Router::new()
+        .route(
+            "/v1/images/generations",
+            post(
+                |State(calls): State<Arc<AtomicUsize>>,
+                 headers: HeaderMap,
+                 Json(body): Json<Value>| async move {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    assert!(headers.get(header::AUTHORIZATION).is_none());
+                    match body["prompt"].as_str().unwrap_or("") {
+                        "flux-passthrough" => {
+                            assert_eq!(body["model"], "black-forest-labs/FLUX.1-dev");
+                            assert_eq!(body["size"], "768x512");
+                            Json(json!({"data": [{"b64_json": "cmVzdWx0"}]}))
+                                .into_response()
+                        }
+                        "h3-default-size" => {
+                            assert_eq!(body["model"], MINIMAX_H3_IMAGE_MODEL);
+                            assert_eq!(body["size"], "4096x4096");
+                            Json(json!({"data": [{"b64_json": "cmVzdWx0"}]}))
+                                .into_response()
+                        }
+                        "engine-not-ready" => (
+                            StatusCode::SERVICE_UNAVAILABLE,
+                            Json(json!({"error": {"code": "engine_initializing", "message": "loading weights"}})),
+                        )
+                            .into_response(),
+                        _ => StatusCode::NOT_IMPLEMENTED.into_response(),
+                    }
+                },
+            ),
+        )
+        .with_state(calls.clone());
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+    // Keyless vLLM-Omni server omits Authorization header.
+    let provider = VllmOmni::new(None, VllmConfig::new(url)).unwrap();
+    assert_eq!(provider.name(), "vllm-omni");
+
+    // Arbitrary model passes requested size verbatim.
+    let flux = provider
+        .generate(Generate {
+            prompt: "flux-passthrough",
+            model: Some("black-forest-labs/FLUX.1-dev"),
+            size: Some("768x512"),
+            ..Generate::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(flux.model, "black-forest-labs/FLUX.1-dev");
+    assert_eq!(flux.images[0].mime_type.as_deref(), Some("image/png"));
+
+    // H3 automatically supplies 4096x4096 when size is omitted.
+    let h3 = provider
+        .generate(Generate {
+            prompt: "h3-default-size",
+            model: Some(MINIMAX_H3_IMAGE_MODEL),
+            ..Generate::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(h3.model, MINIMAX_H3_IMAGE_MODEL);
+
+    // Diagnostic error retains HTTP status and bounded vendor code without retrying.
+    let err = provider
+        .generate_with_diagnostics(Generate {
+            prompt: "engine-not-ready",
+            ..Generate::default()
+        })
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(err.http, HttpError::Rejected(503));
+    assert_eq!(err.code(), Some("engine_initializing"));
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+
+    // Client-side validation rejects H3 invalid steps, guidance, and non-PNG transform format.
+    for bad in [
+        DetailedGenerate {
+            prompt: "x",
+            model: Some(MINIMAX_H3_IMAGE_MODEL),
+            steps: Some(20),
+            ..DetailedGenerate::default()
+        },
+        DetailedGenerate {
+            prompt: "x",
+            model: Some(MINIMAX_H3_IMAGE_MODEL),
+            guidance_scale: Some(4.0),
+            ..DetailedGenerate::default()
+        },
+    ] {
+        assert_eq!(
+            provider.generate_detailed(bad).await.err().unwrap().http,
+            HttpError::InvalidRequest
+        );
+    }
+    assert_eq!(
+        provider
+            .transform(Transform {
+                image: ImageInput::Bytes(PNG),
+                strength: None,
+                generation: DetailedGenerate {
+                    prompt: "x",
+                    model: Some(MINIMAX_H3_IMAGE_MODEL),
+                    output_format: Some(OutputFormat::Webp),
+                    ..DetailedGenerate::default()
+                }
+            })
+            .await
+            .err()
+            .unwrap()
+            .http,
+        HttpError::InvalidRequest
+    );
+
+    // Reference caps: Qwen max 10 (image + 9 = 10 ok, image + 10 = 11 rejected), H3 max 16 (image + 16 = 17 rejected).
+    let qwen_overflow = [ImageInput::Bytes(PNG); QWEN_IMAGE_2_1_MAX_REFERENCE_IMAGES];
+    assert_eq!(
+        provider
+            .edit_with_diagnostics(Edit {
+                image: ImageInput::Bytes(PNG),
+                images: &qwen_overflow,
+                prompt: "overflow",
+                mask: None,
+                model: Some(QWEN_IMAGE_2_1_MODEL),
+                count: None,
+                size: None,
+                response_format: None,
+            })
+            .await
+            .err()
+            .unwrap()
+            .http,
+        HttpError::InvalidRequest
+    );
+    let h3_overflow = [ImageInput::Bytes(PNG); MINIMAX_H3_IMAGE_MAX_REFERENCE_IMAGES];
+    assert_eq!(
+        provider
+            .edit_with_diagnostics(Edit {
+                image: ImageInput::Bytes(PNG),
+                images: &h3_overflow,
+                prompt: "overflow",
+                mask: None,
+                model: Some(MINIMAX_H3_IMAGE_MODEL),
+                count: None,
+                size: None,
+                response_format: None,
+            })
+            .await
+            .err()
+            .unwrap()
+            .http,
+        HttpError::InvalidRequest
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+
+    server.abort();
 }

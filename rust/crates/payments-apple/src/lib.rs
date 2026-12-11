@@ -2,7 +2,9 @@
 
 mod notifications;
 
-pub use notifications::{Notification, NotificationConfig, NotificationVerifier};
+pub use notifications::{
+    APPLE_ROOT_CA_G3_DER, Notification, NotificationConfig, NotificationVerifier,
+};
 
 use std::time::Duration;
 
@@ -12,12 +14,14 @@ use http::{HeaderMap, Method, header};
 use molecule_api::{
     http::HttpError,
     payments::{
-        NormalizedSubscription, PaymentError, PaymentNotification, PaymentProvider,
-        SubscriptionStatus, VerificationFlow, VerifiedSubscription,
+        NormalizedSubscription, NotificationEntitlement, ParsedNotification, PaymentError,
+        PaymentNotification, PaymentProvider, SubscriptionStatus, VerificationFlow,
+        VerifiedSubscription,
     },
+    secrets::{ConfigNotConfigured, Definition, Definitions},
 };
 use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, json, send};
-use serde_json::{Value, json as value};
+use serde_json::{Map, Value, json as value};
 use url::Url;
 
 const MAX_RECEIPT_BYTES: usize = 512 * 1024;
@@ -101,6 +105,47 @@ impl Receipt {
 }
 
 impl AppleStore {
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register(Definition {
+            help_url: Some("https://appstoreconnect.apple.com/".to_owned()),
+            ..Definition::required(
+                "APPLE_SHARED_SECRET",
+                "Apple app-specific shared secret — App Store Connect → your app → App Information → App-Specific Shared Secret (for receipt validation).",
+            )
+        });
+        definitions.register(Definition {
+            required: false,
+            ..Definition::required(
+                "APPLE_IAP_BUNDLE_ID",
+                "App Store bundle ID — Required to accept signed App Store Server Notifications V2.",
+            )
+        });
+    }
+
+    pub fn from_env() -> Result<Self, PaymentError> {
+        let shared_secret = std::env::var("APPLE_SHARED_SECRET")
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+            .ok_or_else(|| {
+                PaymentError::NotConfigured(ConfigNotConfigured::new(
+                    "APPLE_SHARED_SECRET",
+                    Some("payments"),
+                ))
+            })?;
+        let allow_sandbox = std::env::var("APPLE_ALLOW_SANDBOX_RECEIPTS")
+            .ok()
+            .is_some_and(|value| value == "true");
+        let bundle_id = std::env::var("APPLE_IAP_BUNDLE_ID")
+            .ok()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty());
+        Self::new(Config {
+            allow_sandbox,
+            bundle_id,
+            ..Config::new(shared_secret)
+        })
+    }
+
     pub fn new(config: Config) -> Result<Self, PaymentError> {
         if config.shared_secret.trim().is_empty()
             || config.shared_secret.len() > 1024
@@ -156,38 +201,11 @@ impl AppleStore {
         let status = raw["status"].as_u64().ok_or(HttpError::InvalidResponse)?;
         Ok(Receipt { status, raw })
     }
-}
 
-#[async_trait]
-impl PaymentProvider for AppleStore {
-    fn provider_name(&self) -> &'static str {
-        "apple"
-    }
-
-    fn verification_flow(&self) -> VerificationFlow {
-        VerificationFlow::Receipt
-    }
-
-    async fn verify_notification(
-        &self,
-        _headers: &HeaderMap,
-        body: &[u8],
-    ) -> Result<Option<PaymentNotification>, PaymentError> {
-        let verifier = self
-            .notifications
-            .as_ref()
-            .ok_or(PaymentError::Unsupported)?;
-        verifier.verify_notification(body)
-    }
-
-    async fn verify_receipt(
+    async fn verify_receipt_response(
         &self,
         receipt: &str,
-        product: &str,
-    ) -> Result<Option<VerifiedSubscription>, PaymentError> {
-        if product.trim().is_empty() || product.len() > 256 {
-            return Err(PaymentError::InvalidInput);
-        }
+    ) -> Result<Option<Receipt>, PaymentError> {
         let mut response = self
             .inspect_receipt(receipt, Environment::Production)
             .await?;
@@ -205,6 +223,176 @@ impl PaymentProvider for AppleStore {
         {
             return Ok(None);
         }
+        Ok(Some(response))
+    }
+
+    /// Parse either a V2 signed JWS notification or a V1 receipt-backed notification.
+    pub async fn parse_notification(
+        &self,
+        body: &[u8],
+    ) -> Result<Option<ParsedNotification>, PaymentError> {
+        let payload: Map<String, Value> =
+            serde_json::from_slice(body).map_err(|_| PaymentError::InvalidEvent)?;
+        if let Some(signed) = payload.get("signedPayload").and_then(Value::as_str) {
+            let verifier = self
+                .notifications
+                .as_ref()
+                .ok_or(PaymentError::Unsupported)?;
+            return Ok(verifier.parse(signed)?.map(ParsedNotification::from));
+        }
+        let Some(parsed) = self.verify_v1_notification(&payload).await? else {
+            return Ok(None);
+        };
+        Ok(Some(ParsedNotification {
+            event_type: parsed.event_type,
+            customer_id: None,
+            product_id: Some(parsed.product_id),
+            price_id: None,
+            expires_at: parsed.expires_at,
+            auto_renews: parsed.auto_renews,
+            transaction_id: Some(parsed.transaction_id),
+            status: None,
+            data: None,
+        }))
+    }
+
+    async fn verify_v1_notification(
+        &self,
+        payload: &Map<String, Value>,
+    ) -> Result<Option<VerifiedV1>, PaymentError> {
+        let raw_type = payload
+            .get("notification_type")
+            .and_then(Value::as_str)
+            .filter(|value| !value.is_empty())
+            .ok_or(PaymentError::InvalidEvent)?;
+        if matches!(raw_type, "TEST" | "CONSUMPTION_REQUEST") {
+            return Ok(None);
+        }
+        let event_type = notifications::event_type(raw_type);
+        let latest_receipt = payload
+            .get("unified_receipt")
+            .and_then(|unified| unified.get("latest_receipt"))
+            .and_then(Value::as_str)
+            .filter(|value| !value.is_empty())
+            .or_else(|| {
+                payload
+                    .get("latest_receipt")
+                    .and_then(Value::as_str)
+                    .filter(|value| !value.is_empty())
+            })
+            .ok_or(PaymentError::InvalidEvent)?;
+        let Some(response) = self.verify_receipt_response(latest_receipt).await? else {
+            return Ok(None);
+        };
+        let Some(subscription) = response.latest_subscription() else {
+            return Ok(None);
+        };
+        let now = Utc::now().timestamp_millis();
+        let is_active = active(subscription, now);
+        let is_canceled = canceled(subscription);
+        let Some(transaction_id) = nonempty(&subscription["original_transaction_id"]) else {
+            return Ok(None);
+        };
+        let Some(product_id) = nonempty(&subscription["product_id"]) else {
+            return Ok(None);
+        };
+        if (event_type == "renewed" && !is_active)
+            || (event_type == "expired" && is_active)
+            || (matches!(event_type.as_str(), "canceled" | "refund") && !is_canceled)
+        {
+            return Ok(None);
+        }
+        let expires_at = millis(&subscription["expires_date_ms"])
+            .and_then(DateTime::<Utc>::from_timestamp_millis)
+            .map(|date| date.to_rfc3339_opts(SecondsFormat::Millis, true));
+        let auto_renews = response.auto_renews(transaction_id);
+        let event_ts = millis(&subscription["cancellation_date_ms"])
+            .or_else(|| millis(&subscription["purchase_date_ms"]))
+            .or_else(|| millis(&subscription["expires_date_ms"]))
+            .unwrap_or(now);
+        let mut id = format!("v1:{raw_type}:{transaction_id}:{event_ts}");
+        id.truncate(128);
+        Ok(Some(VerifiedV1 {
+            id,
+            created_at: event_ts,
+            event_type,
+            transaction_id: transaction_id.to_owned(),
+            product_id: product_id.to_owned(),
+            expires_at,
+            auto_renews,
+        }))
+    }
+}
+
+struct VerifiedV1 {
+    id: String,
+    created_at: i64,
+    event_type: String,
+    transaction_id: String,
+    product_id: String,
+    expires_at: Option<String>,
+    auto_renews: Option<bool>,
+}
+
+#[async_trait]
+impl PaymentProvider for AppleStore {
+    fn provider_name(&self) -> &'static str {
+        "apple"
+    }
+
+    fn verification_flow(&self) -> VerificationFlow {
+        VerificationFlow::Receipt
+    }
+
+    async fn verify_notification(
+        &self,
+        _headers: &HeaderMap,
+        body: &[u8],
+    ) -> Result<Option<PaymentNotification>, PaymentError> {
+        let payload: Map<String, Value> =
+            serde_json::from_slice(body).map_err(|_| PaymentError::InvalidEvent)?;
+        if payload.get("signedPayload").is_some() {
+            let verifier = self
+                .notifications
+                .as_ref()
+                .ok_or(PaymentError::Unsupported)?;
+            return verifier.verify_notification(body);
+        }
+        let Some(v1) = self.verify_v1_notification(&payload).await? else {
+            return Ok(None);
+        };
+        let entitlement = match v1.event_type.as_str() {
+            "renewed" => NotificationEntitlement::Renew {
+                product_id: Some(v1.product_id),
+                price_id: None,
+                expires_at: v1.expires_at,
+                auto_renews: v1.auto_renews.unwrap_or(true),
+            },
+            "expired" | "refund" | "canceled" => NotificationEntitlement::Revoke,
+            _ => return Ok(None),
+        };
+        Ok(Some(PaymentNotification {
+            id: v1.id,
+            created_at: v1.created_at,
+            event_type: v1.event_type,
+            transaction_id: v1.transaction_id,
+            customer_id: None,
+            recurring_receipt: None,
+            entitlement,
+        }))
+    }
+
+    async fn verify_receipt(
+        &self,
+        receipt: &str,
+        product: &str,
+    ) -> Result<Option<VerifiedSubscription>, PaymentError> {
+        if product.trim().is_empty() || product.len() > 256 {
+            return Err(PaymentError::InvalidInput);
+        }
+        let Some(response) = self.verify_receipt_response(receipt).await? else {
+            return Ok(None);
+        };
         let Some(subscription) = response.latest_subscription() else {
             return Ok(None);
         };
@@ -283,6 +471,10 @@ pub fn describe_status(status: u64) -> &'static str {
     }
 }
 
+pub fn is_subscription_active(subscription: &Value) -> bool {
+    active(subscription, Utc::now().timestamp_millis())
+}
+
 fn active(subscription: &Value, now: i64) -> bool {
     !canceled(subscription)
         && millis(&subscription["expires_date_ms"]).is_some_and(|expiry| expiry > now)
@@ -290,11 +482,19 @@ fn active(subscription: &Value, now: i64) -> bool {
 
 fn canceled(subscription: &Value) -> bool {
     nonempty(&subscription["cancellation_date"]).is_some()
+        || nonempty(&subscription["cancellation_date_ms"]).is_some()
         || millis(&subscription["cancellation_date_ms"]).is_some()
 }
 
 fn millis(value: &Value) -> Option<i64> {
-    value.as_i64().or_else(|| value.as_str()?.parse().ok())
+    if let Some(number) = value.as_i64() {
+        return (number >= 0).then_some(number);
+    }
+    let text = value.as_str()?;
+    if text.is_empty() || text.len() > 16 || !text.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    text.parse().ok()
 }
 
 fn nonempty(value: &Value) -> Option<&str> {

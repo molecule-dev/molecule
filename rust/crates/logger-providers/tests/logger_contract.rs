@@ -21,8 +21,8 @@ use molecule_api::{
 };
 use molecule_api_logger_providers::{
     Console, ConsoleActivity, Destination, Format, InvalidLoggerName, Loglevel, Options, Pino,
-    PinoOptions, Stream, StructuredLogger, Transport, WinstonFile, WinstonHttp, WinstonHttpBatch,
-    WinstonHttpOptions, WinstonOptions, loglevel_number,
+    PinoOptions, Stream, StructuredLogger, Transport, Winston, WinstonFile, WinstonHttp,
+    WinstonHttpBatch, WinstonHttpOptions, WinstonOptions, loglevel_number,
 };
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -1506,4 +1506,517 @@ impl Destination for Capture {
 
 fn object(value: Value) -> Map<String, Value> {
     serde_json::from_value(value).unwrap()
+}
+
+#[test]
+fn pino_transports_child_levels_and_pretty_errors_match_contract() {
+    // Multi-target transports default unspecified minimum to Info; single target passes through Trace.
+    let all = Arc::new(Capture::default());
+    let errors = Arc::new(Capture::default());
+    let default_target = Arc::new(Capture::default());
+    let multi = StructuredLogger::with_pino_options(PinoOptions {
+        transports: vec![
+            Transport {
+                destination: all.clone(),
+                minimum: Some(Level::Trace),
+            },
+            Transport {
+                destination: errors.clone(),
+                minimum: Some(Level::Error),
+            },
+            Transport {
+                destination: default_target.clone(),
+                minimum: None,
+            },
+        ],
+        ..Default::default()
+    });
+    for (level, msg) in [
+        (Level::Trace, "t"),
+        (Level::Debug, "d"),
+        (Level::Info, "i"),
+        (Level::Error, "e"),
+    ] {
+        multi.emit(Entry {
+            level,
+            message: msg,
+            fields: &Map::new(),
+        });
+    }
+    assert_eq!(all.records.lock().unwrap().len(), 4);
+    assert_eq!(errors.records.lock().unwrap().len(), 1);
+    assert_eq!(default_target.records.lock().unwrap().len(), 2);
+
+    let single_sink = Arc::new(Capture::default());
+    let single = StructuredLogger::with_pino_options(PinoOptions {
+        transports: vec![Transport {
+            destination: single_sink.clone(),
+            minimum: None,
+        }],
+        ..Default::default()
+    });
+    single.emit(Entry {
+        level: Level::Trace,
+        message: "single-trace",
+        fields: &Map::new(),
+    });
+    assert_eq!(single_sink.records.lock().unwrap().len(), 1);
+
+    // Child level override does NOT mutate parent or sibling children, and child name overrides parent name.
+    let sink = Arc::new(Capture::default());
+    let parent = StructuredLogger::pino(Some("parent-svc".into()), false, sink.clone());
+    let child_a = parent.child(object(json!({"name": "child-svc"})));
+    let child_b = parent.child(Map::new());
+    child_a.set_level(Level::Error);
+    assert_eq!(parent.level(), Level::Trace);
+    assert_eq!(child_a.level(), Level::Error);
+    assert_eq!(child_b.level(), Level::Trace);
+
+    child_a.emit(Entry {
+        level: Level::Info,
+        message: "suppressed-on-child-a",
+        fields: &Map::new(),
+    });
+    child_a.emit(Entry {
+        level: Level::Error,
+        message: "emitted-on-child-a",
+        fields: &Map::new(),
+    });
+    parent.emit(Entry {
+        level: Level::Info,
+        message: "emitted-on-parent",
+        fields: &Map::new(),
+    });
+    // Parent set_level still propagates to un-overridden child_b.
+    parent.set_level(Level::Warn);
+    assert_eq!(child_b.level(), Level::Warn);
+    assert_eq!(child_a.level(), Level::Error);
+    child_b.emit(Entry {
+        level: Level::Info,
+        message: "suppressed-on-child-b",
+        fields: &Map::new(),
+    });
+
+    let records = sink.records.lock().unwrap();
+    assert_eq!(records.len(), 2);
+    let rec0: Value = serde_json::from_str(&records[0].1).unwrap();
+    assert_eq!(rec0["name"], "child-svc");
+    assert_eq!(rec0["msg"], "emitted-on-child-a");
+    let rec1: Value = serde_json::from_str(&records[1].1).unwrap();
+    assert_eq!(rec1["name"], "parent-svc");
+    assert_eq!(rec1["msg"], "emitted-on-parent");
+
+    // PinoPretty error formatting includes trailing comma after stack when extra props follow,
+    // colors non-object error values, and allows child name override without dropping non-string name.
+    let pretty_sink = Arc::new(Capture::default());
+    let pretty = StructuredLogger::pino(Some("parent".into()), true, pretty_sink.clone());
+    let pretty_child = pretty.child(object(json!({"name": "override-name"})));
+    pretty_child.emit(Entry {
+        level: Level::Error,
+        message: "boom",
+        fields: &object(json!({
+            "err": {
+                "type": "TypeError",
+                "message": "bad value",
+                "stack": "TypeError: bad value\n    at fixture:1",
+                "code": "ERR_BAD"
+            },
+            "error": "plain-string-error"
+        })),
+    });
+    let pretty_out = &pretty_sink.records.lock().unwrap()[0].1;
+    assert!(pretty_out.contains("(override-name)"));
+    assert!(pretty_out.contains("at fixture:1,\n      \"code\": \"ERR_BAD\""));
+    assert!(pretty_out.contains("\x1b[35merror\x1b[39m: \"plain-string-error\""));
+
+    // Pino::with_destination resolves mode lazily and routes to injected sink.
+    struct DevConfig;
+    impl ConfigProvider for DevConfig {
+        fn get(&self, name: &str) -> Option<SecretValue> {
+            (name == "NODE_ENV").then(|| SecretValue::new("production"))
+        }
+        fn get_all(&self) -> Values {
+            Values::new()
+        }
+    }
+    let injected = Arc::new(Capture::default());
+    let pino_default = Pino::with_destination(Arc::new(DevConfig), injected.clone());
+    pino_default.emit(Entry {
+        level: Level::Info,
+        message: "from-pino-default",
+        fields: &Map::new(),
+    });
+    let default_line: Value = serde_json::from_str(&injected.records.lock().unwrap()[0].1).unwrap();
+    assert_eq!(default_line["msg"], "from-pino-default");
+    assert_eq!(default_line["level"], 30);
+
+    // Silent instance suppresses all targets.
+    let silent_sink = Arc::new(Capture::default());
+    let silent = StructuredLogger::with_pino_options(PinoOptions {
+        minimum: Some(Level::Silent),
+        transports: vec![Transport {
+            destination: silent_sink.clone(),
+            minimum: Some(Level::Trace),
+        }],
+        ..Default::default()
+    });
+    silent.emit(Entry {
+        level: Level::Error,
+        message: "muted",
+        fields: &Map::new(),
+    });
+    assert!(silent_sink.records.lock().unwrap().is_empty());
+}
+
+#[test]
+fn winston_console_formats_stack_strips_reserved_keys_and_enforces_transport_levels() {
+    let console_sink = Arc::new(Capture::default());
+    let default_winston = Winston::new(console_sink.clone());
+    assert_eq!(default_winston.level(), Level::Trace);
+    for (level, expected_ansi) in [
+        (Level::Trace, "\x1b[35msilly\x1b[39m: trace-msg"),
+        (Level::Debug, "\x1b[34mdebug\x1b[39m: debug-msg"),
+        (Level::Info, "\x1b[32minfo\x1b[39m: info-msg"),
+        (Level::Warn, "\x1b[33mwarn\x1b[39m: warn-msg"),
+        (Level::Error, "\x1b[31merror\x1b[39m: error-msg"),
+    ] {
+        default_winston.emit(Entry {
+            level,
+            message: &format!("{}-msg", level_name_for_test(level)),
+            fields: &Map::new(),
+        });
+        let lines = console_sink.records.lock().unwrap();
+        let last = &lines.last().unwrap().1;
+        assert!(last.ends_with(expected_ansi), "got: {last}");
+    }
+
+    // Console format extracts string `stack` onto a trailing newline and strips reserved keys from meta JSON.
+    let stack_sink = Arc::new(Capture::default());
+    let logger = Winston::new(stack_sink.clone());
+    logger.emit(Entry {
+        level: Level::Error,
+        message: "db failed",
+        fields: &object(json!({
+            "level": "spoofed",
+            "message": "spoofed",
+            "timestamp": "spoofed",
+            "stack": "Error: db failed\n    at query.rs:42",
+            "requestId": "req-1"
+        })),
+    });
+    let line = &stack_sink.records.lock().unwrap()[0].1;
+    assert!(line.contains("\x1b[31merror\x1b[39m: db failed {\"requestId\":\"req-1\"}\nError: db failed\n    at query.rs:42"));
+
+    // Transport-level override can be MORE verbose than logger level; logger Silent mutes all transports;
+    // explicit empty transports suppresses output.
+    let inherited = Arc::new(Capture::default());
+    let overridden = Arc::new(Capture::default());
+    let muted_transport = Arc::new(Capture::default());
+    let mixed = StructuredLogger::with_winston_options(WinstonOptions {
+        minimum: Some(Level::Warn),
+        transports: Some(vec![
+            Transport {
+                destination: inherited.clone(),
+                minimum: None,
+            },
+            Transport {
+                destination: overridden.clone(),
+                minimum: Some(Level::Debug),
+            },
+            Transport {
+                destination: muted_transport.clone(),
+                minimum: Some(Level::Silent),
+            },
+        ]),
+        ..WinstonOptions::default()
+    });
+    for level in [
+        Level::Trace,
+        Level::Debug,
+        Level::Info,
+        Level::Warn,
+        Level::Error,
+    ] {
+        mixed.emit(Entry {
+            level,
+            message: "event",
+            fields: &Map::new(),
+        });
+    }
+    assert_eq!(inherited.records.lock().unwrap().len(), 2);
+    assert_eq!(overridden.records.lock().unwrap().len(), 4);
+    assert!(muted_transport.records.lock().unwrap().is_empty());
+
+    let silent_sink = Arc::new(Capture::default());
+    let silent = StructuredLogger::with_winston_options(WinstonOptions {
+        minimum: Some(Level::Silent),
+        transports: Some(vec![Transport {
+            destination: silent_sink.clone(),
+            minimum: Some(Level::Trace),
+        }]),
+        ..WinstonOptions::default()
+    });
+    silent.emit(Entry {
+        level: Level::Error,
+        message: "muted",
+        fields: &Map::new(),
+    });
+    assert!(silent_sink.records.lock().unwrap().is_empty());
+
+    let empty = StructuredLogger::with_winston_options(WinstonOptions {
+        transports: Some(Vec::new()),
+        ..WinstonOptions::default()
+    });
+    assert!(
+        empty
+            .try_emit(Entry {
+                level: Level::Error,
+                message: "dropped",
+                fields: &Map::new(),
+            })
+            .is_ok()
+    );
+
+    // WinstonFile validation bounds.
+    let dir = tempfile::tempdir().unwrap();
+    assert!(
+        WinstonFile::tailable(dir.path().join("a.log"), NonZeroU64::new(8).unwrap(), 1).is_err()
+    );
+    assert!(
+        WinstonFile::tailable(dir.path().join("a.log"), NonZeroU64::new(8).unwrap(), 1001).is_err()
+    );
+}
+
+fn level_name_for_test(level: Level) -> &'static str {
+    match level {
+        Level::Trace => "trace",
+        Level::Debug => "debug",
+        Level::Info => "info",
+        Level::Warn => "warn",
+        Level::Error => "error",
+        Level::Silent => "silent",
+    }
+}
+
+#[tokio::test]
+async fn winston_http_delivers_single_and_batched_records_with_headers_and_recovers() {
+    let single_received = Arc::new(Mutex::new(Vec::<(Option<String>, Value)>::new()));
+    let batch_capture = Arc::new(BatchCapture::default());
+
+    let s_state = single_received.clone();
+    let b_state = batch_capture.clone();
+    let app = Router::new()
+        .route(
+            "/single",
+            post(
+                move |headers: HeaderMap, Json(mut record): Json<Map<String, Value>>| {
+                    let store = s_state.clone();
+                    async move {
+                        assert_eq!(headers["content-type"], "application/json");
+                        assert_eq!(headers["authorization"], "Bearer rust-winston-fixture");
+                        let api_key = headers
+                            .get("x-api-key")
+                            .and_then(|v| v.to_str().ok())
+                            .map(str::to_owned);
+                        assert!(record.remove("timestamp").unwrap().is_string());
+                        let fail = record["message"] == "rust-refused";
+                        store.lock().unwrap().push((api_key, Value::Object(record)));
+                        if fail {
+                            StatusCode::SERVICE_UNAVAILABLE
+                        } else {
+                            StatusCode::OK
+                        }
+                    }
+                },
+            ),
+        )
+        .route("/batch", post(record_remote_batch).with_state(b_state));
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    // Configuration validation: insecure remote http, batch size > 64, zero interval.
+    assert!(WinstonHttp::new("http://example.test/logs", WinstonHttpOptions::default()).is_err());
+    assert!(
+        WinstonHttp::new(
+            &format!("http://{addr}/single"),
+            WinstonHttpOptions {
+                batch: Some(WinstonHttpBatch {
+                    max_records: NonZeroUsize::new(65).unwrap(),
+                    interval: Duration::from_secs(1),
+                }),
+                ..WinstonHttpOptions::default()
+            }
+        )
+        .is_err()
+    );
+    assert!(
+        WinstonHttp::new(
+            &format!("http://{addr}/single"),
+            WinstonHttpOptions {
+                batch: Some(WinstonHttpBatch {
+                    max_records: NonZeroUsize::new(2).unwrap(),
+                    interval: Duration::ZERO,
+                }),
+                ..WinstonHttpOptions::default()
+            }
+        )
+        .is_err()
+    );
+
+    // Single-record delivery with custom headers, non-JSON/oversized validation, and 503 recovery.
+    let single_transport = Arc::new(
+        WinstonHttp::new(
+            &format!("http://{addr}/single"),
+            WinstonHttpOptions {
+                authorization: Some(SecretValue::new("Bearer rust-winston-fixture")),
+                headers: vec![("X-API-Key".to_owned(), SecretValue::new("rust-custom-key"))],
+                ..WinstonHttpOptions::default()
+            },
+        )
+        .unwrap(),
+    );
+    assert_eq!(
+        single_transport
+            .write_line(Level::Info, "not-json")
+            .unwrap_err()
+            .kind(),
+        io::ErrorKind::InvalidData
+    );
+    assert_eq!(
+        single_transport
+            .write_line(
+                Level::Info,
+                &format!("{{\"m\":\"{}\"}}", "x".repeat(70_000))
+            )
+            .unwrap_err()
+            .kind(),
+        io::ErrorKind::InvalidData
+    );
+    let logger = StructuredLogger::with_winston_options(WinstonOptions {
+        transports: Some(vec![Transport {
+            destination: single_transport.clone(),
+            minimum: None,
+        }]),
+        ..WinstonOptions::default()
+    });
+    let fields = object(json!({"env": "test", "secret": "synthetic-secret"}));
+    logger.emit(Entry {
+        level: Level::Info,
+        message: "rust-delivered",
+        fields: &fields,
+    });
+    assert!(
+        single_transport
+            .flush(Duration::from_secs(3))
+            .await
+            .unwrap()
+    );
+    logger.emit(Entry {
+        level: Level::Error,
+        message: "rust-refused",
+        fields: &fields,
+    });
+    assert!(
+        !single_transport
+            .flush(Duration::from_secs(3))
+            .await
+            .unwrap()
+    );
+    logger.emit(Entry {
+        level: Level::Warn,
+        message: "rust-recovered",
+        fields: &fields,
+    });
+    assert!(
+        single_transport
+            .flush(Duration::from_secs(3))
+            .await
+            .unwrap()
+    );
+    {
+        let received = single_received.lock().unwrap();
+        assert_eq!(received.len(), 3);
+        assert_eq!(received[0].0.as_deref(), Some("rust-custom-key"));
+        assert_eq!(received[0].1["secret"], "[redacted]");
+        assert_eq!(received[0].1["message"], "rust-delivered");
+        assert_eq!(received[2].1["message"], "rust-recovered");
+    }
+
+    // Batched delivery: size trigger + timer trigger + explicit flush.
+    let batch_transport = Arc::new(
+        WinstonHttp::new(
+            &format!("http://{addr}/batch"),
+            WinstonHttpOptions {
+                authorization: Some(SecretValue::new("Bearer rust-winston-fixture")),
+                batch: Some(WinstonHttpBatch {
+                    max_records: NonZeroUsize::new(2).unwrap(),
+                    interval: Duration::from_secs(10),
+                }),
+                ..WinstonHttpOptions::default()
+            },
+        )
+        .unwrap(),
+    );
+    let batch_logger = StructuredLogger::with_winston_options(WinstonOptions {
+        transports: Some(vec![Transport {
+            destination: batch_transport.clone(),
+            minimum: None,
+        }]),
+        ..WinstonOptions::default()
+    });
+    batch_logger.emit(Entry {
+        level: Level::Info,
+        message: "b1",
+        fields: &Map::new(),
+    });
+    batch_logger.emit(Entry {
+        level: Level::Warn,
+        message: "b2",
+        fields: &Map::new(),
+    });
+    let first_batch = batch_capture.take_after_arrival().await;
+    assert_eq!(first_batch.len(), 1);
+    assert_eq!(first_batch[0].len(), 2);
+
+    batch_logger.emit(Entry {
+        level: Level::Info,
+        message: "b3-flushed",
+        fields: &Map::new(),
+    });
+    assert!(batch_transport.flush(Duration::from_secs(3)).await.unwrap());
+    let flushed_batch = batch_capture.take_after_arrival().await;
+    assert_eq!(flushed_batch[0][0]["message"], "b3-flushed");
+
+    let timed_transport = Arc::new(
+        WinstonHttp::new(
+            &format!("http://{addr}/batch"),
+            WinstonHttpOptions {
+                authorization: Some(SecretValue::new("Bearer rust-winston-fixture")),
+                batch: Some(WinstonHttpBatch {
+                    max_records: NonZeroUsize::new(10).unwrap(),
+                    interval: Duration::from_millis(30),
+                }),
+                ..WinstonHttpOptions::default()
+            },
+        )
+        .unwrap(),
+    );
+    let timed_logger = StructuredLogger::with_winston_options(WinstonOptions {
+        transports: Some(vec![Transport {
+            destination: timed_transport,
+            minimum: None,
+        }]),
+        ..WinstonOptions::default()
+    });
+    timed_logger.emit(Entry {
+        level: Level::Info,
+        message: "b4-timed",
+        fields: &Map::new(),
+    });
+    let timed_batch = batch_capture.take_after_arrival().await;
+    assert_eq!(timed_batch[0][0]["message"], "b4-timed");
+
+    server.abort();
 }

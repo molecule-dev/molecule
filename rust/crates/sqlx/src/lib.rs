@@ -12,10 +12,14 @@ mod postgres;
 mod sqlite;
 
 #[cfg(feature = "mysql")]
-pub use mysql::{Mysql, MysqlMigrationIssue, MysqlMigrationRestriction};
+pub use mysql::{
+    ConfiguredMysqlPool, Mysql, MysqlMigrationIssue, MysqlMigrationRestriction, MysqlSettings,
+    is_read_only_mysql_statement, translate_ddl_to_mysql,
+};
 pub use postgres::{
     ConfiguredPostgresPool, InspectionAccess, InspectionOptions, InspectionResult, Postgres,
     PostgresSettings, PostgresSetupError, PostgresSetupFileError, PostgresSetupOptions,
+    is_local_url,
 };
 pub use sqlite::{ConfiguredSqlitePool, Sqlite, SqliteSettings};
 
@@ -92,7 +96,7 @@ impl FailureReporter {
         )
     }
 
-    fn record(&self, operation: Operation, kind: ErrorKind, code: Option<String>) {
+    pub fn record(&self, operation: Operation, kind: ErrorKind, code: Option<String>) {
         if let Some(report) = &self.0 {
             report(Failure {
                 operation,

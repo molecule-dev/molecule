@@ -12,6 +12,14 @@ use uuid::Uuid;
 pub use routes::EventTypes;
 pub use store::{Dialect, EventTypeStore, StoreError};
 
+/// Allowed location kinds for an event type.
+pub const LOCATION_KINDS: [LocationKind; 4] = [
+    LocationKind::Video,
+    LocationKind::Phone,
+    LocationKind::InPerson,
+    LocationKind::Custom,
+];
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LocationKind {
@@ -23,7 +31,7 @@ pub enum LocationKind {
 }
 
 impl LocationKind {
-    fn as_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Video => "video",
             Self::Phone => "phone",
@@ -296,6 +304,11 @@ fn validate_event(
         }
     }
     issues.finish()
+}
+
+/// Return whether `slug` is a valid lowercase kebab-case identifier (no leading/trailing hyphens).
+pub fn is_valid_slug(slug: &str) -> bool {
+    valid_slug(slug)
 }
 
 fn valid_slug(slug: &str) -> bool {

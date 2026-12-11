@@ -1,32 +1,136 @@
 //! MySQL queries bound through the driver, with session-aware positional markers.
 
-use std::str::FromStr;
+use std::{num::NonZeroU32, str::FromStr, sync::Arc, time::Duration};
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, SecondsFormat, Utc};
 use futures_util::TryStreamExt;
 use molecule_api::{
+    config::ConfigProvider,
     database::{
         Cell, DatabaseError, Field, Parameter, QueryResult, Row,
         sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature, SqlSupport},
     },
-    secrets::{ConfigNotConfigured, SecretValue, environment},
+    process_lifecycle::{LifecycleClient, Unregister},
+    secrets::{ConfigNotConfigured, Definition, Definitions, SecretValue, environment},
 };
 use sqlx::mysql::types::MySqlTime;
 use sqlx::mysql::{MySqlConnectOptions, MySqlDatabaseError, MySqlPool, MySqlPoolOptions, MySqlRow};
 use sqlx::{Column, ConnectOptions, Either, Executor, Row as _, TypeInfo, ValueRef};
+use tokio::sync::Mutex;
 use url::Url;
 
 use crate::FailureReporter;
 use crate::InspectionResult;
-use crate::adapter::implement_pool;
+use crate::adapter::{implement_pool, register_database_lifecycle};
 
 mod inspection;
 mod migrator;
 mod parameters;
 mod preflight;
 mod schema;
+pub use inspection::is_read_only_mysql_statement;
 use parameters::{Invalid, Syntax};
 pub use preflight::{MysqlMigrationIssue, MysqlMigrationRestriction};
+pub use schema::translate_ddl_to_mysql;
+
+/// Connection limits and pool timeouts for a MySQL bond.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MysqlSettings {
+    pub max_connections: NonZeroU32,
+    pub acquire_timeout: Duration,
+}
+
+impl Default for MysqlSettings {
+    fn default() -> Self {
+        Self {
+            max_connections: NonZeroU32::new(10).expect("default MySQL pool size is positive"),
+            acquire_timeout: Duration::from_secs(10),
+        }
+    }
+}
+
+/// An application-scoped MySQL pool resolved lazily on first use.
+pub struct ConfiguredMysqlPool {
+    config: Arc<dyn ConfigProvider>,
+    settings: MysqlSettings,
+    reporter: FailureReporter,
+    connection: Mutex<Option<Arc<Mysql>>>,
+}
+
+impl ConfiguredMysqlPool {
+    pub fn new(config: Arc<dyn ConfigProvider>, reporter: FailureReporter) -> Self {
+        Self::with_settings(config, MysqlSettings::default(), reporter)
+    }
+
+    pub fn with_settings(
+        config: Arc<dyn ConfigProvider>,
+        settings: MysqlSettings,
+        reporter: FailureReporter,
+    ) -> Self {
+        Self {
+            config,
+            settings,
+            reporter,
+            connection: Mutex::new(None),
+        }
+    }
+
+    pub async fn is_open(&self) -> bool {
+        self.connection
+            .lock()
+            .await
+            .as_ref()
+            .is_some_and(|database| !database.pool.is_closed())
+    }
+
+    pub async fn pool(&self) -> Result<Arc<Mysql>, DatabaseError> {
+        let mut connection = self.connection.lock().await;
+        if let Some(pool) = connection
+            .as_ref()
+            .filter(|database| !database.pool.is_closed())
+        {
+            return Ok(pool.clone());
+        }
+        let options = environment_options(|key| self.config.get(key))
+            .map_err(|error| self.reporter.driver(Operation::Open, error))?;
+        let pool = Arc::new(
+            Mysql::open_with_settings(options, self.settings, self.reporter.clone()).await?,
+        );
+        *connection = Some(pool.clone());
+        Ok(pool)
+    }
+
+    pub async fn close(&self) {
+        let mut connection = self.connection.lock().await;
+        if let Some(database) = connection.take() {
+            database.pool.close().await;
+        }
+    }
+
+    pub fn register_lifecycle(self: &Arc<Self>, lifecycle: &LifecycleClient<'_>) -> Unregister {
+        let probe = self.clone();
+        let close = self.clone();
+        register_database_lifecycle(
+            lifecycle,
+            move || {
+                let database = probe.clone();
+                Box::pin(async move {
+                    match database.pool().await {
+                        Ok(pool) => pool.query("SELECT 1", &[]).await.is_ok().into(),
+                        Err(_) => false.into(),
+                    }
+                })
+            },
+            Arc::new(move |_| {
+                let database = close.clone();
+                Box::pin(async move {
+                    database.close().await;
+                    Ok(())
+                })
+            }),
+        )
+    }
+}
 
 /// MySQL 8.4 pool with native prepared values.
 pub struct Mysql {
@@ -35,6 +139,17 @@ pub struct Mysql {
 }
 
 impl Mysql {
+    /// Register the MySQL secret definition matching TypeScript `@molecule/api-database-mysql`.
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register(Definition {
+            example: Some("mysql://user:pass@localhost:3306/myapp".to_owned()),
+            ..Definition::required(
+                "MYSQL_URL",
+                "MySQL connection URL — connection string for your database instance. Alternatively, set the discrete MYSQL_HOST / MYSQL_PORT / MYSQL_DATABASE / MYSQL_USER / MYSQL_PASSWORD vars instead — either form fully configures the connection on its own.",
+            )
+        });
+    }
+
     pub fn is_closed(&self) -> bool {
         self.pool.is_closed()
     }
@@ -74,7 +189,15 @@ impl Mysql {
         options: MySqlConnectOptions,
         reporter: FailureReporter,
     ) -> Result<Self, DatabaseError> {
-        let pool = standard_pool(reporter.clone())
+        Self::open_with_settings(options, MysqlSettings::default(), reporter).await
+    }
+
+    async fn open_with_settings(
+        options: MySqlConnectOptions,
+        settings: MysqlSettings,
+        reporter: FailureReporter,
+    ) -> Result<Self, DatabaseError> {
+        let pool = standard_pool(settings, reporter.clone())
             .connect_with(isolated_options(options))
             .await
             .map_err(|error| reporter.driver(Operation::Open, error))?;
@@ -91,7 +214,7 @@ impl Mysql {
             .map_err(|error| configuration(sqlx::Error::Configuration(Box::new(error))))?;
         let options =
             isolated_options(MySqlConnectOptions::from_url(&server_url).map_err(configuration)?);
-        let initial = match standard_pool(reporter.clone())
+        let initial = match standard_pool(MysqlSettings::default(), reporter.clone())
             .connect_with(options.clone())
             .await
         {
@@ -117,7 +240,7 @@ impl Mysql {
             .execute(format!("CREATE DATABASE IF NOT EXISTS `{identifier}`").as_str())
             .await
             .map_err(|error| reporter.driver(Operation::Migrate, error))?;
-        let pool = standard_pool(reporter.clone())
+        let pool = standard_pool(MysqlSettings::default(), reporter.clone())
             .connect_with(options)
             .await
             .map_err(configuration)?;
@@ -141,20 +264,21 @@ fn environment_options(
             )))
         })?;
     let mut options = MySqlConnectOptions::new().database(database.expose());
-    if let Some(host) = lookup("MYSQL_HOST") {
-        options = options.host(host.expose());
+    if let Some(host) = lookup("MYSQL_HOST").filter(|value| !value.expose().trim().is_empty()) {
+        options = options.host(host.expose().trim());
     }
-    if let Some(port) = lookup("MYSQL_PORT") {
+    if let Some(port) = lookup("MYSQL_PORT").filter(|value| !value.expose().trim().is_empty()) {
         options = options.port(
             port.expose()
+                .trim()
                 .parse()
                 .map_err(|error| sqlx::Error::Configuration(Box::new(error)))?,
         );
     }
-    if let Some(username) = lookup("MYSQL_USER") {
-        options = options.username(username.expose());
+    if let Some(username) = lookup("MYSQL_USER").filter(|value| !value.expose().trim().is_empty()) {
+        options = options.username(username.expose().trim());
     }
-    if let Some(password) = lookup("MYSQL_PASSWORD") {
+    if let Some(password) = lookup("MYSQL_PASSWORD").filter(|value| !value.expose().is_empty()) {
         options = options.password(password.expose());
     }
     Ok(options)
@@ -201,22 +325,25 @@ mod environment_tests {
     }
 }
 
-fn standard_pool(reporter: FailureReporter) -> MySqlPoolOptions {
-    MySqlPoolOptions::new().after_release(move |connection, _| {
-        let reporter = reporter.clone();
-        Box::pin(async move {
-            for statement in [
-                "ROLLBACK",
-                "SET SESSION autocommit = 1, sql_mode = DEFAULT, time_zone = '+00:00'",
-            ] {
-                if let Err(error) = (&mut *connection).execute(statement).await {
-                    reporter.driver(Operation::Reset, error);
-                    return Ok(false);
+fn standard_pool(settings: MysqlSettings, reporter: FailureReporter) -> MySqlPoolOptions {
+    MySqlPoolOptions::new()
+        .max_connections(settings.max_connections.get())
+        .acquire_timeout(settings.acquire_timeout)
+        .after_release(move |connection, _| {
+            let reporter = reporter.clone();
+            Box::pin(async move {
+                for statement in [
+                    "ROLLBACK",
+                    "SET SESSION autocommit = 1, sql_mode = DEFAULT, time_zone = '+00:00'",
+                ] {
+                    if let Err(error) = (&mut *connection).execute(statement).await {
+                        reporter.driver(Operation::Reset, error);
+                        return Ok(false);
+                    }
                 }
-            }
-            Ok(true)
+                Ok(true)
+            })
         })
-    })
 }
 
 fn error_number(error: &sqlx::Error) -> Option<u16> {
@@ -246,7 +373,10 @@ async fn query_with_limit<'a>(
     values: &'a [Parameter<'a>],
     max_rows: Option<usize>,
 ) -> Result<InspectionResult, DatabaseError> {
-    let syntax = if text.contains('\\') || text.contains("/*!") || text.contains("/*M!") {
+    let has_placeholder = text.contains('$') || text.contains('?');
+    let syntax = if has_placeholder
+        && (text.contains('\\') || text.contains("/*!") || text.contains("/*M!"))
+    {
         let (mode, version): (String, String) =
             sqlx::query_as("SELECT @@SESSION.sql_mode, VERSION()")
                 .fetch_one(&mut *connection)

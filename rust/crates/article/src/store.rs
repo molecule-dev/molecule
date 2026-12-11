@@ -24,7 +24,9 @@ use crate::model::{
     Article, AuthorChange, Fields, NewArticle, PreserveSlug, PublicAuthor, Status, UpdateArticle,
     iso,
 };
-use crate::{SEARCH_INDEX, search::ArticleSearch};
+use crate::{
+    FAVORITE_REACTION, RESERVED_ARTICLE_SLUGS, RESOURCE_TYPE, SEARCH_INDEX, search::ArticleSearch,
+};
 
 const SCHEMA: &str = r#"CREATE TABLE IF NOT EXISTS articles (
     id UUID PRIMARY KEY NOT NULL, slug VARCHAR(255) NOT NULL UNIQUE,
@@ -59,8 +61,8 @@ const UPGRADES: [(&str, &str, &str); 4] = [
         "INTEGER NOT NULL DEFAULT 0 CHECK (position >= 0)",
     ),
 ];
-const ARTICLE: &str = "article";
-const FAVORITE: &str = "favorite";
+const ARTICLE: &str = RESOURCE_TYPE;
+const FAVORITE: &str = FAVORITE_REACTION;
 const WRITE_ATTEMPTS: u8 = 12;
 
 #[derive(Clone, Copy, Debug)]
@@ -157,7 +159,7 @@ impl ArticlesStore {
             |candidate| {
                 let candidate = candidate.to_owned();
                 async move {
-                    if matches!(candidate.as_str(), "feed" | "tags") {
+                    if RESERVED_ARTICLE_SLUGS.contains(&candidate.as_str()) {
                         return Ok(true);
                     }
                     Ok(find_slug(&self.data(), &candidate)
@@ -421,6 +423,11 @@ impl ArticlesStore {
                 if removed.is_empty() {
                     return Ok::<_, DatabaseError>(AuthorChange::NotFound);
                 }
+                data.delete_where(
+                    &column("article_tags"),
+                    &[equals("articleId", Parameter::Uuid(current.id))],
+                )
+                .await?;
                 let id = current.id.to_string();
                 let filters = resource_filters(&id);
                 for table in [
@@ -450,9 +457,6 @@ impl ArticlesStore {
         viewer: Uuid,
         enabled: bool,
     ) -> Result<Option<Article>, DatabaseError> {
-        if !self.has_table("reactions").await? {
-            return Ok(None);
-        }
         let slug = slug.to_owned();
         let row = with_transaction(self.database.as_ref(), |transaction| Box::pin(async move {
             // Serialize the favorite with draft transitions and deletes. SQLite takes
@@ -617,6 +621,28 @@ impl ArticlesStore {
         Ok(result)
     }
 
+    async fn table_columns(&self, table: &str) -> Result<BTreeSet<String>, DatabaseError> {
+        let (sql, column_key) = match self.dialect {
+            Dialect::Sqlite => (
+                format!("SELECT name FROM pragma_table_info('{table}')"),
+                "name",
+            ),
+            Dialect::Postgres => (
+                "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1".to_owned(),
+                "column_name",
+            ),
+        };
+        let result = match self.dialect {
+            Dialect::Sqlite => self.database.query(&sql, &[]).await?,
+            Dialect::Postgres => self.database.query(&sql, &[Parameter::Text(table)]).await?,
+        };
+        Ok(result
+            .rows
+            .into_iter()
+            .filter_map(|mut row| optional_text(&mut row, column_key))
+            .collect())
+    }
+
     async fn authors(
         &self,
         rows: &[Stored],
@@ -624,6 +650,14 @@ impl ArticlesStore {
         if !self.has_table("users").await? {
             return Ok(BTreeMap::new());
         }
+        let available = self.table_columns("users").await?;
+        if !available.contains("id") {
+            return Ok(BTreeMap::new());
+        }
+        let selected: Vec<&str> = ["id", "username", "name", "bio", "avatar"]
+            .into_iter()
+            .filter(|col| available.contains(*col))
+            .collect();
         let ids = rows
             .iter()
             .map(|row| row.author_id.to_string())
@@ -633,9 +667,8 @@ impl ArticlesStore {
             .map(|index| format!("${index}"))
             .collect::<Vec<_>>()
             .join(",");
-        let sql = format!(
-            "SELECT id, username, name, bio, avatar FROM users WHERE CAST(id AS TEXT) IN ({slots})"
-        );
+        let columns = selected.join(", ");
+        let sql = format!("SELECT {columns} FROM users WHERE CAST(id AS TEXT) IN ({slots})");
         self.database
             .query(&sql, &params)
             .await?

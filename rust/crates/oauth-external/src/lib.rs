@@ -25,6 +25,23 @@ use url::{Url, form_urlencoded};
 use jwks::{KeyFailure, MicrosoftKeys};
 pub use jwks::{MicrosoftClaims, microsoft_issuers};
 
+/// Default Microsoft OAuth scopes requested when none are supplied.
+pub const MICROSOFT_DEFAULT_SCOPE: &str = "openid email profile User.Read";
+/// Default Microsoft Graph `/me` endpoint.
+pub const MICROSOFT_GRAPH_ME_URL: &str = "https://graph.microsoft.com/v1.0/me";
+
+/// Build the Microsoft Entra ID JWKS discovery URL for a tenant.
+pub fn microsoft_jwks_url(tenant: &str) -> Url {
+    let tenant = if tenant.is_empty() { "common" } else { tenant };
+    let mut endpoint = Url::parse("https://login.microsoftonline.com").expect("valid base URL");
+    endpoint
+        .path_segments_mut()
+        .expect("HTTP URL accepts path segments")
+        .push(tenant)
+        .extend(["discovery", "v2.0", "keys"]);
+    endpoint
+}
+
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 const EXCHANGE_OPERATION: &str = "exchangeCodeForTokens";
@@ -414,7 +431,15 @@ impl ExternalOAuth {
     }
 
     pub fn from_environment(kind: Kind) -> Result<Self, HttpError> {
-        let read = |key| nonempty(std::env::var(format!("{}_{key}", kind.prefix())).ok());
+        Self::from_env_with(kind, |key| std::env::var(key).ok())
+    }
+
+    /// Construct an OAuth provider from an arbitrary environment lookup function.
+    pub fn from_env_with<F>(kind: Kind, mut get: F) -> Result<Self, HttpError>
+    where
+        F: FnMut(&str) -> Option<String>,
+    {
+        let mut read = |key: &str| nonempty(get(&format!("{}_{key}", kind.prefix())));
         let tenant = read("TENANT_ID");
         let mut options = Options::for_provider(kind, tenant.as_deref())?;
         for (property, key) in [
@@ -430,13 +455,70 @@ impl ExternalOAuth {
             options.emails_endpoint =
                 Some(Url::parse(&value).map_err(|_| HttpError::InvalidConfiguration)?);
         }
-        options.redirect_uri = std::env::var("APP_ORIGIN").ok();
-        Self::new(
-            kind,
-            read("CLIENT_ID"),
-            read("CLIENT_SECRET").map(SecretValue::new),
-            options,
-        )
+        let client_id = read("CLIENT_ID");
+        let client_secret = read("CLIENT_SECRET").map(SecretValue::new);
+        options.redirect_uri = get("APP_ORIGIN");
+        Self::new(kind, client_id, client_secret, options)
+    }
+
+    /// Build the authorization URL, optionally overriding the provider's default scope.
+    pub fn authorize_url_with_scope(
+        &self,
+        params: AuthorizeParams<'_>,
+        scope_override: Option<&str>,
+    ) -> Result<Option<String>, HttpError> {
+        let Some(client_id) = &self.client_id else {
+            return Ok(None);
+        };
+        if trim_coercion_whitespace(params.state).is_empty() {
+            return Err(HttpError::InvalidRequest);
+        }
+        let scope = scope_override
+            .filter(|value| !value.is_empty())
+            .unwrap_or(self.scope.as_str());
+        let mut url = self.authorize_endpoint.clone();
+        let reserved = [
+            "client_id",
+            "redirect_uri",
+            "response_type",
+            "response_mode",
+            "state",
+            "scope",
+            "code_challenge",
+            "code_challenge_method",
+        ];
+        let existing: Vec<_> = url
+            .query_pairs()
+            .into_owned()
+            .filter(|(key, _)| !reserved.contains(&key.as_str()))
+            .collect();
+        {
+            let mut query = url.query_pairs_mut();
+            query.clear().extend_pairs(existing).extend_pairs([
+                ("client_id", client_id.as_str()),
+                ("state", params.state),
+                ("scope", scope),
+            ]);
+            if self.kind != Kind::Github {
+                query.append_pair("response_type", "code");
+            }
+            if self.kind == Kind::Microsoft {
+                query.append_pair("response_mode", "query");
+            }
+            if let Some(redirect) = params.redirect_uri.filter(|value| !value.is_empty()) {
+                query.append_pair("redirect_uri", redirect);
+            }
+            if let Some(challenge) = params
+                .code_challenge
+                .filter(|value| !value.is_empty() && self.kind.uses_pkce())
+            {
+                query.append_pair("code_challenge", challenge).append_pair(
+                    "code_challenge_method",
+                    params.code_challenge_method.as_str(),
+                );
+            }
+        }
+        Ok(Some(url.to_string()))
     }
 
     pub async fn exchange_code(
@@ -541,6 +623,8 @@ impl ExternalOAuth {
         &self,
         access_token: &SecretValue,
     ) -> Result<OAuthUserProps, HttpError> {
+        bearer_value(access_token.expose())
+            .inspect_err(|_| self.report_failure(PROFILE_OPERATION, OAuthFailure::Response))?;
         let mut profile: Map<String, Value> = fetch_bearer(&self.profile_endpoint, access_token)
             .await
             .inspect_err(|_| self.report_failure(PROFILE_OPERATION, OAuthFailure::Transport))?;
@@ -624,7 +708,9 @@ impl ExternalOAuth {
             return Err(HttpError::Rejected(status.as_u16()));
         }
         let body: TokenResponse = json(response).await.map_err(|error| {
-            if self.kind == Kind::Twitter && status == StatusCode::BAD_REQUEST {
+            if matches!(self.kind, Kind::Twitter | Kind::Microsoft)
+                && status == StatusCode::BAD_REQUEST
+            {
                 self.report_failure(operation, OAuthFailure::Transport);
                 HttpError::Rejected(status.as_u16())
             } else {
@@ -708,55 +794,7 @@ impl OAuthProvider for ExternalOAuth {
     }
 
     fn authorize_url(&self, params: AuthorizeParams<'_>) -> Result<Option<String>, HttpError> {
-        let Some(client_id) = &self.client_id else {
-            return Ok(None);
-        };
-        if trim_coercion_whitespace(params.state).is_empty() {
-            return Err(HttpError::InvalidRequest);
-        }
-        let mut url = self.authorize_endpoint.clone();
-        let reserved = [
-            "client_id",
-            "redirect_uri",
-            "response_type",
-            "response_mode",
-            "state",
-            "scope",
-            "code_challenge",
-            "code_challenge_method",
-        ];
-        let existing: Vec<_> = url
-            .query_pairs()
-            .into_owned()
-            .filter(|(key, _)| !reserved.contains(&key.as_str()))
-            .collect();
-        {
-            let mut query = url.query_pairs_mut();
-            query.clear().extend_pairs(existing).extend_pairs([
-                ("client_id", client_id.as_str()),
-                ("state", params.state),
-                ("scope", self.scope.as_str()),
-            ]);
-            if self.kind != Kind::Github {
-                query.append_pair("response_type", "code");
-            }
-            if self.kind == Kind::Microsoft {
-                query.append_pair("response_mode", "query");
-            }
-            if let Some(redirect) = params.redirect_uri.filter(|value| !value.is_empty()) {
-                query.append_pair("redirect_uri", redirect);
-            }
-            if let Some(challenge) = params
-                .code_challenge
-                .filter(|value| !value.is_empty() && self.kind.uses_pkce())
-            {
-                query.append_pair("code_challenge", challenge).append_pair(
-                    "code_challenge_method",
-                    params.code_challenge_method.as_str(),
-                );
-            }
-        }
-        Ok(Some(url.to_string()))
+        self.authorize_url_with_scope(params, None)
     }
 
     async fn verify(&self, params: VerifyParams<'_>) -> Result<Option<OAuthUserProps>, HttpError> {

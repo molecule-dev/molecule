@@ -31,14 +31,15 @@ pub(super) fn send(value: &Value) -> Result<(String, Vec<Attachment>), Error> {
     let body = message_body(fields, &mut issues);
     let attachments = match fields.get("attachments") {
         None => Vec::new(),
-        Some(Value::Array(values)) if values.len() <= 20 => values
-            .iter()
-            .enumerate()
-            .filter_map(|(index, value)| attachment(value, index, &mut issues))
-            .collect(),
-        Some(Value::Array(_)) => {
-            issues.push("attachments", "Too big: expected array to have <=20 items");
-            Vec::new()
+        Some(Value::Array(values)) => {
+            if values.len() > 20 {
+                issues.push("attachments", "Too big: expected array to have <=20 items");
+            }
+            values
+                .iter()
+                .enumerate()
+                .filter_map(|(index, value)| attachment(value, index, &mut issues))
+                .collect()
         }
         value => {
             issues.expected("attachments", "array", value);

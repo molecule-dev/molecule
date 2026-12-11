@@ -371,6 +371,292 @@ async fn contract(database: Arc<dyn Database>) {
     database.close().await;
 }
 
+#[tokio::test]
+async fn rooms_validates_inputs_enforces_private_rooms_error_messages_and_subscriber_cleanup() {
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let realtime = Arc::new(Realtime::new(Arc::new(Registry::default())));
+    let rooms = Rooms::open(
+        database.clone(),
+        realtime.clone(),
+        Arc::new(|request| Box::pin(identify_from_fixture_header(request))),
+    )
+    .await
+    .unwrap();
+
+    let host = Uuid::new_v4();
+    let guest = Uuid::new_v4();
+    let outsider = Uuid::new_v4();
+    let explicit_id = Uuid::new_v4();
+
+    // Validation errors on create_room.
+    for invalid in [
+        Create {
+            id: None,
+            kind: String::new(),
+            owner_id: host,
+            capacity: None,
+            join_code: None,
+            is_public: None,
+        },
+        Create {
+            id: None,
+            kind: "k".repeat(65),
+            owner_id: host,
+            capacity: None,
+            join_code: None,
+            is_public: None,
+        },
+        Create {
+            id: None,
+            kind: "quiz".into(),
+            owner_id: host,
+            capacity: Some(0),
+            join_code: None,
+            is_public: None,
+        },
+        Create {
+            id: None,
+            kind: "quiz".into(),
+            owner_id: host,
+            capacity: None,
+            join_code: Some("c".repeat(65)),
+            is_public: None,
+        },
+    ] {
+        assert!(matches!(
+            rooms.create_room(invalid).await,
+            Err(Error::InvalidInput)
+        ));
+    }
+
+    // Explicit id + private room without join code.
+    let private_room = rooms
+        .create_room(Create {
+            id: Some(explicit_id),
+            kind: "private-quiz".into(),
+            owner_id: host,
+            capacity: Some(1),
+            join_code: None,
+            is_public: Some(false),
+        })
+        .await
+        .unwrap();
+    assert_eq!(private_room.id, explicit_id);
+    assert!(!private_room.is_public);
+    assert!(matches!(
+        rooms.join_room(private_room.id, outsider, None).await,
+        Err(Error::InvalidJoinCode(id)) if id == private_room.id
+    ));
+    // Host re-join is idempotent even on private room at capacity 1.
+    let host_member = rooms.join_room(private_room.id, host, None).await.unwrap();
+    assert_eq!(host_member.role, Role::Host);
+    // Host cannot leave via leave_room (must close_room).
+    rooms.leave_room(private_room.id, host).await.unwrap();
+    assert_eq!(
+        rooms
+            .assert_can_act(private_room.id, host, Some(Role::Host))
+            .await
+            .unwrap()
+            .role,
+        Role::Host
+    );
+
+    // Exact TS error Display strings.
+    let missing = Uuid::new_v4();
+    assert_eq!(
+        Error::NotFound(missing).to_string(),
+        format!("Room not found: {missing}")
+    );
+    assert_eq!(
+        Error::AtCapacity {
+            room: explicit_id,
+            capacity: 3
+        }
+        .to_string(),
+        format!("Room {explicit_id} is at capacity (3)")
+    );
+    assert_eq!(
+        Error::InvalidJoinCode(explicit_id).to_string(),
+        format!("Invalid join code for room {explicit_id}")
+    );
+    assert_eq!(
+        Error::Unauthorized {
+            room: explicit_id,
+            user: outsider,
+            required: Some(Role::Host)
+        }
+        .to_string(),
+        format!("User {outsider} is not authorised as host on room {explicit_id}")
+    );
+    assert_eq!(
+        Error::Unauthorized {
+            room: explicit_id,
+            user: outsider,
+            required: None
+        }
+        .to_string(),
+        format!("User {outsider} is not a member of room {explicit_id}")
+    );
+
+    // Broadcast before realtime provider is set returns MissingProvider.
+    assert!(matches!(
+        rooms
+            .broadcast(
+                private_room.id,
+                host,
+                Role::Host,
+                "question".into(),
+                json!({}),
+                None
+            )
+            .await,
+        Err(Error::Transport(RealtimeError::MissingProvider))
+    ));
+    // Invalid broadcast event names rejected before transport.
+    for bad_kind in ["", "molecule:join"] {
+        assert!(matches!(
+            rooms
+                .broadcast(
+                    private_room.id,
+                    host,
+                    Role::Host,
+                    bad_kind.into(),
+                    json!({}),
+                    None
+                )
+                .await,
+            Err(Error::InvalidInput)
+        ));
+    }
+
+    // Wire WS transport and test public room, guest broadcast, guard non-room pass-through, and subscriber cleanup.
+    let ws = Arc::new(Ws::default());
+    realtime.set_provider(ws.clone());
+    let public_room = rooms
+        .create_room(Create {
+            id: None,
+            kind: "open-quiz".into(),
+            owner_id: host,
+            capacity: Some(3),
+            join_code: None,
+            is_public: None,
+        })
+        .await
+        .unwrap();
+    rooms.join_room(public_room.id, guest, None).await.unwrap();
+    // Host satisfies required Role::Guest (host >= guest).
+    assert_eq!(
+        rooms
+            .assert_can_act(public_room.id, host, Some(Role::Guest))
+            .await
+            .unwrap()
+            .role,
+        Role::Host
+    );
+
+    let (url, server) = serve_fixture_websocket(ws).await;
+    let mut socket = connect(&url, guest).await;
+
+    // Non-room channel passes rooms guard; malformed realtime-rooms UUID is denied.
+    socket
+        .send(Message::Text(
+            json!({"event":"molecule:join","data":{"room":"other-channel"}})
+                .to_string()
+                .into(),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(next(&mut socket).await["event"], "molecule:joined");
+    assert_eq!(next(&mut socket).await["event"], "molecule:presence");
+
+    socket
+        .send(Message::Text(
+            json!({"event":"molecule:join","data":{"room":"realtime-rooms:not-a-uuid"}})
+                .to_string()
+                .into(),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(next(&mut socket).await["event"], "molecule:join-denied");
+
+    let channel = channel_for(public_room.id);
+    socket
+        .send(Message::Text(
+            json!({"event":"molecule:join","data":{"room":channel}})
+                .to_string()
+                .into(),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(next(&mut socket).await["event"], "molecule:joined");
+    assert_eq!(next(&mut socket).await["event"], "molecule:presence");
+
+    // Multiple subscribers receive once; dropping all subscribers cleans up channel cleanly.
+    let mut sub1 = rooms.subscribe(public_room.id, host).await.unwrap();
+    let mut sub2 = rooms.subscribe(public_room.id, guest).await.unwrap();
+    let sent = rooms
+        .broadcast(
+            public_room.id,
+            guest,
+            Role::Guest,
+            "answer".into(),
+            json!({"choice":2}),
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        timeout(Duration::from_secs(2), sub1.receive())
+            .await
+            .unwrap()
+            .unwrap(),
+        sent
+    );
+    assert_eq!(
+        timeout(Duration::from_secs(2), sub2.receive())
+            .await
+            .unwrap()
+            .unwrap(),
+        sent
+    );
+    drop(sub1);
+    drop(sub2);
+
+    // Fresh subscription after full cleanup starts clean and receives subsequent broadcasts.
+    let mut fresh = rooms.subscribe(public_room.id, host).await.unwrap();
+    let second = rooms
+        .broadcast(
+            public_room.id,
+            host,
+            Role::Guest,
+            "reveal".into(),
+            json!(true),
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        timeout(Duration::from_secs(2), fresh.receive())
+            .await
+            .unwrap()
+            .unwrap(),
+        second
+    );
+
+    rooms.close_room(public_room.id, host).await.unwrap();
+    rooms.close_room(private_room.id, host).await.unwrap();
+    assert!(matches!(
+        fresh.receive().await,
+        Err(Error::Unauthorized { .. })
+    ));
+    server.abort();
+    database.close().await;
+}
+
 async fn identify_from_fixture_header(request: JoinRequest) -> Result<Option<Uuid>, RealtimeError> {
     Ok(request
         .headers

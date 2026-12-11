@@ -56,7 +56,7 @@ pub struct Stability {
 impl Stability {
     pub fn new(key: &SecretValue, config: StabilityConfig) -> Result<Self, HttpError> {
         let mut endpoint =
-            Url::parse(&config.base_url).map_err(|_| HttpError::InvalidConfiguration)?;
+            Url::parse(config.base_url.trim()).map_err(|_| HttpError::InvalidConfiguration)?;
         if !secure_endpoint(&endpoint)
             || key.expose().trim().is_empty()
             || config.default_model.is_empty()
@@ -87,17 +87,22 @@ impl Stability {
             std::env::var("STABILITY_API_KEY").map_err(|_| HttpError::InvalidConfiguration)?,
         );
         let mut config = StabilityConfig::default();
-        if let Ok(url) = std::env::var("STABILITY_BASE_URL") {
+        if let Ok(url) = std::env::var("STABILITY_BASE_URL")
+            && !url.trim().is_empty()
+        {
             config.base_url = url;
         }
         Self::new(&key, config)
     }
 
     pub fn register_secrets(definitions: &Definitions) {
-        definitions.register(Definition::required(
+        let mut definition = Definition::required(
             "STABILITY_API_KEY",
-            "Stability AI bearer key for image generation.",
-        ));
+            "Stability AI API key — Create an API key under Account → API keys on the Stability platform.",
+        );
+        definition.help_url = Some("https://platform.stability.ai/account/keys".to_owned());
+        definition.example = Some("sk-...".to_owned());
+        definitions.register(definition);
     }
 
     async fn request(

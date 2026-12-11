@@ -20,7 +20,7 @@ use molecule_api::{
         Attachment, Header, InboundEmail, InboundEmailProvider, InboundError, Payload, Reply,
         ReplyResult, Result,
     },
-    secrets::SecretValue,
+    secrets::{Definition, Definitions, SecretValue},
 };
 use serde_json::{Map, Value};
 use sha2::Sha256;
@@ -32,6 +32,7 @@ const DEFAULT_WINDOW_SECONDS: u64 = 300;
 const INBOX_MEMO_LIMIT: usize = 1000;
 const MAX_WEBHOOK_BYTES: usize = 2 * 1024 * 1024;
 
+#[derive(Debug)]
 pub struct AgentMailOptions {
     pub api_key: Option<SecretValue>,
     pub webhook_secret: Option<SecretValue>,
@@ -64,6 +65,50 @@ pub struct AgentMailInbound {
 }
 
 impl AgentMailInbound {
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register(Definition {
+            help_url: Some("https://console.agentmail.to".to_owned()),
+            example: Some("am_...".to_owned()),
+            ..Definition::required(
+                "AGENTMAIL_API_KEY",
+                "AgentMail API key — AgentMail console → create an account and generate an API key from the dashboard.",
+            )
+        });
+        definitions.register(Definition {
+            help_url: Some("https://docs.agentmail.to/webhook-verification".to_owned()),
+            example: Some("whsec_...".to_owned()),
+            ..Definition::required(
+                "AGENTMAIL_WEBHOOK_SECRET",
+                "AgentMail webhook signing secret — The `secret` returned when the webhook is created (also readable from the console); verifies inbound webhook signatures.",
+            )
+        });
+        definitions.register(Definition {
+            required: false,
+            help_url: Some("https://docs.agentmail.to/api-reference/inboxes/create".to_owned()),
+            ..Definition::required(
+                "AGENTMAIL_INBOX_ID",
+                "AgentMail inbox ID — The `inbox_id` of the inbox that receives mail; when set, webhooks for other inboxes are rejected and replies are sent from this inbox.",
+            )
+        });
+        definitions.register(Definition {
+            required: false,
+            example: Some(DEFAULT_API.to_owned()),
+            default: Some(SecretValue::new(DEFAULT_API)),
+            ..Definition::required(
+                "AGENTMAIL_BASE_URL",
+                "AgentMail API base URL — Only set for a regional endpoint (EU: https://api.agentmail.eu); the default is fine.",
+            )
+        });
+        definitions.register(Definition {
+            required: false,
+            example: Some(DEFAULT_WINDOW_SECONDS.to_string()),
+            ..Definition::required(
+                "AGENTMAIL_INBOUND_REPLAY_WINDOW_SECONDS",
+                "AgentMail inbound replay window — Max age (seconds) of accepted inbound webhook signatures — replay protection; the default is fine.",
+            )
+        });
+    }
+
     pub fn new(options: AgentMailOptions) -> Result<Self> {
         let api = AgentApi::new(
             options.api_key,
@@ -135,10 +180,10 @@ impl InboundEmailProvider for AgentMailInbound {
         if body.len() > MAX_WEBHOOK_BYTES {
             return Ok(false);
         }
-        let Some(id) = header(headers, "svix-id", "webhook-id") else {
+        let Some(id) = exact_header(headers, "svix-id", "webhook-id") else {
             return Ok(false);
         };
-        let Some(timestamp) = header(headers, "svix-timestamp", "webhook-timestamp") else {
+        let Some(timestamp) = exact_header(headers, "svix-timestamp", "webhook-timestamp") else {
             return Ok(false);
         };
         if !timestamp.bytes().all(|value| value.is_ascii_digit()) {
@@ -161,10 +206,14 @@ impl InboundEmailProvider for AgentMailInbound {
         signer.update(timestamp.as_bytes());
         signer.update(b".");
         signer.update(body);
+        let sig_header = if headers.contains_key("svix-signature") {
+            "svix-signature"
+        } else {
+            "webhook-signature"
+        };
         let matched = headers
-            .get_all("svix-signature")
+            .get_all(sig_header)
             .iter()
-            .chain(headers.get_all("webhook-signature").iter())
             .filter_map(|value| value.to_str().ok())
             .flat_map(str::split_ascii_whitespace)
             .filter_map(|value| value.strip_prefix("v1,").and_then(decode_base64))
@@ -301,13 +350,13 @@ fn strings(value: Option<&Value>) -> Vec<String> {
         .collect()
 }
 
-fn header<'a>(headers: &'a HeaderMap, primary: &str, alias: &str) -> Option<&'a str> {
-    headers
-        .get(primary)
-        .or_else(|| headers.get(alias))?
-        .to_str()
-        .ok()
-        .and_then(nonempty)
+fn exact_header<'a>(headers: &'a HeaderMap, primary: &str, alias: &str) -> Option<&'a str> {
+    let raw = if headers.contains_key(primary) {
+        headers.get(primary)
+    } else {
+        headers.get(alias)
+    };
+    raw?.to_str().ok().filter(|value| !value.is_empty())
 }
 
 fn decode_base64(value: &str) -> Option<Vec<u8>> {

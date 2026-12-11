@@ -15,6 +15,9 @@ use serde_json::Value;
 use crate::{EquityClient, nonempty};
 
 const API_KEY: &str = "POLYGON_API_KEY";
+pub const POLYGON_RATE_LIMITED: &str = "RATE_LIMITED";
+pub const POLYGON_MISSING_API_KEY: &str = "MISSING_API_KEY";
+pub const POLYGON_UPSTREAM_ERROR: &str = "UPSTREAM_ERROR";
 
 /// Redact Polygon query credentials while preserving URL structure.
 pub fn sanitize_polygon_url(url: &str) -> String {
@@ -86,7 +89,9 @@ impl Polygon {
     pub fn from_environment() -> Result<Self, HttpError> {
         let key = std::env::var(API_KEY).ok();
         let mut config = PolygonConfig::default();
-        if let Ok(url) = std::env::var("POLYGON_BASE_URL") {
+        if let Ok(url) = std::env::var("POLYGON_BASE_URL")
+            && !url.trim().is_empty()
+        {
             config.base_url = url;
         }
         Self::new(key.as_deref(), config)

@@ -289,3 +289,160 @@ async fn agentmail_retains_upstream_rate_limit_status_and_delay() {
     );
     task.abort();
 }
+
+#[tokio::test]
+async fn agentmail_registers_secrets_enforces_header_precedence_and_handles_edge_cases() {
+    use molecule_api::{
+        bond::Registry,
+        email_inbound::{Attachment, InboundEmailClient},
+        secrets::Definitions,
+    };
+
+    // Secret definitions match TypeScript secrets.ts.
+    let definitions = Definitions::default();
+    AgentMailInbound::register_secrets(&definitions);
+    for (key, required) in [
+        ("AGENTMAIL_API_KEY", true),
+        ("AGENTMAIL_WEBHOOK_SECRET", true),
+        ("AGENTMAIL_INBOX_ID", false),
+        ("AGENTMAIL_BASE_URL", false),
+        ("AGENTMAIL_INBOUND_REPLAY_WINDOW_SECONDS", false),
+    ] {
+        let def = definitions.get(key).unwrap();
+        assert_eq!(def.required, required, "required mismatch for {key}");
+    }
+    assert_eq!(
+        definitions
+            .get("AGENTMAIL_BASE_URL")
+            .unwrap()
+            .default
+            .as_ref()
+            .map(SecretValue::expose),
+        Some("https://api.agentmail.to")
+    );
+
+    // Invalid base URLs rejected at construction.
+    for bad_url in [
+        "ftp://api.agentmail.to",
+        "https://api.agentmail.to?foo=1",
+        "https://api.agentmail.to#frag",
+    ] {
+        assert_eq!(
+            AgentMailInbound::new(AgentMailOptions {
+                base_url: bad_url.to_owned(),
+                ..AgentMailOptions::default()
+            })
+            .err(),
+            Some(InboundError::NotConfigured)
+        );
+    }
+
+    let agent = AgentMailInbound::new(AgentMailOptions {
+        replay_window_seconds: 0,
+        ..configured_options()
+    })
+    .unwrap();
+    let body = serde_json::to_vec(&fixture_body()).unwrap();
+    let now = Utc::now().timestamp();
+
+    // Header precedence: if svix-signature is present and forged, a valid webhook-signature MUST NOT bypass it.
+    let mut mixed = sign(&body, now, true);
+    mixed.insert(
+        "svix-signature",
+        HeaderValue::from_static("v1,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="),
+    );
+    assert!(!agent.verify_signature(&mixed, &body).await.unwrap());
+
+    // Whitespace-padded timestamp must be rejected (no silent trim).
+    let mut padded_ts = sign(&body, now, false);
+    padded_ts.insert("svix-timestamp", format!(" {now} ").parse().unwrap());
+    assert!(!agent.verify_signature(&padded_ts, &body).await.unwrap());
+
+    // Future timestamp beyond replay window rejected.
+    assert!(
+        !agent
+            .verify_signature(&sign(&body, now + 301, false), &body)
+            .await
+            .unwrap()
+    );
+
+    // Secret without whsec_ prefix still works.
+    let unprefixed = AgentMailInbound::new(AgentMailOptions {
+        webhook_secret: Some(SecretValue::new(STANDARD.encode(SIGNING_KEY))),
+        ..AgentMailOptions::default()
+    })
+    .unwrap();
+    assert!(
+        unprefixed
+            .verify_signature(&sign(&body, now, false), &body)
+            .await
+            .unwrap()
+    );
+
+    // Sub-event type `message.received.spam` accepted, `message.received_extra` rejected.
+    let mut spam = fixture_body();
+    spam["event_type"] = json!("message.received.spam");
+    let spam_raw = serde_json::to_vec(&spam).unwrap();
+    let parsed_spam = agent
+        .receive(&sign(&spam_raw, now, false), &spam_raw)
+        .await
+        .unwrap();
+    assert_eq!(parsed_spam.id, MESSAGE);
+
+    let mut bogus = fixture_body();
+    bogus["event_type"] = json!("message.received_extra");
+    let bogus_raw = serde_json::to_vec(&bogus).unwrap();
+    assert_eq!(
+        agent
+            .receive(&sign(&bogus_raw, now, false), &bogus_raw)
+            .await
+            .unwrap_err(),
+        InboundError::InvalidPayload
+    );
+
+    // Multiple trailing slashes on base_url and reply with bad email.id / non-inline attachment + InboundEmailClient wiring.
+    let srv = fixture().await;
+    let client_agent = std::sync::Arc::new(
+        AgentMailInbound::new(AgentMailOptions {
+            api_key: Some(SecretValue::new("rust-agentmail-fixture-api-key")),
+            base_url: format!("http://{}///", srv.address),
+            inbox_id: Some(INBOX.to_owned()),
+            trusted_download_sockets: vec![srv.address],
+            ..configured_options()
+        })
+        .unwrap(),
+    );
+    let registry = Registry::default();
+    let client = InboundEmailClient::new(&registry);
+    client.set_provider(client_agent.clone()).unwrap();
+    let mut bad_email = parsed_spam.clone();
+    bad_email.id = "..".to_owned();
+    assert!(matches!(
+        client
+            .reply_to(&bad_email, Reply::default())
+            .await
+            .unwrap_err(),
+        molecule_api::email_inbound::InboundEmailClientError::Provider(InboundError::InvalidReply)
+    ));
+    let mut inline_email = parsed_spam;
+    inline_email.from = FROM.to_owned();
+    let reply = client
+        .reply_to(
+            &inline_email,
+            Reply {
+                text_body: Some("rust reply text".to_owned()),
+                headers: Some([("X-Rust-Fixture".to_owned(), "rust-reply".to_owned())].into()),
+                attachments: Some(vec![Attachment {
+                    name: "rust-img.png".to_owned(),
+                    content_type: "image/png".to_owned(),
+                    content_base64: "AAECAw==".to_owned(),
+                    size_bytes: Some(4),
+                    content_id: Some("rust-fixture-inline".to_owned()),
+                }]),
+                ..Reply::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(reply.id, "<rust-fixture-reply@example.invalid>");
+}

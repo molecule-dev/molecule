@@ -5,14 +5,39 @@ use molecule_api::{
     database::{
         Cell, Database, DatabaseError, ErrorKind, Parameter, Row, Transaction, with_transaction,
     },
-    payments::PaymentMethod,
+    payments::{
+        PaymentAccountLookup, PaymentError, PaymentMethod, PaymentProvider, SetupIntent,
+        SetupIntentParams,
+    },
+    secrets::ConfigNotConfigured,
 };
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::PROVIDER_NAME;
+use crate::{PROVIDER_NAME, setup_intent_idempotency_key};
+
+pub const TABLE_NAME: &str = "payment_methods";
+pub const CUSTOMERS_TABLE_NAME: &str = "payment_method_customers";
 
 type Result<T> = std::result::Result<T, DatabaseError>;
+
+#[derive(Debug)]
+pub(crate) enum SetupIntentError {
+    NotConfigured(ConfigNotConfigured),
+    Unsupported,
+    InvalidProviderResponse,
+    CustomerConflict,
+    Failed,
+}
+
+impl From<DatabaseError> for SetupIntentError {
+    fn from(error: DatabaseError) -> Self {
+        match error.kind() {
+            ErrorKind::UniqueViolation => Self::CustomerConflict,
+            _ => Self::Failed,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Dialect {
@@ -93,7 +118,14 @@ impl PaymentMethodStore {
             .transpose()
     }
 
-    pub(crate) async fn customer(&self, user: Uuid) -> Result<Option<String>> {
+    pub async fn customer(&self, user: Uuid) -> Result<Option<String>> {
+        let stored = self.database.query(
+            "SELECT \"customerId\" FROM payment_method_customers WHERE \"userId\" = $1 AND provider = $2 AND \"customerId\" <> '' LIMIT 1",
+            &[Parameter::Uuid(user), Parameter::Text(PROVIDER_NAME)],
+        ).await?;
+        if let Some(mut row) = stored.rows.into_iter().next() {
+            return Ok(Some(text(&mut row, "customerId")?));
+        }
         let result = self.database.query(
             "SELECT \"providerCustomerId\" FROM payment_methods WHERE \"userId\" = $1 AND provider = $2 AND \"providerCustomerId\" <> '' ORDER BY \"createdAt\" ASC, id ASC LIMIT 1",
             &[Parameter::Uuid(user), Parameter::Text(PROVIDER_NAME)],
@@ -106,6 +138,83 @@ impl PaymentMethodStore {
             .transpose()
     }
 
+    pub(crate) async fn create_setup_intent(
+        &self,
+        user: Uuid,
+        provider: Arc<dyn PaymentProvider>,
+        records: Option<Arc<dyn PaymentAccountLookup>>,
+    ) -> std::result::Result<SetupIntent, SetupIntentError> {
+        let dialect = self.dialect;
+        with_transaction::<_, SetupIntentError>(self.database.as_ref(), move |transaction| {
+            Box::pin(async move {
+                lock_account(transaction, dialect, user).await?;
+                let stored = stored_customer_tx(transaction, user).await?;
+                let mut customer_id = stored.clone();
+                if customer_id.is_none() {
+                    customer_id = method_customer_tx(transaction, user).await?;
+                }
+                if customer_id.is_none() {
+                    if let Some(records) = records {
+                        if let Ok(Some(payment)) = records.lookup(user, PROVIDER_NAME).await {
+                            customer_id = payment
+                                .data
+                                .get("customerId")
+                                .and_then(|value| value.as_str())
+                                .filter(|value| !value.is_empty())
+                                .map(str::to_owned);
+                        }
+                    }
+                }
+                let idempotency_key =
+                    setup_intent_idempotency_key(user, Utc::now().timestamp_millis());
+                let intent = provider
+                    .setup_intent(SetupIntentParams {
+                        customer_id: customer_id.clone(),
+                        metadata: [("userId".to_owned(), user.to_string())].into(),
+                        idempotency_key: Some(idempotency_key),
+                    })
+                    .await
+                    .map_err(|error| match error {
+                        PaymentError::NotConfigured(cfg) => SetupIntentError::NotConfigured(cfg),
+                        PaymentError::Unsupported => SetupIntentError::Unsupported,
+                        _ => SetupIntentError::Failed,
+                    })?;
+                if intent.customer_id.is_empty()
+                    || intent.client_secret.is_empty()
+                    || intent.id.is_empty()
+                    || customer_id
+                        .as_deref()
+                        .is_some_and(|expected| expected != intent.customer_id)
+                {
+                    return Err(SetupIntentError::InvalidProviderResponse);
+                }
+                if stored.is_none() {
+                    let row = transaction
+                        .query(
+                            "INSERT INTO payment_method_customers (\"userId\", provider, \"customerId\") VALUES ($1, $2, $3) RETURNING \"customerId\"",
+                            &[
+                                Parameter::Uuid(user),
+                                Parameter::Text(PROVIDER_NAME),
+                                Parameter::Text(&intent.customer_id),
+                            ],
+                        )
+                        .await?
+                        .rows
+                        .into_iter()
+                        .next();
+                    let persisted = row
+                        .map(|mut row| text(&mut row, "customerId"))
+                        .transpose()?;
+                    if persisted.as_deref() != Some(intent.customer_id.as_str()) {
+                        return Err(SetupIntentError::CustomerConflict);
+                    }
+                }
+                Ok(intent)
+            })
+        })
+        .await
+    }
+
     pub async fn attach(&self, attachment: VerifiedAttachment) -> Result<SavedMethod> {
         if attachment.customer_id.is_empty() || attachment.method.id.is_empty() {
             return Err(DatabaseError::new(ErrorKind::InvalidParameters, None, None));
@@ -114,6 +223,24 @@ impl PaymentMethodStore {
         with_transaction(self.database.as_ref(), move |transaction| Box::pin(async move {
             let user = attachment.user_id;
             lock_account(transaction, dialect, user).await?;
+            match stored_customer_tx(transaction, user).await? {
+                Some(stored) if stored != attachment.customer_id => {
+                    return Err(DatabaseError::new(ErrorKind::UniqueViolation, None, None));
+                }
+                None => {
+                    transaction
+                        .query(
+                            "INSERT INTO payment_method_customers (\"userId\", provider, \"customerId\") VALUES ($1, $2, $3)",
+                            &[
+                                Parameter::Uuid(user),
+                                Parameter::Text(PROVIDER_NAME),
+                                Parameter::Text(&attachment.customer_id),
+                            ],
+                        )
+                        .await?;
+                }
+                Some(_) => {}
+            }
             let existing = transaction.query(
                 "SELECT * FROM payment_methods WHERE \"providerPaymentMethodId\" = $1",
                 &[Parameter::Text(&attachment.method.id)],
@@ -151,7 +278,7 @@ impl PaymentMethodStore {
         })).await
     }
 
-    pub(crate) async fn set_default(&self, user: Uuid, id: Uuid) -> Result<Option<SavedMethod>> {
+    pub async fn set_default(&self, user: Uuid, id: Uuid) -> Result<Option<SavedMethod>> {
         let dialect = self.dialect;
         with_transaction(self.database.as_ref(), move |transaction| {
             Box::pin(async move {
@@ -171,7 +298,7 @@ impl PaymentMethodStore {
         .await
     }
 
-    pub(crate) async fn remove(&self, user: Uuid, id: Uuid) -> Result<Option<SavedMethod>> {
+    pub async fn remove(&self, user: Uuid, id: Uuid) -> Result<Option<SavedMethod>> {
         let dialect = self.dialect;
         with_transaction(self.database.as_ref(), move |transaction| {
             Box::pin(async move {
@@ -193,6 +320,42 @@ impl PaymentMethodStore {
     }
 }
 
+async fn stored_customer_tx(
+    transaction: &mut dyn Transaction,
+    user: Uuid,
+) -> Result<Option<String>> {
+    let result = transaction
+        .query(
+            "SELECT \"customerId\" FROM payment_method_customers WHERE \"userId\" = $1 AND provider = $2 AND \"customerId\" <> '' LIMIT 1",
+            &[Parameter::Uuid(user), Parameter::Text(PROVIDER_NAME)],
+        )
+        .await?;
+    result
+        .rows
+        .into_iter()
+        .next()
+        .map(|mut row| text(&mut row, "customerId"))
+        .transpose()
+}
+
+async fn method_customer_tx(
+    transaction: &mut dyn Transaction,
+    user: Uuid,
+) -> Result<Option<String>> {
+    let result = transaction
+        .query(
+            "SELECT \"providerCustomerId\" FROM payment_methods WHERE \"userId\" = $1 AND provider = $2 AND \"providerCustomerId\" <> '' ORDER BY \"createdAt\" ASC, id ASC LIMIT 1",
+            &[Parameter::Uuid(user), Parameter::Text(PROVIDER_NAME)],
+        )
+        .await?;
+    result
+        .rows
+        .into_iter()
+        .next()
+        .map(|mut row| text(&mut row, "providerCustomerId"))
+        .transpose()
+}
+
 async fn lock_account(
     transaction: &mut dyn Transaction,
     dialect: Dialect,
@@ -200,7 +363,7 @@ async fn lock_account(
 ) -> Result<()> {
     match dialect {
         Dialect::Postgres => {
-            let scope = format!("payment-method:{user}");
+            let scope = format!("payment-methods:{user}");
             transaction
                 .query(
                     "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended($1, 0))",
@@ -211,7 +374,7 @@ async fn lock_account(
         Dialect::Sqlite => {
             transaction
                 .query(
-                    "UPDATE payment_methods SET \"isDefault\" = \"isDefault\" WHERE 0",
+                    "UPDATE payment_method_customers SET \"customerId\" = \"customerId\" WHERE 0",
                     &[],
                 )
                 .await?;

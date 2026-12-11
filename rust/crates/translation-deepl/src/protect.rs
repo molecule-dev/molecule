@@ -151,9 +151,19 @@ fn entity(text: &str) -> Option<(usize, char)> {
         "apos" => '\'',
         "nbsp" => '\u{a0}',
         rest if rest.starts_with("#x") => {
-            char::from_u32(u32::from_str_radix(&rest[2..], 16).ok()?)?
+            let digits = &rest[2..];
+            if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+                return None;
+            }
+            char::from_u32(u32::from_str_radix(digits, 16).ok()?)?
         }
-        rest if rest.starts_with('#') => char::from_u32(rest[1..].parse().ok()?)?,
+        rest if rest.starts_with('#') => {
+            let digits = &rest[1..];
+            if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+                return None;
+            }
+            char::from_u32(digits.parse().ok()?)?
+        }
         _ => return None,
     };
     Some((name.len() + 1, value))

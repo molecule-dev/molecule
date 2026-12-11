@@ -65,6 +65,11 @@ impl Mysql {
     }
 }
 
+/// Return whether `sql` is a single read-only MySQL inspection statement.
+pub fn is_read_only_mysql_statement(sql: &str) -> bool {
+    read_only_statement(sql)
+}
+
 fn read_only_statement(sql: &str) -> bool {
     // MySQL executes version comments as SQL while the generic parser treats them as comments.
     if sql.contains("/*!") || sql.contains("/*M!") {
@@ -86,11 +91,15 @@ fn read_only_statement(sql: &str) -> bool {
             matches!(statement.as_ref(), Statement::Query(_))
                 && statement.visit(&mut ReadOnlyQuery).is_continue()
         }
-        Statement::ShowColumns { .. }
+        Statement::ExplainTable { .. }
+        | Statement::ShowColumns { .. }
         | Statement::ShowTables { .. }
+        | Statement::ShowDatabases { .. }
         | Statement::ShowCreate { .. }
         | Statement::ShowVariables { .. }
-        | Statement::ShowStatus { .. } => true,
+        | Statement::ShowStatus { .. }
+        | Statement::ShowCollation { .. }
+        | Statement::ShowFunctions { .. } => true,
         _ => false,
     }
 }

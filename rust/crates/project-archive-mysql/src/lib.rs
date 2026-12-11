@@ -23,7 +23,12 @@ use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
 pub const KIND: &str = "mysql";
 const DEADLINE: Duration = Duration::from_secs(30 * 60);
-const HEADER: &[u8] = b"-- MySQL dump";
+const HEADERS: &[&[u8]] = &[
+    b"-- MySQL dump",
+    b"-- MariaDB dump",
+    b"/*!999999\\- enable the sandbox mode */",
+];
+const MAX_HEADER_LEN: usize = 39;
 const FOOTER: &[u8] = b"-- Dump completed on";
 
 #[async_trait]
@@ -85,7 +90,7 @@ impl MysqlState {
             ])
             .arg(&connection.database);
         let sql = capture(command, self.maximum.get(), DEADLINE).await?;
-        if !sql.starts_with(HEADER) || !has_footer(&sql) {
+        if !has_header(&sql) || !has_footer(&sql) {
             return Err(Error::InvalidArtifact);
         }
         Ok(sql)
@@ -181,17 +186,19 @@ impl ExternalStateProvider for MysqlState {
 
 async fn validate(mut file: tokio::fs::File, maximum: usize) -> Result<std::fs::File, Error> {
     let meta = file.metadata().await.map_err(|_| Error::Unavailable)?;
-    if !meta.is_file() || meta.len() < HEADER.len() as u64 {
+    if !meta.is_file() || meta.len() == 0 {
         return Err(Error::InvalidArtifact);
     }
     if meta.len() > maximum as u64 {
         return Err(Error::SizeLimit);
     }
-    let mut prefix = [0; HEADER.len()];
+    let prefix_len = usize::try_from(meta.len().min(MAX_HEADER_LEN as u64))
+        .map_err(|_| Error::InvalidArtifact)?;
+    let mut prefix = vec![0; prefix_len];
     file.read_exact(&mut prefix)
         .await
         .map_err(|_| Error::InvalidArtifact)?;
-    if prefix != HEADER {
+    if !has_header(&prefix) {
         return Err(Error::InvalidArtifact);
     }
     let end = meta.len().saturating_sub(512);
@@ -209,6 +216,10 @@ async fn validate(mut file: tokio::fs::File, maximum: usize) -> Result<std::fs::
     }
     file.rewind().await.map_err(|_| Error::Unavailable)?;
     Ok(file.into_std().await)
+}
+
+fn has_header(sql: &[u8]) -> bool {
+    HEADERS.iter().any(|header| sql.starts_with(header))
 }
 
 fn has_footer(sql: &[u8]) -> bool {

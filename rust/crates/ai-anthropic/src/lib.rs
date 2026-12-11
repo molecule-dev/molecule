@@ -6,14 +6,18 @@ mod wire;
 use std::time::Duration;
 
 use http::{HeaderName, HeaderValue, Method, header};
-use molecule_api::ai::{AiProvider, Chat, ChatError, ChatStream, Event, ResponseMeta};
+use molecule_api::ai::{
+    AiProvider, Chat, ChatError, ChatStream, Event, ProviderHttpRejection, RateLimitCallback,
+    RateLimitEvent, RateLimitUpstreamError, ResponseMeta,
+};
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use molecule_api_http::ai_transport::{
     GENERAL_ERROR, OVERLOADED, RATE_LIMITED, Sender, api_error, chat_stream, emit, forward,
-    retry_after, secure_endpoint,
+    secure_endpoint,
 };
 use molecule_api_http::sse::{Frame, Reader};
-use molecule_api_http::{Incoming, ServiceClient, json, send};
+use molecule_api_http::{Incoming, ServiceClient, body as response_body, json, send};
 use serde_json::Value;
 use url::Url;
 use uuid::Uuid;
@@ -48,34 +52,62 @@ pub struct Anthropic {
     http: ServiceClient,
     options: Options,
     endpoint: String,
+    rate_limit_observer: Option<RateLimitCallback>,
 }
 
 impl Anthropic {
     pub fn new(key: Option<&str>, options: Options) -> Result<Self, HttpError> {
         let url = Url::parse(&options.base_url).map_err(|_| HttpError::InvalidConfiguration)?;
         let key = key.filter(|value| !value.is_empty());
+        let official = url
+            .host_str()
+            .is_some_and(|host| host.trim_end_matches('.') == "api.anthropic.com");
         if !secure_endpoint(&url)
             || options.model.is_empty()
             || options.max_tokens == 0
-            || url.host_str() == Some("api.anthropic.com") && key.is_none()
+            || official && key.is_none()
         {
             return Err(HttpError::InvalidConfiguration);
         }
         let auth = key.map(|value| (HeaderName::from_static("x-api-key"), value.to_owned()));
         let http = ServiceClient::new(url.as_str(), auth, options.timeout)?;
-        let endpoint = format!("{}/v1/messages", url.origin().ascii_serialization());
+        let endpoint = format!(
+            "{}{}/v1/messages",
+            url.origin().ascii_serialization(),
+            url.path().trim_end_matches('/')
+        );
         Ok(Self {
             http,
             options,
             endpoint,
+            rate_limit_observer: None,
         })
+    }
+
+    /// Observe each upstream rate-limit or overload response before the retry decision is applied.
+    pub fn with_rate_limit_observer(mut self, observer: RateLimitCallback) -> Self {
+        self.rate_limit_observer = Some(observer);
+        self
+    }
+
+    /// Register Anthropic's required API key definition with the application secrets registry.
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut definition = Definition::required(
+            "ANTHROPIC_API_KEY",
+            "Anthropic API key — Create a key in the Anthropic Console under Settings → API keys.",
+        );
+        definition.help_url = Some("https://console.anthropic.com/settings/keys".to_owned());
+        definition.example = Some("sk-ant-api03-...".to_owned());
+        definitions.register(definition);
     }
 
     /// Resolve the configured Anthropic credential and optional custom endpoint.
     pub fn from_env() -> Result<Self, HttpError> {
         let key = std::env::var("ANTHROPIC_API_KEY").ok();
         let mut options = Options::default();
-        if let Ok(url) = std::env::var("ANTHROPIC_BASE_URL") {
+        if let Ok(url) = std::env::var("ANTHROPIC_BASE_URL")
+            && !url.is_empty()
+        {
             options.base_url = url;
         }
         Self::new(key.as_deref(), options)
@@ -103,7 +135,10 @@ impl Anthropic {
         let request_header =
             HeaderValue::from_str(&request_id).map_err(|_| HttpError::InvalidRequest)?;
         let (body, beta) = request::body(&mut params, &model, max_tokens);
-        let response = match self.post(&body, &request_header, &beta).await {
+        let response = match self
+            .post(&body, &request_header, &beta, &params, &model)
+            .await
+        {
             Ok(response) => response,
             Err(message) => return emit(tx, api_error(message)).await,
         };
@@ -142,6 +177,8 @@ impl Anthropic {
         body: &Value,
         request_id: &HeaderValue,
         beta: &str,
+        params: &Chat,
+        model: &str,
     ) -> Result<Incoming, &'static str> {
         for attempt in 0..=MAX_RETRIES {
             let mut request = self
@@ -159,16 +196,132 @@ impl Anthropic {
                 return Ok(response);
             }
             let status = response.status().as_u16();
-            let delay = retry_after(response.headers().get(header::RETRY_AFTER), attempt);
-            let detail = json::<Value>(response).await.unwrap_or_default();
-            if matches!(status, 429 | 503 | 529) && attempt < MAX_RETRIES {
+            let retry_after_seconds =
+                parse_retry_after_seconds(response.headers().get(header::RETRY_AFTER));
+            let rejected = response_body(response).await.unwrap_or_default();
+            let parsed = serde_json::from_slice::<Value>(&rejected).ok();
+            let rate_limited = matches!(status, 429 | 503 | 529);
+            let will_retry = rate_limited && attempt < MAX_RETRIES;
+            let delay = if will_retry {
+                retry_delay_ms(retry_after_seconds, attempt)
+            } else {
+                Duration::ZERO
+            };
+            if rate_limited
+                && (self.rate_limit_observer.is_some()
+                    || will_retry && params.on_provider_wait.is_some())
+            {
+                let event = RateLimitEvent {
+                    provider: self.name().to_owned(),
+                    model: model.to_owned(),
+                    status,
+                    attempt: attempt + 1,
+                    will_retry,
+                    retry_in_ms: u64::try_from(delay.as_millis())
+                        .expect("provider backoff fits in milliseconds"),
+                    retry_after_seconds,
+                    upstream_error: parse_upstream_error(parsed.as_ref(), &rejected),
+                };
+                if let Some(observer) = &self.rate_limit_observer {
+                    event.report(observer);
+                }
+                if will_retry {
+                    params.report_provider_wait(&event);
+                }
+            }
+            if will_retry {
                 tokio::time::sleep(delay).await;
                 continue;
             }
-            return Err(rejection(status, &detail["error"]));
+            let diagnostic = error_detail(parsed.as_ref(), &rejected);
+            if params.on_provider_http_error.is_some() {
+                let excerpt = diagnostic.map_or_else(
+                    || format!("HTTP {status}"),
+                    |text| text.chars().take(500).collect(),
+                );
+                params.report_provider_http_error(&ProviderHttpRejection {
+                    status,
+                    detail: Some(SecretValue::new(excerpt)),
+                });
+            }
+            return Err(rejection(status, diagnostic.unwrap_or_default()));
         }
         Err(GENERAL_ERROR)
     }
+}
+
+fn parse_retry_after_seconds(value: Option<&HeaderValue>) -> Option<u64> {
+    let raw = value?.to_str().ok()?.trim();
+    if raw.is_empty() || !raw.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    raw.parse::<u64>().ok()
+}
+
+fn retry_delay_ms(retry_after_seconds: Option<u64>, attempt: u64) -> Duration {
+    let base_ms = match retry_after_seconds {
+        Some(seconds) => seconds.saturating_mul(1_000).min(60_000),
+        None => 1_000_u64
+            .saturating_mul(1_u64 << attempt.min(5))
+            .min(30_000),
+    };
+    let bytes = Uuid::new_v4();
+    let jitter_ms = u64::from(u16::from_le_bytes([
+        bytes.as_bytes()[0],
+        bytes.as_bytes()[1],
+    ])) % 500;
+    Duration::from_millis(base_ms + jitter_ms)
+}
+
+fn parse_upstream_error(parsed: Option<&Value>, rejected: &[u8]) -> Option<RateLimitUpstreamError> {
+    let Some(parsed) = parsed else {
+        let trimmed = std::str::from_utf8(rejected).ok()?.trim();
+        if trimmed.is_empty() || trimmed.chars().count() > 500 {
+            return None;
+        }
+        return Some(RateLimitUpstreamError {
+            error_type: None,
+            message: Some(SecretValue::new(trimmed.to_owned())),
+        });
+    };
+    let error = parsed.get("error")?.as_object()?;
+    let error_type = error
+        .get("type")
+        .and_then(Value::as_str)
+        .or_else(|| error.get("code").and_then(Value::as_str))
+        .filter(|value| !value.is_empty())
+        .map(|value| SecretValue::new(value.to_owned()));
+    let message = error
+        .get("message")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+        .map(|value| SecretValue::new(value.chars().take(500).collect::<String>()));
+    if error_type.is_none() && message.is_none() {
+        return None;
+    }
+    Some(RateLimitUpstreamError {
+        error_type,
+        message,
+    })
+}
+
+fn error_detail<'a>(parsed: Option<&'a Value>, rejected: &'a [u8]) -> Option<&'a str> {
+    if let Some(message) = parsed
+        .and_then(|value| value.get("error"))
+        .and_then(|error| error.get("message"))
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+    {
+        return Some(message);
+    }
+    if parsed.is_none() {
+        let text = std::str::from_utf8(rejected).ok()?;
+        let len = text.encode_utf16().count();
+        if (1..200).contains(&len) {
+            return Some(text);
+        }
+    }
+    None
 }
 
 impl AiProvider for Anthropic {
@@ -217,29 +370,25 @@ async fn receive(
     }
 }
 
-fn rejection(status: u16, detail: &Value) -> &'static str {
+fn has_ordered_terms(haystack: &str, first: &str, second: &str) -> bool {
+    haystack
+        .find(first)
+        .is_some_and(|index| haystack[index + first.len()..].contains(second))
+}
+
+fn rejection(status: u16, detail: &str) -> &'static str {
     match status {
         429 => RATE_LIMITED,
         401 => "AI service configuration error.",
         400 => {
-            let detail = detail["message"]
-                .as_str()
-                .unwrap_or_default()
-                .to_ascii_lowercase();
-            if [
-                "prompt is too long",
-                "too many tokens",
-                "context length",
-                "token limit",
-            ]
-            .iter()
-            .any(|phrase| detail.contains(phrase))
+            let detail = detail.to_ascii_lowercase();
+            if detail.contains("prompt is too long")
+                || detail.contains("too many tokens")
+                || has_ordered_terms(&detail, "token", "limit")
+                || has_ordered_terms(&detail, "context", "length")
             {
                 "Conversation too long for the model's context window. Use /compact to free space, or start a new conversation."
-            } else if ["credit balance", "billing"]
-                .iter()
-                .any(|phrase| detail.contains(phrase))
-            {
+            } else if detail.contains("credit balance") || detail.contains("billing") {
                 "AI service is unavailable — provider credit balance too low."
             } else {
                 "AI request was invalid — check the model and request parameters."

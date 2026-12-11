@@ -3,19 +3,20 @@ use std::{sync::Arc, time::Duration};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use http::{Method, header};
 use molecule_api::{
+    analytics::{BondFailure, BondFailures},
     bond::Registry,
     email::{
         Address, EMAILS, EmailError, EmailTransport, Message, Recipients, SendFuture, SendResult,
     },
     http::HttpError,
-    secrets::{self, Definition, Definitions},
+    secrets::{self, ConfigNotConfigured, Definition, Definitions},
 };
 use molecule_api_http::ai_transport::secure_endpoint;
 use molecule_api_http::{ServiceClient, json as read_json, send};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use url::Url;
 
-use crate::smtp::attachment_bytes;
+use crate::smtp::{attachment_bytes, is_forbidden_custom_header};
 
 const API_KEY: &str = "SENDGRID_API_KEY";
 
@@ -65,6 +66,7 @@ impl SendGridOptions {
 pub struct SendGrid {
     http: ServiceClient,
     sandbox: bool,
+    failures: Option<Arc<BondFailures>>,
 }
 
 impl SendGrid {
@@ -82,11 +84,22 @@ impl SendGrid {
         Ok(Self {
             http,
             sandbox: options.sandbox,
+            failures: None,
         })
     }
 
+    pub fn with_failure_tracking(mut self, failures: Arc<BondFailures>) -> Self {
+        self.failures = Some(failures);
+        self
+    }
+
     pub fn from_env() -> Result<Self, EmailError> {
-        let key = secrets::environment(API_KEY).ok_or(EmailError::InvalidConfig)?;
+        let key = secrets::environment(API_KEY)
+            .filter(|value| !value.expose().is_empty())
+            .ok_or(EmailError::ConfigNotConfigured(ConfigNotConfigured::new(
+                API_KEY,
+                Some("email sending"),
+            )))?;
         Self::new(key.expose(), SendGridOptions::from_environment())
     }
 
@@ -116,11 +129,17 @@ impl SendGrid {
             .http
             .request(Method::GET, &["v3", "scopes"])
             .map_err(|_| EmailError::InvalidConfig)?;
-        let response = send(request)
-            .await
-            .map_err(|_| EmailError::ConnectionFailed)?;
-        if !response.status().is_success() {
-            return Err(EmailError::AuthFailed);
+        let response = send(request).await.map_err(|error| match error {
+            HttpError::TimedOut => EmailError::Timeout,
+            _ => EmailError::ConnectionFailed,
+        })?;
+        let status = response.status();
+        if !status.is_success() {
+            return Err(if matches!(status.as_u16(), 401 | 403) {
+                EmailError::AuthFailed
+            } else {
+                EmailError::SendFailed
+            });
         }
         let data = read_json::<Value>(response)
             .await
@@ -138,6 +157,10 @@ impl SendGrid {
 
 impl EmailTransport for SendGrid {
     fn send_mail(&self, message: Message) -> SendFuture<'_> {
+        self.send_mail_with_headers(message, http::HeaderMap::new())
+    }
+
+    fn send_mail_with_headers(&self, message: Message, headers: http::HeaderMap) -> SendFuture<'_> {
         Box::pin(async move {
             let accepted = message
                 .to
@@ -145,19 +168,41 @@ impl EmailTransport for SendGrid {
                 .iter()
                 .map(|address| address.as_str().to_owned())
                 .collect();
-            let payload = payload(message, self.sandbox)?;
+            let payload = payload(message, &headers, self.sandbox).inspect_err(|_| {
+                if let Some(failures) = &self.failures {
+                    failures.track(BondFailure {
+                        bond: "emails-sendgrid",
+                        operation: "prepare",
+                        error_name: "EmailMessageError",
+                        message: None,
+                        detail: None,
+                    });
+                }
+            })?;
             let request = self
                 .http
                 .request(Method::POST, &["v3", "mail", "send"])
                 .map_err(|_| EmailError::InvalidConfig)?;
-            let response = send(request.json(&payload))
-                .await
-                .map_err(|error| match error {
+            let response = send(request.json(&payload)).await.map_err(|error| {
+                if let Some(failures) = &self.failures {
+                    failures.track(BondFailure {
+                        bond: "emails-sendgrid",
+                        operation: "send",
+                        error_name: "SendGridError",
+                        message: None,
+                        detail: None,
+                    });
+                }
+                match error {
                     HttpError::TimedOut => EmailError::Timeout,
                     _ => EmailError::ConnectionFailed,
-                })?;
+                }
+            })?;
             let status = response.status();
             if !status.is_success() {
+                if let Some(failures) = &self.failures {
+                    failures.track_http("emails-sendgrid", "send", "SendGridHttp", status.as_u16());
+                }
                 return Err(if matches!(status.as_u16(), 401 | 403) {
                     EmailError::AuthFailed
                 } else {
@@ -187,7 +232,7 @@ fn address(address: &Address) -> Result<Value, EmailError> {
         return Err(EmailError::InvalidMessage);
     }
     let mut value = json!({"email":email});
-    if let Some(name) = name {
+    if let Some(name) = name.filter(|name| !name.is_empty()) {
         value["name"] = name.into();
     }
     Ok(value)
@@ -201,7 +246,11 @@ fn one_line(value: &str) -> bool {
     !value.contains(['\r', '\n'])
 }
 
-fn payload(message: Message, sandbox: bool) -> Result<Value, EmailError> {
+fn payload(
+    message: Message,
+    headers: &http::HeaderMap,
+    sandbox: bool,
+) -> Result<Value, EmailError> {
     if !one_line(&message.subject) || message.to.as_slice().is_empty() {
         return Err(EmailError::InvalidMessage);
     }
@@ -216,24 +265,55 @@ fn payload(message: Message, sandbox: bool) -> Result<Value, EmailError> {
         return Err(EmailError::InvalidMessage);
     }
     let mut delivery = json!({"to":recipients(&message.to)?});
-    if let Some(cc) = message.cc {
+    if let Some(cc) = message.cc.filter(|group| !group.as_slice().is_empty()) {
         delivery["cc"] = recipients(&cc)?.into();
     }
-    if let Some(bcc) = message.bcc {
+    if let Some(bcc) = message.bcc.filter(|group| !group.as_slice().is_empty()) {
         delivery["bcc"] = recipients(&bcc)?.into();
     }
     let mut body = json!({"from":address(&message.from)?,"personalizations":[delivery],"subject":message.subject,"content":content});
     if let Some(reply) = message.reply_to {
         body["reply_to"] = address(&reply)?;
     }
+    if !headers.is_empty() {
+        let mut custom = Map::new();
+        for (key, value) in headers {
+            let name = key.as_str();
+            if is_forbidden_custom_header(name) {
+                return Err(EmailError::InvalidMessage);
+            }
+            let value = value.to_str().map_err(|_| EmailError::InvalidMessage)?;
+            if !one_line(value) {
+                return Err(EmailError::InvalidMessage);
+            }
+            custom.insert(name.to_owned(), value.into());
+        }
+        body["headers"] = Value::Object(custom);
+    }
     if !message.attachments.is_empty() {
-        let attachments=message.attachments.into_iter().map(|attachment| {
-            let encoded=STANDARD.encode(attachment_bytes(attachment.content,attachment.encoding.as_deref())?);
-            let mut part=json!({"filename":attachment.filename,"content":encoded,"disposition":if attachment.cid.is_some() {"inline"} else {"attachment"}});
-            if let Some(media)=attachment.content_type {part["type"]=media.into();}
-            if let Some(cid)=attachment.cid {part["content_id"]=cid.into();}
-            Ok::<_,EmailError>(part)
-        }).collect::<Result<Vec<_>,_>>()?;
+        let attachments = message
+            .attachments
+            .into_iter()
+            .map(|attachment| {
+                let encoded = STANDARD.encode(attachment_bytes(
+                    attachment.content,
+                    attachment.encoding.as_deref(),
+                )?);
+                let cid = attachment.cid.filter(|value| !value.is_empty());
+                let mut part = json!({
+                    "filename": attachment.filename,
+                    "content": encoded,
+                    "disposition": if cid.is_some() { "inline" } else { "attachment" }
+                });
+                if let Some(media) = attachment.content_type.filter(|value| !value.is_empty()) {
+                    part["type"] = media.into();
+                }
+                if let Some(cid) = cid {
+                    part["content_id"] = cid.into();
+                }
+                Ok::<_, EmailError>(part)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
         body["attachments"] = attachments.into();
     }
     if sandbox {

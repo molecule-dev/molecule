@@ -134,16 +134,14 @@ impl Markdown {
                     .map_err(|error| directory_error(&path, error))?;
                 if kind.is_dir() && self.config.recursive {
                     pending.push(path);
-                } else if kind.is_file()
-                    && path
+                } else if kind.is_file() {
+                    let extension = path
                         .extension()
                         .and_then(|value| value.to_str())
-                        .is_some_and(|extension| {
-                            let extension = format!(".{}", extension.to_lowercase());
-                            self.config.extensions.contains(&extension)
-                        })
-                {
-                    paths.push(path);
+                        .map_or_else(String::new, |value| format!(".{}", value.to_lowercase()));
+                    if self.config.extensions.contains(&extension) {
+                        paths.push(path);
+                    }
                 }
             }
         }
@@ -242,6 +240,14 @@ impl ContentProvider for Markdown {
                 )
             })?
     }
+}
+
+pub fn content_error(
+    path: &str,
+    reason: impl Into<String>,
+    line: Option<usize>,
+) -> ContentValidationError {
+    ContentValidationError::new(path, reason, line)
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -414,7 +420,15 @@ fn parse_date(value: &str) -> Option<DateTime<Utc>> {
             local_date(midnight)
         };
     }
-    local_date(parse_legacy_numeric_date(trimmed)?.and_hms_opt(0, 0, 0)?)
+    if let Some(date) = parse_legacy_numeric_date(trimmed) {
+        return local_date(date.and_hms_opt(0, 0, 0)?);
+    }
+    for format in ["%b %e, %Y", "%B %e, %Y", "%e %b %Y", "%e %B %Y"] {
+        if let Ok(date) = NaiveDate::parse_from_str(trimmed, format) {
+            return local_date(date.and_hms_opt(0, 0, 0)?);
+        }
+    }
+    None
 }
 
 fn parse_legacy_numeric_date(value: &str) -> Option<NaiveDate> {

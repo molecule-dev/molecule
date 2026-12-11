@@ -8,7 +8,10 @@ use icu_decimal::{
 use icu_experimental::{
     dimension::currency::{CurrencyCode as IcuCurrency, formatter::CurrencyFormatter},
     dimension::percent::formatter::PercentFormatter,
-    dimension::units::formatter::UnitsFormatter,
+    dimension::units::{
+        formatter::UnitsFormatter,
+        options::{UnitsFormatterOptions, Width},
+    },
     relativetime::{RelativeTimeFormatter, RelativeTimeFormatterOptions, options::Numeric},
 };
 use icu_list::{ListFormatter, options::ListFormatterOptions};
@@ -21,6 +24,8 @@ use super::{
     CurrencyCode, FormatError, ListKind, NumberOptions, NumberStyle, NumberUnit, ProviderContract,
     RelativeUnit, Simple,
 };
+
+const MAX_JS_DATE_MILLIS: u64 = 8_640_000_000_000_000;
 
 fn unit_millis(unit: RelativeUnit) -> i64 {
     match unit {
@@ -135,6 +140,9 @@ impl Simple {
         reference_ms: i64,
         unit: Option<RelativeUnit>,
     ) -> Result<String, FormatError> {
+        if timestamp_ms.unsigned_abs() > MAX_JS_DATE_MILLIS {
+            return Err(FormatError::InvalidDate);
+        }
         let delta = timestamp_ms.saturating_sub(reference_ms);
         // The core fallback rounds to seconds before choosing an automatic unit.
         let delta = match (self.contract, unit) {
@@ -310,6 +318,22 @@ fn format_currency(
     );
     let default_numbers = DecimalFormatter::try_new((&locale).into(), Default::default())
         .map_err(|_| FormatError::LocaleData)?;
+    let symbols = NUMBER_SYMBOLS
+        .get(&locale.id.to_string())
+        .or_else(|| NUMBER_SYMBOLS.get(locale.id.language.as_str()))
+        .unwrap_or_else(|| &NUMBER_SYMBOLS["en"]);
+    let infix_negative = {
+        let neg = &symbols.currency_template[2];
+        matches!(
+            (
+                neg.find("{currency}"),
+                neg.find('-'),
+                neg.find(&symbols.infinity)
+            ),
+            (Some(currency_pos), Some(minus_pos), Some(inf_pos))
+                if currency_pos < minus_pos && minus_pos < inf_pos
+        )
+    };
     let currency = CurrencyFormatter::try_new(locale.into(), Default::default())
         .map_err(|_| FormatError::LocaleData)?;
     let mut magnitude = value.clone();
@@ -328,6 +352,9 @@ fn format_currency(
         return Ok(formatted);
     }
     let signed = numbers.format_to_string(value);
+    if infix_negative {
+        return Ok(formatted.replacen(&numeric, &signed, 1));
+    }
     let (prefix, suffix) = signed.split_once(&numeric).ok_or(FormatError::LocaleData)?;
     Ok(format!("{prefix}{formatted}{suffix}"))
 }
@@ -340,19 +367,87 @@ fn format_unit(
 ) -> Result<String, FormatError> {
     let default_numbers = DecimalFormatter::try_new((&locale).into(), Default::default())
         .map_err(|_| FormatError::LocaleData)?;
-    let units = UnitsFormatter::try_new(locale.into(), &unit.identifier(), Default::default())
-        .map_err(|_| FormatError::LocaleData)?;
-    let formatted = units
-        .format_fixed_decimal(value)
+    let identifier = unit.identifier();
+    if let Ok(units) =
+        UnitsFormatter::try_new(locale.clone().into(), &identifier, Default::default())
+    {
+        let formatted = units
+            .format_fixed_decimal(value)
+            .write_to_string()
+            .into_owned();
+        let original_number = default_numbers.format_to_string(value);
+        let requested_number = numbers.format_to_string(value);
+        return if original_number == requested_number {
+            Ok(formatted)
+        } else {
+            Ok(formatted.replacen(&original_number, &requested_number, 1))
+        };
+    }
+    let Some((numerator, denominator)) = identifier.split_once("-per-") else {
+        return Err(FormatError::LocaleData);
+    };
+    let num_unit: NumberUnit = numerator.parse()?;
+    let den_unit: NumberUnit = denominator.parse()?;
+    let num_formatted = format_unit(locale.clone(), value, numbers, num_unit)?;
+    let one = Decimal::from(1);
+    let den_label = per_unit_suffix(&locale, &den_unit, &default_numbers, &one)?;
+    Ok(format!("{num_formatted}/{den_label}"))
+}
+
+fn per_unit_suffix(
+    locale: &Locale,
+    den_unit: &NumberUnit,
+    default_numbers: &DecimalFormatter,
+    one: &Decimal,
+) -> Result<String, FormatError> {
+    let exemplar = match den_unit.identifier().as_ref() {
+        "second" => Some("meter-per-second"),
+        "hour" => Some("kilometer-per-hour"),
+        "kilometer" => Some("liter-per-kilometer"),
+        _ => None,
+    };
+    if let Some(compound) = exemplar {
+        if let Ok(formatter) =
+            UnitsFormatter::try_new(locale.clone().into(), compound, Default::default())
+        {
+            let sample = formatter
+                .format_fixed_decimal(one)
+                .write_to_string()
+                .into_owned();
+            if let Some((_, suffix)) = sample.rsplit_once('/') {
+                let trimmed = suffix.trim();
+                if !trimmed.is_empty() {
+                    return Ok(trimmed.to_owned());
+                }
+            }
+        }
+    }
+    let den_formatter = UnitsFormatter::try_new(
+        locale.clone().into(),
+        &den_unit.identifier(),
+        UnitsFormatterOptions::from(Width::Narrow),
+    )
+    .or_else(|_| {
+        UnitsFormatter::try_new(
+            locale.clone().into(),
+            &den_unit.identifier(),
+            Default::default(),
+        )
+    })
+    .map_err(|_| FormatError::LocaleData)?;
+    let one_text = default_numbers.format_to_string(one);
+    let den_sample = den_formatter
+        .format_fixed_decimal(one)
         .write_to_string()
         .into_owned();
-    let original_number = default_numbers.format_to_string(value);
-    let requested_number = numbers.format_to_string(value);
-    if original_number == requested_number {
-        Ok(formatted)
-    } else {
-        Ok(formatted.replacen(&original_number, &requested_number, 1))
+    let den_label = den_sample
+        .replacen(&one_text, "", 1)
+        .trim_matches(|ch: char| ch.is_whitespace() || ch == '\u{a0}' || ch == '\u{202f}')
+        .to_owned();
+    if den_label.is_empty() {
+        return Err(FormatError::LocaleData);
     }
+    Ok(den_label)
 }
 
 fn round(value: i64, unit: i64) -> i64 {

@@ -35,7 +35,7 @@ macro_rules! implement_pool {
         use std::{future::Future, pin::Pin};
 
         use molecule_api::database::{
-            Connection, Database, DatabaseFuture, SqlDialect, Transaction,
+            Connection, Database, DatabaseFuture, PoolStats, SqlDialect, Transaction,
         };
         use sqlx::Acquire;
 
@@ -124,6 +124,14 @@ macro_rules! implement_pool {
                     })
                 }
             )?
+
+            fn stats(&self) -> Option<PoolStats> {
+                Some(PoolStats {
+                    total: self.pool.size() as usize,
+                    idle: self.pool.num_idle(),
+                    waiting: 0,
+                })
+            }
 
             fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
                 Box::pin(self.pool.close())

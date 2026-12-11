@@ -1,11 +1,18 @@
 use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::payments::{
-    PaymentError, SubscriptionStatus, sign_stripe_signature, verify_stripe_signature,
+    NotificationEntitlement, PaymentError, PaymentNotification, SubscriptionStatus,
+    sign_stripe_signature, verify_stripe_signature,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::{Capture, CheckoutState};
+
+/// Header carrying the Stripe-format webhook signature.
+pub const CAPTURE_SIGNATURE_HEADER: &str = "stripe-signature";
+
+/// Default webhook timestamp replay-protection window in seconds.
+pub const DEFAULT_WEBHOOK_TOLERANCE_SECONDS: u64 = 300;
 
 /// Exactly one source supplies the event's data object.
 pub enum WebhookSource<'a> {
@@ -52,7 +59,18 @@ pub struct WebhookDelivery {
     pub received_at: DateTime<Utc>,
     pub event_id: Option<String>,
     pub kind: Option<String>,
+    pub verified: bool,
     pub result: Option<WebhookEvent>,
+}
+
+/// Outbound synthetic webhook event built via [`Capture::build_webhook`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct CapturedWebhookEvent {
+    pub id: String,
+    pub kind: String,
+    pub created_at: DateTime<Utc>,
+    pub raw_body: Vec<u8>,
+    pub signature: String,
 }
 
 #[derive(Deserialize)]
@@ -76,10 +94,25 @@ impl Capture {
         source: WebhookSource<'_>,
         signed_at: Option<DateTime<Utc>>,
     ) -> Result<SignedWebhook, PaymentError> {
+        self.build_webhook_with_secret(kind, source, signed_at, None)
+    }
+
+    /// Build a signed webhook using an explicit secret override (or the configured webhook secret).
+    pub fn build_webhook_with_secret(
+        &self,
+        kind: &str,
+        source: WebhookSource<'_>,
+        signed_at: Option<DateTime<Utc>>,
+        secret_override: Option<&[u8]>,
+    ) -> Result<SignedWebhook, PaymentError> {
         if kind.trim().is_empty() {
             return Err(PaymentError::InvalidEvent);
         }
-        let secret = self.webhook_key()?;
+        let secret = match secret_override {
+            Some(override_key) if !override_key.is_empty() => override_key,
+            Some(_) => return Err(PaymentError::InvalidSignature),
+            None => self.webhook_key()?,
+        };
         let now = (self.config.clock)();
         let mut state = self.state()?;
         let object = match source {
@@ -91,20 +124,25 @@ impl Capture {
                     .ok_or(PaymentError::InvalidInput)?;
                 value.settle(now);
                 let price = self.config.catalog.get(&value.price_id);
+                let interval = self.interval(&value.price_id).as_str();
                 json!({
                     "id":value.id,"object":"subscription","customer":value.customer_id,
-                    "status":value.status,"cancel_at_period_end":value.cancel_at_period_end,
+                    "status":stripe_status_str(value.status),
+                    "cancel_at_period_end":value.cancel_at_period_end,
                     "canceled_at":value.canceled_at.map(|at| at.timestamp()),
+                    "start_date":value.created_at.timestamp(),
                     "current_period_start":value.period_start.timestamp(),
                     "current_period_end":value.period_end.timestamp(),"livemode":false,
                     "metadata":{"userId":value.user},
                     "items":{"object":"list","data":[{
+                        "id":value.item_id,
                         "object":"subscription_item","quantity":value.quantity.get(),
                         "current_period_start":value.period_start.timestamp(),
                         "current_period_end":value.period_end.timestamp(),
                         "price":{"id":value.price_id,"object":"price","product":value.product_id,
                             "unit_amount":price.and_then(|price| price.unit_amount),
-                            "currency":price.map_or("usd", |price| price.currency.as_str())}
+                            "currency":price.map_or("usd", |price| price.currency.as_str()),
+                            "recurring":{"interval":interval}}
                     }]},
                 })
             }
@@ -130,13 +168,23 @@ impl Capture {
             }
             WebhookSource::Object(value) => Value::Object(value),
         };
-        let timestamp = signed_at.unwrap_or(now).timestamp();
+        let created_at = signed_at.unwrap_or(now);
+        let timestamp = created_at.timestamp();
+        let event_id = state.id("evt");
         let event = json!({
-            "id":state.id("evt"),"object":"event","created":timestamp,"type":kind,"livemode":false,
+            "id":event_id,"object":"event","created":timestamp,"type":kind,"livemode":false,
             "pending_webhooks":1,"request":{"id":null,"idempotency_key":null},"data":{"object":object},
         });
         let raw_body = serde_json::to_vec(&event).map_err(|_| PaymentError::InvalidEvent)?;
         let signature = sign_stripe_signature(secret, &raw_body, timestamp)?;
+        state.webhook_events.push(CapturedWebhookEvent {
+            id: event_id.clone(),
+            kind: kind.to_owned(),
+            created_at,
+            raw_body: raw_body.clone(),
+            signature: signature.clone(),
+        });
+        state.record_op("webhook.build", now, Some(event_id));
         Ok(SignedWebhook {
             raw_body,
             signature,
@@ -151,23 +199,84 @@ impl Capture {
     ) -> Result<Option<WebhookEvent>, PaymentError> {
         let secret = self.webhook_key()?;
         let now = (self.config.clock)();
-        let event: Option<RawEvent> = verify_stripe_signature(
+        let verified = verify_stripe_signature(
             secret,
             raw,
             signature,
             now.timestamp(),
             self.config.webhook_tolerance,
         )
-        .ok()
-        .and_then(|()| serde_json::from_slice(raw).ok());
+        .is_ok();
+        let event: Option<RawEvent> = if verified {
+            serde_json::from_slice(raw).ok()
+        } else {
+            None
+        };
         let result = event.as_ref().map(normalize);
-        self.state()?.webhook_deliveries.push(WebhookDelivery {
+        let mut state = self.state()?;
+        let event_id = event.as_ref().and_then(|value| value.id.clone());
+        state.webhook_deliveries.push(WebhookDelivery {
             received_at: now,
-            event_id: event.as_ref().and_then(|value| value.id.clone()),
+            event_id: event_id.clone(),
             kind: event.map(|value| value.kind),
+            verified: verified && result.is_some(),
             result: result.clone(),
         });
+        state.record_op("webhook.receive", now, event_id);
         Ok(result)
+    }
+
+    /// Verify a signed webhook payload and translate subscription events into a `PaymentNotification`.
+    pub fn verify_notification_with_signature(
+        &self,
+        signature: &str,
+        raw: &[u8],
+    ) -> Result<Option<PaymentNotification>, PaymentError> {
+        let secret = self.webhook_key()?;
+        let now = (self.config.clock)();
+        verify_stripe_signature(
+            secret,
+            raw,
+            signature,
+            now.timestamp(),
+            self.config.webhook_tolerance,
+        )?;
+        let raw_doc: Value = serde_json::from_slice(raw).map_err(|_| PaymentError::InvalidEvent)?;
+        let event: RawEvent =
+            serde_json::from_value(raw_doc.clone()).map_err(|_| PaymentError::InvalidEvent)?;
+        let normalized = normalize(&event);
+        let Some(subscription) = normalized.subscription else {
+            return Ok(None);
+        };
+        let object = &raw_doc["data"]["object"];
+        let id = event.id.ok_or(PaymentError::InvalidEvent)?;
+        let transaction_id = field(&object["id"]).ok_or(PaymentError::InvalidEvent)?;
+        let created_at = raw_doc["created"]
+            .as_i64()
+            .unwrap_or_else(|| now.timestamp());
+        let entitlement = match normalized.kind.as_str() {
+            "canceled" | "expired" => NotificationEntitlement::Revoke,
+            "created" | "renewed" => NotificationEntitlement::Renew {
+                product_id: subscription.product_id,
+                price_id: subscription.price_id,
+                expires_at: subscription.expires_at,
+                auto_renews: subscription.auto_renews,
+            },
+            _ => NotificationEntitlement::Observe,
+        };
+        Ok(Some(PaymentNotification {
+            id,
+            created_at,
+            event_type: normalized.kind,
+            transaction_id,
+            customer_id: subscription.customer_id,
+            recurring_receipt: None,
+            entitlement,
+        }))
+    }
+
+    pub fn webhook_events(&self) -> Result<Vec<CapturedWebhookEvent>, PaymentError> {
+        Ok(self.state()?.webhook_events.clone())
     }
 
     pub fn webhook_deliveries(&self) -> Result<Vec<WebhookDelivery>, PaymentError> {
@@ -181,6 +290,54 @@ impl Capture {
             .map(|secret| secret.expose().as_bytes())
             .filter(|secret| !secret.is_empty())
             .ok_or(PaymentError::InvalidSignature)
+    }
+}
+
+/// Map a Stripe webhook event type name to Molecule's normalized event kind.
+pub fn map_event_type(stripe_type: &str) -> &str {
+    match stripe_type {
+        "customer.subscription.created" => "created",
+        "customer.subscription.updated"
+        | "customer.subscription.resumed"
+        | "customer.subscription.pending_update_applied" => "renewed",
+        "customer.subscription.deleted" => "canceled",
+        "customer.subscription.paused" => "paused",
+        "customer.subscription.pending_update_expired" => "expired",
+        "customer.subscription.trial_will_end" => "trial_ending",
+        other => other,
+    }
+}
+
+/// Map a Stripe subscription status string to Molecule's normalized [`SubscriptionStatus`].
+pub fn normalize_status(status: Option<&str>) -> SubscriptionStatus {
+    match status {
+        Some("active") => SubscriptionStatus::Active,
+        Some("trialing") => SubscriptionStatus::Trialing,
+        Some("past_due" | "unpaid") => SubscriptionStatus::PastDue,
+        Some("incomplete") => SubscriptionStatus::Pending,
+        Some("incomplete_expired") => SubscriptionStatus::Expired,
+        Some("canceled") => SubscriptionStatus::Canceled,
+        Some("paused") => SubscriptionStatus::Paused,
+        _ => SubscriptionStatus::Unknown,
+    }
+}
+
+/// Parse a raw JSON Stripe event body into a normalized [`WebhookEvent`] without signature checks.
+pub fn parse_webhook_event(raw: &[u8]) -> Result<WebhookEvent, PaymentError> {
+    let event: RawEvent = serde_json::from_slice(raw).map_err(|_| PaymentError::InvalidEvent)?;
+    Ok(normalize(&event))
+}
+
+fn stripe_status_str(status: SubscriptionStatus) -> &'static str {
+    match status {
+        SubscriptionStatus::Active => "active",
+        SubscriptionStatus::Canceled => "canceled",
+        SubscriptionStatus::Expired => "incomplete_expired",
+        SubscriptionStatus::PastDue => "past_due",
+        SubscriptionStatus::Trialing => "trialing",
+        SubscriptionStatus::Paused => "paused",
+        SubscriptionStatus::Pending => "incomplete",
+        SubscriptionStatus::Unknown => "unknown",
     }
 }
 
@@ -198,27 +355,8 @@ fn normalize(event: &RawEvent) -> WebhookEvent {
     let end = item["current_period_end"]
         .as_i64()
         .or_else(|| object["current_period_end"].as_i64());
-    let status = match object["status"].as_str() {
-        Some("active") => SubscriptionStatus::Active,
-        Some("trialing") => SubscriptionStatus::Trialing,
-        Some("past_due" | "unpaid") => SubscriptionStatus::PastDue,
-        Some("incomplete") => SubscriptionStatus::Pending,
-        Some("incomplete_expired") => SubscriptionStatus::Expired,
-        Some("canceled") => SubscriptionStatus::Canceled,
-        Some("paused") => SubscriptionStatus::Paused,
-        _ => SubscriptionStatus::Unknown,
-    };
-    let kind = match event.kind.as_str() {
-        "customer.subscription.created" => "created",
-        "customer.subscription.updated"
-        | "customer.subscription.resumed"
-        | "customer.subscription.pending_update_applied" => "renewed",
-        "customer.subscription.deleted" => "canceled",
-        "customer.subscription.paused" => "paused",
-        "customer.subscription.pending_update_expired" => "expired",
-        "customer.subscription.trial_will_end" => "trial_ending",
-        kind => kind,
-    };
+    let status = normalize_status(object["status"].as_str());
+    let kind = map_event_type(event.kind.as_str());
     WebhookEvent {
         kind: kind.to_owned(),
         subscription: Some(WebhookSubscription {

@@ -10,7 +10,7 @@ use axum::{
     body::Bytes,
     extract::Path,
     http::{HeaderMap, StatusCode, Uri},
-    routing::post,
+    routing::{get, post},
 };
 use futures_util::stream;
 use molecule_api::{
@@ -19,7 +19,8 @@ use molecule_api::{
     http::HTTP,
 };
 use molecule_api_ai_workflow_engine::{
-    Definition, Engine, Error, HttpTarget, Options, Outcome, evaluate, handler,
+    Definition, Engine, Error, HttpTarget, Kind, Options, Outcome, evaluate, handler,
+    safe_evaluate_condition,
 };
 use molecule_api_http::Fetch;
 use serde_json::{Value, json};
@@ -451,4 +452,359 @@ impl AiProvider for ChatFixture {
             }),
         ]))
     }
+}
+
+#[tokio::test]
+async fn workflow_handles_unknown_and_failing_triggers_actions_custom_conditions_and_delays() {
+    let custom_calls = Arc::new(Mutex::new(Vec::<String>::new()));
+    let after_boom_ran = Arc::new(Mutex::new(false));
+    let engine = Engine::new(
+        Arc::new(Registry::default()),
+        Options {
+            triggers: [
+                (
+                    "ok".into(),
+                    handler(|_| async { Ok(json!({"name": "Alice", "count": 3})) }),
+                ),
+                (
+                    "boom".into(),
+                    handler(|_| async { Err(Error::ActionFailed) }),
+                ),
+                (
+                    "array_trigger".into(),
+                    handler(|_| async { Ok(json!(["first", 17])) }),
+                ),
+                (
+                    "string_trigger".into(),
+                    handler(|_| async { Ok(json!("A雪")) }),
+                ),
+                (
+                    "scalar_trigger".into(),
+                    handler(|_| async { Ok(json!(42)) }),
+                ),
+                (
+                    "null_trigger".into(),
+                    handler(|_| async { Ok(Value::Null) }),
+                ),
+            ]
+            .into(),
+            actions: [
+                (
+                    "boom".into(),
+                    handler(|_| async { Err(Error::ActionFailed) }),
+                ),
+                (
+                    "record_after".into(),
+                    handler({
+                        let flag = after_boom_ran.clone();
+                        move |_| {
+                            *flag.lock().unwrap() = true;
+                            async { Ok(json!(true)) }
+                        }
+                    }),
+                ),
+                (
+                    "echo".into(),
+                    handler(|params| async move { Ok(Value::Object(params)) }),
+                ),
+            ]
+            .into(),
+            condition: Some({
+                let calls = custom_calls.clone();
+                Arc::new(move |expr, ctx| {
+                    calls.lock().unwrap().push(expr.to_owned());
+                    expr == "allow-custom" && ctx.get("name").is_some()
+                })
+            }),
+            ..Options::default()
+        },
+    );
+
+    // Unknown trigger returns ok=false, empty context, index=-1.
+    let unknown_trigger = engine
+        .execute(serde_json::from_value(json!({"trigger": "nope", "steps": []})).unwrap())
+        .await;
+    assert!(!unknown_trigger.ok);
+    assert!(unknown_trigger.context.is_empty());
+    assert_eq!(unknown_trigger.trace.len(), 1);
+    assert_eq!(unknown_trigger.trace[0].index, -1);
+    assert_eq!(unknown_trigger.trace[0].kind, Kind::Condition);
+    assert_eq!(unknown_trigger.trace[0].outcome, Outcome::Errored);
+
+    // Failing trigger preserves triggerInput in context and traces index=-1.
+    let failing_trigger = engine
+        .execute(
+            serde_json::from_value(
+                json!({"trigger": "boom", "triggerInput": {"x": 5}, "steps": []}),
+            )
+            .unwrap(),
+        )
+        .await;
+    assert!(!failing_trigger.ok);
+    assert_eq!(failing_trigger.context["x"], 5);
+    assert_eq!(failing_trigger.trace[0].index, -1);
+    assert_eq!(failing_trigger.trace[0].outcome, Outcome::Errored);
+
+    // Unknown action halts run immediately.
+    let unknown_action = engine
+        .execute(
+            serde_json::from_value(json!({
+                "trigger": "ok",
+                "steps": [
+                    {"type": "action", "action": "missing"},
+                    {"type": "action", "action": "record_after"},
+                ]
+            }))
+            .unwrap(),
+        )
+        .await;
+    assert!(!unknown_action.ok);
+    assert_eq!(unknown_action.trace.len(), 1);
+    assert_eq!(unknown_action.trace[0].kind, Kind::Action);
+    assert_eq!(unknown_action.trace[0].outcome, Outcome::Errored);
+    assert!(!*after_boom_ran.lock().unwrap());
+
+    // Failing action halts run immediately without executing subsequent steps.
+    let failing_action = engine
+        .execute(
+            serde_json::from_value(json!({
+                "trigger": "ok",
+                "steps": [
+                    {"type": "action", "action": "boom"},
+                    {"type": "action", "action": "record_after"},
+                ]
+            }))
+            .unwrap(),
+        )
+        .await;
+    assert!(!failing_action.ok);
+    assert_eq!(failing_action.trace.len(), 1);
+    assert!(!*after_boom_ran.lock().unwrap());
+
+    // Custom condition evaluator overrides built-in evaluator + real Delay + oversized Delay error.
+    let start = std::time::Instant::now();
+    let custom_ok = engine
+        .execute(
+            serde_json::from_value(json!({
+                "trigger": "ok",
+                "steps": [
+                    {"type": "condition", "expression": "allow-custom"},
+                    {"type": "delay", "ms": 10},
+                    {"type": "action", "action": "echo", "output": "nested.out", "params": {"missing": "${$.missing.deep}", "v": "hi ${$.name}"}},
+                ]
+            }))
+            .unwrap(),
+        )
+        .await;
+    assert!(custom_ok.ok);
+    assert!(start.elapsed() >= Duration::from_millis(8));
+    assert_eq!(custom_calls.lock().unwrap().as_slice(), ["allow-custom"]);
+    assert_eq!(custom_ok.context["nested"]["out"]["missing"], "");
+    assert_eq!(custom_ok.context["nested"]["out"]["v"], "hi Alice");
+
+    let oversized_delay = engine
+        .execute(
+            serde_json::from_value(json!({
+                "trigger": "ok",
+                "steps": [{"type": "delay", "ms": 300_001}]
+            }))
+            .unwrap(),
+        )
+        .await;
+    assert!(!oversized_delay.ok);
+    assert_eq!(oversized_delay.trace[0].kind, Kind::Delay);
+    assert_eq!(oversized_delay.trace[0].outcome, Outcome::Errored);
+
+    // Non-object trigger outputs (array, string UTF-16 indexing, scalar, null) match Object.assign semantics.
+    let arr_run = engine
+        .execute(
+            serde_json::from_value(json!({
+                "trigger": "array_trigger",
+                "triggerInput": {"0": "old", "keep": true},
+                "steps": [{"type": "action", "action": "echo", "output": "", "params": {"a": "${$.0}"}}]
+            }))
+            .unwrap(),
+        )
+        .await;
+    assert!(arr_run.ok);
+    assert_eq!(arr_run.context["0"], "first");
+    assert_eq!(arr_run.context["1"], 17);
+    assert_eq!(arr_run.context["keep"], true);
+    assert!(!arr_run.context.contains_key(""));
+
+    let str_run = engine
+        .execute(serde_json::from_value(json!({"trigger": "string_trigger", "steps": []})).unwrap())
+        .await;
+    assert_eq!(str_run.context["0"], "A");
+    assert_eq!(str_run.context["1"], "雪");
+
+    let scalar_run = engine
+        .execute(
+            serde_json::from_value(
+                json!({"trigger": "scalar_trigger", "triggerInput": {"k": 1}, "steps": []}),
+            )
+            .unwrap(),
+        )
+        .await;
+    assert_eq!(
+        scalar_run.context,
+        serde_json::from_value(json!({"k": 1})).unwrap()
+    );
+
+    let null_run = engine
+        .execute(
+            serde_json::from_value(
+                json!({"trigger": "null_trigger", "triggerInput": {"k": 2}, "steps": []}),
+            )
+            .unwrap(),
+        )
+        .await;
+    assert_eq!(
+        null_run.context,
+        serde_json::from_value(json!({"k": 2})).unwrap()
+    );
+}
+
+#[tokio::test]
+async fn workflow_safe_evaluator_coercion_and_http_body_and_target_boundaries() {
+    // JS-faithful safe evaluator coercion, compound identity, nullish equality, and prototype blocking.
+    let ctx_val = json!({
+        "number": 16,
+        "single": [1],
+        "zero": 0,
+        "empty": [],
+        "compound": {},
+        "other": {},
+        "status": "rust-ready",
+    });
+    let ctx = ctx_val.as_object().unwrap();
+    assert!(safe_evaluate_condition("$.number == '0x10'", ctx));
+    assert!(safe_evaluate_condition("$.number !== '0x10'", ctx));
+    assert!(!safe_evaluate_condition("-undefined === -undefined", ctx));
+    assert!(safe_evaluate_condition("-undefined !== -undefined", ctx));
+    assert!(safe_evaluate_condition("$.single == '1'", ctx));
+    assert!(!safe_evaluate_condition("$.single == '01'", ctx));
+    assert!(safe_evaluate_condition("$.empty == 0", ctx));
+    assert!(safe_evaluate_condition(
+        "$.compound == '[object Object]'",
+        ctx
+    ));
+    assert!(safe_evaluate_condition(
+        "null == undefined && null !== undefined",
+        ctx
+    ));
+    assert!(safe_evaluate_condition(
+        "$ === $ && $.compound === $.compound && $.compound !== $.other",
+        ctx
+    ));
+    assert!(safe_evaluate_condition(
+        "$.status.length === 10 && $.status[0] === 'r'",
+        ctx
+    ));
+    assert!(!safe_evaluate_condition(
+        "$.__proto__ || $.prototype || $.constructor",
+        ctx
+    ));
+    assert!(!safe_evaluate_condition("1 + 1 === 2", ctx));
+
+    // HttpTarget rejects queries, credentials, fragments, encoded slashes, and non-loopback http.
+    assert!(HttpTarget::new("https://api.example.test/hooks?x=1").is_err());
+    assert!(HttpTarget::new("https://user:pass@api.example.test/hooks").is_err());
+    assert!(HttpTarget::new("https://api.example.test/hooks#frag").is_err());
+    assert!(HttpTarget::new("https://api.example.test/hooks%2f..").is_err());
+    assert!(HttpTarget::new("http://api.example.test/hooks").is_err());
+
+    // HTTP step default GET, text/plain body, custom content-type, scalar body, non-JSON 200 -> data: null,
+    // path boundary enforcement (/api does not allow /api2), and missing HTTP provider error.
+    let app = Router::new()
+        .route("/api/ping", get(|| async { "plain-text-ok" }))
+        .route(
+            "/api/echo",
+            post(|headers: HeaderMap, body: Bytes| async move {
+                Json(json!({
+                    "body": std::str::from_utf8(&body).unwrap(),
+                    "contentType": headers.get("content-type").and_then(|v| v.to_str().ok()),
+                }))
+            }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let registry = Arc::new(Registry::default());
+    let engine = Engine::new(
+        registry.clone(),
+        Options {
+            triggers: [(
+                "t".into(),
+                handler(|_| async { Ok(json!({"large": 1e21_f64, "tiny": 1e-7_f64})) }),
+            )]
+            .into(),
+            http_targets: vec![HttpTarget::new(&format!("{origin}/api")).unwrap()],
+            ..Options::default()
+        },
+    );
+
+    // Without HTTP provider bonded, allowed target fails with MissingProvider.
+    let no_http = engine
+        .execute(
+            serde_json::from_value(json!({
+                "trigger": "t",
+                "steps": [{"type": "http", "url": format!("{origin}/api/ping")}]
+            }))
+            .unwrap(),
+        )
+        .await;
+    assert!(!no_http.ok);
+    assert_eq!(
+        no_http.trace[0].error.as_deref(),
+        Some("Workflow provider is not bonded")
+    );
+
+    registry.bond(HTTP, Arc::new(Fetch::new(Duration::from_secs(2)).unwrap()));
+
+    // Path prefix boundary: /api2 is denied even though it shares string prefix "/api".
+    let boundary = engine
+        .execute(
+            serde_json::from_value(json!({
+                "trigger": "t",
+                "steps": [{"type": "http", "url": format!("{origin}/api2/ping")}]
+            }))
+            .unwrap(),
+        )
+        .await;
+    assert!(!boundary.ok);
+    assert_eq!(
+        boundary.trace[0].error.as_deref(),
+        Some("Workflow HTTP destination is outside its configured scope")
+    );
+
+    let run = engine
+        .execute(
+            serde_json::from_value(json!({
+                "trigger": "t",
+                "steps": [
+                    {"type": "http", "url": format!("{origin}/api/ping"), "output": "ping"},
+                    {"type": "http", "method": "POST", "url": format!("{origin}/api/echo"), "body": "${$.large}/${$.tiny}", "output": "str_body"},
+                    {"type": "http", "method": "POST", "url": format!("{origin}/api/echo"), "headers": {"content-type": "text/custom"}, "body": "custom", "output": "custom_ct"},
+                    {"type": "http", "method": "POST", "url": format!("{origin}/api/echo"), "body": 42, "output": "scalar_body"},
+                ]
+            }))
+            .unwrap(),
+        )
+        .await;
+    assert!(run.ok);
+    assert_eq!(run.context["ping"]["status"], 200);
+    assert_eq!(run.context["ping"]["data"], Value::Null);
+    assert_eq!(run.context["str_body"]["data"]["body"], "1e+21/1e-7");
+    assert_eq!(
+        run.context["str_body"]["data"]["contentType"],
+        "text/plain;charset=UTF-8"
+    );
+    assert_eq!(
+        run.context["custom_ct"]["data"]["contentType"],
+        "text/custom"
+    );
+    assert_eq!(run.context["scalar_body"]["data"]["body"], "");
+    server.abort();
 }

@@ -220,7 +220,7 @@ fn substitute(sql: &str, options: &PostgresSetupOptions<'_>) -> Result<String, s
             }
             [quote @ (b'\'' | b'"'), ..] => {
                 let escape =
-                    *quote == b'\'' && cursor > 0 && matches!(bytes[cursor - 1], b'e' | b'E');
+                    *quote == b'\'' && crate::migrations::is_escape_string_prefix(bytes, cursor);
                 cursor = skip_quote(bytes, cursor + 1, *quote, escape);
                 let replacement = match &sql[start..cursor] {
                     "\"molecule-database\"" => options.database.map(quoted_identifier),

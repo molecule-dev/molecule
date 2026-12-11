@@ -24,6 +24,41 @@ pub const REQUIRED_COMPOSE_VERSION: Version = Version {
     minor: 24,
 };
 
+/// Pinned Node.js base image used by generated deployment Dockerfiles.
+pub const NODE_DEPLOYMENT_IMAGE: &str = "node:22.23.4-trixie-slim";
+
+/// Check whether a parsed Compose CLI version satisfies [`REQUIRED_COMPOSE_VERSION`].
+pub fn is_compose_version_sufficient(version: Version) -> bool {
+    version >= REQUIRED_COMPOSE_VERSION
+}
+
+/// Check whether a reported container status is healthy (or running without a healthcheck).
+pub fn is_container_healthy(status: &ContainerStatus) -> bool {
+    status.healthy()
+}
+
+/// Effective status string for a reported container (`health` when present, otherwise `state`).
+pub fn container_status(status: &ContainerStatus) -> &str {
+    status.status()
+}
+
+/// Generate the Nginx SPA + API reverse-proxy configuration with immutable asset caching.
+pub fn generate_nginx_conf() -> String {
+    [
+        "server {",
+        "  listen 80;",
+        "  root /usr/share/nginx/html;",
+        "  location /api/ { proxy_pass http://api:4000; proxy_http_version 1.1; }",
+        "  location = /health { proxy_pass http://api:4000; }",
+        "  location /health/ { proxy_pass http://api:4000; }",
+        "  location ~ ^/(assets|_app/immutable)/ { add_header Cache-Control \"public, max-age=31536000, immutable\"; try_files $uri =404; }",
+        "  location / { add_header Cache-Control \"no-cache\"; try_files $uri $uri/ /index.html; }",
+        "}",
+        "",
+    ]
+    .join("\n")
+}
+
 /// Accept the bare and descriptive output forms of `docker compose version`.
 pub fn parse_compose_version(output: &str) -> Option<Version> {
     static VERSION: LazyLock<Regex> = LazyLock::new(|| {
@@ -82,12 +117,14 @@ impl ContainerStatus {
 
 /// Accept a JSON array or the newline-delimited objects emitted by Compose versions.
 pub fn parse_service_status(output: &str) -> Result<Vec<ContainerStatus>, StagingError> {
-    if output.trim_start().starts_with('[') {
-        return serde_json::from_str(output).map_err(|_| StagingError::OperationFailed);
+    let trimmed = output.trim_start();
+    if trimmed.starts_with('[') {
+        return serde_json::from_str(trimmed).map_err(|_| StagingError::OperationFailed);
     }
     output
         .lines()
-        .filter(|line| !line.trim().is_empty())
+        .map(str::trim)
+        .filter(|line| line.starts_with('{'))
         .map(|line| serde_json::from_str(line).map_err(|_| StagingError::OperationFailed))
         .collect()
 }
@@ -126,14 +163,15 @@ pub fn generate_compose_with_database(
     options: &ComposeOptions<'_>,
     database: Database,
 ) -> Result<Value, StagingError> {
+    let needs_db_port = database == Database::PostgreSql;
     if !package_name(options.api_crate)
-        || !package_name(options.database_name)
+        || !database_name_valid(options.database_name)
         || options.api_context.is_empty()
-        || options.api_port == options.database_port
+        || (needs_db_port && options.api_port == options.database_port)
         || options.app_port.is_some_and(|app| {
             options.app_context.is_empty()
                 || app == options.api_port
-                || app == options.database_port
+                || (needs_db_port && app == options.database_port)
         })
     {
         return Err(StagingError::InvalidConfiguration);
@@ -204,6 +242,28 @@ fn package_name(input: &str) -> bool {
             .all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_'))
 }
 
+pub(crate) fn database_name_valid(input: &str) -> bool {
+    !input.is_empty()
+        && input.len() <= 63
+        && input.as_bytes()[0].is_ascii_alphanumeric()
+        && input
+            .bytes()
+            .all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_'))
+}
+
+pub(crate) fn derive_database_name(slug: &str) -> String {
+    let prefix = if slug.len() <= 60 {
+        slug
+    } else {
+        slug[..60].trim_end_matches('-')
+    };
+    if prefix.is_empty() {
+        "staging-db".to_owned()
+    } else {
+        format!("{prefix}-db")
+    }
+}
+
 /// Build only the managed Cargo manifest, lock, runtime configuration, and application sources.
 pub const API_DOCKERFILE: &str = r#"FROM rust:1.100.1-bookworm AS compile
 WORKDIR /build
@@ -241,6 +301,7 @@ RUN printf '%s\n' 'server {' '  listen 80;' '  root /usr/share/nginx/html;' \
   '  location /api/ { proxy_pass http://api:4000; proxy_http_version 1.1; }' \
   '  location = /health { proxy_pass http://api:4000; }' \
   '  location /health/ { proxy_pass http://api:4000; }' \
-  '  location / { try_files $uri $uri/ /index.html; }' '}' > /etc/nginx/conf.d/default.conf
+  '  location ~ ^/(assets|_app/immutable)/ { add_header Cache-Control "public, max-age=31536000, immutable"; try_files $uri =404; }' \
+  '  location / { add_header Cache-Control "no-cache"; try_files $uri $uri/ /index.html; }' '}' > /etc/nginx/conf.d/default.conf
 EXPOSE 80
 "#;

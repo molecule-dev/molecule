@@ -1,3 +1,4 @@
+use std::num::NonZeroUsize;
 use std::path::Path;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
@@ -11,8 +12,8 @@ use molecule_api::{
 };
 use molecule_api_ai_openai::{OpenAi, Options as OpenAiOptions};
 use molecule_api_ai_text::translation::{
-    Config, LlmTranslation, mask_text, parse_translations, system_prompt, tokens_intact,
-    unmask_text,
+    Config, LlmTranslation, language_name, mask_text, parse_translations, system_prompt,
+    tokens_intact, unmask_text,
 };
 use serde_json::{Value, json};
 
@@ -346,4 +347,175 @@ fn llm_translation_markers_are_literal_and_validated() {
     );
     assert!(prompt.contains("French") && prompt.contains("German"));
     assert!(prompt.contains("Rust context") && prompt.ends_with("Rust instructions"));
+}
+
+#[tokio::test]
+async fn llm_translation_splits_batches_isolates_failed_items_and_propagates_errors() {
+    type Responder = Box<dyn Fn(&[String], &Chat) -> Event + Send + Sync>;
+
+    struct ScriptedAi {
+        calls: Mutex<Vec<Vec<String>>>,
+        prompts: Mutex<Vec<String>>,
+        respond: Responder,
+    }
+
+    impl AiProvider for ScriptedAi {
+        fn name(&self) -> &str {
+            "scripted"
+        }
+
+        fn chat(&self, params: Chat) -> ChatStream<'_> {
+            let Content::Text(ref body) = params.messages[0].content else {
+                panic!("expected text content");
+            };
+            let strings: Vec<String> = serde_json::from_str::<Value>(body).unwrap()["strings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_owned())
+                .collect();
+            self.calls.lock().unwrap().push(strings.clone());
+            self.prompts
+                .lock()
+                .unwrap()
+                .push(params.system.clone().unwrap_or_default());
+            let event = (self.respond)(&strings, &params);
+            Box::pin(stream::iter([Ok(event)]))
+        }
+    }
+
+    // 1. language_name export matches TS contract (case-insensitive + unknown fallback).
+    assert_eq!(language_name("de"), "German");
+    assert_eq!(language_name("PT-BR"), "Brazilian Portuguese");
+    assert_eq!(language_name("not a code!"), "not a code!");
+
+    // 2. batchSize splitting + omitted source_lang prompt + detectedSourceLang == "".
+    let registry = Arc::new(Registry::default());
+    let batch_ai = Arc::new(ScriptedAi {
+        calls: Mutex::new(Vec::new()),
+        prompts: Mutex::new(Vec::new()),
+        respond: Box::new(|strings, _| {
+            Event::Text {
+            content: json!({"translations": strings.iter().map(|s| format!("FR:{s}")).collect::<Vec<_>>()}).to_string(),
+        }
+        }),
+    });
+    let batch_translator = LlmTranslation::new(
+        &registry,
+        Config {
+            provider: Some(batch_ai.clone()),
+            batch_size: NonZeroUsize::new(2).unwrap(),
+            ..Config::default()
+        },
+    )
+    .unwrap();
+    let result = batch_translator
+        .translate(&TranslateParams::new(
+            Text::Many(vec!["a".to_owned(), "b".to_owned(), "c".to_owned()]),
+            "fr",
+        ))
+        .await
+        .unwrap();
+    assert_eq!(
+        *batch_ai.calls.lock().unwrap(),
+        vec![vec!["a".to_owned(), "b".to_owned()], vec!["c".to_owned()],]
+    );
+    assert!(batch_ai.prompts.lock().unwrap()[0].contains("the source language (detect it)"));
+    assert_eq!(
+        result
+            .translations
+            .iter()
+            .map(|t| (t.text.as_str(), t.detected_source_lang.as_str()))
+            .collect::<Vec<_>>(),
+        vec![("FR:a", ""), ("FR:b", ""), ("FR:c", "")]
+    );
+
+    // 3. Partial batch failure retries ONLY the item that lost a placeholder, and reordered tokens restore cleanly.
+    let first_call = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let flag = first_call.clone();
+    let retry_ai = Arc::new(ScriptedAi {
+        calls: Mutex::new(Vec::new()),
+        prompts: Mutex::new(Vec::new()),
+        respond: Box::new(move |strings, _| {
+            if flag.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                Event::Text {
+                    content: json!({"translations": ["⟦1⟧ 中 ⟦0⟧", "dropped", strings[2]]})
+                        .to_string(),
+                }
+            } else {
+                Event::Text {
+                    content: json!({"translations": strings}).to_string(),
+                }
+            }
+        }),
+    });
+    let retry_translator = LlmTranslation::new(
+        &registry,
+        Config {
+            provider: Some(retry_ai.clone()),
+            ..Config::default()
+        },
+    )
+    .unwrap();
+    let mut partial_req = TranslateParams::new(
+        Text::Many(vec![
+            "{{count}} of {{total}}".to_owned(),
+            "b {{count}}".to_owned(),
+            "c {{total}}".to_owned(),
+        ]),
+        "zh",
+    );
+    partial_req.protect = vec!["{{count}}".to_owned(), "{{total}}".to_owned()];
+    let partial_out = retry_translator.translate(&partial_req).await.unwrap();
+    assert_eq!(
+        *retry_ai.calls.lock().unwrap(),
+        vec![
+            vec![
+                "⟦0⟧ of ⟦1⟧".to_owned(),
+                "b ⟦0⟧".to_owned(),
+                "c ⟦0⟧".to_owned(),
+            ],
+            vec!["b ⟦0⟧".to_owned()],
+        ]
+    );
+    assert_eq!(
+        partial_out
+            .translations
+            .iter()
+            .map(|t| t.text.as_str())
+            .collect::<Vec<_>>(),
+        vec!["{{total}} 中 {{count}}", "b {{count}}", "c {{total}}"]
+    );
+
+    // 4. AI provider error event surfaces as Unavailable and invalid target_lang is rejected.
+    let err_ai = Arc::new(ScriptedAi {
+        calls: Mutex::new(Vec::new()),
+        prompts: Mutex::new(Vec::new()),
+        respond: Box::new(|_, _| Event::Error {
+            message: "quota".to_owned(),
+            error_key: Some("ai.quota".to_owned()),
+        }),
+    });
+    let err_translator = LlmTranslation::new(
+        &registry,
+        Config {
+            provider: Some(err_ai),
+            ..Config::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        err_translator
+            .translate(&TranslateParams::new(Text::One("x".to_owned()), "fr"))
+            .await
+            .unwrap_err(),
+        HttpError::Unavailable
+    );
+    assert_eq!(
+        err_translator
+            .translate(&TranslateParams::new(Text::One("x".to_owned()), "   "))
+            .await
+            .unwrap_err(),
+        HttpError::InvalidRequest
+    );
 }

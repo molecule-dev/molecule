@@ -105,25 +105,53 @@ impl NativeSharp {
         let output = self.run(input, arguments, 4096, true).await?;
         let fields = std::str::from_utf8(&output)
             .map_err(|_| HttpError::InvalidResponse)?
+            .trim()
             .split('|')
             .collect::<Vec<_>>();
         let [width, height, channels, density, unit, orientation] = fields.as_slice() else {
             return Err(HttpError::InvalidResponse.into());
         };
-        let width = width.parse().map_err(|_| HttpError::InvalidResponse)?;
-        let height = height.parse().map_err(|_| HttpError::InvalidResponse)?;
+        let width = width
+            .trim()
+            .parse()
+            .map_err(|_| HttpError::InvalidResponse)?;
+        let height = height
+            .trim()
+            .parse()
+            .map_err(|_| HttpError::InvalidResponse)?;
         self.check_size(width, height)?;
-        let (channel_name, count) = channels.rsplit_once(' ').unwrap_or((channels, ""));
-        let channels = count.trim_end_matches(".0").parse::<u8>().ok();
-        let density = density.parse::<f64>().ok().and_then(|value| {
-            match *unit {
-                "PixelsPerInch" => Some(value),
-                "PixelsPerCentimeter" => Some(value * 2.54),
-                _ => None,
-            }
-            .map(|value| value.round() as u32)
-        });
-        let orientation = match *orientation {
+        let (channel_name, count) = channels
+            .trim()
+            .rsplit_once(' ')
+            .unwrap_or((channels.trim(), ""));
+        let channel_lower = channel_name.trim_end().to_ascii_lowercase();
+        let channels =
+            count
+                .trim_end_matches(".0")
+                .parse::<u8>()
+                .ok()
+                .or(match channel_lower.as_str() {
+                    "gray" | "grey" => Some(1),
+                    "graya" | "greya" => Some(2),
+                    "rgb" | "srgb" => Some(3),
+                    "rgba" | "srgba" | "cmyk" => Some(4),
+                    "cmyka" => Some(5),
+                    _ => None,
+                });
+        let density = density
+            .split_whitespace()
+            .next()
+            .and_then(|token| token.parse::<f64>().ok())
+            .filter(|value| value.is_finite() && *value > 0.0)
+            .and_then(|value| {
+                match unit.trim() {
+                    "PixelsPerInch" => Some(value),
+                    "PixelsPerCentimeter" => Some(value * 2.54),
+                    _ => None,
+                }
+                .map(|value| value.round() as u32)
+            });
+        let orientation = match orientation.trim() {
             "TopLeft" => Some(1),
             "TopRight" => Some(2),
             "BottomRight" => Some(3),
@@ -140,7 +168,7 @@ impl NativeSharp {
             channels,
             density,
             orientation,
-            has_alpha: channel_name.trim_end().ends_with('a'),
+            has_alpha: channel_lower.ends_with('a'),
             size: input.len(),
             format: format.as_str().into(),
         })
@@ -171,7 +199,8 @@ impl NativeSharp {
         } else {
             (image.width, image.height)
         };
-        let (mut args, width, height) = resize_args(image_width, image_height, options)?;
+        let (mut args, width, height) =
+            resize_args(image_width, image_height, options, self.config.max_pixels)?;
         self.check_size(width, height)?;
         if orient {
             args.insert(0, "-auto-orient".into());
@@ -196,6 +225,11 @@ impl NativeSharp {
         output: Output,
     ) -> Result<Vec<u8>, ServiceError> {
         let (requested, strip) = (output.format.unwrap_or(input_format), output.strip);
+        let avif_quality = if requested == Format::Avif {
+            Some(quality(output.quality.unwrap_or(self.config.avif_quality))?)
+        } else {
+            None
+        };
         let format = if requested == Format::Avif {
             Format::Png
         } else {
@@ -206,7 +240,8 @@ impl NativeSharp {
         if strip {
             args.extend(["-strip".into(), "-orient".into(), "Undefined".into()]);
         }
-        if matches!(format, Format::Jpeg | Format::Png)
+        if avif_quality.is_none()
+            && matches!(format, Format::Jpeg | Format::Png)
             && output.progressive.unwrap_or(self.config.progressive)
         {
             args.extend(["-interlace".into(), "Plane".into()]);
@@ -230,18 +265,19 @@ impl NativeSharp {
                 }
             }
             Format::Png => {
-                args.extend([
-                    "-define".into(),
-                    format!("png:compression-level={}", self.config.png_compression),
-                ]);
+                let level = if avif_quality.is_some() {
+                    1
+                } else {
+                    self.config.png_compression
+                };
+                args.extend(["-define".into(), format!("png:compression-level={level}")]);
             }
             Format::Gif => {}
         }
         args.push(format!("{}:-", format.as_str()));
         let bytes = self.run(input, args, MAX_OUTPUT, false).await?;
-        if requested == Format::Avif {
-            let quality = quality(output.quality.unwrap_or(self.config.avif_quality))?;
-            self.encode_avif(bytes, quality).await
+        if let Some(precision) = avif_quality {
+            self.encode_avif(bytes, precision).await
         } else {
             Ok(bytes)
         }
@@ -254,31 +290,35 @@ impl NativeSharp {
             .acquire_owned()
             .await
             .map_err(|_| HttpError::Unavailable)?;
-        tokio::task::spawn_blocking(move || {
-            let _permit = permit;
-            let image = image::load_from_memory_with_format(&png, image::ImageFormat::Png)
-                .map_err(|_| HttpError::InvalidResponse)?
-                .into_rgba8();
-            let pixels = image
-                .pixels()
-                .map(|pixel| ravif::RGBA8::new(pixel[0], pixel[1], pixel[2], pixel[3]))
-                .collect::<Vec<_>>();
-            let encoded = ravif::Encoder::new()
-                .with_speed(8)
-                .with_quality(f32::from(quality))
-                .encode_rgba(ravif::Img::new(
-                    &pixels,
-                    image.width() as usize,
-                    image.height() as usize,
-                ))
-                .map_err(|_| HttpError::InvalidResponse)?
-                .avif_file;
-            if encoded.len() > MAX_OUTPUT {
-                return Err(HttpError::InvalidResponse.into());
-            }
-            Ok(encoded)
-        })
+        timeout(
+            PROCESS_DEADLINE,
+            tokio::task::spawn_blocking(move || {
+                let _permit = permit;
+                let image = image::load_from_memory_with_format(&png, image::ImageFormat::Png)
+                    .map_err(|_| HttpError::InvalidResponse)?
+                    .into_rgba8();
+                let pixels = image
+                    .pixels()
+                    .map(|pixel| ravif::RGBA8::new(pixel[0], pixel[1], pixel[2], pixel[3]))
+                    .collect::<Vec<_>>();
+                let encoded = ravif::Encoder::new()
+                    .with_speed(8)
+                    .with_quality(f32::from(quality))
+                    .encode_rgba(ravif::Img::new(
+                        &pixels,
+                        image.width() as usize,
+                        image.height() as usize,
+                    ))
+                    .map_err(|_| HttpError::InvalidResponse)?
+                    .avif_file;
+                if encoded.len() > MAX_OUTPUT {
+                    return Err(HttpError::InvalidResponse.into());
+                }
+                Ok(encoded)
+            }),
+        )
         .await
+        .map_err(|_| HttpError::TimedOut)?
         .map_err(|_| HttpError::Unavailable)?
     }
 
@@ -484,6 +524,7 @@ fn resize_args(
     width: u32,
     height: u32,
     options: Resize,
+    max_pixels: u64,
 ) -> Result<(Vec<String>, u32, u32), ServiceError> {
     let keep = options.without_enlargement.unwrap_or_default();
     let (w, h) = (
@@ -516,7 +557,13 @@ fn resize_args(
             let size = scaled(width, height, factor, keep);
             let target = match fit {
                 Fit::Cover => (w.min(size.0), h.min(size.1)),
-                Fit::Contain => (w, h),
+                Fit::Contain => {
+                    if keep && factor > 1.0 {
+                        size
+                    } else {
+                        (w, h)
+                    }
+                }
                 _ => size,
             };
             (size, target)
@@ -532,7 +579,7 @@ fn resize_args(
     };
     if resized.0 > MAX_DIMENSION
         || resized.1 > MAX_DIMENSION
-        || u64::from(resized.0) * u64::from(resized.1) > MAX_PIXELS
+        || u64::from(resized.0) * u64::from(resized.1) > max_pixels
     {
         return Err(invalid());
     }

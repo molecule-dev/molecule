@@ -323,8 +323,12 @@ async fn lock(
     project: Uuid,
 ) -> Result<(), ConversationError> {
     let owner = owner.to_string();
-    let result = transaction.query(r#"UPDATE projects SET id = id WHERE id = $1 AND CAST("userId" AS TEXT) = $2 RETURNING id"#,
-        &[Parameter::Uuid(project), Parameter::Text(&owner)]).await.map_err(|_| ConversationError::Forbidden)?;
+    let result = transaction
+        .query(
+            r#"UPDATE projects SET id = id WHERE id = $1 AND CAST("userId" AS TEXT) = $2 RETURNING id"#,
+            &[Parameter::Uuid(project), Parameter::Text(&owner)],
+        )
+        .await?;
     if result.rows.is_empty() {
         return Err(ConversationError::Forbidden);
     }

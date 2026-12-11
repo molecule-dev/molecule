@@ -11,7 +11,7 @@ use molecule_api::{
     database::{Database, Parameter},
 };
 use molecule_api_auth::{Auth, AuthConfig};
-use molecule_api_message::{MessageRoutes, MessageStore};
+use molecule_api_message::{MESSAGE_READ, MESSAGE_SENT, MessageRoutes, MessageStore};
 use molecule_api_realtime::{Provider, REALTIME, ws::Ws};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
@@ -490,4 +490,193 @@ async fn request(
         headers: head.headers,
         body,
     }
+}
+
+#[tokio::test]
+async fn message_parity_error_copy_cursors_limits_corrupt_attachments_and_count() {
+    assert_eq!(MESSAGE_SENT, "message:sent");
+    assert_eq!(MESSAGE_READ, "message:read");
+
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let secret = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::new(database.clone(), &secret, AuthConfig::default())
+        .await
+        .unwrap();
+    let registry = Arc::new(Registry::default());
+    let store = MessageStore::open(database.clone(), registry.clone())
+        .await
+        .unwrap();
+    let routes = MessageRoutes::new(store.clone(), auth.clone(), registry);
+    let app = auth.router().merge(routes.router());
+
+    let alice = signup(&app, "msg-alice").await;
+    let bob = signup(&app, "msg-bob").await;
+    let carol = signup(&app, "msg-carol").await;
+
+    // Verbatim TS error messages: selfThread and edit messageNotFound.
+    let self_thread = request(
+        &app,
+        "POST",
+        "/message-threads",
+        Some(&alice),
+        json!({"participantId": alice.id}),
+    )
+    .await;
+    assert_eq!(self_thread.status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        self_thread.body["error"],
+        "Cannot start a thread with yourself"
+    );
+
+    let missing_edit = request(
+        &app,
+        "PATCH",
+        &format!("/message-threads/messages/{}", Uuid::new_v4()),
+        Some(&alice),
+        json!({"body": "nope"}),
+    )
+    .await;
+    assert_eq!(missing_edit.status, StatusCode::NOT_FOUND);
+    assert_eq!(
+        missing_edit.body["error"],
+        "Message not found or not editable"
+    );
+
+    // Unsupported Media Type (415) is preserved instead of flattened to 400.
+    let req_415 = Request::builder()
+        .method("POST")
+        .uri("/message-threads")
+        .header(header::AUTHORIZATION, format!("Bearer {}", alice.token))
+        .header(header::CONTENT_TYPE, "text/plain")
+        .body(Body::from("not json"))
+        .unwrap();
+    let resp_415 = app.clone().oneshot(req_415).await.unwrap();
+    assert_eq!(resp_415.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
+
+    // Create two threads: one with a message, one without -> NULLS LAST ordering.
+    let thread_empty = request(
+        &app,
+        "POST",
+        "/message-threads",
+        Some(&alice),
+        json!({"participantId": carol.id}),
+    )
+    .await;
+    assert_eq!(thread_empty.status, StatusCode::CREATED);
+    let thread_active = request(
+        &app,
+        "POST",
+        "/message-threads",
+        Some(&alice),
+        json!({"participantId": bob.id}),
+    )
+    .await;
+    assert_eq!(thread_active.status, StatusCode::CREATED);
+    let active_id: Uuid = thread_active.body["id"].as_str().unwrap().parse().unwrap();
+
+    // >20 attachments reports BOTH the length limit AND per-item issues!
+    let mut too_many: Vec<Value> = (0..21)
+        .map(|_| json!({"url": "https://example.test/ok.png", "mime": "image/png"}))
+        .collect();
+    too_many[20] = json!({"url": "ftp://bad.example/x", "mime": ""});
+    let over = request(
+        &app,
+        "POST",
+        &format!("/message-threads/{active_id}/messages"),
+        Some(&alice),
+        json!({"body": "hi", "attachments": too_many}),
+    )
+    .await;
+    assert_eq!(over.status, StatusCode::BAD_REQUEST);
+    let err_text = over.body["error"].as_str().unwrap();
+    assert!(err_text.contains("<=20 items"));
+    assert!(err_text.contains("attachments.20.url"));
+
+    // Send a message and verify count_messages, thread ordering, double-delete 404, and broad ?before= cursors.
+    let sent = request(
+        &app,
+        "POST",
+        &format!("/message-threads/{active_id}/messages"),
+        Some(&alice),
+        json!({"body": "hello bob"}),
+    )
+    .await;
+    assert_eq!(sent.status, StatusCode::CREATED);
+    let msg_id = sent.body["id"].as_str().unwrap();
+
+    let alice_uuid: Uuid = alice.id.parse().unwrap();
+    assert_eq!(
+        store.count_messages(active_id, alice_uuid).await.unwrap(),
+        1
+    );
+
+    let list_threads = request(&app, "GET", "/message-threads", Some(&alice), Value::Null).await;
+    assert_eq!(list_threads.status, StatusCode::OK);
+    let listed = list_threads.body["data"].as_array().unwrap();
+    assert_eq!(listed.len(), 2);
+    assert_eq!(listed[0]["id"], active_id.to_string());
+    assert_eq!(listed[1]["id"], thread_empty.body["id"]);
+
+    // Broadened ?before= cursor formats: YYYY, YYYY-MM, timezone-less ISO, RFC 2822.
+    for cursor in [
+        "2099",
+        "2099-05",
+        "2099-05-01T12:00:00",
+        "Thu, 01 Jan 2099 00:00:00 GMT",
+    ] {
+        let encoded = cursor.replace(' ', "%20").replace(',', "%2C");
+        let resp = request(
+            &app,
+            "GET",
+            &format!("/message-threads/{active_id}/messages?before={encoded}"),
+            Some(&alice),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(resp.status, StatusCode::OK, "cursor {cursor}");
+        assert_eq!(resp.body["data"].as_array().unwrap().len(), 1);
+    }
+
+    // Corrupt attachments column in DB degrades gracefully to [] instead of 500.
+    database
+        .query(
+            "UPDATE messages SET attachments = '{corrupt' WHERE id = $1",
+            &[Parameter::Text(msg_id)],
+        )
+        .await
+        .unwrap();
+    let recovered = request(
+        &app,
+        "GET",
+        &format!("/message-threads/{active_id}/messages"),
+        Some(&alice),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(recovered.status, StatusCode::OK);
+    assert_eq!(recovered.body["data"][0]["attachments"], json!([]));
+
+    // Double delete returns 404 on the second delete.
+    let del1 = request(
+        &app,
+        "DELETE",
+        &format!("/message-threads/messages/{msg_id}"),
+        Some(&alice),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(del1.status, StatusCode::NO_CONTENT);
+    let del2 = request(
+        &app,
+        "DELETE",
+        &format!("/message-threads/messages/{msg_id}"),
+        Some(&alice),
+        Value::Null,
+    )
+    .await;
+    del2.error(StatusCode::NOT_FOUND, "message.error.messageNotFound");
 }

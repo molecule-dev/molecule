@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::{fmt, path::Path};
 
 use molecule_api::project_archive::Error;
 use molecule_api_project_archive_process::command;
@@ -17,7 +17,9 @@ const PATH_ENCODE: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'(')
     .remove(b')');
 
-pub(super) struct Connection {
+/// Parsed PostgreSQL connection parameters with redacted password formatting.
+#[derive(Clone, Eq, PartialEq)]
+pub struct Connection {
     pub database: String,
     host: Option<String>,
     port: Option<u16>,
@@ -26,7 +28,50 @@ pub(super) struct Connection {
     ssl_mode: Option<String>,
 }
 
+impl fmt::Debug for Connection {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Connection")
+            .field("database", &self.database)
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("user", &self.user)
+            .field("password", &self.password.as_ref().map(|_| "[REDACTED]"))
+            .field("ssl_mode", &self.ssl_mode)
+            .finish()
+    }
+}
+
+/// Parse a `postgres://` or `postgresql://` connection URL into validated tool parameters.
+pub fn parse_connection(raw: &str) -> Result<Connection, Error> {
+    Connection::parse(raw)
+}
+
 impl Connection {
+    pub fn database(&self) -> &str {
+        &self.database
+    }
+
+    pub fn host(&self) -> Option<&str> {
+        self.host.as_deref()
+    }
+
+    pub fn port(&self) -> Option<u16> {
+        self.port
+    }
+
+    pub fn user(&self) -> Option<&str> {
+        self.user.as_deref()
+    }
+
+    pub fn has_password(&self) -> bool {
+        self.password.is_some()
+    }
+
+    pub fn ssl_mode(&self) -> Option<&str> {
+        self.ssl_mode.as_deref()
+    }
+
     pub fn parse(raw: &str) -> Result<Self, Error> {
         let url = Url::parse(raw).map_err(|_| Error::InvalidInput)?;
         if !matches!(url.scheme(), "postgres" | "postgresql") || url.fragment().is_some() {
@@ -68,7 +113,11 @@ impl Connection {
             user: (!url.username().is_empty())
                 .then(|| decode(url.username()))
                 .transpose()?,
-            password: url.password().map(decode).transpose()?,
+            password: url
+                .password()
+                .filter(|value| !value.is_empty())
+                .map(decode)
+                .transpose()?,
             ssl_mode,
         })
     }

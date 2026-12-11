@@ -1,10 +1,13 @@
 //! Typed inspection of explicitly registered databases.
 
+mod keywords;
 #[cfg(feature = "mysql")]
 mod mysql;
 mod postgres;
 mod sqlite;
+mod target;
 
+pub use keywords::is_mutating;
 pub use molecule_api::database::{
     Parameter as PostgresParameter, ParameterType as PostgresParameterType,
 };
@@ -13,15 +16,33 @@ pub use mysql::MysqlRemote;
 pub use postgres::PostgresRemote;
 pub use rusqlite::types::Value as SqliteValue;
 pub use sqlite::{SqliteRemote, SqliteRoots};
+pub use target::{
+    ServerEngine, ServerTarget, TargetOptions, parse_mysql_database, server_target,
+    server_target_with_addresses,
+};
 
 use serde::Serialize;
 use serde_json::{Map, Value};
 use thiserror::Error;
 
+pub const DEFAULT_TIMEOUT_MS: u64 = 30_000;
+pub const DEFAULT_MAX_ROWS: usize = 1_000;
+pub const DEFAULT_POOL_SIZE: u32 = 4;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RemoteDbType {
+    Postgresql,
+    Mysql,
+    Sqlite,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum RemoteDbError {
     #[error("the database connection could not be opened")]
     ConnectionFailed,
+    #[error("the database driver is not installed")]
+    DriverNotInstalled,
     #[error("the database configuration is invalid")]
     InvalidConfig,
     #[error("the database is disconnected")]
@@ -30,22 +51,29 @@ pub enum RemoteDbError {
     QueryFailed,
     #[error("a readonly connection refused a mutating query")]
     ReadonlyViolation,
+    #[error("the database target was refused by security policy")]
+    RefusedTarget,
     #[error("the database table does not exist")]
     TableNotFound,
     #[error("the database query reached its time limit")]
     Timeout,
+    #[error("the requested database type is not supported")]
+    UnsupportedType,
 }
 
 impl RemoteDbError {
     pub const fn code(self) -> &'static str {
         match self {
             Self::ConnectionFailed => "connection-failed",
+            Self::DriverNotInstalled => "driver-not-installed",
             Self::InvalidConfig => "invalid-config",
             Self::NotConnected => "not-connected",
             Self::QueryFailed => "query-failed",
             Self::ReadonlyViolation => "readonly-violation",
+            Self::RefusedTarget => "refused-target",
             Self::TableNotFound => "table-not-found",
             Self::Timeout => "timeout",
+            Self::UnsupportedType => "unsupported-type",
         }
     }
 }
@@ -59,8 +87,8 @@ pub struct RunQueryOptions {
 impl Default for RunQueryOptions {
     fn default() -> Self {
         Self {
-            timeout_ms: 30_000,
-            max_rows: 1_000,
+            timeout_ms: DEFAULT_TIMEOUT_MS,
+            max_rows: DEFAULT_MAX_ROWS,
         }
     }
 }

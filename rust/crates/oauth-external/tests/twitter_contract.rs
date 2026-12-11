@@ -4,8 +4,10 @@ use std::{
         Arc,
         atomic::{AtomicUsize, Ordering},
     },
+    time::Duration,
 };
 
+use async_trait::async_trait;
 use axum::{
     Form, Json, Router,
     extract::Query,
@@ -15,13 +17,17 @@ use axum::{
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use molecule_api::{
+    analytics::{ANALYTICS, Analytics, AnalyticsError, BondFailures, Event, PageView, User},
+    bond::Registry,
     http::HttpError,
     oauth::{AuthorizeParams, OAuthProvider, PkceMethod, VerifyParams},
-    secrets::SecretValue,
+    secrets::{Definitions, SecretValue},
 };
 use molecule_api_oauth_external::{ExternalOAuth, Kind, Options};
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::net::TcpListener;
+use tokio::sync::mpsc;
+use tokio::time::timeout;
 use url::Url;
 
 const CLIENT: &str = "rust-twitter-fixture-client";
@@ -181,4 +187,234 @@ async fn twitter_live_accepts_configured_application_and_rejects_synthetic_code(
         .await
         .unwrap();
     assert!(props.is_none());
+}
+
+struct FailureRecorder(mpsc::UnboundedSender<Value>);
+
+#[async_trait]
+impl Analytics for FailureRecorder {
+    async fn identify(&self, _user: User) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+
+    async fn track(&self, event: Event) -> Result<(), AnalyticsError> {
+        let props = event.properties.as_ref();
+        let _ = self.0.send(json!({
+            "name": event.name,
+            "bond": props.and_then(|map| map.get("bond")),
+            "operation": props.and_then(|map| map.get("operation")),
+            "errorName": props.and_then(|map| map.get("errorName")),
+        }));
+        Ok(())
+    }
+
+    async fn page(&self, _page: PageView) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+
+    async fn flush(&self) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn twitter_env_overrides_secrets_and_failure_telemetry() {
+    // Reject non-HTTP authorize URLs (e.g. file:///oauth).
+    assert_eq!(
+        ExternalOAuth::from_env_with(Kind::Twitter, |key| match key {
+            "OAUTH_TWITTER_CLIENT_ID" => Some(CLIENT.to_owned()),
+            "OAUTH_TWITTER_CLIENT_SECRET" => Some(SECRET.to_owned()),
+            "OAUTH_TWITTER_AUTHORIZE_URL" => Some("file:///oauth".to_owned()),
+            _ => None,
+        })
+        .err(),
+        Some(HttpError::InvalidConfiguration)
+    );
+
+    // Unconfigured client_id returns Ok(None); blank state returns InvalidRequest.
+    let unconfigured = ExternalOAuth::from_env_with(Kind::Twitter, |_| None).unwrap();
+    assert!(
+        unconfigured
+            .authorize_url(AuthorizeParams {
+                redirect_uri: None,
+                state: "ok",
+                code_challenge: Some("ch"),
+                code_challenge_method: PkceMethod::S256,
+            })
+            .unwrap()
+            .is_none()
+    );
+
+    let profile_hits = Arc::new(AtomicUsize::new(0));
+    let token_route = post(|Form(body): Form<BTreeMap<String, String>>| async move {
+        assert_eq!(body["redirect_uri"], "https://app.example.invalid");
+        match body["code"].as_str() {
+            "bad-bearer" => Json(json!({ "access_token": "bad\ntoken" })).into_response(),
+            "missing-id" => Json(json!({ "access_token": "token-missing-id" })).into_response(),
+            "no-username" => Json(json!({ "access_token": "token-no-username" })).into_response(),
+            "grant-400" => (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": "invalid_grant" })),
+            )
+                .into_response(),
+            _ => (StatusCode::INTERNAL_SERVER_ERROR, "boom").into_response(),
+        }
+    });
+    let user_route = get({
+        let hits = profile_hits.clone();
+        move |headers: HeaderMap, Query(query): Query<BTreeMap<String, String>>| {
+            hits.fetch_add(1, Ordering::SeqCst);
+            async move {
+                // Explicit user.fields in OAUTH_TWITTER_USER_URL override must win.
+                assert_eq!(query["user.fields"], "custom_only");
+                match headers[header::AUTHORIZATION].to_str().unwrap() {
+                    "Bearer token-missing-id" => {
+                        Json(json!({ "data": { "id": null, "username": "orphan" } }))
+                    }
+                    "Bearer token-no-username" => {
+                        Json(json!({ "data": { "id": "424242", "email": null } }))
+                    }
+                    _ => Json(json!({})),
+                }
+            }
+        }
+    });
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        axum::serve(
+            listener,
+            Router::new()
+                .route("/token", token_route)
+                .route("/me", user_route),
+        )
+        .await
+        .unwrap();
+    });
+
+    let registry = Arc::new(Registry::default());
+    let (sender, mut events) = mpsc::unbounded_channel();
+    registry.bond(ANALYTICS, Arc::new(FailureRecorder(sender)));
+    let failures = Arc::new(BondFailures::attached(&registry));
+
+    let provider = ExternalOAuth::from_env_with(Kind::Twitter, |key| match key {
+        "OAUTH_TWITTER_CLIENT_ID" => Some(CLIENT.to_owned()),
+        "OAUTH_TWITTER_CLIENT_SECRET" => Some(SECRET.to_owned()),
+        "OAUTH_TWITTER_AUTHORIZE_URL" => Some(format!("{base}/i/oauth2/authorize")),
+        "OAUTH_TWITTER_TOKEN_URL" => Some(format!("{base}/token")),
+        "OAUTH_TWITTER_USER_URL" => Some(format!("{base}/me?user.fields=custom_only")),
+        "APP_ORIGIN" => Some("https://app.example.invalid".to_owned()),
+        _ => None,
+    })
+    .unwrap()
+    .with_failure_tracking(failures);
+
+    assert_eq!(
+        provider
+            .authorize_url(AuthorizeParams {
+                redirect_uri: None,
+                state: "   ",
+                code_challenge: None,
+                code_challenge_method: PkceMethod::S256,
+            })
+            .unwrap_err(),
+        HttpError::InvalidRequest
+    );
+    let auth_url = provider
+        .authorize_url(AuthorizeParams {
+            redirect_uri: None,
+            state: "st-1",
+            code_challenge: None,
+            code_challenge_method: PkceMethod::S256,
+        })
+        .unwrap()
+        .unwrap();
+    assert!(auth_url.starts_with(&format!("{base}/i/oauth2/authorize?")));
+
+    // Invalid bearer token fails before calling /me and tracks OAuthResponseError.
+    assert_eq!(
+        provider
+            .verify(VerifyParams {
+                code: "bad-bearer",
+                code_verifier: None,
+                redirect_uri: None,
+            })
+            .await
+            .err(),
+        Some(HttpError::InvalidResponse)
+    );
+    assert_eq!(profile_hits.load(Ordering::SeqCst), 0);
+    let bearer_evt = timeout(Duration::from_secs(2), events.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(bearer_evt["bond"], "oauth-twitter");
+    assert_eq!(bearer_evt["operation"], "exchangeCodeForTokens");
+    assert_eq!(bearer_evt["errorName"], "OAuthResponseError");
+
+    // 400 invalid_grant returns Ok(None) and tracks OAuthGrantRejected.
+    assert!(
+        provider
+            .verify(VerifyParams {
+                code: "grant-400",
+                code_verifier: None,
+                redirect_uri: None,
+            })
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let grant_evt = timeout(Duration::from_secs(2), events.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(grant_evt["operation"], "exchangeCodeForTokens");
+    assert_eq!(grant_evt["errorName"], "OAuthGrantRejected");
+
+    // Missing profile id returns InvalidResponse and tracks getUserInfo failure.
+    assert_eq!(
+        provider
+            .verify(VerifyParams {
+                code: "missing-id",
+                code_verifier: None,
+                redirect_uri: None,
+            })
+            .await
+            .err(),
+        Some(HttpError::InvalidResponse)
+    );
+    let profile_evt = timeout(Duration::from_secs(2), events.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(profile_evt["operation"], "getUserInfo");
+    assert_eq!(profile_evt["errorName"], "OAuthResponseError");
+
+    // Missing username falls back to id; null email becomes None.
+    let user = provider
+        .verify(VerifyParams {
+            code: "no-username",
+            code_verifier: None,
+            redirect_uri: None,
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(user.username, "424242@twitter");
+    assert_eq!(user.email, None);
+    assert_eq!(user.email_verified, Some(false));
+    assert_eq!(profile_hits.load(Ordering::SeqCst), 2);
+
+    let definitions = Definitions::default();
+    Kind::Twitter.register_secrets(&definitions);
+    let id_def = definitions.get("OAUTH_TWITTER_CLIENT_ID").unwrap();
+    assert!(id_def.required);
+    assert_eq!(
+        id_def.help_url.as_deref(),
+        Some("https://developer.x.com/en/portal/dashboard")
+    );
+    let secret_def = definitions.get("OAUTH_TWITTER_CLIENT_SECRET").unwrap();
+    assert!(secret_def.required);
+    server.abort();
 }

@@ -10,7 +10,10 @@ use molecule_api::{
     database::{Cell, Database, Parameter},
 };
 use molecule_api_auth::{Auth, AuthConfig};
-use molecule_api_property::{Dialect, PropertyResource, PropertyStore};
+use molecule_api_property::{
+    Dialect, PROPERTY_STATUSES, PROPERTY_TYPES, PropertyResource, PropertyStatus, PropertyStore,
+    PropertyType,
+};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -83,6 +86,318 @@ async fn sqlite_legacy_properties_remain_public_only_when_published_after_owner_
         .await,
         StatusCode::FORBIDDEN,
         "property.error.forbidden",
+    );
+}
+
+#[tokio::test]
+async fn sqlite_property_validation_pagination_nullable_patches_and_auth_boundaries() {
+    assert_eq!(
+        PROPERTY_STATUSES.map(PropertyStatus::as_str),
+        ["draft", "active", "inactive", "archived"]
+    );
+    assert_eq!(
+        PROPERTY_TYPES.map(PropertyType::as_str),
+        [
+            "apartment",
+            "house",
+            "condo",
+            "townhouse",
+            "hotel",
+            "commercial",
+            "land",
+            "other"
+        ]
+    );
+    assert_eq!(
+        serde_json::to_value(PropertyType::Townhouse).unwrap(),
+        json!("townhouse")
+    );
+    assert_eq!(
+        serde_json::to_value(PropertyStatus::Archived).unwrap(),
+        json!("archived")
+    );
+
+    let db = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let secret = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::new(db.clone(), &secret, AuthConfig::default())
+        .await
+        .unwrap();
+    let store = PropertyStore::open(db, Dialect::Sqlite).await.unwrap();
+    let app = auth
+        .router()
+        .merge(PropertyResource::new(store, auth, Arc::new(Registry::default())).router());
+    let (_, owner_token) = signup(&app, "prop-owner").await;
+    let (_, other_token) = signup(&app, "prop-other").await;
+
+    // Name that yields an empty slug returns 400 property.error.invalidName.
+    assert_error(
+        call(
+            &app,
+            "POST",
+            "/properties",
+            Some(&owner_token),
+            json!({
+                "name": "!!!",
+                "addressLine1": "1 Main St",
+                "city": "Metropolis",
+                "countryCode": "US"
+            }),
+        )
+        .await,
+        StatusCode::BAD_REQUEST,
+        "property.error.invalidName",
+    );
+
+    // Invalid UUID path returns 404 property.error.notFound.
+    assert_error(
+        call(&app, "GET", "/properties/not-a-uuid", None, Value::Null).await,
+        StatusCode::NOT_FOUND,
+        "property.error.notFound",
+    );
+
+    // Create two active properties with full optional fields and one inactive property.
+    let (s1, p1) = call(
+        &app,
+        "POST",
+        "/properties",
+        Some(&owner_token),
+        json!({
+            "name": "Grand House",
+            "type": "house",
+            "status": "active",
+            "description": "Initial description",
+            "addressLine1": "10 Oak Ave",
+            "addressLine2": "Suite B",
+            "city": "Metropolis",
+            "region": "NY",
+            "postalCode": "10001",
+            "countryCode": "us",
+            "latitude": 40.71,
+            "longitude": -74.0,
+            "coverImageUrl": "https://example.invalid/cover.jpg"
+        }),
+    )
+    .await;
+    assert_eq!(s1, StatusCode::CREATED);
+    assert_eq!(p1["type"], "house");
+    assert_eq!(p1["status"], "active");
+    assert_eq!(p1["addressLine2"], "Suite B");
+    assert_eq!(p1["region"], "NY");
+    assert_eq!(p1["postalCode"], "10001");
+    assert_eq!(p1["latitude"], 40.71);
+    assert_eq!(p1["longitude"], -74.0);
+    assert_eq!(p1["coverImageUrl"], "https://example.invalid/cover.jpg");
+
+    let (s2, p2) = call(
+        &app,
+        "POST",
+        "/properties",
+        Some(&owner_token),
+        json!({
+            "name": "City Condo",
+            "type": "condo",
+            "status": "active",
+            "addressLine1": "20 Pine St",
+            "city": "Metropolis",
+            "countryCode": "US"
+        }),
+    )
+    .await;
+    assert_eq!(s2, StatusCode::CREATED);
+
+    let (s3, p3) = call(
+        &app,
+        "POST",
+        "/properties",
+        Some(&owner_token),
+        json!({
+            "name": "Hidden Loft",
+            "type": "house",
+            "status": "inactive",
+            "addressLine1": "30 Elm St",
+            "city": "Metropolis",
+            "countryCode": "US"
+        }),
+    )
+    .await;
+    assert_eq!(s3, StatusCode::CREATED);
+
+    // Pagination caps perPage at 100, defaults 0/negative to 1/20, and supports page=2&perPage=1.
+    let (st, capped) = call(
+        &app,
+        "GET",
+        "/properties?city=Metropolis&perPage=500",
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(capped["perPage"], 100);
+    assert_eq!(capped["page"], 1);
+    assert_eq!(capped["data"].as_array().unwrap().len(), 2);
+
+    let (_, defaults) = call(
+        &app,
+        "GET",
+        "/properties?city=Metropolis&page=0&perPage=0",
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(defaults["page"], 1);
+    assert_eq!(defaults["perPage"], 20);
+
+    let (_, page2) = call(
+        &app,
+        "GET",
+        "/properties?city=Metropolis&page=2&perPage=1",
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(page2["page"], 2);
+    assert_eq!(page2["perPage"], 1);
+    assert_eq!(page2["data"].as_array().unwrap().len(), 1);
+
+    // Type filter returns only matching active listings; inactive filter is owner-scoped.
+    let (_, houses) = call(
+        &app,
+        "GET",
+        "/properties?city=Metropolis&type=house",
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(houses["data"].as_array().unwrap().len(), 1);
+    assert_eq!(houses["data"][0]["id"], p1["id"]);
+
+    let (_, owner_inactive) = call(
+        &app,
+        "GET",
+        "/properties?city=Metropolis&status=inactive",
+        Some(&owner_token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(owner_inactive["data"].as_array().unwrap().len(), 1);
+    assert_eq!(owner_inactive["data"][0]["id"], p3["id"]);
+
+    let (_, other_inactive) = call(
+        &app,
+        "GET",
+        "/properties?city=Metropolis&status=inactive",
+        Some(&other_token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(other_inactive["data"], json!([]));
+
+    // PATCH clears nullable fields explicitly when set to null.
+    let p1_path = format!("/properties/{}", p1["id"].as_str().unwrap());
+    let (pst, cleared) = call(
+        &app,
+        "PATCH",
+        &p1_path,
+        Some(&owner_token),
+        json!({
+            "description": null,
+            "addressLine2": null,
+            "region": null,
+            "postalCode": null,
+            "latitude": null,
+            "longitude": null,
+            "coverImageUrl": null
+        }),
+    )
+    .await;
+    assert_eq!(pst, StatusCode::OK);
+    for key in [
+        "description",
+        "addressLine2",
+        "region",
+        "postalCode",
+        "latitude",
+        "longitude",
+        "coverImageUrl",
+    ] {
+        assert!(cleared[key].is_null(), "expected {key} to be cleared");
+    }
+
+    // Unauthenticated mutating endpoints all return 401 property.error.unauthorized.
+    for (method, uri, body) in [
+        ("PATCH", p1_path.as_str(), json!({"name": "x"})),
+        ("DELETE", p1_path.as_str(), Value::Null),
+        ("POST", &format!("{p1_path}/units"), json!({"name": "101"})),
+        (
+            "POST",
+            &format!("{p1_path}/photos"),
+            json!({"url": "https://example.invalid/a.jpg"}),
+        ),
+        (
+            "POST",
+            &format!("{p1_path}/amenities"),
+            json!({"code": "pool", "label": "Pool"}),
+        ),
+    ] {
+        assert_error(
+            call(&app, method, uri, None, body).await,
+            StatusCode::UNAUTHORIZED,
+            "property.error.unauthorized",
+        );
+    }
+
+    // Soft-delete p2, then verify second DELETE, PATCH, and child POSTs all return 404.
+    let p2_path = format!("/properties/{}", p2["id"].as_str().unwrap());
+    assert_eq!(
+        call(&app, "DELETE", &p2_path, Some(&owner_token), Value::Null)
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    assert_error(
+        call(&app, "DELETE", &p2_path, Some(&owner_token), Value::Null).await,
+        StatusCode::NOT_FOUND,
+        "property.error.notFound",
+    );
+    assert_error(
+        call(
+            &app,
+            "PATCH",
+            &p2_path,
+            Some(&owner_token),
+            json!({"name": "ghost"}),
+        )
+        .await,
+        StatusCode::NOT_FOUND,
+        "property.error.notFound",
+    );
+    assert_error(
+        call(
+            &app,
+            "POST",
+            &format!("{p2_path}/photos"),
+            Some(&owner_token),
+            json!({"url": "https://example.invalid/p.jpg"}),
+        )
+        .await,
+        StatusCode::NOT_FOUND,
+        "property.error.notFound",
+    );
+    assert_error(
+        call(
+            &app,
+            "POST",
+            &format!("{p2_path}/amenities"),
+            Some(&owner_token),
+            json!({"code": "gym", "label": "Gym"}),
+        )
+        .await,
+        StatusCode::NOT_FOUND,
+        "property.error.notFound",
     );
 }
 

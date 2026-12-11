@@ -4,7 +4,12 @@ use indexmap::IndexMap;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{Endpoint, Fixture, FixtureSet, seed::round};
+use super::{
+    Endpoint, Fixture, FixtureSet,
+    scanner::{ScannedEndpoint, scan_handlers},
+    seed::round,
+    semantic::synthesize_single_object,
+};
 
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -111,6 +116,147 @@ impl FixtureSet {
             app_type: app_type.to_owned(),
             endpoints: fixtures.into_iter().collect(),
         }))
+    }
+
+    /// Build directory fixtures and optionally enrich them with scanned Express handler endpoints,
+    /// matching `buildMockFixtureSet` in `@molecule/api-mock-server`.
+    pub fn from_directory_and_handlers(
+        fixtures_dir: &Path,
+        handlers_dir: Option<&Path>,
+        app_type: Option<&str>,
+    ) -> io::Result<Option<Self>> {
+        let Some(mut set) = Self::from_directory(fixtures_dir, app_type)? else {
+            return Ok(None);
+        };
+        let Some(handlers_dir) = handlers_dir.filter(|path| path.exists()) else {
+            return Ok(Some(set));
+        };
+        let scan = scan_handlers(handlers_dir, &set.app_type)?;
+        let mut by_key: IndexMap<String, Fixture> = set.endpoints.into_iter().collect();
+        let norm_key = |method: &str, path: &str| {
+            let api_path = if path.starts_with("/api") {
+                path.to_owned()
+            } else {
+                format!("/api{path}")
+            };
+            format!("{} {api_path}", method.to_ascii_uppercase())
+        };
+        for endpoint in scan.endpoints {
+            let key = norm_key(&endpoint.method, &endpoint.path);
+            if let Some(existing) = by_key.get_mut(&key) {
+                if endpoint.response_hints.is_paginated
+                    && let Value::Array(arr) = &existing.success_response
+                {
+                    let total = arr.len();
+                    existing.success_response = json!({"data": arr, "total": total});
+                    existing.empty_response = json!({"data": [], "total": 0});
+                }
+            } else {
+                let fixture = build_scanned_fixture(&set.app_type, &endpoint, &by_key);
+                by_key.insert(key, fixture);
+            }
+        }
+        set.endpoints = by_key.into_iter().collect();
+        Ok(Some(set))
+    }
+}
+
+fn build_scanned_fixture(
+    app_type: &str,
+    endpoint: &ScannedEndpoint,
+    existing: &IndexMap<String, Fixture>,
+) -> Fixture {
+    let api_path = if endpoint.path.starts_with("/api") {
+        endpoint.path.clone()
+    } else {
+        format!("/api{}", endpoint.path)
+    };
+    let ep = Endpoint {
+        method: endpoint.method.clone(),
+        path: api_path.clone(),
+    };
+    let error_response = json!({"error": "Internal server error"});
+
+    if endpoint.method == "GET"
+        && endpoint.response_hints.is_single_object.unwrap_or(false)
+        && let Some(fields) = endpoint.response_hints.response_fields.as_deref()
+        && !fields.is_empty()
+    {
+        return Fixture {
+            endpoint: ep,
+            success_response: synthesize_single_object(fields, app_type, &endpoint.path),
+            empty_response: json!({}),
+            error_response,
+        };
+    }
+
+    let resource = &endpoint.response_hints.resource_name;
+    let records = existing
+        .get(&format!("GET /api/{resource}"))
+        .or_else(|| existing.get(&format!("GET /api/{resource}s")))
+        .and_then(|fixture| fixture.success_response.as_array())
+        .cloned()
+        .unwrap_or_default();
+
+    match endpoint.method.as_str() {
+        "GET" => {
+            if endpoint.path.contains(":id")
+                || endpoint.path.contains(":itemId")
+                || endpoint.path.contains(":productId")
+            {
+                Fixture {
+                    endpoint: ep,
+                    success_response: records.first().cloned().unwrap_or_else(|| json!({})),
+                    empty_response: Value::Null,
+                    error_response,
+                }
+            } else if endpoint.response_hints.is_paginated {
+                let total = records.len();
+                Fixture {
+                    endpoint: ep,
+                    success_response: json!({"data": records, "total": total, "page": 1, "limit": 20}),
+                    empty_response: json!({"data": [], "total": 0, "page": 1, "limit": 20}),
+                    error_response,
+                }
+            } else {
+                Fixture {
+                    endpoint: ep,
+                    success_response: Value::Array(records),
+                    empty_response: json!([]),
+                    error_response,
+                }
+            }
+        }
+        "POST" => {
+            let created = records
+                .first()
+                .cloned()
+                .unwrap_or_else(|| json!({"id": "new-id"}));
+            Fixture {
+                endpoint: ep,
+                success_response: created.clone(),
+                empty_response: created,
+                error_response,
+            }
+        }
+        "PUT" | "PATCH" => {
+            let updated = records
+                .first()
+                .cloned()
+                .unwrap_or_else(|| json!({"id": "updated-id"}));
+            Fixture {
+                endpoint: ep,
+                success_response: updated.clone(),
+                empty_response: updated,
+                error_response,
+            }
+        }
+        _ => Fixture {
+            endpoint: ep,
+            success_response: Value::Null,
+            empty_response: Value::Null,
+            error_response,
+        },
     }
 }
 

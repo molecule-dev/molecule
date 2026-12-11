@@ -23,6 +23,7 @@ use protect::{Masked, Protector};
 const MAX_BATCH: usize = 50;
 const MAX_RETRIES: u64 = 3;
 
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Config {
     pub base_url: Option<String>,
     pub default_formality: Formality,
@@ -89,14 +90,17 @@ impl DeepL {
     }
 
     pub fn from_environment() -> Result<Self, HttpError> {
+        Self::from_environment_with_config(Config::default())
+    }
+
+    pub fn from_environment_with_config(mut config: Config) -> Result<Self, HttpError> {
         let key = std::env::var("DEEPL_API_KEY").map_err(|_| HttpError::InvalidConfiguration)?;
-        Self::new(
-            &key,
-            Config {
-                base_url: std::env::var("DEEPL_BASE_URL").ok(),
-                ..Config::default()
-            },
-        )
+        if config.base_url.as_deref().is_none_or(str::is_empty) {
+            config.base_url = std::env::var("DEEPL_BASE_URL")
+                .ok()
+                .filter(|url| !url.is_empty());
+        }
+        Self::new(&key, config)
     }
 
     async fn request<T: DeserializeOwned>(

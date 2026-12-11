@@ -397,3 +397,186 @@ fn verify_one_image(result: &molecule_api::ai_image_generation::GenerationResult
                 || data.get(8..12) == Some(b"WEBP"))
     );
 }
+
+#[tokio::test]
+async fn minimax_registers_secrets_validates_inputs_and_preserves_diagnostic_codes() {
+    let definitions = Definitions::default();
+    MiniMax::register_secrets(&definitions);
+    let api_key = definitions.get("MINIMAX_API_KEY").unwrap();
+    assert!(api_key.required);
+    assert_eq!(
+        api_key.help_url.as_deref(),
+        Some("https://platform.minimax.io/")
+    );
+    let base_url_def = definitions.get("MINIMAX_BASE_URL").unwrap();
+    assert!(!base_url_def.required);
+    assert_eq!(
+        base_url_def.example.as_deref(),
+        Some("https://api.minimax.io")
+    );
+    let model_def = definitions.get("MINIMAX_IMAGE_MODEL").unwrap();
+    assert!(!model_def.required);
+    assert_eq!(model_def.example.as_deref(), Some("MiniMax-H3-Image"));
+
+    // Invalid configurations fail fast.
+    assert!(MiniMax::new(&SecretValue::new("   "), MiniMaxConfig::default()).is_err());
+    assert!(
+        MiniMax::new(
+            &SecretValue::new("key"),
+            MiniMaxConfig {
+                default_model: "unknown-model".to_owned(),
+                ..MiniMaxConfig::default()
+            }
+        )
+        .is_err()
+    );
+
+    let calls = Arc::new(AtomicUsize::new(0));
+    let routes = Router::new()
+        .route("/v1/images/generations", post(generate))
+        .route("/v1/images/edits", post(edit))
+        .with_state(calls.clone());
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}/v1/", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, routes).await.unwrap() });
+
+    let provider = MiniMax::new(
+        &SecretValue::new("rust-minimax-image-fixture"),
+        MiniMaxConfig {
+            base_url,
+            disable_prompt_enhancement: true,
+            ..MiniMaxConfig::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(provider.name(), "minimax");
+    assert!(provider.capabilities().edit);
+    assert!(!provider.capabilities().upscale);
+
+    // Diagnostic error code extraction and redaction.
+    let err = provider
+        .generate_with_diagnostics(Generate {
+            prompt: "rust-error-category",
+            ..Generate::default()
+        })
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(err.http, HttpError::Rejected(400));
+    assert_eq!(err.code(), Some("invalid_request_error"));
+    assert!(!format!("{err:?} {err}").contains("rust fixture detail"));
+
+    let all_failed = provider
+        .generate_with_diagnostics(Generate {
+            prompt: "rust-all-failed",
+            ..Generate::default()
+        })
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(all_failed.http, HttpError::Rejected(502));
+    assert_eq!(all_failed.code(), Some("101"));
+
+    let non_json = provider
+        .generate_with_diagnostics(Generate {
+            prompt: "rust-invalid-reply",
+            ..Generate::default()
+        })
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(non_json.http, HttpError::Rejected(502));
+    assert_eq!(non_json.code(), None);
+
+    // Unrecognized/oversized codes are redacted.
+    let unrecognized = provider
+        .generate_with_diagnostics(Generate {
+            prompt: "rust-unrecognized-code",
+            ..Generate::default()
+        })
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(unrecognized.http, HttpError::Rejected(403));
+    assert_eq!(unrecognized.code(), None);
+
+    // Case-insensitive data: / mm_file:// scheme prefixes pass validation and reach the server.
+    let case_routes = Router::new().route(
+        "/v1/images/edits",
+        post(|Json(body): Json<Value>| async move {
+            assert_eq!(
+                body["images"],
+                json!([
+                    {"image_url": "DATA:IMAGE/JPEG;BASE64,/9j/AA=="},
+                    {"image_url": "MM_FILE://rust-case-ref"},
+                ])
+            );
+            Json(json!({"data": [{"url": "https://images.example.test/case-ok"}]}))
+        }),
+    );
+    let case_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let case_url = format!("http://{}", case_listener.local_addr().unwrap());
+    let case_server =
+        tokio::spawn(async move { axum::serve(case_listener, case_routes).await.unwrap() });
+    let case_provider = MiniMax::new(
+        &SecretValue::new("rust-minimax-image-fixture"),
+        MiniMaxConfig {
+            base_url: case_url,
+            ..MiniMaxConfig::default()
+        },
+    )
+    .unwrap();
+    let edited = case_provider
+        .edit_with_diagnostics(Edit {
+            image: ImageInput::Base64("DATA:IMAGE/JPEG;BASE64,/9j/AA=="),
+            images: &[ImageInput::Uri("MM_FILE://rust-case-ref")],
+            prompt: "rust-case-edit",
+            mask: None,
+            model: None,
+            count: None,
+            size: Some("1200x700"),
+            response_format: None,
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        edited.images[0].url.as_deref(),
+        Some("https://images.example.test/case-ok")
+    );
+    case_server.abort();
+
+    // Invalid local validation rejects before network calls.
+    for bad in [
+        Generate {
+            prompt: "   ",
+            ..Generate::default()
+        },
+        Generate {
+            prompt: "ok",
+            count: Some(0),
+            ..Generate::default()
+        },
+        Generate {
+            prompt: "ok",
+            model: Some("dall-e-3"),
+            ..Generate::default()
+        },
+        Generate {
+            prompt: "ok",
+            size: Some("bad-size"),
+            ..Generate::default()
+        },
+    ] {
+        assert_eq!(
+            provider
+                .generate_with_diagnostics(bad)
+                .await
+                .err()
+                .unwrap()
+                .http,
+            HttpError::InvalidRequest
+        );
+    }
+
+    server.abort();
+}

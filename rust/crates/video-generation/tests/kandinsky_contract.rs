@@ -13,8 +13,12 @@ use http::{HeaderMap, StatusCode};
 use molecule_api::ai_image_generation::ImageInput;
 use molecule_api::ai_video_generation::{CameraMotion, Generate, JobState, VideoProvider};
 use molecule_api::http::HttpError;
-use molecule_api::secrets::SecretValue;
-use molecule_api_video_generation::{KANDINSKY_MODEL, Kandinsky, KandinskyConfig};
+use molecule_api::secrets::{Definitions, SecretValue};
+use molecule_api_video_generation::{
+    KANDINSKY_6_DEFAULT_SIZE, KANDINSKY_6_DIMENSION_MULTIPLE, KANDINSKY_6_DISTILL_GUIDANCE_SCALE,
+    KANDINSKY_6_DISTILL_STEPS, KANDINSKY_6_FPS, KANDINSKY_6_LITE_DISTILL_MODEL, KANDINSKY_MODEL,
+    Kandinsky, KandinskyConfig, frames_for_duration, is_kandinsky_distilled, kandinsky_dimension,
+};
 use serde_json::{Value, json};
 
 const WEBP: &[u8] = b"RIFF1234WEBPfixture";
@@ -270,5 +274,190 @@ async fn kandinsky_video_contract_covers_geometry_auth_and_bounded_content_reuse
             .err(),
         Some(HttpError::Rejected(502))
     );
+    server.abort();
+}
+
+#[tokio::test]
+async fn kandinsky_helpers_secrets_and_error_redaction() {
+    assert_eq!(KANDINSKY_6_LITE_DISTILL_MODEL, KANDINSKY_MODEL);
+    assert_eq!(KANDINSKY_6_DEFAULT_SIZE, "864x480");
+    assert_eq!(KANDINSKY_6_FPS, 24.0);
+    assert_eq!(KANDINSKY_6_DISTILL_STEPS, 10);
+    assert_eq!(KANDINSKY_6_DISTILL_GUIDANCE_SCALE, 1.0);
+    assert_eq!(KANDINSKY_6_DIMENSION_MULTIPLE, 16);
+
+    assert!(is_kandinsky_distilled(KANDINSKY_6_LITE_DISTILL_MODEL));
+    assert!(is_kandinsky_distilled(
+        "kandinskylab/Kandinsky-6.0-Pro-DISTILL-5s-Diffusers"
+    ));
+    assert!(!is_kandinsky_distilled(
+        "kandinskylab/Kandinsky-6.0-Pro-5s-Diffusers"
+    ));
+
+    assert_eq!(kandinsky_dimension(481.0).unwrap(), 480);
+    assert_eq!(kandinsky_dimension(100.0).unwrap(), 96);
+    assert_eq!(kandinsky_dimension(864.0).unwrap(), 864);
+    assert_eq!(kandinsky_dimension(8.0).unwrap(), 16);
+    assert_eq!(kandinsky_dimension(0.0).unwrap(), 16);
+    assert_eq!(kandinsky_dimension(-10.0).unwrap(), 16);
+    assert_eq!(
+        kandinsky_dimension(f64::NAN).unwrap_err(),
+        HttpError::InvalidRequest
+    );
+
+    assert_eq!(frames_for_duration(5.0, 24.0).unwrap(), 121);
+    assert_eq!(frames_for_duration(5.2, 24.0).unwrap(), 125);
+    assert_eq!(frames_for_duration(6.0, 24.0).unwrap(), 145);
+    assert_eq!(frames_for_duration(1.0, 24.0).unwrap(), 25);
+    assert_eq!(
+        frames_for_duration(1e308, 24.0).unwrap_err(),
+        HttpError::InvalidRequest
+    );
+
+    let definitions = Definitions::default();
+    Kandinsky::register_secrets(&definitions);
+    let base_secret = definitions.get("KANDINSKY_BASE_URL").unwrap();
+    assert!(base_secret.required);
+    assert_eq!(
+        base_secret.help_url.as_deref(),
+        Some("https://github.com/kandinskylab/kandinsky-6")
+    );
+    assert_eq!(
+        base_secret.example.as_deref(),
+        Some("http://localhost:8091")
+    );
+    let key_secret = definitions.get("KANDINSKY_API_KEY").unwrap();
+    assert!(!key_secret.required);
+    assert!(key_secret.help_url.is_some());
+    let model_secret = definitions.get("KANDINSKY_MODEL").unwrap();
+    assert!(!model_secret.required);
+    assert_eq!(model_secret.example.as_deref(), Some(KANDINSKY_MODEL));
+
+    // Stub server verifying bounded 8-entry content cache eviction + error code redaction.
+    let hits: Arc<std::sync::Mutex<BTreeMap<String, usize>>> =
+        Arc::new(std::sync::Mutex::new(BTreeMap::new()));
+    let router = Router::new()
+        .route(
+            "/v1/videos",
+            post(|mut form: Multipart| async move {
+                let mut prompt = String::new();
+                while let Some(field) = form.next_field().await.unwrap() {
+                    if field.name() == Some("prompt") {
+                        prompt = field.text().await.unwrap();
+                    }
+                }
+                match prompt.as_str() {
+                    "err-400" => (
+                        StatusCode::BAD_REQUEST,
+                        Json(json!({"error":{"code":400,"message":"secret-body-ignored"}})),
+                    )
+                        .into_response(),
+                    "err-leaks-key" => (
+                        StatusCode::BAD_REQUEST,
+                        Json(json!({"error":{"code":"prefix-fixture-kandinsky-suffix"}})),
+                    )
+                        .into_response(),
+                    "err-non-json" => {
+                        (StatusCode::OK, "<html>proxy interstitial</html>").into_response()
+                    }
+                    _ => StatusCode::NOT_FOUND.into_response(),
+                }
+            }),
+        )
+        .route(
+            "/v1/videos/{id}",
+            get(|Path(id): Path<String>| async move {
+                if id == "fail-raw-msg" {
+                    return Json(json!({
+                        "id": id,
+                        "status": "failed",
+                        "error": {"code": "OOM", "message": "CUDA out of memory on internal-host"}
+                    }));
+                }
+                if id == "fail-leaks-key" {
+                    return Json(json!({
+                        "id": id,
+                        "status": "failed",
+                        "error": {"code": "fixture-kandinsky", "message": "raw"}
+                    }));
+                }
+                Json(json!({"id": id, "status": "completed", "media_type": "video/mp4"}))
+            }),
+        )
+        .route(
+            "/v1/videos/{id}/content",
+            get(
+                |Path(id): Path<String>,
+                 State(hits): State<Arc<std::sync::Mutex<BTreeMap<String, usize>>>>| async move {
+                    *hits.lock().unwrap().entry(id.clone()).or_default() += 1;
+                    (StatusCode::OK, id.into_bytes())
+                },
+            ),
+        )
+        .with_state(Arc::clone(&hits));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+    let key = SecretValue::new(KEY.to_owned());
+    let provider = Kandinsky::new(KandinskyConfig::new(&base), Some(&key)).unwrap();
+
+    // Error diagnostics carry safe code, drop codes containing active API key, and map non-JSON 200 to 502.
+    let err400 = provider
+        .generate_with_diagnostics(Generate {
+            prompt: "err-400",
+            ..Generate::default()
+        })
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(err400.http, HttpError::Rejected(400));
+    assert_eq!(err400.code(), Some("400"));
+
+    let leaked = provider
+        .generate_with_diagnostics(Generate {
+            prompt: "err-leaks-key",
+            ..Generate::default()
+        })
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(leaked.http, HttpError::Rejected(400));
+    assert_eq!(leaked.code(), None);
+
+    let non_json = provider
+        .generate_with_diagnostics(Generate {
+            prompt: "err-non-json",
+            ..Generate::default()
+        })
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(non_json.http, HttpError::Rejected(502));
+
+    // Failed job always returns static safe message and redacts credential-bearing codes.
+    let failed = provider.status("fail-raw-msg").await.unwrap();
+    let failed_err = failed.error.unwrap();
+    assert_eq!(failed_err.error_type.as_deref(), Some("OOM"));
+    assert_eq!(failed_err.message, "Kandinsky video generation failed.");
+
+    let failed_key = provider.status("fail-leaks-key").await.unwrap();
+    let failed_key_err = failed_key.error.unwrap();
+    assert_eq!(failed_key_err.error_type, None);
+    assert_eq!(failed_key_err.message, "Kandinsky video generation failed.");
+
+    // Bounded 8-entry content cache evicts oldest (job-0) when 9th completes, while keeping job-8 cached.
+    for index in 0..9 {
+        let status = provider.status(&format!("job-{index}")).await.unwrap();
+        assert_eq!(
+            status.result.unwrap().data.unwrap(),
+            format!("job-{index}").into_bytes()
+        );
+    }
+    provider.status("job-8").await.unwrap();
+    provider.status("job-0").await.unwrap();
+    let counts = hits.lock().unwrap();
+    assert_eq!(counts["job-8"], 1);
+    assert_eq!(counts["job-0"], 2);
     server.abort();
 }

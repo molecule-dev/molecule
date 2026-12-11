@@ -17,6 +17,9 @@ use url::{Host, Url};
 
 use super::decode_image;
 
+pub const MINIMAX_DEFAULT_BASE_URL: &str = "https://api.minimax.io";
+pub const MINIMAX_DEFAULT_MODEL: &str = "MiniMax-H3-Image";
+pub const MINIMAX_DEFAULT_TIMEOUT: Duration = Duration::from_secs(610);
 pub const MINIMAX_MODELS: [&str; 2] = ["MiniMax-H3-Image", "MiniMax-H3-Image-Highspeed"];
 pub const MINIMAX_MAX_REFERENCES: usize = 16;
 const MAX_REFERENCE_BYTES: usize = 20 * 1024 * 1024;
@@ -60,9 +63,9 @@ pub struct MiniMaxConfig {
 impl Default for MiniMaxConfig {
     fn default() -> Self {
         Self {
-            base_url: "https://api.minimax.io".to_owned(),
-            default_model: MINIMAX_MODELS[0].to_owned(),
-            timeout: Duration::from_secs(610),
+            base_url: MINIMAX_DEFAULT_BASE_URL.to_owned(),
+            default_model: MINIMAX_DEFAULT_MODEL.to_owned(),
+            timeout: MINIMAX_DEFAULT_TIMEOUT,
             disable_prompt_enhancement: false,
         }
     }
@@ -133,13 +136,15 @@ impl MiniMax {
             std::env::var("MINIMAX_API_KEY").map_err(|_| HttpError::InvalidConfiguration)?,
         );
         let mut config = MiniMaxConfig::default();
-        if let Ok(url) = std::env::var("MINIMAX_BASE_URL") {
+        if let Ok(url) = std::env::var("MINIMAX_BASE_URL")
+            && !url.trim().is_empty()
+        {
             config.base_url = url;
         }
-        if let Ok(model) = std::env::var("MINIMAX_IMAGE_MODEL") {
-            if !model.is_empty() {
-                config.default_model = model;
-            }
+        if let Ok(model) = std::env::var("MINIMAX_IMAGE_MODEL")
+            && !model.is_empty()
+        {
+            config.default_model = model;
         }
         Self::new(&key, config)
     }
@@ -399,18 +404,26 @@ fn reference_uri(input: ImageInput<'_>) -> Result<String, HttpError> {
 }
 
 fn validated_uri(value: &str) -> Result<String, HttpError> {
-    if let Some(data) = value.strip_prefix("data:") {
+    if value
+        .get(..5)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("data:"))
+    {
+        let data = &value[5..];
         let (media, encoded) = data.split_once(',').ok_or(HttpError::InvalidRequest)?;
-        if !matches!(
-            media,
-            "image/png;base64" | "image/jpeg;base64" | "image/webp;base64"
-        ) {
+        if !media.eq_ignore_ascii_case("image/png;base64")
+            && !media.eq_ignore_ascii_case("image/jpeg;base64")
+            && !media.eq_ignore_ascii_case("image/webp;base64")
+        {
             return Err(HttpError::InvalidRequest);
         }
         decode_image(ImageInput::Base64(encoded), MAX_REFERENCE_BYTES)?;
         return Ok(value.to_owned());
     }
-    if let Some(id) = value.strip_prefix("mm_file://") {
+    if value
+        .get(..10)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("mm_file://"))
+    {
+        let id = &value[10..];
         if !id.is_empty()
             && id.len() <= 256
             && id

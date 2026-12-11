@@ -3,10 +3,14 @@ use std::net::IpAddr;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
+use base64::{
+    Engine,
+    engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD},
+};
+use lettre::address::Envelope;
 use lettre::message::{
-    Attachment, Mailbox, MessageBuilder, MultiPart, SinglePart, header::ContentType,
+    Attachment, Mailbox, MessageBuilder, MultiPart, SinglePart,
+    header::{ContentType, Headers},
 };
 use lettre::transport::smtp::{
     authentication::{Credentials, DEFAULT_MECHANISMS, Mechanism},
@@ -184,12 +188,15 @@ impl Smtp {
     ) -> Result<SendResult, SmtpError> {
         let transport = self.connection()?;
         let message_id = format!("<{}@molecule.local>", Uuid::new_v4());
-        let mut encoded = mime_message(message, &message_id)?;
-        apply_headers(&mut encoded, headers)?;
+        let encoded = mime_message(message, &message_id)?;
+        let bytes = format_mime_with_headers(&encoded, headers)?;
         let (result, accepted, rejected) = if encoded.envelope().to().len() > 1 {
-            tokio::time::timeout(self.relay.timeout, self.relay.send_recipients(&encoded))
-                .await
-                .map_err(|_| EmailError::Timeout)??
+            tokio::time::timeout(
+                self.relay.timeout,
+                self.relay.send_recipients(encoded.envelope(), &bytes),
+            )
+            .await
+            .map_err(|_| EmailError::Timeout)??
         } else {
             let accepted = encoded
                 .envelope()
@@ -198,7 +205,7 @@ impl Smtp {
                 .map(ToString::to_string)
                 .collect();
             let result = transport
-                .send(encoded)
+                .send_raw(encoded.envelope(), &bytes)
                 .await
                 .map_err(|error| classify(&error, EmailError::SendFailed))?;
             (result, accepted, Vec::new())
@@ -273,11 +280,10 @@ impl Relay {
 
     async fn send_recipients(
         &self,
-        message: &lettre::Message,
+        envelope: &Envelope,
+        bytes: &[u8],
     ) -> Result<(Response, Vec<String>, Vec<String>), SmtpError> {
         let mut connection = self.connect().await?;
-        let envelope = message.envelope();
-        let bytes = message.formatted();
         let mut parameters = Vec::new();
         if envelope
             .from()
@@ -344,10 +350,11 @@ impl Relay {
         if !data.has_code(354) {
             return Err(unexpected_reply(&data));
         }
-        let response = connection.message(&bytes).await.map_err(failed)?;
+        let response = connection.message(bytes).await.map_err(failed)?;
         if !matches!(u16::from(response.code()), 200..=299) {
             return Err(unexpected_reply(&response));
         }
+        let _ = connection.quit().await;
         Ok((response, accepted, rejected))
     }
 }
@@ -425,10 +432,21 @@ fn classify(error: &lettre::transport::smtp::Error, fallback: EmailError) -> Smt
         EmailError::Timeout
     } else if error.is_tls() {
         EmailError::TlsRequired
-    } else if error.is_client() || error.is_response() {
+    } else if error.is_client() {
+        let detail = error.to_string().to_ascii_lowercase();
+        if detail.contains("starttls") {
+            EmailError::TlsRequired
+        } else if detail.contains("authentication") {
+            EmailError::AuthFailed
+        } else {
+            EmailError::ConnectionFailed
+        }
+    } else if error.is_response() {
         EmailError::ConnectionFailed
-    } else {
+    } else if response_code.is_some() {
         fallback
+    } else {
+        EmailError::ConnectionFailed
     };
     SmtpError {
         code,
@@ -439,10 +457,18 @@ fn classify(error: &lettre::transport::smtp::Error, fallback: EmailError) -> Smt
 fn address(address: &Address) -> Result<Mailbox, EmailError> {
     match address {
         Address::Plain(value) => value.parse().map_err(|_| EmailError::InvalidMessage),
-        Address::Named { name, address } => Ok(Mailbox::new(
-            name.clone(),
-            address.parse().map_err(|_| EmailError::InvalidMessage)?,
-        )),
+        Address::Named { name, address } => {
+            if name
+                .as_deref()
+                .is_some_and(|value| value.contains(['\r', '\n']))
+            {
+                return Err(EmailError::InvalidMessage);
+            }
+            Ok(Mailbox::new(
+                name.clone(),
+                address.parse().map_err(|_| EmailError::InvalidMessage)?,
+            ))
+        }
     }
 }
 
@@ -450,6 +476,9 @@ pub(crate) fn mime_message(
     message: Message,
     message_id: &str,
 ) -> Result<lettre::Message, EmailError> {
+    if message.subject.contains(['\r', '\n']) {
+        return Err(EmailError::InvalidMessage);
+    }
     let mut builder = lettre::Message::builder()
         .from(address(&message.from)?)
         .subject(message.subject)
@@ -521,38 +550,56 @@ fn build_body(
         .map_err(|_| EmailError::InvalidMessage)
 }
 
-pub(crate) fn apply_headers(
-    message: &mut lettre::Message,
+pub(crate) fn is_forbidden_custom_header(name: &str) -> bool {
+    matches!(
+        name,
+        "from"
+            | "to"
+            | "cc"
+            | "bcc"
+            | "subject"
+            | "sender"
+            | "return-path"
+            | "message-id"
+            | "mime-version"
+    ) || name.starts_with("content-")
+}
+
+pub(crate) fn format_mime_with_headers(
+    message: &lettre::Message,
     headers: &http::HeaderMap,
-) -> Result<(), EmailError> {
+) -> Result<Vec<u8>, EmailError> {
+    let mut extra = String::new();
     for (key, value) in headers {
         let name = key.as_str();
-        if matches!(
-            name,
-            "from"
-                | "to"
-                | "cc"
-                | "bcc"
-                | "subject"
-                | "sender"
-                | "return-path"
-                | "message-id"
-                | "mime-version"
-        ) || name.starts_with("content-")
-        {
+        if is_forbidden_custom_header(name) {
             return Err(EmailError::InvalidMessage);
         }
         let name = lettre::message::header::HeaderName::new_from_ascii(name.to_owned())
             .map_err(|_| EmailError::InvalidMessage)?;
         let value = value.to_str().map_err(|_| EmailError::InvalidMessage)?;
-        message
-            .headers_mut()
-            .insert_raw(lettre::message::header::HeaderValue::new(
-                name,
-                value.to_owned(),
-            ));
+        if value.contains(['\r', '\n']) {
+            return Err(EmailError::InvalidMessage);
+        }
+        let mut single = Headers::new();
+        single.insert_raw(lettre::message::header::HeaderValue::new(
+            name,
+            value.to_owned(),
+        ));
+        extra.push_str(&single.to_string());
     }
-    Ok(())
+    let base = message.formatted();
+    if extra.is_empty() {
+        return Ok(base);
+    }
+    let Some(boundary) = base.windows(4).position(|window| window == b"\r\n\r\n") else {
+        return Err(EmailError::InvalidMessage);
+    };
+    let mut out = Vec::with_capacity(base.len() + extra.len());
+    out.extend_from_slice(&base[..boundary + 2]);
+    out.extend_from_slice(extra.as_bytes());
+    out.extend_from_slice(&base[boundary + 2..]);
+    Ok(out)
 }
 
 fn encode_attachment(attachment: EmailAttachment) -> Result<SinglePart, EmailError> {
@@ -560,12 +607,20 @@ fn encode_attachment(attachment: EmailAttachment) -> Result<SinglePart, EmailErr
         attachment
             .content_type
             .as_deref()
+            .filter(|value| !value.is_empty())
             .unwrap_or("application/octet-stream"),
     )
     .map_err(|_| EmailError::InvalidMessage)?;
     let content = attachment_bytes(attachment.content, attachment.encoding.as_deref())?;
-    let part = match attachment.cid {
-        Some(cid) => Attachment::new_inline_with_name(cid, attachment.filename),
+    let cid = attachment
+        .cid
+        .as_deref()
+        .map(str::trim)
+        .map(|value| value.strip_prefix('<').unwrap_or(value))
+        .map(|value| value.strip_suffix('>').unwrap_or(value))
+        .filter(|value| !value.is_empty());
+    let part = match cid {
+        Some(cid) => Attachment::new_inline_with_name(cid.to_owned(), attachment.filename),
         None => Attachment::new(attachment.filename),
     };
     Ok(part.body(content, media))
@@ -575,13 +630,55 @@ pub(crate) fn attachment_bytes(
     content: Content,
     encoding: Option<&str>,
 ) -> Result<Vec<u8>, EmailError> {
-    match (content, encoding) {
-        (Content::Bytes(bytes), _) => Ok(bytes),
-        (Content::Text(text), Some("base64")) => STANDARD
-            .decode(text.trim())
-            .map_err(|_| EmailError::InvalidMessage),
-        (Content::Text(text), None | Some("utf8" | "utf-8")) => Ok(text.into_bytes()),
-        (Content::Text(_), _) => Err(EmailError::InvalidMessage),
+    match content {
+        Content::Bytes(bytes) => Ok(bytes),
+        Content::Text(text) => match encoding.map(str::to_ascii_lowercase).as_deref() {
+            None | Some("utf8" | "utf-8") => Ok(text.into_bytes()),
+            Some("base64") => {
+                let compact: String = text
+                    .chars()
+                    .filter(|ch| !ch.is_ascii_whitespace())
+                    .collect();
+                STANDARD
+                    .decode(&compact)
+                    .or_else(|_| STANDARD_NO_PAD.decode(&compact))
+                    .map_err(|_| EmailError::InvalidMessage)
+            }
+            Some("base64url") => {
+                let compact: String = text
+                    .chars()
+                    .filter(|ch| !ch.is_ascii_whitespace())
+                    .collect();
+                URL_SAFE
+                    .decode(&compact)
+                    .or_else(|_| URL_SAFE_NO_PAD.decode(&compact))
+                    .map_err(|_| EmailError::InvalidMessage)
+            }
+            Some("hex") => {
+                if text.len() % 2 != 0 {
+                    return Err(EmailError::InvalidMessage);
+                }
+                text.as_bytes()
+                    .chunks_exact(2)
+                    .map(|pair| {
+                        let high = char::from(pair[0])
+                            .to_digit(16)
+                            .ok_or(EmailError::InvalidMessage)?;
+                        let low = char::from(pair[1])
+                            .to_digit(16)
+                            .ok_or(EmailError::InvalidMessage)?;
+                        Ok((high * 16 + low) as u8)
+                    })
+                    .collect()
+            }
+            Some("ascii" | "latin1" | "binary") => {
+                Ok(text.encode_utf16().map(|unit| unit as u8).collect())
+            }
+            Some("utf16le" | "utf-16le" | "ucs2" | "ucs-2") => {
+                Ok(text.encode_utf16().flat_map(u16::to_le_bytes).collect())
+            }
+            Some(_) => Err(EmailError::InvalidMessage),
+        },
     }
 }
 

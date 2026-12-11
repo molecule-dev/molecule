@@ -1,13 +1,16 @@
 use std::{convert::Infallible, sync::Arc, time::Duration};
 
-use axum::response::{
-    IntoResponse, Response,
-    sse::{Event as SseEvent, KeepAlive, Sse},
+use axum::{
+    http::{HeaderName, HeaderValue, header},
+    response::{
+        IntoResponse, Response,
+        sse::{Event as SseEvent, KeepAlive, Sse},
+    },
 };
 use chrono::{SecondsFormat, Utc};
 use futures_util::{StreamExt, stream};
 use molecule_api::{
-    ai::{AI, Block, Chat, Content, Event, Role, Usage},
+    ai::{Block, Chat, Content, Event, Role, Usage, provider as resolve_ai_provider},
     analytics::{ANALYTICS, Event as AnalyticsEvent},
     bond::Registry,
     i18n::{TranslateOptions, translate},
@@ -42,9 +45,17 @@ impl StreamTask {
                 .await
                 .map(|value| (Ok::<_, Infallible>(value), receive))
         });
-        Sse::new(events)
+        let mut response = Sse::new(events)
             .keep_alive(KeepAlive::new().interval(Duration::from_secs(15)))
-            .into_response()
+            .into_response();
+        response.headers_mut().insert(
+            HeaderName::from_static("x-accel-buffering"),
+            HeaderValue::from_static("no"),
+        );
+        response
+            .headers_mut()
+            .insert(header::CONNECTION, HeaderValue::from_static("keep-alive"));
+        response
     }
 
     async fn run(self, send: mpsc::Sender<SseEvent>) {
@@ -77,7 +88,12 @@ impl StreamTask {
                 "toolCallCount".to_owned(),
                 Value::from(collected.tools.len()),
             );
-            if let Some(model) = self.input.model.as_deref() {
+            if let Some(model) = self
+                .input
+                .model
+                .as_deref()
+                .filter(|model| !model.is_empty())
+            {
                 properties.insert("model".to_owned(), Value::String(model.to_owned()));
             }
             track(&self.registry, "conversation.ai_response", properties);
@@ -101,7 +117,7 @@ impl StreamTask {
     }
 
     async fn consume(&self, send: &mpsc::Sender<SseEvent>) -> Collected {
-        let Some(provider) = self.registry.get(AI) else {
+        let Some(provider) = resolve_ai_provider(&self.registry, None) else {
             send_error(
                 send,
                 &self.registry,
@@ -140,7 +156,7 @@ impl StreamTask {
         let chat = Chat {
             messages,
             system: self.turn.conversation.ai_context.system.clone(),
-            model: self.input.model.clone(),
+            model: self.input.model.clone().filter(|model| !model.is_empty()),
             cancellation: cancellation.clone(),
             ..Chat::default()
         };
@@ -220,6 +236,10 @@ struct Collected {
 
 impl Collected {
     fn record(&mut self, event: Event) -> Result<Option<Value>, ()> {
+        if let Event::Usage { usage } = event {
+            self.usage = Some(usage);
+            return Ok(None);
+        }
         if !matches!(
             event,
             Event::Text { .. } | Event::ToolUse { .. } | Event::Done { .. }
