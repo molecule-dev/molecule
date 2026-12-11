@@ -8416,6 +8416,12 @@
           "path": "go/bonds/database/pglite/vector_test.go",
           "case": "TestEmbeddedPGliteVectorSharesDatabaseWithPublishedProvider",
           "receipt": "go/evidence/local-live-pglite-vector-245f597d24.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/pglite/decoder_test.go",
+          "case": "TestEmbeddedPGliteColumnDecodersMatchPublishedOverrides",
+          "receipt": "go/evidence/local-live-pglite-decoders-9985248a6a.json"
         }
       ],
       "implementation": [
