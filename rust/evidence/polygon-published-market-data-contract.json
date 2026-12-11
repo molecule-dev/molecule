@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "a2cbcae7d366d1bc3add0b630ecc04c6bbe842a1",
+  "sourceTree": "fd9d3346cad397f93c265a1bbff8107d82a1ca6e",
+  "cases": [
+    "polygon_matches_published_market_data_and_rate_limit_hints"
+  ],
+  "reference": {
+    "npm": "@molecule/api-equity-prices-polygon@1.0.5",
+    "fixture": "rust/crates/equity-prices/tests/polygon-reference.mjs"
+  },
+  "scope": "The Rust and published clients issued the same ten requests and returned equivalent quote, bars, symbol matches, fundamentals, and exchanges. The fundamentals case handled a refused optional quote. Native and published clients decoded the same decimal, past HTTP-date, and radix-form rate limit hints. Native equity contracts and strict Clippy passed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

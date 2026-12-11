@@ -7490,6 +7490,18 @@
           "mode": "vendor-live",
           "path": "rust/crates/equity-prices/tests/equity_contract.rs",
           "receipt": "rust/evidence/polygon-live-credential-recheck.json"
+        },
+        {
+          "case": "polygon_matches_published_market_data_and_rate_limit_hints",
+          "mode": "stub-server",
+          "path": "rust/crates/equity-prices/tests/equity_contract.rs",
+          "receipt": "rust/evidence/polygon-published-market-data-contract.json"
+        },
+        {
+          "case": "polygon_live_searches_public_equity_symbols",
+          "mode": "vendor-live",
+          "path": "rust/crates/equity-prices/tests/equity_contract.rs",
+          "receipt": "rust/evidence/polygon-public-symbol-search-vendor-live.json"
         }
       ],
       "implementation": [
