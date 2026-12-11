@@ -5,16 +5,19 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use molecule_api::{
     http::{HttpError, ServiceError},
     image::{Crop, Format, ImageProvider, Metadata, Optimize, Resize, Rotate},
+    secrets::{Definitions, environment},
 };
-use molecule_api_http::hosted_services::{GatewayConfig, HostedClient};
+use molecule_api_http::hosted_services::{GatewayConfig, HostedClient, project_key_definition};
 use serde::{Deserialize, Serialize};
 
 use crate::{MISSING_KEY, base64_bound, decode, input_too_large, invalid_input};
 
-const MAX_IMAGE_BYTES: usize = 8 * 1024 * 1024;
+pub use molecule_api_http::hosted_services::DEFAULT_SERVICES_URL;
+
+pub const MAX_IMAGE_BYTES: usize = 8 * 1024 * 1024;
+pub const MAX_OPS: usize = 6;
 const MAX_OUTPUT_BYTES: usize = 32 * 1024 * 1024;
 const MAX_RESPONSE_BYTES: usize = base64_bound(MAX_OUTPUT_BYTES) + 1024;
-const MAX_OPS: usize = 6;
 
 #[derive(Serialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
@@ -65,19 +68,26 @@ struct Response {
 }
 
 impl MoleculeImage {
-    pub fn new(key: Option<&str>, config: GatewayConfig) -> Result<Self, HttpError> {
+    pub fn new(key: Option<&str>, mut config: GatewayConfig) -> Result<Self, HttpError> {
+        config
+            .services_url
+            .truncate(config.services_url.trim_end_matches('/').len());
         Ok(Self {
             client: HostedClient::new(key, config)?,
         })
     }
 
     pub fn from_env() -> Result<Self, HttpError> {
-        let key = std::env::var("MOLECULE_API_KEY").ok();
+        let key = environment("MOLECULE_API_KEY");
         let config = GatewayConfig {
             timeout: Duration::from_secs(30),
             ..GatewayConfig::from_env()
         };
-        Self::new(key.as_deref(), config)
+        Self::new(key.as_ref().map(|value| value.expose()), config)
+    }
+
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register(project_key_definition());
     }
 
     pub async fn transform(
@@ -85,11 +95,14 @@ impl MoleculeImage {
         input: &[u8],
         ops: &[Operation],
     ) -> Result<Transform, ServiceError> {
-        if input.is_empty() || ops.is_empty() || !ops.iter().all(valid_op) {
+        if input.is_empty() {
             return Err(invalid_input());
         }
         if input.len() > MAX_IMAGE_BYTES || ops.len() > MAX_OPS {
             return Err(input_too_large());
+        }
+        if ops.is_empty() || !ops.iter().all(valid_op) {
+            return Err(invalid_input());
         }
         let result: Response = self
             .client

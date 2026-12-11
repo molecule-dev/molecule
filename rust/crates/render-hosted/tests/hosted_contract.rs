@@ -18,14 +18,14 @@ use lopdf::{Document, Object, dictionary, text_string};
 use molecule_api::{
     bond::Registry,
     http::{HttpError, ServiceError},
-    image::{self, IMAGE},
+    image::{self, IMAGE, ImageProvider},
     pdf::{Options as PdfOptions, PDF, PageFormat, PdfProvider, Watermark},
     screenshots::{Format, Options as ScreenshotOptions, SCREENSHOTS, ScreenshotProvider, Source},
     secrets::Definitions,
 };
 use molecule_api_http::hosted_services::GatewayConfig;
 use molecule_api_render_hosted::{
-    image::{MoleculeImage, Operation},
+    image::{self as hosted_image, MoleculeImage, Operation},
     pdf::{self, MoleculePdf},
     screenshot::{self, MoleculeScreenshot},
 };
@@ -680,6 +680,147 @@ async fn hosted_image_chains_typed_operations_in_one_scoped_request() {
 }
 
 #[tokio::test]
+#[ignore = "requires the pinned published Molecule image provider"]
+async fn hosted_image_operations_match_the_published_gateway() {
+    let (endpoint, fixture) = server().await;
+    let endpoint = format!("{endpoint}///");
+    let module = std::env::var_os("MOLECULE_TEST_MOLECULE_IMAGE_JS_MODULE").unwrap();
+    let reference_endpoint = endpoint.clone();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/molecule-image-reference.mjs"
+            ))
+            .arg(module)
+            .arg(reference_endpoint)
+            .arg(PNG)
+            .env_remove("MOLECULE_API_KEY")
+            .env_remove("MOLECULE_SERVICES_URL")
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let definitions = Definitions::default();
+    MoleculeImage::register_secrets(&definitions);
+    let key = definitions.get("MOLECULE_API_KEY").unwrap();
+    assert_eq!(
+        reference["setup"],
+        json!({
+            "name":"molecule", "base":hosted_image::DEFAULT_SERVICES_URL,
+            "limits":{"maxImageBytes":hosted_image::MAX_IMAGE_BYTES,"maxOps":hosted_image::MAX_OPS},
+            "secret":{"key":key.key,"required":key.required,"description":key.description,
+                      "helpUrl":key.help_url,"example":key.example}
+        })
+    );
+    for entry in reference["endpoints"].as_array().unwrap() {
+        let endpoint = entry[0].as_str().unwrap();
+        assert_eq!(
+            MoleculeImage::new(Some(FIXTURE_KEY), config(endpoint)).is_ok(),
+            entry[1].as_bool().unwrap(),
+            "{endpoint}"
+        );
+    }
+
+    let provider = MoleculeImage::new(Some(FIXTURE_KEY), config(&endpoint)).unwrap();
+    let keyless = MoleculeImage::new(None, config(&endpoint)).unwrap();
+    let bytes = STANDARD.decode(PNG).unwrap();
+    let resize = image::Resize {
+        width: NonZeroU32::new(12),
+        without_enlargement: Some(true),
+        ..image::Resize::default()
+    };
+    let crop = image::Crop {
+        left: 0,
+        top: 0,
+        width: NonZeroU32::MIN,
+        height: NonZeroU32::MIN,
+    };
+    let optimize = image::Optimize {
+        quality: Some(80),
+        strip_metadata: Some(true),
+        ..image::Optimize::default()
+    };
+    let rotate = image::Rotate {
+        angle: 90.5,
+        background: None,
+    };
+    let pipeline = provider
+        .transform(
+            &bytes,
+            &[
+                Operation::Resize(resize.clone()),
+                Operation::Crop(crop),
+                Operation::Optimize(optimize),
+            ],
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        json!({"data":STANDARD.encode(&pipeline.image),"bytes":pipeline.image.len(),"mimeType":pipeline.mime_type,
+        "format":pipeline.format,"width":pipeline.width,"height":pipeline.height}),
+        reference["pipeline"]
+    );
+    let results = [
+        provider.resize(&bytes, resize).await.unwrap(),
+        provider.crop(&bytes, crop).await.unwrap(),
+        provider
+            .convert(&bytes, image::Format::Png, Some(90))
+            .await
+            .unwrap(),
+        provider.thumbnail(&bytes, NonZeroU32::MIN).await.unwrap(),
+        provider.optimize(&bytes, None).await.unwrap(),
+        provider.rotate(&bytes, rotate).await.unwrap(),
+        provider.flip(&bytes).await.unwrap(),
+        provider.flop(&bytes).await.unwrap(),
+    ]
+    .map(|result| STANDARD.encode(result));
+    assert_eq!(json!(results), reference["results"]);
+
+    let oversized = vec![0; hosted_image::MAX_IMAGE_BYTES + 1];
+    let too_many: Vec<_> = (0..=hosted_image::MAX_OPS)
+        .map(|_| Operation::Flip)
+        .collect();
+    let errors = [
+        keyless.flip(&bytes).await.unwrap_err(),
+        provider.flip(&[]).await.unwrap_err(),
+        provider.transform(&oversized, &[]).await.err().unwrap(),
+        provider.transform(&bytes, &[]).await.err().unwrap(),
+        provider.transform(&bytes, &too_many).await.err().unwrap(),
+        provider.metadata(&bytes).await.unwrap_err(),
+        provider
+            .thumbnail(&bytes, NonZeroU32::new(332).unwrap())
+            .await
+            .unwrap_err(),
+        provider
+            .thumbnail(&bytes, NonZeroU32::new(333).unwrap())
+            .await
+            .unwrap_err(),
+    ];
+    let failures: Vec<_> = errors
+        .into_iter()
+        .map(|error| {
+            let HttpError::Rejected(status) = error.kind else {
+                panic!("expected a service refusal")
+            };
+            assert!(!format!("{error:?}").contains("rust-private"));
+            json!([status, error.error_key])
+        })
+        .collect();
+    assert_eq!(json!(failures), reference["failures"]);
+    let requests = fixture.requests.lock().unwrap();
+    assert_eq!(requests.len(), 22);
+    assert_eq!(requests[..11], requests[11..]);
+}
+
+#[tokio::test]
 async fn hosted_image_rejects_empty_oversize_and_invalid_operations_before_network() {
     let (endpoint, fixture) = server().await;
     let provider = MoleculeImage::new(Some(FIXTURE_KEY), config(&endpoint)).unwrap();
@@ -812,6 +953,18 @@ async fn reply(
         );
     }
     if service == "image" {
+        if body["ops"][0]["size"] == 332 {
+            return (
+                StatusCode::PAYMENT_REQUIRED,
+                Json(json!({"errorKey":"broker.error.budgetExceeded","error":"rust-private"})),
+            );
+        }
+        if body["ops"][0]["size"] == 333 {
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(json!({"errorKey":"rust-private"})),
+            );
+        }
         let bytes = STANDARD.decode(PNG).unwrap().len();
         return (
             StatusCode::OK,
