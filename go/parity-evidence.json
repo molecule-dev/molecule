@@ -16,6 +16,11 @@
         "case": "TestAnimationKeyframesAndLottieShapes"
       },
       {
+        "mode": "contract",
+        "path": "go/utilities/animationrenderer/animation_test.go",
+        "case": "TestAnimationLottieLinePaths"
+      },
+      {
         "mode": "local-live",
         "path": "go/utilities/animationrenderer/animation_test.go",
         "case": "TestAnimationFFmpegGIFAndMP4Live",
@@ -13664,6 +13669,12 @@
         "path": "go/bonds/payments/capture/published_typescript_test.go",
         "case": "TestPublishedTypeScriptCaptureWebhookContract",
         "receipt": "go/evidence/local-live-contracts-4433f0deef.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/payments/capture/published_typescript_test.go",
+        "case": "TestCaptureOptionalCatalogDefaultsMatchPublishedProvider/published",
+        "receipt": "go/evidence/local-live-capture-catalog-defaults-f762d9cc7f.json"
       }
     ]
   },
