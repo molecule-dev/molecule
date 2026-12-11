@@ -57,4 +57,9 @@ func TestStructuredResourceBaseSchema(t *testing.T) {
 	if props != (resource.BaseProps{}) || len(issues) != 3 || issues[0].Field != "id" || issues[1].Field != "createdAt" || issues[2].Field != "updatedAt" {
 		t.Fatal("the base schema did not report each invalid wire field")
 	}
+	row = database.Record{"id": 123, "createdAt": nil, "updatedAt": "2026-01-07T9:30:10Z"}
+	_, issues = resource.ValidateBaseProps(row)
+	if len(issues) != 3 || issues[0].Code != "invalid_type" || issues[1].Code != "invalid_type" || issues[2].Code != "invalid_format" {
+		t.Fatal("the base schema accepted an invalid wire type or an unpadded UTC hour")
+	}
 }

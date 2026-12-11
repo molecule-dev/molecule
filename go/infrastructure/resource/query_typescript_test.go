@@ -20,6 +20,49 @@ import (
 	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
+func TestPublishedBaseResourceSchema(t *testing.T) {
+	fixture := os.Getenv("MOLECULE_TEST_BASE_RESOURCE_NODE_DIR")
+	if fixture == "" {
+		t.Skip("requires the pinned TypeScript resource provider")
+	}
+	const cases = `[
+      {"id":"8b97c884-376c-4f9c-843d-1aa9a9fe36f3", "createdAt":"2024-02-29T09:30:10.123456789123Z", "updatedAt":"2026-01-07T09:30:10Z", "label":"go-ignored"},
+      {"id":"go-invalid", "createdAt":"2026-02-29T09:30:10Z", "updatedAt":"2026-01-07T9:30:10Z"},
+      {"id":"00000000-0000-0000-0000-000000000000", "createdAt":"2026-01-07T09:30:10,5Z", "updatedAt":"2026-01-07T09:30:10+00:00"},
+      {"id":"FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF", "createdAt":"2026-01-07T09:30:10Z", "updatedAt":"2026-01-07T09:30:10Z"},
+      {"id":"ffffffff-ffff-ffff-ffff-ffffffffffff", "createdAt":"2026-01-07T09:30:10Z", "updatedAt":"2026-01-07T09:30:10Z"},
+      {"id":"8B97C884-376C-4F9C-843D-1AA9A9FE36F3", "createdAt":"2026-01-07T09:30:10Z", "updatedAt":"2026-01-07T09:30:10Z"},
+      {"id":123,"createdAt":null},
+      {"id":{},"createdAt":[],"updatedAt":false}
+    ]`
+	const reference = `
+import {basePropsSchema} from '@molecule/api-resource/schema'
+console.log(JSON.stringify(JSON.parse(process.argv[1]).map(row => {
+  const result = basePropsSchema.safeParse(row)
+  return result.success ? {props: result.data} : {issues: result.error.issues.map(({path,code,message}) => ({field:path.join('.'),code,message}))}
+})))`
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", reference, cases)
+	command.Dir = fixture
+	command.Env = []string{"PATH=" + os.Getenv("PATH")}
+	output, err := command.Output()
+	var published []struct {
+		Props  resource.BaseProps `json:"props"`
+		Issues []validation.Issue `json:"issues"`
+	}
+	var rows []database.Record
+	if err != nil || json.Unmarshal(output, &published) != nil || json.Unmarshal([]byte(cases), &rows) != nil || len(rows) != len(published) {
+		t.Fatal("the published base resource schema did not return results")
+	}
+	for index, row := range rows {
+		props, issues := resource.ValidateBaseProps(row)
+		if props != published[index].Props || !reflect.DeepEqual(issues, published[index].Issues) {
+			t.Fatalf("case %d returned %v %v, published schema returned %v", index, props, issues, published[index])
+		}
+	}
+}
+
 func TestPublishedResourceQuerySharesPostgreSQL(t *testing.T) {
 	fixture := os.Getenv("MOLECULE_TEST_BASE_RESOURCE_NODE_DIR")
 	if fixture == "" {
