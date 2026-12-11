@@ -17,6 +17,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/payments"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
+	"github.com/molecule-dev/molecule/go/resources/payment"
 )
 
 func TestSQLitePaymentRecords(t *testing.T) {
@@ -73,8 +74,13 @@ func paymentRecords(t *testing.T, pool database.Pool) {
 			err := store(user, "stripe", "go-transaction", "go-customer")
 			if err == nil {
 				winners <- user
-			} else if !errors.Is(err, payments.ErrRecordConflict) {
-				t.Error("concurrent payment claim returned an unexpected failure")
+			} else {
+				var conflict *payment.RecordConflictError
+				var uniqueness *database.UniqueViolation
+				if !errors.Is(err, payments.ErrRecordConflict) || !errors.As(err, &conflict) || !errors.As(err, &uniqueness) ||
+					conflict.PlatformKey != "stripe" || conflict.TransactionID != "go-transaction" || strings.Contains(conflict.Error(), conflict.TransactionID) {
+					t.Error("concurrent payment claim did not return a typed, redacted conflict")
+				}
 			}
 		})
 	}
@@ -88,7 +94,7 @@ func paymentRecords(t *testing.T, pool database.Pool) {
 		loser, ownerToken = first, otherToken
 	}
 	row, err := records.FindByTransaction(t.Context(), "stripe", "go-transaction")
-	if err != nil || row == nil || row.UserID != winner || row.Data["customerId"] != "go-customer" || row.Receipt == nil {
+	if err != nil || row == nil || !isID(row.ID) || row.UserID != winner || row.Data["customerId"] != "go-customer" || row.Receipt == nil {
 		t.Fatal("the winning claim could not be read with its existing data and identity")
 	}
 	if encoded, err := json.Marshal(row); err != nil || strings.Contains(string(encoded), receipt) {

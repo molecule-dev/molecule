@@ -15,8 +15,27 @@ import (
 const table = "payments"
 
 var customerField = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,63}$`)
-var columns = []string{"userId", "platformKey", "productId", "transactionId", "data", "receipt", "createdAt", "updatedAt"}
+var columns = []string{"id", "userId", "platformKey", "productId", "transactionId", "data", "receipt", "createdAt", "updatedAt"}
 var _ payments.RecordService = (*Ledger)(nil)
+
+// RecordConflictError identifies a transaction already claimed by an account.
+// The error string omits the transaction ID because some providers use a token.
+type RecordConflictError struct {
+	PlatformKey   string
+	TransactionID string `json:"-"`
+	cause         *database.UniqueViolation
+}
+
+func (*RecordConflictError) Error() string { return payments.ErrRecordConflict.Error() }
+
+func (*RecordConflictError) Is(target error) bool { return target == payments.ErrRecordConflict }
+
+func (err *RecordConflictError) Unwrap() error {
+	if err.cause == nil {
+		return nil
+	}
+	return err.cause
+}
 
 type Ledger struct {
 	store database.DataStore
@@ -58,7 +77,7 @@ func (l *Ledger) StoreIn(ctx context.Context, store database.DataStore, record p
 		"createdAt": now, "updatedAt": now})
 	var uniqueness *database.UniqueViolation
 	if errors.As(err, &uniqueness) {
-		return payments.ErrRecordConflict
+		return &RecordConflictError{PlatformKey: record.Platform, TransactionID: record.TransactionID, cause: uniqueness}
 	}
 	return err
 }
@@ -97,7 +116,7 @@ func find(ctx context.Context, store database.DataStore, where []database.Condit
 	if err != nil {
 		return nil, err
 	}
-	return &payments.Record{UserID: resourcewire.ID(row["userId"]), Platform: text(row["platformKey"]),
+	return &payments.Record{ID: resourcewire.ID(row["id"]), UserID: resourcewire.ID(row["userId"]), Platform: text(row["platformKey"]),
 		TransactionID: text(row["transactionId"]), ProductID: text(row["productId"]), Data: data,
 		Receipt: resourcewire.OptionalString(row["receipt"]), CreatedAt: resourcewire.Time(row["createdAt"]), UpdatedAt: resourcewire.Time(row["updatedAt"])}, nil
 }

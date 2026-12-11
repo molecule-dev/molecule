@@ -84,7 +84,7 @@ func verifyPublishedPaymentRecords(t *testing.T, fixture string, publishedSchema
 		t.Fatal("the published ledger changed the direct record analytics contract")
 	}
 	fromNode, err := records.FindByTransaction(t.Context(), rail, reference.Transaction)
-	if err != nil || fromNode == nil || fromNode.UserID != foreign || fromNode.ProductID != "go-plan" ||
+	if err != nil || fromNode == nil || fromNode.ID != reference.ID || fromNode.UserID != foreign || fromNode.ProductID != "go-plan" ||
 		fromNode.Data["customerId"] != "go-published-billing" || fromNode.Data["premium"] != true {
 		t.Fatal("Go did not read the published transaction and its decoded metadata")
 	}

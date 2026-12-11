@@ -41,6 +41,7 @@ type PlanService interface {
 
 // Record is a verified payment observation. Receipt is only for server-side use.
 type Record struct {
+	ID                                         string `json:"id,omitempty"`
 	UserID, Platform, TransactionID, ProductID string
 	Data                                       map[string]any
 	Receipt                                    *string `json:"-"`
