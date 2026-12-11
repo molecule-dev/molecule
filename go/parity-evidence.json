@@ -3515,6 +3515,12 @@
         "path": "go/app/paypal_billing_test.go",
         "case": "TestSQLitePayPalPlanRevision",
         "receipt": "go/evidence/local-live-paypal-cancellation-4ba8f39208.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/payments/paypal/published_test.go",
+        "case": "TestPayPalPublishedCatalogAndOneTimeCheckout/published",
+        "receipt": "go/evidence/stub-server-paypal-catalog-order-c51ae5ed7a.json"
       }
     ]
   },
