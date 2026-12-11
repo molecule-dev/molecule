@@ -17425,6 +17425,30 @@
         "path": "go/app/cart_test.go",
         "case": "TestSQLiteCartHTTP",
         "receipt": "go/evidence/local-live-contracts-4433f0deef.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_test.go",
+        "case": "TestPostgreSQLCartHTTP",
+        "receipt": "go/evidence/local-live-cart-quantity-error-dbe8a6b560.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_typescript_test.go",
+        "case": "TestPublishedCartSharesPostgreSQL/go-schema",
+        "receipt": "go/evidence/local-live-cart-quantity-error-dbe8a6b560.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_typescript_test.go",
+        "case": "TestPublishedCartSharesPostgreSQL/typescript-schema",
+        "receipt": "go/evidence/local-live-cart-quantity-error-dbe8a6b560.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_test.go",
+        "case": "TestSQLiteCartHTTP",
+        "receipt": "go/evidence/local-live-cart-quantity-error-dbe8a6b560.json"
       }
     ]
   },
@@ -26277,7 +26301,7 @@
     ]
   },
   "@molecule/api-external-auth-supabase": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/externalauth/supabase/supabase.go",
       "go/bonds/externalauth/supabase/client.go",
@@ -26339,6 +26363,42 @@
         "path": "go/bonds/externalauth/supabase/supabase_test.go",
         "case": "TestSupabaseExternalAuthContract",
         "receipt": "go/evidence/stub-supabase-email-37a3364845.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/externalauth/supabase/published_typescript_test.go",
+        "case": "TestPublishedSupabaseProjectClientsMatchGo",
+        "receipt": "go/evidence/stub-server-supabase-auth-2f15ef92dd.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/externalauth/supabase/published_typescript_test.go",
+        "case": "TestPublishedSupabaseUserVerificationMatchesGo",
+        "receipt": "go/evidence/stub-server-supabase-auth-2f15ef92dd.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/externalauth/supabase/published_typescript_test.go",
+        "case": "TestSupabaseConfigurationMatchesPublishedProvider/published",
+        "receipt": "go/evidence/stub-server-supabase-auth-2f15ef92dd.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/externalauth/supabase/supabase_test.go",
+        "case": "TestSupabaseExternalAuthContract",
+        "receipt": "go/evidence/stub-server-supabase-auth-2f15ef92dd.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/externalauth/supabase/supabase_test.go",
+        "case": "TestSupabaseProjectClientsKeepCredentialsScoped",
+        "receipt": "go/evidence/stub-server-supabase-auth-2f15ef92dd.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/externalauth/supabase/supabase_test.go",
+        "case": "TestSupabaseRejectsPrivilegedVerificationKey",
+        "receipt": "go/evidence/stub-server-supabase-auth-2f15ef92dd.json"
       }
     ]
   },
