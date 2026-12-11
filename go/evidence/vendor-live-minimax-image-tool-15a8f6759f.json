@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "15a8f6759f7e3a9dee3b3325ff862a682b5c2e69",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-11T15:02:47Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+      "case": "TestMiniMaxImageAndFunctionCallLive",
+      "status": "passed"
+    }
+  ]
+}

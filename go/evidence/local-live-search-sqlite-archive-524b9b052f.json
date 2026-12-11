@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "524b9b052f112a2ea39a045b814a37fa43bf1456",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T15:12:14Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestTypesenseLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestTypesenseLive/cluster-failover",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestTypesenseLive/large-page-and-safe-highlights",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestTypesenseLive/nested",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestMeilisearchLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestSearchSQLiteScopedSwap",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/postgres/postgres_test.go",
+      "case": "TestPostgreSQLRankedSearchAndLegacyIndex",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/sqlite/sqlite_test.go",
+      "case": "TestSQLiteFTS5SearchAndPersistence",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
+      "case": "TestSQLitePortableSnapshotLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/projectarchive/dumptool/sqlite_node_test.go",
+      "case": "TestSQLiteTypeScriptArchiveInteroperabilityLive",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "39d588ca386a99881e36fae32c33690778aa3732b0be17e465593e6d50863f45",
+  "fixtures": {
+    "typesenseVersion": "30.0",
+    "sqliteCLIVersion": "3.50.4",
+    "nodeVersion": "22.23.4",
+    "sqliteArchiveProvider": "@molecule/api-project-archive-external-state-sqlite@1.0.4",
+    "sqliteArchiveProviderIntegrity": "sha512-I0T/VSbDyrzhL+mPbpkpn8TEYUC1nd3PeGLB3lTtrpHAxh1jgL3Wxj871o8IXH1k8L47fruFfXqXp3lpe24+5A=="
+  },
+  "typesenseTypeScriptReference": {
+    "source": "fe1cbd2d39507bcf7fd29b8a312b7751b639f0d0",
+    "sdk": "typesense@3.2.0",
+    "checks": [
+      "idempotent-schema",
+      "mixed-type-bulk-result",
+      "large-page-order-and-highlight-escape",
+      "count-only",
+      {
+        "case": "suggestion-text",
+        "observed": "go-fixture"
+      },
+      "empty-bulk",
+      {
+        "case": "nested-text-filter",
+        "status": 404
+      }
+    ]
+  }
+}

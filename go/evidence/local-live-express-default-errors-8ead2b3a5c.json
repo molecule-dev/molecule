@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "8ead2b3a5cf7247e061a24a743efeccf3c5ffde6",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T05:24:35Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/infrastructure/defaultbonds/standard_test.go",
+      "case": "TestStandardBondsRespondToTaggedAndAuthorizationErrors",
+      "status": "passed"
+    },
+    {
+      "path": "go/infrastructure/defaulthttp/server_test.go",
+      "case": "TestPortableServerMountMiddlewareAndHealth",
+      "status": "passed"
+    },
+    {
+      "path": "go/infrastructure/defaulthttp/server_test.go",
+      "case": "TestPreparedServerRunsStartupAndAttachmentBeforeLiveHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/infrastructure/defaulthttp/published_test.go",
+      "case": "TestPublishedExpressServerLifecycleAndResponses",
+      "status": "passed"
+    },
+    {
+      "path": "go/infrastructure/defaulthttp/process_test.go",
+      "case": "TestStandardProcessCanLeaveLifecycleWithCaller",
+      "status": "passed"
+    },
+    {
+      "path": "go/infrastructure/defaulthttp/process_test.go",
+      "case": "TestStandardProcessServesLiveReadinessAndDrains",
+      "status": "passed"
+    }
+  ]
+}

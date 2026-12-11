@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "7ade2e9a2b82239783f5d7f84f6ef29400aca201",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T21:25:27Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/permissions/conformance/permissions_test.go",
+      "case": "TestCasbinPolicyFileSurvivesPersistenceFailure",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/permissions/conformance/permissions_test.go",
+      "case": "TestCasbinAdapterPersistsRoleAndPermissionLifecycle",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/permissions/conformance/permissions_test.go",
+      "case": "TestCasbinReloadsAssignedEmptyRoles",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "26493220729542122991c81d742718beb8279fb7041ab948ffe30a9b8716d1e8"
+}

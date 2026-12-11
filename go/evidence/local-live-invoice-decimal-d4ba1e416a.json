@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "d4ba1e416a9112d6246daa9d922a76877f47a387",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/invoices_test.go",
+      "case": "TestSQLiteInvoiceHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/invoices_test.go",
+      "case": "TestPostgreSQLInvoiceHTTP",
+      "status": "passed"
+    }
+  ],
+  "databases": [
+    "SQLite",
+    "PostgreSQL 16"
+  ],
+  "goTestJSONSHA256": "1ffbfa5fd0d50b5e5162cc185a6f785134409bf57c0edae9ebc58a46290fe013"
+}

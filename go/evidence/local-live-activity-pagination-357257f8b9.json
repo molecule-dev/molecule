@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "357257f8b97ef68221acb36ece1f3892b5ddd723",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T17:47:44Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/activity_feed_test.go",
+      "case": "TestPostgreSQLActivityFeedHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/activity_feed_typescript_test.go",
+      "case": "TestPublishedTypeScriptActivityFeedSharesPostgreSQL/LegacyGoSchema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/activity_feed_typescript_test.go",
+      "case": "TestPublishedTypeScriptActivityFeedSharesPostgreSQL/PublishedSchema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/activity_feed_test.go",
+      "case": "TestSQLiteActivityFeedHTTP",
+      "status": "passed"
+    }
+  ]
+}

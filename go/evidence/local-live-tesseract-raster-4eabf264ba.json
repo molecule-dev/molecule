@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4eabf264ba3de2b5cf85e173713c06f9eebe522a",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T12:36:41Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+      "case": "TestNativeTesseractLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+      "case": "TestNativeTesseractRasterFormatsLive/bmp",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+      "case": "TestNativeTesseractRasterFormatsLive/tiff",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+      "case": "TestNativeTesseractRasterFormatsLive/webp",
+      "status": "passed"
+    }
+  ],
+  "testLogSHA256": "88a06786bfeb180155b4d6823862322abfc539d4b7352a17c69258c292d5f4a1",
+  "tesseractVersion": "5.5.0",
+  "engine": "LSTM"
+}

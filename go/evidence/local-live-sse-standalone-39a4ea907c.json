@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "39a4ea907c2f43068d00709ba701acfad001ad62",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T08:25:45Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/realtime/conformance/attachment_test.go",
+      "case": "TestBondedRealtimeSharesLiveAPIPort/sse",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/sse_standalone_test.go",
+      "case": "TestSSEStandaloneListenerLifecycle",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/sse_published_test.go",
+      "case": "TestSSEWireContract/Published",
+      "status": "passed"
+    }
+  ]
+}

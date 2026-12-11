@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "50420152cd957a094d79c18b4430bd198dbd09e3",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T12:33:21Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/flights/amadeus/amadeus_test.go",
+      "case": "TestAmadeusFlightSearchRepriceAndOAuth",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/flights/amadeus/amadeus_test.go",
+      "case": "TestAmadeusOAuthCoalescesConcurrentSearch",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/flights/amadeus/published_typescript_test.go",
+      "case": "TestPublishedAmadeusFlightSearchAndPricingMatchGo",
+      "status": "passed"
+    }
+  ]
+}

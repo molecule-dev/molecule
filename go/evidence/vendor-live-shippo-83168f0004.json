@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "83168f00049aab59bb317b3bbac3624a4ba065e7",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T14:42:21Z",
+  "exitCode": 1,
+  "checks": [
+    {
+      "path": "go/bonds/shipping/shippo/shippo_test.go",
+      "case": "TestShippoCredentialLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/shipping/shippo/shippo_test.go",
+      "case": "TestShippoSandboxLabelLive",
+      "status": "failed"
+    },
+    {
+      "path": "go/bonds/shipping/shippo/shippo_test.go",
+      "case": "TestShippoSyntheticTrackingLive",
+      "status": "passed"
+    }
+  ]
+}

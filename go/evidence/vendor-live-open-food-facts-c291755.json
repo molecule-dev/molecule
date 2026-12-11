@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "revision": "c291755fa10c83020876e961b64f26ab3eb7e68f",
+  "recordedAt": "2026-12-07T22:59:28Z",
+  "checks": [
+    {
+      "case": "TestOpenFoodFactsPublicProductLive",
+      "path": "go/bonds/nutritiondatabase/openfoodfacts/openfoodfacts_test.go",
+      "status": "passed"
+    }
+  ]
+}

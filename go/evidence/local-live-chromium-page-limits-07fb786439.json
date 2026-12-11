@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "07fb786439820fcdec0fa6df103f7426296ba062",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T17:19:16Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
+      "case": "TestChromiumLiveScreenshotPNGJPEGEgress",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
+      "case": "TestChromiumLiveScreenshotFullPageLimits",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/pdf/puppeteer/pdf_test.go",
+      "case": "TestChromiumPopplerPDFLive",
+      "status": "passed"
+    }
+  ],
+  "chromium": "156.0.8078.4",
+  "browserDistribution": "Playwright 1.64.1",
+  "goTestJSONSHA256": "5ba0fb7d51b47af01bc8ca417c718b1e745a237766cfe9c7afce72fd6db6dd51"
+}

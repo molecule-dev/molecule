@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "45c72b4a80e120562cf9503d303e6d7fb26c5e27",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T13:16:54Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/ai_bonds_test.go",
+      "case": "TestAppSpeechAndVideoBonds",
+      "status": "passed"
+    }
+  ]
+}

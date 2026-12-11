@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "5a7eea510ee6a7fd929bf35ab9f775b2165294fc",
+  "mode": "vendor-live",
+  "configuredCredentialCount": 1,
+  "recordedAt": "2026-12-10T04:33:23Z",
+  "exitCode": 1,
+  "checks": [
+    {
+      "path": "go/bonds/emailsinbound/ses/live_test.go",
+      "case": "TestLiveSESReceiptRulesPermission",
+      "status": "blocked",
+      "blockedOperation": "ListReceiptRuleSets",
+      "httpStatus": 403
+    }
+  ],
+  "testLogSHA256": "62dfa94c8c569c07cd43f689fd2f0d96f7f5c71b01d22a0ddbf8535c78f43e26"
+}

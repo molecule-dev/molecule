@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "04d70dae886ad25af70392874f88ce208c82d47c",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T20:42:48Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/equityprices/conformance/providers_test.go",
+      "case": "TestEquityVendorsLive/alpha-vantage",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/equityprices/conformance/providers_test.go",
+      "case": "TestEquityVendorsLive/polygon",
+      "status": "passed"
+    }
+  ]
+}

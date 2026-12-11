@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6e17ca668d34a8df6815dcc0374fb5055afd4fca",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T00:08:43Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/direct_messages_realtime_test.go",
+      "case": "TestDirectMessagesRealtimeDelivery/postgresql",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/direct_messages_realtime_test.go",
+      "case": "TestDirectMessagesRealtimeDelivery/sqlite",
+      "status": "passed"
+    },
+    {
+      "path": "go/core/realtime/provider_test.go",
+      "case": "TestRealtimeRoomPoliciesSurviveTransportReplacement",
+      "status": "passed"
+    }
+  ]
+}

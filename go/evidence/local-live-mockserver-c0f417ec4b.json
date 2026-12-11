@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "c0f417ec4b118aef682aadf11279a172bc35c4a7",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T18:45:57Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/testing/mockserver/server_test.go",
+      "case": "TestFixtureServerStatesOverHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/testing/mockserver/server_test.go",
+      "case": "TestLoadFixtureDirectoryOverHTTP",
+      "status": "passed"
+    }
+  ]
+}

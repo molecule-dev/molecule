@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "72a2145bfec7703530e566355afadf45bfdd0cf1",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/realtime/conformance/attachment_test.go",
+      "case": "TestBondedRealtimeSharesLiveAPIPort",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/attachment_test.go",
+      "case": "TestBondedRealtimeSharesLiveAPIPort/sse",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/attachment_test.go",
+      "case": "TestBondedRealtimeSharesLiveAPIPort/ws",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/attachment_test.go",
+      "case": "TestBondedRealtimeSharesLiveAPIPort/socketio",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "4166c49beb0395dc42fbbb4918a36e36e9b1e0262eb038ba6436a4adef1b5e30"
+}

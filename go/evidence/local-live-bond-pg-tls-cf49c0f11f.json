@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "cf49c0f11f47a3b7204b39a647c06e91c434cb78",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T14:12:23Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/app_test.go",
+      "case": "TestApplicationEnforcesRequiredBonds",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/conformance_test.go",
+      "case": "TestPostgreSQLConformance",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/store_test.go",
+      "case": "TestPostgreSQLDataStore",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/migrations_test.go",
+      "case": "TestPostgreSQLLiveMigrationLedger",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/registry_test.go",
+      "case": "TestPostgreSQLRegistryDatabaseContract",
+      "status": "passed"
+    }
+  ]
+}

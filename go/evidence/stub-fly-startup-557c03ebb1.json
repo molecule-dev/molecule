@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "557c03ebb19021ee4844f898b02d1ce50563261c",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T19:07:43Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/codesandbox/flyio/flyio_test.go",
+      "case": "TestFlyMachinesScopedLifecycleAndFileProtocol",
+      "status": "passed"
+    }
+  ]
+}

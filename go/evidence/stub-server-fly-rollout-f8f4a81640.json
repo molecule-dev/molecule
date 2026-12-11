@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "f8f4a81640dae6791d5fd8740023bfee4df24ebb",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T06:19:02Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/deployrollout/fly/fly_test.go",
+      "case": "TestFlyReplacementLifecycle",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/deployrollout/fly/fly_test.go",
+      "case": "TestFlyWaitReadyKeepsCallerAndProbeTimeoutsDistinct",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/deployrollout/fly/published_test.go",
+      "case": "TestPublishedFlyAdapterContract",
+      "status": "passed"
+    }
+  ]
+}

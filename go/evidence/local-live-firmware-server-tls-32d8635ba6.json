@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "32d8635ba6434e43115e54dfb263c18e2c65374e",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/firmware_test.go",
+      "case": "TestSQLiteFirmwareHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/firmware_test.go",
+      "case": "TestPostgreSQLFirmwareHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/infrastructure/defaulthttp/process_test.go",
+      "case": "TestStandardProcessServesLiveReadinessAndDrains/http",
+      "status": "passed"
+    },
+    {
+      "path": "go/infrastructure/defaulthttp/process_test.go",
+      "case": "TestStandardProcessServesLiveReadinessAndDrains/https",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "7ae244f046a798201a236e5e03e2b8333f7b6606fbc022a46286fd391b58b0f4"
+}

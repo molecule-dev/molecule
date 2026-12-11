@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "002abc4a18b6c001501c4f41a1aa7033af5f7dfa",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T10:08:16Z",
+  "exitCode": 1,
+  "checks": [
+    {
+      "path": "go/bonds/oauth/conformance/live_test.go",
+      "case": "TestOAuthClientCredentialsLive/github",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/oauth/conformance/live_test.go",
+      "case": "TestOAuthClientCredentialsLive/gitlab",
+      "status": "failed"
+    },
+    {
+      "path": "go/bonds/oauth/conformance/live_test.go",
+      "case": "TestOAuthClientCredentialsLive/twitter",
+      "status": "passed"
+    }
+  ]
+}

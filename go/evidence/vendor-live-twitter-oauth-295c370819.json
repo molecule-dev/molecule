@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "295c37081984f405b45da16e55778893352cc469",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T13:52:22Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/oauth/conformance/live_test.go",
+      "case": "TestOAuthClientCredentialsLive/twitter",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "77f4840ec5efbeecfffa0fbb5d24f6f9d0373ff1",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-09T10:48:09Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/aisummary/llm/llm_test.go",
+      "case": "TestOpenAISummarizationLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/translation/amazon/amazon_test.go",
+      "case": "TestAmazonTranslationLive",
+      "status": "passed"
+    }
+  ],
+  "logSha256": {
+    "openAI": "cb0611868de3448cd6283cae3caf9fa1c6b55147db8cf2c9593a063e04b69f3f",
+    "amazonTranslate": "39857fa740beea5ea317674d891e47da2dba2d46cd11ea9fe7ced18a7fa576e7",
+    "originalTypeScript": "d337361e75ea3cc5ef73d424ee1601adeacb1747ce33957088daf1f9d0c1b48a"
+  }
+}

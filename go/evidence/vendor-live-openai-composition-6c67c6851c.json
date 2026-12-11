@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6c67c6851ce295b2266e572f81c4721e221a77d0",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T16:27:15Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/ai/emailcomposer/compose_test.go",
+      "case": "TestOpenAIEmailDraftLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/aiclassification/llm/llm_test.go",
+      "case": "TestOpenAIClassificationLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/aisummary/llm/llm_test.go",
+      "case": "TestOpenAISummarizationLive",
+      "status": "passed"
+    }
+  ]
+}

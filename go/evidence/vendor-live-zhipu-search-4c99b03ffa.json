@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4c99b03ffa3337968de49a40ffcba65af1f50485",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T14:28:54Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/opencompat/zhipu_test.go",
+      "case": "TestZhipuSearchLive/json",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/zhipu_test.go",
+      "case": "TestZhipuSearchLive/stream",
+      "status": "passed"
+    }
+  ]
+}

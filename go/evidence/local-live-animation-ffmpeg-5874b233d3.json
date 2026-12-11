@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "5874b233d346e7ef9ec2f3222575fb900096ee20",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T08:25:52Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/utilities/animationrenderer/animation_test.go",
+      "case": "TestAnimationFFmpegGIFAndMP4Live",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "93173446c232f2f32501663f7759e5affd919a02",
+  "mode": "local-live",
+  "recordedAt": "2026-12-07T17:00:04Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/reviews_test.go",
+      "case": "TestPostgreSQLReviewsHTTP",
+      "status": "passed"
+    }
+  ]
+}

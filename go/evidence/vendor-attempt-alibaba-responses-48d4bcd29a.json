@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "mode": "vendor-live",
+  "revision": "48d4bcd29a11e0cd6bfd9e5685ec22e62ad328b4",
+  "recordedAt": "2026-12-10T21:16:50Z",
+  "exitCode": 1,
+  "checks": [
+    {
+      "path": "go/bonds/ai/opencompat/hosted_tool_responses_test.go",
+      "case": "TestAlibabaAndMiniMaxNativeToolResponsesLive/alibaba",
+      "status": "blocked",
+      "httpStatus": 403
+    }
+  ]
+}

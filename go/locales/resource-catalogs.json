@@ -1,0 +1,48 @@
+{
+  "@molecule/api-resource-ai-conversation": [
+    "ai-conversation"
+  ],
+  "@molecule/api-resource-api-key": [
+    "resource-api-key"
+  ],
+  "@molecule/api-resource-course": [
+    "resource-course"
+  ],
+  "@molecule/api-resource-device": [
+    "device"
+  ],
+  "@molecule/api-resource-grade": [
+    "resource-grade"
+  ],
+  "@molecule/api-resource-message": [
+    "resource-message"
+  ],
+  "@molecule/api-resource-payment": [
+    "payment"
+  ],
+  "@molecule/api-resource-product": [
+    "product"
+  ],
+  "@molecule/api-resource-project": [
+    "project"
+  ],
+  "@molecule/api-resource-property": [
+    "property"
+  ],
+  "@molecule/api-resource-status-page": [
+    "status-page"
+  ],
+  "@molecule/api-resource-tag": [
+    "tag"
+  ],
+  "@molecule/api-trash": [
+    "trash"
+  ],
+  "@molecule/api-resource-user": [
+    "user",
+    "user-payments"
+  ],
+  "@molecule/api-resource-version-history": [
+    "resource-version-history"
+  ]
+}

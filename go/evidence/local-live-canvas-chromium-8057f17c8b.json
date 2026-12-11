@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "8057f17c8b7eb74529c24315fef135397ff6d8c6",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T08:19:25Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/utilities/canvasrender/canvas_test.go",
+      "case": "TestCanvasChromiumPNGAndPDFLive",
+      "status": "passed"
+    }
+  ]
+}

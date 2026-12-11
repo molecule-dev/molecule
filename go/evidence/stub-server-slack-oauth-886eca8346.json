@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "886eca8346e9f90642fd948d64f6646f09789f27",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T13:02:17Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/oauth/slack/slack_test.go",
+      "case": "TestSlackOAuthApplication",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/oauth/slack/slack_test.go",
+      "case": "TestSlackOAuthApplication/typescript_reference",
+      "status": "passed"
+    }
+  ]
+}

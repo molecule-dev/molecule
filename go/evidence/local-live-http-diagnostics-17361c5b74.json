@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "17361c5b745dd33fb4dfe4f73d66b2d5091cfa6f",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/infrastructure/defaultbonds/standard_test.go",
+      "case": "TestStandardBondsRespondToTaggedAndAuthorizationErrors",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "fa2cb3d91da7b2eaabd8cae939e0df4c39049d14381b525222e59e9b17ca4ed3"
+}

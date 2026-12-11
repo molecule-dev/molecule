@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "bd7e9ce41da8623eba904a04453c28a8c34be37b",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T09:55:41Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/cart_test.go",
+      "case": "TestPostgreSQLCartHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/cart_typescript_test.go",
+      "case": "TestPublishedCartSharesPostgreSQL/go-schema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/cart_typescript_test.go",
+      "case": "TestPublishedCartSharesPostgreSQL/typescript-schema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/cart_test.go",
+      "case": "TestSQLiteCartHTTP",
+      "status": "passed"
+    }
+  ]
+}

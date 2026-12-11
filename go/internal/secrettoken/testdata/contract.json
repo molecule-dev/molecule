@@ -1,0 +1,130 @@
+[
+  {
+    "prefix": "sk_",
+    "bytes": 32,
+    "tail": 4,
+    "masks": [
+      {
+        "value": "",
+        "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "mask": "sk_…",
+        "explicit": "go-fixture-…"
+      },
+      {
+        "value": "go-fixture",
+        "hash": "1492ccec315e21ceb9c350fabbc32b24946b9ba04d744ba5709408a24c30198b",
+        "mask": "sk_…ture",
+        "explicit": "go-fixture-…ture"
+      },
+      {
+        "value": "sk_live_go_demo",
+        "hash": "3449542aa7e3ad623675fd6f51acb875c57ca107ec796f680bf4b63429dd5877",
+        "mask": "sk_live_go_…demo",
+        "explicit": "go-fixture-…demo"
+      },
+      {
+        "value": "dvt_stage_go_case",
+        "hash": "0c1d58a9219e98206469138e50b074fc07f39fb37a8bc54a2a8044962aa41531",
+        "mask": "dvt_stage_go_…case",
+        "explicit": "go-fixture-…case"
+      },
+      {
+        "value": "sample🧪abcd",
+        "hash": "e8b22bf82d0eb516b38f6b9a85d625da4d6c3facdecc4079773ec91640ccbb28",
+        "mask": "sk_…abcd",
+        "explicit": "go-fixture-…abcd"
+      }
+    ],
+    "comparisons": [
+      {
+        "left": "",
+        "right": "",
+        "equal": true
+      },
+      {
+        "left": "go-a",
+        "right": "go-a",
+        "equal": true
+      },
+      {
+        "left": "go-a",
+        "right": "go-b",
+        "equal": false
+      },
+      {
+        "left": "go-a",
+        "right": "go-a\u0000",
+        "equal": false
+      },
+      {
+        "left": "go-å",
+        "right": "go-å",
+        "equal": false
+      }
+    ]
+  },
+  {
+    "prefix": "dvt_",
+    "bytes": 32,
+    "tail": 4,
+    "masks": [
+      {
+        "value": "",
+        "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "mask": "dvt_…",
+        "explicit": "go-fixture-…"
+      },
+      {
+        "value": "go-fixture",
+        "hash": "1492ccec315e21ceb9c350fabbc32b24946b9ba04d744ba5709408a24c30198b",
+        "mask": "dvt_…ture",
+        "explicit": "go-fixture-…ture"
+      },
+      {
+        "value": "sk_live_go_demo",
+        "hash": "3449542aa7e3ad623675fd6f51acb875c57ca107ec796f680bf4b63429dd5877",
+        "mask": "sk_live_go_…demo",
+        "explicit": "go-fixture-…demo"
+      },
+      {
+        "value": "dvt_stage_go_case",
+        "hash": "0c1d58a9219e98206469138e50b074fc07f39fb37a8bc54a2a8044962aa41531",
+        "mask": "dvt_stage_go_…case",
+        "explicit": "go-fixture-…case"
+      },
+      {
+        "value": "sample🧪abcd",
+        "hash": "e8b22bf82d0eb516b38f6b9a85d625da4d6c3facdecc4079773ec91640ccbb28",
+        "mask": "dvt_…abcd",
+        "explicit": "go-fixture-…abcd"
+      }
+    ],
+    "comparisons": [
+      {
+        "left": "",
+        "right": "",
+        "equal": true
+      },
+      {
+        "left": "go-a",
+        "right": "go-a",
+        "equal": true
+      },
+      {
+        "left": "go-a",
+        "right": "go-b",
+        "equal": false
+      },
+      {
+        "left": "go-a",
+        "right": "go-a\u0000",
+        "equal": false
+      },
+      {
+        "left": "go-å",
+        "right": "go-å",
+        "equal": false
+      }
+    ]
+  }
+]

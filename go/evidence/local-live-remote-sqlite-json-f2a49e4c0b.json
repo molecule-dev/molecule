@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "f2a49e4c0b6c5fbb8b89dc5bc69fd0c0816b65df",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T12:46:11Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/utilities/databaseremote/published_mysql_test.go",
+      "case": "TestPublishedRemoteMySQLSharesQueryResults",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/databaseremote/published_postgresql_test.go",
+      "case": "TestPublishedRemotePostgreSQLSharesQueryResults",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/databaseremote/published_sqlite_test.go",
+      "case": "TestPublishedRemoteSQLiteSharesQueryResults",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/databaseremote/remote_test.go",
+      "case": "TestRemoteSQLiteContract",
+      "status": "passed"
+    }
+  ]
+}

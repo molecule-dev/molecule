@@ -1,0 +1,340 @@
+{
+  "stackCases": [
+    {
+      "input": {
+        "type": "TypeError",
+        "message": "go first",
+        "stack": "TypeError: go first\r\n at Module.load [as boot] (file:///tmp/go-project/src/start.abcdef.js:10:3)\r\n at fn (native)"
+      },
+      "frames": [
+        {
+          "function": "Module.load",
+          "file": "file:///tmp/go-project/src/start.abcdef.js",
+          "line": 10,
+          "column": 3,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at Module.load [as boot] (file:///tmp/go-project/src/start.abcdef.js:10:3)"
+        },
+        {
+          "function": "fn",
+          "file": "native",
+          "isEval": false,
+          "isNative": true,
+          "raw": "at fn (native)"
+        }
+      ],
+      "normalized": [
+        {
+          "function": "load",
+          "file": "src/start.js"
+        },
+        {
+          "function": "fn",
+          "file": "native"
+        }
+      ],
+      "fingerprints": [
+        "71462aade9a6352cb120409441c4f9f03a69ed4f",
+        "b7148a994d9f7f0fb18720409a691d96d3b0f827",
+        "81eeda47765e924be124ae3969588bd8f941ee55",
+        "fcb94cf5c20be7bae54eb1a59f72381d5de98260"
+      ]
+    },
+    {
+      "input": {
+        "type": "TypeError",
+        "message": "go second",
+        "stack": "load@C:\\build\\src\\start-112233.js:72:2\nfn@native"
+      },
+      "frames": [
+        {
+          "function": "load",
+          "file": "C:\\build\\src\\start-112233.js",
+          "line": 72,
+          "column": 2,
+          "isEval": false,
+          "isNative": false,
+          "raw": "load@C:\\build\\src\\start-112233.js:72:2"
+        },
+        {
+          "function": "fn",
+          "file": "native",
+          "isEval": false,
+          "isNative": true,
+          "raw": "fn@native"
+        }
+      ],
+      "normalized": [
+        {
+          "function": "load",
+          "file": "src/start.js"
+        },
+        {
+          "function": "fn",
+          "file": "native"
+        }
+      ],
+      "fingerprints": [
+        "71462aade9a6352cb120409441c4f9f03a69ed4f",
+        "54421f578c015186ddb45723d1bdeaf5071a3398",
+        "81eeda47765e924be124ae3969588bd8f941ee55",
+        "c1bf61210743bc350025e633552a728754e3c40a"
+      ]
+    },
+    {
+      "input": {
+        "type": "RangeError",
+        "stack": "RangeError: go offset\n at eval (eval at goOuter (app.js:13:2), <anonymous>:4:7)\n run@loader.js line 3 > Function:18:11\n at <anonymous>\n at new Starter (node:internal/timers:8:2)"
+      },
+      "frames": [
+        {
+          "function": "eval",
+          "file": "<anonymous>",
+          "line": 4,
+          "column": 7,
+          "isEval": true,
+          "isNative": false,
+          "raw": "at eval (eval at goOuter (app.js:13:2), <anonymous>:4:7)"
+        },
+        {
+          "function": "run",
+          "file": "18",
+          "line": 11,
+          "isEval": true,
+          "isNative": false,
+          "raw": "run@loader.js line 3 > Function:18:11"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "",
+          "isEval": false,
+          "isNative": false,
+          "raw": "at <anonymous>"
+        },
+        {
+          "function": "new Starter",
+          "file": "node:internal/timers",
+          "line": 8,
+          "column": 2,
+          "isEval": false,
+          "isNative": true,
+          "raw": "at new Starter (node:internal/timers:8:2)"
+        }
+      ],
+      "normalized": [
+        {
+          "function": "<eval>",
+          "file": "<eval>"
+        },
+        {
+          "function": "<eval>",
+          "file": "<eval>"
+        },
+        {
+          "function": "<anonymous>",
+          "file": ""
+        },
+        {
+          "function": "new Starter",
+          "file": "node:internal/timers"
+        }
+      ],
+      "fingerprints": [
+        "47a0cdabe4b3df156edd3c1e41d3749bd029c392",
+        "e4ff9a60af9f359ffeee3c8de4dac6e1ec65ef5e",
+        "e3fec056f3c666b7ee65747d456ff7c1a378dc7e",
+        "7d178c7e7a39f7adffde8e72b648905362e62b5c"
+      ]
+    },
+    {
+      "input": {
+        "stack": "Error: go frames\n at Object. spaced (/private/var/folders/a/b/T/go-script.js:19)\n at Object.<anonymous> (/project/build/line.js:8:1)\n @https://go.example.test/assets/entry.abcdef.js?t=123:12:2\n unstructured go frame"
+      },
+      "frames": [
+        {
+          "function": "Object. spaced",
+          "file": "/private/var/folders/a/b/T/go-script.js",
+          "line": 19,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at Object. spaced (/private/var/folders/a/b/T/go-script.js:19)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "/project/build/line.js",
+          "line": 8,
+          "column": 1,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at Object.<anonymous> (/project/build/line.js:8:1)"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "https://go.example.test/assets/entry.abcdef.js?t=123",
+          "line": 12,
+          "column": 2,
+          "isEval": false,
+          "isNative": false,
+          "raw": "@https://go.example.test/assets/entry.abcdef.js?t=123:12:2"
+        },
+        {
+          "function": "<unknown>",
+          "file": "unstructured go frame",
+          "isEval": false,
+          "isNative": false,
+          "raw": "unstructured go frame"
+        }
+      ],
+      "normalized": [
+        {
+          "function": "Object. spaced",
+          "file": "/tmp/go-script.js"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "build/line.js"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "https://go.example.test/assets/entry.abcdef.js"
+        },
+        {
+          "function": "<unknown>",
+          "file": "unstructured go frame"
+        }
+      ],
+      "fingerprints": [
+        "269d5a1259ff5fbac26a3ec8d1597a59a6d89f49",
+        "31d9cf5f1fcb8d15c54c38eb93472ca85f267c1e",
+        "fc4a9a807ee2918031712f5f3609571bd408b274",
+        "4420cde5a0d533410e676e8d348f4dcb4753964a"
+      ]
+    },
+    {
+      "input": {
+        "stack": "Error: go location\n at go.js:19 ()\n @node:process:42:2"
+      },
+      "frames": [
+        {
+          "function": "<anonymous>",
+          "file": "go.js",
+          "line": 19,
+          "isEval": false,
+          "isNative": false,
+          "raw": "at go.js:19 ()"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "node:process",
+          "line": 42,
+          "column": 2,
+          "isEval": false,
+          "isNative": true,
+          "raw": "@node:process:42:2"
+        }
+      ],
+      "normalized": [
+        {
+          "function": "<anonymous>",
+          "file": "go.js"
+        },
+        {
+          "function": "<anonymous>",
+          "file": "node:process"
+        }
+      ],
+      "fingerprints": [
+        "483db4a6c52a8b08d66afaa9e45ca8876386d0a7",
+        "31d9cf5f1fcb8d15c54c38eb93472ca85f267c1e",
+        "118ca7fd48b157b595c228c685d6c5a769c76ba6",
+        "118ca7fd48b157b595c228c685d6c5a769c76ba6"
+      ]
+    },
+    {
+      "input": {
+        "type": "BoundsError",
+        "message": "go bare"
+      },
+      "frames": [],
+      "normalized": [],
+      "fingerprints": [
+        "0399e931de4bf9eb8ffc4cdccfd63d41daeeb05a",
+        "0399e931de4bf9eb8ffc4cdccfd63d41daeeb05a",
+        "0399e931de4bf9eb8ffc4cdccfd63d41daeeb05a",
+        "5fb4928881036a72abb44d4c345833c545a5f3a7"
+      ]
+    },
+    {
+      "input": {},
+      "frames": [],
+      "normalized": [],
+      "fingerprints": [
+        "31d9cf5f1fcb8d15c54c38eb93472ca85f267c1e",
+        "31d9cf5f1fcb8d15c54c38eb93472ca85f267c1e",
+        "31d9cf5f1fcb8d15c54c38eb93472ca85f267c1e",
+        "31d9cf5f1fcb8d15c54c38eb93472ca85f267c1e"
+      ]
+    }
+  ],
+  "stackOptions": [
+    {},
+    {
+      "topFrames": 0
+    },
+    {
+      "topFrames": -1
+    },
+    {
+      "topFrames": 1,
+      "includeMessage": true,
+      "includeType": false
+    }
+  ],
+  "groups": [
+    {
+      "fingerprint": "71462aade9a6352cb120409441c4f9f03a69ed4f",
+      "count": 2,
+      "sampleError": {
+        "type": "TypeError",
+        "message": "go first",
+        "stack": "TypeError: go first\r\n at Module.load [as boot] (file:///tmp/go-project/src/start.abcdef.js:10:3)\r\n at fn (native)"
+      }
+    },
+    {
+      "fingerprint": "47a0cdabe4b3df156edd3c1e41d3749bd029c392",
+      "count": 1,
+      "sampleError": {
+        "type": "RangeError",
+        "stack": "RangeError: go offset\n at eval (eval at goOuter (app.js:13:2), <anonymous>:4:7)\n run@loader.js line 3 > Function:18:11\n at <anonymous>\n at new Starter (node:internal/timers:8:2)"
+      }
+    },
+    {
+      "fingerprint": "269d5a1259ff5fbac26a3ec8d1597a59a6d89f49",
+      "count": 1,
+      "sampleError": {
+        "stack": "Error: go frames\n at Object. spaced (/private/var/folders/a/b/T/go-script.js:19)\n at Object.<anonymous> (/project/build/line.js:8:1)\n @https://go.example.test/assets/entry.abcdef.js?t=123:12:2\n unstructured go frame"
+      }
+    },
+    {
+      "fingerprint": "483db4a6c52a8b08d66afaa9e45ca8876386d0a7",
+      "count": 1,
+      "sampleError": {
+        "stack": "Error: go location\n at go.js:19 ()\n @node:process:42:2"
+      }
+    },
+    {
+      "fingerprint": "0399e931de4bf9eb8ffc4cdccfd63d41daeeb05a",
+      "count": 1,
+      "sampleError": {
+        "type": "BoundsError",
+        "message": "go bare"
+      }
+    },
+    {
+      "fingerprint": "31d9cf5f1fcb8d15c54c38eb93472ca85f267c1e",
+      "count": 1,
+      "sampleError": {}
+    }
+  ]
+}

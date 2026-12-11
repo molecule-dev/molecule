@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "37e8cd305fdbcb386f247c26bf81e75834fb1f7d",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T14:44:43Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/opencompat/deepseek_test.go",
+      "case": "TestDeepSeekCreditWait",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/deepseek_test.go",
+      "case": "TestDeepSeekFirstContentRetry",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/deepseek_test.go",
+      "case": "TestDeepSeekThinkingAndSearchNegotiation/function_without_thinking/published_provider",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/deepseek_test.go",
+      "case": "TestDeepSeekThinkingAndSearchNegotiation/search_and_function_with_thinking/published_provider",
+      "status": "passed"
+    }
+  ]
+}

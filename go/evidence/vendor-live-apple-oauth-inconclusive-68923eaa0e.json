@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "68923eaa0e445d7ff3c02f9964389e6e656f",
+  "mode": "vendor-live",
+  "configuredCredentialCount": 4,
+  "exitCode": 1,
+  "checks": [
+    {
+      "path": "go/bonds/oauth/apple/credentials_test.go",
+      "case": "TestAppleApplicationCredentialsLive",
+      "status": "inconclusive",
+      "syntheticCredentialHttpStatus": 200,
+      "configuredCredentialHttpStatus": 200
+    }
+  ]
+}

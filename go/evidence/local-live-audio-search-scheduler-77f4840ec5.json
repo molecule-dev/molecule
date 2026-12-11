@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "77f4840ec5efbeecfffa0fbb5d24f6f9d0373ff1",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T10:48:09Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/utilities/audiorender/render_test.go",
+      "case": "TestAudioStagedOutputRemainsPrivateUntilPublication",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/audiorender/render_test.go",
+      "case": "TestAudioQueuedWorkerAndCancellation",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/sqlite/sqlite_test.go",
+      "case": "TestSQLiteFTS5SharedStorageAndNumericFilters",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/sqlite/sqlite_test.go",
+      "case": "TestSQLiteFTS5SearchAndPersistence",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/scheduler/postgresql/postgresql_test.go",
+      "case": "TestPostgreSQLSchedulerAmbientCredentialsAndOrderlyHandoff",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/scheduler/postgresql/postgresql_test.go",
+      "case": "TestPostgreSQLSchedulerRunLock",
+      "status": "passed"
+    }
+  ],
+  "logSha256": {
+    "liveAndContractTests": "ed482d0de5705902c2716dce8fdeca1d72f65d76caf3abd849bbab03f4c42fa2",
+    "browserGuards": "38678bb592952f8621f837b04f3d7f5d50a534b4212906cbd67b985358c2f248"
+  }
+}

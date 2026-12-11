@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "7ab80ccbd2192ac77e90030e9dd31e6d0dd9a910",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T04:50:07Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/article_typescript_test.go",
+      "case": "TestPublishedArticlesAndReactionsSharePostgreSQL/typescript-schema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/article_typescript_test.go",
+      "case": "TestPublishedArticlesAndReactionsSharePostgreSQL/go-schema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/articles_test.go",
+      "case": "TestSQLiteArticlesHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/articles_test.go",
+      "case": "TestPostgreSQLArticlesHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/articles_test.go",
+      "case": "TestSQLiteArticleSearchHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/articles_test.go",
+      "case": "TestPostgreSQLArticleSearchHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/articles_test.go",
+      "case": "TestSQLiteArticleWireHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/articles_test.go",
+      "case": "TestPostgreSQLArticleWireHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/reactions_test.go",
+      "case": "TestSQLiteReactionsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/reactions_test.go",
+      "case": "TestPostgreSQLReactionsHTTP",
+      "status": "passed"
+    }
+  ]
+}

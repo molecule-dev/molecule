@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "ba0a42f1c0bc28e5df90da20cfa4c9442edc1891",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T19:56:34Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/billing_routes_test.go",
+      "case": "TestPostgreSQLFrontendBillingHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/paypal_billing_test.go",
+      "case": "TestPostgreSQLPayPalPlanRevision",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/user_billing_test.go",
+      "case": "TestPostgreSQLUserBillingHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/billing_routes_test.go",
+      "case": "TestSQLiteFrontendBillingHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/paypal_billing_test.go",
+      "case": "TestSQLitePayPalPlanRevision",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/user_billing_test.go",
+      "case": "TestSQLiteUserBillingHTTP",
+      "status": "passed"
+    }
+  ]
+}

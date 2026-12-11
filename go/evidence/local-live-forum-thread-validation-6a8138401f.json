@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6a8138401ffec041296e97fde141db8d3121f0c8",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T10:21:50Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/forum_threads_test.go",
+      "case": "TestSQLiteForumThreadsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/forum_threads_test.go",
+      "case": "TestPostgreSQLForumThreadsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/internal/serveronly/guard_test.go",
+      "case": "TestBrowserImportGuard/resource-forum-thread",
+      "status": "passed"
+    }
+  ],
+  "logSha256": {
+    "forum-meeting-exact": "c1779996e79a60afac3f125d5c884ed2da7902a252bc68863789921510811c49",
+    "forum-meeting-guards": "96e71721a138403c62648c8bdbb6929bafa90cf12c77495d5cf50f461bfd7df7",
+    "typescript-schema": "e864ad04635f2554f6345ef2d16e3e3c6aa64b70f1f722d4be8673cc67a1e148"
+  }
+}

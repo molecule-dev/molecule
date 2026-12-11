@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "mode": "vendor-live",
+  "revision": "968f628f17a56b32edc6a98989d0a959669cbee4",
+  "recordedAt": "2026-12-09T16:20:04Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/aispeech/conformance/speech_test.go",
+      "case": "TestOpenAISpeechLive",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "b534e7f13b14295565b8fa83f698615466076ba7f9319b9c93fe954eb37b653d",
+  "additionalGoTestJSONSHA256": {
+    "guard": "56bc913fcc9adce5e172fab2221dcb9115dd040eb9ddb542c6fba01e4557a278",
+    "formatsAndRetries": "84f3d488d2403923defa363ec0b1f1dc325ff8b4a68374112d230d8a1e947484"
+  }
+}

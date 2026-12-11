@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "f020962bf72d40bae5f92a18a55272594ddc2afb",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T19:59:05Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/ai/emailcomposer/compose_test.go",
+      "case": "TestOpenAIEmailDraftLive",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "535b9390a366b3a5d348620c78adfb910a461e2f",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T23:57:13Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/airag/llm/llm_test.go",
+      "case": "TestOpenAIPGVectorRAGLive",
+      "status": "passed"
+    }
+  ]
+}

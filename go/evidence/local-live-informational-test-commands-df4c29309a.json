@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "df4c29309aeaf2640cdfe68c3b8b7d632205fa7e",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T19:33:23Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/core/aitools/no_test_run_test.go",
+      "case": "TestCommandRunsNoTestsParsesInvocationsWithoutExecutingThem",
+      "status": "passed"
+    },
+    {
+      "path": "go/core/aitools/no_test_run_test.go",
+      "case": "TestPublishedInformationalCommandsMatchGo",
+      "status": "passed"
+    }
+  ]
+}

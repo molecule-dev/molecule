@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "84c41e642e314e475f4cfdcbb23bae752c1eb519",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T09:51:22Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/instanceleadership/postgresql/postgresql_test.go",
+      "case": "TestPostgreSQLLeadershipDedicatedFactoryLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/instanceleadership/postgresql/postgresql_test.go",
+      "case": "TestPostgreSQLLeadershipFailover",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/journal_test.go",
+      "case": "TestSQLiteJournalHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/journal_test.go",
+      "case": "TestPostgreSQLJournalHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/readings_test.go",
+      "case": "TestSQLiteReadingsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/readings_test.go",
+      "case": "TestPostgreSQLReadingsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/app_test.go",
+      "case": "TestSQLiteHTTPContract",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/app_test.go",
+      "case": "TestPostgreSQLHTTPContract",
+      "status": "passed"
+    }
+  ],
+  "dedicatedPostgreSQLHandoffRepeatCount": 16,
+  "raceLogsSha256": {
+    "regression-units": "1babb188b46d5bad3e1b646e5397a49abdc838b30118c173f2fc0eb94afded3e",
+    "leadership-repeat": "8627f03d51416c927210937c886faceefd911607bef7e504c2e1c99e570db3bd",
+    "regression-app": "099d694c4a81a3c395c618065985c62b32101257b204102fc8350af37fec8a7d"
+  }
+}

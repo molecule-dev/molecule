@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "b8ee9479c1bca9bfb919c5c5ea9d77b3d71ca366",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T20:29:22Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/weather/openmeteo/openmeteo_test.go",
+      "case": "TestOpenMeteoLive",
+      "status": "passed"
+    }
+  ]
+}

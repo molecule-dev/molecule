@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4ba8f39208caa3df552e419d7c93a76eb84070d0",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T20:00:20Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/paypal_billing_test.go",
+      "case": "TestPostgreSQLPayPalPlanRevision",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/paypal_billing_test.go",
+      "case": "TestSQLitePayPalPlanRevision",
+      "status": "passed"
+    }
+  ]
+}

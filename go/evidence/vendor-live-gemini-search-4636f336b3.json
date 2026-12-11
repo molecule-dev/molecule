@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4636f336b33bfc8cfe507208d69fc7a4cad44484",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T15:16:52Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/google/google_test.go",
+      "case": "TestGeminiGroundedSearchLive",
+      "status": "passed"
+    }
+  ]
+}

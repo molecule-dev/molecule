@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "ccd4ee6742ebc2d4ebd39d4fa0553777efea26f1",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T04:41:31Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/templating/mjml/published_typescript_test.go",
+      "case": "TestMJMLMatchesPublishedCompilerAndIncludes",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/templating/mjml/mjml_test.go",
+      "case": "TestMJMLNodeResponsiveHTMLLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/internal/serveronly/guard_test.go",
+      "case": "TestBrowserImportGuard/templating-mjml",
+      "status": "passed"
+    }
+  ]
+}

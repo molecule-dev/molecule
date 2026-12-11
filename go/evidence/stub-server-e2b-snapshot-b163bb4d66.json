@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "b163bb4d662e5add0c00934928be77197087b708",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T03:39:38Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/codesandbox/e2b/templates_test.go",
+      "case": "TestE2BScopedSnapshotProtocol",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/codesandbox/e2b/volumes_test.go",
+      "case": "TestE2BScopedVolumes",
+      "status": "passed"
+    }
+  ]
+}

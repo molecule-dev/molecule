@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6bf1318794308292327e9efb41f01b315f01fa9e",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-11T04:22:30Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/codesandbox/e2b/live_test.go",
+      "case": "TestE2BArchiveStreamLive",
+      "status": "passed"
+    }
+  ]
+}

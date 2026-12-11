@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "929b300073adfe794da6341c0e0c294ce0f575c4",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T02:40:45Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
+      "case": "TestChromiumLiveScreenshotPNGJPEGEgress",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "f31239b9b118f51c927ab46ecfa5323368eaa055",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-09T04:42:07Z",
+  "exitCode": 1,
+  "outcomes": {
+    "awsSandboxIdentity": "passed",
+    "dedicatedQueuePreflight": "passed",
+    "dedicatedQueueCreate": "passed",
+    "dedicatedQueueCleanup": "passed",
+    "ownedTopicCreate": "authorization-denied"
+  },
+  "checks": [
+    {
+      "path": "go/bonds/emailsinbound/ses/live_test.go",
+      "case": "TestLiveSESVerifiesAWSNotifications",
+      "status": "blocked",
+      "errorCode": "AuthorizationError"
+    }
+  ]
+}

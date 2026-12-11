@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "55e62874d17a51ff11897540c337bc2dd568706e",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T20:50:34Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/database/conformance/conformance_test.go",
+      "case": "TestPGliteConformance",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/store_test.go",
+      "case": "TestPGliteDataStore",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/migrations_test.go",
+      "case": "TestPGliteLiveMigrationLedger",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/pglite/embedded_test.go",
+      "case": "TestEmbeddedPGliteOwnsPrivateDiskAndMemoryEngines",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/pglite/published_typescript_test.go",
+      "case": "TestPGlitePublishedTypeScriptRoundTrip",
+      "status": "passed"
+    }
+  ]
+}

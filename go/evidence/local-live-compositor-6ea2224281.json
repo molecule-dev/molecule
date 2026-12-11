@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6ea22242812a9b7208465be4aff6d268168b8ce0",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T23:55:46Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/utilities/imagecompositor/composite_test.go",
+      "case": "TestCompositeLiveBondedFormats",
+      "status": "passed"
+    }
+  ]
+}

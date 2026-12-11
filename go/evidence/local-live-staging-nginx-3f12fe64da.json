@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "3f12fe64da447a6a1856aee4432507857746245b",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T18:37:10Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/staging/dockercompose/driver_test.go",
+      "case": "TestLiveDockerComposeConfig",
+      "status": "passed"
+    },
+    {
+      "path": "go/staging/dockercompose/nginx_test.go",
+      "case": "TestLiveStagingFrontendRoutingAndCache",
+      "status": "passed"
+    }
+  ]
+}

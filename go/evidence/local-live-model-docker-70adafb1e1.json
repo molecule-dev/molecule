@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "70adafb1e1956178b27501230840270f5c10974b",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T08:48:17Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/modelhosting/docker/published_typescript_test.go",
+      "case": "TestDockerModelPublishedRequestContract",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/modelhosting/docker/docker_test.go",
+      "case": "TestLiveDockerModelEndpointLifecycle",
+      "status": "passed"
+    }
+  ]
+}

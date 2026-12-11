@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "9cd29ab58b5c6a9b6b0e50910b1337514d9600da",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T16:57:35Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/comments_test.go",
+      "case": "TestSQLiteCommentsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/comments_test.go",
+      "case": "TestPostgreSQLCommentsHTTP",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "5ee8206379af01a642b04089fa3a5bbd638dc19ab698740df994f97e48ca7e64"
+}

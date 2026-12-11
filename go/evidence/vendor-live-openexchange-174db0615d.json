@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "174db0615dbf9c8fb21366c8cacdfcefc44a1105",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-09T00:27:34Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/fxrates/openexchange/openexchange_test.go",
+      "case": "TestOpenExchangeRatesCredentialLive",
+      "status": "passed"
+    }
+  ]
+}

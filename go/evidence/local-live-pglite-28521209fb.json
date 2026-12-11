@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "28521209fbd5e0514fa406edeaa6da8533459fca",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T06:02:32Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/database/pglite/pglite_test.go",
+      "case": "TestLivePGliteSocketCRUDAndDurability",
+      "status": "passed"
+    }
+  ]
+}

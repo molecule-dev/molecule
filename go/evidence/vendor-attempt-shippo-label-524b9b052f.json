@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "524b9b052f112a2ea39a045b814a37fa43bf1456",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-09T15:22:37Z",
+  "exitCode": 1,
+  "source": "go/evidence/vendor-attempt-shippo-address-524b9b052f.json",
+  "checks": [
+    {
+      "path": "go/bonds/shipping/shippo/shippo_test.go",
+      "case": "TestShippoSandboxLabelLive",
+      "status": "blocked",
+      "errorCode": "ERROR"
+    }
+  ]
+}

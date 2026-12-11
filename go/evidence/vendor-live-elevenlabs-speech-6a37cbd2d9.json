@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6a37cbd2d9d6fc804934a0b4aef1db411c10e1e6",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-09T16:34:19Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/aispeech/conformance/speech_test.go",
+      "case": "TestElevenLabsSpeechLive",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "457f749ef1cb5d25b33e2f21cf59efa3be169fc8b1cc0fd8eeae366086bd88d5",
+  "protocolRevision": "199e833d4fc65154c39a582880300d64212b4a3a",
+  "additionalGoTestJSONSHA256": {
+    "contract": "f3e62e2d550e67bc6eebe31095caa683e25f680008a28e48f35fb4ca63f1ef46",
+    "guard": "7677f71aa44bf061735f3a16404dbe241249c1d6f7c24a5f51326c7220be36b2"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "3e60b202fe0587443386046ee7e305a7f8dad681",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T12:29:06Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/analytics/conformance/analytics_test.go",
+      "case": "TestAnalyticsVendorsLive/axiom",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/analytics/conformance/analytics_test.go",
+      "case": "TestAnalyticsVendorsLive/mixpanel",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/analytics/conformance/analytics_test.go",
+      "case": "TestAnalyticsVendorsLive/posthog",
+      "status": "passed"
+    }
+  ]
+}

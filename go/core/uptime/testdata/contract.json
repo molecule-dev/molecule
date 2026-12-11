@@ -1,0 +1,525 @@
+{
+  "probe": [
+    {
+      "input": {
+        "url": "https://example.com/go-uptime"
+      },
+      "validation": {
+        "ok": true,
+        "spec": {
+          "url": "https://example.com/go-uptime",
+          "method": "GET",
+          "timeoutMs": 10000,
+          "degradedLatencyMs": 2000
+        }
+      },
+      "verdicts": [
+        {
+          "observation": {
+            "failure": "fixture probe did not receive a response"
+          },
+          "result": {
+            "status": "down",
+            "message": "fixture probe did not receive a response"
+          }
+        },
+        {
+          "observation": {},
+          "result": {
+            "status": "down",
+            "message": "No response arrived."
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 200,
+            "latencyMs": 2000,
+            "expectTextMatched": true
+          },
+          "result": {
+            "status": "operational"
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 201,
+            "latencyMs": 30001,
+            "expectTextMatched": true
+          },
+          "result": {
+            "status": "degraded",
+            "message": "Responded in 30001ms (degraded threshold 2000ms)."
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 202,
+            "expectTextMatched": false
+          },
+          "result": {
+            "status": "operational"
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 302,
+            "expectTextMatched": false
+          },
+          "result": {
+            "status": "degraded",
+            "message": "Ended on a redirect status (302)."
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 418,
+            "latencyMs": 0,
+            "expectTextMatched": false
+          },
+          "result": {
+            "status": "down",
+            "message": "HTTP 418."
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 503,
+            "expectTextMatched": false
+          },
+          "result": {
+            "status": "down",
+            "message": "HTTP 503."
+          }
+        }
+      ]
+    },
+    {
+      "input": {
+        "url": "https://example.com/go-uptime",
+        "method": "HEAD",
+        "timeoutMs": 1000,
+        "expectStatus": 418,
+        "degradedLatencyMs": 0
+      },
+      "validation": {
+        "ok": true,
+        "spec": {
+          "url": "https://example.com/go-uptime",
+          "method": "HEAD",
+          "timeoutMs": 1000,
+          "expectStatus": 418,
+          "degradedLatencyMs": 0
+        }
+      },
+      "verdicts": [
+        {
+          "observation": {
+            "failure": "fixture probe did not receive a response"
+          },
+          "result": {
+            "status": "down",
+            "message": "fixture probe did not receive a response"
+          }
+        },
+        {
+          "observation": {},
+          "result": {
+            "status": "down",
+            "message": "No response arrived."
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 200,
+            "latencyMs": 2000,
+            "expectTextMatched": true
+          },
+          "result": {
+            "status": "down",
+            "message": "\"expectStatus\" wanted 418, got 200."
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 201,
+            "latencyMs": 30001,
+            "expectTextMatched": true
+          },
+          "result": {
+            "status": "down",
+            "message": "\"expectStatus\" wanted 418, got 201."
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 202,
+            "expectTextMatched": false
+          },
+          "result": {
+            "status": "down",
+            "message": "\"expectStatus\" wanted 418, got 202."
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 302,
+            "expectTextMatched": false
+          },
+          "result": {
+            "status": "down",
+            "message": "\"expectStatus\" wanted 418, got 302."
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 418,
+            "latencyMs": 0,
+            "expectTextMatched": false
+          },
+          "result": {
+            "status": "operational"
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 503,
+            "expectTextMatched": false
+          },
+          "result": {
+            "status": "down",
+            "message": "\"expectStatus\" wanted 418, got 503."
+          }
+        }
+      ]
+    },
+    {
+      "input": {
+        "url": "https://example.com/go-uptime",
+        "expectText": "go-required",
+        "timeoutMs": 30000,
+        "degradedLatencyMs": 30000
+      },
+      "validation": {
+        "ok": true,
+        "spec": {
+          "url": "https://example.com/go-uptime",
+          "method": "GET",
+          "timeoutMs": 30000,
+          "expectText": "go-required",
+          "degradedLatencyMs": 30000
+        }
+      },
+      "verdicts": [
+        {
+          "observation": {
+            "failure": "fixture probe did not receive a response"
+          },
+          "result": {
+            "status": "down",
+            "message": "fixture probe did not receive a response"
+          }
+        },
+        {
+          "observation": {},
+          "result": {
+            "status": "down",
+            "message": "No response arrived."
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 200,
+            "latencyMs": 2000,
+            "expectTextMatched": true
+          },
+          "result": {
+            "status": "operational"
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 201,
+            "latencyMs": 30001,
+            "expectTextMatched": true
+          },
+          "result": {
+            "status": "degraded",
+            "message": "Responded in 30001ms (degraded threshold 30000ms)."
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 202,
+            "expectTextMatched": false
+          },
+          "result": {
+            "status": "down",
+            "message": "\"expectText\" not found in the first 1000000 bytes."
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 302,
+            "expectTextMatched": false
+          },
+          "result": {
+            "status": "down",
+            "message": "\"expectText\" not found in the first 1000000 bytes — Ended on a redirect status (302).."
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 418,
+            "latencyMs": 0,
+            "expectTextMatched": false
+          },
+          "result": {
+            "status": "down",
+            "message": "\"expectText\" not found in the first 1000000 bytes — HTTP 418.."
+          }
+        },
+        {
+          "observation": {
+            "httpStatus": 503,
+            "expectTextMatched": false
+          },
+          "result": {
+            "status": "down",
+            "message": "\"expectText\" not found in the first 1000000 bytes — HTTP 503.."
+          }
+        }
+      ]
+    },
+    {
+      "input": {
+        "url": ""
+      },
+      "validation": {
+        "ok": false,
+        "message": "\"url\" must be 1-2048 characters."
+      },
+      "verdicts": []
+    },
+    {
+      "input": {
+        "url": "file:///go-fixture"
+      },
+      "validation": {
+        "ok": false,
+        "message": "\"url\" must be an absolute http(s) URL."
+      },
+      "verdicts": []
+    },
+    {
+      "input": {
+        "url": "https://example.com/go-uptime",
+        "method": "POST"
+      },
+      "validation": {
+        "ok": false,
+        "message": "\"method\" must be \"GET\" or \"HEAD\"."
+      },
+      "verdicts": []
+    },
+    {
+      "input": {
+        "url": "https://example.com/go-uptime",
+        "timeoutMs": 999
+      },
+      "validation": {
+        "ok": false,
+        "message": "\"timeoutMs\" must be an integer from 1000 to 30000."
+      },
+      "verdicts": []
+    },
+    {
+      "input": {
+        "url": "https://example.com/go-uptime",
+        "expectStatus": 600
+      },
+      "validation": {
+        "ok": false,
+        "message": "\"expectStatus\" must be an integer from 100 to 599."
+      },
+      "verdicts": []
+    },
+    {
+      "input": {
+        "url": "https://example.com/go-uptime",
+        "expectText": "🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪"
+      },
+      "validation": {
+        "ok": false,
+        "message": "\"expectText\" must be 1-256 characters."
+      },
+      "verdicts": []
+    },
+    {
+      "input": {
+        "url": "https://example.com/go-uptime",
+        "method": "HEAD",
+        "expectText": "go-required"
+      },
+      "validation": {
+        "ok": false,
+        "message": "\"expectText\" needs the body — HEAD carries none; use GET."
+      },
+      "verdicts": []
+    },
+    {
+      "input": {
+        "url": "https://example.com/go-uptime",
+        "degradedLatencyMs": -1
+      },
+      "validation": {
+        "ok": false,
+        "message": "\"degradedLatencyMs\" must be an integer from 0 to 30000."
+      },
+      "verdicts": []
+    }
+  ],
+  "ipv4": [
+    {
+      "value": "93.184.216.34",
+      "public": true
+    },
+    {
+      "value": "127.0.0.1",
+      "public": false
+    },
+    {
+      "value": "100.64.0.1",
+      "public": false
+    },
+    {
+      "value": "224.0.0.1",
+      "public": false
+    },
+    {
+      "value": "198.18.0.1",
+      "public": false
+    }
+  ],
+  "ipv6": [
+    {
+      "value": "2606:4700:4700::1111",
+      "public": true,
+      "bytes": [
+        38,
+        6,
+        71,
+        0,
+        71,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        17,
+        17
+      ]
+    },
+    {
+      "value": "::ffff:93.184.216.34",
+      "public": true,
+      "bytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        255,
+        255,
+        93,
+        184,
+        216,
+        34
+      ]
+    },
+    {
+      "value": "::ffff:7f00:1",
+      "public": false,
+      "bytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        255,
+        255,
+        127,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "value": "64:ff9b::bc18:1234",
+      "public": false,
+      "bytes": [
+        0,
+        100,
+        255,
+        155,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        188,
+        24,
+        18,
+        52
+      ]
+    },
+    {
+      "value": "2001:db8::1",
+      "public": false,
+      "bytes": [
+        32,
+        1,
+        13,
+        184,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "value": "fe80::1%eth0",
+      "public": false,
+      "bytes": null
+    },
+    {
+      "value": "2400:::1",
+      "public": false,
+      "bytes": null
+    }
+  ]
+}

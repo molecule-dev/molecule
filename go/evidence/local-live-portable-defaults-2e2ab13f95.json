@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "2e2ab13f95a80045426cd3dd632742f8e403b66b",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/infrastructure/defaultbonds/portable_test.go",
+      "case": "TestPortableDefaultsWireSQLiteSessionsAndServer",
+      "status": "passed"
+    },
+    {
+      "path": "go/infrastructure/defaultbonds/portable_test.go",
+      "case": "TestPortableDefaultsWirePostgreSQLSessionsAndServer",
+      "status": "passed"
+    }
+  ],
+  "databases": [
+    "SQLite",
+    "PostgreSQL 16"
+  ],
+  "goTestJSONSHA256": "4307768f3509b7c65761b2c809785e7eee13aeb91d3fa78d91395f567020c998"
+}

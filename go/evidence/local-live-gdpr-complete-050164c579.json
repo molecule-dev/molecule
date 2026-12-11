@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "050164c579d7faf40772f6793b3038be0c11e72b",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T03:55:11Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/compliance/gdpr/published_typescript_test.go",
+      "case": "TestGDPRMatchesPublishedConsentAndErasure",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/compliance/gdpr/gdpr_test.go",
+      "case": "TestGDPRSQLiteLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/compliance/gdpr/gdpr_test.go",
+      "case": "TestGDPRPostgreSQLLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/compliance/gdpr/gdpr_test.go",
+      "case": "TestGDPRConsentConcurrencyAndCollectorFailure",
+      "status": "passed"
+    },
+    {
+      "path": "go/internal/serveronly/guard_test.go",
+      "case": "TestBrowserImportGuard/compliance-gdpr",
+      "status": "passed"
+    }
+  ]
+}

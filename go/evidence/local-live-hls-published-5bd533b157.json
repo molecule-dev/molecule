@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "5bd533b15702cdd8fb0f6329899b0a18d207596c",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T06:35:06Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/mediastreaming/hls/hls_test.go",
+      "case": "TestFFmpegHLSLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/mediastreaming/hls/published_typescript_test.go",
+      "case": "TestHLSSharedPublishedTypeScriptStreams",
+      "status": "passed"
+    }
+  ],
+  "scope": "Both runtimes used real local FFmpeg, recovered each other’s exact persisted MPEG transport segment, produced equal generated VOD and adaptive playlists from common metadata, and decoded the generated video streams."
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "bf4566ab7f45579807727e8cfee0cae67cbe5b0d",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T00:20:03Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/uploads/mirror/mirror_test.go",
+      "case": "TestMirrorMinIOAndFilesystemLive",
+      "status": "passed"
+    }
+  ]
+}

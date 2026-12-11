@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "62da382042ec3aedb16c9f7777a2c7ad107974cc",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T15:03:28Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/aiimage/minimax/published_test.go",
+      "case": "TestMiniMaxImageLateConfigurationAndPublishedWire/published_provider",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/aiimage/minimax/minimax_test.go",
+      "case": "TestMiniMaxImageReferencesAndPartialOutcomes",
+      "status": "passed"
+    }
+  ]
+}

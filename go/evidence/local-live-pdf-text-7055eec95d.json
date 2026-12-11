@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "7055eec95d15300ea6d01549cdb5120e26830731",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/default-pages",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/empty-bytes",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/empty-password",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/hidden-and-truncated",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/invalid-max-pages",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/invoice",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/malformed-pdf",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/missing-password",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/override-pages",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/password",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/wrong-password",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "69a6a40c5abc811da0b9751388a2dd9797592e5bd887b3c41494702a7fe66542"
+}

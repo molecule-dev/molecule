@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "14c95a00bd2028bf1fae94f32dbb4ec52f66b89e",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T13:24:31Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/meetings_test.go",
+      "case": "TestSQLiteMeetingHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/meetings_test.go",
+      "case": "TestPostgreSQLMeetingHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/activity_feed_test.go",
+      "case": "TestSQLiteActivityFeedHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/activity_feed_test.go",
+      "case": "TestPostgreSQLActivityFeedHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/reporting_delivery_test.go",
+      "case": "TestAppReportingAndSMSProviderBindings",
+      "status": "passed"
+    }
+  ],
+  "testLogSHA256": "bc9e00c6c137082b3efc1c4963e9f2eb8733490642c2d8bfb464f40d2f04fa36",
+  "typescriptOracles": [
+    {
+      "path": "packages/api/resources/meeting/src/validation.ts",
+      "sourceSHA256": "e353f5baa51ca8b9ef5d1b379ac9d8c4ec963682d6072ef21ad823e4e60a5842",
+      "outputSHA256": "8f0404a0b01950fd7dd12c6b57d70dd2c3af82a0e5eb86dfa126d3931bea317d",
+      "zod": "4.6.7"
+    },
+    {
+      "path": "packages/api/resources/activity-feed/src/validation.ts",
+      "sourceSHA256": "1266e0fb4dad3a5d4ff4305f49df5bddbccda1c3736bbf13950f34b87fdf3cf6",
+      "outputSHA256": "0cf2da15aade3ec0ee287c55b10782fe140061cc44ac6531377285f4e97e8b33",
+      "zod": "4.6.7"
+    }
+  ],
+  "providers": [
+    "local SMS capture",
+    "local console error tracking"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "afe66bcf75ef190f133bb9b91980bbeca4b4a0ed",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T06:27:09Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+      "case": "TestNativeTesseractLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+      "case": "TestNativeTesseractRasterFormatsLive/bmp",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+      "case": "TestNativeTesseractRasterFormatsLive/tiff",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+      "case": "TestNativeTesseractRasterFormatsLive/webp",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ocr/tesseract/published_typescript_test.go",
+      "case": "TestPublishedTesseractWithSharedTrainedData",
+      "status": "passed"
+    }
+  ],
+  "scope": "Native Tesseract and the published TypeScript WASM provider 1.1.2 used the same local English model. Both produced identical multiline text and page structure. The native engine also passed live BMP, TIFF, and WebP recognition."
+}

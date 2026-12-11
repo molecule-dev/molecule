@@ -1,0 +1,79 @@
+[
+  {
+    "text": "Café au lait",
+    "expected": "cafe-au-lait"
+  },
+  {
+    "text": "Straße Øresund et Dvořák",
+    "expected": "strasse-oresund-et-dvorak"
+  },
+  {
+    "text": "ẞÆœłðþøı",
+    "expected": "ssaeoeldthoi"
+  },
+  {
+    "text": "Ｃｏｄｅ ⑦ and 𝒢𝑜",
+    "expected": "code-7-and-go"
+  },
+  {
+    "text": "👍️ 日本語 123 !",
+    "expected": "123"
+  },
+  {
+    "text": "  a / b___ c . ",
+    "expected": "a-b-c"
+  },
+  {
+    "text": "abcd xxxyy z",
+    "options": {
+      "maxLength": 9
+    },
+    "expected": "abcd-xxxy"
+  },
+  {
+    "text": "abcd xxxyy z",
+    "options": {
+      "maxLength": 8
+    },
+    "expected": "abcd"
+  },
+  {
+    "text": "one two three four",
+    "options": {
+      "maxLength": 10,
+      "separator": "_"
+    },
+    "expected": "one_two"
+  },
+  {
+    "text": "abc def",
+    "options": {
+      "maxLength": 7,
+      "separator": "🧪"
+    },
+    "expected": "abc🧪de"
+  },
+  {
+    "text": "abc def",
+    "options": {
+      "maxLength": 6,
+      "separator": "🧪"
+    },
+    "expected": "abc"
+  },
+  {
+    "text": "alpha beta",
+    "options": {
+      "maxLength": 7,
+      "separator": "é"
+    },
+    "expected": "alpha"
+  },
+  {
+    "text": "only",
+    "options": {
+      "maxLength": 1
+    },
+    "expected": "o"
+  }
+]

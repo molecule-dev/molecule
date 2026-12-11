@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4f5dc20440bdbd33b60c6d2c1c599c34cdba2941",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T09:59:21Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/utilities/audiorender/render_test.go",
+      "case": "TestAudioQueuedRemoteMediaRequiresTrustedOptions",
+      "status": "passed"
+    }
+  ]
+}

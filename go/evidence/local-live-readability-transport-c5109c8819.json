@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "c5109c8819cfe1f3f6cd3ba84237cbf30deecce2",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T20:03:52Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/webcontent/readability/published_typescript_test.go",
+      "case": "TestPublishedReadabilityExtractsSameStandaloneContent",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/webcontent/readability/published_typescript_test.go",
+      "case": "TestPublishedReadabilityExtractsSameStandaloneContent/article_fenced_code",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/webcontent/readability/published_typescript_test.go",
+      "case": "TestPublishedReadabilityExtractsSameStandaloneContent/deduped_link_cap",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/webcontent/readability/published_typescript_test.go",
+      "case": "TestPublishedReadabilityExtractsSameStandaloneContent/noscript_fallback_content",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/webcontent/readability/readability_test.go",
+      "case": "TestReadableFetchPreservesResponseAndRejectsBrowserMode/published_provider",
+      "status": "passed"
+    }
+  ]
+}

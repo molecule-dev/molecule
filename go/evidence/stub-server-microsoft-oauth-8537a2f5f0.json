@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "8537a2f5f043ae0f3f2af83e7cc44692b2a1a04e",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T13:48:15Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/oauth/microsoft/microsoft_test.go",
+      "case": "TestMicrosoftTenantPinAndSigningKeyRotation",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/oauth/microsoft/microsoft_test.go",
+      "case": "TestMicrosoftTenantPinAndSigningKeyRotation/published_provider",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/oauth/microsoft/microsoft_test.go",
+      "case": "TestMicrosoftTokenLifecycle",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/oauth/microsoft/microsoft_test.go",
+      "case": "TestMicrosoftTokenLifecycle/published_provider",
+      "status": "passed"
+    }
+  ]
+}

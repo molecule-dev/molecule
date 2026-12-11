@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "e197dcb541d393954b5f518be02e7a5df6021cc3",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T15:54:49Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/user_billing_test.go",
+      "case": "TestPostgreSQLUserBillingHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/user_billing_test.go",
+      "case": "TestSQLiteUserBillingHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/leaderboard/leaderboard_test.go",
+      "case": "TestPostgreSQLLeaderboardStore",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/leaderboard/leaderboard_test.go",
+      "case": "TestSQLiteLeaderboardStore",
+      "status": "passed"
+    }
+  ]
+}

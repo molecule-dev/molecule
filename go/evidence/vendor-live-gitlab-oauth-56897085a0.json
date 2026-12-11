@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "56897085a004985565edbee4c9bbcecfe1c9b104",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T13:37:26Z",
+  "configuredCredentialCount": 2,
+  "exitCode": 1,
+  "checks": [
+    {
+      "path": "go/bonds/oauth/conformance/live_test.go",
+      "case": "TestOAuthClientCredentialsLive/gitlab",
+      "status": "blocked",
+      "httpStatus": 401,
+      "errorCode": "invalid_client"
+    }
+  ],
+  "scope": "GitLab.com rejected the configured OAuth application credentials during a read-only authorization-code probe. The loopback protocol suite uses synthetic credentials."
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "430b904933f0b0eee5c3be867859862c8e24c305",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T03:27:20Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/revenuecat_billing_test.go",
+      "case": "TestRevenueCatBillingRouteBindsBuyer",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/payments/revenuecat/published_typescript_test.go",
+      "case": "TestPublishedRevenueCatSubscriberContract",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4433f0deef0cf1ce921210ce7b2f7d9303385026",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-11T02:26:02Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/oauth/apple/jwks_test.go",
+      "case": "TestAppleSigningKeysLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/sms/twilio/twilio_test.go",
+      "case": "TestTwilioConfiguredSenderLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/sms/twilio/twilio_test.go",
+      "case": "TestTwilioSMSCredentialsLive",
+      "status": "passed"
+    }
+  ]
+}

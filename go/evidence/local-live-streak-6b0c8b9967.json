@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6b0c8b9967905cec7254569dc23418297360188c",
+  "mode": "local-live",
+  "recordedAt": "2026-12-07T16:18:40Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/streaks_test.go",
+      "case": "TestPostgreSQLStreakHTTP",
+      "status": "passed"
+    }
+  ]
+}

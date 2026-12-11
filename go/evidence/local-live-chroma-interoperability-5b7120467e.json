@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "5b7120467e21387a5ed818357911a13935a1c726",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T02:58:43Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/vectorstore/chroma/chroma_test.go",
+      "case": "TestChromaLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/vectorstore/chroma/chroma_test.go",
+      "case": "TestChromaDistanceMetricsLive/euclidean",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/vectorstore/chroma/chroma_test.go",
+      "case": "TestChromaDistanceMetricsLive/inner-product",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/vectorstore/chroma/chroma_test.go",
+      "case": "TestChromaTypeScriptCollectionLayoutLive",
+      "status": "passed"
+    }
+  ]
+}

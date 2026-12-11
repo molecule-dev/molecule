@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "98f8dff73b5d22bcfa0754e061b73fb27bdc6d2c",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T06:12:41Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/user_profiles_test.go",
+      "case": "TestSessionRefreshPolicy/postgresql",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/user_profiles_test.go",
+      "case": "TestSessionRefreshPolicy/sqlite",
+      "status": "passed"
+    },
+    {
+      "path": "go/infrastructure/defaultbonds/portable_test.go",
+      "case": "TestPortableDefaultAccountRoutes/postgresql",
+      "status": "passed"
+    },
+    {
+      "path": "go/infrastructure/defaultbonds/portable_test.go",
+      "case": "TestPortableDefaultAccountRoutes/sqlite",
+      "status": "passed"
+    }
+  ]
+}

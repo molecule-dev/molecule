@@ -1,0 +1,161 @@
+// Package githubactions generates typed GitHub Actions workflows.
+package githubactions
+
+import (
+	"bytes"
+	"fmt"
+	"path"
+	"regexp"
+
+	"go.yaml.in/yaml/v3"
+)
+
+type Filters struct {
+	Branches    []string `yaml:"branches,omitempty"`
+	Tags        []string `yaml:"tags,omitempty"`
+	Paths       []string `yaml:"paths,omitempty"`
+	PathsIgnore []string `yaml:"paths-ignore,omitempty"`
+	Types       []string `yaml:"types,omitempty"`
+}
+
+type Input struct {
+	Description string   `yaml:"description"`
+	Required    bool     `yaml:"required,omitempty"`
+	Default     any      `yaml:"default,omitempty"`
+	Type        string   `yaml:"type,omitempty"`
+	Options     []string `yaml:"options,omitempty"`
+}
+
+type Manual struct {
+	Inputs map[string]Input `yaml:"inputs,omitempty"`
+}
+type Schedule struct {
+	Cron string `yaml:"cron"`
+}
+
+type Trigger struct {
+	Push        *Filters   `yaml:"push,omitempty"`
+	PullRequest *Filters   `yaml:"pull_request,omitempty"`
+	Manual      *Manual    `yaml:"workflow_dispatch,omitempty"`
+	Schedule    []Schedule `yaml:"schedule,omitempty"`
+	Delete      *struct{}  `yaml:"delete,omitempty"`
+}
+
+type Step struct {
+	Name             string            `yaml:"name,omitempty"`
+	ID               string            `yaml:"id,omitempty"`
+	Uses             string            `yaml:"uses,omitempty"`
+	Run              string            `yaml:"run,omitempty"`
+	With             map[string]any    `yaml:"with,omitempty"`
+	Env              map[string]string `yaml:"env,omitempty"`
+	If               string            `yaml:"if,omitempty"`
+	WorkingDirectory string            `yaml:"working-directory,omitempty"`
+	ContinueOnError  *bool             `yaml:"continue-on-error,omitempty"`
+	TimeoutMinutes   int               `yaml:"timeout-minutes,omitempty"`
+}
+
+type Strategy struct {
+	Matrix      map[string][]any `yaml:"matrix,omitempty"`
+	FailFast    *bool            `yaml:"fail-fast,omitempty"`
+	MaxParallel int              `yaml:"max-parallel,omitempty"`
+}
+
+type Service struct {
+	Image   string            `yaml:"image"`
+	Ports   []string          `yaml:"ports,omitempty"`
+	Env     map[string]string `yaml:"env,omitempty"`
+	Options string            `yaml:"options,omitempty"`
+}
+
+type Job struct {
+	Name           string             `yaml:"name,omitempty"`
+	RunsOn         any                `yaml:"runs-on"`
+	Needs          any                `yaml:"needs,omitempty"`
+	If             string             `yaml:"if,omitempty"`
+	Env            map[string]string  `yaml:"env,omitempty"`
+	Strategy       *Strategy          `yaml:"strategy,omitempty"`
+	Steps          []Step             `yaml:"steps"`
+	Services       map[string]Service `yaml:"services,omitempty"`
+	Outputs        map[string]string  `yaml:"outputs,omitempty"`
+	TimeoutMinutes int                `yaml:"timeout-minutes,omitempty"`
+}
+
+type Concurrency struct {
+	Group            string `yaml:"group"`
+	CancelInProgress *bool  `yaml:"cancel-in-progress,omitempty"`
+}
+
+type Workflow struct {
+	Name        string            `yaml:"name"`
+	On          Trigger           `yaml:"on"`
+	Env         map[string]string `yaml:"env,omitempty"`
+	Permissions map[string]string `yaml:"permissions,omitempty"`
+	Concurrency *Concurrency      `yaml:"concurrency,omitempty"`
+	Jobs        map[string]Job    `yaml:"jobs"`
+}
+
+var workflowName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
+var jobID = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
+
+func ToYAML(config Workflow) ([]byte, error) {
+	if config.Name == "" || len(config.Jobs) == 0 {
+		return nil, fmt.Errorf("github actions: workflow name and jobs are required")
+	}
+	if config.On.Push == nil && config.On.PullRequest == nil && config.On.Manual == nil && config.On.Delete == nil && len(config.On.Schedule) == 0 {
+		return nil, fmt.Errorf("github actions: at least one trigger is required")
+	}
+	for id, job := range config.Jobs {
+		if !jobID.MatchString(id) || !nonemptyRunner(job.RunsOn) || len(job.Steps) == 0 {
+			return nil, fmt.Errorf("github actions: job %q needs a valid identifier, runner and steps", id)
+		}
+		for i, step := range job.Steps {
+			if (step.Run == "") == (step.Uses == "") {
+				return nil, fmt.Errorf("github actions: job %q step %d needs exactly one of run and uses", id, i+1)
+			}
+		}
+	}
+	var output bytes.Buffer
+	encoder := yaml.NewEncoder(&output)
+	encoder.SetIndent(2)
+	if err := encoder.Encode(config); err != nil {
+		return nil, err
+	}
+	if err := encoder.Close(); err != nil {
+		return nil, err
+	}
+	return output.Bytes(), nil
+}
+
+func nonemptyRunner(raw any) bool {
+	switch value := raw.(type) {
+	case string:
+		return value != ""
+	case []string:
+		if len(value) == 0 {
+			return false
+		}
+		for _, item := range value {
+			if item == "" {
+				return false
+			}
+		}
+		return true
+	default:
+		return false
+	}
+}
+
+func Generate(config Workflow) ([]byte, error) {
+	body, err := ToYAML(config)
+	if err != nil {
+		return nil, err
+	}
+	return append([]byte("# Generated by the Molecule Go GitHub Actions package.\n# To regenerate, call githubactions.Generate with the workflow configuration.\n\n"), body...), nil
+}
+
+func WorkflowPath(name string) (string, error) {
+	if !workflowName.MatchString(name) {
+		return "", fmt.Errorf("github actions: invalid workflow filename")
+	}
+	return path.Join(".github", "workflows", name+".yml"), nil
+}

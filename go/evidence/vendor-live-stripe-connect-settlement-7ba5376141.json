@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "7ba5376141c8a7d012001b890c4f756dad873f1c",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T19:29:53Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/payments/stripe/connect_test.go",
+      "case": "TestStripeConnectSandboxOnboarding",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/payments/stripe/stripe_test.go",
+      "case": "TestStripeSavedCardSandbox/OffSessionSettlement",
+      "status": "passed"
+    }
+  ]
+}

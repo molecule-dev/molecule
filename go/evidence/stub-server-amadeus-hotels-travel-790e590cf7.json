@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "790e590cf7ea23d68f3bc590d3b6e16cd67261a6",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T12:38:02Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/hotels/amadeus/amadeus_test.go",
+      "case": "TestAmadeusHotelBatchesOffersAndBookingRefusal",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/hotels/amadeus/published_typescript_test.go",
+      "case": "TestPublishedAmadeusHotelRatesAndBookingMatchGo",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/travel/amadeus/amadeus_test.go",
+      "case": "TestAmadeusTripAggregationAndGeographicActivities",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/travel/amadeus/published_typescript_test.go",
+      "case": "TestPublishedAmadeusTripAndActivitiesMatchGo",
+      "status": "passed"
+    }
+  ]
+}

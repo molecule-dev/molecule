@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4fcb62b8250dab36e8dfab28c07d2765948b5604",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T10:24:51Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/image/jimp/orientation_test.go",
+      "case": "TestJimpEXIFAndJPEGQualityMatchPublishedProvider",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/image/jimp/published_typescript_test.go",
+      "case": "TestJimpMatchesPublishedRasterOperations",
+      "status": "passed"
+    }
+  ]
+}

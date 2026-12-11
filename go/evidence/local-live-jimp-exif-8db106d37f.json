@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "8db106d37fc40e6137e00290b9e79efd599d2128",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T07:23:42Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/image/jimp/orientation_test.go",
+      "case": "TestJimpEXIFAndJPEGQualityMatchPublishedProvider",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/image/jimp/published_typescript_test.go",
+      "case": "TestJimpMatchesPublishedRasterOperations",
+      "status": "passed"
+    }
+  ],
+  "scope": "Go and published Jimp 1.0.4 agreed on all eight JPEG EXIF orientations, ignored a malformed orientation offset, and matched the luminance quantization tables for ordinary conversion, transforms, configured optimization, and explicit quality. The remaining published raster checks passed under the race detector."
+}

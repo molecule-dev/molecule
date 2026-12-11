@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "c22cd1e9963a8d29dec832b0ac077bdd57eccaff",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T17:53:37Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/search/sqlite/published_typescript_test.go",
+      "case": "TestPublishedTypeScriptSQLiteSearchBidirectionalLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/sqlite/sqlite_test.go",
+      "case": "TestSQLiteFTS5SearchAndPersistence",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/sqlite/sqlite_test.go",
+      "case": "TestSQLiteFTS5SharedStorageAndNumericFilters",
+      "status": "passed"
+    }
+  ],
+  "service": "SQLite FTS5",
+  "typescriptReference": "@molecule/api-search-sqlite@1.0.2",
+  "goTestJSONSHA256": "d7f93c29b550b641bb28a598df54f652b4f8d27926c1d132786c074b55a80bdf"
+}

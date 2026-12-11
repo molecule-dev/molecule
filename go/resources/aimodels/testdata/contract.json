@@ -1,0 +1,1516 @@
+{
+  "modelSets": [
+    {
+      "providers": [],
+      "ids": []
+    },
+    {
+      "providers": [
+        "openai"
+      ],
+      "ids": [
+        "gpt-6.2-astra",
+        "gpt-6.2-sol",
+        "gpt-6.1-terra",
+        "gpt-6-luna"
+      ]
+    },
+    {
+      "providers": [
+        "alibaba",
+        "anthropic",
+        "deepseek"
+      ],
+      "ids": [
+        "claude-fable-5-1",
+        "claude-opus-5-5",
+        "claude-sonnet-5-5",
+        "claude-haiku-5-5",
+        "deepseek-v4-pro",
+        "deepseek-v4-flash",
+        "deepseek-flash",
+        "deepseek-v4-flash-vision-exp",
+        "qwen4-max",
+        "qwen3.8-flash",
+        "qwen3-coder-plus"
+      ]
+    },
+    {
+      "providers": [
+        "go-unavailable"
+      ],
+      "ids": []
+    }
+  ],
+  "selections": [
+    {
+      "id": "grok-code-fast-1",
+      "resolved": null
+    },
+    {
+      "id": "qwen3.7-max",
+      "resolved": "qwen4-max"
+    },
+    {
+      "id": "qwen4-max",
+      "resolved": "qwen4-max"
+    },
+    {
+      "id": "go-unknown-model",
+      "resolved": null
+    }
+  ],
+  "modelRates": [
+    {
+      "id": "deepseek-v4-pro",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "cn",
+          "rates": {
+            "inputPricePerMTok": 0.66,
+            "outputPricePerMTok": 1.98,
+            "cacheReadPricePerMTok": 0.022,
+            "cacheWritePricePerMTok": 0.66
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "cn",
+          "rates": {
+            "inputPricePerMTok": 0.66,
+            "outputPricePerMTok": 1.98,
+            "cacheReadPricePerMTok": 0.022,
+            "cacheWritePricePerMTok": 0.66
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "cn",
+          "rates": {
+            "inputPricePerMTok": 0.66,
+            "outputPricePerMTok": 1.98,
+            "cacheReadPricePerMTok": 0.022,
+            "cacheWritePricePerMTok": 0.66
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 1.3,
+            "outputPricePerMTok": 2.6,
+            "cacheReadPricePerMTok": 0.1,
+            "cacheWritePricePerMTok": 1.3
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "cn",
+          "rates": {
+            "inputPricePerMTok": 0.66,
+            "outputPricePerMTok": 1.98,
+            "cacheReadPricePerMTok": 0.022,
+            "cacheWritePricePerMTok": 0.66
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4-flash",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.06,
+            "outputPricePerMTok": 0.18,
+            "cacheReadPricePerMTok": 0.015,
+            "cacheWritePricePerMTok": 0.06
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.06,
+            "outputPricePerMTok": 0.18,
+            "cacheReadPricePerMTok": 0.015,
+            "cacheWritePricePerMTok": 0.06
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.06,
+            "outputPricePerMTok": 0.18,
+            "cacheReadPricePerMTok": 0.015,
+            "cacheWritePricePerMTok": 0.06
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.06,
+            "outputPricePerMTok": 0.18,
+            "cacheReadPricePerMTok": 0.015,
+            "cacheWritePricePerMTok": 0.06
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.06,
+            "outputPricePerMTok": 0.18,
+            "cacheReadPricePerMTok": 0.015,
+            "cacheWritePricePerMTok": 0.06
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-flash",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "cn",
+          "rates": {
+            "inputPricePerMTok": 0.15,
+            "outputPricePerMTok": 0.6,
+            "cacheReadPricePerMTok": 0.003,
+            "cacheWritePricePerMTok": 0.15
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "cn",
+          "rates": {
+            "inputPricePerMTok": 0.15,
+            "outputPricePerMTok": 0.6,
+            "cacheReadPricePerMTok": 0.003,
+            "cacheWritePricePerMTok": 0.15
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "cn",
+          "rates": {
+            "inputPricePerMTok": 0.15,
+            "outputPricePerMTok": 0.6,
+            "cacheReadPricePerMTok": 0.003,
+            "cacheWritePricePerMTok": 0.15
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.2,
+            "outputPricePerMTok": 0.6,
+            "cacheReadPricePerMTok": 0.006,
+            "cacheWritePricePerMTok": 0.2
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "cn",
+          "rates": {
+            "inputPricePerMTok": 0.15,
+            "outputPricePerMTok": 0.6,
+            "cacheReadPricePerMTok": 0.003,
+            "cacheWritePricePerMTok": 0.15
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4-flash-vision-exp",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.44,
+            "outputPricePerMTok": 1.32,
+            "cacheReadPricePerMTok": 0.014,
+            "cacheWritePricePerMTok": 0.44
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.44,
+            "outputPricePerMTok": 1.32,
+            "cacheReadPricePerMTok": 0.014,
+            "cacheWritePricePerMTok": 0.44
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.44,
+            "outputPricePerMTok": 1.32,
+            "cacheReadPricePerMTok": 0.014,
+            "cacheWritePricePerMTok": 0.44
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.44,
+            "outputPricePerMTok": 1.32,
+            "cacheReadPricePerMTok": 0.014,
+            "cacheWritePricePerMTok": 0.44
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.44,
+            "outputPricePerMTok": 1.32,
+            "cacheReadPricePerMTok": 0.014,
+            "cacheWritePricePerMTok": 0.44
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "kimi-k3",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 2.85,
+            "outputPricePerMTok": 14.25,
+            "cacheReadPricePerMTok": 0.285,
+            "cacheWritePricePerMTok": 2.85
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 2.85,
+            "outputPricePerMTok": 14.25,
+            "cacheReadPricePerMTok": 0.285,
+            "cacheWritePricePerMTok": 2.85
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 2.85,
+            "outputPricePerMTok": 14.25,
+            "cacheReadPricePerMTok": 0.285,
+            "cacheWritePricePerMTok": 2.85
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 2.85,
+            "outputPricePerMTok": 14.25,
+            "cacheReadPricePerMTok": 0.285,
+            "cacheWritePricePerMTok": 2.85
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 2.85,
+            "outputPricePerMTok": 14.25,
+            "cacheReadPricePerMTok": 0.285,
+            "cacheWritePricePerMTok": 2.85
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "kimi-k2.6",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.75,
+            "outputPricePerMTok": 3.5,
+            "cacheReadPricePerMTok": 0.15,
+            "cacheWritePricePerMTok": 0.75
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.75,
+            "outputPricePerMTok": 3.5,
+            "cacheReadPricePerMTok": 0.15,
+            "cacheWritePricePerMTok": 0.75
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.75,
+            "outputPricePerMTok": 3.5,
+            "cacheReadPricePerMTok": 0.15,
+            "cacheWritePricePerMTok": 0.75
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.75,
+            "outputPricePerMTok": 3.5,
+            "cacheReadPricePerMTok": 0.15,
+            "cacheWritePricePerMTok": 0.75
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.75,
+            "outputPricePerMTok": 3.5,
+            "cacheReadPricePerMTok": 0.15,
+            "cacheWritePricePerMTok": 0.75
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "kimi-k2.5",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.45,
+            "outputPricePerMTok": 2.25,
+            "cacheReadPricePerMTok": 0.07,
+            "cacheWritePricePerMTok": 0.45
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.45,
+            "outputPricePerMTok": 2.25,
+            "cacheReadPricePerMTok": 0.07,
+            "cacheWritePricePerMTok": 0.45
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.45,
+            "outputPricePerMTok": 2.25,
+            "cacheReadPricePerMTok": 0.07,
+            "cacheWritePricePerMTok": 0.45
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.45,
+            "outputPricePerMTok": 2.25,
+            "cacheReadPricePerMTok": 0.07,
+            "cacheWritePricePerMTok": 0.45
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.45,
+            "outputPricePerMTok": 2.25,
+            "cacheReadPricePerMTok": 0.07,
+            "cacheWritePricePerMTok": 0.45
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "minimax-m3",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.28,
+            "outputPricePerMTok": 1.1,
+            "cacheReadPricePerMTok": 0.056,
+            "cacheWritePricePerMTok": 0.28
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.28,
+            "outputPricePerMTok": 1.1,
+            "cacheReadPricePerMTok": 0.056,
+            "cacheWritePricePerMTok": 0.28
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.28,
+            "outputPricePerMTok": 1.1,
+            "cacheReadPricePerMTok": 0.056,
+            "cacheWritePricePerMTok": 0.28
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.28,
+            "outputPricePerMTok": 1.1,
+            "cacheReadPricePerMTok": 0.056,
+            "cacheWritePricePerMTok": 0.28
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.28,
+            "outputPricePerMTok": 1.1,
+            "cacheReadPricePerMTok": 0.056,
+            "cacheWritePricePerMTok": 0.28
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "minimax-m2.7",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.25,
+            "outputPricePerMTok": 1,
+            "cacheReadPricePerMTok": 0.05,
+            "cacheWritePricePerMTok": 0.25
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.25,
+            "outputPricePerMTok": 1,
+            "cacheReadPricePerMTok": 0.05,
+            "cacheWritePricePerMTok": 0.25
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.25,
+            "outputPricePerMTok": 1,
+            "cacheReadPricePerMTok": 0.05,
+            "cacheWritePricePerMTok": 0.25
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.25,
+            "outputPricePerMTok": 1,
+            "cacheReadPricePerMTok": 0.05,
+            "cacheWritePricePerMTok": 0.25
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.25,
+            "outputPricePerMTok": 1,
+            "cacheReadPricePerMTok": 0.05,
+            "cacheWritePricePerMTok": 0.25
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen4-max",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 1.413,
+            "outputPricePerMTok": 4.24,
+            "cacheReadPricePerMTok": 0.071,
+            "cacheWritePricePerMTok": 1.413
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 1.413,
+            "outputPricePerMTok": 4.24,
+            "cacheReadPricePerMTok": 0.071,
+            "cacheWritePricePerMTok": 1.413
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 1.413,
+            "outputPricePerMTok": 4.24,
+            "cacheReadPricePerMTok": 0.071,
+            "cacheWritePricePerMTok": 1.413
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 1.413,
+            "outputPricePerMTok": 4.24,
+            "cacheReadPricePerMTok": 0.071,
+            "cacheWritePricePerMTok": 1.413
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 1.413,
+            "outputPricePerMTok": 4.24,
+            "cacheReadPricePerMTok": 0.071,
+            "cacheWritePricePerMTok": 1.413
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen3.8-max",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 1.65,
+            "outputPricePerMTok": 4.951,
+            "cacheReadPricePerMTok": 0.206,
+            "cacheWritePricePerMTok": 1.65
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 1.65,
+            "outputPricePerMTok": 4.951,
+            "cacheReadPricePerMTok": 0.206,
+            "cacheWritePricePerMTok": 1.65
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 1.65,
+            "outputPricePerMTok": 4.951,
+            "cacheReadPricePerMTok": 0.206,
+            "cacheWritePricePerMTok": 1.65
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 1.65,
+            "outputPricePerMTok": 4.951,
+            "cacheReadPricePerMTok": 0.206,
+            "cacheWritePricePerMTok": 1.65
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 1.65,
+            "outputPricePerMTok": 4.951,
+            "cacheReadPricePerMTok": 0.206,
+            "cacheWritePricePerMTok": 1.65
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen3.7-max",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 2.5,
+            "outputPricePerMTok": 7.5,
+            "cacheReadPricePerMTok": 0.5,
+            "cacheWritePricePerMTok": 2.5
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 2.5,
+            "outputPricePerMTok": 7.5,
+            "cacheReadPricePerMTok": 0.5,
+            "cacheWritePricePerMTok": 2.5
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 2.5,
+            "outputPricePerMTok": 7.5,
+            "cacheReadPricePerMTok": 0.5,
+            "cacheWritePricePerMTok": 2.5
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 2.5,
+            "outputPricePerMTok": 7.5,
+            "cacheReadPricePerMTok": 0.5,
+            "cacheWritePricePerMTok": 2.5
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 2.5,
+            "outputPricePerMTok": 7.5,
+            "cacheReadPricePerMTok": 0.5,
+            "cacheWritePricePerMTok": 2.5
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen3-coder-plus",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.3,
+            "outputPricePerMTok": 1,
+            "cacheReadPricePerMTok": 0.1,
+            "cacheWritePricePerMTok": 0.3
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.3,
+            "outputPricePerMTok": 1,
+            "cacheReadPricePerMTok": 0.1,
+            "cacheWritePricePerMTok": 0.3
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.3,
+            "outputPricePerMTok": 1,
+            "cacheReadPricePerMTok": 0.1,
+            "cacheWritePricePerMTok": 0.3
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.3,
+            "outputPricePerMTok": 1,
+            "cacheReadPricePerMTok": 0.1,
+            "cacheWritePricePerMTok": 0.3
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.3,
+            "outputPricePerMTok": 1,
+            "cacheReadPricePerMTok": 0.1,
+            "cacheWritePricePerMTok": 0.3
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "glm-5.3-flash",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "cn",
+          "rates": {
+            "inputPricePerMTok": 0.15,
+            "outputPricePerMTok": 0.5,
+            "cacheReadPricePerMTok": 0.03,
+            "cacheWritePricePerMTok": 0.15
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "cn",
+          "rates": {
+            "inputPricePerMTok": 0.15,
+            "outputPricePerMTok": 0.5,
+            "cacheReadPricePerMTok": 0.03,
+            "cacheWritePricePerMTok": 0.15
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "cn",
+          "rates": {
+            "inputPricePerMTok": 0.15,
+            "outputPricePerMTok": 0.5,
+            "cacheReadPricePerMTok": 0.03,
+            "cacheWritePricePerMTok": 0.15
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.15,
+            "outputPricePerMTok": 0.5,
+            "cacheReadPricePerMTok": 0.03,
+            "cacheWritePricePerMTok": 0.15
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "cn",
+          "rates": {
+            "inputPricePerMTok": 0.15,
+            "outputPricePerMTok": 0.5,
+            "cacheReadPricePerMTok": 0.03,
+            "cacheWritePricePerMTok": 0.15
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "glm-5.2",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.75,
+            "outputPricePerMTok": 2.4,
+            "cacheReadPricePerMTok": 0.14,
+            "cacheWritePricePerMTok": 0.75
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.75,
+            "outputPricePerMTok": 2.4,
+            "cacheReadPricePerMTok": 0.14,
+            "cacheWritePricePerMTok": 0.75
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.75,
+            "outputPricePerMTok": 2.4,
+            "cacheReadPricePerMTok": 0.14,
+            "cacheWritePricePerMTok": 0.75
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.75,
+            "outputPricePerMTok": 2.4,
+            "cacheReadPricePerMTok": 0.14,
+            "cacheWritePricePerMTok": 0.75
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.75,
+            "outputPricePerMTok": 2.4,
+            "cacheReadPricePerMTok": 0.14,
+            "cacheWritePricePerMTok": 0.75
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "glm-5",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.6,
+            "outputPricePerMTok": 2.08,
+            "cacheReadPricePerMTok": 0.12,
+            "cacheWritePricePerMTok": 0.6
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.6,
+            "outputPricePerMTok": 2.08,
+            "cacheReadPricePerMTok": 0.12,
+            "cacheWritePricePerMTok": 0.6
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.6,
+            "outputPricePerMTok": 2.08,
+            "cacheReadPricePerMTok": 0.12,
+            "cacheWritePricePerMTok": 0.6
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.6,
+            "outputPricePerMTok": 2.08,
+            "cacheReadPricePerMTok": 0.12,
+            "cacheWritePricePerMTok": 0.6
+          },
+          "multiplier": 1
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 0.6,
+            "outputPricePerMTok": 2.08,
+            "cacheReadPricePerMTok": 0.12,
+            "cacheWritePricePerMTok": 0.6
+          },
+          "multiplier": 1
+        }
+      ]
+    },
+    {
+      "id": "go-fixture-model",
+      "cases": [
+        {
+          "date": "2026-12-04T23:59:59.999Z",
+          "region": "native",
+          "prompt": 100,
+          "effectiveRegion": "native",
+          "rates": {
+            "inputPricePerMTok": 2,
+            "outputPricePerMTok": 6,
+            "cacheReadPricePerMTok": 0.2,
+            "cacheWritePricePerMTok": 2
+          },
+          "multiplier": 2,
+          "projected": {
+            "id": "go-fixture-model",
+            "provider": "go-fixture-provider",
+            "inputPricePerMTok": 2,
+            "outputPricePerMTok": 6,
+            "cacheReadPricePerMTok": 0.2,
+            "cacheWritePricePerMTok": 2,
+            "regions": [
+              "native",
+              "us"
+            ],
+            "regionPricing": {
+              "us": {
+                "inputPricePerMTok": 7,
+                "outputPricePerMTok": 8,
+                "cacheWritePricePerMTok": 0
+              }
+            },
+            "peakPricing": {
+              "multiplier": 2,
+              "windows": [
+                {
+                  "startMinuteUtc": 1380,
+                  "endMinuteUtc": 120,
+                  "daysOfWeekUtc": [
+                    5
+                  ]
+                }
+              ],
+              "excludedDatesUtc": [
+                "2026-12-11"
+              ]
+            },
+            "longContextPricing": {
+              "aboveInputTokens": 100,
+              "inputPricePerMTok": 4,
+              "outputPricePerMTok": 8,
+              "cacheReadPricePerMTok": 0.4,
+              "cacheWritePricePerMTok": 5
+            },
+            "extraMetadata": {
+              "preserved": true
+            }
+          }
+        },
+        {
+          "date": "2026-12-05T00:00:00Z",
+          "prompt": 101,
+          "effectiveRegion": "native",
+          "rates": {
+            "inputPricePerMTok": 5,
+            "outputPricePerMTok": 9,
+            "cacheReadPricePerMTok": 0.5,
+            "cacheWritePricePerMTok": 6
+          },
+          "multiplier": 2,
+          "projected": {
+            "id": "go-fixture-model",
+            "provider": "go-fixture-provider",
+            "inputPricePerMTok": 3,
+            "outputPricePerMTok": 7,
+            "cacheReadPricePerMTok": 0.3,
+            "cacheWritePricePerMTok": 4,
+            "regions": [
+              "native",
+              "us"
+            ],
+            "regionPricing": {
+              "us": {
+                "inputPricePerMTok": 7,
+                "outputPricePerMTok": 8,
+                "cacheWritePricePerMTok": 0
+              }
+            },
+            "peakPricing": {
+              "multiplier": 2,
+              "windows": [
+                {
+                  "startMinuteUtc": 1380,
+                  "endMinuteUtc": 120,
+                  "daysOfWeekUtc": [
+                    5
+                  ]
+                }
+              ],
+              "excludedDatesUtc": [
+                "2026-12-11"
+              ]
+            },
+            "longContextPricing": {
+              "aboveInputTokens": 100,
+              "inputPricePerMTok": 5,
+              "outputPricePerMTok": 9,
+              "cacheReadPricePerMTok": 0.5,
+              "cacheWritePricePerMTok": 6
+            },
+            "extraMetadata": {
+              "preserved": true
+            }
+          }
+        },
+        {
+          "date": "2026-12-05T02:00:00Z",
+          "region": "unsupported",
+          "prompt": 101,
+          "effectiveRegion": "native",
+          "rates": {
+            "inputPricePerMTok": 5,
+            "outputPricePerMTok": 9,
+            "cacheReadPricePerMTok": 0.5,
+            "cacheWritePricePerMTok": 6
+          },
+          "multiplier": 1,
+          "projected": {
+            "id": "go-fixture-model",
+            "provider": "go-fixture-provider",
+            "inputPricePerMTok": 3,
+            "outputPricePerMTok": 7,
+            "cacheReadPricePerMTok": 0.3,
+            "cacheWritePricePerMTok": 4,
+            "regions": [
+              "native",
+              "us"
+            ],
+            "regionPricing": {
+              "us": {
+                "inputPricePerMTok": 7,
+                "outputPricePerMTok": 8,
+                "cacheWritePricePerMTok": 0
+              }
+            },
+            "peakPricing": {
+              "multiplier": 2,
+              "windows": [
+                {
+                  "startMinuteUtc": 1380,
+                  "endMinuteUtc": 120,
+                  "daysOfWeekUtc": [
+                    5
+                  ]
+                }
+              ],
+              "excludedDatesUtc": [
+                "2026-12-11"
+              ]
+            },
+            "longContextPricing": {
+              "aboveInputTokens": 100,
+              "inputPricePerMTok": 5,
+              "outputPricePerMTok": 9,
+              "cacheReadPricePerMTok": 0.5,
+              "cacheWritePricePerMTok": 6
+            },
+            "extraMetadata": {
+              "preserved": true
+            }
+          }
+        },
+        {
+          "date": "2026-12-05T00:30:00Z",
+          "region": "us",
+          "prompt": 1000,
+          "effectiveRegion": "us",
+          "rates": {
+            "inputPricePerMTok": 7,
+            "outputPricePerMTok": 8,
+            "cacheReadPricePerMTok": 7,
+            "cacheWritePricePerMTok": 0
+          },
+          "multiplier": 1,
+          "projected": {
+            "id": "go-fixture-model",
+            "provider": "go-fixture-provider",
+            "inputPricePerMTok": 3,
+            "outputPricePerMTok": 7,
+            "cacheReadPricePerMTok": 0.3,
+            "cacheWritePricePerMTok": 4,
+            "regions": [
+              "native",
+              "us"
+            ],
+            "regionPricing": {
+              "us": {
+                "inputPricePerMTok": 7,
+                "outputPricePerMTok": 8,
+                "cacheWritePricePerMTok": 0
+              }
+            },
+            "peakPricing": {
+              "multiplier": 2,
+              "windows": [
+                {
+                  "startMinuteUtc": 1380,
+                  "endMinuteUtc": 120,
+                  "daysOfWeekUtc": [
+                    5
+                  ]
+                }
+              ],
+              "excludedDatesUtc": [
+                "2026-12-11"
+              ]
+            },
+            "longContextPricing": {
+              "aboveInputTokens": 100,
+              "inputPricePerMTok": 5,
+              "outputPricePerMTok": 9,
+              "cacheReadPricePerMTok": 0.5,
+              "cacheWritePricePerMTok": 6
+            },
+            "extraMetadata": {
+              "preserved": true
+            }
+          }
+        },
+        {
+          "date": "2026-12-12T00:30:00Z",
+          "region": "native",
+          "prompt": 1000,
+          "effectiveRegion": "native",
+          "rates": {
+            "inputPricePerMTok": 5,
+            "outputPricePerMTok": 9,
+            "cacheReadPricePerMTok": 0.5,
+            "cacheWritePricePerMTok": 6
+          },
+          "multiplier": 1,
+          "projected": {
+            "id": "go-fixture-model",
+            "provider": "go-fixture-provider",
+            "inputPricePerMTok": 3,
+            "outputPricePerMTok": 7,
+            "cacheReadPricePerMTok": 0.3,
+            "cacheWritePricePerMTok": 4,
+            "regions": [
+              "native",
+              "us"
+            ],
+            "regionPricing": {
+              "us": {
+                "inputPricePerMTok": 7,
+                "outputPricePerMTok": 8,
+                "cacheWritePricePerMTok": 0
+              }
+            },
+            "peakPricing": {
+              "multiplier": 2,
+              "windows": [
+                {
+                  "startMinuteUtc": 1380,
+                  "endMinuteUtc": 120,
+                  "daysOfWeekUtc": [
+                    5
+                  ]
+                }
+              ],
+              "excludedDatesUtc": [
+                "2026-12-11"
+              ]
+            },
+            "longContextPricing": {
+              "aboveInputTokens": 100,
+              "inputPricePerMTok": 5,
+              "outputPricePerMTok": 9,
+              "cacheReadPricePerMTok": 0.5,
+              "cacheWritePricePerMTok": 6
+            },
+            "extraMetadata": {
+              "preserved": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "bandedModel": {
+    "id": "go-fixture-model",
+    "provider": "go-fixture-provider",
+    "inputPricePerMTok": 2,
+    "outputPricePerMTok": 6,
+    "cacheReadPricePerMTok": 0.2,
+    "cacheWritePricePerMTok": 2,
+    "regions": [
+      "native",
+      "us"
+    ],
+    "regionPricing": {
+      "us": {
+        "inputPricePerMTok": 7,
+        "outputPricePerMTok": 8,
+        "cacheWritePricePerMTok": 0
+      }
+    },
+    "peakPricing": {
+      "multiplier": 2,
+      "windows": [
+        {
+          "startMinuteUtc": 1380,
+          "endMinuteUtc": 120,
+          "daysOfWeekUtc": [
+            5
+          ]
+        }
+      ],
+      "excludedDatesUtc": [
+        "2026-12-11"
+      ]
+    },
+    "longContextPricing": {
+      "aboveInputTokens": 100,
+      "inputPricePerMTok": 4,
+      "outputPricePerMTok": 8,
+      "cacheReadPricePerMTok": 0.4,
+      "cacheWritePricePerMTok": 5
+    },
+    "scheduledPricing": {
+      "effectiveFrom": "2026-12-05T00:00:00Z",
+      "inputPricePerMTok": 3,
+      "outputPricePerMTok": 7,
+      "cacheReadPricePerMTok": 0.3,
+      "cacheWritePricePerMTok": 4,
+      "longContextPricing": {
+        "aboveInputTokens": 100,
+        "inputPricePerMTok": 5,
+        "outputPricePerMTok": 9,
+        "cacheReadPricePerMTok": 0.5,
+        "cacheWritePricePerMTok": 6
+      }
+    },
+    "extraMetadata": {
+      "preserved": true
+    }
+  }
+}

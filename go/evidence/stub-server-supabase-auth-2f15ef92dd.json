@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "2f15ef92ddb6576b47ccc1251dacb42e4cbd029b",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T08:34:57Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/externalauth/supabase/published_typescript_test.go",
+      "case": "TestPublishedSupabaseProjectClientsMatchGo",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/externalauth/supabase/published_typescript_test.go",
+      "case": "TestPublishedSupabaseUserVerificationMatchesGo",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/externalauth/supabase/published_typescript_test.go",
+      "case": "TestSupabaseConfigurationMatchesPublishedProvider/published",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/externalauth/supabase/supabase_test.go",
+      "case": "TestSupabaseExternalAuthContract",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/externalauth/supabase/supabase_test.go",
+      "case": "TestSupabaseProjectClientsKeepCredentialsScoped",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/externalauth/supabase/supabase_test.go",
+      "case": "TestSupabaseRejectsPrivilegedVerificationKey",
+      "status": "passed"
+    }
+  ]
+}

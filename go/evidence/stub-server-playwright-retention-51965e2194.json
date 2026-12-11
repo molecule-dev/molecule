@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "51965e21942f704f74bf9e392bc832bef40c1178",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T06:38:08Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/core/aitools/playwright_artifacts_test.go",
+      "case": "TestPlaywrightArtifactsRetainBoundedPrivateCopies",
+      "status": "passed"
+    },
+    {
+      "path": "go/core/aitools/playwright_artifacts_test.go",
+      "case": "TestPublishedPlaywrightArtifactRetention",
+      "status": "passed"
+    },
+    {
+      "path": "go/core/aitools/playwright_artifacts_test.go",
+      "case": "TestReadPlaywrightRunReportRetainsTheSanitizedFailure",
+      "status": "passed"
+    }
+  ]
+}

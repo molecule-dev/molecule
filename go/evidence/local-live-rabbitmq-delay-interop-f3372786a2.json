@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "f3372786a2a7521ca68cb6ecf787b89f48b3652d",
+  "mode": "local-live",
+  "checks": [
+    {
+      "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+      "case": "TestRabbitMQLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+      "case": "TestRabbitMQDelayedLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+      "case": "TestRabbitMQDelayedInteropLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+      "case": "TestRabbitMQSubscriptionRecoveryLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+      "case": "TestRabbitMQLifecycleLive",
+      "status": "passed"
+    }
+  ]
+}

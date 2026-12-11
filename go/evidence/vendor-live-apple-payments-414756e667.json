@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "414756e66735f43efcab36bb9b7a5c2d9dfa7918",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T18:33:17Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/payments/apple/apple_test.go",
+      "case": "TestApplePaymentsLive/PublicSigningRoot",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/payments/apple/apple_test.go",
+      "case": "TestApplePaymentsLive/SandboxConnectivity",
+      "status": "passed"
+    }
+  ]
+}

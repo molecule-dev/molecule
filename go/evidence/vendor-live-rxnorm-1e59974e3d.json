@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "1e59974e3db94eff2b0cda6049e7ab328dcdb3a0",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T23:09:08Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/drugdatabase/rxnorm/rxnorm_test.go",
+      "case": "TestRxNormPublicDrugLookup",
+      "status": "passed"
+    }
+  ]
+}

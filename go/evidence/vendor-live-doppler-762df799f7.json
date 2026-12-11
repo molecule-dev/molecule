@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "762df799f76432f3ab211041f007c38a07a6e2dd",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T14:15:48Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/secrets/doppler/doppler_test.go",
+      "case": "TestDopplerCredentialLive",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "077a90257f20ccd7bffe033b1ba4734a33c1ebf1",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T19:23:36Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/aiimage/openai/openai_test.go",
+      "case": "TestOpenAIImagesLive",
+      "status": "passed"
+    }
+  ]
+}

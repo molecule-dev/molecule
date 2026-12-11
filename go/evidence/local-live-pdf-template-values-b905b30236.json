@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "b905b302368d701ac2069c1d3fe9f54666816e6a",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T10:16:00Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/pdf/pdfkit/published_typescript_test.go",
+      "case": "TestPublishedPDFKitDocumentsInteroperate",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/pdf/puppeteer/published_typescript_test.go",
+      "case": "TestChromiumPDFMatchesPublishedProvider",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "aec414f573db35ab48cf3f0dcb0eb6de405f19a2",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-09T21:11:15Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/analytics/mixpanel/mixpanel_test.go",
+      "case": "TestMixpanelProfilesLive/person",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/analytics/mixpanel/mixpanel_test.go",
+      "case": "TestMixpanelProfilesLive/group",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "ff8cf5a0b3aeccd8bd2a0fe318957a79adcb0d211889e96291a243698f03322c"
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "7296859c4da66b07c4a7fcac2d1d2ee5b902deab",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T13:03:11Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/emailsinbound/mailgun/mailgun_test.go",
+      "case": "TestMailgunInboundCredentialLive",
+      "status": "passed"
+    }
+  ]
+}

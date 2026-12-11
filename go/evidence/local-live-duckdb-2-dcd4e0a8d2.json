@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "dcd4e0a8d2ebc0fd1090ea04dfb36dd4aeb5004d",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T05:55:19Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/database/duckdb/duckdb_test.go",
+      "case": "TestLiveDuckDBPoolAndDataStore",
+      "status": "passed"
+    }
+  ]
+}

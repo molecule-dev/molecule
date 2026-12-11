@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "739a2a265075001013a478b050e0068f7f000e6f",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T18:06:19Z",
+  "exitCode": 0,
+  "service": "Typesense from the local Docker service distribution, using an isolated loopback endpoint and in-memory filesystem for its data",
+  "typescriptReference": "@molecule/api-search-typesense@1.0.6",
+  "checks": [
+    {
+      "path": "go/bonds/search/typesense/published_typescript_test.go",
+      "case": "TestPublishedTypeScriptTypesenseBidirectionalLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestTypesenseLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestTypesenseLive/cluster-failover",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestTypesenseLive/nested",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestTypesenseLive/large-page-and-safe-highlights",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "5cc7474c10ae377c3b6486fcea6c6b19cec31beb0a13276f1173f8bff81b4ac8"
+}

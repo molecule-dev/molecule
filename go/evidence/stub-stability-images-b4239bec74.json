@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "b4239bec7429acd811cc7ff6313d16b3fed2ef55",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T15:29:48Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/aiimage/stability/stability_test.go",
+      "case": "TestStabilityImageOperationsFollowMultipartContract/published_provider",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/aiimage/stability/stability_test.go",
+      "case": "TestStabilityRejectsMalformedAndRefusedImages",
+      "status": "passed"
+    }
+  ]
+}

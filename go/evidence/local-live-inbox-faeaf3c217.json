@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "faeaf3c21757d014e5a00e20eebec765cd4c2130",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T00:01:53Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/notifications_test.go",
+      "case": "TestPostgreSQLNotificationsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/notifications_test.go",
+      "case": "TestSQLiteNotificationsHTTP",
+      "status": "passed"
+    }
+  ]
+}

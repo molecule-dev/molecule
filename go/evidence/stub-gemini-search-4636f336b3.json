@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4636f336b33bfc8cfe507208d69fc7a4cad44484",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T15:16:41Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/google/google_test.go",
+      "case": "TestGeminiPublishedSearchAndFunctionWire/published_provider",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/google/google_test.go",
+      "case": "TestGeminiRetriesAndMergesStreamUsage",
+      "status": "passed"
+    }
+  ]
+}

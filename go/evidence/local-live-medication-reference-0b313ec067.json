@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "0b313ec067078a0ff0277f36061b3417808fc5f3",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/medication_typescript_test.go",
+      "case": "TestPublishedTypeScriptMedicationSharedPostgreSQL",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/medications_test.go",
+      "case": "TestSQLiteMedicationHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/medications_test.go",
+      "case": "TestPostgreSQLMedicationHTTP",
+      "status": "passed"
+    }
+  ],
+  "reference": "@molecule/api-resource-medication@1.1.0",
+  "databases": [
+    "SQLite",
+    "PostgreSQL 16"
+  ],
+  "goTestJSONSHA256": "02f995cf52bdae3b7f992abc3c3535538ed2b6025bcf0f8777a32008a0743676"
+}

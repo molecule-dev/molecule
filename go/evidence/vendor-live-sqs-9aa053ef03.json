@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "9aa053ef032d64c3d2b6e61b8d3b176e52f8224c",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-09T02:43:14Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/queue/sqs/sqs_test.go",
+      "case": "TestSQSLive",
+      "status": "passed"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "b6932921d38afe6fa109231750438cde7878e913",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-10T14:21:54Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/opencompat/hosted_tool_responses_test.go",
+      "case": "TestAlibabaAndMiniMaxNativeToolResponsesLive/minimax/metered_search",
+      "status": "passed"
+    }
+  ]
+}

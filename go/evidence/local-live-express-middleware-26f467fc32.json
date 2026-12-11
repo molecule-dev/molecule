@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "26f467fc3264aea99ae5b2e14d122b726ec16e73",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T19:45:43Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/infrastructure/defaultbonds/standard_test.go",
+      "case": "TestStandardBondsServeSQLiteAndExpressCompatibleMiddleware",
+      "status": "passed"
+    }
+  ]
+}

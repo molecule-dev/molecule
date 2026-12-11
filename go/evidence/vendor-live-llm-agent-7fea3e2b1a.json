@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "7fea3e2b1af52209e84ffdfae119de90b5c5e5f6",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T06:50:37Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/aiagents/llm/llm_test.go",
+      "case": "TestLiveLLMWithKnownTool",
+      "status": "passed"
+    }
+  ]
+}

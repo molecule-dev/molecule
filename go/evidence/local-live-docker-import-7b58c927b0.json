@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "7b58c927b03936f11ce3d2f221047f3c6d142bbc",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T05:56:17Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/codesandbox/docker/volumes_test.go",
+      "case": "TestLiveDockerVolumes/ImportPersistentWorkspace",
+      "status": "passed"
+    }
+  ]
+}

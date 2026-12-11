@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "b77b90967e89d610bf955d36fec42c871f137953",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T01:20:46Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/realtime/yjs/node_test.go",
+      "case": "TestPublishedYjsRoomLifecycle",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/yjs/node_test.go",
+      "case": "TestYjsNodePeerConvergenceLive",
+      "status": "passed"
+    }
+  ]
+}

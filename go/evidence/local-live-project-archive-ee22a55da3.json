@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "ee22a55da389d4e412f7a07548232483d86c47d8",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T03:53:23Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/projectarchive/objectstorage/provider_test.go",
+      "case": "TestObjectStorageProjectArchiveMinIOLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/projectarchive/objectstorage/node_test.go",
+      "case": "TestTypeScriptProjectArchiveInteroperabilityLive",
+      "status": "passed"
+    }
+  ]
+}

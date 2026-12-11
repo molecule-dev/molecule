@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "238d94dd3ee85d5fc4415f20e4610774be4fbea3",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T17:37:30Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/staging/dockercompose/driver_test.go",
+      "case": "TestLiveDockerComposeConfig",
+      "status": "passed"
+    },
+    {
+      "path": "go/staging/dockercompose/offline_embeddings_test.go",
+      "case": "TestLiveDockerComposeOfflineEmbeddingsConfig",
+      "status": "passed"
+    },
+    {
+      "path": "go/staging/dockercompose/nginx_test.go",
+      "case": "TestLiveStagingFrontendRoutingAndCache",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "c44c7b8fc58f38b6ffe8e3088314f47868cc473845587a3a44c53b9f6bb6621e"
+}

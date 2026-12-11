@@ -2,7 +2,10 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import ts from 'typescript'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+// These cases start a TypeScript program while other projects run on the CI shard.
+vi.setConfig({ testTimeout: 20_000 })
 
 /**
  * Compile a real consumer of the authored contract without writing a temporary project.

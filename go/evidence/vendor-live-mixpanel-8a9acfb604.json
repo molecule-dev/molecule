@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "8a9acfb604702857d3bbdfce4d44f1758c0ed1ab",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-09T01:21:25Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/analytics/conformance/analytics_test.go",
+      "case": "TestAnalyticsVendorsLive/mixpanel",
+      "status": "passed"
+    }
+  ]
+}

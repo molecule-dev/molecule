@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6ebdcf3681268a61dcb03f437d66d4d81e3001d4",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-09T21:05:52Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/translation/conformance/translation_test.go",
+      "case": "TestDeepLUsageLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/translation/conformance/translation_test.go",
+      "case": "TestTranslationLanguagesLive/deepl",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/translation/conformance/translation_test.go",
+      "case": "TestTranslationVendorsLive/google",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/translation/conformance/translation_test.go",
+      "case": "TestTranslationLanguagesLive/google",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "1792c5ca292f82bbca879043474175a41e6053f2f70a5faa9d043de0a6a6bc78"
+}

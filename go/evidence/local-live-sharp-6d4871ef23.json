@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6d4871ef23e24e6b4268fc56e507bb6611a6b164",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T09:22:33Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/image/sharp/sharp_test.go",
+      "case": "TestNativeImageMagickAndAVIFLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/image/sharp/published_typescript_test.go",
+      "case": "TestPublishedSharpRasterAndOrientation",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/imagecompositor/composite_test.go",
+      "case": "TestCompositeLiveBondedFormats",
+      "status": "passed"
+    }
+  ]
+}

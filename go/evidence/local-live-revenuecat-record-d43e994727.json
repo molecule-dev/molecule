@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "d43e99472746069883e7ee53f86f0931d1f9de6b",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T03:58:40Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/revenuecat_billing_test.go",
+      "case": "TestPostgreSQLRevenueCatBillingRouteBindsBuyer",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/revenuecat_billing_test.go",
+      "case": "TestRevenueCatBillingRouteBindsBuyer",
+      "status": "passed"
+    }
+  ]
+}

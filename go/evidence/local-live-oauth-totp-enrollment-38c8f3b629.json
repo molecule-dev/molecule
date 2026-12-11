@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "38c8f3b6295f468a0ada6c5a63d42b8e208bfd42",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T01:55:35Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/oauth_test.go",
+      "case": "TestPostgreSQLOAuthHTTP/go-schema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/oauth_test.go",
+      "case": "TestPostgreSQLOAuthHTTP/typescript-jsonb",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/oauth_test.go",
+      "case": "TestSQLiteOAuthHTTP",
+      "status": "passed"
+    }
+  ]
+}

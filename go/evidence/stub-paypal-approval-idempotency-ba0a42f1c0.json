@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "ba0a42f1c0bc28e5df90da20cfa4c9442edc1891",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-10T19:56:38Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/payments/paypal/published_test.go",
+      "case": "TestPayPalPublishedSubscriptionQuantityAndDetails/published",
+      "status": "passed"
+    }
+  ]
+}

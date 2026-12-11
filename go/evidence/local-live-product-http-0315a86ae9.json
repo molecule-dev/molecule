@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "0315a86ae9236e9c154b1b0ac53f261c3b191239",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T18:21:24Z",
+  "exitCode": 0,
+  "databases": [
+    "SQLite",
+    "PostgreSQL 16"
+  ],
+  "checks": [
+    {
+      "path": "go/app/products_test.go",
+      "case": "TestSQLiteProductsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/products_test.go",
+      "case": "TestPostgreSQLProductsHTTP",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "87aa7565332f60f691fa0baa8c4e7cc4cf963d4c228ad68d7b3062ed4f9f386d"
+}

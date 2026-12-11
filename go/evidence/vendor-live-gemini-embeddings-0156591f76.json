@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "0156591f76487c9b97899027b3121b76a82b1370",
+  "mode": "vendor-live",
+  "checks": [
+    {
+      "path": "go/bonds/embeddings/gemini/gemini_test.go",
+      "case": "TestGeminiEmbeddingConvenienceLive",
+      "status": "passed"
+    }
+  ]
+}

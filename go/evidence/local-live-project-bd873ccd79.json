@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "bd873ccd795296f1a371a933f813471138c5dd62",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T02:35:23Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/projects_test.go",
+      "case": "TestPostgreSQLProjectsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/project_typescript_test.go",
+      "case": "TestPublishedProjectHandlersSharePostgreSQL",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/projects_test.go",
+      "case": "TestSQLiteProjectsHTTP",
+      "status": "passed"
+    }
+  ]
+}

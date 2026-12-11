@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4accbb7c53f187fa07f0229f96eaf32bc77e929e",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T01:04:03Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/aiagents/llm/published_test.go",
+      "case": "TestPublishedAgentSynthesisAndToolResult",
+      "status": "passed"
+    }
+  ]
+}

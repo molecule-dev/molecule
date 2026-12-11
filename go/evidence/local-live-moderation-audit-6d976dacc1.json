@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6d976dacc14003cb964a8a26dcfa726a23fd7d13",
+  "mode": "local-live",
+  "recordedAt": "2026-12-07T16:54:23Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/ai/moderationpipeline/pipeline_test.go",
+      "case": "TestModerationAuditPostgreSQL",
+      "status": "passed"
+    },
+    {
+      "path": "go/ai/moderationpipeline/pipeline_test.go",
+      "case": "TestModerationAuditSQLite",
+      "status": "passed"
+    }
+  ]
+}

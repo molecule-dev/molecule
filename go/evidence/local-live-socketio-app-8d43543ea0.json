@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "8d43543ea04dc91bee16b4acad7f77c3d8962f04",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/realtime/conformance/socketio_typescript_test.go",
+      "case": "TestPublishedMoleculeSocketIOClientLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/socketio_typescript_test.go",
+      "case": "TestPublishedMoleculeSocketIOClientLive/websocket",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/socketio_typescript_test.go",
+      "case": "TestPublishedMoleculeSocketIOClientLive/polling",
+      "status": "passed"
+    }
+  ],
+  "repetitions": 4,
+  "publishedClient": "@molecule/app-realtime-socketio@1.1.3",
+  "goTestJSONSHA256": "e899edc3682f9d25ca312ca137a6523923e159da14a4c3442efe0eba256d5b51"
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "557c03ebb19021ee4844f898b02d1ce50563261c",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T19:07:40Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/codesandbox/docker/docker_test.go",
+      "case": "TestLiveDockerSandbox",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/codesandbox/docker/volumes_test.go",
+      "case": "TestLiveDockerVolumes/StopStartPersistentWorkspace",
+      "status": "passed"
+    }
+  ]
+}

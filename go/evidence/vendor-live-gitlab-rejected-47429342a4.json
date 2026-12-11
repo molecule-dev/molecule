@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "47429342a46eb3a938b6903e4e13619116c461fe",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T18:11:41Z",
+  "exitCode": 1,
+  "checks": [
+    {
+      "path": "go/bonds/oauth/conformance/live_test.go",
+      "case": "TestOAuthClientCredentialsLive/gitlab",
+      "status": "failed",
+      "observed": {
+        "httpStatus": 401,
+        "oauthError": "invalid_client"
+      }
+    }
+  ]
+}

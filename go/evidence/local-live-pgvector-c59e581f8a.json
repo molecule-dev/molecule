@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "c59e581f8a9bbce358fd747dec77983a08e7310e",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T04:00:37Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/vectorstore/conformance/conformance_test.go",
+      "case": "TestPGVectorLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/vectorstore/pgvector/layout_test.go",
+      "case": "TestPGVectorTypeScriptLayoutLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/vectorstore/pgvector/layout_test.go",
+      "case": "TestPGVectorTypeScriptFilterSemanticsLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/vectorstore/pgvector/layout_test.go",
+      "case": "TestPGVectorFactoryAndRecoveryLive",
+      "status": "passed"
+    }
+  ]
+}

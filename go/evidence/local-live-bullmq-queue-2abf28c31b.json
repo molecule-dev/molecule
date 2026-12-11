@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "2abf28c31ba57feed656fc75dcdf1e97f8fe9d4e",
+  "mode": "local-live",
+  "recordedAt": "2026-12-10T07:40:43Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/cron/bullmq/published_typescript_test.go",
+      "case": "TestBullMQMatchesPublishedRedisPauseAndSchedule",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cron/bullmq/bullmq_test.go",
+      "case": "TestBullMQRedisLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/redis/bullmq_test.go",
+      "case": "TestBullMQQueueExchangesPublishedMessages",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/redis/redis_test.go",
+      "case": "TestRedisQueueLifecycleLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/redis/redis_test.go",
+      "case": "TestRedisQueueLive",
+      "status": "passed"
+    }
+  ],
+  "scope": "An isolated live Redis service ran Go native queues and the BullMQ wire format. Go and the published TypeScript provider exchanged batch, delayed, deduplicated, and legacy jobs. Go verified queue listing, draining and deletion, bounded Redis startup, lock ownership, stale acknowledgements, stall recovery, retries, and lifecycle. The published BullMQ cron reference also passed after sharing the private worker transport."
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "5a8abf7737fdbf00af9adb9fa8e2dc5f33d889b9",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T11:06:10Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/ai/workflowengine/published_typescript_test.go",
+      "case": "TestWorkflowHTTPPreservesResponseMetadata/published-fetch",
+      "status": "passed"
+    }
+  ]
+}

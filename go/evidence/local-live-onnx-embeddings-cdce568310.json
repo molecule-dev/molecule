@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "cdce568310aec20e4b1f2c745ac493e45fa91db0",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T08:57:56Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/embeddings/embeddinggemma/embeddinggemma_test.go",
+      "case": "TestGemmaONNXPythonReferenceLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/embeddings/local/local_test.go",
+      "case": "TestLocalONNXLive",
+      "status": "passed"
+    }
+  ],
+  "inference": {
+    "runtime": "@huggingface/transformers",
+    "version": "4.3.1",
+    "device": "cpu",
+    "offline": true,
+    "models": [
+      {
+        "repository": "Xenova/bge-small-en-v1.5",
+        "revision": "ea104dacec62c0de699686887e3f920caeb4f3e3",
+        "precision": "fp32",
+        "weightsSha256": {
+          "onnx/model.onnx": "828e1496d7fabb79cfa4dcd84fa38625c0d3d21da474a00f08db0f559940cf35"
+        }
+      },
+      {
+        "repository": "onnx-community/embeddinggemma-2-ONNX",
+        "revision": "daa72c51243991dfcaf9f9137d2c573d8f7790c0",
+        "precision": "q8",
+        "weightsSha256": {
+          "onnx/model_quantized.onnx": "d06edd601f851c633a2519304cbeb8dc6170d7ceb61b436625c17fb9b6e74953",
+          "onnx/model_quantized.onnx_data": "278a7ff1248c3618e4bd11a607fc54f7bdc7778854230f3956d3f86bd9db4f3b"
+        }
+      }
+    ]
+  }
+}

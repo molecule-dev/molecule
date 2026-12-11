@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "5794668408ae48625091d28d9c79471f84ebb9d8",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-07T15:31:49Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/oauth/apple/jwks_test.go",
+      "case": "TestAppleSigningKeysLive",
+      "status": "passed"
+    }
+  ]
+}

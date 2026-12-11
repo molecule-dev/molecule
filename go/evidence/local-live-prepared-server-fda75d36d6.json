@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "fda75d36d6cd73aa357ad74d75f75e52405a6973",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/infrastructure/defaulthttp/server_test.go",
+      "case": "TestPreparedServerRunsStartupAndAttachmentBeforeLiveHTTP",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "e6f06c90a7b39350c67203ae78a724f30d0e486b1d977f63d1b8a18dfcfa20ae"
+}

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "5f315990b84a71844d0ee6a0dfe16065bd60e218",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T12:09:16Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/direct_messages_realtime_test.go",
+      "case": "TestDirectMessagesRealtimeDelivery/sqlite",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/direct_messages_realtime_test.go",
+      "case": "TestDirectMessagesRealtimeDelivery/postgresql",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/templates_test.go",
+      "case": "TestSQLiteTemplateHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/templates_test.go",
+      "case": "TestPostgreSQLTemplateHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/firmware_test.go",
+      "case": "TestSQLiteFirmwareHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/firmware_test.go",
+      "case": "TestPostgreSQLFirmwareHTTP",
+      "status": "passed"
+    }
+  ],
+  "testLogSHA256": "4d9f0fa2f6560bb22eaa2f6ecf820c8a091f6c5917efa9393633254f4d4d3b7d",
+  "oracles": {
+    "templateList": "cd237cac19a6ad7b237b5ee41212180bfcea968c11a1cb0ed0f62a69dc9c053f",
+    "firmwareQuery": "498002b5565f915dd3f9e41f2d6cf82059aa98c96c3d76c3c9a77764743fd1b1"
+  }
+}

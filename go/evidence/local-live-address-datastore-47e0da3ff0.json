@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "47e0da3ff06f0c42232253a6faa63f70115d0a02",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T10:15:42Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/addresses_test.go",
+      "case": "TestPostgreSQLAddressHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/addresses_test.go",
+      "case": "TestSQLiteAddressHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/store_test.go",
+      "case": "TestPostgreSQLDataStore",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/store_test.go",
+      "case": "TestSQLiteDataStore",
+      "status": "passed"
+    }
+  ]
+}

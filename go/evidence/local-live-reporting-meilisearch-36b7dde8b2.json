@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "36b7dde8b24966b3bb317d3417f43949a09ae075",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T09:30:24Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/reporting/database/reporting_test.go",
+      "case": "TestSQLiteReporting",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/reporting/database/reporting_test.go",
+      "case": "TestPostgreSQLReporting",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestMeilisearchLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestMeilisearchLive/caller-task-budget",
+      "status": "passed"
+    }
+  ],
+  "raceLogsSha256": {
+    "reporting-search-focus": "f2278f5043095cdb472882d1cb8a5ebe9839bbc8a06fe2529d1361e295f6afde",
+    "meilisearch-live": "3434bb51476166ea4e933629589a8e95927372e2c21527a01544a8619101e516",
+    "reporting-browser": "d542a4dda9b512c986836b38fd57915549a61ee7e46df724bc6b484ede0d1f5d"
+  }
+}

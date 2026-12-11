@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4f4635e48857fd5c6aa7f320fb8662d3306f99fa",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-11T00:20:42Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/emails/ses/ses_test.go",
+      "case": "TestSESMailboxSimulatorLive",
+      "status": "passed"
+    }
+  ]
+}

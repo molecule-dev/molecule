@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "aaf0433f9b56b126da0501023113f46e9e5df9f3",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T14:32:51Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/cart_test.go",
+      "case": "TestSQLiteCartHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/cart_test.go",
+      "case": "TestPostgreSQLCartHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/shares_test.go",
+      "case": "TestSQLiteShareHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/shares_test.go",
+      "case": "TestPostgreSQLShareHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/threads_test.go",
+      "case": "TestSQLiteThreadsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/threads_test.go",
+      "case": "TestPostgreSQLThreadsHTTP",
+      "status": "passed"
+    }
+  ],
+  "testLogSHA256": "cacc8c6e044e58eccdbb939c2e245b12eb47a9cd3dbc704ab0e9b42de50c8dbf",
+  "typescriptOracle": {
+    "path": "packages/api/resources/cart/src/handlers/updateQuantity.ts",
+    "sourceSHA256": "ee7ea14b162d8c29422b29fd2c3fa689cf92dd860afeca2155bd7f28fe92dce1",
+    "outputSHA256": "89f3bca7a2e5eaba403e2993c54be0f674da2b26b55386879e0564be313a46cc"
+  }
+}

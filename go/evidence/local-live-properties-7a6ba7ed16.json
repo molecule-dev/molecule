@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "7a6ba7ed16af2896380dd0aa95f177a20994c350",
+  "mode": "local-live",
+  "recordedAt": "2026-12-07T19:22:00Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/properties_test.go",
+      "case": "TestPostgreSQLPropertyHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/properties_test.go",
+      "case": "TestSQLitePropertyHTTP",
+      "status": "passed"
+    }
+  ]
+}

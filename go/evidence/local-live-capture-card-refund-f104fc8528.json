@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "f104fc8528c2634ec33888f2d2572251cd35f537",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T00:38:54Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/payments/capture/published_typescript_test.go",
+      "case": "TestPublishedTypeScriptCaptureCardAndRefund",
+      "status": "passed"
+    }
+  ]
+}

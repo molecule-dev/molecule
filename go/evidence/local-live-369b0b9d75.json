@@ -1,0 +1,255 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "369b0b9d75260227da1672327cd9204f0360b616",
+  "mode": "local-live",
+  "recordedAt": "2026-12-07T14:07:41Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/addresses_test.go",
+      "case": "TestPostgreSQLAddressHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/cart_test.go",
+      "case": "TestPostgreSQLCartHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/comments_test.go",
+      "case": "TestPostgreSQLCommentsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/direct_messages_test.go",
+      "case": "TestPostgreSQLDirectMessagesHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/feature_flags_test.go",
+      "case": "TestPostgreSQLFeatureFlagHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/forum_threads_test.go",
+      "case": "TestPostgreSQLForumThreadsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/app_test.go",
+      "case": "TestPostgreSQLHTTPContract",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/inventory_test.go",
+      "case": "TestPostgreSQLInventoryHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/notifications_test.go",
+      "case": "TestPostgreSQLNotificationsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/oauth_test.go",
+      "case": "TestPostgreSQLOAuthHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/orders_test.go",
+      "case": "TestPostgreSQLOrdersHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/payment_methods_test.go",
+      "case": "TestPostgreSQLPaymentMethodsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/payment_records_test.go",
+      "case": "TestPostgreSQLPaymentRecords",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/products_test.go",
+      "case": "TestPostgreSQLProductsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/projects_test.go",
+      "case": "TestPostgreSQLProjectsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/reactions_test.go",
+      "case": "TestPostgreSQLReactionsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/status_page_test.go",
+      "case": "TestPostgreSQLStatusPageHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/subscribers_test.go",
+      "case": "TestPostgreSQLSubscribersHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/tags_test.go",
+      "case": "TestPostgreSQLTagsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/tasks_test.go",
+      "case": "TestPostgreSQLTasksHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/threads_test.go",
+      "case": "TestPostgreSQLThreadsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/trash_test.go",
+      "case": "TestPostgreSQLTrashHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/user_billing_test.go",
+      "case": "TestPostgreSQLUserBillingHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/version_history_test.go",
+      "case": "TestPostgreSQLVersionHistoryHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cache/conformance/conformance_test.go",
+      "case": "TestMemcachedLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cache/conformance/conformance_test.go",
+      "case": "TestRedisCacheLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/conformance_test.go",
+      "case": "TestPostgreSQLConformance",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/store_test.go",
+      "case": "TestPostgreSQLDataStore",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/conformance_test.go",
+      "case": "TestSQLiteConformance",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/conformance/store_test.go",
+      "case": "TestSQLiteDataStore",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/database/mysql/mysql_test.go",
+      "case": "TestMySQLConformance",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/featureflags/database/database_test.go",
+      "case": "TestPostgreSQLFeatureFlagBond",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/instanceleadership/postgresql/postgresql_test.go",
+      "case": "TestPostgreSQLLeadershipFailover",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
+      "case": "TestMonitoringPostgreSQLAndRedisLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
+      "case": "TestConfiguredVAPIDKeysSignLocalPush",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+      "case": "TestRabbitMQLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/queue/redis/redis_test.go",
+      "case": "TestRedisQueueLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ratelimit/conformance/ratelimit_test.go",
+      "case": "TestRedisSlidingWindowLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/realtime_test.go",
+      "case": "TestSSEProtocol",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/realtime_test.go",
+      "case": "TestSocketIOPolling",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/realtime_test.go",
+      "case": "TestSocketIOProtocol",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/realtime_test.go",
+      "case": "TestWebSocketProtocol",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/scheduler/postgresql/postgresql_test.go",
+      "case": "TestPostgreSQLSchedulerRunLock",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestMeilisearchLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/search/conformance/search_test.go",
+      "case": "TestTypesenseLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/uploads/conformance/conformance_test.go",
+      "case": "TestMinIOUploadsLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/vectorstore/chroma/chroma_test.go",
+      "case": "TestChromaLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/vectorstore/conformance/conformance_test.go",
+      "case": "TestPGVectorLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/smtp/smtp_test.go",
+      "case": "TestMailpitLive",
+      "status": "passed"
+    }
+  ]
+}

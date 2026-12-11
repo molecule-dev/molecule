@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "f84e7b9070d3cd418a505c593aef0c74faab4fdf",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T01:17:36Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/meetings_test.go",
+      "case": "TestPostgreSQLMeetingHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/meeting_typescript_test.go",
+      "case": "TestPublishedMeetingHTTPSharedPostgreSQL/go-schema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/meeting_typescript_test.go",
+      "case": "TestPublishedMeetingHTTPSharedPostgreSQL/typescript-schema",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/meetings_test.go",
+      "case": "TestSQLiteMeetingHTTP",
+      "status": "passed"
+    }
+  ]
+}
