@@ -6,11 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -85,6 +85,8 @@ type Subscriber struct {
 	OriginalUserID     string                       `json:"original_app_user_id"`
 	OriginalPurchaseAt *string                      `json:"original_purchase_date,omitempty"`
 	Subscriptions      map[string]Subscription      `json:"subscriptions"`
+	entitlementOrder   []string
+	subscriptionOrder  []string
 }
 
 // SubscriberResponse contains the customer and RevenueCat's response timestamp.
@@ -128,9 +130,12 @@ func New(config Config) (*Provider, error) {
 		return nil, payments.ErrProviderConfig
 	}
 	if config.WebhookTolerance == 0 {
-		config.WebhookTolerance = 5 * time.Minute
-		if seconds, err := strconv.ParseUint(os.Getenv("REVENUECAT_WEBHOOK_TOLERANCE_SECONDS"), 10, 32); err == nil && seconds > 0 {
-			config.WebhookTolerance = time.Duration(seconds) * time.Second
+		config.WebhookTolerance = DefaultSignatureTolerance
+		if seconds, err := strconv.ParseFloat(os.Getenv("REVENUECAT_WEBHOOK_TOLERANCE_SECONDS"), 64); err == nil && !math.IsNaN(seconds) && !math.IsInf(seconds, 0) {
+			if seconds < 0 || seconds >= float64(math.MaxInt64)/float64(time.Second) {
+				return nil, payments.ErrProviderConfig
+			}
+			config.WebhookTolerance = time.Duration(seconds * float64(time.Second))
 		}
 	}
 	if config.Now == nil {
@@ -212,15 +217,11 @@ func FindSubscription(subscriber Subscriber, id string) (Match, bool) {
 	if entitlement, ok := subscriber.Entitlements[id]; ok {
 		match.ProductID, match.EntitlementID = entitlement.ProductID, id
 	} else {
-		var matching []string
-		for entitlementID, entitlement := range subscriber.Entitlements {
-			if entitlement.ProductID == id {
-				matching = append(matching, entitlementID)
+		for _, entitlementID := range subscriberKeys(subscriber.Entitlements, subscriber.entitlementOrder) {
+			if subscriber.Entitlements[entitlementID].ProductID == id {
+				match.EntitlementID = entitlementID
+				break
 			}
-		}
-		if len(matching) != 0 {
-			slices.Sort(matching)
-			match.EntitlementID = matching[0]
 		}
 	}
 	sub, ok := subscriber.Subscriptions[match.ProductID]
@@ -230,19 +231,20 @@ func FindSubscription(subscriber Subscriber, id string) (Match, bool) {
 
 func LatestSubscription(subscriber Subscriber) (Match, bool) {
 	var latest Match
-	var expiry time.Time
-	for id, candidate := range subscriber.Subscriptions {
-		end := EffectiveExpiry(candidate)
-		if end.After(expiry) || !end.IsZero() && end.Equal(expiry) && id < latest.ProductID {
-			expiry = end
-			if match, ok := FindSubscription(subscriber, id); ok {
-				latest = match
-			} else {
-				latest = Match{ProductID: id, Subscription: candidate}
-			}
+	found := false
+	for _, id := range subscriberKeys(subscriber.Subscriptions, subscriber.subscriptionOrder) {
+		candidate := subscriber.Subscriptions[id]
+		expiry := EffectiveExpiry(candidate)
+		if expiry.IsZero() || found && !expiry.After(EffectiveExpiry(latest.Subscription)) {
+			continue
+		}
+		latest, found = FindSubscription(subscriber, id)
+		if !found {
+			latest = Match{ProductID: id, Subscription: candidate}
+			found = true
 		}
 	}
-	return latest, !expiry.IsZero()
+	return latest, found
 }
 
 func date(value string) time.Time {

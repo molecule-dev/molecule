@@ -217,3 +217,172 @@ process.stdout.write('\ngo-revenuecat-contract '+JSON.stringify({latest:latest.p
 		})
 	}
 }
+
+func TestPublishedRevenueCatWebhookTransitions(t *testing.T) {
+	fixture := os.Getenv("MOLECULE_TEST_REVENUECAT_NODE_DIR")
+	if fixture == "" {
+		t.Skip("requires the pinned published TypeScript RevenueCat provider")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	active, expired := now.Add(time.Hour).UnixMilli(), now.Add(-time.Hour).UnixMilli()
+	base := revenuecat.Event{AppUserID: "go-event-alias", OriginalUserID: "go-event-owner", Entitlements: []string{"go-pro", "go-extra"},
+		ProductID: "go-event-plan", ExpirationMillis: &active, Environment: "PRODUCTION"}
+	fixtures := map[string]revenuecat.WebhookEnvelope{}
+	for _, name := range []string{"INITIAL_PURCHASE", "NON_RENEWING_PURCHASE", "RENEWAL", "UNCANCELLATION", "PRODUCT_CHANGE", "SUBSCRIPTION_EXTENDED",
+		"REFUND_REVERSED", "TEMPORARY_ENTITLEMENT_GRANT", "CANCELLATION", "EXPIRATION", "SUBSCRIPTION_PAUSED", "BILLING_ISSUE", "TRANSFER",
+		"INVOICE_ISSUANCE", "SUBSCRIBER_ALIAS", "EXPERIMENT_ENROLLMENT", "VIRTUAL_CURRENCY_TRANSACTION", "GO_NEW_EVENT"} {
+		base.Type = name
+		fixtures[name] = revenuecat.WebhookEnvelope{APIVersion: "1.0", Event: base}
+	}
+	refund, trial, past, sandbox, test := base, base, base, base, base
+	refund.Type, refund.CancelReason = "CANCELLATION", "CUSTOMER_SUPPORT"
+	trial.Type, trial.PeriodType, trial.OriginalUserID = "INITIAL_PURCHASE", "TrIaL", ""
+	past.Type, past.ExpirationMillis = "RENEWAL", &expired
+	sandbox.Type, sandbox.Environment = "RENEWAL", "SaNdBoX"
+	test.Type, test.Environment = "TEST", "SANDBOX"
+	for name, event := range map[string]revenuecat.Event{
+		"go-refund": refund, "go-trial": trial, "go-expired-renewal": past, "go-sandbox": sandbox, "go-dashboard-test": test, "go-missing-type": {},
+	} {
+		fixtures[name] = revenuecat.WebhookEnvelope{Event: event}
+	}
+	input, err := json.Marshal(fixtures)
+	if err != nil {
+		t.Fatal("could not encode the shared webhook transition fixtures")
+	}
+	const program = `
+import {setProvider as setConfig} from '@molecule/api-config';
+import {parseWebhookEvent} from '@molecule/api-payments-revenuecat';
+const [clock,data] = process.argv.slice(1);
+let allow = false;
+setConfig({get:(key,fallback)=>key === 'REVENUECAT_ALLOW_SANDBOX' ? String(allow) : fallback});
+const convert = () => Object.fromEntries(Object.entries(JSON.parse(data)).map(([key,value])=>[key,parseWebhookEvent(value,Number(clock))]));
+const production = convert();
+allow = true;
+const sandbox = convert();
+process.stdout.write('\ngo-revenuecat-webhook '+JSON.stringify({production,sandbox}));
+`
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", program, strconv.FormatInt(now.UnixMilli(), 10), string(input))
+	command.Dir = fixture
+	command.Env = []string{"PATH=" + os.Getenv("PATH")}
+	output, err := command.Output()
+	if err != nil {
+		t.Fatal("the published RevenueCat webhook fixture did not run")
+	}
+	var published struct {
+		Production, Sandbox map[string]*revenuecat.WebhookEvent
+	}
+	_, result, ok := strings.Cut(string(output), "\ngo-revenuecat-webhook ")
+	if !ok || json.Unmarshal([]byte(result), &published) != nil || len(published.Production) != len(fixtures) || len(published.Sandbox) != len(fixtures) {
+		t.Fatal("the published webhook fixture did not return all transition results")
+	}
+	for name, envelope := range fixtures {
+		t.Run(name, func(t *testing.T) {
+			if !reflect.DeepEqual(revenuecat.ParseWebhook(envelope, now, false), published.Production[name]) ||
+				!reflect.DeepEqual(revenuecat.ParseWebhook(envelope, now, true), published.Sandbox[name]) {
+				t.Fatal("Go and the published TypeScript provider normalized this webhook differently")
+			}
+		})
+	}
+}
+
+func TestPublishedRevenueCatSelectsTiedProductsInWireOrder(t *testing.T) {
+	fixture := os.Getenv("MOLECULE_TEST_REVENUECAT_NODE_DIR")
+	if fixture == "" {
+		t.Skip("requires the pinned published TypeScript RevenueCat provider")
+	}
+	const ordered = `{"entitlements":{"go-z-entitlement":{"product_identifier":"go-z-product"},"go-a-entitlement":{"product_identifier":"go-z-product"}},"subscriptions":{"go-z-product":{"expires_date":"2026-12-12T00:00:00Z"},"go-a-product":{"expires_date":"2026-12-12T00:00:00Z"}}}`
+	const numeric = `{"entitlements":{"28":{"product_identifier":"2"},"3":{"product_identifier":"2"}},"subscriptions":{"47":{"expires_date":"2026-12-12T00:00:00Z"},"2":{"expires_date":"2026-12-12T00:00:00Z"},"001":{"expires_date":"2026-12-12T00:00:00Z"}}}`
+	const program = `
+import {findSubscription,getLatestSubscription} from '@molecule/api-payments-revenuecat';
+const fixtures = process.argv.slice(1).map(value=>JSON.parse(value));
+process.stdout.write(JSON.stringify(fixtures.map(subscriber=>{
+  const best = getLatestSubscription(subscriber);
+  return {product:best.productId,entitlement:findSubscription(subscriber,best.productId).entitlementId};
+})));
+`
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", program, ordered, numeric)
+	command.Dir = fixture
+	command.Env = []string{"PATH=" + os.Getenv("PATH")}
+	output, err := command.Output()
+	var expected []struct{ Product, Entitlement string }
+	if err != nil || json.Unmarshal(output, &expected) != nil || len(expected) != 2 {
+		t.Fatal("the published subscriber ordering fixture did not run")
+	}
+	for index, raw := range []string{ordered, numeric} {
+		var subscriber revenuecat.Subscriber
+		if err := json.Unmarshal([]byte(raw), &subscriber); err != nil {
+			t.Fatal("could not decode the ordered subscriber fixture")
+		}
+		latest, found := revenuecat.LatestSubscription(subscriber)
+		if match, ok := revenuecat.FindSubscription(subscriber, latest.ProductID); !found || !ok ||
+			latest.ProductID != expected[index].Product || match.EntitlementID != expected[index].Entitlement {
+			t.Fatal("Go and the published RevenueCat provider did not break the tie in the same order")
+		}
+	}
+}
+
+func TestPublishedRevenueCatSignatureFieldsAndReplayWindow(t *testing.T) {
+	fixture := os.Getenv("MOLECULE_TEST_REVENUECAT_NODE_DIR")
+	if fixture == "" {
+		t.Skip("requires the pinned published TypeScript RevenueCat provider")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	const raw = `{"event":{"type":"TEST","id":"go-revenuecat-digest"}}`
+	const key = "go-revenuecat-local-signing-key"
+	now := time.Date(2026, 12, 10, 12, 0, 0, 125*int(time.Millisecond), time.UTC)
+	stamp := strconv.FormatFloat(float64(now.UnixMilli())/1000, 'f', 3, 64)
+	sign := func(stamp string) string {
+		digest := hmac.New(sha256.New, []byte(key))
+		_, _ = fmt.Fprintf(digest, "%s.%s", stamp, raw)
+		return hex.EncodeToString(digest.Sum(nil))
+	}
+	good := sign(stamp)
+	bad := strings.Repeat("0", 64)
+	old := strconv.FormatFloat(float64(now.Add(-300*time.Second-time.Millisecond).UnixMilli())/1000, 'f', 3, 64)
+	boundary := strconv.FormatFloat(float64(now.Add(-300*time.Second).UnixMilli())/1000, 'f', 3, 64)
+	headers := []string{
+		"t=" + stamp + ",v1=" + good,
+		"t=0,t = " + stamp + " ,v1=" + bad + ",v1=" + good,
+		"t=" + stamp + ",v1=" + good + ",v1=" + bad,
+		"t=" + stamp + ",v1=" + strings.ToUpper(good),
+		"t=" + old + ",v1=" + sign(old),
+		"t=" + boundary + ",v1=" + sign(boundary),
+		"v1=" + good,
+		"t=Infinity,v1=" + good,
+	}
+	encoded, err := json.Marshal(headers)
+	if err != nil {
+		t.Fatal("could not prepare synthetic signature fixtures")
+	}
+	const program = `
+import {parseSignatureHeader,verifyWebhookSignature} from '@molecule/api-payments-revenuecat';
+const [raw, key, now, data] = process.argv.slice(1);
+const output = JSON.parse(data).map(header=>({parsed:parseSignatureHeader(header),valid:verifyWebhookSignature(raw,header,key,300,Number(now))}));
+process.stdout.write(JSON.stringify(output));
+`
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", program, raw, key, strconv.FormatInt(now.UnixMilli(), 10), string(encoded))
+	command.Dir = fixture
+	command.Env = []string{"PATH=" + os.Getenv("PATH")}
+	output, err := command.Output()
+	var published []struct {
+		Parsed *struct{ Timestamp, Signature string }
+		Valid  bool
+	}
+	if err != nil || json.Unmarshal(output, &published) != nil || len(published) != len(headers) {
+		t.Fatal("the published signature fixtures did not return their outcomes")
+	}
+	for index, header := range headers {
+		expected := published[index]
+		parsed, ok := revenuecat.ParseSignatureHeader(header)
+		valid := revenuecat.VerifyWebhookSignature([]byte(raw), header, key, now, revenuecat.DefaultSignatureTolerance)
+		if valid != expected.Valid || ok != (expected.Parsed != nil) ||
+			ok && (parsed.Timestamp != expected.Parsed.Timestamp || parsed.Digest != expected.Parsed.Signature) {
+			t.Fatalf("Go and the published RevenueCat signature outcome differed for fixture %d", index)
+		}
+	}
+}
