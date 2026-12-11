@@ -18,6 +18,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/shipping/easypost"
 	"github.com/molecule-dev/molecule/go/bonds/shipping/shippo"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/shipping"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/publicnet"
@@ -100,6 +101,17 @@ func TestShippingConfigurationsRedactCredentials(t *testing.T) {
 		if err != nil || strings.Contains(string(encoded), key) || strings.Contains(fmt.Sprintf("%v %+v %#v", config, config, config), key) {
 			t.Errorf("shipping configuration %T exposed credential-shaped fields", config)
 		}
+	}
+}
+
+func TestShippoMissingTokenReportsSetup(t *testing.T) {
+	t.Setenv("SHIPPO_API_KEY", "")
+	provider, err := shippo.New(shippo.Config{})
+	var failure *secrets.ConfigError
+	if provider != nil || !errors.As(err, &failure) || failure.StatusCode() != http.StatusServiceUnavailable ||
+		failure.ErrorKey() != "config.notConfigured" || !strings.Contains(failure.Error(), "SHIPPO_API_KEY") ||
+		!strings.Contains(failure.Error(), "https://apps.goshippo.com/settings/api") {
+		t.Fatal("Shippo did not report how to configure a missing token")
 	}
 }
 
@@ -261,10 +273,12 @@ func TestShippoSandboxLabelLive(t *testing.T) {
 		t.Fatal("could not initialize Shippo test-mode provider")
 	}
 	const fixturePhone = "+14155550100"
-	// Use the full address pair from the vendor's basic-shipment example.
+	// Use public municipal buildings and synthetic contacts in test mode.
 	quote, err := provider.CreateShipment(t.Context(), shipping.Shipment{
-		From:    shipping.Address{Name: "go-sandbox-sender", Street1: "965 Mission St", Street2: "Unit 480", City: "San Francisco", State: "CA", PostalCode: "94103", Country: "US", Phone: fixturePhone},
-		To:      shipping.Address{Name: "go-sandbox-recipient", Street1: "1092 Indian Summer Ct", City: "San Jose", State: "CA", PostalCode: "95122", Country: "US", Phone: fixturePhone},
+		From: shipping.Address{Name: "go-sandbox-sender", Street1: "1 Dr Carlton B Goodlett Pl", City: "San Francisco", State: "CA",
+			PostalCode: "94102", Country: "US", Phone: fixturePhone, Email: "go-shippo-sender@example.com"},
+		To: shipping.Address{Name: "go-sandbox-recipient", Street1: "200 E Santa Clara St", City: "San Jose", State: "CA",
+			PostalCode: "95113", Country: "US", Phone: fixturePhone, Email: "go-shippo-recipient@example.com"},
 		Parcels: []shipping.Parcel{{Length: 5, Width: 5, Height: 5, Weight: 2}},
 	})
 	if err != nil || len(quote.Rates) == 0 {

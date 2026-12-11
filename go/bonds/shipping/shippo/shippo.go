@@ -17,6 +17,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/shipping"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
@@ -53,14 +54,29 @@ type Provider struct {
 
 var _ shipping.Provider = (*Provider)(nil)
 
+// SecretDefinitions describes the Shippo sandbox or live API token.
+func SecretDefinitions() []secrets.Definition {
+	required := true
+	return []secrets.Definition{{Key: "SHIPPO_API_KEY", Required: &required,
+		Description: "Shippo API token — Copy the test or live token from Shippo → Settings → API.",
+		HelpURL:     "https://apps.goshippo.com/settings/api", Example: "shippo_test_..."}}
+}
+
 func New(cfg Config) (*Provider, error) {
 	deployment := os.Getenv("SHIPPO_API_URL")
 	if deployment == "" {
 		deployment = "https://api.goshippo.com"
 	}
 	cfg.BaseURL, cfg.APIKey = vendorwire.ScopedAPIKey(cfg.BaseURL, deployment, cfg.APIKey, "SHIPPO_API_KEY", cfg.HTTP != nil)
-	if cfg.APIKey == "" || strings.ContainsAny(cfg.APIKey, "\x00\r\n") {
-		return nil, errors.New("shippo: API key is required")
+	if cfg.APIKey == "" {
+		settings := secrets.New(nil)
+		if err := settings.Register(SecretDefinitions()...); err != nil {
+			return nil, err
+		}
+		return nil, settings.NotConfigured("SHIPPO_API_KEY", "shipping")
+	}
+	if strings.ContainsAny(cfg.APIKey, "\x00\r\n") {
+		return nil, errors.New("shippo: invalid API key")
 	}
 	if cfg.HTTP == nil {
 		var err error
