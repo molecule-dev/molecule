@@ -180,6 +180,10 @@ fn hls_playlists_match_wire_text_and_reject_invalid_atoms() {
     let empty = media_playlist(&[], PlaylistOptions::default()).unwrap();
     assert!(empty.contains("#EXT-X-TARGETDURATION:0\n"));
     assert!(empty.contains("#EXT-X-PLAYLIST-TYPE:VOD\n"));
+    let precise = media_playlist(&precision_segments(), PlaylistOptions::default()).unwrap();
+    assert!(precise.contains("#EXTINF:0.000000,\n/rust-precision/0.ts\n"));
+    assert!(precise.contains("#EXTINF:0.007813,\n/rust-precision/1.ts\n"));
+    assert!(precise.contains("#EXTINF:0.023438,\n/rust-precision/2.ts\n"));
     segments[0].duration = f64::INFINITY;
     assert_eq!(
         media_playlist(&segments, event),
@@ -348,6 +352,7 @@ async fn hls_live_ffmpeg_segments_and_transcodes_local_media() {
             HlsProvider::new(HlsConfig {
                 output_base_path: output.clone(),
                 segment_duration: 1.0,
+                hls_version: 4,
                 ..HlsConfig::default()
             })
             .await
@@ -421,6 +426,95 @@ async fn hls_live_ffmpeg_segments_and_transcodes_local_media() {
                 .is_file()
         );
     }
+    if let Some(published) = std::env::var_os("MOLECULE_TEST_HLS_JS_MODULE") {
+        let reference_output = temp.0.join("rust-published-output");
+        let reference_override = reference_output.join("rust-override");
+        let report = Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/hls-reference.mjs"))
+            .arg(published)
+            .arg(&video)
+            .arg(&reference_output)
+            .arg(&reference_override)
+            .arg(serde_json::to_string(&profiles).unwrap())
+            .output()
+            .unwrap();
+        assert!(report.status.success(), "published HLS fixture failed");
+        let published: serde_json::Value = serde_json::from_slice(&report.stdout).unwrap();
+        let reference_manifest = published["manifest"]["id"].as_str().unwrap();
+        let reference_result = published["result"]["id"].as_str().unwrap();
+        let normalize = |content: &str, stream: &str| content.replace(stream, "rust-stream");
+        let generated = generate_manifest(
+            &registry,
+            &manifest.segments,
+            StreamOptions {
+                segment_duration: Some(2.0),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let event = media_playlist(
+            &manifest.segments,
+            PlaylistOptions {
+                playlist_type: PlaylistType::Event,
+                media_sequence: 12,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        for (field, native, native_id, reference_id) in [
+            (
+                "generated",
+                generated,
+                manifest.id.as_str(),
+                reference_manifest,
+            ),
+            ("event", event, manifest.id.as_str(), reference_manifest),
+            ("master", master, result.id.as_str(), reference_result),
+        ] {
+            assert_eq!(
+                normalize(&native, native_id),
+                normalize(published[field].as_str().unwrap(), reference_id)
+            );
+        }
+        let native = fs::read_to_string(custom.join(&manifest.id).join("index.m3u8")).unwrap();
+        assert_eq!(native, published["playlist"].as_str().unwrap());
+        assert_eq!(
+            media_playlist(&precision_segments(), PlaylistOptions::default()).unwrap(),
+            published["precision"].as_str().unwrap()
+        );
+        let normalize_json = |value: &serde_json::Value, id| {
+            serde_json::from_str::<serde_json::Value>(&normalize(&value.to_string(), id)).unwrap()
+        };
+        let published_manifest: StreamManifest =
+            serde_json::from_value(published["manifest"].clone()).unwrap();
+        assert_eq!(
+            normalize_json(&json!(manifest), &manifest.id),
+            normalize_json(&json!(published_manifest), reference_manifest)
+        );
+        assert_eq!(
+            normalize_json(&json!(result), &result.id),
+            normalize_json(&published["result"], reference_result)
+        );
+        for segment in &manifest.segments {
+            let native = get_segment(&registry, &manifest.id, segment.index)
+                .await
+                .unwrap();
+            let path = reference_override
+                .join(reference_manifest)
+                .join(format!("seg-{:03}.ts", segment.index));
+            assert_eq!(native, fs::read(path).unwrap());
+        }
+    }
+}
+
+fn precision_segments() -> [StreamSegment; 4] {
+    std::array::from_fn(|index| StreamSegment {
+        index,
+        duration: [-0.0, 0.007_812_5, 0.023_437_5, 1.000_000_49][index],
+        uri: format!("/rust-precision/{index}.ts"),
+    })
 }
 
 fn profile(name: &str, width: u32, height: u32) -> TranscodeProfile {

@@ -45,7 +45,8 @@ pub fn media_playlist(
         options.media_sequence,
     );
     for segment in segments {
-        writeln!(output, "#EXTINF:{:.6},\n{}", segment.duration, segment.uri)
+        let duration = format_segment_duration(segment.duration);
+        writeln!(output, "#EXTINF:{duration},\n{}", segment.uri)
             .expect("writing to a string cannot fail");
     }
     output.push_str("#EXT-X-ENDLIST\n");
@@ -67,6 +68,20 @@ pub fn master_playlist(variants: &[TranscodeVariant]) -> Result<String, MediaErr
         .expect("writing to a string cannot fail");
     }
     Ok(output)
+}
+
+fn format_segment_duration(duration: f64) -> String {
+    let duration = duration.abs();
+    let rendered = format!("{duration:.6}");
+    // A binary float can land exactly between microseconds only at odd
+    // multiples of 1/128. JavaScript rounds those ties up, including the
+    // cases where Rust's ties-to-even formatting rounds down.
+    if (duration * 128.0).rem_euclid(4.0) != 1.0 {
+        return rendered;
+    }
+    let (seconds, fraction) = rendered.split_once('.').expect("fixed decimal point");
+    let micros = fraction.parse::<u32>().expect("fixed six-digit fraction") + 1;
+    format!("{seconds}.{micros:06}")
 }
 
 fn valid_uri(uri: &str) -> bool {
