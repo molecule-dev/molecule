@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "result": "passed",
+  "environment": "saved molecule Codex Cloud",
+  "runtimeCommit": "c4adbc1325cd08f29819bd5cdbab28450fbca911",
+  "cliCommit": "43fefdac2ced6137593e8b2355961c4f407b6ca3",
+  "matrix": [
+    "standalone SQLite",
+    "standalone PostgreSQL",
+    "React SQLite",
+    "React PostgreSQL"
+  ],
+  "commands": [
+    "mlcl add --inject",
+    "mlcl swap",
+    "mlcl check",
+    "npm run test:e2e"
+  ],
+  "browserReportSha256": "753a16ce6bc8d702fe69b694b1342f91d952cb2ca4195d509311c163a9c44c9f",
+  "browserReport": {
+    "schemaVersion": 1,
+    "mode": "client-e2e",
+    "framework": "react",
+    "appServer": "vite",
+    "apiServer": "axum",
+    "playwrightVersion": "1.64.1",
+    "meilisearchHealth": "passed",
+    "cases": [
+      {
+        "database": "sqlite",
+        "browser": "chromium",
+        "browserVersion": "156.0.8078.4",
+        "passed": 3,
+        "failed": 0,
+        "uncaughtPageErrors": 0,
+        "unexpectedApiServerErrors": 0,
+        "redisCommentCrud": "passed",
+        "realtimePresence": "passed",
+        "sessionRenewal": "passed",
+        "authJourney": "passed",
+        "oauthFixture": "passed"
+      },
+      {
+        "database": "postgresql",
+        "browser": "chromium",
+        "browserVersion": "156.0.8078.4",
+        "passed": 3,
+        "failed": 0,
+        "uncaughtPageErrors": 0,
+        "unexpectedApiServerErrors": 0,
+        "redisCommentCrud": "passed",
+        "realtimePresence": "passed",
+        "sessionRenewal": "passed",
+        "authJourney": "passed",
+        "oauthFixture": "passed"
+      }
+    ]
+  },
+  "scope": "The exact audited runtime and CLI passed the published-client checks in both generated project types on SQLite and Docker PostgreSQL. The scaffold verified both scoped FFmpeg jobs on the same status and cancellation routes, including WAV and MP4 headers and foreign account refusals. The standalone matrix exercised injection, swaps, mlcl check and an isolated SQS queue. The generated React apps ran their own npm run test:e2e through Vite, Axum, Redis and Meilisearch. The browser report matched the preceding hosted artifact byte for byte.",
+  "matchingPreviousArtifact": "https://github.com/molecule-dev/mlcl/actions/runs/48685532725/artifacts/16475191429"
+}
