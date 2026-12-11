@@ -43,9 +43,25 @@ func credentialConflict(w http.ResponseWriter, err error) bool {
 }
 
 func (h handlers) signUp(w http.ResponseWriter, r *http.Request) {
-	var input userresource.CreateAccountInput
-	if !httpmiddleware.ParseJSON(r, w, &input) {
+	var request struct {
+		userresource.CreateAccountInput
+		User json.RawMessage `json:"user"`
+	}
+	if !httpmiddleware.ParseJSON(r, w, &request) {
 		return
+	}
+	input := request.CreateAccountInput
+	if input.Password == "" && len(request.User) > 0 {
+		var nested map[string]json.RawMessage
+		_ = json.Unmarshal(request.User, &nested)
+		if _, hasPassword := nested["password"]; hasPassword {
+			if err := normalizeAccountUsername(&input); err != nil {
+				writeAccountError(w, err)
+				return
+			}
+			userError(w, http.StatusBadRequest, "bodyNestedUnderUser", `This body nests its fields under "user"; send username, email and password at the top level.`)
+			return
+		}
 	}
 	session, err := h.accounts.CreateAccount(r.Context(), w, input)
 	if err == nil && h.auth.honoContract {

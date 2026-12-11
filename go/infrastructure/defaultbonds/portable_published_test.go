@@ -156,8 +156,16 @@ try {
   assert.ok(health.every(reply=>reply.json.status==='ok'&&Number.isFinite(Date.parse(reply.json.timestamp))));
   await compare('anonymous','GET','/api/users/me',401);
   await compare('invalid-signup','POST','/api/users',400,{username:'go-hono-user'});
+  const nested = {user:{username:'go-hono-nested',password:'go-synthetic-password'}};
+  const nestedFailure = await compare('nested-signup','POST','/api/users',400,nested);
+  assert.ok(nestedFailure.every(reply=>reply.json.errorKey==='user.error.bodyNestedUnderUser'&&reply.cookies.length===0));
+  const invalidUsername = await compare('nested-signup-invalid-username','POST','/api/users',400,{...nested,username:'go-invalid!'});
+  assert.ok(invalidUsername.every(reply=>reply.json.errorKey==='user.error.usernameInvalid'));
+  const invalidEmail = {username:'go-hono-invalid-email', email:'go-invalid-email'};
+  await compare('missing-password-before-email','POST','/api/users',400,invalidEmail);
+  await compare('short-password-before-email','POST','/api/users',400,{...invalidEmail,password:'short'});
   const user = {username:'go-hono-user',email:'go-hono@example.test',password:'go-hono-password'};
-  const signup = await compare('signup','POST','/api/users',201,user);
+  const signup = await compare('signup','POST','/api/users',201,{...nested,...user});
   phase = 'signup-cookies';
   assert.deepEqual(cookieShape(signup[0].cookies),cookieShape(signup[1].cookies));
   phase = 'signup-envelope';

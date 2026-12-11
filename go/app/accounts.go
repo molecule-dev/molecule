@@ -52,6 +52,13 @@ func unavailableSession() *userresource.AccountError {
 }
 
 func normalizeAccount(input *accountInput) *userresource.AccountError {
+	if err := normalizeAccountUsername(input); err != nil {
+		return err
+	}
+	return normalizeAccountProfile(input)
+}
+
+func normalizeAccountUsername(input *accountInput) *userresource.AccountError {
 	if input.Username != nil {
 		name := strings.TrimSpace(*input.Username)
 		if !userresource.ValidUsername(name) {
@@ -59,6 +66,10 @@ func normalizeAccount(input *accountInput) *userresource.AccountError {
 		}
 		input.Username = &name
 	}
+	return nil
+}
+
+func normalizeAccountProfile(input *accountInput) *userresource.AccountError {
 	if input.Email != nil {
 		email := strings.ToLower(strings.TrimSpace(*input.Email))
 		if email == "" {
@@ -99,13 +110,16 @@ func accountConflict(err error) *userresource.AccountError {
 }
 
 func (a *accountManager) CreateAccount(ctx context.Context, writer http.ResponseWriter, input userresource.CreateAccountInput) (userresource.AccountSession, error) {
-	if err := normalizeAccount(&input); err != nil {
+	if err := normalizeAccountUsername(&input); err != nil {
 		return userresource.AccountSession{}, err
 	}
 	if input.Password == "" {
 		return userresource.AccountSession{}, accountFailure(http.StatusBadRequest, "passwordRequired", "Password is required.", "password-required", "password")
 	}
 	if err := passwordFailure(input.Password, a.passwords); err != nil {
+		return userresource.AccountSession{}, err
+	}
+	if err := normalizeAccountProfile(&input); err != nil {
 		return userresource.AccountSession{}, err
 	}
 	if input.Email == nil && input.Username == nil {
