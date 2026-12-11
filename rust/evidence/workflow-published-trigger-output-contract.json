@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "94806b77cc91274830a3eb72d4ee96c527424ce6",
+  "sourceTree": "0fbc2fbfba7e7e59ec6832091c9d00ac4e322f99",
+  "reference": {
+    "npm": "@molecule/api-ai-workflow-engine@1.0.4",
+    "path": "rust/crates/ai-workflow-engine/tests/workflow-safe-reference.mjs"
+  },
+  "cases": ["workflow_safe_numeric_and_template_coercion_matches_the_published_engine"],
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 },
+  "scope": "The same published engine and Rust executed synthetic array, Unicode string, number, and null trigger outputs. The complete JSON context, condition traces and template projections matched, including an optional empty action output name. The earlier numeric and object coercion matrix, three native workflow checks and strict Clippy also passed."
+}
