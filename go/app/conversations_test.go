@@ -127,7 +127,7 @@ func conversationHTTP(t *testing.T, pool database.Pool) {
 		}
 		for _, event := range []ai.Event{{Type: "text", Content: "go-"}, {Type: "text", Content: "answer"},
 			{Type: "tool_use", ID: "go-tool", Name: "go_lookup", Input: json.RawMessage(`{"query":"go-lookup"}`)},
-			{Type: "done", Usage: &ai.Usage{InputTokens: 8, OutputTokens: 2}}} {
+			{Type: "usage", Usage: &ai.Usage{InputTokens: 8, OutputTokens: 2}}, {Type: "done"}} {
 			if err := emit(event); err != nil {
 				return err
 			}

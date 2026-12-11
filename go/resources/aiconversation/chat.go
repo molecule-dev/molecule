@@ -168,8 +168,12 @@ func (s *Service) reply(ctx context.Context, user string, conversation Conversat
 				return ErrReplyLimit
 			}
 			tools = append(tools, ToolCall{ID: event.ID, Name: event.Name, Input: slices.Clone(event.Input)})
-		case "done":
-			usage, terminal = event.Usage, true
+		case "usage", "done":
+			if event.Usage != nil {
+				value := *event.Usage
+				usage = &value
+			}
+			terminal = terminal || event.Type == "done"
 			return nil
 		case "error":
 			return ai.ErrProvider
