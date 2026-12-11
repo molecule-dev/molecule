@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -347,7 +348,8 @@ func TestE2BReadOnlyLive(t *testing.T) {
 	if err != nil || !after.EndsAt.Equal(before.EndsAt) {
 		t.Fatal("passive access changed the sandbox deadline")
 	}
-	if err := instance.Sleep(ctx); err != nil {
+	lifecycle := instance.(codesandbox.LifecycleController)
+	if err := lifecycle.Stop(ctx); err != nil {
 		t.Fatal("could not suspend the passive-access fixture")
 	}
 	if _, err := reader.ReadFile(ctx, filename); !errors.Is(err, codesandbox.ErrUnsupported) {
@@ -359,6 +361,9 @@ func TestE2BReadOnlyLive(t *testing.T) {
 	sleeping, err := p.Describe(ctx, instance.ID())
 	if err != nil || sleeping.Status != codesandbox.Sleeping {
 		t.Fatal("passive reads woke the suspended sandbox")
+	}
+	if err := lifecycle.Start(ctx); err != nil {
+		t.Fatal("the lifecycle controller did not resume the E2B sandbox")
 	}
 }
 
@@ -604,6 +609,41 @@ func TestE2BDenyByDefaultEgressLive(t *testing.T) {
 	result, err := p.VerifyEgress(t.Context())
 	if err != nil || result.State != codesandbox.EgressFiltered {
 		t.Fatalf("the live E2B probe did not demonstrate filtering (%s): %v", result.State, err)
+	}
+}
+
+func TestE2BPublicInternetRetainsPrivateNetworkDenialsLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_E2B_EGRESS") != "1" || os.Getenv("E2B_API_KEY") == "" {
+		t.Skip("E2B egress verification requires configured credentials and explicit opt-in")
+	}
+	p, err := New(Config{Scope: "go-" + strings.ToLower(rand.Text()), Template: "base", AllowOut: []string{egressControl, "*.npmjs.org"}})
+	if err != nil {
+		t.Fatal("could not configure the public-only E2B network fixture")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	instance, err := p.Create(ctx, codesandbox.Create{ProjectID: "go-public-egress", Ephemeral: true})
+	if err != nil {
+		t.Fatal("could not allocate the isolated public-only network fixture")
+	}
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if err := p.Destroy(cleanup, instance.ID()); err != nil {
+			t.Error("could not clean up the public-only network fixture")
+		}
+	})
+	if err := instance.(codesandbox.PublicInternetNetwork).AllowPublicInternet(ctx); err != nil {
+		t.Fatalf("the isolated network update failed: %v", err)
+	}
+	state, err := p.lookup(ctx, instance.ID())
+	if err != nil || state.Network == nil || len(state.Network.AllowOut) != 0 || len(state.Network.DenyOut) != len(nonPublicIPv4) {
+		t.Fatal("the provider did not report the public-only network state")
+	}
+	for _, required := range nonPublicIPv4 {
+		if !slices.Contains(state.Network.DenyOut, required) {
+			t.Fatal("the reported network policy omitted a private range")
+		}
 	}
 }
 

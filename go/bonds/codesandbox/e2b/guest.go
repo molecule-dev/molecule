@@ -38,6 +38,7 @@ type handle struct {
 }
 
 var _ codesandbox.Sandbox = (*handle)(nil)
+var _ codesandbox.LifecycleController = (*handle)(nil)
 var _ codesandbox.Hibernator = (*handle)(nil)
 var _ codesandbox.Resumer = (*handle)(nil)
 
@@ -91,6 +92,9 @@ func (h *handle) Sleep(ctx context.Context) error {
 	_, err := h.Hibernate(ctx)
 	return err
 }
+
+func (h *handle) Start(ctx context.Context) error { return h.Wake(ctx) }
+func (h *handle) Stop(ctx context.Context) error  { return h.Sleep(ctx) }
 
 func (h *handle) Hibernate(ctx context.Context) (codesandbox.Hibernation, error) {
 	h.lifecycle.Lock()

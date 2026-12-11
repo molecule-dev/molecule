@@ -357,8 +357,9 @@ type SignedArchiveExporter interface {
 	ExportArchive(context.Context, string, SignedArchiveOptions) (ArchiveReadLease, error)
 }
 
-// LifecycleController can stop a sandbox's processes and start it again.
-// A stopped handle remains valid. Only persistent storage survives a stop.
+// LifecycleController can stop or suspend a sandbox and start it again.
+// A stopped handle remains valid. Hibernator and Resumer report whether the
+// provider can preserve processes across suspension.
 type LifecycleController interface {
 	Sandbox
 	Start(context.Context) error
@@ -390,6 +391,12 @@ type RestrictedNetwork interface {
 	Sandbox
 	RestrictNetwork(context.Context, []string) error
 	VerifyNetwork(context.Context, string) error
+}
+
+// PublicInternetNetwork explicitly permits public egress with internal ranges denied.
+type PublicInternetNetwork interface {
+	RestrictedNetwork
+	AllowPublicInternet(context.Context) error
 }
 
 type EgressState string

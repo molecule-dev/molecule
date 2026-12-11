@@ -170,6 +170,7 @@ type sandboxWire struct {
 	EndsAt       time.Time         `json:"endAt"`
 	Mounts       []mount           `json:"volumeMounts"`
 	Lifecycle    *sandboxLifecycle `json:"lifecycle"`
+	Network      *network          `json:"network"`
 }
 
 func validLifetime(value time.Duration) bool {
@@ -276,7 +277,7 @@ func (p *Provider) create(ctx context.Context, input codesandbox.Create, allowOu
 		body.Network.DenyOut = []string{denyAllEgress}
 	}
 	if input.VolumeName != "" {
-		if !segmentPattern.MatchString(input.VolumeName) || !validPath(input.VolumeMountPath) || input.VolumeMountPath == "/" {
+		if !p.scopedName(input.VolumeName) || !validPath(input.VolumeMountPath) || input.VolumeMountPath == "/" {
 			return nil, codesandbox.ErrInput
 		}
 		body.Mounts = []mount{{Name: input.VolumeName, Path: input.VolumeMountPath}}

@@ -28,14 +28,21 @@ func TestE2BNetworkScopeAndEgressObservations(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(sandboxWire{ID: foreign, Metadata: map[string]string{scopeLabel: "go-other-scope"}})
 		case "PUT /sandboxes/" + own + "/network":
 			var observed network
-			if json.NewDecoder(r.Body).Decode(&observed) != nil || !reflect.DeepEqual(observed.DenyOut, []string{denyAllEgress}) {
+			if json.NewDecoder(r.Body).Decode(&observed) != nil {
+				t.Error("the E2B update did not contain a valid policy")
+			}
+			count := updates.Add(1)
+			if count <= 2 && !reflect.DeepEqual(observed.DenyOut, []string{denyAllEgress}) {
 				t.Error("the E2B update did not set deny-by-default")
 			}
-			if updates.Add(1) == 1 && !reflect.DeepEqual(observed.AllowOut, []string{egressControl, "*.npmjs.org"}) {
+			if count == 1 && !reflect.DeepEqual(observed.AllowOut, []string{egressControl, "*.npmjs.org"}) {
 				t.Error("the E2B update lost the allowed destinations")
 			}
-			if updates.Load() == 2 && (observed.AllowOut == nil || len(observed.AllowOut) != 0) {
+			if count >= 2 && (observed.AllowOut == nil || len(observed.AllowOut) != 0) {
 				t.Error("the E2B update did not explicitly clear prior allowed destinations")
+			}
+			if count == 3 && !reflect.DeepEqual(observed.DenyOut, nonPublicIPv4) {
+				t.Error("the E2B public policy did not retain its private-address restrictions")
 			}
 			w.WriteHeader(http.StatusNoContent)
 		default:
@@ -57,6 +64,9 @@ func TestE2BNetworkScopeAndEgressObservations(t *testing.T) {
 	}
 	if owned.RestrictNetwork(ctx, []string{egressControl, "*.npmjs.org"}) != nil || owned.RestrictNetwork(ctx, nil) != nil || updates.Load() != 2 {
 		t.Fatal("the network update could not enforce or clear the allowlist")
+	}
+	if owned.AllowPublicInternet(ctx) != nil || updates.Load() != 3 {
+		t.Fatal("the explicitly selected public-only policy could not be applied")
 	}
 	for _, observation := range []struct {
 		codes [3]int

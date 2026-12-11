@@ -14,12 +14,18 @@ import (
 )
 
 var _ codesandbox.RestrictedNetwork = (*handle)(nil)
+var _ codesandbox.PublicInternetNetwork = (*handle)(nil)
 var _ codesandbox.EgressVerifier = (*Provider)(nil)
 
 const denyAllEgress = "0.0.0.0/0"
 const egressControl = "registry.npmjs.org"
 const egressDeniedHost = "example.com"
 const egressDeniedAddress = "1.1.1.1"
+
+var nonPublicIPv4 = []string{
+	"10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24",
+	"192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4",
+}
 
 func validEgressDestinations(destinations []string) bool {
 	if len(destinations) > 64 {
@@ -39,6 +45,14 @@ func (h *handle) RestrictNetwork(ctx context.Context, destinations []string) err
 	if !validEgressDestinations(destinations) {
 		return codesandbox.ErrInput
 	}
+	return h.updateEgress(ctx, destinations, []string{denyAllEgress})
+}
+
+func (h *handle) AllowPublicInternet(ctx context.Context) error {
+	return h.updateEgress(ctx, nil, nonPublicIPv4)
+}
+
+func (h *handle) updateEgress(ctx context.Context, allowed, denied []string) error {
 	if _, err := h.provider.lookup(ctx, h.id); err != nil {
 		return err
 	}
@@ -46,7 +60,7 @@ func (h *handle) RestrictNetwork(ctx context.Context, destinations []string) err
 	policy := struct {
 		AllowOut []string `json:"allowOut"`
 		DenyOut  []string `json:"denyOut"`
-	}{AllowOut: append([]string{}, destinations...), DenyOut: []string{denyAllEgress}}
+	}{AllowOut: append([]string{}, allowed...), DenyOut: denied}
 	_, err := h.provider.send(ctx, http.MethodPut, "/sandboxes/"+h.id+"/network", nil, policy, nil)
 	return err
 }

@@ -61,7 +61,8 @@ func TestE2BScopedControlPlaneAndProcessProtocol(t *testing.T) {
 				request.Network.AllowPublicTraffic || len(request.Network.DenyOut) != 1 || request.Network.DenyOut[0] != "0.0.0.0/0" ||
 				len(request.Network.AllowOut) != 1 || r.Header.Get("Idempotency-Key") == "" ||
 				!request.AutoPause || request.AutoPauseMemory == nil || !*request.AutoPauseMemory || request.AutoResume == nil || request.AutoResume.Enabled ||
-				len(request.Mounts) != 1 || request.Mounts[0].Path != "/workspace/data" || request.Env["GO_VERIFY"] != "go-fixture-value" {
+				len(request.Mounts) != 1 || request.Mounts[0].Path != "/workspace/data" || request.Mounts[0].Name != "go-fixture-team-volume" ||
+				request.Env["GO_VERIFY"] != "go-fixture-value" {
 				t.Error("sandbox creation lost network, persistence, scope, or idempotency settings")
 			}
 			_ = json.NewEncoder(w).Encode(sandboxWire{ID: own, GuestToken: "go-guest-marker", Domain: "e2b.app"})
@@ -145,8 +146,11 @@ func TestE2BScopedControlPlaneAndProcessProtocol(t *testing.T) {
 	if _, err := provider.Get(ctx, foreign); !errors.Is(err, codesandbox.ErrNotFound) {
 		t.Fatal("provider accepted a sandbox belonging to a different scope")
 	}
+	if _, err := provider.Create(ctx, codesandbox.Create{ProjectID: "go-fixture-project", VolumeName: "go-foreign-volume", VolumeMountPath: "/workspace/data"}); !errors.Is(err, codesandbox.ErrInput) {
+		t.Fatal("provider accepted a volume outside the configured scope")
+	}
 	sandbox, err := provider.Create(ctx, codesandbox.Create{ProjectID: "go-fixture-project",
-		VolumeName: "go-fixture-volume", VolumeMountPath: "/workspace/data", Env: map[string]string{"GO_VERIFY": "go-fixture-value"}})
+		VolumeName: "go-fixture-team-volume", VolumeMountPath: "/workspace/data", Env: map[string]string{"GO_VERIFY": "go-fixture-value"}})
 	if err != nil {
 		t.Fatal("scoped sandbox fixture did not start")
 	}
