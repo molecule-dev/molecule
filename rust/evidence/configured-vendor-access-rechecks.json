@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "denied",
+  "verifiedAt": "2026-12-11T04:00:48Z",
+  "environment": "saved molecule Codex Cloud",
+  "scopes": [
+    {
+      "package": "@molecule/api-oauth-gitlab",
+      "runtimeCommit": "e12186fcc6766b5789715ae12ddb13e4d83ac923",
+      "sourceTree": "18592f92068eee4b7ef2148a5490c52cce5798af",
+      "credentialSlots": 2,
+      "operation": "canonical token exchange using an invalid rust-prefixed fixture authorization code",
+      "status": 401,
+      "tests": {
+        "passed": 0,
+        "failed": 1,
+        "ignored": 0
+      }
+    },
+    {
+      "package": "@molecule/api-geolocation-google",
+      "runtimeCommit": "53f8ec6a9ac1ad96342aefe5856b8f5ddede3754",
+      "sourceTree": "24a0717b1b955d255dcad368c3e48780a1c84c37",
+      "credentialSlots": 1,
+      "operations": [
+        {
+          "operation": "Geocoding public landmark",
+          "status": 403
+        },
+        {
+          "operation": "Places autocomplete",
+          "status": 403
+        },
+        {
+          "operation": "Time Zone lookup",
+          "status": 403
+        }
+      ],
+      "tests": {
+        "passed": 0,
+        "failed": 3,
+        "ignored": 0
+      }
+    },
+    {
+      "package": "@molecule/api-emails-ses",
+      "runtimeCommit": "e12186fcc6766b5789715ae12ddb13e4d83ac923",
+      "sourceTree": "18592f92068eee4b7ef2148a5490c52cce5798af",
+      "credentialSlots": 2,
+      "operation": "AWS SES GetAccount at the configured region with endpoint overrides cleared",
+      "status": 403,
+      "tests": {
+        "passed": 0,
+        "failed": 1,
+        "ignored": 0
+      }
+    }
+  ]
+}
