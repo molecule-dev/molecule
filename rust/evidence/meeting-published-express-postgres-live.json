@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "cd732d870dd164390e55702529e91c0dde2d4b60",
+  "sourceTree": "a55cec459935954039a440b4ad04a2ee412d23c3",
+  "environment": "Saved molecule Codex Cloud, native SQLite and Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "package": "@molecule/api-resource-meeting@1.1.1",
+    "fixture": "rust/crates/meeting/tests/meeting-reference.mjs"
+  },
+  "scope": "The published Express package and native Axum shared a live PostgreSQL database. Both read, updated, and deleted records created by the other, including nested action items, dates, fractional durations, and duration totals. The comparison covered anonymous and cross-owner access, validation response shapes, wrong-parent action IDs, and pagination. Native SQLite and PostgreSQL contract suites and strict Clippy also passed.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_meetings_scope_records_and_action_items",
+          "path": "rust/crates/meeting/tests/meeting_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_meetings_scope_records_and_action_items",
+          "path": "rust/crates/meeting/tests/meeting_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "meetings_share_http_contract_and_database_with_the_published_provider",
+          "path": "rust/crates/meeting/tests/meeting_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 3, "failed": 0, "ignored": 0 }
+}

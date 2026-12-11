@@ -14069,6 +14069,12 @@
         "receipt": "rust/evidence/meeting-databases-local-live.json"
       },
       {
+        "case": "meetings_share_http_contract_and_database_with_the_published_provider",
+        "mode": "local-live",
+        "path": "rust/crates/meeting/tests/meeting_contract.rs",
+        "receipt": "rust/evidence/meeting-published-express-postgres-live.json"
+      },
+      {
         "case": "Live meeting scaffold preflight covers owner-scoped CRUD, nested action items and duration totals on both scaffold shapes and both databases",
         "mode": "client-e2e",
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/47953786478/job/147098399150",
@@ -14085,7 +14091,7 @@
       "rust/crates/meeting/schema/sqlite.sql",
       "rust/crates/meeting/src/validation.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-resource-message": {
     "checks": [
