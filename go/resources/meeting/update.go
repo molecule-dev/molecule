@@ -60,8 +60,7 @@ func (input Update) values() (database.Record, error) {
 
 func setDuration(row, values database.Record) error {
 	lookup := func(key string) (*time.Time, error) {
-		if value, updated := values[key]; updated {
-			date, _ := value.(*time.Time)
+		if date, ok := values[key].(*time.Time); ok && date != nil {
 			return date, nil
 		}
 		return timestamp(resourcewire.OptionalTime(row[key]))
@@ -74,14 +73,18 @@ func setDuration(row, values database.Record) error {
 	if err != nil {
 		return err
 	}
-	// Retain the last measured duration until the meeting has a valid new interval.
-	if start == nil || end == nil || !end.After(*start) {
+	// The published resource measures the interval at JavaScript Date precision.
+	if start == nil || end == nil {
 		return nil
 	}
-	seconds := math.Round(end.Sub(*start).Seconds())
+	milliseconds := end.UnixMilli() - start.UnixMilli()
+	if milliseconds <= 0 {
+		return nil
+	}
+	seconds := (milliseconds + 500) / 1000
 	if seconds > math.MaxInt32 {
 		return ErrInput
 	}
-	values["duration_seconds"] = int64(seconds)
+	values["duration_seconds"] = seconds
 	return nil
 }

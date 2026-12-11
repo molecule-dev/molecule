@@ -128,7 +128,15 @@ try {
   assert.equal(secondPage.data[0].id,id);
   const local = await call('POST','',owner,201,{title:'go-local-time',scheduled_at:'2026-12-08T08:00'});
   assert.equal(local.scheduled_at,goMeeting.scheduled_at);
-  process.stdout.write(JSON.stringify({goMeeting,goAction,reference,referenceAction,local,earlier,equal,cleared,countOnly,repaired,firstPage,secondPage,errors:[unauthorized,hidden,malformed]}));
+  const durationFixture = await call('POST','',owner,201,{title:'go-duration-reference'});
+  const durationPath='/'+durationFixture.id;
+  const fractional = await call('PUT',durationPath,owner,200,{started_at:'2026-12-08T08:00:00.001900Z',ended_at:'2026-12-08T08:00:00.501100Z'});
+  const clearedStart = await call('PUT',durationPath,owner,200,{started_at:null,ended_at:'2026-12-08T08:00:02Z'});
+  assert.equal(clearedStart.started_at,null);
+  const durations=[fractional.duration_seconds,clearedStart.duration_seconds];
+  assert.deepEqual(durations,[1,2]);
+  await call('DELETE',durationPath,owner,204);
+  process.stdout.write(JSON.stringify({goMeeting,goAction,reference,referenceAction,local,earlier,equal,cleared,countOnly,repaired,firstPage,secondPage,durations,errors:[unauthorized,hidden,malformed]}));
 } finally {
   await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
   await pool.end();
@@ -144,6 +152,7 @@ try {
 		GoMeeting, GoAction, Reference, ReferenceAction, Local, Earlier, Equal, Cleared map[string]any
 		CountOnly, Repaired, FirstPage, SecondPage                                      map[string]any
 		Errors                                                                          []map[string]any
+		Durations                                                                       []int64
 	}
 	if err != nil || json.Unmarshal(output, &result) != nil || len(result.Errors) != 3 {
 		t.Fatal("the published meeting router did not finish the shared PostgreSQL fixture")
@@ -187,6 +196,25 @@ try {
 			t.Fatal("Go and TypeScript changed different fields for the meeting timestamps")
 		}
 	}
+	var durationFixture meeting.Meeting
+	if json.Unmarshal(f.call(201, "POST", route, owner, `{"title":"go-native-duration"}`).Body.Bytes(), &durationFixture) != nil || !isID(durationFixture.ID) {
+		t.Fatal("could not create the Go duration fixture")
+	}
+	durationPath := route + "/" + durationFixture.ID
+	durations := []int64{}
+	for _, body := range []string{
+		`{"started_at":"2026-12-08T08:00:00.001900Z","ended_at":"2026-12-08T08:00:00.501100Z"}`,
+		`{"started_at":null,"ended_at":"2026-12-08T08:00:02Z"}`,
+	} {
+		if json.Unmarshal(f.call(200, "PUT", durationPath, owner, body).Body.Bytes(), &durationFixture) != nil {
+			t.Fatal("could not update the Go duration fixture")
+		}
+		durations = append(durations, durationFixture.DurationSeconds)
+	}
+	if !reflect.DeepEqual(durations, result.Durations) || durationFixture.StartedAt != nil {
+		t.Fatal("Go and TypeScript measured different durations for the same timestamps")
+	}
+	f.call(204, "DELETE", durationPath, owner, "")
 	var actions []map[string]any
 	if json.Unmarshal(f.call(200, "GET", path+"/action-items", owner, "").Body.Bytes(), &actions) != nil || len(actions) != 1 || !reflect.DeepEqual(actions[0], result.GoAction) {
 		t.Fatal("Go could not read the action update made by the TypeScript router")

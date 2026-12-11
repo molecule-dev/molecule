@@ -165,6 +165,14 @@ func meetingHTTP(t *testing.T, pool database.Pool) {
 	if reset.DurationSeconds != updated.DurationSeconds || reset.EndedAt != nil || reset.StartedAt == nil {
 		t.Fatal("clearing the end discarded the last measured duration or changed the start")
 	}
+	fractional := read(f.call(200, "PUT", path, owner, `{"started_at":"2026-12-08T08:00:00.001900Z","ended_at":"2026-12-08T08:00:00.501100Z"}`))
+	if fractional.DurationSeconds != 1 {
+		t.Fatal("duration did not round using millisecond precision")
+	}
+	cleared := read(f.call(200, "PUT", path, owner, `{"started_at":null,"ended_at":"2026-12-08T08:00:02Z"}`))
+	if cleared.DurationSeconds != 2 || cleared.StartedAt != nil {
+		t.Fatal("updating the end while clearing the start did not retain the measured interval")
+	}
 	items := path + "/action-items"
 	f.call(404, "GET", items, other, "")
 	f.call(404, "POST", items, other, `{"description":"go-other-item"}`)
