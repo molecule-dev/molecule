@@ -54,7 +54,7 @@ fn workflow_conditions_support_data_access_and_reject_unsupported_syntax() {
 #[ignore = "requires the pinned published workflow engine fixture"]
 async fn workflow_safe_numeric_and_template_coercion_matches_the_published_engine() {
     let fixture = PathBuf::from(std::env::var_os("MOLECULE_TEST_WORKFLOW_JS_FIXTURE").unwrap());
-    let context = json!({"number":16,"single":[1],"zero":0,"empty":[],"compound":{},
+    let context = json!({"number":16,"single":[1],"zero":0,"empty":[],"compound":{},"other":{},
         "large":1e21,"tiny":1e-7,"status":"rust-ready"});
     let expressions = [
         "$.number == '0x10'",
@@ -76,6 +76,11 @@ async fn workflow_safe_numeric_and_template_coercion_matches_the_published_engin
         "$.status()",
         "$.number = 1",
         "$.constructor !== undefined",
+        "$ === $",
+        "$.compound === $.compound",
+        "$.compound !== $.other",
+        "$.single == $['single']",
+        "($.compound && $.single) === $.single",
     ];
     let definition = json!({"trigger":"rust-fixture-trigger","steps":[
         {"type":"condition","expression":"$.number == '0x10'"},

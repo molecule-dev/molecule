@@ -136,74 +136,110 @@ fn tokenize(source: &str) -> Option<Vec<Token>> {
     Some(tokens)
 }
 
-enum Datum {
+enum Datum<'a> {
     Undefined,
-    Value(Value),
+    Value(Cow<'a, Value>),
+    Root(&'a Map<String, Value>),
     Number(f64),
 }
 
-impl Datum {
+impl<'a> Datum<'a> {
     fn boolean(flag: bool) -> Self {
-        Self::Value(Value::Bool(flag))
+        Self::owned(Value::Bool(flag))
+    }
+
+    fn owned(value: Value) -> Self {
+        Self::Value(Cow::Owned(value))
+    }
+
+    fn value(&self) -> Option<&Value> {
+        match self {
+            Self::Value(value) => Some(value),
+            _ => None,
+        }
     }
 
     fn truthy(&self) -> bool {
-        match self {
-            Self::Undefined | Self::Value(Value::Null) => false,
-            Self::Value(Value::Bool(flag)) => *flag,
-            Self::Value(Value::Number(number)) => {
-                number.as_f64().is_some_and(|number| number != 0.0)
-            }
-            Self::Number(number) => *number != 0.0 && !number.is_nan(),
-            Self::Value(Value::String(text)) => !text.is_empty(),
-            Self::Value(_) => true,
+        match self.value() {
+            Some(Value::Null) => false,
+            Some(Value::Bool(flag)) => *flag,
+            Some(Value::Number(number)) => number.as_f64().is_some_and(|number| number != 0.0),
+            Some(Value::String(text)) => !text.is_empty(),
+            Some(_) => true,
+            None => match self {
+                Self::Number(number) => *number != 0.0 && !number.is_nan(),
+                Self::Root(_) => true,
+                _ => false,
+            },
         }
     }
 
     fn number(&self) -> f64 {
-        match self {
-            Self::Undefined => f64::NAN,
-            Self::Number(number) => *number,
-            Self::Value(value @ (Value::Array(_) | Value::Object(_))) => {
+        match self.value() {
+            Some(value @ (Value::Array(_) | Value::Object(_))) => {
                 coerce_numeric_text(&stringify(value))
             }
-            Self::Value(value) => coerce_number(value),
+            Some(value) => coerce_number(value),
+            None => self.strict_number().unwrap_or(f64::NAN),
         }
     }
 
     fn strict_number(&self) -> Option<f64> {
         match self {
             Self::Number(number) => Some(*number),
-            Self::Value(Value::Number(number)) => number.as_f64(),
-            _ => None,
+            _ => self.value().and_then(Value::as_f64),
         }
     }
 
     fn primitive_string(&self) -> Option<Cow<'_, str>> {
-        match self {
-            Self::Value(Value::String(text)) => Some(Cow::Borrowed(text)),
-            Self::Value(value @ (Value::Array(_) | Value::Object(_))) => {
+        match self.value() {
+            Some(Value::String(text)) => Some(Cow::Borrowed(text)),
+            Some(value @ (Value::Array(_) | Value::Object(_))) => {
                 Some(Cow::Owned(stringify(value)))
             }
+            None if matches!(self, Self::Root(_)) => Some(Cow::Borrowed("[object Object]")),
             _ => None,
         }
     }
 
     fn compound(&self) -> bool {
-        matches!(self, Self::Value(Value::Array(_) | Value::Object(_)))
+        matches!(self, Self::Root(_))
+            || matches!(self.value(), Some(Value::Array(_) | Value::Object(_)))
+    }
+
+    fn same_compound(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Root(left), Self::Root(right)) => std::ptr::eq(*left, *right),
+            (Self::Value(Cow::Borrowed(left)), Self::Value(Cow::Borrowed(right)))
+                if self.compound() && other.compound() =>
+            {
+                std::ptr::eq(*left, *right)
+            }
+            _ => false,
+        }
     }
 
     fn key(&self) -> String {
         match self {
             Self::Undefined => "undefined".into(),
             Self::Value(value) => stringify(value),
+            Self::Root(_) => "[object Object]".into(),
             Self::Number(number) => ryu_js::Buffer::new().format(*number).to_owned(),
         }
     }
 
-    fn member(&self, key: &str) -> Self {
+    fn member(self, key: &str) -> Self {
+        if !permitted_key(key) {
+            return Self::Undefined;
+        }
         match self {
-            Self::Value(value) => member(value, key).map_or(Self::Undefined, Self::Value),
+            Self::Root(map) | Self::Value(Cow::Borrowed(Value::Object(map))) => map
+                .get(key)
+                .map_or(Self::Undefined, |value| Self::Value(Cow::Borrowed(value))),
+            Self::Value(Cow::Borrowed(Value::Array(items))) if key != "length" => index(key)
+                .and_then(|index| items.get(index))
+                .map_or(Self::Undefined, |value| Self::Value(Cow::Borrowed(value))),
+            Self::Value(value) => member(&value, key).map_or(Self::Undefined, Self::owned),
             _ => Self::Undefined,
         }
     }
@@ -261,8 +297,8 @@ struct Parser<'a> {
     root: &'a Map<String, Value>,
 }
 
-impl Parser<'_> {
-    fn expression(&mut self, minimum: u8, depth: usize) -> Option<Datum> {
+impl<'a> Parser<'a> {
+    fn expression(&mut self, minimum: u8, depth: usize) -> Option<Datum<'a>> {
         if depth >= MAX_DEPTH {
             return None;
         }
@@ -280,7 +316,7 @@ impl Parser<'_> {
         Some(left)
     }
 
-    fn primary(&mut self, depth: usize) -> Option<Datum> {
+    fn primary(&mut self, depth: usize) -> Option<Datum<'a>> {
         if depth >= MAX_DEPTH {
             return None;
         }
@@ -292,12 +328,12 @@ impl Parser<'_> {
                 self.consume(')').then_some(value)
             }
             Token::Symbol('$') => self.path(depth + 1),
-            Token::Literal(value) => Some(Datum::Value(value)),
+            Token::Literal(value) => Some(Datum::owned(value)),
             Token::Number(number) => Some(Datum::Number(number)),
             Token::Word(word) => match word.as_str() {
                 "true" => Some(Datum::boolean(true)),
                 "false" => Some(Datum::boolean(false)),
-                "null" => Some(Datum::Value(Value::Null)),
+                "null" => Some(Datum::owned(Value::Null)),
                 "undefined" => Some(Datum::Undefined),
                 _ => None,
             },
@@ -305,8 +341,8 @@ impl Parser<'_> {
         }
     }
 
-    fn path(&mut self, depth: usize) -> Option<Datum> {
-        let mut value = None;
+    fn path(&mut self, depth: usize) -> Option<Datum<'a>> {
+        let mut value = Datum::Root(self.root);
         loop {
             let key = if self.consume('.') {
                 let Token::Word(word) = self.items.next()? else {
@@ -322,21 +358,9 @@ impl Parser<'_> {
             } else {
                 break;
             };
-            value = Some(value.map_or_else(
-                || {
-                    if permitted_key(&key) {
-                        self.root
-                            .get(&key)
-                            .cloned()
-                            .map_or(Datum::Undefined, Datum::Value)
-                    } else {
-                        Datum::Undefined
-                    }
-                },
-                |datum: Datum| datum.member(&key),
-            ));
+            value = value.member(&key);
         }
-        Some(value.unwrap_or_else(|| Datum::Value(Value::Object(self.root.clone()))))
+        Some(value)
     }
 
     fn consume(&mut self, symbol: char) -> bool {
@@ -349,7 +373,7 @@ impl Parser<'_> {
     }
 }
 
-fn apply(operator: Operator, left: Datum, right: Datum) -> Datum {
+fn apply<'a>(operator: Operator, left: Datum<'a>, right: Datum<'a>) -> Datum<'a> {
     match operator {
         Operator::Or => {
             if left.truthy() {
@@ -367,24 +391,24 @@ fn apply(operator: Operator, left: Datum, right: Datum) -> Datum {
         }
         Operator::Equal | Operator::StrictEqual | Operator::NotEqual | Operator::StrictNotEqual => {
             let strict = matches!(operator, Operator::StrictEqual | Operator::StrictNotEqual);
-            let exact = match (&left, &right) {
-                (Datum::Undefined, Datum::Undefined)
-                | (Datum::Value(Value::Null), Datum::Value(Value::Null)) => true,
-                (Datum::Value(Value::String(a)), Datum::Value(Value::String(b))) => a == b,
-                (Datum::Value(Value::Bool(a)), Datum::Value(Value::Bool(b))) => a == b,
-                _ => left
-                    .strict_number()
-                    .zip(right.strict_number())
-                    .is_some_and(|(a, b)| a == b),
-            };
-            let nullish = matches!(
-                (&left, &right),
-                (Datum::Value(Value::Null), Datum::Undefined)
-                    | (Datum::Undefined, Datum::Value(Value::Null))
-            );
-            let comparable = !matches!(left, Datum::Value(Value::Null))
-                && !matches!(right, Datum::Value(Value::Null))
-                && !(left.compound() && right.compound());
+            let exact = matches!((&left, &right), (Datum::Undefined, Datum::Undefined))
+                || match (left.value(), right.value()) {
+                    (Some(a @ (Value::Null | Value::String(_) | Value::Bool(_))), Some(b)) => {
+                        a == b
+                    }
+                    _ => {
+                        left.same_compound(&right)
+                            || left
+                                .strict_number()
+                                .zip(right.strict_number())
+                                .is_some_and(|(a, b)| a == b)
+                    }
+                };
+            let left_null = matches!(left.value(), Some(Value::Null));
+            let right_null = matches!(right.value(), Some(Value::Null));
+            let nullish = (left_null && matches!(right, Datum::Undefined))
+                || (right_null && matches!(left, Datum::Undefined));
+            let comparable = !left_null && !right_null && !(left.compound() && right.compound());
             let loose = !strict
                 && (nullish
                     || comparable
