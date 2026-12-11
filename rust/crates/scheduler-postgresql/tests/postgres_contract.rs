@@ -2,9 +2,10 @@ use std::{
     net::TcpListener, num::NonZeroU16, path::Path, process::Stdio, sync::Arc, time::Duration,
 };
 
-use molecule_api::scheduler::{RunLock, RunOutcome, TaskFuture};
+use molecule_api::scheduler::{RunLock, RunOutcome, ScheduledTask, SchedulerProvider, TaskFuture};
+use molecule_api_scheduler_default::Options as TimerOptions;
 use molecule_api_scheduler_postgresql::{
-    DEFAULT_LOCK_CLASS, LockErrorPolicy, Options, PostgresRunLock, advisory_key,
+    DEFAULT_LOCK_CLASS, LockErrorPolicy, Options, PostgresRunLock, advisory_key, provider,
 };
 use sqlx::{Connection, PgConnection, postgres::PgConnectOptions};
 use tokio::{
@@ -28,16 +29,15 @@ async fn unreachable_postgresql_lock_store_skips_handlers_by_default() {
     let temporary_listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let port = temporary_listener.local_addr().unwrap().port();
     drop(temporary_listener);
-    let lock = PostgresRunLock::new(
-        PgConnectOptions::new()
-            .host("127.0.0.1")
-            .port(port)
-            .database("rust-scheduler-unreachable"),
-        Options {
-            acquire_timeout: Duration::from_millis(150),
-            ..Options::default()
-        },
-    );
+    let unavailable = PgConnectOptions::new()
+        .host("127.0.0.1")
+        .port(port)
+        .database("rust-scheduler-unreachable");
+    let options = Options {
+        acquire_timeout: Duration::from_millis(150),
+        ..Options::default()
+    };
+    let lock = PostgresRunLock::new(unavailable.clone(), options);
     assert_eq!(
         lock.run_exclusive(
             "rust-unreachable",
@@ -46,6 +46,44 @@ async fn unreachable_postgresql_lock_store_skips_handlers_by_default() {
             CancellationToken::new(),
         )
         .await,
+        RunOutcome::Skipped,
+    );
+    let fallback = PostgresRunLock::new(
+        unavailable,
+        Options {
+            on_lock_error: LockErrorPolicy::RunUncoordinated,
+            ..options
+        },
+    );
+    assert_eq!(
+        fallback
+            .run_exclusive(
+                "rust-uncoordinated",
+                succeeds(),
+                Duration::ZERO,
+                CancellationToken::new()
+            )
+            .await,
+        RunOutcome::Ran(Ok(())),
+    );
+    let cancelled = CancellationToken::new();
+    cancelled.cancel();
+    assert_eq!(
+        fallback
+            .run_exclusive("rust-cancelled", never_run(), Duration::ZERO, cancelled)
+            .await,
+        RunOutcome::Skipped,
+    );
+    fallback.close().await;
+    assert_eq!(
+        fallback
+            .run_exclusive(
+                "rust-closed",
+                never_run(),
+                Duration::ZERO,
+                CancellationToken::new()
+            )
+            .await,
         RunOutcome::Skipped,
     );
 }
@@ -211,12 +249,26 @@ async fn postgres_live_lock_interoperates_with_the_published_node_scheduler() {
         .expect("set MOLECULE_TEST_POSTGRES_SCHEDULER_JS_MODULE to the published scheduler entry");
     let fixture =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/postgres-scheduler-reference.mjs");
-    let lock = PostgresRunLock::new(live_options(), Options::default());
+    let class_id = DEFAULT_LOCK_CLASS + 197;
+    let lock = PostgresRunLock::new(
+        live_options(),
+        Options {
+            class_id,
+            ..Options::default()
+        },
+    );
     let name = "rust-published-scheduler-coordination";
     let mut node = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .env(
+            "MOLECULE_TEST_POSTGRESQL_URL",
+            std::env::var_os("MOLECULE_TEST_POSTGRESQL_URL").unwrap(),
+        )
         .arg(fixture)
         .arg(module)
         .arg(name)
+        .arg(class_id.to_string())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -257,6 +309,49 @@ async fn postgres_live_lock_interoperates_with_the_published_node_scheduler() {
         lock.close().await;
         commands.write_all(b"attempt\n").await.unwrap();
         assert_eq!(replies.next_line().await.unwrap().as_deref(), Some("ran"));
+        commands.write_all(b"failure-policies\n").await.unwrap();
+        assert_eq!(
+            replies.next_line().await.unwrap().as_deref(),
+            Some("skipped,ran,closed")
+        );
+        commands.write_all(b"scheduler-lifecycle\n").await.unwrap();
+        assert_eq!(
+            replies.next_line().await.unwrap().as_deref(),
+            Some("restarted")
+        );
+
+        let scheduler = provider(
+            tokio::runtime::Handle::current(),
+            TimerOptions { stagger_ms: 0 },
+            live_options(),
+            Options {
+                class_id,
+                ..Options::default()
+            },
+        );
+        let name = format!("{name}-timer");
+        scheduler.schedule(
+            ScheduledTask::new(&name, Duration::from_millis(500), || async { Ok(()) }).unwrap(),
+        );
+        for total in [1, 2] {
+            scheduler.start();
+            let mut status = scheduler.get_status(&name).unwrap();
+            while status.total_runs < total {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+                status = scheduler.get_status(&name).unwrap();
+            }
+            assert_eq!(status.total_runs, total);
+            assert_eq!(status.total_failures, 0);
+            assert!(
+                status.last_error.is_none()
+                    && status.last_success_at.is_some()
+                    && status.next_run_at.is_some()
+            );
+            scheduler.stop();
+            assert!(scheduler.get_status(&name).unwrap().next_run_at.is_none());
+        }
+        assert!(scheduler.unschedule(&name));
+        assert!(scheduler.get_all_statuses().is_empty());
         drop(commands);
         assert!(node.wait().await.unwrap().success());
     })
