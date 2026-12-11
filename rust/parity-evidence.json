@@ -5730,6 +5730,12 @@
         "case": "native_pdf_decrypts_a_real_aes_fixture_and_refuses_invalid_documents",
         "mode": "contract",
         "path": "rust/crates/document-text-pdf/tests/pdf_text_contract.rs"
+      },
+      {
+        "case": "native_pdf_text_matches_published_extraction_and_password_handling",
+        "mode": "contract",
+        "path": "rust/crates/document-text-pdf/tests/pdf_text_contract.rs",
+        "receipt": "rust/evidence/pdfjs-published-extraction-and-password-contract.json"
       }
     ],
     "implementation": [
