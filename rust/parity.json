@@ -6806,8 +6806,20 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "mailgun_inbound_matches_published_form_and_threaded_reply_contract",
+          "mode": "contract",
+          "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs",
+          "receipt": "rust/evidence/mailgun-inbound-published-form-and-reply-contract.json"
+        },
+        {
+          "case": "mailgun_inbound_checks_a_synthetic_signature_with_configured_key",
+          "mode": "credential-live",
+          "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs",
+          "receipt": "rust/evidence/mailgun-inbound-routes-configured-read-live.json"
+        },
         {
           "mode": "contract",
           "case": "mailgun_inbound_verifies_and_normalizes_headers_attachments_and_thread_ids",

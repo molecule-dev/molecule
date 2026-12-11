@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "mode": "credential-live",
+  "result": "passed",
+  "runtimeCommit": "07e251bee239e81d64a4aa162f4f895e2dbd6f8b",
+  "sourceTree": "3f8f72c38f5b84688b330d5a069548f88ec605c9",
+  "case": "mailgun_inbound_checks_a_synthetic_signature_with_configured_key",
+  "services": {
+    "Mailgun": {
+      "cases": [
+        {
+          "case": "mailgun_inbound_checks_a_synthetic_signature_with_configured_key",
+          "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs",
+          "result": "passed"
+        }
+      ],
+      "endpoint": "https://api.mailgun.net/v3/routes",
+      "operation": "read-only routes listing",
+      "httpStatus": 200,
+      "resultsArrayPresent": true
+    }
+  },
+  "scope": "The configured API credential authenticated a read-only request to the Mailgun Routes API. The response was checked for a routes results array and discarded. The native inbound provider also validated one rust-prefixed synthetic payload using the configured signing credential. The check made no changes to routes or mailbox data.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}
