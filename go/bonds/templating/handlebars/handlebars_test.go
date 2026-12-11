@@ -205,12 +205,21 @@ func TestHandlebarsNodeCompatibilityLive(t *testing.T) {
 	}
 	text, err = provider.Render(ctx, builtins, builtinData, templating.RenderOptions{})
 	collect("typed-builtins", text, err)
-	input, _ := json.Marshal([]any{source, partials, data, nested, builtins, builtinData, optionalPartial})
+	const interpolation = `{{items}} | {{{items}}} | {{& items}} | {{record}} | {{missing}} | {{large}} | {{small}}`
+	interpolationData := map[string]any{
+		"items":  []any{"<go>", nil, []any{true, 3}, map[string]any{"label": "go-hidden"}},
+		"record": map[string]string{"label": "go-value"}, "large": 1.2e21, "small": 1.2e-7,
+	}
+	text, err = provider.Render(ctx, interpolation, interpolationData, templating.RenderOptions{})
+	collect("interpolation", text, err)
+	text, err = provider.Render(ctx, interpolation, interpolationData, templating.RenderOptions{Escape: &noEscape})
+	collect("unescaped-interpolation", text, err)
+	input, _ := json.Marshal([]any{source, partials, data, nested, builtins, builtinData, optionalPartial, interpolation, interpolationData})
 	command := exec.CommandContext(ctx, node, "--input-type=module", "-e", `
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createProvider} from '@molecule/api-templating-handlebars';
-const [source, partials, data, nested, builtins, builtinData, optionalPartial] = JSON.parse(readFileSync(0, 'utf8'));
+const [source, partials, data, nested, builtins, builtinData, optionalPartial, interpolation, interpolationData] = JSON.parse(readFileSync(0, 'utf8'));
 const engine = createProvider({partials});
 engine.registerHelper('upper', (value) => value.toUpperCase());
 const result = {};
@@ -233,6 +242,8 @@ result['nested-whitespace'] = await engine.render(nested, {label: '<go>', person
 result['disabled-partial'] = await engine.render(optionalPartial, {enabled: false});
 await assert.rejects(engine.render(optionalPartial, {enabled: true}));
 result['typed-builtins'] = await engine.render(builtins, builtinData);
+result.interpolation = await engine.render(interpolation, interpolationData);
+result['unescaped-interpolation'] = await engine.render(interpolation, interpolationData, {escape: false});
 const raw = createProvider({escape: false, partials});
 result['raw-global'] = await raw.render('{{label}}:{{> go-extra}}', {label: '<go>'}, {partials});
 result['escaped-override'] = await raw.render('{{label}}:{{> go-extra}}', {label: '<go>'}, {escape: true, partials});

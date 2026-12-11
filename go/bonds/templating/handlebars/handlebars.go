@@ -29,18 +29,13 @@ type Provider struct {
 	noEscape bool
 	mu       sync.RWMutex
 	helpers  map[string]templating.Helper
-	partials map[string]partial
+	partials map[string]*template
 }
 
 type template struct {
 	value   *raymond.Template
 	imports []string
 	dynamic bool
-}
-
-type partial struct {
-	escaped *template
-	raw     *template
 }
 
 type compiled struct {
@@ -62,7 +57,7 @@ var escapeHTML = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`
 
 func New(config Config) (*Provider, error) {
 	p := &Provider{noEscape: config.Escape != nil && !*config.Escape,
-		helpers: make(map[string]templating.Helper), partials: make(map[string]partial)}
+		helpers: make(map[string]templating.Helper), partials: make(map[string]*template)}
 	for name, helper := range config.Helpers {
 		if err := p.RegisterHelper(name, helper); err != nil {
 			return nil, err
@@ -86,7 +81,7 @@ func (p *Provider) Render(ctx context.Context, source string, data map[string]an
 	if options.Escape != nil {
 		escape = *options.Escape
 	}
-	root, err := parse(source, escape)
+	root, err := parse(source)
 	if err != nil {
 		return "", err
 	}
@@ -97,7 +92,7 @@ func (p *Provider) Compile(ctx context.Context, source string) (templating.Compi
 	if err := ctx.Err(); err != nil {
 		return templating.Compiled{}, err
 	}
-	root, err := parse(source, !p.noEscape)
+	root, err := parse(source)
 	if err != nil {
 		return templating.Compiled{}, err
 	}
@@ -129,20 +124,16 @@ func (p *Provider) RegisterPartial(name, source string) error {
 	if !namePattern.MatchString(name) {
 		return ErrTemplate
 	}
-	escaped, err := parse(source, true)
-	if err != nil {
-		return err
-	}
-	raw, err := parse(source, false)
+	value, err := parse(source)
 	if err != nil {
 		return err
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.partials == nil {
-		p.partials = make(map[string]partial)
+		p.partials = make(map[string]*template)
 	}
-	p.partials[name] = partial{escaped, raw}
+	p.partials[name] = value
 	return nil
 }
 
@@ -154,13 +145,7 @@ func (p *Provider) render(ctx context.Context, root *template, data map[string]a
 	helperValues := make(map[string]templating.Helper, len(p.helpers)+len(options.Helpers))
 	maps.Copy(helperValues, p.helpers)
 	partialValues := make(map[string]*template, len(p.partials)+len(options.Partials))
-	for name, value := range p.partials {
-		if escape {
-			partialValues[name] = value.escaped
-		} else {
-			partialValues[name] = value.raw
-		}
-	}
+	maps.Copy(partialValues, p.partials)
 	p.mu.RUnlock()
 	for name, helper := range options.Helpers {
 		if !namePattern.MatchString(name) || name == escapeHelper || name == missingPartialHelper || helper == nil {
@@ -172,7 +157,7 @@ func (p *Provider) render(ctx context.Context, root *template, data map[string]a
 		if !namePattern.MatchString(name) {
 			return "", ErrTemplate
 		}
-		value, err := parse(source, escape)
+		value, err := parse(source)
 		if err != nil {
 			return "", err
 		}
@@ -188,8 +173,12 @@ func (p *Provider) render(ctx context.Context, root *template, data map[string]a
 	}
 	engine := root.value.Clone()
 	registerBuiltins(engine, helperValues)
-	engine.RegisterHelper(escapeHelper, func(options *raymond.Options) raymond.SafeString {
-		return raymond.SafeString(escapeHTML.Replace(options.Fn()))
+	engine.RegisterHelper(escapeHelper, func(value any, unescaped bool) raymond.SafeString {
+		text := interpolationText(value)
+		if escape && !unescaped {
+			text = escapeHTML.Replace(text)
+		}
+		return raymond.SafeString(text)
 	})
 	for name, helper := range helperValues {
 		engine.RegisterHelper(name, func(arguments ...any) string {
@@ -239,7 +228,28 @@ func normalizeData(data map[string]any) (map[string]any, error) {
 	return plain, nil
 }
 
-func parse(source string, escape bool) (*template, error) {
+func interpolationText(value any) string {
+	switch value := value.(type) {
+	case map[string]any:
+		return "[object Object]"
+	case []any:
+		parts := make([]string, len(value))
+		for index, element := range value {
+			parts[index] = interpolationText(element)
+		}
+		return strings.Join(parts, ",")
+	case float64:
+		if value == 0 {
+			return "0"
+		}
+		text, _ := json.Marshal(value)
+		return string(text)
+	default:
+		return raymond.Str(value)
+	}
+}
+
+func parse(source string) (*template, error) {
 	if len(source) > 256<<10 || strings.Contains(source, escapeHelper) || strings.Contains(source, missingPartialHelper) {
 		return nil, ErrTemplate
 	}
@@ -248,13 +258,13 @@ func parse(source string, escape bool) (*template, error) {
 		return nil, ErrTemplate
 	}
 	var imports []string
-	var escapedExpressions []int
+	var expressions []int
 	var dynamic bool
-	if !describe(program, &imports, &escapedExpressions, &dynamic, 0) {
+	if !describe(program, &imports, &expressions, &dynamic, 0) {
 		return nil, ErrTemplate
 	}
-	if len(escapedExpressions) > 0 {
-		if source, err = rewriteInterpolations(source, escapedExpressions, escape); err != nil {
+	if len(expressions) > 0 {
+		if source, err = rewriteInterpolations(source, expressions); err != nil {
 			return nil, err
 		}
 	}
@@ -265,7 +275,7 @@ func parse(source string, escape bool) (*template, error) {
 	return &template{value: parsed, imports: imports, dynamic: dynamic}, nil
 }
 
-func rewriteInterpolations(source string, positions []int, escape bool) (string, error) {
+func rewriteInterpolations(source string, positions []int) (string, error) {
 	var output strings.Builder
 	tokens := lexer.Scan(source)
 	start, next := 0, 0
@@ -281,21 +291,30 @@ func rewriteInterpolations(source string, positions []int, escape bool) (string,
 			return output.String(), nil
 		case lexer.TokenError:
 			return "", ErrTemplate
-		case lexer.TokenOpen:
+		case lexer.TokenOpen, lexer.TokenOpenUnescaped:
 			if next < len(positions) && token.Pos == positions[next] {
 				opening = token
 			}
-		case lexer.TokenClose:
-			if opening.Kind != lexer.TokenOpen {
+		case lexer.TokenClose, lexer.TokenCloseUnescaped:
+			if opening.Kind != lexer.TokenOpen && opening.Kind != lexer.TokenOpenUnescaped {
 				continue
 			}
 			output.WriteString(source[start:opening.Pos])
 			body := source[opening.Pos+len(opening.Val) : token.Pos]
-			if escape {
-				output.WriteString(opening.Val + "#" + escapeHelper + "}}{{&" + body + "}}{{/" + escapeHelper + token.Val)
-			} else {
-				output.WriteString(opening.Val + "&" + body + token.Val)
+			output.WriteString("{{")
+			if strings.Contains(opening.Val, "~") {
+				output.WriteByte('~')
 			}
+			output.WriteString(escapeHelper + " (" + body + ")")
+			if opening.Kind == lexer.TokenOpenUnescaped || strings.HasSuffix(opening.Val, "&") {
+				output.WriteString(" true")
+			} else {
+				output.WriteString(" false")
+			}
+			if strings.Contains(token.Val, "~") {
+				output.WriteByte('~')
+			}
+			output.WriteString("}}")
 			start = token.Pos + len(token.Val)
 			next++
 			opening = lexer.Token{}
@@ -303,7 +322,7 @@ func rewriteInterpolations(source string, positions []int, escape bool) (string,
 	}
 }
 
-func describe(program *ast.Program, imports *[]string, escapedExpressions *[]int, dynamic *bool, depth int) bool {
+func describe(program *ast.Program, imports *[]string, expressions *[]int, dynamic *bool, depth int) bool {
 	if program == nil {
 		return true
 	}
@@ -323,13 +342,11 @@ func describe(program *ast.Program, imports *[]string, escapedExpressions *[]int
 			}
 			*imports = append(*imports, name)
 		case *ast.BlockStatement:
-			if !describe(node.Program, imports, escapedExpressions, dynamic, depth+1) || !describe(node.Inverse, imports, escapedExpressions, dynamic, depth+1) {
+			if !describe(node.Program, imports, expressions, dynamic, depth+1) || !describe(node.Inverse, imports, expressions, dynamic, depth+1) {
 				return false
 			}
 		case *ast.MustacheStatement:
-			if !node.Unescaped {
-				*escapedExpressions = append(*escapedExpressions, node.Loc.Pos)
-			}
+			*expressions = append(*expressions, node.Loc.Pos)
 		}
 	}
 	return true
