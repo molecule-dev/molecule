@@ -45,6 +45,14 @@ func TestRevenueCatVerificationBindsAuthenticatedSubscriber(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := t.Context()
+	anonymous, err := New(Config{BaseURL: opts.BaseURL, APIKey: opts.APIKey})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const anonymousID = "$RCAnonymousID:go-public-fixture"
+	if _, err := anonymous.VerifyPayment(ctx, payments.Proof{Receipt: anonymousID, BuyerRef: anonymousID, ProductID: "go-entitlement"}); !errors.Is(err, payments.ErrInvalidProof) || calls.Load() != 0 {
+		t.Fatal("a public anonymous identifier reached the purchase verification API")
+	}
 	if _, err := provider.VerifyPayment(ctx, payments.Proof{Receipt: "go-known-victim", ProductID: "go-entitlement", BuyerRef: "go-authenticated"}); !errors.Is(err, payments.ErrInvalidProof) || calls.Load() != 0 {
 		t.Fatalf("unbound receipt was queried: %v", err)
 	}

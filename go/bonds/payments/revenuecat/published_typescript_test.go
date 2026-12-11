@@ -67,6 +67,10 @@ func TestPublishedRevenueCatSubscriberContract(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"subscriber": subscriber})
 		case "/v1/subscribers/go-absent":
 			w.WriteHeader(http.StatusNotFound)
+		case "/v1/subscribers/go-throttled":
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = w.Write([]byte(`{"code":42994,"message":"go-private-upstream-diagnostic"}`))
 		default:
 			http.Error(w, "unexpected subscriber path", http.StatusBadRequest)
 		}
@@ -83,6 +87,11 @@ func TestPublishedRevenueCatSubscriberContract(t *testing.T) {
 	}
 	if _, err := provider.GetSubscriber(ctx, "go-absent"); !errors.Is(err, payments.ErrInvalidProof) {
 		t.Fatal("Go did not reject a missing RevenueCat subscriber")
+	}
+	var failure *revenuecat.APIError
+	if _, err := provider.GetSubscriber(ctx, "go-throttled"); !errors.As(err, &failure) || failure.Status != 429 || failure.Code != "42994" ||
+		strings.Contains(failure.Error(), "go-private-upstream-diagnostic") {
+		t.Fatal("RevenueCat discarded safe error details or included the private upstream message")
 	}
 	end := now.Add(time.Hour).UnixMilli()
 	payload, err := json.Marshal(map[string]revenuecat.Event{"event": {
@@ -116,6 +125,7 @@ setConfig({get:(key,fallback)=>process.env[key] ?? fallback});
 assert.equal(getBaseUrl(), process.env.REVENUECAT_BASE_URL);
 const {subscriber} = await getSubscriber(id);
 await assert.rejects(getSubscriber('go-absent'), error=>error instanceof RevenueCatApiError && error.status===404);
+await assert.rejects(getSubscriber('go-throttled'), error=>error instanceof RevenueCatApiError && error.status===429 && error.code==='42994');
 assert.equal(subscriber.original_app_user_id,id);
 const entitlement = findSubscription(subscriber,'go-paid');
 assert.equal(entitlement.productId,'go-active');

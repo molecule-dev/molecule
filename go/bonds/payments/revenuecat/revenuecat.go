@@ -45,6 +45,7 @@ type Provider struct {
 var _ payments.Verifier = (*Provider)(nil)
 
 var integerID = regexp.MustCompile(`^[0-9]{1,100}$`)
+var apiErrorCode = regexp.MustCompile(`^(?:[0-9]{1,9}|[a-z][a-z0-9_.-]{0,31})$`)
 
 type Entitlement struct {
 	ProductID string `json:"product_identifier"`
@@ -76,6 +77,7 @@ type Match struct {
 
 type APIError struct {
 	Status int
+	Code   string `json:"-"`
 }
 
 func (e *APIError) Error() string {
@@ -152,7 +154,18 @@ func (p *Provider) GetSubscriber(ctx context.Context, id string) (Subscriber, er
 		if response.Status == http.StatusNotFound {
 			return Subscriber{}, payments.ErrInvalidProof
 		}
-		return Subscriber{}, &APIError{Status: response.Status}
+		failure := &APIError{Status: response.Status}
+		var diagnostic struct{ Code json.RawMessage }
+		if json.Unmarshal(response.Body, &diagnostic) == nil {
+			var code string
+			if json.Unmarshal(diagnostic.Code, &code) != nil {
+				code = string(diagnostic.Code)
+			}
+			if apiErrorCode.MatchString(code) {
+				failure.Code = code
+			}
+		}
+		return Subscriber{}, failure
 	}
 	var body struct{ Subscriber *Subscriber }
 	if json.Unmarshal(response.Body, &body) != nil || body.Subscriber == nil {
@@ -278,7 +291,7 @@ func (p *Provider) VerifyPayment(ctx context.Context, proof payments.Proof) (pay
 	if err := ctx.Err(); err != nil {
 		return payments.Verified{}, err
 	}
-	if !validID(proof.BuyerRef) || !validID(proof.Receipt) || !validID(proof.ProductID) {
+	if !identifiedBuyer(proof.BuyerRef) || !identifiedBuyer(proof.Receipt) || !validID(proof.ProductID) {
 		return payments.Verified{}, payments.ErrInvalidProof
 	}
 	bound, err := p.resolve(ctx, proof.BuyerRef)
@@ -308,4 +321,8 @@ func (p *Provider) VerifyPayment(ctx context.Context, proof payments.Proof) (pay
 	expires, renews := EffectiveExpiry(sub), WillRenew(sub)
 	return payments.Verified{ProductID: match.ProductID, PriceID: match.EntitlementID, TransactionID: transaction,
 		CustomerID: customer, BuyerRef: proof.BuyerRef, ExpiresAt: &expires, AutoRenews: &renews}, nil
+}
+
+func identifiedBuyer(id string) bool {
+	return validID(id) && !strings.HasPrefix(strings.TrimSpace(id), "$RCAnonymousID:")
 }
