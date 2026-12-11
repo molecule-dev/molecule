@@ -61,3 +61,30 @@ fn ai_tools_scrub_exact_run_credentials_and_detect_added_redaction_masks() {
         "'rust it’s '\\''safe'\\'''"
     );
 }
+
+#[test]
+fn ai_tools_redact_signed_download_urls_in_runtime_output() {
+    let logs = concat!(
+        "Get \"https://logs.example.invalid/job?se=600&sig=rust-azure%3D&scope=read#log\": refused\n",
+        "(https://storage.example.invalid/item?X-Amz-Signature=rust-aws&expires=600) ",
+        "https://objects.example.invalid/download?%58-Goog-Signature=rust-google&style=raw\n",
+        "sig=ordinary-output\n",
+    );
+    let expected = concat!(
+        "Get \"https://logs.example.invalid/job?se=600&sig=[REDACTED]&scope=read#log\": refused\n",
+        "(https://storage.example.invalid/item?X-Amz-Signature=[REDACTED]&expires=600) ",
+        "https://objects.example.invalid/download?%58-Goog-Signature=[REDACTED]&style=raw\n",
+        "sig=ordinary-output\n",
+    );
+    assert_eq!(redact_run_output(logs, &Credentials::default()), expected);
+    assert_eq!(redact_secrets(expected), expected);
+
+    let signed = "https://storage.example.invalid/item?Signature=rust-cloudfront&X-Amz-Security-Token=rust-session";
+    let sanitized = redact_secrets(signed);
+    assert!(sanitized.contains("Signature=[REDACTED]"));
+    assert!(sanitized.contains("X-Amz-Security-Token=[REDACTED]"));
+    assert!(!sanitized.contains("rust-cloudfront") && !sanitized.contains("rust-session"));
+
+    let source = "const fixture = 'https://example.invalid/?sig=rust-signature-placeholder'";
+    assert_eq!(redact_secrets_in_code(source), source);
+}

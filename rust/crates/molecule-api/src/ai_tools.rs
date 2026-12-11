@@ -21,6 +21,8 @@ static MASK: LazyLock<Regex> = LazyLock::new(|| {
 static TERMINAL_SEQUENCE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\x1b\[[0-?]*[ -/]*[@-~]").expect("valid terminal escape pattern")
 });
+static HTTP_URL: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"(?i)https?://[^\s"'<>)]+"#).expect("valid URL pattern"));
 
 pub fn shell_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\\''"))
@@ -43,7 +45,10 @@ pub fn strip_control_chars(value: &str) -> Cow<'_, str> {
 
 pub fn redact_secrets(value: &str) -> String {
     redact_lines(value, |line| {
-        let assignments = redact_assignment(line, false);
+        let signed_urls = HTTP_URL.replace_all(line, |capture: &regex_lite::Captures<'_>| {
+            redact_signed_url(&capture[0])
+        });
+        let assignments = redact_assignment(&signed_urls, false);
         redact_quoted(&assignments)
     })
 }
@@ -95,6 +100,53 @@ fn redact_lines(value: &str, redact: impl Fn(&str) -> String) -> String {
         output.push_str(end);
     }
     output
+}
+
+fn redact_signed_url(url: &str) -> String {
+    let Some((address, tail)) = url.split_once('?') else {
+        return url.to_owned();
+    };
+    let (query, fragment) = tail
+        .split_once('#')
+        .map_or((tail, None), |(query, fragment)| (query, Some(fragment)));
+    let mut redacted = String::with_capacity(url.len());
+    redacted.push_str(address);
+    redacted.push('?');
+    for (index, pair) in query.split('&').enumerate() {
+        if index > 0 {
+            redacted.push('&');
+        }
+        let Some((key, value)) = pair.split_once('=') else {
+            redacted.push_str(pair);
+            continue;
+        };
+        let name = url::form_urlencoded::parse(key.as_bytes())
+            .next()
+            .map(|(name, _)| name);
+        let signing_parameter = name.is_some_and(|name| {
+            [
+                "sig",
+                "signature",
+                "x-amz-signature",
+                "x-amz-security-token",
+                "x-goog-signature",
+            ]
+            .iter()
+            .any(|key| name.eq_ignore_ascii_case(key))
+        });
+        redacted.push_str(key);
+        redacted.push('=');
+        redacted.push_str(if signing_parameter && !value.is_empty() {
+            REDACTION_MASK
+        } else {
+            value
+        });
+    }
+    if let Some(fragment) = fragment {
+        redacted.push('#');
+        redacted.push_str(fragment);
+    }
+    redacted
 }
 
 fn redact_assignment(line: &str, source: bool) -> Cow<'_, str> {
