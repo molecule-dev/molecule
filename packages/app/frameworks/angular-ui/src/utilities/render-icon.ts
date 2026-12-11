@@ -131,11 +131,22 @@ export class MolIconSvg implements OnChanges {
     if (!changes.data) return
     const el = this.host.nativeElement
     const doc = el.ownerDocument
-    el.innerHTML = ''
+    // Use `textContent = ''` rather than `el.innerHTML = ''`: Domino (Angular SSR)
+    // implements `textContent` on SVGElement, whereas `SVGElement.innerHTML` throws NotYetImplemented.
+    el.textContent = ''
     const icon = changes.data.currentValue?.icon
     if (!icon) return
     if (icon.svg) {
-      el.innerHTML = icon.svg
+      // Domino implements `innerHTML` on HTMLElement, not SVGElement.
+      const wrapper = doc.createElement('div')
+      wrapper.innerHTML = `<svg xmlns="${SVG_NS}">${icon.svg}</svg>`
+      const parsed = wrapper.firstElementChild
+      if (parsed) {
+        for (const child of Array.from(parsed.childNodes)) {
+          const clone = child.cloneNode(true)
+          el.appendChild(clone)
+        }
+      }
       return
     }
     for (const p of icon.paths) {
