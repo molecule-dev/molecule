@@ -5682,6 +5682,12 @@
           "path": "go/infrastructure/defaultbonds/portable_published_test.go",
           "case": "TestPublishedHonoDefaultAccountRoutes",
           "receipt": "go/evidence/local-live-hono-defaults-6e5866442a.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/portable_published_test.go",
+          "case": "TestPublishedHonoDefaultAccountRoutes",
+          "receipt": "go/evidence/local-live-hono-portable-plan-ad66bf4a5d.json"
         }
       ],
       "implementation": [
@@ -30101,6 +30107,12 @@
           "path": "go/infrastructure/defaultbonds/portable_published_test.go",
           "case": "TestPublishedHonoDefaultAccountRoutes",
           "receipt": "go/evidence/local-live-hono-defaults-6e5866442a.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/portable_published_test.go",
+          "case": "TestPublishedHonoDefaultAccountRoutes",
+          "receipt": "go/evidence/local-live-hono-portable-plan-ad66bf4a5d.json"
         }
       ],
       "implementation": [
