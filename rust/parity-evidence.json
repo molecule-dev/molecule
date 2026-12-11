@@ -16123,18 +16123,26 @@
       {
         "case": "elasticsearch_index_protocol_scopes_mapping_crud_and_partial_bulk_outcomes",
         "mode": "stub-server",
-        "path": "rust/crates/search/tests/elasticsearch_contract.rs"
+        "path": "rust/crates/search/tests/elasticsearch_contract.rs",
+        "receipt": "rust/evidence/elasticsearch-published-loopback-contract.json"
       },
       {
         "case": "elasticsearch_search_protocol_preserves_browse_facets_highlights_and_autocomplete",
         "mode": "stub-server",
-        "path": "rust/crates/search/tests/elasticsearch_contract.rs"
+        "path": "rust/crates/search/tests/elasticsearch_contract.rs",
+        "receipt": "rust/evidence/elasticsearch-published-loopback-contract.json"
+      },
+      {
+        "case": "elasticsearch_published_provider_uses_the_same_search_and_index_protocol",
+        "mode": "stub-server",
+        "path": "rust/crates/search/tests/elasticsearch_contract.rs",
+        "receipt": "rust/evidence/elasticsearch-published-loopback-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/search/src/elasticsearch.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-search-meilisearch": {
     "checks": [
