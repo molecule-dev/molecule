@@ -7,6 +7,8 @@ use molecule_api::channel::{
     Attachment, AttachmentSource, ChannelError, ChannelProvider, Content, Features, InboundMessage,
     OutboundMessage, SendResult,
 };
+use molecule_api::middleware::validation::coerce_numeric_text;
+use molecule_api::secrets::{Definition, Definitions};
 use molecule_api_http::ai_transport::secure_endpoint;
 use molecule_api_http::{ServiceClient, json, send};
 use serde_json::{Value, json};
@@ -59,6 +61,26 @@ pub struct Telegram {
 }
 
 impl Telegram {
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register_many([
+            Definition {
+                help_url: Some("https://t.me/BotFather".to_owned()),
+                example: Some("123456789:ABC-DEF...".to_owned()),
+                ..Definition::required(
+                    "CHANNEL_TELEGRAM_BOT_TOKEN",
+                    "Telegram bot token — Create a bot with @BotFather in Telegram (/newbot) and copy the token.",
+                )
+            },
+            Definition {
+                required: false,
+                ..Definition::required(
+                    "CHANNEL_TELEGRAM_WEBHOOK_SECRET",
+                    "Telegram webhook secret — Secret token passed to setWebhook so Telegram signs updates. Auto-generated at scaffold — no manual setup needed.",
+                )
+            },
+        ]);
+    }
+
     pub fn new(
         token: Option<&str>,
         webhook_secret: Option<&str>,
@@ -181,7 +203,8 @@ impl ChannelProvider for Telegram {
         ]
         .into_iter()
         .map(|key| &payload[key])
-        .find(|value| value.is_object())
+        .find(|value| !value.is_null())
+        .filter(|value| value.is_object())
         {
             let sender = message
                 .get("from")
@@ -237,9 +260,13 @@ fn outbound(
         .as_deref()
         .filter(|value| !value.is_empty())
     {
-        body["message_thread_id"] = thread
-            .parse::<i64>()
-            .map_or_else(|_| Value::from(thread), Value::from);
+        let value = coerce_numeric_text(thread);
+        body["message_thread_id"] =
+            if value.fract() == 0.0 && (i64::MIN as f64..i64::MAX as f64).contains(&value) {
+                Value::from(value as i64)
+            } else {
+                serde_json::Number::from_f64(value).map_or_else(|| Value::from(thread), Value::from)
+            };
     }
     let text = message.text();
     if text.is_some_and(|value| !value.is_empty()) {
@@ -299,16 +326,16 @@ fn sender_id(value: &Value) -> Result<String, ChannelError> {
 
 fn scalar_id(value: &Value) -> Option<String> {
     value
-        .as_i64()
-        .filter(|id| id.unsigned_abs() <= 9_007_199_254_740_991)
-        .map(|id| id.to_string())
+        .as_f64()
+        .filter(|id| id.fract() == 0.0 && id.abs() <= 9_007_199_254_740_991.0)
+        .map(|id| (id as i64).to_string())
 }
 
 fn telegram_time(value: &Value) -> DateTime<Utc> {
     value
-        .as_i64()
-        .filter(|seconds| *seconds != 0)
-        .and_then(|seconds| DateTime::from_timestamp(seconds, 0))
+        .as_f64()
+        .filter(|seconds| *seconds != 0.0 && seconds.abs() <= 8.64e12)
+        .and_then(|seconds| DateTime::from_timestamp_millis((seconds * 1_000.0) as i64))
         .unwrap_or_else(Utc::now)
 }
 
