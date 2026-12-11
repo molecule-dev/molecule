@@ -29099,6 +29099,12 @@
         "path": "go/infrastructure/defaulthttp/published_test.go",
         "case": "TestPublishedExpressServerLifecycleAndResponses",
         "receipt": "go/evidence/local-live-express-server-933d472081.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaulthttp/published_test.go",
+        "case": "TestPublishedExpressServerLifecycleAndResponses",
+        "receipt": "go/evidence/local-live-express-health-head-7d7b766469.json"
       }
     ]
   },
@@ -29916,6 +29922,18 @@
         "path": "go/utilities/videorender/published_typescript_test.go",
         "case": "TestVideoHTTPResponsesMatchPublishedHandlers",
         "receipt": "go/evidence/local-live-video-http-routes-b2705dfff1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/videorender/published_typescript_test.go",
+        "case": "TestVideoHTTPResponsesMatchPublishedHandlers",
+        "receipt": "go/evidence/local-live-video-http-validation-56cba448a2.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/videorender/jobs_test.go",
+        "case": "TestVideoHTTPValidatorReceivesConfinedSources",
+        "receipt": "go/evidence/local-live-video-http-validation-56cba448a2.json"
       }
     ]
   },
