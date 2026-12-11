@@ -537,6 +537,57 @@ async fn postgres_identifiers_match_published_scalar_and_array_values() {
     assert_eq!(row["short_vectors"], r#"{"1 -2","",NULL}"#);
 }
 
+#[tokio::test]
+#[ignore = "requires isolated live PostgreSQL and the pinned published database provider"]
+async fn postgres_geometry_matches_published_objects_and_opaque_text() {
+    let url = test_url();
+    let postgres = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    let query = r#"
+        SELECT '(-3.5,5)'::point AS location,
+               point('-0'::float8,'Infinity'::float8) AS infinite_location,
+               ARRAY[point('NaN'::float8,'-0'::float8),NULL] AS unusual_points,
+               '[2:3][0:1]={{"(1,2)",NULL},{NULL,"(-2,3)"}}'::point[] AS points,
+               '<(1,2),3.5>'::circle AS outline,
+               circle(point(1,'NaN'::float8),'-0'::float8) AS unusual_circle,
+               ARRAY['<(1,2),3.5>'::circle, NULL, '<(1e-5,-0),1e15>'::circle] AS outlines,
+               '[(1,2),(3,4)]'::lseg AS segment,
+               ARRAY['[(1,2),(3,4)]'::lseg, NULL] AS segments,
+               '{1,2,3}'::line AS wire,
+               ARRAY['{1,2,3}'::line, NULL] AS wires,
+               '((0,1),(3,4))'::box AS bounds,
+               ARRAY['((0,1),(3,4))'::box, NULL] AS boxes,
+               array_fill('((0,1),(3,4))'::box, ARRAY[1,2], ARRAY[0,3]) AS bounded_boxes,
+               '[(-1.1e-5,-0),(1.01e15,5e-324)]'::path AS open_path,
+               '((1,2),(3,4))'::path AS closed_path,
+               ARRAY['[(1,2),(3,4)]'::path, '((1,2),(3,4))'::path, NULL] AS paths,
+               '((0,0),(2,0),(1,2))'::polygon AS region,
+               ARRAY['((0,0),(2,0),(1,2))'::polygon, NULL] AS regions,
+               ARRAY[]::point[] AS empty_points,
+               NULL::box AS missing_bounds
+    "#;
+    let plain = postgres.query(query, &[]).await;
+    let bound = postgres
+        .query(
+            &format!("{query} WHERE $1::text = 'rust-geometry'"),
+            &[Parameter::Text("rust-geometry")],
+        )
+        .await;
+    postgres.close().await;
+    let reference = decode_reference(published_result(url, query.to_owned()).await.unwrap());
+    assert_eq!(wire_report(plain.unwrap()), reference);
+    assert_eq!(wire_report(bound.unwrap()), reference);
+    let row = &reference["rows"][0];
+    assert_eq!(row["infinite_location"], json!({"x": 0,"y": null}));
+    assert_eq!(row["unusual_circle"], json!({"x": 1,"y": null,"radius": 0}));
+    assert_eq!(row["open_path"], "[(-1.1e-05,-0),(1.01e+15,5e-324)]");
+    assert_eq!(
+        row["bounded_boxes"],
+        "[0:0][3:4]={{(3,4),(0,1);(3,4),(0,1)}}"
+    );
+}
+
 async fn published_result(url: String, query: String) -> io::Result<Output> {
     let module = std::env::var_os("MOLECULE_TEST_POSTGRES_ARRAY_JS_MODULE").unwrap();
     tokio::task::spawn_blocking(move || {

@@ -18,6 +18,10 @@ pub(super) struct Array {
 
 impl Array {
     pub(super) fn to_postgres_text(&self) -> Option<String> {
+        self.to_postgres_text_delimited(',')
+    }
+
+    pub(super) fn to_postgres_text_delimited(&self, delimiter: char) -> Option<String> {
         let mut text = String::new();
         if self
             .dimensions
@@ -31,7 +35,7 @@ impl Array {
             }
             text.push('=');
         }
-        write_text_array(&self.elements, &mut text)?;
+        write_text_array(&self.elements, delimiter, &mut text)?;
         Some(text)
     }
 }
@@ -107,31 +111,30 @@ pub(super) fn read_i32(input: &mut &[u8]) -> Option<i32> {
     Some(i32::from_be_bytes(*value))
 }
 
-fn write_text_array(value: &Value, output: &mut String) -> Option<()> {
+fn write_text_array(value: &Value, delimiter: char, output: &mut String) -> Option<()> {
     match value {
         Value::Array(elements) => {
             output.push('{');
             for (index, element) in elements.iter().enumerate() {
                 if index != 0 {
-                    output.push(',');
+                    output.push(delimiter);
                 }
-                write_text_array(element, output)?;
+                write_text_array(element, delimiter, output)?;
             }
             output.push('}');
         }
-        Value::String(element) => write_text_element(element, output),
+        Value::String(element) => write_text_element(element, delimiter, output),
         Value::Null => output.push_str("NULL"),
         _ => return None,
     }
     Some(())
 }
 
-fn write_text_element(element: &str, output: &mut String) {
+fn write_text_element(element: &str, delimiter: char, output: &mut String) {
     if element.is_empty()
         || element.eq_ignore_ascii_case("NULL")
-        || element.contains([
-            ',', '{', '}', '"', '\\', ' ', '\t', '\n', '\x0b', '\x0c', '\r',
-        ])
+        || element.contains(delimiter)
+        || element.contains(['{', '}', '"', '\\', ' ', '\t', '\n', '\x0b', '\x0c', '\r'])
     {
         output.push('"');
         for character in element.chars() {

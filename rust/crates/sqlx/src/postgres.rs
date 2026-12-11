@@ -22,7 +22,7 @@ use serde_json::{Map, Value};
 use sqlx::postgres::{
     PgColumn, PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode, PgTypeInfo, PgTypeKind,
     PgValueFormat, PgValueRef,
-    types::{Oid, PgInterval},
+    types::{Oid, PgCircle, PgInterval, PgPoint},
 };
 use sqlx::{
     Column, ConnectOptions, Connection as _, Either, Executor, Row as _, Statement as _, Type,
@@ -35,6 +35,7 @@ use crate::FailureReporter;
 use crate::adapter::{implement_pool, register_database_lifecycle};
 
 mod binary_array;
+mod geometry;
 mod identifiers;
 mod inspection;
 mod network_array;
@@ -579,6 +580,8 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
                 display.decode(raw, index)?
             } else if let Some(display) = identifiers::Display::for_type(column.type_info()) {
                 display.decode(raw, index)?
+            } else if let Some(display) = geometry::Display::for_type(column.type_info()) {
+                display.decode(raw, index)?
             } else {
                 match column.type_info().name() {
                     "BOOL" => Cell::Boolean(row.try_get(index)?),
@@ -586,6 +589,10 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
                     "INT4" => Cell::Integer(i64::from(row.try_get::<i32, _>(index)?)),
                     "INT8" => Cell::Integer(row.try_get(index)?),
                     "OID" => Cell::Integer(i64::from(row.try_get::<Oid, _>(index)?.0)),
+                    "POINT" => Cell::Json(geometry::point_json(row.try_get::<PgPoint, _>(index)?)),
+                    "CIRCLE" => {
+                        Cell::Json(geometry::circle_json(row.try_get::<PgCircle, _>(index)?))
+                    }
                     "FLOAT4" => Cell::Float(f64::from(row.try_get::<f32, _>(index)?)),
                     "FLOAT8" => Cell::Float(row.try_get(index)?),
                     "BYTEA" => Cell::Bytes(row.try_get(index)?),
@@ -627,6 +634,7 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
                         parse_array::<i64>(row, index, |item| Value::String(item.to_string()))?
                     }
                     "OID[]" => parse_array::<Oid>(row, index, |item| Value::from(item.0))?,
+                    "POINT[]" => parse_array::<PgPoint>(row, index, geometry::point_json)?,
                     "FLOAT4[]" => parse_array::<f32>(row, index, |item| {
                         // The pg text protocol exposes the shortest float4 decimal.
                         item.to_string()
@@ -878,6 +886,16 @@ fn parse_opaque_array(
     element_oid: u32,
     element: impl Fn(&[u8]) -> Option<String>,
 ) -> Result<Cell, sqlx::Error> {
+    parse_opaque_array_delimited(raw, index, element_oid, element, ',')
+}
+
+fn parse_opaque_array_delimited(
+    raw: PgValueRef<'_>,
+    index: usize,
+    element_oid: u32,
+    element: impl Fn(&[u8]) -> Option<String>,
+    delimiter: char,
+) -> Result<Cell, sqlx::Error> {
     if matches!(raw.format(), PgValueFormat::Text) {
         return raw
             .as_str()
@@ -889,7 +907,7 @@ fn parse_opaque_array(
         .and_then(|bytes| {
             binary_array::decode(bytes, element_oid, |part| element(part).map(Value::String))
         })
-        .and_then(|array| array.to_postgres_text())
+        .and_then(|array| array.to_postgres_text_delimited(delimiter))
         .map(Cell::Text)
         .ok_or_else(|| invalid_display_value(index))
 }
@@ -995,6 +1013,7 @@ fn array_element_decoder(oid: u32) -> Option<ArrayElementDecoder> {
         25 | 1042 | 1043 => |bytes| Some(Value::from(std::str::from_utf8(bytes).ok()?)),
         26 => |bytes| Some(Value::from(u32::from_be_bytes(bytes.try_into().ok()?))),
         114 => |bytes| serde_json::from_slice(bytes).ok(),
+        600 => geometry::decode_point_json,
         700 => |bytes| {
             Some(
                 f32::from_be_bytes(bytes.try_into().ok()?)
