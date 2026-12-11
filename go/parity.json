@@ -3364,6 +3364,18 @@
           "path": "go/core/aitools/playwright_artifacts_test.go",
           "case": "TestReadPlaywrightRunReportRetainsTheSanitizedFailure",
           "receipt": "go/evidence/stub-server-playwright-retention-51965e2194.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/core/aitools/playwright_trace_test.go",
+          "case": "TestPlaywrightTraceBoundsAndRedactsNetworkEvidence",
+          "receipt": "go/evidence/stub-server-go-trace-c8e52c1a58.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/core/aitools/playwright_trace_test.go",
+          "case": "TestReadRealChromiumTraceRequests",
+          "receipt": "go/evidence/stub-server-go-trace-c8e52c1a58.json"
         }
       ],
       "implementation": [
@@ -3382,7 +3394,8 @@
         "go/core/aitools/suite_summary.go",
         "go/core/aitools/cut_run.go",
         "go/core/aitools/no_test_run.go",
-        "go/core/aitools/playwright_artifacts.go"
+        "go/core/aitools/playwright_artifacts.go",
+        "go/core/aitools/playwright_trace.go"
       ]
     },
     "@molecule/api-ai-translation": {
