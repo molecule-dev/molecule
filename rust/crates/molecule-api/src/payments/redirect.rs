@@ -1,6 +1,7 @@
 //! Same-origin redirects shared by hosted checkout and customer portals.
 
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
+use serde::{Deserialize, Serialize};
 use url::Url;
 
 /// Default application route for verifying a completed hosted checkout.
@@ -33,9 +34,20 @@ const QUERY_VALUE: &AsciiSet = &CONTROLS
     .add(b'}');
 
 /// Hosted checkout return addresses. The success URL can contain a literal provider placeholder.
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CheckoutRedirects {
     pub success_url: String,
     pub cancel_url: String,
+}
+
+/// Checkout return addresses together with the resolved application origin metadata.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResolvedCheckoutRedirects {
+    pub success_url: String,
+    pub cancel_url: String,
+    pub app_origin: String,
+    pub using_fallback_origin: bool,
 }
 
 /// A validated HTTP application origin without credentials or a route.
@@ -111,6 +123,56 @@ impl AppOrigin {
         Ok(fallback)
     }
 
+    /// Return the normalized HTTP origin (`scheme://host[:port]`).
+    pub fn as_str(&self) -> &str {
+        &self.origin
+    }
+
+    /// Build hosted checkout redirects with origin metadata using configured or environment paths.
+    pub fn resolve_checkout_urls(
+        &self,
+        provider: &str,
+        session_id_token: Option<&str>,
+        updated_path: Option<&str>,
+        cancel_path: Option<&str>,
+    ) -> Result<ResolvedCheckoutRedirects, InvalidRedirect> {
+        let redirects =
+            self.checkout_urls(provider, session_id_token, updated_path, cancel_path)?;
+        Ok(ResolvedCheckoutRedirects {
+            success_url: redirects.success_url,
+            cancel_url: redirects.cancel_url,
+            app_origin: self.origin.clone(),
+            using_fallback_origin: self.using_fallback_origin,
+        })
+    }
+
+    /// Build hosted checkout redirects reading `PAYMENTS_PLAN_UPDATED_PATH` and
+    /// `PAYMENTS_CHECKOUT_CANCEL_PATH` from the environment when not overridden.
+    pub fn checkout_urls_from_env(
+        &self,
+        provider: &str,
+        session_id_token: Option<&str>,
+    ) -> Result<ResolvedCheckoutRedirects, InvalidRedirect> {
+        let updated = std::env::var("PAYMENTS_PLAN_UPDATED_PATH").ok();
+        let cancel = std::env::var("PAYMENTS_CHECKOUT_CANCEL_PATH").ok();
+        self.resolve_checkout_urls(
+            provider,
+            session_id_token,
+            updated.as_deref(),
+            cancel.as_deref(),
+        )
+    }
+
+    /// Build a billing portal return URL reading `PAYMENTS_BILLING_RETURN_PATH` as fallback.
+    pub fn portal_url_from_env(
+        &self,
+        requested_path: Option<&str>,
+        legacy_url: Option<&str>,
+    ) -> Result<String, InvalidRedirect> {
+        let configured = std::env::var("PAYMENTS_BILLING_RETURN_PATH").ok();
+        self.portal_url(requested_path, legacy_url, configured.as_deref())
+    }
+
     /// Build hosted checkout redirects from application-relative configured paths.
     pub fn checkout_urls(
         &self,
@@ -184,6 +246,24 @@ impl AppOrigin {
         }
         Ok(format!("{}{path}", self.origin))
     }
+}
+
+/// Resolve checkout redirect URLs from the process environment (`APP_ORIGIN`, `ORIGIN`, `PORT`,
+/// `PAYMENTS_PLAN_UPDATED_PATH`, `PAYMENTS_CHECKOUT_CANCEL_PATH`).
+pub fn resolve_checkout_redirect_urls(
+    provider: &str,
+    session_id_token: Option<&str>,
+) -> Result<ResolvedCheckoutRedirects, InvalidRedirect> {
+    AppOrigin::from_environment()?.checkout_urls_from_env(provider, session_id_token)
+}
+
+/// Resolve a billing portal return URL from the process environment (`APP_ORIGIN`, `ORIGIN`,
+/// `PORT`, `PAYMENTS_BILLING_RETURN_PATH`).
+pub fn resolve_billing_portal_return_url(
+    requested_path: Option<&str>,
+    legacy_url: Option<&str>,
+) -> Result<String, InvalidRedirect> {
+    AppOrigin::from_environment()?.portal_url_from_env(requested_path, legacy_url)
 }
 
 fn safe_path(path: &str) -> bool {

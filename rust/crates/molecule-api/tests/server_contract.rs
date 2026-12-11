@@ -352,3 +352,289 @@ async fn body_parser_bond_keeps_raw_json_and_applies_typed_route_options() {
         assert_eq!(payload(response.into_body()).await, expected);
     }
 }
+
+#[tokio::test]
+async fn server_router_applies_security_headers_and_preserves_downstream_overrides() {
+    let api = Router::new()
+        .route("/default", get(|| async { "ok" }))
+        .route(
+            "/custom",
+            get(|| async { ([("x-frame-options", "SAMEORIGIN")], "ok") }),
+        );
+    let dev_app = server::router_with_options(
+        Router::new(),
+        api.clone(),
+        Router::new(),
+        Arc::new(Registry::default()),
+        Arc::new(Ready(true)),
+        Cors::default(),
+        false,
+    );
+    let resp = dev_app
+        .clone()
+        .oneshot(Request::get("/api/default").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(resp.headers()["x-content-type-options"], "nosniff");
+    assert_eq!(resp.headers()["x-frame-options"], "DENY");
+    assert_eq!(resp.headers()["x-xss-protection"], "0");
+    assert_eq!(
+        resp.headers()["referrer-policy"],
+        "strict-origin-when-cross-origin"
+    );
+    assert_eq!(
+        resp.headers()["content-security-policy"],
+        "frame-ancestors 'none'"
+    );
+    assert!(!resp.headers().contains_key("strict-transport-security"));
+
+    let custom = dev_app
+        .oneshot(Request::get("/api/custom").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(custom.headers()["x-frame-options"], "SAMEORIGIN");
+
+    let prod_app = server::router_with_options(
+        Router::new(),
+        api,
+        Router::new(),
+        Arc::new(Registry::default()),
+        Arc::new(Ready(true)),
+        Cors::default(),
+        true,
+    );
+    let prod_resp = prod_app
+        .oneshot(Request::get("/health").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(
+        prod_resp.headers()["strict-transport-security"],
+        "max-age=31536000; includeSubDomains; preload"
+    );
+}
+
+#[tokio::test]
+async fn server_error_classification_and_factory_boot_lifecycle_match_contract() {
+    use molecule_api::{
+        error_tracking::{Context, ERROR_TRACKING, ErrorTrackingProvider, Severity, TrackingError},
+        logger::{Entry, LOGGER, Level, Logger},
+        server::{
+            DEFAULT_PORT, ServerErrorKind, ServerFactory, ServerLifecycleOptions,
+            classify_tagged_error, error_response, resolve_port,
+        },
+    };
+    use std::sync::Mutex;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+    use tokio::sync::oneshot;
+
+    assert_eq!(resolve_port(None), DEFAULT_PORT);
+    assert_eq!(resolve_port(Some("0")), DEFAULT_PORT);
+    assert_eq!(resolve_port(Some("abc")), DEFAULT_PORT);
+    assert_eq!(resolve_port(Some(" 8080 ")), 8080);
+
+    // Tagged error classification requires both status and non-empty errorKey
+    assert!(classify_tagged_error(Some(StatusCode::FORBIDDEN), None, Some("denied")).is_none());
+    assert!(
+        classify_tagged_error(Some(StatusCode::FORBIDDEN), Some("  "), Some("denied")).is_none()
+    );
+    let tagged = classify_tagged_error(
+        Some(StatusCode::SERVICE_UNAVAILABLE),
+        Some("config.notConfigured"),
+        None,
+    )
+    .unwrap();
+    assert_eq!(tagged.message.as_deref(), Some("Error"));
+
+    #[derive(Default)]
+    struct TestLogger(Mutex<Vec<(Level, String)>>);
+    impl Logger for TestLogger {
+        fn emit(&self, entry: Entry<'_>) {
+            self.0
+                .lock()
+                .unwrap()
+                .push((entry.level, entry.message.to_owned()));
+        }
+    }
+    #[derive(Default)]
+    struct TestTracker(Mutex<Vec<(Value, Option<String>)>>);
+    impl ErrorTrackingProvider for TestTracker {
+        fn capture_exception(
+            &self,
+            error: &Value,
+            context: Option<&Context>,
+        ) -> Result<Option<String>, TrackingError> {
+            self.0.lock().unwrap().push((
+                error.clone(),
+                context
+                    .and_then(|ctx| ctx.request.as_ref())
+                    .and_then(|req| req.url.clone()),
+            ));
+            Ok(Some("evt-1".to_owned()))
+        }
+        fn capture_message(
+            &self,
+            _message: &str,
+            _level: Severity,
+            _context: Option<&Context>,
+        ) -> Result<Option<String>, TrackingError> {
+            Ok(None)
+        }
+    }
+
+    let bonds = Arc::new(Registry::default());
+    let logger = Arc::new(TestLogger::default());
+    let tracker = Arc::new(TestTracker::default());
+    bonds.bond(LOGGER, logger.clone());
+    bonds.bond(ERROR_TRACKING, tracker.clone());
+
+    let unauth = error_response(
+        &bonds,
+        &axum::http::Method::GET,
+        "/api/me",
+        ServerErrorKind::Unauthorized {
+            trailing_period: true,
+        },
+    );
+    assert_eq!(unauth.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        to_bytes(unauth.into_body(), 1024).await.unwrap(),
+        "Unauthorized."
+    );
+    assert!(logger.0.lock().unwrap().is_empty());
+    assert!(tracker.0.lock().unwrap().is_empty());
+
+    let tagged_4xx = error_response(
+        &bonds,
+        &axum::http::Method::POST,
+        "/api/items",
+        ServerErrorKind::Tagged(
+            classify_tagged_error(
+                Some(StatusCode::BAD_REQUEST),
+                Some("item.invalid"),
+                Some("Bad item"),
+            )
+            .unwrap(),
+        ),
+    );
+    assert_eq!(tagged_4xx.status(), StatusCode::BAD_REQUEST);
+    assert!(logger.0.lock().unwrap().is_empty());
+    assert!(tracker.0.lock().unwrap().is_empty());
+
+    let tagged_503 = error_response(
+        &bonds,
+        &axum::http::Method::POST,
+        "/api/billing",
+        ServerErrorKind::Tagged(tagged),
+    );
+    assert_eq!(tagged_503.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(logger.0.lock().unwrap().len(), 1);
+    assert_eq!(logger.0.lock().unwrap()[0].0, Level::Warn);
+    assert!(tracker.0.lock().unwrap().is_empty());
+
+    let unexpected = error_response(
+        &bonds,
+        &axum::http::Method::GET,
+        "/api/boom",
+        ServerErrorKind::Unexpected {
+            message: "secret sql stack".to_owned(),
+        },
+    );
+    assert_eq!(unexpected.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(
+        payload(unexpected.into_body()).await,
+        json!({"error": "Internal Server Error"})
+    );
+    assert_eq!(tracker.0.lock().unwrap().len(), 1);
+    assert_eq!(tracker.0.lock().unwrap()[0].1.as_deref(), Some("/api/boom"));
+
+    // ServerFactory boot ordering + pre_api_router + pre_body_parser + loopback graceful shutdown
+    let order = Arc::new(Mutex::new(Vec::<&'static str>::new()));
+    let o1 = Arc::clone(&order);
+    let o2 = Arc::clone(&order);
+    let o3 = Arc::clone(&order);
+    let o4 = Arc::clone(&order);
+    let o5 = Arc::clone(&order);
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
+
+    let factory = ServerFactory::new(Arc::clone(&bonds), Arc::new(Ready(true)), move || {
+        o4.lock().unwrap().push("router");
+        Ok(Router::new().route("/ping", get(|| async { "pong" })))
+    })
+    .with_production(false)
+    .with_lifecycle(ServerLifecycleOptions {
+        disabled: true,
+        ..ServerLifecycleOptions::default()
+    })
+    .with_migrations(move || {
+        Box::pin(async move {
+            o1.lock().unwrap().push("migrations");
+            Ok(())
+        })
+    })
+    .with_setup_bonds(move || {
+        Box::pin(async move {
+            o2.lock().unwrap().push("bonds");
+            Ok(())
+        })
+    })
+    .with_post_bonds_setup(move || {
+        Box::pin(async move {
+            o3.lock().unwrap().push("post_bonds");
+            Ok(())
+        })
+    })
+    .with_pre_api_router(|| Ok(Router::new().route("/root-ok", get(|| async { "root" }))))
+    .with_pre_body_parser(|| Ok(Router::new().route("/raw-hook", get(|| async { "raw" }))));
+
+    factory.register_server_created_hook(move |bound| {
+        assert_eq!(bound, addr);
+        o5.lock().unwrap().push("server_created");
+    });
+
+    let server_task = tokio::spawn(async move {
+        factory
+            .start_on(listener, async {
+                let _ = shutdown_rx.await;
+            })
+            .await
+            .unwrap();
+    });
+
+    // Hit /api/ping, /root-ok, and /api/raw-hook over real TCP loopback
+    let mut stream = TcpStream::connect(addr).await.unwrap();
+    stream
+        .write_all(b"GET /api/ping HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        .await
+        .unwrap();
+    let mut response_text = String::new();
+    stream.read_to_string(&mut response_text).await.unwrap();
+    assert!(response_text.starts_with("HTTP/1.1 200 OK"));
+    assert!(response_text.contains("x-content-type-options: nosniff"));
+    assert!(response_text.ends_with("pong"));
+
+    let mut root_stream = TcpStream::connect(addr).await.unwrap();
+    root_stream
+        .write_all(b"GET /root-ok HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        .await
+        .unwrap();
+    let mut root_text = String::new();
+    root_stream.read_to_string(&mut root_text).await.unwrap();
+    assert!(root_text.ends_with("root"));
+
+    let _ = shutdown_tx.send(());
+    server_task.await.unwrap();
+    assert_eq!(
+        *order.lock().unwrap(),
+        vec![
+            "migrations",
+            "bonds",
+            "post_bonds",
+            "router",
+            "server_created"
+        ]
+    );
+}

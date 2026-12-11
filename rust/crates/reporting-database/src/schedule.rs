@@ -66,6 +66,26 @@ pub struct FailedReport {
     pub error: String,
 }
 
+pub fn is_schedule_due(schedule: &StoredSchedule, now: DateTime<Utc>) -> Result<bool, ReportError> {
+    let cron = Cron::parse(&schedule.report.schedule)?;
+    if !cron.matches(now) {
+        return Ok(false);
+    }
+    let (first, next) = minute_window(now)?;
+    Ok(schedule
+        .last_run_at
+        .is_none_or(|last| last < first || last >= next))
+}
+
+fn minute_window(now: DateTime<Utc>) -> Result<(DateTime<Utc>, DateTime<Utc>), ReportError> {
+    let first = DateTime::from_timestamp(now.timestamp().div_euclid(60) * 60, 0)
+        .ok_or(ReportError::InvalidSchedule)?;
+    let next = first
+        .checked_add_signed(TimeDelta::minutes(1))
+        .ok_or(ReportError::InvalidSchedule)?;
+    Ok((first, next))
+}
+
 impl DatabaseReporting {
     pub(crate) async fn ensure_schedules(&self) -> Result<(), DatabaseError> {
         let table = self.schedules.clone();
@@ -207,11 +227,7 @@ impl DatabaseReporting {
         options: DueOptions<'_>,
     ) -> Result<DueRun, ReportError> {
         let DueOptions { now, due } = options;
-        let first = DateTime::from_timestamp(now.timestamp().div_euclid(60) * 60, 0)
-            .ok_or(ReportError::InvalidSchedule)?;
-        let next = first
-            .checked_add_signed(TimeDelta::minutes(1))
-            .ok_or(ReportError::InvalidSchedule)?;
+        let window = minute_window(now)?;
         let mut outcome = DueRun::default();
         let endpoint = format!(
             "SELECT id,name,query,format,schedule,recipients,created_at,last_run_at FROM {} ORDER BY created_at,id",
@@ -229,13 +245,8 @@ impl DatabaseReporting {
             let is_due = if let Some(due) = due {
                 due(&schedule, now)
             } else {
-                match Cron::parse(&schedule.report.schedule) {
-                    Ok(cron) => {
-                        cron.matches(now)
-                            && schedule
-                                .last_run_at
-                                .is_none_or(|last| last < first || last >= next)
-                    }
+                match is_schedule_due(&schedule, now) {
+                    Ok(due) => due,
                     Err(error) => {
                         outcome.failed.push(failed(id, &error));
                         continue;
@@ -247,7 +258,8 @@ impl DatabaseReporting {
                 continue;
             }
             let token = Uuid::new_v4().to_string();
-            if !self.claim(id, &token, first, next).await? {
+            let same_minute_guard = if due.is_some() { None } else { Some(window) };
+            if !self.claim(id, &token, same_minute_guard).await? {
                 outcome.skipped.push(id);
                 continue;
             }
@@ -287,31 +299,48 @@ impl DatabaseReporting {
         &self,
         id: Uuid,
         token: &str,
-        first: DateTime<Utc>,
-        next: DateTime<Utc>,
+        same_minute_guard: Option<(DateTime<Utc>, DateTime<Utc>)>,
     ) -> Result<bool, ReportError> {
         let wall = Utc::now();
         let until = wall + TimeDelta::seconds(LEASE_SECONDS);
-        let sql = format!(
-            r#"UPDATE {} SET claim_token = $1, claimed_until = $2
-            WHERE id = $3 AND (claimed_until IS NULL OR claimed_until <= $4)
-            AND (last_run_at IS NULL OR last_run_at < $5 OR last_run_at >= $6) RETURNING id"#,
-            self.schedules
-        );
-        let result = self
-            .database
-            .query(
-                &sql,
-                &[
-                    Parameter::Text(token),
-                    Parameter::Timestamp(until),
-                    Parameter::Text(&id.to_string()),
-                    Parameter::Timestamp(wall),
-                    Parameter::Timestamp(first),
-                    Parameter::Timestamp(next),
-                ],
-            )
-            .await?;
+        let result = if let Some((first, next)) = same_minute_guard {
+            let sql = format!(
+                r#"UPDATE {} SET claim_token = $1, claimed_until = $2
+                WHERE id = $3 AND (claimed_until IS NULL OR claimed_until <= $4)
+                AND (last_run_at IS NULL OR last_run_at < $5 OR last_run_at >= $6) RETURNING id"#,
+                self.schedules
+            );
+            self.database
+                .query(
+                    &sql,
+                    &[
+                        Parameter::Text(token),
+                        Parameter::Timestamp(until),
+                        Parameter::Text(&id.to_string()),
+                        Parameter::Timestamp(wall),
+                        Parameter::Timestamp(first),
+                        Parameter::Timestamp(next),
+                    ],
+                )
+                .await?
+        } else {
+            let sql = format!(
+                r#"UPDATE {} SET claim_token = $1, claimed_until = $2
+                WHERE id = $3 AND (claimed_until IS NULL OR claimed_until <= $4) RETURNING id"#,
+                self.schedules
+            );
+            self.database
+                .query(
+                    &sql,
+                    &[
+                        Parameter::Text(token),
+                        Parameter::Timestamp(until),
+                        Parameter::Text(&id.to_string()),
+                        Parameter::Timestamp(wall),
+                    ],
+                )
+                .await?
+        };
         Ok(!result.rows.is_empty())
     }
 

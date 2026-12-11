@@ -38,7 +38,7 @@ pub(crate) fn event(mut row: Row) -> Result<Event, DatabaseError> {
         action: text(&mut row, "action")?,
         from_state: text(&mut row, "fromState")?,
         to_state: text(&mut row, "toState")?,
-        data: json(&mut row, "data")?,
+        data: optional_event_json(&mut row, "data"),
         created_at: timestamp(&mut row, "createdAt")?,
     })
 }
@@ -55,6 +55,16 @@ fn timestamp(row: &mut Row, key: &str) -> Result<String, DatabaseError> {
                 .to_rfc3339_opts(SecondsFormat::Millis, true)
         })
         .map_err(|_| decode())
+}
+
+fn optional_event_json<T: DeserializeOwned>(row: &mut Row, key: &str) -> Option<T> {
+    match row.remove(key) {
+        Some(Cell::Json(Value::String(value)) | Cell::Text(value)) if !value.is_empty() => {
+            serde_json::from_str(&value).ok()
+        }
+        Some(Cell::Json(value)) if !value.is_null() => serde_json::from_value(value).ok(),
+        _ => None,
+    }
 }
 
 fn json<T: DeserializeOwned>(row: &mut Row, key: &str) -> Result<Option<T>, DatabaseError> {

@@ -321,3 +321,156 @@ fn serialize(mut document: Pdf) -> Vec<u8> {
     document.save_to(&mut bytes).unwrap();
     bytes
 }
+
+#[tokio::test]
+async fn native_pdf_validates_limits_config_owner_only_encryption_and_metadata_bounds() {
+    use molecule_api::{
+        bond::Registry,
+        document_text::{DOCUMENT_TEXT, extract as extract_bonded},
+    };
+    use molecule_api_document_text_pdfjs::{DOCUMENT_TEXT_LIMITS, PdfTextConfig, create_provider};
+
+    assert_eq!(DOCUMENT_TEXT_LIMITS.max_text_chars, 500_000);
+    assert_eq!(DOCUMENT_TEXT_LIMITS.max_pages, 500);
+    assert_eq!(DOCUMENT_TEXT_LIMITS.max_password_chars, 256);
+
+    let provider = create_provider(PdfTextConfig::default()).unwrap();
+    assert_eq!(provider.name(), "pdfjs");
+
+    // Rejects invalid configs
+    assert!(matches!(
+        create_provider(PdfTextConfig {
+            max_pages: Some(0),
+            ..PdfTextConfig::default()
+        }),
+        Err(DocumentTextError::InvalidInput)
+    ));
+    assert!(matches!(
+        create_provider(PdfTextConfig {
+            max_pages: Some(501),
+            ..PdfTextConfig::default()
+        }),
+        Err(DocumentTextError::InvalidInput)
+    ));
+    assert!(matches!(
+        create_provider(PdfTextConfig {
+            max_text_chars: Some(MAX_TEXT_CHARS + 1),
+            ..PdfTextConfig::default()
+        }),
+        Err(DocumentTextError::InvalidInput)
+    ));
+
+    let plain = serialize(sample());
+    // Refuses empty bytes, empty password, and overlong UTF-16 password
+    assert!(matches!(
+        provider
+            .extract(
+                Document {
+                    data: &[],
+                    password: None,
+                },
+                Options::default()
+            )
+            .await,
+        Err(DocumentTextError::InvalidInput)
+    ));
+    assert!(matches!(
+        provider
+            .extract(
+                Document {
+                    data: &plain,
+                    password: Some(""),
+                },
+                Options::default()
+            )
+            .await,
+        Err(DocumentTextError::InvalidInput)
+    ));
+    let long_pw = "🚀".repeat(MAX_PASSWORD_CHARS / 2 + 1);
+    assert!(matches!(
+        provider
+            .extract(
+                Document {
+                    data: &plain,
+                    password: Some(&long_pw),
+                },
+                Options::default()
+            )
+            .await,
+        Err(DocumentTextError::InvalidInput)
+    ));
+
+    // Owner-password-only encrypted PDF opens without caller password (empty user password)
+    let mut owner_only = sample();
+    let filter: Arc<dyn CryptFilter> = Arc::new(Aes128CryptFilter);
+    let settings = EncryptionVersion::V4 {
+        document: &owner_only,
+        encrypt_metadata: true,
+        crypt_filters: BTreeMap::from([(b"StdCF".to_vec(), filter)]),
+        stream_filter: b"StdCF".to_vec(),
+        string_filter: b"StdCF".to_vec(),
+        owner_password: "rust-owner-secret",
+        user_password: "",
+        permissions: Permissions::all(),
+    };
+    owner_only
+        .encrypt(&EncryptionState::try_from(settings).unwrap())
+        .unwrap();
+    let owner_bytes = serialize(owner_only);
+    let opened = provider
+        .extract(
+            Document {
+                data: &owner_bytes,
+                password: None,
+            },
+            Options::default(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(opened.text, "Rust first page.\n\nRust second page.");
+
+    // Metadata bounds: trims BOM/whitespace, caps at 2000 UTF-16 units without splitting surrogates, reads all 5 fields
+    let mut meta_doc = sample();
+    let info = meta_doc.add_object(dictionary! {
+        "Title" => text_string(&format!("\u{feff}{}x", "🚀".repeat(1000))),
+        "Author" => text_string("  Author  "),
+        "Subject" => text_string("\u{feff}Subject\u{feff}"),
+        "Creator" => text_string("CreatorTool"),
+        "Producer" => text_string("ProducerLib"),
+    });
+    meta_doc.trailer.set("Info", info);
+    let meta_bytes = serialize(meta_doc);
+    let meta_result = provider
+        .extract(
+            Document {
+                data: &meta_bytes,
+                password: None,
+            },
+            Options::default(),
+        )
+        .await
+        .unwrap();
+    let info = meta_result.info.unwrap();
+    assert_eq!(info.title.as_deref(), Some("🚀".repeat(1000).as_str()));
+    assert_eq!(info.author.as_deref(), Some("Author"));
+    assert_eq!(info.subject.as_deref(), Some("Subject"));
+    assert_eq!(info.creator.as_deref(), Some("CreatorTool"));
+    assert_eq!(info.producer.as_deref(), Some("ProducerLib"));
+
+    // Works through the Registry bond accessor
+    let registry = Registry::default();
+    registry
+        .register(DOCUMENT_TEXT, Arc::new(provider))
+        .unwrap();
+    let bonded = extract_bonded(
+        &registry,
+        Document {
+            data: &plain,
+            password: None,
+        },
+        Options::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(bonded.page_count, 2);
+}

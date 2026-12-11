@@ -28,8 +28,9 @@ use serde_json::Value;
 use tokio::{sync::Semaphore, time::sleep};
 use uuid::Uuid;
 
+pub use molecule_api_http::outbound::{is_private_host, is_public_address};
 pub use network::Destinations;
-pub use queue::{Queue, QueueOptions};
+pub use queue::{JobStatus, Queue, QueueOptions};
 
 const WEBHOOK_EVENT: HeaderName = HeaderName::from_static("x-webhook-event");
 const WEBHOOK_DELIVERY: HeaderName = HeaderName::from_static("x-webhook-delivery-id");
@@ -140,7 +141,10 @@ impl Payload {
 
 impl Http {
     pub fn new(options: Options) -> Result<Self, WebhookError> {
-        if options.retries > MAX_RETRIES || reserved(&options.signature_header) {
+        if options.timeout.is_zero()
+            || options.retries > MAX_RETRIES
+            || reserved(&options.signature_header)
+        {
             return Err(WebhookError::InvalidInput);
         }
         let client = options.destinations.client(options.timeout)?;
@@ -380,14 +384,16 @@ impl WebhookProvider for Http {
         webhook_id: &str,
         page: Page,
     ) -> Result<Vec<Delivery>, WebhookError> {
-        Ok(self
-            .state
-            .read()
-            .expect("webhook state lock poisoned")
+        let state = self.state.read().expect("webhook state lock poisoned");
+        let mut entries = state
             .attempts
             .values()
             .rev()
             .filter(|attempt| attempt.result.webhook_id == webhook_id)
+            .collect::<Vec<_>>();
+        entries.sort_by_key(|attempt| std::cmp::Reverse(attempt.created_at));
+        Ok(entries
+            .into_iter()
             .skip(page.offset.unwrap_or(0) as usize)
             .take(page.limit.unwrap_or(50) as usize)
             .map(|attempt| attempt.report())

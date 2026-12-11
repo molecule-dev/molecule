@@ -1,7 +1,8 @@
 use std::time::Duration;
 
-use molecule_api::ai::{AiProvider, Chat, ChatStream};
+use molecule_api::ai::{AiProvider, Chat, ChatStream, RateLimitCallback};
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definition, Definitions, SecretValue};
 
 use crate::{Api, OpenAi, Options, Vendor};
 
@@ -52,6 +53,31 @@ impl Local {
             options.model = model;
         }
         Self::new(key.as_deref(), options)
+    }
+
+    /// Observe each upstream rate-limit or overload response before the retry decision is applied.
+    pub fn with_rate_limit_observer(mut self, observer: RateLimitCallback) -> Self {
+        self.0.rate_limit_observer = Some(observer);
+        self
+    }
+
+    /// Register optional local AI endpoint configuration definitions.
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut base_url = Definition::required(
+            "LOCAL_AI_BASE_URL",
+            "Base URL of the OpenAI-compatible local endpoint, including the version segment (e.g. http://localhost:11434/v1 for Ollama).",
+        );
+        base_url.required = false;
+        base_url.default = Some(SecretValue::new("http://localhost:11434/v1"));
+        base_url.example = Some("http://localhost:11434/v1".to_owned());
+        definitions.register(base_url);
+
+        let mut api_key = Definition::required(
+            "LOCAL_AI_API_KEY",
+            "Optional API key for the local endpoint. Most local servers ignore auth; leave unset to run keyless.",
+        );
+        api_key.required = false;
+        definitions.register(api_key);
     }
 }
 

@@ -9,7 +9,11 @@ use async_trait::async_trait;
 use chrono::{DateTime, TimeDelta, Utc};
 use molecule_api::{
     data_store::{Comparison, DataStore, Filter, Identifier, Order},
-    database::{Database, DatabaseError, Parameter, ParameterType, Transaction, with_transaction},
+    database::{
+        Database, DatabaseError, Parameter, ParameterType, SqlDialect, Transaction,
+        migration::{CREATED_AT, UPDATED_AT, UUID_ID, ensure_postgres_defaults},
+        with_transaction,
+    },
     workflow::{Data, Definition, Event, Instance, Workflow, WorkflowError, WorkflowProvider},
 };
 use serde_json::Value;
@@ -59,20 +63,37 @@ impl DatabaseWorkflows {
         dialect: Dialect,
         handlers: Arc<Handlers>,
     ) -> Result<Self, DatabaseError> {
-        with_transaction(database.as_ref(), |transaction| {
-            Box::pin(async move {
-                for statement in SCHEMA {
-                    transaction.query(statement, &[]).await?;
-                }
-                Ok::<_, DatabaseError>(())
-            })
-        })
+        let mut transaction = database.begin_schema(WORKFLOWS).await?;
+        for statement in SCHEMA {
+            transaction.query(statement, &[]).await?;
+        }
+        ensure_postgres_defaults(
+            transaction.as_mut(),
+            &[
+                (WORKFLOWS, &[UUID_ID, CREATED_AT, UPDATED_AT]),
+                (INSTANCES, &[UUID_ID, CREATED_AT, UPDATED_AT]),
+                (EVENTS, &[UUID_ID, CREATED_AT]),
+            ],
+        )
         .await?;
+        transaction.commit().await?;
         Ok(Self {
             database,
             dialect,
             handlers,
         })
+    }
+
+    /// Open using the database handle's reported [`SqlDialect`].
+    pub async fn open_auto(
+        database: Arc<dyn Database>,
+        handlers: Arc<Handlers>,
+    ) -> Result<Self, DatabaseError> {
+        let dialect = match database.sql_dialect() {
+            SqlDialect::Postgres => Dialect::Postgres,
+            _ => Dialect::Sqlite,
+        };
+        Self::open(database, dialect, handlers).await
     }
 
     fn store(&self) -> DataStore<'static> {
@@ -286,12 +307,7 @@ async fn apply_transition(
         .states
         .get(target)
         .and_then(|state| state.on_enter.as_deref());
-    let plan = handlers.plan(
-        transition.guard.as_deref(),
-        state.on_exit.as_deref(),
-        transition.action.as_deref(),
-        entry,
-    )?;
+    let guard = handlers.guard(transition.guard.as_deref())?;
     let mut context = Context {
         instance_id: current.id,
         workflow_id: current.workflow_id,
@@ -304,7 +320,7 @@ async fn apply_transition(
     if let Some(patch) = &patch {
         context.data.extend(patch.clone());
     }
-    if let Some((key, guard)) = plan.guard {
+    if let Some((key, guard)) = guard {
         if !guard.allows(&context).await? {
             return Err(WorkflowError::GuardRejected {
                 instance: current.id,
@@ -313,7 +329,11 @@ async fn apply_transition(
             });
         }
     }
-    for handler in plan.effects? {
+    for handler in handlers.effects(
+        state.on_exit.as_deref(),
+        transition.action.as_deref(),
+        entry,
+    )? {
         handler.run(&mut context).await?;
     }
     let previous = DateTime::parse_from_rfc3339(&current.updated_at)

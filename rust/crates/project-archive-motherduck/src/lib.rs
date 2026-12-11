@@ -21,6 +21,7 @@ use molecule_api::{
 use molecule_api_database_motherduck::{Config, DatabaseName};
 
 pub const KIND: &str = "motherduck";
+pub const DEFAULT_TOKEN_ENV: &str = "MOTHERDUCK_TOKEN";
 
 /// The complete database declaration for a project.
 #[async_trait]
@@ -48,12 +49,42 @@ pub trait Sessions: Send + Sync {
 /// Connect archive sessions with the pinned signed MotherDuck extension.
 pub struct Native {
     extensions: PathBuf,
-    token: String,
+    token: Option<String>,
+    token_env: String,
 }
 
 impl Native {
     pub fn new(extensions: PathBuf, token: String) -> Self {
-        Self { extensions, token }
+        Self {
+            extensions,
+            token: Some(token),
+            token_env: DEFAULT_TOKEN_ENV.to_owned(),
+        }
+    }
+
+    /// Resolve the MotherDuck token lazily from `token_env` (defaults to `MOTHERDUCK_TOKEN`)
+    /// when a capture or restore session opens.
+    pub fn from_env(extensions: PathBuf, token_env: Option<String>) -> Self {
+        Self {
+            extensions,
+            token: None,
+            token_env: token_env
+                .filter(|name| !name.is_empty())
+                .unwrap_or_else(|| DEFAULT_TOKEN_ENV.to_owned()),
+        }
+    }
+
+    fn resolve_token(&self) -> Result<String, Error> {
+        if let Some(token) = &self.token {
+            if token.is_empty() {
+                return Err(Error::InvalidInput);
+            }
+            return Ok(token.clone());
+        }
+        std::env::var(&self.token_env)
+            .ok()
+            .filter(|value| !value.is_empty())
+            .ok_or(Error::InvalidInput)
     }
 }
 
@@ -65,15 +96,16 @@ impl Sessions for Native {
         scratch: &Path,
         operation: Operation,
     ) -> Result<Box<dyn Database>, Error> {
+        let token = self.resolve_token()?;
         let target = (operation == Operation::Capture).then(|| database.clone());
-        let config = Config::new(self.extensions.clone(), target, self.token.clone())
-            .map_err(|_| Error::InvalidInput)?;
+        let config =
+            Config::new(self.extensions.clone(), target, token).map_err(|_| Error::InvalidInput)?;
         let connection = config
             .open_in_directory(scratch.to_owned())
             .await
             .map_err(|_| Error::Unavailable)?;
         if operation == Operation::Restore {
-            let name = database.as_str();
+            let name = database.as_str().replace('"', "\"\"");
             connection
                 .query(&format!("CREATE DATABASE IF NOT EXISTS \"{name}\""), &[])
                 .await

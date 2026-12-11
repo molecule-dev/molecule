@@ -395,3 +395,178 @@ impl Action for Fail {
         Err(WorkflowError::HandlerFailed)
     }
 }
+
+struct FailGuard;
+
+#[async_trait]
+impl Guard for FailGuard {
+    async fn allows(&self, _context: &Context<'_>) -> Result<bool, WorkflowError> {
+        Err(WorkflowError::HandlerFailed)
+    }
+}
+
+struct DynamicRegisterGuard(Arc<Handlers>);
+
+#[async_trait]
+impl Guard for DynamicRegisterGuard {
+    async fn allows(&self, _context: &Context<'_>) -> Result<bool, WorkflowError> {
+        self.0
+            .register_hook("late-enter", Arc::new(Append("late-enter")));
+        Ok(true)
+    }
+}
+
+#[tokio::test]
+async fn workflow_database_open_auto_malformed_event_data_ordering_and_error_variants() {
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let handlers = Arc::new(Handlers::default());
+    let provider = DatabaseWorkflows::open_auto(database.clone(), handlers.clone())
+        .await
+        .unwrap();
+
+    // Handlers getter & overwrite behavior.
+    handlers.register_guard("g", Arc::new(FailGuard));
+    assert!(handlers.get_guard("g").is_some());
+    handlers.register_action("a", Arc::new(Append("a1")));
+    assert!(handlers.get_action("a").is_some());
+    handlers.register_hook("h", Arc::new(Append("h1")));
+    assert!(handlers.get_hook("h").is_some());
+    handlers.register_action("a", Arc::new(Append("a2")));
+
+    // Multiple workflows: list_workflows returns newest createdAt first.
+    let wf_first = provider
+        .create_workflow(
+            serde_json::from_str(
+                r#"{
+                    "name": "wf-first",
+                    "initialState": "draft",
+                    "states": {
+                        "draft": {
+                            "onExit": "",
+                            "transitions": {
+                                "go": { "target": "orphan-target", "guard": "", "action": "" },
+                                "cancel": { "target": "cancelled" }
+                            }
+                        }
+                    }
+                }"#,
+            )
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    let wf_second = provider
+        .create_workflow(serde_json::from_value(json!({
+            "name": "wf-second",
+            "initialState": "start",
+            "states": {
+                "start": {
+                    "onExit": "missing-exit",
+                    "transitions": {
+                        "step": { "target": "end", "guard": "dyn-guard", "action": "missing-action" },
+                        "fail-guard": { "target": "end", "guard": "g" }
+                    }
+                },
+                "end": { "onEnter": "late-enter", "transitions": {} }
+            }
+        })).unwrap())
+        .await
+        .unwrap();
+    let listed = provider.list_workflows().await.unwrap();
+    assert_eq!(listed[0].id, wf_second.id);
+    assert_eq!(listed[1].id, wf_first.id);
+
+    // Empty-string guard/action/onExit treated as unset; target absent from states map tolerated;
+    // get_available_actions returns all actions and returns [] for unknown state.
+    let inst1 = provider
+        .start_instance(wf_first.id, Data::new())
+        .await
+        .unwrap();
+    let mut actions = provider.get_available_actions(inst1.id).await.unwrap();
+    actions.sort();
+    assert_eq!(actions, ["cancel", "go"]);
+    let moved = provider.transition(inst1.id, "go", None).await.unwrap();
+    assert_eq!(moved.state, "orphan-target");
+    assert!(
+        provider
+            .get_available_actions(inst1.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(matches!(
+        provider.transition(inst1.id, "go", None).await,
+        Err(WorkflowError::InvalidState(state)) if state == "orphan-target"
+    ));
+
+    // Missing instance error on transition and get_available_actions.
+    let missing_id = Uuid::new_v4();
+    assert!(matches!(
+        provider.transition(missing_id, "go", None).await,
+        Err(WorkflowError::InstanceNotFound(id)) if id == missing_id
+    ));
+    assert!(matches!(
+        provider.get_available_actions(missing_id).await,
+        Err(WorkflowError::InstanceNotFound(id)) if id == missing_id
+    ));
+
+    // Guard error, unregistered exit hook, unregistered action, and dynamic hook registration in guard.
+    let inst2 = provider
+        .start_instance(wf_second.id, Data::new())
+        .await
+        .unwrap();
+    assert!(matches!(
+        provider.transition(inst2.id, "fail-guard", None).await,
+        Err(WorkflowError::HandlerFailed)
+    ));
+    handlers.register_guard(
+        "dyn-guard",
+        Arc::new(DynamicRegisterGuard(handlers.clone())),
+    );
+    assert!(matches!(
+        provider.transition(inst2.id, "step", None).await,
+        Err(WorkflowError::HandlerNotRegistered { kind: HandlerKind::Exit, ref key }) if key == "missing-exit"
+    ));
+    handlers.register_hook("missing-exit", Arc::new(Append("exit")));
+    assert!(matches!(
+        provider.transition(inst2.id, "step", None).await,
+        Err(WorkflowError::HandlerNotRegistered { kind: HandlerKind::Action, ref key }) if key == "missing-action"
+    ));
+    handlers.register_action("missing-action", Arc::new(Append("action")));
+    let done = provider.transition(inst2.id, "step", None).await.unwrap();
+    assert_eq!(done.state, "end");
+    assert_eq!(done.data["steps"], json!(["exit", "action", "late-enter"]));
+
+    // Malformed or empty JSON in workflow_events.data yields data: None instead of Decode error.
+    let bad_event_id = Uuid::new_v4();
+    let empty_event_id = Uuid::new_v4();
+    for (event_id, raw_data, ts) in [
+        (bad_event_id, "{not-json", "2099-01-01T00:00:00.000Z"),
+        (empty_event_id, "", "2099-01-01T00:00:01.000Z"),
+    ] {
+        database
+            .query(
+                r#"INSERT INTO workflow_events (id, "instanceId", action, "fromState", "toState", data, "createdAt") VALUES ($1, $2, $3, $4, $5, $6, $7)"#,
+                &[
+                    Parameter::Uuid(event_id),
+                    Parameter::Uuid(inst2.id),
+                    Parameter::Text("legacy"),
+                    Parameter::Text("start"),
+                    Parameter::Text("end"),
+                    Parameter::Text(raw_data),
+                    Parameter::Text(ts),
+                ],
+            )
+            .await
+            .unwrap();
+    }
+    let history = provider.get_history(inst2.id).await.unwrap();
+    assert_eq!(history.len(), 3);
+    assert!(history[1].data.is_none());
+    assert!(history[2].data.is_none());
+}

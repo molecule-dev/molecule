@@ -13,8 +13,12 @@ use molecule_api::{
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use molecule_api_version_history::{
-    CreateVersion, OWNER_RESOLVER, TrustedVersionHistoryAdmin, VersionHistoryRoutes,
-    VersionOwnerContext, VersionOwnershipResolver, Versions, diff_snapshots,
+    CreateVersion, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, MAX_REASON_CHARS, OWNER_RESOLVER,
+    TrustedVersionHistoryAdmin, VERSION_HISTORY_ADMIN_PERMISSION,
+    VERSION_HISTORY_PERMISSION_ACTION, VERSION_HISTORY_PERMISSION_RESOURCE, VersionHistoryRoutes,
+    VersionHistorySession, VersionOwnerContext, VersionOwnershipResolver, Versions,
+    clear_ownership_resolvers, diff_snapshots, get_ownership_resolver, is_version_history_admin,
+    json_equal, register_ownership_resolver, unregister_ownership_resolver,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -441,4 +445,244 @@ async fn call(
             serde_json::from_slice(&bytes).unwrap()
         },
     )
+}
+
+#[tokio::test]
+async fn version_history_registry_admin_helpers_non_uuid_routes_and_restore_validation_contract() {
+    assert_eq!(VERSION_HISTORY_PERMISSION_ACTION, "manage");
+    assert_eq!(VERSION_HISTORY_PERMISSION_RESOURCE, "versionHistory");
+    assert_eq!(VERSION_HISTORY_ADMIN_PERMISSION, "versionHistory:manage");
+    assert_eq!(DEFAULT_LIST_LIMIT, 20);
+    assert_eq!(MAX_LIST_LIMIT, 500);
+    assert_eq!(MAX_REASON_CHARS, 2_000);
+
+    // Admin claim evaluation matches TS isVersionHistoryAdmin.
+    assert!(!is_version_history_admin(&VersionHistorySession {
+        user_id: None,
+        is_admin: true,
+        ..VersionHistorySession::default()
+    }));
+    let uid = Uuid::new_v4();
+    assert!(!is_version_history_admin(&VersionHistorySession {
+        user_id: Some(uid),
+        ..VersionHistorySession::default()
+    }));
+    assert!(is_version_history_admin(&VersionHistorySession {
+        user_id: Some(uid),
+        is_admin: true,
+        ..VersionHistorySession::default()
+    }));
+    assert!(is_version_history_admin(&VersionHistorySession {
+        user_id: Some(uid),
+        role: Some("admin".into()),
+        ..VersionHistorySession::default()
+    }));
+    assert!(is_version_history_admin(&VersionHistorySession {
+        user_id: Some(uid),
+        roles: vec!["editor".into(), "admin".into()],
+        ..VersionHistorySession::default()
+    }));
+    assert!(is_version_history_admin(&VersionHistorySession {
+        user_id: Some(uid),
+        permissions: vec![VERSION_HISTORY_ADMIN_PERMISSION.into()],
+        ..VersionHistorySession::default()
+    }));
+
+    // Diff & json_equal edge cases.
+    assert!(json_equal(
+        &json!({"a": 1, "b": [2, 3]}),
+        &json!({"b": [2.0, 3], "a": 1.0})
+    ));
+    assert!(!json_equal(&json!(1), &json!("1")));
+    assert_eq!(
+        serde_json::to_value(diff_snapshots(&Value::Null, &json!({"a": 1}))).unwrap(),
+        json!({"a": {"after": 1}})
+    );
+    assert_eq!(
+        serde_json::to_value(diff_snapshots(&Value::Null, &json!("hello"))).unwrap(),
+        json!({"$value": {"after": "hello"}})
+    );
+    assert_eq!(
+        serde_json::to_value(diff_snapshots(&json!("a"), &json!({"a": 1}))).unwrap(),
+        json!({"$value": {"before": "a", "after": {"a": 1}}})
+    );
+    assert!(diff_snapshots(&json!({"k": [1, 2]}), &json!({"k": [1, 2]})).is_empty());
+
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let versions = Versions::open(database.clone()).await.unwrap();
+    let app_key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database, &app_key, AuthConfig::default())
+        .await
+        .unwrap();
+    let registry = Arc::new(Registry::default());
+    let app = auth
+        .router()
+        .merge(VersionHistoryRoutes::new(versions, auth, registry.clone()).router());
+    let (owner, token) = register(&app, "edge-owner").await;
+
+    // Registry helper lifecycle: register, get, unregister, clear.
+    assert!(get_ownership_resolver(&registry, "note").is_none());
+    register_ownership_resolver(
+        &registry,
+        "note",
+        Arc::new(Owner {
+            owner,
+            prefix: "n-".into(),
+        }),
+    );
+    assert!(get_ownership_resolver(&registry, "note").is_some());
+    assert!(unregister_ownership_resolver(&registry, "note"));
+    assert!(!unregister_ownership_resolver(&registry, "note"));
+    register_ownership_resolver(
+        &registry,
+        "document",
+        Arc::new(Owner {
+            owner,
+            prefix: "d-".into(),
+        }),
+    );
+    register_ownership_resolver(
+        &registry,
+        "project",
+        Arc::new(Owner {
+            owner,
+            prefix: "p-".into(),
+        }),
+    );
+    clear_ownership_resolvers(&registry);
+    assert!(get_ownership_resolver(&registry, "document").is_none());
+    assert!(get_ownership_resolver(&registry, "project").is_none());
+
+    register_ownership_resolver(
+        &registry,
+        "document",
+        Arc::new(Owner {
+            owner,
+            prefix: "d-".into(),
+        }),
+    );
+
+    // Non-UUID path parameters return JSON 404 with exact errorKey (no 400 plain-text leak).
+    let bad_read = call(
+        &app,
+        "GET",
+        "/versions/not-a-uuid",
+        Some(&token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(bad_read.0, StatusCode::NOT_FOUND);
+    assert_eq!(bad_read.1["errorKey"], "versionHistory.error.notFound");
+
+    let bad_restore = call(
+        &app,
+        "POST",
+        "/versions/not-a-uuid/restore",
+        Some(&token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(bad_restore.0, StatusCode::NOT_FOUND);
+    assert_eq!(bad_restore.1["errorKey"], "versionHistory.error.notFound");
+
+    let bad_diff = call(
+        &app,
+        "GET",
+        "/versions/not-a-uuid/diff/also-bad",
+        Some(&token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(bad_diff.0, StatusCode::NOT_FOUND);
+    assert_eq!(bad_diff.1["errorKey"], "versionHistory.error.diffNotFound");
+
+    // Create accepts null/primitive snapshots and rejects overlong reason (>2000 chars).
+    let (status, v1) = call(
+        &app,
+        "POST",
+        "/document/d-1/versions",
+        Some(&token),
+        json!({"snapshot": null, "reason": "initial-null"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert!(v1["snapshot"].is_null());
+    let v1_id = v1["id"].as_str().unwrap();
+
+    let overlong_create = call(
+        &app,
+        "POST",
+        "/document/d-1/versions",
+        Some(&token),
+        json!({"snapshot": "text", "reason": "x".repeat(MAX_REASON_CHARS + 1)}),
+    )
+    .await;
+    assert_eq!(overlong_create.0, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        overlong_create.1["errorKey"],
+        "versionHistory.error.validationFailed"
+    );
+
+    // Restore accepts empty body even WITH Content-Type: application/json, plus explicit reason, and rejects overlong reason.
+    let empty_json_restore = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(format!("/versions/{v1_id}/restore"))
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(empty_json_restore.status(), StatusCode::CREATED);
+    let restored_bytes = to_bytes(empty_json_restore.into_body(), 1024 * 1024)
+        .await
+        .unwrap();
+    let restored: Value = serde_json::from_slice(&restored_bytes).unwrap();
+    assert_eq!(restored["reason"], "Restored from version 1");
+
+    let custom_restore = call(
+        &app,
+        "POST",
+        &format!("/versions/{v1_id}/restore"),
+        Some(&token),
+        json!({"reason": "manual rollback"}),
+    )
+    .await;
+    assert_eq!(custom_restore.0, StatusCode::CREATED);
+    assert_eq!(custom_restore.1["reason"], "manual rollback");
+
+    let bad_restore_reason = call(
+        &app,
+        "POST",
+        &format!("/versions/{v1_id}/restore"),
+        Some(&token),
+        json!({"reason": "y".repeat(MAX_REASON_CHARS + 1)}),
+    )
+    .await;
+    assert_eq!(bad_restore_reason.0, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        bad_restore_reason.1["errorKey"],
+        "versionHistory.error.validationFailed"
+    );
+
+    // List caps limit at MAX_LIST_LIMIT (500).
+    let capped = call(
+        &app,
+        "GET",
+        "/document/d-1/versions?limit=999999",
+        Some(&token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(capped.0, StatusCode::OK);
+    assert_eq!(capped.1["limit"], MAX_LIST_LIMIT);
+    assert_eq!(capped.1["total"], 3);
 }

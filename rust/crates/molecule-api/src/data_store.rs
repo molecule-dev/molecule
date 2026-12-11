@@ -1,15 +1,22 @@
 //! Provider-independent row access with validated names and bound values.
 
 use std::collections::BTreeMap;
+use std::error::Error;
 use std::fmt::{self, Write};
 use std::num::NonZeroU32;
 use std::sync::Arc;
+
+use async_trait::async_trait;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use uuid::Uuid;
 
+use crate::bond::{AlreadyBonded, Category, MissingBond, Registry};
 use crate::database::{
     Cell, Database, DatabaseError, ErrorKind, Field, Parameter, QueryResult, Row, SqlDialect,
     Transaction,
 };
+use crate::i18n::{TranslateOptions, translate};
 
 mod mysql;
 mod sqlite;
@@ -345,6 +352,48 @@ impl<'a> DataStore<'a> {
     ) -> Result<Vec<Row>, DatabaseError> {
         self.rows(table, select(self.dialect, table, filters, order))
             .await
+    }
+
+    /// Fetch rows with optional column projection, ordering, limit, and offset.
+    ///
+    /// Unlike `find_many` and `project_page`, `limit` is optional so callers can express
+    /// `SELECT col1, col2 FROM t ORDER BY ...` without forcing a `LIMIT` clause.
+    pub async fn find_with_options(
+        &self,
+        table: &Identifier,
+        columns: Option<&[Identifier]>,
+        filters: &[Filter<'_>],
+        order: &[Order],
+        limit: Option<NonZeroU32>,
+        offset: Option<u32>,
+    ) -> Result<Vec<Row>, DatabaseError> {
+        let mut query = match columns {
+            Some(cols) if !cols.is_empty() => {
+                let mut q = Query::new(self.dialect, "SELECT ".to_owned());
+                q.columns(cols.iter());
+                write!(q.sql, " FROM {}", table.sql(self.dialect))
+                    .expect("writing SQL into a string cannot fail");
+                q
+            }
+            Some(_) => return Err(invalid_parameters()),
+            None => Query::new(
+                self.dialect,
+                format!("SELECT * FROM {}", table.sql(self.dialect)),
+            ),
+        };
+        query.filters(filters);
+        query.order(order);
+        if let Some(limit) = limit {
+            query.sql.push_str(" LIMIT ");
+            query.bind(Parameter::Integer(i64::from(limit.get())));
+        }
+        if let Some(offset) = offset
+            && (offset > 0 || limit.is_some())
+        {
+            query.sql.push_str(" OFFSET ");
+            query.bind(Parameter::Integer(i64::from(offset)));
+        }
+        self.rows(table, query).await
     }
 
     /// Fetch only the requested columns, for example when projecting a public user profile.
@@ -779,4 +828,537 @@ fn select<'a>(
     query.filters(filters);
     query.order(order);
     query
+}
+
+/// Application category for the swappable `DataStoreProvider` bond (`"datastore"`).
+pub const DATASTORE: Category<dyn DataStoreProvider> = Category::new("datastore");
+
+/// Comparison operators supported by the portable `DataStoreProvider` query contract.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub enum WhereOperator {
+    #[serde(rename = "=")]
+    Eq,
+    #[serde(rename = "!=")]
+    Ne,
+    #[serde(rename = "<")]
+    Lt,
+    #[serde(rename = ">")]
+    Gt,
+    #[serde(rename = "<=")]
+    Lte,
+    #[serde(rename = ">=")]
+    Gte,
+    #[serde(rename = "in")]
+    In,
+    #[serde(rename = "not_in")]
+    NotIn,
+    #[serde(rename = "like")]
+    Like,
+    #[serde(rename = "ilike")]
+    ILike,
+    #[serde(rename = "is_null")]
+    IsNull,
+    #[serde(rename = "is_not_null")]
+    IsNotNull,
+}
+
+/// Portable filter clause for `DataStoreProvider` queries.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct WhereCondition {
+    pub field: String,
+    pub operator: WhereOperator,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<Value>,
+}
+
+/// Sort direction for `OrderBy`.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OrderDirection {
+    #[default]
+    Asc,
+    Desc,
+}
+
+/// Portable column sort clause.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct OrderBy {
+    pub field: String,
+    pub direction: OrderDirection,
+}
+
+/// Unified options for `DataStoreProvider::find_many`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FindManyOptions {
+    #[serde(rename = "where", default, skip_serializing_if = "Option::is_none")]
+    pub conditions: Option<Vec<WhereCondition>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order_by: Option<Vec<OrderBy>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub select: Option<Vec<String>>,
+}
+
+/// Outcome of a `create`, `update`, or `delete` mutation on a `DataStoreProvider`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct MutationResult<T = Map<String, Value>> {
+    pub data: Option<T>,
+    pub affected: u64,
+}
+
+/// Swappable backend-agnostic record store contract (`@molecule/api-database` `DataStore`).
+#[async_trait]
+pub trait DataStoreProvider: Send + Sync {
+    async fn find_by_id(
+        &self,
+        table: &str,
+        id: &Value,
+    ) -> Result<Option<Map<String, Value>>, DatabaseError>;
+
+    async fn find_one(
+        &self,
+        table: &str,
+        conditions: &[WhereCondition],
+    ) -> Result<Option<Map<String, Value>>, DatabaseError>;
+
+    async fn find_many(
+        &self,
+        table: &str,
+        options: FindManyOptions,
+    ) -> Result<Vec<Map<String, Value>>, DatabaseError>;
+
+    async fn count(
+        &self,
+        table: &str,
+        conditions: Option<&[WhereCondition]>,
+    ) -> Result<u64, DatabaseError>;
+
+    async fn create(
+        &self,
+        table: &str,
+        data: &Map<String, Value>,
+    ) -> Result<MutationResult<Map<String, Value>>, DatabaseError>;
+
+    async fn update_by_id(
+        &self,
+        table: &str,
+        id: &Value,
+        data: &Map<String, Value>,
+    ) -> Result<MutationResult<Map<String, Value>>, DatabaseError>;
+
+    async fn update_many(
+        &self,
+        table: &str,
+        conditions: &[WhereCondition],
+        data: &Map<String, Value>,
+    ) -> Result<MutationResult<Map<String, Value>>, DatabaseError>;
+
+    async fn delete_by_id(
+        &self,
+        table: &str,
+        id: &Value,
+    ) -> Result<MutationResult<Map<String, Value>>, DatabaseError>;
+
+    async fn delete_many(
+        &self,
+        table: &str,
+        conditions: &[WhereCondition],
+    ) -> Result<MutationResult<Map<String, Value>>, DatabaseError>;
+}
+
+/// Error returned when a required `DataStoreProvider` bond is missing.
+#[derive(Debug)]
+pub struct DataStoreNotConfigured {
+    message: String,
+    cause: MissingBond,
+}
+
+impl DataStoreNotConfigured {
+    pub fn cause(&self) -> &MissingBond {
+        &self.cause
+    }
+}
+
+impl fmt::Display for DataStoreNotConfigured {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.message)
+    }
+}
+
+impl Error for DataStoreNotConfigured {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        Some(&self.cause)
+    }
+}
+
+/// Register the application's bonded `DataStoreProvider`.
+pub fn set_store(
+    registry: &Registry,
+    store: Arc<dyn DataStoreProvider>,
+) -> Result<(), AlreadyBonded> {
+    registry.register(DATASTORE, store).map(|_| ())
+}
+
+/// Retrieve the application's bonded `DataStoreProvider` or return a localized error.
+pub fn get_store(
+    registry: &Registry,
+) -> Result<Arc<dyn DataStoreProvider>, DataStoreNotConfigured> {
+    registry.require(DATASTORE).map_err(|cause| {
+        let message = translate(
+            registry,
+            "database.error.storeNotConfigured",
+            None,
+            TranslateOptions {
+                default_value: Some("DataStore not configured. Call setStore() first."),
+                ..TranslateOptions::default()
+            },
+        );
+        DataStoreNotConfigured { message, cause }
+    })
+}
+
+/// Return whether a `DataStoreProvider` is currently bonded.
+pub fn has_store(registry: &Registry) -> bool {
+    registry.is_bonded(DATASTORE)
+}
+
+/// Scoped accessor for `DataStoreProvider` bonds in one application registry.
+pub struct DataStoreClient<'a>(&'a Registry);
+
+impl<'a> DataStoreClient<'a> {
+    pub fn new(registry: &'a Registry) -> Self {
+        registry.expect_bond(DATASTORE);
+        Self(registry)
+    }
+
+    pub fn set_store(&self, store: Arc<dyn DataStoreProvider>) -> Result<(), AlreadyBonded> {
+        set_store(self.0, store)
+    }
+
+    pub fn get_store(&self) -> Result<Arc<dyn DataStoreProvider>, DataStoreNotConfigured> {
+        get_store(self.0)
+    }
+
+    pub fn has_store(&self) -> bool {
+        has_store(self.0)
+    }
+}
+
+/// Default SQL `DataStoreProvider` backed by any bonded `Database`.
+pub struct SqlDataStore {
+    database: Arc<dyn Database>,
+}
+
+impl SqlDataStore {
+    pub fn new(database: Arc<dyn Database>) -> Self {
+        Self { database }
+    }
+}
+
+fn value_to_parameter(value: &Value) -> Result<Parameter<'_>, DatabaseError> {
+    match value {
+        Value::Null => Ok(Parameter::Null(crate::database::ParameterType::Text)),
+        Value::Bool(flag) => Ok(Parameter::Boolean(*flag)),
+        Value::Number(num) => {
+            if let Some(int) = num.as_i64() {
+                Ok(Parameter::Integer(int))
+            } else if let Some(float) = num.as_f64() {
+                Ok(Parameter::Float(float))
+            } else {
+                Err(invalid_parameters())
+            }
+        }
+        Value::String(text) => Ok(Parameter::Text(text.as_str())),
+        Value::Array(_) | Value::Object(_) => Ok(Parameter::Json(value)),
+    }
+}
+
+fn row_to_json(row: Row) -> Map<String, Value> {
+    row.into_iter()
+        .map(|(column, cell)| {
+            let value = match cell {
+                Cell::Null => Value::Null,
+                Cell::Boolean(flag) => Value::Bool(flag),
+                Cell::Integer(int) => Value::Number(int.into()),
+                Cell::Float(float) => {
+                    serde_json::Number::from_f64(float).map_or(Value::Null, Value::Number)
+                }
+                Cell::Text(text) => Value::String(text),
+                Cell::Bytes(bytes) => Value::String(hex::encode(bytes)),
+                Cell::Json(json) => json,
+            };
+            (column, value)
+        })
+        .collect()
+}
+
+struct CompiledConditions<'a> {
+    columns: Vec<Identifier>,
+    operators: Vec<WhereOperator>,
+    lists: Vec<Vec<Parameter<'a>>>,
+    singles: Vec<Option<Parameter<'a>>>,
+    texts: Vec<Option<&'a str>>,
+}
+
+impl<'a> CompiledConditions<'a> {
+    fn compile(conditions: &'a [WhereCondition]) -> Result<Self, DatabaseError> {
+        let mut columns = Vec::with_capacity(conditions.len());
+        let mut operators = Vec::with_capacity(conditions.len());
+        let mut lists = Vec::with_capacity(conditions.len());
+        let mut singles = Vec::with_capacity(conditions.len());
+        let mut texts = Vec::with_capacity(conditions.len());
+        for condition in conditions {
+            columns.push(Identifier::new(condition.field.as_str())?);
+            operators.push(condition.operator);
+            match condition.operator {
+                WhereOperator::In | WhereOperator::NotIn => {
+                    let items = condition
+                        .value
+                        .as_ref()
+                        .and_then(Value::as_array)
+                        .ok_or_else(invalid_parameters)?;
+                    let mut params = Vec::with_capacity(items.len());
+                    for item in items {
+                        params.push(value_to_parameter(item)?);
+                    }
+                    lists.push(params);
+                    singles.push(None);
+                    texts.push(None);
+                }
+                WhereOperator::Like | WhereOperator::ILike => {
+                    let pattern = condition
+                        .value
+                        .as_ref()
+                        .and_then(Value::as_str)
+                        .ok_or_else(invalid_parameters)?;
+                    lists.push(Vec::new());
+                    singles.push(None);
+                    texts.push(Some(pattern));
+                }
+                WhereOperator::IsNull | WhereOperator::IsNotNull => {
+                    lists.push(Vec::new());
+                    singles.push(None);
+                    texts.push(None);
+                }
+                _ => {
+                    let value = condition.value.as_ref().ok_or_else(invalid_parameters)?;
+                    lists.push(Vec::new());
+                    singles.push(Some(value_to_parameter(value)?));
+                    texts.push(None);
+                }
+            }
+        }
+        Ok(Self {
+            columns,
+            operators,
+            lists,
+            singles,
+            texts,
+        })
+    }
+
+    fn filters(&self) -> Vec<Filter<'_>> {
+        self.columns
+            .iter()
+            .enumerate()
+            .map(|(index, column)| {
+                let comparison = match self.operators[index] {
+                    WhereOperator::Eq => Comparison::Equal(self.singles[index].unwrap()),
+                    WhereOperator::Ne => Comparison::NotEqual(self.singles[index].unwrap()),
+                    WhereOperator::Lt => Comparison::LessThan(self.singles[index].unwrap()),
+                    WhereOperator::Gt => Comparison::GreaterThan(self.singles[index].unwrap()),
+                    WhereOperator::Lte => Comparison::AtMost(self.singles[index].unwrap()),
+                    WhereOperator::Gte => Comparison::AtLeast(self.singles[index].unwrap()),
+                    WhereOperator::In => Comparison::In(&self.lists[index]),
+                    WhereOperator::NotIn => Comparison::NotIn(&self.lists[index]),
+                    WhereOperator::Like => Comparison::Like(self.texts[index].unwrap()),
+                    WhereOperator::ILike => Comparison::ILike(self.texts[index].unwrap()),
+                    WhereOperator::IsNull => Comparison::IsNull,
+                    WhereOperator::IsNotNull => Comparison::IsNotNull,
+                };
+                Filter {
+                    column: column.clone(),
+                    comparison,
+                }
+            })
+            .collect()
+    }
+}
+
+#[async_trait]
+impl DataStoreProvider for SqlDataStore {
+    async fn find_by_id(
+        &self,
+        table: &str,
+        id: &Value,
+    ) -> Result<Option<Map<String, Value>>, DatabaseError> {
+        let store = DataStore::new(Arc::clone(&self.database));
+        let table = Identifier::new(table)?;
+        let param = value_to_parameter(id)?;
+        Ok(store.find_by_id(&table, param).await?.map(row_to_json))
+    }
+
+    async fn find_one(
+        &self,
+        table: &str,
+        conditions: &[WhereCondition],
+    ) -> Result<Option<Map<String, Value>>, DatabaseError> {
+        let store = DataStore::new(Arc::clone(&self.database));
+        let table = Identifier::new(table)?;
+        let compiled = CompiledConditions::compile(conditions)?;
+        let filters = compiled.filters();
+        Ok(store.find_one(&table, &filters).await?.map(row_to_json))
+    }
+
+    async fn find_many(
+        &self,
+        table: &str,
+        options: FindManyOptions,
+    ) -> Result<Vec<Map<String, Value>>, DatabaseError> {
+        let store = DataStore::new(Arc::clone(&self.database));
+        let table = Identifier::new(table)?;
+        let conditions = options.conditions.unwrap_or_default();
+        let compiled = CompiledConditions::compile(&conditions)?;
+        let filters = compiled.filters();
+        let order: Vec<Order> = options
+            .order_by
+            .unwrap_or_default()
+            .into_iter()
+            .map(|item| {
+                Ok(Order {
+                    column: Identifier::new(item.field)?,
+                    descending: item.direction == OrderDirection::Desc,
+                })
+            })
+            .collect::<Result<_, DatabaseError>>()?;
+        let select: Option<Vec<Identifier>> = options
+            .select
+            .map(|cols| {
+                cols.into_iter()
+                    .map(Identifier::new)
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .transpose()?;
+        let limit = options
+            .limit
+            .map(|n| NonZeroU32::new(n).ok_or_else(invalid_parameters))
+            .transpose()?;
+        let rows = store
+            .find_with_options(
+                &table,
+                select.as_deref(),
+                &filters,
+                &order,
+                limit,
+                options.offset,
+            )
+            .await?;
+        Ok(rows.into_iter().map(row_to_json).collect())
+    }
+
+    async fn count(
+        &self,
+        table: &str,
+        conditions: Option<&[WhereCondition]>,
+    ) -> Result<u64, DatabaseError> {
+        let store = DataStore::new(Arc::clone(&self.database));
+        let table = Identifier::new(table)?;
+        let compiled = CompiledConditions::compile(conditions.unwrap_or(&[]))?;
+        let filters = compiled.filters();
+        store.count(&table, &filters).await
+    }
+
+    async fn create(
+        &self,
+        table: &str,
+        data: &Map<String, Value>,
+    ) -> Result<MutationResult<Map<String, Value>>, DatabaseError> {
+        let store = DataStore::new(Arc::clone(&self.database));
+        let table = Identifier::new(table)?;
+        let mut fields = Vec::with_capacity(data.len());
+        for (key, value) in data {
+            fields.push((Identifier::new(key.as_str())?, value_to_parameter(value)?));
+        }
+        let created = store.create(&table, &fields, &[]).await?;
+        Ok(MutationResult {
+            affected: u64::from(created.is_some()),
+            data: created.map(row_to_json),
+        })
+    }
+
+    async fn update_by_id(
+        &self,
+        table: &str,
+        id: &Value,
+        data: &Map<String, Value>,
+    ) -> Result<MutationResult<Map<String, Value>>, DatabaseError> {
+        let store = DataStore::new(Arc::clone(&self.database));
+        let table = Identifier::new(table)?;
+        let id_param = value_to_parameter(id)?;
+        let mut fields = Vec::with_capacity(data.len());
+        for (key, value) in data {
+            fields.push((Identifier::new(key.as_str())?, value_to_parameter(value)?));
+        }
+        let updated = store.update_by_id(&table, id_param, &fields).await?;
+        Ok(MutationResult {
+            affected: u64::from(updated.is_some()),
+            data: updated.map(row_to_json),
+        })
+    }
+
+    async fn update_many(
+        &self,
+        table: &str,
+        conditions: &[WhereCondition],
+        data: &Map<String, Value>,
+    ) -> Result<MutationResult<Map<String, Value>>, DatabaseError> {
+        let store = DataStore::new(Arc::clone(&self.database));
+        let table = Identifier::new(table)?;
+        let compiled = CompiledConditions::compile(conditions)?;
+        let filters = compiled.filters();
+        let mut fields = Vec::with_capacity(data.len());
+        for (key, value) in data {
+            fields.push((Identifier::new(key.as_str())?, value_to_parameter(value)?));
+        }
+        let affected = store.update_count(&table, &filters, &fields).await?;
+        Ok(MutationResult {
+            data: None,
+            affected,
+        })
+    }
+
+    async fn delete_by_id(
+        &self,
+        table: &str,
+        id: &Value,
+    ) -> Result<MutationResult<Map<String, Value>>, DatabaseError> {
+        let store = DataStore::new(Arc::clone(&self.database));
+        let table = Identifier::new(table)?;
+        let id_param = value_to_parameter(id)?;
+        let deleted = store.delete_by_id(&table, id_param).await?;
+        Ok(MutationResult {
+            data: deleted.clone().map(row_to_json),
+            affected: u64::from(deleted.is_some()),
+        })
+    }
+
+    async fn delete_many(
+        &self,
+        table: &str,
+        conditions: &[WhereCondition],
+    ) -> Result<MutationResult<Map<String, Value>>, DatabaseError> {
+        let store = DataStore::new(Arc::clone(&self.database));
+        let table = Identifier::new(table)?;
+        let compiled = CompiledConditions::compile(conditions)?;
+        let filters = compiled.filters();
+        let affected = store.delete_count(&table, &filters).await?;
+        Ok(MutationResult {
+            data: None,
+            affected,
+        })
+    }
 }

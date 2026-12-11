@@ -5,6 +5,29 @@ use uuid::Uuid;
 
 use crate::Filter;
 
+/// Converts an arbitrary string into a URL-safe lowercase wiki slug (max 120 chars).
+pub fn slugify(input: &str) -> String {
+    molecule_api_utilities::slug::slugify(
+        input,
+        &molecule_api_utilities::slug::Options {
+            max_length: 120,
+            ..Default::default()
+        },
+    )
+}
+
+/// Checks whether `slug` matches `/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/` and is 1..=120 chars.
+pub fn is_valid_slug(slug: &str) -> bool {
+    let bytes = slug.as_bytes();
+    if bytes.is_empty() || bytes.len() > 120 {
+        return false;
+    }
+    let alphanumeric = |byte: &u8| byte.is_ascii_lowercase() || byte.is_ascii_digit();
+    bytes.first().is_some_and(alphanumeric)
+        && bytes.last().is_some_and(alphanumeric)
+        && bytes.iter().all(|byte| alphanumeric(byte) || *byte == b'-')
+}
+
 pub fn list(query: &str) -> Result<(Option<Uuid>, Filter), Vec<ValidationIssue>> {
     let values = query_values(query);
     let mut issues = Vec::new();
@@ -39,12 +62,7 @@ pub fn body<T: DeserializeOwned>(
     }
     parse_id(fields, "parent_id", false, true, &mut issues);
     if let Some(slug) = text(fields, "slug", 1, 120, false, &mut issues) {
-        let bytes = slug.as_bytes();
-        let alphanumeric = |byte: &u8| byte.is_ascii_lowercase() || byte.is_ascii_digit();
-        if !bytes.first().is_some_and(alphanumeric)
-            || !bytes.last().is_some_and(alphanumeric)
-            || !bytes.iter().all(|byte| alphanumeric(byte) || *byte == b'-')
-        {
+        if !slug.is_empty() && !is_valid_slug(slug) {
             issues.push(ValidationIssue::new(
                 "slug",
                 "Invalid string: must match pattern /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/",

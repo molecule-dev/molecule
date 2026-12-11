@@ -1213,3 +1213,358 @@ async fn request(
     let bytes = to_bytes(response.into_body(), 64 * 1024).await.unwrap();
     (status, serde_json::from_slice(&bytes).unwrap())
 }
+
+#[tokio::test]
+async fn sqlite_billing_portal_not_configured_customer_webhooks_and_price_id_revocation() {
+    use molecule_api::{
+        payments::{
+            BillingOperations, BillingPortal, NotificationAuthentication, NotificationEntitlement,
+            PAYMENTS, PLANS, PaymentError, PaymentNotification, PaymentProvider, PortalSession,
+            SubscriptionChange, VerificationFlow, VerifiedSubscription,
+        },
+        secrets::ConfigNotConfigured,
+    };
+
+    struct PortalAndWebhookProvider {
+        has_account: std::sync::atomic::AtomicBool,
+        configured: std::sync::atomic::AtomicBool,
+        last_return_url: std::sync::Mutex<Option<String>>,
+    }
+
+    #[async_trait::async_trait]
+    impl BillingPortal for PortalAndWebhookProvider {
+        async fn portal(
+            &self,
+            _user: Uuid,
+            return_url: &str,
+        ) -> Result<Option<PortalSession>, PaymentError> {
+            *self.last_return_url.lock().unwrap() = Some(return_url.to_owned());
+            if !self.configured.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err(PaymentError::NotConfigured(ConfigNotConfigured::new(
+                    "STRIPE_SECRET_KEY",
+                    Some("billing portal"),
+                )));
+            }
+            if !self.has_account.load(std::sync::atomic::Ordering::SeqCst) {
+                return Ok(None);
+            }
+            Ok(Some(PortalSession {
+                id: "bps_123".to_owned(),
+                url: "https://billing.stripe.test/session/bps_123".to_owned(),
+            }))
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl molecule_api::payments::BillingCheckout for PortalAndWebhookProvider {
+        async fn checkout(
+            &self,
+            _user: Uuid,
+            _product: &str,
+        ) -> Result<SubscriptionChange, PaymentError> {
+            if !self.configured.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err(PaymentError::NotConfigured(ConfigNotConfigured::new(
+                    "STRIPE_SECRET_KEY",
+                    Some("payments"),
+                )));
+            }
+            Ok(SubscriptionChange::Unchanged)
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl PaymentProvider for PortalAndWebhookProvider {
+        fn provider_name(&self) -> &'static str {
+            "portal-test"
+        }
+
+        fn verification_flow(&self) -> VerificationFlow {
+            VerificationFlow::Receipt
+        }
+
+        fn billing(&self) -> BillingOperations<'_> {
+            BillingOperations {
+                checkout: Some(self),
+                cancellation: None,
+                portal: Some(self),
+            }
+        }
+
+        fn notification_authentication(&self) -> NotificationAuthentication {
+            NotificationAuthentication::SignedWebhook
+        }
+
+        async fn verify_receipt_for(
+            &self,
+            user: Uuid,
+            _receipt: &str,
+            _product_id: &str,
+        ) -> Result<Option<VerifiedSubscription>, PaymentError> {
+            if !self.configured.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err(PaymentError::NotConfigured(ConfigNotConfigured::new(
+                    "REVENUECAT_SECRET_API_KEY",
+                    Some("payments"),
+                )));
+            }
+            Ok(Some(VerifiedSubscription {
+                product_id: "store_sku_pro".to_owned(),
+                price_id: Some("entitlement_pro".to_owned()),
+                transaction_id: Some("tx_initial_1".to_owned()),
+                expires_at: Some("2099-01-01T00:00:00.000Z".to_owned()),
+                auto_renews: Some(true),
+                data: json!({
+                    "customerId": format!("rc_cust_{user}"),
+                    "entitlementId": "entitlement_pro"
+                }),
+            }))
+        }
+
+        async fn verify_notification(
+            &self,
+            _headers: &axum::http::HeaderMap,
+            body: &[u8],
+        ) -> Result<Option<PaymentNotification>, PaymentError> {
+            if !self.configured.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err(PaymentError::NotConfigured(ConfigNotConfigured::new(
+                    "REVENUECAT_WEBHOOK_SIGNING_SECRET",
+                    Some("RevenueCat webhook authentication"),
+                )));
+            }
+            let payload: Value = serde_json::from_slice(body).unwrap();
+            let kind = payload["kind"].as_str().unwrap();
+            let cust = payload["customerId"].as_str().unwrap().to_owned();
+            let entitlement = match kind {
+                "lifetime" => NotificationEntitlement::Renew {
+                    product_id: None,
+                    price_id: Some("entitlement_pro".to_owned()),
+                    expires_at: None,
+                    auto_renews: false,
+                },
+                "revoke" => NotificationEntitlement::Revoke,
+                _ => NotificationEntitlement::Observe,
+            };
+            Ok(Some(PaymentNotification {
+                id: payload["id"].as_str().unwrap().to_owned(),
+                created_at: payload["ts"].as_i64().unwrap(),
+                event_type: kind.to_owned(),
+                // Different / empty transaction ID forces customer-ID-only lookup!
+                transaction_id: String::new(),
+                customer_id: Some(cust),
+                recurring_receipt: None,
+                entitlement,
+            }))
+        }
+    }
+
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let mut secret = [0u8; 32];
+    secret[0] = 7;
+    let auth = Auth::new(database.clone(), &secret, AuthConfig::default())
+        .await
+        .unwrap();
+    let records = Arc::new(PaymentRecords::open(database.clone()).await.unwrap());
+    let bonds = Arc::new(Registry::default());
+    let provider = Arc::new(PortalAndWebhookProvider {
+        has_account: std::sync::atomic::AtomicBool::new(true),
+        configured: std::sync::atomic::AtomicBool::new(true),
+        last_return_url: std::sync::Mutex::new(None),
+    });
+    bonds.bond_named(PAYMENTS, "portal-test", provider.clone());
+    // Register plan ONLY by platform_price_ids (entitlement_pro), with empty platform_product_id!
+    bonds.bond(
+        PLANS,
+        Arc::new(Plans::new(vec![
+            Plan {
+                plan_key: String::new(),
+                title: "Free".to_owned(),
+                ..Plan::default()
+            },
+            Plan {
+                plan_key: "pro-entitlement".to_owned(),
+                platform_key: "portal-test".to_owned(),
+                platform_product_id: String::new(),
+                platform_price_ids: vec!["entitlement_pro".to_owned()],
+                ..Plan::default()
+            },
+        ])),
+    );
+
+    let app = auth.router().merge(
+        verification_router(auth.clone(), bonds.clone(), records.clone())
+            .await
+            .unwrap(),
+    );
+    let (user, token) = account(&app).await;
+    let (_other, other_token) = account(&app).await;
+
+    // Billing portal: 401 unauth, 404 wrong user, 400 unsupported provider, 200 with open-redirect guard
+    assert_eq!(
+        request(
+            &app,
+            "POST",
+            &format!("/users/{user}/billing-portal/portal-test"),
+            None,
+            json!({})
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        request(
+            &app,
+            "POST",
+            &format!("/users/{user}/billing-portal/portal-test"),
+            Some(&other_token),
+            json!({})
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    let (status, body) = request(
+        &app,
+        "POST",
+        "/users/me/billing-portal/unknown",
+        Some(&token),
+        json!({}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["errorKey"], "user.payment.portalNotSupported");
+
+    let (status, body) = request(
+        &app,
+        "POST",
+        "/users/me/billing-portal/portal-test",
+        Some(&token),
+        json!({ "returnPath": "//evil.example/steal" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["id"], "bps_123");
+    assert_eq!(body["url"], "https://billing.stripe.test/session/bps_123");
+    assert!(
+        !provider
+            .last_return_url
+            .lock()
+            .unwrap()
+            .as_deref()
+            .unwrap()
+            .contains("evil.example")
+    );
+
+    // No billing account -> 404 user.payment.noBillingAccount
+    provider
+        .has_account
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    let (status, body) = request(
+        &app,
+        "POST",
+        "/users/me/billing-portal/portal-test",
+        Some(&token),
+        json!({}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(body["errorKey"], "user.payment.noBillingAccount");
+
+    // Verify receipt with price_id-only plan via /users/me/verify-payment/portal-test
+    let (status, verified_body) = request(
+        &app,
+        "POST",
+        "/users/me/verify-payment/portal-test",
+        Some(&token),
+        json!({ "receipt": user.to_string(), "planKey": "pro-entitlement" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(verified_body["props"]["planKey"], "pro-entitlement");
+
+    // Customer-ID-only lifetime webhook (expires_at: None) updates autoRenews=false without dropping to Observe
+    let cust = format!("rc_cust_{user}");
+    let lifetime_resp = app
+        .clone()
+        .oneshot(
+            Request::post("/users/payment-notification/portal-test")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({ "id": "evt-1", "ts": 100, "kind": "lifetime", "customerId": cust })
+                        .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(lifetime_resp.status(), StatusCode::OK);
+    let (_, me_after_life) = request(&app, "GET", "/users/me", Some(&token), Value::Null).await;
+    assert_eq!(me_after_life["user"]["planKey"], "pro-entitlement");
+    assert_eq!(me_after_life["user"]["planAutoRenews"], false);
+
+    // Customer-ID-only Revoke webhook revokes entitlement-ID / price_id-only plan!
+    let revoke_resp = app
+        .clone()
+        .oneshot(
+            Request::post("/users/payment-notification/portal-test")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({ "id": "evt-2", "ts": 200, "kind": "revoke", "customerId": cust })
+                        .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(revoke_resp.status(), StatusCode::OK);
+    let (_, me_after_revoke) = request(&app, "GET", "/users/me", Some(&token), Value::Null).await;
+    assert_eq!(me_after_revoke["user"]["planKey"], "");
+
+    // SubscriptionChange::Unchanged -> 400 user.error.failedToUpdateSubscription
+    let (status, body) = request(
+        &app,
+        "PATCH",
+        "/users/me/plan",
+        Some(&token),
+        json!({ "planKey": "pro-entitlement" }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["errorKey"], "user.error.failedToUpdateSubscription");
+
+    // PaymentError::NotConfigured -> 503 config.notConfigured on verify, portal, and plan, and 400 on signed webhook
+    provider
+        .configured
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    for (method, path, payload) in [
+        (
+            "POST",
+            "/users/me/verify-payment/portal-test",
+            json!({ "receipt": user.to_string(), "planKey": "pro-entitlement" }),
+        ),
+        ("POST", "/users/me/billing-portal/portal-test", json!({})),
+        (
+            "PATCH",
+            "/users/me/plan",
+            json!({ "planKey": "pro-entitlement" }),
+        ),
+    ] {
+        let (status, body) = request(&app, method, path, Some(&token), payload).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{method} {path}");
+        assert_eq!(body["errorKey"], "config.notConfigured", "{method} {path}");
+    }
+    let webhook_err = app
+        .clone()
+        .oneshot(
+            Request::post("/users/payment-notification/portal-test")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from("{}"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(webhook_err.status(), StatusCode::BAD_REQUEST);
+}

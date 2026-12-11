@@ -1,11 +1,12 @@
 //! Discover Git repositories and archive their committed refs in verified bundles.
 
+mod checkpoint;
 mod remote;
 mod restore;
 mod verify;
 
 use std::{
-    collections::HashSet,
+    collections::{HashSet, VecDeque},
     fs::{self, File},
     io::{self, Read},
     path::{Path, PathBuf},
@@ -15,17 +16,20 @@ use std::{
 
 use tokio::{io::AsyncReadExt, process::Command, time::timeout};
 
+pub use checkpoint::{DescribedDiscovery, GitRemote, RepoDescription};
 pub use restore::RestoreHead;
 pub use verify::{ArchivedRepository, MismatchKind, ReconstructionMismatch, ReconstructionReport};
 
-const DEFAULT_SKIP: &[&str] = &[
-    ".git",
+pub const DEFAULT_SKIP_DIRS: &[&str] = &[
     "node_modules",
+    ".git",
     ".pnpm-store",
     ".yarn",
     "bower_components",
     "__pycache__",
 ];
+const SKIPPED_PROBE_DEPTH: usize = 2;
+const NO_HOOKS_PATH: &str = "/dev/null/molecule-archiver-no-hooks";
 const MAX_METADATA: u64 = 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -40,6 +44,9 @@ pub enum Error {
     ExistingDestination,
     InvalidRestoreHead,
     InvalidBundle,
+    EmptyMessage,
+    BareRepository,
+    OperationInProgress,
 }
 
 impl std::fmt::Display for Error {
@@ -55,6 +62,11 @@ impl std::fmt::Display for Error {
             Self::ExistingDestination => "restore destination is not an empty directory",
             Self::InvalidRestoreHead => "Git bundle does not contain the requested HEAD state",
             Self::InvalidBundle => "Git rejected the staged bundle",
+            Self::EmptyMessage => "a non-empty checkpoint commit message is required",
+            Self::BareRepository => "cannot checkpoint a bare Git repository",
+            Self::OperationInProgress => {
+                "cannot checkpoint a Git repository while an operation is in progress"
+            }
         })
     }
 }
@@ -68,6 +80,18 @@ pub enum Unreadable {
     DepthLimit,
     Permission,
     Metadata,
+}
+
+impl Unreadable {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Symlink => "symlinked-directory",
+            Self::Skipped => "skipped-directory",
+            Self::DepthLimit => "depth-limit",
+            Self::Permission => "unreadable-directory",
+            Self::Metadata => "git-refused",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -92,7 +116,10 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
-            skip_dirs: DEFAULT_SKIP.iter().map(|name| (*name).to_owned()).collect(),
+            skip_dirs: DEFAULT_SKIP_DIRS
+                .iter()
+                .map(|name| (*name).to_owned())
+                .collect(),
             max_depth: 6,
         }
     }
@@ -175,11 +202,7 @@ fn discover_blocking(
                 .to_str()
                 .is_some_and(|name| options.skip_dirs.contains(name))
             {
-                if child.join(".git").symlink_metadata().is_ok() || looks_like_bare(&child) {
-                    discovered
-                        .unreadable
-                        .push((relative_to(&canonical, &child)?, Unreadable::Skipped));
-                }
+                probe_skipped_directory(&canonical, &child, &mut discovered.unreadable)?;
             } else if depth >= options.max_depth {
                 discovered
                     .unreadable
@@ -192,6 +215,50 @@ fn discover_blocking(
     discovered.repositories.sort_by(|a, b| a.path.cmp(&b.path));
     discovered.unreadable.sort_by(|a, b| a.0.cmp(&b.0));
     Ok(discovered)
+}
+
+fn probe_skipped_directory(
+    root: &Path,
+    skipped: &Path,
+    unreadable: &mut Vec<(PathBuf, Unreadable)>,
+) -> Result<(), Error> {
+    let mut queue = VecDeque::from([(skipped.to_path_buf(), 0usize)]);
+    while let Some((dir, depth)) = queue.pop_front() {
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+                ) =>
+            {
+                continue;
+            }
+            Err(_) => {
+                unreadable.push((relative_to(root, &dir)?, Unreadable::Permission));
+                continue;
+            }
+        };
+        if dir.join(".git").symlink_metadata().is_ok() || looks_like_bare(&dir) {
+            unreadable.push((relative_to(root, &dir)?, Unreadable::Skipped));
+            continue;
+        }
+        if depth >= SKIPPED_PROBE_DEPTH {
+            continue;
+        }
+        for entry in entries {
+            let Ok(entry) = entry else {
+                continue;
+            };
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if kind.is_dir() && entry.file_name() != ".git" {
+                queue.push_back((entry.path(), depth + 1));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn directory_link_unsearched(root: &Path, link: &Path) -> bool {
@@ -388,7 +455,10 @@ impl Git {
         let mut command = self.command(&repo.directory);
         command.arg("--git-dir").arg(&repo.git_directory);
         if !repo.bare {
-            command.arg("--work-tree").arg(&repo.directory);
+            command
+                .args(["-c", "core.bare=false"])
+                .arg("--work-tree")
+                .arg(&repo.directory);
         }
         command.args(args);
         if let Some((path, flag)) = trailing {
@@ -414,9 +484,25 @@ impl Git {
             .current_dir(directory)
             .args([
                 "-c",
-                "core.hooksPath=/dev/null",
+                "status.showUntrackedFiles=all",
+                "-c",
+                "core.excludesFile=/dev/null",
+                "-c",
+                "core.attributesFile=/dev/null",
                 "-c",
                 "core.fsmonitor=false",
+                "-c",
+                &format!("core.hooksPath={NO_HOOKS_PATH}"),
+                "-c",
+                "core.quotePath=false",
+                "-c",
+                "core.precomposeUnicode=false",
+                "-c",
+                "core.ignorecase=false",
+                "-c",
+                "diff.noprefix=false",
+                "-c",
+                "diff.ignoreSubmodules=none",
                 "-c",
                 "gc.auto=0",
             ]);
@@ -443,12 +529,12 @@ impl Git {
             if output.len() as u64 > MAX_METADATA {
                 return Err(Error::Unavailable);
             }
-            let success = child
-                .wait()
-                .await
-                .map_err(|_| Error::Unavailable)?
-                .success();
-            Ok(ProcessOutput { success, output })
+            let status = child.wait().await.map_err(|_| Error::Unavailable)?;
+            Ok(ProcessOutput {
+                success: status.success(),
+                exit_code: status.code(),
+                output,
+            })
         })
         .await
         .map_err(|_| Error::TimedOut)?
@@ -457,6 +543,7 @@ impl Git {
 
 struct ProcessOutput {
     success: bool,
+    exit_code: Option<i32>,
     output: Vec<u8>,
 }
 

@@ -281,9 +281,20 @@ pub struct OEmbed {
 
 impl OEmbed {
     pub fn new(options: OEmbedOptions) -> Result<Self, OEmbedError> {
+        let default_html_limit = FetchOptions::default().max_body_bytes;
+        let html_limit = options
+            .max_body_bytes
+            .unwrap_or(options.fetch.max_body_bytes);
+        let json_limit = options.max_body_bytes.unwrap_or(
+            if options.fetch.max_body_bytes != default_html_limit {
+                options.fetch.max_body_bytes
+            } else {
+                256 * 1024
+            },
+        );
         let html = Transport::new(
             FetchOptions {
-                max_body_bytes: options.max_body_bytes.unwrap_or(1024 * 1024),
+                max_body_bytes: html_limit,
                 accepted_content_types: vec!["text/html".into(), "application/xhtml+xml".into()],
                 ..options.fetch.clone()
             },
@@ -292,7 +303,7 @@ impl OEmbed {
         let network = options.fetch.network;
         let json = Transport::new(
             FetchOptions {
-                max_body_bytes: options.max_body_bytes.unwrap_or(256 * 1024),
+                max_body_bytes: json_limit,
                 accepted_content_types: vec![
                     "application/json".into(),
                     "text/javascript".into(),
@@ -325,10 +336,13 @@ impl OEmbed {
             Some(provider) => build_provider_endpoint(provider, url, self.dimensions),
             None => {
                 let html = self.html.get(url).await?;
-                let found = discover_oembed_url(&html.body, html.final_url.as_str())
+                let raw_href = Metadata::discover_oembed(&html.body)
                     .ok_or_else(|| OEmbedError::NoEndpoint(url.to_owned()))?;
-                let mut endpoint = Url::parse(&found)
-                    .map_err(|_| FetchError::new(FetchCode::InvalidUrl, &found))?;
+                let raw_href = raw_href.trim();
+                let mut endpoint = Url::parse(raw_href)
+                    .or_else(|_| html.final_url.join(raw_href))
+                    .map_err(|_| FetchError::new(FetchCode::InvalidUrl, raw_href))?;
+                validate_url(&endpoint, self.network)?;
                 if self.dimensions.max_width.is_some() || self.dimensions.max_height.is_some() {
                     set_dimensions(&mut endpoint, self.dimensions);
                 }

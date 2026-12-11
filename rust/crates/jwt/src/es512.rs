@@ -13,11 +13,11 @@ use p521::{
     elliptic_curve::sec1::ToEncodedPoint,
     pkcs8::{DecodePrivateKey, DecodePublicKey},
 };
-use serde::{Deserialize, de::DeserializeOwned};
+use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use zeroize::Zeroizing;
 
-use super::{keys, require_names, require_text, validate_token_times};
+use super::{keys, validate_token_times, validate_verify_options, verify_expected_claims};
 
 pub(super) struct Es512 {
     signer: Option<SigningKey>,
@@ -25,20 +25,29 @@ pub(super) struct Es512 {
 }
 
 impl Es512 {
-    pub(super) fn from_pem(private: Option<&str>, public: &str) -> Result<Self, JwtError> {
-        let normalized = keys::unescape_pem(public);
-        let public = normalized.as_ref().map_or(public, |pem| pem.as_str());
-        let public = PublicKey::from_public_key_pem(public).map_err(|_| JwtError::InvalidKey)?;
-        let point = public.to_encoded_point(false);
-        let verifier =
-            VerifyingKey::from_encoded_point(&point).map_err(|_| JwtError::InvalidKey)?;
+    pub(super) fn from_pem(private: Option<&str>, public: Option<&str>) -> Result<Self, JwtError> {
         let signer = private.map(signing_key).transpose()?;
-        if signer
-            .as_ref()
-            .is_some_and(|signer| VerifyingKey::from(signer).to_encoded_point(false) != point)
-        {
-            return Err(JwtError::InvalidKey);
-        }
+        let verifier = match public {
+            Some(public_pem) => {
+                let normalized = keys::unescape_pem(public_pem);
+                let public_pem = normalized.as_ref().map_or(public_pem, |pem| pem.as_str());
+                let public =
+                    PublicKey::from_public_key_pem(public_pem).map_err(|_| JwtError::InvalidKey)?;
+                let point = public.to_encoded_point(false);
+                let verifier =
+                    VerifyingKey::from_encoded_point(&point).map_err(|_| JwtError::InvalidKey)?;
+                if signer.as_ref().is_some_and(|signer| {
+                    VerifyingKey::from(signer).to_encoded_point(false) != point
+                }) {
+                    return Err(JwtError::InvalidKey);
+                }
+                verifier
+            }
+            None => {
+                let signer = signer.as_ref().ok_or(JwtError::InvalidKey)?;
+                VerifyingKey::from(signer)
+            }
+        };
         Ok(Self { signer, verifier })
     }
 
@@ -65,11 +74,13 @@ impl Es512 {
         token: &str,
         options: &VerifyOptions,
     ) -> Result<VerifiedToken, JwtError> {
-        let token = CompactToken::parse(token)?;
-        let header = token.es512_header()?;
-        if ["crit", "enc", "zip"]
-            .iter()
-            .any(|field| header.extensions.contains_key(*field))
+        validate_verify_options(options)?;
+        let token = CompactToken::parse(token, false)?;
+        let header = token.header()?;
+        if header.algorithm != Algorithm::ES512
+            || ["crit", "enc", "zip"]
+                .iter()
+                .any(|field| header.extra.contains_key(*field))
         {
             return Err(JwtError::InvalidToken);
         }
@@ -83,10 +94,7 @@ impl Es512 {
         let claims = decode_piece(token.claims)?;
         validate_token_times(&claims, options)?;
         verify_expected_claims(&claims, options)?;
-        Ok(VerifiedToken {
-            header: header.fields,
-            claims,
-        })
+        Ok(VerifiedToken { header, claims })
     }
 }
 
@@ -100,68 +108,38 @@ fn signing_key(pem: &str) -> Result<SigningKey, JwtError> {
     SigningKey::from_bytes(&bytes).map_err(|_| JwtError::InvalidKey)
 }
 
-fn verify_expected_claims(claims: &Claims, options: &VerifyOptions) -> Result<(), JwtError> {
-    if let Some(expected) = options.audience.as_deref() {
-        require_names(expected)?;
-        let matches = match claims.get("aud") {
-            Some(Value::String(actual)) => expected.contains(actual),
-            Some(Value::Array(actual)) => actual
-                .iter()
-                .filter_map(Value::as_str)
-                .any(|item| expected.iter().any(|expected| expected == item)),
-            _ => false,
-        };
-        if !matches {
-            return Err(JwtError::InvalidToken);
-        }
-    }
-    if let Some(expected) = options.issuer.as_deref() {
-        require_names(expected)?;
-        if !claims
-            .get("iss")
-            .and_then(Value::as_str)
-            .is_some_and(|actual| expected.iter().any(|expected| expected == actual))
-        {
-            return Err(JwtError::InvalidToken);
-        }
-    }
-    if let Some(expected) = options.subject.as_deref() {
-        require_text(expected)?;
-        if claims.get("sub").and_then(Value::as_str) != Some(expected) {
-            return Err(JwtError::InvalidToken);
-        }
-    }
-    Ok(())
-}
-
 pub(super) fn decode_unverified(token: &str) -> Result<UnverifiedToken, JwtError> {
-    let token = CompactToken::parse(token)?;
-    Ok(UnverifiedToken {
-        header: token.es512_header()?.fields,
-        claims: decode_piece(token.claims)?,
-    })
+    let token = CompactToken::parse(token, true)?;
+    let header = token.header()?;
+    let claims = decode_piece(token.claims)?;
+    Ok(UnverifiedToken { header, claims })
 }
 
-#[derive(Deserialize)]
-struct CompactHeader {
-    #[serde(flatten)]
-    fields: Header,
-    #[serde(flatten)]
-    extensions: Map<String, Value>,
+pub(super) fn decode_unverified_raw(
+    token: &str,
+) -> Result<(Map<String, Value>, Claims, String), JwtError> {
+    let token = CompactToken::parse(token, true)?;
+    let header = decode_piece(token.header)?;
+    let claims = decode_piece(token.claims)?;
+    Ok((header, claims, token.signature.to_owned()))
 }
 
-struct CompactToken<'a> {
-    signed: &'a str,
-    header: &'a str,
-    claims: &'a str,
-    signature: &'a str,
+pub(super) struct CompactToken<'a> {
+    pub(super) signed: &'a str,
+    pub(super) header: &'a str,
+    pub(super) claims: &'a str,
+    pub(super) signature: &'a str,
 }
 
 impl<'a> CompactToken<'a> {
-    fn parse(token: &'a str) -> Result<Self, JwtError> {
+    pub(super) fn parse(token: &'a str, allow_empty_signature: bool) -> Result<Self, JwtError> {
         let (signed, signature) = token.rsplit_once('.').ok_or(JwtError::InvalidToken)?;
         let (header, claims) = signed.split_once('.').ok_or(JwtError::InvalidToken)?;
-        if header.is_empty() || claims.is_empty() || claims.contains('.') || signature.is_empty() {
+        if header.is_empty()
+            || claims.is_empty()
+            || claims.contains('.')
+            || (!allow_empty_signature && signature.is_empty())
+        {
             return Err(JwtError::InvalidToken);
         }
         Ok(Self {
@@ -172,12 +150,12 @@ impl<'a> CompactToken<'a> {
         })
     }
 
-    fn es512_header(&self) -> Result<CompactHeader, JwtError> {
-        let header: CompactHeader = decode_piece(self.header)?;
-        if header.fields.algorithm != Algorithm::ES512 {
-            return Err(JwtError::InvalidToken);
-        }
-        Ok(header)
+    pub(super) fn header(&self) -> Result<Header, JwtError> {
+        decode_piece(self.header)
+    }
+
+    pub(super) fn claims(&self) -> Result<Claims, JwtError> {
+        decode_piece(self.claims)
     }
 }
 

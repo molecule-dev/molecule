@@ -11,10 +11,14 @@ use axum::{
     routing::post,
 };
 use indexmap::IndexMap;
-use molecule_api::ai_decisions::{DecisionError, DecisionsProvider, Image, Input, Question, State};
+use molecule_api::{
+    ai_decisions::{DecisionError, DecisionsProvider, Image, Input, Question, State},
+    secrets::Definitions,
+};
 use molecule_api_ai_decisions_providers::{Hosted, HostedOptions};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
+use tokio_util::sync::CancellationToken;
 
 const FIXTURE_KEY: &str = "rust-hosted-decision-fixture-key";
 
@@ -126,6 +130,115 @@ async fn hosted_decisions_preserve_surface_and_sanitize_refusals() {
         Err(error(400, "hostedServices.error.invalidInput"))
     );
     assert_eq!(hits.load(Ordering::SeqCst), 4);
+    server.abort();
+}
+
+#[tokio::test]
+async fn hosted_registers_secrets_enforces_limits_and_handles_non_json_and_cancellation() {
+    assert_eq!(
+        Hosted::DEFAULT_SERVICES_URL,
+        "https://api.molecule.dev/api/v1/services"
+    );
+    assert_eq!(Hosted::MAX_STATE_CHARS, 100_000);
+    assert_eq!(Hosted::MAX_STATE_JSON_BYTES, 200_000);
+    assert_eq!(Hosted::MAX_QUESTIONS, 10);
+    assert_eq!(Hosted::MAX_IMAGES, 3);
+    assert_eq!(Hosted::MAX_IMAGE_BYTES, 2 * 1024 * 1024);
+
+    let definitions = Definitions::default();
+    Hosted::register_secrets(&definitions);
+    assert!(
+        definitions
+            .get("MOLECULE_API_KEY")
+            .is_some_and(|d| d.required)
+    );
+
+    // Public plain-http URL is refused; private http (RFC 1918 / docker.internal) is permitted
+    assert!(
+        Hosted::new(
+            Some(FIXTURE_KEY),
+            HostedOptions {
+                endpoint: "http://example.com/api/v1/services".into(),
+                ..HostedOptions::default()
+            }
+        )
+        .is_err()
+    );
+    assert!(
+        Hosted::new(
+            Some(FIXTURE_KEY),
+            HostedOptions {
+                endpoint: "http://host.docker.internal:4000/api/v1/services///".into(),
+                ..HostedOptions::default()
+            }
+        )
+        .is_ok()
+    );
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!(
+        "http://{}/api/v1/services///",
+        listener.local_addr().unwrap()
+    );
+    let router = Router::new().route(
+        "/api/v1/services/ai-decisions/decide",
+        post(|| async { (StatusCode::BAD_GATEWAY, "<html>gateway error</html>") }),
+    );
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+    let provider = Hosted::new(
+        Some(FIXTURE_KEY),
+        HostedOptions {
+            endpoint,
+            ..HostedOptions::default()
+        },
+    )
+    .unwrap();
+
+    // Non-JSON 502 maps to DecisionError::Service { status: 502, key: None }
+    assert_eq!(
+        provider.decide(request("rust-gateway")).await.unwrap_err(),
+        DecisionError::Service {
+            status: 502,
+            key: None
+        }
+    );
+
+    // > 10 questions refused locally with 413
+    let mut many = request("rust");
+    many.questions.clear();
+    for i in 0..11 {
+        many.questions.insert(
+            format!("q{i}"),
+            Question::YesNo {
+                instructions: "check".into(),
+                criteria: None,
+            },
+        );
+    }
+    assert_eq!(
+        provider.decide(many).await.unwrap_err(),
+        error(413, "hostedServices.error.inputTooLarge")
+    );
+
+    // 0 questions refused locally with 400
+    let mut empty = request("rust");
+    empty.questions.clear();
+    assert_eq!(
+        provider.decide(empty).await.unwrap_err(),
+        error(400, "hostedServices.error.invalidInput")
+    );
+
+    // Pre-cancelled token returns Cancelled
+    let mut cancelled = request("rust");
+    let token = CancellationToken::new();
+    token.cancel();
+    cancelled.cancellation = Some(token);
+    assert_eq!(
+        provider.decide(cancelled).await.unwrap_err(),
+        DecisionError::Cancelled
+    );
+
     server.abort();
 }
 

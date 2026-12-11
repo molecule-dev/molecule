@@ -18,7 +18,8 @@ use molecule_api::{
     },
 };
 use molecule_api_reporting_database::{
-    DatabaseReporting, Delivery, Dialect, DueOptions, Options, ReportDelivery, cron::Cron, query,
+    DatabaseReporting, Delivery, Dialect, DueOptions, Options, ReportDelivery, StoredSchedule,
+    cron::Cron, cron_matches, is_schedule_due, parse_cron_field, query,
 };
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
@@ -328,4 +329,253 @@ fn stamp(value: &str) -> DateTime<Utc> {
     DateTime::parse_from_rfc3339(value)
         .unwrap()
         .with_timezone(&Utc)
+}
+
+#[tokio::test]
+async fn reporting_helpers_exports_filters_and_custom_due_predicate_contract() {
+    assert_eq!(
+        parse_cron_field("*/15", 0, 59)
+            .unwrap()
+            .into_iter()
+            .collect::<Vec<_>>(),
+        vec![0, 15, 30, 45]
+    );
+    assert_eq!(
+        parse_cron_field("5/20", 0, 59)
+            .unwrap()
+            .into_iter()
+            .collect::<Vec<_>>(),
+        vec![5, 25, 45]
+    );
+    assert!(cron_matches("30 9 * * 1", stamp("2026-01-12T09:30:00Z")).unwrap());
+    assert!(!cron_matches("30 9 * * 1", stamp("2026-01-12T09:31:00Z")).unwrap());
+    assert!(matches!(
+        parse_cron_field("*/0", 0, 59),
+        Err(ReportError::InvalidSchedule)
+    ));
+
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    database
+        .query(
+            "CREATE TABLE \"metrics\" (id TEXT PRIMARY KEY, label TEXT, amount INTEGER NOT NULL, created_at TIMESTAMPTZ NOT NULL)",
+            &[],
+        )
+        .await
+        .unwrap();
+    for (id, label, amount, created) in [
+        ("1", Some("alpha"), 10, "2026-02-01T01:00:00Z"),
+        ("2", Some("+1+1"), 20, "2026-02-01T02:00:00Z"),
+        ("3", Some("@SUM(A1)"), 30, "2026-02-02T03:00:00Z"),
+        ("4", Some("\tcmd"), 40, "2026-02-02T04:00:00Z"),
+        ("5", None, 50, "2026-02-03T05:00:00Z"),
+    ] {
+        database
+            .query(
+                "INSERT INTO \"metrics\" (id, label, amount, created_at) VALUES ($1, $2, $3, $4)",
+                &[
+                    Parameter::Text(id),
+                    match label {
+                        Some(text) => Parameter::Text(text),
+                        None => Parameter::Null(molecule_api::database::ParameterType::Text),
+                    },
+                    Parameter::Integer(amount),
+                    Parameter::Timestamp(stamp(created)),
+                ],
+            )
+            .await
+            .unwrap();
+    }
+
+    let provider = DatabaseReporting::open(database, Dialect::Sqlite, Options::default())
+        .await
+        .unwrap();
+
+    // Filter operators (neq, gt, lt, lte, like, notIn, null eq/neq) + min/max measures.
+    let agg: AggregateQuery = serde_json::from_value(json!({
+        "table": "metrics",
+        "measures": [
+            {"field": "amount", "function": "min", "alias": "minAmount"},
+            {"field": "amount", "function": "max", "alias": "maxAmount"},
+            {"field": "*", "function": "count", "alias": "rows"}
+        ],
+        "filters": [
+            {"field": "label", "operator": "neq", "value": null},
+            {"field": "label", "operator": "notIn", "value": ["alpha"]},
+            {"field": "amount", "operator": "gt", "value": 15},
+            {"field": "amount", "operator": "lte", "value": 40}
+        ]
+    }))
+    .unwrap();
+    let res = provider.aggregate(&agg).await.unwrap();
+    assert_eq!(res.total, 3);
+    assert_eq!(res.rows[0]["minAmount"], 20);
+    assert_eq!(res.rows[0]["maxAmount"], 40);
+    assert_eq!(res.rows[0]["rows"], 3);
+
+    let null_filter: AggregateQuery = serde_json::from_value(json!({
+        "table": "metrics",
+        "measures": [{"field": "*", "function": "count", "alias": "nullLabels"}],
+        "filters": [{"field": "label", "operator": "eq", "value": null}]
+    }))
+    .unwrap();
+    assert_eq!(
+        provider.aggregate(&null_filter).await.unwrap().rows[0]["nullLabels"],
+        1
+    );
+
+    let like_filter: AggregateQuery = serde_json::from_value(json!({
+        "table": "metrics",
+        "measures": [{"field": "*", "function": "count", "alias": "matched"}],
+        "filters": [{"field": "label", "operator": "like", "value": "alp%"}]
+    }))
+    .unwrap();
+    assert_eq!(
+        provider.aggregate(&like_filter).await.unwrap().rows[0]["matched"],
+        1
+    );
+
+    // CSV formula neutralization for +, @, \t.
+    let formula_query = ReportQuery::Aggregate(
+        serde_json::from_value(json!({
+            "table": "metrics",
+            "dimensions": ["label"],
+            "measures": [{"field": "amount", "function": "sum", "alias": "sumAmount"}],
+            "filters": [{"field": "label", "operator": "neq", "value": null}],
+            "orderBy": [{"field": "sumAmount", "direction": "asc"}]
+        }))
+        .unwrap(),
+    );
+    let csv = String::from_utf8(
+        provider
+            .export(&formula_query, ExportFormat::Csv)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(csv.contains("\n'+1+1,20"));
+    assert!(csv.contains("\n'@SUM(A1),30"));
+    assert!(csv.contains("\n'\tcmd,40"));
+
+    // Empty export across CSV, JSON, XLSX.
+    let empty_query = ReportQuery::Aggregate(
+        serde_json::from_value(json!({
+            "table": "metrics",
+            "dimensions": ["label"],
+            "measures": [{"field": "amount", "function": "sum", "alias": "sumAmount"}],
+            "filters": [{"field": "amount", "operator": "lt", "value": 0}]
+        }))
+        .unwrap(),
+    );
+    assert_eq!(
+        provider
+            .export(&empty_query, ExportFormat::Csv)
+            .await
+            .unwrap(),
+        b""
+    );
+    assert_eq!(
+        provider
+            .export(&empty_query, ExportFormat::Json)
+            .await
+            .unwrap(),
+        b"[]"
+    );
+    let empty_xlsx = String::from_utf8(
+        provider
+            .export(&empty_query, ExportFormat::Xlsx)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(empty_xlsx.contains("<Table></Table>"));
+
+    // Time-series export across CSV, JSON, XLSX.
+    let ts_query = ReportQuery::TimeSeries(
+        serde_json::from_value(json!({
+            "table": "metrics",
+            "dateField": "created_at",
+            "interval": "day",
+            "measures": [{"field": "amount", "function": "sum", "alias": "total"}]
+        }))
+        .unwrap(),
+    );
+    let ts_csv =
+        String::from_utf8(provider.export(&ts_query, ExportFormat::Csv).await.unwrap()).unwrap();
+    assert!(ts_csv.starts_with("date,total\n"));
+    assert!(ts_csv.contains("2026-02-01T00:00:00.000Z,30"));
+    let ts_json: Value = serde_json::from_slice(
+        &provider
+            .export(&ts_query, ExportFormat::Json)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(ts_json.as_array().unwrap().len(), 3);
+    let ts_xlsx = String::from_utf8(
+        provider
+            .export(&ts_query, ExportFormat::Xlsx)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(ts_xlsx.contains("2026-02-01T00:00:00.000Z"));
+    assert!(ts_xlsx.contains("<Data ss:Type=\"Number\">30</Data>"));
+
+    // is_schedule_due + custom DueOptions::due predicate overriding same-minute guard.
+    let sched_report = ScheduledReport {
+        name: "daily-metrics".into(),
+        query: ts_query,
+        format: ExportFormat::Json,
+        schedule: "0 10 * * *".into(),
+        recipients: vec!["ops@example.test".into()],
+    };
+    let sched_id = provider.schedule(sched_report).await.unwrap();
+    let stored: StoredSchedule = provider.list_schedules().await.unwrap().remove(0);
+    let run_at = stamp("2026-02-04T10:00:15Z");
+    assert!(is_schedule_due(&stored, run_at).unwrap());
+
+    struct CountingDelivery(Mutex<usize>);
+    #[async_trait]
+    impl Delivery for CountingDelivery {
+        async fn deliver(&self, _report: ReportDelivery) -> Result<(), ReportError> {
+            *self.0.lock().unwrap() += 1;
+            Ok(())
+        }
+    }
+
+    let delivery = CountingDelivery(Mutex::new(0));
+    let first = provider
+        .run_due(
+            &delivery,
+            DueOptions {
+                now: run_at,
+                due: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(first.delivered, vec![sched_id]);
+
+    let updated = provider.list_schedules().await.unwrap().remove(0);
+    assert!(!is_schedule_due(&updated, stamp("2026-02-04T10:00:45Z")).unwrap());
+    assert!(is_schedule_due(&updated, stamp("2026-02-05T10:00:00Z")).unwrap());
+
+    // Custom predicate forces re-delivery inside the same UTC minute.
+    let always_due = |_s: &StoredSchedule, _now: DateTime<Utc>| true;
+    let forced = provider
+        .run_due(
+            &delivery,
+            DueOptions {
+                now: stamp("2026-02-04T10:00:45Z"),
+                due: Some(&always_due),
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(forced.delivered, vec![sched_id]);
+    assert_eq!(*delivery.0.lock().unwrap(), 2);
 }

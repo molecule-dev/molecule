@@ -22,6 +22,32 @@ use uuid::Uuid;
 
 use super::{Attempt, Endpoint, Http, Options, Payload, WireOutcome, header_event};
 
+/// Lifecycle state of a queued webhook delivery job.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum JobStatus {
+    Pending,
+    Processing,
+    Completed,
+    Failed,
+}
+
+impl JobStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Processing => "processing",
+            Self::Completed => "completed",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+impl std::fmt::Display for JobStatus {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
 pub struct QueueOptions {
     pub base_delay: Duration,
     pub max_delay: Duration,
@@ -66,15 +92,17 @@ impl Queue {
         })
     }
 
+    /// Default HTTP transport options tuned for queued webhook delivery (`retries: 5`, `max_concurrent: 10`).
+    pub fn default_options() -> Options {
+        Options {
+            retries: 5,
+            max_concurrent: std::num::NonZeroU16::new(10).unwrap(),
+            ..Options::default()
+        }
+    }
+
     pub fn standard() -> Result<Self, WebhookError> {
-        Self::new(
-            Options {
-                retries: 5,
-                max_concurrent: std::num::NonZeroU16::new(10).unwrap(),
-                ..Options::default()
-            },
-            QueueOptions::default(),
-        )
+        Self::new(Self::default_options(), QueueOptions::default())
     }
 
     fn permit(&self) -> Result<OwnedSemaphorePermit, WebhookError> {

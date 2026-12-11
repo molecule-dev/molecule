@@ -1,6 +1,6 @@
 //! DNS restrictions for outbound traffic to application-supplied public URLs.
 
-use std::{error::Error, fmt, io, net::IpAddr};
+use std::{error::Error, fmt, net::IpAddr};
 
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 
@@ -30,18 +30,36 @@ pub fn is_private_dns_error(error: &(dyn Error + 'static)) -> bool {
 /// Match special-use hostnames as well as IP literals that cannot be used publicly.
 pub fn is_private_host(host: &str) -> bool {
     let host = host.trim_matches(['[', ']']).trim_end_matches('.');
+    if host.is_empty() || host.contains('%') {
+        return true;
+    }
     if let Ok(address) = host.parse::<IpAddr>() {
         return !is_public_address(address);
     }
+    // Fail closed on malformed numeric IPv4 / decimal IP literals (e.g. `999.999.999.999`).
+    if host
+        .bytes()
+        .all(|byte| byte.is_ascii_digit() || byte == b'.')
+    {
+        return true;
+    }
     let host = host.to_ascii_lowercase();
-    ["localhost", "local", "internal", "localdomain", "home.arpa"]
-        .iter()
-        .any(|suffix| {
-            host == *suffix
-                || host
-                    .strip_suffix(suffix)
-                    .is_some_and(|prefix| prefix.ends_with('.'))
-        })
+    [
+        "localhost",
+        "broadcasthost",
+        "local",
+        "internal",
+        "intranet",
+        "localdomain",
+        "home.arpa",
+    ]
+    .iter()
+    .any(|suffix| {
+        host == *suffix
+            || host
+                .strip_suffix(suffix)
+                .is_some_and(|prefix| prefix.ends_with('.'))
+    })
 }
 
 /// Resolve only addresses that may be contacted by a public fetch. The HTTP
@@ -54,9 +72,7 @@ impl Resolve for PublicDns {
         Box::pin(async move {
             let resolved: Vec<_> = tokio::net::lookup_host((name.as_str(), 0)).await?.collect();
             if resolved.is_empty() {
-                return Err(
-                    io::Error::new(io::ErrorKind::NotFound, "host has no DNS addresses").into(),
-                );
+                return Err(PrivateDestination.into());
             }
             if resolved
                 .iter()
@@ -108,6 +124,7 @@ mod tests {
     #[tokio::test]
     async fn public_resolver_and_literal_policy_deny_nonpublic_addresses() {
         for private in [
+            "",
             "127.0.0.1",
             "::1",
             "::ffff:10.0.0.1",
@@ -116,7 +133,9 @@ mod tests {
             "192.0.0.8",
             "3fff:abc::1",
             "LOCALHOST.",
+            "broadcasthost",
             "page.internal",
+            "app.intranet",
             "name.home.arpa",
         ] {
             assert!(is_private_host(private), "policy must deny {private}");

@@ -6,7 +6,16 @@ use serde::{Deserialize, Deserializer, Serialize};
 use uuid::Uuid;
 
 const MAX_CENTS: u64 = 999_999_999_999;
-pub(crate) const MAX_AMOUNT: f64 = MAX_CENTS as f64 / 100.0;
+pub const MAX_AMOUNT: f64 = MAX_CENTS as f64 / 100.0;
+
+pub const INVOICE_STATUSES: [InvoiceStatus; 6] = [
+    InvoiceStatus::Draft,
+    InvoiceStatus::Sent,
+    InvoiceStatus::Partial,
+    InvoiceStatus::Paid,
+    InvoiceStatus::Overdue,
+    InvoiceStatus::Void,
+];
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -212,8 +221,49 @@ fn optional_iso<S: serde::Serializer>(
     }
 }
 
-#[derive(Deserialize)]
-pub(crate) struct NewInvoice {
+fn validate_line_items(items: &[LineItem]) -> Result<(), InvalidInvoice> {
+    for (index, item) in items.iter().enumerate() {
+        if item.description.is_empty() {
+            return Err(InvalidInvoice::new(
+                format!("items.{index}.description"),
+                "too_small",
+                "Description is required",
+            ));
+        }
+        if !item.quantity.is_finite() || item.quantity <= 0.0 {
+            return Err(InvalidInvoice::new(
+                format!("items.{index}.quantity"),
+                "too_small",
+                "Quantity must be positive",
+            ));
+        }
+        if item.quantity > MAX_AMOUNT {
+            return Err(InvalidInvoice::new(
+                format!("items.{index}.quantity"),
+                "too_big",
+                "Too big: expected number to be <=9999999999.99",
+            ));
+        }
+        if !item.unit_price.is_finite() || item.unit_price < 0.0 {
+            return Err(InvalidInvoice::new(
+                format!("items.{index}.unit_price"),
+                "too_small",
+                "Unit price must be nonnegative",
+            ));
+        }
+        if item.unit_price > MAX_AMOUNT {
+            return Err(InvalidInvoice::new(
+                format!("items.{index}.unit_price"),
+                "too_big",
+                "Too big: expected number to be <=9999999999.99",
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct NewInvoice {
     pub client_id: String,
     pub items: Vec<LineItem>,
     #[serde(default, deserialize_with = "present")]
@@ -227,7 +277,7 @@ pub(crate) struct NewInvoice {
 }
 
 impl NewInvoice {
-    pub(crate) fn validate(&self) -> Result<Totals, InvalidInvoice> {
+    pub fn validate(&self) -> Result<Totals, InvalidInvoice> {
         if self.client_id.is_empty() || self.client_id.chars().count() > 255 {
             return Err(InvalidInvoice::new(
                 "client_id",
@@ -242,6 +292,7 @@ impl NewInvoice {
                 "At least one invoice line is required",
             ));
         }
+        validate_line_items(&self.items)?;
         if let Some(currency) = &self.currency {
             validate_currency(currency)?;
         }
@@ -249,8 +300,8 @@ impl NewInvoice {
     }
 }
 
-#[derive(Deserialize)]
-pub(crate) struct InvoicePatch {
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct InvoicePatch {
     #[serde(default, deserialize_with = "present")]
     pub items: Option<Vec<LineItem>>,
     #[serde(default, deserialize_with = "present")]
@@ -266,7 +317,7 @@ pub(crate) struct InvoicePatch {
 }
 
 impl InvoicePatch {
-    pub(crate) fn validate(&self) -> Result<(), InvalidInvoice> {
+    pub fn validate(&self) -> Result<(), InvalidInvoice> {
         if let Some(currency) = &self.currency {
             validate_currency(currency)?;
         }
@@ -274,6 +325,7 @@ impl InvoicePatch {
             validate_tax(tax_rate)?;
         }
         if let Some(items) = &self.items {
+            validate_line_items(items)?;
             compute_totals(items, self.tax_rate.unwrap_or_default())?;
         }
         Ok(())

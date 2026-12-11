@@ -10,7 +10,7 @@ use image::{Rgba, RgbaImage};
 use molecule_api::bond::{Category, Registry};
 use serde::{Deserialize, Serialize};
 
-pub use color::{blend_channel, compose_pixel, parse_css_color};
+pub use color::{blend_channel, clamp, compose_pixel, lerp_rgba, parse_css_color};
 pub use raster::{NativeRasterCodec, RasterCodec};
 
 pub const RASTER: Category<dyn RasterCodec> = Category::new("image-raster");

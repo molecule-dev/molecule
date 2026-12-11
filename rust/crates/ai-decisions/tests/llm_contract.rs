@@ -190,6 +190,55 @@ fn llm_json_extraction_handles_fences_and_braces_inside_strings() {
 }
 
 #[tokio::test]
+async fn llm_supports_direct_provider_temperature_compact_state_and_image_notice() {
+    let chat = Arc::new(BondedChat {
+        calls: Mutex::default(),
+        answer: r#"{"refund":{"probability":0.85}}"#,
+    });
+    let provider = Llm::new(
+        Arc::new(Registry::default()),
+        LlmOptions {
+            source: ChatSource::Direct(chat.clone()),
+            model: Some("direct-model".into()),
+            temperature: Some(0.2),
+            ..LlmOptions::default()
+        },
+    )
+    .expect("direct provider config");
+    assert_eq!(provider.name(), "llm");
+
+    let mut nested = json!(0);
+    for _ in 0..8 {
+        nested = json!([nested, nested]);
+    }
+    let mut input = request();
+    input.state = State::Object(serde_json::from_value(json!({"tree": nested})).unwrap());
+    input.questions.retain(|id, _| id == "refund");
+    input.images.push(Image {
+        mime_type: "image/png".into(),
+        data: "AAECAw==".into(),
+    });
+    let outcome = provider.decide(input).await.expect("direct outcome");
+    assert!(matches!(
+        outcome.answers["refund"],
+        Answer::YesNo { answer: true, .. }
+    ));
+
+    let calls = chat.calls.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].model.as_deref(), Some("direct-model"));
+    assert_eq!(calls[0].temperature, Some(0.2));
+    let Content::Blocks(blocks) = &calls[0].messages[0].content else {
+        panic!("expected blocks");
+    };
+    let Block::Text { text } = &blocks[1] else {
+        panic!("expected text block");
+    };
+    assert!(text.contains("The 1 attached image(s) are part of the state."));
+    assert!(!text.contains("\n  \"tree\""));
+}
+
+#[tokio::test]
 #[ignore = "uses the configured OpenAI key for one synthetic classification through the AI bond"]
 async fn llm_live_composes_openai_and_returns_typed_decision() {
     let key = std::env::var("OPENAI_API_KEY").expect("configured OpenAI key");

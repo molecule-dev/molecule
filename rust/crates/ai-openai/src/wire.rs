@@ -76,6 +76,7 @@ struct Function {
 struct Delta {
     content: Option<String>,
     reasoning_content: Option<String>,
+    reasoning: Option<String>,
     #[serde(default)]
     tool_calls: Vec<ToolCall>,
 }
@@ -403,9 +404,16 @@ impl State {
                 }
                 for choice in reply.choices {
                     let delta = choice.delta;
-                    if self.vendor != Vendor::Local {
-                        text(&mut events, delta.reasoning_content.as_deref(), true);
-                    }
+                    let reasoning = if self.vendor == Vendor::Local {
+                        delta
+                            .reasoning_content
+                            .as_deref()
+                            .filter(|value| !value.is_empty())
+                            .or(delta.reasoning.as_deref())
+                    } else {
+                        delta.reasoning_content.as_deref()
+                    };
+                    text(&mut events, reasoning, true);
                     text(&mut events, delta.content.as_deref(), false);
                     for call in &delta.tool_calls {
                         if call.index.unwrap_or(0) as usize >= MAX_TOOL_CALLS {
@@ -444,9 +452,9 @@ impl State {
                     Some("response.output_text.delta") => {
                         text(&mut events, event["delta"].as_str(), false)
                     }
-                    Some("response.reasoning_summary_text.delta") => {
-                        text(&mut events, event["delta"].as_str(), true)
-                    }
+                    Some(
+                        "response.reasoning_summary_text.delta" | "response.reasoning_text.delta",
+                    ) => text(&mut events, event["delta"].as_str(), true),
                     Some("response.output_item.added") if item["type"] == "web_search_call" => {
                         self.searches += 1;
                         let mut usage = self.usage.clone().unwrap_or_default();
@@ -525,9 +533,16 @@ impl State {
                     return Ok(vec![api_error(message)]);
                 }
                 if let Some(message) = choice.and_then(|choice| choice.message) {
-                    if self.vendor != Vendor::Local {
-                        text(&mut events, message.reasoning_content.as_deref(), true);
-                    }
+                    let reasoning = if self.vendor == Vendor::Local {
+                        message
+                            .reasoning_content
+                            .as_deref()
+                            .filter(|value| !value.is_empty())
+                            .or(message.reasoning.as_deref())
+                    } else {
+                        message.reasoning_content.as_deref()
+                    };
+                    text(&mut events, reasoning, true);
                     text(&mut events, message.content.as_deref(), false);
                     events.extend(complete_chat_tools(message.tool_calls, self.vendor)?);
                 } else if self.vendor.checked_tools() {
@@ -604,6 +619,26 @@ impl State {
             if full && item["type"] == "web_search_call" {
                 self.searches += 1;
             }
+            if full && item["type"] == "reasoning" {
+                if self.vendor == Vendor::MiniMax {
+                    for part in item["content"].as_array().into_iter().flatten() {
+                        if part["type"] == "reasoning_text" {
+                            text(events, part["text"].as_str(), true);
+                        }
+                    }
+                } else if self.vendor == Vendor::Xai {
+                    let summary = item["summary"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|part| part["text"].as_str())
+                        .collect::<String>();
+                    let trimmed = summary.trim();
+                    if !trimmed.is_empty() {
+                        text(events, Some(trimmed), true);
+                    }
+                }
+            }
             if self.vendor != Vendor::MiniMax {
                 self.replay.push(item.clone());
             }
@@ -672,7 +707,7 @@ impl State {
         }
         events.push(Event::Done {
             usage,
-            provider: streaming.then(|| self.provider.clone()),
+            provider: (streaming || self.vendor == Vendor::Local).then(|| self.provider.clone()),
         });
         Ok(events)
     }

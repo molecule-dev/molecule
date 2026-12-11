@@ -111,29 +111,36 @@ impl Handlers {
             .expect("workflow handlers lock poisoned") = Registered::default();
     }
 
-    pub(crate) fn plan<'a>(
+    pub(crate) fn guard<'a>(
         &self,
         guard: Option<&'a str>,
-        exit: Option<&str>,
-        action: Option<&str>,
-        enter: Option<&str>,
-    ) -> Result<Plan<'a>, WorkflowError> {
+    ) -> Result<Option<NamedGuard<'a>>, WorkflowError> {
+        let Some(key) = guard.filter(|key| !key.is_empty()) else {
+            return Ok(None);
+        };
         let registered = self
             .registered
             .read()
             .expect("workflow handlers lock poisoned");
-        let guard = guard
-            .filter(|key| !key.is_empty())
-            .map(|key| {
-                registered
-                    .guards
-                    .get(key)
-                    .cloned()
-                    .map(|handler| (key, handler))
-                    .ok_or_else(|| missing(HandlerKind::Guard, key))
-            })
-            .transpose()?;
-        let effects = [
+        registered
+            .guards
+            .get(key)
+            .cloned()
+            .map(|handler| Some((key, handler)))
+            .ok_or_else(|| missing(HandlerKind::Guard, key))
+    }
+
+    pub(crate) fn effects(
+        &self,
+        exit: Option<&str>,
+        action: Option<&str>,
+        enter: Option<&str>,
+    ) -> Result<Vec<Arc<dyn Action>>, WorkflowError> {
+        let registered = self
+            .registered
+            .read()
+            .expect("workflow handlers lock poisoned");
+        [
             (HandlerKind::Exit, exit, &registered.hooks),
             (HandlerKind::Action, action, &registered.actions),
             (HandlerKind::Enter, enter, &registered.hooks),
@@ -143,15 +150,11 @@ impl Handlers {
             let key = key.filter(|key| !key.is_empty())?;
             Some(handlers.get(key).cloned().ok_or_else(|| missing(kind, key)))
         })
-        .collect();
-        Ok(Plan { guard, effects })
+        .collect()
     }
 }
 
-pub(crate) struct Plan<'a> {
-    pub guard: Option<(&'a str, Arc<dyn Guard>)>,
-    pub effects: Result<Vec<Arc<dyn Action>>, WorkflowError>,
-}
+pub(crate) type NamedGuard<'a> = (&'a str, Arc<dyn Guard>);
 
 fn missing(kind: HandlerKind, key: &str) -> WorkflowError {
     WorkflowError::HandlerNotRegistered {

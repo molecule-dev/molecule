@@ -88,3 +88,36 @@ fn ai_tools_redact_signed_download_urls_in_runtime_output() {
     let source = "const fixture = 'https://example.invalid/?sig=rust-signature-placeholder'";
     assert_eq!(redact_secrets_in_code(source), source);
 }
+
+#[test]
+fn ai_tools_redaction_handles_case_insensitive_export_type_boundaries_and_multiline_keys() {
+    assert_eq!(
+        redact_secrets_in_code("EXPORT SECRET=synthetic\nExport DB_PASSWORD=fixture"),
+        "EXPORT SECRET=[REDACTED]\nExport DB_PASSWORD=[REDACTED]"
+    );
+    assert_eq!(
+        redact_secrets(
+            "subtype password: \"synthetic\"\nprototype\"apiToken\": \"fixture\"\ncontent_type secret: 'val'"
+        ),
+        "subtype password: \"[REDACTED]\"\nprototype\"apiToken\": \"[REDACTED]\"\ncontent_type secret: '[REDACTED]'"
+    );
+    assert_eq!(
+        redact_secrets("type AuthState = 'authenticated' | 'guest'\nexport type Mode = 'password'"),
+        "type AuthState = 'authenticated' | 'guest'\nexport type Mode = 'password'"
+    );
+    assert_eq!(
+        redact_secrets("\"my password\": \"synthetic\"\napiToken:\n  \"multiline-secret\""),
+        "\"my password\": \"[REDACTED]\"\napiToken:\n  \"[REDACTED]\""
+    );
+    assert_eq!(
+        redact_secrets(
+            "\"password\": \"\"\n\"jsonwebtoken\": \"9.0.2\"\nAUTHOR=alice\nAUTHORIZATION=Bearer synthetic"
+        ),
+        "\"password\": \"\"\n\"jsonwebtoken\": \"9.0.2\"\nAUTHOR=alice\nAUTHORIZATION=[REDACTED]"
+    );
+    assert_eq!(
+        added_redaction_mask("KEY = [REDACTED]", ""),
+        Some("= [REDACTED]")
+    );
+    assert_eq!(added_redaction_mask("A=[REDACTED]", "A=[REDACTED]"), None);
+}

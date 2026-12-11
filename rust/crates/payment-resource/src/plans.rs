@@ -13,6 +13,11 @@ impl Plans {
         Self::new(defaults(production))
     }
 
+    /// Build the default plan registry using `NODE_ENV == "production"`.
+    pub fn from_env() -> Self {
+        Self::defaults(std::env::var("NODE_ENV").as_deref() == Ok("production"))
+    }
+
     /// Start with the provided custom plans in their declaration order.
     pub fn new(entries: Vec<Plan>) -> Self {
         let plans = Self(RwLock::new(IndexMap::new()));
@@ -47,13 +52,9 @@ impl PlanService for Plans {
     }
 }
 
-fn defaults(production: bool) -> Vec<Plan> {
-    let stripe_id = if production {
-        "price_prod_id"
-    } else {
-        "price_test_id"
-    };
-    let free = Plan {
+/// Default free (no-platform) subscription plan.
+pub fn free_plan() -> Plan {
+    Plan {
         title: "Free".to_owned(),
         title_key: Some("payment.plan.free.title".to_owned()),
         description: "Certain features are limited. Upgrade your plan to unlock premium features."
@@ -62,34 +63,67 @@ fn defaults(production: bool) -> Vec<Plan> {
         short_description: Some("Limited features and usage.".to_owned()),
         short_description_key: Some("payment.plan.free.shortDescription".to_owned()),
         ..Plan::default()
-    };
-    let plans = [
-        ("stripe", stripe_id, stripe_id, "$5", "$55"),
-        (
-            "apple",
-            "molecule_monthly_early_adopter",
-            "molecule_yearly_early_adopter",
-            "$5.99",
-            "$64.99",
-        ),
-        (
-            "google",
-            "monthly_early_adopter",
-            "yearly_early_adopter",
-            "$5.99",
-            "$64.99",
-        ),
-    ];
-    std::iter::once(free)
-        .chain(plans.into_iter().flat_map(
-            |(provider, monthly_id, yearly_id, monthly_price, yearly_price)| {
-                [
-                    paid(provider, monthly_id, monthly_price, false),
-                    paid(provider, yearly_id, yearly_price, true),
-                ]
-            },
-        ))
-        .collect()
+    }
+}
+
+/// Default Stripe monthly plan.
+pub fn stripe_monthly(production: bool) -> Plan {
+    paid(
+        "stripe",
+        if production {
+            "price_prod_id"
+        } else {
+            "price_test_id"
+        },
+        "$5",
+        false,
+    )
+}
+
+/// Default Stripe yearly plan.
+pub fn stripe_yearly(production: bool) -> Plan {
+    paid(
+        "stripe",
+        if production {
+            "price_prod_id"
+        } else {
+            "price_test_id"
+        },
+        "$55",
+        true,
+    )
+}
+
+/// Default Apple monthly plan.
+pub fn apple_monthly() -> Plan {
+    paid("apple", "molecule_monthly_early_adopter", "$5.99", false)
+}
+
+/// Default Apple yearly plan.
+pub fn apple_yearly() -> Plan {
+    paid("apple", "molecule_yearly_early_adopter", "$64.99", true)
+}
+
+/// Default Google monthly plan.
+pub fn google_monthly() -> Plan {
+    paid("google", "monthly_early_adopter", "$5.99", false)
+}
+
+/// Default Google yearly plan.
+pub fn google_yearly() -> Plan {
+    paid("google", "yearly_early_adopter", "$64.99", true)
+}
+
+fn defaults(production: bool) -> Vec<Plan> {
+    vec![
+        free_plan(),
+        stripe_monthly(production),
+        stripe_yearly(production),
+        apple_monthly(),
+        apple_yearly(),
+        google_monthly(),
+        google_yearly(),
+    ]
 }
 
 fn paid(platform: &str, product: &str, price: &str, yearly: bool) -> Plan {

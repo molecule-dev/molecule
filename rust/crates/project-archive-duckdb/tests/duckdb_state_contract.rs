@@ -7,7 +7,9 @@ use std::{
 
 use async_trait::async_trait;
 use molecule_api::project_archive::{CaptureInput, Error, ExternalRestore, ExternalStateProvider};
-use molecule_api_project_archive_external_state_duckdb::{DatabasePaths, DuckdbState, KIND};
+use molecule_api_project_archive_external_state_duckdb::{
+    DatabasePaths, DuckdbState, KIND, PART_PREFIX, WAL_SUFFIX, part_name,
+};
 use serde_json::{Value, json};
 
 struct Paths(Vec<PathBuf>);
@@ -146,6 +148,115 @@ async fn duckdb_fails_closed_on_missing_databases_untrusted_records_and_size_lim
         );
     }
     assert_eq!(fs::read(&db).unwrap(), b"DATABASE");
+}
+
+#[tokio::test]
+async fn duckdb_captures_and_restores_multiple_databases_atomically_and_rejects_partial_failures() {
+    assert_eq!(PART_PREFIX, "database/duckdb/");
+    assert_eq!(WAL_SUFFIX, ".wal");
+    assert_eq!(
+        part_name("/var/lib/app/a b/db.duckdb"),
+        "database/duckdb/%2Fvar%2Flib%2Fapp%2Fa%20b%2Fdb.duckdb"
+    );
+
+    let root = tempfile::tempdir().unwrap();
+    let db1 = root.path().join("one.duckdb");
+    let db1_wal = root.path().join("one.duckdb.wal");
+    let db2 = root.path().join("sub").join("two.duckdb");
+    fs::create_dir(db2.parent().unwrap()).unwrap();
+    fs::write(&db1, b"MAIN-1").unwrap();
+    fs::write(&db1_wal, b"WAL-1").unwrap();
+    fs::write(&db2, b"MAIN-2").unwrap();
+
+    // Relative and parent-traversal paths are rejected
+    assert_eq!(
+        provider(vec![PathBuf::from("relative.duckdb")], 1024)
+            .capture(capture_input(root.path()))
+            .await
+            .err(),
+        Some(Error::UnsafePath)
+    );
+    assert_eq!(
+        provider(vec![root.path().join("../escape.duckdb")], 1024)
+            .capture(capture_input(root.path()))
+            .await
+            .err(),
+        Some(Error::UnsafePath)
+    );
+
+    let state = provider(vec![db1.clone(), db2.clone()], 1024);
+    let captured = state.capture(capture_input(root.path())).await.unwrap();
+    assert_eq!(captured.parts.len(), 3);
+    assert_eq!(captured.records.len(), 3);
+
+    // Move originals aside into archive part files
+    let part_dir = root.path().join("parts");
+    fs::create_dir(&part_dir).unwrap();
+    let p0 = part_dir.join("p0");
+    let p1 = part_dir.join("p1");
+    let p2 = part_dir.join("p2");
+    fs::rename(&db1, &p0).unwrap();
+    fs::rename(&db1_wal, &p1).unwrap();
+    fs::rename(&db2, &p2).unwrap();
+
+    // Wrong record kind rejected before any file is written
+    let mut bad_kind = captured.records.clone();
+    bad_kind[0].kind = "sqlite".into();
+    assert_eq!(
+        state
+            .restore(ExternalRestore {
+                project_id: "rust-duckdb",
+                records: &bad_kind,
+                part_path: &|_| panic!("must not resolve parts for wrong kind"),
+            })
+            .await,
+        Err(Error::InvalidInput)
+    );
+
+    // Atomic restore: if the 3rd part is missing, neither db1 nor db1_wal is persisted
+    let missing_part = part_dir.join("absent");
+    assert_eq!(
+        state
+            .restore(ExternalRestore {
+                project_id: "rust-duckdb",
+                records: &captured.records,
+                part_path: &|part| {
+                    if part == captured.parts[0].path {
+                        Ok(p0.clone())
+                    } else if part == captured.parts[1].path {
+                        Ok(p1.clone())
+                    } else {
+                        Ok(missing_part.clone())
+                    }
+                },
+            })
+            .await,
+        Err(Error::Unavailable)
+    );
+    assert!(!db1.exists());
+    assert!(!db1_wal.exists());
+    assert!(!db2.exists());
+
+    // Valid restore succeeds and restores all 3 files byte-for-byte
+    state
+        .restore(ExternalRestore {
+            project_id: "rust-duckdb",
+            records: &captured.records,
+            part_path: &|part| {
+                if part == captured.parts[0].path {
+                    Ok(p0.clone())
+                } else if part == captured.parts[1].path {
+                    Ok(p1.clone())
+                } else {
+                    Ok(p2.clone())
+                }
+            },
+        })
+        .await
+        .unwrap();
+    assert_eq!(fs::read(&db1).unwrap(), b"MAIN-1");
+    assert_eq!(fs::read(&db1_wal).unwrap(), b"WAL-1");
+    assert_eq!(fs::read(&db2).unwrap(), b"MAIN-2");
 }
 
 #[cfg(unix)]

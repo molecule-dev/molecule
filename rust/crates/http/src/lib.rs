@@ -1,7 +1,7 @@
 //! Bounded HTTP transport with credential redaction and origin-pinned requests.
 
 pub mod ai_transport;
-mod content_encoding;
+pub mod content_encoding;
 pub mod hosted_services;
 pub mod interceptors;
 pub mod outbound;
@@ -77,6 +77,14 @@ impl Fetch {
         Ok(Self {
             redirects: MAX_FETCH_REDIRECTS,
             ..Self::new(timeout)?
+        })
+    }
+
+    /// Create a Fetch-mode transport with Fetch redirect and `Content-Encoding` semantics.
+    pub fn fetch_provider(timeout: Duration) -> Result<Self> {
+        Ok(Self {
+            content_mode: ContentMode::Fetch,
+            ..Self::following_redirects(timeout)?
         })
     }
 
@@ -237,7 +245,11 @@ async fn response_bytes(
     deadline: Instant,
     head: bool,
 ) -> Result<Response<Vec<u8>>> {
-    let without_entity = head || reply.status() == StatusCode::NO_CONTENT;
+    let without_entity = head
+        || matches!(
+            reply.status(),
+            StatusCode::NO_CONTENT | StatusCode::NOT_MODIFIED
+        );
     let mut response = Response::builder()
         .status(reply.status())
         .version(reply.version());

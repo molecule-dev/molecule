@@ -206,3 +206,88 @@ async fn zhipu_live_public_search_reports_native_usage() {
         "Zhipu did not report native billed search usage"
     );
 }
+
+#[tokio::test]
+async fn zhipu_registers_secrets_observes_numeric_rate_limits_and_classifies_http_errors() {
+    use std::sync::{Arc, Mutex};
+
+    use axum::http::header;
+    use molecule_api::ai::RateLimitEvent;
+    use molecule_api::secrets::Definitions;
+
+    let definitions = Definitions::default();
+    Zhipu::register_secrets(&definitions);
+    let def = definitions.get("ZHIPU_API_KEY").unwrap();
+    assert!(def.required);
+
+    let app = Router::new().route(
+        "/api/paas/v4/chat/completions",
+        post(|Json(body): Json<Value>| async move {
+            match body["model"].as_str().unwrap_or_default() {
+                "rust-rate" => (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    [(header::RETRY_AFTER, "0")],
+                    Json(json!({"error":{"code":1302,"message":"concurrency limit"}})),
+                )
+                    .into_response(),
+                "rust-context" => (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({"error":{"message":"exceeded token limit"}})),
+                )
+                    .into_response(),
+                _ => (StatusCode::BAD_GATEWAY, "bad gateway").into_response(),
+            }
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}/api/paas", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let reports = Arc::new(Mutex::new(Vec::<RateLimitEvent>::new()));
+    let captured = reports.clone();
+    let provider = Zhipu::new(
+        Some("rust-zhipu-fixture"),
+        ZhipuOptions {
+            base_url,
+            ..ZhipuOptions::default()
+        },
+    )
+    .unwrap()
+    .with_rate_limit_observer(Arc::new(move |event| {
+        captured.lock().unwrap().push(event.clone())
+    }));
+
+    let rate = events(&provider, chat("rust-rate", "hi")).await;
+    assert!(matches!(
+        rate.as_slice(),
+        [Event::Error { message, .. }] if message == "AI rate limit exceeded. Please try again shortly."
+    ));
+    {
+        let reports = reports.lock().unwrap();
+        assert_eq!(reports.len(), 4);
+        assert_eq!(
+            reports[0]
+                .upstream_error
+                .as_ref()
+                .unwrap()
+                .error_type
+                .as_ref()
+                .unwrap()
+                .expose(),
+            "1302"
+        );
+    }
+
+    let ctx = events(&provider, chat("rust-context", "hi")).await;
+    assert!(matches!(
+        ctx.as_slice(),
+        [Event::Error { message, .. }] if message.contains("Use /compact")
+    ));
+
+    let gw = events(&provider, chat("rust-gw", "hi")).await;
+    assert!(matches!(
+        gw.as_slice(),
+        [Event::Error { message, .. }] if message == "AI service error. Please try again."
+    ));
+    server.abort();
+}

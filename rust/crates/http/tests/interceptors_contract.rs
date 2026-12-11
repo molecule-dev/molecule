@@ -379,3 +379,215 @@ async fn service(app: Router) -> String {
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     origin
 }
+
+#[tokio::test]
+async fn intercepted_create_sanitize_redirects_and_axios_decompression_contract() {
+    use molecule_api_http::interceptors::{Defaults, REDACTED, sanitize_request};
+
+    let foreign = service(Router::new().route("/away", get(|| async { "nope" }))).await;
+    let foreign_url = format!("{foreign}/away");
+    let app =
+        Router::new()
+            .route(
+                "/api/start",
+                get(|| async { (StatusCode::TEMPORARY_REDIRECT, [("location", "/api/dest")]) }),
+            )
+            .route(
+                "/api/foreign",
+                get(move || async move {
+                    (StatusCode::TEMPORARY_REDIRECT, [("location", foreign_url)])
+                }),
+            )
+            .route(
+                "/api/dest",
+                get(|headers: HeaderMap| async move {
+                    axum::Json(json!({
+                        "parent": headers.get("x-parent").and_then(|v| v.to_str().ok()),
+                        "child": headers.get("x-child").and_then(|v| v.to_str().ok()),
+                    }))
+                }),
+            )
+            .route("/api/compressed", get(compressed_response))
+            .route("/api/v1:batchGet", get(|| async { "colon-ok" }))
+            .route("/api/users", get(|| async { "relative-ok" }))
+            .route(
+                "/api/empty-gzip",
+                get(|| async {
+                    (
+                        StatusCode::OK,
+                        [("content-encoding", "gzip")],
+                        Vec::<u8>::new(),
+                    )
+                }),
+            )
+            .route(
+                "/api/not-modified",
+                get(|| async {
+                    (
+                        StatusCode::NOT_MODIFIED,
+                        [("content-encoding", "gzip")],
+                        Vec::<u8>::new(),
+                    )
+                }),
+            );
+    let origin = service(app).await;
+
+    let parent = Intercepted::new(Config {
+        base_url: Some(format!("{origin}/api")),
+        headers: HeaderMap::from_iter([(
+            "x-parent".parse().unwrap(),
+            "from-parent".parse().unwrap(),
+        )]),
+        timeout: Duration::from_secs(5),
+    })
+    .unwrap();
+    let child = parent
+        .create(Defaults {
+            headers: HeaderMap::from_iter([(
+                "x-child".parse().unwrap(),
+                "from-child".parse().unwrap(),
+            )]),
+            ..Defaults::default()
+        })
+        .unwrap();
+
+    // Child inherits parent base_url + headers and follows same-origin redirects.
+    let followed = child
+        .request(
+            Outbound::get("/start")
+                .extension(RedirectMode::Follow)
+                .body(Vec::new())
+                .unwrap(),
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        response_json::<Value>(&followed).unwrap(),
+        json!({"parent": "from-parent", "child": "from-child"})
+    );
+
+    // Manual redirect returns 307 without following; Error mode rejects redirect; cross-origin rejected.
+    let manual = child
+        .request_with_status(
+            Outbound::get("/start")
+                .extension(RedirectMode::Manual)
+                .body(Vec::new())
+                .unwrap(),
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(manual.status(), StatusCode::TEMPORARY_REDIRECT);
+    assert_eq!(
+        child
+            .request(
+                Outbound::get("/start")
+                    .extension(RedirectMode::Error)
+                    .body(Vec::new())
+                    .unwrap(),
+                None,
+            )
+            .await
+            .unwrap_err(),
+        HttpError::Unavailable
+    );
+    assert_eq!(
+        child
+            .request(
+                Outbound::get("/foreign")
+                    .extension(RedirectMode::Follow)
+                    .body(Vec::new())
+                    .unwrap(),
+                None,
+            )
+            .await
+            .unwrap_err(),
+        HttpError::InvalidResponse
+    );
+
+    // Axios mode advertises gzip/compress/deflate/br, decodes gzip, and strips content-encoding.
+    let compressed = child
+        .request(Outbound::get("/compressed").body(Vec::new()).unwrap(), None)
+        .await
+        .unwrap();
+    assert!(!compressed.headers().contains_key("content-encoding"));
+    assert_eq!(
+        response_json::<Value>(&compressed).unwrap(),
+        json!({"acceptEncoding": "gzip, compress, deflate, br", "value": "rust-compressed"})
+    );
+    let head = child
+        .request(
+            http::Request::head("/compressed").body(Vec::new()).unwrap(),
+            None,
+        )
+        .await
+        .unwrap();
+    assert!(head.body().is_empty());
+    assert!(!head.headers().contains_key("content-encoding"));
+
+    // Axios mode also strips recognized content-encoding on empty 200 and 304 responses.
+    let empty_gzip = child
+        .request(Outbound::get("/empty-gzip").body(Vec::new()).unwrap(), None)
+        .await
+        .unwrap();
+    assert!(empty_gzip.body().is_empty());
+    assert!(!empty_gzip.headers().contains_key("content-encoding"));
+    let not_modified = child
+        .request_with_status(
+            Outbound::get("/not-modified").body(Vec::new()).unwrap(),
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(not_modified.status(), StatusCode::NOT_MODIFIED);
+    assert!(!not_modified.headers().contains_key("content-encoding"));
+
+    // Relative paths with colons and without leading slash resolve cleanly under base_url.
+    let colon = child
+        .request(
+            Outbound::get("/v1:batchGet").body(Vec::new()).unwrap(),
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(colon.body(), b"colon-ok");
+    let rel = child
+        .request(Outbound::get("users").body(Vec::new()).unwrap(), None)
+        .await
+        .unwrap();
+    assert_eq!(rel.body(), b"relative-ok");
+
+    // Request interceptor errors reject directly without invoking error interceptors.
+    let err_hook_calls = Arc::new(AtomicUsize::new(0));
+    let hook_client = child.create(Defaults::default()).unwrap();
+    hook_client.add_error({
+        let err_hook_calls = err_hook_calls.clone();
+        move |error| {
+            err_hook_calls.fetch_add(1, Ordering::SeqCst);
+            async move { error }
+        }
+    });
+    hook_client.add_request(|_| async { Err(HttpError::InvalidRequest) });
+    assert_eq!(
+        hook_client
+            .request(Outbound::get("/users").body(Vec::new()).unwrap(), None)
+            .await
+            .unwrap_err(),
+        HttpError::InvalidRequest
+    );
+    assert_eq!(err_hook_calls.load(Ordering::SeqCst), 0);
+
+    // sanitize_request redacts authorization/cookie/x-api-key and body without mutating input.
+    let secret = Outbound::post("https://example.test/oauth/token")
+        .header("authorization", "Basic dGVzdA==")
+        .header("accept", "application/json")
+        .body(b"secret-payload".to_vec())
+        .unwrap();
+    let redacted = sanitize_request(&secret);
+    assert_eq!(redacted.headers()["authorization"], REDACTED);
+    assert!(redacted.headers()["authorization"].is_sensitive());
+    assert_eq!(redacted.headers()["accept"], "application/json");
+    assert_eq!(redacted.body(), REDACTED.as_bytes());
+    assert_eq!(secret.body(), b"secret-payload");
+}

@@ -239,6 +239,7 @@ impl Git {
             let mut dirty = false;
             if inspect_worktree {
                 self.require_safe_worktree_config(repo).await?;
+                let overrides = self.filter_overrides_for(repo).await?;
                 let tracked = self
                     .required_output(repo, &["ls-files", "-v", "-z"])
                     .await?;
@@ -255,26 +256,22 @@ impl Git {
                         hidden.push(PathBuf::from(path));
                     }
                 }
-                dirty = !self
-                    .required_output(
-                        repo,
-                        &[
-                            "--no-optional-locks",
-                            "-c",
-                            "core.attributesFile=/dev/null",
-                            "-c",
-                            "core.excludesFile=/dev/null",
-                            "-c",
-                            "core.fileMode=true",
-                            "status",
-                            "--porcelain=v1",
-                            "-z",
-                            "--untracked-files=all",
-                            "--ignore-submodules=all",
-                        ],
-                    )
-                    .await?
-                    .is_empty();
+                let mut status_args: Vec<&str> = overrides.iter().map(String::as_str).collect();
+                status_args.extend([
+                    "--no-optional-locks",
+                    "-c",
+                    "core.attributesFile=/dev/null",
+                    "-c",
+                    "core.excludesFile=/dev/null",
+                    "-c",
+                    "core.fileMode=true",
+                    "status",
+                    "--porcelain=v1",
+                    "-z",
+                    "--untracked-files=all",
+                    "--ignore-submodules=all",
+                ]);
+                dirty = !self.required_output(repo, &status_args).await?.is_empty();
             }
             (index, dirty, hidden)
         };
@@ -304,7 +301,7 @@ impl Git {
             .await?;
         if names
             .split(|byte| *byte == 0)
-            .any(|name| name.starts_with(b"filter.") || name == b"extensions.worktreeconfig")
+            .any(|name| name == b"extensions.worktreeconfig")
         {
             return Err(Error::UnsafeMetadata);
         }

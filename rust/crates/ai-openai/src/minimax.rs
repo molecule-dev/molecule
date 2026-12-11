@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use molecule_api::ai::{AiProvider, Block, Chat, ChatStream, Content};
+use molecule_api::ai::{AiProvider, Block, Chat, ChatStream, Content, RateLimitCallback};
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definition, Definitions};
 use serde_json::{Value, json};
 
 use crate::{Api, Completions, OpenAi, Options, Vendor};
@@ -43,7 +44,7 @@ impl MiniMax {
             max_tokens: options.max_tokens,
             timeout: options.timeout,
             api: Some(Api::ChatCompletions),
-            native_quota_semantics: Some(true),
+            native_quota_semantics: Some(false),
         };
         let mut provider = OpenAi::for_vendor(key, config, Vendor::MiniMax)?;
         provider.completions = Some(completions);
@@ -60,6 +61,22 @@ impl MiniMax {
             options.completions_path = path;
         }
         Self::new(key.as_deref(), options)
+    }
+
+    /// Observe each upstream rate-limit or overload response before the retry decision is applied.
+    pub fn with_rate_limit_observer(mut self, observer: RateLimitCallback) -> Self {
+        self.0.rate_limit_observer = Some(observer);
+        self
+    }
+
+    /// Register MiniMax's required API key definition with the application secrets registry.
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut definition = Definition::required(
+            "MINIMAX_API_KEY",
+            "MiniMax API key — Create an interface key in the MiniMax platform user center.",
+        );
+        definition.help_url = Some("https://platform.minimax.io/".to_owned());
+        definitions.register(definition);
     }
 }
 
@@ -146,7 +163,7 @@ pub(crate) fn configure_responses(body: &mut Value, request_id: &str) {
 
 #[cfg(test)]
 mod tests {
-    use axum::{Json, Router, extract::State, routing::post};
+    use axum::{Json, Router, extract::State, response::IntoResponse, routing::post};
     use futures_util::StreamExt;
     use molecule_api::ai::{Event, ServerTool};
     use serde_json::Map;
@@ -227,6 +244,95 @@ mod tests {
             .collect::<Vec<_>>()
             .await;
         assert!(matches!(mismatch.as_slice(), [Event::Error { .. }]));
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn minimax_responses_omits_temperature_and_emits_reasoning_text() {
+        let (sender, mut observed) = mpsc::unbounded_channel();
+        let router = Router::new()
+            .route(
+                "/v1/responses",
+                post(
+                    move |State(tx): State<mpsc::UnboundedSender<Value>>, Json(body): Json<Value>| async move {
+                        tx.send(body.clone()).unwrap();
+                        if body["stream"] == true {
+                            return (
+                                [(http::header::CONTENT_TYPE, "text/event-stream")],
+                                concat!(
+                                    "data: {\"type\":\"response.reasoning_text.delta\",\"delta\":\"step 1\"}\n\n",
+                                    "data: {\"type\":\"response.output_text.delta\",\"delta\":\"final\"}\n\n",
+                                    "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"r1\",\"usage\":{\"input_tokens\":10,\"output_tokens\":4}}}\n\n",
+                                ),
+                            )
+                                .into_response();
+                        }
+                        Json(json!({
+                            "id": "r2",
+                            "output": [
+                                {"type": "reasoning", "content": [{"type": "reasoning_text", "text": "nonstream thought"}]},
+                                {"type": "message", "content": [{"type": "output_text", "text": "nonstream answer"}]}
+                            ],
+                            "usage": {"input_tokens": 10, "output_tokens": 4}
+                        }))
+                        .into_response()
+                    },
+                ),
+            )
+            .with_state(sender);
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base_url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+        let mut provider = MiniMax::new(
+            Some("rust-minimax-fixture"),
+            MiniMaxOptions {
+                base_url,
+                ..MiniMaxOptions::default()
+            },
+        )
+        .unwrap();
+        provider.0.official = true;
+        let base_chat = Chat {
+            temperature: Some(0.5),
+            server_tools: vec![ServerTool {
+                kind: "web_search".to_owned(),
+                name: "search".to_owned(),
+                options: Map::new(),
+            }],
+            ..Chat::default()
+        };
+
+        let streamed = provider
+            .chat(Chat {
+                stream: true,
+                ..base_chat.clone()
+            })
+            .map(|e| e.unwrap())
+            .collect::<Vec<_>>()
+            .await;
+        let wire = observed.try_recv().unwrap();
+        assert!(wire.get("temperature").is_none());
+        assert!(
+            streamed
+                .iter()
+                .any(|e| matches!(e, Event::Thinking { content } if content == "step 1"))
+        );
+
+        let full = provider
+            .chat(Chat {
+                stream: false,
+                ..base_chat
+            })
+            .map(|e| e.unwrap())
+            .collect::<Vec<_>>()
+            .await;
+        let wire = observed.try_recv().unwrap();
+        assert!(wire.get("temperature").is_none());
+        assert!(
+            full.iter().any(
+                |e| matches!(e, Event::Thinking { content } if content == "nonstream thought")
+            )
+        );
         server.abort();
     }
 }

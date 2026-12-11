@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 pub(crate) enum PushPlatform {
     Fcm,
     Apn,
+    Web,
 }
 
 impl PushPlatform {
@@ -13,6 +14,7 @@ impl PushPlatform {
         match self {
             Self::Fcm => "fcm",
             Self::Apn => "apn",
+            Self::Web => "web",
         }
     }
 }

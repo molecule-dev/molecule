@@ -9,11 +9,11 @@ license.workspace = true
 async-trait.workspace = true
 futures-util.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+serde_json.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
 molecule-api-ai-anthropic = { path = "../ai-anthropic", version = "=0.1.0" }
-serde_json.workspace = true
 
 [lints]
 workspace = true

@@ -299,5 +299,146 @@ async fn article(headers: HeaderMap) -> impl IntoResponse {
             .unwrap()
             .starts_with("text/html,")
     );
+    assert!(!headers.contains_key(header::ACCEPT_LANGUAGE));
     HtmlResponse(ARTICLE)
+}
+
+#[tokio::test]
+async fn readability_extract_readable_tables_fallback_validation_and_private_opt_in() {
+    use molecule_api_web_content_readability::{ExtractOptions, extract_readable};
+
+    // Standalone extract_readable with GFM tables, strikethrough, resolved markdown links, JSON-LD title, and first <title>.
+    let table_html = r#"<!doctype html><html><head>
+        <title>Schedule</title>
+        <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"JSON-LD Schedule"}</script>
+        </head><body>
+        <svg><title>Icon Title</title></svg>
+        <article><h1>Schedule</h1>
+        <p>Long enough article introduction paragraph describing how the weekly <del>old</del> schedule is organized across days and <a href="/rules">simple rules</a> applied <b>daily</b> for the engineering team.</p>
+        <table><thead><tr><th>Day</th><th>Hours</th></tr></thead><tbody><tr><td>Mon</td><td>4</td></tr></tbody></table>
+        </article></body></html>"#;
+    let md = extract_readable(
+        table_html,
+        &ExtractOptions {
+            base_url: Some("https://blog.example.test/posts/1".into()),
+            format: Format::Markdown,
+            include_links: false,
+            max_content_chars: None,
+        },
+    );
+    assert_eq!(md.title.as_deref(), Some("JSON-LD Schedule"));
+    assert!(
+        md.content.contains('|'),
+        "expected markdown table pipes in: {}",
+        md.content
+    );
+    assert!(
+        md.content.contains("~~old~~"),
+        "expected GFM strikethrough in: {}",
+        md.content
+    );
+    assert!(
+        md.content.contains("**daily**"),
+        "expected bold emphasis in: {}",
+        md.content
+    );
+    assert!(
+        md.content
+            .contains("[simple rules](https://blog.example.test/rules)"),
+        "expected resolved absolute link in markdown: {}",
+        md.content
+    );
+
+    // Multiple <title> elements (e.g. inline SVG) use only the first <title>.
+    let svg_title = extract_readable(
+        "<html><head><title>Primary</title></head><body><svg><title>SvgIcon</title></svg><p>Hi</p></body></html>",
+        &ExtractOptions::default(),
+    );
+    assert_eq!(svg_title.title.as_deref(), Some("Primary"));
+
+    // Non-article fallback returns body text; custom cap truncates cleanly.
+    let shell = "<html><head><title>App</title></head><body><div id='root'></div><p>Enable JavaScript to continue.</p></body></html>";
+    let fallback = extract_readable(
+        shell,
+        &ExtractOptions {
+            max_content_chars: Some(12),
+            ..ExtractOptions::default()
+        },
+    );
+    assert!(fallback.truncated);
+    assert_eq!(fallback.content.encode_utf16().count(), 12);
+
+    // Provider input validation: empty html, bad base_url, settle_ms > 0, non-http url, redirect to file://.
+    let reader = Readability::new(Config::default()).unwrap();
+    assert_eq!(
+        reader
+            .extract(
+                &Html {
+                    html: String::new(),
+                    base_url: None,
+                },
+                None,
+            )
+            .await
+            .err()
+            .unwrap()
+            .kind,
+        HttpError::InvalidRequest
+    );
+    assert_eq!(
+        reader
+            .extract(
+                &Html {
+                    html: "<p>ok</p>".into(),
+                    base_url: Some("ftp://example.test/".into()),
+                },
+                None,
+            )
+            .await
+            .err()
+            .unwrap()
+            .kind,
+        HttpError::InvalidRequest
+    );
+    assert_eq!(
+        reader
+            .extract(
+                &Html {
+                    html: "<p>ok</p>".into(),
+                    base_url: None,
+                },
+                Some(&Options {
+                    settle_ms: Some(100),
+                    ..Options::default()
+                }),
+            )
+            .await
+            .err()
+            .unwrap()
+            .kind,
+        HttpError::InvalidRequest
+    );
+    assert_eq!(
+        reader
+            .fetch("file:///etc/passwd", None)
+            .await
+            .err()
+            .unwrap()
+            .kind,
+        HttpError::InvalidRequest
+    );
+
+    // AllowPrivate opt-in reads loopback cleanly.
+    let fixture = Fixture::new().await;
+    let allow_private = Readability::new(Config {
+        network: NetworkPolicy::AllowPrivate,
+        ..Config::default()
+    })
+    .unwrap();
+    let page = allow_private
+        .fetch(&fixture.url("/article"), None)
+        .await
+        .unwrap();
+    assert_eq!(page.title.as_deref(), Some("Rust field notes"));
+    assert_eq!(page.status_code, Some(200));
 }

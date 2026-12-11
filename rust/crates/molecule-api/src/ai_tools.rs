@@ -9,7 +9,7 @@ use crate::agent_run::Credentials;
 pub const REDACTION_MASK: &str = "[REDACTED]";
 
 static QUOTED_KEY: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?P<key>[A-Za-z0-9_]+)(?P<keyquote>['"]?)[ \t]*[:=][ \t]*(?P<quote>['"])"#)
+    Regex::new(r#"(?P<key>[A-Za-z0-9_]+)(?P<keyquote>['"]?)\s*[:=]\s*(?P<quote>['"])"#)
         .expect("valid quoted secret pattern")
 });
 static VERSION: LazyLock<Regex> = LazyLock::new(|| {
@@ -44,13 +44,13 @@ pub fn strip_control_chars(value: &str) -> Cow<'_, str> {
 }
 
 pub fn redact_secrets(value: &str) -> String {
-    redact_lines(value, |line| {
+    let lines = redact_lines(value, |line| {
         let signed_urls = HTTP_URL.replace_all(line, |capture: &regex_lite::Captures<'_>| {
             redact_signed_url(&capture[0])
         });
-        let assignments = redact_assignment(&signed_urls, false);
-        redact_quoted(&assignments)
-    })
+        redact_assignment(&signed_urls, false).into_owned()
+    });
+    redact_quoted(&lines)
 }
 
 pub fn redact_secrets_in_code(value: &str) -> String {
@@ -157,10 +157,15 @@ fn redact_assignment(line: &str, source: bool) -> Cow<'_, str> {
             continue;
         }
         let key = if source {
-            prefix
-                .strip_prefix("export")
-                .filter(|suffix| suffix.starts_with([' ', '\t']))
-                .map_or(prefix, |suffix| suffix.trim_start_matches([' ', '\t']))
+            if prefix.len() >= 6
+                && prefix.is_char_boundary(6)
+                && prefix[..6].eq_ignore_ascii_case("export")
+                && prefix[6..].starts_with([' ', '\t'])
+            {
+                prefix[6..].trim_start_matches([' ', '\t'])
+            } else {
+                prefix
+            }
         } else {
             prefix
                 .rsplit(|character: char| !word(character))
@@ -175,10 +180,11 @@ fn redact_assignment(line: &str, source: bool) -> Cow<'_, str> {
     Cow::Borrowed(line)
 }
 
-fn redact_quoted(line: &str) -> String {
-    let mut output = String::with_capacity(line.len());
+fn redact_quoted(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut output = String::with_capacity(text.len());
     let mut scanned = 0;
-    for candidate in QUOTED_KEY.captures_iter(line) {
+    for candidate in QUOTED_KEY.captures_iter(text) {
         let Some(key) = candidate.name("key") else {
             continue;
         };
@@ -186,61 +192,79 @@ fn redact_quoted(line: &str) -> String {
         if start < scanned || !secret_name(key.as_str()) {
             continue;
         }
-        let key_quote = candidate["keyquote"].as_bytes().first().copied();
-        let boundary = key_quote.map_or(Some(start), |_| start.checked_sub(1));
-        let Some(boundary) = boundary else {
-            continue;
+        let forbidden = |index: usize| {
+            index
+                .checked_sub(1)
+                .and_then(|prev| bytes.get(prev))
+                .is_some_and(|byte| {
+                    word(char::from(*byte)) || matches!(*byte, b'@' | b'/' | b'.' | b'-')
+                })
         };
-        if let Some(key_quote) = key_quote {
-            if line.as_bytes()[boundary] != key_quote {
+        let boundary =
+            if start > 0 && matches!(bytes[start - 1], b'\'' | b'"') && !forbidden(start - 1) {
+                start - 1
+            } else if !forbidden(start) {
+                start
+            } else {
                 continue;
-            }
-        }
-        if boundary
-            .checked_sub(1)
-            .and_then(|index| line.as_bytes().get(index))
-            .is_some_and(|byte| {
-                word(char::from(*byte)) || matches!(*byte, b'@' | b'/' | b'.' | b'-')
-            })
-        {
-            continue;
-        }
+            };
         let Some(quote) = candidate.name("quote") else {
             continue;
         };
         let offset = quote.end();
         let mark = quote.as_str().as_bytes()[0];
-        let end = quoted_end(line.as_bytes(), offset, mark);
-        let inner = &line[offset..end];
+        let (end, closed) = quoted_end(bytes, offset, mark);
+        let inner = &text[offset..end];
+        let after = if closed { end + 1 } else { end };
         let skip = inner.is_empty()
             || ui_value(inner)
             || VERSION.is_match(inner)
-            || line[boundary..].starts_with("type ")
-            || line
-                .get(end + 1..)
+            || text[boundary..].starts_with("type ")
+            || text
+                .get(after..)
                 .is_some_and(|tail| tail.trim_start().starts_with('|'))
-            || line[..boundary].trim_end().ends_with("type");
+            || preceded_by_type_keyword(&text[..boundary]);
         if skip {
             continue;
         }
-        output.push_str(&line[scanned..offset]);
+        output.push_str(&text[scanned..offset]);
         output.push_str(REDACTION_MASK);
         output.push(char::from(mark));
-        scanned = if end == line.len() { end } else { end + 1 };
+        scanned = after;
     }
-    output.push_str(&line[scanned..]);
+    output.push_str(&text[scanned..]);
     output
 }
 
-fn quoted_end(bytes: &[u8], start: usize, quote: u8) -> usize {
+fn preceded_by_type_keyword(before: &str) -> bool {
+    let window_start = before.len().saturating_sub(16);
+    let mut start = window_start;
+    while start < before.len() && !before.is_char_boundary(start) {
+        start += 1;
+    }
+    let slice = &before[start..];
+    let trimmed = slice.trim_end();
+    if trimmed.len() == slice.len() {
+        return false;
+    }
+    let Some(prefix) = trimmed.strip_suffix("type") else {
+        return false;
+    };
+    prefix.chars().next_back().is_none_or(|c| !word(c))
+}
+
+fn quoted_end(bytes: &[u8], start: usize, quote: u8) -> (usize, bool) {
     let mut escaped = false;
     for (offset, byte) in bytes.iter().copied().enumerate().skip(start) {
         if !escaped && byte == quote {
-            return offset;
+            return (offset, true);
+        }
+        if byte == b'\n' || byte == b'\r' {
+            return (offset, false);
         }
         escaped = !escaped && byte == b'\\';
     }
-    bytes.len()
+    (bytes.len(), false)
 }
 
 fn word(character: char) -> bool {

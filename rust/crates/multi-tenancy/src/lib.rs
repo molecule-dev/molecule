@@ -136,9 +136,9 @@ pub enum TenancyError {
 impl fmt::Display for TenancyError {
     fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::OutsideScope => {
-                output.write_str("setTenant() called outside of a tenant request scope")
-            }
+            Self::OutsideScope => output.write_str(
+                "setTenant() called outside of a tenant request scope. Tenant context is request-scoped to prevent cross-request tenant bleed — call it inside scoped_request() or run_with_tenant().",
+            ),
             Self::NotFound(tenant) => write!(output, "Tenant not found: {tenant}"),
         }
     }
@@ -235,6 +235,11 @@ pub async fn list_tenants(registry: &Registry) -> Result<Vec<Tenant>, AccessErro
         .list_tenants()
         .await
         .map_err(Into::into)
+}
+
+/// Apply the bonded tenant middleware to a router using the registered provider.
+pub fn scoped_router(registry: &Registry, router: Router) -> Result<Router, AccessError> {
+    TenancyClient::new(registry).scoped_router(router)
 }
 
 #[derive(Debug)]

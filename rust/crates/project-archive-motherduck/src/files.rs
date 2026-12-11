@@ -112,6 +112,9 @@ pub(super) async fn stage(
         let mut scripts = BTreeMap::new();
         let mut remaining = limit;
         for (name, source) in &files {
+            if !source.is_absolute() {
+                return Err(Error::UnsafePath);
+            }
             let content = read(source, &mut remaining)?;
             if matches!(name.as_str(), "schema.sql" | "load.sql") {
                 let text = String::from_utf8(content).map_err(|_| Error::InvalidArtifact)?;

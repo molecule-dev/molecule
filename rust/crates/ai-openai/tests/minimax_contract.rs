@@ -190,3 +190,110 @@ async fn minimax_live_responses_reports_web_search_and_usage() {
         "MiniMax live Responses did not report a billable web search"
     );
 }
+
+#[tokio::test]
+async fn minimax_registers_secrets_observes_rate_limits_and_classifies_http_errors() {
+    use std::sync::{Arc, Mutex};
+
+    use axum::http::{StatusCode, header};
+    use axum::response::IntoResponse;
+    use molecule_api::ai::{CacheTtl, RateLimitEvent};
+    use molecule_api::secrets::Definitions;
+
+    let definitions = Definitions::default();
+    MiniMax::register_secrets(&definitions);
+    let def = definitions.get("MINIMAX_API_KEY").unwrap();
+    assert!(def.required);
+
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let app =
+        Router::new()
+            .route(
+                "/v1/chat/completions",
+                post(
+                    move |State(tx): State<mpsc::UnboundedSender<Value>>,
+                          Json(body): Json<Value>| async move {
+                        tx.send(body.clone()).unwrap();
+                        match body["model"].as_str().unwrap_or_default() {
+                            "minimax-m4" => (
+                                StatusCode::TOO_MANY_REQUESTS,
+                                [(header::RETRY_AFTER, "0")],
+                                Json(json!({"error":{"type":"rate_limit","message":"slow"}})),
+                            )
+                                .into_response(),
+                            "minimax-m3" => (
+                                StatusCode::BAD_REQUEST,
+                                Json(json!({"error":{"message":"exceeded token limit"}})),
+                            )
+                                .into_response(),
+                            _ => (StatusCode::BAD_GATEWAY, "bad gateway").into_response(),
+                        }
+                    },
+                ),
+            )
+            .with_state(tx);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let reports = Arc::new(Mutex::new(Vec::<RateLimitEvent>::new()));
+    let captured = reports.clone();
+    let provider = MiniMax::new(
+        Some("rust-minimax-fixture"),
+        MiniMaxOptions {
+            base_url,
+            ..MiniMaxOptions::default()
+        },
+    )
+    .unwrap()
+    .with_rate_limit_observer(Arc::new(move |event| {
+        captured.lock().unwrap().push(event.clone())
+    }));
+
+    let rate = events(
+        &provider,
+        Chat {
+            system: Some("cached sys".into()),
+            cache_ttl: Some(CacheTtl::Default),
+            ..chat("hi")
+        },
+    )
+    .await;
+    assert!(matches!(
+        rate.as_slice(),
+        [Event::Error { message, .. }] if message == "AI rate limit exceeded. Please try again shortly."
+    ));
+    assert_eq!(reports.lock().unwrap().len(), 4);
+    let first = rx.try_recv().unwrap();
+    assert_eq!(
+        first["messages"][0]["content"][0]["cache_control"],
+        json!({"type":"ephemeral"})
+    );
+
+    let ctx = events(
+        &provider,
+        Chat {
+            model: Some("minimax-m3".into()),
+            ..chat("hi")
+        },
+    )
+    .await;
+    assert!(matches!(
+        ctx.as_slice(),
+        [Event::Error { message, .. }] if message.contains("Use /compact")
+    ));
+
+    let gw = events(
+        &provider,
+        Chat {
+            model: Some("minimax-m2.5".into()),
+            ..chat("hi")
+        },
+    )
+    .await;
+    assert!(matches!(
+        gw.as_slice(),
+        [Event::Error { message, .. }] if message == "AI service error. Please try again."
+    ));
+    server.abort();
+}

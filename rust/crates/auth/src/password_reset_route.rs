@@ -3,17 +3,23 @@ use std::sync::Arc;
 use axum::{Extension, Router, extract::State, http::StatusCode, routing::post};
 use chrono::{DateTime, TimeDelta, Utc};
 use molecule_api::{
+    analytics::Event,
+    bond::Registry,
     database::DatabaseError,
     email::{Address, EmailTransport, Message, Recipients},
     i18n::{Interpolation, Values, interpolate},
     middleware::body::JsonBody,
+    password::PasswordError,
 };
 use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use url::{Host, Url};
 
-use super::{ApiFailure, Inner, ResultResponse, StartupError, normalized_email, response};
+use super::{
+    ApiFailure, Inner, ResultResponse, StartupError, check_account_rate_limit, normalized_email,
+    response, track_user_event,
+};
 use crate::store::{ResetCredential, Store};
 
 const RESET_LIFETIME: TimeDelta = TimeDelta::hours(1);
@@ -137,6 +143,7 @@ struct Forgot {
 
 async fn forgot(
     State(state): State<Arc<Inner>>,
+    bonds: Option<Extension<Arc<Registry>>>,
     Extension(delivery): Extension<Option<Arc<PasswordResetEmail>>>,
     JsonBody { value, .. }: JsonBody<Forgot>,
 ) -> ResultResponse {
@@ -153,7 +160,9 @@ async fn forgot(
         "user.error.passwordResetUnavailable",
         "Password reset is not available.",
     ))?;
+    let bonds = bonds.as_ref().map(|Extension(b)| b);
     if let Some(email) = normalized_email(&email) {
+        check_account_rate_limit(&state, bonds, &format!("auth:account:{email}"), 10).await?;
         let mut bytes = [0; 32];
         getrandom::fill(&mut bytes).map_err(|_| forgot_failed())?;
         let token = hex::encode(bytes);
@@ -164,6 +173,13 @@ async fn forgot(
             .map_err(|_| forgot_failed())?;
         if issued {
             delivery.send(&state.application_name, email, &token).await;
+            track_user_event(
+                &state,
+                Event {
+                    name: "user.password_reset_requested".to_owned(),
+                    ..Event::default()
+                },
+            );
         }
     }
     Ok(response(StatusCode::OK, json!({ "success": true })))
@@ -201,14 +217,16 @@ async fn reset(
                 StatusCode::BAD_REQUEST,
                 "user.error.passwordTooShort",
                 "Password must be at least 8 characters",
-            ));
+            )
+            .into());
         }
-        73.. => {
+        1025.. => {
             return Err(ApiFailure(
                 StatusCode::BAD_REQUEST,
                 "user.error.passwordTooLong",
-                "Password must be at most 72 characters",
-            ));
+                "Password must be at most 1024 characters",
+            )
+            .into());
         }
         _ => {}
     }
@@ -216,19 +234,35 @@ async fn reset(
         .await
         .map_err(|_| reset_failed())?
         .ok_or_else(invalid_token)?;
+    let user_id = credential.id;
     let password = state
         .passwords
         .hash(password)
         .await
-        .map_err(|_| reset_failed())?;
+        .map_err(|error| match error {
+            PasswordError::TooLong => ApiFailure(
+                StatusCode::BAD_REQUEST,
+                "user.error.passwordTooLong",
+                "Password must be at most 72 UTF-8 bytes.",
+            ),
+            _ => reset_failed(),
+        })?;
     if !state
         .store
         .consume_password_reset(credential, &password)
         .await
         .map_err(|_| reset_failed())?
     {
-        return Err(invalid_token());
+        return Err(invalid_token().into());
     }
+    track_user_event(
+        &state,
+        Event {
+            name: "user.password_reset_completed".to_owned(),
+            user_id: Some(user_id.to_string()),
+            ..Event::default()
+        },
+    );
     Ok(response(StatusCode::OK, json!({ "success": true })))
 }
 

@@ -111,13 +111,26 @@ impl LiveRoom {
         Ok(())
     }
 
+    fn live_awareness_update(&self) -> Result<AwarenessUpdate> {
+        let server_id = self.awareness.client_id();
+        let live_ids: Vec<u64> = self
+            .awareness
+            .iter()
+            .filter_map(|(id, state)| (id != server_id && state.data.is_some()).then_some(id))
+            .collect();
+        self.awareness
+            .update_with_clients(live_ids)
+            .map_err(|_| RealtimeError::InvalidInput)
+    }
+
     fn awareness(&mut self, update: &[u8], client: Option<&str>) -> Result<()> {
-        if update.len() > MAX_BINARY_BYTES
-            || update.first().is_none_or(|count| usize::from(*count) > 64)
-        {
+        if update.is_empty() || update.len() > MAX_BINARY_BYTES {
             return Err(RealtimeError::InvalidInput);
         }
         let update = AwarenessUpdate::decode_v1(update).map_err(|_| RealtimeError::InvalidInput)?;
+        if update.clients.len() > MAX_AWARENESS_IDS {
+            return Err(RealtimeError::InvalidInput);
+        }
         let existing = self.awareness.iter().count();
         let introduced = update
             .clients
@@ -227,10 +240,22 @@ impl Yjs {
             .rooms
             .get(room)
             .ok_or(RealtimeError::RoomNotFound)?
-            .awareness
-            .update()
+            .live_awareness_update()
             .map(|update| update.encode_v1())
-            .map_err(|_| RealtimeError::InvalidInput)
+    }
+
+    /// Inspect or mutate a room's backing `yrs::Doc` under the provider lock.
+    pub fn with_doc<R>(&self, room: &str, f: impl FnOnce(&Doc) -> R) -> Result<R> {
+        let state = self.state.lock().expect("Yjs state");
+        let live = state.rooms.get(room).ok_or(RealtimeError::RoomNotFound)?;
+        Ok(f(live.awareness.doc()))
+    }
+
+    /// Inspect or mutate a room's backing `yrs::sync::Awareness` under the provider lock.
+    pub fn with_awareness<R>(&self, room: &str, f: impl FnOnce(&Awareness) -> R) -> Result<R> {
+        let state = self.state.lock().expect("Yjs state");
+        let live = state.rooms.get(room).ok_or(RealtimeError::RoomNotFound)?;
+        Ok(f(&live.awareness))
     }
 
     /// The transport supplies an application-authenticated room member.
@@ -242,6 +267,9 @@ impl Yjs {
         data: Payload,
     ) -> Result<()> {
         let mut state = self.state.lock().expect("Yjs state");
+        if state.closed {
+            return Err(RealtimeError::Closed);
+        }
         let live = state.rooms.get(room).ok_or(RealtimeError::RoomNotFound)?;
         if !live.membership.contains_key(client) {
             return Err(RealtimeError::ClientNotFound);
@@ -270,6 +298,9 @@ impl Yjs {
 
     pub fn broadcast_wire(&self, room: &str, event: &str, data: Payload) -> Result<()> {
         let mut state = self.state.lock().expect("Yjs state");
+        if state.closed {
+            return Err(RealtimeError::Closed);
+        }
         let live = state.rooms.get(room).ok_or(RealtimeError::RoomNotFound)?;
         self.reserve(&state, live.room.clients.len())?;
         let live = state
@@ -374,6 +405,9 @@ impl Provider for Yjs {
 
     async fn join_room(&self, room: &str, client: &str) -> Result<()> {
         let mut state = self.state.lock().expect("Yjs state");
+        if state.closed {
+            return Err(RealtimeError::Closed);
+        }
         if state.clients.len() >= MAX_TRACKED_CLIENTS && !state.clients.contains(client) {
             return Err(RealtimeError::ClientLimit);
         }
@@ -387,15 +421,13 @@ impl Provider for Yjs {
         let capacity = live
             .options
             .max_clients
+            .filter(|&max| max > 0)
             .unwrap_or(self.config.max_clients_per_room)
             .min(self.config.max_clients_per_room);
         if live.room.clients.len() >= capacity {
             return Err(RealtimeError::RoomFull);
         }
-        let awareness = live
-            .awareness
-            .update()
-            .map_err(|_| RealtimeError::InvalidInput)?;
+        let awareness = live.live_awareness_update()?;
         let has_awareness = !awareness.clients.is_empty();
         self.reserve(&state, 1 + usize::from(has_awareness))?;
         let live = state
@@ -431,15 +463,32 @@ impl Provider for Yjs {
         } else {
             Vec::new()
         };
-        self.deliver(state, messages);
-        for handler in connections {
-            handler(client, &Metadata::new());
+        if !connections.is_empty() {
+            drop(state);
+            for handler in connections {
+                handler(client, &Metadata::new());
+            }
+            if let Some(send) = &self.config.transport {
+                for message in messages {
+                    send(message);
+                }
+            } else {
+                let mut state = self.state.lock().expect("Yjs state");
+                if !state.closed {
+                    state.pending.extend(messages);
+                }
+            }
+        } else {
+            self.deliver(state, messages);
         }
         Ok(())
     }
 
     async fn leave_room(&self, room: &str, client: &str) -> Result<()> {
         let mut state = self.state.lock().expect("Yjs state");
+        if state.closed {
+            return Err(RealtimeError::Closed);
+        }
         let live = state.rooms.get(room).ok_or(RealtimeError::RoomNotFound)?;
         if !live.membership.contains_key(client) {
             return Ok(());
@@ -473,6 +522,9 @@ impl Provider for Yjs {
 
     async fn send_to(&self, client: &str, event: &str, data: Value) -> Result<()> {
         let state = self.state.lock().expect("Yjs state");
+        if state.closed {
+            return Err(RealtimeError::Closed);
+        }
         if !state.clients.contains(client) {
             return Err(RealtimeError::ClientNotFound);
         }

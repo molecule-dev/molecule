@@ -1,5 +1,6 @@
 use std::{
     io::Write,
+    num::NonZeroU32,
     path::Path,
     process::{Command, Stdio},
     sync::Arc,
@@ -15,7 +16,10 @@ use molecule_api::{
     database::{Database, Parameter},
 };
 use molecule_api_auth::{Auth, AuthConfig};
-use molecule_api_invoice::{Dialect, InvoiceStore, Invoices, LineItem, compute_totals};
+use molecule_api_invoice::{
+    Dialect, INVOICE_STATUSES, InvoicePatch, InvoiceStatus, InvoiceStore, InvoiceStoreError,
+    Invoices, LineItem, MAX_AMOUNT, NewInvoice, compute_totals,
+};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -392,4 +396,187 @@ async fn call(
         serde_json::from_slice(&data).unwrap()
     };
     (parts.status, value)
+}
+
+#[tokio::test]
+async fn invoice_store_service_api_line_item_caps_and_zero_pagination_contract() {
+    assert_eq!(INVOICE_STATUSES.len(), 6);
+    assert_eq!(INVOICE_STATUSES[0], InvoiceStatus::Draft);
+    assert_eq!(INVOICE_STATUSES[5], InvoiceStatus::Void);
+    assert_eq!(MAX_AMOUNT, 9_999_999_999.99);
+
+    let db: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let store = InvoiceStore::open(db.clone(), Dialect::Sqlite)
+        .await
+        .unwrap();
+    let owner = Uuid::new_v4();
+    let other = Uuid::new_v4();
+
+    // Direct service create + default currency/tax + owner scoping.
+    let created = store
+        .create(
+            owner,
+            NewInvoice {
+                client_id: "acme-co".into(),
+                items: vec![LineItem {
+                    description: "Consulting".into(),
+                    quantity: 2.0,
+                    unit_price: 50.0,
+                }],
+                due_date: Some("2026-12-31".into()),
+                notes: None,
+                tax_rate: Some(10.0),
+                currency: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(created.currency, "USD");
+    assert_eq!(created.subtotal, 100.0);
+    assert_eq!(created.tax_amount, 10.0);
+    assert_eq!(created.total, 110.0);
+    assert_eq!(created.status, InvoiceStatus::Draft);
+    assert!(store.get(other, created.id).await.unwrap().is_none());
+    assert_eq!(
+        store.get(owner, created.id).await.unwrap().unwrap().id,
+        created.id
+    );
+
+    // Line-item MAX_AMOUNT bounds match TS lineItemSchema even when product <= MAX_AMOUNT.
+    let qty_overflow = store
+        .create(
+            owner,
+            NewInvoice {
+                client_id: "acme-co".into(),
+                items: vec![LineItem {
+                    description: "Huge qty".into(),
+                    quantity: MAX_AMOUNT + 1.0,
+                    unit_price: 0.0,
+                }],
+                due_date: None,
+                notes: None,
+                tax_rate: None,
+                currency: None,
+            },
+        )
+        .await
+        .unwrap_err();
+    match qty_overflow {
+        InvoiceStoreError::Invalid(err) => {
+            assert_eq!(err.field, "items.0.quantity");
+            assert_eq!(err.code, "too_big");
+        }
+        other => panic!("expected Invalid too_big, got {other:?}"),
+    }
+
+    let price_overflow = store
+        .update(
+            owner,
+            created.id,
+            InvoicePatch {
+                items: Some(vec![LineItem {
+                    description: "Huge unit price".into(),
+                    quantity: 0.001,
+                    unit_price: MAX_AMOUNT + 1.0,
+                }]),
+                ..InvoicePatch::default()
+            },
+        )
+        .await
+        .unwrap_err();
+    match price_overflow {
+        InvoiceStoreError::Invalid(err) => {
+            assert_eq!(err.field, "items.0.unit_price");
+            assert_eq!(err.code, "too_big");
+        }
+        other => panic!("expected Invalid too_big, got {other:?}"),
+    }
+
+    // Invalid direct record_payment amounts fail with InvalidAmount.
+    assert_eq!(
+        store.record_payment(owner, created.id, 0.0).await,
+        Err(InvoiceStoreError::InvalidAmount)
+    );
+    assert_eq!(
+        store.record_payment(owner, created.id, f64::NAN).await,
+        Err(InvoiceStoreError::InvalidAmount)
+    );
+
+    // Marking status -> paid sets paid_at == updated_at, and re-marking paid preserves paid_at.
+    let paid = store
+        .update(
+            owner,
+            created.id,
+            InvoicePatch {
+                status: Some(InvoiceStatus::Paid),
+                ..InvoicePatch::default()
+            },
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(paid.status, InvoiceStatus::Paid);
+    assert_eq!(paid.amount_paid, 110.0);
+    assert_eq!(paid.paid_at, Some(paid.updated_at));
+    let original_paid_at = paid.paid_at;
+    let re_paid = store
+        .update(
+            owner,
+            created.id,
+            InvoicePatch {
+                status: Some(InvoiceStatus::Paid),
+                notes: Some("still paid".into()),
+                ..InvoicePatch::default()
+            },
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(re_paid.paid_at, original_paid_at);
+
+    // Direct list + delete scoping.
+    let listed = store
+        .list(
+            owner,
+            Some("acme-co"),
+            Some("paid"),
+            0,
+            NonZeroU32::new(10).unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(listed.page, 1);
+    assert_eq!(listed.total, 1);
+    assert!(!store.delete(other, created.id).await.unwrap());
+    assert!(store.delete(owner, created.id).await.unwrap());
+    assert!(store.get(owner, created.id).await.unwrap().is_none());
+
+    // HTTP query pagination: limit=0 and empty limit fall back to 50 (matching TS positivePage).
+    let auth_id = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::new(db.clone(), &auth_id, AuthConfig::default())
+        .await
+        .unwrap();
+    let app = auth
+        .router()
+        .merge(Invoices::new(store, auth, Arc::new(Registry::default())).router());
+    let (_, token) = signup(&app, "rust-invoice-page-zero").await;
+    let zero_page = call(
+        &app,
+        "GET",
+        "/invoices?page=0&limit=0",
+        Some(&token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(zero_page.0, StatusCode::OK);
+    assert_eq!(zero_page.1["page"], 1);
+    assert_eq!(zero_page.1["limit"], 50);
+
+    let negative_limit = call(&app, "GET", "/invoices?limit=-5", Some(&token), Value::Null).await;
+    assert_eq!(negative_limit.0, StatusCode::OK);
+    assert_eq!(negative_limit.1["limit"], 1);
 }

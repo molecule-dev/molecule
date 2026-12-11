@@ -219,3 +219,315 @@ fn payload(fixture: &Value, key: &str) -> Payload {
     let frame: Vec<u8> = serde_json::from_value(fixture[key].clone()).unwrap();
     Payload::Bytes(frame.into())
 }
+
+#[tokio::test]
+async fn yjs_lifecycle_callbacks_awareness_filtering_with_doc_and_two_provider_convergence() {
+    use std::collections::HashMap;
+    use yrs::{
+        ReadTxn, StateVector, Text, sync::awareness::AwarenessUpdateEntry, updates::encoder::Encode,
+    };
+
+    // Callback ordering: on_connection fires ONCE before snapshot delivery to transport.
+    let timeline = Arc::new(Mutex::new(Vec::<String>::new()));
+    let tl_transport = timeline.clone();
+    let tl_connect = timeline.clone();
+    let tl_disconnect = timeline.clone();
+    let provider = Yjs::new(Config {
+        transport: Some(Arc::new(move |msg| {
+            tl_transport
+                .lock()
+                .unwrap()
+                .push(format!("send:{}:{}", msg.client_id, msg.event));
+        })),
+        generate_room_id: Some(Arc::new({
+            let n = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            move || {
+                format!(
+                    "custom_{}",
+                    n.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
+                )
+            }
+        })),
+        max_rooms: 2,
+        ..Config::default()
+    });
+    provider.on_connection(Arc::new(move |client, _| {
+        tl_connect.lock().unwrap().push(format!("connect:{client}"));
+    }));
+    provider.on_disconnection(Arc::new(move |client, reason| {
+        tl_disconnect
+            .lock()
+            .unwrap()
+            .push(format!("disconnect:{client}:{reason}"));
+    }));
+
+    // RoomOptions max_clients=Some(0) treated as unlimited; custom room id generator honored.
+    let room = provider
+        .create_room(
+            "persistent-doc".into(),
+            RoomOptions {
+                max_clients: Some(0),
+                persistent: true,
+                ..RoomOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(room.id, "custom_1");
+
+    // Mutate room Doc via with_doc and set server-local awareness via with_awareness (must be excluded).
+    provider
+        .with_doc(&room.id, |doc| {
+            let text = doc.get_or_insert_text("notes");
+            let mut txn = doc.transact_mut();
+            text.push(&mut txn, "seed");
+        })
+        .unwrap();
+    provider
+        .with_awareness(&room.id, |awareness| {
+            awareness.set_local_state(json!({"server": true})).unwrap();
+        })
+        .unwrap();
+
+    // First join triggers on_connection BEFORE snapshot send; server-local awareness is excluded.
+    provider.join_room(&room.id, "alice").await.unwrap();
+    provider.join_room(&room.id, "alice").await.unwrap(); // idempotent no-op
+    assert_eq!(
+        *timeline.lock().unwrap(),
+        vec!["connect:alice", "send:alice:yjs:update"]
+    );
+
+    // Legacy aligned awareness ID via broadcast_wire + UTF-16 hash parity (incl. emoji surrogate pair).
+    assert_ne!(client_id_to_awareness_id("user-🦀"), 0);
+    let alice_aid = u64::from(client_id_to_awareness_id("alice"));
+    let legacy_frame = AwarenessUpdate {
+        clients: HashMap::from([(
+            alice_aid,
+            AwarenessUpdateEntry {
+                clock: 1,
+                json: r#"{"cursor":7}"#.into(),
+            },
+        )]),
+    }
+    .encode_v1();
+    provider
+        .broadcast_wire(
+            &room.id,
+            YJS_AWARENESS_EVENT,
+            Payload::Bytes(legacy_frame.into()),
+        )
+        .unwrap();
+    let presence = provider.get_presence(&room.id).await.unwrap();
+    assert_eq!(
+        presence[0].metadata.as_ref().unwrap()["awareness"]["cursor"],
+        7
+    );
+
+    // Late joiner while alice is live receives BOTH yjs:update and yjs:awareness.
+    timeline.lock().unwrap().clear();
+    provider.join_room(&room.id, "bob").await.unwrap();
+    assert_eq!(
+        *timeline.lock().unwrap(),
+        vec![
+            "connect:bob",
+            "send:bob:yjs:update",
+            "send:bob:yjs:awareness",
+        ]
+    );
+
+    // Both depart persistent room; next joiner sees NO spurious tombstone yjs:awareness frame.
+    provider.leave_room(&room.id, "alice").await.unwrap();
+    provider.leave_room(&room.id, "alice").await.unwrap(); // idempotent no-op
+    provider.leave_room(&room.id, "bob").await.unwrap();
+    timeline.lock().unwrap().clear();
+    provider.join_room(&room.id, "carol").await.unwrap();
+    assert_eq!(
+        *timeline.lock().unwrap(),
+        vec!["connect:carol", "send:carol:yjs:update"]
+    );
+
+    // Validation & error paths: wrong payload kinds, missing room, missing client, clock==u32::MAX, bad JSON, spoofed server id.
+    assert_eq!(
+        provider
+            .broadcast(&room.id, YJS_UPDATE_EVENT, json!({}))
+            .await,
+        Err(RealtimeError::InvalidInput)
+    );
+    assert_eq!(
+        provider.broadcast_wire(&room.id, "custom", Payload::Bytes(vec![1].into())),
+        Err(RealtimeError::InvalidInput)
+    );
+    assert_eq!(
+        provider.apply_inbound(
+            &room.id,
+            "carol",
+            YJS_AWARENESS_EVENT,
+            Payload::Json(json!({}))
+        ),
+        Err(RealtimeError::InvalidInput)
+    );
+    assert_eq!(
+        provider.send_to("ghost", "ping", json!(1)).await,
+        Err(RealtimeError::ClientNotFound)
+    );
+    assert_eq!(
+        provider.join_room("missing", "carol").await,
+        Err(RealtimeError::RoomNotFound)
+    );
+    assert_eq!(
+        provider.snapshot("missing"),
+        Err(RealtimeError::RoomNotFound)
+    );
+    let max_clock = AwarenessUpdate {
+        clients: HashMap::from([(
+            999,
+            AwarenessUpdateEntry {
+                clock: u32::MAX,
+                json: "{}".into(),
+            },
+        )]),
+    }
+    .encode_v1();
+    assert_eq!(
+        provider.apply_inbound(
+            &room.id,
+            "carol",
+            YJS_AWARENESS_EVENT,
+            Payload::Bytes(max_clock.into())
+        ),
+        Err(RealtimeError::InvalidInput)
+    );
+    let bad_json = AwarenessUpdate {
+        clients: HashMap::from([(
+            999,
+            AwarenessUpdateEntry {
+                clock: 1,
+                json: "{broken".into(),
+            },
+        )]),
+    }
+    .encode_v1();
+    assert_eq!(
+        provider.apply_inbound(
+            &room.id,
+            "carol",
+            YJS_AWARENESS_EVENT,
+            Payload::Bytes(bad_json.into())
+        ),
+        Err(RealtimeError::InvalidInput)
+    );
+
+    // send_to after client left all rooms uses room_id == "".
+    provider.leave_room(&room.id, "carol").await.unwrap();
+    provider.send_to("carol", "dm", json!("hi")).await.unwrap();
+
+    // close() fires on_disconnection("close") and rejects subsequent operations with Closed.
+    timeline.lock().unwrap().clear();
+    provider.close().await;
+    assert_eq!(timeline.lock().unwrap().len(), 3);
+    assert!(
+        timeline
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|entry| entry.ends_with(":close"))
+    );
+    assert_eq!(
+        provider.join_room(&room.id, "carol").await,
+        Err(RealtimeError::Closed)
+    );
+    assert_eq!(
+        provider.send_to("carol", "dm", json!(1)).await,
+        Err(RealtimeError::Closed)
+    );
+
+    // Backpressure on pending buffer + two-provider convergence via relay.
+    let bounded = Yjs::new(Config {
+        max_pending_messages: 1,
+        ..Config::default()
+    });
+    let r = bounded
+        .create_room("bp".into(), RoomOptions::default())
+        .await
+        .unwrap();
+    bounded.join_room(&r.id, "u1").await.unwrap();
+    assert_eq!(
+        bounded.join_room(&r.id, "u2").await,
+        Err(RealtimeError::Backpressure)
+    );
+
+    let node_a = Yjs::default();
+    let node_b = Yjs::default();
+    let ra = node_a
+        .create_room("sync".into(), RoomOptions::default())
+        .await
+        .unwrap();
+    let rb = node_b
+        .create_room("sync".into(), RoomOptions::default())
+        .await
+        .unwrap();
+    node_a.join_room(&ra.id, "p1").await.unwrap();
+    node_a.join_room(&ra.id, "p2").await.unwrap();
+    node_b.join_room(&rb.id, "p1").await.unwrap();
+    node_b.join_room(&rb.id, "p2").await.unwrap();
+    node_a.pending();
+    node_b.pending();
+
+    let doc1 = Doc::with_client_id(11);
+    {
+        let t = doc1.get_or_insert_text("shared");
+        let mut txn = doc1.transact_mut();
+        t.push(&mut txn, "hello ");
+    }
+    let u1 = doc1
+        .transact()
+        .encode_state_as_update_v1(&StateVector::default());
+    let doc2 = Doc::with_client_id(22);
+    {
+        let t = doc2.get_or_insert_text("shared");
+        let mut txn = doc2.transact_mut();
+        t.push(&mut txn, "world");
+    }
+    let u2 = doc2
+        .transact()
+        .encode_state_as_update_v1(&StateVector::default());
+
+    node_a
+        .apply_inbound(
+            &ra.id,
+            "p1",
+            YJS_UPDATE_EVENT,
+            Payload::Bytes(u1.clone().into()),
+        )
+        .unwrap();
+    node_b
+        .apply_inbound(
+            &rb.id,
+            "p2",
+            YJS_UPDATE_EVENT,
+            Payload::Bytes(u2.clone().into()),
+        )
+        .unwrap();
+    for msg in node_a.pending() {
+        node_b
+            .apply_inbound(&rb.id, "p1", &msg.event, msg.data)
+            .unwrap();
+    }
+    for msg in node_b.pending() {
+        node_a
+            .apply_inbound(&ra.id, "p2", &msg.event, msg.data)
+            .unwrap();
+    }
+    let text_a = node_a
+        .with_doc(&ra.id, |d| {
+            d.get_or_insert_text("shared").get_string(&d.transact())
+        })
+        .unwrap();
+    let text_b = node_b
+        .with_doc(&rb.id, |d| {
+            d.get_or_insert_text("shared").get_string(&d.transact())
+        })
+        .unwrap();
+    assert_eq!(text_a, text_b);
+    assert!(text_a.contains("hello ") && text_a.contains("world"));
+}

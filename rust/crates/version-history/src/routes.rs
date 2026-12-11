@@ -3,7 +3,8 @@ use std::{num::NonZeroU32, sync::Arc};
 use async_trait::async_trait;
 use axum::{
     Extension, Json, Router,
-    extract::{Path, RawQuery, State, rejection::JsonRejection},
+    body::Bytes,
+    extract::{Path, RawQuery, State},
     http::StatusCode,
     middleware,
     routing::{get, post},
@@ -28,6 +29,67 @@ use crate::{CreateVersion, Version, VersionDiff, VersionPage, Versions};
 
 pub const OWNER_RESOLVER: Category<dyn VersionOwnershipResolver> =
     Category::new("versions/ownership-resolvers");
+
+pub const VERSION_HISTORY_PERMISSION_ACTION: &str = "manage";
+pub const VERSION_HISTORY_PERMISSION_RESOURCE: &str = "versionHistory";
+pub const VERSION_HISTORY_ADMIN_PERMISSION: &str = "versionHistory:manage";
+pub const DEFAULT_LIST_LIMIT: u32 = 20;
+pub const MAX_LIST_LIMIT: u32 = 500;
+pub const MAX_REASON_CHARS: usize = 2_000;
+const MAX_RESTORE_BODY_BYTES: usize = 1024 * 1024;
+
+pub fn register_ownership_resolver(
+    registry: &Registry,
+    resource_type: impl Into<String>,
+    resolver: Arc<dyn VersionOwnershipResolver>,
+) {
+    registry.bond_named(OWNER_RESOLVER, resource_type, resolver);
+}
+
+pub fn get_ownership_resolver(
+    registry: &Registry,
+    resource_type: &str,
+) -> Option<Arc<dyn VersionOwnershipResolver>> {
+    registry.get_named(OWNER_RESOLVER, resource_type)
+}
+
+pub fn unregister_ownership_resolver(registry: &Registry, resource_type: &str) -> bool {
+    registry
+        .unbond_named(OWNER_RESOLVER, resource_type)
+        .is_some()
+}
+
+pub fn clear_ownership_resolvers(registry: &Registry) {
+    registry.clear(OWNER_RESOLVER);
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct VersionHistorySession {
+    pub user_id: Option<Uuid>,
+    pub is_admin: bool,
+    pub role: Option<String>,
+    pub roles: Vec<String>,
+    pub permissions: Vec<String>,
+}
+
+pub fn is_version_history_admin(session: &VersionHistorySession) -> bool {
+    if session.user_id.is_none() {
+        return false;
+    }
+    if session.is_admin {
+        return true;
+    }
+    if session.role.as_deref() == Some("admin") {
+        return true;
+    }
+    if session.roles.iter().any(|role| role == "admin") {
+        return true;
+    }
+    session
+        .permissions
+        .iter()
+        .any(|perm| perm == "admin" || perm == VERSION_HISTORY_ADMIN_PERMISSION)
+}
 
 pub struct VersionOwnerContext<'a> {
     pub resource_type: &'a str,
@@ -235,8 +297,8 @@ async fn list(
     let page = Page::from_query(
         first("limit"),
         first("offset"),
-        NonZeroU32::new(20).unwrap(),
-        NonZeroU32::new(500).unwrap(),
+        NonZeroU32::new(DEFAULT_LIST_LIMIT).unwrap(),
+        NonZeroU32::new(MAX_LIST_LIMIT).unwrap(),
     );
     let versions = app
         .store
@@ -301,10 +363,11 @@ async fn by_number(
 
 async fn by_id(
     State(app): State<VersionHistoryRoutes>,
-    Path(id): Path<Uuid>,
+    Path(id): Path<String>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     admin: Admin,
 ) -> Result<Json<Version>, Error> {
+    let id = id.parse::<Uuid>().map_err(|_| app.missing())?;
     let result = app
         .store
         .get_version_by_id(id)
@@ -322,16 +385,29 @@ async fn by_id(
 
 async fn restore(
     State(app): State<VersionHistoryRoutes>,
-    Path(id): Path<Uuid>,
+    Path(id): Path<String>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     admin: Admin,
-    body: Result<Option<Json<Value>>, JsonRejection>,
+    body: Bytes,
 ) -> Result<(StatusCode, Json<Version>), Error> {
-    let reason = match body.map_err(|_| VersionHistoryRoutes::invalid("reason: Invalid input"))? {
-        None => None,
-        Some(Json(Value::Object(mut data))) => parse_reason(data.remove("reason"))?,
-        _ => return Err(VersionHistoryRoutes::invalid("reason: Invalid input")),
+    if body.len() > MAX_RESTORE_BODY_BYTES {
+        return Err(app.error(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "middleware.error.payloadTooLarge",
+            "The request is too large.",
+        ));
+    }
+    let reason = if body.is_empty() {
+        None
+    } else {
+        let parsed: Value = serde_json::from_slice(&body)
+            .map_err(|_| VersionHistoryRoutes::invalid("reason: Invalid input"))?;
+        match parsed {
+            Value::Object(mut data) => parse_reason(data.remove("reason"))?,
+            _ => return Err(VersionHistoryRoutes::invalid("reason: Invalid input")),
+        }
     };
+    let id = id.parse::<Uuid>().map_err(|_| app.missing())?;
     let failed = || {
         app.failed(
             "versionHistory.error.restoreFailed",
@@ -361,7 +437,7 @@ async fn restore(
 
 async fn diff(
     State(app): State<VersionHistoryRoutes>,
-    Path((from, to)): Path<(Uuid, Uuid)>,
+    Path((from, to)): Path<(String, String)>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     admin: Admin,
 ) -> Result<Json<VersionDiff>, Error> {
@@ -372,6 +448,8 @@ async fn diff(
             "One or both versions not found, or they belong to different resources",
         )
     };
+    let from = from.parse::<Uuid>().map_err(|_| missing())?;
+    let to = to.parse::<Uuid>().map_err(|_| missing())?;
     let result = app
         .store
         .diff_versions(from, to)
@@ -395,7 +473,9 @@ async fn diff(
 fn parse_reason(value: Option<Value>) -> Result<Option<String>, Error> {
     match value {
         None | Some(Value::Null) => Ok(None),
-        Some(Value::String(value)) if value.encode_utf16().count() <= 2_000 => Ok(Some(value)),
+        Some(Value::String(value)) if value.encode_utf16().count() <= MAX_REASON_CHARS => {
+            Ok(Some(value))
+        }
         Some(Value::String(_)) => Err(VersionHistoryRoutes::invalid(
             "reason: Too big: expected string to have <=2000 characters",
         )),

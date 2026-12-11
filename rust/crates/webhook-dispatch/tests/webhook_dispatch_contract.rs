@@ -529,3 +529,464 @@ fn verify(model: &Receiver, headers: &HeaderMap, body: &[u8]) -> StatusCode {
         StatusCode::NO_CONTENT
     }
 }
+
+#[tokio::test]
+async fn http_webhook_auto_secret_custom_signature_multi_hook_timeout_and_bounds() {
+    use http::HeaderName;
+    use std::net::{IpAddr, Ipv4Addr};
+
+    // Validation on Http::new: zero timeout, retries > 32, reserved signature header, non-loopback Loopback.
+    assert_eq!(
+        Http::new(Options {
+            timeout: Duration::ZERO,
+            ..Options::default()
+        })
+        .err(),
+        Some(WebhookError::InvalidInput)
+    );
+    assert_eq!(
+        Http::new(Options {
+            retries: 33,
+            ..Options::default()
+        })
+        .err(),
+        Some(WebhookError::InvalidInput)
+    );
+    assert_eq!(
+        Http::new(Options {
+            signature_header: HeaderName::from_static("content-type"),
+            ..Options::default()
+        })
+        .err(),
+        Some(WebhookError::InvalidInput)
+    );
+    assert_eq!(
+        Http::new(Options {
+            destinations: Destinations::Loopback(SocketAddr::new(
+                IpAddr::V4(Ipv4Addr::new(8, 8, 8, 8)),
+                80,
+            )),
+            ..Options::default()
+        })
+        .err(),
+        Some(WebhookError::InvalidInput)
+    );
+
+    // SSRF matrix on Destinations::Public.
+    let public = Http::new(Options::default()).unwrap();
+    for bad in [
+        "http://10.0.0.1/hook",
+        "http://172.16.0.1/hook",
+        "http://192.168.1.1/hook",
+        "http://169.254.169.254/latest/meta-data",
+        "http://100.64.0.1/hook",
+        "http://0.0.0.0/hook",
+        "http://[::1]/hook",
+        "http://[::ffff:127.0.0.1]/hook",
+        "file:///etc/passwd",
+        "ftp://93.184.216.34/hook",
+        "https://user:pass@93.184.216.34/hook",
+        "https://93.184.216.34/hook#frag",
+        "not-a-url",
+    ] {
+        assert_eq!(
+            public
+                .register(bad, vec![EVENT.into()], RegistrationOptions::default())
+                .await
+                .err(),
+            Some(WebhookError::InvalidInput),
+            "expected rejection for {bad}"
+        );
+    }
+    for ok in [
+        "https://93.184.216.34/hook",
+        "https://[2606:2800:220:1:248:1893:25c8:1946]/hook",
+    ] {
+        assert!(
+            public
+                .register(ok, vec![EVENT.into()], RegistrationOptions::default())
+                .await
+                .is_ok(),
+            "expected public literal to register: {ok}"
+        );
+    }
+
+    // Stub server recording custom signature header, delivery ids, and a slow route.
+    let captured = Arc::new(Mutex::new(Vec::<(String, String, Vec<u8>)>::new()));
+    let cap_a = captured.clone();
+    let cap_b = captured.clone();
+    let app = Router::new()
+        .route(
+            "/a",
+            post(move |headers: HeaderMap, body: Bytes| {
+                let cap = cap_a.clone();
+                async move {
+                    cap.lock().unwrap().push((
+                        headers["x-custom-sig"].to_str().unwrap().to_owned(),
+                        headers["x-webhook-delivery-id"]
+                            .to_str()
+                            .unwrap()
+                            .to_owned(),
+                        body.to_vec(),
+                    ));
+                    StatusCode::OK
+                }
+            }),
+        )
+        .route(
+            "/b",
+            post(move |headers: HeaderMap, body: Bytes| {
+                let cap = cap_b.clone();
+                async move {
+                    cap.lock().unwrap().push((
+                        headers["x-custom-sig"].to_str().unwrap().to_owned(),
+                        headers["x-webhook-delivery-id"]
+                            .to_str()
+                            .unwrap()
+                            .to_owned(),
+                        body.to_vec(),
+                    ));
+                    StatusCode::OK
+                }
+            }),
+        )
+        .route(
+            "/slow",
+            post(|| async {
+                sleep(Duration::from_secs(1)).await;
+                StatusCode::OK
+            }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let http = Http::new(Options {
+        destinations: Destinations::Loopback(address),
+        timeout: Duration::from_millis(120),
+        retries: 0,
+        retry_delay: Duration::ZERO,
+        signature_header: HeaderName::from_static("x-custom-sig"),
+        max_attempt_records: NonZeroUsize::new(2).unwrap(),
+        ..Options::default()
+    })
+    .unwrap();
+
+    // Auto-generated secret, empty secret rejection, custom header conflict, invalid event, wrong port.
+    let hook_a = http
+        .register(
+            &format!("http://{address}/a"),
+            vec![EVENT.into()],
+            RegistrationOptions::default(),
+        )
+        .await
+        .unwrap();
+    assert!(!hook_a.secret.is_empty());
+    let hook_b = http
+        .register(
+            &format!("http://{address}/b"),
+            vec![EVENT.into()],
+            RegistrationOptions::default(),
+        )
+        .await
+        .unwrap();
+    let hook_other = http
+        .register(
+            &format!("http://{address}/a"),
+            vec!["other.event".into()],
+            RegistrationOptions::default(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        http.register(
+            &format!("http://{address}/a"),
+            vec![EVENT.into()],
+            RegistrationOptions {
+                secret: Some(String::new()),
+                ..RegistrationOptions::default()
+            }
+        )
+        .await
+        .err(),
+        Some(WebhookError::InvalidInput)
+    );
+    let mut bad_headers = RegistrationOptions::default();
+    bad_headers
+        .headers
+        .insert("x-custom-sig".into(), "forged".into());
+    assert_eq!(
+        http.register(
+            &format!("http://{address}/a"),
+            vec![EVENT.into()],
+            bad_headers
+        )
+        .await
+        .err(),
+        Some(WebhookError::InvalidInput)
+    );
+    assert_eq!(
+        http.register(
+            &format!("http://127.0.0.1:{}/a", address.port().wrapping_add(1)),
+            vec![EVENT.into()],
+            RegistrationOptions::default()
+        )
+        .await
+        .err(),
+        Some(WebhookError::InvalidInput)
+    );
+    assert_eq!(
+        http.dispatch("", &Value::Null).await.err(),
+        Some(WebhookError::InvalidInput)
+    );
+    assert_eq!(
+        http.dispatch(&"e".repeat(257), &Value::Null).await.err(),
+        Some(WebhookError::InvalidInput)
+    );
+    let huge = json!({"blob": "x".repeat(1024 * 1024 + 16)});
+    assert_eq!(
+        http.dispatch(EVENT, &huge).await.err(),
+        Some(WebhookError::InvalidInput)
+    );
+    assert_eq!(
+        http.unregister("missing-id").await.err(),
+        Some(WebhookError::InvalidInput)
+    );
+
+    // Multi-webhook dispatch hits only the 2 matching hooks and signs with each hook's auto-generated secret.
+    let first_batch = http.dispatch(EVENT, &json!({"n": 1})).await.unwrap();
+    assert_eq!(first_batch.len(), 2);
+    assert!(first_batch.iter().all(|r| r.success && r.status == 200));
+    assert_eq!(
+        http.delivery_log(&hook_a.id, Page::default())
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        http.delivery_log(&hook_b.id, Page::default())
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(
+        http.delivery_log(&hook_other.id, Page::default())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    {
+        let seen = captured.lock().unwrap();
+        assert_eq!(seen.len(), 2);
+        for (sig, _did, body) in seen.iter() {
+            let sig_bytes = hex::decode(sig).unwrap();
+            let valid_a = hmac::verify(
+                &hmac::Key::new(hmac::HMAC_SHA256, hook_a.secret.as_bytes()),
+                body,
+                &sig_bytes,
+            )
+            .is_ok();
+            let valid_b = hmac::verify(
+                &hmac::Key::new(hmac::HMAC_SHA256, hook_b.secret.as_bytes()),
+                body,
+                &sig_bytes,
+            )
+            .is_ok();
+            assert!(valid_a || valid_b);
+        }
+    }
+
+    // Distinct dispatch calls generate distinct delivery ids; max_attempt_records=2 evicts earliest attempt.
+    let evicted_id = first_batch[0].delivery_id.clone();
+    let second_batch = http.dispatch(EVENT, &json!({"n": 2})).await.unwrap();
+    assert_eq!(second_batch.len(), 2);
+    assert_eq!(
+        http.retry(&evicted_id).await.err(),
+        Some(WebhookError::MissingDelivery)
+    );
+    {
+        let seen = captured.lock().unwrap();
+        assert_eq!(seen.len(), 4);
+        assert_ne!(seen[0].1, seen[2].1);
+    }
+
+    // Timeout enforcement maps to status=0, success=false.
+    let _slow = http
+        .register(
+            &format!("http://{address}/slow"),
+            vec!["slow.event".into()],
+            RegistrationOptions::default(),
+        )
+        .await
+        .unwrap();
+    let timed_out = http.dispatch("slow.event", &json!({})).await.unwrap();
+    assert_eq!(timed_out.len(), 1);
+    assert_eq!(timed_out[0].status, 0);
+    assert!(!timed_out[0].success);
+
+    server.abort();
+}
+
+#[tokio::test]
+async fn queued_webhook_backoff_custom_header_timeout_unregister_midflight_and_standard_defaults() {
+    use http::HeaderName;
+    use molecule_api_webhook_dispatch::JobStatus;
+    use std::time::Instant;
+
+    // Queue::standard() and Queue::default_options() match TS Queue defaults (5 retries, 10 workers).
+    let defaults = Queue::default_options();
+    assert_eq!(defaults.retries, 5);
+    assert_eq!(defaults.max_concurrent.get(), 10);
+    assert!(Queue::standard().is_ok());
+    assert_eq!(JobStatus::Pending.as_str(), "pending");
+    assert_eq!(JobStatus::Failed.to_string(), "failed");
+
+    let hits = Arc::new(AtomicUsize::new(0));
+    let unreg_hits = Arc::new(AtomicUsize::new(0));
+    let unreg_notified = Arc::new(Notify::new());
+    let hits_clone = hits.clone();
+    let unreg_hits_clone = unreg_hits.clone();
+    let unreg_notify_clone = unreg_notified.clone();
+    let app = Router::new()
+        .route(
+            "/flaky",
+            post(move |headers: HeaderMap| {
+                let hits = hits_clone.clone();
+                async move {
+                    assert!(headers.contains_key("x-queue-sig"));
+                    let n = hits.fetch_add(1, Ordering::SeqCst);
+                    if n < 3 {
+                        StatusCode::INTERNAL_SERVER_ERROR
+                    } else {
+                        StatusCode::OK
+                    }
+                }
+            }),
+        )
+        .route(
+            "/unreg",
+            post(move || {
+                let count = unreg_hits_clone.clone();
+                let notify = unreg_notify_clone.clone();
+                async move {
+                    count.fetch_add(1, Ordering::SeqCst);
+                    notify.notify_one();
+                    StatusCode::SERVICE_UNAVAILABLE
+                }
+            }),
+        )
+        .route(
+            "/slow",
+            post(|| async {
+                sleep(Duration::from_secs(1)).await;
+                StatusCode::OK
+            }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let queue = Queue::new(
+        Options {
+            destinations: Destinations::Loopback(address),
+            timeout: Duration::from_millis(120),
+            signature_header: HeaderName::from_static("x-queue-sig"),
+            ..Queue::default_options()
+        },
+        QueueOptions {
+            base_delay: Duration::from_millis(25),
+            max_delay: Duration::from_millis(40),
+            ..QueueOptions::default()
+        },
+    )
+    .unwrap();
+
+    // Exponential backoff capped at max_delay: 25ms + 40ms + 40ms >= 95ms across 3 retries (4 attempts).
+    let flaky = queue
+        .register(
+            &format!("http://{address}/flaky"),
+            vec!["flaky".into()],
+            RegistrationOptions {
+                retry_count: Some(3),
+                ..RegistrationOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    let started = Instant::now();
+    let accepted = queue.dispatch("flaky", &json!({"ok": 1})).await.unwrap();
+    let done = find_final(&queue, &flaky.id, &accepted[0].delivery_id).await;
+    let elapsed = started.elapsed();
+    assert!(done.success && done.status == 200);
+    assert_eq!(hits.load(Ordering::SeqCst), 4);
+    assert!(
+        elapsed >= Duration::from_millis(90),
+        "expected capped exponential backoff >= 90ms, got {elapsed:?}"
+    );
+
+    // Timeout enforcement on Queue maps to status=0, success=false.
+    let slow = queue
+        .register(
+            &format!("http://{address}/slow"),
+            vec!["slow".into()],
+            RegistrationOptions {
+                retry_count: Some(0),
+                ..RegistrationOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    let slow_acc = queue.dispatch("slow", &json!({})).await.unwrap();
+    let slow_done = find_final(&queue, &slow.id, &slow_acc[0].delivery_id).await;
+    assert_eq!(slow_done.status, 0);
+    assert!(!slow_done.success);
+
+    // Unregistering mid-backoff stops further retries and records status=0, success=false, duration=0.
+    let slow_backoff_queue = Queue::new(
+        Options {
+            destinations: Destinations::Loopback(address),
+            timeout: Duration::from_secs(2),
+            ..Queue::default_options()
+        },
+        QueueOptions {
+            base_delay: Duration::from_millis(200),
+            max_delay: Duration::from_millis(200),
+            ..QueueOptions::default()
+        },
+    )
+    .unwrap();
+    let unreg = slow_backoff_queue
+        .register(
+            &format!("http://{address}/unreg"),
+            vec!["unreg".into()],
+            RegistrationOptions {
+                retry_count: Some(3),
+                ..RegistrationOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    let unreg_acc = slow_backoff_queue
+        .dispatch("unreg", &json!({}))
+        .await
+        .unwrap();
+    timeout(Duration::from_secs(2), unreg_notified.notified())
+        .await
+        .unwrap();
+    slow_backoff_queue.unregister(&unreg.id).await.unwrap();
+    let unreg_done = find_final(&slow_backoff_queue, &unreg.id, &unreg_acc[0].delivery_id).await;
+    assert_eq!(unreg_done.status, 0);
+    assert!(!unreg_done.success);
+    assert_eq!(unreg_done.duration, 0);
+    assert_eq!(unreg_hits.load(Ordering::SeqCst), 1);
+
+    assert_eq!(
+        queue.unregister("missing").await.err(),
+        Some(WebhookError::InvalidInput)
+    );
+
+    server.abort();
+}

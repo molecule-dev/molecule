@@ -7,8 +7,9 @@ use std::{
 use image::Rgba;
 use molecule_api::bond::Registry;
 use molecule_api_image_compositor::{
-    BlendMode, Document, Error, Format, NativeRasterCodec, Options, RasterCodec, Resize,
-    blend_channel, composite_image, composite_rgba, composite_with_bonds, parse_css_color,
+    BlendMode, Document, Error, Format, NativeRasterCodec, Options, RASTER, RasterCodec, Resize,
+    blend_channel, clamp, compose_pixel, composite_image, composite_rgba, composite_with_bonds,
+    lerp_rgba, parse_css_color,
 };
 use serde_json::{Value, json};
 
@@ -340,6 +341,200 @@ async fn compositor_route_reads_node_buffers_and_returns_binary_attachment() {
         assert_eq!(
             serde_json::from_slice::<serde_json::Value>(&bytes).unwrap(),
             json!({"error":error})
+        );
+    }
+}
+
+#[tokio::test]
+async fn compositor_exports_color_helpers_honors_bonded_codec_and_validates_http_edge_cases() {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    use axum::{
+        body::{Body, to_bytes},
+        http::{Request, StatusCode},
+    };
+    use molecule_api_image_compositor::http::{CompositeRoute, content_type, extension};
+    use tower::ServiceExt;
+
+    // Color helpers & clamp / lerp_rgba
+    assert_eq!(clamp(5.0, 0.0, 10.0), 5.0);
+    assert_eq!(clamp(-5.0, 0.0, 10.0), 0.0);
+    assert_eq!(clamp(15.0, 0.0, 10.0), 10.0);
+    assert_eq!(
+        lerp_rgba([0, 0, 0, 255], [255, 255, 255, 255], 0.5),
+        [128, 128, 128, 255]
+    );
+    assert_eq!(lerp_rgba([0, 0, 0, 255], [3, 0, 0, 0], 0.5), [2, 0, 0, 128]);
+    assert_eq!(
+        lerp_rgba([10, 20, 30, 40], [50, 60, 70, 80], -1.0),
+        [10, 20, 30, 40]
+    );
+    assert_eq!(
+        lerp_rgba([10, 20, 30, 40], [50, 60, 70, 80], 2.0),
+        [50, 60, 70, 80]
+    );
+    assert_eq!(parse_css_color("transparent"), Some([0, 0, 0, 0]));
+    assert_eq!(parse_css_color("  BLACK "), Some([0, 0, 0, 255]));
+    assert_eq!(parse_css_color("WHITE"), Some([255, 255, 255, 255]));
+    assert_eq!(parse_css_color("#F80"), Some([255, 136, 0, 255]));
+    assert_eq!(parse_css_color("#FF880080"), Some([255, 136, 0, 128]));
+    assert_eq!(
+        parse_css_color("rgb(999, -50, 128)"),
+        Some([255, 0, 128, 255])
+    );
+    assert_eq!(parse_css_color("#12345"), None);
+    assert_eq!(parse_css_color("rebeccapurple"), None);
+
+    // Blend & pixel composition + format helpers
+    assert_eq!(blend_channel(BlendMode::Normal, 200, 50), 200);
+    assert_eq!(blend_channel(BlendMode::Multiply, 128, 200), 100);
+    assert_eq!(blend_channel(BlendMode::Screen, 128, 200), 228);
+    assert_eq!(blend_channel(BlendMode::Overlay, 128, 64), 64);
+    assert_eq!(blend_channel(BlendMode::Overlay, 128, 200), 200);
+    assert_eq!(
+        compose_pixel(BlendMode::Normal, 0.5, [0, 0, 0, 0], [255, 0, 0, 255]),
+        [255, 0, 0, 128]
+    );
+    assert_eq!(
+        compose_pixel(
+            BlendMode::Normal,
+            1.0,
+            [10, 20, 30, 255],
+            [255, 255, 255, 0]
+        ),
+        [10, 20, 30, 255]
+    );
+    assert_eq!(content_type(Format::Png), "image/png");
+    assert_eq!(content_type(Format::Jpeg), "image/jpeg");
+    assert_eq!(content_type(Format::Webp), "image/webp");
+    assert_eq!(extension(Format::Png), "png");
+    assert_eq!(extension(Format::Jpeg), "jpg");
+    assert_eq!(extension(Format::Webp), "webp");
+
+    // Bonded RASTER codec override & skip-noop-resize
+    struct CountingCodec {
+        encodes: AtomicUsize,
+        resizes: AtomicUsize,
+    }
+    impl RasterCodec for CountingCodec {
+        fn decode(&self, _: &[u8]) -> Result<image::RgbaImage, Error> {
+            Err(Error::InvalidImage)
+        }
+        fn encode(
+            &self,
+            image: &image::RgbaImage,
+            _: Format,
+            _: Option<u8>,
+        ) -> Result<Vec<u8>, Error> {
+            self.encodes.fetch_add(1, Ordering::Relaxed);
+            Ok(image.as_raw().clone())
+        }
+        fn resize(
+            &self,
+            _image: &image::RgbaImage,
+            width: u32,
+            height: u32,
+        ) -> Result<image::RgbaImage, Error> {
+            self.resizes.fetch_add(1, Ordering::Relaxed);
+            Ok(image::RgbaImage::new(width, height))
+        }
+    }
+    let codec = Arc::new(CountingCodec {
+        encodes: AtomicUsize::new(0),
+        resizes: AtomicUsize::new(0),
+    });
+    let bonds = Arc::new(Registry::default());
+    bonds.bond(RASTER, codec.clone());
+    let doc: Document = serde_json::from_value(json!({
+        "width": 2, "height": 1, "background": "#ff0000", "layers": [
+            {"kind":"gradient","position":{"x":0,"y":0,"width":2,"height":1},
+             "gradient":{"type":"linear","x0":0,"y0":0,"x1":1,"y1":0,"stops":[]}}
+        ]
+    }))
+    .unwrap();
+    let out = composite_with_bonds(
+        &doc,
+        Options {
+            format: Format::Png,
+            quality: None,
+            resize: Some(Resize {
+                width: Some(2),
+                height: Some(1),
+            }),
+        },
+        &bonds,
+    )
+    .unwrap();
+    assert_eq!(out, [255, 0, 0, 255, 255, 0, 0, 255]);
+    assert_eq!(codec.encodes.load(Ordering::Relaxed), 1);
+    assert_eq!(codec.resizes.load(Ordering::Relaxed), 0);
+
+    // HTTP parsing edge cases matching TS handler.ts
+    assert!(
+        CompositeRoute::new(bonds.clone())
+            .with_filename("bad/name")
+            .is_err()
+    );
+    let router = CompositeRoute::new(bonds).router();
+    for (payload, expected_error) in [
+        ("null", "Request body must be a JSON object"),
+        (
+            "[]",
+            "Request body must contain `doc` (the layered-image document)",
+        ),
+        (r#"{"doc":[]}"#, "doc.layers must be an array"),
+        (
+            r#"{"doc":{"width":1,"height":1}}"#,
+            "doc.layers must be an array",
+        ),
+        (
+            r#"{"doc":{"width":"1","height":1,"layers":[]}}"#,
+            "doc.width and doc.height must be numbers",
+        ),
+        (
+            r#"{"doc":{"width":1,"height":1,"background":null,"layers":[]}}"#,
+            "doc has invalid dimensions or background",
+        ),
+        (
+            r##"{"doc":{"width":1,"height":1,"layers":[{"kind":"fill","color":"#fff","opacity":null,"position":{"x":0,"y":0}}]}}"##,
+            "doc.layers contains a malformed layer",
+        ),
+        (
+            r#"{"doc":{"width":1,"height":1,"layers":[]},"options":{"format":null}}"#,
+            "options.format must be one of: png, jpeg, webp",
+        ),
+        (
+            r#"{"doc":{"width":1,"height":1,"layers":[]},"options":{"quality":null}}"#,
+            "options has an invalid quality or resize",
+        ),
+        (
+            r#"{"doc":{"width":1,"height":1,"layers":[]},"options":{"resize":null}}"#,
+            "options has an invalid quality or resize",
+        ),
+    ] {
+        let response = router
+            .clone()
+            .oneshot(
+                Request::post("/image/composite")
+                    .header("content-type", "application/json")
+                    .body(Body::from(payload))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            response.status(),
+            StatusCode::BAD_REQUEST,
+            "payload={payload}"
+        );
+        let bytes = to_bytes(response.into_body(), 10_000).await.unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&bytes).unwrap(),
+            json!({"error": expected_error}),
+            "payload={payload}"
         );
     }
 }

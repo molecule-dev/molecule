@@ -14,8 +14,19 @@ use axum::{
 };
 use chrono::{DateTime, Utc};
 use hmac::{Hmac, Mac};
-use molecule_api::payments::{PaymentError, PaymentProvider, SubscriptionStatus, VerificationFlow};
-use molecule_api_payments_revenuecat::{Config, RevenueCat, Subscription, WebhookAuthentication};
+use molecule_api::{
+    payments::{
+        NotificationAuthentication, NotificationEntitlement, PaymentError, PaymentProvider,
+        SubscriptionStatus, VerificationFlow,
+    },
+    secrets::Definitions,
+};
+use molecule_api_payments_revenuecat::{
+    Config, DEFAULT_SIGNATURE_TOLERANCE_SECONDS, REVENUECAT_API_BASE_URL,
+    REVENUECAT_SIGNATURE_HEADER, RevenueCat, Subscription, WebhookAuthentication, map_event_status,
+    map_event_type, parse_signature_header, parse_webhook_event, register_secrets,
+    verify_webhook_authorization, verify_webhook_signature,
+};
 use serde_json::{Value, json};
 use sha2::Sha256;
 use tokio::net::TcpListener;
@@ -46,13 +57,16 @@ async fn revenuecat_binds_app_user_ids_and_validates_store_entitlements() {
         ..Config::default()
     };
     let keyless = RevenueCat::new(None, config(false)).unwrap();
+    let keyless_err = keyless
+        .verify_receipt("rust-test-subscriber", "rust-pro")
+        .await
+        .unwrap_err();
+    assert!(keyless_err.is_not_configured());
     assert_eq!(
-        keyless
-            .verify_receipt("rust-test-subscriber", "rust-pro")
-            .await
-            .unwrap_err(),
-        PaymentError::Unsupported
+        keyless_err.not_configured().unwrap().key(),
+        "REVENUECAT_SECRET_API_KEY"
     );
+    assert_eq!(fixture.calls.load(Ordering::Relaxed), 0);
     let provider = RevenueCat::new(Some("rust-revenuecat-test"), config(false)).unwrap();
     assert_eq!(provider.verification_flow(), VerificationFlow::Receipt);
     assert_eq!(
@@ -194,9 +208,11 @@ fn revenuecat_webhooks_require_every_configured_credential_and_preserve_paid_acc
         PaymentError::ExpiredSignature
     );
     let keyless = WebhookAuthentication::new(None, None, duration, false);
+    let keyless_err = keyless.verify(&headers, event, now).unwrap_err();
+    assert!(keyless_err.is_not_configured());
     assert_eq!(
-        keyless.verify(&headers, event, now).unwrap_err(),
-        PaymentError::Unsupported
+        keyless_err.not_configured().unwrap().key(),
+        "REVENUECAT_WEBHOOK_SIGNING_SECRET"
     );
 
     for (value, outcome, state) in [
@@ -235,6 +251,297 @@ fn revenuecat_webhooks_require_every_configured_credential_and_preserve_paid_acc
             .unwrap()
             .is_none()
     );
+}
+
+#[tokio::test]
+async fn revenuecat_provider_notifications_secrets_and_helpers_match_typescript() {
+    assert_eq!(REVENUECAT_API_BASE_URL, "https://api.revenuecat.com/v1");
+    assert_eq!(
+        REVENUECAT_SIGNATURE_HEADER,
+        "x-revenuecat-webhook-signature"
+    );
+    assert_eq!(DEFAULT_SIGNATURE_TOLERANCE_SECONDS, 300);
+
+    let definitions = Definitions::default();
+    register_secrets(&definitions);
+    assert!(
+        definitions
+            .get("REVENUECAT_SECRET_API_KEY")
+            .unwrap()
+            .required
+    );
+    assert!(
+        !definitions
+            .get("REVENUECAT_WEBHOOK_AUTHORIZATION")
+            .unwrap()
+            .required
+    );
+    assert!(
+        !definitions
+            .get("REVENUECAT_WEBHOOK_SIGNING_SECRET")
+            .unwrap()
+            .required
+    );
+
+    // Loopback stub testing multiple trailing slashes, 201 empty subscriber, and full Subscriber fields
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}/v1///", listener.local_addr().unwrap());
+    let app = Router::new().route(
+        "/v1/subscribers/{account}",
+        get(|Path(account): Path<String>| async move {
+            if account == "new-user" {
+                return (
+                    axum::http::StatusCode::CREATED,
+                    axum::Json(json!({ "subscriber": { "original_app_user_id": "new-user" } })),
+                );
+            }
+            (
+                axum::http::StatusCode::OK,
+                axum::Json(json!({
+                    "subscriber": {
+                        "original_app_user_id": "orig-user",
+                        "first_seen": "2026-01-01T00:00:00Z",
+                        "management_url": "https://apps.apple.com/account/subscriptions",
+                        "original_purchase_date": "2026-01-02T00:00:00Z",
+                        "entitlements": {
+                            "pro": {
+                                "product_identifier": "pro_monthly",
+                                "expires_date": "2099-05-01T00:00:00Z"
+                            }
+                        },
+                        "subscriptions": {
+                            "pro_monthly": {
+                                "expires_date": "2099-05-01T00:00:00Z",
+                                "period_type": "intro",
+                                "purchase_date": "2026-01-02T00:00:00Z"
+                            }
+                        },
+                        "non_subscriptions": {
+                            "coins": [{ "id": "ns-1", "store": "app_store", "is_sandbox": false }]
+                        }
+                    }
+                })),
+            )
+        }),
+    );
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let auth = WebhookAuthentication::new(
+        Some("Bearer rust-fixture"),
+        Some(b"rust-fixture-hmac"),
+        Duration::from_secs(300),
+        false,
+    );
+    let provider = RevenueCat::new(
+        Some("rust-key"),
+        Config {
+            base_url,
+            allow_sandbox: false,
+            ..Config::default()
+        },
+    )
+    .unwrap()
+    .with_webhook_authentication(auth);
+    assert_eq!(
+        provider.notification_authentication(),
+        NotificationAuthentication::SignedWebhook
+    );
+
+    let created = provider.subscriber("new-user").await.unwrap();
+    assert_eq!(created.original_app_user_id.as_deref(), Some("new-user"));
+    assert!(created.subscriptions.is_empty());
+
+    let full = provider.subscriber("orig-user").await.unwrap();
+    assert_eq!(
+        full.management_url.as_deref(),
+        Some("https://apps.apple.com/account/subscriptions")
+    );
+    assert_eq!(full.first_seen.as_deref(), Some("2026-01-01T00:00:00Z"));
+    assert!(full.entitlements.contains_key("pro"));
+    assert_eq!(full.non_subscriptions["coins"][0].id, "ns-1");
+    let intro_sub = full.find_subscription("pro").unwrap().subscription;
+    assert_eq!(intro_sub.status(Utc::now()), SubscriptionStatus::Active);
+
+    // PaymentProvider::verify_notification handles Renew, Unsubscribed, Revoke, Lifetime, Future Skew
+    let now = Utc::now();
+    let now_ms = now.timestamp_millis();
+    let future_ms = now_ms + 3_600_000;
+
+    let renew_body = serde_json::to_vec(&json!({
+        "event": {
+            "id": "evt-renew-1",
+            "type": "RENEWAL",
+            "environment": "PRODUCTION",
+            "original_app_user_id": "orig-user",
+            "product_id": "pro_monthly",
+            "entitlement_ids": ["pro"],
+            "expiration_at_ms": future_ms,
+            "event_timestamp_ms": now_ms,
+            "transaction_id": "tx-2"
+        }
+    }))
+    .unwrap();
+    let renew_headers = sign(&renew_body, now.timestamp());
+    let notice = provider
+        .verify_notification(&renew_headers, &renew_body)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(notice.id, "evt-renew-1");
+    assert_eq!(notice.customer_id.as_deref(), Some("orig-user"));
+    assert_eq!(notice.transaction_id, "tx-2");
+    assert!(matches!(
+        notice.entitlement,
+        NotificationEntitlement::Renew {
+            auto_renews: true,
+            ..
+        }
+    ));
+
+    // Lifetime non-renewing purchase (expiration_at_ms: null) maps to Renew with expires_at: None
+    let lifetime_body = serde_json::to_vec(&json!({
+        "event": {
+            "id": "evt-life-1",
+            "type": "NON_RENEWING_PURCHASE",
+            "environment": "PRODUCTION",
+            "original_app_user_id": "orig-user",
+            "product_id": "pro_lifetime",
+            "entitlement_ids": ["pro"],
+            "expiration_at_ms": null,
+            "event_timestamp_ms": now_ms
+        }
+    }))
+    .unwrap();
+    let lifetime_notice = provider
+        .verify_notification(&sign(&lifetime_body, now.timestamp()), &lifetime_body)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(matches!(
+        lifetime_notice.entitlement,
+        NotificationEntitlement::Renew {
+            expires_at: None,
+            auto_renews: false,
+            ..
+        }
+    ));
+
+    // Unsubscribed cancellation while still active preserves access with auto_renews: false
+    let unsub_body = serde_json::to_vec(&json!({
+        "event": {
+            "id": "evt-unsub-1",
+            "type": "CANCELLATION",
+            "cancel_reason": "UNSUBSCRIBE",
+            "environment": "PRODUCTION",
+            "original_app_user_id": "orig-user",
+            "product_id": "pro_monthly",
+            "entitlement_ids": ["pro"],
+            "expiration_at_ms": future_ms,
+            "event_timestamp_ms": now_ms
+        }
+    }))
+    .unwrap();
+    let unsub_notice = provider
+        .verify_notification(&sign(&unsub_body, now.timestamp()), &unsub_body)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(matches!(
+        unsub_notice.entitlement,
+        NotificationEntitlement::Renew {
+            auto_renews: false,
+            ..
+        }
+    ));
+
+    // Expiration & customer support refund map to Revoke
+    for (kind, reason) in [
+        ("EXPIRATION", None),
+        ("CANCELLATION", Some("CUSTOMER_SUPPORT")),
+    ] {
+        let body = serde_json::to_vec(&json!({
+            "event": {
+                "id": format!("evt-{kind}"),
+                "type": kind,
+                "cancel_reason": reason,
+                "environment": "PRODUCTION",
+                "original_app_user_id": "orig-user",
+                "event_timestamp_ms": now_ms
+            }
+        }))
+        .unwrap();
+        let notice = provider
+            .verify_notification(&sign(&body, now.timestamp()), &body)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(notice.entitlement, NotificationEntitlement::Revoke);
+    }
+
+    // Future timestamp skew (>300s) rejected with ExpiredSignature; standalone helpers match
+    let future_headers = sign(&renew_body, now.timestamp() + 301);
+    assert_eq!(
+        provider
+            .verify_notification(&future_headers, &renew_body)
+            .await
+            .unwrap_err(),
+        PaymentError::ExpiredSignature
+    );
+    let sig_header = renew_headers[REVENUECAT_SIGNATURE_HEADER].to_str().unwrap();
+    let parts = parse_signature_header(&format!("v0=ignored,{sig_header}")).unwrap();
+    assert_eq!(parts.timestamp, now.timestamp());
+    assert!(verify_webhook_authorization(
+        "Bearer rust-fixture",
+        "Bearer rust-fixture"
+    ));
+    assert!(!verify_webhook_authorization(
+        "Bearer wrong",
+        "Bearer rust-fixture"
+    ));
+    assert!(
+        verify_webhook_signature(
+            sig_header,
+            b"rust-fixture-hmac",
+            &renew_body,
+            now,
+            Duration::from_secs(300)
+        )
+        .is_ok()
+    );
+    assert_eq!(
+        map_event_type("CANCELLATION", Some("CUSTOMER_SUPPORT")),
+        "refund"
+    );
+    assert_eq!(
+        map_event_type("CANCELLATION", Some("UNSUBSCRIBE")),
+        "unsubscribed"
+    );
+    assert_eq!(
+        map_event_status(
+            "INITIAL_PURCHASE",
+            None,
+            Some(future_ms),
+            Some("TRIAL"),
+            now_ms
+        ),
+        SubscriptionStatus::Trialing
+    );
+    let parsed = parse_webhook_event(&renew_body, now, false)
+        .unwrap()
+        .unwrap();
+    assert_eq!(parsed.kind, "renewed");
+
+    // Provider without webhook auth returns NotConfigured
+    let no_hook = RevenueCat::new(Some("rust-key"), Config::default()).unwrap();
+    assert!(
+        no_hook
+            .verify_notification(&renew_headers, &renew_body)
+            .await
+            .unwrap_err()
+            .is_not_configured()
+    );
+
+    server.abort();
 }
 
 fn sign(bytes: &[u8], timestamp: i64) -> HeaderMap {

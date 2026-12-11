@@ -28,9 +28,10 @@ use molecule_api::{
     secrets::{Definitions, SecretValue},
 };
 use molecule_api_oauth_apple::{
-    APPLE_ISSUER, AppleOAuth, AuthorizationOptions, ClientCredentials,
-    DEFAULT_CLIENT_SECRET_LIFETIME, MAX_CLIENT_SECRET_LIFETIME, Options, create_client_secret,
-    jwk_to_pem, register_secrets,
+    APPLE_AUTHORIZATION_URL, APPLE_ISSUER, APPLE_JWKS_URL, APPLE_TOKEN_URL, AppleOAuth,
+    AuthorizationOptions, ClientCredentials, DEFAULT_CLIENT_SECRET_LIFETIME,
+    MAX_CLIENT_SECRET_LIFETIME, Options, SERVER_NAME, create_client_secret, jwk_to_pem,
+    register_secrets,
 };
 use openssl::{
     ec::{EcGroup, EcKey},
@@ -362,6 +363,170 @@ async fn apple_exchanges_tokens_rotates_keys_and_persists_only_verified_identity
     assert_eq!(apple.get_apple_jwks(false).await.unwrap().len(), 1);
     assert_eq!(rotations.load(Ordering::SeqCst), 3);
     task.abort();
+}
+
+#[tokio::test]
+async fn apple_tracks_jwks_and_id_token_failures_exposes_get_user_info_and_handles_missing_email() {
+    assert_eq!(
+        APPLE_AUTHORIZATION_URL,
+        "https://appleid.apple.com/auth/authorize"
+    );
+    assert_eq!(APPLE_TOKEN_URL, "https://appleid.apple.com/auth/token");
+    assert_eq!(APPLE_JWKS_URL, "https://appleid.apple.com/auth/keys");
+    assert_eq!(SERVER_NAME, "apple");
+
+    let ecdsa = ec_signer();
+    let (rsa, jwk) = rsa_key("rust-info-key");
+    let now = Utc::now().timestamp();
+    let mut hdr = Header::new(Algorithm::RS256);
+    hdr.kid = Some("rust-info-key".into());
+    let no_email_token = SecretValue::new(
+        encode(
+            &hdr,
+            &json!({
+                "iss": APPLE_ISSUER,
+                "aud": CLIENT,
+                "sub": "sub-no-email",
+                "iat": now,
+                "exp": now + 300,
+                "email_verified": "false"
+            }),
+            &rsa,
+        )
+        .unwrap(),
+    );
+
+    let mode = Arc::new(AtomicUsize::new(0));
+    let app = Router::new()
+        .route(
+            "/auth/keys",
+            get({
+                let mode = mode.clone();
+                let jwk = jwk.clone();
+                move || {
+                    let m = mode.load(Ordering::SeqCst);
+                    let jwk = jwk.clone();
+                    async move {
+                        match m {
+                            0 => Json(json!({"keys": [jwk]})).into_response(),
+                            1 => Json(json!({"keys": []})).into_response(),
+                            _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+                        }
+                    }
+                }
+            }),
+        )
+        .route(
+            "/auth/token",
+            post({
+                let token = no_email_token.clone();
+                move || {
+                    let token = token.clone();
+                    async move {
+                        Json(json!({
+                            "access_token": "acc",
+                            "id_token": token.expose(),
+                            "expires_in": 3600,
+                            "token_type": "Bearer"
+                        }))
+                    }
+                }
+            }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let registry = Arc::new(Registry::default());
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    registry.bond(ANALYTICS, Arc::new(FailureEvents(tx)));
+    let apple = AppleOAuth::new(
+        credentials(&ecdsa),
+        Options {
+            base_url: base,
+            fallback_redirect_uri: None,
+            ..Options::default()
+        },
+    )
+    .unwrap()
+    .with_failure_tracking(Arc::new(BondFailures::attached(&registry)));
+
+    // Authorize URL omits redirect_uri when neither param nor fallback is configured
+    let auth_url = Url::parse(
+        &apple
+            .authorize_url(AuthorizeParams {
+                state: "st",
+                redirect_uri: None,
+                code_challenge: None,
+                code_challenge_method: PkceMethod::S256,
+            })
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(!auth_url.query_pairs().any(|(k, _)| k == "redirect_uri"));
+
+    // get_user_info verifies the ID token and returns claims
+    let info = apple.get_user_info(&no_email_token).await.unwrap();
+    assert_eq!(info["sub"], "sub-no-email");
+
+    // verify falls back to <sub>@apple and email_verified=false when email is absent
+    let props = apple
+        .verify(VerifyParams {
+            code: "code-no-email",
+            code_verifier: None,
+            redirect_uri: None,
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(props.username, "sub-no-email@apple");
+    assert_eq!(props.email, None);
+    assert_eq!(props.email_verified, Some(false));
+
+    // Invalid token triggers verifyIdToken failure telemetry
+    assert_eq!(
+        apple
+            .verify_id_token(&SecretValue::new("not-a-jwt"))
+            .await
+            .unwrap_err(),
+        HttpError::InvalidRequest
+    );
+    let evt = timeout(Duration::from_secs(2), rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(evt.properties.unwrap()["operation"], "verifyIdToken");
+
+    // Empty JWKS response triggers getJwks telemetry and NOT a duplicate verifyIdToken event
+    apple.clear_jwks().await;
+    mode.store(1, Ordering::SeqCst);
+    assert_eq!(
+        apple.verify_id_token(&no_email_token).await.unwrap_err(),
+        HttpError::InvalidResponse
+    );
+    let evt = timeout(Duration::from_secs(2), rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(evt.properties.unwrap()["operation"], "getJwks");
+    assert!(rx.try_recv().is_err());
+
+    // HTTP 500 JWKS failure triggers getJwks SigningKeyRequestError
+    mode.store(2, Ordering::SeqCst);
+    assert_eq!(
+        apple.get_apple_jwks(false).await.err(),
+        Some(HttpError::Rejected(500))
+    );
+    let evt = timeout(Duration::from_secs(2), rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    let props = evt.properties.unwrap();
+    assert_eq!(props["operation"], "getJwks");
+    assert_eq!(props["errorName"], "SigningKeyRequestError");
+
+    server.abort();
 }
 
 struct FailureEvents(mpsc::UnboundedSender<Event>);

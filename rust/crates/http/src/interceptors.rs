@@ -24,6 +24,10 @@ enum ResponseMode {
     AllStatuses,
 }
 
+/// Placeholder substituted for redacted secret-bearing request fields.
+pub const REDACTED: &str = "[REDACTED]";
+
+#[derive(Clone)]
 pub struct Config {
     pub base_url: Option<String>,
     pub headers: HeaderMap,
@@ -38,6 +42,41 @@ impl Default for Config {
             timeout: Duration::from_secs(30),
         }
     }
+}
+
+/// Optional overrides merged onto an existing [`Intercepted`] client by [`Intercepted::create`].
+#[derive(Clone, Default)]
+pub struct Defaults {
+    pub base_url: Option<String>,
+    pub headers: HeaderMap,
+    pub timeout: Option<Duration>,
+}
+
+/// Return a defensive copy of a request with sensitive headers and any body redacted (CWE-532).
+pub fn sanitize_request(request: &RequestBody) -> RequestBody {
+    let mut builder = Request::builder()
+        .method(request.method().clone())
+        .uri(request.uri().clone())
+        .version(request.version());
+    if let Some(headers) = builder.headers_mut() {
+        for (name, value) in request.headers() {
+            if confidential(name.as_str()) || value.is_sensitive() {
+                let mut masked = http::HeaderValue::from_static(REDACTED);
+                masked.set_sensitive(true);
+                headers.append(name.clone(), masked);
+            } else {
+                headers.append(name.clone(), value.clone());
+            }
+        }
+    }
+    let body = if request.body().is_empty() {
+        Vec::new()
+    } else {
+        REDACTED.as_bytes().to_vec()
+    };
+    builder
+        .body(body)
+        .expect("rebuilding a valid HTTP request with redacted body succeeds")
 }
 
 /// A configured client. All hooks belong to this instance and run in registration order.
@@ -83,6 +122,25 @@ impl Intercepted {
         })
     }
 
+    /// Derive a child client with merged defaults and independent interceptor chains.
+    pub fn create(&self, overrides: Defaults) -> Result<Self> {
+        let mut headers = self.default_headers.clone();
+        for name in overrides.headers.keys() {
+            headers.remove(name);
+            for value in overrides.headers.get_all(name) {
+                headers.append(name.clone(), value.clone());
+            }
+        }
+        let config = Config {
+            base_url: overrides
+                .base_url
+                .or_else(|| self.base.as_ref().map(|url| url.as_str().to_owned())),
+            headers,
+            timeout: overrides.timeout.unwrap_or(self.default_timeout),
+        };
+        Self::new(config)
+    }
+
     pub fn add_request<F, Fut>(&self, callback: F) -> Removal
     where
         F: Fn(RequestBody) -> Fut + Send + Sync + 'static,
@@ -109,16 +167,24 @@ impl Intercepted {
 
     fn resolve(&self, uri: &Uri) -> Result<Url> {
         let raw = uri.to_string();
-        let endpoint = if uri.scheme().is_some() {
+        let mut endpoint = if uri.scheme().is_some() {
             Url::parse(&raw).map_err(|_| HttpError::InvalidRequest)?
         } else {
             let base = self.base.as_ref().ok_or(HttpError::InvalidRequest)?;
-            if !raw.starts_with('/') || raw.starts_with("//") || raw.contains('\\') {
+            if raw.is_empty() || raw.starts_with("//") || raw.contains('\\') {
                 return Err(HttpError::InvalidRequest);
             }
-            base.join(raw.trim_start_matches('/'))
+            let trimmed = raw.trim_start_matches('/');
+            let relative =
+                if trimmed.is_empty() || trimmed.starts_with('?') || trimmed.starts_with('#') {
+                    trimmed.to_owned()
+                } else {
+                    format!("./{trimmed}")
+                };
+            base.join(&relative)
                 .map_err(|_| HttpError::InvalidRequest)?
         };
+        endpoint.set_fragment(None);
         check(&endpoint).map_err(|_| HttpError::InvalidRequest)?;
         if self
             .base
@@ -130,17 +196,14 @@ impl Intercepted {
         Ok(endpoint)
     }
 
-    async fn send(
-        &self,
-        mut request: RequestBody,
-        timeout: Option<Duration>,
-        response_mode: ResponseMode,
-    ) -> Result<ResponseBody> {
-        let endpoint = self.resolve(request.uri())?;
-        *request.uri_mut() = endpoint
-            .as_str()
-            .parse()
-            .map_err(|_| HttpError::InvalidRequest)?;
+    async fn prepare(&self, mut request: RequestBody) -> Result<RequestBody> {
+        if self.base.is_some() || request.uri().scheme().is_some() {
+            let endpoint = self.resolve(request.uri())?;
+            *request.uri_mut() = endpoint
+                .as_str()
+                .parse()
+                .map_err(|_| HttpError::InvalidRequest)?;
+        }
         for name in self.default_headers.keys() {
             if !request.headers().contains_key(name) {
                 for value in self.default_headers.get_all(name) {
@@ -152,7 +215,7 @@ impl Intercepted {
         for hook in self.requests.snapshot() {
             request = hook(request).await?;
         }
-        self.finish(request, timeout, response_mode).await
+        Ok(request)
     }
 
     async fn finish(
@@ -221,7 +284,11 @@ impl HttpClient for Intercepted {
         request: RequestBody,
         timeout: Option<Duration>,
     ) -> Result<ResponseBody> {
-        match self.send(request, timeout, ResponseMode::Successful).await {
+        let request = self.prepare(request).await?;
+        match self
+            .finish(request, timeout, ResponseMode::Successful)
+            .await
+        {
             Ok(response) => Ok(response),
             Err(error) => Err(self.map_error(error).await),
         }
@@ -232,7 +299,11 @@ impl HttpClient for Intercepted {
         request: RequestBody,
         timeout: Option<Duration>,
     ) -> Result<ResponseBody> {
-        match self.send(request, timeout, ResponseMode::AllStatuses).await {
+        let request = self.prepare(request).await?;
+        match self
+            .finish(request, timeout, ResponseMode::AllStatuses)
+            .await
+        {
             Ok(response) if response.status().is_success() => Ok(response),
             Ok(response) => {
                 let rejected = HttpError::Rejected(response.status().as_u16());

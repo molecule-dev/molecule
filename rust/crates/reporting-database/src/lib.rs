@@ -18,7 +18,11 @@ use molecule_api::{
 use serde_json::Value;
 use uuid::Uuid;
 
-pub use schedule::{Delivery, DueOptions, DueRun, FailedReport, ReportDelivery, StoredSchedule};
+pub use cron::{cron_matches, parse_cron_field};
+pub use schedule::{
+    Delivery, DueOptions, DuePredicate, DueRun, FailedReport, ReportDelivery, StoredSchedule,
+    is_schedule_due,
+};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Dialect {
@@ -167,7 +171,7 @@ impl ReportingProvider for DatabaseReporting {
                             point
                                 .values
                                 .into_iter()
-                                .map(|(key, value)| (key, Value::from(value))),
+                                .map(|(key, value)| (key, number_to_json(value))),
                         )
                         .collect::<ReportRow>()
                 })
@@ -190,6 +194,15 @@ fn project(mut row: Row, columns: &[String]) -> ReportRow {
         .iter()
         .map(|name| (name.clone(), row.remove(name).map_or(Value::Null, to_json)))
         .collect()
+}
+
+fn number_to_json(value: f64) -> Value {
+    const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
+    if value.fract() == 0.0 && (-MAX_SAFE_INTEGER..=MAX_SAFE_INTEGER).contains(&value) {
+        Value::from(value as i64)
+    } else {
+        Value::from(value)
+    }
 }
 
 fn to_json(value: Cell) -> Value {

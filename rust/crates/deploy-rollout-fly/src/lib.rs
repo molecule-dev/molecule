@@ -142,17 +142,23 @@ impl Machines {
         self.command("restart", id, &[]).await?;
         let polling = polling.max(Duration::from_millis(1));
         let mut waited = Duration::ZERO;
+        let mut started = false;
         loop {
             match self.state(id).await?.as_deref() {
                 Some("started") => return Ok(true),
-                Some("stopped" | "suspended") => self.command("start", id, &[]).await?,
+                Some("stopped" | "suspended") if !started => {
+                    self.command("start", id, &[]).await?;
+                    started = true;
+                }
                 _ => {}
             }
-            if budget.saturating_sub(waited) < polling {
+            let remaining = budget.saturating_sub(waited);
+            if remaining.is_zero() {
                 return Ok(false);
             }
-            time::sleep(polling).await;
-            waited += polling;
+            let step = polling.min(remaining);
+            time::sleep(step).await;
+            waited = waited.saturating_add(step);
         }
     }
 
@@ -295,14 +301,18 @@ impl InstanceProvider for FlyInstances {
     }
 
     async fn create(&self, index: usize) -> Result<Instance, Fault> {
-        self.hooks
-            .launch(index)
-            .await
-            .map(|machine| machine.instance)
+        let machine = self.hooks.launch(index).await?;
+        if !machines::valid_id(&machine.instance.id) {
+            return Err(Fault::Rejected(400));
+        }
+        Ok(machine.instance)
     }
 
-    async fn wait_ready(&self, machine: &Instance, _budget: Duration) -> Result<bool, Fault> {
-        self.is_serving(machine).await
+    async fn wait_ready(&self, machine: &Instance, budget: Duration) -> Result<bool, Fault> {
+        match time::timeout(budget, self.is_serving(machine)).await {
+            Ok(result) => result,
+            Err(_) => Ok(false),
+        }
     }
 
     async fn is_serving(&self, machine: &Instance) -> Result<bool, Fault> {
@@ -325,11 +335,15 @@ impl InstanceProvider for FlyInstances {
         loop {
             match self.machines.state(&machine.id).await?.as_deref() {
                 None | Some("stopped" | "destroyed") => return Ok(()),
-                _ if budget.saturating_sub(waited) < polling => return Ok(()),
                 _ => {}
             }
-            time::sleep(polling).await;
-            waited += polling;
+            let remaining = budget.saturating_sub(waited);
+            if remaining.is_zero() {
+                return Ok(());
+            }
+            let step = polling.min(remaining);
+            time::sleep(step).await;
+            waited = waited.saturating_add(step);
         }
     }
 

@@ -329,3 +329,135 @@ async fn embed(
     )
     .into_response()
 }
+
+#[tokio::test]
+async fn oembed_enforces_url_protocol_redirect_content_type_http_and_timeout_contracts() {
+    let router = Router::new()
+        .route("/loop", get(|| async { Redirect::temporary("/loop") }))
+        .route(
+            "/js-page",
+            get(|| async {
+                Html(r#"<link rel="alternate" type="application/json+oembed" href="/js-oembed">"#)
+            }),
+        )
+        .route(
+            "/js-oembed",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+                    r#"{"type":"photo","url":"https://cdn.example.test/p.jpg","width":"320","height":"240"}"#,
+                )
+            }),
+        )
+        .route(
+            "/bad-type-page",
+            get(|| async {
+                Html(r#"<link rel="alternate" type="application/json+oembed" href="/xml-oembed">"#)
+            }),
+        )
+        .route(
+            "/xml-oembed",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "application/xml")],
+                    "<oembed><type>link</type></oembed>",
+                )
+            }),
+        )
+        .route(
+            "/ftp-page",
+            get(|| async {
+                Html(r#"<link rel="alternate" type="application/json+oembed" href="ftp://example.test/oembed">"#)
+            }),
+        )
+        .route("/gone", get(|| async { StatusCode::NOT_FOUND }))
+        .route(
+            "/slow",
+            get(|| async {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                Html("<title>Slow</title>")
+            }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let uri = |path: &str| format!("http://{address}{path}");
+
+    let public = OEmbed::new(OEmbedOptions::default()).unwrap();
+    assert_eq!(
+        public.resolve("not a url").await.unwrap_err().code(),
+        "invalid-url"
+    );
+    assert_eq!(
+        public
+            .resolve("ftp://example.test/v")
+            .await
+            .unwrap_err()
+            .code(),
+        "unsupported-protocol"
+    );
+    assert_eq!(
+        public.resolve(&uri("/js-page")).await.unwrap_err().code(),
+        "private-network-blocked"
+    );
+
+    let local = OEmbed::new(OEmbedOptions {
+        fetch: FetchOptions {
+            network: NetworkPolicy::AllowPrivate,
+            max_redirects: 1,
+            timeout: Duration::from_millis(120),
+            ..OEmbedOptions::default().fetch
+        },
+        ..OEmbedOptions::default()
+    })
+    .unwrap();
+
+    // Accepts text/javascript content-type for JSON oEmbed endpoints and coerces dimensions.
+    let js = local.resolve(&uri("/js-page")).await.unwrap();
+    assert_eq!(js.media_type, EmbedType::Photo);
+    assert_eq!(js.attributes["width"], 320);
+    assert_eq!(js.attributes["height"], 240);
+
+    assert_eq!(
+        local.resolve(&uri("/loop")).await.unwrap_err().code(),
+        "too-many-redirects"
+    );
+    assert_eq!(
+        local
+            .resolve(&uri("/bad-type-page"))
+            .await
+            .unwrap_err()
+            .code(),
+        "unsupported-content-type"
+    );
+    assert_eq!(
+        local.resolve(&uri("/ftp-page")).await.unwrap_err().code(),
+        "unsupported-protocol"
+    );
+    assert_eq!(
+        local.resolve(&uri("/gone")).await.unwrap_err().code(),
+        "http-error"
+    );
+    assert_eq!(
+        local.resolve(&uri("/slow")).await.unwrap_err().code(),
+        "timeout"
+    );
+
+    // OEmbedOptions.fetch.max_body_bytes is honored when OEmbedOptions.max_body_bytes is None.
+    let tiny = OEmbed::new(OEmbedOptions {
+        fetch: FetchOptions {
+            network: NetworkPolicy::AllowPrivate,
+            max_body_bytes: 16,
+            ..OEmbedOptions::default().fetch
+        },
+        max_body_bytes: None,
+        ..OEmbedOptions::default()
+    })
+    .unwrap();
+    assert_eq!(
+        tiny.resolve(&uri("/js-page")).await.unwrap_err().code(),
+        "no-oembed-endpoint"
+    );
+
+    server.abort();
+}

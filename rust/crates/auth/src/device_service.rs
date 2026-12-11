@@ -157,13 +157,16 @@ impl DeviceService for Store {
     }
 
     async fn delete(&self, device_id: Uuid) -> Result<(), DatabaseError> {
-        self.database
+        let deleted = self
+            .database
             .query(
-                "DELETE FROM devices WHERE id = $1",
+                "DELETE FROM devices WHERE id = $1 RETURNING id",
                 &[self.columns.id(&AccountId::new(device_id))],
             )
             .await?;
-        self.notify_revoked(DeviceRevocation::Device(device_id));
+        if !deleted.rows.is_empty() {
+            self.notify_revoked(DeviceRevocation::Device(device_id));
+        }
         Ok(())
     }
 

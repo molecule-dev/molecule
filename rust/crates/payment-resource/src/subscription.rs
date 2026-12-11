@@ -18,22 +18,20 @@ use molecule_api::{
     middleware::validation::coerce_numeric_text,
     payments::{PAYMENTS, PLANS, PaymentError, SubscriptionChange, UpdatedSubscription},
     resource::Error,
+    secrets::Definitions,
 };
 use molecule_api_auth::ResourceUser;
 use serde_json::{Map, Value, json};
-use uuid::Uuid;
 
-use crate::verification::Verification;
+use crate::verification::{Verification, resolve_user_id};
 
 pub(crate) async fn update(
     State(state): State<Arc<Verification>>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
-    Path(id): Path<Uuid>,
+    Path(id): Path<String>,
     payload: Result<Json<Value>, JsonRejection>,
 ) -> Result<Response, Error> {
-    if id != user {
-        return Err(Error::not_found());
-    }
+    resolve_user_id(&id, user)?;
     let body = payload.map_or(Value::Null, |Json(body)| body);
     let requested = body["planKey"].as_str().ok_or_else(|| {
         Error::new(
@@ -49,11 +47,11 @@ pub(crate) async fn update(
         .database
         .query(
             r#"SELECT "planKey", "planExpiresAt" FROM users WHERE id = $1"#,
-            &[Parameter::Text(&user_key)],
+            &[state.user_columns.id_param(user, &user_key)],
         )
         .await
-        .map_err(|_| update_failed())?;
-    let current = current.rows.first().ok_or_else(Error::not_found)?;
+        .map_err(|_| update_failed(&state))?;
+    let current = current.rows.first().ok_or_else(|| user_not_found(&state))?;
     let current_key = match current.get("planKey") {
         Some(Cell::Text(plan)) => Some(plan.as_str()),
         _ => None,
@@ -68,6 +66,7 @@ pub(crate) async fn update(
         expires_at: None,
         auto_renews: Some(false),
     };
+    let mut selected_platform = String::new();
     let (plan, fields) = if let Some(catalog) = state.bonds.get(PLANS) {
         let plan = catalog.find(requested).ok_or_else(|| {
             Error::new(
@@ -77,6 +76,7 @@ pub(crate) async fn update(
             )
             .localized(Some(&state.bonds))
         })?;
+        selected_platform = plan.platform_key.clone();
         let downgrade = plan.platform_key.is_empty() && plan.plan_key.is_empty();
         let provider = state.bonds.get_named(PAYMENTS, &plan.platform_key);
         let checkout = provider
@@ -85,22 +85,42 @@ pub(crate) async fn update(
         if !downgrade && checkout.is_none() {
             return Err(activation_required(&state));
         }
-        if let Some(previous) = catalog.find(current_key.unwrap_or_default())
+        let previous = catalog.find(current_key.unwrap_or_default());
+        let previous_product = previous
+            .as_ref()
+            .filter(|prev| !prev.platform_product_id.is_empty())
+            .map(|prev| prev.platform_product_id.as_str());
+        if let Some(previous) = &previous
             && !previous.platform_key.is_empty()
             && previous.platform_key != plan.platform_key
             && let Some(bond) = state.bonds.get_named(PAYMENTS, &previous.platform_key)
             && let Some(cancel) = bond.billing().cancellation
         {
-            cancel.cancel(user).await.map_err(provider_error)?;
+            cancel
+                .cancel(user)
+                .await
+                .map_err(|err| provider_error(&state, err))?;
         }
         if let Some(checkout) = checkout.filter(|_| !downgrade) {
             match checkout
-                .checkout_quantity(user, &plan.platform_product_id, quantity(&body["quantity"]))
+                .checkout_plan_change(
+                    user,
+                    &plan.platform_product_id,
+                    previous_product,
+                    optional_quantity(&body["quantity"]),
+                )
                 .await
-                .map_err(provider_error)?
+                .map_err(|err| provider_error(&state, err))?
             {
                 SubscriptionChange::Checkout { url } => {
-                    track(&state, &user_key, "user.plan_checkout_created", requested);
+                    track(
+                        &state,
+                        &user_key,
+                        "user.plan_checkout_created",
+                        requested,
+                        current_key,
+                        &selected_platform,
+                    );
                     return Ok(
                         (StatusCode::CREATED, Json(json!({"checkoutUrl":url}))).into_response()
                     );
@@ -112,7 +132,17 @@ pub(crate) async fn update(
                         auto_renews: None,
                     }),
                 ),
-                SubscriptionChange::Unchanged => return Err(subscription_failed()),
+                SubscriptionChange::Unchanged => {
+                    track(
+                        &state,
+                        &user_key,
+                        "user.plan_update_failed",
+                        requested,
+                        current_key,
+                        &selected_platform,
+                    );
+                    return Err(subscription_failed(&state));
+                }
             }
         } else {
             let key = paid_through
@@ -128,18 +158,31 @@ pub(crate) async fn update(
             StatusCode::BAD_REQUEST,
             "user.error.failedToUpdatePlan",
             "Failed to update plan.",
-        ));
+        )
+        .localized(Some(&state.bonds)));
     };
 
-    let stamp = Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true);
+    let now = Utc::now();
+    let stamp = now.to_rfc3339_opts(SecondsFormat::Millis, true);
     let mut props = json!({"planKey":plan,"updatedAt":stamp});
     let mut values = vec![
         (name("planKey"), Parameter::Text(&plan)),
-        (name("updatedAt"), Parameter::Text(&stamp)),
+        (
+            name("updatedAt"),
+            state.user_columns.updated_at_param(now, &stamp),
+        ),
     ];
-    if let Some(expires) = fields.expires_at.as_deref() {
-        DateTime::parse_from_rfc3339(expires).map_err(|_| update_failed())?;
-        values.push((name("planExpiresAt"), Parameter::Text(expires)));
+    let parsed_expiry = fields
+        .expires_at
+        .as_deref()
+        .map(|expires| DateTime::parse_from_rfc3339(expires).map(|dt| (dt.to_utc(), expires)))
+        .transpose()
+        .map_err(|_| update_failed(&state))?;
+    if let Some((dt, expires)) = parsed_expiry {
+        values.push((
+            name("planExpiresAt"),
+            state.user_columns.plan_expires_at_param(dt, expires),
+        ));
         props["planExpiresAt"] = json!(expires);
     }
     if let Some(renews) = fields.auto_renews {
@@ -151,36 +194,48 @@ pub(crate) async fn update(
             &name("users"),
             &[Filter {
                 column: name("id"),
-                comparison: Comparison::Equal(Parameter::Text(&user_key)),
+                comparison: Comparison::Equal(state.user_columns.id_param(user, &user_key)),
             }],
             &values,
         )
         .await
-        .map_err(|_| update_failed())?;
+        .map_err(|_| update_failed(&state))?;
     if updated != 1 {
-        return Err(Error::not_found());
+        return Err(user_not_found(&state));
     }
     invalidate_cached_plan(&state.bonds, &user_key);
-    track(&state, &user_key, "user.plan_updated", requested);
+    track(
+        &state,
+        &user_key,
+        "user.plan_updated",
+        requested,
+        current_key,
+        &selected_platform,
+    );
     Ok(Json(json!({"props":props})).into_response())
 }
 
-fn quantity(value: &Value) -> NonZeroU32 {
+fn optional_quantity(value: &Value) -> Option<NonZeroU32> {
     let number = match value {
-        Value::Number(number) => number.as_f64().unwrap_or(1.0),
+        Value::Null => return None,
+        Value::Number(number) => number.as_f64()?,
         Value::String(text) => coerce_numeric_text(text),
-        Value::Bool(value) => f64::from(u8::from(*value)),
-        _ => 1.0,
+        Value::Bool(flag) => f64::from(u8::from(*flag)),
+        _ => return None,
     };
-    if number.is_finite() {
-        NonZeroU32::new(number.floor().clamp(1.0, 1000.0) as u32).unwrap_or(NonZeroU32::MIN)
-    } else {
-        NonZeroU32::MIN
+    if !number.is_finite() {
+        return None;
     }
+    NonZeroU32::new(number.floor().clamp(1.0, 1000.0) as u32)
 }
 
 fn name(value: &str) -> Identifier {
     Identifier::new(value).expect("constant subscription field")
+}
+
+fn user_not_found(state: &Verification) -> Error {
+    Error::new(StatusCode::NOT_FOUND, "user.error.notFound", "Not found.")
+        .localized(Some(&state.bonds))
 }
 
 fn activation_required(state: &Verification) -> Error {
@@ -192,45 +247,64 @@ fn activation_required(state: &Verification) -> Error {
     .localized(Some(&state.bonds))
 }
 
-fn update_failed() -> Error {
+fn update_failed(state: &Verification) -> Error {
     Error::failed("user.error.failedToUpdatePlan", "Failed to update plan.")
+        .localized(Some(&state.bonds))
 }
 
-fn subscription_failed() -> Error {
+fn subscription_failed(state: &Verification) -> Error {
     Error::new(
         StatusCode::BAD_REQUEST,
         "user.error.failedToUpdateSubscription",
         "Failed to update subscription.",
     )
+    .localized(Some(&state.bonds))
 }
 
-fn provider_error(error: PaymentError) -> Error {
+fn provider_error(state: &Verification, error: PaymentError) -> Error {
     match error {
-        PaymentError::NotConfigured(reason) => Error::new(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "config.notConfigured",
-            reason.to_string(),
-        ),
-        PaymentError::Transport(HttpError::Rejected(400 | 402)) | PaymentError::InvalidInput => {
-            subscription_failed()
+        PaymentError::NotConfigured(reason) => {
+            let definitions = Definitions::default();
+            Error::new(
+                StatusCode::SERVICE_UNAVAILABLE,
+                reason.error_key(),
+                reason.describe(&definitions),
+            )
         }
-        _ => update_failed(),
+        PaymentError::Transport(HttpError::Rejected(400 | 402)) | PaymentError::InvalidInput => {
+            subscription_failed(state)
+        }
+        _ => update_failed(state),
     }
 }
 
-fn track(state: &Verification, user: &str, event: &'static str, requested: &str) {
+fn track(
+    state: &Verification,
+    user: &str,
+    event: &'static str,
+    requested: &str,
+    previous: Option<&str>,
+    platform: &str,
+) {
     if let Some(analytics) = state.bonds.get(ANALYTICS) {
         let user = user.to_owned();
         let requested = requested.to_owned();
+        let previous = previous.map(str::to_owned);
+        let platform = platform.to_owned();
         tokio::spawn(async move {
+            let mut props = Map::new();
+            props.insert("newPlanKey".to_owned(), Value::String(requested));
+            if let Some(prev) = previous {
+                props.insert("previousPlanKey".to_owned(), Value::String(prev));
+            }
+            if !platform.is_empty() {
+                props.insert("platformKey".to_owned(), Value::String(platform));
+            }
             let _ = analytics
                 .track(Event {
                     user_id: Some(user),
                     name: event.to_owned(),
-                    properties: Some(Map::from_iter([(
-                        "newPlanKey".into(),
-                        Value::String(requested),
-                    )])),
+                    properties: Some(props),
                     ..Event::default()
                 })
                 .await;

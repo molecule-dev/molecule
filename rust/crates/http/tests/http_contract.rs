@@ -882,3 +882,160 @@ async fn requests_keep_methods_bytes_status_and_path_segments() {
     ));
     task.abort();
 }
+
+#[tokio::test]
+async fn fetch_client_decodes_encodings_bom_reason_phrases_and_normalizes_methods() {
+    let router = Router::new()
+        .route("/encoding/{mode}", get(encoded))
+        .route(
+            "/echo",
+            any(|request: Request<Body>| async {
+                let (parts, body) = request.into_parts();
+                let body = to_bytes(body, 1024).await.unwrap();
+                Json(json!({
+                    "query": parts.uri.query(),
+                    "contentType": parts.headers.get("content-type").map(|header| header.to_str().unwrap()),
+                    "acceptEncoding": parts.headers.get("accept-encoding").map(|header| header.to_str().unwrap()),
+                    "method": parts.method.as_str(),
+                    "body": String::from_utf8_lossy(&body),
+                }))
+            }),
+        )
+        .route("/bom-json", get(|| async { b"\xef\xbb\xbf{\"ok\":true}".to_vec() }))
+        .route("/bom-text", get(|| async { b"\xef\xbb\xbfhello-\xff".to_vec() }))
+        .route(
+            "/gzip-error",
+            get(|| async {
+                let body = gzip(br#"{"error":"bad-input"}"#);
+                Response::builder()
+                    .status(StatusCode::UNPROCESSABLE_ENTITY)
+                    .header("content-encoding", "gzip")
+                    .header("content-length", body.len())
+                    .body(Body::from(body))
+                    .unwrap()
+            }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+    let reason_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let reason_url = format!("http://{}/", reason_listener.local_addr().unwrap());
+    let reason_server = tokio::spawn(async move {
+        let (mut stream, _) = reason_listener.accept().await.unwrap();
+        let mut headers = Vec::new();
+        while !headers.ends_with(b"\r\n\r\n") && headers.len() < 4096 {
+            headers.push(stream.read_u8().await.unwrap());
+        }
+        stream
+            .write_all(b"HTTP/1.1 418 Custom Reason\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+            .await
+            .unwrap();
+    });
+
+    let registry = Registry::default();
+    let client = fetch_client(&registry).unwrap();
+    let options = || RequestOptions {
+        base_url: Some(base.clone()),
+        ..RequestOptions::default()
+    };
+
+    // Fetch defaults: Content-Type: application/json and URLSearchParams query encoding.
+    let mut query_opts = options();
+    query_opts.query.push(("a b".into(), "1+2".into()));
+    let echoed = client.get("/echo?x=0", query_opts).await.unwrap();
+    let payload: Value = response_json(&echoed).unwrap();
+    assert_eq!(payload["contentType"], "application/json");
+    assert_eq!(payload["query"], "x=0&a+b=1%2B2");
+    assert_eq!(payload["acceptEncoding"], "gzip, deflate");
+
+    // Range requests advertise identity.
+    let mut range_opts = options();
+    range_opts
+        .headers
+        .insert("range", "bytes=0-3".parse().unwrap());
+    let ranged = client.get("/echo", range_opts).await.unwrap();
+    assert_eq!(
+        response_json::<Value>(&ranged).unwrap()["acceptEncoding"],
+        "identity"
+    );
+
+    // All encodings decoded and content-encoding preserved in fetch mode.
+    for mode in [
+        "gzip", "deflate", "raw", "brotli", "zstd", "chained", "unknown",
+    ] {
+        let reply = client
+            .get(&format!("/encoding/{mode}"), options())
+            .await
+            .unwrap();
+        assert_eq!(reply.body(), PLAIN);
+        assert!(reply.headers().contains_key("content-encoding"));
+    }
+
+    // BOM stripping & lossy UTF-8.
+    let bom_json = client.get("/bom-json", options()).await.unwrap();
+    assert_eq!(
+        response_json::<Value>(&bom_json).unwrap(),
+        json!({"ok": true})
+    );
+    let bom_text = client.get("/bom-text", options()).await.unwrap();
+    assert_eq!(response_text(&bom_text), "hello-\u{fffd}");
+
+    // Gzipped error response body is decoded cleanly.
+    let err = client.get("/gzip-error", options()).await.unwrap_err();
+    let err_resp = err.response().unwrap();
+    assert_eq!(err_resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        response_json::<Value>(err_resp).unwrap(),
+        json!({"error": "bad-input"})
+    );
+
+    // HTTP/1 custom reason phrase is preserved on response_status_text without leaking into Display.
+    let reason_err = client
+        .get(&reason_url, RequestOptions::default())
+        .await
+        .unwrap_err();
+    assert_eq!(
+        response_status_text(reason_err.response().unwrap()),
+        "Custom Reason"
+    );
+    assert!(!reason_err.to_string().contains("Custom Reason"));
+
+    // Method normalization and forbidden method rejection.
+    let normalized = client
+        .request(
+            Method::from_bytes(b"pOsT").unwrap(),
+            "/echo",
+            RequestBody::Text("ok".into()),
+            options(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        response_json::<Value>(&normalized).unwrap()["method"],
+        "POST"
+    );
+    for method in ["CONNECT", "tRaCe", "TRACK"] {
+        assert!(matches!(
+            client
+                .request(
+                    method.parse().unwrap(),
+                    "/echo",
+                    RequestBody::Empty,
+                    options()
+                )
+                .await,
+            Err(RequestError::Transport(HttpError::InvalidRequest))
+        ));
+    }
+
+    // Standalone Fetch::fetch_provider can be bonded directly into a Registry.
+    let provider = Arc::new(Fetch::fetch_provider(Duration::from_secs(5)).unwrap());
+    client.set_client(provider).unwrap();
+    let bonded = client.get("/encoding/gzip", options()).await.unwrap();
+    assert_eq!(bonded.body(), PLAIN);
+    assert!(bonded.headers().contains_key("content-encoding"));
+
+    reason_server.await.unwrap();
+    server.abort();
+}

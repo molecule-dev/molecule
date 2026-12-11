@@ -158,8 +158,9 @@ fn convert_question(
 
 #[derive(Deserialize)]
 pub(super) struct Response {
-    model: Option<String>,
-    answers: IndexMap<String, WireAnswer>,
+    model: Option<Value>,
+    #[serde(default)]
+    answers: IndexMap<String, Value>,
     usage: Option<WireUsage>,
 }
 
@@ -173,8 +174,21 @@ struct WireAnswer {
 
 #[derive(Deserialize)]
 struct WireUsage {
-    input_tokens: Option<u64>,
-    output_tokens: Option<u64>,
+    input_tokens: Option<Value>,
+    output_tokens: Option<Value>,
+}
+
+fn token_count(value: Option<&Value>) -> u64 {
+    value
+        .and_then(|value| {
+            value.as_u64().or_else(|| {
+                value
+                    .as_f64()
+                    .filter(|number| number.is_finite() && *number >= 0.0)
+                    .map(|number| number as u64)
+            })
+        })
+        .unwrap_or_default()
 }
 
 pub(super) fn decode(
@@ -185,20 +199,28 @@ pub(super) fn decode(
     let answers = questions
         .iter()
         .map(|(id, question)| {
-            let answer = response
+            let raw = response
                 .answers
                 .get(id)
+                .filter(|value| value.is_object())
                 .ok_or(DecisionError::InvalidAnswer)?;
-            Ok((id.clone(), decode_answer(question, answer, threshold)?))
+            let answer: WireAnswer =
+                serde_json::from_value(raw.clone()).map_err(|_| DecisionError::InvalidAnswer)?;
+            Ok((id.clone(), decode_answer(question, &answer, threshold)?))
         })
         .collect::<Result<_, DecisionError>>()?;
+    let model = response
+        .model
+        .as_ref()
+        .and_then(Value::as_str)
+        .map(str::to_owned);
     let usage = response.usage.map(|usage| Usage {
-        input_tokens: usage.input_tokens.unwrap_or_default(),
-        output_tokens: usage.output_tokens.unwrap_or_default(),
+        input_tokens: token_count(usage.input_tokens.as_ref()),
+        output_tokens: token_count(usage.output_tokens.as_ref()),
     });
     Ok(Outcome {
         answers,
-        model: response.model,
+        model,
         usage,
     })
 }

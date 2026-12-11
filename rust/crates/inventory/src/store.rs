@@ -247,25 +247,74 @@ impl Inventory {
         admin: bool,
         action: ReservationAction,
     ) -> Result<(), InventoryError> {
-        with_transaction(self.database.as_ref(), |transaction| Box::pin(async move {
-            let row = transaction.query("UPDATE inventory_reservations SET quantity = quantity WHERE id = $1 RETURNING *", &[Parameter::Uuid(id)]).await?.rows.into_iter().next();
-            let reservation: Reservation = decode(row.ok_or(InventoryError::ReservationNotFound)?)?;
-            if !admin && reservation.user_id != Some(user) { return Err(InventoryError::Forbidden); }
-            lock_stock(transaction, &reservation.product_id, reservation.variant_id.as_deref()).await?;
-            let data = DataStore::in_transaction(transaction);
-            let (kind, quantity, removed) = match action {
-                ReservationAction::Release => (MovementKind::Release, reservation.quantity, 0),
-                ReservationAction::Confirm => (MovementKind::Confirmation, -reservation.quantity, reservation.quantity),
-            };
-            if let Some(stock) = stock_row(&data, &reservation.product_id, reservation.variant_id.as_deref()).await? {
-                let reserved = (stock.reserved - reservation.quantity).max(0);
-                update_stock(&data, &stock, (stock.total - removed).max(reserved), reserved).await?;
-            }
-            let reference = id.to_string();
-            movement(&data, &reservation.product_id, reservation.variant_id.as_deref(), kind, quantity, None, Some(&reference)).await?;
-            data.delete_by_id(&name(RESERVATIONS), Parameter::Uuid(id)).await?.ok_or_else(corrupt)?;
-            Ok(())
-        })).await
+        let actor = user.to_string();
+        with_transaction(self.database.as_ref(), |transaction| {
+            let actor = actor.clone();
+            Box::pin(async move {
+                let sql = match transaction.sql_dialect() {
+                    SqlDialect::Postgres => {
+                        "SELECT * FROM inventory_reservations WHERE id = $1 FOR UPDATE"
+                    }
+                    _ => {
+                        "UPDATE inventory_reservations SET quantity = quantity WHERE id = $1 RETURNING *"
+                    }
+                };
+                let row = transaction
+                    .query(sql, &[Parameter::Uuid(id)])
+                    .await?
+                    .rows
+                    .into_iter()
+                    .next();
+                let reservation: ReservationRow =
+                    decode(row.ok_or(InventoryError::ReservationNotFound)?)?;
+                let owner = nonempty(reservation.user_id);
+                if !admin && owner.as_deref() != Some(actor.as_str()) {
+                    return Err(InventoryError::Forbidden);
+                }
+                lock_stock(
+                    transaction,
+                    &reservation.product_id,
+                    reservation.variant_id.as_deref(),
+                )
+                .await?;
+                let data = DataStore::in_transaction(transaction);
+                let (kind, quantity, removed) = match action {
+                    ReservationAction::Release => (MovementKind::Release, reservation.quantity, 0),
+                    ReservationAction::Confirm => (
+                        MovementKind::Confirmation,
+                        -reservation.quantity,
+                        reservation.quantity,
+                    ),
+                };
+                if let Some(stock) = stock_row(
+                    &data,
+                    &reservation.product_id,
+                    reservation.variant_id.as_deref(),
+                )
+                .await?
+                {
+                    let reserved = (stock.reserved - reservation.quantity).max(0);
+                    update_stock(&data, &stock, (stock.total - removed).max(reserved), reserved)
+                        .await?;
+                }
+                let reference = id.to_string();
+                movement(
+                    &data,
+                    &reservation.product_id,
+                    reservation.variant_id.as_deref(),
+                    kind,
+                    quantity,
+                    None,
+                    Some(&reference),
+                )
+                .await?;
+                data.delete_by_id(&name(RESERVATIONS), Parameter::Uuid(id))
+                    .await?
+                    .ok_or_else(corrupt)?;
+                Ok(())
+            })
+        })
+        .await
     }
 
     pub async fn alerts(&self, threshold: Option<f64>) -> Result<Vec<Alert>, DatabaseError> {
@@ -332,6 +381,15 @@ impl Inventory {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct ReservationRow {
+    product_id: String,
+    variant_id: Option<String>,
+    quantity: i64,
+    user_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct StockRow {
     id: Uuid,
     product_id: String,
@@ -361,6 +419,17 @@ async fn lock_stock(
     product: &str,
     variant: Option<&str>,
 ) -> Result<(), DatabaseError> {
+    if transaction.sql_dialect() == SqlDialect::Postgres {
+        let encoded = serde_json::to_string(&(product, variant)).map_err(|_| corrupt())?;
+        let lock_key = format!("inventory:stock:{encoded}");
+        transaction
+            .query(
+                "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+                &[Parameter::Text(&lock_key)],
+            )
+            .await?;
+        return Ok(());
+    }
     let key = variant.map_or_else(|| "0".to_owned(), |variant| format!("1{variant}"));
     transaction
         .query(

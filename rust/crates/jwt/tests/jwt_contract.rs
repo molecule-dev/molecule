@@ -404,6 +404,7 @@ fn assert_published_jwt_round_trip(
                     jwt_id: Some("rust-round-trip".to_owned()),
                     key_id: Some("rust-ephemeral".to_owned()),
                     token_type: Some("rust-session+jwt".to_owned()),
+                    ..SignOptions::default()
                 },
             )
             .unwrap_or_else(|error| panic!("{algorithm:?} Rust signing failed: {error}")),
@@ -426,6 +427,7 @@ fn assert_published_jwt_round_trip(
         subject: Some("rust-user".to_owned()),
         max_age: Some(lifetime),
         clock_tolerance: Duration::from_secs(2),
+        ..VerifyOptions::default()
     };
     let verified = verifier
         .verify(published["nodeToken"].as_str().unwrap(), verify)
@@ -1069,5 +1071,347 @@ fn rsa_signing_and_public_only_verification_pin_key_and_algorithm() {
     assert_eq!(
         other.verify(&token, VerifyOptions::default()).err(),
         Some(JwtError::InvalidToken)
+    );
+}
+
+#[test]
+fn jwt_all_twelve_algorithms_round_trip_and_block_algorithm_confusion() {
+    use p256::pkcs8::{EncodePrivateKey as _, EncodePublicKey as _};
+
+    let secret64 = b"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    for alg in [Algorithm::HS256, Algorithm::HS384, Algorithm::HS512] {
+        let provider = JsonWebToken::hmac(alg, secret64).unwrap();
+        let token = provider
+            .sign(claims(json!({"role": "member"})), SignOptions::default())
+            .unwrap();
+        let verified = provider.verify(&token, VerifyOptions::default()).unwrap();
+        assert_eq!(verified.header.algorithm, alg);
+        assert_eq!(verified.claims["role"], "member");
+    }
+
+    let rsa_pair = RsaKeyPair::generate().unwrap();
+    for alg in [
+        Algorithm::RS256,
+        Algorithm::RS384,
+        Algorithm::RS512,
+        Algorithm::PS256,
+        Algorithm::PS384,
+        Algorithm::PS512,
+    ] {
+        let signer = JsonWebToken::rsa(alg, Some(rsa_pair.private_pem()), None).unwrap();
+        let verifier = JsonWebToken::rsa(alg, None, Some(rsa_pair.public_pem())).unwrap();
+        let token = signer
+            .sign(
+                claims(json!({"alg": format!("{alg:?}")})),
+                SignOptions::default(),
+            )
+            .unwrap();
+        let verified = verifier.verify(&token, VerifyOptions::default()).unwrap();
+        assert_eq!(verified.header.algorithm, alg);
+    }
+
+    // Algorithm confusion: HS256 token signed using RSA public PEM bytes is rejected by RS256 verifier
+    let rsa_verifier =
+        JsonWebToken::rsa(Algorithm::RS256, None, Some(rsa_pair.public_pem())).unwrap();
+    let header_b64 = URL_SAFE_NO_PAD.encode(r#"{"alg":"HS256","typ":"JWT"}"#);
+    let payload_b64 =
+        URL_SAFE_NO_PAD.encode(format!(r#"{{"iat":{},"exp":{}}}"#, now(), now() + 60));
+    let mut mac = Hmac::<Sha256>::new_from_slice(rsa_pair.public_pem().as_bytes()).unwrap();
+    mac.update(format!("{header_b64}.{payload_b64}").as_bytes());
+    let confused = format!(
+        "{header_b64}.{payload_b64}.{}",
+        URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes())
+    );
+    assert_eq!(
+        rsa_verifier
+            .verify(&confused, VerifyOptions::default())
+            .err(),
+        Some(JwtError::InvalidToken)
+    );
+
+    // EC: P-256 (ES256), P-384 (ES384), P-521 (ES512) incl. escaped \n PEM, SEC1 PEM, & curve mismatch
+    let p256_secret = p256::SecretKey::random(&mut OsRng);
+    let p256_priv_pkcs8 = p256_secret.to_pkcs8_pem(LineEnding::LF).unwrap();
+    let p256_priv_sec1 = p256_secret.to_sec1_pem(LineEnding::LF).unwrap();
+    let p256_pub = p256_secret
+        .public_key()
+        .to_public_key_pem(LineEnding::LF)
+        .unwrap();
+
+    let p384_secret = p384::SecretKey::random(&mut OsRng);
+    let p384_priv_pkcs8 = p384_secret.to_pkcs8_pem(LineEnding::LF).unwrap();
+    let p384_priv_sec1 = p384_secret.to_sec1_pem(LineEnding::LF).unwrap();
+    let p384_pub = p384_secret
+        .public_key()
+        .to_public_key_pem(LineEnding::LF)
+        .unwrap();
+
+    let p521_secret = p521::SecretKey::random(&mut OsRng);
+    let p521_priv = p521_secret.to_pkcs8_pem(LineEnding::LF).unwrap();
+    let p521_pub = p521_secret
+        .public_key()
+        .to_public_key_pem(LineEnding::LF)
+        .unwrap();
+
+    // Verify-only curve mismatch MUST fail at construction time
+    assert_eq!(
+        JsonWebToken::ec(Algorithm::ES256, None, &p384_pub).err(),
+        Some(JwtError::InvalidKey)
+    );
+    assert_eq!(
+        JsonWebToken::ec(Algorithm::ES384, None, &p256_pub).err(),
+        Some(JwtError::InvalidKey)
+    );
+
+    // Escaped \n PEMs AND SEC1 EC private keys work for ES256 and ES384
+    for (alg, pkcs8, sec1, pub_pem) in [
+        (
+            Algorithm::ES256,
+            p256_priv_pkcs8.as_str(),
+            p256_priv_sec1.as_str(),
+            p256_pub.as_str(),
+        ),
+        (
+            Algorithm::ES384,
+            p384_priv_pkcs8.as_str(),
+            p384_priv_sec1.as_str(),
+            p384_pub.as_str(),
+        ),
+    ] {
+        let escaped_priv = pkcs8.replace('\n', "\\n");
+        let escaped_pub = pub_pem.replace('\n', "\\n");
+        let signer_escaped = JsonWebToken::ec(alg, Some(&escaped_priv), &escaped_pub).unwrap();
+        let signer_sec1 = JsonWebToken::ec(alg, Some(sec1), pub_pem).unwrap();
+        let verifier = JsonWebToken::ec(alg, None, &escaped_pub).unwrap();
+        let t1 = signer_escaped
+            .sign(claims(json!({"src": "escaped"})), SignOptions::default())
+            .unwrap();
+        let t2 = signer_sec1
+            .sign(claims(json!({"src": "sec1"})), SignOptions::default())
+            .unwrap();
+        assert_eq!(
+            verifier
+                .verify(&t1, VerifyOptions::default())
+                .unwrap()
+                .claims["src"],
+            "escaped"
+        );
+        assert_eq!(
+            verifier
+                .verify(&t2, VerifyOptions::default())
+                .unwrap()
+                .claims["src"],
+            "sec1"
+        );
+    }
+
+    // ES512 derives public key when omitted
+    let es512_derived =
+        JsonWebToken::ec_with_optional_public(Algorithm::ES512, Some(p521_priv.as_str()), None)
+            .unwrap();
+    let es512_verifier = JsonWebToken::ec(Algorithm::ES512, None, &p521_pub).unwrap();
+    let es512_tok = es512_derived
+        .sign(claims(json!({"curve": "p521"})), SignOptions::default())
+        .unwrap();
+    assert_eq!(
+        es512_verifier
+            .verify(&es512_tok, VerifyOptions::default())
+            .unwrap()
+            .claims["curve"],
+        "p521"
+    );
+}
+
+#[test]
+fn jwt_handles_custom_headers_negative_expiry_tolerance_over_300s_and_option_order() {
+    use molecule_api::secrets::Definitions;
+    use molecule_api_jwt_jsonwebtoken::{decode_unverified_parts, register_secrets};
+    use serde_json::Map;
+
+    // Secrets registration matches @molecule/api-jwt-jsonwebtoken
+    let defs = Definitions::default();
+    register_secrets(&defs);
+    assert!(defs.get("JWT_PRIVATE_KEY").unwrap().required);
+    assert!(defs.get("JWT_PUBLIC_KEY").unwrap().required);
+
+    let hmac = JsonWebToken::hmac(Algorithm::HS256, FIXTURE_SECRET).unwrap();
+
+    // Non-string custom JOSE headers round-trip cleanly on native algorithms
+    let mut extra = Map::new();
+    extra.insert("ver".to_owned(), json!(2));
+    extra.insert("internal".to_owned(), json!(true));
+    let token = hmac
+        .sign(
+            claims(json!({"nonce": "n-123"})),
+            SignOptions {
+                jwt_id: Some("jti-1".to_owned()),
+                extra_headers: extra,
+                ..SignOptions::default()
+            },
+        )
+        .unwrap();
+    let verified = hmac
+        .verify(
+            &token,
+            VerifyOptions {
+                jwt_id: Some("jti-1".to_owned()),
+                nonce: Some("n-123".to_owned()),
+                ..VerifyOptions::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(verified.header.extra["ver"], json!(2));
+    assert_eq!(verified.header.extra["internal"], json!(true));
+    assert_eq!(
+        hmac.verify(
+            &token,
+            VerifyOptions {
+                jwt_id: Some("wrong".to_owned()),
+                ..VerifyOptions::default()
+            },
+        )
+        .err(),
+        Some(JwtError::InvalidToken)
+    );
+
+    // Duration::ZERO writes exp == iat instead of failing with InvalidClaims
+    let zero_tok = hmac
+        .sign(
+            Claims::new(),
+            SignOptions {
+                expires_in: Some(Duration::ZERO),
+                ..SignOptions::default()
+            },
+        )
+        .unwrap();
+    let decoded_zero = hmac.decode_unverified(&zero_tok).unwrap();
+    assert_eq!(decoded_zero.claims["exp"], decoded_zero.claims["iat"]);
+
+    // Negative expires_in_seconds (-400s) is accepted when clock_tolerance > 300s (no silent 300s cap!)
+    let expired_tok = hmac
+        .sign(
+            Claims::new(),
+            SignOptions {
+                expires_in_seconds: Some(-400),
+                ..SignOptions::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        hmac.verify(&expired_tok, VerifyOptions::default()).err(),
+        Some(JwtError::Expired)
+    );
+    assert!(
+        hmac.verify(
+            &expired_tok,
+            VerifyOptions {
+                clock_tolerance: Duration::from_secs(500),
+                ..VerifyOptions::default()
+            },
+        )
+        .is_ok()
+    );
+
+    // Same negative-expiry check on ES512 must return Expired (not InvalidClaims)
+    let p521_secret = p521::SecretKey::random(&mut OsRng);
+    let es512 = JsonWebToken::ec_with_optional_public(
+        Algorithm::ES512,
+        Some(p521_secret.to_pkcs8_pem(LineEnding::LF).unwrap().as_str()),
+        None,
+    )
+    .unwrap();
+    let expired_es512 = es512
+        .sign(
+            Claims::new(),
+            SignOptions {
+                expires_in_seconds: Some(-5),
+                ..SignOptions::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        es512.verify(&expired_es512, VerifyOptions::default()).err(),
+        Some(JwtError::Expired)
+    );
+    assert!(
+        es512
+            .verify(
+                &expired_es512,
+                VerifyOptions {
+                    clock_tolerance: Duration::from_secs(60),
+                    ..VerifyOptions::default()
+                },
+            )
+            .is_ok()
+    );
+
+    // Malformed VerifyOptions MUST fail with InvalidClaims BEFORE token/signature/expiry checks
+    for bad_opts in [
+        VerifyOptions {
+            algorithms: Some(vec![]),
+            ..VerifyOptions::default()
+        },
+        VerifyOptions {
+            audience: Some(vec!["".to_owned()]),
+            ..VerifyOptions::default()
+        },
+        VerifyOptions {
+            issuer: Some(vec![]),
+            ..VerifyOptions::default()
+        },
+        VerifyOptions {
+            subject: Some("   ".to_owned()),
+            ..VerifyOptions::default()
+        },
+    ] {
+        assert_eq!(
+            hmac.verify("not-even-a-jwt", bad_opts.clone()).err(),
+            Some(JwtError::InvalidClaims)
+        );
+        assert_eq!(
+            es512.verify(&expired_es512, bad_opts).err(),
+            Some(JwtError::InvalidClaims)
+        );
+    }
+
+    // decode_unverified_parts inspects alg:"none" / unsigned tokens cleanly
+    let unsigned = format!(
+        "{}.{}.",
+        URL_SAFE_NO_PAD.encode(r#"{"alg":"none","ver":1}"#),
+        URL_SAFE_NO_PAD.encode(r#"{"sub":"anon"}"#)
+    );
+    let (hdr, body, sig) = decode_unverified_parts(&unsigned).unwrap();
+    assert_eq!(hdr["alg"], "none");
+    assert_eq!(hdr["ver"], 1);
+    assert_eq!(body["sub"], "anon");
+    assert!(sig.is_empty());
+
+    // write_to_overwriting replaces existing PEM files cleanly; configured_verifier loads verify-only public key
+    let dir = tempfile::tempdir().unwrap();
+    let pair1 = RsaKeyPair::generate().unwrap();
+    let pair2 = RsaKeyPair::generate().unwrap();
+    pair1.write_to_overwriting(dir.path()).unwrap();
+    pair2.write_to_overwriting(dir.path()).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("jwt_public_key.pem")).unwrap(),
+        pair2.public_pem()
+    );
+    let verify_cfg = SigningConfig(Values::from([(
+        "JWT_PUBLIC_KEY".to_owned(),
+        SecretValue::new(pair2.public_pem()),
+    )]));
+    let verifier = JsonWebToken::configured_verifier(&verify_cfg)
+        .unwrap()
+        .unwrap();
+    let signer = JsonWebToken::rsa(Algorithm::RS256, Some(pair2.private_pem()), None).unwrap();
+    let signed = signer
+        .sign(claims(json!({"ok": true})), SignOptions::default())
+        .unwrap();
+    assert_eq!(
+        verifier
+            .verify(&signed, VerifyOptions::default())
+            .unwrap()
+            .claims["ok"],
+        json!(true)
     );
 }

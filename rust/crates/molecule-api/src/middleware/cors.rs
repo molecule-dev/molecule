@@ -12,7 +12,7 @@ use regex_lite::Regex;
 use url::Url;
 
 use crate::{
-    bond::{Category, Registry},
+    bond::{AlreadyBonded, Category, Registry},
     resource::PortableError,
     secrets::{Definition, Definitions},
 };
@@ -55,6 +55,8 @@ pub enum Origins {
     Reflect,
     /// Advertise one explicit origin regardless of the request's origin header.
     Fixed(HeaderValue),
+    /// Match requesting origins against a regular expression.
+    Pattern(Regex),
     AllowList(Vec<OriginRule>),
     Predicate(Arc<OriginPredicate>),
     /// Resolve trusted origins from an asynchronous application policy.
@@ -97,6 +99,7 @@ impl Default for CorsOptions {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CorsError {
+    MissingPolicy,
     MissingFactory,
     UnrestrictedCredentials,
     InvalidFixedOrigin,
@@ -107,6 +110,7 @@ pub enum CorsError {
 impl fmt::Display for CorsError {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         out.write_str(match self {
+            Self::MissingPolicy => "No CORS policy is bonded.",
             Self::MissingFactory => "No CORS factory is bonded.",
             Self::UnrestrictedCredentials => {
                 "An unrestricted CORS policy cannot allow credentials."
@@ -124,12 +128,37 @@ pub trait CorsFactory: Send + Sync {
     fn create(&self, options: CorsOptions) -> Result<Cors, CorsError>;
 }
 
+/// Register the application's bonded CORS policy.
+pub fn set_cors(registry: &Registry, policy: Cors) -> Result<(), AlreadyBonded> {
+    registry.register(CORS, Arc::new(policy)).map(|_| ())
+}
+
+/// Retrieve the application's bonded CORS policy.
+pub fn get_cors(registry: &Registry) -> Result<Arc<Cors>, CorsError> {
+    registry.get(CORS).ok_or(CorsError::MissingPolicy)
+}
+
+/// Return whether a CORS policy is bonded in the registry.
+pub fn has_cors(registry: &Registry) -> bool {
+    registry.get(CORS).is_some()
+}
+
+/// Register the application's bonded CORS factory.
+pub fn set_cors_factory(
+    registry: &Registry,
+    factory: Arc<dyn CorsFactory>,
+) -> Result<(), AlreadyBonded> {
+    registry.register(CORS_FACTORY, factory).map(|_| ())
+}
+
+/// Retrieve the application's bonded CORS factory.
+pub fn get_cors_factory(registry: &Registry) -> Result<Arc<dyn CorsFactory>, CorsError> {
+    registry.get(CORS_FACTORY).ok_or(CorsError::MissingFactory)
+}
+
 /// Create a validated CORS policy through the application's bonded factory.
 pub fn create_cors(registry: &Registry, options: CorsOptions) -> Result<Cors, CorsError> {
-    registry
-        .get(CORS_FACTORY)
-        .ok_or(CorsError::MissingFactory)?
-        .create(options)
+    get_cors_factory(registry)?.create(options)
 }
 
 pub struct AxumCors;
@@ -244,7 +273,10 @@ impl Cors {
             .flat_map(|value| value.split(',').map(str::to_owned).collect::<Vec<_>>())
             .collect::<Vec<_>>();
         if let Some(scheme) = setting("APP_URL_SCHEME") {
-            origins.push(format!("{scheme}://-"));
+            let scheme = scheme.trim();
+            if !scheme.is_empty() {
+                origins.push(format!("{scheme}://-"));
+            }
         }
         let development = setting("NODE_ENV")
             .is_some_and(|value| matches!(value.as_str(), "test" | "development"));
@@ -268,6 +300,10 @@ impl Cors {
             Origins::Any => return Ok(OriginDecision::Apply(Some(HeaderValue::from_static("*")))),
             Origins::Fixed(value) => return Ok(OriginDecision::Apply(Some(value.clone()))),
             Origins::Reflect => return Ok(OriginDecision::Apply(reflected())),
+            Origins::Pattern(pattern) => {
+                let matched = text.is_some_and(|origin| pattern.is_match(origin));
+                return Ok(OriginDecision::Apply(matched.then(reflected).flatten()));
+            }
             Origins::AllowList(rules) => {
                 let matched = text.is_some_and(|origin| {
                     rules.iter().any(|rule| match rule {
@@ -314,11 +350,21 @@ impl Default for Cors {
 }
 
 fn loopback(origin: &str) -> bool {
-    Url::parse(origin).is_ok_and(|url| {
-        matches!(url.scheme(), "http" | "https")
-            && matches!(url.host_str(), Some("localhost" | "127.0.0.1"))
-            && url.origin().ascii_serialization() == origin
-    })
+    let Some(rest) = origin
+        .strip_prefix("http://")
+        .or_else(|| origin.strip_prefix("https://"))
+    else {
+        return false;
+    };
+    let (host, port) = rest
+        .split_once(':')
+        .map_or((rest, None), |(host, port)| (host, Some(port)));
+    matches!(host, "localhost" | "127.0.0.1")
+        && port.is_none_or(|port| {
+            !port.is_empty()
+                && port.bytes().all(|byte| byte.is_ascii_digit())
+                && port.parse::<u16>().is_ok()
+        })
 }
 
 fn list<'a>(values: impl Iterator<Item = &'a str>) -> HeaderValue {
@@ -337,6 +383,20 @@ fn vary(headers: &mut HeaderMap, field: &'static str) {
     if !covered {
         headers.append(header::VARY, HeaderValue::from_static(field));
     }
+}
+
+/// Apply the CORS policy currently bonded in the application's registry.
+///
+/// Falls back to `Cors::default()` if no policy has been bonded.
+pub async fn apply_bonded(
+    State(registry): State<Arc<Registry>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let policy = registry
+        .get(CORS)
+        .map_or_else(Cors::default, |policy| (*policy).clone());
+    apply(State(policy), request, next).await
 }
 
 /// Apply a CORS policy to an Axum router with `from_fn_with_state`.

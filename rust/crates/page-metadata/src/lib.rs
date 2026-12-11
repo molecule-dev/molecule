@@ -16,6 +16,7 @@ pub use fetch::{
     Transport as PageTransport, validate_url,
 };
 use html::{Metadata, public_link};
+pub use molecule_api_http::outbound::{is_private_host, is_public_address};
 
 pub const DEFAULT_USER_AGENT: &str = "Mozilla/5.0 (compatible; LinkPreviewBot/1.0)";
 

@@ -13,7 +13,7 @@ use molecule_api::{
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_search::database::DatabaseSearch;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
-use molecule_api_wiki_page::{WikiPages, WikiRoutes};
+use molecule_api_wiki_page::{Filter, WikiPages, WikiRoutes, is_valid_slug, slugify};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -556,6 +556,217 @@ async fn sqlite_wiki_delete_preserves_legacy_foreign_space_children() {
             .parent_id
             .is_none()
     );
+}
+
+#[tokio::test]
+async fn sqlite_wiki_validates_slugs_queries_root_filters_breadcrumbs_and_search_cleanup() {
+    // Pure slug helpers match TS validation.ts
+    assert_eq!(slugify("Getting Started!"), "getting-started");
+    assert!(slugify(&"a ".repeat(100)).len() <= 120);
+    assert!(is_valid_slug("a"));
+    assert!(is_valid_slug("hello-world-2"));
+    assert!(!is_valid_slug(""));
+    assert!(!is_valid_slug("-leading"));
+    assert!(!is_valid_slug("trailing-"));
+    assert!(!is_valid_slug("UPPER"));
+    assert!(!is_valid_slug(&"a".repeat(121)));
+
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let search_db = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    let search = Arc::new(DatabaseSearch::sqlite(Arc::new(search_db)));
+    let registry = Arc::new(Registry::default());
+    registry.bond(SEARCH, search.clone());
+    let wiki = WikiPages::open(database.clone(), registry.clone())
+        .await
+        .unwrap();
+    let secret = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database.clone(), &secret, AuthConfig::default())
+        .await
+        .unwrap();
+    let app = auth
+        .router()
+        .merge(WikiRoutes::new(wiki.clone(), auth, registry).router_at("/docs"));
+    let (owner, token) = register(&app, "val-owner").await;
+    let tok = Some(token.as_str());
+    let space = seed_space(database.as_ref(), owner, true).await;
+
+    // Query & payload validation failures
+    assert_eq!(
+        call(&app, "GET", "/docs?space_id=bad-uuid", tok, Value::Null)
+            .await
+            .0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        call(
+            &app,
+            "GET",
+            &format!("/docs?space_id={space}&space_id={space}"),
+            tok,
+            Value::Null
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    let long_q = "q".repeat(201);
+    assert_eq!(
+        call(
+            &app,
+            "GET",
+            &format!("/docs?space_id={space}&q={long_q}"),
+            tok,
+            Value::Null
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    let (bad_status, bad_body) = call(
+        &app,
+        "POST",
+        "/docs",
+        tok,
+        json!({"space_id": space, "title": "", "slug": "BAD!", "position": 1.5, "is_published": "yes"}),
+    )
+    .await;
+    assert_eq!(bad_status, StatusCode::BAD_REQUEST);
+    let fields: Vec<_> = bad_body["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["field"].as_str().unwrap())
+        .collect();
+    assert!(fields.contains(&"slug"));
+    assert!(fields.contains(&"title"));
+    assert!(fields.contains(&"position"));
+    assert!(fields.contains(&"is_published"));
+
+    // Create root + child + grandchild (all published in public space)
+    let (_, root) = call(
+        &app,
+        "POST",
+        "/docs",
+        tok,
+        json!({"space_id": space, "title": "Root", "body": "r", "is_published": true, "position": 1}),
+    )
+    .await;
+    let root_id: Uuid = root["id"].as_str().unwrap().parse().unwrap();
+    let (_, mid) = call(
+        &app,
+        "POST",
+        "/docs",
+        tok,
+        json!({"space_id": space, "parent_id": root_id, "title": "Mid", "body": "m", "is_published": true, "position": 2}),
+    )
+    .await;
+    let mid_id: Uuid = mid["id"].as_str().unwrap().parse().unwrap();
+    let (_, leaf) = call(
+        &app,
+        "POST",
+        "/docs",
+        tok,
+        json!({"space_id": space, "parent_id": mid_id, "title": "Leaf", "body": "l", "is_published": true, "position": 3}),
+    )
+    .await;
+    let leaf_id: Uuid = leaf["id"].as_str().unwrap().parse().unwrap();
+
+    // Filter::parent_id = Some(None) returns only root pages (IS NULL)
+    let roots = wiki
+        .list(
+            space,
+            Filter {
+                parent_id: Some(None),
+                is_published: Some(true),
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(roots.len(), 1);
+    assert_eq!(roots[0].id, root_id);
+
+    // Breadcrumbs respect max_depth cap
+    let leaf_page = wiki.page(leaf_id).await.unwrap().unwrap();
+    let full_trail = wiki.breadcrumbs(leaf_page.clone(), 10).await.unwrap();
+    assert_eq!(
+        full_trail.iter().map(|b| b.id).collect::<Vec<_>>(),
+        vec![root_id, mid_id, leaf_id]
+    );
+    let capped_trail = wiki.breadcrumbs(leaf_page, 2).await.unwrap();
+    assert_eq!(
+        capped_trail.iter().map(|b| b.id).collect::<Vec<_>>(),
+        vec![mid_id, leaf_id]
+    );
+
+    // Slug rename conflict -> 409; empty {} update -> 200 no-op; detach parent_id=null -> root
+    let (conflict_status, conflict_body) = call(
+        &app,
+        "PUT",
+        &format!("/docs/{leaf_id}"),
+        tok,
+        json!({"slug": "root"}),
+    )
+    .await;
+    assert_eq!(conflict_status, StatusCode::CONFLICT);
+    assert_eq!(conflict_body["errorKey"], "resource.error.pageSlugConflict");
+    assert_eq!(
+        call(&app, "PUT", &format!("/docs/{leaf_id}"), tok, json!({}))
+            .await
+            .0,
+        StatusCode::OK
+    );
+    let (detach_status, detached) = call(
+        &app,
+        "PUT",
+        &format!("/docs/{leaf_id}"),
+        tok,
+        json!({"parent_id": null}),
+    )
+    .await;
+    assert_eq!(detach_status, StatusCode::OK);
+    assert!(detached["parent_id"].is_null());
+
+    // Recursive delete removes both parent and remaining child from SEARCH index
+    assert!(
+        search
+            .get_document("wiki_pages", &mid_id.to_string())
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert_eq!(
+        call(
+            &app,
+            "DELETE",
+            &format!("/docs/{root_id}"),
+            tok,
+            Value::Null
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
+    assert!(
+        search
+            .get_document("wiki_pages", &root_id.to_string())
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        search
+            .get_document("wiki_pages", &mid_id.to_string())
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(wiki.page(leaf_id).await.unwrap().is_some());
 }
 
 async fn seed_space(database: &dyn Database, owner: Uuid, public: bool) -> Uuid {

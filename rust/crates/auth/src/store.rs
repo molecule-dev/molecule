@@ -66,6 +66,15 @@ const DEVICES: &str = r#"CREATE TABLE IF NOT EXISTS devices (
     UNIQUE ("userId", name)
 )"#;
 
+const SECONDARY_INDEXES: &[&str] = &[
+    r#"CREATE INDEX IF NOT EXISTS "users_createdAt_index" ON users ("createdAt")"#,
+    r#"CREATE INDEX IF NOT EXISTS "users_updatedAt_index" ON users ("updatedAt")"#,
+    r#"CREATE INDEX IF NOT EXISTS "devices_createdAt_index" ON devices ("createdAt")"#,
+    r#"CREATE INDEX IF NOT EXISTS "devices_updatedAt_index" ON devices ("updatedAt")"#,
+    r#"CREATE INDEX IF NOT EXISTS "devices_userId_createdAt_index" ON devices ("userId", "createdAt")"#,
+    r#"CREATE INDEX IF NOT EXISTS "devices_userId_updatedAt_index" ON devices ("userId", "updatedAt")"#,
+];
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct User {
@@ -80,9 +89,17 @@ pub(crate) struct User {
     avatar: Option<String>,
     bio: Option<String>,
     oauth_server: Option<String>,
-    plan_key: Option<String>,
-    plan_expires_at: Option<String>,
-    plan_auto_renews: bool,
+    pub(crate) plan_key: Option<String>,
+    pub(crate) plan_expires_at: Option<String>,
+    pub(crate) plan_auto_renews: bool,
+}
+
+#[derive(Default)]
+pub(crate) enum FieldUpdate<T> {
+    #[default]
+    Missing,
+    Clear,
+    Set(T),
 }
 
 #[derive(Default)]
@@ -90,12 +107,22 @@ pub(crate) struct ProfileInput {
     pub(crate) username: Option<String>,
     pub(crate) email: Option<String>,
     pub(crate) name: Option<String>,
-    pub(crate) avatar: Option<String>,
-    pub(crate) bio: Option<String>,
+}
+
+#[derive(Default)]
+pub(crate) struct ProfileUpdate {
+    pub(crate) username: Option<String>,
+    pub(crate) name: Option<String>,
+    pub(crate) email: FieldUpdate<String>,
+    pub(crate) email_changed: bool,
+    pub(crate) avatar: FieldUpdate<String>,
+    pub(crate) bio: FieldUpdate<String>,
+    pub(crate) oauth_data: Option<serde_json::Value>,
 }
 
 pub(crate) struct PrivateUser {
     pub(crate) user: User,
+    pub(crate) has_secrets_row: bool,
     pub(crate) password_hash: String,
     pub(crate) two_factor_secret: Option<String>,
     pub(crate) pending_two_factor_secret: Option<String>,
@@ -154,6 +181,9 @@ impl Store {
         for statement in [secrets, devices] {
             transaction.query(&statement, &[]).await?;
         }
+        for index in SECONDARY_INDEXES {
+            transaction.query(index, &[]).await?;
+        }
         transaction.commit().await?;
         ensure_reset_columns(&*database, columns).await?;
         password_reset::initialize(&*database).await?;
@@ -182,6 +212,34 @@ impl Store {
         let _ = self.revocations.send(event);
     }
 
+    pub(crate) async fn provision(
+        &self,
+        input: ProfileInput,
+        password_hash: &str,
+    ) -> Result<User, DatabaseError> {
+        let user_id = AccountId::new(Uuid::new_v4());
+        let at = AccountTimestamp::now();
+        let mut tx = self.database.begin().await?;
+        let user = tx.query(
+            r#"INSERT INTO users (id, username, email, name, "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $5, $5) RETURNING *"#,
+            &[
+                self.columns.id(&user_id),
+                nullable(input.username.as_deref()),
+                nullable(input.email.as_deref()),
+                nullable(input.name.as_deref()),
+                self.columns.timestamp(&at),
+            ],
+        ).await?;
+        let user = User::try_from(user.rows.first().ok_or_else(decode_error)?)?;
+        tx.query(
+            r#"INSERT INTO "usersSecrets" (id, "passwordHash") VALUES ($1, $2)"#,
+            &[self.columns.id(&user_id), Parameter::Text(password_hash)],
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(user)
+    }
+
     pub(crate) async fn register(
         &self,
         input: ProfileInput,
@@ -208,6 +266,18 @@ impl Store {
             &[self.columns.id(&id), self.columns.id(&user_id), Parameter::Text(device), self.columns.timestamp(&at)],
         ).await?;
         tx.commit().await?;
+        self.track_device_event(
+            None,
+            molecule_api::analytics::Event {
+                name: "device.registered".to_owned(),
+                user_id: Some(user_id.as_str().to_owned()),
+                properties: Some(serde_json::Map::from_iter([(
+                    "deviceId".to_owned(),
+                    serde_json::Value::String(id.as_str().to_owned()),
+                )])),
+                ..molecule_api::analytics::Event::default()
+            },
+        );
         Ok((user, device_id))
     }
 
@@ -217,9 +287,9 @@ impl Store {
         email: Option<&str>,
     ) -> Result<Option<PrivateUser>, DatabaseError> {
         let result = if let Some(username) = username {
-            self.database.query(r#"SELECT users.*, secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret", secrets."lastTwoFactorTimeStep" FROM users INNER JOIN "usersSecrets" secrets USING (id) WHERE username = $1"#, &[Parameter::Text(username)]).await?
+            self.database.query(r#"SELECT users.*, secrets.id AS "_secretsId", secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret", secrets."lastTwoFactorTimeStep" FROM users LEFT JOIN "usersSecrets" secrets USING (id) WHERE username = $1"#, &[Parameter::Text(username)]).await?
         } else if let Some(email) = email {
-            self.database.query(r#"SELECT users.*, secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret", secrets."lastTwoFactorTimeStep" FROM users INNER JOIN "usersSecrets" secrets USING (id) WHERE email = $1"#, &[Parameter::Text(email)]).await?
+            self.database.query(r#"SELECT users.*, secrets.id AS "_secretsId", secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret", secrets."lastTwoFactorTimeStep" FROM users LEFT JOIN "usersSecrets" secrets USING (id) WHERE email = $1"#, &[Parameter::Text(email)]).await?
         } else {
             return Ok(None);
         };
@@ -228,7 +298,7 @@ impl Store {
 
     pub(crate) async fn find(&self, id: Uuid) -> Result<Option<PrivateUser>, DatabaseError> {
         let id = AccountId::new(id);
-        let result = self.database.query(r#"SELECT users.*, secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret", secrets."lastTwoFactorTimeStep" FROM users INNER JOIN "usersSecrets" secrets USING (id) WHERE users.id = $1"#, &[self.columns.id(&id)]).await?;
+        let result = self.database.query(r#"SELECT users.*, secrets.id AS "_secretsId", secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret", secrets."lastTwoFactorTimeStep" FROM users LEFT JOIN "usersSecrets" secrets USING (id) WHERE users.id = $1"#, &[self.columns.id(&id)]).await?;
         result.rows.first().map(PrivateUser::try_from).transpose()
     }
 
@@ -246,7 +316,7 @@ impl Store {
         self.columns.lock_devices(tx.as_mut(), &user_id).await?;
         // Serialize successful login against password rotation before touching devices.
         let unchanged = tx.query(
-            r#"UPDATE "usersSecrets" SET "passwordHash" = "passwordHash" WHERE id = $1 AND "passwordHash" = $2 RETURNING id"#,
+            r#"UPDATE "usersSecrets" SET "passwordHash" = "passwordHash" WHERE id = $1 AND COALESCE("passwordHash", '') = $2 RETURNING id"#,
             &[self.columns.id(&user_id), Parameter::Text(&user.password_hash)],
         ).await?;
         if unchanged.rows.is_empty()
@@ -302,6 +372,20 @@ impl Store {
             tx.rollback().await?;
         } else {
             tx.commit().await?;
+            if device == Some(device_id) {
+                self.track_device_event(
+                    None,
+                    molecule_api::analytics::Event {
+                        name: "device.registered".to_owned(),
+                        user_id: Some(user_id.as_str().to_owned()),
+                        properties: Some(serde_json::Map::from_iter([(
+                            "deviceId".to_owned(),
+                            serde_json::Value::String(id.as_str().to_owned()),
+                        )])),
+                        ..molecule_api::analytics::Event::default()
+                    },
+                );
+            }
         }
         Ok(device)
     }
@@ -358,7 +442,7 @@ impl Store {
         self.columns.lock_devices(tx.as_mut(), &user_id).await?;
         let updated = tx.query(
             r#"UPDATE "usersSecrets" SET "passwordHash" = $3, "passwordResetToken" = NULL, "passwordResetTokenAt" = NULL
-               WHERE id = $1 AND "passwordHash" = $2
+               WHERE id = $1 AND COALESCE("passwordHash", '') = $2
                  AND EXISTS (SELECT 1 FROM devices WHERE "userId" = $1 AND id = $4)
                RETURNING id"#,
             &[self.columns.id(&user_id), Parameter::Text(expected_hash), Parameter::Text(new_hash), self.columns.id(&device)],
@@ -377,16 +461,21 @@ impl Store {
         Ok(true)
     }
 
-    pub(crate) async fn remove_user(&self, user: Uuid) -> Result<(), DatabaseError> {
+    pub(crate) async fn remove_user(&self, user: Uuid) -> Result<bool, DatabaseError> {
         let id = AccountId::new(user);
-        if self.columns == AccountColumns::PostgresNative {
+        let deleted = if self.columns == AccountColumns::PostgresNative {
             let mut tx = self.database.begin().await?;
             self.columns.lock_devices(tx.as_mut(), &id).await?;
-            tx.query(
-                "SELECT id FROM users WHERE id = $1 FOR UPDATE",
-                &[self.columns.id(&id)],
-            )
-            .await?;
+            let found = tx
+                .query(
+                    "SELECT id FROM users WHERE id = $1 FOR UPDATE",
+                    &[self.columns.id(&id)],
+                )
+                .await?;
+            if found.rows.is_empty() {
+                tx.rollback().await?;
+                return Ok(false);
+            }
             for statement in [
                 r#"DELETE FROM "usersSecrets" WHERE id = $1"#,
                 r#"DELETE FROM devices WHERE "userId" = $1"#,
@@ -396,13 +485,21 @@ impl Store {
                 tx.query(statement, &[self.columns.id(&id)]).await?;
             }
             tx.commit().await?;
+            true
         } else {
-            self.database
-                .query("DELETE FROM users WHERE id = $1", &[self.columns.id(&id)])
+            let result = self
+                .database
+                .query(
+                    "DELETE FROM users WHERE id = $1 RETURNING id",
+                    &[self.columns.id(&id)],
+                )
                 .await?;
+            !result.rows.is_empty()
+        };
+        if deleted {
+            self.notify_revoked(DeviceRevocation::User(user));
         }
-        self.notify_revoked(DeviceRevocation::User(user));
-        Ok(())
+        Ok(deleted)
     }
 
     pub(crate) async fn has_device(&self, user: Uuid, device: Uuid) -> Result<bool, DatabaseError> {
@@ -437,19 +534,23 @@ impl Store {
         Ok(!result.rows.is_empty())
     }
 
-    pub(crate) async fn revoke(&self, user: Uuid, device: Uuid) -> Result<(), DatabaseError> {
+    pub(crate) async fn revoke(&self, user: Uuid, device: Uuid) -> Result<bool, DatabaseError> {
         let user = AccountId::new(user);
-        self.database
+        let result = self
+            .database
             .query(
-                r#"DELETE FROM devices WHERE id = $1 AND "userId" = $2"#,
+                r#"DELETE FROM devices WHERE id = $1 AND "userId" = $2 RETURNING id"#,
                 &[
                     self.columns.id(&AccountId::new(device)),
                     self.columns.id(&user),
                 ],
             )
             .await?;
+        if result.rows.is_empty() {
+            return Ok(false);
+        }
         self.notify_revoked(DeviceRevocation::Device(device));
-        Ok(())
+        Ok(true)
     }
 
     pub(crate) async fn devices(
@@ -572,16 +673,67 @@ impl Store {
     pub(crate) async fn update(
         &self,
         user: Uuid,
-        profile: ProfileInput,
+        profile: ProfileUpdate,
     ) -> Result<Option<User>, DatabaseError> {
         let user = AccountId::new(user);
         let at = AccountTimestamp::now();
-        let result = self.database.query(
-            r#"UPDATE users SET username = COALESCE($2, username), name = COALESCE($3, name), email = COALESCE($4, email),
-              "emailVerified" = CASE WHEN $4 IS NOT NULL AND $4 <> email THEN FALSE ELSE "emailVerified" END,
-              avatar = COALESCE($5, avatar), bio = COALESCE($6, bio), "updatedAt" = $7 WHERE id = $1 RETURNING *"#,
-            &[self.columns.id(&user), nullable(profile.username.as_deref()), nullable(profile.name.as_deref()), nullable(profile.email.as_deref()), nullable(profile.avatar.as_deref()), nullable(profile.bio.as_deref()), self.columns.timestamp(&at)],
-        ).await?;
+        let mut assignments = Vec::new();
+        let mut bindings = vec![self.columns.id(&user)];
+        if let Some(username) = profile.username.as_deref() {
+            bindings.push(Parameter::Text(username));
+            assignments.push(format!("username = ${}", bindings.len()));
+        }
+        if let Some(name) = profile.name.as_deref() {
+            bindings.push(Parameter::Text(name));
+            assignments.push(format!("name = ${}", bindings.len()));
+        }
+        match &profile.email {
+            FieldUpdate::Missing => {}
+            FieldUpdate::Clear => {
+                bindings.push(Parameter::Null(ParameterType::Text));
+                assignments.push(format!("email = ${}", bindings.len()));
+            }
+            FieldUpdate::Set(email) => {
+                bindings.push(Parameter::Text(email));
+                assignments.push(format!("email = ${}", bindings.len()));
+            }
+        }
+        if profile.email_changed {
+            assignments.push(r#""emailVerified" = FALSE"#.to_owned());
+        }
+        match &profile.avatar {
+            FieldUpdate::Missing => {}
+            FieldUpdate::Clear => {
+                bindings.push(Parameter::Null(ParameterType::Text));
+                assignments.push(format!("avatar = ${}", bindings.len()));
+            }
+            FieldUpdate::Set(avatar) => {
+                bindings.push(Parameter::Text(avatar));
+                assignments.push(format!("avatar = ${}", bindings.len()));
+            }
+        }
+        match &profile.bio {
+            FieldUpdate::Missing => {}
+            FieldUpdate::Clear => {
+                bindings.push(Parameter::Null(ParameterType::Text));
+                assignments.push(format!("bio = ${}", bindings.len()));
+            }
+            FieldUpdate::Set(bio) => {
+                bindings.push(Parameter::Text(bio));
+                assignments.push(format!("bio = ${}", bindings.len()));
+            }
+        }
+        if let Some(oauth_data) = &profile.oauth_data {
+            bindings.push(Parameter::Json(oauth_data));
+            assignments.push(format!(r#""oauthData" = ${}"#, bindings.len()));
+        }
+        bindings.push(self.columns.timestamp(&at));
+        assignments.push(format!(r#""updatedAt" = ${}"#, bindings.len()));
+        let sql = format!(
+            "UPDATE users SET {} WHERE id = $1 RETURNING *",
+            assignments.join(", ")
+        );
+        let result = self.database.query(&sql, &bindings).await?;
         result.rows.first().map(User::try_from).transpose()
     }
 
@@ -639,9 +791,14 @@ impl Store {
             tx.rollback().await?;
             return Ok(false);
         }
+        let at = AccountTimestamp::now();
         tx.query(
-            r#"UPDATE users SET "twoFactorEnabled" = $2 WHERE id = $1"#,
-            &[self.columns.id(&user), Parameter::Boolean(enable)],
+            r#"UPDATE users SET "twoFactorEnabled" = $2, "updatedAt" = $3 WHERE id = $1"#,
+            &[
+                self.columns.id(&user),
+                Parameter::Boolean(enable),
+                self.columns.timestamp(&at),
+            ],
         )
         .await?;
         tx.commit().await?;
@@ -745,8 +902,12 @@ impl TryFrom<&Row> for PrivateUser {
     type Error = DatabaseError;
 
     fn try_from(row: &Row) -> Result<Self, Self::Error> {
+        let has_secrets_row = row
+            .get("_secretsId")
+            .is_some_and(|cell| !matches!(cell, Cell::Null));
         Ok(Self {
             user: User::try_from(row)?,
+            has_secrets_row,
             password_hash: text(row, "passwordHash").unwrap_or_default(),
             two_factor_secret: text(row, "twoFactorSecret"),
             pending_two_factor_secret: text(row, "pendingTwoFactorSecret"),

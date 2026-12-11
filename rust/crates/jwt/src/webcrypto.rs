@@ -89,10 +89,7 @@ pub(super) fn validate_numeric_dates(claims: &Claims) -> Result<(), JwtError> {
 
 pub(super) fn validate_times(claims: &Claims, options: &VerifyOptions) -> Result<(), JwtError> {
     let now = Utc::now().timestamp() as f64;
-    let tolerance = options
-        .clock_tolerance
-        .min(Duration::from_secs(300))
-        .as_secs_f64();
+    let tolerance = options.clock_tolerance.as_secs_f64();
     let issued = required_date(claims, "iat")?;
     let expires = required_date(claims, "exp")?;
     if optional_date(claims, "nbf")?.is_some_and(|not_before| not_before > now + tolerance) {

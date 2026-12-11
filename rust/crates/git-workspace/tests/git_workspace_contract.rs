@@ -745,3 +745,315 @@ async fn workspace_discovery_matches_published_partial_mirror_and_link_reporting
         serde_json::json!({"repositories": paths, "unreadable": unreadable})
     );
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn checkpoint_repo_defeats_hooks_filters_bare_config_and_refuses_mid_operation() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let sandbox = tempfile::tempdir().unwrap();
+    let root = sandbox.path();
+    let repo_dir = root.join("app");
+    fs::create_dir(&repo_dir).unwrap();
+    git(&repo_dir, &["init", "-b", "main"]);
+    fs::write(repo_dir.join(".gitignore"), b"ignored.log\n").unwrap();
+    fs::write(repo_dir.join("seed.txt"), b"seed\n").unwrap();
+    git(&repo_dir, &["add", ".gitignore", "seed.txt"]);
+    git(&repo_dir, &["commit", "-m", "initial"]);
+
+    // Adversarial config: hide untracked files, fake bare=true, install failing prepare-commit-msg hook,
+    // and configure a broken required content filter.
+    git(&repo_dir, &["config", "status.showUntrackedFiles", "no"]);
+    git(&repo_dir, &["config", "core.bare", "true"]);
+    let hooks_dir = repo_dir.join(".githooks");
+    fs::create_dir(&hooks_dir).unwrap();
+    let hook = hooks_dir.join("prepare-commit-msg");
+    fs::write(&hook, b"#!/bin/sh\nexit 1\n").unwrap();
+    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+    git(
+        &repo_dir,
+        &["config", "core.hooksPath", hooks_dir.to_str().unwrap()],
+    );
+    git(
+        &repo_dir,
+        &["config", "filter.lfs.process", "/nonexistent/git-lfs"],
+    );
+    git(
+        &repo_dir,
+        &["config", "filter.lfs.clean", "/nonexistent/git-lfs clean"],
+    );
+    git(
+        &repo_dir,
+        &["config", "filter.lfs.smudge", "/nonexistent/git-lfs smudge"],
+    );
+    git(&repo_dir, &["config", "filter.lfs.required", "true"]);
+    fs::write(repo_dir.join(".gitattributes"), b"*.bin filter=lfs\n").unwrap();
+
+    // Also create a bare repo to verify checkpoint rejects bare repos.
+    git(root, &["clone", "--bare", "app", "mirror.git"]);
+
+    let provider = Git::new("/usr/bin/git".into(), Duration::from_secs(10)).unwrap();
+    let discovered = discover(root, Options::default()).await.unwrap();
+    let app_repo = discovered
+        .repositories
+        .iter()
+        .find(|r| r.path == Path::new("app"))
+        .unwrap();
+    let bare_repo = discovered
+        .repositories
+        .iter()
+        .find(|r| r.path == Path::new("mirror.git"))
+        .unwrap();
+
+    assert_eq!(
+        provider.checkpoint_repo(app_repo, "   ").await,
+        Err(Error::EmptyMessage)
+    );
+    assert_eq!(
+        provider.checkpoint_repo(bare_repo, "checkpoint").await,
+        Err(Error::BareRepository)
+    );
+
+    // Mid-operation check refuses MERGE_HEAD.
+    let merge_head = repo_dir.join(".git/MERGE_HEAD");
+    fs::write(&merge_head, b"deadbeef\n").unwrap();
+    assert_eq!(
+        provider.checkpoint_repo(app_repo, "checkpoint").await,
+        Err(Error::OperationInProgress)
+    );
+    fs::remove_file(&merge_head).unwrap();
+
+    // Add untracked tracked-to-be binary file + ignored file.
+    fs::write(repo_dir.join("payload.bin"), b"raw-binary-bytes").unwrap();
+    fs::write(repo_dir.join("ignored.log"), b"should-stay-ignored\n").unwrap();
+
+    let committed = provider
+        .checkpoint_repo(app_repo, "chore: archive checkpoint")
+        .await
+        .unwrap();
+    let sha = committed.expect("dirty repo must produce a checkpoint commit");
+    assert_eq!(sha.len(), 40);
+    // Fallback author identity used since repo has no user.name / user.email.
+    let author = String::from_utf8(git(
+        &repo_dir,
+        &[
+            "-c",
+            "core.bare=false",
+            "--work-tree",
+            repo_dir.to_str().unwrap(),
+            "log",
+            "-1",
+            "--format=%an <%ae>",
+        ],
+    ))
+    .unwrap();
+    assert_eq!(
+        author.trim(),
+        "molecule.dev archiver <archiver@molecule.dev>"
+    );
+    // Ignored file was not staged; payload.bin was staged.
+    let tracked = String::from_utf8(git(
+        &repo_dir,
+        &[
+            "-c",
+            "core.bare=false",
+            "--work-tree",
+            repo_dir.to_str().unwrap(),
+            "ls-files",
+        ],
+    ))
+    .unwrap();
+    assert!(tracked.contains("payload.bin"));
+    assert!(!tracked.contains("ignored.log"));
+
+    // Clean tree returns Ok(None).
+    assert_eq!(
+        provider
+            .checkpoint_repo(app_repo, "chore: second checkpoint")
+            .await
+            .unwrap(),
+        None
+    );
+
+    // Bundling + reconstruction gate passes even with core.bare=true and broken filter.lfs!
+    let app_bundle = sandbox.path().join("app.bundle");
+    let mirror_bundle = sandbox.path().join("mirror.bundle");
+    provider.bundle_repo(app_repo, &app_bundle).await.unwrap();
+    provider
+        .bundle_repo(bare_repo, &mirror_bundle)
+        .await
+        .unwrap();
+    let report = provider
+        .verify_workspace_reconstruction(
+            root,
+            &[
+                ArchivedRepository {
+                    repository: PathBuf::from("app"),
+                    bundle: app_bundle,
+                },
+                ArchivedRepository {
+                    repository: PathBuf::from("mirror.git"),
+                    bundle: mirror_bundle,
+                },
+            ],
+        )
+        .await
+        .unwrap();
+    assert!(report.is_complete(), "{:?}", report.mismatches);
+}
+
+#[tokio::test]
+async fn discover_repos_describes_metadata_remotes_and_nested_skipped_repos() {
+    let sandbox = tempfile::tempdir().unwrap();
+    let root = sandbox.path();
+    let app = root.join("service");
+    fs::create_dir(&app).unwrap();
+    git(&app, &["init", "-b", "main"]);
+    fs::write(app.join("README.md"), b"hello\n").unwrap();
+    git(&app, &["add", "README.md"]);
+    git(&app, &["commit", "-m", "init"]);
+    git(
+        &app,
+        &[
+            "remote",
+            "add",
+            "origin",
+            "https://example.test/org/service.git",
+        ],
+    );
+    git(&app, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    // Stale tracking ref for a removed remote must NOT appear in remotes_containing_head.
+    git(&app, &["update-ref", "refs/remotes/removed/main", "HEAD"]);
+    fs::write(app.join("untracked.txt"), b"wip\n").unwrap();
+
+    // Nested repo 2 levels inside skipped node_modules (@scope/pkg/.git) must be reported.
+    let vendored = root.join("node_modules/@scope/vendored");
+    fs::create_dir_all(&vendored).unwrap();
+    git(&vendored, &["init", "-b", "main"]);
+
+    let provider = Git::new("/usr/bin/git".into(), Duration::from_secs(10)).unwrap();
+    let discovery = provider
+        .discover_repos(root, Options::default())
+        .await
+        .unwrap();
+    assert_eq!(discovery.repositories.len(), 1);
+    let desc = &discovery.repositories[0];
+    assert_eq!(desc.path, Path::new("service"));
+    assert_eq!(desc.branch.as_deref(), Some("main"));
+    assert!(desc.head_sha.as_ref().is_some_and(|sha| sha.len() == 40));
+    assert!(!desc.bare);
+    assert!(desc.dirty);
+    assert!(desc.head_on_remote_tracking_ref);
+    assert_eq!(desc.remotes_containing_head, ["origin"]);
+    assert_eq!(desc.remotes.len(), 1);
+    assert_eq!(desc.remotes[0].name, "origin");
+    assert_eq!(desc.remotes[0].url, "https://example.test/org/service.git");
+    assert!(discovery.unreadable.iter().any(|(path, reason)| {
+        path == Path::new("node_modules/@scope/vendored")
+            && *reason == Unreadable::Skipped
+            && reason.as_str() == "skipped-directory"
+    }));
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn head_on_remote_and_bundle_integrity_enforce_fail_closed_and_containment() {
+    use std::os::unix::fs::symlink;
+
+    let fixture = tempfile::tempdir().unwrap();
+    let parent = fixture.path();
+    let workspace = parent.join("ws");
+    let app = workspace.join("app");
+    fs::create_dir_all(&app).unwrap();
+    git(&app, &["init", "-b", "main"]);
+    fs::write(app.join("note.txt"), b"v1\n").unwrap();
+    git(&app, &["add", "note.txt"]);
+    git(&app, &["commit", "-m", "v1"]);
+    let first_sha = String::from_utf8(git(&app, &["rev-parse", "HEAD"])).unwrap();
+
+    git(&workspace, &["clone", "--bare", "app", "inside.git"]);
+    git(parent, &["clone", "--bare", "ws/app", "outside.git"]);
+    git(parent, &["init", "--bare", "empty-remote.git"]);
+    symlink(workspace.join("inside.git"), parent.join("link-inside.git")).unwrap();
+
+    let file_url = url::Url::from_file_path(parent.join("outside.git")).unwrap();
+    for (name, url) in [
+        ("outside", "../../outside.git"),
+        ("outside-file", file_url.as_str()),
+        ("inside", "../inside.git"),
+        ("link-inside", "../../link-inside.git"),
+        ("stale", "../../empty-remote.git"),
+        ("missing", "../../does-not-exist.git"),
+    ] {
+        git(&app, &["remote", "add", name, url]);
+    }
+    git(&app, &["update-ref", "refs/remotes/stale/main", "HEAD"]);
+
+    let provider = Git::new("/usr/bin/git".into(), Duration::from_secs(10)).unwrap();
+    let discovery = discover(&workspace, Options::default()).await.unwrap();
+    let repo = discovery
+        .repositories
+        .iter()
+        .find(|r| r.path == Path::new("app"))
+        .unwrap();
+
+    assert!(provider.head_on_remote(repo, "outside", &workspace).await);
+    assert!(
+        provider
+            .head_on_remote(repo, "outside-file", &workspace)
+            .await
+    );
+    assert!(!provider.head_on_remote(repo, "inside", &workspace).await);
+    assert!(
+        !provider
+            .head_on_remote(repo, "link-inside", &workspace)
+            .await
+    );
+    assert!(!provider.head_on_remote(repo, "stale", &workspace).await);
+    assert!(!provider.head_on_remote(repo, "missing", &workspace).await);
+
+    // Bundle integrity: complete succeeds, truncated fails restorable (even if header passes),
+    // incremental & invalid fail both.
+    let complete = parent.join("complete.bundle");
+    provider.bundle_repo(repo, &complete).await.unwrap();
+    let raw = fs::read(&complete).unwrap();
+    let truncated = parent.join("truncated.bundle");
+    fs::write(&truncated, &raw[..raw.len() - 16]).unwrap();
+    git(&app, &["commit", "--allow-empty", "-m", "v2"]);
+    let incremental = parent.join("incremental.bundle");
+    git(
+        &app,
+        &[
+            "bundle",
+            "create",
+            incremental.to_str().unwrap(),
+            "refs/heads/main",
+            &format!("^{}", first_sha.trim()),
+        ],
+    );
+    let invalid = parent.join("invalid.bundle");
+    fs::write(&invalid, b"not a bundle\n").unwrap();
+
+    assert!(provider.verify_bundle(&complete).await.is_ok());
+    assert!(provider.verify_bundle_restorable(&complete).await.is_ok());
+    assert_eq!(
+        provider.verify_bundle_restorable(&truncated).await,
+        Err(Error::InvalidBundle)
+    );
+    assert_eq!(
+        provider.verify_bundle(&incremental).await,
+        Err(Error::InvalidBundle)
+    );
+    assert_eq!(
+        provider.verify_bundle_restorable(&incremental).await,
+        Err(Error::InvalidBundle)
+    );
+    assert_eq!(
+        provider.verify_bundle(&invalid).await,
+        Err(Error::InvalidBundle)
+    );
+    assert_eq!(
+        provider.verify_bundle_restorable(&invalid).await,
+        Err(Error::InvalidBundle)
+    );
+}

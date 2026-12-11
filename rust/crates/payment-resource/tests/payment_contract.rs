@@ -2,9 +2,13 @@ use std::sync::Arc;
 
 use chrono::{NaiveDate, NaiveDateTime};
 use molecule_api::database::Database;
-use molecule_api::payments::{Plan, PlanPeriod, PlanService};
+use molecule_api::payments::{
+    PaymentRecordInput, PaymentRecordService, Plan, PlanPeriod, PlanService,
+};
 use molecule_api_payment_resource::{
-    Claim, NewRecord, PaymentRecords, Plans, RecordError, period_time_at,
+    Claim, CreatePaymentProps, NewRecord, PAYMENT_RESOURCE, PaymentProps, PaymentRecords, Plans,
+    RecordError, UpdatePaymentProps, apple_monthly, apple_yearly, free_plan, google_monthly,
+    google_yearly, period_time_at, stripe_monthly, stripe_yearly,
 };
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::json;
@@ -211,4 +215,87 @@ async fn record_contract(database: Arc<dyn Database>) {
         Some(other)
     );
     assert_eq!(records.delete_by_user(other).await.unwrap(), 1);
+}
+
+#[tokio::test]
+async fn payment_resource_exposes_individual_default_plans_and_record_service_contract() {
+    assert_eq!(PAYMENT_RESOURCE, ("Payment", "payments"));
+    assert_eq!(free_plan().plan_key, "");
+    assert_eq!(stripe_monthly(false).platform_product_id, "price_test_id");
+    assert_eq!(stripe_monthly(true).platform_product_id, "price_prod_id");
+    assert_eq!(stripe_yearly(false).price, "$55");
+    assert_eq!(
+        apple_monthly().platform_product_id,
+        "molecule_monthly_early_adopter"
+    );
+    assert_eq!(
+        apple_yearly().platform_product_id,
+        "molecule_yearly_early_adopter"
+    );
+    assert_eq!(
+        google_monthly().platform_product_id,
+        "monthly_early_adopter"
+    );
+    assert_eq!(google_yearly().platform_product_id, "yearly_early_adopter");
+    assert_eq!(Plans::from_env().all().len(), 7);
+
+    let props = PaymentProps {
+        id: Uuid::new_v4().to_string(),
+        created_at: "2026-01-01T00:00:00.000Z".to_owned(),
+        updated_at: "2026-01-01T00:00:00.000Z".to_owned(),
+        user_id: Uuid::new_v4().to_string(),
+        transaction_id: Some("tx_1".to_owned()),
+        product_id: "prod_1".to_owned(),
+        platform_key: "stripe".to_owned(),
+        data: Some(json!({"customerId": "cus_1"})),
+        receipt: None,
+    };
+    let wire = serde_json::to_value(&props).unwrap();
+    assert_eq!(wire["transactionId"], "tx_1");
+    assert_eq!(serde_json::from_value::<PaymentProps>(wire).unwrap(), props);
+    let _create = CreatePaymentProps::default();
+    let _update = UpdatePaymentProps::default();
+
+    // PaymentRecords implements swappable PaymentRecordService
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let records = PaymentRecords::open(database).await.unwrap();
+    let service: &dyn PaymentRecordService = &records;
+    let user = Uuid::new_v4();
+    service
+        .store(PaymentRecordInput {
+            user_id: user,
+            platform_key: "revenuecat".to_owned(),
+            product_id: "pro_monthly".to_owned(),
+            transaction_id: Some("rc_tx_1".to_owned()),
+            receipt: Some(user.to_string()),
+            data: json!({"customerId": "rc_orig_1"}),
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        service
+            .find_by_transaction("revenuecat", "rc_tx_1")
+            .await
+            .unwrap(),
+        Some(user)
+    );
+    assert_eq!(
+        service
+            .find_by_customer_data("revenuecat", "customerId", "rc_orig_1")
+            .await
+            .unwrap(),
+        Some(user)
+    );
+    service.delete_by_user(user).await.unwrap();
+    assert_eq!(
+        service
+            .find_by_transaction("revenuecat", "rc_tx_1")
+            .await
+            .unwrap(),
+        None
+    );
 }

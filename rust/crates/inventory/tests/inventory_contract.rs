@@ -463,3 +463,249 @@ async fn call(
         },
     )
 }
+
+#[tokio::test]
+async fn inventory_legacy_non_uuid_user_duplicate_query_bulk_and_loopback_contract() {
+    use molecule_api::i18n::{I18N, TranslateOptions, Translator, Values};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    struct CustomI18n;
+    impl Translator for CustomI18n {
+        fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
+            format!("i18n:{key}")
+        }
+    }
+
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let store = Inventory::open(database.clone()).await.unwrap();
+    let secret = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database.clone(), &secret, AuthConfig::default())
+        .await
+        .unwrap();
+    let registry = Arc::new(Registry::default());
+    registry.bond(I18N, Arc::new(CustomI18n));
+    let app = auth
+        .router()
+        .merge(InventoryRoutes::new(store, auth, registry).router());
+    let (admin_id, admin_token) = register(&app, "admin").await;
+    let (_user_id, user_token) = register(&app, "user").await;
+    let admin_app = app.clone().layer(Extension(TrustedInventoryClaims {
+        user: admin_id,
+        is_admin: true,
+        role: None,
+        roles: Vec::new(),
+        permissions: Vec::new(),
+    }));
+
+    let product = format!("rust-edge-{}", Uuid::new_v4().simple());
+    let stock_path = format!("/inventory/{product}");
+
+    // 401 on protected routes; localized errorKey responses on 404/400/403.
+    for (method, path) in [
+        ("GET", "/inventory/alerts"),
+        ("PUT", stock_path.as_str()),
+        ("POST", "/inventory/bulk"),
+    ] {
+        assert_eq!(call(&app, method, path, None, Value::Null).await.0, 401);
+    }
+    let missing = call(&app, "GET", &stock_path, Some(&user_token), Value::Null).await;
+    assert_eq!(missing.0, 404);
+    assert_eq!(missing.1["error"], "i18n:inventory.error.stockNotFound");
+
+    // Duplicate variantId query params return clean JSON (never plain-text 400).
+    let dup = call(
+        &app,
+        "GET",
+        &format!("{stock_path}?variantId=a&variantId=b"),
+        Some(&user_token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(dup.0, 404);
+    assert_eq!(dup.1["errorKey"], "inventory.error.stockNotFound");
+
+    // PUT negative quantity -> 400 negativeQuantity; remove on missing product creates row with total=0.
+    let neg = call(
+        &admin_app,
+        "PUT",
+        &stock_path,
+        Some(&admin_token),
+        json!({"type": "add", "quantity": -5}),
+    )
+    .await;
+    assert_eq!(neg.0, 400);
+    assert_eq!(neg.1["errorKey"], "inventory.error.negativeQuantity");
+
+    let remove_missing = call(
+        &admin_app,
+        "PUT",
+        &stock_path,
+        Some(&admin_token),
+        json!({"type": "remove", "quantity": 4, "reason": "shrinkage"}),
+    )
+    .await;
+    assert_eq!(remove_missing.0, 200);
+    assert_eq!(remove_missing.1["total"], 0);
+    assert_eq!(remove_missing.1["available"], 0);
+
+    // Add stock, reserve, and verify remove dropping below reserved -> 409 insufficientStock.
+    assert_eq!(
+        call(
+            &admin_app,
+            "PUT",
+            &stock_path,
+            Some(&admin_token),
+            json!({"type": "add", "quantity": 10})
+        )
+        .await
+        .0,
+        200
+    );
+    let res = call(
+        &app,
+        "POST",
+        &format!("{stock_path}/reserve"),
+        Some(&user_token),
+        json!({"quantity": 6, "orderId": "ord-1"}),
+    )
+    .await;
+    assert_eq!(res.0, 201);
+    let below = call(
+        &admin_app,
+        "PUT",
+        &stock_path,
+        Some(&admin_token),
+        json!({"type": "remove", "quantity": 5}),
+    )
+    .await;
+    assert_eq!(below.0, 409);
+    assert_eq!(below.1["errorKey"], "inventory.error.insufficientStock");
+
+    // Legacy ownerless (userId IS NULL) and non-UUID userId reservations:
+    // regular user receives 403, admin succeeds with 204 even when stock row is absent.
+    let null_owner_res = Uuid::new_v4();
+    let legacy_str_res = Uuid::new_v4();
+    database
+        .query(
+            r#"INSERT INTO inventory_reservations (id, "productId", "variantId", quantity, "orderId", "userId", "createdAt")
+               VALUES ($1, $2, NULL, 2, 'ord-null', NULL, '2026-12-01T00:00:00.000Z')"#,
+            &[Parameter::Uuid(null_owner_res), Parameter::Text("orphan-p")],
+        )
+        .await
+        .unwrap();
+    database
+        .query(
+            r#"INSERT INTO inventory_reservations (id, "productId", "variantId", quantity, "orderId", "userId", "createdAt")
+               VALUES ($1, $2, NULL, 3, 'ord-legacy', 'legacy-user-42', '2026-12-01T00:00:00.000Z')"#,
+            &[Parameter::Uuid(legacy_str_res), Parameter::Text("orphan-p")],
+        )
+        .await
+        .unwrap();
+    for res_id in [null_owner_res, legacy_str_res] {
+        let path = format!("/inventory/reservations/{res_id}");
+        let denied = call(&app, "DELETE", &path, Some(&user_token), Value::Null).await;
+        assert_eq!(denied.0, 403);
+        assert_eq!(denied.1["errorKey"], "inventory.error.reservationForbidden");
+    }
+    assert_eq!(
+        call(
+            &admin_app,
+            "DELETE",
+            &format!("/inventory/reservations/{null_owner_res}"),
+            Some(&admin_token),
+            Value::Null
+        )
+        .await
+        .0,
+        204
+    );
+    assert_eq!(
+        call(
+            &admin_app,
+            "POST",
+            &format!("/inventory/reservations/{legacy_str_res}/confirm"),
+            Some(&admin_token),
+            Value::Null
+        )
+        .await
+        .0,
+        204
+    );
+    assert_eq!(
+        call(
+            &app,
+            "DELETE",
+            &format!("/inventory/reservations/{}", Uuid::new_v4()),
+            Some(&user_token),
+            Value::Null
+        )
+        .await
+        .0,
+        404
+    );
+
+    // Bulk validation & movements limit capping (limit=999 -> 100, negative page -> 1).
+    assert_eq!(
+        call(
+            &admin_app,
+            "POST",
+            "/inventory/bulk",
+            Some(&admin_token),
+            json!({"adjustments": []})
+        )
+        .await
+        .1["errorKey"],
+        "inventory.error.adjustmentsRequired"
+    );
+    let bulk_edge = call(
+        &admin_app,
+        "POST",
+        "/inventory/bulk",
+        Some(&admin_token),
+        json!({"adjustments": [
+            {"productId": product, "type": "set", "quantity": 2},
+            null,
+            {"productId": "", "type": "add", "quantity": 1}
+        ]}),
+    )
+    .await;
+    assert_eq!(bulk_edge.0, 200);
+    assert_eq!(bulk_edge.1["failed"], 3);
+    assert_eq!(
+        bulk_edge.1["results"][0]["error"],
+        "Value is below reserved quantity"
+    );
+    assert_eq!(bulk_edge.1["results"][1]["productId"], "unknown");
+
+    let moves = call(
+        &app,
+        "GET",
+        &format!("{stock_path}/movements?page=-5&limit=999"),
+        Some(&user_token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(moves.0, 200);
+    assert_eq!(moves.1["page"], 1);
+    assert_eq!(moves.1["limit"], 100);
+
+    // Real loopback TCP HTTP request against axum::serve.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let serve_app = app.clone();
+    let server = tokio::spawn(async move { axum::serve(listener, serve_app).await.unwrap() });
+    let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+    let raw_req = format!(
+        "GET {stock_path} HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer {user_token}\r\nConnection: close\r\n\r\n"
+    );
+    stream.write_all(raw_req.as_bytes()).await.unwrap();
+    let mut raw_resp = String::new();
+    stream.read_to_string(&mut raw_resp).await.unwrap();
+    assert!(raw_resp.starts_with("HTTP/1.1 200 OK"));
+    assert!(raw_resp.contains("\"total\":10"));
+    server.abort();
+}

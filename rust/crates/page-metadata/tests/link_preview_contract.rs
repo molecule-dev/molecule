@@ -361,3 +361,80 @@ async fn large_page(headers: HeaderMap) -> Response {
     ))
     .into_response()
 }
+
+#[tokio::test]
+async fn preview_blocks_special_hostnames_handles_locationless_redirects_and_allows_private_opt_in()
+{
+    use molecule_api_page_metadata::is_private_host;
+
+    for host in [
+        "",
+        ".",
+        "localhost",
+        "sub.localhost",
+        "broadcasthost",
+        "printer.local",
+        "api.internal",
+        "corp.intranet",
+        "999.999.999.999",
+        "fe80::1%eth0",
+        "127.0.0.1",
+        "169.254.169.254",
+        "::1",
+        "::ffff:a9fe:a9fe",
+    ] {
+        assert!(is_private_host(host), "expected private host: {host}");
+    }
+
+    // Self-closing unquoted attributes strip trailing `/`, and leading `</head>` at byte 0 still parses.
+    let unquoted = parse_html(
+        "<meta name=description content=hello/>",
+        "https://example.test/p",
+    );
+    assert_eq!(unquoted.description.as_deref(), Some("hello"));
+    let leading_close = parse_html(
+        "</head><title>After leading close</title>",
+        "https://example.test/p",
+    );
+    assert_eq!(leading_close.title.as_deref(), Some("After leading close"));
+
+    let router = Router::new()
+        .route("/no-location", get(|| async { StatusCode::FOUND }))
+        .route(
+            "/custom-type",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+                    "<title>Plain Title</title>",
+                )
+            }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+    let client = LinkPreviews::new(PreviewOptions {
+        fetch: FetchOptions {
+            network: NetworkPolicy::AllowPrivate,
+            accepted_content_types: vec!["text/html".into(), "text/plain".into()],
+            ..FetchOptions::default()
+        },
+        ..PreviewOptions::default()
+    })
+    .unwrap();
+
+    let no_loc = client
+        .preview(&format!("http://{address}/no-location"))
+        .await
+        .unwrap_err();
+    assert_eq!(no_loc.code, FetchCode::HttpError);
+    assert_eq!(no_loc.status, Some(302));
+
+    let custom = client
+        .preview(&format!("http://{address}/custom-type"))
+        .await
+        .unwrap();
+    assert_eq!(custom.title.as_deref(), Some("Plain Title"));
+
+    server.abort();
+}

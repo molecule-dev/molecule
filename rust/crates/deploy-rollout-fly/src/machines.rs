@@ -51,11 +51,16 @@ impl std::error::Error for TargetError {}
 
 /// Parse Fly durations such as `500ms`, `1m0s`, and `1h30m`.
 pub fn parse_fly_duration_ms(input: &Value) -> u64 {
+    static FULL: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^(?:[0-9]+(?:ms|s|m|h))+$").expect("static duration regex"));
     static UNITS: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"([0-9]+)(ms|s|m|h)").expect("static duration regex"));
     let Some(input) = input.as_str() else {
         return 0;
     };
+    if input != input.trim() || !FULL.is_match(input) {
+        return 0;
+    }
     UNITS.captures_iter(input).fold(0, |total, part| {
         let scale = match &part[2] {
             "h" => 3_600_000,
@@ -110,13 +115,9 @@ pub fn parse_fly_machine_list(json: &[u8]) -> Result<Vec<Machine>, serde_json::E
             state: machine["state"].as_str().unwrap_or_default().to_owned(),
             image_ref: image_ref(&machine["config"]["image"])
                 .or_else(|| image_ref(&machine["image_ref"])),
-            version: if machine["instance_id"].is_null() {
-                &machine["version"]
-            } else {
-                &machine["instance_id"]
-            }
-            .as_str()
-            .map(str::to_owned),
+            version: nonempty(&machine["instance_id"])
+                .or_else(|| nonempty(&machine["version"]))
+                .map(str::to_owned),
             grace_period_ms: service_check_grace_ms(machine),
         })
         .collect())
@@ -124,19 +125,22 @@ pub fn parse_fly_machine_list(json: &[u8]) -> Result<Vec<Machine>, serde_json::E
 
 /// Verify a started, homogeneous target before an in-place rollout.
 pub fn assert_homogeneous_fly_machines(machines: &[Machine]) -> Result<Target, TargetError> {
-    let first = machines.first().ok_or(TargetError::Empty)?;
+    if machines.is_empty() {
+        return Err(TargetError::Empty);
+    }
     if let Some(stopped) = machines.iter().find(|machine| machine.state != "started") {
         return Err(TargetError::Stopped(stopped.instance.id.clone()));
     }
-    let mut target = Target {
-        ids: Vec::with_capacity(machines.len()),
-        image_ref: first.image_ref.clone().unwrap_or_default(),
-        machine_versions: BTreeMap::new(),
-    };
+    let mut ids = Vec::with_capacity(machines.len());
+    let mut machine_versions = BTreeMap::new();
+    let mut images = Vec::with_capacity(machines.len());
     for machine in machines {
         let id = &machine.instance.id;
         if !valid_id(id) {
             return Err(TargetError::InvalidId(id.clone()));
+        }
+        if machine_versions.contains_key(id) {
+            return Err(TargetError::DuplicateId(id.clone()));
         }
         let image = machine
             .image_ref
@@ -148,19 +152,19 @@ pub fn assert_homogeneous_fly_machines(machines: &[Machine]) -> Result<Target, T
             .as_ref()
             .filter(|version| !version.is_empty())
             .ok_or_else(|| TargetError::MissingVersion(id.clone()))?;
-        if image != target.image_ref {
-            return Err(TargetError::MixedBuilds);
-        }
-        if target
-            .machine_versions
-            .insert(id.clone(), version.clone())
-            .is_some()
-        {
-            return Err(TargetError::DuplicateId(id.clone()));
-        }
-        target.ids.push(id.clone());
+        machine_versions.insert(id.clone(), version.clone());
+        ids.push(id.clone());
+        images.push(image);
     }
-    Ok(target)
+    let image_ref = images[0];
+    if images.iter().any(|image| *image != image_ref) {
+        return Err(TargetError::MixedBuilds);
+    }
+    Ok(Target {
+        ids,
+        image_ref: image_ref.to_owned(),
+        machine_versions,
+    })
 }
 
 pub(crate) fn valid_id(id: &str) -> bool {

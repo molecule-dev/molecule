@@ -96,6 +96,190 @@ async fn d1_archive_rejects_unsafe_names_records_and_empty_sql_before_cli() {
     );
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn d1_archive_capture_and_restore_contract_with_stub_wrangler() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let work = tempfile::tempdir().unwrap();
+    let log_file = work.path().join("invocations.log");
+    let stub = work.path().join("fake-wrangler.sh");
+    let script = format!(
+        r#"#!/bin/sh
+set -eu
+printf '%s\n' "$*" >> "{log}"
+op="${{2:-}}"
+prev=""
+target=""
+for arg in "$@"; do
+  if [ "$prev" = "--output" ] || [ "$prev" = "--file" ]; then
+    target="$arg"
+  fi
+  prev="$arg"
+done
+if [ "$op" = "export" ]; then
+  if [ "${{FAKE_EMPTY:-0}}" = "1" ]; then
+    : > "$target"
+  elif [ "${{FAKE_MISSING:-0}}" = "1" ]; then
+    exit 0
+  else
+    printf 'CREATE TABLE items(id INTEGER PRIMARY KEY);\nINSERT INTO items VALUES(1);\n' > "$target"
+  fi
+elif [ "$op" = "execute" ]; then
+  test -f "$target"
+  cat "$target" >> "{log}.restored"
+fi
+"#,
+        log = log_file.display()
+    );
+    std::fs::write(&stub, script).unwrap();
+    let mut perms = std::fs::metadata(&stub).unwrap().permissions();
+    perms.set_mode(0o755);
+    std::fs::set_permissions(&stub, perms).unwrap();
+
+    // Default target is --remote, extra wrangler_args are forwarded.
+    let remote_state = provider(&[DATABASE, "second_db"], 4096)
+        .with_wrangler(stub.clone())
+        .unwrap()
+        .with_wrangler_args(["--env", "prod"])
+        .unwrap();
+    let captured = remote_state
+        .capture(CaptureInput {
+            project_id: PROJECT,
+            work_dir: work.path(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(captured.parts.len(), 2);
+    assert_eq!(captured.records.len(), 2);
+    assert_eq!(
+        captured.parts[0].path,
+        format!("database/d1/{DATABASE}.sql")
+    );
+    assert_eq!(captured.parts[0].kind.as_deref(), Some("database"));
+    assert_eq!(captured.parts[0].meta.as_ref().unwrap()["engine"], "d1");
+    assert_eq!(captured.parts[0].meta.as_ref().unwrap()["source"], DATABASE);
+    assert_eq!(captured.records[0].kind, "d1");
+    assert_eq!(captured.records[0].id, DATABASE);
+
+    let recorded = std::fs::read_to_string(&log_file).unwrap();
+    let lines: Vec<&str> = recorded.lines().collect();
+    assert_eq!(lines.len(), 2);
+    assert!(lines[0].contains("d1 export rust-d1-archive --remote --env prod --output "));
+    assert!(!lines[0].contains("--local"));
+
+    // Local opt-out passes --local without requiring config ordering.
+    let local_state = provider(&[DATABASE], 4096)
+        .with_target(Target::Local)
+        .unwrap()
+        .with_wrangler(stub.clone())
+        .unwrap();
+    let part_file = work.path().join("restore.sql");
+    std::fs::write(&part_file, &captured.parts[0].content).unwrap();
+
+    // Restore rejects duplicate records, missing parts, wrong kind, relative paths, and symlinks before invoking CLI.
+    let dup = vec![captured.records[0].clone(), captured.records[0].clone()];
+    assert_eq!(
+        local_state
+            .restore(ExternalRestore {
+                project_id: PROJECT,
+                records: &dup,
+                part_path: &|_| Ok(part_file.clone()),
+            })
+            .await,
+        Err(Error::InvalidInput)
+    );
+    let missing_part = ExternalRecord {
+        kind: "d1".into(),
+        id: DATABASE.into(),
+        part: None,
+        detail: None,
+    };
+    assert_eq!(
+        local_state
+            .restore(ExternalRestore {
+                project_id: PROJECT,
+                records: std::slice::from_ref(&missing_part),
+                part_path: &|_| Ok(part_file.clone()),
+            })
+            .await,
+        Err(Error::MissingPart)
+    );
+    assert_eq!(
+        local_state
+            .restore(ExternalRestore {
+                project_id: PROJECT,
+                records: std::slice::from_ref(&captured.records[0]),
+                part_path: &|_| Ok(PathBuf::from("relative.sql")),
+            })
+            .await,
+        Err(Error::UnsafePath)
+    );
+    let link = work.path().join("link.sql");
+    std::os::unix::fs::symlink(&part_file, &link).unwrap();
+    assert_eq!(
+        local_state
+            .restore(ExternalRestore {
+                project_id: PROJECT,
+                records: std::slice::from_ref(&captured.records[0]),
+                part_path: &|_| Ok(link.clone()),
+            })
+            .await,
+        Err(Error::UnsafePath)
+    );
+    // Verify none of the rejected restores invoked wrangler.
+    assert_eq!(
+        std::fs::read_to_string(&log_file).unwrap().lines().count(),
+        2
+    );
+
+    // Valid restore executes wrangler d1 execute with --local and --file.
+    local_state
+        .restore(ExternalRestore {
+            project_id: PROJECT,
+            records: std::slice::from_ref(&captured.records[0]),
+            part_path: &|_| Ok(part_file.clone()),
+        })
+        .await
+        .unwrap();
+    let recorded = std::fs::read_to_string(&log_file).unwrap();
+    let lines: Vec<&str> = recorded.lines().collect();
+    assert_eq!(lines.len(), 3);
+    assert!(lines[2].contains("d1 execute rust-d1-archive --local --file "));
+    assert!(!lines[2].contains("--remote"));
+    let restored_sql = std::fs::read_to_string(format!("{}.restored", log_file.display())).unwrap();
+    assert!(restored_sql.contains("INSERT INTO items VALUES(1);"));
+
+    // Zero-byte export must fail (never treated as empty DB).
+    let empty_stub = work.path().join("empty-wrangler.sh");
+    std::fs::write(
+        &empty_stub,
+        "#!/bin/sh\nprev=''\nfor a in \"$@\"; do [ \"$prev\" = '--output' ] && : > \"$a\"; prev=\"$a\"; done\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&empty_stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let empty_state = provider(&[DATABASE], 4096)
+        .with_wrangler(empty_stub)
+        .unwrap();
+    assert_eq!(
+        empty_state
+            .capture(CaptureInput {
+                project_id: PROJECT,
+                work_dir: work.path(),
+            })
+            .await
+            .err(),
+        Some(Error::InvalidArtifact)
+    );
+
+    // Reject control characters or empty extra wrangler args.
+    assert!(
+        provider(&[DATABASE], 4096)
+            .with_wrangler_args(["bad\narg"])
+            .is_err()
+    );
+}
+
 #[tokio::test]
 #[ignore = "requires Wrangler and its local D1 engine"]
 async fn d1_archive_local_engine_roundtrips_rows_keys_triggers_and_indexes() {

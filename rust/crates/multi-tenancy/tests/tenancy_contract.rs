@@ -363,3 +363,166 @@ async fn call<Principal: Clone + Send + Sync + 'static>(
     let body = to_bytes(body, 1024).await.unwrap();
     (head.status, serde_json::from_slice(&body).unwrap())
 }
+
+#[tokio::test]
+async fn schema_middleware_unauthorized_opt_in_statuses_header_edges_and_isolation() {
+    use axum::http::HeaderValue;
+    use molecule_api_multi_tenancy::scoped_router;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    // AuthorizationUnavailable implements Display + std::error::Error.
+    let auth_err: &dyn std::error::Error = &AuthorizationUnavailable;
+    assert_eq!(auth_err.to_string(), "Tenant authorization failed");
+
+    // OutsideScope Display carries request-scope guidance.
+    assert!(
+        TenancyError::OutsideScope
+            .to_string()
+            .contains("request-scoped")
+    );
+
+    // Explicit allow_unauthorized_tenant_header opt-in honors raw header, still checks existence & Active status.
+    let open = Arc::new(SchemaProvider::default().with_unauthorized_header_allowed(true));
+    let active = open.create_tenant(input("rust-open-active")).await.unwrap();
+    let pending = open
+        .create_tenant(input("rust-open-pending"))
+        .await
+        .unwrap();
+    let deleted = open
+        .create_tenant(input("rust-open-deleted"))
+        .await
+        .unwrap();
+    open.set_status(&pending.id, TenantStatus::Pending).unwrap();
+    open.set_status(&deleted.id, TenantStatus::Deleted).unwrap();
+    assert!(matches!(
+        open.set_status("missing-tenant", TenantStatus::Suspended),
+        Err(TenancyError::NotFound(id)) if id == "missing-tenant"
+    ));
+
+    // Tenant with metadata: None omits "metadata" from serialized JSON.
+    assert!(
+        serde_json::to_value(&active)
+            .unwrap()
+            .get("metadata")
+            .is_none()
+    );
+
+    // Free-function scoped_router wires the bonded provider.
+    let registry = Registry::default();
+    set_provider(&registry, open.clone());
+    let router = scoped_router(
+        &registry,
+        Router::new()
+            .route("/", get(show_scope))
+            .with_state(open.clone() as Arc<dyn TenancyProvider>),
+    )
+    .unwrap();
+
+    // Real loopback TCP check against axum::serve.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let serve_router = router.clone();
+    let server = tokio::spawn(async move { axum::serve(listener, serve_router).await.unwrap() });
+    let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+    let raw_req = format!(
+        "GET / HTTP/1.1\r\nHost: {addr}\r\nX-Tenant-Id: {}\r\nConnection: close\r\n\r\n",
+        active.id
+    );
+    stream.write_all(raw_req.as_bytes()).await.unwrap();
+    let mut raw_resp = String::new();
+    stream.read_to_string(&mut raw_resp).await.unwrap();
+    assert!(raw_resp.starts_with("HTTP/1.1 200 OK"));
+    assert!(raw_resp.contains(&format!("\"{}\"", active.id)));
+    server.abort();
+
+    // Non-active statuses (Pending and Deleted) rejected with 403; unknown rejected with 404.
+    for (id, status, expected_msg) in [
+        (
+            pending.id.as_str(),
+            StatusCode::FORBIDDEN,
+            format!("Tenant is not active: {}", pending.id),
+        ),
+        (
+            deleted.id.as_str(),
+            StatusCode::FORBIDDEN,
+            format!("Tenant is not active: {}", deleted.id),
+        ),
+        (
+            "no-such-tenant",
+            StatusCode::NOT_FOUND,
+            "Tenant not found: no-such-tenant".to_owned(),
+        ),
+    ] {
+        assert_eq!(
+            call::<VerifiedTenant>(&router, Some(("x-tenant-id", id)), None).await,
+            (status, json!({"error": expected_msg}))
+        );
+    }
+
+    // Duplicate headers: first value wins.
+    let dup_req = Request::builder()
+        .header("x-tenant-id", &active.id)
+        .header("x-tenant-id", &pending.id)
+        .body(Body::empty())
+        .unwrap();
+    let dup_resp = router.clone().oneshot(dup_req).await.unwrap();
+    assert_eq!(dup_resp.status(), StatusCode::OK);
+
+    // Non-UTF8 header -> 400 Invalid tenant header.
+    let bad_utf8 = Request::builder()
+        .header("x-tenant-id", HeaderValue::from_bytes(b"\xff\xfe").unwrap())
+        .body(Body::empty())
+        .unwrap();
+    let bad_resp = router.clone().oneshot(bad_utf8).await.unwrap();
+    assert_eq!(bad_resp.status(), StatusCode::BAD_REQUEST);
+    let bad_body: Value =
+        serde_json::from_slice(&to_bytes(bad_resp.into_body(), 1024).await.unwrap()).unwrap();
+    assert_eq!(
+        bad_body,
+        json!({"error": "Invalid tenant header: x-tenant-id"})
+    );
+
+    // Empty header with empty default_tenant_id returns 400; with non-empty default falls back.
+    let empty_default = Arc::new(SchemaProvider::new(SchemaConfig {
+        default_tenant_id: Some(String::new()),
+        ..SchemaConfig::default()
+    }));
+    assert_eq!(
+        call::<VerifiedTenant>(&app(empty_default), Some(("x-tenant-id", "")), None).await,
+        (
+            StatusCode::BAD_REQUEST,
+            json!({"error": "Missing required header: x-tenant-id"})
+        )
+    );
+    let with_default = Arc::new(SchemaProvider::new(SchemaConfig {
+        default_tenant_id: Some("fallback-tenant".into()),
+        ..SchemaConfig::default()
+    }));
+    assert_eq!(
+        call::<VerifiedTenant>(&app(with_default), Some(("x-tenant-id", "")), None).await,
+        (StatusCode::OK, json!("fallback-tenant"))
+    );
+
+    // VerifiedTenant mismatch rejected with 403; second SchemaProvider catalog is isolated.
+    let strict = Arc::new(SchemaProvider::default());
+    let tenant = strict.create_tenant(input("rust-strict")).await.unwrap();
+    assert_eq!(
+        call(
+            &app(strict.clone()),
+            Some(("x-tenant-id", &tenant.id)),
+            Some(VerifiedTenant("other-tenant".into()))
+        )
+        .await,
+        (
+            StatusCode::FORBIDDEN,
+            json!({"error": format!("Not authorized for tenant: {}", tenant.id)})
+        )
+    );
+    assert!(
+        open.list_tenants()
+            .await
+            .unwrap()
+            .iter()
+            .all(|t| t.id != tenant.id)
+    );
+}

@@ -4,7 +4,10 @@ use std::{
     time::Duration,
 };
 
-use molecule_api_http::outbound::{PublicDns, is_private_dns_error, is_private_host};
+use molecule_api_http::{
+    content_encoding::{BodyDecodeError, decode_bounded},
+    outbound::{PublicDns, is_private_dns_error, is_private_host},
+};
 use reqwest::{Client, header, redirect::Policy};
 use url::Url;
 
@@ -147,6 +150,7 @@ pub struct Transport {
     client: Client,
     options: FetchOptions,
     accept: &'static str,
+    accept_language: Option<&'static str>,
 }
 
 impl Transport {
@@ -173,7 +177,13 @@ impl Transport {
             client,
             options,
             accept,
+            accept_language: Some("en;q=0.9, *;q=0.5"),
         })
+    }
+
+    pub fn with_accept_language(mut self, accept_language: Option<&'static str>) -> Self {
+        self.accept_language = accept_language;
+        self
     }
 
     pub async fn get(&self, input: &str) -> Result<Fetched, FetchError> {
@@ -201,7 +211,20 @@ impl Transport {
                 current.as_str(),
             ));
         }
-        let bytes = Self::read(response, &current, deadline, self.options.max_body_bytes).await?;
+        let response_headers = response.headers().clone();
+        let compressed = response_headers.contains_key(header::CONTENT_ENCODING);
+        let wire_limit = if compressed {
+            self.options.max_body_bytes.clamp(1024, 16 * 1024 * 1024)
+        } else {
+            self.options.max_body_bytes
+        };
+        let mut bytes = Self::read(response, &current, deadline, wire_limit).await?;
+        if compressed {
+            bytes = decode_bounded(&response_headers, bytes, self.options.max_body_bytes.max(1))
+                .await
+                .map_err(|_| FetchError::new(FetchCode::FetchFailed, current.as_str()))?;
+            bytes.truncate(self.options.max_body_bytes);
+        }
         let text = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
         Ok(Fetched {
             body: String::from_utf8_lossy(text).into_owned(),
@@ -214,6 +237,8 @@ impl Transport {
         let (response, current, deadline) = self.request(input).await?;
         let status_code = response.status().as_u16();
         let content_type = content_type(&response).map(str::to_owned);
+        let response_headers = response.headers().clone();
+        let compressed = response_headers.contains_key(header::CONTENT_ENCODING);
         let body = Self::read(
             response,
             &current,
@@ -224,6 +249,19 @@ impl Transport {
         if body.len() > self.options.max_body_bytes {
             return Err(FetchError::new(FetchCode::BodyTooLarge, current.as_str()));
         }
+        let body = if compressed {
+            decode_bounded(&response_headers, body, self.options.max_body_bytes)
+                .await
+                .map_err(|error| {
+                    let code = match error {
+                        BodyDecodeError::TooLarge => FetchCode::BodyTooLarge,
+                        BodyDecodeError::InvalidData => FetchCode::FetchFailed,
+                    };
+                    FetchError::new(code, current.as_str())
+                })?
+        } else {
+            body
+        };
         Ok(PageResponse {
             body,
             final_url: current,
@@ -244,12 +282,15 @@ impl Transport {
             .ok_or_else(|| timed_out(&current))?;
         loop {
             validate_url(&current, self.options.network)?;
-            let task = self
+            let mut builder = self
                 .client
                 .get(current.clone())
                 .header(header::ACCEPT, self.accept)
-                .header(header::ACCEPT_LANGUAGE, "en;q=0.9, *;q=0.5")
-                .send();
+                .header(header::ACCEPT_ENCODING, "gzip, deflate, br");
+            if let Some(accept_language) = self.accept_language {
+                builder = builder.header(header::ACCEPT_LANGUAGE, accept_language);
+            }
+            let task = builder.send();
             let response = tokio::time::timeout_at(deadline, task)
                 .await
                 .map_err(|_| timed_out(&current))?

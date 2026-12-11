@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use chrono::{DateTime, Datelike, Timelike, Utc};
 use molecule_api::reporting::ReportError;
 
@@ -45,8 +47,15 @@ impl Cron {
     }
 }
 
-fn field(raw: &str, minimum: u32, maximum: u32) -> Result<u64, ReportError> {
-    let mut bits = 0;
+pub fn parse_cron_field(
+    raw: &str,
+    minimum: u32,
+    maximum: u32,
+) -> Result<BTreeSet<u32>, ReportError> {
+    if minimum > maximum {
+        return Err(ReportError::InvalidSchedule);
+    }
+    let mut values = BTreeSet::new();
     for choice in raw.split(',') {
         let (range, step) = choice
             .split_once('/')
@@ -68,8 +77,20 @@ fn field(raw: &str, minimum: u32, maximum: u32) -> Result<u64, ReportError> {
             return Err(ReportError::InvalidSchedule);
         }
         for value in (start..=end).step_by(amount) {
-            bits |= 1u64 << value;
+            values.insert(value);
         }
+    }
+    Ok(values)
+}
+
+pub fn cron_matches(expr: &str, instant: DateTime<Utc>) -> Result<bool, ReportError> {
+    Ok(Cron::parse(expr)?.matches(instant))
+}
+
+fn field(raw: &str, minimum: u32, maximum: u32) -> Result<u64, ReportError> {
+    let mut bits = 0u64;
+    for value in parse_cron_field(raw, minimum, maximum)? {
+        bits |= 1u64 << value;
     }
     Ok(bits)
 }

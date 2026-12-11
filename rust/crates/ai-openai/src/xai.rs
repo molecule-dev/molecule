@@ -304,4 +304,115 @@ mod tests {
             matches!(&events[0], Event::Done{usage, ..} if usage.input_tokens == 15 && usage.output_tokens == 9 && usage.web_search_requests == Some(2))
         );
     }
+
+    #[tokio::test]
+    async fn xai_responses_stub_emits_reasoning_summary_and_replays_tool_items() {
+        use axum::{Json, Router, extract::State, response::IntoResponse, routing::post};
+        use molecule_api::ai::Block;
+        use tokio::{net::TcpListener, sync::mpsc};
+
+        let (tx, mut observed) = mpsc::unbounded_channel();
+        let router = Router::new()
+            .route(
+                "/v1/responses",
+                post(
+                    move |State(tx): State<mpsc::UnboundedSender<Value>>, Json(body): Json<Value>| async move {
+                        tx.send(body.clone()).unwrap();
+                        Json(json!({
+                            "id": "xai-resp-1",
+                            "model": "grok-4.7",
+                            "user": body["user"],
+                            "output": [
+                                {"type": "reasoning", "encrypted_content": "enc-1", "summary": [{"text": "  weighed facts  "}]},
+                                {"type": "web_search_call", "id": "ws-1", "status": "completed"},
+                                {"type": "function_call", "call_id": "fc-1", "name": "lookup", "arguments": "{\"q\":\"rust\"}"},
+                                {"type": "message", "content": [{"type": "output_text", "text": "done"}]}
+                            ],
+                            "usage": {
+                                "input_tokens": 30,
+                                "output_tokens": 11,
+                                "input_tokens_details": {"cached_tokens": 5},
+                                "output_tokens_details": {"reasoning_tokens": 4},
+                                "server_side_tool_usage_details": {"web_search_calls": 1}
+                            }
+                        }))
+                        .into_response()
+                    },
+                ),
+            )
+            .with_state(tx);
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base_url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+        let mut provider = Xai::new(
+            Some("rust-xai-fixture"),
+            XaiOptions {
+                base_url,
+                ..XaiOptions::default()
+            },
+        )
+        .unwrap();
+        provider.0.as_mut().unwrap().official = true;
+
+        let req = Chat {
+            stream: false,
+            end_user_id: Some("rust-user".into()),
+            server_tools: vec![ServerTool {
+                kind: "web_search".into(),
+                name: "search".into(),
+                options: Map::new(),
+            }],
+            ..Chat::default()
+        };
+        let events = provider
+            .chat(req.clone())
+            .map(Result::unwrap)
+            .collect::<Vec<_>>()
+            .await;
+        assert!(
+            events
+                .iter()
+                .any(|e| matches!(e, Event::Thinking { content } if content == "weighed facts"))
+        );
+        let sig = events
+            .iter()
+            .find_map(|e| match e {
+                Event::ToolUse { signature, .. } => signature.clone(),
+                _ => None,
+            })
+            .unwrap();
+        assert!(sig.starts_with("xai-responses-items:v1:"));
+        assert!(matches!(
+            events.last(),
+            Some(Event::Done { usage, .. })
+                if usage.input_tokens == 25
+                    && usage.output_tokens == 11
+                    && usage.reasoning_output_tokens == Some(4)
+                    && usage.web_search_requests == Some(1)
+        ));
+        let _ = observed.try_recv().unwrap();
+
+        let _ = provider
+            .chat(Chat {
+                messages: vec![Message {
+                    role: Role::Assistant,
+                    reasoning: None,
+                    content: Content::Blocks(vec![Block::ToolUse {
+                        id: "fc-1".into(),
+                        name: "lookup".into(),
+                        input: json!({"q": "rust"}),
+                        signature: Some(sig),
+                    }]),
+                }],
+                ..req
+            })
+            .collect::<Vec<_>>()
+            .await;
+        let replay = observed.try_recv().unwrap();
+        assert_eq!(replay["input"][0]["type"], "reasoning");
+        assert_eq!(replay["input"][1]["type"], "web_search_call");
+        assert_eq!(replay["input"][2]["type"], "function_call");
+        server.abort();
+    }
 }

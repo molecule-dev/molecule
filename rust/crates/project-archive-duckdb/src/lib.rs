@@ -17,6 +17,8 @@ use molecule_api::project_archive::{
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 
 pub const KIND: &str = "duckdb";
+pub const PART_PREFIX: &str = "database/duckdb/";
+pub const WAL_SUFFIX: &str = ".wal";
 const ENCODE: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'-')
     .remove(b'_')
@@ -239,6 +241,7 @@ fn subtract_size(remaining: usize, size: u64) -> Result<usize, Error> {
         .ok_or(Error::SizeLimit)
 }
 
-fn part_name(id: &str) -> String {
-    format!("database/duckdb/{}", utf8_percent_encode(id, ENCODE))
+/// Compute the archive part path for a DuckDB database or WAL file path.
+pub fn part_name(id: &str) -> String {
+    format!("{PART_PREFIX}{}", utf8_percent_encode(id, ENCODE))
 }

@@ -392,3 +392,108 @@ async fn openai_live_responses_stream_reports_text_and_usage() {
         "missing live text or usage"
     );
 }
+
+#[tokio::test]
+async fn openai_registers_secrets_observes_rate_limits_and_classifies_stream_and_http_errors() {
+    use std::sync::Mutex;
+
+    use molecule_api::ai::RateLimitEvent;
+    use molecule_api::secrets::Definitions;
+
+    let definitions = Definitions::default();
+    OpenAi::register_secrets(&definitions);
+    let def = definitions.get("OPENAI_API_KEY").unwrap();
+    assert!(def.required);
+    assert_eq!(
+        def.help_url.as_deref(),
+        Some("https://platform.openai.com/api-keys")
+    );
+
+    let app = Router::new().route(
+        "/v1/chat/completions",
+        post(|Json(body): Json<Value>| async move {
+            match body["model"].as_str().unwrap_or_default() {
+                "rust-rate" => (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    [(header::RETRY_AFTER, "0")],
+                    Json(json!({"error":{"type":"rate_limit_error","message":"slow down"}})),
+                )
+                    .into_response(),
+                "rust-context" => (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({"error":{"message":"maximum context length exceeded"}})),
+                )
+                    .into_response(),
+                "rust-bad-req" => (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({"error":{"message":"invalid parameter"}})),
+                )
+                    .into_response(),
+                "rust-stream-capacity" => stream_response(
+                    &[json!({"error":{"code":529,"message":"upstream capacity exhausted"}})],
+                    false,
+                ),
+                "rust-stream-rate" => stream_response(
+                    &[json!({"error":{"type":"upstream","message":"hit rate limit 429"}})],
+                    false,
+                ),
+                _ => (StatusCode::UNAUTHORIZED, Json(json!({}))).into_response(),
+            }
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let reports = Arc::new(Mutex::new(Vec::<RateLimitEvent>::new()));
+    let captured = reports.clone();
+    let ai = provider(endpoint, Some("rust-openai-local-fixture"), None).with_rate_limit_observer(
+        Arc::new(move |event| captured.lock().unwrap().push(event.clone())),
+    );
+
+    for (model, expected) in [
+        (
+            "rust-rate",
+            "AI rate limit exceeded. Please try again shortly.",
+        ),
+        (
+            "rust-context",
+            "Conversation too long for the model's context window.",
+        ),
+        (
+            "rust-bad-req",
+            "AI request was invalid — check the model and request parameters.",
+        ),
+        (
+            "rust-stream-capacity",
+            "AI service is temporarily overloaded. Please try again in a moment.",
+        ),
+        (
+            "rust-stream-rate",
+            "AI rate limit exceeded. Please try again shortly.",
+        ),
+        ("rust-unauth", "AI service configuration error."),
+    ] {
+        let events = ai
+            .chat(input(model))
+            .map(|event| event.unwrap())
+            .collect::<Vec<_>>()
+            .await;
+        assert!(
+            matches!(events.last(), Some(Event::Error { message, .. }) if message == expected)
+                && !events
+                    .iter()
+                    .any(|event| matches!(event, Event::Done { .. })),
+            "unexpected events for {model}: {}",
+            serde_json::to_string(&events).unwrap()
+        );
+    }
+
+    let reports = reports.lock().unwrap();
+    assert_eq!(reports.len(), 4);
+    assert!(reports[0].will_retry);
+    assert!(!reports[3].will_retry);
+    assert_eq!(reports[0].provider, "openai");
+    assert_eq!(reports[0].status, 429);
+    server.abort();
+}

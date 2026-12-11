@@ -28,6 +28,15 @@ pub fn set_async_provider(
     set_provider(registry, Arc::new(AsyncAdapter(provider)))
 }
 
+/// Sign synchronously through the bonded JWT provider (mirrors `@molecule/api-jwt/session` `signSync`).
+pub fn sign_sync(
+    registry: &Registry,
+    payload: Claims,
+    options: SignOptions,
+) -> Result<String, JwtError> {
+    get_provider(registry)?.sign(payload, options)
+}
+
 pub async fn sign_session(
     registry: &Registry,
     payload: Claims,

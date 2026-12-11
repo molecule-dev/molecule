@@ -26,6 +26,168 @@ async fn sqlite_activity_feed_preserves_actor_identity_filters_and_independent_s
 }
 
 #[tokio::test]
+async fn sqlite_activity_feed_validates_payloads_paginates_timelines_and_tracks_post_seen_unseen() {
+    let db: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let key = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::new(db.clone(), &key, AuthConfig::default())
+        .await
+        .unwrap();
+    let store = ActivityStore::open(db.clone(), Dialect::Sqlite)
+        .await
+        .unwrap();
+    let app = auth
+        .router()
+        .merge(ActivityFeeds::new(store, auth, Arc::new(Registry::default())).router());
+    let (_, alice_token) = signup(&app, "rust-act-alice").await;
+    let (_, bob_token) = signup(&app, "rust-act-bob").await;
+
+    // Validation bounds: >255 chars, non-object metadata, invalid mark-seen payloads
+    let too_long = "x".repeat(256);
+    for body in [
+        json!({"action": too_long, "resourceType": "post", "resourceId": "p1"}),
+        json!({"action": "ok", "resourceType": too_long, "resourceId": "p1"}),
+        json!({"action": "ok", "resourceType": "post", "resourceId": too_long}),
+        json!({"action": "ok", "resourceType": "post", "resourceId": "p1", "metadata": null}),
+        json!({"action": "ok", "resourceType": "post", "resourceId": "p1", "metadata": []}),
+        json!({"action": "ok", "resourceType": "post", "resourceId": "p1", "metadata": "bad"}),
+    ] {
+        let (status, resp) = call(&app, "POST", "/activities", Some(&alice_token), body).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(resp["errorKey"], "activityFeed.error.validationFailed");
+    }
+    for body in [
+        json!({}),
+        json!({"upToId": ""}),
+        json!({"upToId": too_long}),
+    ] {
+        let (status, resp) = call(&app, "POST", "/activities/seen", Some(&alice_token), body).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(resp["errorKey"], "activityFeed.error.validationFailed");
+    }
+
+    // Create 3 activities for one resource at strictly increasing timestamps
+    let mut ids = Vec::new();
+    for (index, action) in ["created", "edited", "published"].into_iter().enumerate() {
+        let (status, created) = call(
+            &app,
+            "POST",
+            "/activities",
+            Some(&alice_token),
+            json!({
+                "action": action,
+                "resourceType": "doc",
+                "resourceId": "doc-42",
+                "metadata": {"step": index}
+            }),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+        let at = DateTime::from_timestamp(1_795_000_000 + index as i64 * 10, 0).unwrap();
+        db.query(
+            "UPDATE activities SET \"createdAt\" = $1 WHERE id = $2",
+            &[Parameter::Timestamp(at), Parameter::Uuid(id)],
+        )
+        .await
+        .unwrap();
+        ids.push(id);
+    }
+
+    // Back-to-back pagination over timeline is stable with no skips/duplicates and clamps limit
+    let p0 = call(
+        &app,
+        "GET",
+        "/activities/doc/doc-42?limit=1&offset=0",
+        Some(&bob_token),
+        Value::Null,
+    )
+    .await;
+    let p1 = call(
+        &app,
+        "GET",
+        "/activities/doc/doc-42?limit=1&offset=1",
+        Some(&bob_token),
+        Value::Null,
+    )
+    .await;
+    let p2 = call(
+        &app,
+        "GET",
+        "/activities/doc/doc-42?limit=1&offset=2",
+        Some(&bob_token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(p0.1["total"], 3);
+    assert_eq!(p0.1["data"][0]["id"], ids[2].to_string());
+    assert_eq!(p1.1["data"][0]["id"], ids[1].to_string());
+    assert_eq!(p2.1["data"][0]["id"], ids[0].to_string());
+
+    let clamped = call(
+        &app,
+        "GET",
+        "/activities/doc/doc-42?limit=999999&offset=bad",
+        Some(&bob_token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(clamped.1["limit"], 500);
+    assert_eq!(clamped.1["offset"], 0);
+    assert_eq!(clamped.1["data"].as_array().unwrap().len(), 3);
+
+    // Invalid limit=0 defaults to 20
+    let fallback = call(
+        &app,
+        "GET",
+        "/activities/feed?limit=0&offset=-5",
+        Some(&bob_token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(fallback.1["limit"], 20);
+    assert_eq!(fallback.1["offset"], 0);
+
+    // Mark seen up to latest -> unseen drops to 0, then a new activity raises it back to 1
+    assert_eq!(count(&app, &alice_token).await, 3);
+    assert_eq!(count(&app, &bob_token).await, 3);
+    let (seen_status, _) = call(
+        &app,
+        "POST",
+        "/activities/seen",
+        Some(&alice_token),
+        json!({"upToId": ids[2]}),
+    )
+    .await;
+    assert_eq!(seen_status, StatusCode::NO_CONTENT);
+    assert_eq!(count(&app, &alice_token).await, 0);
+    assert_eq!(count(&app, &bob_token).await, 3);
+
+    let (post_status, later) = call(
+        &app,
+        "POST",
+        "/activities",
+        Some(&bob_token),
+        json!({"action": "commented", "resourceType": "doc", "resourceId": "doc-42"}),
+    )
+    .await;
+    assert_eq!(post_status, StatusCode::CREATED);
+    let later_id: Uuid = later["id"].as_str().unwrap().parse().unwrap();
+    let later_at = DateTime::from_timestamp(1_795_000_100, 0).unwrap();
+    db.query(
+        "UPDATE activities SET \"createdAt\" = $1 WHERE id = $2",
+        &[Parameter::Timestamp(later_at), Parameter::Uuid(later_id)],
+    )
+    .await
+    .unwrap();
+    assert_eq!(count(&app, &alice_token).await, 1);
+    assert_eq!(count(&app, &bob_token).await, 4);
+}
+
+#[tokio::test]
 #[ignore = "requires MOLECULE_TEST_POSTGRESQL_URL pointing to a rust-prefixed database"]
 async fn postgres_activity_feed_preserves_actor_identity_filters_and_independent_seen_positions() {
     let url =

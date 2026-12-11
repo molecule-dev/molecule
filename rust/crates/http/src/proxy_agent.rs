@@ -128,14 +128,34 @@ pub struct Agents {
 type ProxyResolver = dyn Fn(&Url) -> Result<Option<Url>> + Send + Sync;
 
 /// The single transport to pass to an SDK when a target is proxied.
+#[derive(Clone)]
 pub enum SdkAgent {
     Http(Arc<Fetch>),
     Https(Arc<Fetch>),
 }
 
+impl SdkAgent {
+    pub fn as_fetch(&self) -> &Arc<Fetch> {
+        match self {
+            Self::Http(fetch) | Self::Https(fetch) => fetch,
+        }
+    }
+
+    pub fn into_inner(self) -> Arc<Fetch> {
+        match self {
+            Self::Http(fetch) | Self::Https(fetch) => fetch,
+        }
+    }
+}
+
 impl Agents {
     pub fn new(environment: Environment, timeout: Duration) -> Result<Self> {
         Self::with_resolver(move |target| environment.proxy_for(target), timeout)
+    }
+
+    /// Resolve proxy settings from the process environment at each lookup.
+    pub fn from_env(timeout: Duration) -> Result<Self> {
+        Self::with_resolver(|target| Environment::from_env().proxy_for(target), timeout)
     }
 
     /// Resolve the application's proxy configuration at each lookup.
@@ -168,8 +188,21 @@ impl Agents {
         (self.proxy_for)(target)
     }
 
+    /// Resolve the proxy URL for a string target, returning `Ok(None)` for non-absolute URLs.
+    pub fn proxy_url_str(&self, target: &str) -> Result<Option<Url>> {
+        let Ok(parsed) = Url::parse(target) else {
+            return Ok(None);
+        };
+        self.proxy_url(&parsed)
+    }
+
     pub fn should_proxy(&self, target: &Url) -> Result<bool> {
         self.proxy_url(target).map(|proxy| proxy.is_some())
+    }
+
+    /// Report whether a string target would use a proxy, returning `Ok(false)` for non-absolute URLs.
+    pub fn should_proxy_str(&self, target: &str) -> Result<bool> {
+        self.proxy_url_str(target).map(|proxy| proxy.is_some())
     }
 
     /// Select the matching SDK transport. `None` leaves the SDK's default in place.
@@ -181,6 +214,14 @@ impl Agents {
         };
         self.for_target(target, keep_alive)
             .map(|agent| agent.map(transport))
+    }
+
+    /// Select the matching SDK transport for a string target, returning `Ok(None)` for non-absolute URLs.
+    pub fn for_sdk_str(&self, target: &str, keep_alive: bool) -> Result<Option<SdkAgent>> {
+        let Ok(parsed) = Url::parse(target) else {
+            return Ok(None);
+        };
+        self.for_sdk(&parsed, keep_alive)
     }
 
     pub fn for_target(&self, target: &Url, keep_alive: bool) -> Result<Option<Arc<Fetch>>> {
@@ -205,6 +246,14 @@ impl Agents {
         });
         cache.insert(key, fetch.clone());
         Ok(Some(fetch))
+    }
+
+    /// Resolve a cached proxied transport for a string target, returning `Ok(None)` for non-absolute URLs.
+    pub fn for_target_str(&self, target: &str, keep_alive: bool) -> Result<Option<Arc<Fetch>>> {
+        let Ok(parsed) = Url::parse(target) else {
+            return Ok(None);
+        };
+        self.for_target(&parsed, keep_alive)
     }
 
     /// Drop idle sockets even if an SDK still holds a previously returned client.

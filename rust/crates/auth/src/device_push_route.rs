@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use axum::{
     Extension, Json,
+    extract::State,
     http::StatusCode,
     response::{IntoResponse, Response},
 };
@@ -13,10 +14,15 @@ use molecule_api::{
 };
 use serde_json::{Map, Value, json};
 
-pub(super) async fn public_key(bonds: Option<Extension<Arc<Registry>>>) -> Response {
-    let Some(Extension(bonds)) = bonds else {
-        return unavailable(None, StatusCode::NOT_FOUND);
-    };
+use super::Inner;
+
+pub(super) async fn public_key(
+    State(state): State<Arc<Inner>>,
+    bonds: Option<Extension<Arc<Registry>>>,
+) -> Response {
+    let bonds = bonds
+        .map(|Extension(bonds)| bonds)
+        .unwrap_or_else(|| Arc::clone(&state.bonds));
     let Some(provider) = bonds.get(PUSH) else {
         return unavailable(Some(&bonds), StatusCode::NOT_FOUND);
     };

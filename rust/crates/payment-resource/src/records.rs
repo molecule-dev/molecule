@@ -9,9 +9,12 @@ use molecule_api::database::{
     Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, Transaction,
 };
 use molecule_api::payments::{
-    CustomerPayment, PaymentAccountLookup, PaymentError, RecurringReceipt,
+    CustomerPayment, PaymentAccountLookup, PaymentError, PaymentRecordInput, PaymentRecordService,
+    RecurringReceipt,
 };
+use molecule_api::resource::Resource;
 use molecule_api_auth::constant_time_equal;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -28,10 +31,12 @@ const SCHEMA: &str = r#"CREATE TABLE IF NOT EXISTS payments (
     receipt TEXT
 )"#;
 
-const INDEXES: [&str; 3] = [
+const INDEXES: [&str; 5] = [
     r#"CREATE UNIQUE INDEX IF NOT EXISTS "payments_platformKey_transactionId_unique" ON payments ("platformKey", "transactionId")"#,
     r#"CREATE INDEX IF NOT EXISTS "payments_userId_index" ON payments ("userId", "platformKey", "updatedAt" DESC)"#,
     r#"CREATE INDEX IF NOT EXISTS "payments_productId_index" ON payments ("productId")"#,
+    r#"CREATE INDEX IF NOT EXISTS "payments_createdAt_index" ON payments ("createdAt")"#,
+    r#"CREATE INDEX IF NOT EXISTS "payments_updatedAt_index" ON payments ("updatedAt")"#,
 ];
 
 const RECEIPT_OWNERS: &str = r#"CREATE TABLE IF NOT EXISTS "paymentReceiptOwners" (
@@ -42,10 +47,73 @@ const RECEIPT_OWNERS: &str = r#"CREATE TABLE IF NOT EXISTS "paymentReceiptOwners
     PRIMARY KEY ("platformKey", "reference")
 )"#;
 
+/// Metadata for the `Payment` resource (`@molecule/api-resource-payment`).
+pub fn payment_resource() -> Resource {
+    Resource::new("Payment", "payments")
+}
+
+/// Resource name/table constants matching `@molecule/api-resource-payment/resource.ts`.
+pub const PAYMENT_RESOURCE: (&str, &str) = ("Payment", "payments");
+
+/// Wire shape of a stored payment record (`@molecule/api-resource-payment/types.ts`).
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PaymentProps {
+    pub id: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub user_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transaction_id: Option<String>,
+    pub product_id: String,
+    #[serde(default)]
+    pub platform_key: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt: Option<String>,
+}
+
+/// Creation payload for a payment record.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatePaymentProps {
+    pub user_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transaction_id: Option<String>,
+    pub product_id: String,
+    #[serde(default)]
+    pub platform_key: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt: Option<String>,
+}
+
+/// Partial update payload for a payment record.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdatePaymentProps {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub product_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt: Option<String>,
+}
+
 pub(crate) struct ReceiptPayment<'a> {
     pub(crate) user: Uuid,
     pub(crate) transaction: &'a str,
     pub(crate) product: &'a str,
+    pub(crate) data: Value,
+}
+
+pub(crate) struct OwnedPaymentTarget {
+    pub(crate) user: Uuid,
+    pub(crate) transaction: String,
+    pub(crate) product: String,
+    pub(crate) data: Value,
 }
 
 /// A provider-verified transaction to bind to one account.
@@ -73,6 +141,59 @@ impl PaymentAccountLookup for PaymentRecords {
     ) -> Result<Option<CustomerPayment>, PaymentError> {
         self.find_by_user(user, provider)
             .await
+            .map_err(|_| PaymentError::RecordsUnavailable)
+    }
+}
+
+#[async_trait]
+impl PaymentRecordService for PaymentRecords {
+    async fn store(&self, record: PaymentRecordInput) -> Result<(), PaymentError> {
+        let transaction = record.transaction_id.as_deref().unwrap_or_default();
+        self.claim(NewRecord {
+            user: record.user_id,
+            platform: &record.platform_key,
+            transaction,
+            product: &record.product_id,
+            data: Some(&record.data),
+            receipt: record.receipt.as_deref(),
+        })
+        .await
+        .map(|_| ())
+        .map_err(|error| match error {
+            RecordError::AlreadyClaimed => PaymentError::OwnershipMismatch,
+            RecordError::InvalidRecord => PaymentError::InvalidInput,
+            RecordError::Database(_) => PaymentError::RecordsUnavailable,
+        })
+    }
+
+    async fn find_by_transaction(
+        &self,
+        platform_key: &str,
+        transaction_id: &str,
+    ) -> Result<Option<Uuid>, PaymentError> {
+        PaymentRecords::find_by_transaction(self, platform_key, transaction_id)
+            .await
+            .map_err(|_| PaymentError::RecordsUnavailable)
+    }
+
+    async fn find_by_customer_data(
+        &self,
+        platform_key: &str,
+        data_key: &str,
+        data_value: &str,
+    ) -> Result<Option<Uuid>, PaymentError> {
+        PaymentRecords::find_by_customer_data(self, platform_key, data_key, data_value)
+            .await
+            .map_err(|error| match error {
+                RecordError::AlreadyClaimed => PaymentError::OwnershipMismatch,
+                _ => PaymentError::RecordsUnavailable,
+            })
+    }
+
+    async fn delete_by_user(&self, user: Uuid) -> Result<(), PaymentError> {
+        PaymentRecords::delete_by_user(self, user)
+            .await
+            .map(|_| ())
             .map_err(|_| PaymentError::RecordsUnavailable)
     }
 }
@@ -334,6 +455,43 @@ impl PaymentRecords {
     }
 }
 
+pub(crate) async fn find_payment_target_by_customer_id(
+    transaction: &mut dyn Transaction,
+    platform: &str,
+    customer_id: &str,
+) -> Result<Option<OwnedPaymentTarget>, RecordError> {
+    let result = transaction
+        .query(
+            r#"SELECT "userId", "productId", "transactionId", data
+               FROM payments
+               WHERE "platformKey" = $1 AND data ->> $2 = $3
+               ORDER BY "updatedAt" DESC, "transactionId""#,
+            &[
+                Parameter::Text(platform),
+                Parameter::Text("customerId"),
+                Parameter::Text(customer_id),
+            ],
+        )
+        .await?;
+    let mut selected: Option<OwnedPaymentTarget> = None;
+    for row in &result.rows {
+        let target = read_payment_target(row)?;
+        if let Some(existing) = &selected {
+            if existing.user != target.user {
+                return Err(RecordError::AlreadyClaimed);
+            }
+        } else {
+            selected = Some(OwnedPaymentTarget {
+                user: target.user,
+                transaction: target.transaction.to_owned(),
+                product: target.product.to_owned(),
+                data: target.data,
+            });
+        }
+    }
+    Ok(selected)
+}
+
 pub(crate) async fn recurring_receipt_rows(
     transaction: &mut dyn Transaction,
     platform: &str,
@@ -342,7 +500,7 @@ pub(crate) async fn recurring_receipt_rows(
     let prefix = format!("{}..", identity.reference);
     Ok(transaction
         .query(
-            r#"SELECT "userId", "productId", "transactionId", receipt,
+            r#"SELECT "userId", "productId", "transactionId", receipt, data,
                       data ->> $4 AS fingerprint
                FROM payments WHERE "platformKey" = $1
                  AND ("transactionId" = $2 OR substr("transactionId", 1, length($3)) = $3)
@@ -405,10 +563,16 @@ pub(crate) fn read_payment_target(row: &Row) -> Result<ReceiptPayment<'_>, Recor
     else {
         return Err(RecordError::InvalidRecord);
     };
+    let data = match row.get("data") {
+        Some(Cell::Json(data)) => data.clone(),
+        Some(Cell::Text(text)) => serde_json::from_str(text).unwrap_or(Value::Null),
+        _ => Value::Null,
+    };
     Ok(ReceiptPayment {
         user: user_id(row)?,
         transaction,
         product,
+        data,
     })
 }
 

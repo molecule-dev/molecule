@@ -65,7 +65,7 @@ pub(crate) fn body(
     api: Api,
     vendor: Vendor,
 ) -> Value {
-    let mut body = if matches!(vendor, Vendor::Xai | Vendor::Local) && api == Api::ChatCompletions {
+    let mut body = if vendor == Vendor::Xai && api == Api::ChatCompletions {
         serde_json::Map::new()
     } else {
         std::mem::take(&mut params.extra_body)
@@ -109,7 +109,7 @@ pub(crate) fn body(
         body.insert(field.to_owned(), user.into());
     }
     if let Some(temperature) = params.temperature.filter(|_| {
-        if vendor == Vendor::Moonshot && api == Api::Responses {
+        if matches!(vendor, Vendor::Moonshot | Vendor::MiniMax) && api == Api::Responses {
             return false;
         }
         !(matches!(vendor, Vendor::Xai | Vendor::DeepSeek | Vendor::Zhipu)
@@ -228,6 +228,17 @@ pub(crate) fn body(
                     Some(Value::Object(config))
                 }));
             }
+            if vendor == Vendor::Local {
+                let stops = params
+                    .stop
+                    .iter()
+                    .filter(|value| !value.is_empty())
+                    .take(4)
+                    .collect::<Vec<_>>();
+                if !stops.is_empty() {
+                    body.insert("stop".to_owned(), json!(stops));
+                }
+            }
             if vendor == Vendor::Zhipu {
                 tools.extend(params.server_tools.iter().map(|tool| {
                     let kind = tool.kind.as_str();
@@ -345,7 +356,11 @@ fn chat_messages(params: &Chat, vendor: Vendor) -> Vec<Value> {
         let add_reasoning = |mut value: Value| {
             let deepseek_reasoning = vendor == Vendor::DeepSeek && params.thinking.is_some();
             let moonshot_reasoning = vendor == Vendor::Moonshot
-                && (message.reasoning.is_some() || !value["tool_calls"].is_null());
+                && (message
+                    .reasoning
+                    .as_deref()
+                    .is_some_and(|text| !text.is_empty())
+                    || !value["tool_calls"].is_null());
             if matches!(role, Role::Assistant) && (deepseek_reasoning || moonshot_reasoning) {
                 value["reasoning_content"] =
                     message.reasoning.as_deref().unwrap_or_default().into();

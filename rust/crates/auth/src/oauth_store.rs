@@ -54,7 +54,15 @@ pub(super) async fn initialize(database: &dyn Database) -> Result<(), DatabaseEr
 }
 
 pub(crate) enum OAuthLogin {
-    SignedIn { user: Box<User>, device: Uuid },
+    SignedIn {
+        user: Box<User>,
+        device: Uuid,
+        new_device: bool,
+        created_user: bool,
+        linked: bool,
+        oauth_server: String,
+        oauth_id: String,
+    },
     EmailCollision,
     TwoFactorRequired,
 }
@@ -156,6 +164,7 @@ impl Store {
         let at = AccountTimestamp::now();
         let mut tx = self.database.begin().await?;
         let mut reclaimed = false;
+        let mut created_user = false;
         let user = if let Some(row) = select_identity(tx.as_mut(), &profile).await? {
             backfill_existing(tx.as_mut(), self.columns, &row, &profile, &at).await?
         } else if let Some(row) = select_email(tx.as_mut(), profile.email.as_deref()).await? {
@@ -172,6 +181,7 @@ impl Store {
             reclaimed = true;
             user
         } else if let Some(user) = insert_user(tx.as_mut(), self.columns, &profile, &at).await? {
+            created_user = true;
             user
         } else {
             tx.rollback().await?;
@@ -181,10 +191,25 @@ impl Store {
             tx.commit().await?;
             return Ok(OAuthLogin::TwoFactorRequired);
         }
-        let id = AccountId::new(Uuid::new_v4());
+        let candidate = Uuid::new_v4();
+        let id = AccountId::new(candidate);
         let user_id = AccountId::new(user.id);
         let device = if self.columns == AccountColumns::PostgresNative {
             self.columns.lock_devices(tx.as_mut(), &user_id).await?;
+            let permitted = tx
+                .query(
+                    r#"SELECT id FROM users WHERE id = $1 AND NOT "twoFactorEnabled" AND "oauthServer" = $2 AND "oauthId" = $3"#,
+                    &[
+                        self.columns.id(&user_id),
+                        Parameter::Text(profile.provider),
+                        Parameter::Text(profile.subject),
+                    ],
+                )
+                .await?;
+            if permitted.rows.is_empty() {
+                tx.rollback().await?;
+                return Ok(OAuthLogin::TwoFactorRequired);
+            }
             self.legacy_device(tx.as_mut(), &user_id, &id, device_name, &at)
                 .await?
         } else {
@@ -206,6 +231,11 @@ impl Store {
         Ok(OAuthLogin::SignedIn {
             user: Box::new(user),
             device,
+            new_device: device == candidate,
+            created_user,
+            linked: reclaimed,
+            oauth_server: profile.provider.to_owned(),
+            oauth_id: profile.subject.to_owned(),
         })
     }
 }

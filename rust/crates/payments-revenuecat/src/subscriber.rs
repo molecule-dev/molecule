@@ -2,20 +2,51 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, SecondsFormat, Utc};
-use http::{Method, header};
+use http::{HeaderMap, Method, header};
 use indexmap::IndexMap;
 use molecule_api::{
     http::HttpError,
     payments::{
-        NormalizedSubscription, PaymentError, PaymentProvider, SubscriptionStatus,
-        VerificationFlow, VerifiedSubscription,
+        NormalizedSubscription, NotificationAuthentication, PaymentError, PaymentNotification,
+        PaymentProvider, SubscriptionStatus, VerificationFlow, VerifiedSubscription,
     },
+    secrets::{ConfigNotConfigured, Definition, Definitions},
 };
 use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, json, send};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json as value};
 use url::Url;
 use uuid::Uuid;
+
+use crate::webhook::WebhookAuthentication;
+
+/// Default RevenueCat REST API v1 base URL.
+pub const REVENUECAT_API_BASE_URL: &str = "https://api.revenuecat.com/v1";
+
+/// Register RevenueCat secret definitions in the application's secrets registry.
+pub fn register_secrets(definitions: &Definitions) {
+    let mut secret_key = Definition::required(
+        "REVENUECAT_SECRET_API_KEY",
+        "RevenueCat Secret API key (v1) for server-side subscriber verification.",
+    );
+    secret_key.help_url = Some("https://app.revenuecat.com/".to_owned());
+
+    let mut webhook_auth = Definition::required(
+        "REVENUECAT_WEBHOOK_AUTHORIZATION",
+        "Shared Authorization header value configured on RevenueCat webhooks.",
+    );
+    webhook_auth.required = false;
+    webhook_auth.help_url = Some("https://app.revenuecat.com/".to_owned());
+
+    let mut webhook_secret = Definition::required(
+        "REVENUECAT_WEBHOOK_SIGNING_SECRET",
+        "HMAC-SHA256 signing secret configured for X-RevenueCat-Webhook-Signature verification.",
+    );
+    webhook_secret.required = false;
+    webhook_secret.help_url = Some("https://app.revenuecat.com/".to_owned());
+
+    definitions.register_many([secret_key, webhook_auth, webhook_secret]);
+}
 
 pub struct Config {
     pub base_url: String,
@@ -26,7 +57,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            base_url: "https://api.revenuecat.com/v1".into(),
+            base_url: REVENUECAT_API_BASE_URL.into(),
             allow_sandbox: false,
             timeout: Duration::from_secs(30),
         }
@@ -36,11 +67,13 @@ impl Default for Config {
 pub struct RevenueCat {
     http: Option<ServiceClient>,
     allow_sandbox: bool,
+    webhook: Option<WebhookAuthentication>,
 }
 
 impl RevenueCat {
     pub fn new(key: Option<&str>, config: Config) -> Result<Self, PaymentError> {
-        let endpoint = Url::parse(&config.base_url).map_err(|_| HttpError::InvalidConfiguration)?;
+        let normalized_url = config.base_url.trim_end_matches('/');
+        let endpoint = Url::parse(normalized_url).map_err(|_| HttpError::InvalidConfiguration)?;
         if !secure_endpoint(&endpoint) {
             return Err(HttpError::InvalidConfiguration.into());
         }
@@ -57,27 +90,43 @@ impl RevenueCat {
         Ok(Self {
             http,
             allow_sandbox: config.allow_sandbox,
+            webhook: None,
         })
+    }
+
+    pub fn with_webhook_authentication(mut self, webhook: WebhookAuthentication) -> Self {
+        self.webhook = Some(webhook);
+        self
     }
 
     pub fn from_env() -> Result<Self, PaymentError> {
         let config = Config::default();
-        Self::new(
+        let webhook = WebhookAuthentication::from_env();
+        let mut provider = Self::new(
             std::env::var("REVENUECAT_SECRET_API_KEY").ok().as_deref(),
             Config {
                 base_url: std::env::var("REVENUECAT_BASE_URL")
                     .ok()
-                    .filter(|url| !url.is_empty())
+                    .filter(|url| !url.trim().is_empty())
                     .unwrap_or(config.base_url),
                 allow_sandbox: std::env::var("REVENUECAT_ALLOW_SANDBOX").as_deref() == Ok("true"),
                 ..config
             },
-        )
+        )?;
+        if webhook.is_configured() {
+            provider.webhook = Some(webhook);
+        }
+        Ok(provider)
     }
 
     /// The provider may create an empty subscriber when this ID has no history.
     pub async fn subscriber(&self, app_user_id: &str) -> Result<Subscriber, PaymentError> {
-        let http = self.http.as_ref().ok_or(PaymentError::Unsupported)?;
+        let http = self.http.as_ref().ok_or_else(|| {
+            PaymentError::NotConfigured(ConfigNotConfigured::new(
+                "REVENUECAT_SECRET_API_KEY",
+                Some("payments"),
+            ))
+        })?;
         let request = http
             .request(Method::GET, &["subscribers", app_user_id])?
             .header(header::ACCEPT, "application/json");
@@ -96,6 +145,7 @@ impl RevenueCat {
         }
         let subscriber = match self.subscriber(app_user_id).await {
             Ok(value) => value,
+            Err(error @ PaymentError::NotConfigured(_)) => return Err(error),
             Err(PaymentError::Unsupported) => return Err(PaymentError::Unsupported),
             Err(_) => return Ok(None),
         };
@@ -133,6 +183,24 @@ impl PaymentProvider for RevenueCat {
         VerificationFlow::Receipt
     }
 
+    fn notification_authentication(&self) -> NotificationAuthentication {
+        NotificationAuthentication::SignedWebhook
+    }
+
+    async fn verify_notification(
+        &self,
+        headers: &HeaderMap,
+        body: &[u8],
+    ) -> Result<Option<PaymentNotification>, PaymentError> {
+        let Some(webhook) = &self.webhook else {
+            return Err(PaymentError::NotConfigured(ConfigNotConfigured::new(
+                "REVENUECAT_WEBHOOK_SIGNING_SECRET",
+                Some("RevenueCat webhook authentication"),
+            )));
+        };
+        webhook.verify_payment_notification(headers, body, Utc::now())
+    }
+
     async fn verify_receipt(
         &self,
         subscriber: &str,
@@ -156,18 +224,44 @@ struct SubscriberResponse {
     subscriber: Subscriber,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct Subscriber {
+    #[serde(default)]
     pub original_app_user_id: Option<String>,
+    #[serde(default)]
+    pub first_seen: Option<String>,
+    #[serde(default)]
+    pub management_url: Option<String>,
+    #[serde(default)]
+    pub original_purchase_date: Option<String>,
     #[serde(default)]
     pub subscriptions: IndexMap<String, Subscription>,
     #[serde(default)]
-    entitlements: IndexMap<String, Entitlement>,
+    pub non_subscriptions: IndexMap<String, Vec<NonSubscription>>,
+    #[serde(default)]
+    pub entitlements: IndexMap<String, Entitlement>,
 }
 
-#[derive(Debug, Deserialize)]
-struct Entitlement {
-    product_identifier: String,
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct Entitlement {
+    pub product_identifier: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_date: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grace_period_expires_date: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purchase_date: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct NonSubscription {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purchase_date: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub store: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_sandbox: Option<bool>,
 }
 
 pub struct SubscriptionMatch<'a> {
@@ -213,7 +307,7 @@ impl Subscriber {
     }
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Subscription {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expires_date: Option<String>,

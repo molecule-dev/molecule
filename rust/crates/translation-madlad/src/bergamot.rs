@@ -17,16 +17,19 @@ use molecule_api::{
     http::HttpError,
 };
 use molecule_api_http::{ServiceClient, accepted, json, send};
+use regex::{Captures, Regex};
 use serde::{Deserialize, Serialize};
 use tokio::sync::OnceCell;
 use url::Url;
 
 use crate::{
     MAX_REQUEST_BYTES, MAX_REQUEST_TEXTS,
-    protect::{MARKER_FORMS, Marker, Pieces, pattern},
+    protect::{MARKER_FORMS, Marker, Pieces, js_whitespace, pattern},
 };
 
 const PIVOT: &str = "en";
+const JS_NON_NEWLINE_SPACE: &str = r"[\t\x0b\x0c\r\u{0020}\u{00a0}\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}\u{feff}]";
+
 static HTML_MARKER: LazyLock<Marker> = LazyLock::new(|| {
     Marker::new(
         "html",
@@ -35,6 +38,33 @@ static HTML_MARKER: LazyLock<Marker> = LazyLock::new(|| {
         r#"<x\s+id="([0-9]+)"\s*></x>"#,
     )
 });
+
+static HTML_TAG_SPACED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(&format!(
+        r#"({JS_NON_NEWLINE_SPACE}*)<x\s+id="([0-9]+)"\s*></x>({JS_NON_NEWLINE_SPACE}*)"#
+    ))
+    .expect("bergamot spaced html marker regex")
+});
+
+static ENTITY_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)&(#\d+|#x[0-9a-f]+|amp|lt|gt|quot|apos|nbsp);").expect("html entity regex")
+});
+
+static NO_SPACE_SCRIPT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"[\p{Han}\p{Hiragana}\p{Katakana}\p{Thai}\p{Lao}\p{Khmer}\p{Myanmar}\u{3000}-\u{303f}\u{ff00}-\u{ffef}]")
+        .expect("no-space script regex")
+});
+
+static LETTER_OR_NUMBER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"[\p{L}\p{N}]").expect("letter or number regex"));
+
+/// One protected occurrence and the spacing around it in the source text.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProtectedSpan {
+    pub text: String,
+    pub space_before: bool,
+    pub space_after: bool,
+}
 
 #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 pub struct LanguagePair {
@@ -205,12 +235,11 @@ impl Translator for Bergamot {
                     .collect::<Vec<_>>();
                 let output = self.batch(&route, &masked, true).await?;
                 for (index, translation) in missing.into_iter().zip(output) {
-                    let decoded = if markup {
-                        translation
-                    } else {
-                        decode(&translation)
-                    };
-                    result[index] = HTML_MARKER.restore(&decoded, &pieces[index]);
+                    if !HTML_MARKER.intact(&translation, &pieces[index]) {
+                        continue;
+                    }
+                    let spans = find_protected_with_pattern(&texts[index], matcher.as_ref());
+                    result[index] = Some(unmask_html(&translation, &spans, &texts[index], markup));
                 }
             }
             result
@@ -291,6 +320,132 @@ fn proper_code(code: &str) -> bool {
             .all(|byte| byte.is_ascii_alphabetic() || byte == b'-')
 }
 
+/// Escape the HTML-significant characters of plain text (`&`, `<`, `>`).
+pub fn escape_html(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+/// Decode named and numeric HTML character entities back to plain text in a single pass.
+pub fn decode_entities(value: &str) -> String {
+    ENTITY_PATTERN
+        .replace_all(value, |captures: &Captures<'_>| {
+            let full = &captures[0];
+            let entity = &captures[1];
+            if let Some(rest) = entity.strip_prefix('#') {
+                let parsed =
+                    if let Some(hex) = rest.strip_prefix('x').or_else(|| rest.strip_prefix('X')) {
+                        u32::from_str_radix(hex, 16).ok()
+                    } else {
+                        rest.parse::<u32>().ok()
+                    };
+                parsed
+                    .and_then(char::from_u32)
+                    .map(|ch| ch.to_string())
+                    .unwrap_or_else(|| full.to_owned())
+            } else {
+                match entity.to_ascii_lowercase().as_str() {
+                    "amp" => "&",
+                    "lt" => "<",
+                    "gt" => ">",
+                    "quot" => "\"",
+                    "apos" => "'",
+                    "nbsp" => "\u{00a0}",
+                    _ => full,
+                }
+                .to_owned()
+            }
+        })
+        .into_owned()
+}
+
+/// Find every protected occurrence in `text` along with its surrounding spacing.
+pub fn find_protected(text: &str, protect: &[String]) -> Result<Vec<ProtectedSpan>, regex::Error> {
+    let matcher = pattern(protect)?;
+    Ok(find_protected_with_pattern(text, matcher.as_ref()))
+}
+
+fn find_protected_with_pattern(text: &str, matcher: Option<&Regex>) -> Vec<ProtectedSpan> {
+    let Some(matcher) = matcher else {
+        return Vec::new();
+    };
+    matcher
+        .find_iter(text)
+        .map(|found| {
+            let space_before = text[..found.start()]
+                .chars()
+                .next_back()
+                .is_some_and(js_whitespace);
+            let space_after = text[found.end()..]
+                .chars()
+                .next()
+                .is_some_and(js_whitespace);
+            ProtectedSpan {
+                text: found.as_str().to_owned(),
+                space_before,
+                space_after,
+            }
+        })
+        .collect()
+}
+
+/// Restore `<x id="N"></x>` placeholders and rebuild spacing around them from `source`.
+pub fn unmask_html(
+    translated: &str,
+    spans: &[ProtectedSpan],
+    source: &str,
+    caller_markup: bool,
+) -> String {
+    let decoded = if caller_markup {
+        translated.to_owned()
+    } else {
+        decode_entities(translated)
+    };
+    let mut restored = String::with_capacity(decoded.len());
+    let mut last = 0;
+    for captures in HTML_TAG_SPACED.captures_iter(&decoded) {
+        let full = captures.get(0).expect("full match");
+        restored.push_str(&decoded[last..full.start()]);
+        let before = captures.get(1).map_or("", |m| m.as_str());
+        let index = captures
+            .get(2)
+            .and_then(|m| m.as_str().parse::<usize>().ok());
+        let after = captures.get(3).map_or("", |m| m.as_str());
+        if let Some(span) = index.and_then(|i| spans.get(i)) {
+            let prev = decoded[..full.start()].chars().next_back();
+            let next = decoded[full.end()..].chars().next();
+            let prev_str = prev.map(|ch| ch.to_string());
+            let next_str = next.map(|ch| ch.to_string());
+            let space_before = prev_str.as_deref().is_some_and(|ch| {
+                !NO_SPACE_SCRIPT.is_match(ch) && (!before.is_empty() || span.space_before)
+            });
+            let space_after = next_str.as_deref().is_some_and(|ch| {
+                !NO_SPACE_SCRIPT.is_match(ch)
+                    && (!after.is_empty() || (span.space_after && LETTER_OR_NUMBER.is_match(ch)))
+            });
+            if space_before {
+                restored.push(' ');
+            }
+            restored.push_str(&span.text);
+            if space_after {
+                restored.push(' ');
+            }
+        } else {
+            restored.push_str(full.as_str());
+        }
+        last = full.end();
+    }
+    restored.push_str(&decoded[last..]);
+    if !source.chars().next().is_some_and(js_whitespace) {
+        restored = restored.trim_start_matches(js_whitespace).to_owned();
+    }
+    if !source.chars().next_back().is_some_and(js_whitespace) {
+        restored = restored.trim_end_matches(js_whitespace).to_owned();
+    }
+    restored
+}
+
 fn html_mask(pieces: &Pieces<'_>, already_markup: bool) -> String {
     if already_markup {
         return HTML_MARKER.mask(pieces);
@@ -300,22 +455,7 @@ fn html_mask(pieces: &Pieces<'_>, already_markup: bool) -> String {
         if index > 0 {
             result.push_str(&format!("<x id=\"{}\"></x>", index - 1));
         }
-        result.push_str(
-            &text
-                .replace('&', "&amp;")
-                .replace('<', "&lt;")
-                .replace('>', "&gt;"),
-        );
+        result.push_str(&escape_html(text));
     }
     result
-}
-
-fn decode(value: &str) -> String {
-    value
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&apos;", "'")
-        .replace("&amp;", "&")
 }

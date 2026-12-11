@@ -11,7 +11,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::analytics::{ANALYTICS, Event};
 use molecule_api::config::CONFIG;
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier};
-use molecule_api::database::{Parameter, ParameterType};
+use molecule_api::database::{Cell, Parameter, ParameterType};
 use molecule_api::entitlements::invalidate_cached_plan;
 use molecule_api::payments::{
     NotificationAuthentication, NotificationEntitlement, PAYMENTS, PLANS, PaymentError,
@@ -25,7 +25,10 @@ use uuid::Uuid;
 
 use crate::{
     RecordError,
-    records::{read_payment_target, receipt_payment, recurring_receipt_rows},
+    records::{
+        OwnedPaymentTarget, find_payment_target_by_customer_id, read_payment_target,
+        receipt_payment, recurring_receipt_rows,
+    },
     verification::Verification,
 };
 
@@ -54,7 +57,7 @@ enum Change {
     Renew {
         plan_key: String,
         product_id: String,
-        expires_at: String,
+        expires_at: Option<(DateTime<Utc>, String)>,
         auto_renews: bool,
     },
     Revoke {
@@ -127,20 +130,21 @@ struct SecretQuery {
     secret: Option<String>,
 }
 
+fn config_or_env(state: &Verification, key: &str) -> Option<String> {
+    if let Some(config) = state.bonds.get(CONFIG) {
+        return config.get(key).map(|value| value.expose().to_owned());
+    }
+    std::env::var(key).ok()
+}
+
 fn authorized(state: &Verification, headers: &HeaderMap, uri: &Uri) -> bool {
-    let Some(config) = state.bonds.get(CONFIG) else {
-        return false;
-    };
-    if config
-        .get("PAYMENT_NOTIFICATION_REQUIRE_SECRET")
-        .is_some_and(|flag| flag.expose() == "false")
-    {
+    if config_or_env(state, "PAYMENT_NOTIFICATION_REQUIRE_SECRET").as_deref() == Some("false") {
         return true;
     }
-    let Some(expected) = config.get("PAYMENT_NOTIFICATION_SECRET") else {
+    let Some(expected) = config_or_env(state, "PAYMENT_NOTIFICATION_SECRET") else {
         return false;
     };
-    if expected.expose().is_empty() {
+    if expected.is_empty() {
         return false;
     }
     if let Some(header) = headers
@@ -148,12 +152,12 @@ fn authorized(state: &Verification, headers: &HeaderMap, uri: &Uri) -> bool {
         .and_then(|header| header.to_str().ok())
         .filter(|header| !header.is_empty())
     {
-        return constant_time_equal(expected.expose(), header);
+        return constant_time_equal(&expected, header);
     }
     Query::<SecretQuery>::try_from_uri(uri)
         .ok()
         .and_then(|Query(query)| query.secret)
-        .is_some_and(|secret| constant_time_equal(expected.expose(), &secret))
+        .is_some_and(|secret| constant_time_equal(&expected, &secret))
 }
 
 async fn apply(
@@ -171,15 +175,21 @@ async fn apply(
         NotificationEntitlement::Revoke => 2,
     };
     let identity = notice.recurring_receipt.as_ref();
-    let reference = identity.map_or(notice.transaction_id.as_str(), |value| {
-        value.reference.as_str()
-    });
+    let reference = if let Some(value) = identity {
+        value.reference.clone()
+    } else if !notice.transaction_id.is_empty() {
+        notice.transaction_id.clone()
+    } else if let Some(customer) = notice.customer_id.as_deref().filter(|c| !c.is_empty()) {
+        format!("customer:{customer}")
+    } else {
+        notice.id.clone()
+    };
     let advanced = transaction
         .query(
             ADVANCE,
             &[
                 Parameter::Text(provider),
-                Parameter::Text(reference),
+                Parameter::Text(&reference),
                 Parameter::Integer(notice.created_at),
                 Parameter::Integer(priority),
                 Parameter::Text(&notice.id),
@@ -190,35 +200,61 @@ async fn apply(
         transaction.rollback().await?;
         return Ok(None);
     }
-    let rows = if let Some(identity) = identity {
-        recurring_receipt_rows(transaction.as_mut(), provider, identity).await?
+    let target = if let Some(identity) = identity {
+        let rows = recurring_receipt_rows(transaction.as_mut(), provider, identity).await?;
+        receipt_payment(&rows, identity)?.map(|found| OwnedPaymentTarget {
+            user: found.user,
+            transaction: found.transaction.to_owned(),
+            product: found.product.to_owned(),
+            data: found.data,
+        })
     } else {
-        transaction
-            .query(
-                r#"SELECT "userId", "productId", "transactionId" FROM payments WHERE "platformKey" = $1
-              AND "transactionId" = $2 AND (CAST($4 AS TEXT) IS NULL OR data ->> $3 = $4)"#,
-                &[
-                    Parameter::Text(provider),
-                    Parameter::Text(&notice.transaction_id),
-                    Parameter::Text("customerId"),
-                    notice
-                        .customer_id
-                        .as_deref()
-                        .map_or(Parameter::Null(ParameterType::Text), Parameter::Text),
-                ],
-            )
-            .await?
-            .rows
-    };
-    let target = match identity {
-        Some(identity) => receipt_payment(&rows, identity)?,
-        None => rows.first().map(read_payment_target).transpose()?,
+        let exact = if !notice.transaction_id.is_empty() {
+            let rows = transaction
+                .query(
+                    r#"SELECT "userId", "productId", "transactionId", data FROM payments WHERE "platformKey" = $1
+                  AND "transactionId" = $2 AND (CAST($4 AS TEXT) IS NULL OR data ->> $3 = $4)"#,
+                    &[
+                        Parameter::Text(provider),
+                        Parameter::Text(&notice.transaction_id),
+                        Parameter::Text("customerId"),
+                        notice
+                            .customer_id
+                            .as_deref()
+                            .map_or(Parameter::Null(ParameterType::Text), Parameter::Text),
+                    ],
+                )
+                .await?
+                .rows;
+            rows.first()
+                .map(read_payment_target)
+                .transpose()?
+                .map(|found| OwnedPaymentTarget {
+                    user: found.user,
+                    transaction: found.transaction.to_owned(),
+                    product: found.product.to_owned(),
+                    data: found.data,
+                })
+        } else {
+            None
+        };
+        match exact {
+            Some(found) => Some(found),
+            None => match notice.customer_id.as_deref().filter(|c| !c.is_empty()) {
+                Some(customer_id) => {
+                    find_payment_target_by_customer_id(transaction.as_mut(), provider, customer_id)
+                        .await?
+                }
+                None => None,
+            },
+        }
     };
     let Some(target) = target else {
         transaction.rollback().await?;
         return Ok(None);
     };
     let user = target.user;
+    let user_key = user.to_string();
     let now = Utc::now();
     let change = match &notice.entitlement {
         NotificationEntitlement::Renew {
@@ -226,41 +262,93 @@ async fn apply(
             price_id,
             expires_at,
             auto_renews,
-        } => product_id
-            .as_deref()
-            .and_then(|id| plans.find_by_provider_product(provider, id))
-            .or_else(|| {
-                price_id
-                    .as_deref()
-                    .and_then(|id| plans.find_by_provider_product(provider, id))
-            })
-            .zip(
-                expires_at
-                    .as_deref()
-                    .and_then(|at| DateTime::parse_from_rfc3339(at).ok())
-                    .filter(|at| *at > now),
-            )
-            .map_or(Change::Observe, |(plan, expires_at)| Change::Renew {
-                plan_key: plan.plan_key,
-                product_id: plan.platform_product_id,
-                expires_at: expires_at
-                    .to_utc()
-                    .to_rfc3339_opts(SecondsFormat::Millis, true),
-                auto_renews: *auto_renews,
-            }),
-        NotificationEntitlement::Revoke => plans
-            .find_by_provider_product(provider, target.product)
-            .map_or(Change::Observe, |plan| Change::Revoke {
-                plan_key: plan.plan_key,
-            }),
+        } => {
+            let matched_plan = product_id
+                .as_deref()
+                .and_then(|id| plans.find_by_provider_product(provider, id))
+                .or_else(|| {
+                    price_id
+                        .as_deref()
+                        .and_then(|id| plans.find_by_provider_product(provider, id))
+                })
+                .or_else(|| plans.find_by_provider_product(provider, &target.product));
+            let parsed_expiry = match expires_at.as_deref() {
+                Some(at) => match DateTime::parse_from_rfc3339(at).ok().filter(|dt| *dt > now) {
+                    Some(dt) => {
+                        let utc = dt.to_utc();
+                        let iso = utc.to_rfc3339_opts(SecondsFormat::Millis, true);
+                        Some(Some((utc, iso)))
+                    }
+                    None => None,
+                },
+                // Lifetime / non-renewing purchase without expiry date remains active.
+                None => Some(None),
+            };
+            match (matched_plan, parsed_expiry) {
+                (Some(plan), Some(expiry)) => {
+                    let stored_product = [
+                        plan.platform_product_id.as_str(),
+                        product_id.as_deref().unwrap_or_default(),
+                        price_id.as_deref().unwrap_or_default(),
+                        target.product.as_str(),
+                    ]
+                    .into_iter()
+                    .find(|id| !id.is_empty())
+                    .unwrap_or_default()
+                    .to_owned();
+                    Change::Renew {
+                        plan_key: plan.plan_key,
+                        product_id: stored_product,
+                        expires_at: expiry,
+                        auto_renews: *auto_renews,
+                    }
+                }
+                _ => Change::Observe,
+            }
+        }
+        NotificationEntitlement::Revoke => {
+            let resolved = plans
+                .find_by_provider_product(provider, &target.product)
+                .or_else(|| {
+                    target.data["entitlementId"]
+                        .as_str()
+                        .and_then(|id| plans.find_by_provider_product(provider, id))
+                })
+                .or_else(|| {
+                    target.data["priceId"]
+                        .as_str()
+                        .and_then(|id| plans.find_by_provider_product(provider, id))
+                });
+            let plan_key = match resolved {
+                Some(plan) => Some(plan.plan_key),
+                None => {
+                    let current = transaction
+                        .query(
+                            r#"SELECT "planKey" FROM users WHERE id = $1"#,
+                            &[state.user_columns.id_param(user, &user_key)],
+                        )
+                        .await?;
+                    current
+                        .rows
+                        .first()
+                        .and_then(|row| match row.get("planKey") {
+                            Some(Cell::Text(key)) if !key.is_empty() => Some(key.as_str()),
+                            _ => None,
+                        })
+                        .and_then(|key| plans.find(key))
+                        .filter(|plan| plan.platform_key == provider)
+                        .map(|plan| plan.plan_key)
+                }
+            };
+            plan_key.map_or(Change::Observe, |plan_key| Change::Revoke { plan_key })
+        }
         NotificationEntitlement::Observe => Change::Observe,
     };
     let stamp = now.to_rfc3339_opts(SecondsFormat::Millis, true);
-    let user_key = user.to_string();
     let store = DataStore::in_transaction(transaction.as_mut());
     let mut filters = vec![Filter {
         column: name("id"),
-        comparison: Comparison::Equal(Parameter::Text(&user_key)),
+        comparison: Comparison::Equal(state.user_columns.id_param(user, &user_key)),
     }];
     let changed = match &change {
         Change::Renew {
@@ -269,17 +357,22 @@ async fn apply(
             auto_renews,
             ..
         } => {
+            let mut updates = vec![
+                (name("planKey"), Parameter::Text(plan_key)),
+                (name("planAutoRenews"), Parameter::Boolean(*auto_renews)),
+                (
+                    name("updatedAt"),
+                    state.user_columns.updated_at_param(now, &stamp),
+                ),
+            ];
+            if let Some((dt, iso)) = expires_at {
+                updates.push((
+                    name("planExpiresAt"),
+                    state.user_columns.plan_expires_at_param(*dt, iso),
+                ));
+            }
             store
-                .update_count(
-                    &name("users"),
-                    &filters,
-                    &[
-                        (name("planKey"), Parameter::Text(plan_key)),
-                        (name("planExpiresAt"), Parameter::Text(expires_at)),
-                        (name("planAutoRenews"), Parameter::Boolean(*auto_renews)),
-                        (name("updatedAt"), Parameter::Text(&stamp)),
-                    ],
-                )
+                .update_count(&name("users"), &filters, &updates)
                 .await?
         }
         Change::Revoke { plan_key } => {
@@ -294,7 +387,10 @@ async fn apply(
                     &[
                         (name("planKey"), Parameter::Text("")),
                         (name("planAutoRenews"), Parameter::Boolean(false)),
-                        (name("updatedAt"), Parameter::Text(&stamp)),
+                        (
+                            name("updatedAt"),
+                            state.user_columns.updated_at_param(now, &stamp),
+                        ),
                     ],
                 )
                 .await?
@@ -303,6 +399,7 @@ async fn apply(
     };
     if changed == 1
         && let Change::Renew { product_id, .. } = &change
+        && !product_id.is_empty()
     {
         let owner_updated = store
             .update_count(
@@ -314,7 +411,7 @@ async fn apply(
                     },
                     Filter {
                         column: name("transactionId"),
-                        comparison: Comparison::Equal(Parameter::Text(target.transaction)),
+                        comparison: Comparison::Equal(Parameter::Text(&target.transaction)),
                     },
                 ],
                 &[

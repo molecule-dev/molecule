@@ -39,7 +39,7 @@ impl SqlCapability {
 /// An omitted feature has no capability declaration.
 pub type SqlCapabilities = BTreeMap<SqlFeature, SqlCapability>;
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct SqlRequirement {
     pub feature: SqlFeature,
     pub detail: String,
@@ -55,7 +55,7 @@ pub enum SqlCompatibilityIssueKind {
     MissingCapability,
 }
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct SqlCompatibilityIssue {
     pub kind: SqlCompatibilityIssueKind,
     pub feature: SqlFeature,

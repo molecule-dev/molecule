@@ -179,7 +179,10 @@ impl Git {
             .await?;
         let branch = match choice {
             RestoreHead::Branch(branch) => {
-                let branch = if branch.starts_with("refs/heads/") {
+                if branch.trim().is_empty() {
+                    return Err(Error::InvalidRestoreHead);
+                }
+                let branch = if branch.starts_with("refs/") {
                     branch
                 } else {
                     format!("refs/heads/{branch}")
@@ -227,11 +230,10 @@ impl Git {
             true
         };
         if checkout {
-            self.restore_command(
-                repo,
-                &["reset", "--hard", "--quiet", "--no-recurse-submodules"],
-            )
-            .await?;
+            let overrides = self.filter_overrides_for(repo).await?;
+            let mut reset_args: Vec<&str> = overrides.iter().map(String::as_str).collect();
+            reset_args.extend(["reset", "--hard", "--quiet", "--no-recurse-submodules"]);
+            self.restore_command(repo, &reset_args).await?;
         }
         Ok(())
     }

@@ -9,7 +9,11 @@ pub use model::{
     diff_snapshots, json_equal,
 };
 pub use routes::{
-    OWNER_RESOLVER, TrustedVersionHistoryAdmin, VersionHistoryRoutes, VersionOwnerContext,
-    VersionOwnershipResolver,
+    DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, MAX_REASON_CHARS, OWNER_RESOLVER,
+    TrustedVersionHistoryAdmin, VERSION_HISTORY_ADMIN_PERMISSION,
+    VERSION_HISTORY_PERMISSION_ACTION, VERSION_HISTORY_PERMISSION_RESOURCE, VersionHistoryRoutes,
+    VersionHistorySession, VersionOwnerContext, VersionOwnershipResolver,
+    clear_ownership_resolvers, get_ownership_resolver, is_version_history_admin,
+    register_ownership_resolver, unregister_ownership_resolver,
 };
 pub use store::Versions;

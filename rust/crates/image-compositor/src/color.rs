@@ -1,5 +1,24 @@
 use crate::BlendMode;
 
+pub fn clamp(value: f64, lo: f64, hi: f64) -> f64 {
+    if value < lo {
+        lo
+    } else if value > hi {
+        hi
+    } else {
+        value
+    }
+}
+
+pub fn lerp_rgba(a: [u8; 4], b: [u8; 4], t: f64) -> [u8; 4] {
+    let k = clamp(t, 0.0, 1.0);
+    std::array::from_fn(|i| {
+        (f64::from(a[i]) + (f64::from(b[i]) - f64::from(a[i])) * k)
+            .round()
+            .clamp(0.0, 255.0) as u8
+    })
+}
+
 pub fn parse_css_color(input: &str) -> Option<[u8; 4]> {
     let input = input.trim().to_ascii_lowercase();
     match input.as_str() {

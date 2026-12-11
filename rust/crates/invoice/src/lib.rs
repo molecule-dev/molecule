@@ -26,10 +26,12 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-pub use model::{InvalidInvoice, Invoice, InvoiceStatus, LineItem, Totals, compute_totals};
-pub use store::{Dialect, InvoiceStore};
+pub use model::{
+    INVOICE_STATUSES, InvalidInvoice, Invoice, InvoicePatch, InvoiceStatus, LineItem, MAX_AMOUNT,
+    NewInvoice, Totals, compute_totals,
+};
+pub use store::{Dialect, InvoiceList, InvoiceStore, InvoiceStoreError};
 
-use model::{InvoicePatch, MAX_AMOUNT, NewInvoice};
 use store::{Change, Failure, Listing};
 
 #[derive(Clone)]
@@ -155,7 +157,7 @@ fn positive_page(value: Option<&Value>, fallback: u32) -> u32 {
     value
         .filter(|value| value.is_string())
         .map(coerce_number)
-        .filter(|number| number.is_finite())
+        .filter(|number| number.is_finite() && *number != 0.0)
         .map_or(fallback, |number| {
             number.trunc().clamp(1.0, f64::from(i32::MAX)) as u32
         })

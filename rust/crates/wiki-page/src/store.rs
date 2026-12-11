@@ -221,15 +221,7 @@ impl WikiPages {
                     .ok_or(WikiError::SpaceNotFound)?;
                 validate_parent(&data, input.space_id, input.parent_id, None).await?;
                 let now = Parameter::Timestamp(Utc::now());
-                let slug = input.slug.unwrap_or_else(|| {
-                    molecule_api_utilities::slug::slugify(
-                        &input.title,
-                        &molecule_api_utilities::slug::Options {
-                            max_length: 120,
-                            ..Default::default()
-                        },
-                    )
-                });
+                let slug = input.slug.unwrap_or_else(|| crate::slugify(&input.title));
                 let row = data
                     .create(
                         &column(PAGES),

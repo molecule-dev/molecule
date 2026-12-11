@@ -40,6 +40,7 @@ pub struct D1State {
     maximum: NonZeroUsize,
     wrangler: PathBuf,
     config: Option<PathBuf>,
+    wrangler_args: Vec<String>,
     target: Target,
 }
 
@@ -50,6 +51,7 @@ impl D1State {
             maximum,
             wrangler: "wrangler".into(),
             config: None,
+            wrangler_args: Vec::new(),
             target: Target::Remote,
         }
     }
@@ -70,10 +72,24 @@ impl D1State {
         Ok(self)
     }
 
-    pub fn with_target(mut self, target: Target) -> Result<Self, Error> {
-        if matches!(target, Target::Local) && self.config.is_none() {
-            return Err(Error::InvalidInput);
+    pub fn with_wrangler_args<I, S>(mut self, args: I) -> Result<Self, Error>
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        let mut validated = Vec::new();
+        for arg in args {
+            let arg = arg.into();
+            if arg.is_empty() || arg.bytes().any(|byte| byte < 0x20 || byte == 0x7f) {
+                return Err(Error::InvalidInput);
+            }
+            validated.push(arg);
         }
+        self.wrangler_args = validated;
+        Ok(self)
+    }
+
+    pub fn with_target(mut self, target: Target) -> Result<Self, Error> {
         self.target = target;
         Ok(self)
     }
@@ -111,7 +127,10 @@ impl D1State {
         }
         match &self.target {
             Target::Remote => {
-                command.args(["--remote", "-y"]);
+                command.arg("--remote");
+                if operation == "execute" {
+                    command.arg("-y");
+                }
                 for key in ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"] {
                     if let Some(value) = std::env::var_os(key) {
                         command.env(key, value);
@@ -122,6 +141,7 @@ impl D1State {
                 command.arg("--local");
             }
         }
+        command.args(&self.wrangler_args);
         command
     }
 }
@@ -237,6 +257,9 @@ async fn sql_file(path: &Path, maximum: usize) -> Result<Vec<u8>, Error> {
         .map_err(|_| Error::Unavailable)?;
     if bytes.len() > maximum {
         return Err(Error::SizeLimit);
+    }
+    if bytes.len() as u64 != metadata.len() {
+        return Err(Error::InvalidArtifact);
     }
     let text = std::str::from_utf8(&bytes).map_err(|_| Error::InvalidArtifact)?;
     if text.trim().is_empty() || bytes.contains(&0) {

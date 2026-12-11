@@ -167,3 +167,136 @@ async fn moonshot_live_responses_reports_text_and_native_usage() {
         "Moonshot did not report usage for a native Responses request"
     );
 }
+
+#[tokio::test]
+async fn moonshot_retries_until_cancelled_observes_rate_limits_and_replays_chat_reasoning() {
+    use std::sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    };
+    use std::time::Duration;
+
+    use axum::http::header;
+    use molecule_api::ai::{Block, ChatError, RateLimitEvent};
+    use molecule_api::secrets::Definitions;
+
+    let definitions = Definitions::default();
+    Moonshot::register_secrets(&definitions);
+    let def = definitions.get("MOONSHOT_API_KEY").unwrap();
+    assert!(def.required);
+
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts_clone = attempts.clone();
+    let (observed, mut requests) = mpsc::unbounded_channel();
+    let app = Router::new()
+        .route(
+            "/v1/chat/completions",
+            post(
+                move |State(tx): State<mpsc::UnboundedSender<Value>>, Json(body): Json<Value>| {
+                    let attempts = attempts_clone.clone();
+                    async move {
+                        tx.send(body.clone()).unwrap();
+                        match body["model"].as_str().unwrap_or_default() {
+                            "rust-until-cancelled" => {
+                                attempts.fetch_add(1, Ordering::Relaxed);
+                                (
+                                    StatusCode::TOO_MANY_REQUESTS,
+                                    [(header::RETRY_AFTER, "0")],
+                                    Json(json!({"error":{"type":"exceeded_current_quota_error","message":"balance empty"}})),
+                                )
+                                    .into_response()
+                            }
+                            "rust-context" => (
+                                StatusCode::BAD_REQUEST,
+                                Json(json!({"error":{"message":"exceeded token limit"}})),
+                            )
+                                .into_response(),
+                            _ => Json(json!({
+                                "id": "m1",
+                                "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
+                                "usage": {"prompt_tokens": 3, "completion_tokens": 1}
+                            }))
+                            .into_response(),
+                        }
+                    }
+                },
+            ),
+        )
+        .with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let reports = Arc::new(Mutex::new(Vec::<RateLimitEvent>::new()));
+    let captured = reports.clone();
+    let provider = Moonshot::new(
+        Some("rust-kimi-fixture"),
+        MoonshotOptions {
+            base_url,
+            rate_limit_retries: 0,
+            ..MoonshotOptions::default()
+        },
+    )
+    .unwrap()
+    .retry_until_cancelled(true)
+    .with_rate_limit_observer(Arc::new(move |event| {
+        captured.lock().unwrap().push(event.clone())
+    }));
+
+    // 1) Reasoning replay on plain + tool_calls assistant messages, and budget fallback on kimi-k2.6
+    let mut replay_chat = chat("kimi-k2.6", "hi");
+    replay_chat.stream = false;
+    replay_chat.thinking = Some(Thinking {
+        budget_tokens: 9_000,
+        effort: Some(String::new()),
+    });
+    replay_chat.messages.push(Message {
+        role: Role::Assistant,
+        reasoning: Some("prior thought".into()),
+        content: Content::Text("thinking done".into()),
+    });
+    replay_chat.messages.push(Message {
+        role: Role::Assistant,
+        reasoning: None,
+        content: Content::Blocks(vec![Block::ToolUse {
+            id: "c1".into(),
+            name: "lookup".into(),
+            input: json!({}),
+            signature: None,
+        }]),
+    });
+    let ok = events(&provider, replay_chat).await;
+    assert!(matches!(ok.last(), Some(Event::Done { .. })));
+    let wire = requests.try_recv().unwrap();
+    assert_eq!(wire["reasoning_effort"], "high");
+    assert_eq!(wire["messages"][1]["reasoning_content"], "prior thought");
+    assert_eq!(wire["messages"][2]["reasoning_content"], "");
+
+    // 2) 400 context error classifies with /compact hint
+    let ctx = events(&provider, chat("rust-context", "hi")).await;
+    assert!(matches!(
+        ctx.as_slice(),
+        [Event::Error { message, .. }] if message.contains("Use /compact")
+    ));
+    let _ = requests.try_recv().unwrap();
+
+    // 3) retry_until_cancelled keeps retrying exceeded_current_quota_error past rate_limit_retries=0 until cancelled
+    let retry_chat = chat("rust-until-cancelled", "hi");
+    let cancel = retry_chat.cancellation.clone();
+    let mut stream = provider.chat(retry_chat);
+    let watcher = async {
+        // Wait until at least 2 attempts have hit the server (proving quota retry proceeded past 0 retries)
+        let _ = requests.recv().await.unwrap();
+        let _ = requests.recv().await.unwrap();
+        cancel.cancel();
+    };
+    let (item, ()) = tokio::time::timeout(Duration::from_secs(5), async {
+        tokio::join!(stream.next(), watcher)
+    })
+    .await
+    .unwrap();
+    assert!(matches!(item, Some(Err(ChatError::Cancelled))));
+    assert!(attempts.load(Ordering::Relaxed) >= 2);
+    assert!(reports.lock().unwrap().iter().all(|r| r.will_retry));
+    server.abort();
+}

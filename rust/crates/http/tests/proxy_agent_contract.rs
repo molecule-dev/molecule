@@ -383,3 +383,88 @@ async fn proxy_agent_uses_real_connect_transport_for_https() {
         .unwrap()
         .unwrap();
 }
+
+#[test]
+fn proxy_agent_handles_no_proxy_wildcards_ports_precedence_and_from_env() {
+    let env = config(&[
+        ("http_proxy", "lower-proxy.test:8080"),
+        ("HTTP_PROXY", "http://upper-proxy.test:8081"),
+        ("https_proxy", ""),
+        ("HTTPS_PROXY", "https://tls-proxy.test:8443"),
+        ("ALL_PROXY", "http://fallback.test:8000"),
+        (
+            "no_proxy",
+            ".local.test, *.port.test:8443 [::1]:9922 zero.test:0000\u{feff}bom.test, exact-port.test:000080",
+        ),
+        ("NO_PROXY", "*"),
+    ]);
+
+    assert_eq!(
+        env.proxy_for(&Url::parse("http://target.test/").unwrap())
+            .unwrap()
+            .unwrap()
+            .as_str(),
+        "http://lower-proxy.test:8080/"
+    );
+    assert_eq!(
+        env.proxy_for(&Url::parse("https://target.test/").unwrap())
+            .unwrap()
+            .unwrap()
+            .as_str(),
+        "https://tls-proxy.test:8443/"
+    );
+    for bypassed in [
+        "https://child.local.test/",
+        "https://host.port.test:8443/",
+        "http://[::1]:9922/",
+        "http://zero.test:0/",
+        "http://bom.test/",
+        "http://exact-port.test/",
+    ] {
+        assert!(
+            env.proxy_for(&Url::parse(bypassed).unwrap())
+                .unwrap()
+                .is_none(),
+            "expected bypass for {bypassed}"
+        );
+    }
+    for proxied in [
+        "https://local.test/",
+        "https://host.port.test/",
+        "http://[::1]:9923/",
+        "https://exact-port.test/",
+    ] {
+        assert!(
+            env.proxy_for(&Url::parse(proxied).unwrap())
+                .unwrap()
+                .is_some(),
+            "expected proxy for {proxied}"
+        );
+    }
+    assert!(Agents::from_env(Duration::from_secs(1)).is_ok());
+    assert!(Agents::from_env(Duration::ZERO).is_err());
+
+    let agents = Agents::new(env, Duration::from_secs(5)).unwrap();
+    assert!(agents.proxy_url_str("api.stripe.com").unwrap().is_none());
+    assert!(!agents.should_proxy_str("not a url").unwrap());
+    assert!(
+        agents
+            .for_target_str("api.stripe.com", true)
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        agents
+            .for_sdk_str("api.stripe.com", true)
+            .unwrap()
+            .is_none()
+    );
+    let sdk = agents
+        .for_sdk_str("https://target.test/", true)
+        .unwrap()
+        .unwrap();
+    assert!(matches!(sdk, SdkAgent::Https(_)));
+    let _cloned = sdk.clone();
+    let _arc = sdk.as_fetch().clone();
+    let _inner = sdk.into_inner();
+}

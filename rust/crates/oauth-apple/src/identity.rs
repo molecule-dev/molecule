@@ -6,7 +6,11 @@ use std::{
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use http::{Method, header::ACCEPT};
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header};
-use molecule_api::{http::HttpError, secrets::SecretValue};
+use molecule_api::{
+    analytics::{BondFailure, BondFailures},
+    http::HttpError,
+    secrets::SecretValue,
+};
 use molecule_api_http::{ServiceClient, accepted, json, send};
 use openssl::{bn::BigNum, rsa::Rsa};
 use serde::Deserialize;
@@ -89,14 +93,31 @@ impl AppleKeys {
         *self.cache.lock().await = KeyCache::default();
     }
 
-    async fn fetch(&self) -> Result<BTreeMap<String, AppleJwk>> {
-        let response = send(
-            self.http
-                .request(Method::GET, &["auth", "keys"])?
-                .header(ACCEPT, "application/json"),
-        )
-        .await?;
-        let document: KeyDocument = json(accepted(response)?).await?;
+    async fn fetch(&self, failures: Option<&BondFailures>) -> Result<BTreeMap<String, AppleJwk>> {
+        let track_jwks = |error_name: &'static str, message: &'static str| {
+            if let Some(failures) = failures {
+                failures.track(BondFailure {
+                    bond: "oauth-apple",
+                    operation: "getJwks",
+                    error_name,
+                    message: Some(message),
+                    detail: None,
+                });
+            }
+        };
+        let request = self
+            .http
+            .request(Method::GET, &["auth", "keys"])
+            .inspect_err(|_| track_jwks("SigningKeyRequestError", "Signing key request failed"))?
+            .header(ACCEPT, "application/json");
+        let response = send(request)
+            .await
+            .inspect_err(|_| track_jwks("SigningKeyRequestError", "Signing key request failed"))?;
+        let accepted_response = accepted(response)
+            .inspect_err(|_| track_jwks("SigningKeyRequestError", "Signing key request failed"))?;
+        let document: KeyDocument = json(accepted_response)
+            .await
+            .inspect_err(|_| track_jwks("SigningKeyRequestError", "Signing key request failed"))?;
         let keys = document
             .keys
             .into_iter()
@@ -104,6 +125,7 @@ impl AppleKeys {
             .map(|key| (key.kid.clone(), key))
             .collect::<BTreeMap<_, _>>();
         if keys.is_empty() {
+            track_jwks("Error", "Signing key response has no keys");
             return Err(HttpError::InvalidResponse);
         }
         Ok(keys)
@@ -113,6 +135,7 @@ impl AppleKeys {
         &self,
         force_refresh: bool,
         expected_kid: Option<&str>,
+        failures: Option<&BondFailures>,
     ) -> Result<BTreeMap<String, AppleJwk>> {
         let mut cache = self.cache.lock().await;
         let now = Instant::now();
@@ -123,7 +146,7 @@ impl AppleKeys {
             if current {
                 cache.retry_rotation = Some(now + ROTATION_COOLDOWN);
             }
-            cache.keys = self.fetch().await?;
+            cache.keys = self.fetch(failures).await?;
             cache.expires = Some(Instant::now() + JWKS_CACHE_TTL);
         }
         Ok(cache.keys.clone())
@@ -133,24 +156,50 @@ impl AppleKeys {
         &self,
         token: &SecretValue,
         audience: &str,
+        failures: Option<&BondFailures>,
     ) -> Result<Map<String, Value>> {
+        let track_verify = || {
+            if let Some(failures) = failures {
+                failures.track(BondFailure {
+                    bond: "oauth-apple",
+                    operation: "verifyIdToken",
+                    error_name: "Error",
+                    message: Some("ID token validation failed"),
+                    detail: None,
+                });
+            }
+        };
         let token = token.expose();
         if token.is_empty() || token.len() > MAX_TOKEN_BYTES {
+            track_verify();
             return Err(HttpError::InvalidRequest);
         }
-        let header = decode_header(token).map_err(|_| HttpError::InvalidRequest)?;
+        let header = decode_header(token).map_err(|_| {
+            track_verify();
+            HttpError::InvalidRequest
+        })?;
         let kid = header
             .kid
             .as_deref()
             .filter(|value| !value.is_empty())
-            .ok_or(HttpError::InvalidRequest)?;
+            .ok_or_else(|| {
+                track_verify();
+                HttpError::InvalidRequest
+            })?;
         if header.alg != Algorithm::RS256 {
+            track_verify();
             return Err(HttpError::InvalidRequest);
         }
-        let keys = self.snapshot(false, Some(kid)).await?;
-        let jwk = keys.get(kid).ok_or(HttpError::InvalidRequest)?;
-        let key = DecodingKey::from_rsa_components(&jwk.n, &jwk.e)
-            .map_err(|_| HttpError::InvalidResponse)?;
+        // JWKS fetch errors are already tracked under `getJwks`; do not double-track as `verifyIdToken`.
+        let keys = self.snapshot(false, Some(kid), failures).await?;
+        let jwk = keys.get(kid).ok_or_else(|| {
+            track_verify();
+            HttpError::InvalidRequest
+        })?;
+        let key = DecodingKey::from_rsa_components(&jwk.n, &jwk.e).map_err(|_| {
+            track_verify();
+            HttpError::InvalidResponse
+        })?;
         let mut validation = Validation::new(Algorithm::RS256);
         validation.set_audience(&[audience]);
         validation.set_issuer(&[APPLE_ISSUER]);
@@ -158,7 +207,10 @@ impl AppleKeys {
         validation.leeway = 0;
         validation.validate_nbf = true;
         let mut claims = decode::<Map<String, Value>>(token, &key, &validation)
-            .map_err(|_| HttpError::InvalidRequest)?
+            .map_err(|_| {
+                track_verify();
+                HttpError::InvalidRequest
+            })?
             .claims;
         if claims
             .get("sub")
@@ -169,6 +221,7 @@ impl AppleKeys {
                 .and_then(Value::as_f64)
                 .is_none_or(|value| !value.is_finite())
         {
+            track_verify();
             return Err(HttpError::InvalidRequest);
         }
         for key in [
@@ -190,6 +243,8 @@ impl AppleOAuth {
         &self,
         refresh_on_miss: bool,
     ) -> Result<BTreeMap<String, AppleJwk>> {
-        self.keys.snapshot(refresh_on_miss, None).await
+        self.keys
+            .snapshot(refresh_on_miss, None, self.failures.as_deref())
+            .await
     }
 }

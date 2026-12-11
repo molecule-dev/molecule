@@ -7,7 +7,7 @@ pub(super) async fn initialize(database: &dyn Database) -> Result<(), DatabaseEr
     database
         .schema_query(
             "auth",
-            r#"CREATE INDEX IF NOT EXISTS users_password_reset_token
+            r#"CREATE UNIQUE INDEX IF NOT EXISTS users_password_reset_token
                ON "usersSecrets" ("passwordResetToken") WHERE "passwordResetToken" IS NOT NULL"#,
         )
         .await?;

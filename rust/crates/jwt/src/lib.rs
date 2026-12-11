@@ -6,13 +6,9 @@ mod webcrypto;
 
 use std::{path::Path, time::Duration};
 
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::Utc;
-use jsonwebtoken::{
-    Algorithm as Native, DecodingKey, EncodingKey, Header as NativeHeader, Validation,
-    dangerous::insecure_decode,
-    decode, decode_header, encode,
-    errors::{Error as NativeError, ErrorKind},
-};
+use jsonwebtoken::{Algorithm as Native, DecodingKey, EncodingKey, crypto};
 use molecule_api::{
     config::ConfigProvider,
     jwt::{
@@ -27,14 +23,23 @@ use rsa::{
     pkcs8::{DecodePrivateKey, DecodePublicKey},
     traits::PublicKeyParts,
 };
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
-pub use keys::RsaKeyPair;
+pub use keys::{RsaKeyPair, register_secrets};
 pub use webcrypto::WebCryptoJwt;
 
 const MAX_TOKEN_BYTES: usize = 16 * 1024;
 const MAX_KEY_BYTES: usize = 16 * 1024;
 const MIN_RSA_BITS: usize = 2048;
+
+/// Inspect header, claims, and raw signature of any well-formed 3-segment JWT without
+/// authenticating the signature (supports `alg: "none"`, `EdDSA`, and custom header types).
+pub fn decode_unverified_parts(
+    token: &str,
+) -> Result<(Map<String, Value>, Claims, String), JwtError> {
+    token_size(token)?;
+    es512::decode_unverified_raw(token)
+}
 
 pub struct JsonWebToken {
     algorithm: Algorithm,
@@ -149,6 +154,35 @@ impl JsonWebToken {
         Self::configured_key_source(config, true)
     }
 
+    /// Resolve a verify-only asymmetric provider when only `JWT_PUBLIC_KEY` is configured.
+    pub fn configured_verifier(config: &dyn ConfigProvider) -> Result<Option<Self>, JwtError> {
+        let Some(public) = config
+            .get("JWT_PUBLIC_KEY")
+            .filter(|key| !key.expose().is_empty())
+        else {
+            return Ok(None);
+        };
+        let algorithm = config
+            .get("JWT_ALGORITHM")
+            .filter(|value| !value.expose().is_empty())
+            .map(|value| value.expose().parse())
+            .transpose()?
+            .unwrap_or(Algorithm::RS256);
+        let provider = match algorithm {
+            Algorithm::ES256 | Algorithm::ES384 | Algorithm::ES512 => {
+                Self::ec(algorithm, None, public.expose())?
+            }
+            Algorithm::RS256
+            | Algorithm::RS384
+            | Algorithm::RS512
+            | Algorithm::PS256
+            | Algorithm::PS384
+            | Algorithm::PS512 => Self::rsa(algorithm, None, Some(public.expose()))?,
+            _ => return Err(JwtError::UnsupportedAlgorithm),
+        };
+        Ok(Some(provider))
+    }
+
     fn configured_key_source(
         config: &dyn ConfigProvider,
         elliptic_curves: bool,
@@ -227,18 +261,36 @@ impl JsonWebToken {
         Self::rsa(algorithm, Some(pair.private_pem()), None)
     }
 
-    /// Open a pinned elliptic curve key pair. Validate key agreement through a signed probe.
+    /// Open a pinned elliptic curve key pair. Validate curve OID and key agreement through a signed probe.
     pub fn ec(algorithm: Algorithm, private: Option<&str>, public: &str) -> Result<Self, JwtError> {
+        Self::ec_with_optional_public(algorithm, private, Some(public))
+    }
+
+    /// Open an elliptic curve key pair; for `ES512`, an omitted public key is derived from the private key.
+    pub fn ec_with_optional_public(
+        algorithm: Algorithm,
+        private: Option<&str>,
+        public: Option<&str>,
+    ) -> Result<Self, JwtError> {
         if !matches!(
             algorithm,
             Algorithm::ES256 | Algorithm::ES384 | Algorithm::ES512
         ) {
             return Err(JwtError::UnsupportedAlgorithm);
         }
-        if public.len() > MAX_KEY_BYTES || private.is_some_and(|value| value.len() > MAX_KEY_BYTES)
+        if public.is_some_and(|value| value.len() > MAX_KEY_BYTES)
+            || private.is_some_and(|value| value.len() > MAX_KEY_BYTES)
         {
             return Err(JwtError::InvalidKey);
         }
+        let private_unescaped = private.and_then(keys::unescape_pem);
+        let public_unescaped = public.and_then(keys::unescape_pem);
+        let private = private_unescaped
+            .as_ref()
+            .map(|pem| pem.as_str())
+            .or(private);
+        let public = public_unescaped.as_ref().map(|pem| pem.as_str()).or(public);
+
         if algorithm == Algorithm::ES512 {
             return Ok(Self {
                 algorithm,
@@ -246,6 +298,10 @@ impl JsonWebToken {
                 expires_in: DEFAULT_EXPIRES_IN,
             });
         }
+        let public = public.ok_or(JwtError::InvalidKey)?;
+        keys::validate_ec_spki_curve(public, algorithm)?;
+        let private_pkcs8 = private.and_then(|pem| keys::sec1_to_pkcs8_ec_pem(pem, algorithm));
+        let private = private_pkcs8.as_ref().map(|pem| pem.as_str()).or(private);
         let signer = private
             .map(|value| EncodingKey::from_ec_pem(value.as_bytes()))
             .transpose()
@@ -288,10 +344,25 @@ impl JsonWebToken {
         if let Some(token_type) = options.token_type.as_deref() {
             require_text(token_type)?;
         }
+        if options.extra_headers.contains_key("__proto__") {
+            return Err(JwtError::InvalidClaims);
+        }
+        if let Some(alg_val) = options.extra_headers.get("alg") {
+            let expected =
+                serde_json::to_value(self.algorithm).map_err(|_| JwtError::InvalidClaims)?;
+            if alg_val != &expected {
+                return Err(JwtError::InvalidClaims);
+            }
+        }
+        let mut extra = options.extra_headers;
+        extra.remove("alg");
+        extra.remove("kid");
+        extra.remove("typ");
         let header = Header {
             algorithm: self.algorithm,
             key_id: options.key_id,
             token_type: Some(options.token_type.unwrap_or_else(|| "JWT".to_owned())),
+            extra,
         };
         let issued_at = match payload.get("iat") {
             Some(value) => value.as_u64().ok_or(JwtError::InvalidClaims)?,
@@ -300,24 +371,51 @@ impl JsonWebToken {
                 .try_into()
                 .map_err(|_| JwtError::InvalidClaims)?,
         };
-        payload.insert("iat".to_owned(), json!(issued_at));
-        let expiry = options.expires_in.unwrap_or(self.expires_in).as_secs();
+        if !options.no_timestamp && !payload.contains_key("iat") {
+            payload.insert("iat".to_owned(), json!(issued_at));
+        }
+
+        let explicit_expiry = options.expires_in.is_some() || options.expires_in_seconds.is_some();
         if payload.contains_key("exp") {
-            if options.expires_in.is_some() {
+            if explicit_expiry {
                 return Err(JwtError::InvalidClaims);
             }
-        } else if expiry > 0 {
-            let expires_at = issued_at
-                .checked_add(expiry)
+        } else if let Some(delta) = options.expires_in_seconds {
+            let expires_at = i64::try_from(issued_at)
+                .ok()
+                .and_then(|base| base.checked_add(delta))
+                .and_then(|value| u64::try_from(value).ok())
                 .ok_or(JwtError::InvalidClaims)?;
             payload.insert("exp".to_owned(), json!(expires_at));
+        } else if let Some(duration) = options.expires_in {
+            let expires_at = issued_at
+                .checked_add(duration.as_secs())
+                .ok_or(JwtError::InvalidClaims)?;
+            payload.insert("exp".to_owned(), json!(expires_at));
+        } else {
+            let expiry = self.expires_in.as_secs();
+            if expiry > 0 {
+                let expires_at = issued_at
+                    .checked_add(expiry)
+                    .ok_or(JwtError::InvalidClaims)?;
+                payload.insert("exp".to_owned(), json!(expires_at));
+            }
         }
-        if let Some(offset) = options.not_before {
+
+        if let Some(delta) = options.not_before_seconds {
+            let not_before = i64::try_from(issued_at)
+                .ok()
+                .and_then(|base| base.checked_add(delta))
+                .and_then(|value| u64::try_from(value).ok())
+                .ok_or(JwtError::InvalidClaims)?;
+            insert_claim(&mut payload, "nbf", json!(not_before))?;
+        } else if let Some(offset) = options.not_before {
             let not_before = issued_at
                 .checked_add(offset.as_secs())
                 .ok_or(JwtError::InvalidClaims)?;
             insert_claim(&mut payload, "nbf", json!(not_before))?;
         }
+
         for (key, value) in [
             ("iss", options.issuer),
             ("sub", options.subject),
@@ -338,7 +436,9 @@ impl JsonWebToken {
         }
         match dates {
             NumericDates::WholeSeconds => {
-                validate_claims(&payload)?;
+                let allow_non_positive = options.expires_in_seconds.is_some_and(|d| d <= 0)
+                    || options.expires_in == Some(Duration::ZERO);
+                validate_sign_claims(&payload, allow_non_positive)?;
             }
             NumericDates::JsonNumbers => {
                 webcrypto::validate_numeric_dates(&payload)?;
@@ -347,10 +447,18 @@ impl JsonWebToken {
         let token = match &self.keys {
             KeyMaterial::Native { signer, .. } => {
                 let signer = signer.as_ref().ok_or(JwtError::InvalidKey)?;
-                let mut native_header = NativeHeader::new(native(self.algorithm)?);
-                native_header.kid = header.key_id;
-                native_header.typ = header.token_type;
-                encode(&native_header, &payload, signer).map_err(|_| JwtError::InvalidKey)?
+                let header_bytes =
+                    serde_json::to_vec(&header).map_err(|_| JwtError::InvalidClaims)?;
+                let payload_bytes =
+                    serde_json::to_vec(&payload).map_err(|_| JwtError::InvalidClaims)?;
+                let message = format!(
+                    "{}.{}",
+                    URL_SAFE_NO_PAD.encode(header_bytes),
+                    URL_SAFE_NO_PAD.encode(payload_bytes)
+                );
+                let signature = crypto::sign(message.as_bytes(), signer, native(self.algorithm)?)
+                    .map_err(|_| JwtError::InvalidKey)?;
+                format!("{message}.{signature}")
             }
             KeyMaterial::Es512(keys) => keys.sign(&header, &payload)?,
         };
@@ -364,63 +472,43 @@ impl JsonWebToken {
         options: VerifyOptions,
         dates: NumericDates,
     ) -> Result<VerifiedToken, JwtError> {
+        validate_verify_options(&options)?;
         token_size(token)?;
-        if let Some(algorithms) = &options.algorithms {
-            if algorithms.is_empty() {
-                return Err(JwtError::InvalidClaims);
-            }
-            if !algorithms.contains(&self.algorithm) {
-                return Err(JwtError::InvalidToken);
-            }
+        if let Some(algorithms) = &options.algorithms
+            && !algorithms.contains(&self.algorithm)
+        {
+            return Err(JwtError::InvalidToken);
         }
         let verifier = match &self.keys {
             KeyMaterial::Native { verifier, .. } => verifier,
             KeyMaterial::Es512(keys) => return keys.verify(token, &options),
         };
-        let header = decode_header(token).map_err(|_| JwtError::InvalidToken)?;
-        let algorithm = native(self.algorithm)?;
-        if header.alg != algorithm
-            || header.crit.is_some()
-            || header.enc.is_some()
-            || header.zip.is_some()
+        let compact = es512::CompactToken::parse(token, false)?;
+        let header = compact.header()?;
+        if header.algorithm != self.algorithm
+            || ["crit", "enc", "zip"]
+                .iter()
+                .any(|field| header.extra.contains_key(*field))
         {
             return Err(JwtError::InvalidToken);
         }
-        let mut validation = Validation::new(algorithm);
-        validation.leeway = options.clock_tolerance.as_secs().min(300);
-        let whole_seconds = dates == NumericDates::WholeSeconds;
-        validation.validate_exp = whole_seconds;
-        validation.validate_nbf = whole_seconds;
-        if !whole_seconds {
-            // The Web Crypto provider checks the authenticated JSON timestamps below.
-            validation.required_spec_claims.remove("exp");
+        let valid = crypto::verify(
+            compact.signature,
+            compact.signed.as_bytes(),
+            verifier,
+            native(self.algorithm)?,
+        )
+        .map_err(|_| JwtError::InvalidToken)?;
+        if !valid {
+            return Err(JwtError::InvalidToken);
         }
-        validation.validate_aud = options.audience.is_some();
-        if let Some(expected) = options.audience.as_deref() {
-            require_names(expected)?;
-            validation.set_audience(expected);
-            validation.required_spec_claims.insert("aud".to_owned());
-        }
-        if let Some(expected) = options.issuer.as_deref() {
-            require_names(expected)?;
-            validation.set_issuer(expected);
-            validation.required_spec_claims.insert("iss".to_owned());
-        }
-        if let Some(expected) = options.subject.as_deref() {
-            require_text(expected)?;
-            validation.sub = Some(expected.to_owned());
-            validation.required_spec_claims.insert("sub".to_owned());
-        }
-        let verified =
-            decode::<Claims>(token, verifier, &validation).map_err(verification_error)?;
+        let claims = compact.claims()?;
         match dates {
-            NumericDates::WholeSeconds => validate_token_times(&verified.claims, &options)?,
-            NumericDates::JsonNumbers => webcrypto::validate_times(&verified.claims, &options)?,
+            NumericDates::WholeSeconds => validate_token_times(&claims, &options)?,
+            NumericDates::JsonNumbers => webcrypto::validate_times(&claims, &options)?,
         }
-        Ok(VerifiedToken {
-            header: convert_header(self.algorithm, verified.header),
-            claims: verified.claims,
-        })
+        verify_expected_claims(&claims, &options)?;
+        Ok(VerifiedToken { header, claims })
     }
 }
 
@@ -435,14 +523,7 @@ impl JwtProvider for JsonWebToken {
 
     fn decode_unverified(&self, token: &str) -> Result<UnverifiedToken, JwtError> {
         token_size(token)?;
-        let Ok(decoded) = insecure_decode::<Claims>(token) else {
-            return es512::decode_unverified(token);
-        };
-        let algorithm = algorithm_from_native(decoded.header.alg)?;
-        Ok(UnverifiedToken {
-            header: convert_header(algorithm, decoded.header),
-            claims: decoded.claims,
-        })
+        es512::decode_unverified(token)
     }
 }
 
@@ -486,16 +567,84 @@ fn require_names(values: &[String]) -> Result<(), JwtError> {
     Ok(())
 }
 
-fn validate_claims(payload: &Claims) -> Result<u64, JwtError> {
+pub(crate) fn validate_verify_options(options: &VerifyOptions) -> Result<(), JwtError> {
+    if let Some(algorithms) = options.algorithms.as_deref()
+        && algorithms.is_empty()
+    {
+        return Err(JwtError::InvalidClaims);
+    }
+    if let Some(expected) = options.audience.as_deref() {
+        require_names(expected)?;
+    }
+    if let Some(expected) = options.issuer.as_deref() {
+        require_names(expected)?;
+    }
+    if let Some(expected) = options.subject.as_deref() {
+        require_text(expected)?;
+    }
+    if let Some(expected) = options.jwt_id.as_deref() {
+        require_text(expected)?;
+    }
+    if let Some(expected) = options.nonce.as_deref() {
+        require_text(expected)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn verify_expected_claims(
+    claims: &Claims,
+    options: &VerifyOptions,
+) -> Result<(), JwtError> {
+    if let Some(expected) = options.audience.as_deref() {
+        let matches = match claims.get("aud") {
+            Some(Value::String(actual)) => expected.contains(actual),
+            Some(Value::Array(actual)) => actual
+                .iter()
+                .filter_map(Value::as_str)
+                .any(|item| expected.iter().any(|expected| expected == item)),
+            _ => false,
+        };
+        if !matches {
+            return Err(JwtError::InvalidToken);
+        }
+    }
+    if let Some(expected) = options.issuer.as_deref() {
+        if !claims
+            .get("iss")
+            .and_then(Value::as_str)
+            .is_some_and(|actual| expected.iter().any(|expected| expected == actual))
+        {
+            return Err(JwtError::InvalidToken);
+        }
+    }
+    if let Some(expected) = options.subject.as_deref()
+        && claims.get("sub").and_then(Value::as_str) != Some(expected)
+    {
+        return Err(JwtError::InvalidToken);
+    }
+    if let Some(expected) = options.jwt_id.as_deref()
+        && claims.get("jti").and_then(Value::as_str) != Some(expected)
+    {
+        return Err(JwtError::InvalidToken);
+    }
+    if let Some(expected) = options.nonce.as_deref()
+        && claims.get("nonce").and_then(Value::as_str) != Some(expected)
+    {
+        return Err(JwtError::InvalidToken);
+    }
+    Ok(())
+}
+
+fn validate_claim_types(payload: &Claims) -> Result<u64, JwtError> {
     let expiry = payload
         .get("exp")
         .and_then(Value::as_u64)
         .ok_or(JwtError::InvalidClaims)?;
     for key in ["iat", "nbf"] {
-        if let Some(value) = payload.get(key) {
-            if value.as_u64().is_none_or(|value| value >= expiry) {
-                return Err(JwtError::InvalidClaims);
-            }
+        if let Some(value) = payload.get(key)
+            && value.as_u64().is_none()
+        {
+            return Err(JwtError::InvalidClaims);
         }
     }
     for key in ["iss", "sub", "jti"] {
@@ -517,19 +666,39 @@ fn validate_claims(payload: &Claims) -> Result<u64, JwtError> {
     Ok(expiry)
 }
 
-fn validate_token_times(payload: &Claims, options: &VerifyOptions) -> Result<(), JwtError> {
-    let expiry = validate_claims(payload)?;
-    let now = u64::try_from(Utc::now().timestamp()).map_err(|_| JwtError::InvalidClaims)?;
-    let leeway = options.clock_tolerance.as_secs().min(300);
-    if now >= expiry.saturating_add(leeway) {
-        return Err(JwtError::Expired);
+fn validate_sign_claims(payload: &Claims, allow_non_positive: bool) -> Result<u64, JwtError> {
+    let expiry = validate_claim_types(payload)?;
+    if !allow_non_positive {
+        for key in ["iat", "nbf"] {
+            if let Some(value) = payload.get(key)
+                && value.as_u64().is_none_or(|value| value >= expiry)
+            {
+                return Err(JwtError::InvalidClaims);
+            }
+        }
     }
+    Ok(expiry)
+}
+
+pub(crate) fn validate_token_times(
+    payload: &Claims,
+    options: &VerifyOptions,
+) -> Result<(), JwtError> {
+    if !payload.contains_key("exp") {
+        return Err(JwtError::InvalidToken);
+    }
+    let expiry = validate_claim_types(payload)?;
+    let now = u64::try_from(Utc::now().timestamp()).map_err(|_| JwtError::InvalidClaims)?;
+    let leeway = options.clock_tolerance.as_secs();
     if payload
         .get("nbf")
         .and_then(Value::as_u64)
         .is_some_and(|not_before| not_before > now.saturating_add(leeway))
     {
         return Err(JwtError::TooEarly);
+    }
+    if now >= expiry.saturating_add(leeway) {
+        return Err(JwtError::Expired);
     }
     if let Some(max_age) = options.max_age {
         let issued_at = payload
@@ -550,14 +719,6 @@ fn validate_token_times(payload: &Claims, options: &VerifyOptions) -> Result<(),
     Ok(())
 }
 
-fn convert_header(algorithm: Algorithm, header: NativeHeader) -> Header {
-    Header {
-        algorithm,
-        key_id: header.kid,
-        token_type: header.typ,
-    }
-}
-
 fn native(algorithm: Algorithm) -> Result<Native, JwtError> {
     Ok(match algorithm {
         Algorithm::HS256 => Native::HS256,
@@ -573,29 +734,4 @@ fn native(algorithm: Algorithm) -> Result<Native, JwtError> {
         Algorithm::PS384 => Native::PS384,
         Algorithm::PS512 => Native::PS512,
     })
-}
-
-fn algorithm_from_native(algorithm: Native) -> Result<Algorithm, JwtError> {
-    Ok(match algorithm {
-        Native::HS256 => Algorithm::HS256,
-        Native::HS384 => Algorithm::HS384,
-        Native::HS512 => Algorithm::HS512,
-        Native::RS256 => Algorithm::RS256,
-        Native::RS384 => Algorithm::RS384,
-        Native::RS512 => Algorithm::RS512,
-        Native::ES256 => Algorithm::ES256,
-        Native::ES384 => Algorithm::ES384,
-        Native::PS256 => Algorithm::PS256,
-        Native::PS384 => Algorithm::PS384,
-        Native::PS512 => Algorithm::PS512,
-        Native::EdDSA => return Err(JwtError::UnsupportedAlgorithm),
-    })
-}
-
-fn verification_error(error: NativeError) -> JwtError {
-    match error.into_kind() {
-        ErrorKind::ExpiredSignature => JwtError::Expired,
-        ErrorKind::ImmatureSignature => JwtError::TooEarly,
-        _ => JwtError::InvalidToken,
-    }
 }

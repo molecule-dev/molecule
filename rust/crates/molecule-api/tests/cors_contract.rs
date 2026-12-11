@@ -18,7 +18,8 @@ use molecule_api::{
     bond::Registry,
     middleware::cors::{
         AxumCors, CORS_FACTORY, Cors, CorsError, CorsOptions, OriginRule, Origins, apply,
-        create_cors, register_secrets,
+        apply_bonded, create_cors, get_cors, get_cors_factory, has_cors, register_secrets,
+        set_cors, set_cors_factory,
     },
     secrets::Definitions,
 };
@@ -504,4 +505,263 @@ async fn cors_factory_does_not_apply_headers_when_the_origin_predicate_fails() {
         serde_json::from_slice::<Value>(&body).unwrap(),
         json!({"error":"Internal Server Error"})
     );
+}
+
+#[tokio::test]
+async fn cors_configuration_handles_empty_scheme_default_ports_and_env_modes() {
+    // Empty APP_URL_SCHEME must not emit bogus "://-" origin; dev mode allows explicit :80/:443
+    let dev_policy = Cors::from_configuration(|key| match key {
+        "APP_URL_SCHEME" => Some("   ".to_owned()),
+        "CORS_ORIGIN" => {
+            Some("https://extra.example.test/sub, https://extra.example.test/".to_owned())
+        }
+        "APP_URL" => Some("https://app.example.test/dashboard".to_owned()),
+        "NODE_ENV" => Some("development".to_owned()),
+        _ => None,
+    });
+    let dev_router = Router::new()
+        .route("/rust", axum::routing::get(|| async { StatusCode::OK }))
+        .layer(middleware::from_fn_with_state(dev_policy, apply));
+
+    for (origin, expected) in [
+        ("://-", false),
+        ("https://extra.example.test", true),
+        ("https://app.example.test", true),
+        ("http://localhost:80", true),
+        ("https://localhost:443", true),
+        ("http://127.0.0.1:80", true),
+        ("https://127.0.0.1:443", true),
+        ("http://localhost:99999", false),
+    ] {
+        let reply = dev_router
+            .clone()
+            .oneshot(
+                Request::get("/rust")
+                    .header(header::ORIGIN, origin)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            reply
+                .headers()
+                .contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN),
+            expected,
+            "dev origin={origin}"
+        );
+    }
+
+    // Production and unset NODE_ENV must NOT allow localhost automatically
+    for env_mode in [Some("production"), None] {
+        let prod_policy = Cors::from_configuration(|key| match key {
+            "NODE_ENV" => env_mode.map(str::to_owned),
+            _ => None,
+        });
+        let prod_router = Router::new()
+            .route("/rust", axum::routing::get(|| async { StatusCode::OK }))
+            .layer(middleware::from_fn_with_state(prod_policy, apply));
+        let reply = prod_router
+            .oneshot(
+                Request::get("/rust")
+                    .header(header::ORIGIN, "http://localhost:3000")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert!(
+            !reply
+                .headers()
+                .contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+        );
+    }
+}
+
+#[tokio::test]
+async fn cors_origin_modes_vary_dedup_and_bond_accessors_match_contract() {
+    let registry = Arc::new(Registry::default());
+    assert!(!has_cors(&registry));
+    assert_eq!(get_cors(&registry).err(), Some(CorsError::MissingPolicy));
+    assert_eq!(
+        get_cors_factory(&registry).err(),
+        Some(CorsError::MissingFactory)
+    );
+    set_cors_factory(&registry, Arc::new(AxumCors)).unwrap();
+    assert!(get_cors_factory(&registry).is_ok());
+
+    let pattern_policy = create_cors(
+        &registry,
+        CorsOptions {
+            origins: Origins::Pattern(
+                Regex::new(r"^https://tenant-[0-9]+\.example\.test$").unwrap(),
+            ),
+            credentials: true,
+            max_age: Some(Duration::ZERO),
+            ..CorsOptions::default()
+        },
+    )
+    .unwrap();
+    set_cors(&registry, pattern_policy).unwrap();
+    assert!(has_cors(&registry));
+    assert!(get_cors(&registry).is_ok());
+
+    let bonded_router = Router::new()
+        .route("/rust", axum::routing::get(|| async { StatusCode::OK }))
+        .layer(middleware::from_fn_with_state(registry, apply_bonded));
+    let allowed = bonded_router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::OPTIONS)
+                .uri("/rust")
+                .header(header::ORIGIN, "https://tenant-42.example.test")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(allowed.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        allowed.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
+        "https://tenant-42.example.test"
+    );
+    assert_eq!(allowed.headers()[header::ACCESS_CONTROL_MAX_AGE], "0");
+    assert!(
+        !allowed
+            .headers()
+            .contains_key(header::ACCESS_CONTROL_ALLOW_HEADERS)
+    );
+
+    // Disabled policy emits no CORS headers at all
+    let disabled = Cors::with_options(CorsOptions {
+        origins: Origins::Disabled,
+        ..CorsOptions::default()
+    })
+    .unwrap();
+    let disabled_router = Router::new()
+        .route("/rust", axum::routing::get(|| async { StatusCode::OK }))
+        .layer(middleware::from_fn_with_state(disabled, apply));
+    let resp = disabled_router
+        .oneshot(
+            Request::get("/rust")
+                .header(header::ORIGIN, "https://any.example.test")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert!(
+        !resp
+            .headers()
+            .contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+    );
+
+    // Reflect, Fixed, AsyncPredicate, and Vary deduplication (case-insensitive & '*')
+    let fixed = Cors::with_options(CorsOptions {
+        origins: Origins::Fixed(HeaderValue::from_static("https://fixed.example.test")),
+        methods: Vec::new(),
+        ..CorsOptions::default()
+    })
+    .unwrap();
+    let fixed_router = Router::new()
+        .route(
+            "/vary-existing",
+            axum::routing::get(|| async {
+                ([(header::VARY, "Accept-Encoding, origin")], StatusCode::OK)
+            }),
+        )
+        .route(
+            "/vary-star",
+            axum::routing::get(|| async { ([(header::VARY, "*")], StatusCode::OK) }),
+        )
+        .layer(middleware::from_fn_with_state(fixed, apply));
+    let r1 = fixed_router
+        .clone()
+        .oneshot(
+            Request::get("/vary-existing")
+                .header(header::ORIGIN, "https://other.example.test")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        r1.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
+        "https://fixed.example.test"
+    );
+    assert_eq!(r1.headers().get_all(header::VARY).iter().count(), 1);
+    let r2 = fixed_router
+        .oneshot(
+            Request::get("/vary-star")
+                .header(header::ORIGIN, "https://other.example.test")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(r2.headers().get_all(header::VARY).iter().count(), 1);
+
+    let reflect = Cors::with_options(CorsOptions {
+        origins: Origins::Reflect,
+        ..CorsOptions::default()
+    })
+    .unwrap();
+    let reflect_router = Router::new()
+        .route("/rust", axum::routing::get(|| async { StatusCode::OK }))
+        .layer(middleware::from_fn_with_state(reflect, apply));
+    let reflected = reflect_router
+        .oneshot(
+            Request::get("/rust")
+                .header(header::ORIGIN, "https://echo.example.test")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        reflected.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
+        "https://echo.example.test"
+    );
+
+    let async_policy = Cors::with_options(CorsOptions {
+        origins: Origins::AsyncPredicate(Arc::new(|origin| {
+            Box::pin(async move { Ok(origin.as_deref() == Some("https://async-ok.example.test")) })
+        })),
+        credentials: true,
+        ..CorsOptions::default()
+    })
+    .unwrap();
+    let async_router = Router::new()
+        .route("/rust", axum::routing::get(|| async { StatusCode::OK }))
+        .layer(middleware::from_fn_with_state(async_policy, apply));
+    let ok_resp = async_router
+        .clone()
+        .oneshot(
+            Request::get("/rust")
+                .header(header::ORIGIN, "https://async-ok.example.test")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        ok_resp.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
+        "https://async-ok.example.test"
+    );
+    let deny_resp = async_router
+        .oneshot(
+            Request::get("/rust")
+                .header(header::ORIGIN, "https://async-deny.example.test")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert!(
+        !deny_resp
+            .headers()
+            .contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+    );
+    assert_eq!(deny_resp.headers()[header::VARY], "Origin");
 }

@@ -47,6 +47,20 @@ async fn token(State(observed): State<Observer>, headers: HeaderMap, body: Strin
             Json(json!({"error":"invalid_client"})),
         )
             .into_response(),
+        Some("rust-bad-request-client") => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error":"invalid_client"})),
+        )
+            .into_response(),
+        Some("rust-no-email-confirmed") => {
+            Json(json!({"access_token":"rust-no-email-confirmed-token"})).into_response()
+        }
+        Some("rust-invalid-calendar") => {
+            Json(json!({"access_token":"rust-invalid-calendar-token"})).into_response()
+        }
+        Some("rust-zero-year") => {
+            Json(json!({"access_token":"rust-zero-year-token"})).into_response()
+        }
         Some("rust-empty-token") => Json(json!({})).into_response(),
         Some("rust-redirect-token") => {
             (StatusCode::TEMPORARY_REDIRECT, [(LOCATION, "/unexpected")]).into_response()
@@ -99,6 +113,9 @@ async fn user(State(observed): State<Observer>, headers: HeaderMap) -> Response 
         Some("Bearer rust-date-only-token") => Json(json!({"id":"rust-date-only","username":"","email":"rust-test@example.test","confirmed_at":"2024-02-29"})).into_response(),
         Some("Bearer rust-leap-second-token") => Json(json!({"id":"rust-leap-second","email":"rust-test@example.test","confirmed_at":"2024-12-31T23:59:60Z"})).into_response(),
         Some("Bearer rust-confirmed-offset-token") => Json(json!({"id":29.0,"email":"rust-test@example.test","confirmed_at":"2024-02-29T22:12:32.040+05:30"})).into_response(),
+        Some("Bearer rust-no-email-confirmed-token") => Json(json!({"id":55,"username":"nomail","email":null,"confirmed_at":"2024-02-29T00:00:00Z"})).into_response(),
+        Some("Bearer rust-invalid-calendar-token") => Json(json!({"id":56,"email":"cal@example.test","confirmed_at":"2026-02-30T01:00:00Z"})).into_response(),
+        Some("Bearer rust-zero-year-token") => Json(json!({"id":57,"email":"zero@example.test","confirmed_at":"0000-01-01T00:00:00Z"})).into_response(),
         Some("Bearer rust-rejected-profile-token") => StatusCode::TOO_MANY_REQUESTS.into_response(),
         Some("Bearer rust-invalid-user-token") => Json(json!({"id":9_007_199_254_740_992_u64,"username":"rust-fixture"})).into_response(),
         _ => StatusCode::UNAUTHORIZED.into_response(),
@@ -249,6 +266,133 @@ async fn gitlab_rejects_bad_codes_and_unverified_mailboxes_and_keeps_failures_di
     assert!(matches!(
         provider.verify(params("rust-invalid-identity")).await,
         Err(HttpError::InvalidResponse)
+    ));
+    server.abort();
+}
+
+#[tokio::test]
+async fn gitlab_tracks_bond_failures_and_validates_confirmation_dates_and_grant_envelopes() {
+    let (provider, _requests, server, _) = fixture().await;
+    let registry = Arc::new(Registry::default());
+    let (sender, mut events) = mpsc::unbounded_channel();
+    registry.bond(ANALYTICS, Arc::new(FailureEvents(sender)));
+    let provider = provider.with_failure_tracking(Arc::new(BondFailures::attached(&registry)));
+
+    // 400 non-invalid_grant must error (not return None) and record OAuthTransportError
+    assert!(matches!(
+        provider.verify(params("rust-bad-request-client")).await,
+        Err(HttpError::Rejected(400))
+    ));
+    // 200 invalid_grant envelope returns None and records OAuthGrantRejected
+    assert!(
+        provider
+            .verify(params("rust-grant-envelope"))
+            .await
+            .unwrap()
+            .is_none()
+    );
+    // 200 numeric 0 access_token returns None and records OAuthResponseError
+    assert!(
+        provider
+            .verify(params("rust-zero-token"))
+            .await
+            .unwrap()
+            .is_none()
+    );
+    // 429 from user endpoint errors and records getUserInfo:OAuthTransportError
+    assert!(matches!(
+        provider.verify(params("rust-rejected-profile")).await,
+        Err(HttpError::Rejected(429))
+    ));
+    // Out-of-safe-integer user ID errors and records getUserInfo:OAuthResponseError
+    assert!(matches!(
+        provider.verify(params("rust-invalid-identity")).await,
+        Err(HttpError::InvalidResponse)
+    ));
+
+    let mut telemetry = BTreeMap::new();
+    for _ in 0..5 {
+        let event = timeout(Duration::from_secs(2), events.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(event.name, "bond.failure");
+        let props = event.properties.unwrap();
+        assert_eq!(props["bond"], "oauth-gitlab");
+        let key = format!(
+            "{}:{}",
+            props["operation"].as_str().unwrap(),
+            props["errorName"].as_str().unwrap()
+        );
+        assert!(telemetry.insert(key, props).is_none());
+    }
+    assert!(events.try_recv().is_err());
+    for expected in [
+        "exchangeCodeForTokens:OAuthTransportError",
+        "exchangeCodeForTokens:OAuthGrantRejected",
+        "exchangeCodeForTokens:OAuthResponseError",
+        "getUserInfo:OAuthTransportError",
+        "getUserInfo:OAuthResponseError",
+    ] {
+        assert!(
+            telemetry.contains_key(expected),
+            "missing telemetry {expected}"
+        );
+    }
+
+    // confirmed_at edge cases + username fallback to oauth_id
+    let confirmed_offset = provider
+        .verify(params("rust-confirmed-offset"))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(confirmed_offset.oauth_id, "29");
+    assert_eq!(confirmed_offset.username, "29@gitlab");
+    assert_eq!(confirmed_offset.email_verified, Some(true));
+
+    for (code, expected_username) in [
+        ("rust-date-only", "rust-date-only@gitlab"),
+        ("rust-leap-second", "rust-leap-second@gitlab"),
+        ("rust-invalid-calendar", "56@gitlab"),
+        ("rust-zero-year", "57@gitlab"),
+        ("rust-no-email-confirmed", "nomail@gitlab"),
+    ] {
+        let profile = provider.verify(params(code)).await.unwrap().unwrap();
+        assert_eq!(profile.username, expected_username, "code={code}");
+        assert_eq!(profile.email_verified, Some(false), "code={code}");
+    }
+
+    // BOM-only state is rejected; omitting redirect_uri omits the query param
+    assert_eq!(
+        provider.authorize_url(AuthorizeParams {
+            redirect_uri: None,
+            state: "\u{feff}",
+            code_challenge: None,
+            code_challenge_method: PkceMethod::default(),
+        }),
+        Err(HttpError::InvalidRequest)
+    );
+    let no_redirect = Url::parse(
+        &provider
+            .authorize_url(AuthorizeParams {
+                redirect_uri: None,
+                state: "ok-state",
+                code_challenge: Some("pkce-challenge"),
+                code_challenge_method: PkceMethod::default(),
+            })
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    let pairs: BTreeMap<_, _> = no_redirect.query_pairs().into_owned().collect();
+    assert!(!pairs.contains_key("redirect_uri"));
+    assert_eq!(pairs["code_challenge_method"], "S256");
+
+    // Unconfigured verify fails with InvalidConfiguration without panicking or leaking secrets
+    let unconfigured = GitLab::new(None, None, Options::default()).unwrap();
+    assert!(matches!(
+        unconfigured.verify(params("any")).await,
+        Err(HttpError::InvalidConfiguration)
     ));
     server.abort();
 }

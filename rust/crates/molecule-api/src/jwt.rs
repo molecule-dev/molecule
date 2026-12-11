@@ -3,7 +3,7 @@
 mod session;
 
 pub use session::{
-    AsyncJwtProvider, decode_session, set_async_provider, sign_session, verify_session,
+    AsyncJwtProvider, decode_session, set_async_provider, sign_session, sign_sync, verify_session,
 };
 
 use std::{fmt, str::FromStr, sync::Arc, time::Duration};
@@ -27,6 +27,61 @@ pub fn configured_expiry(config: &dyn ConfigProvider) -> Result<Duration, JwtErr
 /// Read the JWT refresh window in whole seconds, with the one-hour fallback.
 pub fn configured_refresh_window(config: &dyn ConfigProvider) -> Result<Duration, JwtError> {
     configured_seconds(config, "JWT_REFRESH_TIME", DEFAULT_REFRESH_WINDOW)
+}
+
+/// Read `JWT_ALGORITHM` strictly, defaulting to `RS256` when unset or empty.
+pub fn configured_algorithm(config: &dyn ConfigProvider) -> Result<Algorithm, JwtError> {
+    match config.get("JWT_ALGORITHM") {
+        Some(value) if !value.expose().trim().is_empty() => value.expose().trim().parse(),
+        _ => Ok(Algorithm::RS256),
+    }
+}
+
+/// Resolve `JWT_ALGORITHM` with TypeScript's resilient fallback to `RS256` on invalid values.
+pub fn resolve_algorithm(value: Option<&str>) -> Algorithm {
+    value
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(Algorithm::RS256)
+}
+
+/// Parse a `jsonwebtoken` / `ms`-style timespan (e.g. `"60"`, `"-5"`, `"15m"`, `"1h"`, `"7d"`)
+/// into whole signed seconds.
+pub fn parse_timespan(input: &str) -> Result<i64, JwtError> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return Err(JwtError::InvalidClaims);
+    }
+    if let Ok(seconds) = trimmed.parse::<i64>() {
+        return Ok(seconds);
+    }
+    let split = trimmed
+        .find(|ch: char| ch.is_ascii_alphabetic() || ch.is_ascii_whitespace())
+        .ok_or(JwtError::InvalidClaims)?;
+    let number: f64 = trimmed[..split]
+        .trim()
+        .parse()
+        .map_err(|_| JwtError::InvalidClaims)?;
+    if !number.is_finite() {
+        return Err(JwtError::InvalidClaims);
+    }
+    let unit = trimmed[split..].trim().to_ascii_lowercase();
+    let multiplier = match unit.as_str() {
+        "ms" | "msec" | "msecs" | "millisecond" | "milliseconds" => 0.001,
+        "s" | "sec" | "secs" | "second" | "seconds" => 1.0,
+        "m" | "min" | "mins" | "minute" | "minutes" => 60.0,
+        "h" | "hr" | "hrs" | "hour" | "hours" => 3_600.0,
+        "d" | "day" | "days" => 86_400.0,
+        "w" | "week" | "weeks" => 604_800.0,
+        "y" | "yr" | "yrs" | "year" | "years" => 31_557_600.0,
+        _ => return Err(JwtError::InvalidClaims),
+    };
+    let seconds = (number * multiplier).trunc();
+    if !seconds.is_finite() || seconds < (i64::MIN as f64) || seconds > (i64::MAX as f64) {
+        return Err(JwtError::InvalidClaims);
+    }
+    Ok(seconds as i64)
 }
 
 fn configured_seconds(
@@ -92,13 +147,33 @@ impl FromStr for Algorithm {
 #[derive(Clone, Debug, Default)]
 pub struct SignOptions {
     pub expires_in: Option<Duration>,
+    /// Signed offset in seconds from `iat` (supports zero and negative values such as `-5`).
+    pub expires_in_seconds: Option<i64>,
     pub not_before: Option<Duration>,
+    /// Signed offset in seconds from `iat` for `nbf`.
+    pub not_before_seconds: Option<i64>,
     pub audience: Option<Vec<String>>,
     pub issuer: Option<String>,
     pub subject: Option<String>,
     pub jwt_id: Option<String>,
     pub key_id: Option<String>,
     pub token_type: Option<String>,
+    /// Omit the automatically generated `iat` claim when `true`.
+    pub no_timestamp: bool,
+    /// Additional custom JOSE header fields serialized alongside `alg`, `kid`, and `typ`.
+    pub extra_headers: Map<String, Value>,
+}
+
+impl SignOptions {
+    pub fn with_expires_in_str(mut self, value: &str) -> Result<Self, JwtError> {
+        self.expires_in_seconds = Some(parse_timespan(value)?);
+        Ok(self)
+    }
+
+    pub fn with_not_before_str(mut self, value: &str) -> Result<Self, JwtError> {
+        self.not_before_seconds = Some(parse_timespan(value)?);
+        Ok(self)
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -108,8 +183,21 @@ pub struct VerifyOptions {
     pub audience: Option<Vec<String>>,
     pub issuer: Option<Vec<String>>,
     pub subject: Option<String>,
+    pub jwt_id: Option<String>,
+    pub nonce: Option<String>,
     pub max_age: Option<Duration>,
     pub clock_tolerance: Duration,
+}
+
+impl VerifyOptions {
+    pub fn with_max_age_str(mut self, value: &str) -> Result<Self, JwtError> {
+        let seconds = parse_timespan(value)?;
+        if seconds < 0 {
+            return Err(JwtError::InvalidClaims);
+        }
+        self.max_age = Some(Duration::from_secs(seconds as u64));
+        Ok(self)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -120,15 +208,19 @@ pub struct Header {
     pub key_id: Option<String>,
     #[serde(rename = "typ", skip_serializing_if = "Option::is_none")]
     pub token_type: Option<String>,
+    #[serde(flatten, default, skip_serializing_if = "Map::is_empty")]
+    pub extra: Map<String, Value>,
 }
 
 /// Claims obtained after the provider has validated the signature and time bounds.
+#[derive(Clone, Debug, PartialEq)]
 pub struct VerifiedToken {
     pub header: Header,
     pub claims: Claims,
 }
 
 /// Unauthenticated metadata for diagnostics or choosing an already trusted key.
+#[derive(Clone, Debug, PartialEq)]
 pub struct UnverifiedToken {
     pub header: Header,
     pub claims: Claims,
@@ -186,6 +278,11 @@ pub trait JwtProvider: Send + Sync {
     ) -> Result<VerifiedToken, JwtError> {
         self.verify(token, options)
     }
+}
+
+/// Declare that an application expects a JWT provider bond before startup validation.
+pub fn expect_jwt_bond(registry: &Registry) {
+    registry.expect_bond(JWT);
 }
 
 pub fn set_provider(

@@ -21,7 +21,7 @@ use molecule_api::ai::{
 };
 use molecule_api::http::HttpError;
 use molecule_api::middleware::validation::trim_coercion_whitespace;
-use molecule_api::secrets::SecretValue;
+use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use molecule_api_http::ai_transport::{
     GENERAL_ERROR, OVERLOADED, RATE_LIMITED, Sender, api_error, chat_stream, emit, forward,
     retry_after_seconds, retry_delay, secure_endpoint,
@@ -190,6 +190,7 @@ pub struct OpenAi {
     completions: Option<Completions>,
     supports_server_tools: bool,
     max_retries: u64,
+    retry_until_cancelled: bool,
 }
 
 struct Completions {
@@ -286,7 +287,25 @@ impl OpenAi {
             completions: None,
             supports_server_tools: true,
             max_retries: MAX_RETRIES,
+            retry_until_cancelled: false,
         })
+    }
+
+    /// Observe each upstream rate-limit or overload response before the retry decision is applied.
+    pub fn with_rate_limit_observer(mut self, observer: RateLimitCallback) -> Self {
+        self.rate_limit_observer = Some(observer);
+        self
+    }
+
+    /// Register OpenAI's required API key definition with the application secrets registry.
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut definition = Definition::required(
+            "OPENAI_API_KEY",
+            "OpenAI API key — Create a secret key on the OpenAI platform (API keys page).",
+        );
+        definition.help_url = Some("https://platform.openai.com/api-keys".to_owned());
+        definition.example = Some("sk-proj-...".to_owned());
+        definitions.register(definition);
     }
 
     /// Resolve the standard OpenAI API key and, optionally, a compatible base URL.
@@ -522,7 +541,9 @@ impl OpenAi {
                     .as_ref()
                     .is_some_and(|settings| settings.wait_for_credit);
             let rate_limited = matches!(status, 429 | 503);
-            let will_retry = credit_wait || rate_limited && attempt < self.max_retries && !quota;
+            let will_retry = credit_wait
+                || (rate_limited && self.retry_until_cancelled)
+                || (rate_limited && attempt < self.max_retries && !quota);
             let retry_attempt = if credit_wait { credit_attempt } else { attempt };
             let delay = if will_retry {
                 let requested = retry_after.or_else(|| {
@@ -604,6 +625,11 @@ impl OpenAi {
                 "Local AI endpoint or model not found. Is the server running and the model pulled?"
             } else if status == 403 && self.vendor == Vendor::Local {
                 "AI service configuration error."
+            } else if matches!(
+                self.vendor,
+                Vendor::MiniMax | Vendor::Moonshot | Vendor::Zhipu
+            ) {
+                compat_rejection_message(status, quota, diagnostic)
             } else {
                 rejection_message(status, quota, &detail["error"])
             };
@@ -793,15 +819,22 @@ fn rate_limit_detail(
 ) -> Option<RateLimitUpstreamError> {
     let (error_type, message) = if let Some(parsed) = parsed {
         let error = &parsed["error"];
+        let numeric_code = error["code"]
+            .as_u64()
+            .map(|code| code.to_string())
+            .or_else(|| error["code"].as_i64().map(|code| code.to_string()));
+        let error_type = error["type"]
+            .as_str()
+            .or_else(|| error["code"].as_str())
+            .or_else(|| {
+                (vendor == Vendor::Xai)
+                    .then(|| parsed["code"].as_str())
+                    .flatten()
+            })
+            .map(Cow::Borrowed)
+            .or_else(|| numeric_code.map(Cow::Owned));
         (
-            error["type"]
-                .as_str()
-                .or_else(|| error["code"].as_str())
-                .or_else(|| {
-                    (vendor == Vendor::Xai)
-                        .then(|| parsed["code"].as_str())
-                        .flatten()
-                }),
+            error_type,
             error["message"]
                 .as_str()
                 .or_else(|| (vendor == Vendor::Xai).then(|| error.as_str()).flatten()),
@@ -826,6 +859,30 @@ fn rate_limit_detail(
         error_type,
         message,
     })
+}
+
+fn compat_rejection_message(status: u16, quota: bool, detail: Option<&str>) -> &'static str {
+    match status {
+        429 if quota => "AI service is unavailable right now. Please try again later.",
+        429 => RATE_LIMITED,
+        401 => "AI service configuration error.",
+        400 if detail.is_some_and(compat_context_limit) => {
+            "Conversation too long for the model's context window. Use /compact to free space, or start a new conversation."
+        }
+        400 => "AI request was invalid — check the model and request parameters.",
+        503 => OVERLOADED,
+        _ => GENERAL_ERROR,
+    }
+}
+
+fn compat_context_limit(detail: &str) -> bool {
+    let lower = detail.to_ascii_lowercase();
+    lower.contains("prompt is too long")
+        || lower.contains("too many tokens")
+        || lower.contains("context_length")
+        || lower.contains("context length")
+        || (lower.contains("token") && lower.contains("limit"))
+        || (lower.contains("context") && lower.contains("length"))
 }
 
 fn rejection_message(status: u16, quota: bool, error: &Value) -> &'static str {
@@ -873,7 +930,7 @@ fn provider_error(data: &Value, vendor: Vendor) -> Option<Event> {
             rejection_message(503, false, error)
         }
         _ if context_limit(error) => rejection_message(400, false, error),
-        _ => GENERAL_ERROR,
+        _ => xai::stream_error_message(error),
     };
     Some(api_error(message))
 }

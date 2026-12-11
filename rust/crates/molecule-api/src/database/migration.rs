@@ -7,10 +7,11 @@ use std::{
     io,
     path::{Path, PathBuf},
     pin::Pin,
+    sync::Arc,
 };
 
 use super::{Cell, DatabaseError, Parameter, SqlDialect, Transaction};
-use crate::bond::Category;
+use crate::bond::{AlreadyBonded, Category, MissingBond, Registry};
 use crate::data_store::Identifier;
 
 pub const MIGRATOR: Category<dyn Migrator> = Category::new("database-migrator");
@@ -70,7 +71,7 @@ pub struct Migration {
     pub sql: String,
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct MigrationOptions {
     pub namespace: Option<String>,
     /// All other directories that could own an old bare ledger entry.
@@ -335,4 +336,90 @@ pub type MigrationFuture<'a> =
 
 pub trait Migrator: Send + Sync {
     fn migrate<'a>(&'a self, plan: &'a MigrationPlan) -> MigrationFuture<'a>;
+}
+
+/// Error returned when a required database migrator bond is missing.
+#[derive(Debug)]
+pub struct MigratorNotConfigured {
+    cause: MissingBond,
+}
+
+impl MigratorNotConfigured {
+    pub fn cause(&self) -> &MissingBond {
+        &self.cause
+    }
+}
+
+impl fmt::Display for MigratorNotConfigured {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Database migrator not configured. Call setMigrator() first.")
+    }
+}
+
+impl std::error::Error for MigratorNotConfigured {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.cause)
+    }
+}
+
+/// Register the application's bonded database migrator.
+pub fn set_migrator(registry: &Registry, migrator: Arc<dyn Migrator>) -> Result<(), AlreadyBonded> {
+    registry.register(MIGRATOR, migrator).map(|_| ())
+}
+
+/// Retrieve the application's bonded database migrator.
+pub fn get_migrator(registry: &Registry) -> Result<Arc<dyn Migrator>, MigratorNotConfigured> {
+    registry
+        .require(MIGRATOR)
+        .map_err(|cause| MigratorNotConfigured { cause })
+}
+
+/// Return whether a database migrator is currently bonded.
+pub fn has_migrator(registry: &Registry) -> bool {
+    registry.is_bonded(MIGRATOR)
+}
+
+/// Load a migration plan from `directory` and run it through the bonded migrator.
+pub async fn run_migrations(
+    registry: &Registry,
+    directory: &Path,
+    options: MigrationOptions,
+) -> Result<MigrationSummary, MigrationError> {
+    let migrator = registry.get(MIGRATOR).ok_or_else(|| {
+        MigrationError::Directory(io::Error::other(
+            "Database migrator not configured. Call setMigrator() first.",
+        ))
+    })?;
+    let plan = MigrationPlan::load_with_options(directory, options)?;
+    migrator.migrate(&plan).await
+}
+
+/// Scoped accessor for database migrator bonds in one application registry.
+pub struct MigratorClient<'a>(&'a Registry);
+
+impl<'a> MigratorClient<'a> {
+    pub fn new(registry: &'a Registry) -> Self {
+        registry.expect_bond(MIGRATOR);
+        Self(registry)
+    }
+
+    pub fn set_migrator(&self, migrator: Arc<dyn Migrator>) -> Result<(), AlreadyBonded> {
+        set_migrator(self.0, migrator)
+    }
+
+    pub fn get_migrator(&self) -> Result<Arc<dyn Migrator>, MigratorNotConfigured> {
+        get_migrator(self.0)
+    }
+
+    pub fn has_migrator(&self) -> bool {
+        has_migrator(self.0)
+    }
+
+    pub async fn run_migrations(
+        &self,
+        directory: &Path,
+        options: MigrationOptions,
+    ) -> Result<MigrationSummary, MigrationError> {
+        run_migrations(self.0, directory, options).await
+    }
 }

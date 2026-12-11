@@ -132,11 +132,48 @@ impl ImageInputTokenEstimate {
 
     /// Non-finite and negative values do not represent a usable ceiling.
     pub fn upper_bound(tokens: f64) -> Self {
-        Self((tokens.is_finite() && tokens >= 0.0).then_some(tokens))
+        Self(
+            (tokens.is_finite() && tokens >= 0.0).then_some(if tokens == 0.0 {
+                0.0
+            } else {
+                tokens
+            }),
+        )
+    }
+
+    pub fn is_known(self) -> bool {
+        self.0.is_some()
     }
 
     pub fn upper_bound_tokens(self) -> Option<f64> {
         self.0
+    }
+}
+
+impl<'de> Deserialize<'de> for ImageInputTokenEstimate {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Wire {
+            known: bool,
+            #[serde(default)]
+            upper_bound_tokens: Option<f64>,
+        }
+        let wire = Wire::deserialize(deserializer)?;
+        if !wire.known {
+            return Ok(Self::UNKNOWN);
+        }
+        let Some(tokens) = wire.upper_bound_tokens else {
+            return Err(serde::de::Error::missing_field("upperBoundTokens"));
+        };
+        let estimate = Self::upper_bound(tokens);
+        if estimate.is_known() {
+            Ok(estimate)
+        } else {
+            Err(serde::de::Error::custom(
+                "upperBoundTokens must be finite and non-negative",
+            ))
+        }
     }
 }
 
@@ -164,7 +201,7 @@ pub fn estimate_image_input_tokens(
 }
 
 /// Chat message role.
-#[derive(Clone, Copy, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Role {
     User,
@@ -173,7 +210,7 @@ pub enum Role {
 }
 
 /// A conversation turn with text or typed content blocks.
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Message {
     pub role: Role,
     pub content: Content,
@@ -182,7 +219,7 @@ pub struct Message {
 }
 
 /// Text or a structured conversation turn as accepted by the AI contract.
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum Content {
     Text(String),
@@ -190,7 +227,7 @@ pub enum Content {
 }
 
 /// The wire-compatible content variants used across chat providers.
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(
     tag = "type",
     rename_all = "snake_case",
@@ -232,8 +269,39 @@ pub enum Block {
     },
 }
 
+/// JSON Schema definition for tool input parameters.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct JsonSchema {
+    #[serde(rename = "type")]
+    pub schema_type: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub properties: Option<IndexMap<String, JsonSchema>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub items: Option<Box<JsonSchema>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub required: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(rename = "enum", default, skip_serializing_if = "Option::is_none")]
+    pub enum_values: Option<Vec<Value>>,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// Configuration defaults for an AI provider.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiConfig {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_tokens: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temperature: Option<f64>,
+}
+
 /// Caller-owned tool definition. Providers emit calls for the caller to handle.
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Tool {
     pub name: String,
@@ -243,7 +311,7 @@ pub struct Tool {
 }
 
 /// Provider-native server tool and its protocol-specific options.
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct ServerTool {
     #[serde(rename = "type")]
     pub kind: String,
@@ -253,11 +321,49 @@ pub struct ServerTool {
 }
 
 /// The requested reasoning budget and optional native reasoning level.
-#[derive(Clone, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Thinking {
     pub budget_tokens: u32,
     pub effort: Option<String>,
+}
+
+impl Serialize for Thinking {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let len = 2 + usize::from(self.effort.is_some());
+        let mut state = serializer.serialize_struct("Thinking", len)?;
+        state.serialize_field("type", "enabled")?;
+        state.serialize_field("budgetTokens", &self.budget_tokens)?;
+        if let Some(effort) = &self.effort {
+            state.serialize_field("effort", effort)?;
+        }
+        state.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for Thinking {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Wire {
+            #[serde(rename = "type", default)]
+            kind: Option<String>,
+            budget_tokens: u32,
+            #[serde(default)]
+            effort: Option<String>,
+        }
+        let wire = Wire::deserialize(deserializer)?;
+        if let Some(kind) = wire.kind.as_deref()
+            && kind != "enabled"
+        {
+            return Err(serde::de::Error::custom(format!(
+                "unsupported thinking type: {kind}"
+            )));
+        }
+        Ok(Self {
+            budget_tokens: wire.budget_tokens,
+            effort: wire.effort,
+        })
+    }
 }
 
 /// Priority tier chosen or reported by the provider.
@@ -269,7 +375,7 @@ pub enum Speed {
 }
 
 /// Allow the model to choose a tool or require a tool by name.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub enum ToolChoice {
     #[default]
     Auto,
@@ -277,16 +383,61 @@ pub enum ToolChoice {
     Named(String),
 }
 
+impl Serialize for ToolChoice {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Auto => serializer.serialize_str("auto"),
+            Self::Required => serializer.serialize_str("required"),
+            Self::Named(name) => {
+                let mut state = serializer.serialize_struct("ToolChoice", 2)?;
+                state.serialize_field("type", "tool")?;
+                state.serialize_field("name", name)?;
+                state.end()
+            }
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for ToolChoice {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Wire {
+            Mode(String),
+            Named {
+                #[serde(rename = "type")]
+                kind: String,
+                name: String,
+            },
+        }
+        match Wire::deserialize(deserializer)? {
+            Wire::Mode(mode) if mode == "auto" => Ok(Self::Auto),
+            Wire::Mode(mode) if mode == "required" => Ok(Self::Required),
+            Wire::Mode(mode) => Err(serde::de::Error::custom(format!(
+                "unsupported toolChoice mode: {mode}"
+            ))),
+            Wire::Named { kind, name } if kind == "tool" => Ok(Self::Named(name)),
+            Wire::Named { kind, .. } => Err(serde::de::Error::custom(format!(
+                "unsupported toolChoice type: {kind}"
+            ))),
+        }
+    }
+}
+
 /// Optional lifetime for an ephemeral provider prompt-cache breakpoint.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum CacheTtl {
+    #[serde(rename = "ephemeral")]
     Default,
+    #[serde(rename = "5m")]
     FiveMinutes,
+    #[serde(rename = "1h")]
     OneHour,
 }
 
 /// The wait scheduled after a provider rejected an attempt for rate limiting or overload.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RateLimitEvent {
     pub provider: String,
@@ -295,7 +446,7 @@ pub struct RateLimitEvent {
     pub attempt: u64,
     pub will_retry: bool,
     pub retry_in_ms: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retry_after_seconds: Option<u64>,
     #[serde(skip)]
     pub upstream_error: Option<RateLimitUpstreamError>,
@@ -329,7 +480,7 @@ pub struct ProviderHttpRejection {
 
 pub type ProviderHttpErrorCallback = Observer<ProviderHttpRejection>;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StreamStallPhase {
     BeforeContent,
@@ -337,7 +488,7 @@ pub enum StreamStallPhase {
 }
 
 /// Diagnostics for one stream that reached its first-content or silence deadline.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StreamStallEvent {
     pub provider: String,
@@ -409,6 +560,35 @@ impl Default for Chat {
     }
 }
 
+impl fmt::Debug for Chat {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Chat")
+            .field("messages", &self.messages)
+            .field("tools", &self.tools)
+            .field("server_tools", &self.server_tools)
+            .field("system", &self.system)
+            .field("stream", &self.stream)
+            .field("max_tokens", &self.max_tokens)
+            .field("temperature", &self.temperature)
+            .field("model", &self.model)
+            .field("thinking", &self.thinking)
+            .field("speed", &self.speed)
+            .field("request_id", &self.request_id)
+            .field("end_user_id", &self.end_user_id)
+            .field("tool_choice", &self.tool_choice)
+            .field("cache_ttl", &self.cache_ttl)
+            .field("stop", &self.stop)
+            .field("extra_body", &self.extra_body)
+            .field("has_on_provider_wait", &self.on_provider_wait.is_some())
+            .field(
+                "has_on_provider_http_error",
+                &self.on_provider_http_error.is_some(),
+            )
+            .finish()
+    }
+}
+
 impl Chat {
     /// Notify the request owner before a planned retry. Observer failure does not interrupt chat.
     pub fn report_provider_wait(&self, event: &RateLimitEvent) {
@@ -464,7 +644,7 @@ pub struct ResponseMeta {
 }
 
 /// Streaming output, visible reasoning, incremental usage, and progress signals.
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(
     tag = "type",
     rename_all = "snake_case",

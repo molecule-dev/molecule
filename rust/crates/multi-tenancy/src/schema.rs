@@ -26,6 +26,14 @@ pub trait AuthorizedTenantResolver: Send + Sync {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct AuthorizationUnavailable;
 
+impl std::fmt::Display for AuthorizationUnavailable {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("Tenant authorization failed")
+    }
+}
+
+impl std::error::Error for AuthorizationUnavailable {}
+
 /// A tenant membership already verified by upstream server middleware.
 #[derive(Clone, Debug)]
 pub struct VerifiedTenant(pub String);
@@ -49,6 +57,7 @@ impl Default for SchemaConfig {
 
 pub struct SchemaProvider {
     config: SchemaConfig,
+    allow_unauthorized_tenant_header: bool,
     tenants: RwLock<IndexMap<String, Tenant>>,
 }
 
@@ -56,8 +65,17 @@ impl SchemaProvider {
     pub fn new(config: SchemaConfig) -> Self {
         Self {
             config,
+            allow_unauthorized_tenant_header: false,
             tenants: RwLock::new(IndexMap::new()),
         }
+    }
+
+    /// Explicitly opt into honoring the raw tenant header without a configured
+    /// [`AuthorizedTenantResolver`] or upstream [`VerifiedTenant`] (mirrors TS
+    /// `SchemaConfig.allowUnauthorizedTenantHeader`).
+    pub fn with_unauthorized_header_allowed(mut self, allow: bool) -> Self {
+        self.allow_unauthorized_tenant_header = allow;
+        self
     }
 
     /// Changes the status used to admit subsequent requests.
@@ -163,6 +181,8 @@ impl TenancyProvider for SchemaProvider {
                 .any(|allowed| allowed == id)
         } else if let Some(verified) = request.extensions.get::<VerifiedTenant>() {
             verified.0 == id
+        } else if self.allow_unauthorized_tenant_header {
+            true
         } else {
             return Err(reject(
                 StatusCode::FORBIDDEN,

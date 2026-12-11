@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use molecule_api::ai::{AiProvider, Chat, ChatStream};
+use molecule_api::ai::{AiProvider, Chat, ChatStream, RateLimitCallback};
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definition, Definitions};
 
 use crate::{Api, Completions, OpenAi, Options, Vendor};
 
@@ -61,6 +62,22 @@ impl Zhipu {
             options.completions_path = path;
         }
         Self::new(key.as_deref(), options)
+    }
+
+    /// Observe each upstream rate-limit or overload response before the retry decision is applied.
+    pub fn with_rate_limit_observer(mut self, observer: RateLimitCallback) -> Self {
+        self.0.rate_limit_observer = Some(observer);
+        self
+    }
+
+    /// Register Zhipu's required API key definition with the application secrets registry.
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut definition = Definition::required(
+            "ZHIPU_API_KEY",
+            "Zhipu AI API key — Create an API key in the Zhipu AI (BigModel) user center.",
+        );
+        definition.help_url = Some("https://open.bigmodel.cn/usercenter/apikeys".to_owned());
+        definitions.register(definition);
     }
 }
 

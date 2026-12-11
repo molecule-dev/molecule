@@ -4,18 +4,24 @@ use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use http::{Method, header};
 use indexmap::IndexMap;
-use molecule_api::ai_decisions::{
-    Answer, DecisionError, DecisionsProvider, Image, Input, Outcome, Question, State,
+use molecule_api::{
+    ai_decisions::{
+        Answer, DecisionError, DecisionsProvider, Image, Input, Outcome, Question, State,
+    },
+    secrets::Definitions,
 };
 use molecule_api_http::{
     ServiceClient,
-    hosted_services::{DEFAULT_SERVICES_URL, is_service_key, secure_services_endpoint},
+    hosted_services::{
+        DEFAULT_SERVICES_URL, is_service_key, project_key_definition, secure_services_endpoint,
+    },
     json, send,
 };
 use serde::{Deserialize, Serialize};
 use url::Url;
 
 use super::wire::{validate_options, validate_questions};
+use crate::configured_env;
 
 const MAX_STATE_CHARS: usize = 100_000;
 const MAX_STATE_JSON_BYTES: usize = 200_000;
@@ -43,8 +49,20 @@ pub struct Hosted {
 }
 
 impl Hosted {
+    pub const DEFAULT_SERVICES_URL: &'static str = DEFAULT_SERVICES_URL;
+    pub const MAX_STATE_CHARS: usize = MAX_STATE_CHARS;
+    pub const MAX_STATE_JSON_BYTES: usize = MAX_STATE_JSON_BYTES;
+    pub const MAX_QUESTIONS: usize = MAX_QUESTIONS;
+    pub const MAX_IMAGES: usize = MAX_IMAGES;
+    pub const MAX_IMAGE_BYTES: usize = MAX_IMAGE_BYTES;
+
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register(project_key_definition());
+    }
+
     pub fn new(key: Option<&str>, options: HostedOptions) -> Result<Self, DecisionError> {
-        let endpoint = Url::parse(&options.endpoint).map_err(|_| DecisionError::Configuration)?;
+        let trimmed = options.endpoint.trim_end_matches('/');
+        let endpoint = Url::parse(trimmed).map_err(|_| DecisionError::Configuration)?;
         if !secure_services_endpoint(&endpoint) {
             return Err(DecisionError::Configuration);
         }
@@ -61,11 +79,11 @@ impl Hosted {
 
     pub fn from_env() -> Result<Self, DecisionError> {
         let options = HostedOptions {
-            endpoint: std::env::var("MOLECULE_SERVICES_URL")
-                .unwrap_or_else(|_| DEFAULT_SERVICES_URL.to_owned()),
+            endpoint: configured_env("MOLECULE_SERVICES_URL")
+                .unwrap_or_else(|| DEFAULT_SERVICES_URL.to_owned()),
             ..HostedOptions::default()
         };
-        Self::new(std::env::var("MOLECULE_API_KEY").ok().as_deref(), options)
+        Self::new(configured_env("MOLECULE_API_KEY").as_deref(), options)
     }
 }
 

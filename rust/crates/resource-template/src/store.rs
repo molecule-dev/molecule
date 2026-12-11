@@ -4,7 +4,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::{
     data_store::{Comparison, DataStore, Filter, Identifier, Page},
     database::{
-        Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row,
+        Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, SqlDialect,
         migration::{CREATED_AT, UPDATED_AT, UUID_ID, ensure_postgres_defaults},
         with_transaction,
     },
@@ -66,6 +66,15 @@ impl TemplateStore {
         .await?;
         transaction.commit().await?;
         Ok(Self { database, dialect })
+    }
+
+    /// Open using the database handle's reported [`SqlDialect`].
+    pub async fn open_auto(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
+        let dialect = match database.sql_dialect() {
+            SqlDialect::Postgres => Dialect::Postgres,
+            _ => Dialect::Sqlite,
+        };
+        Self::open(database, dialect).await
     }
 
     pub async fn create(

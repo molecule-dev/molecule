@@ -26,7 +26,11 @@ pub use tokens::{
 use identity::AppleKeys;
 
 pub const APPLE_ISSUER: &str = "https://appleid.apple.com";
+pub const APPLE_AUTHORIZATION_URL: &str = "https://appleid.apple.com/auth/authorize";
+pub const APPLE_TOKEN_URL: &str = "https://appleid.apple.com/auth/token";
+pub const APPLE_JWKS_URL: &str = "https://appleid.apple.com/auth/keys";
 pub const DEFAULT_APPLE_SCOPE: &str = "name email";
+pub const SERVER_NAME: &str = "apple";
 
 type Result<T> = std::result::Result<T, HttpError>;
 
@@ -217,7 +221,17 @@ impl AppleOAuth {
         &self,
         token: &SecretValue,
     ) -> Result<serde_json::Map<String, Value>> {
-        self.keys.verify(token, &self.credentials.client_id).await
+        self.keys
+            .verify(token, &self.credentials.client_id, self.failures.as_deref())
+            .await
+    }
+
+    /// Apple exposes no userinfo endpoint; the verified ID token claims are the user info.
+    pub async fn get_user_info(
+        &self,
+        token: &SecretValue,
+    ) -> Result<serde_json::Map<String, Value>> {
+        self.verify_id_token(token).await
     }
 
     pub async fn clear_jwks(&self) {
@@ -229,7 +243,7 @@ impl AppleOAuth {
         self
     }
 
-    fn report_failure(
+    pub(crate) fn report_failure(
         &self,
         operation: &'static str,
         error_name: &'static str,

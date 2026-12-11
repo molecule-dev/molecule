@@ -2,8 +2,8 @@ use std::{num::NonZeroU32, sync::Arc};
 
 use axum::{
     Extension, Json, Router,
-    body::HttpBody,
-    extract::{FromRequest, Path, RawQuery, Request, State},
+    body::to_bytes,
+    extract::{Path, RawQuery, Request, State},
     http::StatusCode,
     middleware,
     response::{IntoResponse, Response},
@@ -15,7 +15,7 @@ use molecule_api::{
     database::ErrorKind,
     i18n::{TranslateOptions, translate},
     middleware::{
-        body::JsonBody,
+        body::{BodyRejection, JsonBody},
         validation::{query_values, trim_coercion_whitespace},
     },
     resource::Error,
@@ -96,6 +96,21 @@ impl TemplateRoutes {
         self.error(StatusCode::INTERNAL_SERVER_ERROR, key, fallback)
     }
 
+    fn read_body(&self, body: Result<JsonBody<Value>, BodyRejection>) -> Result<Value, Error> {
+        body.map(|body| body.value).map_err(|error| match error {
+            BodyRejection::TooLarge => self.error(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "middleware.error.payloadTooLarge",
+                "The request is too large.",
+            ),
+            _ => self.error(
+                StatusCode::BAD_REQUEST,
+                "template.error.validationFailed",
+                "Invalid JSON request body",
+            ),
+        })
+    }
+
     async fn lookup(
         &self,
         id: &str,
@@ -114,8 +129,9 @@ impl TemplateRoutes {
 async fn create(
     State(app): State<TemplateRoutes>,
     Extension(ResourceUser(actor)): Extension<ResourceUser>,
-    JsonBody { value, .. }: JsonBody<Value>,
+    body: Result<JsonBody<Value>, BodyRejection>,
 ) -> Result<(StatusCode, Json<Template>), Error> {
+    let value = app.read_body(body)?;
     let input: Create = parse(value)?;
     check_text(&input.resource_type, 1, 255, "resourceType")?;
     check_text(&input.slug, 1, 255, "slug")?;
@@ -158,21 +174,35 @@ async fn list(
         })
     };
     let page = page(first("limit"), first("offset"));
-    // Express splits a single comma-delimited tag field. Repeated tags carry
-    // individual literal values, including commas inside a tag.
-    let tags = match fields.get("tags").or_else(|| fields.get("tags[]")) {
-        Some(Value::Array(values)) => values
-            .iter()
-            .filter_map(Value::as_str)
-            .map(str::to_owned)
-            .collect(),
-        Some(Value::String(value)) => value
-            .split(',')
-            .map(trim_coercion_whitespace)
-            .filter(|tag| !tag.is_empty())
-            .map(str::to_owned)
-            .collect(),
-        _ => Vec::new(),
+    // Express splits a single comma-delimited `tags` field, while repeated `tags` or
+    // bracketed `tags[]` values carry individual literal tags (including embedded commas).
+    let tags = if let Some(value) = fields.get("tags") {
+        match value {
+            Value::Array(values) => values
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect(),
+            Value::String(value) => value
+                .split(',')
+                .map(trim_coercion_whitespace)
+                .filter(|tag| !tag.is_empty())
+                .map(str::to_owned)
+                .collect(),
+            _ => Vec::new(),
+        }
+    } else if let Some(value) = fields.get("tags[]") {
+        match value {
+            Value::Array(values) => values
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect(),
+            Value::String(value) => vec![value.clone()],
+            _ => Vec::new(),
+        }
+    } else {
+        Vec::new()
     };
     let mut query = TemplateQuery {
         viewer: Some(actor),
@@ -237,8 +267,9 @@ async fn update(
     State(app): State<TemplateRoutes>,
     Extension(ResourceUser(actor)): Extension<ResourceUser>,
     Path(id): Path<String>,
-    JsonBody { value, .. }: JsonBody<Value>,
+    body: Result<JsonBody<Value>, BodyRejection>,
 ) -> Result<Json<Template>, Error> {
+    let value = app.read_body(body)?;
     let patch: Update = parse(value)?;
     if let Some(name) = patch.name.as_deref() {
         check_text(name, 1, 255, "name")?;
@@ -299,19 +330,36 @@ struct Instantiate {
     variables: VariableValues,
 }
 
+const MAX_INSTANTIATE_BODY_BYTES: usize = 1024 * 1024;
+
 async fn instantiate(
     State(app): State<TemplateRoutes>,
     Extension(ResourceUser(actor)): Extension<ResourceUser>,
     Path(id): Path<String>,
     request: Request,
 ) -> Result<Json<InstantiateResult>, Response> {
-    let input: Instantiate = if request.body().is_end_stream() {
+    let bytes = to_bytes(request.into_body(), MAX_INSTANTIATE_BODY_BYTES)
+        .await
+        .map_err(|_| {
+            app.error(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "middleware.error.payloadTooLarge",
+                "The request is too large.",
+            )
+            .into_response()
+        })?;
+    let input: Instantiate = if bytes.is_empty() {
         Instantiate::default()
     } else {
-        let body = JsonBody::<Option<Value>>::from_request(request, &())
-            .await
-            .map_err(IntoResponse::into_response)?;
-        body.value
+        let value: Option<Value> = serde_json::from_slice(&bytes).map_err(|_| {
+            app.error(
+                StatusCode::BAD_REQUEST,
+                "template.error.validationFailed",
+                "Invalid JSON request body",
+            )
+            .into_response()
+        })?;
+        value
             .map_or_else(|| Ok(Instantiate::default()), parse)
             .map_err(IntoResponse::into_response)?
     };

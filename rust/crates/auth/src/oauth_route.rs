@@ -9,6 +9,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::Utc;
+use molecule_api::analytics::{ANALYTICS, Event, User as AnalyticsUser};
 use molecule_api::bond::Registry;
 use molecule_api::i18n::{Interpolation, TranslateOptions, Values, translate};
 use molecule_api::middleware::body::JsonBody;
@@ -369,20 +370,101 @@ async fn finish(
                 "errorKey":"user.error.twoFactorRequiresPassword","twoFactorRequired":true,
             }),
         )),
-        OAuthLogin::SignedIn { user, device } => {
-            let (claims, token) =
-                state
-                    .auth
-                    .sessions
-                    .issue(user.id, device)
-                    .await
-                    .map_err(|_| {
-                        ApiFailure(
-                            StatusCode::INTERNAL_SERVER_ERROR,
-                            "user.error.failedToCreateSession",
-                            "Could not create a session.",
-                        )
-                    })?;
+        OAuthLogin::SignedIn {
+            user,
+            device,
+            new_device,
+            created_user,
+            linked,
+            oauth_server,
+            oauth_id,
+        } => {
+            if new_device {
+                state.auth.store.track_device_event(
+                    Some(&state.registry),
+                    Event {
+                        name: "device.registered".to_owned(),
+                        user_id: Some(user.id.to_string()),
+                        properties: Some(serde_json::Map::from_iter([(
+                            "deviceId".to_owned(),
+                            serde_json::Value::String(device.to_string()),
+                        )])),
+                        ..Event::default()
+                    },
+                );
+            }
+            if let Some(analytics) = state.registry.get(ANALYTICS) {
+                let user_id = user.id.to_string();
+                let provider_name = oauth_server.clone();
+                let email = user.email.clone();
+                let display_name = user.name.clone();
+                tokio::spawn(async move {
+                    if linked {
+                        let _ = analytics
+                            .track(Event {
+                                name: "user.oauth_linked".to_owned(),
+                                user_id: Some(user_id.clone()),
+                                properties: Some(serde_json::Map::from_iter([(
+                                    "provider".to_owned(),
+                                    serde_json::Value::String(provider_name.clone()),
+                                )])),
+                                ..Event::default()
+                            })
+                            .await;
+                    }
+                    let event_name = if created_user {
+                        "user.signup"
+                    } else {
+                        "user.login"
+                    };
+                    let _ = analytics
+                        .track(Event {
+                            name: event_name.to_owned(),
+                            user_id: Some(user_id.clone()),
+                            properties: Some(serde_json::Map::from_iter([
+                                (
+                                    "method".to_owned(),
+                                    serde_json::Value::String("oauth".to_owned()),
+                                ),
+                                (
+                                    "provider".to_owned(),
+                                    serde_json::Value::String(provider_name),
+                                ),
+                            ])),
+                            ..Event::default()
+                        })
+                        .await;
+                    if created_user {
+                        let _ = analytics
+                            .identify(AnalyticsUser {
+                                user_id,
+                                email,
+                                name: display_name,
+                                traits: None,
+                            })
+                            .await;
+                    }
+                });
+            }
+            let extra = serde_json::Map::from_iter([
+                (
+                    "oauthServer".to_owned(),
+                    serde_json::Value::String(oauth_server),
+                ),
+                ("oauthId".to_owned(), serde_json::Value::String(oauth_id)),
+            ]);
+            let (claims, token) = state
+                .auth
+                .sessions
+                .issue_with_extra(user.id, device, extra)
+                .await
+                .map_err(|_| {
+                    ApiFailure(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "user.error.failedToCreateSession",
+                        "Could not create a session.",
+                    )
+                })?;
             let mut reply = (StatusCode::OK, Json(json!({"props":user}))).into_response();
             state
                 .auth

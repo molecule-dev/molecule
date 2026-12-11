@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use molecule_api::ai::{AiProvider, Chat, ChatStream};
+use molecule_api::ai::{AiProvider, Chat, ChatStream, RateLimitCallback};
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definition, Definitions};
 use serde_json::{Value, json};
 
 use crate::{Api, Completions, OpenAi, Options, Vendor};
@@ -63,6 +64,29 @@ impl Moonshot {
         }
         Self::new(key.as_deref(), options)
     }
+
+    /// Retry transient HTTP 429/503 responses (including exhausted balance) until caller cancellation.
+    pub fn retry_until_cancelled(mut self, enabled: bool) -> Self {
+        self.0.retry_until_cancelled = enabled;
+        self
+    }
+
+    /// Observe each upstream rate-limit or overload response before the retry decision is applied.
+    pub fn with_rate_limit_observer(mut self, observer: RateLimitCallback) -> Self {
+        self.0.rate_limit_observer = Some(observer);
+        self
+    }
+
+    /// Register Moonshot's required API key definition with the application secrets registry.
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut definition = Definition::required(
+            "MOONSHOT_API_KEY",
+            "Moonshot API key — Create an API key in the Moonshot AI console.",
+        );
+        definition.help_url = Some("https://platform.moonshot.ai/console/api-keys".to_owned());
+        definition.example = Some("sk-...".to_owned());
+        definitions.register(definition);
+    }
 }
 
 impl AiProvider for Moonshot {
@@ -93,6 +117,7 @@ pub(crate) fn configure_chat(body: &mut Value, model: &str, params: &Chat) {
         let effort = thinking
             .effort
             .as_deref()
+            .filter(|value| !value.is_empty())
             .unwrap_or(if thinking.budget_tokens >= 8_000 {
                 "high"
             } else {

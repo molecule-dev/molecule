@@ -6,16 +6,17 @@ use async_trait::async_trait;
 use molecule_api::{
     http::HttpError,
     middleware::validation::trim_coercion_whitespace,
-    web_content::{
-        Format, Html, MAX_HTML_CHARS, MAX_URL_CHARS, Mode, Options, ReadError, ReadableContent,
-        WebContentProvider,
-    },
+    web_content::{Format, Html, Mode, Options, ReadError, ReadableContent, WebContentProvider},
 };
 use molecule_api_page_metadata::{FetchCode, FetchError, FetchOptions, PageTransport};
 use url::Url;
 
 mod extract;
 
+pub use extract::{ExtractOptions, extract_readable};
+pub use molecule_api::web_content::{
+    MAX_CONTENT_CHARS, MAX_HTML_CHARS, MAX_LINK_TEXT_CHARS, MAX_LINKS, MAX_URL_CHARS,
+};
 pub use molecule_api_page_metadata::NetworkPolicy;
 
 pub const MAX_FETCH_BYTES: usize = 3 * 1024 * 1024;
@@ -57,7 +58,8 @@ impl Readability {
             },
             "text/html,application/xhtml+xml,text/*;q=0.9,*/*;q=0.1",
         )
-        .map_err(|_| HttpError::InvalidConfiguration)?;
+        .map_err(|_| HttpError::InvalidConfiguration)?
+        .with_accept_language(None);
         Ok(Self { transport })
     }
 }

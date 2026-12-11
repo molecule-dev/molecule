@@ -3,7 +3,7 @@ use std::{num::NonZeroU32, sync::Arc};
 use axum::{
     Extension, Json, Router,
     extract::rejection::PathRejection,
-    extract::{Path, Query, RawQuery, State},
+    extract::{Path, RawQuery, State},
     http::StatusCode,
     middleware,
     routing::{delete, get, post},
@@ -20,7 +20,6 @@ use molecule_api::{
 use molecule_api_auth::{
     Auth, ResourceUser, VerifiedResourceClaims, authenticate_resource, can_manage_resource,
 };
-use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -185,21 +184,24 @@ impl InventoryRoutes {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct StockQuery {
-    variant_id: Option<String>,
+fn variant_query(raw: Option<&str>) -> Option<String> {
+    let filters = query_values(raw.unwrap_or_default());
+    filters
+        .get("variantId")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
 }
 
 async fn stock(
     State(app): State<InventoryRoutes>,
     Path(product): Path<String>,
-    Query(query): Query<StockQuery>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<Stock>, Error> {
-    let variant = query.variant_id.as_deref();
+    let variant = variant_query(query.as_deref());
     let stock = app
         .store
-        .stock(&product, variant)
+        .stock(&product, variant.as_deref())
         .await
         .map_err(|_| {
             app.storage_error(
@@ -246,7 +248,7 @@ async fn reserve(
     State(app): State<InventoryRoutes>,
     Path(product): Path<String>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
-    Query(query): Query<StockQuery>,
+    RawQuery(query): RawQuery,
     body: Result<JsonBody<Value>, BodyRejection>,
 ) -> Result<(StatusCode, Json<Reservation>), Error> {
     let key = "inventory.error.invalidQuantity";
@@ -256,9 +258,10 @@ async fn reserve(
         quantity: stock_quantity(&body["quantity"]),
         order_id: body["orderId"].as_str().map(str::to_owned),
     };
+    let variant = variant_query(query.as_deref());
     let reservation = app
         .store
-        .reserve(&product, query.variant_id.as_deref(), user, input)
+        .reserve(&product, variant.as_deref(), user, input)
         .await
         .map_err(|error| {
             app.operation_error(

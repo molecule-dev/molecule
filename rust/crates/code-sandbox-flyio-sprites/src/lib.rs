@@ -1,4 +1,4 @@
-//! Scoped Sprites inventory using the native authenticated REST API.
+//! Fly Sprites control plane, filesystem, service reconciliation, and scoped inventory over the authenticated REST API.
 
 use std::{
     collections::{BTreeMap, HashSet},
@@ -12,16 +12,114 @@ use molecule_api::{
     http::HttpError,
     secrets::SecretValue,
 };
-use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, json, send};
-use serde::Deserialize;
+use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, body, json, send};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json as json_value};
 use url::Url;
 
 const MAX_PAGES: usize = 200;
+const SPRITES_URL_SUFFIX: &str = ".sprites.app";
 
+/// Path inside a sprite where the `access(2)` cold-restore workaround preload lives.
+pub const SPRITES_ACCESS_SHIM_PATH: &str = "/etc/mol/sprites-access-shim.cjs";
+
+/// CommonJS preload written to [`SPRITES_ACCESS_SHIM_PATH`] and required via `NODE_OPTIONS`.
+pub const SPRITES_ACCESS_SHIM_SOURCE: &str = r#"// Sprites access(2) EACCES workaround — REMOVE when Fly fixes cold-restore.
+//
+// Platform bug (docs/sprites-cold-restore-bug-report.md, molecule-workspace):
+// after a sprite rehydrates from cold storage, access(2) returns EACCES for
+// paths written before the sleep while stat/read/readdir all succeed. Node's
+// fs.existsSync/fs.accessSync sit on access(2), so Vite's boot check (and any
+// existsSync-gated tool) dies on every rehydrated sandbox. This preload falls
+// back to stat(2) for existence checks. Permission checks use the original
+// access(2) decision.
+'use strict'
+const fs = require('fs')
+
+const origAccessSync = fs.accessSync
+const origAccess = fs.access
+const origPromisesAccess = fs.promises.access
+const origExistsSync = fs.existsSync
+
+const isBuggedEacces = (err) => !!err && err.code === 'EACCES'
+const isExistenceCheck = (mode) => mode == null || mode === fs.constants.F_OK
+
+fs.accessSync = function accessSync(path, mode) {
+  try {
+    return origAccessSync.call(fs, path, mode)
+  } catch (err) {
+    if (!isBuggedEacces(err) || !isExistenceCheck(mode)) throw err
+    fs.statSync(path) // throws (e.g. ENOENT) when the path is genuinely absent
+    return undefined
+  }
+}
+
+fs.access = function access(path, mode, callback) {
+  if (typeof mode === 'function') {
+    callback = mode
+    mode = undefined
+  }
+  origAccess.call(fs, path, mode, (err) => {
+    if (!isBuggedEacces(err) || !isExistenceCheck(mode)) return callback(err)
+    fs.stat(path, (statErr) => callback(statErr ? err : null))
+  })
+}
+
+fs.promises.access = async function access(path, mode) {
+  try {
+    return await origPromisesAccess.call(fs.promises, path, mode)
+  } catch (err) {
+    if (!isBuggedEacces(err) || !isExistenceCheck(mode)) throw err
+    await fs.promises.stat(path) // rethrows when genuinely absent
+    return undefined
+  }
+}
+
+fs.existsSync = function existsSync(path) {
+  // existsSync swallows the bugged EACCES into a plain false — double-check
+  // with stat before agreeing that the path is missing.
+  if (origExistsSync.call(fs, path)) return true
+  try {
+    fs.statSync(path)
+    return true
+  } catch {
+    return false
+  }
+}
+"#;
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UrlAuth {
+    #[default]
+    Public,
+    Sprite,
+}
+
+impl UrlAuth {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Public => "public",
+            Self::Sprite => "sprite",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct PolicyRule {
+    pub domain: String,
+    pub action: String,
+}
+
+#[derive(Clone, Debug)]
 pub struct Config {
     pub endpoint: String,
     pub prefix: String,
     pub timeout: Duration,
+    pub url_auth: UrlAuth,
+    pub default_network_rules: Vec<PolicyRule>,
+    pub extra_vite_allowed_hosts: Vec<String>,
+    pub egress_propagation: Duration,
 }
 
 impl Default for Config {
@@ -30,13 +128,79 @@ impl Default for Config {
             endpoint: "https://api.sprites.dev".into(),
             prefix: "mol-".into(),
             timeout: Duration::from_secs(30),
+            url_auth: UrlAuth::Public,
+            default_network_rules: Vec::new(),
+            extra_vite_allowed_hosts: Vec::new(),
+            egress_propagation: Duration::from_secs(30),
         }
     }
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct SandboxResources {
+    pub cpu: Option<u32>,
+    pub memory_mb: Option<u32>,
+    pub disk_mb: Option<u32>,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CreateSandboxConfig {
+    pub project_id: String,
+    pub template_id: Option<String>,
+    pub env: BTreeMap<String, String>,
+    pub resources: Option<SandboxResources>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DirEntryKind {
+    File,
+    Directory,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct DirEntry {
+    pub name: String,
+    #[serde(rename = "type")]
+    pub kind: DirEntryKind,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct ServiceSpec {
+    pub name: String,
+    pub cmd: String,
+    pub args: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dir: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub env: Option<BTreeMap<String, String>>,
+    #[serde(
+        rename = "http_port",
+        alias = "httpPort",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub http_port: Option<u16>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct SpriteService {
+    pub cmd: String,
+    #[serde(default)]
+    pub args: Vec<String>,
+    #[serde(default)]
+    pub dir: Option<String>,
+    #[serde(default)]
+    pub env: Option<BTreeMap<String, String>>,
+    #[serde(rename = "http_port", alias = "httpPort", default)]
+    pub http_port: Option<u16>,
 }
 
 pub struct Sprites {
     client: ServiceClient,
     prefix: String,
+    url_auth: UrlAuth,
+    default_network_rules: Vec<PolicyRule>,
+    extra_vite_allowed_hosts: Vec<String>,
 }
 
 impl Sprites {
@@ -55,7 +219,24 @@ impl Sprites {
                 config.timeout,
             )?,
             prefix: config.prefix,
+            url_auth: config.url_auth,
+            default_network_rules: config.default_network_rules,
+            extra_vite_allowed_hosts: config.extra_vite_allowed_hosts,
         })
+    }
+
+    pub fn from_env(mut config: Config) -> Result<Self, SandboxError> {
+        let token = std::env::var("SPRITE_TOKEN")
+            .ok()
+            .filter(|value| !value.is_empty())
+            .ok_or(SandboxError::MissingCredential)?;
+        if config.endpoint == "https://api.sprites.dev"
+            && let Ok(endpoint) = std::env::var("SPRITES_API_URL")
+            && !endpoint.is_empty()
+        {
+            config.endpoint = endpoint;
+        }
+        Self::new(&SecretValue::new(token), config)
     }
 
     fn owned(&self, name: &str) -> bool {
@@ -66,6 +247,495 @@ impl Sprites {
                 .bytes()
                 .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
     }
+
+    /// Create (or adopt on 409 collision) a sprite for `config.project_id`, writing platform env/shim and network policy.
+    pub async fn create<'a>(
+        &'a self,
+        config: &CreateSandboxConfig,
+    ) -> Result<SpriteSandbox<'a>, SandboxError> {
+        if config
+            .template_id
+            .as_deref()
+            .is_some_and(|id| !id.is_empty())
+        {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        validate_env_names(&config.env)?;
+        let name = sprite_name_for(&self.prefix, &config.project_id)?;
+
+        let mut payload = Map::new();
+        payload.insert("name".into(), Value::String(name.clone()));
+        payload.insert(
+            "url_settings".into(),
+            json_value!({ "auth": self.url_auth.as_str() }),
+        );
+        payload.insert("wait_for_capacity".into(), Value::Bool(true));
+        if !config.env.is_empty() {
+            payload.insert(
+                "environment".into(),
+                serde_json::to_value(&config.env).map_err(|_| HttpError::InvalidRequest)?,
+            );
+        }
+        if let Some(resources) = &config.resources {
+            let mut spec = Map::new();
+            if let Some(cpu) = resources.cpu {
+                spec.insert("cpus".into(), Value::from(cpu));
+            }
+            if let Some(memory_mb) = resources.memory_mb {
+                spec.insert("ram_mb".into(), Value::from(memory_mb));
+            }
+            if let Some(disk_mb) = resources.disk_mb {
+                spec.insert(
+                    "storage_gb".into(),
+                    Value::from(disk_mb.div_ceil(1024).max(1)),
+                );
+            }
+            if !spec.is_empty() {
+                payload.insert("config".into(), Value::Object(spec));
+            }
+        }
+
+        let response = send(
+            self.client
+                .request(Method::POST, &["v1", "sprites"])?
+                .json(&payload),
+        )
+        .await?;
+
+        let (sprite, adopted) = if response.status() == StatusCode::CONFLICT {
+            let existing = send(
+                self.client
+                    .request(Method::GET, &["v1", "sprites", &name])?,
+            )
+            .await?;
+            let sprite: Sprite = json(accepted(existing)?).await?;
+            (sprite, true)
+        } else {
+            let sprite: Sprite = json(accepted(response)?).await?;
+            (sprite, false)
+        };
+
+        let status = map_sprite_status(sprite.status.as_deref().or(Some("running")));
+        let handle = SpriteSandbox {
+            provider: self,
+            id: name.clone(),
+            status,
+            preview_url: sprite.url.unwrap_or_default(),
+        };
+
+        if let Err(error) = self.apply_creation_policies(&handle, &config.env).await {
+            if !adopted {
+                let _ = self.destroy(&name).await;
+            }
+            return Err(error);
+        }
+
+        Ok(handle)
+    }
+
+    async fn apply_creation_policies(
+        &self,
+        sandbox: &SpriteSandbox<'_>,
+        env: &BTreeMap<String, String>,
+    ) -> Result<(), SandboxError> {
+        let mut vite_hosts = Vec::with_capacity(1 + self.extra_vite_allowed_hosts.len());
+        vite_hosts.push(SPRITES_URL_SUFFIX);
+        for host in &self.extra_vite_allowed_hosts {
+            vite_hosts.push(host.as_str());
+        }
+        let shim_require = format!("--require {SPRITES_ACCESS_SHIM_PATH}");
+        let caller_node_options = env
+            .get("NODE_OPTIONS")
+            .map(|value| value.trim())
+            .unwrap_or("");
+        let node_options = if caller_node_options.contains(SPRITES_ACCESS_SHIM_PATH) {
+            caller_node_options.to_owned()
+        } else if caller_node_options.is_empty() {
+            shim_require
+        } else {
+            format!("{caller_node_options} {shim_require}")
+        };
+        let mut platform_env = env.clone();
+        platform_env.insert("VITE_ALLOWED_HOSTS".into(), vite_hosts.join(","));
+        platform_env.insert("NODE_OPTIONS".into(), node_options);
+        let rendered_env = render_platform_env(&platform_env)?;
+
+        sandbox
+            .write_file(SPRITES_ACCESS_SHIM_PATH, SPRITES_ACCESS_SHIM_SOURCE)
+            .await?;
+        sandbox.write_file("/etc/mol/env", &rendered_env).await?;
+
+        if !self.default_network_rules.is_empty() {
+            sandbox
+                .update_network_policy(&self.default_network_rules)
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// Look up one owned sprite by name; returns `Ok(None)` on 404.
+    pub async fn get<'a>(&'a self, id: &str) -> Result<Option<SpriteSandbox<'a>>, SandboxError> {
+        if !self.owned(id) {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let response = send(self.client.request(Method::GET, &["v1", "sprites", id])?).await?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        let sprite: Sprite = json(accepted(response)?).await?;
+        if sprite.name != id {
+            return Err(HttpError::InvalidResponse.into());
+        }
+        Ok(Some(SpriteSandbox {
+            provider: self,
+            id: sprite.name,
+            status: map_sprite_status(sprite.status.as_deref()),
+            preview_url: sprite.url.unwrap_or_default(),
+        }))
+    }
+
+    /// List all owned sprites across paginated `/v1/sprites` pages.
+    pub async fn list<'a>(&'a self) -> Result<Vec<SpriteSandbox<'a>>, SandboxError> {
+        let sprites = self.list_raw().await?;
+        Ok(sprites
+            .into_iter()
+            .map(|sprite| SpriteSandbox {
+                provider: self,
+                id: sprite.name,
+                status: map_sprite_status(sprite.status.as_deref()),
+                preview_url: sprite.url.unwrap_or_default(),
+            })
+            .collect())
+    }
+
+    /// Destroy an owned sprite; 404 is treated as success (reconciled).
+    pub async fn destroy(&self, id: &str) -> Result<(), SandboxError> {
+        if !self.owned(id) {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let response = send(
+            self.client
+                .request(Method::DELETE, &["v1", "sprites", id])?,
+        )
+        .await?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Ok(());
+        }
+        accepted(response)?;
+        Ok(())
+    }
+
+    async fn list_raw(&self) -> Result<Vec<Sprite>, SandboxError> {
+        let mut next = None::<String>;
+        let mut seen_cursors = HashSet::new();
+        let mut seen_sprites = HashSet::new();
+        let mut result = Vec::new();
+        for _ in 0..MAX_PAGES {
+            let mut request = self
+                .client
+                .request(Method::GET, &["v1", "sprites"])?
+                .query(&[("max_results", "50"), ("prefix", &self.prefix)]);
+            if let Some(cursor) = &next {
+                request = request.query(&[("continuation_token", cursor)]);
+            }
+            let page: Page = json(accepted(send(request).await?)?).await?;
+            for sprite in page.sprites {
+                if !self.owned(&sprite.name) {
+                    continue;
+                }
+                if !seen_sprites.insert(sprite.name.clone()) {
+                    return Err(SandboxError::RepeatedPage);
+                }
+                result.push(sprite);
+            }
+            if !page.has_more {
+                return Ok(result);
+            }
+            let cursor = page
+                .next_continuation_token
+                .filter(|cursor| !cursor.is_empty() && cursor.len() <= 4096)
+                .ok_or(HttpError::InvalidResponse)?;
+            if !seen_cursors.insert(cursor.clone()) {
+                return Err(SandboxError::RepeatedPage);
+            }
+            next = Some(cursor);
+        }
+        Err(SandboxError::RepeatedPage)
+    }
+}
+
+/// Facade over one Fly Sprite supporting lifecycle no-ops, REST filesystem, policy, and service reconciliation.
+pub struct SpriteSandbox<'a> {
+    provider: &'a Sprites,
+    pub id: String,
+    pub status: Status,
+    pub preview_url: String,
+}
+
+impl SpriteSandbox<'_> {
+    pub fn get_preview_url(&self, _port: Option<u16>) -> &str {
+        &self.preview_url
+    }
+
+    /// Sprites auto-wake on request; lifecycle transitions are no-ops.
+    pub async fn start(&self) -> Result<(), SandboxError> {
+        Ok(())
+    }
+
+    pub async fn stop(&self) -> Result<(), SandboxError> {
+        Ok(())
+    }
+
+    pub async fn sleep(&self) -> Result<(), SandboxError> {
+        Ok(())
+    }
+
+    pub async fn wake(&self) -> Result<(), SandboxError> {
+        Ok(())
+    }
+
+    pub async fn read_file(&self, path: &str) -> Result<String, SandboxError> {
+        let bytes = self.read_file_bytes(path).await?;
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    pub async fn read_file_bytes(&self, path: &str) -> Result<Vec<u8>, SandboxError> {
+        let response = send(
+            self.provider
+                .client
+                .request(Method::GET, &["v1", "sprites", &self.id, "fs", "read"])?
+                .query(&[("workingDir", "/"), ("path", path)]),
+        )
+        .await?;
+        Ok(body(accepted(response)?).await?)
+    }
+
+    pub async fn write_file(&self, path: &str, content: &str) -> Result<(), SandboxError> {
+        self.write_file_bytes(path, content.as_bytes()).await
+    }
+
+    pub async fn write_file_bytes(&self, path: &str, content: &[u8]) -> Result<(), SandboxError> {
+        let response = send(
+            self.provider
+                .client
+                .request(Method::PUT, &["v1", "sprites", &self.id, "fs", "write"])?
+                .query(&[
+                    ("workingDir", "/"),
+                    ("path", path),
+                    ("mkdirParents", "true"),
+                ])
+                .header(header::CONTENT_TYPE, "application/octet-stream")
+                .body(content.to_vec()),
+        )
+        .await?;
+        accepted(response)?;
+        Ok(())
+    }
+
+    pub async fn read_dir(&self, path: &str) -> Result<Vec<DirEntry>, SandboxError> {
+        let response = send(
+            self.provider
+                .client
+                .request(Method::GET, &["v1", "sprites", &self.id, "fs", "list"])?
+                .query(&[("workingDir", "/"), ("path", path)]),
+        )
+        .await?;
+        let listing: FsListResponse = json(accepted(response)?).await?;
+        Ok(listing
+            .entries
+            .into_iter()
+            .map(|entry| DirEntry {
+                name: entry.name,
+                kind: if entry.is_dir {
+                    DirEntryKind::Directory
+                } else {
+                    DirEntryKind::File
+                },
+            })
+            .collect())
+    }
+
+    pub async fn delete_file(&self, path: &str) -> Result<(), SandboxError> {
+        let response = send(
+            self.provider
+                .client
+                .request(Method::DELETE, &["v1", "sprites", &self.id, "fs", "delete"])?
+                .query(&[("workingDir", "/"), ("path", path)]),
+        )
+        .await?;
+        accepted(response)?;
+        Ok(())
+    }
+
+    /// Update the sprite's memory ceiling; rejects `cpu` or `disk_mb` changes rather than silently ignoring them.
+    pub async fn set_resources(&self, resources: &SandboxResources) -> Result<(), SandboxError> {
+        if resources.cpu.is_some() || resources.disk_mb.is_some() {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        if let Some(limit_mb) = resources.memory_mb {
+            if limit_mb == 0 {
+                return Err(SandboxError::InvalidConfiguration);
+            }
+            let response = send(
+                self.provider
+                    .client
+                    .request(
+                        Method::POST,
+                        &["v1", "sprites", &self.id, "policy", "resources"],
+                    )?
+                    .json(&json_value!({ "memory": { "limit_mb": limit_mb } })),
+            )
+            .await?;
+            accepted(response)?;
+        }
+        Ok(())
+    }
+
+    pub async fn update_network_policy(&self, rules: &[PolicyRule]) -> Result<(), SandboxError> {
+        let response = send(
+            self.provider
+                .client
+                .request(
+                    Method::POST,
+                    &["v1", "sprites", &self.id, "policy", "network"],
+                )?
+                .json(&json_value!({ "rules": rules })),
+        )
+        .await?;
+        accepted(response)?;
+        Ok(())
+    }
+
+    pub async fn get_service(&self, name: &str) -> Result<Option<SpriteService>, SandboxError> {
+        if !valid_dns_label(name) {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let response = send(
+            self.provider
+                .client
+                .request(Method::GET, &["v1", "sprites", &self.id, "services", name])?,
+        )
+        .await?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        Ok(Some(json(accepted(response)?).await?))
+    }
+
+    pub async fn stop_service(&self, name: &str) -> Result<(), SandboxError> {
+        if !valid_dns_label(name) {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let response = send(self.provider.client.request(
+            Method::POST,
+            &["v1", "sprites", &self.id, "services", name, "stop"],
+        )?)
+        .await?;
+        if matches!(
+            response.status(),
+            StatusCode::NOT_FOUND | StatusCode::CONFLICT
+        ) {
+            return Ok(());
+        }
+        accepted(response)?;
+        Ok(())
+    }
+
+    pub async fn delete_service(&self, name: &str) -> Result<(), SandboxError> {
+        if !valid_dns_label(name) {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let response = send(self.provider.client.request(
+            Method::DELETE,
+            &["v1", "sprites", &self.id, "services", name],
+        )?)
+        .await?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Ok(());
+        }
+        accepted(response)?;
+        Ok(())
+    }
+
+    /// Reconcile a supervised service: stop + delete on definition drift, PUT, and read back to verify it took effect.
+    pub async fn ensure_service(&self, spec: &ServiceSpec) -> Result<(), SandboxError> {
+        if !valid_dns_label(&spec.name) {
+            return Err(SandboxError::InvalidConfiguration);
+        }
+        let existing = self.get_service(&spec.name).await?;
+        let matches_existing = existing
+            .as_ref()
+            .is_some_and(|definition| service_matches(definition, spec));
+        if existing.is_some() && !matches_existing {
+            let _ = self.stop_service(&spec.name).await;
+            let _ = self.delete_service(&spec.name).await;
+        }
+        if !matches_existing {
+            let mut body_map = Map::new();
+            body_map.insert("cmd".into(), Value::String(spec.cmd.clone()));
+            body_map.insert(
+                "args".into(),
+                serde_json::to_value(&spec.args).map_err(|_| HttpError::InvalidRequest)?,
+            );
+            if let Some(dir) = &spec.dir
+                && !dir.is_empty()
+            {
+                body_map.insert("dir".into(), Value::String(dir.clone()));
+            }
+            if let Some(env) = &spec.env {
+                body_map.insert(
+                    "env".into(),
+                    serde_json::to_value(env).map_err(|_| HttpError::InvalidRequest)?,
+                );
+            }
+            if let Some(port) = spec.http_port {
+                body_map.insert("http_port".into(), Value::from(port));
+            }
+            let response = send(
+                self.provider
+                    .client
+                    .request(
+                        Method::PUT,
+                        &["v1", "sprites", &self.id, "services", &spec.name],
+                    )?
+                    .json(&body_map),
+            )
+            .await?;
+            accepted(response)?;
+        }
+        let final_state = self.get_service(&spec.name).await?;
+        if !final_state
+            .as_ref()
+            .is_some_and(|definition| service_matches(definition, spec))
+        {
+            return Err(HttpError::InvalidResponse.into());
+        }
+        Ok(())
+    }
+}
+
+/// Top-level helper mirroring `ensureService(sprite, spec)` in TypeScript.
+pub async fn ensure_service(
+    sprite: &SpriteSandbox<'_>,
+    spec: &ServiceSpec,
+) -> Result<(), SandboxError> {
+    sprite.ensure_service(spec).await
+}
+
+fn service_matches(definition: &SpriteService, desired: &ServiceSpec) -> bool {
+    if definition.cmd != desired.cmd
+        || definition.args != desired.args
+        || definition.dir.as_deref().unwrap_or("") != desired.dir.as_deref().unwrap_or("")
+        || (desired.http_port.is_some() && definition.http_port != desired.http_port)
+    {
+        return false;
+    }
+    let Some(desired_env) = &desired.env else {
+        return true;
+    };
+    let empty = BTreeMap::new();
+    let current_env = definition.env.as_ref().unwrap_or(&empty);
+    current_env == desired_env
 }
 
 #[async_trait]
@@ -90,44 +760,14 @@ impl SandboxInventory for Sprites {
     }
 
     async fn find(&self, query: &Query) -> Result<Vec<Descriptor>, SandboxError> {
-        let mut next = None::<String>;
-        let mut seen_cursors = HashSet::new();
-        let mut seen_sprites = HashSet::new();
         let mut result = Vec::new();
-        for _ in 0..MAX_PAGES {
-            let mut request = self
-                .client
-                .request(Method::GET, &["v1", "sprites"])?
-                .query(&[("max_results", "50"), ("prefix", &self.prefix)]);
-            if let Some(cursor) = &next {
-                request = request.query(&[("continuation_token", cursor)]);
+        for sprite in self.list_raw().await? {
+            let descriptor = sprite.descriptor();
+            if query.matches(&descriptor) {
+                result.push(descriptor);
             }
-            let page: Page = json(accepted(send(request).await?)?).await?;
-            for sprite in page.sprites {
-                if !self.owned(&sprite.name) {
-                    continue;
-                }
-                if !seen_sprites.insert(sprite.name.clone()) {
-                    return Err(SandboxError::RepeatedPage);
-                }
-                let descriptor = sprite.descriptor();
-                if query.matches(&descriptor) {
-                    result.push(descriptor);
-                }
-            }
-            if !page.has_more {
-                return Ok(result);
-            }
-            let cursor = page
-                .next_continuation_token
-                .filter(|cursor| !cursor.is_empty() && cursor.len() <= 4096)
-                .ok_or(HttpError::InvalidResponse)?;
-            if !seen_cursors.insert(cursor.clone()) {
-                return Err(SandboxError::RepeatedPage);
-            }
-            next = Some(cursor);
         }
-        Err(SandboxError::RepeatedPage)
+        Ok(result)
     }
 }
 
@@ -140,9 +780,23 @@ struct Page {
 }
 
 #[derive(Deserialize)]
+struct FsListResponse {
+    #[serde(default)]
+    entries: Vec<FsEntry>,
+}
+
+#[derive(Deserialize)]
+struct FsEntry {
+    name: String,
+    #[serde(rename = "isDir", default)]
+    is_dir: bool,
+}
+
+#[derive(Deserialize)]
 struct Sprite {
     name: String,
     status: Option<String>,
+    url: Option<String>,
     created_at: Option<String>,
     last_running_at: Option<String>,
     labels: Option<BTreeMap<String, String>>,
@@ -151,17 +805,7 @@ struct Sprite {
 impl Sprite {
     fn descriptor(self) -> Descriptor {
         let labels = self.labels.unwrap_or_default();
-        let status = match self
-            .status
-            .unwrap_or_default()
-            .to_ascii_lowercase()
-            .as_str()
-        {
-            "running" => Status::Running,
-            "warm" => Status::Sleeping,
-            "cold" => Status::Stopped,
-            _ => Status::Creating,
-        };
+        let status = map_sprite_status(self.status.as_deref());
         Descriptor {
             id: self.name,
             project_id: labels.get("projectId").cloned(),
@@ -174,6 +818,63 @@ impl Sprite {
             ports: Vec::new(),
         }
     }
+}
+
+/// Map a Fly Sprites status string onto the core four-state union.
+pub fn map_sprite_status(status: Option<&str>) -> Status {
+    match status.unwrap_or("").to_ascii_lowercase().as_str() {
+        "running" => Status::Running,
+        "warm" => Status::Sleeping,
+        "cold" => Status::Stopped,
+        _ => Status::Creating,
+    }
+}
+
+fn valid_env_name(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    let Some(first) = bytes.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == b'_')
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+}
+
+fn validate_env_names(env: &BTreeMap<String, String>) -> Result<(), SandboxError> {
+    if env.keys().any(|name| !valid_env_name(name)) {
+        return Err(SandboxError::InvalidConfiguration);
+    }
+    Ok(())
+}
+
+/// Render `export K='v'` lines for `/etc/mol/env`, validating shell identifiers and stripping CR/LF.
+pub fn render_platform_env(env: &BTreeMap<String, String>) -> Result<String, SandboxError> {
+    validate_env_names(env)?;
+    let mut output = String::new();
+    for (key, value) in env {
+        let sanitized: String = value
+            .chars()
+            .filter(|&ch| ch != '\r' && ch != '\n')
+            .collect();
+        let escaped = sanitized.replace('\'', "'\"'\"'");
+        output.push_str("export ");
+        output.push_str(key);
+        output.push_str("='");
+        output.push_str(&escaped);
+        output.push_str("'\n");
+    }
+    if output.is_empty() {
+        output.push('\n');
+    }
+    Ok(output)
+}
+
+fn valid_dns_label(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 63
+        && (name.as_bytes()[0].is_ascii_lowercase() || name.as_bytes()[0].is_ascii_digit())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }
 
 fn valid_prefix(prefix: &str) -> bool {

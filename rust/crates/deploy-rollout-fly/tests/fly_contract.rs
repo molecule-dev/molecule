@@ -268,3 +268,177 @@ async fn local_flyctl_runner_invokes_an_exec_without_a_shell() {
         Err(Fault::Unavailable)
     ));
 }
+
+#[test]
+fn rejects_partial_durations_empty_instance_id_falls_back_and_orders_homogeneity_errors() {
+    assert_eq!(parse_fly_duration_ms(&json!(" 5s ")), 0);
+    assert_eq!(parse_fly_duration_ms(&json!("5s junk")), 0);
+    assert_eq!(parse_fly_duration_ms(&json!("bad 10m")), 0);
+    assert_eq!(parse_fly_duration_ms(&json!("-5s")), 0);
+    assert_eq!(parse_fly_duration_ms(&json!("")), 0);
+    assert_eq!(parse_fly_duration_ms(&json!("500ms")), 500);
+    assert_eq!(parse_fly_duration_ms(&json!("1m0s")), 60_000);
+
+    let listing = json!([
+        {
+            "id": FIRST,
+            "state": "started",
+            "config": { "image": "registry.fly.io/app:v1" },
+            "instance_id": "",
+            "version": "v-fallback"
+        },
+        {
+            "id": SECOND,
+            "state": "started",
+            "config": { "image": "registry.fly.io/app:v2" },
+            "instance_id": 42,
+            "version": ""
+        }
+    ]);
+    let parsed = parse_fly_machine_list(&serde_json::to_vec(&listing).unwrap()).unwrap();
+    assert_eq!(parsed[0].version.as_deref(), Some("v-fallback"));
+    assert_eq!(parsed[1].version, None);
+    // MissingVersion on SECOND must be reported before MixedBuilds across FIRST and SECOND.
+    assert_eq!(
+        assert_homogeneous_fly_machines(&parsed),
+        Err(TargetError::MissingVersion(SECOND.into()))
+    );
+
+    let dup = vec![
+        parsed[0].clone(),
+        Machine {
+            image_ref: None,
+            ..parsed[0].clone()
+        },
+    ];
+    assert_eq!(
+        assert_homogeneous_fly_machines(&dup),
+        Err(TargetError::DuplicateId(FIRST.into()))
+    );
+}
+
+#[tokio::test]
+async fn restart_starts_parked_machine_once_and_honors_budget_shorter_than_poll() {
+    let runner = Script::new([
+        command("restart", &[]),
+        list(vec![machine(FIRST, "stopped")]),
+        command("start", &[]),
+        list(vec![machine(FIRST, "stopped")]),
+        list(vec![machine(FIRST, "started")]),
+    ]);
+    let api = Machines::new(APP, runner.clone()).unwrap();
+    assert!(
+        api.restart(FIRST, Duration::from_millis(10), Duration::from_millis(5))
+            .await
+            .unwrap()
+    );
+    runner.assert_done();
+
+    let short_runner = Script::new([
+        command("restart", &[]),
+        list(vec![machine(FIRST, "starting")]),
+        list(vec![machine(FIRST, "started")]),
+    ]);
+    let short_api = Machines::new(APP, short_runner.clone()).unwrap();
+    assert!(
+        short_api
+            .restart(FIRST, Duration::from_millis(5), Duration::from_secs(5))
+            .await
+            .unwrap()
+    );
+    short_runner.assert_done();
+}
+
+struct DefaultInPlaceHooks;
+
+#[async_trait]
+impl InPlaceHooks for DefaultInPlaceHooks {
+    async fn is_serving(&self, _machine_id: &str) -> Result<bool, Fault> {
+        Ok(true)
+    }
+}
+
+struct SlowOrBadHooks {
+    bad_id: bool,
+    delay: Duration,
+}
+
+#[async_trait]
+impl InstanceHooks for SlowOrBadHooks {
+    async fn launch(&self, _index: usize) -> Result<Machine, Fault> {
+        Ok(Machine {
+            instance: Instance {
+                id: if self.bad_id {
+                    "not-a-valid-id".into()
+                } else {
+                    FIRST.into()
+                },
+                upstream_url: None,
+            },
+            state: "started".into(),
+            image_ref: Some("registry.fly.io/app:v1".into()),
+            version: Some("v1".into()),
+            grace_period_ms: 0,
+        })
+    }
+
+    async fn is_serving(&self, _machine: &Instance) -> Result<bool, Fault> {
+        tokio::time::sleep(self.delay).await;
+        Ok(true)
+    }
+}
+
+#[tokio::test]
+async fn inplace_default_restart_and_instance_create_validation_and_wait_ready_timeout() {
+    let runner = Script::new([
+        command("restart", &[]),
+        list(vec![machine(FIRST, "starting")]),
+    ]);
+    let api = Machines::new(APP, runner.clone()).unwrap();
+    let inplace = FlyInPlace::new(api, Arc::new(DefaultInPlaceHooks))
+        .with_restart_wait(Duration::ZERO, Duration::from_millis(1));
+    let instance = Instance {
+        id: FIRST.into(),
+        upstream_url: None,
+    };
+    assert_eq!(inplace.replace(&instance).await, Err(Fault::TimedOut));
+    assert_eq!(inplace.restore(&instance).await, Err(Fault::Unsupported));
+    runner.assert_done();
+
+    let bad_runner = Script::new([]);
+    let bad_grow = FlyInstances::new(
+        Machines::new(APP, bad_runner.clone()).unwrap(),
+        Arc::new(SlowOrBadHooks {
+            bad_id: true,
+            delay: Duration::ZERO,
+        }),
+    );
+    assert_eq!(bad_grow.create(0).await, Err(Fault::Rejected(400)));
+    bad_runner.assert_done();
+
+    let slow_runner = Script::new([
+        command("stop", &[]),
+        list(vec![machine(FIRST, "stopping")]),
+        list(vec![machine(FIRST, "stopped")]),
+    ]);
+    let slow_grow = FlyInstances::new(
+        Machines::new(APP, slow_runner.clone()).unwrap(),
+        Arc::new(SlowOrBadHooks {
+            bad_id: false,
+            delay: Duration::from_millis(80),
+        }),
+    )
+    .with_stop_budget(Duration::from_millis(5));
+    let created = slow_grow.create(0).await.unwrap();
+    assert!(
+        !slow_grow
+            .wait_ready(&created, Duration::from_millis(10))
+            .await
+            .unwrap()
+    );
+    slow_grow
+        .drain(&created, Duration::from_secs(5))
+        .await
+        .unwrap();
+    slow_runner.assert_done();
+}

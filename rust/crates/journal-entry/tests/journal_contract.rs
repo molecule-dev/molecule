@@ -11,7 +11,7 @@ use molecule_api::{
     secrets::SecretValue,
 };
 use molecule_api_auth::{Auth, AuthConfig};
-use molecule_api_journal_entry::{JournalEntries, JournalStore};
+use molecule_api_journal_entry::{JournalEntries, JournalStore, Mood, preview_text};
 use molecule_api_password_bcrypt::Bcrypt;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use molecule_encryption_aes::{Aes, Config};
@@ -408,6 +408,194 @@ async fn sqlite_journal_scopes_crud_and_preserves_encryption_mood_streaks_and_ex
         .await
         .unwrap();
     check(Arc::new(db)).await;
+}
+
+#[tokio::test]
+async fn sqlite_journal_verifies_mood_helpers_plaintext_fallback_streaks_and_validation_bounds() {
+    // Pure helpers parity
+    assert_eq!(Mood::from_score(Some(0.0)), Mood::Struggling);
+    assert_eq!(Mood::from_score(Some(6.0)), Mood::Radiant);
+    assert_eq!(Mood::from_score(Some(3.4)), Mood::Neutral);
+    assert_eq!(Mood::from_score(Some(3.6)), Mood::Good);
+    assert_eq!(Mood::from_score(None), Mood::Neutral);
+    assert_eq!(Mood::normalized_score(Some(1.0)), 0.0);
+    assert_eq!(Mood::normalized_score(Some(3.0)), 0.5);
+    assert_eq!(Mood::normalized_score(Some(5.0)), 1.0);
+    assert_eq!(Mood::normalized_score(None), 0.5);
+    assert_eq!(Mood::Struggling.score(), 1);
+    assert_eq!(Mood::Radiant.score(), 5);
+    assert_eq!(preview_text("  hello\n\n  world  "), "hello world");
+    let truncated = preview_text(&"a".repeat(300));
+    assert_eq!(truncated.chars().count(), 198);
+    assert!(truncated.ends_with('…'));
+
+    // Plaintext mode (no ENCRYPTION bond)
+    let db: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let registry = Arc::new(Registry::default());
+    let store = JournalStore::open(db.clone(), registry.clone())
+        .await
+        .unwrap();
+    let seed = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::with_password_provider(
+        db.clone(),
+        &seed,
+        AuthConfig::default(),
+        Arc::new(Bcrypt::new(4).unwrap()),
+    )
+    .await
+    .unwrap();
+    let app = auth
+        .router()
+        .merge(JournalEntries::new(store.clone(), auth).router());
+    let (owner, token) = sign_up(&app).await;
+    let tok = Some(token.as_str());
+
+    // Empty streak is 0
+    assert_eq!(
+        as_json(call(&app, "GET", "/streak", tok, Value::Null).await),
+        (StatusCode::OK, json!({"streak": 0}))
+    );
+
+    // Invalid UUID param, invalid written_at, overlong title, >50 tags, >64 char tag
+    assert_eq!(
+        as_json(call(&app, "GET", "/entries/not-a-uuid", tok, Value::Null).await).0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        as_json(
+            call(
+                &app,
+                "POST",
+                "/entries",
+                tok,
+                json!({"body": "ok", "written_at": "not-a-date"}),
+            )
+            .await
+        )
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        as_json(
+            call(
+                &app,
+                "POST",
+                "/entries",
+                tok,
+                json!({"body": "ok", "title": "t".repeat(241)}),
+            )
+            .await
+        )
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    let too_many_tags: Vec<String> = (0..51).map(|i| format!("t{i}")).collect();
+    assert_eq!(
+        as_json(
+            call(
+                &app,
+                "POST",
+                "/entries",
+                tok,
+                json!({"body": "ok", "tags": too_many_tags}),
+            )
+            .await
+        )
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        as_json(
+            call(
+                &app,
+                "POST",
+                "/entries",
+                tok,
+                json!({"body": "ok", "tags": ["a".repeat(65)]}),
+            )
+            .await
+        )
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+
+    // Plaintext create without mood (defaults neutral) + prompt_id
+    let prompt_id = Uuid::new_v4();
+    let today = Utc::now().date_naive();
+    let (status, created) = as_json(
+        call(
+            &app,
+            "POST",
+            "/entries",
+            tok,
+            json!({
+                "title": "Plain",
+                "body": "   one   two\n\nthree   ",
+                "prompt_id": prompt_id,
+                "written_at": today
+            }),
+        )
+        .await,
+    );
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(created["mood"], "neutral");
+    assert_eq!(created["word_count"], 3);
+    assert_eq!(created["prompt"], prompt_id.to_string());
+    let id: Uuid = created["id"].as_str().unwrap().parse().unwrap();
+
+    // Updating mood when entry had no mood_id creates a new mood row; partial update preserves body
+    let (status, patched) = as_json(
+        call(
+            &app,
+            "PUT",
+            &format!("/entries/{id}"),
+            tok,
+            json!({"mood": "good"}),
+        )
+        .await,
+    );
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(patched["mood"], "good");
+    assert_eq!(patched["body"], "   one   two\n\nthree   ");
+    assert_eq!(patched["title"], "Plain");
+
+    // Streak stops at gap (today + yesterday + 5 days ago => 2)
+    let yesterday = today - Days::new(1);
+    let five_ago = today - Days::new(5);
+    for day in [yesterday, yesterday, five_ago] {
+        let (st, _) = as_json(
+            call(
+                &app,
+                "POST",
+                "/entries",
+                tok,
+                json!({"body": "entry", "written_at": day}),
+            )
+            .await,
+        );
+        assert_eq!(st, StatusCode::CREATED);
+    }
+    assert_eq!(
+        as_json(call(&app, "GET", "/streak", tok, Value::Null).await),
+        (StatusCode::OK, json!({"streak": 2}))
+    );
+
+    // Legacy mixed row (corrupt body_encrypted + plaintext backup in body) falls back cleanly
+    // when encryption is bonded (key rotation safety).
+    db.query(
+        "UPDATE journal_entries SET body_encrypted = 'not-valid-ciphertext' WHERE id = $1",
+        &[Parameter::Uuid(id)],
+    )
+    .await
+    .unwrap();
+    let key = SecretValue::new("34".repeat(32));
+    registry.bond(ENCRYPTION, Arc::new(Aes::new(Config::new(key)).unwrap()));
+    let recovered = store.get(owner, id).await.unwrap().unwrap();
+    assert_eq!(recovered.body, "   one   two\n\nthree   ");
 }
 
 #[tokio::test]

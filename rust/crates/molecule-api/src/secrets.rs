@@ -81,6 +81,22 @@ impl ConfigNotConfigured {
         Self { key, capability }
     }
 
+    pub const fn key(self) -> &'static str {
+        self.key
+    }
+
+    pub const fn capability(self) -> Option<&'static str> {
+        self.capability
+    }
+
+    pub const fn status_code(self) -> u16 {
+        503
+    }
+
+    pub const fn error_key(self) -> &'static str {
+        "config.notConfigured"
+    }
+
     pub fn describe(self, definitions: &Definitions) -> String {
         let mut message = self.to_string();
         if let Some(definition) = definitions.get(self.key) {

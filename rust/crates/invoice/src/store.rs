@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, num::NonZeroU32, sync::Arc};
+use std::{collections::BTreeSet, fmt, num::NonZeroU32, sync::Arc};
 
 use chrono::{DateTime, Datelike, Utc};
 use molecule_api::{
@@ -25,20 +25,36 @@ pub enum Dialect {
     Postgres,
 }
 
-pub(crate) enum Failure {
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum InvoiceStoreError {
     Database,
     Invalid(InvalidInvoice),
     InvalidAmount,
     InvalidDueDate,
 }
 
-impl From<DatabaseError> for Failure {
+impl fmt::Display for InvoiceStoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Database => f.write_str("invoice database operation failed"),
+            Self::Invalid(error) => error.fmt(f),
+            Self::InvalidAmount => f.write_str("Invoice amount exceeds the supported range"),
+            Self::InvalidDueDate => f.write_str("Invoice due date is invalid"),
+        }
+    }
+}
+
+impl std::error::Error for InvoiceStoreError {}
+
+pub(crate) type Failure = InvoiceStoreError;
+
+impl From<DatabaseError> for InvoiceStoreError {
     fn from(_: DatabaseError) -> Self {
         Self::Database
     }
 }
 
-impl From<InvalidInvoice> for Failure {
+impl From<InvalidInvoice> for InvoiceStoreError {
     fn from(error: InvalidInvoice) -> Self {
         if error.exceeds_amount_limit() {
             Self::InvalidAmount
@@ -54,13 +70,15 @@ pub struct InvoiceStore {
     dialect: Dialect,
 }
 
-#[derive(Serialize)]
-pub(crate) struct Listing {
-    data: Vec<Invoice>,
-    total: u64,
-    page: u32,
-    limit: u32,
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct InvoiceList {
+    pub data: Vec<Invoice>,
+    pub total: u64,
+    pub page: u32,
+    pub limit: u32,
 }
+
+pub(crate) type Listing = InvoiceList;
 
 pub(crate) enum Change {
     Update(InvoicePatch),
@@ -93,14 +111,15 @@ impl InvoiceStore {
         Ok(Self { database, dialect })
     }
 
-    pub(crate) async fn list(
+    pub async fn list(
         &self,
         user: Uuid,
         client: Option<&str>,
         status: Option<&str>,
         page: u32,
         limit: NonZeroU32,
-    ) -> Result<Listing> {
+    ) -> Result<InvoiceList> {
+        let page = page.max(1);
         let mut filters = vec![equal("user_id", Parameter::Uuid(user))];
         for (column, value) in [("client_id", client), ("status", status)] {
             if let Some(value) = value.filter(|value| !value.is_empty()) {
@@ -112,7 +131,7 @@ impl InvoiceStore {
         let total = store.count(&table, &filters).await?;
         let offset = u64::from(page - 1) * u64::from(limit.get());
         if offset >= total {
-            return Ok(Listing {
+            return Ok(InvoiceList {
                 data: Vec::new(),
                 total,
                 page,
@@ -134,7 +153,7 @@ impl InvoiceStore {
             .into_iter()
             .map(invoice)
             .collect::<std::result::Result<_, _>>()?;
-        Ok(Listing {
+        Ok(InvoiceList {
             data,
             total,
             page,
@@ -142,7 +161,7 @@ impl InvoiceStore {
         })
     }
 
-    pub(crate) async fn get(&self, user: Uuid, id: Uuid) -> Result<Option<Invoice>> {
+    pub async fn get(&self, user: Uuid, id: Uuid) -> Result<Option<Invoice>> {
         DataStore::new(self.database.clone())
             .find_one(
                 &identifier("invoices"),
@@ -157,7 +176,7 @@ impl InvoiceStore {
             .map_err(Into::into)
     }
 
-    pub(crate) async fn create(&self, user: Uuid, input: NewInvoice) -> Result<Invoice> {
+    pub async fn create(&self, user: Uuid, input: NewInvoice) -> Result<Invoice> {
         let totals = input.validate()?;
         let due = input
             .due_date
@@ -209,6 +228,31 @@ impl InvoiceStore {
             })
         })
         .await
+    }
+
+    pub async fn update(
+        &self,
+        user: Uuid,
+        id: Uuid,
+        patch: InvoicePatch,
+    ) -> Result<Option<Invoice>> {
+        self.change(user, id, Change::Update(patch)).await
+    }
+
+    pub async fn delete(&self, user: Uuid, id: Uuid) -> Result<bool> {
+        Ok(self.change(user, id, Change::Delete).await?.is_some())
+    }
+
+    pub async fn record_payment(
+        &self,
+        user: Uuid,
+        id: Uuid,
+        amount: f64,
+    ) -> Result<Option<Invoice>> {
+        if !amount.is_finite() || amount <= 0.0 {
+            return Err(Failure::InvalidAmount);
+        }
+        self.change(user, id, Change::Payment(amount)).await
     }
 
     pub(crate) async fn change(
@@ -324,7 +368,8 @@ async fn update(
     previous: Invoice,
     patch: InvoicePatch,
 ) -> Result<Option<Invoice>> {
-    let mut changes = vec![bind("updated_at", Parameter::Timestamp(Utc::now()))];
+    let now = Utc::now();
+    let mut changes = vec![bind("updated_at", Parameter::Timestamp(now))];
     let rate = patch.tax_rate.unwrap_or(previous.tax_rate);
     let mut total_for_paid = previous.total;
     if patch.items.is_some() || patch.tax_rate.is_some() {
@@ -358,7 +403,7 @@ async fn update(
         changes.push(bind("status", Parameter::Text(status.as_str())));
         if status == InvoiceStatus::Paid && previous.status != InvoiceStatus::Paid {
             changes.push(bind("amount_paid", Parameter::Float(total_for_paid)));
-            changes.push(bind("paid_at", Parameter::Timestamp(Utc::now())));
+            changes.push(bind("paid_at", Parameter::Timestamp(now)));
         }
     }
     save(&store, previous.id, &changes).await

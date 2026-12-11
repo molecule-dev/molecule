@@ -21,8 +21,11 @@ use molecule_api::{
     },
     bond::Registry,
     http::HttpError,
+    secrets::Definitions,
 };
-use molecule_api_ai_decisions_providers::{Config, SystemOne};
+use molecule_api_ai_decisions_providers::{
+    Config, DEFAULT_JEV_MODEL, DEFAULT_JEV_URL, DEFAULT_LAYA_URL, SystemOne,
+};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::Notify, task::JoinHandle, time::timeout};
 use tokio_util::sync::CancellationToken;
@@ -220,6 +223,105 @@ async fn laya_keyless_fixture_and_named_default_rules() {
         serde_json::to_value(result).expect("answer JSON"),
         json!({"answers":{"refund":{"type":"yesNo","probability":1.0,"answer":true,"confidence":1.0}}})
     );
+}
+
+#[tokio::test]
+async fn jev_and_laya_support_full_option_limits_dynamic_headers_and_secret_definitions() {
+    assert_eq!(DEFAULT_JEV_URL, "https://api.typesafe.ai");
+    assert_eq!(DEFAULT_JEV_MODEL, "jev-latest");
+    assert_eq!(DEFAULT_LAYA_URL, "http://localhost:8000");
+
+    let defs = Definitions::default();
+    SystemOne::register_jev_secrets(&defs);
+    SystemOne::register_laya_secrets(&defs);
+    assert!(defs.get("TYPESAFE_API_KEY").is_some_and(|d| d.required));
+    assert!(defs.get("LAYA_URL").is_some_and(|d| !d.required));
+    assert!(defs.get("LAYA_API_KEY").is_some_and(|d| !d.required));
+
+    let mock = fixture(Router::new().route(
+        "/v1/systemone",
+        post(|headers: HeaderMap, Json(body): Json<Value>| async move {
+            assert_eq!(headers["x-cloud-token"], "fresh-token");
+            let mut answers = serde_json::Map::new();
+            for (id, q) in body["questions"].as_object().unwrap() {
+                if q["type"] == "choice" {
+                    let first = q["criteria"]
+                        .as_object()
+                        .unwrap()
+                        .keys()
+                        .next()
+                        .unwrap()
+                        .clone();
+                    answers.insert(
+                        id.clone(),
+                        json!({"choice": first, "probabilities": { first: 0.9 }}),
+                    );
+                } else {
+                    answers.insert(id.clone(), json!({"probabilities": {"0": 0.9}}));
+                }
+            }
+            Json(json!({"model": body.get("model").cloned().unwrap_or(Value::Null), "answers": answers}))
+        }),
+    ))
+    .await;
+
+    // Jev accepts up to 255 choices and honors per-call model override + dynamic headers
+    let jev = SystemOne::jev(
+        Config {
+            endpoint: mock.endpoint.clone(),
+            ..Config::jev(FIXTURE.to_owned())
+        }
+        .with_headers_provider(|| async {
+            let mut map = HeaderMap::new();
+            map.insert("x-cloud-token", "fresh-token".parse().unwrap());
+            Ok(map)
+        }),
+    )
+    .unwrap();
+    let mut jev_req = input();
+    jev_req.model = Some("jev-custom".into());
+    jev_req.questions = IndexMap::from([(
+        "many".into(),
+        Question::Choice {
+            instructions: "pick from 255".into(),
+            criteria: (0..255).map(|i| (format!("c{i}"), "d".into())).collect(),
+        },
+    )]);
+    let jev_out = jev.decide(jev_req).await.unwrap();
+    assert_eq!(jev_out.model.as_deref(), Some("jev-custom"));
+
+    // Laya accepts up to 100 choices and 32 score levels
+    let laya = SystemOne::laya(
+        Config {
+            endpoint: mock.endpoint.clone(),
+            ..Config::laya()
+        }
+        .with_headers_provider(|| async {
+            let mut map = HeaderMap::new();
+            map.insert("x-cloud-token", "fresh-token".parse().unwrap());
+            Ok(map)
+        }),
+    )
+    .unwrap();
+    let mut laya_req = input();
+    laya_req.questions = IndexMap::from([
+        (
+            "hundred".into(),
+            Question::Choice {
+                instructions: "pick from 100".into(),
+                criteria: (0..100).map(|i| (format!("k{i}"), "d".into())).collect(),
+            },
+        ),
+        (
+            "scale32".into(),
+            Question::Score {
+                instructions: "score 32".into(),
+                criteria: (0..32).map(|i| format!("l{i}")).collect(),
+            },
+        ),
+    ]);
+    let laya_out = laya.decide(laya_req).await.unwrap();
+    assert_eq!(laya_out.answers.len(), 2);
 }
 
 #[tokio::test]

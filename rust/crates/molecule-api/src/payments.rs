@@ -15,18 +15,58 @@ mod plan;
 mod redirect;
 mod webhook_signature;
 pub use plan::{Capabilities, PLANS, Plan, PlanAlias, PlanPeriod, PlanService};
-pub use redirect::{AppOrigin, CheckoutRedirects, DEFAULT_PLAN_UPDATED_PATH, InvalidRedirect};
+pub use redirect::{
+    AppOrigin, CheckoutRedirects, DEFAULT_PLAN_UPDATED_PATH, InvalidRedirect,
+    ResolvedCheckoutRedirects, resolve_billing_portal_return_url, resolve_checkout_redirect_urls,
+};
 pub use webhook_signature::{sign_stripe_signature, verify_stripe_signature};
 
 /// Application category for named payment providers.
 pub const PAYMENTS: Category<dyn PaymentProvider> = Category::new("payments");
 /// Application source of verified payment records used to manage a customer account.
 pub const PAYMENT_RECORDS: Category<dyn PaymentAccountLookup> = Category::new("paymentRecords");
+/// Application category for the full swappable payment record persistence service.
+pub const PAYMENT_RECORD_SERVICE: Category<dyn PaymentRecordService> =
+    Category::new("paymentRecordService");
 
 /// Provider account details from the application's stored payment records.
+#[derive(Clone, Debug, PartialEq)]
 pub struct CustomerPayment {
     pub data: Value,
     pub transaction: Option<String>,
+}
+
+/// Stored payment record input for the swappable payment record service.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PaymentRecordInput {
+    pub user_id: Uuid,
+    pub platform_key: String,
+    pub product_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transaction_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt: Option<String>,
+    #[serde(default)]
+    pub data: Value,
+}
+
+/// Full swappable payment record persistence contract matching `@molecule/api-payments`.
+#[async_trait]
+pub trait PaymentRecordService: PaymentAccountLookup + Send + Sync {
+    async fn store(&self, record: PaymentRecordInput) -> Result<(), PaymentError>;
+    async fn find_by_transaction(
+        &self,
+        platform_key: &str,
+        transaction_id: &str,
+    ) -> Result<Option<Uuid>, PaymentError>;
+    async fn find_by_customer_data(
+        &self,
+        platform_key: &str,
+        data_key: &str,
+        data_value: &str,
+    ) -> Result<Option<Uuid>, PaymentError>;
+    async fn delete_by_user(&self, user: Uuid) -> Result<(), PaymentError>;
 }
 
 /// Look up previously verified payment data by authenticated user and named provider.
@@ -62,23 +102,24 @@ impl SubscriptionStatus {
 }
 
 /// Verification details with separate product and price identifiers.
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VerifiedSubscription {
     pub product_id: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub price_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transaction_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_renews: Option<bool>,
+    #[serde(default)]
     pub data: Value,
 }
 
 /// Provider-neutral subscription details with timestamps in Unix milliseconds.
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NormalizedSubscription {
     pub provider: String,
@@ -86,16 +127,86 @@ pub struct NormalizedSubscription {
     pub product_id: String,
     pub status: SubscriptionStatus,
     pub is_active: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub current_period_start: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub current_period_end: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub will_renew: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub canceled_at: Option<i64>,
     pub raw_data: Value,
 }
 
+/// Provider-neutral one-time purchase details with timestamps in Unix milliseconds.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NormalizedPurchase {
+    pub provider: String,
+    pub purchase_id: String,
+    pub product_id: String,
+    pub is_valid: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purchase_date: Option<i64>,
+    pub raw_data: Value,
+}
+
+/// Canonical wire shape for parsed payment webhook events across providers.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WebhookEvent {
+    #[serde(rename = "type")]
+    pub event_type: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subscription: Option<NormalizedSubscription>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purchase: Option<NormalizedPurchase>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub customer_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub product_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_renews: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transaction_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<SubscriptionStatus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub raw_event: Option<Value>,
+}
+
+/// Canonical wire shape for parsed server-to-server store notifications.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ParsedNotification {
+    #[serde(rename = "type")]
+    pub event_type: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub customer_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub product_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_renews: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transaction_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<SubscriptionStatus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<Value>,
+}
+
 /// Input for creating a card setup intent with optional idempotency.
-#[derive(Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct SetupIntentParams {
     pub customer_id: Option<String>,
     pub metadata: BTreeMap<String, String>,
@@ -103,7 +214,7 @@ pub struct SetupIntentParams {
 }
 
 /// A setup intent's identifiers and the secret delivered to the payment client.
-#[derive(Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SetupIntent {
     pub id: String,
@@ -112,7 +223,7 @@ pub struct SetupIntent {
 }
 
 /// Safe card metadata for a saved payment method.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PaymentMethod {
     pub id: String,
@@ -123,6 +234,7 @@ pub struct PaymentMethod {
 }
 
 /// A subscription change either starts hosted checkout or applies immediately.
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SubscriptionChange {
     Checkout {
         url: String,
@@ -134,16 +246,17 @@ pub enum SubscriptionChange {
 }
 
 /// Entitlement fields returned after an in-place subscription update.
-#[derive(Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdatedSubscription {
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_renews: Option<bool>,
 }
 
 /// A customer portal session at the provider.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct PortalSession {
     pub id: String,
     pub url: String,
@@ -163,6 +276,19 @@ pub trait BillingCheckout: Send + Sync {
     ) -> Result<SubscriptionChange, PaymentError> {
         self.checkout(user, product).await
     }
+
+    async fn checkout_plan_change(
+        &self,
+        user: Uuid,
+        product: &str,
+        _previous_product_id: Option<&str>,
+        quantity: Option<std::num::NonZeroU32>,
+    ) -> Result<SubscriptionChange, PaymentError> {
+        match quantity {
+            Some(quantity) => self.checkout_quantity(user, product, quantity).await,
+            None => self.checkout(user, product).await,
+        }
+    }
 }
 
 /// Subscription cancellation capability.
@@ -179,6 +305,14 @@ pub trait BillingPortal: Send + Sync {
         user: Uuid,
         return_url: &str,
     ) -> Result<Option<PortalSession>, PaymentError>;
+
+    async fn portal_optional(
+        &self,
+        user: Uuid,
+        return_url: Option<&str>,
+    ) -> Result<Option<PortalSession>, PaymentError> {
+        self.portal(user, return_url.unwrap_or_default()).await
+    }
 }
 
 /// Billing operations supported by a payment bond. Receipt-only providers can omit them.
@@ -201,6 +335,19 @@ pub enum PaymentError {
     InvalidEvent,
     NotConfigured(crate::secrets::ConfigNotConfigured),
     Transport(HttpError),
+}
+
+impl PaymentError {
+    pub const fn is_not_configured(self) -> bool {
+        matches!(self, Self::NotConfigured(_))
+    }
+
+    pub const fn not_configured(self) -> Option<crate::secrets::ConfigNotConfigured> {
+        match self {
+            Self::NotConfigured(error) => Some(error),
+            _ => None,
+        }
+    }
 }
 
 impl From<crate::secrets::ConfigNotConfigured> for PaymentError {
@@ -249,6 +396,7 @@ pub enum VerificationFlow {
 }
 
 /// A signed notification and the provider identity it applies to.
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PaymentNotification {
     pub id: String,
     pub created_at: i64,
@@ -260,6 +408,7 @@ pub struct PaymentNotification {
 }
 
 /// A verified recurring purchase whose provider order changes after renewal.
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RecurringReceipt {
     pub reference: String,
     pub fingerprint: String,
@@ -274,6 +423,7 @@ pub enum NotificationAuthentication {
 }
 
 /// The effect of a provider's verified notification on an existing payment.
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum NotificationEntitlement {
     Renew {
         product_id: Option<String>,
@@ -354,6 +504,15 @@ pub trait PaymentProvider: Send + Sync {
         product_id: &str,
     ) -> Result<Option<VerifiedSubscription>, PaymentError> {
         self.verify_receipt(receipt, product_id).await
+    }
+
+    /// Verify a one-time purchase receipt/token against the payment provider.
+    async fn verify_purchase(
+        &self,
+        _receipt: &str,
+        _product_id: &str,
+    ) -> Result<Option<NormalizedPurchase>, PaymentError> {
+        Err(PaymentError::Unsupported)
     }
 
     async fn setup_intent(&self, _options: SetupIntentParams) -> Result<SetupIntent, PaymentError> {

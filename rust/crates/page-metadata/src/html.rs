@@ -55,7 +55,10 @@ impl Metadata {
         let mut parsed = Self::default();
         for capture in TAGS.captures_iter(&html[..usable]) {
             if capture.name("end").is_some() {
-                break;
+                if capture.get(0).is_some_and(|matched| matched.start() > 0) {
+                    break;
+                }
+                continue;
             }
             if let Some(title) = capture.name("title") {
                 if parsed.title.is_none() {
@@ -66,7 +69,9 @@ impl Metadata {
             let (Some(tag), Some(attributes)) = (capture.name("tag"), capture.name("attrs")) else {
                 continue;
             };
-            let attrs = attributes_of(attributes.as_str());
+            let raw_attrs = attributes.as_str().trim_end();
+            let raw_attrs = raw_attrs.strip_suffix('/').unwrap_or(raw_attrs);
+            let attrs = attributes_of(raw_attrs);
             if tag.as_str().eq_ignore_ascii_case("link") {
                 if parsed.oembed.is_none()
                     && attrs
