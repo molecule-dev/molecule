@@ -177,8 +177,12 @@ func (p *Provider) CreateProduct(ctx context.Context, input ProductInput) (strin
 	if err != nil {
 		return "", err
 	}
+	payload := map[string]string{"name": input.Name, "type": input.Type, "category": "SOFTWARE"}
+	if input.Description != "" {
+		payload["description"] = input.Description
+	}
 	out, err := call[struct{ ID string }](ctx, p, session, http.MethodPost, "/v1/catalogs/products", input.IdempotencyKey,
-		map[string]string{"name": input.Name, "description": input.Description, "type": input.Type, "category": "SOFTWARE"})
+		payload)
 	if err != nil {
 		return "", err
 	}
