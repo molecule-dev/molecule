@@ -1844,6 +1844,12 @@
   "@molecule/api-ai-tools": {
     "checks": [
       {
+        "case": "ai_tools_redact_signed_download_urls_in_runtime_output",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/ai_tools_redaction_contract.rs",
+        "receipt": "rust/evidence/ai-tools-signed-download-url-contract.json"
+      },
+      {
         "case": "ai_tools_redact_log_values_without_changing_json_versions_or_source_code",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/ai_tools_redaction_contract.rs"
