@@ -905,6 +905,7 @@ jobs:
           trap 'rm -rf "$fixture"' EXIT
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-queue-memory@1.0.6 @molecule/api-queue@1.1.2 @molecule/api-logger@1.0.3
           node crates/queue/tests/memory-dead-letter-reference.mjs "$fixture"
+          MOLECULE_TEST_MEMORY_QUEUE_JS_MODULE="$fixture/node_modules/@molecule/api-queue-memory/dist/index.js" cargo +stable test -p molecule-api-queue --locked --test queue_contract memory_batch_fifo_operations_match_the_published_queue -- --exact --ignored
       - name: Compare Google Maps and Nominatim with the published providers
         working-directory: rust
         run: |

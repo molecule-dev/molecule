@@ -1,5 +1,6 @@
 use std::{
     num::NonZeroU32,
+    process::Command,
     sync::{
         Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
@@ -12,8 +13,8 @@ use molecule_api::i18n::{I18N, TranslateOptions, Translator, Values};
 use molecule_api::logger::{Entry, LOGGER, Level, Logger};
 use molecule_api::process_lifecycle::{LifecycleClient, ProcessLifecycle};
 use molecule_api::queue::{
-    Attribute, CreateOptions, DeadLetterQueue, Message, QUEUE, QueueClient, QueueClientError,
-    QueueError, QueueName, QueueProvider, ReceiveOptions, subscribe,
+    Attribute, CreateOptions, DeadLetterQueue, Delivery, Message, QUEUE, QueueClient,
+    QueueClientError, QueueError, QueueName, QueueProvider, ReceiveOptions, subscribe,
 };
 use molecule_api::secrets::SecretValue;
 use molecule_api_process_lifecycle_axum::Lifecycle;
@@ -35,6 +36,139 @@ impl Translator for Translations {
     fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
         format!("rust-{key}")
     }
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published Molecule memory queue"]
+async fn memory_batch_fifo_operations_match_the_published_queue() {
+    let provider = Memory::default();
+    let oldest_name = QueueName::new("rust-oldest").unwrap();
+    let fifo_name = QueueName::new("rust-fifo").unwrap();
+    let oldest = provider.queue(oldest_name.clone()).await.unwrap();
+    let fifo = provider
+        .create_queue(
+            fifo_name.clone(),
+            CreateOptions {
+                fifo: Some(true),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let same = provider
+        .create_queue(
+            fifo_name,
+            CreateOptions {
+                fifo: Some(false),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert!(Arc::ptr_eq(&fifo, &same));
+    let initial_queues = provider.list_queues().await.unwrap();
+    let messages: Vec<_> = [
+        ("rust-a1", "rust-first", "rust-a", Some("rust-dedup-a")),
+        ("rust-a2", "rust-second", "rust-a", None),
+        ("rust-b1", "rust-third", "rust-b", None),
+        (
+            "rust-duplicate",
+            "rust-ignored",
+            "rust-a",
+            Some("rust-dedup-a"),
+        ),
+    ]
+    .into_iter()
+    .map(|(id, body, group, dedup)| {
+        let mut message = Message::new(json!(body));
+        message.id = Some(id.to_owned());
+        message.group_id = Some(group.to_owned());
+        message.deduplication_id = dedup.map(str::to_owned);
+        message
+    })
+    .collect();
+    let ids = fifo.send_batch(messages).await.unwrap();
+    let initial_size = fifo.size().await.unwrap();
+    let receive = ReceiveOptions {
+        max_messages: 2,
+        ..Default::default()
+    };
+    let summary = |delivery: &Delivery| {
+        json!({
+            "id": delivery.id,
+            "body": delivery.body,
+            "receiveCount": delivery.receive_count,
+        })
+    };
+    let first = fifo.receive(receive).await.unwrap();
+    let leased: Vec<_> = first.iter().map(summary).collect();
+    let [a, b]: [Delivery; 2] = first
+        .try_into()
+        .unwrap_or_else(|_| panic!("two first deliveries"));
+    a.ack().await.unwrap();
+    b.nack().await.unwrap();
+    let next = fifo.receive(receive).await.unwrap();
+    let redelivery: Vec<_> = next.iter().map(summary).collect();
+    assert_eq!(next.len(), 2);
+    fifo.purge().await.unwrap();
+    next.into_iter().next().unwrap().ack().await.unwrap();
+    let purged_size = fifo.size().await.unwrap();
+    assert!(
+        fifo.receive(ReceiveOptions::default())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    provider.delete_queue(oldest_name.clone()).await.unwrap();
+    assert!(
+        oldest
+            .receive(ReceiveOptions::default())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        oldest.send(Message::new(json!("rust-stale"))).await,
+        Err(QueueError::Closed)
+    );
+    assert!(!Arc::ptr_eq(
+        &oldest,
+        &provider.queue(oldest_name).await.unwrap()
+    ));
+    let final_queues = provider.list_queues().await.unwrap();
+    provider.close().await.unwrap();
+    assert!(provider.list_queues().await.unwrap().is_empty());
+    assert!(matches!(
+        provider
+            .queue(QueueName::new("rust-after-close").unwrap())
+            .await,
+        Err(QueueError::Closed)
+    ));
+    let expected = json!({
+        "initialQueues": initial_queues, "ids": ids, "initialSize": initial_size,
+        "leased": leased, "redelivery": redelivery, "purgedSize": purged_size,
+        "afterPurge": [], "finalQueues": final_queues,
+    });
+    let module = std::env::var_os("MOLECULE_TEST_MEMORY_QUEUE_JS_MODULE").unwrap();
+    let reference = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/memory-operations-reference.mjs"
+        ))
+        .arg(module)
+        .output()
+        .unwrap();
+    assert!(
+        reference.status.success(),
+        "published memory queue fixture failed"
+    );
+    assert_eq!(
+        expected,
+        serde_json::from_slice::<serde_json::Value>(&reference.stdout).unwrap()
+    );
 }
 
 #[tokio::test]
