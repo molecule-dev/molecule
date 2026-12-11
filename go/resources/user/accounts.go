@@ -5,13 +5,38 @@ import (
 	"net/http"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/password"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
+	"github.com/molecule-dev/molecule/go/internal/wiretext"
 )
 
 const (
 	MinPasswordCharacters = 8
-	MaxPasswordBytes      = 72
+	MaxPasswordCharacters = 1024
+	// MaxPasswordBytes is the fallback bound for providers with no declared credential policy.
+	MaxPasswordBytes = 72
 )
+
+// PasswordTooShort measures the minimum in the client protocol's UTF-16 code units.
+func PasswordTooShort(value string) bool {
+	_, reachesMinimum := wiretext.Prefix(value, MinPasswordCharacters-1)
+	return !reachesMinimum
+}
+
+// PasswordTooLong checks a new password or a candidate for an existing hash.
+func PasswordTooLong(value string, provider password.Provider, hash string) bool {
+	maxBytes := MaxPasswordBytes
+	if policy, ok := provider.(password.CredentialPolicy); ok {
+		if limit := policy.MaxPasswordBytes(hash); limit > 0 {
+			maxBytes = limit
+		}
+	}
+	if len(value) > maxBytes {
+		return true
+	}
+	_, truncated := wiretext.Prefix(value, MaxPasswordCharacters)
+	return truncated
+}
 
 // Account is the signed-in profile. It contains no password, reset or TOTP secrets.
 type Account struct {

@@ -14,6 +14,9 @@ import (
 // Provider stores salted bcrypt hashes compatible with the TypeScript bond.
 type Provider struct{ cost int }
 
+// MaxPasswordBytes is the number of password bytes bcrypt can verify.
+const MaxPasswordBytes = 72
+
 var _ password.CostProvider = Provider{}
 
 var storedHash = regexp.MustCompile(`^\$2[aby]\$(?:0[4-9]|1[0-6])\$[./A-Za-z0-9]{53}$`)
@@ -57,5 +60,5 @@ func (Provider) Compare(plain, hash string) (bool, error) {
 	if !storedHash.MatchString(hash) {
 		return false, nil
 	}
-	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(plain[:min(len(plain), 72)])) == nil, nil
+	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(plain[:min(len(plain), MaxPasswordBytes)])) == nil, nil
 }

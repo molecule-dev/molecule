@@ -26,9 +26,9 @@ func normalizeIdentity(w http.ResponseWriter, input *accountInput) bool {
 	return true
 }
 
-func validPassword(w http.ResponseWriter, password string) bool {
-	if err := passwordFailure(password); err != nil {
-		writeAccountError(w, err)
+func (h handlers) validPassword(w http.ResponseWriter, value string) bool {
+	if failure := passwordFailure(value, h.passwords); failure != nil {
+		writeAccountError(w, failure)
 		return false
 	}
 	return true
@@ -358,12 +358,19 @@ func (h handlers) authorizeEmailChange(w http.ResponseWriter, r *http.Request, u
 		userError(w, http.StatusBadRequest, "currentPasswordRequired", "Current password is required.")
 		return "", false
 	}
-	ok, compareErr := h.passwords.Compare(password, oldHash)
+	ok, compareErr := h.compareStoredPassword(password, oldHash)
 	if oldHash == "" || !ok || compareErr != nil {
 		userError(w, http.StatusForbidden, "currentPasswordIncorrect", "Current password is incorrect.")
 		return "", false
 	}
 	return oldHash, true
+}
+
+func (h handlers) compareStoredPassword(candidate, encoded string) (bool, error) {
+	if userresource.PasswordTooLong(candidate, h.passwords, encoded) {
+		return false, nil
+	}
+	return h.passwords.Compare(candidate, encoded)
 }
 
 func (h handlers) updatePassword(w http.ResponseWriter, r *http.Request, session identity) {
@@ -378,7 +385,7 @@ func (h handlers) updatePassword(w http.ResponseWriter, r *http.Request, session
 		userError(w, http.StatusBadRequest, "newPasswordRequired", "New password is required.")
 		return
 	}
-	if !validPassword(w, input.New) {
+	if !h.validPassword(w, input.New) {
 		return
 	}
 	row, readErr := h.store.userSecrets(r.Context(), session.UserID)
@@ -392,7 +399,7 @@ func (h handlers) updatePassword(w http.ResponseWriter, r *http.Request, session
 			userError(w, http.StatusBadRequest, "currentPasswordRequired", "Current password is required.")
 			return
 		}
-		ok, compareErr := h.passwords.Compare(input.Current, oldHash)
+		ok, compareErr := h.compareStoredPassword(input.Current, oldHash)
 		if !ok || compareErr != nil {
 			userError(w, http.StatusForbidden, "currentPasswordIncorrect", "Current password is incorrect.")
 			return

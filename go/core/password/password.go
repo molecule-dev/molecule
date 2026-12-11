@@ -32,6 +32,15 @@ type CostProvider interface {
 	HashWithCost(password string, cost int) (string, error)
 }
 
+// CredentialPolicy describes the input bound and a comparison fixture for absent credentials.
+// A dummy hash is public and must have the normal algorithm and work factor.
+type CredentialPolicy interface {
+	Provider
+	// MaxPasswordBytes accepts an empty hash when creating new credentials.
+	MaxPasswordBytes(hash string) int
+	DummyHash() string
+}
+
 // SetProvider installs or replaces a registry's default password provider.
 func SetProvider(registry *bond.Registry, provider Provider) error {
 	return bond.Replace(registry, Category, provider)

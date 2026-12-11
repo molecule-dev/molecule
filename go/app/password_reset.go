@@ -105,7 +105,7 @@ func (h handlers) resetPassword(w http.ResponseWriter, r *http.Request) {
 		userError(w, http.StatusBadRequest, "newPasswordRequired", "New password is required.")
 		return
 	}
-	if !validPassword(w, input.Password) {
+	if !h.validPassword(w, input.Password) {
 		return
 	}
 	if len(input.Token) != 64 {

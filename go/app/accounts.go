@@ -77,11 +77,11 @@ func normalizeAccount(input *accountInput) *userresource.AccountError {
 	return nil
 }
 
-func passwordFailure(value string) *userresource.AccountError {
+func passwordFailure(value string, provider password.Provider) *userresource.AccountError {
 	switch {
-	case utf8.RuneCountInString(value) < userresource.MinPasswordCharacters:
+	case userresource.PasswordTooShort(value):
 		return accountFailure(http.StatusBadRequest, "passwordTooShort", "Password must be at least 8 characters.", "password-too-short", "password")
-	case len(value) > userresource.MaxPasswordBytes:
+	case userresource.PasswordTooLong(value, provider, ""):
 		return accountFailure(http.StatusBadRequest, "passwordTooLong", "Password is too long.", "password-too-long", "password")
 	}
 	return nil
@@ -105,7 +105,7 @@ func (a *accountManager) CreateAccount(ctx context.Context, writer http.Response
 	if input.Password == "" {
 		return userresource.AccountSession{}, accountFailure(http.StatusBadRequest, "passwordRequired", "Password is required.", "password-required", "password")
 	}
-	if err := passwordFailure(input.Password); err != nil {
+	if err := passwordFailure(input.Password, a.passwords); err != nil {
 		return userresource.AccountSession{}, err
 	}
 	if input.Email == nil && input.Username == nil {
@@ -136,7 +136,8 @@ func (a *accountManager) SignIn(ctx context.Context, writer http.ResponseWriter,
 	if username != "" {
 		email = ""
 	}
-	if username == "" && email == "" || input.Password == "" && input.ResetToken == "" || len(input.Password) > userresource.MaxPasswordBytes || utf8.RuneCountInString(input.Device) > 255 {
+	if username == "" && email == "" || input.Password == "" && input.ResetToken == "" ||
+		userresource.PasswordTooLong(input.Password, a.passwords, "") || utf8.RuneCountInString(input.Device) > 255 {
 		return a.rejectSignIn()
 	}
 	row, err := a.store.credentials(ctx, username, email)
@@ -145,12 +146,13 @@ func (a *accountManager) SignIn(ctx context.Context, writer http.ResponseWriter,
 	}
 	hash, _ := row["passwordHash"].(string)
 	probe := hash
-	if probe == "" {
-		probe = dummyPasswordHash
+	checkActual := hash != "" && !userresource.PasswordTooLong(input.Password, a.passwords, hash)
+	if !checkActual {
+		probe = a.dummyHash()
 	}
 	resetHash := ""
 	matched, compareErr := a.passwords.Compare(input.Password, probe)
-	if hash == "" || !matched || compareErr != nil {
+	if !checkActual || !matched || compareErr != nil {
 		var valid bool
 		resetHash, valid = checkResetCredential(input.ResetToken, row, a.clock())
 		if !valid {
@@ -225,7 +227,7 @@ func (a *accountManager) verifyTwoFactor(row object, token string) (string, int6
 }
 
 func (a *accountManager) CheckPassword(ctx context.Context, userID, candidate string) (bool, error) {
-	if !isID(userID) || candidate == "" || len(candidate) > userresource.MaxPasswordBytes {
+	if !isID(userID) || candidate == "" || userresource.PasswordTooLong(candidate, a.passwords, "") {
 		return false, nil
 	}
 	row, err := a.store.userSecrets(ctx, userID)
@@ -233,12 +235,21 @@ func (a *accountManager) CheckPassword(ctx context.Context, userID, candidate st
 		return false, accountFailure(http.StatusInternalServerError, "failedToReadUser", "Could not read the user.", "", "")
 	}
 	hash, _ := row["passwordHash"].(string)
-	if hash == "" {
-		_, _ = a.passwords.Compare(candidate, dummyPasswordHash)
+	if hash == "" || userresource.PasswordTooLong(candidate, a.passwords, hash) {
+		_, _ = a.passwords.Compare(candidate, a.dummyHash())
 		return false, nil
 	}
 	valid, err := a.passwords.Compare(candidate, hash)
 	return valid && err == nil, nil
+}
+
+func (a *accountManager) dummyHash() string {
+	if policy, ok := a.passwords.(password.CredentialPolicy); ok {
+		if hash := policy.DummyHash(); hash != "" {
+			return hash
+		}
+	}
+	return dummyPasswordHash
 }
 
 func (a *accountManager) IssueSession(ctx context.Context, writer http.ResponseWriter, userID, deviceName string) (userresource.AccountSession, error) {

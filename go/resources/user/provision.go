@@ -7,7 +7,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/password"
@@ -111,9 +110,9 @@ func (p *Provisioner) ProvisionUser(ctx context.Context, input ProvisionInput) P
 	}
 	if input.Password != nil {
 		switch {
-		case len(*input.Password) > MaxPasswordBytes:
+		case PasswordTooLong(*input.Password, p.passwords, ""):
 			return rejectedProvision("invalidPassword", "user.error.passwordTooLong", "Password is too long.")
-		case utf8.RuneCountInString(*input.Password) < MinPasswordCharacters:
+		case PasswordTooShort(*input.Password):
 			return rejectedProvision("invalidPassword", "user.error.passwordTooShort", "Password is too short.")
 		}
 	}

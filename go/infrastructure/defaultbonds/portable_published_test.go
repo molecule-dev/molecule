@@ -194,6 +194,19 @@ try {
   const login = await compare('login','POST','/api/users/log-in',200,{username:user.username,password:user.password});
   assert.deepEqual(cookieShape(login[0].cookies),cookieShape(login[1].cookies));
   compareProfile('login-profile',login);
+  const longPassword = 'go-'+('x'.repeat(88))+'a';
+  const longUser = {username:'go-hono-long-password',password:longPassword};
+  const longSignup = await compare('long-password-signup','POST','/api/users',201,longUser);
+  await compare('long-password-no-truncation','POST','/api/users/log-in',403,{...longUser,password:longPassword.slice(0,-1)+'b'});
+  await compare('long-password-login','POST','/api/users/log-in',200,longUser);
+  for (const [index,result] of longSignup.entries()) sessions[index] = result.cookies.map(cookie=>cookie.split(';')[0]).join('; ');
+  const passwordPaths = longSignup.map(result=>'/api/users/'+result.json.props.id+'/password');
+  const nextPassword = 'go-'+('y'.repeat(88))+'a';
+  const changed = await compare('long-password-update','POST',passwordPaths,200,{currentPassword:longPassword,newPassword:nextPassword},true);
+  assert.ok(changed.every(reply=>reply.json.success===true));
+  await compare('long-password-login-after-update','POST','/api/users/log-in',200,{...longUser,password:nextPassword});
+  await compare('unicode-password-signup','POST','/api/users',201,{username:'go-hono-unicode-password',password:'🔑'.repeat(4)});
+  await compare('password-length-limit','POST','/api/users',400,{username:'go-hono-overlong-password',password:'x'.repeat(1025)});
   process.stdout.write('go-hono-account-routes-passed\n');
 } catch {
   process.stdout.write('go-hono-failed:'+phase+statusPair+'\n');

@@ -18,6 +18,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/bonds/emails/capture"
+	"github.com/molecule-dev/molecule/go/bonds/password/bcrypt"
 	"github.com/molecule-dev/molecule/go/core/config"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/emails"
@@ -30,6 +31,7 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/device"
+	userresource "github.com/molecule-dev/molecule/go/resources/user"
 )
 
 func TestPortableDefaultsWireSQLiteSessionsAndServer(t *testing.T) {
@@ -80,12 +82,14 @@ func verifyPortableDefaultAccountRoutes(t *testing.T, pool database.Pool, previe
 	if err != nil {
 		t.Fatal(err)
 	}
+	var accountService userresource.AccountService
 	server, err := defaulthttp.New(t.Context(), defaulthttp.Options{Registry: registry, Mount: func(ctx context.Context, router chi.Router) error {
 		application, err := app.MountPortableAccountRoutes(ctx, router, registry, app.Config{
 			PasswordResetOrigin: origin,
 		})
 		if err == nil {
 			t.Cleanup(func() { _ = application.Close() })
+			accountService = application.Accounts()
 		}
 		return err
 	}})
@@ -181,6 +185,32 @@ func verifyPortableDefaultAccountRoutes(t *testing.T, pool database.Pool, previe
 	if err != nil || len(outbox.Messages()) != 1 {
 		t.Fatal("portable password recovery did not use the configured capture transport")
 	}
+	longPassword := "go-" + strings.Repeat("x", 89)
+	provisioned := accountService.ProvisionUser(t.Context(), userresource.ProvisionInput{
+		Props: userresource.ProvisionProps{Username: new("go-long-provisioned-user")}, Password: &longPassword,
+	})
+	if provisioned.Status != "created" {
+		t.Fatal("portable provisioning did not accept a full scrypt password")
+	}
+	verified, err := accountService.CheckPassword(t.Context(), provisioned.ID, longPassword)
+	if err != nil || !verified {
+		t.Fatal("portable account checks could not verify a full scrypt password")
+	}
+	legacy, err := bcrypt.New(4)
+	if err != nil {
+		t.Fatal("could not construct the bcrypt test provider")
+	}
+	legacyPassword := "go-" + strings.Repeat("x", bcrypt.MaxPasswordBytes-3)
+	legacyHash, err := legacy.Hash(legacyPassword)
+	if err != nil {
+		t.Fatal("could not create the legacy credential fixture")
+	}
+	if _, err := pool.(database.Stores).DataStore().UpdateByID(t.Context(), "usersSecrets", account.Props.ID,
+		database.Record{"passwordHash": legacyHash}); err != nil {
+		t.Fatal("could not store the legacy credential fixture")
+	}
+	call(http.MethodPost, "/users/log-in", fmt.Sprintf(`{"username":"go-portable-user","password":%q}`, legacyPassword+"suffix"), nil, http.StatusForbidden)
+	call(http.MethodPost, "/users/log-in", fmt.Sprintf(`{"username":"go-portable-user","password":%q}`, legacyPassword), nil, http.StatusOK)
 }
 
 func testPortableDefaults(t *testing.T, pool database.Pool) {

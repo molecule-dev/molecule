@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"regexp"
+	"strings"
 
 	"github.com/molecule-dev/molecule/go/bonds/password/bcrypt"
 	"github.com/molecule-dev/molecule/go/core/password"
@@ -30,7 +31,20 @@ var (
 // Provider uses the portable scrypt profile with no configurable work factor.
 type Provider struct{}
 
-var _ password.Provider = Provider{}
+var _ password.CredentialPolicy = Provider{}
+
+// MaxPasswordBytes allows 1,024 UTF-16 code units for scrypt accounts.
+func (Provider) MaxPasswordBytes(hash string) int {
+	if hash != "" && !strings.HasPrefix(hash, prefix) {
+		return bcrypt.MaxPasswordBytes
+	}
+	return 3 * 1024
+}
+
+// DummyHash returns a comparison fixture with the normal scrypt work factor.
+func (Provider) DummyHash() string {
+	return prefix + "00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000"
+}
 
 func (Provider) Hash(plain string) (string, error) {
 	var salt [saltBytes]byte
