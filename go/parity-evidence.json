@@ -7648,6 +7648,7 @@
     "status": "partial",
     "implementation": [
       "go/bonds/emails/ses/ses.go",
+      "go/bonds/emails/ses/secrets.go",
       "go/internal/emailwire/mime.go",
       "go/bonds/emails/ses/browser_js.go"
     ],
@@ -7689,6 +7690,24 @@
         "path": "go/bonds/emails/ses/published_test.go",
         "case": "TestPublishedSESMail",
         "receipt": "go/evidence/stub-ses-related-mime-2199c41e61.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/ses/ses_test.go",
+        "case": "TestSESMissingCredentialsFailBeforeDelivery",
+        "receipt": "go/evidence/stub-server-ses-preflight-4f4635e488.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/ses/published_test.go",
+        "case": "TestPublishedSESMail",
+        "receipt": "go/evidence/stub-server-ses-preflight-4f4635e488.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/emails/ses/ses_test.go",
+        "case": "TestSESMailboxSimulatorLive",
+        "receipt": "go/evidence/vendor-live-ses-preflight-4f4635e488.json"
       }
     ]
   },
