@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 
 const [modules, base, provider, ...cases] = process.argv.slice(2)
 assert.equal(new URL(base).hostname, '127.0.0.1')
-assert.ok(['discord', 'facebook', 'linkedin'].includes(provider))
+assert.ok(['discord', 'facebook', 'google', 'linkedin'].includes(provider))
 const load = (name) => import(pathToFileURL(join(modules, '@molecule', name, 'dist', 'index.js')))
 const { setClient } = await load('api-http')
 const { fetchClient } = await load('api-http-fetch')
@@ -60,6 +60,7 @@ for (const code of cases) {
     outcomes.push('error')
   }
 }
+const requestTelemetry = { ...telemetry }
 delete process.env[`${prefix}_CLIENT_ID`]
 delete process.env[`${prefix}_CLIENT_SECRET`]
 const missingAuthorization = getAuthorizeUrl(parameters)
@@ -76,7 +77,7 @@ process.stdout.write(
     path: url.pathname,
     query: Object.fromEntries(url.searchParams),
     outcomes,
-    telemetry,
+    telemetry: requestTelemetry,
     missingAuthorization,
     invalidState,
     missingConfiguration,

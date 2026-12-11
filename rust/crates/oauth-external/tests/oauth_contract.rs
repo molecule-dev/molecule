@@ -68,6 +68,16 @@ async fn token(Path(provider): Path<String>, headers: HeaderMap, body: String) -
     let fields = url::form_urlencoded::parse(body.as_bytes())
         .into_owned()
         .collect::<BTreeMap<_, _>>();
+    if provider == "google"
+        && !fields.contains_key("client_id")
+        && !fields.contains_key("client_secret")
+    {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({"error":"invalid_client"})),
+        )
+            .into_response();
+    }
     assert_eq!(fields["client_id"], "rust-client");
     assert_eq!(fields["client_secret"], "rust-example-only=&");
     let grant_type = fields.get("grant_type").map(String::as_str);
@@ -95,6 +105,7 @@ async fn token(Path(provider): Path<String>, headers: HeaderMap, body: String) -
         "rust-onward" => (StatusCode::TEMPORARY_REDIRECT, [(header::LOCATION, "/discord/profile")]).into_response(),
         "rust-whitespace-token" => Json(json!({"access_token":"rust invalid-token"})).into_response(),
         "rust-no-token" => Json(json!({})).into_response(),
+        "rust-grant-envelope" => Json(json!({"error":"invalid_grant"})).into_response(),
         "rust-no-identity" => Json(json!({"access_token":"rust-no-identity-token"})).into_response(),
         "rust-rejected-profile" => Json(json!({"access_token":"rust-rejected-profile-token"})).into_response(),
         "" => (StatusCode::BAD_REQUEST, Json(json!({"error":"invalid_request"}))).into_response(),
@@ -150,6 +161,9 @@ async fn profile(
         }
         "linkedin" => {
             json!({"sub":"rust-linkedin-id","email":"rust-linkedin@example.test","email_verified":"true","given_name":"Rust","family_name":"LinkedIn","picture":"https://avatar.example/linkedin"})
+        }
+        "google" if fallback => {
+            json!({"sub":"rust-google-fallback","email":"rust-fallback@example.test","email_verified":"true","given_name":"\u{feff}Rust","family_name":"Fallback\u{feff}","picture":"https://avatar.example/google-fallback"})
         }
         "google" => {
             json!({"sub":"rust-google-id","email":"rust-google@example.test","verified_email":true,"given_name":"Rust","family_name":"Google","picture":"https://avatar.example/google"})
@@ -375,14 +389,14 @@ impl Analytics for SocialFailureEvents {
 }
 
 #[tokio::test]
-#[ignore = "requires the pinned published Discord, Facebook, LinkedIn and HTTP fetch packages"]
+#[ignore = "requires the pinned published social OAuth and HTTP fetch packages"]
 async fn social_oauth_matches_published_providers_against_loopback() {
     let modules = std::env::var_os("MOLECULE_TEST_SOCIAL_OAUTH_JS_MODULES")
         .expect("set the fixture's node_modules path");
     let script = FsPath::new(env!("CARGO_MANIFEST_DIR")).join("tests/social-reference.mjs");
     let state = Arc::new(Fixture::default());
     let (base, server) = boot(state.clone()).await;
-    for kind in [Kind::Discord, Kind::Facebook, Kind::LinkedIn] {
+    for kind in [Kind::Discord, Kind::Facebook, Kind::Google, Kind::LinkedIn] {
         let mut cases = vec![
             "rust-valid",
             "rust-fallback",
@@ -397,6 +411,9 @@ async fn social_oauth_matches_published_providers_against_loopback() {
         ];
         if kind == Kind::Facebook {
             cases.extend(["rust-facebook-code", "rust-facebook-config"]);
+        }
+        if kind == Kind::Google {
+            cases.push("rust-grant-envelope");
         }
         let output = tokio::task::spawn_blocking({
             let base = base.to_string();
@@ -447,7 +464,7 @@ async fn social_oauth_matches_published_providers_against_loopback() {
                 ..parameters()
             })
             .is_err();
-        let missing_configuration = unconfigured.verify(grant(cases[0])).await.is_err();
+        let setup_case = cases[0];
         let mut outcomes = Vec::new();
         for code in cases {
             let mut grant = grant(code);
@@ -458,7 +475,7 @@ async fn social_oauth_matches_published_providers_against_loopback() {
             });
         }
         let mut telemetry = BTreeMap::new();
-        for _ in 0..6 {
+        for _ in 0..5 {
             let event = timeout(Duration::from_secs(2), events.recv())
                 .await
                 .unwrap()
@@ -473,6 +490,7 @@ async fn social_oauth_matches_published_providers_against_loopback() {
             assert!(telemetry.insert(key, properties).is_none());
         }
         assert!(events.try_recv().is_err());
+        let missing_configuration = unconfigured.verify(grant(setup_case)).await.is_err();
         let definitions = Definitions::default();
         kind.register_secrets(&definitions);
         let definition_json: Vec<_> = ["CLIENT_ID", "CLIENT_SECRET"]
@@ -508,7 +526,7 @@ async fn social_oauth_matches_published_providers_against_loopback() {
             kind.name(),
         );
     }
-    assert_eq!(state.profile_calls.load(Ordering::SeqCst), 24);
+    assert_eq!(state.profile_calls.load(Ordering::SeqCst), 32);
     server.abort();
 }
 

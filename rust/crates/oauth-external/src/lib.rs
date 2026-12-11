@@ -105,6 +105,12 @@ impl Kind {
                 "https://github.com/settings/developers",
                 Some("Iv1.abc123..."),
             )),
+            Self::Google => Some((
+                "Google OAuth client ID — Google Cloud Console → APIs & Services → Credentials → Create OAuth 2.0 Client ID (Web application); add your app origin as an authorized JavaScript origin, and the app origin plus each page path that starts OAuth (e.g. {appUrl}/login) as authorized redirect URIs.",
+                "Google OAuth client secret — Shown when creating the OAuth 2.0 Client ID in Google Cloud Console.",
+                "https://console.cloud.google.com/apis/credentials",
+                Some("1234567890-abc.apps.googleusercontent.com"),
+            )),
             Self::LinkedIn => Some((
                 "LinkedIn OAuth Client ID — LinkedIn Developer Portal → Your App → Products → add \"Sign In with LinkedIn using OpenID Connect\"; copy Client ID from Auth tab and add your app origin to Authorized redirect URLs.",
                 "LinkedIn OAuth Client Secret — Shown under the Auth tab in the LinkedIn Developer Portal.",
@@ -132,9 +138,11 @@ impl Kind {
             },
             |(id, secret, url, example)| (id.to_owned(), secret.to_owned(), Some(url), example),
         );
-        for (suffix, description, example) in
-            [("CLIENT_ID", id, example), ("CLIENT_SECRET", secret, None)]
-        {
+        let secret_example = (self == Self::Google).then_some("GOCSPX-...");
+        for (suffix, description, example) in [
+            ("CLIENT_ID", id, example),
+            ("CLIENT_SECRET", secret, secret_example),
+        ] {
             let mut definition = Definition::required(format!("{prefix}_{suffix}"), description);
             definition.help_url = help_url.map(str::to_owned);
             definition.example = example.map(str::to_owned);
@@ -371,6 +379,7 @@ impl ExternalOAuth {
             Kind::Discord => "oauth-discord",
             Kind::Facebook => "oauth-facebook",
             Kind::Github => "oauth-github",
+            Kind::Google => "oauth-google",
             Kind::LinkedIn => "oauth-linkedin",
             Kind::Slack => "oauth-slack",
             _ => return,
@@ -428,7 +437,7 @@ impl ExternalOAuth {
         if params.code.is_empty()
             && !matches!(
                 self.kind,
-                Kind::Discord | Kind::Facebook | Kind::LinkedIn | Kind::Slack
+                Kind::Discord | Kind::Facebook | Kind::Google | Kind::LinkedIn | Kind::Slack
             )
         {
             return Ok(None);
@@ -611,14 +620,16 @@ impl ExternalOAuth {
             self.report_failure(EXCHANGE_OPERATION, OAuthFailure::Configuration);
             return Err(HttpError::InvalidConfiguration);
         }
-        if body.error.is_some() && matches!(self.kind, Kind::Google | Kind::Microsoft) {
+        if body.error.is_some() && self.kind == Kind::Microsoft {
             return Err(HttpError::Rejected(status.as_u16()));
         }
         let Some(access_token) = nonempty(body.access_token).filter(|_| !slack_token_rejected)
         else {
             let rejected = match self.kind {
                 Kind::Github => error_code == Some("bad_verification_code"),
-                Kind::Discord | Kind::LinkedIn => error_code == Some("invalid_grant"),
+                Kind::Discord | Kind::Google | Kind::LinkedIn => {
+                    error_code == Some("invalid_grant")
+                }
                 Kind::Slack => slack_grant_rejected,
                 _ => false,
             };
@@ -881,7 +892,7 @@ fn profile_user(
                 false,
             )
         }
-        Kind::LinkedIn => {
+        Kind::Google | Kind::LinkedIn => {
             let email = display_field("email");
             let fallback_name = [display_field("given_name"), display_field("family_name")]
                 .into_iter()
@@ -897,24 +908,9 @@ fn profile_user(
                 display_field("picture").map(str::to_owned),
                 email.map(str::to_owned),
                 email.is_some()
-                    && data.get("email_verified").and_then(Value::as_bool) == Some(true),
-            )
-        }
-        Kind::Google => {
-            let email = field("email");
-            let verified = email.is_some()
-                && ["email_verified", "verified_email"]
-                    .iter()
-                    .any(|key| data.get(*key).and_then(Value::as_bool) == Some(true));
-            (
-                email.unwrap_or(&id).to_owned(),
-                field("name")
-                    .map(str::to_owned)
-                    .or_else(|| name_from_parts("given_name", "family_name")),
-                None,
-                field("picture").map(str::to_owned),
-                email.map(str::to_owned),
-                verified,
+                    && (data.get("email_verified").and_then(Value::as_bool) == Some(true)
+                        || kind == Kind::Google
+                            && data.get("verified_email").and_then(Value::as_bool) == Some(true)),
             )
         }
         Kind::Slack => {
