@@ -28284,6 +28284,18 @@
         "path": "go/bonds/templating/handlebars/handlebars_test.go",
         "case": "TestHandlebarsNodeCompatibilityLive",
         "receipt": "go/evidence/local-live-handlebars-dynamic-scope-b20fc8e5a9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/templating/handlebars/handlebars_test.go",
+        "case": "TestHandlebarsDynamicPartialSelection",
+        "receipt": "go/evidence/local-live-handlebars-partial-context-ca67c5d8aa.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/templating/handlebars/handlebars_test.go",
+        "case": "TestHandlebarsNodeCompatibilityLive",
+        "receipt": "go/evidence/local-live-handlebars-partial-context-ca67c5d8aa.json"
       }
     ]
   },
