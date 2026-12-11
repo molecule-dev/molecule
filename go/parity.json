@@ -24247,6 +24247,24 @@
           "path": "go/resources/firmware/request_test.go",
           "case": "TestPublishedFirmwareValidationWire",
           "receipt": "go/evidence/local-live-firmware-interop-01cd170d8d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/firmware_test.go",
+          "case": "TestPostgreSQLFirmwareHTTP/invalid_fleet_reference",
+          "receipt": "go/evidence/local-live-firmware-fleets-564f56f9a4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/firmware_test.go",
+          "case": "TestPostgreSQLFirmwareHTTP/published_interoperability",
+          "receipt": "go/evidence/local-live-firmware-fleets-564f56f9a4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/firmware_test.go",
+          "case": "TestSQLiteFirmwareHTTP/invalid_fleet_reference",
+          "receipt": "go/evidence/local-live-firmware-fleets-564f56f9a4.json"
         }
       ],
       "implementation": [
