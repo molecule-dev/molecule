@@ -17428,12 +17428,18 @@
         "case": "molecule_search_forwards_project_scope_and_preserves_safe_error_keys",
         "mode": "stub-server",
         "path": "rust/crates/web-search/tests/web_search_contract.rs"
+      },
+      {
+        "case": "hosted_search_matches_the_published_wire_and_setup_contract",
+        "mode": "stub-server",
+        "path": "rust/crates/web-search/tests/web_search_contract.rs",
+        "receipt": "rust/evidence/molecule-web-search-published-broker-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/web-search/src/molecule.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-webhook": {
     "checks": [
