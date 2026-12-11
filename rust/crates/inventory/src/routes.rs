@@ -3,16 +3,18 @@ use std::{num::NonZeroU32, sync::Arc};
 use axum::{
     Extension, Json, Router,
     extract::rejection::PathRejection,
-    extract::{Path, Query, State},
+    extract::{Path, Query, RawQuery, State},
     http::StatusCode,
     middleware,
     routing::{delete, get, post},
 };
 use molecule_api::{
     bond::Registry,
-    data_store::Page,
     i18n::{TranslateOptions, translate},
-    middleware::body::{BodyRejection, JsonBody},
+    middleware::{
+        body::{BodyRejection, JsonBody},
+        validation::{coerce_number, query_values},
+    },
     resource::Error,
 };
 use molecule_api_auth::{
@@ -189,17 +191,6 @@ struct StockQuery {
     variant_id: Option<String>,
 }
 
-#[derive(Deserialize)]
-struct AlertQuery {
-    threshold: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct MovementQuery {
-    page: Option<String>,
-    limit: Option<String>,
-}
-
 async fn stock(
     State(app): State<InventoryRoutes>,
     Path(product): Path<String>,
@@ -336,12 +327,13 @@ fn reservation_id(
 
 async fn alerts(
     State(app): State<InventoryRoutes>,
-    Query(query): Query<AlertQuery>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<Vec<Alert>>, Error> {
-    let threshold = query
-        .threshold
-        .filter(|value| !value.is_empty())
-        .map(|value| value.trim().parse().unwrap_or(f64::NAN));
+    let filters = query_values(query.as_deref().unwrap_or_default());
+    let threshold = filters
+        .get("threshold")
+        .filter(|value| value.as_str() != Some(""))
+        .map(coerce_number);
     app.store.alerts(threshold).await.map(Json).map_err(|_| {
         app.storage_error(
             "inventory.error.alertsFailed",
@@ -353,22 +345,15 @@ async fn alerts(
 async fn movements(
     State(app): State<InventoryRoutes>,
     Path(product): Path<String>,
-    Query(query): Query<MovementQuery>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<MovementPage>, Error> {
-    let page = Page::from_query(
-        query.page.as_deref(),
-        None,
-        NonZeroU32::MIN,
-        NonZeroU32::MAX,
-    )
-    .limit;
-    let limit = Page::from_query(
-        query.limit.as_deref(),
-        None,
+    let filters = query_values(query.as_deref().unwrap_or_default());
+    let page = movement_parameter(filters.get("page"), NonZeroU32::MIN, NonZeroU32::MAX);
+    let limit = movement_parameter(
+        filters.get("limit"),
         NonZeroU32::new(20).unwrap(),
         NonZeroU32::new(100).unwrap(),
-    )
-    .limit;
+    );
     app.store
         .movements(&product, page, limit)
         .await
@@ -379,6 +364,21 @@ async fn movements(
                 "Failed to get stock movements",
             )
         })
+}
+
+fn movement_parameter(
+    value: Option<&Value>,
+    default: NonZeroU32,
+    maximum: NonZeroU32,
+) -> NonZeroU32 {
+    let Some(number) = value
+        .map(coerce_number)
+        .filter(|n| !n.is_nan() && *n != 0.0)
+    else {
+        return default;
+    };
+    let bounded = number.clamp(1.0, f64::from(maximum.get())) as u32;
+    NonZeroU32::new(bounded).unwrap_or(default)
 }
 
 async fn bulk(

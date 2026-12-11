@@ -362,25 +362,55 @@ async fn run_contract(database: Arc<dyn Database>, product: String) {
             .count(),
         1
     );
-    let alerts = call(
-        &app,
-        "GET",
-        "/inventory/alerts?threshold=2",
-        Some(&token),
-        Value::Null,
-    )
-    .await
-    .1;
-    let local: Vec<_> = alerts
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|alert| alert["productId"] == product)
-        .collect();
-    assert_eq!(
-        local,
-        [&json!({"productId":product,"variantId":"rust-blue","available":2,"threshold":10})]
-    );
+    for (query, page, limit, count) in [
+        ("page=2e0&limit=0x2", 2, 2, 2),
+        ("page=0&limit=2rows", 1, 20, 6),
+        ("page=2&page=3&limit=1&limit=2", 1, 20, 6),
+    ] {
+        let (status, result) = call(
+            &app,
+            "GET",
+            &format!("{stock}/movements?{query}"),
+            Some(&token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(result["page"], page);
+        assert_eq!(result["limit"], limit);
+        assert_eq!(result["data"].as_array().unwrap().len(), count);
+    }
+    for (query, count) in [
+        ("threshold=2", 1),
+        ("threshold=0x2", 1),
+        ("threshold=", 2),
+        ("threshold=%EF%BB%BF", 0),
+        ("threshold=Infinity", 2),
+        ("threshold=2&threshold=7", 0),
+    ] {
+        let (status, alerts) = call(
+            &app,
+            "GET",
+            &format!("/inventory/alerts?{query}"),
+            Some(&token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let local: Vec<_> = alerts
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|alert| alert["productId"] == product)
+            .collect();
+        assert_eq!(local.len(), count);
+        if count == 1 {
+            assert_eq!(
+                local[0],
+                &json!({"productId":product,"variantId":"rust-blue","available":2,"threshold":10})
+            );
+        }
+    }
 }
 
 async fn register(app: &Router, label: &str) -> (Uuid, String) {
