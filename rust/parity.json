@@ -12216,7 +12216,7 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "github_reports_oauth_failures_without_request_values",
