@@ -16693,6 +16693,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "postgres_readings_interoperate_with_published_service_in_one_schema",
+          "mode": "local-live",
+          "path": "rust/crates/readings/tests/readings_contract.rs",
+          "receipt": "rust/evidence/readings-shared-postgres-published-local-live.json"
+        },
+        {
           "case": "readings_lifecycle_matches_published_express_on_live_databases",
           "mode": "local-live",
           "path": "rust/crates/readings/tests/readings_contract.rs",
