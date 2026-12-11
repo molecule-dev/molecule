@@ -5214,10 +5214,35 @@
           "path": "go/infrastructure/defaultbonds/portable_test.go",
           "case": "TestPortableDefaultsWirePostgreSQLSessionsAndServer",
           "receipt": "go/evidence/local-live-portable-defaults-2e2ab13f95.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/user_profiles_test.go",
+          "case": "TestSessionRefreshPolicy/postgresql",
+          "receipt": "go/evidence/local-live-portable-accounts-98f8dff73b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/user_profiles_test.go",
+          "case": "TestSessionRefreshPolicy/sqlite",
+          "receipt": "go/evidence/local-live-portable-accounts-98f8dff73b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/portable_test.go",
+          "case": "TestPortableDefaultAccountRoutes/postgresql",
+          "receipt": "go/evidence/local-live-portable-accounts-98f8dff73b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/portable_test.go",
+          "case": "TestPortableDefaultAccountRoutes/sqlite",
+          "receipt": "go/evidence/local-live-portable-accounts-98f8dff73b.json"
         }
       ],
       "implementation": [
-        "go/infrastructure/defaultbonds/portable.go"
+        "go/infrastructure/defaultbonds/portable.go",
+        "go/app/portable.go"
       ]
     },
     "@molecule/api-breach-check": {
@@ -23676,6 +23701,30 @@
           "path": "go/app/app_test.go",
           "case": "TestPGliteHTTPContract",
           "receipt": "go/evidence/local-live-pglite-managed-8cbf30b434.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/user_profiles_test.go",
+          "case": "TestSessionRefreshPolicy/postgresql",
+          "receipt": "go/evidence/local-live-portable-accounts-98f8dff73b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/user_profiles_test.go",
+          "case": "TestSessionRefreshPolicy/sqlite",
+          "receipt": "go/evidence/local-live-portable-accounts-98f8dff73b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/portable_test.go",
+          "case": "TestPortableDefaultAccountRoutes/postgresql",
+          "receipt": "go/evidence/local-live-portable-accounts-98f8dff73b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/portable_test.go",
+          "case": "TestPortableDefaultAccountRoutes/sqlite",
+          "receipt": "go/evidence/local-live-portable-accounts-98f8dff73b.json"
         }
       ],
       "implementation": [
@@ -28007,6 +28056,30 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/9841657f283860f1b7dfe9558e6a1fee79813759/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on SQLite",
           "receipt": "go/evidence/browser-e2e-9841657f28.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/user_profiles_test.go",
+          "case": "TestSessionRefreshPolicy/postgresql",
+          "receipt": "go/evidence/local-live-portable-accounts-98f8dff73b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/user_profiles_test.go",
+          "case": "TestSessionRefreshPolicy/sqlite",
+          "receipt": "go/evidence/local-live-portable-accounts-98f8dff73b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/portable_test.go",
+          "case": "TestPortableDefaultAccountRoutes/postgresql",
+          "receipt": "go/evidence/local-live-portable-accounts-98f8dff73b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/portable_test.go",
+          "case": "TestPortableDefaultAccountRoutes/sqlite",
+          "receipt": "go/evidence/local-live-portable-accounts-98f8dff73b.json"
         }
       ],
       "implementation": [
