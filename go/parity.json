@@ -10435,12 +10435,19 @@
           "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
           "case": "TestPublishedPDFTextWire/compatibility-glyphs-truncated",
           "receipt": "go/evidence/local-live-contracts-4433f0deef.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/bidirectional-text",
+          "receipt": "go/evidence/local-live-pdf-bidi-e2e7fa85ae.json"
         }
       ],
       "implementation": [
         "go/bonds/documenttext/pdfjs/pdf.go",
         "go/bonds/documenttext/pdfjs/browser_js.go",
-        "go/bonds/documenttext/pdfjs/page.go"
+        "go/bonds/documenttext/pdfjs/page.go",
+        "go/bonds/documenttext/pdfjs/bidi.go"
       ]
     },
     "@molecule/api-drug-database": {
