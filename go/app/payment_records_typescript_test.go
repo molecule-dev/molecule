@@ -7,10 +7,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/payments"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
@@ -66,9 +68,20 @@ func verifyPublishedPaymentRecords(t *testing.T, fixture string, publishedSchema
 	command.Dir = fixture
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "GO_REFERENCE_DATABASE_URL=" + dsn}
 	output, err := command.Output()
-	var reference struct{ Transaction, ID string }
+	var reference struct {
+		Transaction, ID string
+		Events          []analytics.Event
+	}
 	if err != nil || json.Unmarshal(output, &reference) != nil || !isID(reference.ID) || reference.Transaction != "go-published-claim" {
 		t.Fatal("the published payment ledger did not complete its shared claims")
+	}
+	properties := analytics.Properties{"platformKey": rail, "productId": "go-plan"}
+	if !reflect.DeepEqual(reference.Events, []analytics.Event{
+		{Name: "payment.record_store_conflict", UserID: foreign, Properties: properties},
+		{Name: "payment.record_stored", UserID: foreign, Properties: properties},
+		{Name: "payment.record_store_failed", UserID: foreign, Properties: properties},
+	}) {
+		t.Fatal("the published ledger changed the direct record analytics contract")
 	}
 	fromNode, err := records.FindByTransaction(t.Context(), rail, reference.Transaction)
 	if err != nil || fromNode == nil || fromNode.UserID != foreign || fromNode.ProductID != "go-plan" ||
@@ -95,6 +108,7 @@ func verifyPublishedPaymentRecords(t *testing.T, fixture string, publishedSchema
 
 const publishedPaymentRecordsProgram = `
 import assert from 'node:assert/strict';
+import {setProvider as setAnalytics} from '@molecule/api-analytics';
 import {setPool,setStore} from '@molecule/api-database';
 import {createPool,createStore} from '@molecule/api-database-postgresql';
 import {paymentRecordService,PaymentRecordConflictError} from '@molecule/api-resource-payment';
@@ -102,6 +116,10 @@ const [native,foreign,platformKey,existing]=process.argv.slice(1);
 const pool=createPool({connectionString:process.env.GO_REFERENCE_DATABASE_URL});
 setPool(pool);
 setStore(createStore(pool));
+const events=[];
+setAnalytics({async track({name,userId,properties}){
+  if (name.startsWith('payment.record_')) events.push({name,userId,properties});
+}});
 try {
   const record=await paymentRecordService.findByTransaction(platformKey,existing);
   assert.equal(record.userId,native);
@@ -113,7 +131,10 @@ try {
     data:{customerId:'go-published-billing',premium:true}});
   const owned=await paymentRecordService.findByUserId(foreign,platformKey);
   assert.equal(owned.transactionId,transaction);
-  process.stdout.write(JSON.stringify({transaction,id:owned.id}));
+  const invalid={};
+  invalid.cycle=invalid;
+  await assert.rejects(paymentRecordService.store({userId:foreign,platformKey,productId:'go-plan',transactionId:'go-invalid-claim',data:invalid}),TypeError);
+  process.stdout.write(JSON.stringify({transaction,id:owned.id,events}));
 } finally {
   await pool.end();
 }
