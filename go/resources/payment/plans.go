@@ -23,8 +23,15 @@ type Catalog struct {
 }
 
 func NewCatalog(custom ...payments.Plan) (*Catalog, error) {
-	free := payments.Plan{Title: "Free", Description: "Certain features are limited. Upgrade your plan to unlock premium features.",
-		ShortDescription: "Limited features and usage.", Capabilities: map[string]bool{"premium": false}}
+	free := payments.Plan{
+		Title:               "Free",
+		TitleKey:            "payment.plan.free.title",
+		Description:         "Certain features are limited. Upgrade your plan to unlock premium features.",
+		DescriptionKey:      "payment.plan.free.description",
+		ShortDescription:    "Limited features and usage.",
+		ShortDescriptionKey: "payment.plan.free.shortDescription",
+		Capabilities:        map[string]bool{"premium": false},
+	}
 	c := Catalog{plans: map[string]payments.Plan{"": free}}
 	if err := c.Register(custom...); err != nil {
 		return nil, err

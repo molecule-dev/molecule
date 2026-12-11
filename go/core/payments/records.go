@@ -12,19 +12,23 @@ const RecordCategory = "paymentRecords"
 var ErrRecordConflict = errors.New("payments: transaction already claimed")
 
 type Plan struct {
-	Key              string          `json:"planKey"`
-	Platform         string          `json:"platformKey"`
-	ProductID        string          `json:"platformProductId"`
-	PriceIDs         []string        `json:"platformPriceIds,omitempty"`
-	Alias            string          `json:"alias"`
-	Period           string          `json:"period"`
-	Price            string          `json:"price"`
-	AutoRenews       *bool           `json:"autoRenews,omitempty"`
-	Title            string          `json:"title"`
-	Description      string          `json:"description"`
-	ShortDescription string          `json:"shortDescription,omitempty"`
-	Highlight        string          `json:"highlightedDescription,omitempty"`
-	Capabilities     map[string]bool `json:"capabilities"`
+	Key                 string          `json:"planKey"`
+	Platform            string          `json:"platformKey"`
+	ProductID           string          `json:"platformProductId"`
+	PriceIDs            []string        `json:"platformPriceIds,omitempty"`
+	Alias               string          `json:"alias"`
+	Period              string          `json:"period"`
+	Price               string          `json:"price"`
+	AutoRenews          *bool           `json:"autoRenews,omitempty"`
+	Title               string          `json:"title"`
+	TitleKey            string          `json:"titleKey,omitempty"`
+	Description         string          `json:"description"`
+	DescriptionKey      string          `json:"descriptionKey,omitempty"`
+	ShortDescription    string          `json:"shortDescription,omitempty"`
+	ShortDescriptionKey string          `json:"shortDescriptionKey,omitempty"`
+	Highlight           string          `json:"highlightedDescription,omitempty"`
+	HighlightKey        string          `json:"highlightedDescriptionKey,omitempty"`
+	Capabilities        map[string]bool `json:"capabilities"`
 }
 
 // PlanService matches billing identifiers in the rail that supplied them.

@@ -1,6 +1,11 @@
 package payment
 
 import (
+	"context"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -41,5 +46,33 @@ func TestPlanCatalog(t *testing.T) {
 	date := time.Date(2024, 2, 29, 0, 0, 0, 0, time.UTC)
 	if span := PeriodTime("year", date); span != (366*24*time.Hour).Milliseconds() || PeriodTime("month", date) != (span+6)/12 || PeriodTime("", date) != 0 {
 		t.Fatal("billing period differs from the original calendar calculation")
+	}
+}
+
+func TestPublishedDefaultPlan(t *testing.T) {
+	fixture := os.Getenv("MOLECULE_TEST_PAYMENT_NODE_DIR")
+	if fixture == "" {
+		t.Skip("requires the pinned TypeScript payment resource")
+	}
+	catalog, err := NewCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", `
+import {planService} from '@molecule/api-resource-payment';
+process.stdout.write(JSON.stringify(planService.getDefaultPlan()));`)
+	command.Dir = fixture
+	command.Env = []string{"PATH=" + os.Getenv("PATH")}
+	output, err := command.Output()
+	var published map[string]any
+	if err != nil || json.Unmarshal(output, &published) != nil || published == nil {
+		t.Fatal("could not read the published default plan")
+	}
+	encoded, err := json.Marshal(catalog.Default())
+	var actual map[string]any
+	if err != nil || json.Unmarshal(encoded, &actual) != nil || !reflect.DeepEqual(actual, published) {
+		t.Fatalf("default plan wire fields differ: Go %v, published %v", actual, published)
 	}
 }
