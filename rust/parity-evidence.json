@@ -12526,6 +12526,12 @@
         "case": "sse_stream_scopes_http_posts_to_the_connected_session_and_enforces_membership",
         "mode": "contract",
         "path": "rust/crates/realtime/tests/sse_contract.rs"
+      },
+      {
+        "case": "sse_http_events_match_the_published_provider",
+        "mode": "contract",
+        "path": "rust/crates/realtime/tests/sse_contract.rs",
+        "receipt": "rust/evidence/sse-published-http-lifecycle-contract.json"
       }
     ],
     "implementation": [
