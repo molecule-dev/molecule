@@ -21986,7 +21986,7 @@
       "dependencies": [
         "@molecule/api-realtime"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -22038,6 +22038,18 @@
           "path": "go/bonds/realtime/yjs/node_test.go",
           "case": "TestYjsNodePeerConvergenceLive",
           "receipt": "go/evidence/local-live-yjs-room-lifecycle-b77b90967e.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/yjs/node_test.go",
+          "case": "TestPublishedYjsRoomLifecycle",
+          "receipt": "go/evidence/local-live-yjs-mixed-186787814d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/yjs/node_test.go",
+          "case": "TestYjsNodePeerConvergenceLive",
+          "receipt": "go/evidence/local-live-yjs-mixed-186787814d.json"
         }
       ],
       "implementation": [

@@ -27719,7 +27719,7 @@
     ]
   },
   "@molecule/api-realtime-yjs": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/realtime/yjs/yjs.go",
       "go/bonds/realtime/yjs/events.go",
@@ -27777,6 +27777,18 @@
         "path": "go/bonds/realtime/yjs/node_test.go",
         "case": "TestYjsNodePeerConvergenceLive",
         "receipt": "go/evidence/local-live-yjs-room-lifecycle-b77b90967e.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/realtime/yjs/node_test.go",
+        "case": "TestPublishedYjsRoomLifecycle",
+        "receipt": "go/evidence/local-live-yjs-mixed-186787814d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/realtime/yjs/node_test.go",
+        "case": "TestYjsNodePeerConvergenceLive",
+        "receipt": "go/evidence/local-live-yjs-mixed-186787814d.json"
       }
     ]
   },
