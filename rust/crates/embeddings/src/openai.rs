@@ -168,3 +168,21 @@ impl Embedder for OpenAi {
         Ok(batch)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{OFFICIAL_BATCH_LIMIT, OpenAi, OpenAiOptions};
+
+    #[test]
+    fn official_openai_keeps_its_supported_batch_limit() {
+        let provider = OpenAi::new(
+            Some("rust-official-config-fixture"),
+            OpenAiOptions {
+                batch_size: OFFICIAL_BATCH_LIMIT.saturating_add(2),
+                ..OpenAiOptions::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(provider.options.batch_size, OFFICIAL_BATCH_LIMIT);
+    }
+}

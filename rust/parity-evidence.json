@@ -1123,6 +1123,11 @@
         "mode": "vendor-live",
         "path": "rust/crates/embeddings/tests/embedding_contract.rs",
         "receipt": "rust/evidence/openai-embeddings-configured-runtime-live.json"
+      },
+      {
+        "case": "official_openai_keeps_its_supported_batch_limit",
+        "mode": "contract",
+        "path": "rust/crates/embeddings/src/openai.rs"
       }
     ],
     "implementation": [

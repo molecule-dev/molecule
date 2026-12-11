@@ -13,7 +13,7 @@
     "npm": "@molecule/api-ai-embeddings-openai@1.0.7",
     "fixture": "rust/crates/embeddings/tests/openai-embeddings-reference.mjs"
   },
-  "scope": "The native and published providers sent the same JSON for query and document embeddings and a single 2,050-input batch to a keyless gateway. Both returned the same vectors, handled omitted response metadata, accepted a 17 MiB fixture below the documented body limit, and reported 302 and 401 at the same request count. Native verification also covered the official batch bound, retries, vector order, and invalid indexes. The native default requires a credential on OpenAI's endpoint and checks response dimensions.",
+  "scope": "The native and published providers sent the same JSON for query and document embeddings and a single 2,050-input batch to a keyless gateway. Both returned the same vectors, handled omitted response metadata, accepted a 17 MiB fixture below the documented body limit, and reported 302 and 401 at the same request count. Native verification also covered retries, vector order, and invalid indexes. The native default requires a credential on OpenAI's endpoint and checks response dimensions.",
   "tests": {
     "passed": 3,
     "failed": 0,
