@@ -99,6 +99,9 @@ func (h *handle) Stop(ctx context.Context) error  { return h.Sleep(ctx) }
 func (h *handle) Hibernate(ctx context.Context) (codesandbox.Hibernation, error) {
 	h.lifecycle.Lock()
 	defer h.lifecycle.Unlock()
+	if err := h.provider.waitForCapture(ctx, h.id); err != nil {
+		return codesandbox.Hibernation{}, err
+	}
 	reply, err := h.provider.send(ctx, http.MethodPost, "/sandboxes/"+h.id+"/pause", nil, map[string]bool{"memory": true}, nil)
 	result := codesandbox.Hibernation{ProcessesPreserved: true, Mechanism: "pause"}
 	if reply.Status == http.StatusConflict {
@@ -143,11 +146,17 @@ func (h *handle) KeepAlive(ctx context.Context, timeout time.Duration) error {
 	}
 	h.lifecycle.Lock()
 	defer h.lifecycle.Unlock()
+	if err := h.provider.waitForCapture(ctx, h.id); err != nil {
+		return err
+	}
 	_, err := h.provider.send(ctx, http.MethodPost, "/sandboxes/"+h.id+"/timeout", nil, map[string]int{"timeout": seconds(timeout)}, nil)
 	return err
 }
 
-func (h *handle) connectGuest(timeout time.Duration, media string) (vendorwire.Transport, http.Header, error) {
+func (h *handle) connectGuest(ctx context.Context, timeout time.Duration, media string) (vendorwire.Transport, http.Header, error) {
+	if err := h.provider.waitForCapture(ctx, h.id); err != nil {
+		return vendorwire.Transport{}, nil, err
+	}
 	h.mu.RLock()
 	current := h.guest
 	h.mu.RUnlock()
@@ -167,7 +176,7 @@ func (h *handle) connectGuest(timeout time.Duration, media string) (vendorwire.T
 }
 
 func (h *handle) guestRequest(ctx context.Context, method, location, media string, query url.Values, body any) (httpclient.Response, error) {
-	transport, header, err := h.connectGuest(h.provider.config.RequestTimeout, media)
+	transport, header, err := h.connectGuest(ctx, h.provider.config.RequestTimeout, media)
 	if err != nil {
 		return httpclient.Response{}, err
 	}

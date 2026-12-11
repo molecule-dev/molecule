@@ -25,8 +25,6 @@ func (p *Provider) passiveHandle(ctx context.Context, id string) (*handle, error
 }
 
 func (p *Provider) ReadOnly(ctx context.Context, id string) (codesandbox.FileReader, error) {
-	p.snapshots.RLock()
-	defer p.snapshots.RUnlock()
 	handle, err := p.passiveHandle(ctx, id)
 	if err != nil || handle == nil {
 		return nil, err
@@ -38,8 +36,6 @@ func (r *passiveReader) ReadFile(ctx context.Context, name string) ([]byte, erro
 	if !validPath(name) {
 		return nil, codesandbox.ErrInput
 	}
-	r.provider.snapshots.RLock()
-	defer r.provider.snapshots.RUnlock()
 	handle, err := r.provider.passiveHandle(ctx, r.id)
 	if err != nil {
 		return nil, err

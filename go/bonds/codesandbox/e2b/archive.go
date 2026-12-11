@@ -45,7 +45,7 @@ func (h *handle) ExportFiles(ctx context.Context, name string, options codesandb
 	if result.ExitCode != 0 || err != nil || length <= 0 || length > options.MaxBytes {
 		return nil, errors.Join(codesandbox.ErrOutput, cleanup())
 	}
-	transport, headers, err := h.connectGuest(options.Timeout, "")
+	transport, headers, err := h.connectGuest(ctx, options.Timeout, "")
 	if err != nil {
 		return nil, errors.Join(err, cleanup())
 	}

@@ -129,7 +129,7 @@ func (h *handle) start(ctx context.Context, input startProcess, timeout time.Dur
 	if err != nil {
 		return nil, 0, err
 	}
-	transport, header, err := h.connectGuest(timeout, connectJSON)
+	transport, header, err := h.connectGuest(ctx, timeout, connectJSON)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -208,7 +208,7 @@ func (h *handle) killProcess(ctx context.Context, pid uint32) error {
 }
 
 func (h *handle) processRPC(ctx context.Context, method string, request any) error {
-	transport, header, err := h.connectGuest(5*time.Second, "application/json")
+	transport, header, err := h.connectGuest(ctx, 5*time.Second, "application/json")
 	if err != nil {
 		return err
 	}

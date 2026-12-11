@@ -1,15 +1,91 @@
 package e2b
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/core/codesandbox"
 )
+
+func TestE2BCaptureWaitsOnlyForAffectedSandbox(t *testing.T) {
+	const scope = "go-capture-team"
+	const captured = "go-capture-in-progress"
+	const independent = "go-capture-independent"
+	const name = scope + "-checkpoint"
+	requested, finish := make(chan struct{}), make(chan struct{})
+	var guestReads atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "GET /sandboxes/" + captured, "GET /sandboxes/" + independent:
+			id := r.URL.Path[len("/sandboxes/"):]
+			_ = json.NewEncoder(w).Encode(sandboxWire{ID: id, State: "running",
+				Metadata: map[string]string{scopeLabel: scope}})
+		case "POST /sandboxes/" + captured + "/snapshots":
+			close(requested)
+			select {
+			case <-r.Context().Done():
+				return
+			case <-finish:
+			}
+			_ = json.NewEncoder(w).Encode(snapshotWire{ID: "go-team/" + name + ":default"})
+		case "GET /files":
+			guestReads.Add(1)
+			_, _ = w.Write([]byte("go-file"))
+		default:
+			t.Error("unexpected E2B capture fixture request")
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	provider, err := New(Config{Scope: scope, APIKey: "go-capture-fixture", BaseURL: server.URL, GuestURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	guest, err := provider.handle(sandboxWire{ID: captured, GuestToken: "go-capture-file-fixture"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	capturedResult := make(chan error, 1)
+	go func() {
+		_, err := provider.CommitTemplate(ctx, codesandbox.CommitTemplateOptions{SandboxID: captured, TemplateID: name})
+		capturedResult <- err
+	}()
+	select {
+	case <-requested:
+	case <-ctx.Done():
+		t.Fatal("the snapshot did not reach the fixture")
+	}
+
+	brief, stop := context.WithTimeout(ctx, 60*time.Millisecond)
+	defer stop()
+	if _, err := guest.ReadFile(brief, "/tmp/go-probe"); !errors.Is(err, context.DeadlineExceeded) || guestReads.Load() != 0 {
+		t.Fatal("a timed out file read issued a request during the snapshot")
+	}
+	if state, err := provider.Describe(ctx, independent); err != nil || state.Status != codesandbox.Running {
+		t.Fatal("a snapshot blocked an independent sandbox")
+	}
+
+	close(finish)
+	select {
+	case err := <-capturedResult:
+		if err != nil {
+			t.Fatal("the snapshot did not finish")
+		}
+	case <-ctx.Done():
+		t.Fatal("the snapshot did not release its waiters")
+	}
+	if data, err := guest.ReadFile(ctx, "/tmp/go-probe"); err != nil || string(data) != "go-file" || guestReads.Load() != 1 {
+		t.Fatal("the same sandbox did not resume file access after the snapshot")
+	}
+}
 
 func TestE2BScopedSnapshotProtocol(t *testing.T) {
 	const scope = "go-snapshot-team"

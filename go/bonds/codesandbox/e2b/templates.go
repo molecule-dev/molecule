@@ -42,14 +42,22 @@ func (p *Provider) CommitTemplate(ctx context.Context, options codesandbox.Commi
 			return codesandbox.Template{}, codesandbox.ErrInput
 		}
 	}
+	if !segmentPattern.MatchString(options.SandboxID) {
+		return codesandbox.Template{}, codesandbox.ErrInput
+	}
+	release, err := p.beginCapture(ctx, options.SandboxID)
+	if err != nil {
+		return codesandbox.Template{}, err
+	}
+	defer release()
 	// E2B briefly pauses the guest while capturing its memory. Hold passive
-	// state observers until the control plane has finished the snapshot.
+	// inventory observers until the control plane has finished the snapshot.
 	p.snapshots.Lock()
 	defer p.snapshots.Unlock()
 	if err := ctx.Err(); err != nil {
 		return codesandbox.Template{}, err
 	}
-	sandbox, err := p.lookup(ctx, options.SandboxID)
+	sandbox, err := p.lookupRecord(ctx, options.SandboxID)
 	if err != nil {
 		return codesandbox.Template{}, err
 	}

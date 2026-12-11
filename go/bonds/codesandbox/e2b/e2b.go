@@ -50,6 +50,7 @@ type Provider struct {
 	config        Config
 	api           vendorwire.Transport
 	snapshots     sync.RWMutex
+	capturing     sync.Map
 	snapshotUsers map[string]snapshotUser
 }
 
@@ -214,6 +215,13 @@ func (p *Provider) send(ctx context.Context, method, endpoint string, query url.
 }
 
 func (p *Provider) lookup(ctx context.Context, id string) (sandboxWire, error) {
+	if err := p.waitForCapture(ctx, id); err != nil {
+		return sandboxWire{}, err
+	}
+	return p.lookupRecord(ctx, id)
+}
+
+func (p *Provider) lookupRecord(ctx context.Context, id string) (sandboxWire, error) {
 	if !segmentPattern.MatchString(id) {
 		return sandboxWire{}, codesandbox.ErrNotFound
 	}
@@ -324,6 +332,9 @@ func (p *Provider) Get(ctx context.Context, id string) (codesandbox.Sandbox, err
 }
 
 func (p *Provider) connect(ctx context.Context, id string) (sandboxWire, error) {
+	if err := p.waitForCapture(ctx, id); err != nil {
+		return sandboxWire{}, err
+	}
 	reply, err := p.send(ctx, http.MethodPost, "/v2/sandboxes/"+id+"/connect", nil,
 		map[string]int{"timeout": seconds(p.config.Lifetime)}, nil)
 	if err != nil {
@@ -337,8 +348,6 @@ func (p *Provider) connect(ctx context.Context, id string) (sandboxWire, error) 
 }
 
 func (p *Provider) Describe(ctx context.Context, id string) (codesandbox.Descriptor, error) {
-	p.snapshots.RLock()
-	defer p.snapshots.RUnlock()
 	wire, err := p.lookup(ctx, id)
 	if err != nil {
 		return codesandbox.Descriptor{}, err
