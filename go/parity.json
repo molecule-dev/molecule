@@ -17822,6 +17822,12 @@
           "path": "go/bonds/payments/capture/published_typescript_test.go",
           "case": "TestPublishedTypeScriptCaptureCardAndRefund",
           "receipt": "go/evidence/local-live-capture-owner-and-production-f2c37fdd18.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/payments/capture/published_typescript_test.go",
+          "case": "TestPublishedTypeScriptCaptureCardAndRefund",
+          "receipt": "go/evidence/local-live-capture-operation-trace-0c1721d2dc.json"
         }
       ],
       "implementation": [
