@@ -10256,6 +10256,24 @@
           "path": "go/bonds/deployrollout/defaultrollout/published_test.go",
           "case": "TestPublishedRolloutContract",
           "receipt": "go/evidence/stub-server-rollout-soak-0cb4ac518d.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+          "case": "TestGrowRolloutBoundsListingAndCapacityProbes/protect-old-capacity",
+          "receipt": "go/evidence/stub-server-rollout-probe-bounds-baca540d9b.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+          "case": "TestGrowRolloutBoundsListingAndCapacityProbes/resume-fallback",
+          "receipt": "go/evidence/stub-server-rollout-probe-bounds-baca540d9b.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/deployrollout/defaultrollout/published_test.go",
+          "case": "TestPublishedRolloutContract",
+          "receipt": "go/evidence/stub-server-rollout-probe-bounds-baca540d9b.json"
         }
       ],
       "implementation": [
