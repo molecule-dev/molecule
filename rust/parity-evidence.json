@@ -4720,9 +4720,23 @@
       "rust/crates/database-remote/src/lib.rs",
       "rust/crates/database-remote/src/sqlite.rs",
       "rust/crates/database-remote/src/postgres.rs",
+      "rust/crates/database-remote/src/mysql.rs",
+      "rust/crates/sqlx/src/mysql/inspection.rs",
       "rust/crates/sqlx/src/postgres/inspection.rs"
     ],
     "checks": [
+      {
+        "case": "mysql_catalog_matches_the_published_inspector",
+        "path": "rust/crates/database-remote/tests/mysql_contract.rs",
+        "mode": "local-live",
+        "receipt": "rust/evidence/database-remote-mysql-published-live.json"
+      },
+      {
+        "case": "scoped_sqlite_file_inspects_tables_and_reopens_in_readonly_mode",
+        "path": "rust/crates/database-remote/tests/sqlite_contract.rs",
+        "mode": "contract",
+        "receipt": "rust/evidence/database-remote-sqlite-published-contract.json"
+      },
       {
         "mode": "contract",
         "path": "rust/crates/database-remote/tests/sqlite_contract.rs",

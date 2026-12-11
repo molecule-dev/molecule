@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "contract",
+  "runtimeCommit": "c2b419de154f4bc86f77b131bb1bbb5908b0a408",
+  "sourceTree": "2616693b4d5df85d4ff8b130157ec9c77d2ff77f",
+  "cases": [
+    "scoped_sqlite_file_inspects_tables_and_reopens_in_readonly_mode"
+  ],
+  "reference": {
+    "npm": "@molecule/api-database-remote@1.1.0",
+    "driver": "Node 24 node:sqlite",
+    "fixture": "rust/crates/database-remote/tests/sqlite-reference.mjs"
+  },
+  "scope": "Both inspectors used the same isolated rust-prefixed SQLite file and agreed on the catalog, indexes, foreign keys, prepared values, bytes, nulls, row caps, and read-only and disconnected errors. Both native cases and strict Clippy passed."
+}
