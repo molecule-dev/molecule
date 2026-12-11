@@ -3703,7 +3703,7 @@
     "@molecule/api-analytics-axiom": {
       "group": "bonds",
       "source": "packages/api/bonds/analytics/axiom",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-analytics"
       ],
@@ -12296,7 +12296,7 @@
     "@molecule/api-logger-axiom": {
       "group": "bonds",
       "source": "packages/api/bonds/logger/axiom",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [
         "@molecule/api-analytics-axiom",
         "@molecule/api-logger"
