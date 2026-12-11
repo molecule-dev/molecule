@@ -65,7 +65,9 @@ func TestStripeCheckoutAndSubscriptionManagement(t *testing.T) {
 		t.Fatal("Stripe subscription status did not normalize using the shared contract")
 	}
 	declarations := SecretDefinitions()
-	if len(declarations) != 2 || declarations[0].Key != "STRIPE_SECRET_KEY" || declarations[1].Key != "STRIPE_WEBHOOK_SECRET" || secrets.New(nil).Register(declarations...) != nil {
+	if len(declarations) != 3 || declarations[0].Key != "STRIPE_SECRET_KEY" || declarations[1].Key != "STRIPE_WEBHOOK_SECRET" ||
+		declarations[2].Key != "STRIPE_CONNECT_WEBHOOK_SECRET" || declarations[2].Required == nil || *declarations[2].Required ||
+		secrets.New(nil).Register(declarations...) != nil {
 		t.Fatal("Stripe configuration requirements could not be registered")
 	}
 }

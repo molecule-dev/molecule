@@ -15,5 +15,12 @@ func SecretDefinitions() []secrets.Definition {
 			HelpURL:     "https://dashboard.stripe.com/webhooks",
 			Example:     "whsec_...",
 		},
+		{
+			Key:         "STRIPE_CONNECT_WEBHOOK_SECRET",
+			Description: "Stripe signing secret for a dedicated Connect webhook endpoint. Falls back to the Stripe payment webhook secret.",
+			HelpURL:     "https://dashboard.stripe.com/webhooks",
+			Example:     "whsec_...",
+			Required:    new(false),
+		},
 	}
 }

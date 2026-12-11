@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -18,10 +19,11 @@ import (
 
 // Config chooses Stripe's credentials, endpoint and optional HTTP client.
 type Config struct {
-	APIKey        string            `json:"-"`
-	WebhookSecret string            `json:"-"`
-	BaseURL       string            `json:"-"`
-	Client        httpclient.Client `json:"-"`
+	APIKey               string            `json:"-"`
+	WebhookSecret        string            `json:"-"`
+	ConnectWebhookSecret string            `json:"-"`
+	BaseURL              string            `json:"-"`
+	Client               httpclient.Client `json:"-"`
 }
 
 func (Config) String() string     { return "Stripe payment configuration" }
@@ -29,8 +31,8 @@ func (c Config) GoString() string { return c.String() }
 
 // Provider implements the Stripe payment operations.
 type Provider struct {
-	http         httpclient.Client
-	key, webhook string
+	http                         httpclient.Client
+	key, webhook, connectWebhook string
 }
 
 func (*Provider) String() string     { return "Stripe payment provider" }
@@ -44,7 +46,10 @@ var (
 
 // New creates a transport. Keys are only sent to the configured endpoint.
 func New(cfg Config) (*Provider, error) {
-	if cfg.APIKey == "" && cfg.WebhookSecret == "" {
+	if cfg.ConnectWebhookSecret == "" {
+		cfg.ConnectWebhookSecret = os.Getenv("STRIPE_CONNECT_WEBHOOK_SECRET")
+	}
+	if cfg.APIKey == "" && cfg.WebhookSecret == "" && cfg.ConnectWebhookSecret == "" {
 		return nil, payments.MissingConfiguration("STRIPE_SECRET_KEY", "payments")
 	}
 	if cfg.BaseURL == "" {
@@ -57,7 +62,7 @@ func New(cfg Config) (*Provider, error) {
 		}
 		cfg.Client = client
 	}
-	return &Provider{http: cfg.Client, key: cfg.APIKey, webhook: cfg.WebhookSecret}, nil
+	return &Provider{http: cfg.Client, key: cfg.APIKey, webhook: cfg.WebhookSecret, connectWebhook: cfg.ConnectWebhookSecret}, nil
 }
 
 type object struct {

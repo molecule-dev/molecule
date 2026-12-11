@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/payments"
@@ -14,10 +15,14 @@ var _ payments.NotificationVerifier = (*Provider)(nil)
 
 // VerifyWebhook verifies the original bytes with Stripe's timestamped v1 HMAC.
 func (p *Provider) VerifyWebhook(payload []byte, signature string, now time.Time) (payments.Webhook, error) {
-	if p.webhook == "" {
+	return verifyWebhook(payload, signature, p.webhook, now)
+}
+
+func verifyWebhook(payload []byte, signature, secret string, now time.Time) (payments.Webhook, error) {
+	if secret == "" {
 		return payments.Webhook{}, payments.MissingConfiguration("STRIPE_WEBHOOK_SECRET", "payment webhook verification")
 	}
-	if !stripewire.VerifySignature(payload, signature, p.webhook, now, 5*time.Minute) {
+	if !stripewire.VerifySignature(payload, signature, secret, now, 5*time.Minute) {
 		return payments.Webhook{}, payments.ErrInvalidSignature
 	}
 	var event struct {
@@ -31,6 +36,16 @@ func (p *Provider) VerifyWebhook(payload []byte, signature string, now time.Time
 	return payments.Webhook{ID: event.ID, Type: event.Type, Created: time.Unix(event.Created, 0).UTC(), Data: event.Data.Object}, nil
 }
 
+func webhookHeaderValues(headers http.Header, name string) []string {
+	var values []string
+	for key, entries := range headers {
+		if strings.EqualFold(key, name) {
+			values = append(values, entries...)
+		}
+	}
+	return values
+}
+
 // VerifyNotification authenticates and normalizes Stripe subscription events.
 func (p *Provider) VerifyNotification(ctx context.Context, headers http.Header, payload []byte, now time.Time) (payments.Notification, error) {
 	if err := ctx.Err(); err != nil {
@@ -39,7 +54,7 @@ func (p *Provider) VerifyNotification(ctx context.Context, headers http.Header, 
 	if p.webhook == "" {
 		return payments.Notification{}, payments.MissingConfiguration("STRIPE_WEBHOOK_SECRET", "payment webhook verification")
 	}
-	signatures := headers.Values("Stripe-Signature")
+	signatures := webhookHeaderValues(headers, "Stripe-Signature")
 	if len(signatures) != 1 {
 		return payments.Notification{}, payments.ErrInvalidSignature
 	}

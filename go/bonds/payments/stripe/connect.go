@@ -257,11 +257,15 @@ func (event ConnectWebhook) GoString() string { return event.String() }
 
 // VerifyConnectWebhook derives account scope from the signed Stripe event.
 func (p *Provider) VerifyConnectWebhook(headers http.Header, payload []byte, now time.Time) (ConnectWebhook, error) {
-	signatures := headers.Values("Stripe-Signature")
+	signatures := webhookHeaderValues(headers, "Stripe-Signature")
 	if len(signatures) != 1 {
 		return ConnectWebhook{}, payments.ErrInvalidSignature
 	}
-	verified, err := p.VerifyWebhook(payload, signatures[0], now)
+	secret := p.connectWebhook
+	if secret == "" {
+		secret = p.webhook
+	}
+	verified, err := verifyWebhook(payload, signatures[0], secret, now)
 	if err != nil {
 		return ConnectWebhook{}, err
 	}
@@ -287,7 +291,7 @@ func (p *Provider) VerifyConnectWebhook(headers http.Header, payload []byte, now
 		verified.Type == "account.updated" && item.ID != account {
 		return ConnectWebhook{}, errors.New("stripe connect: invalid signed webhook account scope")
 	}
-	if values := headers.Values("Stripe-Account"); len(values) > 1 || len(values) == 1 && values[0] != account {
+	if values := webhookHeaderValues(headers, "Stripe-Account"); len(values) > 1 || len(values) == 1 && values[0] != account {
 		return ConnectWebhook{}, errors.New("stripe connect: webhook account header differs from its signed scope")
 	}
 	category := "unknown"

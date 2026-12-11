@@ -92,6 +92,7 @@ func TestStripeConnectProtocol(t *testing.T) {
 
 func TestStripeConnectWebhookBindsSignedAccountScope(t *testing.T) {
 	const secret = "go-stripe-connect-fixture"
+	t.Setenv("STRIPE_CONNECT_WEBHOOK_SECRET", "")
 	provider, err := New(Config{WebhookSecret: secret})
 	if err != nil {
 		t.Fatal(err)
@@ -116,6 +117,40 @@ func TestStripeConnectWebhookBindsSignedAccountScope(t *testing.T) {
 		if _, err := provider.VerifyConnectWebhook(headers, payload, now); err == nil {
 			t.Fatal("a webhook account header could change the signed scope")
 		}
+	}
+}
+
+func TestStripeConnectWebhookSeparatesEndpointCredentials(t *testing.T) {
+	const standard = "go-stripe-standard-webhook"
+	const connect = "go-stripe-connect-webhook"
+	t.Setenv("STRIPE_CONNECT_WEBHOOK_SECRET", connect)
+	provider, err := New(Config{WebhookSecret: standard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const body = `{"id":"evt_go_connect","type":"payout.created","account":"acct_go_demo","data":{"object":{"id":"po_go_payment"}}}`
+	payload := []byte(body)
+	now := time.Now()
+	epoch := strconv.FormatInt(now.Unix(), 10)
+	connectSignature := signFixture(payload, connect, epoch)
+	standardSignature := signFixture(payload, standard, epoch)
+	headers := http.Header{"sTrIpE-sIgNaTuRe": {connectSignature}, "stripe-account": {"acct_go_demo"}}
+	if event, err := provider.VerifyConnectWebhook(headers, payload, now); err != nil || event.AccountID != "acct_go_demo" {
+		t.Fatal("the Connect endpoint did not accept its own secret and case-insensitive headers")
+	}
+	if _, err := provider.VerifyWebhook(payload, connectSignature, now); err == nil {
+		t.Fatal("a Connect signature was accepted on the standard endpoint")
+	}
+	if _, err := provider.VerifyWebhook(payload, standardSignature, now); err != nil {
+		t.Fatal("the standard endpoint stopped accepting its own secret")
+	}
+	headers["sTrIpE-sIgNaTuRe"] = []string{standardSignature}
+	if _, err := provider.VerifyConnectWebhook(headers, payload, now); err == nil {
+		t.Fatal("a standard signature was accepted on the configured Connect endpoint")
+	}
+	headers["Stripe-Signature"] = []string{connectSignature}
+	if _, err := provider.VerifyConnectWebhook(headers, payload, now); err == nil {
+		t.Fatal("the Connect endpoint accepted duplicate signature headers with different casing")
 	}
 }
 

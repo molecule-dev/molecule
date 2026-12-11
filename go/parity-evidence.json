@@ -14291,6 +14291,11 @@
         "path": "go/app/payment_methods_stripe_test.go",
         "case": "TestPaymentMethodHTTPWithStripeSandbox/SQLite",
         "receipt": "go/evidence/vendor-live-saved-card-6323561948.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/payments/stripe/connect_test.go",
+        "case": "TestStripeConnectWebhookSeparatesEndpointCredentials"
       }
     ]
   },
