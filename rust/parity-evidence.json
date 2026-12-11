@@ -10607,13 +10607,19 @@
         "case": "llm_ocr_matches_published_transcription_and_safe_model_errors",
         "mode": "contract",
         "path": "rust/crates/ai-text/tests/ocr_contract.rs",
-        "receipt": "rust/evidence/ocr-llm-published-transcription-contract.json"
+        "receipt": "rust/evidence/ocr-llm-published-vision-options-contract.json"
+      },
+      {
+        "case": "llm_ocr_live_transcribes_one_synthetic_openai_image",
+        "mode": "vendor-live",
+        "path": "rust/crates/ai-text/tests/ocr_contract.rs",
+        "receipt": "rust/evidence/ocr-llm-openai-transcription-live.json"
       }
     ],
     "implementation": [
       "rust/crates/ai-text/src/ocr.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ocr-molecule": {
     "checks": [
