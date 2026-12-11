@@ -1,17 +1,18 @@
 use std::{
     convert::Infallible,
     future::pending,
+    path::Path,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::Duration,
 };
 
 use axum::{
-    Router,
+    Json, Router,
     body::{Body, Bytes, to_bytes},
-    http::{Request, StatusCode, header},
+    http::{HeaderMap, HeaderValue, Request, StatusCode, header},
     routing::get,
 };
 use futures_util::stream;
@@ -24,7 +25,7 @@ use molecule_api::{
     server::{self, Readiness},
 };
 use molecule_api_process_lifecycle_axum::{Lifecycle, serve};
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -324,6 +325,98 @@ fn request(path: &str) -> Request<Body> {
         .uri(path)
         .body(Body::empty())
         .expect("fixture request")
+}
+
+#[tokio::test]
+#[ignore = "requires the exact published Express lifecycle provider on loopback"]
+async fn draining_readiness_headers_match_the_published_express_routes() {
+    let lifecycle = Arc::new(Lifecycle::default());
+    let handoffs = Arc::new(AtomicUsize::new(0));
+    let app = process_lifecycle::mount_with_draining_headers(
+        Router::new().route(
+            "/api/rust-action",
+            get(|| async { Json(json!({"action":"rust-accepted"})) }),
+        ),
+        lifecycle.clone(),
+        {
+            let handoffs = handoffs.clone();
+            move |request| {
+                handoffs.fetch_add(1, Ordering::SeqCst);
+                let mut headers = HeaderMap::new();
+                if request
+                    .headers()
+                    .get("x-rust-region")
+                    .is_some_and(|value| value == "rust-staging")
+                {
+                    headers.insert("x-rust-handoff", HeaderValue::from_static("rust-staging"));
+                }
+                headers
+            }
+        },
+    );
+    let boot = lifecycle_probe(&app, "/health/ready", true).await;
+    lifecycle.mark_ready();
+    lifecycle.run_warmup().await;
+    let first = lifecycle_probe(&app, "/health/ready", true).await;
+    let ready = lifecycle_probe(&app, "/health/ready", true).await;
+    lifecycle.start_draining(Some(Arc::from("rust-fixture")));
+    let draining = lifecycle_probe(&app, "/health/ready", true).await;
+    let ordinary = lifecycle_probe(&app, "/health/ready", false).await;
+    let live = lifecycle_probe(&app, "/health/live", true).await;
+    let action = lifecycle_probe(&app, "/api/rust-action", true).await;
+    assert_eq!(draining["handoff"], "rust-staging");
+    assert!(action["handoff"].is_null());
+    let native = json!({
+        "boot":boot, "first":first, "ready":ready, "draining":draining,
+        "ordinary":ordinary, "live":live, "action":action, "handoffs":handoffs.load(Ordering::SeqCst),
+    });
+    let module = std::env::var_os("MOLECULE_TEST_EXPRESS_LIFECYCLE_JS_MODULE").unwrap();
+    let output = std::process::Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/express-lifecycle-reference.mjs"))
+        .arg(module)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "published lifecycle fixture failed"
+    );
+    assert_eq!(
+        native,
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    );
+}
+
+async fn lifecycle_probe(app: &Router, path: &str, region: bool) -> Value {
+    let mut request = request(path);
+    if region {
+        request
+            .headers_mut()
+            .insert("x-rust-region", HeaderValue::from_static("rust-staging"));
+    }
+    let response = app.clone().oneshot(request).await.unwrap();
+    let (parts, body) = response.into_parts();
+    let mut body: Value = serde_json::from_slice(&to_bytes(body, 4096).await.unwrap()).unwrap();
+    if path == "/health/live" {
+        assert!(
+            body.as_object_mut()
+                .unwrap()
+                .remove("uptimeMs")
+                .unwrap()
+                .is_u64()
+        );
+    }
+    let header = |name| {
+        parts
+            .headers
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+    };
+    json!({
+        "status":parts.status.as_u16(), "body": body, "cache": header("cache-control"),
+        "closes":header("connection") == Some("close"), "handoff":header("x-rust-handoff"),
+    })
 }
 
 #[tokio::test]

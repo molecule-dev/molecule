@@ -1,6 +1,6 @@
 //! A Tokio-backed lifecycle with bounded callbacks and safe request draining.
 
-pub use molecule_api::process_lifecycle::mount;
+pub use molecule_api::process_lifecycle::{mount, mount_with_draining_headers};
 
 use std::{
     future::Future,

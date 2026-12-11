@@ -8,7 +8,7 @@ use axum::{
     Json, Router,
     body::{Body, Bytes},
     extract::{Request, State},
-    http::{HeaderValue, StatusCode, Version, header},
+    http::{HeaderMap, HeaderValue, StatusCode, Version, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::get,
@@ -21,19 +21,47 @@ use super::{ProcessLifecycle, RequestGuard};
 const LIVE: &str = "/health/live";
 const READY: &str = "/health/ready";
 
+type DrainingHeaders = dyn Fn(&Request) -> HeaderMap + Send + Sync;
+
+#[derive(Clone)]
+struct HealthRoutes {
+    lifecycle: Arc<dyn ProcessLifecycle>,
+    draining_headers: Option<Arc<DrainingHeaders>>,
+}
+
 /// Install the lifecycle health routes and track other responses until their body is released.
 pub fn mount(app: Router, lifecycle: Arc<dyn ProcessLifecycle>) -> Router {
+    mount_routes(app, lifecycle, None)
+}
+
+/// Set trusted deployment headers on readiness probes refused during drain.
+pub fn mount_with_draining_headers(
+    app: Router,
+    lifecycle: Arc<dyn ProcessLifecycle>,
+    headers: impl Fn(&Request) -> HeaderMap + Send + Sync + 'static,
+) -> Router {
+    mount_routes(app, lifecycle, Some(Arc::new(headers)))
+}
+
+fn mount_routes(
+    app: Router,
+    lifecycle: Arc<dyn ProcessLifecycle>,
+    draining_headers: Option<Arc<DrainingHeaders>>,
+) -> Router {
     app.merge(
         Router::new()
             .route(LIVE, get(live))
             .route(READY, get(ready))
-            .with_state(lifecycle.clone()),
+            .with_state(HealthRoutes {
+                lifecycle: lifecycle.clone(),
+                draining_headers,
+            }),
     )
     .layer(middleware::from_fn_with_state(lifecycle, track_response))
 }
 
-async fn live(State(lifecycle): State<Arc<dyn ProcessLifecycle>>) -> Response {
-    let report = lifecycle.liveness().await;
+async fn live(State(routes): State<HealthRoutes>) -> Response {
+    let report = routes.lifecycle.liveness().await;
     let status = if report.live { "live" } else { "not_live" };
     probe_response(
         report.live,
@@ -41,8 +69,8 @@ async fn live(State(lifecycle): State<Arc<dyn ProcessLifecycle>>) -> Response {
     )
 }
 
-async fn ready(State(lifecycle): State<Arc<dyn ProcessLifecycle>>) -> Response {
-    let report = lifecycle.readiness().await;
+async fn ready(State(routes): State<HealthRoutes>, request: Request) -> Response {
+    let report = routes.lifecycle.readiness().await;
     let status = if report.ready {
         "ready"
     } else if report.draining {
@@ -50,13 +78,22 @@ async fn ready(State(lifecycle): State<Arc<dyn ProcessLifecycle>>) -> Response {
     } else {
         "not_ready"
     };
-    probe_response(
+    let mut response = probe_response(
         report.ready,
         json!({
             "status": status, "state": report.state, "warm": report.warm,
             "inFlightRequests": report.in_flight_requests, "checks": report.checks,
         }),
-    )
+    );
+    if report.draining
+        && let Some(headers) = &routes.draining_headers
+    {
+        let mut headers = headers(&request);
+        headers.remove(header::CONNECTION);
+        headers.remove(header::CACHE_CONTROL);
+        response.headers_mut().extend(headers);
+    }
+    response
 }
 
 fn probe_response(ok: bool, body: serde_json::Value) -> Response {

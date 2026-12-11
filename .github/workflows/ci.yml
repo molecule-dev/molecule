@@ -1226,6 +1226,14 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-error-tracking-sentry@1.0.3
           export MOLECULE_TEST_SENTRY_JS_MODULE="$fixture/node_modules/@molecule/api-error-tracking-sentry/dist/index.js"
           cargo +stable test -p molecule-api-error-tracking --locked --test tracking_contract sentry_events_match_the_published_application_contract -- --exact --ignored
+      - name: Compare lifecycle readiness routing with the published Express provider
+        working-directory: rust
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-process-lifecycle-express@1.3.5 express@5.2.1
+          export MOLECULE_TEST_EXPRESS_LIFECYCLE_JS_MODULE="$fixture/node_modules/@molecule/api-process-lifecycle-express/dist/index.js"
+          cargo +stable test -p molecule-api-process-lifecycle-axum --locked --test lifecycle_contract draining_readiness_headers_match_the_published_express_routes -- --exact --ignored
       - name: Compare native testing fixtures and HTTP dispatch with the published packages
         working-directory: rust
         run: |

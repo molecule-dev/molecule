@@ -4,7 +4,7 @@ mod client;
 mod web;
 
 pub use client::LifecycleClient;
-pub use web::mount;
+pub use web::{mount, mount_with_draining_headers};
 
 use std::{sync::Arc, time::Duration};
 
