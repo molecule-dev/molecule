@@ -189,14 +189,20 @@ export const paymentProvider: PaymentProvider = {
    */
   async handleWebhookEvent(req: unknown): Promise<WebhookEvent | null> {
     try {
-      const request = req as {
+      const request = (req ?? {}) as {
         body: string | Buffer
         rawBody?: string | Buffer
-        headers: Record<string, string | string[] | undefined>
+        headers?: Record<string, string | string[] | undefined>
       }
 
       const rawBody = request.rawBody || request.body
-      const signature = request.headers['stripe-signature']
+      const hdrs = request.headers
+      const sigKey = hdrs
+        ? 'stripe-signature' in hdrs
+          ? 'stripe-signature'
+          : Object.keys(hdrs).find((k) => k.toLowerCase() === 'stripe-signature')
+        : undefined
+      const signature = sigKey && hdrs ? hdrs[sigKey] : undefined
 
       if (!rawBody || !signature) {
         logger.error('Stripe bondAdapter handleWebhookEvent: missing body or stripe-signature.')

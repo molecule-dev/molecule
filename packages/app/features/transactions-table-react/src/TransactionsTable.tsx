@@ -101,12 +101,16 @@ export function TransactionsTable({
   const activeLocale = useLocale()
   const cm = getClassMap()
 
-  const defaultAmountFormat = (n: number): string =>
-    new Intl.NumberFormat(activeLocale, { style: 'currency', currency }).format(Math.abs(n))
+  const defaultAmountFormat = (n: number): string => {
+    if (!Number.isFinite(n)) return ''
+    return new Intl.NumberFormat(activeLocale, { style: 'currency', currency }).format(Math.abs(n))
+  }
 
   const defaultDateFormat = (d: string | Date): string => {
     if (!d) return ''
-    return new Date(d).toLocaleDateString(activeLocale, {
+    const parsed = new Date(d)
+    if (!Number.isFinite(parsed.getTime())) return ''
+    return parsed.toLocaleDateString(activeLocale, {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
@@ -358,8 +362,10 @@ export function TransactionsTable({
                       isIncome ? cm.textPrimary : cm.transactionsTableTertiaryText,
                     )}
                   >
-                    {isIncome ? '+' : '-'}
-                    {amountFormatter(tx.amount)}
+                    {(() => {
+                      const formatted = amountFormatter(tx.amount)
+                      return formatted ? `${isIncome ? '+' : '-'}${formatted}` : ''
+                    })()}
                   </TableCell>
                 </TableBox>
               )

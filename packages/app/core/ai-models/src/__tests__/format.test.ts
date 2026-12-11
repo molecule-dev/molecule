@@ -29,4 +29,10 @@ describe('formatTokenCount', () => {
     expect(formatTokenCount(500)).toBe('500')
     expect(formatTokenCount(0)).toBe('0')
   })
+
+  it('returns 0 for non-finite values', () => {
+    expect(formatTokenCount(Number.NaN)).toBe('0')
+    expect(formatTokenCount(Number.POSITIVE_INFINITY)).toBe('0')
+    expect(formatTokenCount(Number.NEGATIVE_INFINITY)).toBe('0')
+  })
 })

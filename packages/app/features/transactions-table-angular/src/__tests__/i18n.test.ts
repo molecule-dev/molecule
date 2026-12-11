@@ -262,4 +262,16 @@ describe('TransactionsTable text', () => {
     expect(glyph?.getAttribute('class')).toBe('iconGlyphFont')
     expect(glyph?.textContent).toBe('receipt')
   })
+
+  it('handles invalid dates and non-finite amounts without rendering NaN', async () => {
+    const badRow: TransactionRowData = {
+      ...row,
+      id: 't-bad',
+      date: 'not-a-date',
+      amount: Number.NaN,
+    }
+    const m = await render({ transactions: [badRow] })
+    expect(m.host.textContent).not.toContain('Invalid Date')
+    expect(m.host.textContent).not.toContain('NaN')
+  })
 })

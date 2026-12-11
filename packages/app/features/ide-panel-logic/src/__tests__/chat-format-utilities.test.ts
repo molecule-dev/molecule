@@ -47,6 +47,11 @@ describe('relativeTime', () => {
     expect(relativeTime(isoAgo(24 * 60 * 60_000))).toBe('1d ago')
     expect(relativeTime(isoAgo(3 * 24 * 60 * 60_000))).toBe('3d ago')
   })
+
+  it('returns an empty string for invalid timestamps', () => {
+    expect(relativeTime('not-a-date')).toBe('')
+    expect(relativeTime('')).toBe('')
+  })
 })
 
 describe('allowanceResetCountdown', () => {
@@ -128,12 +133,21 @@ describe('formatSize', () => {
     expect(formatSize(1048576)).toBe('1.0MB')
     expect(formatSize(1.5 * 1048576)).toBe('1.5MB')
   })
+
+  it('clamps negative and non-finite byte counts to 0B', () => {
+    expect(formatSize(-1)).toBe('0B')
+    expect(formatSize(Number.NaN)).toBe('0B')
+    expect(formatSize(Number.POSITIVE_INFINITY)).toBe('0B')
+  })
 })
 
 describe('formatThinkingDuration', () => {
   it('uses the brief label under a second', () => {
     expect(formatThinkingDuration(keyT, 0)).toBe('@@ide.chat.thoughtBriefly@@')
     expect(formatThinkingDuration(enT, 999)).toBe('Thought briefly')
+    expect(formatThinkingDuration(enT, -500)).toBe('Thought briefly')
+    expect(formatThinkingDuration(enT, Number.NaN)).toBe('Thought briefly')
+    expect(formatThinkingDuration(enT, Number.POSITIVE_INFINITY)).toBe('Thought briefly')
   })
 
   it('splits seconds singular/plural on distinct keys', () => {

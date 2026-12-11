@@ -174,11 +174,15 @@ export const createSimpleI18nProvider = (defaultLocale = 'en'): I18nProvider => 
     },
 
     formatNumber(value: number, options?: NumberFormatOptions): string {
+      if (!Number.isFinite(value)) return ''
       return new Intl.NumberFormat(currentLocale, options as Intl.NumberFormatOptions).format(value)
     },
 
     formatDate(value: Date | number | string, options?: DateFormatOptions): string {
       const date = value instanceof Date ? value : new Date(value)
+      if (!Number.isFinite(date.getTime())) {
+        return 'Invalid Date'
+      }
       // Honor `relative: true` — `DateFormatOptions.relative` is part of the
       // interface and the api-i18n-simple bond honors it; silently ignoring it
       // here made the auto-created fallback provider print an absolute date
@@ -198,6 +202,9 @@ export const createSimpleI18nProvider = (defaultLocale = 'en'): I18nProvider => 
     ): string {
       const now = Date.now()
       const timestamp = value instanceof Date ? value.getTime() : value
+      if (!Number.isFinite(timestamp)) {
+        return 'Invalid Date'
+      }
       const diffMs = timestamp - now
 
       // An explicit unit means "express the difference IN that unit" —

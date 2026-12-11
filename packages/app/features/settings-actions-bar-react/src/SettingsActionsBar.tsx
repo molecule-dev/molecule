@@ -33,6 +33,7 @@ export interface SettingsActionsBarProps {
  * @param epochMs
  */
 function formatRelativeShort(epochMs: number): string {
+  if (!Number.isFinite(epochMs)) return ''
   const s = Math.floor((Date.now() - epochMs) / 1000)
   if (s < 5) return 'just now'
   if (s < 60) return `${s}s ago`
@@ -84,7 +85,7 @@ export function SettingsActionsBar({
     >
       <Box as="div" className={cm.flex({ align: 'center', gap: 'sm' })}>
         {leading}
-        {savedAt !== null && savedAt !== undefined && (
+        {savedAt !== null && savedAt !== undefined && Number.isFinite(savedAt) && (
           <Text as="span" className={cm.cn(cm.textSize('xs'), cm.fontWeight('semibold'))}>
             {t(
               'settingsActions.saved',

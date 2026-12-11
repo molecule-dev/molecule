@@ -132,6 +132,7 @@ export function selectClosestThumbnail(
  * @returns The display string (e.g. `#42`).
  */
 export function formatFrameNumber(frame: number): string {
+  if (!Number.isFinite(frame)) return '#0'
   return `#${Math.max(0, Math.round(frame))}`
 }
 
@@ -233,6 +234,7 @@ export const VideoScrubber = defineComponent({
      */
     const onKeyDown = (event: KeyboardEvent): void => {
       if (typeof props.onSeek !== 'function') return
+      if (event.altKey || event.ctrlKey || event.metaKey) return
       const duration = safeDurationOf(props.duration)
       const fps = safeFpsOf(props.fps)
       const clampedTime = clampedTimeOf(props.currentTime, duration)

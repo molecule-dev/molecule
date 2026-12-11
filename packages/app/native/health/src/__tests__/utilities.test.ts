@@ -258,6 +258,12 @@ describe('Utility Functions', () => {
     it('should handle large values', () => {
       expect(formatDuration(86400)).toBe('24h 0m')
     })
+
+    it('should clamp negative and non-finite durations to 0m', () => {
+      expect(formatDuration(-120)).toBe('0m')
+      expect(formatDuration(Number.NaN)).toBe('0m')
+      expect(formatDuration(Number.POSITIVE_INFINITY)).toBe('0m')
+    })
   })
 
   describe('calculateSleepEfficiency', () => {
@@ -292,6 +298,25 @@ describe('Utility Functions', () => {
       }
 
       expect(calculateSleepEfficiency(sleep)).toBe(1)
+    })
+
+    it('should return 0 for negative or non-finite sleep metrics', () => {
+      expect(
+        calculateSleepEfficiency({
+          startDate: '2024-01-01T22:00:00Z',
+          endDate: '2024-01-02T06:00:00Z',
+          timeInBed: -10,
+          timeAsleep: 100,
+        }),
+      ).toBe(0)
+      expect(
+        calculateSleepEfficiency({
+          startDate: '2024-01-01T22:00:00Z',
+          endDate: '2024-01-02T06:00:00Z',
+          timeInBed: Number.NaN,
+          timeAsleep: 100,
+        }),
+      ).toBe(0)
     })
   })
 
@@ -340,6 +365,12 @@ describe('Utility Functions', () => {
       const diffDays = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)
       expect(diffDays).toBeGreaterThanOrEqual(29)
       expect(diffDays).toBeLessThanOrEqual(31)
+    })
+
+    it('should not throw on NaN or extreme day counts', () => {
+      expect(() => getLastDaysRange(Number.NaN)).not.toThrow()
+      expect(() => getLastDaysRange(Number.POSITIVE_INFINITY)).not.toThrow()
+      expect(() => getLastDaysRange(1e15)).not.toThrow()
     })
   })
 

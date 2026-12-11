@@ -56,7 +56,7 @@ export const ComparisonRow: Component<ComparisonRowProps> = (props) => {
             </span>
           )}
         </PresentWhileNode>
-        {props.deltaPct !== undefined && (
+        {props.deltaPct !== undefined && Number.isFinite(props.deltaPct) && (
           <span
             class={cm.cn(
               cm.textSize('xs'),

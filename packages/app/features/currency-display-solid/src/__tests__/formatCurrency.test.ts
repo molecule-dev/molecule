@@ -35,6 +35,11 @@ describe('formatCurrency', () => {
     expect(out).toContain('1,234')
     expect(out).not.toMatch(/\.\d+/) // no decimals
   })
+
+  it('returns empty string for non-finite amounts', () => {
+    expect(formatCurrency(Number.NaN, 'USD', 'en-US')).toBe('')
+    expect(formatCurrency(Number.POSITIVE_INFINITY, 'USD', 'en-US')).toBe('')
+  })
 })
 
 describe('formatCurrencyCompact', () => {
@@ -81,5 +86,10 @@ describe('formatCurrencyCompact', () => {
     // path is exercised when an environment lacks compact notation.
     // Verify both functions handle 0 the same way as a sanity check.
     expect(formatCurrencyCompact(0, 'USD', 'en-US')).toBeDefined()
+  })
+
+  it('returns empty string for non-finite amounts', () => {
+    expect(formatCurrencyCompact(Number.NaN, 'USD', 'en-US')).toBe('')
+    expect(formatCurrencyCompact(Number.POSITIVE_INFINITY, 'USD', 'en-US')).toBe('')
   })
 })

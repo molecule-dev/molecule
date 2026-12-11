@@ -122,6 +122,9 @@ export function nextOccurrence(
   validateRule(rule)
   const lowerBound = after === undefined ? new Date(rule.startDate) : toDate(after)
   const lowerMs = lowerBound.getTime()
+  if (!Number.isFinite(lowerMs)) {
+    throw new Error('after must be a valid ISO date string or Date')
+  }
 
   // `maxOccurrences` caps occurrences *returned* (see OccurrenceOptions) — and
   // this function returns at most one, so occurrences skipped while advancing

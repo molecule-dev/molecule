@@ -72,4 +72,11 @@ describe('RelativeTime locale', () => {
     flushSync()
     expect(label(host)).toBe('5 minutes ago')
   })
+
+  it('formats compact style via formatStyle prop and guards invalid dates', async () => {
+    const compact = await mountComponent({ date: FIVE_MINUTES_AGO, formatStyle: 'compact' })
+    expect(label(compact)).toBe('5m ago')
+    const invalid = await mountComponent({ date: new Date('invalid'), titleLocale: 'en-US' })
+    expect(label(invalid)).toBe('')
+  })
 })

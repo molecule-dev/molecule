@@ -12,6 +12,8 @@ import { moleculePushServiceWorkerPlugin, PUSH_SW_FILENAME, PUSH_SW_SOURCE } fro
 interface FakeWindowClient {
   focus: ReturnType<typeof vi.fn>
   navigate?: ReturnType<typeof vi.fn>
+  focused?: boolean
+  visibilityState?: string
 }
 
 /** Evaluate PUSH_SW_SOURCE against a fresh mock `self`; return the harness. */
@@ -114,6 +116,32 @@ describe('push handler', () => {
     await dispatchPush(harness, { body: 'no title' })
     expect(harness.self.registration.showNotification).not.toHaveBeenCalled()
   })
+
+  it('suppresses the notification when suppressWhenFocused is true and a window is visible', async () => {
+    const visibleClient: FakeWindowClient = {
+      focus: vi.fn(),
+      focused: true,
+      visibilityState: 'visible',
+    }
+    const harness = bootWorker([visibleClient])
+    await dispatchPush(harness, {
+      title: 'New Mail',
+      body: 'Hello',
+      suppressWhenFocused: true,
+    })
+    expect(harness.self.registration.showNotification).not.toHaveBeenCalled()
+
+    // Shows normally when no client is focused/visible.
+    const hiddenHarness = bootWorker([
+      { focus: vi.fn(), focused: false, visibilityState: 'hidden' },
+    ])
+    await dispatchPush(hiddenHarness, {
+      title: 'New Mail',
+      body: 'Hello',
+      suppressWhenFocused: true,
+    })
+    expect(hiddenHarness.self.registration.showNotification).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('notificationclick handler', () => {
@@ -150,6 +178,14 @@ describe('notificationclick handler', () => {
     await dispatchClick(harness, {})
     expect(client.focus).toHaveBeenCalled()
     expect(client.navigate).not.toHaveBeenCalled()
+  })
+
+  it('sanitizes unsafe notification href values back to root', async () => {
+    const harness = bootWorker([])
+    await dispatchClick(harness, { href: 'javascript:alert(1)' })
+    expect(harness.self.clients.openWindow).toHaveBeenLastCalledWith('/')
+    await dispatchClick(harness, { href: '//evil.example/phish' })
+    expect(harness.self.clients.openWindow).toHaveBeenLastCalledWith('/')
   })
 })
 

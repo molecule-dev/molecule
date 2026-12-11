@@ -200,4 +200,41 @@ describe('useListNavigation', () => {
     await m.tick()
     expect(m.value.activeIndex()).toBe(-1)
   })
+
+  it('supports homeEnd opt-out, skips Home/End in textareas, and handles selectOnTab and selectFirstOnEnter', async () => {
+    const onSelect = vi.fn()
+    const m = await mount(() =>
+      useListNavigation(() => ({
+        count: 3,
+        onSelect,
+        selectOnTab: true,
+        selectFirstOnEnter: true,
+      })),
+    )
+    const ta = document.createElement('textarea')
+    ta.addEventListener('keydown', m.value.onKeyDown)
+    const homeInTa = key('Home')
+    const endInTa = key('End')
+    ta.dispatchEvent(homeInTa)
+    ta.dispatchEvent(endInTa)
+    expect(m.value.activeIndex()).toBe(-1)
+    expect(homeInTa.defaultPrevented).toBe(false)
+    expect(endInTa.defaultPrevented).toBe(false)
+
+    m.value.onKeyDown(key('Enter'))
+    expect(onSelect).toHaveBeenLastCalledWith(0)
+    m.value.onKeyDown(key('Tab'))
+    expect(onSelect).toHaveBeenLastCalledWith(0)
+
+    const shiftTab = key('Tab', { shiftKey: true })
+    m.value.onKeyDown(shiftTab)
+    expect(onSelect).toHaveBeenCalledTimes(2)
+    expect(shiftTab.defaultPrevented).toBe(false)
+
+    const noHomeEnd = await mount(() => useListNavigation(() => ({ count: 3, homeEnd: false })))
+    const homeEv = key('Home')
+    noHomeEnd.value.onKeyDown(homeEv)
+    expect(noHomeEnd.value.activeIndex()).toBe(-1)
+    expect(homeEv.defaultPrevented).toBe(false)
+  })
 })

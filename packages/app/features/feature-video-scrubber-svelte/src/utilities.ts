@@ -121,5 +121,6 @@ export function selectClosestThumbnail(
  * @returns The display string (e.g. `#42`).
  */
 export function formatFrameNumber(frame: number): string {
+  if (!Number.isFinite(frame)) return '#0'
   return `#${Math.max(0, Math.round(frame))}`
 }

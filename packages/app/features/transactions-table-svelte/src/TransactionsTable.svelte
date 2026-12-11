@@ -57,17 +57,21 @@
   // amount in the `currency` prop.
   const amountFormatter = $derived(
     formatAmount ??
-      ((n: number): string =>
-        new Intl.NumberFormat($activeLocale, {
+      ((n: number): string => {
+        if (!Number.isFinite(n)) return ''
+        return new Intl.NumberFormat($activeLocale, {
           style: 'currency',
           currency: currency ?? 'USD',
-        }).format(Math.abs(n))),
+        }).format(Math.abs(n))
+      }),
   )
   const dateFormatter = $derived(
     formatDate ??
       ((d: string | Date): string => {
         if (!d) return ''
-        return new Date(d).toLocaleDateString($activeLocale, {
+        const parsed = new Date(d)
+        if (!Number.isFinite(parsed.getTime())) return ''
+        return parsed.toLocaleDateString($activeLocale, {
           month: 'short',
           day: 'numeric',
           year: 'numeric',
@@ -286,7 +290,10 @@
                   cm.fontWeight('bold'),
                   cm.transactionsTableAmountCell,
                   isIncome(tx) ? cm.textPrimary : cm.transactionsTableTertiaryText,
-                )}>{isIncome(tx) ? '+' : '-'}{amountFormatter(tx.amount)}</td
+                )}
+                >{amountFormatter(tx.amount)
+                  ? `${isIncome(tx) ? '+' : '-'}${amountFormatter(tx.amount)}`
+                  : ''}</td
               >
             </tr>
           {/each}

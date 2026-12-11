@@ -332,4 +332,28 @@ describe('@molecule/api-channel-slack', () => {
       expect(() => provider.parseInbound(42 as unknown)).toThrowError(/not an object/)
     })
   })
+
+  describe('default provider proxy', () => {
+    it('reads SLACK_SIGNING_SECRET lazily on first use after module import', async () => {
+      const prev = process.env.SLACK_SIGNING_SECRET
+      delete process.env.SLACK_SIGNING_SECRET
+      vi.resetModules()
+      const mod = await import('../provider.js')
+      process.env.SLACK_SIGNING_SECRET = SIGNING_SECRET
+      try {
+        const ts = String(Math.floor(Date.now() / 1000))
+        const body = '{"type":"url_verification"}'
+        const sig = `v0=${createHmac('sha256', SIGNING_SECRET).update(`v0:${ts}:${body}`).digest('hex')}`
+        expect(
+          mod.provider.verifyWebhookSignature(
+            { 'x-slack-request-timestamp': ts, 'x-slack-signature': sig },
+            body,
+          ),
+        ).toBe(true)
+      } finally {
+        if (prev === undefined) delete process.env.SLACK_SIGNING_SECRET
+        else process.env.SLACK_SIGNING_SECRET = prev
+      }
+    })
+  })
 })

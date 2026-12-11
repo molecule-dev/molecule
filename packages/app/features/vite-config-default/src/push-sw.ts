@@ -74,13 +74,49 @@ export const PUSH_SW_SOURCE = `/**
     if (extra.href === undefined && typeof payload.href === 'string') {
       extra.href = payload.href
     }
+    var suppressWhenFocused = Boolean(
+      payload.suppressWhenFocused === true || extra.suppressWhenFocused === true,
+    )
     options.data = extra
-    return { title: payload.title, options: options }
+    return {
+      title: payload.title,
+      options: options,
+      suppressWhenFocused: suppressWhenFocused,
+    }
+  }
+
+  /**
+   * Ensure notification click targets are safe relative paths or http(s) URLs
+   * (never javascript:, data:, or protocol-relative //host URLs).
+   */
+  var sanitizeNotificationHref = function (raw) {
+    if (typeof raw !== 'string') return '/'
+    var trimmed = raw.trim()
+    if (!trimmed) return '/'
+    if (trimmed.charAt(0) === '/' && trimmed.charAt(1) !== '/') return trimmed
+    if (/^https?:\\/\\//i.test(trimmed)) return trimmed
+    return '/'
   }
 
   self.addEventListener('push', function (event) {
     var notification = normalizePushPayload(event.data)
     if (!notification) return
+    if (notification.suppressWhenFocused && self.clients && typeof self.clients.matchAll === 'function') {
+      event.waitUntil(
+        self.clients
+          .matchAll({ type: 'window', includeUncontrolled: true })
+          .then(function (clients) {
+            var hasVisible = (clients || []).some(function (client) {
+              return Boolean(
+                client && (client.focused === true || client.visibilityState === 'visible'),
+              )
+            })
+            if (hasVisible) return undefined
+            return self.registration.showNotification(notification.title, notification.options)
+          }),
+      )
+      return
+    }
     event.waitUntil(
       self.registration.showNotification(notification.title, notification.options),
     )
@@ -89,7 +125,7 @@ export const PUSH_SW_SOURCE = `/**
   self.addEventListener('notificationclick', function (event) {
     event.notification.close()
     var data = event.notification.data || {}
-    var href = typeof data.href === 'string' && data.href ? data.href : '/'
+    var href = sanitizeNotificationHref(data.href)
     event.waitUntil(
       self.clients
         .matchAll({ type: 'window', includeUncontrolled: true })

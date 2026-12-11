@@ -90,8 +90,12 @@ const { VideoPlayer } = await import('../video-player.component.js')
 
 /** A mounted spec host: its rendered markup and a teardown. */
 interface Mounted {
+  /** The host element. */
+  readonly host: HTMLElement
   /** The host element's inner markup. */
   markup(): string
+  /** Flushes Angular change detection. */
+  tick(): void
   /** Destroys the app and removes the host. */
   destroy(): Promise<void>
 }
@@ -139,7 +143,12 @@ async function mount(props: Record<string, unknown> = {}): Promise<Mounted> {
     appRef.destroy()
     host.remove()
   })
-  return { markup: () => host.innerHTML, destroy: async () => undefined }
+  return {
+    host,
+    markup: () => host.innerHTML,
+    tick: () => appRef.tick(),
+    destroy: async () => undefined,
+  }
 }
 
 describe('VideoPlayer', () => {
@@ -200,5 +209,23 @@ describe('VideoPlayer', () => {
   it('forwards className', async () => {
     const markup = (await mount({ src: 's', className: 'vp-cls' })).markup()
     expect(markup).toContain('vp-cls')
+  })
+
+  it('clamps negative and non-finite media times to 0:00', async () => {
+    const m = await mount({ src: 's' })
+    const video = m.host.querySelector('video')
+    if (!video) throw new Error('expected <video>')
+    Object.defineProperty(video, 'duration', {
+      configurable: true,
+      value: Number.POSITIVE_INFINITY,
+    })
+    Object.defineProperty(video, 'currentTime', { configurable: true, value: -5 })
+    video.dispatchEvent(new Event('loadedmetadata'))
+    video.dispatchEvent(new Event('timeupdate'))
+    m.tick()
+    expect(m.host.textContent).toContain('0:00 / 0:00')
+    expect(m.host.textContent).not.toContain('-1:')
+    expect(m.host.textContent).not.toContain('NaN')
+    expect(m.host.textContent).not.toContain('Infinity')
   })
 })

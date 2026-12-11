@@ -74,12 +74,15 @@ export function QuickPicker({
   // and the rows, and it reads `filtered`/`selectedIndex`, so a memo's identity
   // would change on every keystroke anyway.
   const handleKeyDown = (e: React.KeyboardEvent): void => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey) return
     switch (e.key) {
       case 'ArrowDown':
+        if (filtered.length === 0) break
         e.preventDefault()
         setSelectedIndex((i) => Math.min(i + 1, filtered.length - 1))
         break
       case 'ArrowUp':
+        if (filtered.length === 0) break
         e.preventDefault()
         setSelectedIndex((i) => Math.max(i - 1, 0))
         break

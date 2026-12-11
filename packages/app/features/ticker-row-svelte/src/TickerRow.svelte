@@ -43,8 +43,9 @@
   const activeLocale = useLocale()
 
   const clickable = $derived(typeof onClick === 'function')
-  const positive = $derived(changePct !== undefined && changePct > 0)
-  const negative = $derived(changePct !== undefined && changePct < 0)
+  const hasChangePct = $derived(changePct !== undefined && Number.isFinite(changePct))
+  const positive = $derived(hasChangePct && changePct! > 0)
+  const negative = $derived(hasChangePct && changePct! < 0)
   const colorClass = $derived(positive ? cm.textSuccess : negative ? cm.textError : undefined)
   const arrow = $derived(positive ? '▲' : negative ? '▼' : '–')
   // Every `t(…)` runs inside a `$derived`: it reads the i18n version under the
@@ -57,17 +58,17 @@
         ? t('tickerRow.change.down', {}, { defaultValue: 'Down' })
         : t('tickerRow.change.flat', {}, { defaultValue: 'Unchanged' }),
   )
-  const showChange = $derived(changeDisplay !== undefined || changePct !== undefined)
+  const showChange = $derived(changeDisplay !== undefined || hasChangePct)
   // React's `changeDisplay ?? Intl…format(changePct / 100)`: a defined display
   // wins, else the percentage in the app's active locale (the pair is never
   // both absent when this renders).
   const formatted = $derived(
-    changePct !== undefined
+    hasChangePct
       ? new Intl.NumberFormat($activeLocale, {
           style: 'percent',
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
-        }).format(changePct / 100)
+        }).format(changePct! / 100)
       : '',
   )
 

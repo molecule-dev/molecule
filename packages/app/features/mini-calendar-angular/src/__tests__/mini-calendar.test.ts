@@ -196,4 +196,13 @@ describe('MiniCalendar', () => {
     const markup = await render({ month: march2026, className: 'mc-cls' })
     expect(markup).toContain('mc-cls')
   })
+
+  it('falls back cleanly when given an invalid Date', async () => {
+    const markup = await render({
+      month: new Date('invalid'),
+      selected: new Date('invalid'),
+      locale: 'en-US',
+    })
+    expect(markup.match(/<button(?![^>]*aria-label=)/g) ?? []).toHaveLength(42)
+  })
 })

@@ -1767,6 +1767,7 @@ function AskUserCard(props: { card: ToolCallCardProps; t: Translate }): JSX.Elem
                 value={freeText()}
                 onInput={(e) => setFreeText(e.currentTarget.value)}
                 onKeyDown={(e) => {
+                  if (e.isComposing || e.keyCode === 229) return
                   if (e.key === 'Enter' && freeText().trim()) submitFreeText()
                 }}
                 placeholder={

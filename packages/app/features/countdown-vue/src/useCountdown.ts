@@ -64,7 +64,7 @@ export function useCountdown(
     () => [targetMs(toValue(target)), tickOf(toValue(tickMs))] as const,
     ([ts, tick]) => {
       state.value = computeState(ts, Date.now())
-      if (tick <= 0) return
+      if (!Number.isFinite(tick) || tick <= 0) return
       const id = setInterval(() => {
         state.value = computeState(ts, Date.now())
       }, tick)

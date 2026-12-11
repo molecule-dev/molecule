@@ -35,7 +35,7 @@
   const locale = useLocale()
 </script>
 
-{#if Number.isFinite(timestamp)}
+{#if Number.isFinite(timestamp) && Math.abs(timestamp) <= 8.64e15}
   {#if variant === 'inline'}
     <Tooltip content={formatChatFullTime(timestamp, $locale)} placement="top">
       <time

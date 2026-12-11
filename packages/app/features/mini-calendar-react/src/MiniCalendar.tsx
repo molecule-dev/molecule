@@ -33,7 +33,7 @@ export interface MiniCalendarProps {
  */
 function toDate(v: Date | string | undefined): Date | undefined {
   if (!v) return undefined
-  if (v instanceof Date) return v
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? undefined : v
   const d = new Date(v)
   return isNaN(+d) ? undefined : d
 }
@@ -82,10 +82,11 @@ export function MiniCalendar({
   const activeLocale = useLocale()
   const cm = getClassMap()
   const selectedDate = toDate(selected)
+  const validMonthProp = toDate(monthProp)
   const [internalMonth, setInternalMonth] = useState(
-    startOfMonth(monthProp ?? selectedDate ?? new Date()),
+    startOfMonth(validMonthProp ?? selectedDate ?? new Date()),
   )
-  const visibleMonth = monthProp ? startOfMonth(monthProp) : internalMonth
+  const visibleMonth = validMonthProp ? startOfMonth(validMonthProp) : internalMonth
 
   /**
    * Advances the visible month by the given number of months (negative to go back).
@@ -93,7 +94,7 @@ export function MiniCalendar({
    */
   function navigate(delta: number): void {
     const next = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + delta, 1)
-    if (!monthProp) setInternalMonth(next)
+    if (!validMonthProp) setInternalMonth(next)
     onMonthChange?.(next)
   }
 

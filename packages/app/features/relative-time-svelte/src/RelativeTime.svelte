@@ -4,7 +4,14 @@
   import { formatRelativeTime } from './formatRelativeTime.js'
   import type { RelativeTimeProps } from './types.js'
 
-  let { date, locale, refreshMs = 60_000, titleLocale, className }: RelativeTimeProps = $props()
+  let {
+    date,
+    locale,
+    formatStyle,
+    refreshMs = 60_000,
+    titleLocale,
+    className,
+  }: RelativeTimeProps = $props()
 
   // Re-renders on a locale switch, so the label changes language at once. An
   // explicit `locale` prop still wins.
@@ -23,21 +30,19 @@
     return () => clearInterval(id)
   })
 
+  const parsedDate = $derived(date instanceof Date ? date : new Date(date))
+  const valid = $derived(Number.isFinite(parsedDate.getTime()))
   const iso = $derived(
-    date instanceof Date
-      ? date.toISOString()
-      : typeof date === 'string'
-        ? date
-        : new Date(date).toISOString(),
+    typeof date === 'string' ? date : valid ? parsedDate.toISOString() : undefined,
   )
   const title = $derived(
-    titleLocale !== undefined
+    titleLocale !== undefined && valid
       ? new Intl.DateTimeFormat(titleLocale, { dateStyle: 'full', timeStyle: 'short' }).format(
-          new Date(iso),
+          parsedDate,
         )
       : undefined,
   )
-  const text = $derived(formatRelativeTime(date, clock, locale ?? $activeLocale))
+  const text = $derived(formatRelativeTime(date, clock, locale ?? $activeLocale, formatStyle))
 </script>
 
 <time datetime={iso} {title} class={className}>{text}</time>

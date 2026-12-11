@@ -44,6 +44,7 @@
    * @returns The shorthand relative time.
    */
   function formatRelativeShort(epochMs: number): string {
+    if (!Number.isFinite(epochMs)) return ''
     const s = Math.floor((Date.now() - epochMs) / 1000)
     if (s < 5) return 'just now'
     if (s < 60) return `${s}s ago`
@@ -55,7 +56,9 @@
   // React's `savedAt !== null && savedAt !== undefined` guard: an epoch-ms 0
   // still shows the badge, while null/undefined hide it.
   const savedText = $derived(
-    savedAt === null || savedAt === undefined ? null : formatRelativeShort(savedAt),
+    savedAt === null || savedAt === undefined || !Number.isFinite(savedAt)
+      ? null
+      : formatRelativeShort(savedAt),
   )
 
   // React's sticky inline style. The declaration order and values are the ones

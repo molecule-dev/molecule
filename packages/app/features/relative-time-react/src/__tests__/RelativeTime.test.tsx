@@ -77,4 +77,11 @@ describe('RelativeTime locale', () => {
     })
     expect(container.querySelector('time')?.textContent).toBe('5 minutes ago')
   })
+
+  it('formats compact style via formatStyle prop and guards invalid dates', async () => {
+    const compact = await mount({ formatStyle: 'compact' })
+    expect(compact.querySelector('time')?.textContent).toBe('5m ago')
+    const invalid = await mount({ date: new Date('invalid'), titleLocale: 'en-US' })
+    expect(invalid.querySelector('time')?.textContent).toBe('')
+  })
 })

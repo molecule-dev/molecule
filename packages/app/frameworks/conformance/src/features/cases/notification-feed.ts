@@ -219,7 +219,7 @@ export const notificationFeedFeature: FeatureCases = {
       calls: [
         // A timestamp still in the future renders React's zero-minute string.
         ['9999-12-31T23:59:59Z'],
-        // An unparsable timestamp renders its NaN day count, as React's does.
+        // An unparsable timestamp returns an empty string rather than "NaNd".
         ['not-a-date'],
       ],
     },

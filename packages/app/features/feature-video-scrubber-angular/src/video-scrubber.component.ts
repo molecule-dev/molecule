@@ -139,6 +139,7 @@ export function selectClosestThumbnail(
  * @returns The display string (e.g. `#42`).
  */
 export function formatFrameNumber(frame: number): string {
+  if (!Number.isFinite(frame)) return '#0'
   return `#${Math.max(0, Math.round(frame))}`
 }
 
@@ -486,6 +487,7 @@ export class VideoScrubber {
    */
   onKeyDown(event: KeyboardEvent): void {
     if (typeof this.onSeek !== 'function') return
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const duration = this.safeDuration()
     const fps = this.safeFps()
     const clampedTime = this.clampedTime()

@@ -895,6 +895,7 @@ function AskUserCard({
             value={freeText}
             onChange={(e) => setFreeText(e.target.value)}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return
               if (e.key === 'Enter' && freeText.trim()) {
                 setLocalAnswer(freeText.trim())
                 onAskUserResponse?.(freeText.trim())

@@ -21,6 +21,7 @@ const STICKY_STYLE = { position: 'sticky', bottom: '0', 'z-index': '5' } as cons
  * @returns The shorthand relative time.
  */
 function formatRelativeShort(epochMs: number): string {
+  if (!Number.isFinite(epochMs)) return ''
   const s = Math.floor((Date.now() - epochMs) / 1000)
   if (s < 5) return 'just now'
   if (s < 60) return `${s}s ago`
@@ -37,7 +38,7 @@ function formatRelativeShort(epochMs: number): string {
  * @returns The badge text, or null.
  */
 function savedBadgeText(savedAt: number | null | undefined): string | null {
-  if (savedAt === null || savedAt === undefined) return null
+  if (savedAt === null || savedAt === undefined || !Number.isFinite(savedAt)) return null
   return formatRelativeShort(savedAt)
 }
 

@@ -373,11 +373,27 @@ function parseSlashCommand(fields: Record<string, string>, payload: unknown): In
   }
 }
 
+let _provider: ChannelProvider | null = null
+
 /**
- * Default Slack channel provider — pre-bound to env vars at import time.
+ * Lazily-instantiated default Slack channel provider — reads env vars on
+ * first use so ESM apps that load `.env` after static imports still see
+ * `SLACK_BOT_TOKEN` and `SLACK_SIGNING_SECRET`.
  *
  * Convenience export for apps that want to `bond('channel', 'slack',
- * provider)` without explicit configuration. Configuration via env vars
- * still applies.
+ * provider)` without explicit configuration.
  */
-export const provider: ChannelProvider = createProvider()
+export const provider: ChannelProvider = new Proxy({} as ChannelProvider, {
+  get(_target, prop, receiver) {
+    if (!_provider) {
+      _provider = createProvider()
+    }
+    return Reflect.get(_provider, prop, receiver)
+  },
+  set(_target, prop, value) {
+    if (!_provider) {
+      _provider = createProvider()
+    }
+    return Reflect.set(_provider, prop, value)
+  },
+})

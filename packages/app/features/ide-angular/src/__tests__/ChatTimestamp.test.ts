@@ -155,4 +155,9 @@ describe('ChatTimestamp', () => {
     appRef.tick()
     expect(label(container)).toBe('il y a 5 minutes')
   })
+
+  it('renders nothing for out-of-range timestamps', async () => {
+    const { container } = await mountTimestamp({ timestamp: 1e16 })
+    expect(container.querySelector('[data-mol-id="chat-timestamp"]')).toBeNull()
+  })
 })

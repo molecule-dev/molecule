@@ -50,7 +50,8 @@ function purpose(task: BackgroundTaskState): string {
  * @returns The status text.
  */
 function describe(t: Translate, task: BackgroundTaskState): string {
-  const seconds = Math.max(0, Math.round(((task.finishedAt ?? Date.now()) - task.startedAt) / 1000))
+  const rawSeconds = Math.round(((task.finishedAt ?? Date.now()) - task.startedAt) / 1000)
+  const seconds = Number.isFinite(rawSeconds) ? Math.max(0, rawSeconds) : 0
   const elapsed = seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`
   if (task.status === 'running') {
     return t('ide.chat.backgroundElapsed', { elapsed }, { defaultValue: 'running · {{elapsed}}' })

@@ -101,6 +101,12 @@ describe('toNumber', () => {
     const err = makeError('#REF!')
     expect(toNumber(err)).toBe(err)
   })
+
+  it('invalid Date → #VALUE!', () => {
+    const result = toNumber(new Date('invalid'))
+    expect(isError(result)).toBe(true)
+    if (isError(result)) expect(result.code).toBe('#VALUE!')
+  })
 })
 
 describe('toStringValue', () => {
@@ -115,6 +121,12 @@ describe('toStringValue', () => {
   it('number → string', () => {
     expect(toStringValue(42)).toBe('42')
     expect(toStringValue(3.14)).toBe('3.14')
+  })
+
+  it('invalid Date → #VALUE!', () => {
+    const result = toStringValue(new Date('invalid'))
+    expect(isError(result)).toBe(true)
+    if (isError(result)) expect(result.code).toBe('#VALUE!')
   })
 
   it('non-finite number → #NUM!', () => {

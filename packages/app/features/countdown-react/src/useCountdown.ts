@@ -24,6 +24,9 @@ export interface CountdownState {
  * @returns The time remaining from `now` to `target`.
  */
 function computeAt(now: number, target: number): CountdownState {
+  if (!Number.isFinite(target) || !Number.isFinite(now)) {
+    return { days: 0, hours: 0, minutes: 0, seconds: 0, msRemaining: 0, expired: true }
+  }
   const ms = target - now
   const expired = ms <= 0
   const t = Math.max(0, ms)
@@ -57,7 +60,7 @@ function createCountdownStore(target: number, tickMs: number): CountdownStore {
   let snapshot: { ticks: number; state: CountdownState } | null = null
   return {
     subscribe(onTick) {
-      if (tickMs <= 0) return () => {}
+      if (!Number.isFinite(tickMs) || tickMs <= 0) return () => {}
       const id = setInterval(() => {
         ticks += 1
         onTick()

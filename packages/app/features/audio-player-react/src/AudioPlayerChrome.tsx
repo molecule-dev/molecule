@@ -25,7 +25,7 @@ interface AudioPlayerChromeProps extends Pick<
 
 /** Formats playback time as minutes and zero-padded seconds. */
 function formatTime(seconds: number): string {
-  if (!Number.isFinite(seconds)) return '0:00'
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00'
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 }
 

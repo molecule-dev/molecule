@@ -43,7 +43,8 @@ export const parseQueryString = (queryString: string): Record<string, string | s
   const searchParams = new URLSearchParams(queryString.replace(/^\?/, ''))
 
   for (const [key, value] of searchParams.entries()) {
-    if (key in params) {
+    if (key === '__proto__') continue
+    if (Object.hasOwn(params, key)) {
       const existing = params[key]
       if (Array.isArray(existing)) {
         existing.push(value)
@@ -70,9 +71,13 @@ export const isInternalUrl = (url: string): boolean => {
     const parsed = new URL(url, window.location.origin)
     return parsed.origin === window.location.origin
   } catch (_error) {
-    // new URL() throws on malformed input; the prefix check below is the
-    // intended fallback — no logging needed, this is best-effort parsing.
-    return !url.startsWith('http://') && !url.startsWith('https://')
+    // new URL() throws on malformed input or in SSR when `window` is absent;
+    // reject explicit schemes (including javascript:/data:) and protocol-relative targets.
+    const cleaned = url
+      .replace(/[\t\r\n]/g, '')
+      // eslint-disable-next-line no-control-regex -- strip leading C0 controls/space like a URL parser before scheme checks
+      .replace(/^[\u0000-\u0020]+/, '')
+    return !/^(?:[a-z][a-z0-9+.-]*:|\/\/|\/\\)/i.test(cleaned)
   }
 }
 

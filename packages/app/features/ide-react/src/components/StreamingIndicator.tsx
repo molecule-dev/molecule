@@ -69,6 +69,7 @@ const ROTATE_INTERVAL_MS = 3000
  * @returns The formatted elapsed string.
  */
 function formatElapsed(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return '0.0s'
   const totalSec = ms / 1000
   if (totalSec < 10) return `${totalSec.toFixed(1)}s`
   const sec = Math.floor(totalSec)
@@ -81,6 +82,7 @@ function formatElapsed(ms: number): string {
  * @returns The compact string.
  */
 function formatTokens(n: number): string {
+  if (!Number.isFinite(n) || n < 0) return '0'
   if (n < 1000) return String(n)
   return `${(n / 1000).toFixed(1)}k`
 }
@@ -224,7 +226,8 @@ export function StreamingIndicator({
           the label, so the token estimate is dropped there entirely and only the
           slim elapsed timer stays — label legibility wins; /cost still carries
           the numbers. */}
-      {(elapsed || (!isNarrow && tokens != null && tokens >= MIN_TOKENS_SHOWN)) && (
+      {(elapsed ||
+        (!isNarrow && tokens != null && Number.isFinite(tokens) && tokens >= MIN_TOKENS_SHOWN)) && (
         <span
           style={{
             marginLeft: 'auto',
@@ -239,7 +242,7 @@ export function StreamingIndicator({
           }}
           aria-hidden="true"
         >
-          {!isNarrow && tokens != null && tokens >= MIN_TOKENS_SHOWN && (
+          {!isNarrow && tokens != null && Number.isFinite(tokens) && tokens >= MIN_TOKENS_SHOWN && (
             <Tooltip
               content={t('ide.chat.streamingOutputTokensHint', undefined, {
                 defaultValue: 'Estimated output tokens this turn — /cost shows input and cached.',
@@ -255,7 +258,11 @@ export function StreamingIndicator({
               </span>
             </Tooltip>
           )}
-          {!isNarrow && tokens != null && tokens >= MIN_TOKENS_SHOWN && elapsed && <span>·</span>}
+          {!isNarrow &&
+            tokens != null &&
+            Number.isFinite(tokens) &&
+            tokens >= MIN_TOKENS_SHOWN &&
+            elapsed && <span>·</span>}
           {elapsed && <span>{elapsed}</span>}
         </span>
       )}

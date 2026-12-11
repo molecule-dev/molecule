@@ -87,6 +87,18 @@ describe('useCountdown', () => {
     expect(s).toMatchObject({ days: 0, hours: 0, minutes: 0, seconds: 0 })
     expect(s.msRemaining).toBeLessThan(0)
   })
+
+  it('treats non-finite targets as expired with zero units', () => {
+    const s = probe(Number.NaN)
+    expect(s).toEqual({
+      days: 0,
+      hours: 0,
+      minutes: 0,
+      seconds: 0,
+      msRemaining: 0,
+      expired: true,
+    })
+  })
 })
 
 describe('Countdown', () => {

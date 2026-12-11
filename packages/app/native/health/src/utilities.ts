@@ -74,8 +74,9 @@ export function formatDuration(
     options?: { defaultValue?: string },
   ) => string,
 ): string {
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
+  const safeSeconds = Number.isFinite(seconds) && seconds > 0 ? seconds : 0
+  const hours = Math.floor(safeSeconds / 3600)
+  const minutes = Math.floor((safeSeconds % 3600) / 60)
 
   if (hours > 0) {
     return t
@@ -97,7 +98,13 @@ export function formatDuration(
  * @returns The sleep efficiency as a decimal between 0 and 1 (0 if no time in bed).
  */
 export function calculateSleepEfficiency(sleep: SleepSample): number {
-  if (sleep.timeInBed === 0) return 0
+  if (
+    !Number.isFinite(sleep.timeInBed) ||
+    !Number.isFinite(sleep.timeAsleep) ||
+    sleep.timeInBed <= 0
+  ) {
+    return 0
+  }
   return sleep.timeAsleep / sleep.timeInBed
 }
 
@@ -127,8 +134,12 @@ export function getLastDaysRange(days: number): {
   endDate: string
 } {
   const end = new Date()
-  const start = new Date()
-  start.setDate(start.getDate() - days)
+  const start = new Date(end)
+  const safeDays = Number.isFinite(days) ? Math.trunc(days) : 0
+  start.setDate(start.getDate() - safeDays)
+  if (!Number.isFinite(start.getTime())) {
+    start.setTime(end.getTime())
+  }
   start.setHours(0, 0, 0, 0)
 
   return {

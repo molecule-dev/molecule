@@ -38,7 +38,7 @@
    */
   function toDate(v: Date | string | undefined): Date | undefined {
     if (!v) return undefined
-    if (v instanceof Date) return v
+    if (v instanceof Date) return Number.isNaN(v.getTime()) ? undefined : v
     const d = new Date(v)
     return isNaN(+d) ? undefined : d
   }
@@ -67,10 +67,13 @@
   }
 
   const selectedDate = $derived(toDate(selected))
+  const validMonthProp = $derived(toDate(month))
   // React's `useState` initial value: read once, at mount (`untrack`
   // documents the one-shot read to the compiler).
-  let internalMonth = $state(untrack(() => startOfMonth(month ?? selectedDate ?? new Date())))
-  const visibleMonth = $derived(month ? startOfMonth(month) : internalMonth)
+  let internalMonth = $state(
+    untrack(() => startOfMonth(validMonthProp ?? selectedDate ?? new Date())),
+  )
+  const visibleMonth = $derived(validMonthProp ? startOfMonth(validMonthProp) : internalMonth)
 
   const resolvedLocale = $derived(locale ?? $activeLocale)
   const monthFmt = $derived(
@@ -98,7 +101,7 @@
    */
   function navigate(delta: number): void {
     const next = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + delta, 1)
-    if (!month) internalMonth = next
+    if (!validMonthProp) internalMonth = next
     onMonthChange?.(next)
   }
 

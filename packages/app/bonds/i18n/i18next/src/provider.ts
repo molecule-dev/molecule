@@ -452,16 +452,17 @@ export const createI18nextProvider = (
     },
 
     formatNumber(value: number, options?: NumberFormatOptions): string {
-      const locale = i18n.language
+      if (!Number.isFinite(value)) return ''
+      const locale = i18n.language || defaultLocale
       return new Intl.NumberFormat(locale, options as Intl.NumberFormatOptions).format(value)
     },
 
     formatDate(value: Date | number | string, options?: DateFormatOptions): string {
-      const locale = i18n.language
+      const locale = i18n.language || defaultLocale
       const date = value instanceof Date ? value : new Date(value)
 
       // Handle invalid dates gracefully
-      if (isNaN(date.getTime())) {
+      if (!Number.isFinite(date.getTime())) {
         return i18n.t('i18n.date.invalidDate', { defaultValue: 'Invalid Date' })
       }
 
@@ -479,10 +480,14 @@ export const createI18nextProvider = (
       value: Date | number,
       options?: { unit?: Intl.RelativeTimeFormatUnit },
     ): string {
-      const locale = i18n.language
+      const locale = i18n.language || defaultLocale
       const date = value instanceof Date ? value : new Date(value)
+      const timestamp = date.getTime()
+      if (!Number.isFinite(timestamp)) {
+        return i18n.t('i18n.date.invalidDate', { defaultValue: 'Invalid Date' })
+      }
       const now = Date.now()
-      const diff = date.getTime() - now
+      const diff = timestamp - now
 
       // An explicit unit means "express the difference IN that unit" — convert
       // the millisecond diff before formatting. Previously the raw seconds
@@ -531,7 +536,7 @@ export const createI18nextProvider = (
       values: string[],
       options?: { type?: 'conjunction' | 'disjunction' | 'unit' },
     ): string {
-      const locale = i18n.language
+      const locale = i18n.language || defaultLocale
       return new Intl.ListFormat(locale, { type: options?.type || 'conjunction' }).format(values)
     },
 
@@ -545,7 +550,7 @@ export const createI18nextProvider = (
     },
 
     getDirection(): 'ltr' | 'rtl' {
-      const locale = i18n.language
+      const locale = i18n.language || defaultLocale
       const config = localeConfigs.get(locale)
       // An explicit LocaleConfig.direction wins; otherwise ask i18next, which
       // knows the RTL language set — a hardcoded 'ltr' fallback rendered Arabic/

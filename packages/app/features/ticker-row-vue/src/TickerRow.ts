@@ -75,8 +75,9 @@ export const TickerRow = defineComponent({
     const nameId = useId()
 
     return (): VNode => {
-      const positive = props.changePct !== undefined && props.changePct > 0
-      const negative = props.changePct !== undefined && props.changePct < 0
+      const hasChangePct = props.changePct !== undefined && Number.isFinite(props.changePct)
+      const positive = hasChangePct && props.changePct! > 0
+      const negative = hasChangePct && props.changePct! < 0
       const colorClass = positive ? cm.textSuccess : negative ? cm.textError : undefined
       const arrow = positive ? '▲' : negative ? '▼' : '–'
       const directionLabel = positive
@@ -89,11 +90,13 @@ export const TickerRow = defineComponent({
       // is never both absent when this renders).
       const changeText =
         props.changeDisplay ??
-        new Intl.NumberFormat(locale.value, {
-          style: 'percent',
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        }).format(props.changePct! / 100)
+        (hasChangePct
+          ? new Intl.NumberFormat(locale.value, {
+              style: 'percent',
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            }).format(props.changePct! / 100)
+          : '')
       const icon = slotOrProp(slots.icon, props.icon as VNodeChild | null | undefined)
       const name = slotOrProp(slots.name, props.name as VNodeChild | null | undefined)
       const sparkline = slotOrProp(
@@ -140,7 +143,7 @@ export const TickerRow = defineComponent({
             { class: cm.cn(cm.textSize('sm'), cm.fontWeight('semibold')) },
             slotOrProp(slots.price, props.price as VNodeChild | null | undefined),
           ),
-          ...(props.changeDisplay !== undefined || props.changePct !== undefined
+          ...(props.changeDisplay !== undefined || hasChangePct
             ? [
                 h(
                   'span',

@@ -222,6 +222,18 @@ describe('verifySignature', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
+  it('throws tagged config.notConfigured (503) when AWS_SES_INBOUND_* vars are empty strings', async () => {
+    process.env.AWS_SES_INBOUND_TOPIC_ARN = '   '
+    process.env.AWS_SES_INBOUND_ACCOUNT_ID = ''
+    installFetchMock(() => okCertResponse())
+    const { verifySignature } = await import('../provider.js')
+    const { body } = buildSignedNotification()
+    await expect(verifySignature({}, body)).rejects.toMatchObject({
+      statusCode: 503,
+      errorKey: 'config.notConfigured',
+    })
+  })
+
   it('returns false when SigningCertURL is HTTP (non-TLS)', async () => {
     const fetchSpy = vi.fn(() => okCertResponse())
     vi.stubGlobal('fetch', fetchSpy)

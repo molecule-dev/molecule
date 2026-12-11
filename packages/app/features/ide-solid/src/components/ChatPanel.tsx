@@ -62,16 +62,20 @@ export function ChatPanel(props: ChatPanelProps): JSX.Element {
   const isConversationControlled = (): boolean => props.conversationId !== undefined
 
   const storageKey = (): string => chatConversationStorageKey(props.projectId)
+  let initialSavedId: string | null = null
+  try {
+    initialSavedId = localStorage.getItem(storageKey())
+  } catch (_error) {
+    // localStorage unavailable (private mode, SSR) — start without a saved conversation id.
+  }
   const [internalActiveConversationId, setActiveConversationId] = createSignal<string | null>(
-    localStorage.getItem(storageKey()),
+    initialSavedId,
   )
   // Separate key that only changes on *user-initiated* conversation switches
   // (new chat, select conversation). The backend assigns a conversation ID
   // mid-stream which updates activeConversationId, but must NOT remount
   // ChatInner (that would lose the in-flight messages).
-  const [internalChatKey, setInternalChatKey] = createSignal<string>(
-    localStorage.getItem(storageKey()) ?? 'default',
-  )
+  const [internalChatKey, setInternalChatKey] = createSignal<string>(initialSavedId ?? 'default')
   const [showDropdown, setShowDropdown] = createSignal(false)
   const [conversations, setConversations] = createSignal<ConversationSummary[]>([])
   const [convSearch, setConvSearch] = createSignal('')
@@ -136,8 +140,12 @@ export function ChatPanel(props: ChatPanelProps): JSX.Element {
 
   const persistConversationId = (id: string | null): void => {
     setActiveConversationId(id)
-    if (id) localStorage.setItem(storageKey(), id)
-    else localStorage.removeItem(storageKey())
+    try {
+      if (id) localStorage.setItem(storageKey(), id)
+      else localStorage.removeItem(storageKey())
+    } catch (_error) {
+      // localStorage unavailable — keep the active conversation in memory only.
+    }
   }
 
   // What ChatInner reports a (backend-assigned or switched) conversation id to:

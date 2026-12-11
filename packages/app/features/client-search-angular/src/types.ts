@@ -92,6 +92,23 @@ export interface UseListNavigationOptions {
 
   /** The index active before any key is pressed. `-1` (the default) means none. */
   initialIndex?: number
+
+  /**
+   * Handle `Home`/`End` keys to jump to the first/last item. Defaults to `true`
+   * except inside `<textarea>` elements (where `Home`/`End` preserve cursor
+   * navigation unless explicitly set to `true`). Set `false` to leave `Home`/`End`
+   * untouched in any input.
+   */
+  homeEnd?: boolean
+
+  /** Also trigger `onSelect` on unshifted `Tab`. Defaults to `false`. */
+  selectOnTab?: boolean
+
+  /**
+   * When `true` and `activeIndex === -1` on a non-empty list, `Enter` (and `Tab`
+   * when `selectOnTab` is true) selects the first item (`0`). Defaults to `false`.
+   */
+  selectFirstOnEnter?: boolean
 }
 
 /** What {@link useListNavigation} returns. */

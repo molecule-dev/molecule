@@ -120,7 +120,7 @@ export class ChatTimestamp {
    * @returns False for `NaN` and the infinities.
    */
   protected renderable(): boolean {
-    return Number.isFinite(this.timestamp)
+    return Number.isFinite(this.timestamp) && Math.abs(this.timestamp) <= 8.64e15
   }
 
   /**

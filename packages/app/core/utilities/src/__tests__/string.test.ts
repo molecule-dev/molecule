@@ -64,6 +64,12 @@ describe('isAlphanumeric', () => {
     expect(isAlphanumeric('abcde', { minLength: 3, maxLength: 5 })).toBe(true)
     expect(isAlphanumeric('abcdef', { minLength: 3, maxLength: 5 })).toBe(false)
   })
+
+  it('returns false on invalid length bounds instead of throwing RegExp SyntaxError', () => {
+    expect(isAlphanumeric('abc', { minLength: -1 })).toBe(false)
+    expect(isAlphanumeric('abc', { minLength: 5, maxLength: 2 })).toBe(false)
+    expect(isAlphanumeric('abc', { minLength: Number.NaN })).toBe(false)
+  })
 })
 
 describe('alphanumeric', () => {
@@ -117,6 +123,14 @@ describe('truncate', () => {
   it('honours the total length including suffix', () => {
     const out = truncate('a'.repeat(50), 10)
     expect(out.length).toBe(10)
+  })
+
+  it('never returns longer than maxLength when maxLength is smaller than suffix or non-positive', () => {
+    expect(truncate('hello', 2)).toBe('..')
+    expect(truncate('hello', 3)).toBe('...')
+    expect(truncate('hello', 0)).toBe('')
+    expect(truncate('hello', -5)).toBe('')
+    expect(truncate('hello', Number.NaN)).toBe('')
   })
 })
 

@@ -141,7 +141,7 @@ export function parseItunesDuration(value: string | undefined): number | undefin
 /**
  * Compute a stable identifier when a feed item has neither a GUID nor a link.
  *
- * Uses SHA-1 over `title + '' + publishedAt` to give a deterministic,
+ * Uses SHA-1 over `title + '\x01' + publishedAt` to give a deterministic,
  * compact key. Collisions are tolerable here — this is a deduplication aid,
  * not a security primitive.
  *
@@ -152,7 +152,7 @@ export function parseItunesDuration(value: string | undefined): number | undefin
 export function synthesizeItemId(title: string, publishedAt: string | undefined): string {
   const hash = createHash('sha1')
   hash.update(title)
-  hash.update('')
+  hash.update('\x01')
   hash.update(publishedAt ?? '')
   return hash.digest('hex')
 }

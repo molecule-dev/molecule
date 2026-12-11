@@ -174,4 +174,27 @@ describe('AudioPlayer', () => {
     const without = render({ src: 's' })
     expect(without).not.toContain('audio-player-captions')
   })
+
+  it('clamps negative and non-finite media times to 0:00', () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    const component = mount(AudioPlayer, { target, props: { src: 's' } })
+    flushSync()
+    const audio = target.querySelector('audio')
+    if (!audio) throw new Error('expected <audio>')
+    Object.defineProperty(audio, 'duration', {
+      configurable: true,
+      value: Number.POSITIVE_INFINITY,
+    })
+    Object.defineProperty(audio, 'currentTime', { configurable: true, value: -5 })
+    audio.dispatchEvent(new Event('loadedmetadata'))
+    audio.dispatchEvent(new Event('timeupdate'))
+    flushSync()
+    expect(target.textContent).toContain('0:00 / 0:00')
+    expect(target.textContent).not.toContain('-1:')
+    expect(target.textContent).not.toContain('NaN')
+    expect(target.textContent).not.toContain('Infinity')
+    void unmount(component)
+    target.remove()
+  })
 })

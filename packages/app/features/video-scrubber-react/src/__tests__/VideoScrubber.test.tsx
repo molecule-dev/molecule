@@ -214,6 +214,11 @@ describe('formatFrameNumber', () => {
   it('clamps below zero to #0', () => {
     expect(formatFrameNumber(-5)).toBe('#0')
   })
+
+  it('returns #0 for non-finite values', () => {
+    expect(formatFrameNumber(Number.NaN)).toBe('#0')
+    expect(formatFrameNumber(Number.POSITIVE_INFINITY)).toBe('#0')
+  })
 })
 
 describe('<VideoScrubber>', () => {
@@ -463,6 +468,21 @@ describe('<VideoScrubber>', () => {
     if (!strip) throw new Error('strip missing')
     fireEvent.keyDown(strip, { key: 'ArrowLeft' }) // can't go below 0
     expect(onSeek).toHaveBeenLastCalledWith(0)
+  })
+
+  it('ignores browser modifier-key shortcuts', () => {
+    const onSeek = vi.fn()
+    const { container } = render(
+      <Wrap>
+        <VideoScrubber duration={60} currentTime={5} fps={24} onSeek={onSeek} />
+      </Wrap>,
+    )
+    const strip = container.querySelector<HTMLElement>('[data-mol-id="video-scrubber-strip"]')
+    if (!strip) throw new Error('strip missing')
+    fireEvent.keyDown(strip, { key: 'ArrowLeft', altKey: true })
+    fireEvent.keyDown(strip, { key: 'ArrowRight', metaKey: true })
+    fireEvent.keyDown(strip, { key: 'PageDown', ctrlKey: true })
+    expect(onSeek).not.toHaveBeenCalled()
   })
 
   it('exposes aria-valuenow / valuemax on the strip', () => {

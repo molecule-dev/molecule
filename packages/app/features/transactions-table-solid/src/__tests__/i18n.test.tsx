@@ -186,4 +186,16 @@ describe('TransactionsTable text', () => {
     const markup = mount({ transactions: [row] }).markup()
     expect(markup).toContain('<span aria-hidden="true" class="iconGlyphFont">receipt</span>')
   })
+
+  it('handles invalid dates and non-finite amounts without rendering NaN', () => {
+    const badRow: TransactionRowData = {
+      ...row,
+      id: 't-bad',
+      date: 'not-a-date',
+      amount: Number.NaN,
+    }
+    const markup = mount({ transactions: [badRow] }).markup()
+    expect(markup).not.toContain('Invalid Date')
+    expect(markup).not.toContain('NaN')
+  })
 })

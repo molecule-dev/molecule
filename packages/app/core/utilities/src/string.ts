@@ -26,8 +26,16 @@ export const isAlphanumeric = (value: string, options?: AlphanumericOptions): bo
 
   if (options?.minLength !== undefined || options?.maxLength !== undefined) {
     const min = options.minLength ?? 0
-    const max = options.maxLength ?? ''
-    pattern += `{${min},${max}}`
+    const max = options.maxLength
+    if (
+      !Number.isFinite(min) ||
+      !Number.isInteger(min) ||
+      min < 0 ||
+      (max !== undefined && (!Number.isFinite(max) || !Number.isInteger(max) || max < min))
+    ) {
+      return false
+    }
+    pattern += `{${min},${max ?? ''}}`
   } else {
     pattern += '+'
   }
@@ -67,7 +75,10 @@ export const alphanumeric = (value: string, options?: AlphanumericOptions): stri
  * @returns The original string if within limits, or the truncated string with suffix.
  */
 export const truncate = (value: string, maxLength: number, suffix = '...'): string => {
-  if (!value || value.length <= maxLength) return value
+  if (!value) return value
+  if (Number.isNaN(maxLength) || maxLength <= 0) return ''
+  if (value.length <= maxLength) return value
+  if (maxLength <= suffix.length) return suffix.slice(0, maxLength)
 
   return value.slice(0, maxLength - suffix.length) + suffix
 }

@@ -281,7 +281,12 @@ export const paymentProvider: PaymentProvider = {
       }
 
       const header = (name: string): string | undefined => {
-        const value = request.headers[name]
+        const hdrs = request.headers
+        if (!hdrs) return undefined
+        const direct = hdrs[name]
+        if (direct !== undefined) return Array.isArray(direct) ? direct[0] : direct
+        const found = Object.keys(hdrs).find((k) => k.toLowerCase() === name)
+        const value = found ? hdrs[found] : undefined
         return Array.isArray(value) ? value[0] : value
       }
 

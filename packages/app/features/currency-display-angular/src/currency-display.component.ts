@@ -184,7 +184,14 @@ export class CurrencyDisplay implements CurrencyDisplayProps {
    */
   discount(): Discount | undefined {
     const original = this.originalAmount
-    if (original === undefined || original <= this.amount) return undefined
+    if (
+      original === undefined ||
+      !Number.isFinite(this.amount) ||
+      !Number.isFinite(original) ||
+      !(original > this.amount)
+    ) {
+      return undefined
+    }
     const saved = original - this.amount
     return {
       original,

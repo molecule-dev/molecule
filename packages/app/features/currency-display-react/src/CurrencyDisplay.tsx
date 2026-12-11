@@ -55,7 +55,11 @@ export function CurrencyDisplay({
 }: CurrencyDisplayProps): JSX.Element {
   const cm = getClassMap()
   const fmt = compact ? formatCurrencyCompact : formatCurrency
-  const discounted = originalAmount !== undefined && originalAmount > amount
+  const discounted =
+    originalAmount !== undefined &&
+    Number.isFinite(amount) &&
+    Number.isFinite(originalAmount) &&
+    originalAmount > amount
   const saved = discounted ? originalAmount - amount : 0
   const savedPct = discounted && originalAmount > 0 ? Math.round((saved / originalAmount) * 100) : 0
   return (

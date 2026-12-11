@@ -35,7 +35,7 @@ const CONTROLS_STYLE = 'position: absolute; left: 0px; right: 0px; bottom: 0px'
  * @returns The formatted time.
  */
 function fmtTime(s: number): string {
-  if (!isFinite(s)) return '0:00'
+  if (!Number.isFinite(s) || s < 0) return '0:00'
   const m = Math.floor(s / 60)
   const sec = Math.floor(s % 60)
   return `${m}:${String(sec).padStart(2, '0')}`

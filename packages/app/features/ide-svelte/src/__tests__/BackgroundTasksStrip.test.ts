@@ -110,4 +110,23 @@ describe('background progress', () => {
     expect(container.textContent).not.toContain('failed')
     expect(container.textContent).not.toContain('done')
   })
+
+  it('clamps non-finite task timestamps to 0s', () => {
+    const container = renderStrip([
+      {
+        id: 'bad-time',
+        kind: 'agent',
+        command: 'Check timestamps',
+        status: 'done',
+        startedAt: Number.NaN,
+        finishedAt: Number.NaN,
+      },
+    ])
+    const button = container.querySelector('button')
+    if (!button) throw new Error('missing disclosure button')
+    button.click()
+    flushSync()
+    expect(container.textContent).toContain('done · 0s')
+    expect(container.textContent).not.toContain('NaN')
+  })
 })

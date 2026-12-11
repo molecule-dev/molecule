@@ -45,9 +45,14 @@
 
   const storageKey = $derived(chatConversationStorageKey(props.projectId))
   // Read once, the way React reads its storage-backed state initializer.
-  const storedConversationId = untrack(() =>
-    typeof localStorage === 'undefined' ? null : localStorage.getItem(storageKey),
-  )
+  const storedConversationId = untrack(() => {
+    try {
+      return typeof localStorage === 'undefined' ? null : localStorage.getItem(storageKey)
+    } catch (_error) {
+      // localStorage unavailable (private mode, SSR) — start without a saved conversation id.
+      return null
+    }
+  })
 
   // The panel owns its conversation unless the host controls it (`undefined`
   // is the switch; `null` is a valid controlled "no conversation").
@@ -116,9 +121,13 @@
    */
   function persistConversationId(id: string | null): void {
     internalActiveConversationId = id
-    if (typeof localStorage === 'undefined') return
-    if (id) localStorage.setItem(storageKey, id)
-    else localStorage.removeItem(storageKey)
+    try {
+      if (typeof localStorage === 'undefined') return
+      if (id) localStorage.setItem(storageKey, id)
+      else localStorage.removeItem(storageKey)
+    } catch (_error) {
+      // localStorage unavailable — keep the active conversation in memory only.
+    }
   }
 
   /**

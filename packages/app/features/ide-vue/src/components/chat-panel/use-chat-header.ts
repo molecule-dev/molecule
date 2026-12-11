@@ -99,8 +99,14 @@ export function createChatHeader(ctx: ChatPanelCtx): ChatHeaderSlice {
   const { props, env } = ctx
   // React's `useState(() => localStorage.getItem(storageKey))` initializers.
   const initialStorageKey = chatConversationStorageKey(props.projectId)
-  const internalActiveConversationId = ref<string | null>(localStorage.getItem(initialStorageKey))
-  const internalChatKey = ref<string>(localStorage.getItem(initialStorageKey) ?? 'default')
+  let initialSavedId: string | null = null
+  try {
+    initialSavedId = localStorage.getItem(initialStorageKey)
+  } catch (_error) {
+    // localStorage unavailable (private mode, SSR) — start without a saved conversation id.
+  }
+  const internalActiveConversationId = ref<string | null>(initialSavedId)
+  const internalChatKey = ref<string>(initialSavedId ?? 'default')
   const showDropdown = ref(false)
   const conversations = ref<ConversationSummary[]>([])
   const convSearch = ref('')
@@ -147,8 +153,12 @@ export function createChatHeader(ctx: ChatPanelCtx): ChatHeaderSlice {
   function persistConversationId(id: string | null): void {
     internalActiveConversationId.value = id
     const storageKey = chatConversationStorageKey(props.projectId)
-    if (id) localStorage.setItem(storageKey, id)
-    else localStorage.removeItem(storageKey)
+    try {
+      if (id) localStorage.setItem(storageKey, id)
+      else localStorage.removeItem(storageKey)
+    } catch (_error) {
+      // localStorage unavailable — keep the active conversation in memory only.
+    }
   }
 
   /**

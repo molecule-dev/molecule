@@ -192,6 +192,18 @@ describe('authenticateWebhook', () => {
     ).toBe(false)
   })
 
+  it('falls back to the default tolerance when the configured value is blank or non-positive', () => {
+    vi.stubEnv('REVENUECAT_WEBHOOK_SIGNING_SECRET', SECRET)
+    for (const bad of ['', '   ', '0', '-60']) {
+      mockGetConfig.mockImplementation((key: string, defaultValue?: unknown) =>
+        key === 'REVENUECAT_WEBHOOK_TOLERANCE_SECONDS' ? bad : defaultValue,
+      )
+      expect(
+        authenticateWebhook(body, { 'x-revenuecat-webhook-signature': sign(body, T - 120) }, NOW),
+      ).toBe(true)
+    }
+  })
+
   it('reads the env on EVERY call, so a late-resolved secret is honoured', () => {
     expect(() => authenticateWebhook(body, {}, NOW)).toThrow()
     vi.stubEnv('REVENUECAT_WEBHOOK_AUTHORIZATION', 'Bearer shared')

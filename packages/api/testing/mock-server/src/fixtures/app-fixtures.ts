@@ -268,7 +268,7 @@ function fixturesFingerprint(fixturesDir: string): string {
  * @returns The loaded pool, or undefined if directory missing/empty
  */
 export function getAppDataPool(fixturesDir: string, appType: string): AppDataPool | undefined {
-  const key = `${appType} ${fixturesDir}`
+  const key = `${appType}\0${fixturesDir}`
   const fingerprint = fixturesFingerprint(fixturesDir)
   const cached = poolCache.get(key)
   if (cached && cached.fingerprint === fingerprint) return cached.pool

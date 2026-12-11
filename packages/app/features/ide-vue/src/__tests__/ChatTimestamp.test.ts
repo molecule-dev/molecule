@@ -94,4 +94,9 @@ describe('ChatTimestamp', () => {
     await nextTick()
     expect(label()).toBe('il y a 5 minutes')
   })
+
+  it('renders nothing for out-of-range timestamps', () => {
+    const host = mount(undefined, () => h(ChatTimestamp, { timestamp: 1e16 }))
+    expect(host.querySelector('[data-mol-id="chat-timestamp"]')).toBeNull()
+  })
 })

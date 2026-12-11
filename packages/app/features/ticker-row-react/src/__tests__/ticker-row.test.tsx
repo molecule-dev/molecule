@@ -195,4 +195,21 @@ describe('TickerRow', () => {
     expect(host.querySelector('button')).toBeNull()
     expect(host.querySelector('div')?.getAttribute('style') ?? '').not.toContain('relative')
   })
+
+  it('ignores non-finite changePct values', () => {
+    const nanMarkup = html(
+      createElement(TickerRow, { symbol: 'BTC', price: '$1', changePct: Number.NaN }),
+    )
+    expect(nanMarkup).not.toContain('NaN')
+    expect(nanMarkup).not.toContain('%')
+    const infMarkup = html(
+      createElement(TickerRow, {
+        symbol: 'BTC',
+        price: '$1',
+        changePct: Number.POSITIVE_INFINITY,
+      }),
+    )
+    expect(infMarkup).not.toContain('Infinity')
+    expect(infMarkup).not.toContain('%')
+  })
 })

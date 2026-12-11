@@ -10,7 +10,7 @@
  * @module
  */
 
-import { onMounted } from 'vue'
+import { onMounted, onUnmounted } from 'vue'
 
 import { composerKeyAction, SOUND_EVENTS, wrapIdx } from '@molecule/app-ide-panel-logic/panels'
 
@@ -194,6 +194,8 @@ export function createChatKeyboard(ctx: ChatCtx): ChatKeyboardSlice {
       1: () => {
         // Attach native keydown listener directly to the textarea element, once
         // per mount — the element is created by this component's own render.
+        let attachedTa: HTMLTextAreaElement | null = null
+        let attachedHandler: ((e: KeyboardEvent) => void) | null = null
         onMounted(() => {
           const ta = ctx.composer.textareaRef.current
           if (!ta) return
@@ -205,6 +207,15 @@ export function createChatKeyboard(ctx: ChatCtx): ChatKeyboardSlice {
             handleNativeKeyDown(e)
           }
           ta.addEventListener('keydown', handler)
+          attachedTa = ta
+          attachedHandler = handler
+        })
+        onUnmounted(() => {
+          if (attachedTa && attachedHandler) {
+            attachedTa.removeEventListener('keydown', attachedHandler)
+            attachedTa = null
+            attachedHandler = null
+          }
         })
       },
     },
