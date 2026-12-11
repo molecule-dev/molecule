@@ -425,9 +425,10 @@ fn wire_report(native: QueryResult) -> Value {
             .map(|(key, value)| {
                 let json = match value {
                     Cell::Json(array) => array,
+                    Cell::Integer(value) => Value::from(value),
                     Cell::Null => Value::Null,
                     Cell::Text(text) => Value::String(text),
-                    _ => panic!("expected an array, text, or a scalar NULL on {key}"),
+                    _ => panic!("unexpected PostgreSQL wire value on {key}"),
                 };
                 (key, json)
             })
@@ -486,6 +487,54 @@ async fn postgres_ranges_match_published_text_and_nested_bounds() {
         native["rows"][0]["custom_bounds"],
         r#"[0:1]={"[1,4)","[1,4)"}"#
     );
+}
+
+#[tokio::test]
+#[ignore = "requires isolated live PostgreSQL and the pinned published database provider"]
+async fn postgres_identifiers_match_published_scalar_and_array_values() {
+    let url = test_url();
+    let postgres = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    let query = r#"
+        SELECT '4294967295'::oid AS object_id,
+               ARRAY[['4294967295'::oid, NULL], ['0'::oid, '22'::oid]] AS object_ids,
+               '4294967295'::xid AS transaction_id,
+               '2'::cid AS command_id,
+               '(4294967295,65535)'::tid AS tuple_id,
+               '18446744073709551615'::xid8 AS wide_transaction_id,
+               'a/b1234567'::pg_lsn AS log_sequence,
+               '20/1'::pg_lsn AS short_log_sequence,
+               '1 2 4294967295'::oidvector AS oid_vector,
+               '-32768 -2 32767'::int2vector AS short_vector,
+               ''::int2vector AS empty_vector,
+               ARRAY['123'::xid, NULL] AS transaction_ids,
+               ARRAY['2'::cid, NULL] AS command_ids,
+               ARRAY['(7,4)'::tid, NULL] AS tuple_ids,
+               ARRAY['123'::xid8, NULL] AS wide_transaction_ids,
+               ARRAY['A/B1234567'::pg_lsn, NULL] AS log_sequences,
+               '[0:1]={"1 2",NULL}'::oidvector[] AS bounded_vectors,
+               ARRAY['1 -2'::int2vector, ''::int2vector, NULL] AS short_vectors,
+               ARRAY[]::pg_lsn[] AS empty_log_sequences,
+               NULL::xid AS missing
+    "#;
+    let plain = postgres.query(query, &[]).await;
+    let bound = postgres
+        .query(
+            &format!("{query} WHERE $1::text = 'rust-identifiers'"),
+            &[Parameter::Text("rust-identifiers")],
+        )
+        .await;
+    postgres.close().await;
+    let reference = decode_reference(published_result(url, query.to_owned()).await.unwrap());
+    assert_eq!(wire_report(plain.unwrap()), reference);
+    assert_eq!(wire_report(bound.unwrap()), reference);
+    let row = &reference["rows"][0];
+    assert_eq!(row["object_ids"], json!([[4294967295u64, null], [0, 22]]));
+    assert_eq!(row["wide_transaction_id"], "18446744073709551615");
+    assert_eq!(row["short_log_sequence"], "20/1");
+    assert_eq!(row["bounded_vectors"], r#"[0:1]={"1 2",NULL}"#);
+    assert_eq!(row["short_vectors"], r#"{"1 -2","",NULL}"#);
 }
 
 async fn published_result(url: String, query: String) -> io::Result<Output> {

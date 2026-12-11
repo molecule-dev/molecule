@@ -21,7 +21,8 @@ use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use serde_json::{Map, Value};
 use sqlx::postgres::{
     PgColumn, PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode, PgTypeInfo, PgTypeKind,
-    PgValueFormat, PgValueRef, types::PgInterval,
+    PgValueFormat, PgValueRef,
+    types::{Oid, PgInterval},
 };
 use sqlx::{
     Column, ConnectOptions, Connection as _, Either, Executor, Row as _, Statement as _, Type,
@@ -34,6 +35,7 @@ use crate::FailureReporter;
 use crate::adapter::{implement_pool, register_database_lifecycle};
 
 mod binary_array;
+mod identifiers;
 mod inspection;
 mod network_array;
 mod numeric;
@@ -575,12 +577,15 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
                 parse_opaque_array(raw, index, oid, parse_text_value)?
             } else if let Some(display) = ranges::Display::for_type(column.type_info()) {
                 display.decode(raw, index)?
+            } else if let Some(display) = identifiers::Display::for_type(column.type_info()) {
+                display.decode(raw, index)?
             } else {
                 match column.type_info().name() {
                     "BOOL" => Cell::Boolean(row.try_get(index)?),
                     "INT2" => Cell::Integer(i64::from(row.try_get::<i16, _>(index)?)),
                     "INT4" => Cell::Integer(i64::from(row.try_get::<i32, _>(index)?)),
                     "INT8" => Cell::Integer(row.try_get(index)?),
+                    "OID" => Cell::Integer(i64::from(row.try_get::<Oid, _>(index)?.0)),
                     "FLOAT4" => Cell::Float(f64::from(row.try_get::<f32, _>(index)?)),
                     "FLOAT8" => Cell::Float(row.try_get(index)?),
                     "BYTEA" => Cell::Bytes(row.try_get(index)?),
@@ -621,6 +626,7 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
                     "INT8[]" => {
                         parse_array::<i64>(row, index, |item| Value::String(item.to_string()))?
                     }
+                    "OID[]" => parse_array::<Oid>(row, index, |item| Value::from(item.0))?,
                     "FLOAT4[]" => parse_array::<f32>(row, index, |item| {
                         // The pg text protocol exposes the shortest float4 decimal.
                         item.to_string()
@@ -987,6 +993,7 @@ fn array_element_decoder(oid: u32) -> Option<ArrayElementDecoder> {
         21 => |bytes| Some(Value::from(i16::from_be_bytes(bytes.try_into().ok()?))),
         23 => |bytes| Some(Value::from(i32::from_be_bytes(bytes.try_into().ok()?))),
         25 | 1042 | 1043 => |bytes| Some(Value::from(std::str::from_utf8(bytes).ok()?)),
+        26 => |bytes| Some(Value::from(u32::from_be_bytes(bytes.try_into().ok()?))),
         114 => |bytes| serde_json::from_slice(bytes).ok(),
         700 => |bytes| {
             Some(
