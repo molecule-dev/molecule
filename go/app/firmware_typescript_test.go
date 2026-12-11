@@ -12,7 +12,7 @@ import (
 
 type publishedFirmware struct{ FirmwareID, RolloutID string }
 
-func publishedFirmwareState(t *testing.T, dsn, owner, version, target, foreign string) publishedFirmware {
+func publishedFirmwareState(t *testing.T, dsn, owner, foreignOwner, version, rollout, target, foreign string) publishedFirmware {
 	t.Helper()
 	reference := os.Getenv("MOLECULE_TEST_FIRMWARE_NODE_DIR")
 	if reference == "" {
@@ -25,13 +25,13 @@ func publishedFirmwareState(t *testing.T, dsn, owner, version, target, foreign s
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-const [fixture, owner, goVersion, target, foreign] = process.argv.slice(1);
+const [fixture, owner, foreignOwner, goVersion, goRollout, target, foreign] = process.argv.slice(1);
 const load = name => import(pathToFileURL(join(fixture,'node_modules','@molecule',name,'dist','index.js')));
 const {setPool,setStore} = await load('api-database');
 const {createPool,createStore} = await load('api-database-postgresql');
 const {
   createFirmwareForOwner, createRolloutForOwner, getFirmwareForOwner, listFirmwareForOwner,
-  publishFirmwareForOwner, updateFirmwareForOwner,
+  listRolloutsForOwner, publishFirmwareForOwner, recordRolloutDeviceStatus, updateFirmwareForOwner,
 } = await load('api-resource-firmware');
 const pool = createPool({connectionString:process.env.GO_REFERENCE_DATABASE_URL});
 setPool(pool);
@@ -41,6 +41,13 @@ try {
   assert.equal(shared.version,'go-v2');
   assert.equal(shared.status,'published');
   assert.equal(new Date(shared.released_at).toISOString(),new Date(shared.updated_at).toISOString());
+  const rollouts = await listRolloutsForOwner(owner,{firmware_id:goVersion.toUpperCase(),status:'canceled'});
+  assert.equal(rollouts.length,1);
+  assert.equal(rollouts[0].id,goRollout);
+  assert.equal(rollouts[0].completed_count,2);
+  assert.equal(rollouts[0].failed_count,0);
+  assert.equal(rollouts[0].progress_percent,100);
+  assert.deepEqual(await listRolloutsForOwner(foreignOwner,{firmware_id:goVersion}),[]);
   const draft = await createFirmwareForOwner(owner,{version:'go-reference-next',device_type:'go-target'});
   assert.equal(draft.status,'draft');
   assert.equal(draft.released_at,null);
@@ -60,6 +67,9 @@ try {
   assert.deepEqual(created.targets,[target]);
   assert.equal(created.rollout.target_count,1);
   assert.equal(created.rollout.fleet_id,null);
+  const report = {rolloutId:created.rollout.id.toUpperCase(),deviceId:target.toUpperCase(),status:'in_progress'};
+  assert.deepEqual(await recordRolloutDeviceStatus({...report,ownerId:foreignOwner}),{ok:false,reason:'task_not_found'});
+  assert.deepEqual(await recordRolloutDeviceStatus({...report,ownerId:owner}),{ok:true});
   process.stdout.write(JSON.stringify({FirmwareID:release.id,RolloutID:created.rollout.id}));
 } finally {
   await pool.end();
@@ -67,7 +77,7 @@ try {
 `
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", script, reference, owner, version, target, foreign)
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", script, reference, owner, foreignOwner, version, rollout, target, foreign)
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "TZ=UTC", "GO_REFERENCE_DATABASE_URL=" + dsn}
 	wire, err := command.Output()
 	var result publishedFirmware

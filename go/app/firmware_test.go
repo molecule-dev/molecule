@@ -285,11 +285,16 @@ func firmwareHTTP(t *testing.T, pool database.Pool, dsn string) {
 	if dsn != "" {
 		t.Run("published_interoperability", func(t *testing.T) {
 			f.t = t
-			ready := publishedFirmwareState(t, dsn, ownerID, version.ID, aID, bID)
+			ready := publishedFirmwareState(t, dsn, ownerID, otherID, version.ID, rollout.ID, aID, bID)
 			listing := root + "/rollouts/list?firmware_id=" + ready.FirmwareID
 			if json.Unmarshal(f.call(200, "GET", listing, owner, "").Body.Bytes(), &listed) != nil ||
-				len(listed) != 1 || listed[0].ID != ready.RolloutID || listed[0].TargetCount != 1 || listed[0].CompletedCount != 0 {
+				len(listed) != 1 || listed[0].ID != ready.RolloutID || listed[0].Status != firmware.Active ||
+				listed[0].TargetCount != 1 || listed[0].CompletedCount != 0 || listed[0].ProgressPercent != 0 {
 				t.Fatal("Go did not recognize the rollout recorded by the published firmware service")
+			}
+			status, err := pool.Query(t.Context(), `SELECT "status", "completed_at" FROM "firmware_update_tasks" WHERE "rollout_id"=$1 AND "device_id"=$2`, ready.RolloutID, aID)
+			if err != nil || len(status.Values) != 1 || status.Values[0][0] != "in_progress" || status.Values[0][1] != nil {
+				t.Fatal("the published progress report did not persist the expected Go task state")
 			}
 			f.call(200, "POST", root+"/rollouts/"+ready.RolloutID+"/devices/"+aID+"/status", "go-device-a", `{"status":"completed"}`)
 			if json.Unmarshal(f.call(200, "GET", listing, owner, "").Body.Bytes(), &listed) != nil || len(listed) != 1 ||
