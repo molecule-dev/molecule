@@ -316,6 +316,10 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 					guarded = guarded || strings.Contains(string(output), "molecule resource is server-only") ||
 						strings.Contains(string(output), "molecule http-middleware is server-only")
 				}
+				if name == "resource-article" || name == "resource-comment" {
+					// Both resources import the user summaries that they expose to callers.
+					guarded = guarded || strings.Contains(string(output), "molecule resource-user is server-only")
+				}
 				if name == "templating-mjml" {
 					guarded = guarded || strings.Contains(string(output), "molecule templating-handlebars is server-only")
 				}
