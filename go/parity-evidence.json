@@ -12504,6 +12504,18 @@
         "path": "go/bonds/payments/capture/published_typescript_test.go",
         "case": "TestPublishedTypeScriptCaptureCardAndRefund",
         "receipt": "go/evidence/local-live-capture-card-refund-f104fc8528.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/payments/capture/capture_test.go",
+        "case": "TestCaptureSignedNotificationBoundaries",
+        "receipt": "go/evidence/local-live-capture-owner-and-production-f2c37fdd18.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/payments/capture/published_typescript_test.go",
+        "case": "TestPublishedTypeScriptCaptureCardAndRefund",
+        "receipt": "go/evidence/local-live-capture-owner-and-production-f2c37fdd18.json"
       }
     ]
   },
@@ -17338,6 +17350,18 @@
         "path": "go/app/meeting_typescript_test.go",
         "case": "TestPublishedMeetingHTTPSharedPostgreSQL/go-schema",
         "receipt": "go/evidence/local-live-meeting-mixed-404d8dc09b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/meeting_typescript_test.go",
+        "case": "TestPublishedMeetingHTTPSharedPostgreSQL/typescript-schema",
+        "receipt": "go/evidence/local-live-meeting-local-time-0790bfde55.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/meeting_typescript_test.go",
+        "case": "TestPublishedMeetingHTTPSharedPostgreSQL/go-schema",
+        "receipt": "go/evidence/local-live-meeting-local-time-0790bfde55.json"
       }
     ]
   },
