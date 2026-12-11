@@ -374,14 +374,14 @@ func plan(doc Document, options Options) (Resolution, float64, int, Format, erro
 	if format == "" {
 		format = Lottie
 	}
-	if !(fps >= 1 && fps <= 120) || !(doc.Duration >= 0 && doc.Duration <= 120) || doc.Width <= 0 || doc.Height <= 0 ||
+	if !(fps >= 1 && fps <= 120) || !(doc.Duration > 0 && doc.Duration <= 120) || doc.Width <= 0 || doc.Height <= 0 ||
 		resolution.Width <= 0 || resolution.Height <= 0 || resolution.Width > 4096 || resolution.Height > 4096 ||
 		resolution.Width*resolution.Height > 16<<20 || (format == MP4 && (resolution.Width%2 != 0 || resolution.Height%2 != 0)) {
 		return Resolution{}, 0, 0, "", ErrDocument
 	}
-	frames := int(math.Floor(fps * doc.Duration))
+	frames := max(1, int(math.Floor(fps*doc.Duration)))
 	count := 0
-	if frames > 3600 || format != Lottie && frames < 1 || format != Lottie && format != GIF && format != MP4 ||
+	if frames > 3600 || format != Lottie && format != GIF && format != MP4 ||
 		validateLayers(doc.Layers, 0, &count) != nil || frames*max(1, count) > 64_000 {
 		return Resolution{}, 0, 0, "", ErrDocument
 	}

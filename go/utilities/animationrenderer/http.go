@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 )
@@ -138,9 +139,18 @@ func (q *Queue) serveJob(w http.ResponseWriter, r *http.Request, owner string) {
 	cancel := r.Method == http.MethodDelete
 	cancelled := cancel && q.cancelJob(job)
 	snapshot := job.snapshot
+	result := job.result
 	q.mu.Unlock()
 	switch {
 	case !cancel:
+		if download := r.URL.Query()["download"]; len(download) == 1 && download[0] == "1" && snapshot.Status == Complete {
+			w.Header().Set("Content-Type", result.ContentType)
+			w.Header().Set("Content-Length", strconv.Itoa(len(result.Buffer)))
+			w.Header().Set("Content-Disposition", "attachment; filename="+strconv.Quote(id+"."+result.Extension))
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(result.Buffer)
+			return
+		}
 		writeAnimationJSON(w, http.StatusOK, snapshot)
 	case cancelled:
 		writeAnimationJSON(w, http.StatusOK, struct {
