@@ -14,7 +14,17 @@ import (
 )
 
 func Validate(message emails.Message) error {
-	if len(message.To) == 0 || !OneLine(message.Subject) || message.Text == "" && message.HTML == "" {
+	return validate(message, false)
+}
+
+// ValidateMIME accepts file attachments as the only content of a MIME message.
+func ValidateMIME(message emails.Message) error {
+	return validate(message, true)
+}
+
+func validate(message emails.Message, allowAttachmentOnly bool) error {
+	if len(message.To) == 0 || !OneLine(message.Subject) || message.Text == "" && message.HTML == "" &&
+		(!allowAttachmentOnly || len(message.Attachments) == 0) {
 		return errors.New("email: recipient, single-line subject and body are required")
 	}
 	addresses := slices.Concat([]mail.Address{message.From}, message.To, message.CC, message.BCC)

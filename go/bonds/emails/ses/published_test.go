@@ -39,6 +39,16 @@ func TestPublishedSESMail(t *testing.T) {
 	if !filepath.IsAbs(dir) {
 		t.Fatal("use an absolute SES reference path")
 	}
+	for _, fixture := range []struct {
+		name  string
+		parts int
+	}{{"inline-and-regular", 4}, {"attachment-only", 1}, {"attachments-only", 2}} {
+		t.Run(fixture.name, func(t *testing.T) { verifyPublishedSESMail(t, dir, fixture.name, fixture.parts) })
+	}
+}
+
+func verifyPublishedSESMail(t *testing.T, dir, fixture string, expectedParts int) {
+	t.Helper()
 	type envelope struct {
 		FromEmailAddress string
 		Destination      struct{ ToAddresses []string }
@@ -77,11 +87,18 @@ func TestPublishedSESMail(t *testing.T) {
 			{Filename: "go-file.txt", Content: []byte("go attachment"), MIMEType: "text/plain"},
 		},
 	}
+	if fixture != "inline-and-regular" {
+		message.Text, message.HTML = "", ""
+		message.Attachments[0].ContentID = ""
+		if fixture == "attachment-only" {
+			message.Attachments = message.Attachments[1:]
+		}
+	}
 	native, err := provider.SendMail(t.Context(), message)
 	if err != nil {
 		t.Fatal("Go SES email fixture did not send")
 	}
-	command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", publishedSESProgram)
+	command := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", publishedSESProgram, fixture)
 	command.Dir = dir
 	command.Env = []string{"PATH=" + os.Getenv("PATH"), "AWS_ACCESS_KEY_ID=go-fixture", "AWS_SECRET_ACCESS_KEY=go-synthetic-aws",
 		"AWS_REGION=us-west-2", "AWS_EC2_METADATA_DISABLED=true",
@@ -99,7 +116,7 @@ func TestPublishedSESMail(t *testing.T) {
 		t.Fatal("Go did not preserve the To, CC, and BCC addresses in the SES envelope")
 	}
 	a, b := parseNormalizedMail(t, first.Content.Raw.Data), parseNormalizedMail(t, second.Content.Raw.Data)
-	if !reflect.DeepEqual(a, b) || len(a.Parts) != 4 {
+	if !reflect.DeepEqual(a, b) || len(a.Parts) != expectedParts {
 		t.Fatal("Go and the published SES transport composed different MIME parts")
 	}
 }
@@ -163,10 +180,18 @@ const publishedSESProgram = `
 import {sendMail} from '@molecule/api-emails-ses';
 process.env.AWS_SES_REGION='us-west-2';
 process.env.AWS_SES_ENDPOINT=process.env.GO_SES_ENDPOINT;
-const result=await sendMail({from:{name:'Go sender',address:'go-from@example.test'},replyTo:'go-reply@example.test',
+const message={from:{name:'Go sender',address:'go-from@example.test'},replyTo:'go-reply@example.test',
   to:'go-to@example.test',cc:'go-cc@example.test',bcc:'go-bcc@example.test',subject:'Go résumé',text:'Go plain',
   html:'<p>Go image <img src="cid:go-logo" /></p>',attachments:[
     {filename:'go-logo.png',content:Buffer.from('go-synthetic-image'),contentType:'image/png',cid:'go-logo'},
-    {filename:'go-file.txt',content:Buffer.from('go attachment'),contentType:'text/plain'}]});
+    {filename:'go-file.txt',content:Buffer.from('go attachment'),contentType:'text/plain'}]};
+const fixture=process.argv[1];
+if (fixture !== 'inline-and-regular') {
+  delete message.text;
+  delete message.html;
+  delete message.attachments[0].cid;
+  if (fixture === 'attachment-only') message.attachments.shift();
+}
+const result=await sendMail(message);
 process.stdout.write(JSON.stringify(result));
 `

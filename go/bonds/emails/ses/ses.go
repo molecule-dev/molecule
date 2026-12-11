@@ -96,7 +96,7 @@ func Open(ctx context.Context, config Config) (*Provider, error) {
 }
 
 func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails.Result, error) {
-	if err := emailwire.Validate(message); err != nil {
+	if err := emailwire.ValidateMIME(message); err != nil {
 		return emails.Result{}, err
 	}
 	var recipients []string

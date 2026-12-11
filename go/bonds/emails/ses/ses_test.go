@@ -237,12 +237,23 @@ func TestSESMailboxSimulatorLive(t *testing.T) {
 		t.Skip("no verified sender is configured for the AWS mailbox simulator")
 	}
 	recipient := mail.Address{Address: "success@simulator.amazonses.com"}
-	result, err := provider.SendMail(ctx, emails.Message{From: from, To: []mail.Address{recipient},
-		Subject: "go-Sandbox SES fixture", Text: "Synthetic Molecule delivery to the AWS mailbox simulator."})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(result.Accepted, []string{recipient.Address}) || len(result.Rejected) != 0 || result.MessageID == "" {
-		t.Fatal("SES mailbox simulator did not confirm delivery acceptance")
+	for _, test := range []struct {
+		name        string
+		text        string
+		attachments []emails.Attachment
+	}{
+		{name: "plain-body", text: "Synthetic Molecule delivery to the AWS mailbox simulator."},
+		{name: "attachment-only", attachments: []emails.Attachment{{Filename: "go-ses-simulator.txt", MIMEType: "text/plain", Content: []byte("Go fixture")}}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			result, err := provider.SendMail(ctx, emails.Message{From: from, To: []mail.Address{recipient},
+				Subject: "go-Sandbox SES " + test.name, Text: test.text, Attachments: test.attachments})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(result.Accepted, []string{recipient.Address}) || len(result.Rejected) != 0 || result.MessageID == "" {
+				t.Fatal("SES mailbox simulator did not confirm delivery acceptance")
+			}
+		})
 	}
 }

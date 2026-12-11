@@ -26,7 +26,8 @@ func MIMEMessage(message emails.Message, id string) (*bytes.Buffer, error) {
 
 // MIMEMessageWithHeaders accepts ordered repeat values for additional headers.
 func MIMEMessageWithHeaders(message emails.Message, id string, repeated map[string][]string) (*bytes.Buffer, error) {
-	if strings.ContainsAny(message.Subject, "\r\n\x00") || message.Text == "" && message.HTML == "" {
+	hasBody := message.Text != "" || message.HTML != ""
+	if strings.ContainsAny(message.Subject, "\r\n\x00") || !hasBody && len(message.Attachments) == 0 {
 		return nil, errors.New("email: invalid subject or empty body")
 	}
 	if err := ValidateHeaders(message.Headers); err != nil {
@@ -75,34 +76,54 @@ func MIMEMessageWithHeaders(message emails.Message, id string, repeated map[stri
 			attached = append(attached, file)
 		}
 	}
-	body, header, err := bodyPart(message.Text, message.HTML, related)
-	if err != nil {
-		return nil, err
-	}
-	if len(attached) == 0 {
-		for header, values := range header {
-			for _, value := range values {
-				fmt.Fprintf(out, "%s: %s\r\n", header, value)
-			}
-		}
-		out.WriteString("\r\n")
-		out.Write(body)
-		return out, nil
-	}
-	mixed := multipart.NewWriter(out)
-	fmt.Fprintf(out, "Content-Type: %s\r\n\r\n", mime.FormatMediaType("multipart/mixed", map[string]string{"boundary": mixed.Boundary()}))
-	if err = writePart(mixed, header, body); err != nil {
-		return nil, err
-	}
-	for _, file := range attached {
-		if err = attachment(mixed, file); err != nil {
+	var body []byte
+	var header textproto.MIMEHeader
+	if hasBody {
+		var err error
+		body, header, err = bodyPart(message.Text, message.HTML, related)
+		if err != nil {
 			return nil, err
 		}
 	}
-	if err = mixed.Close(); err != nil {
+	if len(attached) == 0 {
+		writeRootHeaders(out, header)
+		out.Write(body)
+		return out, nil
+	}
+	if !hasBody && len(attached) == 1 {
+		file := attached[0]
+		header, err := attachmentHeaders(file)
+		if err != nil {
+			return nil, err
+		}
+		writeRootHeaders(out, header)
+		return out, writeAttachment(out, file.Content)
+	}
+	mixed := multipart.NewWriter(out)
+	fmt.Fprintf(out, "Content-Type: %s\r\n\r\n", mime.FormatMediaType("multipart/mixed", map[string]string{"boundary": mixed.Boundary()}))
+	if hasBody {
+		if err := writePart(mixed, header, body); err != nil {
+			return nil, err
+		}
+	}
+	for _, file := range attached {
+		if err := attachment(mixed, file); err != nil {
+			return nil, err
+		}
+	}
+	if err := mixed.Close(); err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+func writeRootHeaders(out *bytes.Buffer, headers textproto.MIMEHeader) {
+	for _, key := range slices.Sorted(maps.Keys(headers)) {
+		for _, value := range headers[key] {
+			fmt.Fprintf(out, "%s: %s\r\n", key, value)
+		}
+	}
+	out.WriteString("\r\n")
 }
 
 func addressHeader(w io.Writer, name string, addresses []mail.Address) {
@@ -184,8 +205,20 @@ func quote(body *bytes.Buffer, content string) []byte {
 }
 
 func attachment(parent *multipart.Writer, data emails.Attachment) error {
+	header, err := attachmentHeaders(data)
+	if err != nil {
+		return err
+	}
+	part, err := parent.CreatePart(header)
+	if err != nil {
+		return err
+	}
+	return writeAttachment(part, data.Content)
+}
+
+func attachmentHeaders(data emails.Attachment) (textproto.MIMEHeader, error) {
 	if data.Filename == "" || strings.ContainsAny(data.Filename+data.ContentID, "\r\n\x00") {
-		return errors.New("email: invalid attachment metadata")
+		return nil, errors.New("email: invalid attachment metadata")
 	}
 	kind := data.MIMEType
 	if kind == "" {
@@ -193,7 +226,7 @@ func attachment(parent *multipart.Writer, data emails.Attachment) error {
 	}
 	parsed, params, err := mime.ParseMediaType(kind)
 	if err != nil {
-		return errors.New("email: invalid attachment MIME type")
+		return nil, errors.New("email: invalid attachment MIME type")
 	}
 	delivery := "attachment"
 	if data.ContentID != "" && strings.HasPrefix(parsed, "image/") {
@@ -207,13 +240,13 @@ func attachment(parent *multipart.Writer, data emails.Attachment) error {
 	if data.ContentID != "" {
 		header.Set("Content-ID", "<"+strings.ReplaceAll(strings.ReplaceAll(data.ContentID, "<", ""), ">", "")+">")
 	}
-	part, err := parent.CreatePart(header)
-	if err != nil {
-		return err
-	}
-	for offset := 0; offset < len(data.Content); offset += 57 {
-		end := min(offset+57, len(data.Content))
-		if _, err = io.WriteString(part, base64.StdEncoding.EncodeToString(data.Content[offset:end])+"\r\n"); err != nil {
+	return header, nil
+}
+
+func writeAttachment(part io.Writer, content []byte) error {
+	for offset := 0; offset < len(content); offset += 57 {
+		end := min(offset+57, len(content))
+		if _, err := io.WriteString(part, base64.StdEncoding.EncodeToString(content[offset:end])+"\r\n"); err != nil {
 			return err
 		}
 	}
