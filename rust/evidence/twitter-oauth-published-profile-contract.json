@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "72135b8425878cc8511479770d2e795182d981ff",
+  "sourceTree": "51d9cb44458b907b911fbbaf69f48b108829dcdf",
+  "verifiedAt": "2026-12-11T09:23:27Z",
+  "environment": "saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "stub-server",
+  "cases": ["social_oauth_matches_published_providers_against_loopback"],
+  "referencePackages": {
+    "@molecule/api-oauth-twitter": "1.2.4",
+    "@molecule/api-http-fetch": "1.0.4"
+  },
+  "scope": "Published X and native Rust matched setup metadata, PKCE authorization, Basic-authenticated form exchange, profile field selection, username fallback, avatar transformation, unverified email, HTTP refusals, and secret-free failure events. The native test also verifies that unexpected credential fields are removed from stored profile data."
+}
