@@ -24263,6 +24263,30 @@
           "path": "go/app/cart_test.go",
           "case": "TestSQLiteCartHTTP",
           "receipt": "go/evidence/local-live-cart-hint-validation-bd7e9ce41d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/cart_test.go",
+          "case": "TestPostgreSQLCartHTTP",
+          "receipt": "go/evidence/local-live-cart-input-validation-f01974b9a8.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/cart_typescript_test.go",
+          "case": "TestPublishedCartSharesPostgreSQL/go-schema",
+          "receipt": "go/evidence/local-live-cart-input-validation-f01974b9a8.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/cart_typescript_test.go",
+          "case": "TestPublishedCartSharesPostgreSQL/typescript-schema",
+          "receipt": "go/evidence/local-live-cart-input-validation-f01974b9a8.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/cart_test.go",
+          "case": "TestSQLiteCartHTTP",
+          "receipt": "go/evidence/local-live-cart-input-validation-f01974b9a8.json"
         }
       ],
       "implementation": [
