@@ -20,7 +20,8 @@ import (
 )
 
 const defaultSteps = 10
-const synthesisRequest = "The step budget is exhausted. Answer now using the conversation evidence, and note anything left unchecked."
+const synthesisRequest = "The step budget is exhausted and no further tool calls are allowed. Do not request more tools. " +
+	"Answer now, using only the evidence already gathered in this conversation, and briefly state anything you had to leave unchecked."
 const exhaustedOutput = "Agent stopped: step budget exhausted before a final answer."
 
 var (
@@ -282,11 +283,14 @@ func invokeTools(ctx context.Context, ready map[string]tool, current turn, limit
 		})
 		text, ok := value.(string)
 		if !ok {
-			raw, err := json.Marshal(value)
-			if err != nil {
-				raw = []byte(`"The tool result could not be serialized."`)
+			var raw bytes.Buffer
+			encoder := json.NewEncoder(&raw)
+			encoder.SetEscapeHTML(false)
+			if err := encoder.Encode(value); err != nil {
+				text = `"The tool result could not be serialized."`
+			} else {
+				text = strings.TrimSuffix(raw.String(), "\n")
 			}
-			text = string(raw)
 		}
 		if limit != nil {
 			text = boundResult(text, *limit)
@@ -329,5 +333,6 @@ func boundResult(text string, limit int) string {
 	if cut == len(text) {
 		return text
 	}
-	return text[:cut] + fmt.Sprintf("\n\n[Truncated: %d of %d characters shown. Request a smaller result to read the rest.]", shown, total)
+	return text[:cut] + fmt.Sprintf("\n\n[Truncated: %d of %d characters shown. The complete result is retained outside this conversation; "+
+		"call the tool again with a narrower range or smaller scope to read the rest.]", shown, total)
 }

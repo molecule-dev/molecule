@@ -1016,6 +1016,13 @@ jobs:
           fixture="$RUNNER_TEMP/go-openai-chat-reference"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact @molecule/api-ai-openai@1.5.5
           printf 'MOLECULE_TEST_OPENAI_CHAT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the published LLM agent reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-agent-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-ai-agents-llm@1.1.2 @molecule/api-ai@1.6.3 \
+            @molecule/api-ai-agents@1.0.4 @molecule/api-i18n@1.0.6
+          printf 'MOLECULE_TEST_AI_AGENT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the published OpenAI image reference
         run: |
           fixture="$RUNNER_TEMP/go-openai-image-reference"
