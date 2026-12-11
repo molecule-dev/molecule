@@ -352,8 +352,12 @@ func (p *Provider) VerifyPayment(ctx context.Context, proof payments.Proof) (pay
 		return payments.Verified{}, errors.New("RevenueCat returned an invalid subscriber identity")
 	}
 	expires, renews := EffectiveExpiry(sub), WillRenew(sub)
+	data := map[string]any{"customerId": customer, "appUserId": bound, "subscription": sub}
+	if match.EntitlementID != "" {
+		data["entitlementId"] = match.EntitlementID
+	}
 	return payments.Verified{ProductID: match.ProductID, PriceID: match.EntitlementID, TransactionID: transaction,
-		CustomerID: customer, BuyerRef: proof.BuyerRef, ExpiresAt: &expires, AutoRenews: &renews}, nil
+		CustomerID: customer, BuyerRef: proof.BuyerRef, ExpiresAt: &expires, AutoRenews: &renews, Data: data}, nil
 }
 
 func identifiedBuyer(id string) bool {

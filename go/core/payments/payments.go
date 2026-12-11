@@ -178,6 +178,8 @@ type Verified struct {
 	ViaCheckout   bool
 	ExpiresAt     *time.Time
 	AutoRenews    *bool
+	// Data is trusted provider metadata for the server-side payment record.
+	Data map[string]any `json:"-"`
 }
 
 // Verifier checks entitlement using the payment provider's authenticated API.

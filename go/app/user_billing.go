@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -399,8 +400,11 @@ func (h handlers) applyVerifiedPlan(ctx context.Context, user, platform string, 
 		}
 		if bound == nil {
 			attemptedRecord = true
+			data := make(map[string]any, len(verified.Data)+1)
+			maps.Copy(data, verified.Data)
+			data["customerId"] = verified.CustomerID
 			if err := h.billing.ledger.StoreIn(ctx, tx, payments.Record{UserID: user, Platform: platform, ProductID: productID,
-				TransactionID: verified.TransactionID, Receipt: receipt, Data: map[string]any{"customerId": verified.CustomerID}}); err != nil {
+				TransactionID: verified.TransactionID, Receipt: receipt, Data: data}); err != nil {
 				return err
 			}
 		}
