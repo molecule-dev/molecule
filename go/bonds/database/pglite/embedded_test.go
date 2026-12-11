@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -189,5 +190,28 @@ func TestEmbeddedPGliteRejectsInvalidExtensionNames(t *testing.T) {
 		if !errors.Is(err, ErrConfig) {
 			t.Fatalf("configuration did not reject invalid extension names: %v", err)
 		}
+	}
+}
+
+func TestEmbeddedPGliteStartsWithLongTempDirectory(t *testing.T) {
+	modules := os.Getenv("MOLECULE_TEST_PGLITE_NODE_DIR")
+	if modules == "" || runtime.GOOS == "windows" {
+		t.Skip("requires the pinned PGlite packages and a Unix socket")
+	}
+	temp := filepath.Join(t.TempDir(), strings.Repeat("go-long-path-", 12))
+	if err := os.Mkdir(temp, 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TMPDIR", temp)
+	pool, err := OpenEmbedded(t.Context(), EmbeddedConfig{DataDir: MemoryDirectory, ModulesDir: modules})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pool.Close() })
+	if err := pool.Ping(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if remaining, err := os.ReadDir(temp); err != nil || len(remaining) != 0 {
+		t.Fatal("PGlite left an unusable socket directory behind in TMPDIR")
 	}
 }

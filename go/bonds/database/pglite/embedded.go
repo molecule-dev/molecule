@@ -30,6 +30,8 @@ var ErrDirectoryInUse = errors.New("pglite: the database directory already has a
 
 const MemoryDirectory = "memory://"
 
+const socketFile = ".s.PGSQL.5432"
+
 // EmbeddedConfig runs the PGlite WASM engine using dependencies installed by
 // the deployment. DataDir defaults to PGLITE_DATA_DIR and then ./data/pglite.
 // Use MemoryDirectory for an independent in-memory database.
@@ -113,12 +115,12 @@ func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error
 	if err != nil {
 		return nil, err
 	}
-	private, err := os.MkdirTemp("", "go-pglite-")
+	private, err := socketDirectory()
 	if err != nil {
 		_ = release()
 		return nil, ErrEngine
 	}
-	endEngine, err := startEngine(startup, cfg.ModulesDir, dir, filepath.Join(private, ".s.PGSQL.5432"), string(engineOptions))
+	endEngine, err := startEngine(startup, cfg.ModulesDir, dir, filepath.Join(private, socketFile), string(engineOptions))
 	if err != nil {
 		_ = os.RemoveAll(private)
 		_ = release()
@@ -137,6 +139,25 @@ func OpenEmbedded(ctx context.Context, cfg EmbeddedConfig) (*EmbeddedPool, error
 		return nil, err
 	}
 	return &EmbeddedPool{Pool: pool, closeEngine: cleanup}, nil
+}
+
+func socketDirectory() (string, error) {
+	root, err := filepath.Abs(os.TempDir())
+	if err != nil {
+		return "", err
+	}
+	dir, err := os.MkdirTemp(root, "go-pglite-")
+	if err != nil {
+		return "", err
+	}
+	// Leave room for the terminator in sockaddr_un's 104-byte path on macOS.
+	if len(filepath.Join(dir, socketFile)) < 104 {
+		return dir, nil
+	}
+	if err := os.Remove(dir); err != nil {
+		return "", err
+	}
+	return os.MkdirTemp("/tmp", "go-pglite-")
 }
 
 // Close releases wire sessions before stopping the engine and unlocking its database.
