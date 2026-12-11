@@ -57,7 +57,10 @@ import {readFileSync} from 'node:fs';
 import {createProvider} from '@molecule/api-cron-bullmq';
 const {endpoint,queue,command,name,expression} = JSON.parse(readFileSync(0));
 const provider = createProvider({connection:{url:endpoint},queueName:queue,timezone:'UTC'});
-if (command === 'cancel') {
+if (command === 'missing-cancel') {
+  await assert.rejects(provider.cancel(name), /Cron job not found/);
+  await new Promise(resolve=>process.stdout.write('{}',resolve));
+} else if (command === 'cancel') {
   await provider.cancel(name);
   assert.deepEqual(await provider.list(),[]);
   await new Promise(resolve=>process.stdout.write('{}',resolve));
@@ -156,6 +159,18 @@ process.exit(0);
 	}
 	if err := p.Cancel(name); !errors.Is(err, cron.ErrNotFound) {
 		t.Fatal("the canceled shared scheduler still exists")
+	}
+	const missing = "go-missing-scheduler"
+	pendingPause := queue + ":cron-paused:" + missing
+	if err := redisClient.Set(t.Context(), pendingPause, "1", 0).Err(); err != nil {
+		t.Fatal("could not seed a pause marker without a local scheduler")
+	}
+	published("missing-cancel", missing)
+	if err := p.Cancel(missing); !errors.Is(err, cron.ErrNotFound) {
+		t.Fatal("unknown scheduler cancellation did not return not found")
+	}
+	if value, err := redisClient.Get(t.Context(), pendingPause).Result(); err != nil || value != "1" {
+		t.Fatal("canceling an unknown scheduler removed its Redis pause marker")
 	}
 	order := published("order", name)
 	const zeta, alpha = "go-zeta", "go-alpha"

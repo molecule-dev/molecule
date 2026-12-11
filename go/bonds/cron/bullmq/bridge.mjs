@@ -83,6 +83,7 @@ async function operate(message) {
     }
     case 'cancel': {
       const removed = await queue.removeJobScheduler(message.name)
+      if (!removed && !registered.has(message.name)) return { removed }
       await connection.del(...pauseKeys(message.name))
       registered.delete(message.name)
       return { removed }
