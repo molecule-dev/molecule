@@ -49,9 +49,10 @@ type Prepared struct {
 }
 
 type Summary struct {
-	Complete bool
-	Usage    *agentrun.Usage
-	Text     string
+	Complete  bool
+	Cancelled bool
+	Usage     *agentrun.Usage
+	Text      string
 }
 
 func (Prepared) String() string     { return "Prepared agent runtime" }
@@ -236,6 +237,10 @@ func Execute(ctx context.Context, config Config, spec agentrun.Spec, options age
 	artifact.Usage = summary.Usage
 	if summary.Text != "" {
 		log(summary.Text)
+	}
+	if summary.Cancelled {
+		artifact.ExitStatus = agentrun.Cancelled
+		return artifact, context.Canceled
 	}
 	if result.ExitCode != 0 || !summary.Complete {
 		return artifact, errors.New("agent run: CLI did not complete the edit")

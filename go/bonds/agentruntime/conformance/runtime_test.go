@@ -37,6 +37,7 @@ type fixture struct {
 	emitCredential bool
 	block          bool
 	piModel        string
+	piStopReason   string
 }
 
 func (*fixture) Name() string { return "go-agent-test-sandbox" }
@@ -122,10 +123,14 @@ func (f *fixture) Exec(ctx context.Context, command string, options codesandbox.
 			if model == "" {
 				model = "gpt-6.2-sol"
 			}
+			stopReason := f.piStopReason
+			if stopReason == "" {
+				stopReason = "stop"
+			}
 			result.Stdout = fmt.Sprintf(`{"type":"session"}
-{"type":"message_end","message":{"role":"assistant","provider":"openai","model":%q,"stopReason":"stop","usage":{"input":21,"output":12,"cacheRead":4},"content":[{"type":"text","text":%q}]}}
+{"type":"message_end","message":{"role":"assistant","provider":"openai","model":%q,"stopReason":%q,"usage":{"input":21,"output":12,"cacheRead":4},"content":[{"type":"text","text":%q}]}}
 {"type":"agent_settled"}
-`, model, "Finished edit. "+modelToken)
+`, model, stopReason, "Finished edit. "+modelToken)
 		} else {
 			if options.Environment["ANTHROPIC_API_KEY"] != modelToken || options.Environment["OPENAI_API_KEY"] != "" || !strings.Contains(command, "'--permission-mode' 'acceptEdits'") {
 				f.t.Fatal("Claude invocation did not use the confined edit permission mode")
@@ -260,5 +265,17 @@ func TestPiRefusesACompletedResultFromAnotherModel(t *testing.T) {
 	out, err := provider.Run(t.Context(), testSpec(), agentrun.Options{Env: credentials()})
 	if err == nil || out.ExitStatus != agentrun.Failed || out.Patch != "" || !guest.destroyed || !guest.model {
 		t.Fatal("a substituted model produced a completed run or left the sandbox open")
+	}
+}
+
+func TestPiPreservesASettledCancellation(t *testing.T) {
+	guest := &fixture{t: t, variant: "pi", piStopReason: "aborted"}
+	provider, err := pi.New(pi.Config{SandboxConfig: pi.SandboxConfig{Sandbox: guest, CLIPath: "/usr/local/bin/pi"}, DefaultModel: "gpt-6.2-sol"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := provider.Run(t.Context(), testSpec(), agentrun.Options{Env: credentials()})
+	if !errors.Is(err, context.Canceled) || out.ExitStatus != agentrun.Cancelled || out.Patch != "" || !guest.destroyed || !guest.model {
+		t.Fatal("a settled model cancellation lost its status or sandbox cleanup")
 	}
 }

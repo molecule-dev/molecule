@@ -99,6 +99,7 @@ func summarize(stdout, expectedModel string) agentruntime.Summary {
 		}
 	}
 	result.Complete = session && settled && !retryFailed && !wrongModel && stopReason == "stop"
+	result.Cancelled = session && settled && !wrongModel && stopReason == "aborted"
 	return result
 }
 

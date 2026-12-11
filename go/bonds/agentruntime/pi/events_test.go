@@ -32,6 +32,10 @@ func TestPiJSONLCompletionMatchesPublishedEvents(t *testing.T) {
 	if !actual.Complete || actual.Text != text || !reflect.DeepEqual(actual.Usage, usage) || summarize(stdout, alternate).Complete {
 		t.Fatal("Pi completion did not preserve the requested model, text, or usage")
 	}
+	aborted := summarize(strings.ReplaceAll(stdout, `"stopReason":"stop"`, `"stopReason":"aborted"`), model)
+	if !aborted.Cancelled || aborted.Complete {
+		t.Fatal("Pi event parsing lost the settled cancellation")
+	}
 	records := SplitJSONLRecords(stdout)
 	if len(records) != 8 || records[0] != `  {"type":"session"} ` || len(SplitJSONLRecords("\r\n")) != 0 {
 		t.Fatal("Pi JSONL framing lost the original record spacing")
@@ -51,7 +55,8 @@ const stdout=readFileSync(0,'utf8');
 const records=splitJsonlRecords(stdout);
 const {sawSessionHeader,settled,retryFailure,lastStopReason,lastText,usage,answeredBy}=summarizePiEvents(stdout);
 const completed=sawSessionHeader&&settled&&retryFailure===undefined&&lastStopReason==='stop';
-process.stdout.write(JSON.stringify({records,text:lastText,usage,completed:process.argv.slice(1).map(model=>completed&&answeredBy.every(answer=>answer===model))}));
+const aborted=summarizePiEvents(stdout.replaceAll('"stopReason":"stop"','"stopReason":"aborted"'));
+process.stdout.write(JSON.stringify({records,text:lastText,usage,cancelled:aborted.settled&&aborted.lastStopReason==='aborted',completed:process.argv.slice(1).map(model=>completed&&answeredBy.every(answer=>answer===model))}));
 `
 		cmd := exec.CommandContext(t.Context(), "node", "--input-type=module", "--eval", script, model, alternate)
 		cmd.Dir = fixture
@@ -63,9 +68,10 @@ process.stdout.write(JSON.stringify({records,text:lastText,usage,completed:proce
 			Text      string
 			Usage     *agentrun.Usage
 			Completed []bool
+			Cancelled bool
 		}
 		if err != nil || json.Unmarshal(output, &published) != nil || !reflect.DeepEqual(published.Records, records) ||
-			published.Text != actual.Text || !reflect.DeepEqual(published.Usage, actual.Usage) ||
+			published.Text != actual.Text || published.Cancelled != aborted.Cancelled || !reflect.DeepEqual(published.Usage, actual.Usage) ||
 			!reflect.DeepEqual(published.Completed, []bool{true, false}) {
 			t.Fatal("Pi stream framing or completion differed from the published runtime")
 		}
