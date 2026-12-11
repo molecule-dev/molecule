@@ -6,6 +6,7 @@ use std::{
 };
 
 use molecule_api::{
+    data_store::Identifier,
     database::{Cell, Database, Parameter},
     notification_center::{
         Channel, CreateNotification, NotificationCenter, NotificationQuery, PreferencePatch,
@@ -82,19 +83,43 @@ async fn exercise(database: Arc<dyn Database>, fixture: Fixture, modules: OsStri
     let provider = DatabaseNotificationCenter::open(database.clone())
         .await
         .unwrap();
-    let native = provider
-        .send(
+    let draft = CreateNotification {
+        kind: "rust-native-notice".to_owned(),
+        title: "rust-native-title".to_owned(),
+        body: "rust-native-body".to_owned(),
+        data: Some(
+            [("source".to_owned(), json!("rust-native"))]
+                .into_iter()
+                .collect(),
+        ),
+        channels: Some(vec![Channel::InApp]),
+    };
+    let native = provider.send(owner, draft.clone()).await.unwrap();
+    for sql in [
+        "CREATE TABLE rust_application_notifications (
+            id UUID PRIMARY KEY NOT NULL, user_id UUID NOT NULL, type TEXT NOT NULL,
+            title TEXT NOT NULL, body TEXT NOT NULL, read BOOLEAN NOT NULL,
+            data JSONB, channels JSONB, created_at TIMESTAMPTZ NOT NULL
+        )",
+        "CREATE TABLE rust_application_preferences (
+            id UUID PRIMARY KEY NOT NULL, user_id UUID UNIQUE NOT NULL, email BOOLEAN NOT NULL,
+            push BOOLEAN NOT NULL, sms BOOLEAN NOT NULL, channels JSONB
+        )",
+    ] {
+        database.query(sql, &[]).await.unwrap();
+    }
+    let custom = DatabaseNotificationCenter::from_application_tables(
+        database.clone(),
+        Identifier::new("rust_application_notifications").unwrap(),
+        Identifier::new("rust_application_preferences").unwrap(),
+    );
+    let custom_native = custom.send(owner, draft).await.unwrap();
+    custom
+        .set_preferences(
             owner,
-            CreateNotification {
-                kind: "rust-native-notice".to_owned(),
-                title: "rust-native-title".to_owned(),
-                body: "rust-native-body".to_owned(),
-                data: Some(
-                    [("source".to_owned(), json!("rust-native"))]
-                        .into_iter()
-                        .collect(),
-                ),
-                channels: Some(vec![Channel::InApp]),
+            PreferencePatch {
+                push: Some(false),
+                ..PreferencePatch::default()
             },
         )
         .await
@@ -120,7 +145,12 @@ async fn exercise(database: Arc<dyn Database>, fixture: Fixture, modules: OsStri
             Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/notification-provider-reference.mjs"),
         )
         .arg(modules)
-        .args([owner.to_string(), other.to_string(), native.id.to_string()]);
+        .args([
+            owner.to_string(),
+            other.to_string(),
+            native.id.to_string(),
+            custom_native.id.to_string(),
+        ]);
     match fixture {
         Fixture::Postgres(target) => command.env("MOLECULE_TEST_POSTGRESQL_URL", target.as_str()),
         Fixture::Sqlite(path) => command.env("MOLECULE_TEST_NOTIFICATION_SQLITE_FILE", path),
@@ -134,6 +164,20 @@ async fn exercise(database: Arc<dyn Database>, fixture: Fixture, modules: OsStri
         "published notification fixture failed"
     );
     let published: Value = serde_json::from_slice(&outcome.stdout).unwrap();
+    let custom_page = custom
+        .get_all(owner, NotificationQuery::default())
+        .await
+        .unwrap();
+    assert_eq!(custom_page.total, 2);
+    assert!(
+        custom_page
+            .items
+            .iter()
+            .any(|item| serde_json::to_value(item).unwrap() == published["customPublished"])
+    );
+    let custom_preferences = custom.get_preferences(owner).await.unwrap();
+    assert!(!custom_preferences.email);
+    assert!(!custom_preferences.push);
     let foreign = published["foreign"]["id"]
         .as_str()
         .unwrap()

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const [modules, owner, other, nativeId] = process.argv.slice(2)
+const [modules, owner, other, nativeId, customNativeId] = process.argv.slice(2)
 const endpoint = process.env.MOLECULE_TEST_POSTGRESQL_URL
 const path = process.env.MOLECULE_TEST_NOTIFICATION_SQLITE_FILE
 assert.ok(Boolean(endpoint) !== Boolean(path))
@@ -50,7 +50,18 @@ try {
   assert.equal(await provider.delete(owner, foreign.id), false)
   const page = await provider.getAll(owner, { limit: 1, offset: 0, read: false, type: notice.type })
   assert.deepEqual(page, { items: [published], total: 1, limit: 1, offset: 0 })
-  process.stdout.write(JSON.stringify({ published, foreign }))
+  const custom = createProvider({
+    tableName: 'rust_application_notifications',
+    preferencesTableName: 'rust_application_preferences',
+  })
+  const customNative = await custom.getAll(owner)
+  assert.equal(customNative.total, 1)
+  assert.equal(customNative.items[0].id, customNativeId)
+  assert.equal((await custom.getPreferences(owner)).push, false)
+  await custom.setPreferences(owner, { email: false })
+  const customPublished = await custom.send(owner, notice)
+  assert.equal(await custom.getUnreadCount(owner), 2)
+  process.stdout.write(JSON.stringify({ published, foreign, customPublished }))
 } finally {
   await pool.end()
 }

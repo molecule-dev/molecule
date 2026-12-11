@@ -25,6 +25,7 @@ pub struct DatabaseNotificationCenter {
     data: DataStore<'static>,
     notifications: Identifier,
     preferences: Identifier,
+    write_audit_timestamps: bool,
 }
 
 impl DatabaseNotificationCenter {
@@ -39,6 +40,21 @@ impl DatabaseNotificationCenter {
             database,
             notifications,
             preferences,
+            write_audit_timestamps: true,
+        }
+    }
+
+    /// Use app-managed tables that have the timestamp columns required by the
+    /// published provider. Notifications require `created_at`; preferences
+    /// require neither audit timestamp.
+    pub fn from_application_tables(
+        database: Arc<dyn Database>,
+        notifications: Identifier,
+        preferences: Identifier,
+    ) -> Self {
+        Self {
+            write_audit_timestamps: false,
+            ..Self::new(database, notifications, preferences)
         }
     }
 
@@ -57,6 +73,7 @@ impl DatabaseNotificationCenter {
         table: &Identifier,
         user: Uuid,
         notification: CreateNotification,
+        write_audit_timestamps: bool,
     ) -> Result<Notification, DatabaseError> {
         let data = notification.data.map(Value::Object);
         let channels = notification
@@ -66,7 +83,7 @@ impl DatabaseNotificationCenter {
             .map_err(|_| decode_error())?;
         let id = Uuid::new_v4();
         let now = Utc::now();
-        let fields = [
+        let mut fields = vec![
             (name("id"), Parameter::Uuid(id)),
             (name("user_id"), Parameter::Uuid(user)),
             (name("type"), Parameter::Text(&notification.kind)),
@@ -76,8 +93,10 @@ impl DatabaseNotificationCenter {
             (name("data"), optional_json(data.as_ref())),
             (name("channels"), optional_json(channels.as_ref())),
             (name("created_at"), Parameter::Timestamp(now)),
-            (name("updated_at"), Parameter::Timestamp(now)),
         ];
+        if write_audit_timestamps {
+            fields.push((name("updated_at"), Parameter::Timestamp(now)));
+        }
         let row = store
             .create(table, &fields, &[])
             .await?
@@ -93,7 +112,14 @@ impl NotificationCenter for DatabaseNotificationCenter {
         user: Uuid,
         notification: CreateNotification,
     ) -> Result<Notification, DatabaseError> {
-        Self::save(&self.data, &self.notifications, user, notification).await
+        Self::save(
+            &self.data,
+            &self.notifications,
+            user,
+            notification,
+            self.write_audit_timestamps,
+        )
+        .await
     }
 
     async fn send_bulk(
@@ -111,12 +137,22 @@ impl NotificationCenter for DatabaseNotificationCenter {
             return Ok(rows);
         }
         let table = self.notifications.clone();
+        let write_audit_timestamps = self.write_audit_timestamps;
         with_transaction(self.database.as_ref(), |transaction| {
             Box::pin(async move {
                 let store = DataStore::in_transaction(transaction);
                 let mut rows = Vec::with_capacity(notifications.len());
                 for entry in notifications {
-                    rows.push(Self::save(&store, &table, entry.user_id, entry.notification).await?);
+                    rows.push(
+                        Self::save(
+                            &store,
+                            &table,
+                            entry.user_id,
+                            entry.notification,
+                            write_audit_timestamps,
+                        )
+                        .await?,
+                    );
                 }
                 Ok(rows)
             })
@@ -238,7 +274,7 @@ impl NotificationCenter for DatabaseNotificationCenter {
         let defaults = Preferences::default();
         let now = Utc::now();
         let empty = Value::Object(Default::default());
-        let fields = [
+        let mut fields = vec![
             (name("id"), Parameter::Uuid(Uuid::new_v4())),
             (name("user_id"), Parameter::Uuid(user)),
             (
@@ -257,9 +293,13 @@ impl NotificationCenter for DatabaseNotificationCenter {
                 name("channels"),
                 Parameter::Json(channels.as_ref().unwrap_or(&empty)),
             ),
-            (name("created_at"), Parameter::Timestamp(now)),
-            (name("updated_at"), Parameter::Timestamp(now)),
         ];
+        if self.write_audit_timestamps {
+            fields.extend([
+                (name("created_at"), Parameter::Timestamp(now)),
+                (name("updated_at"), Parameter::Timestamp(now)),
+            ]);
+        }
         let mut updates = Vec::new();
         for (field, value) in [
             ("email", patch.email),
