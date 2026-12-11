@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "0dba9ff25e616c2cfa47ddbed427b004dca045ea",
+  "sourceTree": "a9b6073fdf2b4a1fb7f58a23fe6e50007d0da61c",
+  "cases": ["hosted_geocoding_matches_published_wire_coordinates_distance_and_setup"],
+  "reference": {
+    "package": "@molecule/api-geolocation-molecule@1.1.2",
+    "fixture": "rust/crates/geolocation-open/tests/molecule-reference.mjs"
+  },
+  "scope": "Both providers made nine matching requests to an isolated HTTP fixture for forward and reverse geocoding, no matches, UTF-16 address boundaries, configuration and refusals. Coordinate validation, local distance in kilometers and miles, service-owned errors, timeout, eleven URL cases, public limits, and credential setup metadata were checked. Rust discards untrusted upstream error text and invalid error keys. Native tests and strict Clippy passed.",
+  "configuredCredentialBindings": 0,
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

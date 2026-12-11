@@ -8580,12 +8580,18 @@
         "@molecule/api-geolocation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "hosted_geocoding_validates_inputs_and_preserves_service_owned_failure_keys",
           "mode": "stub-server",
           "path": "rust/crates/geolocation-open/tests/molecule_contract.rs"
+        },
+        {
+          "case": "hosted_geocoding_matches_published_wire_coordinates_distance_and_setup",
+          "mode": "stub-server",
+          "path": "rust/crates/geolocation-open/tests/molecule_contract.rs",
+          "receipt": "rust/evidence/molecule-geolocation-published-broker-contract.json"
         }
       ],
       "implementation": [
