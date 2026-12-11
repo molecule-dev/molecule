@@ -1698,7 +1698,8 @@
       "go/bonds/ai/opencompat/responses_stream.go",
       "go/bonds/ai/opencompat/retry.go",
       "go/bonds/ai/opencompat/secrets.go",
-      "go/internal/minimaxwire/secrets.go"
+      "go/internal/minimaxwire/secrets.go",
+      "go/bonds/ai/opencompat/minimax_errors.go"
     ],
     "checks": [
       {
@@ -1734,6 +1735,18 @@
         "mode": "contract",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestChatProfilesReportCanonicalMissingCredentials/minimax"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+        "case": "TestMiniMaxBadRequestIsTerminalAndSafe/context/published",
+        "receipt": "go/evidence/stub-server-minimax-bad-request-cad038ba90.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+        "case": "TestMiniMaxBadRequestIsTerminalAndSafe/parameter/published",
+        "receipt": "go/evidence/stub-server-minimax-bad-request-cad038ba90.json"
       }
     ]
   },
