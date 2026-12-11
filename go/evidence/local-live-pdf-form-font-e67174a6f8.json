@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "e67174a6f8a33cdfd603a4c8efd26347bbad609c",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T13:01:01Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+      "case": "TestPublishedPDFTextWire/inherited-form-font",
+      "status": "passed"
+    }
+  ]
+}

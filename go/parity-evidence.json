@@ -8300,6 +8300,18 @@
         "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
         "case": "TestPublishedPDFTextWire/restored-graphics-text-state",
         "receipt": "go/evidence/local-live-pdf-graphics-state-4d33fea04c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+        "case": "TestPublishedPDFTextWire",
+        "receipt": "go/evidence/local-live-pdf-form-font-e67174a6f8.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+        "case": "TestPublishedPDFTextWire/inherited-form-font",
+        "receipt": "go/evidence/local-live-pdf-form-font-e67174a6f8.json"
       }
     ]
   },
