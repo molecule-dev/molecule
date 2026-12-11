@@ -3114,6 +3114,12 @@
           "receipt": "rust/evidence/workflow-published-trigger-output-contract.json"
         },
         {
+          "case": "workflow_http_bodies_match_the_published_engine",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-workflow-engine/tests/workflow_engine_contract.rs",
+          "receipt": "rust/evidence/workflow-published-http-body-contract.json"
+        },
+        {
           "case": "workflow_conditions_support_data_access_and_reject_unsupported_syntax",
           "mode": "contract",
           "path": "rust/crates/ai-workflow-engine/tests/workflow_engine_contract.rs"
