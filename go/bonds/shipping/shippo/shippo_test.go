@@ -289,14 +289,18 @@ func TestShippoSandboxLabelLive(t *testing.T) {
 		t.Skip("test account did not return a USPS sandbox rate")
 	}
 	label, err := provider.CreateLabel(t.Context(), quote.ShipmentID, quote.Rates[idx])
+	if label.ID != "" {
+		defer func() {
+			cleanup, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 25*time.Second)
+			defer cancel()
+			if err := provider.VoidLabel(cleanup, label.ID); err != nil {
+				t.Errorf("Shippo sandbox refund was rejected: %v", err)
+			}
+		}()
+	}
 	if err != nil || label.ID == "" || label.TrackingNumber == "" || label.Amount == nil {
 		t.Fatalf("Shippo sandbox label could not be verified: %v", err)
 	}
-	defer func() {
-		if err := provider.VoidLabel(t.Context(), label.ID); err != nil {
-			t.Errorf("Shippo sandbox refund was rejected: %v", err)
-		}
-	}()
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, label.LabelURL, nil)
 	if err != nil || request.URL.Scheme != "https" || request.URL.User != nil || !publicnet.AcceptableHost(request.URL.Hostname()) {
 		t.Fatal("Shippo did not return a usable HTTPS sandbox label URL")
