@@ -63,6 +63,11 @@ func verifyPublishedDirectMessages(t *testing.T, fixture string, publishedSchema
 		`{"body":"Go first direct message","attachments":[{"url":"https://example.test/go-native.png","mime":"image/png"}]}`).Body.Bytes(), &sent) != nil || !isID(sent.ID) {
 		t.Fatal("Go could not send the first shared message")
 	}
+	var paginationThread message.Thread
+	if json.Unmarshal(app.call(201, "POST", route, firstToken, fmt.Sprintf(`{"participantId":%q}`, outsider)).Body.Bytes(), &paginationThread) != nil || !isID(paginationThread.ID) {
+		t.Fatal("Go could not create the shared pagination thread")
+	}
+	seedDirectMessagePages(t, pool, first, paginationThread.ID)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", publishedDirectMessagesProgram, first, second, outsider, native.ID, sent.ID)
@@ -73,12 +78,14 @@ func verifyPublishedDirectMessages(t *testing.T, fixture string, publishedSchema
 		t.Fatal("the published direct message provider could not exercise the shared database")
 	}
 	var reference struct {
-		Foreign message.Thread
-		Reply   message.Message
-		Page    message.MessagePage
-		Errors  []map[string]any
+		Foreign        message.Thread
+		Reply          message.Message
+		Page           message.MessagePage
+		Errors         []map[string]any
+		CappedThreads  message.ThreadPage
+		CappedMessages message.MessagePage
 	}
-	if json.Unmarshal(output, &reference) != nil || !isID(reference.Foreign.ID) || !isID(reference.Reply.ID) || len(reference.Errors) != 4 {
+	if json.Unmarshal(output, &reference) != nil || reference.Foreign.ID != paginationThread.ID || !isID(reference.Reply.ID) || len(reference.Errors) != 4 {
 		t.Fatal("the published direct message provider returned an invalid result")
 	}
 	for index, body := range [][]byte{
@@ -108,6 +115,10 @@ func verifyPublishedDirectMessages(t *testing.T, fixture string, publishedSchema
 	if json.Unmarshal(app.call(200, "GET", route+"/"+reference.Foreign.ID, outsiderToken, "").Body.Bytes(), &foreign) != nil ||
 		!reflect.DeepEqual(foreign, reference.Foreign) {
 		t.Fatal("Go read a different conversation from the published provider's persisted version")
+	}
+	threads, messages := assertDirectMessagePages(t, app, firstToken, paginationThread.ID)
+	if !reflect.DeepEqual(threads, reference.CappedThreads) || !reflect.DeepEqual(messages, reference.CappedMessages) {
+		t.Fatal("Go and the published resource disagreed on paginated rows or legacy attachments")
 	}
 }
 
@@ -163,7 +174,12 @@ try {
   assert.deepEqual(page.data.map(value=>value.id),[reply.id,sentId]);
   assert.equal(page.data[1].body,'');
   const foreign=await call('POST','',outsider,201,{participantId:first});
-  process.stdout.write(JSON.stringify({foreign,reply,page,errors}));
+  const cappedThreads=await call('GET','?limit=500&offset=1',first,200);
+  const cappedMessages=await call('GET','/'+foreign.id+'/messages?limit=500',first,200);
+  assert.equal(cappedThreads.data.length,200);
+  assert.equal(cappedMessages.data.length,200);
+  assert.deepEqual(cappedMessages.data[0].attachments,[]);
+  process.stdout.write(JSON.stringify({foreign,reply,page,errors,cappedThreads,cappedMessages}));
 } finally {
   await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
   await pool.end();

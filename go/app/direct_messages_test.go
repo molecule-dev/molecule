@@ -206,7 +206,8 @@ func directMessagesHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("an outsider could count messages")
 	}
 	// An empty conversation must follow the busy one on both SQL backends.
-	if _, err := svc.GetOrCreateThread(t.Context(), first, foreign); err != nil {
+	other, err := svc.GetOrCreateThread(t.Context(), first, foreign)
+	if err != nil {
 		t.Fatal("could not initialize a separate conversation")
 	}
 	var threads message.ThreadPage
@@ -223,4 +224,56 @@ func directMessagesHTTP(t *testing.T, pool database.Pool) {
 		t.Error("event transport was not invoked exactly once for each committed send and read")
 	}
 	mu.Unlock()
+	seedDirectMessagePages(t, pool, first, other.ID)
+	assertDirectMessagePages(t, f, firstToken, other.ID)
+}
+
+// seedDirectMessagePages fills both lists past the service's 200-row limit.
+func seedDirectMessagePages(t *testing.T, pool database.Pool, actor, threadID string) {
+	t.Helper()
+	ctx := t.Context()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal("could not begin a transaction for direct message pagination")
+	}
+	defer tx.Close()
+	base := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	for i := range 202 {
+		at := base.Add(time.Duration(i) * time.Second)
+		peer := uuid.New()
+		if _, err := tx.Exec(ctx, `INSERT INTO "users" ("id", "createdAt", "updatedAt") VALUES ($1, $2, $2)`, peer, at); err != nil {
+			t.Fatal("could not seed a direct message pagination participant")
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO "message_threads" ("id", "participantAId", "participantBId", "createdAt", "updatedAt")
+			VALUES ($1, $2, $3, $4, $4)`, uuid.New(), min(actor, peer), max(actor, peer), at); err != nil {
+			t.Fatal("could not seed a direct message pagination thread")
+		}
+		attachments := `[]`
+		if i == 201 {
+			attachments = `{"oldFormat":true}`
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO "messages" ("id", "threadId", "senderId", "body", "attachments", "createdAt")
+			VALUES ($1, $2, $3, $4, $5, $6)`, uuid.New(), threadID, actor, fmt.Sprintf("go-page-%d", i), attachments, at); err != nil {
+			t.Fatal("could not seed a direct message pagination message")
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal("could not commit the direct message pagination fixture")
+	}
+}
+
+func assertDirectMessagePages(t *testing.T, f resourceFixture, token, threadID string) (message.ThreadPage, message.MessagePage) {
+	t.Helper()
+	var threads message.ThreadPage
+	if json.Unmarshal(f.call(200, "GET", "/api/message-threads?limit=500&offset=1", token, "").Body.Bytes(), &threads) != nil ||
+		len(threads.Data) != 200 || threads.Limit != 500 || threads.Offset != 1 {
+		t.Fatal("thread list did not preserve the public bounds with at most 200 rows")
+	}
+	var messages message.MessagePage
+	if json.Unmarshal(f.call(200, "GET", "/api/message-threads/"+threadID+"/messages?limit=500", token, "").Body.Bytes(), &messages) != nil ||
+		len(messages.Data) != 200 || messages.Limit != 500 || messages.Data[0].Body != "go-page-201" ||
+		messages.Data[0].Attachments == nil || len(messages.Data[0].Attachments) != 0 || messages.Data[199].Body != "go-page-2" {
+		t.Fatal("message list did not recover legacy attachments and return the latest 200 rows")
+	}
+	return threads, messages
 }

@@ -19,6 +19,7 @@ import (
 const threads = "message_threads"
 const messages = "messages"
 const maxUnread = 2147483647
+const maxPageSize = 200
 
 var messageColumns = []string{"id", "threadId", "senderId", "body", "attachments", "createdAt", "editedAt", "deletedAt"}
 
@@ -119,7 +120,7 @@ func (s *Service) ListThreads(ctx context.Context, actor string, limit, offset i
 	activity := database.TimestampExpression(s.query, `"lastMessageAt"`)
 	rows, err := s.query.Query(ctx, `SELECT "id", "participantAId", "participantBId", "lastMessageAt", "unreadCountA", "unreadCountB", "createdAt", "updatedAt"
 		FROM "message_threads" WHERE "participantAId" = $1 OR "participantBId" = $1
-		ORDER BY `+activity+` DESC NULLS LAST, "id" DESC LIMIT $2 OFFSET $3`, actor, limit, offset)
+		ORDER BY `+activity+` DESC NULLS LAST, "id" DESC LIMIT $2 OFFSET $3`, actor, min(maxPageSize, limit), offset)
 	if err != nil {
 		return ThreadPage{}, err
 	}
@@ -139,6 +140,7 @@ func (s *Service) ListThreads(ctx context.Context, actor string, limit, offset i
 func (s *Service) ListMessages(ctx context.Context, actor, id string, limit int, before *time.Time) (MessagePage, error) {
 	limit = pageLimit(limit)
 	result := MessagePage{Data: []Message{}, Limit: limit}
+	rowLimit := min(maxPageSize, limit)
 	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
 		thread, err := participantThread(ctx, tx, actor, id)
 		if err != nil {
@@ -148,17 +150,13 @@ func (s *Service) ListMessages(ctx context.Context, actor, id string, limit int,
 		if before != nil {
 			where = append(where, database.Condition{Field: "createdAt", Operator: database.Less, Value: before.UTC(), Chronological: true})
 		}
-		rows, err := tx.FindMany(ctx, messages, database.FindOptions{Where: where, Limit: &limit, Select: messageColumns, AsText: []string{"attachments"},
+		rows, err := tx.FindMany(ctx, messages, database.FindOptions{Where: where, Limit: &rowLimit, Select: messageColumns, AsText: []string{"attachments"},
 			Order: []database.Order{{Field: "createdAt", Descending: true, Chronological: true}, {Field: "id", Descending: true}}})
 		if err != nil {
 			return err
 		}
 		for _, row := range rows {
-			entry, err := fromMessage(row)
-			if err != nil {
-				return err
-			}
-			result.Data = append(result.Data, entry)
+			result.Data = append(result.Data, fromMessage(row))
 		}
 		return nil
 	})
@@ -277,13 +275,11 @@ func (s *Service) mutate(ctx context.Context, actor, id string, values database.
 		if len(rows) == 0 {
 			return ErrMessage
 		}
-		result, err = fromMessage(rows[0])
-		if err == nil {
-			if _, parentErr := participantThread(ctx, tx, actor, result.ThreadID); parentErr != nil {
-				return ErrMessage
-			}
+		result = fromMessage(rows[0])
+		if _, err := participantThread(ctx, tx, actor, result.ThreadID); err != nil {
+			return ErrMessage
 		}
-		return err
+		return nil
 	})
 	return result, err
 }
@@ -401,19 +397,19 @@ func fromThread(row database.Record) Thread {
 		CreatedAt: resourcewire.Time(row["createdAt"]), UpdatedAt: resourcewire.Time(row["updatedAt"])}
 }
 
-func fromMessage(row database.Record) (Message, error) {
+func fromMessage(row database.Record) Message {
 	entry := Message{ID: resourcewire.ID(row["id"]), ThreadID: resourcewire.ID(row["threadId"]), SenderID: resourcewire.ID(row["senderId"]),
 		Attachments: []Attachment{}, CreatedAt: resourcewire.Time(row["createdAt"]), EditedAt: resourcewire.OptionalTime(row["editedAt"]),
 		DeletedAt: resourcewire.OptionalTime(row["deletedAt"])}
 	if entry.DeletedAt != nil {
-		return entry, nil
+		return entry
 	}
 	entry.Body, _ = row["body"].(string)
 	details, err := resourcewire.DecodeJSON[[]Attachment](row["attachments"])
-	if details != nil && validAttachments(details) {
+	if err == nil && details != nil && validAttachments(details) {
 		entry.Attachments = details
 	}
-	return entry, err
+	return entry
 }
 
 func pageLimit(limit int) int {
