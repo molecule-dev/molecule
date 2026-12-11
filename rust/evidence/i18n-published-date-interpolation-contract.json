@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "mode": "contract",
+  "runtimeCommit": "2f225d37b7c4ab2f78ef6610dbf9461734a36c49",
+  "sourceTree": "12bc993312da60b5b1453ba670045ee79e3ddc96",
+  "verifiedAt": "2026-12-11T09:53:27Z",
+  "environment": "saved molecule Codex Cloud",
+  "cases": ["calendar_and_list_formats_match_published_intl"],
+  "referencePackages": {
+    "@molecule/api-i18n": "1.0.6",
+    "@molecule/api-i18n-simple": "1.0.3"
+  },
+  "scope": "The pinned Node providers and native Rust matched all 780 calendar, clock, list, relative-time and interpolation cases in UTC. The date placeholder matched the published interpolator's locale-specific calendar date alongside numeric, boolean, and unresolved placeholders. The native i18n suite and strict Clippy also passed.",
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}

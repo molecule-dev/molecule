@@ -7390,7 +7390,7 @@
         "case": "calendar_and_list_formats_match_published_intl",
         "mode": "contract",
         "path": "rust/crates/i18n/tests/i18n_contract.rs",
-        "receipt": "rust/evidence/i18n-published-calendar-list-contract.json"
+        "receipt": "rust/evidence/i18n-published-date-interpolation-contract.json"
       },
       {
         "case": "iso_times_allow_omitted_seconds_and_reject_leap_seconds",
