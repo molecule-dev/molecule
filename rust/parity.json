@@ -15182,8 +15182,14 @@
         "@molecule/api-locales-resource-api-key",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "postgres_api_keys_share_rust_generated_tables_with_the_published_service",
+          "mode": "local-live",
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "receipt": "rust/evidence/api-key-published-postgres-interoperation-local-live.json"
+        },
         {
           "case": "sqlite_auth_contract",
           "mode": "contract",

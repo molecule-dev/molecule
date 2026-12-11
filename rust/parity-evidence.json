@@ -12256,6 +12256,12 @@
   "@molecule/api-resource-api-key": {
     "checks": [
       {
+        "case": "postgres_api_keys_share_rust_generated_tables_with_the_published_service",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs",
+        "receipt": "rust/evidence/api-key-published-postgres-interoperation-local-live.json"
+      },
+      {
         "case": "sqlite_auth_contract",
         "mode": "contract",
         "path": "rust/crates/auth/tests/auth_contract.rs"
@@ -12298,7 +12304,7 @@
       "rust/crates/auth/src/api_key.rs",
       "rust/crates/auth/src/routes.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-resource-article": {
     "checks": [

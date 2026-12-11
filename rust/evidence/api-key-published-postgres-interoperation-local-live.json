@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "0804e97328e3154fa74f0e55ef3554674e5db8f7",
+  "sourceTree": "c49fdeac9a16a2a81ced74b65e67e07d9feb8f52",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "npm": "@molecule/api-resource-api-key@1.0.7",
+    "fixture": "rust/crates/auth/tests/api-key-postgres-reference.mjs"
+  },
+  "scope": "The published TypeScript service verified Rust-issued keys and recorded use on the same isolated PostgreSQL tables. Rust verified the published service’s keys and rotated their scopes and expiration, and the published service verified the replacement and rejected the original. Fresh and legacy Rust-created tables passed. An existing text-column key retained its ID and scopes through migration. The native PostgreSQL and SQLite auth suites and strict Clippy also passed.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_api_keys_share_rust_generated_tables_with_the_published_service",
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_auth_opens_existing_typescript_user_and_device_tables",
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_auth_contract",
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}
