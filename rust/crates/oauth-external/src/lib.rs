@@ -28,6 +28,7 @@ pub use jwks::{MicrosoftClaims, microsoft_issuers};
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 const EXCHANGE_OPERATION: &str = "exchangeCodeForTokens";
+const REFRESH_OPERATION: &str = "refreshAccessToken";
 const PROFILE_OPERATION: &str = "getUserInfo";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -117,6 +118,12 @@ impl Kind {
                 "https://www.linkedin.com/developers/apps",
                 None,
             )),
+            Self::Microsoft => Some((
+                "Microsoft application (client) ID — Microsoft Entra ID → App registrations → New registration; copy the Application (client) ID.",
+                "Microsoft client secret — App registration → Certificates & secrets → New client secret; copy the Value.",
+                "https://entra.microsoft.com/",
+                None,
+            )),
             Self::Slack => Some((
                 "Slack OAuth client ID — Slack API Apps → Basic Information → App Credentials; add your app origin under OAuth & Permissions → Redirect URLs and enable Public Distribution.",
                 "Slack OAuth client secret — Shown under Basic Information → App Credentials in Slack API Apps.",
@@ -151,9 +158,11 @@ impl Kind {
         if self == Self::Microsoft {
             let mut tenant = Definition::required(
                 "OAUTH_MICROSOFT_TENANT_ID",
-                "Microsoft tenant authority. Defaults to common.",
+                "Microsoft directory (tenant) ID — Copy the Directory (tenant) ID from the app registration overview, or use \"common\" for multi-tenant.",
             );
             tenant.required = false;
+            tenant.help_url = Some("https://entra.microsoft.com/".into());
+            tenant.example = Some("common".into());
             definitions.register(tenant);
         }
     }
@@ -381,6 +390,7 @@ impl ExternalOAuth {
             Kind::Github => "oauth-github",
             Kind::Google => "oauth-google",
             Kind::LinkedIn => "oauth-linkedin",
+            Kind::Microsoft => "oauth-microsoft",
             Kind::Slack => "oauth-slack",
             _ => return,
         };
@@ -394,6 +404,11 @@ impl ExternalOAuth {
             OAuthFailure::RejectedCode => ("OAuthGrantRejected", "Authorization code rejected"),
             OAuthFailure::MissingToken => ("OAuthResponseError", missing_token),
             OAuthFailure::EmailLookup => ("Error", "Email lookup failed"),
+        };
+        let message = if self.kind == Kind::Microsoft {
+            "Microsoft OAuth request failed"
+        } else {
+            message
         };
         failures.track(BondFailure {
             bond,
@@ -437,29 +452,37 @@ impl ExternalOAuth {
         if params.code.is_empty()
             && !matches!(
                 self.kind,
-                Kind::Discord | Kind::Facebook | Kind::Google | Kind::LinkedIn | Kind::Slack
+                Kind::Discord
+                    | Kind::Facebook
+                    | Kind::Google
+                    | Kind::LinkedIn
+                    | Kind::Microsoft
+                    | Kind::Slack
             )
         {
             return Ok(None);
         }
-        self.token(&[
-            ("code", Some(params.code)),
-            (
-                "grant_type",
-                (self.kind != Kind::Facebook).then_some("authorization_code"),
-            ),
-            (
-                "code_verifier",
-                params.code_verifier.filter(|_| self.kind.uses_pkce()),
-            ),
-            (
-                "redirect_uri",
-                params
-                    .redirect_uri
-                    .filter(|uri| !uri.is_empty())
-                    .or(self.redirect_uri.as_deref()),
-            ),
-        ])
+        self.token(
+            EXCHANGE_OPERATION,
+            &[
+                ("code", Some(params.code)),
+                (
+                    "grant_type",
+                    (self.kind != Kind::Facebook).then_some("authorization_code"),
+                ),
+                (
+                    "code_verifier",
+                    params.code_verifier.filter(|_| self.kind.uses_pkce()),
+                ),
+                (
+                    "redirect_uri",
+                    params
+                        .redirect_uri
+                        .filter(|uri| !uri.is_empty())
+                        .or(self.redirect_uri.as_deref()),
+                ),
+            ],
+        )
         .await
     }
 
@@ -470,10 +493,13 @@ impl ExternalOAuth {
         if self.kind != Kind::Microsoft || refresh_token.expose().is_empty() {
             return Err(HttpError::InvalidRequest);
         }
-        self.token(&[
-            ("grant_type", Some("refresh_token")),
-            ("refresh_token", Some(refresh_token.expose())),
-        ])
+        self.token(
+            REFRESH_OPERATION,
+            &[
+                ("grant_type", Some("refresh_token")),
+                ("refresh_token", Some(refresh_token.expose())),
+            ],
+        )
         .await?
         .ok_or(HttpError::Rejected(400))
     }
@@ -532,12 +558,13 @@ impl ExternalOAuth {
 
     async fn token(
         &self,
+        operation: &'static str,
         exchange: &[(&str, Option<&str>)],
     ) -> Result<Option<TokenSet>, HttpError> {
         let (Some(client_id), Some(secret)) =
             (self.client_id.as_deref(), self.client_secret.as_ref())
         else {
-            self.report_failure(EXCHANGE_OPERATION, OAuthFailure::Configuration);
+            self.report_failure(operation, OAuthFailure::Configuration);
             return Err(HttpError::InvalidConfiguration);
         };
         let form = form_urlencoded::Serializer::new(String::new())
@@ -576,16 +603,16 @@ impl ExternalOAuth {
         }
         let response = send(request)
             .await
-            .inspect_err(|_| self.report_failure(EXCHANGE_OPERATION, OAuthFailure::Transport))?;
+            .inspect_err(|_| self.report_failure(operation, OAuthFailure::Transport))?;
         let status = response.status();
         if !status.is_success() && (status != StatusCode::BAD_REQUEST || self.kind == Kind::Github)
         {
-            self.report_failure(EXCHANGE_OPERATION, OAuthFailure::Transport);
+            self.report_failure(operation, OAuthFailure::Transport);
             return Err(HttpError::Rejected(status.as_u16()));
         }
         let body: TokenResponse = json(response)
             .await
-            .inspect_err(|_| self.report_failure(EXCHANGE_OPERATION, OAuthFailure::Response))?;
+            .inspect_err(|_| self.report_failure(operation, OAuthFailure::Response))?;
         let error_code = body.error.as_ref().and_then(Value::as_str);
         let slack_grant_rejected = self.kind == Kind::Slack
             && matches!(
@@ -603,10 +630,10 @@ impl ExternalOAuth {
                         text.to_ascii_lowercase().contains("authorization code")
                     }));
             return if rejected {
-                self.report_failure(EXCHANGE_OPERATION, OAuthFailure::RejectedCode);
+                self.report_failure(operation, OAuthFailure::RejectedCode);
                 Ok(None)
             } else {
-                self.report_failure(EXCHANGE_OPERATION, OAuthFailure::Transport);
+                self.report_failure(operation, OAuthFailure::Transport);
                 Err(HttpError::Rejected(status.as_u16()))
             };
         }
@@ -617,11 +644,8 @@ impl ExternalOAuth {
                 Some("invalid_client" | "invalid_client_id" | "bad_client_secret")
             )
         {
-            self.report_failure(EXCHANGE_OPERATION, OAuthFailure::Configuration);
+            self.report_failure(operation, OAuthFailure::Configuration);
             return Err(HttpError::InvalidConfiguration);
-        }
-        if body.error.is_some() && self.kind == Kind::Microsoft {
-            return Err(HttpError::Rejected(status.as_u16()));
         }
         let Some(access_token) = nonempty(body.access_token).filter(|_| !slack_token_rejected)
         else {
@@ -638,7 +662,7 @@ impl ExternalOAuth {
             } else {
                 OAuthFailure::MissingToken
             };
-            self.report_failure(EXCHANGE_OPERATION, failure);
+            self.report_failure(operation, failure);
             return if self.kind == Kind::Microsoft {
                 Err(HttpError::InvalidResponse)
             } else {
@@ -646,7 +670,7 @@ impl ExternalOAuth {
             };
         };
         bearer_value(&access_token)
-            .inspect_err(|_| self.report_failure(EXCHANGE_OPERATION, OAuthFailure::Response))?;
+            .inspect_err(|_| self.report_failure(operation, OAuthFailure::Response))?;
         Ok(Some(TokenSet {
             access_token: SecretValue::new(access_token),
             id_token: nonempty(body.id_token).map(SecretValue::new),
@@ -846,6 +870,14 @@ fn profile_user(
                 .join(" "),
         ))
     };
+    let trimmed_name_from_parts = |first, last| {
+        let full_name = [display_field(first), display_field(last)]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" ");
+        nonempty(Some(trim_coercion_whitespace(&full_name).to_owned()))
+    };
     let (username, name, bio, avatar, email, verified) = match kind {
         Kind::Discord => {
             const COMPONENT: &AsciiSet = &NON_ALPHANUMERIC
@@ -894,16 +926,11 @@ fn profile_user(
         }
         Kind::Google | Kind::LinkedIn => {
             let email = display_field("email");
-            let fallback_name = [display_field("given_name"), display_field("family_name")]
-                .into_iter()
-                .flatten()
-                .collect::<Vec<_>>()
-                .join(" ");
             (
                 email.unwrap_or(&id).to_owned(),
-                display_field("name").map(str::to_owned).or_else(|| {
-                    nonempty(Some(trim_coercion_whitespace(&fallback_name).to_owned()))
-                }),
+                display_field("name")
+                    .map(str::to_owned)
+                    .or_else(|| trimmed_name_from_parts("given_name", "family_name")),
                 None,
                 display_field("picture").map(str::to_owned),
                 email.map(str::to_owned),
@@ -957,12 +984,12 @@ fn profile_user(
             false,
         ),
         Kind::Microsoft => {
-            let email = field("mail").or_else(|| field("userPrincipalName"));
+            let email = display_field("mail").or_else(|| display_field("userPrincipalName"));
             (
                 email.unwrap_or(&id).to_owned(),
-                field("displayName")
+                display_field("displayName")
                     .map(str::to_owned)
-                    .or_else(|| name_from_parts("givenName", "surname")),
+                    .or_else(|| trimmed_name_from_parts("givenName", "surname")),
                 None,
                 None,
                 email.map(str::to_owned),

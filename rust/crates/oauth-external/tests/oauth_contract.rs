@@ -83,6 +83,13 @@ async fn token(Path(provider): Path<String>, headers: HeaderMap, body: String) -
     let grant_type = fields.get("grant_type").map(String::as_str);
     if grant_type == Some("refresh_token") {
         assert_eq!(provider, "microsoft");
+        if fields["refresh_token"] == "rust-refresh-refused" {
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(json!({"error":"invalid_client"})),
+            )
+                .into_response();
+        }
         assert_eq!(fields["refresh_token"], "rust-refresh-original");
         return Json(json!({"access_token":"rust-new-token","expires_in":315,"refresh_token":"rust-rotated"})).into_response();
     }
@@ -527,6 +534,129 @@ async fn social_oauth_matches_published_providers_against_loopback() {
         );
     }
     assert_eq!(state.profile_calls.load(Ordering::SeqCst), 32);
+    server.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published Microsoft OAuth and HTTP fetch packages"]
+async fn microsoft_matches_published_token_refresh_and_graph_profiles() {
+    let modules = std::env::var_os("MOLECULE_TEST_MICROSOFT_OAUTH_JS_MODULES")
+        .expect("set the fixture's node_modules path");
+    let script = FsPath::new(env!("CARGO_MANIFEST_DIR")).join("tests/microsoft-reference.mjs");
+    let state = Arc::new(Fixture::default());
+    let (base, server) = boot(state.clone()).await;
+    let registry = Arc::new(Registry::default());
+    let (sender, mut events) = mpsc::unbounded_channel();
+    registry.bond(ANALYTICS, Arc::new(SocialFailureEvents(sender)));
+    let provider = configured(&base, Kind::Microsoft, Some(TENANT))
+        .with_failure_tracking(Arc::new(BondFailures::attached(&registry)));
+    let authorization = ExternalOAuth::new(
+        Kind::Microsoft,
+        Some("rust-client".into()),
+        Some(SecretValue::new("rust-example-only=&")),
+        Options::for_provider(Kind::Microsoft, Some(TENANT)).unwrap(),
+    )
+    .unwrap();
+    let authorize = authorization
+        .authorize_url(AuthorizeParams {
+            redirect_uri: Some(CALLBACK),
+            state: "rust-state &",
+            code_challenge: Some("rust-challenge"),
+            code_challenge_method: PkceMethod::S256,
+        })
+        .unwrap()
+        .unwrap();
+    let authorize = Url::parse(&authorize).unwrap();
+    let token_json = |tokens: molecule_api_oauth_external::TokenSet| {
+        let mut value = json!({
+            "accessToken": tokens.access_token.expose(),
+            "tokenType": tokens.token_type,
+            "expiresIn": tokens.expires_in,
+        });
+        if let Some(token) = tokens.id_token {
+            value["idToken"] = json!(token.expose());
+        }
+        if let Some(token) = tokens.refresh_token {
+            value["refreshToken"] = json!(token.expose());
+        }
+        if let Some(scope) = tokens.scope {
+            value["scope"] = json!(scope);
+        }
+        value
+    };
+    let token = provider
+        .exchange_code(grant("rust-valid"))
+        .await
+        .unwrap()
+        .unwrap();
+    let refreshed = provider
+        .refresh_access_token(&SecretValue::new("rust-refresh-original"))
+        .await
+        .unwrap();
+    let refresh_refused = provider
+        .refresh_access_token(&SecretValue::new("rust-refresh-refused"))
+        .await
+        .is_err();
+    let mut outcomes = Vec::new();
+    for code in [
+        "rust-valid",
+        "rust-bad-grant",
+        "rust-no-token",
+        "rust-no-identity",
+        "rust-rejected-profile",
+        "rust-bad-client",
+    ] {
+        outcomes.push(match provider.verify(grant(code)).await {
+            Ok(profile) => json!(profile),
+            Err(_) => json!("error"),
+        });
+    }
+    let mut telemetry = BTreeMap::new();
+    for _ in 0..6 {
+        let event = timeout(Duration::from_secs(2), events.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(event.name, "bond.failure");
+        let properties = event.properties.unwrap();
+        let key = format!(
+            "{}:{}",
+            properties["operation"].as_str().unwrap(),
+            properties["errorName"].as_str().unwrap(),
+        );
+        assert!(telemetry.insert(key, properties).is_none());
+    }
+    assert!(events.try_recv().is_err());
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(script)
+            .arg(modules)
+            .arg(base.as_str())
+            .arg(TENANT)
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published Microsoft OAuth fixture failed"
+    );
+    assert_eq!(
+        json!({
+            "path": authorize.path(),
+            "query": authorize.query_pairs().into_owned().collect::<BTreeMap<_, _>>(),
+            "token": token_json(token),
+            "refreshed": token_json(refreshed),
+            "refreshRefused": refresh_refused,
+            "outcomes": outcomes,
+            "telemetry": telemetry,
+        }),
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    );
+    assert_eq!(state.profile_calls.load(Ordering::SeqCst), 6);
     server.abort();
 }
 
