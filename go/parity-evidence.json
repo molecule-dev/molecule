@@ -236,7 +236,8 @@
       "go/core/aitools/cut_run.go",
       "go/core/aitools/no_test_run.go",
       "go/core/aitools/playwright_artifacts.go",
-      "go/core/aitools/playwright_trace.go"
+      "go/core/aitools/playwright_trace.go",
+      "go/core/aitools/sleep_peek.go"
     ],
     "checks": [
       {
@@ -358,6 +359,17 @@
         "path": "go/core/aitools/no_test_run_test.go",
         "case": "TestPublishedInformationalCommandsMatchGo",
         "receipt": "go/evidence/local-live-informational-test-commands-df4c29309a.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/aitools/sleep_peek_test.go",
+        "case": "TestLeadingSleepPeekFindsOnlyAnInitialLiteralSleep"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/core/aitools/sleep_peek_test.go",
+        "case": "TestPublishedLeadingSleepPeekMatchesGo",
+        "receipt": "go/evidence/local-live-ai-tools-sleep-peek-577292ca29.json"
       },
       {
         "mode": "stub-server",
@@ -18097,6 +18109,24 @@
         "path": "go/app/firmware_test.go",
         "case": "TestSQLiteFirmwareHTTP/invalid_fleet_reference",
         "receipt": "go/evidence/local-live-firmware-fleets-564f56f9a4.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/firmware_test.go",
+        "case": "TestPostgreSQLFirmwareHTTP/published_interoperability",
+        "receipt": "go/evidence/local-live-firmware-published-progress-efe1f2097a.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/firmware_test.go",
+        "case": "TestPostgreSQLFirmwareHTTP",
+        "receipt": "go/evidence/local-live-firmware-published-progress-efe1f2097a.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/firmware_test.go",
+        "case": "TestSQLiteFirmwareHTTP",
+        "receipt": "go/evidence/local-live-firmware-published-progress-efe1f2097a.json"
       }
     ]
   },
