@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "dd83c64eac7bb3d1db32f4d5d549ee294dbecf8f",
+  "sourceTree": "e92e7bfd3026bbba2edd428c1b9031105454478a",
+  "verifiedAt": "2026-12-11T03:50:54Z",
+  "environment": "saved molecule Codex Cloud with SQLite, Docker PostgreSQL, and Docker Meilisearch",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "package": "@molecule/api-resource-article@1.10.1",
+    "case": "published Express scaffold on PostgreSQL and an injected search bond",
+    "path": "rust/crates/article/tests/article-scaffold-reference.mjs",
+    "result": "passed"
+  },
+  "scope": "Article create and update indexed the four published document fields. Search applied draft visibility and tag constraints in each database, delegated fuzzy terms to Meilisearch, treated symbol-only input as literal text, and removed the scoped search documents on delete. The published Express fixture matched the search calls and response behavior. Native SQLite, PostgreSQL and strict Clippy also passed.",
+  "services": {
+    "Meilisearch": {
+      "databases": [
+        "SQLite",
+        "PostgreSQL"
+      ],
+      "cases": [
+        {
+          "case": "articles_index_and_filter_visibility_with_live_meilisearch",
+          "path": "rust/crates/article/tests/article_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

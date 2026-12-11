@@ -15631,6 +15631,12 @@
           "runtimeCommit": "5bcbd014eafdd36164983da08069ddb041cffffa",
           "url": "https://github.com/molecule-dev/mlcl/blob/8ac0d67e1aa419b32d0e78cbf65e92242547b84d/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-article-thread-cart-live.json"
+        },
+        {
+          "case": "articles_index_and_filter_visibility_with_live_meilisearch",
+          "mode": "local-live",
+          "path": "rust/crates/article/tests/article_contract.rs",
+          "receipt": "rust/evidence/article-bonded-search-meilisearch-local-live.json"
         }
       ],
       "implementation": [
@@ -15638,7 +15644,8 @@
         "rust/crates/article/src/model.rs",
         "rust/crates/article/src/queries.rs",
         "rust/crates/article/src/routes.rs",
-        "rust/crates/article/src/store.rs"
+        "rust/crates/article/src/store.rs",
+        "rust/crates/article/src/search.rs"
       ]
     },
     "@molecule/api-resource-booking": {
