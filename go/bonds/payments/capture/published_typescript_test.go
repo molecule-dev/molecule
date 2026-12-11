@@ -245,3 +245,113 @@ process.stdout.write(JSON.stringify({productId:entitlement.productId,priceId:ent
 		t.Fatalf("synthetic entitlement lifecycle differed: Go %+v, TypeScript %+v", got, want)
 	}
 }
+
+func TestPublishedTypeScriptCaptureCardAndRefund(t *testing.T) {
+	reference := os.Getenv("MOLECULE_TEST_PAYMENT_CAPTURE_NODE_DIR")
+	if reference == "" {
+		t.Skip("requires the pinned published TypeScript payments capture provider")
+	}
+	if !filepath.IsAbs(reference) {
+		t.Fatal("use an absolute path for the pinned TypeScript fixture")
+	}
+	const script = `
+import assert from 'node:assert/strict';
+import {createPaymentsCaptureProvider, PaymentsCaptureLedger} from '@molecule/api-payments-capture';
+const p = createPaymentsCaptureProvider({ledger:new PaymentsCaptureLedger(), now:()=>Date.UTC(2026,9,7,12), strictCatalog:true,
+  catalog:{'price_go-monthly':{productId:'prod_go-base',interval:'month',currency:'eur',unitAmount:1600}}});
+const userId = 'go-card-refund-fixture';
+const setup = await p.createSetupIntent({metadata:{userId,'go-suite':'go-card-refund'}});
+assert.ok(setup.clientSecret.endsWith('_secret_capture'));
+const card = p.confirmSetupIntent(setup.id);
+assert.equal(card.customerId, setup.customerId);
+assert.throws(()=>p.confirmSetupIntent(setup.id));
+assert.equal(await p.detachPaymentMethod(card.id),true);
+assert.equal(await p.detachPaymentMethod(card.id),false);
+const detached = await p.getPaymentMethod(card.id);
+assert.equal(detached.customerId,undefined);
+await p.updateSubscription({userId,newProductId:'price_go-monthly',quantity:3});
+const [checkout] = p.getCaptured().checkoutSessions;
+assert.equal(checkout.customerId,setup.customerId);
+const partiallyRefunded = p.refund({subscriptionId:checkout.subscriptionId,amount:400,reason:'go-partial',cancelSubscription:false});
+assert.ok(await p.verifySubscription(checkout.id));
+const fullyRefunded = p.refund({subscriptionId:checkout.subscriptionId,reason:'go-full'});
+assert.equal(await p.verifySubscription(checkout.id),null);
+const state = p.getCaptured();
+process.stdout.write(JSON.stringify({brand:detached.brand,last4:detached.last4,month:detached.expMonth,year:detached.expYear,
+  setup:state.setupIntents[0].status,checkout:checkout.status,subscription:state.subscriptions[0].status,
+  partial:partiallyRefunded.amount,full:fullyRefunded.amount,currency:fullyRefunded.currency,
+  canceled:[partiallyRefunded.canceledSubscription,fullyRefunded.canceledSubscription]}));
+`
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", script)
+	command.Dir = reference
+	command.Env = []string{"PATH=" + os.Getenv("PATH"), "TZ=UTC", "APP_ORIGIN=https://example.test"}
+	output, err := command.Output()
+	type result struct {
+		Brand, Last4, Setup, Checkout, Subscription, Currency string
+		Month, Year, Partial, Full                            int64
+		Canceled                                              []bool
+	}
+	var published result
+	if err != nil || json.Unmarshal(output, &published) != nil || len(published.Canceled) != 2 {
+		t.Fatal("the published capture provider did not finish the synthetic card and refund fixture")
+	}
+	p, _ := captureFixture(t, false)
+	const userID = "go-card-refund-fixture"
+	setup, err := p.CreateSetup(ctx, payments.SetupInput{Metadata: map[string]string{"userId": userID, "go-suite": "go-card-refund"}})
+	if err != nil || setup.CustomerID == "" || setup.LiveMode {
+		t.Fatal("Go could not create the synthetic setup")
+	}
+	card, err := p.ConfirmSetup(setup.ID, payments.Card{})
+	if err != nil || card.CustomerID != setup.CustomerID {
+		t.Fatal("Go did not bind the saved card to the customer")
+	}
+	if _, err := p.ConfirmSetup(setup.ID, payments.Card{}); !errors.Is(err, ErrInvalidState) {
+		t.Fatal("a completed setup created another saved card")
+	}
+	if err := p.DetachCard(ctx, card.ID); err != nil {
+		t.Fatal("Go did not detach the saved card")
+	}
+	if err := p.DetachCard(ctx, card.ID); !errors.Is(err, payments.ErrMethodMissing) {
+		t.Fatal("a detached card could be detached again")
+	}
+	detached, err := p.Card(ctx, card.ID)
+	if err != nil || detached.CustomerID != "" {
+		t.Fatal("the detached card retained its customer association")
+	}
+	if _, err := p.UpdateUserSubscription(ctx, UserSubscriptionUpdate{UserID: userID, NewProductID: "price_go-monthly", Quantity: 3}); err != nil {
+		t.Fatal("Go could not create the paid test checkout")
+	}
+	state := p.Snapshot()
+	if len(state.Checkouts) != 1 || len(state.Setups) != 1 || state.Checkouts[0].CustomerID != setup.CustomerID {
+		t.Fatal("the checkout did not reuse the saved-card customer")
+	}
+	checkout := state.Checkouts[0]
+	partialAmount, retainPlan := int64(400), false
+	partial, err := p.Refund(RefundInput{SubscriptionID: checkout.SubscriptionID, Amount: &partialAmount, Reason: "go-partial", CancelSubscription: &retainPlan})
+	if err != nil || partial.Amount == nil {
+		t.Fatal("Go did not record the partial refund amount")
+	}
+	proof := payments.Proof{Reference: checkout.ID}
+	if _, err := p.VerifyPayment(ctx, proof); err != nil {
+		t.Fatal("the partial refund removed the retained plan")
+	}
+	full, err := p.Refund(RefundInput{SubscriptionID: checkout.SubscriptionID, Reason: "go-full"})
+	if err != nil || full.Amount == nil {
+		t.Fatal("Go did not record the catalog-based full refund amount")
+	}
+	if _, err := p.VerifyPayment(ctx, proof); !errors.Is(err, payments.ErrInvalidProof) {
+		t.Fatal("the canceled plan kept granting an entitlement")
+	}
+	subscription, err := p.Subscription(ctx, checkout.SubscriptionID)
+	if err != nil {
+		t.Fatal("the synthetic subscription disappeared after a refund")
+	}
+	actual := result{Brand: detached.Brand, Last4: detached.Last4, Month: detached.ExpMonth, Year: detached.ExpYear,
+		Setup: state.Setups[0].Status, Checkout: checkout.Status, Subscription: string(subscription.Status),
+		Partial: *partial.Amount, Full: *full.Amount, Currency: full.Currency, Canceled: []bool{partial.CanceledSubscription, full.CanceledSubscription}}
+	if !reflect.DeepEqual(actual, published) {
+		t.Fatal("Go and the published provider recorded different card or refund transitions")
+	}
+}
