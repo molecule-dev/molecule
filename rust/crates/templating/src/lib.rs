@@ -1,6 +1,7 @@
 //! Handlebars and MJML template provider bonds.
 
 use std::{
+    collections::{HashMap, HashSet},
     io::{self, Write},
     sync::{
         Arc, RwLock,
@@ -10,7 +11,7 @@ use std::{
 
 use handlebars::{
     Context, Handlebars, Helper, HelperDef, RenderContext, RenderError, ScopedJson, Template,
-    template::{Parameter, TemplateElement},
+    template::{DecoratorTemplate, Parameter, TemplateElement},
 };
 use molecule_api::templating::{
     CompiledTemplate, RenderOptions, Result, TemplateData, TemplateError, TemplateHelper,
@@ -201,6 +202,7 @@ fn configure(engine: &mut Handlebars<'_>, options: &RenderOptions) -> Result<()>
 }
 
 fn validate_partials(root: &Template, engine: &Handlebars<'_>) -> Result<()> {
+    let inline = inline_partials(root, engine)?;
     let mut pending = vec![(root, 0)];
     let mut elements = 0;
     while let Some((template, depth)) = pending.pop() {
@@ -225,25 +227,30 @@ fn validate_partials(root: &Template, engine: &Handlebars<'_>) -> Result<()> {
                         // A helper can choose any registered partial. Validate all
                         // possible branches without evaluating it during preflight.
                         let registered = engine.get_templates();
-                        if pending.len() + elements + registered.len() > MAX_TEMPLATE_ELEMENTS {
+                        let local = inline.values().map(Vec::len).sum::<usize>();
+                        if pending.len() + elements + registered.len() + local
+                            > MAX_TEMPLATE_ELEMENTS
+                        {
                             return Err(TemplateError::TooLarge);
                         }
                         pending.extend(registered.values().map(|child| (child, depth + 1)));
+                        pending.extend(inline.values().flatten().map(|child| (*child, depth + 1)));
                     } else {
-                        let name = partial
-                            .name
-                            .as_name()
-                            .or_else(|| match &partial.name {
-                                Parameter::Literal(value) => value.as_str(),
-                                _ => None,
-                            })
+                        let name = partial_name(&partial.name)
                             .filter(|name| *name != INTERNAL_TEMPLATE)
                             .ok_or(TemplateError::Invalid)?;
                         pending.extend(engine.get_template(name).map(|child| (child, depth + 1)));
+                        if let Some(defined) = inline.get(name) {
+                            pending.extend(defined.iter().map(|child| (*child, depth + 1)));
+                        }
                     }
                     pending.extend(partial.template.iter().map(|child| (child, depth + 1)));
                 }
-                TemplateElement::DecoratorBlock(_) | TemplateElement::DecoratorExpression(_) => {
+                TemplateElement::DecoratorBlock(block) => {
+                    let (_, child) = inline_binding(block)?;
+                    pending.push((child, depth + 1));
+                }
+                TemplateElement::DecoratorExpression(_) => {
                     return Err(TemplateError::Invalid);
                 }
                 _ => {}
@@ -251,6 +258,74 @@ fn validate_partials(root: &Template, engine: &Handlebars<'_>) -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn inline_partials<'a>(
+    root: &'a Template,
+    engine: &'a Handlebars<'_>,
+) -> Result<HashMap<&'a str, Vec<&'a Template>>> {
+    let mut pending = vec![root];
+    let mut scanned = HashSet::new();
+    let mut inline = HashMap::<&str, Vec<&Template>>::new();
+    let mut elements = 0;
+    while let Some(template) = pending.pop() {
+        if !scanned.insert(std::ptr::from_ref(template)) {
+            continue;
+        }
+        elements += 1 + template.elements.len();
+        if elements > MAX_TEMPLATE_ELEMENTS {
+            return Err(TemplateError::TooLarge);
+        }
+        for element in &template.elements {
+            match element {
+                TemplateElement::HelperBlock(block) => {
+                    pending.extend(block.template.iter().chain(block.inverse.iter()));
+                }
+                TemplateElement::PartialBlock(block)
+                | TemplateElement::PartialExpression(block) => {
+                    pending.extend(block.template.iter());
+                    if matches!(&block.name, Parameter::Subexpression(_)) {
+                        let registered = engine.get_templates();
+                        if registered.len() + pending.len() > MAX_TEMPLATE_ELEMENTS {
+                            return Err(TemplateError::TooLarge);
+                        }
+                        pending.extend(registered.values());
+                    } else if let Some(name) = partial_name(&block.name) {
+                        pending.extend(engine.get_template(name));
+                    }
+                }
+                TemplateElement::DecoratorBlock(block)
+                    if block.name.as_name() == Some("inline") =>
+                {
+                    if let Ok((name, child)) = inline_binding(block) {
+                        inline.entry(name).or_default().push(child);
+                        pending.push(child);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(inline)
+}
+
+fn partial_name(parameter: &Parameter) -> Option<&str> {
+    parameter.as_name().or_else(|| match parameter {
+        Parameter::Literal(value) => value.as_str(),
+        _ => None,
+    })
+}
+
+fn inline_binding(decorator: &DecoratorTemplate) -> Result<(&str, &Template)> {
+    let (Some("inline"), [Parameter::Literal(Value::String(name))], Some(template)) = (
+        decorator.name.as_name(),
+        decorator.params.as_slice(),
+        decorator.template.as_ref(),
+    ) else {
+        return Err(TemplateError::Invalid);
+    };
+    check_name(name)?;
+    Ok((name, template))
 }
 
 fn check_name(name: &str) -> Result<()> {

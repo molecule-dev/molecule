@@ -210,6 +210,13 @@ fn configured_handlebars_results() -> Value {
     provider
         .register_partial("row", "replacement {{title}}")
         .unwrap();
+    provider
+        .register_partial("layout", "<section>{{> @partial-block}}</section>")
+        .unwrap();
+    let inline = "{{#*inline \"row\"}}inline {{title}}{{/inline}}{{> row}}";
+    let inline_layout = provider
+        .compile("{{#*inline \"scoped\"}}<b>{{title}}</b>{{/inline}}{{#> layout}}{{> scoped}}{{/layout}}")
+        .unwrap();
     json!({
         "default": default,
         "escaped": escaped,
@@ -220,6 +227,8 @@ fn configured_handlebars_results() -> Value {
         "dynamicBeforeUpdate": dynamic_before_update,
         "dynamicOverride": dynamic_override,
         "dynamicAfterUpdate": provider.render_compiled(&dynamic_compiled, &data).unwrap(),
+        "inline": provider.render(inline, &data, &RenderOptions { escape: Some(true), ..Default::default() }).unwrap(),
+        "inlineLayout": provider.render_compiled(&inline_layout, &data).unwrap(),
     })
 }
 
@@ -237,6 +246,25 @@ fn handlebars_initial_bindings_and_escape_options_preserve_compiled_templates() 
     assert_eq!(results["dynamicBeforeUpdate"], "rust-<>&\"'`=//<>&\"'`=/");
     assert_eq!(results["dynamicOverride"], "per render");
     assert_eq!(results["dynamicAfterUpdate"], "replacement <>&\"'`=/");
+    assert_eq!(
+        results["inline"],
+        "inline &lt;&gt;&amp;&quot;&#x27;&#x60;&#x3D;/"
+    );
+    assert_eq!(
+        results["inlineLayout"],
+        "<section><b><>&\"'`=/</b></section>"
+    );
+}
+
+#[test]
+fn inline_partial_recursion_stops_before_rendering() {
+    let provider = Templates::handlebars(true);
+    provider.register_partial("row", "{{> other}}").unwrap();
+    let source = "{{#*inline \"other\"}}{{> row}}{{/inline}}{{> other}}";
+    assert_eq!(
+        provider.render(source, &TemplateData::new(), &RenderOptions::default()),
+        Err(TemplateError::TooLarge)
+    );
 }
 
 #[test]
