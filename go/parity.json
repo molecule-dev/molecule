@@ -27955,7 +27955,7 @@
         "@molecule/api-secrets",
         "@molecule/api-shipping"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -28037,6 +28037,36 @@
           "path": "go/bonds/shipping/shippo/shippo_test.go",
           "case": "TestShippoSyntheticTrackingLive",
           "receipt": "go/evidence/vendor-live-scoped-credentials-70852ee788.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/shipping/shippo/shippo_test.go",
+          "case": "TestShippoMissingTokenReportsSetup",
+          "receipt": "go/evidence/stub-server-shippo-contract-0622f5b0dc.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/shipping/shippo/published_test.go",
+          "case": "TestShippoPublishedLifecycle",
+          "receipt": "go/evidence/stub-server-shippo-contract-0622f5b0dc.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/shipping/shippo/shippo_test.go",
+          "case": "TestShippoSandboxLabelLive",
+          "receipt": "go/evidence/vendor-live-shippo-label-and-refund-0622f5b0dc.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/shipping/shippo/shippo_test.go",
+          "case": "TestShippoSyntheticTrackingLive",
+          "receipt": "go/evidence/vendor-live-shippo-label-and-refund-0622f5b0dc.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/shipping/shippo/shippo_test.go",
+          "case": "TestShippoCredentialLive",
+          "receipt": "go/evidence/vendor-live-shippo-label-and-refund-0622f5b0dc.json"
         }
       ],
       "implementation": [
@@ -28044,14 +28074,6 @@
         "go/bonds/shipping/shippo/tracking.go",
         "go/bonds/shipping/shippo/browser_js.go",
         "go/internal/vendorwire/credentials.go"
-      ],
-      "vendorBlockers": [
-        {
-          "path": "go/bonds/shipping/shippo/shippo_test.go",
-          "case": "TestShippoSandboxLabelLive",
-          "receipt": "go/evidence/vendor-attempt-shippo-label-524b9b052f.json",
-          "errorCode": "ERROR"
-        }
       ]
     },
     "@molecule/api-sitemap": {

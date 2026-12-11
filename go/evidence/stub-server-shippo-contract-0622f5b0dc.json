@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "0622f5b0dcbdcd8a01d038d2d395877640a288d0",
+  "mode": "stub-server",
+  "recordedAt": "2026-12-11T00:51:15Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/shipping/shippo/shippo_test.go",
+      "case": "TestShippoMissingTokenReportsSetup",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/shipping/shippo/shippo_test.go",
+      "case": "TestShippoProtocol",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/shipping/shippo/published_test.go",
+      "case": "TestShippoPublishedLifecycle",
+      "status": "passed"
+    }
+  ]
+}

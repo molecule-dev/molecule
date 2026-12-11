@@ -6,7 +6,7 @@ Run `python3 go/scripts/parity.py` from the repository root to regenerate this s
 | API package group | Total | Verified | Partial | Unported |
 | --- | ---: | ---: | ---: | ---: |
 | ai | 7 | 6 | 1 | 0 |
-| bonds | 281 | 241 | 40 | 0 |
+| bonds | 281 | 242 | 39 | 0 |
 | ci | 1 | 1 | 0 | 0 |
 | core | 101 | 99 | 2 | 0 |
 | infrastructure | 6 | 2 | 4 | 0 |
@@ -16,7 +16,7 @@ Run `python3 go/scripts/parity.py` from the repository root to regenerate this s
 | staging | 1 | 1 | 0 | 0 |
 | testing | 2 | 2 | 0 | 0 |
 | utilities | 34 | 30 | 4 | 0 |
-| **All packages** | 528 | 468 | 60 | 0 |
+| **All packages** | 528 | 469 | 59 | 0 |
 
 Evidence modes count packages and may overlap.
 
@@ -48,5 +48,4 @@ The listed requests reached their configured vendors and returned a refusal. The
 | `@molecule/api-geolocation-google` | `TestGoogleMapsLive/places` | `REQUEST_DENIED` | [JSON](evidence/vendor-live-google-maps-denial-7b5cd32d4d.json) |
 | `@molecule/api-geolocation-google` | `TestGoogleMapsLive/timezone` | `REQUEST_DENIED` | [JSON](evidence/vendor-live-google-maps-denial-7b5cd32d4d.json) |
 | `@molecule/api-oauth-gitlab` | `TestGitLabOAuthApplicationLive/unissued_grant` | `HTTP 401` | [JSON](evidence/vendor-live-gitlab-application-9ca1e6a7c2.json) |
-| `@molecule/api-shipping-shippo` | `TestShippoSandboxLabelLive` | `ERROR` | [JSON](evidence/vendor-attempt-shippo-label-524b9b052f.json) |
 | `@molecule/api-weather-openweather` | `TestOpenWeatherLive` | `HTTP 401` | [JSON](evidence/vendor-attempt-openweather-one-call-8c513d5147.json) |
