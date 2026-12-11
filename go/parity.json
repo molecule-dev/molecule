@@ -26461,6 +26461,30 @@
           "path": "go/app/orders_test.go",
           "case": "TestPostgreSQLOrdersHTTP",
           "receipt": "go/evidence/local-live-order-pagination-d3b4571f50.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/orders_test.go",
+          "case": "TestPostgreSQLOrdersHTTP",
+          "receipt": "go/evidence/local-live-order-legacy-history-4c28891644.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/orders_typescript_test.go",
+          "case": "TestPublishedOrdersSharePostgreSQL/Go",
+          "receipt": "go/evidence/local-live-order-legacy-history-4c28891644.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/orders_typescript_test.go",
+          "case": "TestPublishedOrdersSharePostgreSQL/Published",
+          "receipt": "go/evidence/local-live-order-legacy-history-4c28891644.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/orders_test.go",
+          "case": "TestSQLiteOrdersHTTP",
+          "receipt": "go/evidence/local-live-order-legacy-history-4c28891644.json"
         }
       ],
       "implementation": [
