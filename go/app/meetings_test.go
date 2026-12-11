@@ -99,6 +99,9 @@ func meetingHTTP(t *testing.T, pool database.Pool) {
 	if got := f.call(200, "GET", root+"?status=unknown", owner, "").Body.String(); got != `{"data":[],"total":0}` {
 		t.Fatalf("unknown status changed the empty result shape: %s", got)
 	}
+	if got := f.call(200, "GET", root+"?status=scheduled&page=2&limit=0", owner, "").Body.String(); got != `{"data":[],"total":2}` {
+		t.Fatal("the count-only page did not preserve the owner's filtered total")
+	}
 	if json.Unmarshal(f.call(200, "GET", root+"?page=1.0&limit=1&status=unknown&status=scheduled", owner, "").Body.Bytes(), &page) != nil || page.Total != 2 || len(page.Data) != 1 {
 		t.Fatal("numeric coercion or repeated status semantics changed")
 	}

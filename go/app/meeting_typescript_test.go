@@ -117,9 +117,11 @@ try {
   assert.equal(referenceAction.due_date,'2026-12-15');
   assert.equal((await call('GET','?status=completed',owner,200)).total,2);
   assert.deepEqual((await call('GET','?status=completed',other,200)).data,[]);
+  const countOnly = await call('GET','?status=completed&page=2&limit=0',owner,200);
+  assert.deepEqual(countOnly,{data:[],total:2});
   const local = await call('POST','',owner,201,{title:'go-local-time',scheduled_at:'2026-12-08T08:00'});
   assert.equal(local.scheduled_at,goMeeting.scheduled_at);
-  process.stdout.write(JSON.stringify({goMeeting,goAction,changed,reference,referenceAction,local,earlier,equal,cleared,errors:[unauthorized,hidden,malformed]}));
+  process.stdout.write(JSON.stringify({goMeeting,goAction,changed,reference,referenceAction,local,earlier,equal,cleared,countOnly,errors:[unauthorized,hidden,malformed]}));
 } finally {
   await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
   await pool.end();
@@ -133,6 +135,7 @@ try {
 	output, err := command.Output()
 	var result struct {
 		GoMeeting, GoAction, Changed, Reference, ReferenceAction, Local, Earlier, Equal, Cleared map[string]any
+		CountOnly                                                                                map[string]any
 		Errors                                                                                   []map[string]any
 	}
 	if err != nil || json.Unmarshal(output, &result) != nil || len(result.Errors) != 3 {
@@ -152,6 +155,7 @@ try {
 	}
 	match(f.call(200, "GET", route+"/"+localID, owner, "").Body.Bytes(), result.Local, "Meeting created with a local timestamp")
 	match(f.call(200, "GET", path, owner, "").Body.Bytes(), result.Changed, "TypeScript meeting update")
+	match(f.call(200, "GET", route+"?status=completed&page=2&limit=0", owner, "").Body.Bytes(), result.CountOnly, "Count-only meeting page")
 	for _, transition := range []struct {
 		body string
 		want map[string]any

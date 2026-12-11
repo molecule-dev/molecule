@@ -66,7 +66,7 @@ func (h handlers) listMeetings(w http.ResponseWriter, r *http.Request, viewer id
 		if len(query[field.key]) != 1 {
 			continue
 		}
-		value, issues := validation.BoundedInteger(field.key, validation.QueryNumber(query.Get(field.key)), validation.IntegerBounds{ExclusiveMin: true})
+		value, issues := validation.BoundedInteger(field.key, validation.QueryNumber(query.Get(field.key)), validation.IntegerBounds{ExclusiveMin: field.key == "page"})
 		if len(issues) != 0 {
 			meetingResponse(w, 0, nil, meeting.ErrInput)
 			return
