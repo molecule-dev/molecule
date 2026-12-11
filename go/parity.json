@@ -26155,6 +26155,30 @@
           "path": "go/app/meetings_test.go",
           "case": "TestSQLiteMeetingHTTP",
           "receipt": "go/evidence/local-live-meeting-null-order-dbdb226ad1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/meetings_test.go",
+          "case": "TestPostgreSQLMeetingHTTP",
+          "receipt": "go/evidence/local-live-meeting-duration-ff65ad5935.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/meeting_typescript_test.go",
+          "case": "TestPublishedMeetingHTTPSharedPostgreSQL/go-schema",
+          "receipt": "go/evidence/local-live-meeting-duration-ff65ad5935.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/meeting_typescript_test.go",
+          "case": "TestPublishedMeetingHTTPSharedPostgreSQL/typescript-schema",
+          "receipt": "go/evidence/local-live-meeting-duration-ff65ad5935.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/meetings_test.go",
+          "case": "TestSQLiteMeetingHTTP",
+          "receipt": "go/evidence/local-live-meeting-duration-ff65ad5935.json"
         }
       ],
       "implementation": [
