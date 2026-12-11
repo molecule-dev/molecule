@@ -18,6 +18,7 @@ async function checkPublishedArticle(fixture, dialect) {
   await copyFile(source, runnable)
   const { default: router } = await import(pathToFileURL(runnable))
   const express = createRequire(packageJson)('express')
+  const { bond } = await import(new URL('../api-bond/dist/index.js', published))
   const { setPool, setStore } = await import(new URL('../api-database/dist/index.js', published))
   const { setProvider: setSearch } = await import(new URL('../api-search/dist/index.js', published))
   const { createMigrator, createPool, createStore } = await import(
@@ -100,16 +101,20 @@ async function checkPublishedArticle(fixture, dialect) {
     server = app.listen(0, '127.0.0.1')
     await once(server, 'listening')
 
-    async function call(path, method, actor, body) {
+    async function send(path, method, actor, body) {
       const headers = {}
       if (actor) headers['x-rust-article-fixture-actor'] = actor
       if (body) headers['content-type'] = 'application/json'
-      const reply = await fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+      return fetch(`http://127.0.0.1:${server.address().port}${path}`, {
         method,
         headers,
         body: body && JSON.stringify(body),
         signal: AbortSignal.timeout(2500),
       })
+    }
+
+    async function call(path, method, actor, body) {
+      const reply = await send(path, method, actor, body)
       return [reply.status, reply.status === 204 ? null : await reply.json()]
     }
 
@@ -192,6 +197,42 @@ async function checkPublishedArticle(fixture, dialect) {
     ])
     assert.deepEqual(await call(`/articles/${movedTitle}`, 'DELETE', owner), [204, null])
     assert.equal(indexed.has(draft.id), false)
+
+    const buckets = new Map()
+    bond('rate-limit', {
+      async consume(key) {
+        const count = (buckets.get(key) ?? 0) + 1
+        buckets.set(key, count)
+        return {
+          allowed: count < 2,
+          total: 1,
+          remaining: 0,
+          resetAt: new Date(Date.now() + 30_000),
+          retryAfter: 30,
+        }
+      },
+    })
+    const limitedInput = { title: `${title}-limited`, body: 'Synthetic text' }
+    const allowed = await send('/articles', 'POST', owner, limitedInput)
+    assert.equal(allowed.status, 201)
+    assert.equal(allowed.headers.get('ratelimit-limit'), '1')
+    assert.equal(allowed.headers.get('ratelimit-remaining'), '0')
+    assert.ok(Number(allowed.headers.get('ratelimit-reset')) > 0)
+    const limitedPath = `/articles/${(await allowed.json()).slug}`
+    const refused = await send(limitedPath, 'PUT', owner, { title: `${title}-rejected` })
+    assert.equal(refused.status, 429)
+    assert.equal(refused.headers.get('retry-after'), '30')
+    assert.equal((await refused.json()).errorKey, 'rateLimit.error.tooManyRequests')
+    assert.equal((await call(limitedPath, 'DELETE', owner))[0], 429)
+    assert.equal((await call(limitedPath, 'GET'))[0], 200)
+    assert.equal((await call('/articles', 'POST', reader, limitedInput))[0], 201)
+    const anonymous = await send('/articles', 'POST', null, limitedInput)
+    assert.equal(anonymous.headers.get('ratelimit-limit'), '1')
+    assert.equal(anonymous.status, 401)
+    assert.equal((await call('/articles', 'POST', null, limitedInput))[0], 429)
+    assert.equal(buckets.get(`resource:article:write:actor:${owner}`), 3)
+    assert.equal(buckets.get(`resource:article:write:actor:${reader}`), 1)
+    assert.equal(buckets.get('resource:article:write:ip:127.0.0.1'), 2)
   } finally {
     try {
       if (server) {
@@ -215,7 +256,7 @@ async function checkPublishedArticle(fixture, dialect) {
 try {
   await checkPublishedArticle(process.argv[2], process.argv[3])
   process.stdout.write(
-    'Published Article scaffold metadata, draft listing, search, and permalink contracts passed\n',
+    'Published Article scaffold metadata, draft listing, search, permalinks, and write rate limits passed\n',
   )
 } catch {
   process.stderr.write('Published Article scaffold contract failed\n')

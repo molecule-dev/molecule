@@ -3,11 +3,12 @@ use std::{sync::Arc, time::Duration};
 use axum::{
     Router,
     body::{Body, to_bytes},
-    http::{Request, StatusCode, header},
+    http::{HeaderMap, Request, StatusCode, header},
 };
 use molecule_api::{
     bond::Registry,
     database::{Cell, Database, Parameter},
+    rate_limit::{Limit, Options as LimitOptions, RATE_LIMIT},
     search::{SEARCH, SearchProvider},
 };
 use molecule_api_article::{
@@ -17,6 +18,7 @@ use molecule_api_article::{
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_comment::{Author, CommentError, Comments, Target};
 use molecule_api_follow::Follows;
+use molecule_api_rate_limit::Memory;
 use molecule_api_reaction::Reactions;
 use molecule_api_search::Meilisearch;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
@@ -119,6 +121,98 @@ async fn sqlite_article_schema_upgrades_legacy_published_rows_and_tag_order() {
     ArticlesStore::open(database, Dialect::Sqlite)
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn scaffold_limits_article_writes_by_verified_actor_and_connection() {
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let key = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::new(database.clone(), &key, AuthConfig::default())
+        .await
+        .unwrap();
+    let registry = Arc::new(Registry::default());
+    registry.bond(
+        RATE_LIMIT,
+        Arc::new(Memory::new(LimitOptions {
+            limit: Limit {
+                max: 1,
+                ..Limit::default()
+            },
+            ..LimitOptions::default()
+        })),
+    );
+    let store = ArticlesStore::open(database, Dialect::Sqlite)
+        .await
+        .unwrap();
+    let app = auth
+        .router()
+        .merge(Articles::new(store, auth, registry, ArticleRoutes::default()).scaffold_router());
+    let author = signup(&app, "rust-limited-author").await;
+    let other = signup(&app, "rust-other-author").await;
+    let payload = json!({"title":"rust write quota", "body":"Synthetic post."});
+
+    let created = request(&app, "POST", "/articles", Some(&author), payload.clone()).await;
+    assert_eq!(created.headers["ratelimit-limit"], "1");
+    assert_eq!(created.headers["ratelimit-remaining"], "0");
+    assert!(
+        created.headers["ratelimit-reset"]
+            .to_str()
+            .unwrap()
+            .parse::<i64>()
+            .unwrap()
+            > 0
+    );
+    let article = created.status(StatusCode::CREATED);
+    let path = format!("/articles/{}", article["slug"].as_str().unwrap());
+    let limited = request(
+        &app,
+        "PUT",
+        &path,
+        Some(&author),
+        json!({"title":"rust rejected"}),
+    )
+    .await;
+    assert!(
+        limited.headers[header::RETRY_AFTER]
+            .to_str()
+            .unwrap()
+            .parse::<u64>()
+            .unwrap()
+            > 0
+    );
+    limited.error(
+        StatusCode::TOO_MANY_REQUESTS,
+        "rateLimit.error.tooManyRequests",
+    );
+    request(&app, "DELETE", &path, Some(&author), Value::Null)
+        .await
+        .error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "rateLimit.error.tooManyRequests",
+        );
+    let unaffected = request(&app, "GET", &path, None, Value::Null).await;
+    assert!(!unaffected.headers.contains_key("ratelimit-limit"));
+    assert_eq!(
+        unaffected.status(StatusCode::OK)["title"],
+        "rust write quota"
+    );
+    request(&app, "POST", "/articles", Some(&other), payload.clone())
+        .await
+        .status(StatusCode::CREATED);
+
+    let anonymous = request(&app, "POST", "/articles", None, payload.clone()).await;
+    assert_eq!(anonymous.headers["ratelimit-limit"], "1");
+    anonymous.error(StatusCode::UNAUTHORIZED, "resource.error.unauthorized");
+    request(&app, "POST", "/articles", None, payload)
+        .await
+        .error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "rateLimit.error.tooManyRequests",
+        );
 }
 
 #[tokio::test]
@@ -709,6 +803,7 @@ async fn signup(app: &Router, name: &str) -> Actor {
 
 struct Reply {
     status: StatusCode,
+    headers: HeaderMap,
     body: Value,
 }
 
@@ -767,6 +862,7 @@ async fn request(
     };
     Reply {
         status: head.status,
+        headers: head.headers,
         body,
     }
 }

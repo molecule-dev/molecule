@@ -101,16 +101,21 @@ pub async fn authenticate_resource(
 ) -> Result<Response, Error> {
     let session = auth
         .verify_resource_session(request.headers(), request.method())
-        .await
-        .map_err(|error| match error {
-            AuthenticationError::Unauthorized => Error::unauthorized(),
-            AuthenticationError::Unavailable => {
-                Error::failed("resource.error.unknownError", "Something went wrong.")
-            }
-        })?;
+        .await?;
     request
         .extensions_mut()
         .insert(ResourceUser(session.user()));
     request.extensions_mut().insert(session);
     Ok(next.run(request).await)
+}
+
+impl From<AuthenticationError> for Error {
+    fn from(error: AuthenticationError) -> Self {
+        match error {
+            AuthenticationError::Unauthorized => Error::unauthorized(),
+            AuthenticationError::Unavailable => {
+                Error::failed("resource.error.unknownError", "Something went wrong.")
+            }
+        }
+    }
 }

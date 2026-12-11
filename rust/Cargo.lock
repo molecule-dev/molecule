@@ -5078,6 +5078,7 @@ dependencies = [
  "molecule-api-auth",
  "molecule-api-comment",
  "molecule-api-follow",
+ "molecule-api-rate-limit",
  "molecule-api-reaction",
  "molecule-api-search",
  "molecule-api-sqlx",

@@ -21,6 +21,7 @@ uuid.workspace = true
 [dev-dependencies]
 molecule-api-comment = { path = "../comment", version = "=0.1.0" }
 molecule-api-follow = { path = "../follow", version = "=0.1.0" }
+molecule-api-rate-limit = { path = "../rate-limit", version = "=0.1.0" }
 molecule-api-reaction = { path = "../reaction", version = "=0.1.0" }
 molecule-api-search = { path = "../search", version = "=0.1.0" }
 molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }

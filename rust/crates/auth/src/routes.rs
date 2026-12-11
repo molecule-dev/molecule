@@ -126,7 +126,7 @@ pub struct AuthenticatedSession {
 }
 
 /// A session lookup failed or its backing store is unavailable.
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AuthenticationError {
     Unauthorized,
     Unavailable,

@@ -1,8 +1,8 @@
-use std::sync::Arc;
+use std::{net::SocketAddr, sync::Arc};
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, Query, Request, State},
+    extract::{ConnectInfo, Path, Query, Request, State},
     http::StatusCode,
     middleware::{self, Next},
     response::Response,
@@ -12,9 +12,10 @@ use molecule_api::{
     bond::Registry,
     i18n::{TranslateOptions, translate},
     middleware::body::JsonBody,
+    rate_limit::{Throttle, throttle},
     resource::Error,
 };
-use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
+use molecule_api_auth::{Auth, AuthenticationError, ResourceUser, authenticate_resource};
 use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
@@ -75,25 +76,38 @@ impl Articles {
                 optional_viewer,
             ))
             .route("/articles/tags", get(tags));
-        let mut writes = Router::new().route("/articles", post(create)).route(
+        let authenticate = middleware::from_fn_with_state(self.auth.clone(), authenticate_resource);
+        let writes = Router::new().route("/articles", post(create)).route(
             "/articles/{slug}",
             axum::routing::put(update).delete(remove),
         );
+        let mut writes = if self.scaffold_defaults {
+            writes
+                .route_layer(middleware::from_fn(require_scaffold_user))
+                .route_layer(middleware::from_fn_with_state(
+                    Throttle::for_resource(self.registry.clone(), article_write_bucket),
+                    throttle,
+                ))
+                .route_layer(middleware::from_fn_with_state(
+                    self.auth.clone(),
+                    resolve_scaffold_user,
+                ))
+        } else {
+            writes.route_layer(authenticate.clone())
+        };
         if self.options.follows {
-            writes = writes.route("/articles/feed", get(feed));
+            writes = writes.route(
+                "/articles/feed",
+                get(feed).route_layer(authenticate.clone()),
+            );
         }
         if self.options.reactions {
             writes = writes.route(
                 "/articles/{slug}/favorite",
-                post(favorite).delete(unfavorite),
+                post(favorite).delete(unfavorite).route_layer(authenticate),
             );
         }
-        read_routes
-            .merge(writes.route_layer(middleware::from_fn_with_state(
-                self.auth.clone(),
-                authenticate_resource,
-            )))
-            .with_state(self.clone())
+        read_routes.merge(writes).with_state(self.clone())
     }
 
     fn translated(&self, status: StatusCode, key: &'static str, fallback: &'static str) -> Error {
@@ -135,6 +149,53 @@ impl Articles {
             )),
         }
     }
+}
+
+#[derive(Clone, Copy)]
+struct ScaffoldWriteAuthentication(Result<(), AuthenticationError>);
+
+async fn resolve_scaffold_user(
+    State(auth): State<Auth>,
+    mut request: Request,
+    next: Next,
+) -> Response {
+    let verified = auth
+        .verify_resource_session(request.headers(), request.method())
+        .await;
+    request.extensions_mut().remove::<ResourceUser>();
+    let result = verified.map(|session| {
+        request
+            .extensions_mut()
+            .insert(ResourceUser(session.user()));
+        request.extensions_mut().insert(session);
+    });
+    request
+        .extensions_mut()
+        .insert(ScaffoldWriteAuthentication(result));
+    next.run(request).await
+}
+
+async fn require_scaffold_user(
+    Extension(ScaffoldWriteAuthentication(result)): Extension<ScaffoldWriteAuthentication>,
+    request: Request,
+    next: Next,
+) -> Result<Response, Error> {
+    result?;
+    Ok(next.run(request).await)
+}
+
+fn article_write_bucket(request: &Request) -> String {
+    if let Some(ResourceUser(actor)) = request.extensions().get::<ResourceUser>() {
+        return format!("resource:article:write:actor:{actor}");
+    }
+    let address = request
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map_or_else(
+            || "unknown".to_owned(),
+            |address| address.0.ip().to_string(),
+        );
+    format!("resource:article:write:ip:{address}")
 }
 
 async fn optional_viewer(State(auth): State<Auth>, mut request: Request, next: Next) -> Response {
