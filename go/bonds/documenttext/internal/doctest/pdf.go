@@ -16,6 +16,20 @@ func TextOperators(stream string) documenttext.Input {
 	return paged(1, func(_ int) string { return stream })
 }
 
+func CroppedText() documenttext.Input {
+	return fixture([]string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 100] /CropBox [0 0 130 90] >>",
+		"<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+		streamObject("", `BT /F1 12 Tf 10 99 Td (outside above) Tj ET
+BT /F1 12 Tf 110 75 Td (Visible) Tj ET
+q 1 0 0 1 -80 0 cm BT /F1 12 Tf 100 50 Td (after transform) Tj ET Q
+BT /F1 12 Tf 20 25 Td (after restore) Tj ET`),
+		"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+		"<< /Title (go-document) /Author (Go fixture) /Subject (Contract) >>",
+	})
+}
+
 // CompatibilityText supplies explicit Unicode glyphs independently of the host fonts.
 func CompatibilityText() documenttext.Input {
 	return mappedText("BT /F1 12 Tf 10 40 Td (ABCDEFGH) Tj ET", `8 beginbfchar

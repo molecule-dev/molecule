@@ -69,6 +69,9 @@ func TestPublishedPDFTextWire(t *testing.T) {
 0 1 -1 0 40 46 Tm (spaced) Tj 0 -15 Td (line 2) Tj ET`).Data},
 		{Name: "scaled-text-on-one-line", Data: doctest.TextOperators(`BT /F1 12 Tf 1.5 0 0 0.75 10 90 Tm (Go) Tj
 1.5 0 0 0.75 42 90 Tm (spaced) Tj ET`).Data},
+		{Name: "rotated-text-past-page-edge", Data: doctest.TextOperators(`BT /F1 12 Tf 0 1 -1 0 40 20 Tm (Go) Tj
+0 1 -1 0 40 46 Tm (spaced) Tj 0 -15 Td (second line) Tj ET`).Data},
+		{Name: "inherited-crop-and-transformed-text", Data: doctest.CroppedText().Data},
 		{Name: "kerning-and-word-spacing", Data: doctest.TextOperators(`BT /F1 12 Tf 10 90 Td
 [(Go) -280 (spaced) -25 (word) 100 (!)] TJ ET`).Data},
 		{Name: "nested-form-text", Data: doctest.FormText().Data},

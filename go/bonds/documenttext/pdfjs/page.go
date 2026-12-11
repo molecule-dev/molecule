@@ -2,6 +2,7 @@ package pdfjs
 
 import (
 	"context"
+	"math"
 	"regexp"
 	"strings"
 	"unicode"
@@ -38,14 +39,16 @@ func pageText(ctx context.Context, page pdf.Page) string {
 	}
 	var text strings.Builder
 	remainingForms := maxFormsPerPage
-	interpretText(ctx, &text, content, page.Resources(), &remainingForms, 0, textState{scale: 1})
+	state := textState{scale: 1, transform: textTransform{basis: textBasis{a: 1, d: 1}}}
+	interpretText(ctx, &text, content, page.Resources(), pageView(page.V), &remainingForms, 0, state)
 	return orderBidirectionalText(text.String())
 }
 
 type textState struct {
 	font                          *pdf.Font
 	leading, size, characterSpace float64
-	wordSpace, scale              float64
+	wordSpace, scale, rise        float64
+	transform                     textTransform
 }
 
 type textPosition struct{ x, y float64 }
@@ -57,7 +60,71 @@ func (basis textBasis) translate(origin textPosition, x, y float64) textPosition
 	return textPosition{origin.x + basis.a*x + basis.c*y, origin.y + basis.b*x + basis.d*y}
 }
 
-func interpretText(ctx context.Context, text *strings.Builder, content, resources pdf.Value, remainingForms *int, depth int, state textState) {
+type textTransform struct {
+	basis  textBasis
+	offset textPosition
+}
+
+func (transform textTransform) compose(next textTransform) textTransform {
+	first := transform.basis.translate(textPosition{}, next.basis.a, next.basis.b)
+	second := transform.basis.translate(textPosition{}, next.basis.c, next.basis.d)
+	return textTransform{
+		basis:  textBasis{first.x, first.y, second.x, second.y},
+		offset: transform.basis.translate(transform.offset, next.offset.x, next.offset.y),
+	}
+}
+
+type pageBox struct{ left, bottom, right, top float64 }
+
+// pageView uses the visible intersection of the inherited media and crop boxes.
+func pageView(page pdf.Value) pageBox {
+	var media, crop pdf.Value
+	for depth := 0; depth < 128 && !page.IsNull(); depth++ {
+		if media.IsNull() {
+			media = page.Key("MediaBox")
+		}
+		if crop.IsNull() {
+			crop = page.Key("CropBox")
+		}
+		if !media.IsNull() && !crop.IsNull() {
+			break
+		}
+		page = page.Key("Parent")
+	}
+	mediaBox, valid := readPageBox(media)
+	if !valid {
+		mediaBox = pageBox{right: 612, top: 792}
+	}
+	if cropBox, valid := readPageBox(crop); valid {
+		intersection := pageBox{max(mediaBox.left, cropBox.left), max(mediaBox.bottom, cropBox.bottom),
+			min(mediaBox.right, cropBox.right), min(mediaBox.top, cropBox.top)}
+		if intersection.left < intersection.right && intersection.bottom < intersection.top {
+			return intersection
+		}
+	}
+	return mediaBox
+}
+
+func readPageBox(value pdf.Value) (pageBox, bool) {
+	var bounds [4]float64
+	if value.Len() != len(bounds) {
+		return pageBox{}, false
+	}
+	for index := range bounds {
+		item := value.Index(index)
+		if item.Kind() != pdf.Integer && item.Kind() != pdf.Real {
+			return pageBox{}, false
+		}
+		bounds[index] = item.Float64()
+		if math.IsNaN(bounds[index]) || math.IsInf(bounds[index], 0) {
+			return pageBox{}, false
+		}
+	}
+	return pageBox{min(bounds[0], bounds[2]), min(bounds[1], bounds[3]),
+		max(bounds[0], bounds[2]), max(bounds[1], bounds[3])}, bounds[0] != bounds[2] && bounds[1] != bounds[3]
+}
+
+func interpretText(ctx context.Context, text *strings.Builder, content, resources pdf.Value, view pageBox, remainingForms *int, depth int, state textState) {
 	// PDF.js starts a fresh text run when entering a form. Its first run is
 	// appended directly, and explicit line moves within the form still emit EOLs.
 	start := text.Len()
@@ -90,9 +157,7 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 	show := func(raw string) {
 		if font := state.font; font != nil {
 			if knownPosition {
-				advance, measured := textAdvance(ctx, font, raw, state.size, state.characterSpace, state.wordSpace)
-				position = basis.translate(position, advance*state.scale, 0)
-				knownPosition = measured
+				raw, position, knownPosition = visibleGlyphs(ctx, raw, state, basis, position, view)
 			}
 			if encoder := font.Encoder(); encoder != nil {
 				raw = encoder.Decode(raw)
@@ -136,6 +201,11 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 				state = saved[len(saved)-1]
 				saved = saved[:len(saved)-1]
 			}
+		case "cm":
+			require(6)
+			y, x := args.Pop().Float64(), args.Pop().Float64()
+			d, c, b, a := args.Pop().Float64(), args.Pop().Float64(), args.Pop().Float64(), args.Pop().Float64()
+			state.transform = state.transform.compose(textTransform{textBasis{a, b, c, d}, textPosition{x, y}})
 		case "BT":
 			position, lineOrigin = textPosition{}, textPosition{}
 			basis, knownPosition = identity, true
@@ -155,6 +225,9 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 		case "Tz":
 			require(1)
 			state.scale = args.Pop().Float64() / 100
+		case "Ts":
+			require(1)
+			state.rise = args.Pop().Float64()
 		case "Td", "TD":
 			require(2)
 			dy, dx := args.Pop().Float64(), args.Pop().Float64()
@@ -190,8 +263,15 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 			if local.Kind() == pdf.Null {
 				local = resources
 			}
+			formState := state
+			if matrix := form.Key("Matrix"); matrix.Len() == 6 {
+				formState.transform = state.transform.compose(textTransform{
+					textBasis{matrix.Index(0).Float64(), matrix.Index(1).Float64(), matrix.Index(2).Float64(), matrix.Index(3).Float64()},
+					textPosition{matrix.Index(4).Float64(), matrix.Index(5).Float64()},
+				})
+			}
 			before := text.Len()
-			interpretText(ctx, text, form, local, remainingForms, depth+1, state)
+			interpretText(ctx, text, form, local, view, remainingForms, depth+1, formState)
 			if text.Len() != before {
 				newLine = true
 			}
@@ -229,31 +309,49 @@ func interpretText(ctx context.Context, text *strings.Builder, content, resource
 	})
 }
 
-func textAdvance(ctx context.Context, font *pdf.Font, raw string, size, characterSpace, wordSpace float64) (float64, bool) {
-	if size <= 0 || font.V.Key("Subtype").Name() == "Type0" {
-		return 0, false
+func visibleGlyphs(ctx context.Context, raw string, state textState, basis textBasis, start textPosition, view pageBox) (string, textPosition, bool) {
+	font := state.font
+	subtype := font.V.Key("Subtype").Name()
+	if state.size <= 0 || subtype == "Type0" || subtype == "Type3" {
+		return raw, start, false
 	}
 	name := font.BaseFont()
 	standardMetrics := pdffont.IsCoreFont(name) && font.V.Key("Encoding").Kind() != pdf.Dict
-	var advance float64
-	for _, code := range []byte(raw) {
+	position := start
+	var visible []byte
+	for index := 0; index < len(raw); index++ {
+		code := raw[index]
 		width := font.Width(int(code))
 		if width == 0 && standardMetrics && code >= ' ' && code <= '~' {
 			units, err := pdffont.CharWidth(ctx, name, rune(code))
 			if err != nil {
-				return 0, false
+				return raw, start, false
 			}
 			width = float64(units)
 		}
 		if width <= 0 {
-			return 0, false
+			return raw, start, false
 		}
-		advance += width*size/1000 + characterSpace
+		glyphWidth := width * state.size / 1000
+		origin := basis.translate(position, 0, state.rise)
+		point := state.transform.basis.translate(state.transform.offset, origin.x, origin.y)
+		if point.x+glyphWidth < view.left || point.x > view.right || point.y < view.bottom || point.y > view.top {
+			if visible == nil {
+				visible = append(make([]byte, 0, len(raw)), raw[:index]...)
+			}
+		} else if visible != nil {
+			visible = append(visible, code)
+		}
+		advance := glyphWidth + state.characterSpace
 		if code == ' ' {
-			advance += wordSpace
+			advance += state.wordSpace
 		}
+		position = basis.translate(position, advance*state.scale, 0)
 	}
-	return advance, true
+	if visible != nil {
+		raw = string(visible)
+	}
+	return raw, position, true
 }
 
 func normalizeText(text string) string {
