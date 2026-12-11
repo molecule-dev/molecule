@@ -13360,6 +13360,18 @@
         "mode": "local-live",
         "path": "rust/crates/article/tests/article_contract.rs",
         "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
+      },
+      {
+        "case": "postgres_article_contract",
+        "mode": "local-live",
+        "path": "rust/crates/article/tests/article_contract.rs",
+        "receipt": "rust/evidence/article-scaffold-query-published-local-live.json"
+      },
+      {
+        "case": "sqlite_article_contract",
+        "mode": "local-live",
+        "path": "rust/crates/article/tests/article_contract.rs",
+        "receipt": "rust/evidence/article-scaffold-query-published-local-live.json"
       }
     ],
     "implementation": [
