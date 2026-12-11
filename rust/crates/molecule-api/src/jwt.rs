@@ -2,7 +2,9 @@
 
 mod session;
 
-pub use session::{AsyncJwtProvider, set_async_provider, sign_session, verify_session};
+pub use session::{
+    AsyncJwtProvider, decode_session, set_async_provider, sign_session, verify_session,
+};
 
 use std::{fmt, str::FromStr, sync::Arc, time::Duration};
 

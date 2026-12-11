@@ -19,10 +19,12 @@ tempfile = "=3.27.0"
 zeroize.workspace = true
 
 [dev-dependencies]
+async-trait.workspace = true
 hmac.workspace = true
 p256 = { version = "=0.13.2", features = ["pem"] }
 p384 = { version = "=0.13.1", features = ["pem"] }
 sha2.workspace = true
+tokio.workspace = true
 
 [lints]
 workspace = true

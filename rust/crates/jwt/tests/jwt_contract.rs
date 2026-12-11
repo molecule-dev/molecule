@@ -7,13 +7,17 @@ use std::{
     time::Duration,
 };
 
+use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::Utc;
 use hmac::{Hmac, Mac};
 use molecule_api::{
     bond::Registry,
     config::{ConfigProvider, Values},
-    jwt::{self, Algorithm, Claims, JWT, JwtError, JwtProvider, SignOptions, VerifyOptions},
+    jwt::{
+        self, Algorithm, AsyncJwtProvider, Claims, JWT, JwtError, JwtProvider, SignOptions,
+        UnverifiedToken, VerifiedToken, VerifyOptions,
+    },
     secrets::SecretValue,
 };
 use molecule_api_jwt_jsonwebtoken::{JsonWebToken, RsaKeyPair, WebCryptoJwt};
@@ -28,6 +32,98 @@ use sha2::Sha256;
 use zeroize::Zeroizing;
 
 const FIXTURE_SECRET: &[u8] = b"rust-jwt-loopback-fixture-key-never-for-production";
+
+struct AsyncSessionSigner(JsonWebToken);
+
+#[async_trait]
+impl AsyncJwtProvider for AsyncSessionSigner {
+    async fn sign_async(&self, payload: Claims, options: SignOptions) -> Result<String, JwtError> {
+        self.0.sign(payload, options)
+    }
+
+    async fn verify_async(
+        &self,
+        token: &str,
+        options: VerifyOptions,
+    ) -> Result<VerifiedToken, JwtError> {
+        self.0.verify(token, options)
+    }
+
+    fn decode_unverified(&self, token: &str) -> Result<UnverifiedToken, JwtError> {
+        self.0.decode_unverified(token)
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the published core JWT session and jsonwebtoken packages"]
+async fn jwt_session_matches_published_sync_and_async_bond_dispatch() {
+    let registry = Registry::default();
+    let isolated = Registry::default();
+    assert!(matches!(
+        jwt::decode_session(&isolated, "rust-malformed").await,
+        Err(JwtError::MissingProvider)
+    ));
+    let mut actual = Vec::new();
+    for asynchronous in [false, true] {
+        let signer = JsonWebToken::hmac(Algorithm::HS256, FIXTURE_SECRET)
+            .unwrap()
+            .with_expiry(Duration::from_secs(60))
+            .unwrap();
+        if asynchronous {
+            jwt::set_async_provider(&registry, Arc::new(AsyncSessionSigner(signer))).unwrap();
+        } else {
+            jwt::set_provider(&registry, Arc::new(signer)).unwrap();
+        }
+        let payload = json!({
+            "sub":"rust-session",
+            "userId":"rust-session-user",
+            "settings":{"notifications":false},
+        });
+        let payload = payload.as_object().unwrap().clone();
+        let synchronous = jwt::sign(&registry, payload.clone(), SignOptions::default());
+        assert_eq!(synchronous.is_ok(), !asynchronous);
+        let token = jwt::sign_session(&registry, payload, SignOptions::default())
+            .await
+            .unwrap();
+        let verified = jwt::verify_session(&registry, &token, VerifyOptions::default())
+            .await
+            .unwrap();
+        let decoded = jwt::decode_session(&registry, &token).await.unwrap();
+        assert_eq!(verified.claims, decoded.claims);
+        assert_eq!(verified.header, decoded.header);
+        assert_eq!(
+            decoded.claims["exp"].as_i64().unwrap() - decoded.claims["iat"].as_i64().unwrap(),
+            60
+        );
+        let mut claims = decoded.claims;
+        claims.remove("iat");
+        claims.remove("exp");
+        let invalid = jwt::decode_session(&registry, "rust-malformed")
+            .await
+            .is_err();
+        assert!(invalid);
+        assert!(!jwt::has_provider(&isolated));
+        actual.push(
+            json!({"synchronous": synchronous.is_ok(), "claims": claims, "invalid": invalid}),
+        );
+    }
+    let output = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/jwt-session-reference.mjs"))
+        .arg(std::env::var_os("MOLECULE_TEST_CORE_JWT_JS_SESSION").unwrap())
+        .arg(std::env::var_os("MOLECULE_TEST_JWT_JS_MODULE").unwrap())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "published JWT session fixture failed"
+    );
+    assert_eq!(
+        json!(actual),
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    );
+}
 
 struct SigningConfig(Values);
 

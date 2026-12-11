@@ -6397,6 +6397,7 @@ dependencies = [
 name = "molecule-api-jwt-jsonwebtoken"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "base64 0.22.1",
  "chrono",
  "hmac 0.12.1",
@@ -6411,6 +6412,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
+ "tokio",
  "zeroize",
 ]
 

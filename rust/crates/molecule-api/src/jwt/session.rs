@@ -44,6 +44,11 @@ pub async fn verify_session(
     get_provider(registry)?.verify_session(token, options).await
 }
 
+/// Inspect session claims without authenticating the token.
+pub async fn decode_session(registry: &Registry, token: &str) -> Result<UnverifiedToken, JwtError> {
+    get_provider(registry)?.decode_unverified(token)
+}
+
 struct AsyncAdapter(Arc<dyn AsyncJwtProvider>);
 
 #[async_trait]

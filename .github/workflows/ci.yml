@@ -1414,7 +1414,8 @@ jobs:
         run: |
           fixture="$(mktemp -d)"
           trap 'rm -rf "$fixture"' EXIT
-          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-jwt-jsonwebtoken@1.0.6
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-jwt@1.1.0 @molecule/api-jwt-jsonwebtoken@1.0.6 @molecule/api-bond@1.0.5
+          export MOLECULE_TEST_CORE_JWT_JS_SESSION="$fixture/node_modules/@molecule/api-jwt/dist/session.js"
           export MOLECULE_TEST_JWT_JS_MODULE="$fixture/node_modules/@molecule/api-jwt-jsonwebtoken/dist/index.js"
           cargo +stable test -p molecule-api-jwt-jsonwebtoken --locked --test jwt_contract -- --ignored
       - name: Compare legacy TOTP verification with the TypeScript provider
