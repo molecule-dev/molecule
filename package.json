@@ -106,6 +106,7 @@
     "sharp": "0.35.5",
     "svelte": "5.57.2",
     "svelte2tsx": "0.7.63",
+    "tailwindcss": "4.3.3",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.0",
     "vitest": "4.1.12",
