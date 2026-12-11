@@ -16044,6 +16044,12 @@
   "@molecule/api-scheduler-postgresql": {
     "checks": [
       {
+        "case": "postgres_live_lock_interoperates_with_the_published_node_scheduler",
+        "mode": "local-live",
+        "path": "rust/crates/scheduler-postgresql/tests/postgres_contract.rs",
+        "receipt": "rust/evidence/postgres-scheduler-published-lifecycle-local-live.json"
+      },
+      {
         "case": "scheduler_lock_keys_match_typescript_utf16_fixtures",
         "mode": "contract",
         "path": "rust/crates/scheduler-postgresql/tests/postgres_contract.rs"
@@ -16075,7 +16081,7 @@
     "implementation": [
       "rust/crates/scheduler-postgresql/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-screenshots": {
     "checks": [

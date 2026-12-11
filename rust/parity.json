@@ -19422,8 +19422,14 @@
         "@molecule/api-bond",
         "@molecule/api-scheduler"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "postgres_live_lock_interoperates_with_the_published_node_scheduler",
+          "mode": "local-live",
+          "path": "rust/crates/scheduler-postgresql/tests/postgres_contract.rs",
+          "receipt": "rust/evidence/postgres-scheduler-published-lifecycle-local-live.json"
+        },
         {
           "case": "scheduler_lock_keys_match_typescript_utf16_fixtures",
           "mode": "contract",
