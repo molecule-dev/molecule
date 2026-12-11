@@ -1764,6 +1764,30 @@
         "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
         "case": "TestMiniMaxBadRequestIsTerminalAndSafe/parameter/published",
         "receipt": "go/evidence/stub-server-minimax-bad-request-cad038ba90.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+        "case": "TestMiniMaxFinishedToolCallsUseEmptyArgumentsForInvalidJSON/published",
+        "receipt": "go/evidence/stub-server-minimax-dispatch-retry-6b79e51371.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+        "case": "TestMiniMaxRetryAfterDeltaOrExponentialBackoff",
+        "receipt": "go/evidence/stub-server-minimax-dispatch-retry-6b79e51371.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+        "case": "TestMiniMaxUnknownModelsFailBeforeEitherTransport",
+        "receipt": "go/evidence/stub-server-minimax-dispatch-retry-6b79e51371.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/ai/opencompat/minimax_errors_test.go",
+        "case": "TestMiniMaxChatStreamingLive",
+        "receipt": "go/evidence/vendor-live-minimax-sse-9c07f0ac0d.json"
       }
     ]
   },
