@@ -3,10 +3,14 @@ package pdftemplate
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
+	"math"
+	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -38,20 +42,20 @@ func Fill(ctx context.Context, pattern *regexp.Regexp, template string, values m
 	end := 0
 	for _, match := range pattern.FindAllStringSubmatchIndex(template, -1) {
 		key := template[match[2]:match[3]]
-		var value any = values
+		value := reflect.ValueOf(values)
 		for part := range strings.SplitSeq(key, ".") {
-			fields, _ := value.(map[string]any)
-			value = fields[part]
+			value = property(value, part)
 		}
-		var replacement string
-		if value != nil {
-			replacement = html.EscapeString(fmt.Sprint(value))
-		}
-		if output.Len()+match[0]-end+len(replacement) > MaxHTMLBytes {
+		remaining := MaxHTMLBytes - output.Len() - (match[0] - end)
+		if remaining < 0 {
 			return "", ErrLimit
 		}
+		var replacement strings.Builder
+		if err := stringify(value, &replacement, remaining, 0); err != nil {
+			return "", err
+		}
 		output.WriteString(template[end:match[0]])
-		output.WriteString(replacement)
+		output.WriteString(replacement.String())
 		end = match[1]
 	}
 	if output.Len()+len(template)-end > MaxHTMLBytes {
@@ -59,4 +63,105 @@ func Fill(ctx context.Context, pattern *regexp.Regexp, template string, values m
 	}
 	output.WriteString(template[end:])
 	return output.String(), nil
+}
+
+func dereference(value reflect.Value) reflect.Value {
+	for range 32 {
+		switch value.Kind() {
+		case reflect.Interface, reflect.Pointer:
+			value = value.Elem()
+		default:
+			return value
+		}
+	}
+	return reflect.Value{}
+}
+
+func property(value reflect.Value, key string) reflect.Value {
+	value = dereference(value)
+	switch value.Kind() {
+	case reflect.Map:
+		if value.Type().Key().Kind() == reflect.String {
+			return value.MapIndex(reflect.ValueOf(key).Convert(value.Type().Key()))
+		}
+	case reflect.Array, reflect.Slice:
+		if value.Kind() == reflect.Slice && value.IsNil() {
+			break
+		}
+		if key == "length" {
+			return reflect.ValueOf(value.Len())
+		}
+		if index, err := strconv.Atoi(key); err == nil && index >= 0 && index < value.Len() && strconv.Itoa(index) == key {
+			return value.Index(index)
+		}
+	}
+	return reflect.Value{}
+}
+
+func stringify(value reflect.Value, output *strings.Builder, budget, depth int) error {
+	if depth > 32 || output.Len() > budget {
+		return ErrLimit
+	}
+	value = dereference(value)
+	var text string
+	switch value.Kind() {
+	case reflect.Invalid:
+		return nil
+	case reflect.String:
+		text = value.String()
+	case reflect.Bool:
+		text = strconv.FormatBool(value.Bool())
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		text = strconv.FormatInt(value.Int(), 10)
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		text = strconv.FormatUint(value.Uint(), 10)
+	case reflect.Float32, reflect.Float64:
+		decimal := value.Float()
+		switch {
+		case decimal == 0:
+			text = "0"
+		case math.IsNaN(decimal):
+			text = "NaN"
+		case math.IsInf(decimal, 1):
+			text = "Infinity"
+		case math.IsInf(decimal, -1):
+			text = "-Infinity"
+		default:
+			var number any = decimal
+			if value.Kind() == reflect.Float32 {
+				number = float32(decimal)
+			}
+			formatted, _ := json.Marshal(number)
+			text = string(formatted)
+		}
+	case reflect.Map:
+		if value.IsNil() {
+			return nil
+		}
+		text = "[object Object]"
+	case reflect.Array, reflect.Slice:
+		for index := range value.Len() {
+			if index > 0 {
+				if output.Len() >= budget {
+					return ErrLimit
+				}
+				output.WriteByte(',')
+			}
+			if err := stringify(value.Index(index), output, budget, depth+1); err != nil {
+				return err
+			}
+		}
+		return nil
+	default:
+		text = fmt.Sprint(value.Interface())
+	}
+	if len(text) > budget-output.Len() {
+		return ErrLimit
+	}
+	escaped := html.EscapeString(text)
+	if len(escaped) > budget-output.Len() {
+		return ErrLimit
+	}
+	output.WriteString(escaped)
+	return nil
 }

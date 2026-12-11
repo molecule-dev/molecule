@@ -36,11 +36,16 @@ func TestChromiumPDFMatchesPublishedProvider(t *testing.T) {
 	}
 	const markup = `<!doctype html><title>go-parity PDF</title>
 <style>.next{break-before:page}</style>
-<main><h1>go-first-page</h1><p>[[person.name]]</p></main>
+<main><h1>go-first-page</h1><p>[[person.name]]</p>
+<p>[[items.0.name]] | [[items.length]] | [[items.0]] | [[labels]]</p></main>
 <main class="next"><h1>go-second-page</h1></main>`
 	const header = `<span style="font-size:10px">go-printed-header</span>`
 	options := &pdf.Options{Format: pdf.Letter, Landscape: true, Margin: &pdf.Margin{Top: "0.5in"}, HeaderTemplate: header}
-	native, err := provider.FromTemplate(ctx, markup, map[string]any{"person": map[string]any{"name": "<b>go-literal-value</b>"}}, options)
+	native, err := provider.FromTemplate(ctx, markup, map[string]any{
+		"person": map[string]any{"name": "<b>go-literal-value</b>"},
+		"items":  []map[string]string{{"name": "go-item"}},
+		"labels": []any{"go-label", nil, []int{1, 2}},
+	}, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +66,9 @@ const pdf = createProvider({executablePath, reuseBrowser:false,
 const save = (name,data) => writeFile(join(directory,name),data,{mode:0o600});
 const options = {format:'Letter', landscape:true, margin:{top:'0.5in'},headerTemplate};
 const native = await readFile(join(directory,'native.pdf'));
-const published = await pdf.fromTemplate(markup,{person:{name:'<b>go-literal-value</b>'}},options);
+const published = await pdf.fromTemplate(markup,{
+  person:{name:'<b>go-literal-value</b>'}, items:[{name:'go-item'}], labels:['go-label',null,[1,2]],
+},options);
 const page = await pdf.fromHTML(markup,{...options, pageRanges:'2'});
 for(const document of [native,published]) {
   assert.equal(await pdf.getPageCount(document),2);
@@ -128,7 +135,8 @@ for (const format of ['png','jpeg']) {
 		if err != nil || meta.PageCount != 2 || meta.Title != "go-parity PDF" || meta.CreationDate == nil || meta.ModificationDate == nil {
 			t.Fatalf("PDF metadata = %#v, %v", meta, err)
 		}
-		checkText(document, "go-first-page", "go-second-page", "go-printed-header", "<b>go-literal-value</b>")
+		checkText(document, "go-first-page", "go-second-page", "go-printed-header", "<b>go-literal-value</b>",
+			"go-item | 1 | [object Object] | go-label,,1,2")
 	}
 	if count, err := provider.PageCount(ctx, load("published-page.pdf")); err != nil || count != 1 {
 		t.Fatalf("published PDF range produced %d pages: %v", count, err)
