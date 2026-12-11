@@ -423,6 +423,16 @@ async fn verify_scaffold_defaults(app: &Router, owner: &Actor, reader: &Actor, p
     assert_eq!(draft["slug"], title);
     assert!(draft.get("metadata").is_none());
     let path = format!("/articles/{title}");
+    let bad_status = request(app, "GET", "/articles?status=wrong", None, Value::Null)
+        .await
+        .status(StatusCode::BAD_REQUEST);
+    assert_eq!(
+        bad_status,
+        json!({
+            "error": ": Invalid option: expected one of \"draft\"|\"published\"|\"all\"",
+            "errorKey": "article.error.validationFailed"
+        })
+    );
     for status in ["draft", "all"] {
         let listing = format!("/articles?status={status}&authorId={}", owner.id);
         request(app, "GET", &listing, None, Value::Null)
@@ -441,18 +451,64 @@ async fn verify_scaffold_defaults(app: &Router, owner: &Actor, reader: &Actor, p
             .status(StatusCode::OK);
         assert!(own["data"].as_array().unwrap().contains(&draft));
     }
+    let repeated_status = format!("/articles?status=draft&status=all&authorId={}", owner.id);
+    for viewer in [None, Some(owner)] {
+        let page = request(app, "GET", &repeated_status, viewer, Value::Null)
+            .await
+            .status(StatusCode::OK);
+        assert!(
+            page["data"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|article| article["id"] != draft["id"])
+        );
+    }
+    let repeated_author = format!(
+        "/articles?status=%EF%BB%BFdraft&authorId={0}&authorId={1}&author={0}",
+        owner.id, reader.id
+    );
+    let own = request(app, "GET", &repeated_author, Some(owner), Value::Null)
+        .await
+        .status(StatusCode::OK);
+    assert!(own["data"].as_array().unwrap().contains(&draft));
+    let page = request(
+        app,
+        "GET",
+        "/articles?limit=%EF%BB%BF2extra&limit=10&offset=1extra&offset=0",
+        None,
+        Value::Null,
+    )
+    .await
+    .status(StatusCode::OK);
+    assert_eq!(
+        (page["limit"].as_u64(), page["offset"].as_u64()),
+        (Some(2), Some(1))
+    );
+
+    let tags = [format!("{prefix}-alpha"), format!("{prefix}-beta")];
 
     let published = request(
         app,
         "PUT",
         &path,
         Some(owner),
-        json!({"status": "published"}),
+        json!({"status": "published", "tagList": tags}),
     )
     .await
     .status(StatusCode::OK);
     assert_eq!(published["status"], "published");
     assert_eq!(published["slug"], title);
+    let popular = request(
+        app,
+        "GET",
+        "/articles/tags?limit=1&limit=2",
+        None,
+        Value::Null,
+    )
+    .await
+    .status(StatusCode::OK);
+    assert_eq!(popular.as_array().unwrap().len(), 1);
     let new_title = format!("{title}-edited");
     let edited = request(
         app,

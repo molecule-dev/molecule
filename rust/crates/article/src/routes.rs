@@ -2,7 +2,7 @@ use std::{net::SocketAddr, sync::Arc};
 
 use axum::{
     Extension, Json, Router,
-    extract::{ConnectInfo, Path, Query, Request, State},
+    extract::{ConnectInfo, Path, RawQuery, Request, State},
     http::StatusCode,
     middleware::{self, Next},
     response::Response,
@@ -11,12 +11,14 @@ use axum::{
 use molecule_api::{
     bond::Registry,
     i18n::{TranslateOptions, translate},
-    middleware::body::JsonBody,
+    middleware::{
+        body::JsonBody,
+        validation::{query_values, trim_coercion_whitespace},
+    },
     rate_limit::{Throttle, throttle},
     resource::Error,
 };
 use molecule_api_auth::{Auth, AuthenticationError, ResourceUser, authenticate_resource};
-use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -280,8 +282,6 @@ async fn remove(
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct Filters {
     tag: Option<String>,
     author_id: Option<String>,
@@ -289,19 +289,45 @@ struct Filters {
     favorited_by: Option<String>,
     q: Option<String>,
     status: Option<String>,
-    limit: Option<String>,
-    offset: Option<String>,
+    limit: Option<i64>,
+    offset: Option<i64>,
 }
 
 impl Filters {
+    fn from_query(query: Option<&str>) -> Self {
+        let fields = query_values(query.unwrap_or_default());
+        let text = |name: &str| {
+            fields
+                .get(name)
+                .and_then(Value::as_str)
+                .map(trim_coercion_whitespace)
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned)
+        };
+        let number = |name: &str| {
+            let field = fields.get(name)?;
+            let raw = match field {
+                Value::Array(values) => values.first()?.as_str(),
+                _ => field.as_str(),
+            }?;
+            parse_query_int(raw)
+        };
+        Self {
+            tag: text("tag"),
+            author_id: text("authorId"),
+            author: text("author"),
+            favorited_by: text("favoritedBy"),
+            q: text("q"),
+            status: text("status"),
+            limit: number("limit"),
+            offset: number("offset"),
+        }
+    }
+
     fn page(&self) -> (u32, u32) {
         (
-            parse_query_int(self.limit.as_deref())
-                .unwrap_or(20)
-                .clamp(1, 100) as u32,
-            parse_query_int(self.offset.as_deref())
-                .unwrap_or(0)
-                .clamp(0, u32::MAX.into()) as u32,
+            self.limit.unwrap_or(20).clamp(1, 100) as u32,
+            self.offset.unwrap_or(0).clamp(0, u32::MAX.into()) as u32,
         )
     }
 }
@@ -309,21 +335,22 @@ impl Filters {
 async fn list(
     State(app): State<Articles>,
     viewer: Option<Extension<ResourceUser>>,
-    Query(filters): Query<Filters>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<ArticlePage>, Error> {
+    let filters = Filters::from_query(query.as_deref());
     let (limit, offset) = filters.page();
-    let status = match meaningful(filters.status).as_deref() {
+    let status = match filters.status.as_deref() {
         None | Some("published") => StatusFilter::Published,
         Some("draft") => StatusFilter::Draft,
         Some("all") => StatusFilter::All,
         Some(_) => {
             return Err(invalid(
-                "status: Invalid option: expected one of \"draft\"|\"published\"|\"all\"",
+                ": Invalid option: expected one of \"draft\"|\"published\"|\"all\"",
             ));
         }
     };
     let viewer = viewer.map(|Extension(ResourceUser(viewer))| viewer);
-    let author_id = meaningful(filters.author_id).or_else(|| meaningful(filters.author));
+    let author_id = filters.author_id.or(filters.author);
     if app.scaffold_defaults && status != StatusFilter::Published {
         let user = viewer.ok_or_else(|| {
             app.translated(
@@ -342,10 +369,10 @@ async fn list(
     }
     app.store
         .list(ListArticles {
-            tag: meaningful(filters.tag),
+            tag: filters.tag,
             author_id,
-            favorited_by: meaningful(filters.favorited_by),
-            q: meaningful(filters.q),
+            favorited_by: filters.favorited_by,
+            q: filters.q,
             status,
             viewer,
             limit,
@@ -359,9 +386,9 @@ async fn list(
 async fn feed(
     State(app): State<Articles>,
     Extension(ResourceUser(viewer)): Extension<ResourceUser>,
-    Query(filters): Query<Filters>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<ArticlePage>, Error> {
-    let (limit, offset) = filters.page();
+    let (limit, offset) = Filters::from_query(query.as_deref()).page();
     app.store
         .get_feed(viewer, limit, offset)
         .await
@@ -371,10 +398,16 @@ async fn feed(
 
 async fn tags(
     State(app): State<Articles>,
-    Query(filters): Query<Filters>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<Vec<TagCount>>, Error> {
-    let limit = parse_query_int(filters.limit.as_deref())
-        .map(|value| value.clamp(1, u32::MAX.into()) as u32);
+    let maximum = if app.scaffold_defaults {
+        100
+    } else {
+        u32::MAX.into()
+    };
+    let limit = Filters::from_query(query.as_deref())
+        .limit
+        .map(|value| value.clamp(1, maximum) as u32);
     app.store
         .tags(limit)
         .await
@@ -425,14 +458,8 @@ fn invalid(error: impl Into<std::borrow::Cow<'static, str>>) -> Error {
     )
 }
 
-fn meaningful(value: Option<String>) -> Option<String> {
-    value
-        .map(|value| value.trim().to_owned())
-        .filter(|value| !value.is_empty())
-}
-
-fn parse_query_int(value: Option<&str>) -> Option<i64> {
-    let value = value?.trim_start();
+fn parse_query_int(value: &str) -> Option<i64> {
+    let value = trim_coercion_whitespace(value);
     let sign = usize::from(value.starts_with(['+', '-']));
     let digits = value.as_bytes()[sign..]
         .iter()
@@ -441,13 +468,10 @@ fn parse_query_int(value: Option<&str>) -> Option<i64> {
     if digits == 0 {
         return None;
     }
-    Some(
-        value[..sign + digits]
-            .parse()
-            .unwrap_or(if value.starts_with('-') {
-                i64::MIN
-            } else {
-                i64::MAX
-            }),
-    )
+    let number = &value[..sign + digits];
+    if let Ok(integer) = number.parse() {
+        return Some(integer);
+    }
+    let float: f64 = number.parse().ok()?;
+    float.is_finite().then_some(float as i64)
 }

@@ -135,6 +135,13 @@ async function checkPublishedArticle(fixture, dialect) {
       tagList: [],
     })
     const path = `/articles/${title}`
+    assert.deepEqual(await call('/articles?status=wrong', 'GET'), [
+      400,
+      {
+        error: ': Invalid option: expected one of "draft"|"published"|"all"',
+        errorKey: 'article.error.validationFailed',
+      },
+    ])
     for (const status of ['draft', 'all']) {
       const list = `/articles?status=${status}&authorId=${owner}`
       assert.deepEqual(await call(list, 'GET'), [
@@ -158,6 +165,25 @@ async function checkPublishedArticle(fixture, dialect) {
         [draft.id],
       )
     }
+    const repeatedStatus = `/articles?status=draft&status=all&authorId=${owner}`
+    for (const viewer of [undefined, owner]) {
+      const [status, page] = await call(repeatedStatus, 'GET', viewer)
+      assert.equal(status, 200)
+      assert.ok(page.data.every(({ id }) => id !== draft.id))
+    }
+    const repeatedAuthor = `/articles?status=%EF%BB%BFdraft&authorId=${owner}&authorId=${reader}&author=${owner}`
+    const [ownStatus, ownPage] = await call(repeatedAuthor, 'GET', owner)
+    assert.equal(ownStatus, 200)
+    assert.deepEqual(
+      ownPage.data.map(({ id }) => id),
+      [draft.id],
+    )
+    const [pageStatus, page] = await call(
+      '/articles?limit=%EF%BB%BF2extra&limit=10&offset=1extra&offset=0',
+      'GET',
+    )
+    assert.equal(pageStatus, 200)
+    assert.deepEqual([page.limit, page.offset], [2, 1])
     const search = '/articles?q=Draft'
     const [, anonymousSearch] = await call(search, 'GET')
     assert.equal(anonymousSearch.total, 0)
@@ -170,10 +196,16 @@ async function checkPublishedArticle(fixture, dialect) {
     const [, literalSearch] = await call('/articles?q=%25', 'GET')
     assert.equal(literalSearch.total, 0)
     assert.equal(searchCalls, 2)
-    const [publishedStatus, publication] = await call(path, 'PUT', owner, { status: 'published' })
+    const [publishedStatus, publication] = await call(path, 'PUT', owner, {
+      status: 'published',
+      tagList: [`${title.slice(0, 40)}-alpha`, `${title.slice(0, 40)}-beta`],
+    })
     assert.equal(publishedStatus, 200)
     assert.equal(publication.status, 'published')
     assert.equal(publication.slug, title)
+    const [popularStatus, popular] = await call('/articles/tags?limit=1&limit=2', 'GET')
+    assert.equal(popularStatus, 200)
+    assert.equal(popular.length, 1)
     const nextTitle = `${title}-edited`
     const [changed, edit] = await call(path, 'PUT', owner, {
       title: nextTitle,
