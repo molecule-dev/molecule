@@ -718,7 +718,14 @@ func applyMoonshotReasoning(payload map[string]any, input ai.Chat) {
 	}
 	switch {
 	case strings.HasPrefix(input.Model, "kimi-k3"):
-		if effort == "low" || effort == "high" || effort == "max" {
+		supported := []string{"low", "high", "max"}
+		if !slices.Contains(supported, effort) {
+			var native string
+			if json.Unmarshal(input.ExtraBody["reasoning_effort"], &native) == nil {
+				effort = native
+			}
+		}
+		if slices.Contains(supported, effort) {
 			payload["reasoning_effort"] = effort
 		}
 	case strings.HasPrefix(input.Model, "kimi-k2.7-code"):

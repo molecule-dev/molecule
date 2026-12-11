@@ -23,7 +23,6 @@ func TestMoonshotLiveChatEvents(t *testing.T) {
 		t.Helper()
 		request.Model = "kimi-k3.1-pro"
 		request.MaxTokens = 1200
-		request.Thinking = &ai.Thinking{Effort: "low"}
 		var events []ai.Event
 		err := provider.Chat(t.Context(), request, func(event ai.Event) error {
 			events = append(events, event)
@@ -50,6 +49,7 @@ func TestMoonshotLiveChatEvents(t *testing.T) {
 		prompt := "Call the required function with the synthetic fixture city: Oslo."
 		events := chat(t, ai.Chat{RequestID: "go-moonshot-required-function",
 			Messages: []ai.Message{{Role: ai.User, Text: &prompt}},
+			Thinking: &ai.Thinking{Effort: "low"},
 			Tools: []ai.Tool{{Name: tool, Description: "Record the city name in a synthetic fixture.",
 				Schema: json.RawMessage(`{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}`)}},
 			ToolChoice: &ai.ToolChoice{Mode: ai.ToolRequired},
@@ -74,7 +74,7 @@ func TestMoonshotLiveChatEvents(t *testing.T) {
 		}
 		// Chat completions represent the document as a text placeholder, and send the image inline.
 		const document = "%PDF-1.4\n1 0 obj\n<</Type /Catalog>>\nendobj\n%%EOF\n"
-		events := chat(t, ai.Chat{RequestID: "go-moonshot-image-and-document", Messages: []ai.Message{{Role: ai.User, Blocks: []ai.Block{
+		events := chat(t, ai.Chat{RequestID: "go-moonshot-image-and-document", Thinking: &ai.Thinking{Effort: "low"}, Messages: []ai.Message{{Role: ai.User, Blocks: []ai.Block{
 			{Type: "text", Text: "Answer in English using one word. What color fills the attached PNG?"},
 			{Type: "document", MediaType: "application/pdf", Filename: "go-fixture.pdf", Data: base64.StdEncoding.EncodeToString([]byte(document))},
 			{Type: "image", MediaType: "image/png", Data: base64.StdEncoding.EncodeToString(pixels.Bytes())},
@@ -87,6 +87,15 @@ func TestMoonshotLiveChatEvents(t *testing.T) {
 		}
 		if !strings.Contains(strings.ToLower(answer.String()), "green") {
 			t.Fatal("Moonshot did not identify the synthetic image color")
+		}
+	})
+	t.Run("native_reasoning_effort", func(t *testing.T) {
+		events := chat(t, ai.Chat{RequestID: "go-moonshot-native-effort",
+			Messages:  []ai.Message{{Role: ai.User, Text: new("Reply with one word: hello.")}},
+			ExtraBody: map[string]json.RawMessage{"reasoning_effort": json.RawMessage(`"low"`)},
+		})
+		if !slices.ContainsFunc(events, func(event ai.Event) bool { return event.Type == "text" && event.Content != "" }) {
+			t.Fatal("Moonshot did not return text with the native reasoning setting")
 		}
 	})
 }
