@@ -19558,7 +19558,7 @@
         "@molecule/api-database",
         "@molecule/api-search"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_search_contract",
@@ -19597,6 +19597,12 @@
           "mode": "local-live",
           "path": "rust/crates/search/tests/database_search_contract.rs",
           "receipt": "rust/evidence/sqlite-search-published-interoperation-local-live.json"
+        },
+        {
+          "case": "sqlite_search_shares_fts_and_numeric_queries_with_the_published_provider",
+          "mode": "local-live",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "receipt": "rust/evidence/sqlite-search-index-lifecycle-published-live.json"
         }
       ],
       "implementation": [

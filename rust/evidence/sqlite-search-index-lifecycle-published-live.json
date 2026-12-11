@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "da4703a08d8bf69e892c21edc22e8d396dd8df75",
+  "sourceTree": "cb8c4d4201c9ecadade6ccf40872c6176ed3e0be",
+  "reference": {
+    "search": "@molecule/api-search-sqlite@1.0.2",
+    "database": "@molecule/api-database-sqlite@1.5.0",
+    "databaseCore": "@molecule/api-database@1.4.0",
+    "driver": "better-sqlite3@13.0.3",
+    "fixture": "rust/crates/search/tests/sqlite-search-reference.mjs"
+  },
+  "scope": "Rust and the pinned TypeScript provider shared one isolated on-disk SQLite database. Creating an existing index preserved its searchable fields and documents. Both providers performed repeated single-document and index deletions and rebuilt a dropped index with different searchable fields. Each provider confirmed the other runtime's changes to documents and FTS results. The same comparison exercised all public operations, bulk error handling, highlights, filters, facets, suggestions and public query limits. Six native SQLite checks and strict Clippy passed separately.",
+  "services": {
+    "SQLite FTS5": {
+      "cases": [
+        {
+          "case": "sqlite_search_shares_fts_and_numeric_queries_with_the_published_provider",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

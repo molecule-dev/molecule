@@ -16159,13 +16159,19 @@
         "mode": "local-live",
         "path": "rust/crates/search/tests/database_search_contract.rs",
         "receipt": "rust/evidence/sqlite-search-published-interoperation-local-live.json"
+      },
+      {
+        "case": "sqlite_search_shares_fts_and_numeric_queries_with_the_published_provider",
+        "mode": "local-live",
+        "path": "rust/crates/search/tests/database_search_contract.rs",
+        "receipt": "rust/evidence/sqlite-search-index-lifecycle-published-live.json"
       }
     ],
     "implementation": [
       "rust/crates/search/src/database.rs",
       "rust/crates/search/src/database/queries.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-search-typesense": {
     "checks": [
