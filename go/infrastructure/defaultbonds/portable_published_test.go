@@ -105,8 +105,12 @@ const compareProfile = (name,[reference,native])=>{
   }
 };
 try {
-  for (const [module,version] of [['api-bonds-default-hono','1.0.0'],['api-server-default-hono','1.0.1'],['api-database-postgresql','1.4.5']]) {
-    const metadata = JSON.parse(await readFile('node_modules/@molecule/'+module+'/package.json','utf8'));
+  for (const [module,version] of [
+    ['@hono/node-server','2.1.11'],['@molecule/api-bonds-default-hono','1.0.0'],
+    ['@molecule/api-server-default-hono','1.0.1'],['@molecule/api-database-postgresql','1.4.5'],
+    ['@molecule/api-resource-user','1.12.0'],['@molecule/api-resource-device','1.3.0'],
+  ]) {
+    const metadata = JSON.parse(await readFile('node_modules/'+module+'/package.json','utf8'));
     assert.equal(metadata.version,version);
   }
   phase = 'schema';
