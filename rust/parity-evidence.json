@@ -3357,12 +3357,24 @@
         "mode": "vendor-live",
         "path": "rust/crates/channels/tests/discord_contract.rs",
         "receipt": "rust/evidence/discord-auth-live.json"
+      },
+      {
+        "case": "discord_matches_published_delivery_and_interactions",
+        "mode": "contract",
+        "path": "rust/crates/channels/tests/discord_contract.rs",
+        "receipt": "rust/evidence/discord-published-contract.json"
+      },
+      {
+        "case": "discord_live_application_accepts_configured_bot_and_public_key",
+        "mode": "vendor-live",
+        "path": "rust/crates/channels/tests/discord_contract.rs",
+        "receipt": "rust/evidence/discord-application-recheck-live.json"
       }
     ],
     "implementation": [
       "rust/crates/channels/src/discord.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-channel-messenger": {
     "checks": [
