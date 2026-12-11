@@ -29326,6 +29326,12 @@
         "path": "go/internal/localembedding/gemma_audio_test.go",
         "case": "TestGemmaWorkerAudioMatchesPublishedProvider",
         "receipt": "go/evidence/local-live-gemma-wav-400766bd31.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/internal/localembedding/gemma_audio_test.go",
+        "case": "TestGemmaWorkerAudioMatchesPublishedProvider/five-minute-audio",
+        "receipt": "go/evidence/local-live-gemma-five-minute-wav-ef9a93f7bc.json"
       }
     ]
   },
