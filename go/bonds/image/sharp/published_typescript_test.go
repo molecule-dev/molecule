@@ -67,6 +67,9 @@ const oriented=await readFile(join(dir,'go-oriented.jpg'));
 const provider=createProvider({progressive:true,defaultPngCompression:3});
 const retaining=createProvider({stripMetadata:false});
 const marked=await sharp(oriented).withExifMerge({IFD0:{ImageDescription:'go-sharp-fixture-metadata'}}).jpeg().toBuffer();
+const profiled=await sharp(oriented).withMetadata({orientation:6,density:144})
+  .withExifMerge({IFD0:{ImageDescription:'go-sharp-avif-exif'}})
+  .withXmp('<x:xmpmeta xmlns:x="adobe:ns:meta/">go-sharp-avif-xmp</x:xmpmeta>').jpeg().toBuffer();
 assert.equal((await provider.getMetadata(oriented)).orientation,6);
 for (const [name,result] of Object.entries({
   'crop.png':await provider.crop(source,{left:1,top:0,width:3,height:2}),
@@ -88,6 +91,9 @@ for (const [name,result] of Object.entries({
   'optimize-retained.jpg':await provider.optimize(marked,{stripMetadata:false}),
   'resize-retained.jpg':await retaining.resize(marked,{width:4}),
   'optimize-redacted.jpg':await retaining.optimize(marked,{stripMetadata:true}),
+  'profiled.jpg':profiled,
+  'reference-retained.avif':await provider.optimize(profiled,{format:'avif',stripMetadata:false}),
+  'reference-redacted.avif':await retaining.optimize(profiled,{format:'avif',stripMetadata:true}),
 })) await writeFile(join(dir,name),result,{mode:0o600});
 const limited=createProvider({limitInputPixels:12});
 assert.equal((await limited.getMetadata(source)).width,6);
@@ -287,6 +293,49 @@ await writeFile(join(dir,'metadata.json'),JSON.stringify(metadata),{mode:0o600})
 			}
 		})
 	}
+	t.Run("avif-metadata-retention", func(t *testing.T) {
+		if _, err := exec.LookPath("avifenc"); err != nil {
+			if os.Getenv("MOLECULE_TEST_AVIF_ENCODER") == "1" {
+				t.Fatal("the AVIF contract requires avifenc")
+			}
+			t.Skip("requires libavif's avifenc")
+		}
+		profiled := read(t, "profiled.jpg")
+		for _, setting := range []struct {
+			file  string
+			strip bool
+		}{{"go-retained.avif", false}, {"go-redacted.avif", true}} {
+			data, err := provider.Optimize(ctx, profiled, bondimage.OptimizeOptions{
+				Format: bondimage.AVIF, StripMetadata: &setting.strip,
+			})
+			if err != nil || os.WriteFile(filepath.Join(directory, setting.file), data, 0600) != nil {
+				t.Fatal("the native AVIF encoder could not optimize the source")
+			}
+		}
+		const verifyProfiles = `
+import assert from 'node:assert/strict';
+import {join} from 'node:path';
+import sharp from 'sharp';
+const dir=process.argv[1];
+for (const implementation of ['go','reference']) {
+  for (const mode of ['retained','redacted']) {
+    const info=await sharp(join(dir,implementation+'-'+mode+'.avif')).metadata();
+    assert.deepEqual([info.width,info.height],[4,6]);
+    assert.equal(info.orientation,undefined);
+    const kept=mode==='retained';
+    assert.equal(info.exif?.includes(Buffer.from('go-sharp-avif-exif'))??false,kept);
+    assert.equal(info.xmp?.includes(Buffer.from('go-sharp-avif-xmp'))??false,kept);
+    assert.equal(Boolean(info.icc),kept);
+  }
+}
+`
+		probe := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", verifyProfiles, directory)
+		probe.Dir = fixture
+		probe.Env = []string{"PATH=" + os.Getenv("PATH")}
+		if err := probe.Run(); err != nil {
+			t.Fatal("the native AVIF and published Sharp encoders disagreed on dimensions or EXIF, XMP and ICC retention")
+		}
+	})
 	limited, err := sharp.New(sharp.Config{LimitInputPixels: 12})
 	if err != nil {
 		t.Fatal(err)

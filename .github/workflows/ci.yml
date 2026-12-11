@@ -1481,8 +1481,12 @@ jobs:
             @molecule/api-resource-forum-thread@1.1.1 @molecule/api-database@1.4.0 \
             @molecule/api-database-postgresql@1.4.5 express@5.3.0
           printf 'MOLECULE_TEST_FORUM_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
-      - name: Install pinned ImageMagick and the TypeScript Sharp reference
+      - name: Install ImageMagick, libavif and the TypeScript Sharp reference
         run: |
+          if ! command -v avifenc >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libavif-bin
+          fi
           fixture="$RUNNER_TEMP/go-typescript-sharp-reference"
           mkdir -p "$fixture/bin"
           cd "$fixture"
@@ -1498,7 +1502,7 @@ jobs:
           printf '%s\n' "$fixture/bin" >> "$GITHUB_PATH"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-image-sharp@1.0.5
-          printf 'MOLECULE_TEST_SHARP_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_SHARP_NODE_DIR=%s\nMOLECULE_TEST_AVIF_ENCODER=1\n' "$fixture" >> "$GITHUB_ENV"
       - name: Verify providers and HTTP contracts
         env:
           MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}

@@ -156,8 +156,6 @@ func (p *Provider) Optimize(ctx context.Context, input []byte, options bondimage
 	}
 	if strip {
 		operations = withoutMetadata(operations)
-	} else if format == bondimage.AVIF {
-		return nil, bondimage.ErrUnsupported
 	}
 	mode := interlaceMode(format)
 	if options.Progressive && mode == "" {

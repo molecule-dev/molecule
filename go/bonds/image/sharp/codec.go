@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -25,6 +26,8 @@ const maxDimension = 8192
 type Config struct {
 	ImageMagickPath string
 	FFmpegPath      string
+	// AVIFEncoderPath selects libavif's avifenc for AVIF outputs that preserve metadata.
+	AVIFEncoderPath string
 	Timeout         time.Duration
 	// DefaultQuality sets the fallback across formats. Per-format settings take precedence.
 	DefaultQuality        int
@@ -41,6 +44,7 @@ type Config struct {
 type Provider struct {
 	magick         string
 	ffmpeg         string
+	avifEncoder    string
 	timeout        time.Duration
 	quality        int
 	qualities      map[bondimage.Format]int
@@ -107,7 +111,14 @@ func New(config Config) (*Provider, error) {
 	} else {
 		ffmpeg, _ = exec.LookPath("ffmpeg")
 	}
-	return &Provider{magick: magick, ffmpeg: ffmpeg, timeout: config.Timeout, quality: quality, qualities: qualities,
+	avifEncoder, _ := exec.LookPath("avifenc")
+	if config.AVIFEncoderPath != "" {
+		avifEncoder, err = exec.LookPath(config.AVIFEncoderPath)
+		if err != nil {
+			return nil, errors.New("image processor: configured AVIF encoder is unavailable")
+		}
+	}
+	return &Provider{magick: magick, ffmpeg: ffmpeg, avifEncoder: avifEncoder, timeout: config.Timeout, quality: quality, qualities: qualities,
 		pngCompression: compression, progressive: config.Progressive,
 		stripMetadata: config.StripMetadata == nil || *config.StripMetadata, inputPixels: config.LimitInputPixels}, nil
 }
@@ -211,12 +222,16 @@ func (p *Provider) transform(ctx context.Context, input []byte, metadata bondima
 	args = append(args, operations...)
 	args = append(args, p.encodingOptions(format, quality)...)
 	if format == bondimage.AVIF {
-		if p.ffmpeg == "" {
+		preserve := !slices.Contains(operations, "-strip")
+		if (preserve || p.ffmpeg == "") && p.avifEncoder == "" {
 			return nil, bondimage.ErrUnsupported
 		}
 		still, err := p.run(ctx, p.magick, append(args, "png:-"), input, maxOutput)
 		if err != nil {
 			return nil, err
+		}
+		if preserve || p.ffmpeg == "" {
+			return p.avifWithProfiles(ctx, still, quality, preserve)
 		}
 		return p.avif(ctx, still, quality)
 	}
@@ -262,6 +277,32 @@ func (p *Provider) avif(ctx context.Context, still []byte, quality int) ([]byte,
 	if _, err := p.run(ctx, p.ffmpeg, args, still, 0); err != nil {
 		return nil, err
 	}
+	return readAVIF(ctx, output)
+}
+
+func (p *Provider) avifWithProfiles(ctx context.Context, still []byte, quality int, preserve bool) ([]byte, error) {
+	dir, err := os.MkdirTemp("", "go-molecule-avif-*")
+	if err != nil {
+		return nil, ErrCodec
+	}
+	defer os.RemoveAll(dir)
+	input := filepath.Join(dir, "raster.png")
+	output := filepath.Join(dir, "output.avif")
+	if err := os.WriteFile(input, still, 0600); err != nil {
+		return nil, ErrCodec
+	}
+	args := []string{"--jobs", "2", "--speed", "6", "--qcolor", strconv.Itoa(quality)}
+	if !preserve {
+		args = append(args, "--ignore-exif", "--ignore-xmp", "--ignore-icc")
+	}
+	args = append(args, input, output)
+	if _, err := p.run(ctx, p.avifEncoder, args, nil, 32<<10); err != nil {
+		return nil, err
+	}
+	return readAVIF(ctx, output)
+}
+
+func readAVIF(ctx context.Context, output string) ([]byte, error) {
 	info, err := os.Stat(output)
 	if err != nil || info.Size() <= 0 || info.Size() > maxOutput {
 		return nil, ErrCodec
