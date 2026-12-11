@@ -159,7 +159,7 @@ func meetingHTTP(t *testing.T, pool database.Pool) {
 	checkIssues("POST", items, owner, `{"description":[]}`,
 		validation.Issue{Field: "description", Code: "invalid_type", Message: "Invalid input: expected string, received array"},
 		validation.Issue{Field: "description", Code: "too_small", Message: "Too small: expected array to have >=1 items"})
-	response := f.call(201, "POST", items, owner, `{"description":"go-follow-up","assignee":"go-owner","due_date":"2026-12-12",`+
+	response := f.call(201, "POST", items, owner, `{"description":"go-follow-up","assignee":"go-owner","due_date":"2026-12-12T01:00:00+02:00",`+
 		`"source_excerpt":"go-signed-off","meeting_id":"go-forged","is_completed":true}`)
 	var item meeting.ActionItem
 	if json.Unmarshal(response.Body.Bytes(), &item) != nil || !isID(item.ID) || item.MeetingID != first.ID || item.IsCompleted ||

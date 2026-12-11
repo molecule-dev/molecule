@@ -62,7 +62,7 @@ func verifyPublishedMeetingHTTP(t *testing.T, reference string, publishedSchema 
 	}
 	path := route + "/" + created.ID
 	var action meeting.ActionItem
-	if json.Unmarshal(f.call(201, "POST", path+"/action-items", owner, `{"description":"go-native-action","due_date":"2026-12-12"}`).Body.Bytes(), &action) != nil || !isID(action.ID) {
+	if json.Unmarshal(f.call(201, "POST", path+"/action-items", owner, `{"description":"go-native-action","due_date":"2026-12-12T01:00:00+02:00"}`).Body.Bytes(), &action) != nil || !isID(action.ID) {
 		t.Fatal("Go could not write the first shared action item")
 	}
 	const script = `
@@ -113,7 +113,7 @@ try {
   assert.equal(goAction.is_completed,true);
   const reference = await call('POST','',owner,201,{title:'go-reference-meeting'});
   assert.equal(reference.status,'completed');
-  const referenceAction = await call('POST','/'+reference.id+'/action-items',owner,201,{description:'go-reference-action',due_date:'2026-12-15'});
+  const referenceAction = await call('POST','/'+reference.id+'/action-items',owner,201,{description:'go-reference-action',due_date:'2026-12-15T23:00:00-05:00'});
   assert.equal(referenceAction.due_date,'2026-12-15');
   assert.equal((await call('GET','?status=completed',owner,200)).total,2);
   assert.deepEqual((await call('GET','?status=completed',other,200)).data,[]);

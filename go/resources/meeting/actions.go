@@ -117,7 +117,7 @@ func (input ActionUpdate) values() (database.Record, error) {
 		if input.DueDate.Value == nil {
 			values["due_date"] = nil
 		} else {
-			date, err := timestamp(input.DueDate.Value)
+			date, err := parseDateTime(*input.DueDate.Value)
 			if err != nil {
 				return nil, err
 			}
