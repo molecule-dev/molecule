@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "19113a7fa1206e49aeb4827ec19c73d050c7268d",
+  "sourceTree": "a830cb7d999df7f2f4eb7db987a633d23be61da6",
+  "mode": "local-live",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_byte_and_bit_values_match_published_buffers_and_text",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_enums_match_published_labels_nulls_and_field_metadata",
+          "path": "rust/crates/sqlx/tests/postgres_array_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "scope": "The published PostgreSQL driver and Rust agreed on nested bytea buffers, fixed and variable bit strings, bounded bit and enum array text, nested name arrays, nulls, quoting, and field metadata. Nine comparisons passed against a disposable rust-prefixed Docker PostgreSQL database. Strict Clippy passed.",
+  "reference": {
+    "package": "@molecule/api-database-postgresql@1.4.5",
+    "node": "24.22.3"
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
