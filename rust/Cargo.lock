@@ -5119,6 +5119,7 @@ dependencies = [
  "libc",
  "molecule-api",
  "molecule-api-sqlx",
+ "serde",
  "serde_json",
  "tokio",
  "uuid",

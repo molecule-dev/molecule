@@ -284,8 +284,11 @@ async fn file_audit_and_published_provider_share_ndjson_and_exports() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/file-audit-reference.mjs");
     let directory = Scratch::new();
     const RESOURCE: &str = "rust-audit-interop";
-    let legacy = ["rust-tie-🧪", "rust-tie-\u{e000}"].map(|id| {
-        json!({"id": id, "actor":"rust-legacy", "resource": RESOURCE, "action":"read", "timestamp":"2020-01-01T00:00:00.000Z"}).to_string()
+    let legacy = [
+        ("rust-tie-🧪", "2020-01-01"),
+        ("rust-tie-\u{e000}", "2020-01-01T02:00:00.000999+02:00"),
+    ].map(|(id, timestamp)| {
+        json!({"id": id, "actor":"rust-legacy", "resource": RESOURCE, "action":"read", "resourceId":"rust-legacy-id", "timestamp":timestamp}).to_string()
     });
     fs::write(
         directory.0.join("rust-audit-2020-01-01.ndjson"),
@@ -306,6 +309,8 @@ async fn file_audit_and_published_provider_share_ndjson_and_exports() {
         .await
         .unwrap();
     let reference = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
         .arg(fixture)
         .arg(module)
         .arg(&directory.0)
@@ -336,6 +341,27 @@ async fn file_audit_and_published_provider_share_ndjson_and_exports() {
         })
         .await
         .unwrap();
+    let legacy_date = chrono::DateTime::parse_from_rfc3339("2020-01-01T00:00:00.0005Z")
+        .unwrap()
+        .to_utc();
+    let at_legacy_date = audit
+        .query(AuditQuery {
+            actor: Some("rust-legacy".to_owned()),
+            action: Some("read".to_owned()),
+            resource_id: Some("rust-legacy-id".to_owned()),
+            start_date: Some(legacy_date),
+            end_date: Some(legacy_date),
+            ..query.clone()
+        })
+        .await
+        .unwrap();
+    assert_eq!(at_legacy_date.total, 2);
+    assert!(
+        at_legacy_date
+            .data
+            .iter()
+            .all(|record| record.timestamp.timestamp_subsec_nanos() == 0)
+    );
     let json_export: Value = serde_json::from_slice(
         &audit
             .export(query.clone(), ExportFormat::Json)
@@ -346,7 +372,7 @@ async fn file_audit_and_published_provider_share_ndjson_and_exports() {
     let csv_export =
         String::from_utf8(audit.export(query, ExportFormat::Csv).await.unwrap()).unwrap();
     assert_eq!(
-        json!({"full": full, "page": page, "jsonExport": json_export, "csvExport": csv_export}),
+        json!({"full": full, "page": page, "atLegacyDate": at_legacy_date, "jsonExport": json_export, "csvExport": csv_export}),
         reference
     );
 }

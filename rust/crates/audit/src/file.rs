@@ -7,10 +7,12 @@ use std::{
 };
 
 use async_trait::async_trait;
-use chrono::{NaiveDate, Utc};
+use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use molecule_api::audit::{
     AuditEntry, AuditError, AuditProvider, AuditQuery, AuditRecord, ExportFormat, PaginatedResult,
 };
+use molecule_api::timestamp::parse_iso_date_with_rollover;
+use serde::{Deserialize, Deserializer, de::Error as _};
 
 use crate::{Pagination, export, filtered, make_record};
 
@@ -39,6 +41,29 @@ pub struct FileAudit {
 struct Storage {
     options: FileOptions,
     active: Mutex<Option<(NaiveDate, PathBuf)>>,
+}
+
+#[derive(Deserialize)]
+struct StoredRecord {
+    id: String,
+    #[serde(flatten)]
+    entry: AuditEntry,
+    #[serde(deserialize_with = "read_timestamp")]
+    timestamp: DateTime<Utc>,
+}
+
+fn read_timestamp<'de, D: Deserializer<'de>>(input: D) -> Result<DateTime<Utc>, D::Error> {
+    let text = String::deserialize(input)?;
+    let instant = if let Ok(value) = DateTime::parse_from_rfc3339(&text) {
+        value.to_utc()
+    } else {
+        parse_iso_date_with_rollover(&text)
+            .map_err(|_| D::Error::custom("invalid audit timestamp"))?
+            .and_time(NaiveTime::MIN)
+            .and_utc()
+    };
+    DateTime::from_timestamp_millis(instant.timestamp_millis())
+        .ok_or_else(|| D::Error::custom("invalid audit timestamp"))
 }
 
 impl FileAudit {
@@ -205,9 +230,20 @@ impl Storage {
                 continue;
             };
             for line in BufReader::new(file).split(b'\n').map_while(Result::ok) {
-                if let Ok(record) = serde_json::from_slice::<AuditRecord>(&line)
-                    && matches(&record, query)
-                {
+                let Ok(StoredRecord {
+                    id,
+                    entry,
+                    timestamp,
+                }) = serde_json::from_slice(&line)
+                else {
+                    continue;
+                };
+                let record = AuditRecord {
+                    id,
+                    entry,
+                    timestamp,
+                };
+                if matches(&record, query) {
                     records.push(record);
                 }
             }
@@ -249,6 +285,7 @@ fn no_follow(_options: &mut OpenOptions) {}
 
 fn matches(record: &AuditRecord, query: &AuditQuery) -> bool {
     let entry = &record.entry;
+    let timestamp = record.timestamp.timestamp_millis();
     filtered(query.actor.as_deref()).is_none_or(|value| entry.actor == value)
         && filtered(query.action.as_deref()).is_none_or(|value| entry.action == value)
         && filtered(query.resource.as_deref()).is_none_or(|value| entry.resource == value)
@@ -256,8 +293,10 @@ fn matches(record: &AuditRecord, query: &AuditQuery) -> bool {
             .is_none_or(|value| entry.resource_id.as_deref() == Some(value))
         && query
             .start_date
-            .is_none_or(|start| record.timestamp >= start)
-        && query.end_date.is_none_or(|end| record.timestamp <= end)
+            .is_none_or(|start| timestamp >= start.timestamp_millis())
+        && query
+            .end_date
+            .is_none_or(|end| timestamp <= end.timestamp_millis())
 }
 
 fn io_unavailable(_: io::Error) -> AuditError {
