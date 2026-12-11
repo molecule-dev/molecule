@@ -1,13 +1,8 @@
 package docker
 
 import (
-	"archive/tar"
-	"bytes"
 	"context"
 	"encoding/base64"
-	"errors"
-	"io"
-	"net/url"
 	"path"
 	"slices"
 	"strconv"
@@ -15,7 +10,6 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/codesandbox"
-	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
@@ -48,31 +42,10 @@ func (s *sandbox) ReadFile(ctx context.Context, file string) ([]byte, error) {
 		}
 		return []byte(result.Stdout), nil
 	}
-	return s.readArchiveFile(ctx, file)
-}
-
-func (s *sandbox) readArchiveFile(ctx context.Context, file string) ([]byte, error) {
-	request := httpclient.Request{URL: "/containers/" + s.id + "/archive", Query: url.Values{"path": {file}}}
-	response, err := s.provider.api(ctx, request, nil)
-	if errors.Is(err, codesandbox.ErrNotFound) {
-		return nil, codesandbox.ErrFileNotFound
+	if !namedWorkspace(state) {
+		return nil, codesandbox.ErrUnsupported
 	}
-	if err != nil {
-		return nil, err
-	}
-	reader := tar.NewReader(bytes.NewReader(response.Body))
-	item, err := reader.Next()
-	if err != nil || (item.Typeflag != tar.TypeReg && item.Typeflag != tar.TypeRegA) || item.Name != path.Base(file) || item.Size > maxFileBytes {
-		return nil, codesandbox.ErrOutput
-	}
-	data, err := io.ReadAll(reader)
-	if err != nil || int64(len(data)) != item.Size {
-		return nil, codesandbox.ErrOutput
-	}
-	if _, err := reader.Next(); err != io.EOF {
-		return nil, codesandbox.ErrOutput
-	}
-	return data, nil
+	return s.readWorkspaceFile(ctx, file)
 }
 
 const prepareWorkspaceFile = `mkdir -p -- "$1" || exit 1

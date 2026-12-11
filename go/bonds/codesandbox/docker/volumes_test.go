@@ -228,6 +228,12 @@ func TestLiveDockerVolumes(t *testing.T) {
 			t.Fatal("stopping a sandbox did not preserve its inactive handle")
 		}
 		assertAttachment(t, true)
+		if data, err := first.ReadFile(ctx, "go-fixture.txt"); err != nil || string(data) != "go-persistent-volume" {
+			t.Fatal("the stopped sandbox did not expose its persistent workspace file")
+		}
+		if state, err := provider.Describe(ctx, first.ID()); err != nil || state.Status != codesandbox.Sleeping {
+			t.Fatal("reading the stopped workspace changed its lifecycle state")
+		}
 		for range 2 {
 			if err := lifecycle.Start(ctx); err != nil {
 				t.Fatal("the linked sandbox did not start idempotently")

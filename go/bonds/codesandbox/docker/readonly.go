@@ -47,7 +47,11 @@ func (r *passiveSandbox) ReadFile(ctx context.Context, file string) ([]byte, err
 	if _, err := r.sandbox.usable(ctx, true); err != nil {
 		return nil, err
 	}
-	archive, err := r.sandbox.openWorkspace(ctx, 0)
+	return r.sandbox.readWorkspaceFile(ctx, file)
+}
+
+func (s *sandbox) readWorkspaceFile(ctx context.Context, file string) ([]byte, error) {
+	archive, err := s.openWorkspace(ctx, 0)
 	if err != nil {
 		return nil, err
 	}

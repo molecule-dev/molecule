@@ -98,4 +98,8 @@ func TestDockerPassiveWorkspaceArchiveUsesNoExec(t *testing.T) {
 	if _, err := reader.ReadFile(t.Context(), "go-data"); !errors.Is(err, codesandbox.ErrUnsupported) || calls.Load() != 3 {
 		t.Fatal("a stopped container issued another archive")
 	}
+	linked := &sandbox{provider: provider, id: id}
+	if got, err := linked.ReadFile(t.Context(), "go-data"); err != nil || string(got) != payload || calls.Load() != 4 {
+		t.Fatal("a linked stopped sandbox did not read through the scoped workspace root")
+	}
 }
