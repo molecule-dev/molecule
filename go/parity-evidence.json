@@ -378,6 +378,12 @@
         "case": "TestLLMAgentProviderFailureAndSynthesisToolGuard"
       },
       {
+        "mode": "local-live",
+        "path": "go/bonds/aiagents/llm/published_test.go",
+        "case": "TestPublishedAgentSynthesisAndToolResult",
+        "receipt": "go/evidence/local-live-ai-agent-published-4accbb7c53.json"
+      },
+      {
         "mode": "vendor-live",
         "path": "go/bonds/aiagents/llm/llm_test.go",
         "case": "TestLiveLLMWithKnownTool",
