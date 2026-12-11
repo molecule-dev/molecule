@@ -5,14 +5,20 @@ use http::{Method, header};
 use molecule_api::{
     geolocation::{GeoResult, GeolocationProvider, LatLng},
     http::HttpError,
+    secrets::{Definitions, environment},
 };
 use molecule_api_http::{
     ServiceClient,
-    hosted_services::{DEFAULT_SERVICES_URL, is_service_key, secure_services_endpoint},
-    json, send,
+    hosted_services::{is_service_key, project_key_definition, secure_services_endpoint},
+    json, json_with_limit, send,
 };
 use serde::{Deserialize, Serialize};
 use url::Url;
+
+pub use molecule_api_http::hosted_services::DEFAULT_SERVICES_URL;
+
+/// Maximum hosted address length in UTF-16 code units.
+pub const MOLECULE_MAX_ADDRESS_CHARS: usize = 300;
 
 pub struct MoleculeConfig {
     pub services_url: String,
@@ -58,8 +64,8 @@ impl std::error::Error for HostedGeocodeError {}
 
 impl Molecule {
     pub fn new(key: Option<&str>, config: MoleculeConfig) -> Result<Self, HttpError> {
-        let endpoint =
-            Url::parse(&config.services_url).map_err(|_| HttpError::InvalidConfiguration)?;
+        let endpoint = Url::parse(config.services_url.trim_end_matches('/'))
+            .map_err(|_| HttpError::InvalidConfiguration)?;
         if !secure_services_endpoint(&endpoint) {
             return Err(HttpError::InvalidConfiguration);
         }
@@ -74,9 +80,10 @@ impl Molecule {
     }
 
     pub fn from_env() -> Result<Self, HttpError> {
+        let key = environment("MOLECULE_API_KEY");
         let config = MoleculeConfig::default();
         Self::new(
-            std::env::var("MOLECULE_API_KEY").ok().as_deref(),
+            key.as_ref().map(|value| value.expose()),
             MoleculeConfig {
                 services_url: std::env::var("MOLECULE_SERVICES_URL").unwrap_or(config.services_url),
                 ..config
@@ -84,14 +91,21 @@ impl Molecule {
         )
     }
 
+    pub fn register_secrets(definitions: &Definitions) {
+        definitions.register(project_key_definition());
+    }
+
     pub async fn search_address(
         &self,
         address: &str,
     ) -> Result<Vec<GeoResult>, HostedGeocodeError> {
-        if address.trim().is_empty() {
+        let is_js_whitespace = |character: char| {
+            character == '\u{feff}' || (character.is_whitespace() && character != '\u{0085}')
+        };
+        if address.trim_matches(is_js_whitespace).is_empty() {
             return Err(rejected(400, Some("hostedServices.error.invalidInput")));
         }
-        if address.encode_utf16().count() > 300 {
+        if address.encode_utf16().count() > MOLECULE_MAX_ADDRESS_CHARS {
             return Err(rejected(413, Some("hostedServices.error.inputTooLarge")));
         }
         self.request("geocode", &AddressQuery { address }).await
@@ -123,7 +137,7 @@ impl Molecule {
         .await?;
         let status = response.status();
         if !status.is_success() {
-            let refusal = json::<Refusal>(response)
+            let refusal = json_with_limit::<Refusal>(response, 8 * 1024)
                 .await
                 .ok()
                 .and_then(|response| response.error_key)

@@ -16,7 +16,9 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use url::Url;
 
-pub use molecule::{HostedGeocodeError, Molecule, MoleculeConfig};
+pub use molecule::{
+    DEFAULT_SERVICES_URL, HostedGeocodeError, MOLECULE_MAX_ADDRESS_CHARS, Molecule, MoleculeConfig,
+};
 pub use nominatim::{Nominatim, NominatimOptions};
 pub use photon::{Photon, PhotonOptions};
 
