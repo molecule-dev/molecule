@@ -106,13 +106,14 @@ func verifyPublishedCart(t *testing.T, fixture string, publishedSchema bool) {
 		}
 	}
 	match(original, reference.Initial, "Go cart creation")
-	invalidHints := []string{`"price":-1`, `"price":"19.99"`, `"name":""`, `"image":123`}
-	if len(reference.Rejected) != len(invalidHints) {
+	baseBody := fmt.Sprintf(`"productId":%q,"quantity":1`, item.ID)
+	invalidBodies := []string{baseBody + `,"price":-1`, baseBody + `,"price":"19.99"`, baseBody + `,"name":""`, baseBody + `,"image":123`,
+		baseBody + `,"metadata":[]`, baseBody + `,"variantId":123`, fmt.Sprintf(`"productId":%q,"quantity":null`, item.ID), `"productId":null,"quantity":1`}
+	if len(reference.Rejected) != len(invalidBodies) {
 		t.Fatal("the published Cart provider omitted its invalid item responses")
 	}
-	for index, hint := range invalidHints {
-		body := fmt.Sprintf(`{"productId":%q,"quantity":1,%s}`, item.ID, hint)
-		match(app.call(400, "POST", route+"/items", goToken, body).Body.Bytes(), reference.Rejected[index], "invalid cart item hint")
+	for index, body := range invalidBodies {
+		match(app.call(400, "POST", route+"/items", goToken, "{"+body+"}").Body.Bytes(), reference.Rejected[index], "invalid cart item input")
 	}
 	match(app.call(200, "GET", route, goToken, "").Body.Bytes(), reference.Discount, "TypeScript coupon and quantity")
 	match(app.call(200, "GET", route+"/summary", goToken, "").Body.Bytes(), reference.Summary, "cart summary")
@@ -286,7 +287,7 @@ try {
     assert.equal((await call(404, buyer, 'DELETE', '/items/' + itemId)).errorKey, 'cart.error.itemNotFound')
     assert.equal((await call(400, owner, 'PUT', '/items/' + itemId, { quantity: 0 })).errorKey, 'cart.error.invalidQuantity')
     const rejected=[];
-    for (const hint of [{price:-1},{price:'19.99'},{name:''},{image:123}]) {
+    for (const hint of [{price:-1},{price:'19.99'},{name:''},{image:123},{metadata:[]},{variantId:123},{quantity:null},{productId:null}]) {
       rejected.push(await call(400,owner,'POST','/items',{productId,name,price:19.99,quantity:1,...hint}));
     }
     const same = await call(201, owner, 'POST', '/items', { productId, name, price: 19.99, quantity: 1 })

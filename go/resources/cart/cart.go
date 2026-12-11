@@ -173,6 +173,13 @@ func (s *Service) Add(ctx context.Context, owner string, input AddInput) (Cart, 
 	if !resourcewire.ReferenceSegment(input.ProductID) || input.Quantity == nil {
 		return Cart{}, ErrItemRequired
 	}
+	metadata := strings.TrimSpace(string(input.Metadata))
+	if metadata == "null" {
+		metadata = ""
+	}
+	if metadata != "" && (!strings.HasPrefix(metadata, "{") || !json.Valid([]byte(metadata))) {
+		return Cart{}, ErrItemRequired
+	}
 	if !validQuantity(*input.Quantity) {
 		return Cart{}, ErrInvalidQuantity
 	}
@@ -212,8 +219,8 @@ func (s *Service) Add(ctx context.Context, owner string, input AddInput) (Cart, 
 			return err
 		}
 		values["id"], values["cartId"], values["productId"], values["variantId"], values["createdAt"] = uuid.New(), id, input.ProductID, variant, now
-		if len(input.Metadata) != 0 && json.Valid(input.Metadata) {
-			values["metadata"] = string(input.Metadata)
+		if metadata != "" {
+			values["metadata"] = metadata
 		}
 		_, err = tx.Create(ctx, "cart_items", values)
 		return err

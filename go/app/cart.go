@@ -126,15 +126,12 @@ func (h handlers) addCartItem(w http.ResponseWriter, r *http.Request, viewer ide
 	nameType := validation.JSONType(body["name"])
 	imageType := validation.JSONType(body["image"])
 	var nameHint string
-	if priceType == "null" || nameType != "undefined" && (json.Unmarshal(body["name"], &nameHint) != nil || nameHint == "") ||
-		imageType != "undefined" && imageType != "null" && imageType != "string" {
-		httpmiddleware.WriteError(w, 400, "cart.error.itemRequired", "productId, name, price, and quantity are required")
-		return
-	}
 	if json.Unmarshal(body["productId"], &input.ProductID) != nil || input.ProductID == "" ||
 		len(variant) > 0 && json.Unmarshal(variant, &input.VariantID) != nil ||
 		metadataType != "undefined" && metadataType != "null" && metadataType != "object" ||
-		quantityType == "undefined" || quantityType == "null" {
+		quantityType == "undefined" || quantityType == "null" || priceType == "null" ||
+		nameType != "undefined" && (json.Unmarshal(body["name"], &nameHint) != nil || nameHint == "") ||
+		imageType != "undefined" && imageType != "null" && imageType != "string" {
 		cartResponse(w, 400, nil, cart.ErrItemRequired, "", "")
 		return
 	}
@@ -227,7 +224,7 @@ func cartResponse(w http.ResponseWriter, status int, result any, err error, code
 	case errors.Is(err, cart.ErrProductMissing):
 		httpmiddleware.WriteError(w, 404, "cart.error.productNotFound", "Product or variant is unavailable")
 	case errors.Is(err, cart.ErrItemRequired):
-		httpmiddleware.WriteError(w, 400, "cart.error.itemRequired", "productId and quantity are required")
+		httpmiddleware.WriteError(w, 400, "cart.error.itemRequired", "productId, name, price, and quantity are required")
 	case errors.Is(err, cart.ErrInvalidQuantity):
 		httpmiddleware.WriteError(w, 400, "cart.error.invalidQuantity", "Quantity must be an integer of at least 1")
 	case errors.Is(err, cart.ErrInvalidPrice):

@@ -119,11 +119,17 @@ func cartHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("cart accepted client pricing or lost the authoritative product details")
 	}
 	lineID := added.Items[0].ID
-	body = fmt.Sprintf(`{"productId":%q,"variantId":%q,"quantity":1e0}`, base.ID, variant.ID)
+	body = fmt.Sprintf(`{"productId":%q,"variantId":%q,"quantity":1e0,"metadata":null}`, base.ID, variant.ID)
 	added = read(f.call(201, "POST", itemPath, owner, body).Body.Bytes())
 	if added.Total != 64.98 || len(added.Items) != 2 || added.Items[1].VariantID == nil || *added.Items[1].VariantID != variant.ID ||
 		added.Items[1].Price != 25 || added.Items[1].Name != "Go coffee — Go large" {
 		t.Fatal("variant and base cart rows were conflated or priced incorrectly")
+	}
+	if count, err := store.Count(t.Context(), "cart_items", []database.Condition{
+		{Field: "id", Operator: database.Equal, Value: added.Items[1].ID},
+		{Field: "metadata", Operator: database.IsNull},
+	}); err != nil || count != 1 {
+		t.Fatal("null metadata should be absent in the stored row")
 	}
 	current(outsider)
 	f.call(404, "PUT", itemPath+"/"+lineID, outsider, `{"quantity":1}`)
