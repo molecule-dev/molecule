@@ -12534,6 +12534,18 @@
           "path": "go/bonds/image/sharp/sharp_test.go",
           "case": "TestNativeImageMagickAndAVIFLive",
           "receipt": "go/evidence/local-live-sharp-rotation-fit-3520657c53.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/image/sharp/published_typescript_test.go",
+          "case": "TestPublishedSharpRasterAndOrientation",
+          "receipt": "go/evidence/local-live-sharp-metadata-25efa497cd.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/image/sharp/sharp_test.go",
+          "case": "TestNativeImageMagickAndAVIFLive",
+          "receipt": "go/evidence/local-live-sharp-metadata-25efa497cd.json"
         }
       ],
       "implementation": [
