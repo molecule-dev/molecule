@@ -153,6 +153,13 @@ func orderHTTP(t *testing.T, pool database.Pool, jsonb bool) {
 	f.call(403, "PUT", path+"/status", merchantToken, `{"status":"confirmed"}`)
 	f.call(403, "POST", path+"/refund", buyer, "")
 	f.call(400, "PUT", path+"/status", buyer, `{"status":"unknown"}`)
+	for _, body := range []string{`{"status":42}`, `{"status":true}`, `{"status":["confirmed"]}`, `{}`} {
+		var failure struct{ ErrorKey string }
+		response := f.call(400, "PUT", path+"/status", buyer, body)
+		if json.Unmarshal(response.Body.Bytes(), &failure) != nil || failure.ErrorKey != "order.error.invalidStatus" {
+			t.Fatal("an invalid status did not return the published order status error")
+		}
+	}
 	f.call(404, "GET", api+"/"+uuid.New(), buyer, "")
 	var page order.Page
 	if json.Unmarshal(f.call(200, "GET", api+"?status=pending&limit=1", buyer, "").Body.Bytes(), &page) != nil ||

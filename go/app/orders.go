@@ -149,13 +149,18 @@ func (h handlers) orderHistory(w http.ResponseWriter, r *http.Request, viewer id
 
 func (h handlers) changeOrderStatus(w http.ResponseWriter, r *http.Request, viewer identity) {
 	var input struct {
-		Status   order.Status   `json:"status"`
-		Metadata map[string]any `json:"metadata"`
+		Status   json.RawMessage `json:"status"`
+		Metadata map[string]any  `json:"metadata"`
 	}
 	if !httpmiddleware.ParseJSON(r, w, &input) {
 		return
 	}
-	result, err := h.orders.UpdateStatus(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input.Status, input.Metadata)
+	var status order.Status
+	if err := json.Unmarshal(input.Status, &status); err != nil {
+		orderResponse(w, 400, nil, order.ErrInvalidStatus, "", "")
+		return
+	}
+	result, err := h.orders.UpdateStatus(r.Context(), viewer.UserID, chi.URLParam(r, "id"), status, input.Metadata)
 	orderResponse(w, 200, result, err, "updateStatusFailed", "Failed to update order status")
 }
 

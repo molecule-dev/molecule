@@ -96,7 +96,7 @@ func verifyPublishedOrders(t *testing.T, fixture string, publishedSchema bool) {
 		Errors          []map[string]any
 		History         []order.Event
 	}
-	if json.Unmarshal(output, &reference) != nil || !isID(reference.Foreign.ID) || len(reference.Errors) != 4 || len(reference.History) != 6 {
+	if json.Unmarshal(output, &reference) != nil || !isID(reference.Foreign.ID) || len(reference.Errors) != 5 || len(reference.History) != 6 {
 		t.Fatal("the published order provider returned an invalid result")
 	}
 	if !reflect.DeepEqual(reference.Native, created) {
@@ -106,6 +106,7 @@ func verifyPublishedOrders(t *testing.T, fixture string, publishedSchema bool) {
 		app.call(401, "GET", route, "", "").Body.Bytes(),
 		app.call(403, "GET", path, outsiderToken, "").Body.Bytes(),
 		app.call(403, "PUT", path+"/status", buyerToken, `{"status":"confirmed"}`).Body.Bytes(),
+		app.call(400, "PUT", path+"/status", buyerToken, `{"status":42}`).Body.Bytes(),
 		app.call(400, "POST", route, buyerToken, `{"items":[]}`).Body.Bytes(),
 	} {
 		var actual map[string]any
@@ -180,6 +181,7 @@ try {
     await call('GET','',null,401),
     await call('GET',path,outsider,403),
     await call('PUT',path+'/status',buyer,403,{status:'confirmed'}),
+    await call('PUT',path+'/status',buyer,400,{status:42}),
     await call('POST','',buyer,400,{items:[]}),
   ];
   await call('PUT',path+'/status',merchant,403,{status:'confirmed'});
