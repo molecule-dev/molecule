@@ -8,7 +8,7 @@ use molecule_api::{
         with_transaction,
     },
 };
-use molecule_api_utilities::slug::{Options, UniqueOptions, insert_with_slug, slugify};
+use molecule_api_utilities::slug::{Options, UniqueOptions, insert_with_slug};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 use uuid::Uuid;
@@ -40,8 +40,9 @@ pub(crate) enum Failure {
     InsufficientRole,
     CannotGrant,
     LastOwner,
+    SlugTaken,
     InvalidInvite,
-    Invalid(&'static str),
+    Invalid(String),
 }
 
 impl From<DatabaseError> for Failure {
@@ -76,19 +77,15 @@ impl WorkspaceStore {
             Dialect::Sqlite => include_str!("../schema/sqlite.sql"),
             Dialect::Postgres => include_str!("../schema/postgresql.sql"),
         };
-        with_transaction(database.as_ref(), |transaction| {
-            Box::pin(async move {
-                for statement in schema
-                    .split(';')
-                    .map(str::trim)
-                    .filter(|value| !value.is_empty())
-                {
-                    transaction.query(statement, &[]).await?;
-                }
-                Ok::<_, DatabaseError>(())
-            })
-        })
-        .await?;
+        let mut transaction = database.begin_schema(WORKSPACES).await?;
+        for statement in schema
+            .split(';')
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            transaction.query(statement, &[]).await?;
+        }
+        transaction.commit().await?;
         Ok(Self { database, dialect })
     }
 
@@ -113,19 +110,14 @@ impl WorkspaceStore {
                 let row = if let Some(slug) = &input.slug {
                     values.push(bind("slug", Parameter::Text(slug)));
                     store
-                        .create(&ws, &values, &[])
+                        .create(&ws, &values, &[identifier("slug")])
                         .await?
-                        .ok_or(Failure::Database)?
+                        .ok_or(Failure::SlugTaken)?
                 } else {
                     let formatting = Options {
                         max_length: 255,
                         ..Options::default()
                     };
-                    if slugify(&input.name, &formatting).is_empty() {
-                        return Err(Failure::Invalid(
-                            "name: Workspace name must contain a usable slug",
-                        ));
-                    }
                     insert_with_slug(
                         &store,
                         &ws,
@@ -237,7 +229,11 @@ impl WorkspaceStore {
                             Parameter::Uuid(workspace.id),
                             &values,
                         )
-                        .await?
+                        .await
+                        .map_err(|error| match error.kind() {
+                            ErrorKind::UniqueViolation => Failure::SlugTaken,
+                            _ => error.into(),
+                        })?
                         .ok_or(Failure::Missing)?;
                     decode(row)
                 })
@@ -339,7 +335,7 @@ impl WorkspaceStore {
         input: NewInvite,
     ) -> Result<Invite> {
         if !input.valid() {
-            return Err(Failure::Invalid("email: Invalid email address"));
+            return Err(Failure::Invalid("email: Invalid email address".into()));
         }
         self.authorized(workspace, user, Role::Admin, Lock::Write, move |transaction, workspace, caller| Box::pin(async move {
             if caller.role < input.role {
@@ -487,15 +483,11 @@ impl WorkspaceStore {
         let dialect = self.dialect;
         with_transaction(self.database.as_ref(), move |transaction| {
             Box::pin(async move {
-                let workspace = lock_workspace(transaction, dialect, id, lock)
-                    .await?
-                    .ok_or(match lock {
-                        Lock::Read => Failure::Missing,
-                        Lock::Write => Failure::NotMember,
-                    })?;
+                let workspace = lock_workspace(transaction, dialect, id, lock).await?;
                 let member = membership(transaction, id, user)
                     .await?
                     .ok_or(Failure::NotMember)?;
+                let workspace = workspace.ok_or(Failure::Missing)?;
                 if member.role < minimum {
                     return Err(Failure::InsufficientRole);
                 }

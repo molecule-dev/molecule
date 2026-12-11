@@ -113,19 +113,29 @@ pub(crate) struct WorkspacePatch {
     pub slug: Option<String>,
 }
 
-pub(crate) fn validate(name: Option<&str>, slug: Option<&str>) -> Option<&'static str> {
-    if name.is_some_and(|name| !(1..=255).contains(&name.encode_utf16().count())) {
-        return Some("name: Workspace name must have one to 255 characters");
+pub(crate) fn validate(name: Option<&str>, slug: Option<&str>) -> Option<String> {
+    let mut issues = Vec::new();
+    for (field, value) in [("name", name), ("slug", slug)] {
+        let Some(value) = value else { continue };
+        match value.encode_utf16().count() {
+            0 => issues.push(format!(
+                "{field}: Too small: expected string to have >=1 characters"
+            )),
+            256.. => issues.push(format!(
+                "{field}: Too big: expected string to have <=255 characters"
+            )),
+            _ => (),
+        }
     }
     if slug.is_some_and(|slug| {
-        !(1..=255).contains(&slug.len())
+        slug.is_empty()
             || !slug
                 .bytes()
                 .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
     }) {
-        return Some("slug: Workspace slug must contain lowercase letters, digits, or hyphens");
+        issues.push("slug: Invalid string: must match pattern /^[a-z0-9-]+$/".into());
     }
-    None
+    (!issues.is_empty()).then(|| issues.join(", "))
 }
 
 fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(

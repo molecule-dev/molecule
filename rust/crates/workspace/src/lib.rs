@@ -137,6 +137,11 @@ impl Workspaces {
                 "workspace.error.lastOwner",
                 operation.owner,
             ),
+            Failure::SlugTaken => Error::new(
+                StatusCode::CONFLICT,
+                "workspace.error.slugTaken",
+                "Workspace slug already in use",
+            ),
             Failure::Invalid(message) => Error::new(
                 StatusCode::BAD_REQUEST,
                 "workspace.error.validationFailed",
@@ -167,7 +172,7 @@ impl Workspaces {
                         if operation.database.0 == ACCEPT.database.0 {
                             Failure::InvalidInvite
                         } else {
-                            Failure::Invalid(operation.input)
+                            Failure::Invalid(operation.input.into())
                         },
                         operation,
                     )
@@ -461,10 +466,11 @@ async fn accept(
     State(app): State<Workspaces>,
     Extension(user): Extension<ResourceUser>,
     input: Result<JsonBody<InviteToken>, BodyRejection>,
-) -> Result<Json<Member>, Response> {
-    app.store
+) -> Result<Response, Response> {
+    let member = app
+        .store
         .accept(user.0, app.input(input, ACCEPT)?.token)
         .await
-        .map(Json)
-        .map_err(|error| app.failed(error, ACCEPT).into_response())
+        .map_err(|error| app.failed(error, ACCEPT).into_response())?;
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(member)).into_response())
 }
