@@ -19759,6 +19759,42 @@
         "path": "go/app/direct_messages_test.go",
         "case": "TestSQLiteDirectMessagesHTTP",
         "receipt": "go/evidence/local-live-direct-message-iso-cursors-3a1cde408c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/direct_messages_test.go",
+        "case": "TestSQLiteDirectMessagesHTTP",
+        "receipt": "go/evidence/local-live-direct-message-local-cursors-3660939d62.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/direct_messages_test.go",
+        "case": "TestPostgreSQLDirectMessagesHTTP",
+        "receipt": "go/evidence/local-live-direct-message-local-cursors-3660939d62.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/direct_messages_realtime_test.go",
+        "case": "TestDirectMessagesRealtimeDelivery/sqlite",
+        "receipt": "go/evidence/local-live-direct-message-local-cursors-3660939d62.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/direct_messages_realtime_test.go",
+        "case": "TestDirectMessagesRealtimeDelivery/postgresql",
+        "receipt": "go/evidence/local-live-direct-message-local-cursors-3660939d62.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/direct_messages_typescript_test.go",
+        "case": "TestPublishedDirectMessagesSharePostgreSQL/Go",
+        "receipt": "go/evidence/local-live-direct-message-local-cursors-3660939d62.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/direct_messages_typescript_test.go",
+        "case": "TestPublishedDirectMessagesSharePostgreSQL/Published",
+        "receipt": "go/evidence/local-live-direct-message-local-cursors-3660939d62.json"
       }
     ]
   },
