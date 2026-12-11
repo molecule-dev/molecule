@@ -55,6 +55,50 @@ const NETWORK_TYPES: &str = r#"
            ARRAY[]::inet[] AS empty_networks
 "#;
 
+const NESTED_VALUE_ARRAYS: &str = r#"
+    SELECT ARRAY[[TRUE, NULL], [FALSE, TRUE]] AS flags,
+           ARRAY[[8, NULL], [-3, 9]]::smallint[][] AS small_values,
+           '[2:3][-1:0]={{1,NULL},{-2147483648,3}}'::integer[] AS bounded_values,
+           ARRAY[[9223372036854775807, NULL], [-9007199254740993, 0]]::bigint[][] AS big_values,
+           ARRAY[[0.1, NULL], [1.25, 'NaN']]::real[][] AS real_values,
+           ARRAY[[2.5, NULL], [-0.125, 'Infinity']]::double precision[][] AS double_values,
+           ARRAY[['rust-a,b', NULL], ['NULL', 'rust"quote']]::text[][] AS strings,
+           ARRAY[['rust-varchar', NULL], ['', 'rust-string']]::varchar[][] AS variable_strings,
+           ARRAY[['rust-char', NULL], ['rust', 'rust-pad']]::char(10)[][] AS fixed_strings,
+           ARRAY[['10000000-0000-0000-0000-000000000001', NULL], [NULL, NULL]]::uuid[][] AS ids,
+           ARRAY[['{"rust":true}', NULL], ['[1,2]', 'null']]::json[][] AS documents,
+           ARRAY[['{"rust":false}', NULL], ['[3,4]', 'null']]::jsonb[][] AS binary_documents
+"#;
+
+#[tokio::test]
+#[ignore = "requires isolated PostgreSQL and the published database driver"]
+async fn postgres_nested_value_arrays_match_the_published_driver() {
+    let url = test_url();
+    let database = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    let plain = database.query(NESTED_VALUE_ARRAYS, &[]).await;
+    let bound = database
+        .query(
+            &format!("{NESTED_VALUE_ARRAYS} WHERE $1::text = 'rust-array'"),
+            &[Parameter::Text("rust-array")],
+        )
+        .await;
+    let expected = decode_reference(
+        published_result(url, NESTED_VALUE_ARRAYS.to_owned())
+            .await
+            .unwrap(),
+    );
+    database.close().await;
+    assert_eq!(wire_report(plain.unwrap()), expected);
+    assert_eq!(wire_report(bound.unwrap()), expected);
+    assert_eq!(
+        expected["rows"][0]["bounded_values"],
+        json!([[1, null], [-2147483648, 3]])
+    );
+    assert_eq!(expected["rows"][0]["big_values"][1][0], "-9007199254740993");
+}
+
 #[tokio::test]
 #[ignore = "requires isolated PostgreSQL and the published database driver"]
 async fn postgres_network_types_match_published_text_and_binary_queries() {

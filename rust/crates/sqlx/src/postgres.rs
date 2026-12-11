@@ -898,6 +898,24 @@ fn parse_array<T>(
 where
     Vec<Option<T>>: for<'value> sqlx::Decode<'value, sqlx::Postgres> + Type<sqlx::Postgres>,
 {
+    let raw = row.try_get_raw(index)?;
+    if let PgTypeKind::Array(element_type) = row.columns()[index].type_info().kind()
+        && matches!(raw.format(), PgValueFormat::Binary)
+        && let Some(oid) = element_type.oid().and_then(|oid| i32::try_from(oid.0).ok())
+        && let Some(decode) = array_element_decoder(oid)
+    {
+        // The SQLx Vec decoder accepts a single dimension. PostgreSQL arrays can
+        // contain nested dimensions and non-default lower bounds.
+        return raw
+            .as_bytes()
+            .ok()
+            .and_then(|bytes| binary_array::decode(bytes, oid, decode))
+            .map(|array| Cell::Json(array.elements))
+            .ok_or_else(|| sqlx::Error::ColumnDecode {
+                index: index.to_string(),
+                source: "invalid PostgreSQL value array".into(),
+            });
+    }
     row.try_get::<Vec<Option<T>>, _>(index).map(|array| {
         Cell::Json(Value::Array(
             array
@@ -905,6 +923,49 @@ where
                 .map(|item| item.map_or(Value::Null, &element))
                 .collect(),
         ))
+    })
+}
+
+type ArrayElementDecoder = fn(&[u8]) -> Option<Value>;
+
+fn array_element_decoder(oid: i32) -> Option<ArrayElementDecoder> {
+    Some(match oid {
+        16 => |bytes| match bytes {
+            [0] => Some(Value::Bool(false)),
+            [1] => Some(Value::Bool(true)),
+            _ => None,
+        },
+        20 => |bytes| {
+            Some(Value::String(
+                i64::from_be_bytes(bytes.try_into().ok()?).to_string(),
+            ))
+        },
+        21 => |bytes| Some(Value::from(i16::from_be_bytes(bytes.try_into().ok()?))),
+        23 => |bytes| Some(Value::from(i32::from_be_bytes(bytes.try_into().ok()?))),
+        25 | 1042 | 1043 => |bytes| Some(Value::from(std::str::from_utf8(bytes).ok()?)),
+        114 => |bytes| serde_json::from_slice(bytes).ok(),
+        700 => |bytes| {
+            Some(
+                f32::from_be_bytes(bytes.try_into().ok()?)
+                    .to_string()
+                    .parse::<f64>()
+                    .ok()
+                    .map_or(Value::Null, Value::from),
+            )
+        },
+        701 => |bytes| Some(Value::from(f64::from_be_bytes(bytes.try_into().ok()?))),
+        2950 => |bytes| {
+            Some(Value::String(
+                Uuid::from_bytes(bytes.try_into().ok()?).to_string(),
+            ))
+        },
+        3802 => |bytes| {
+            let (&1, document) = bytes.split_first()? else {
+                return None;
+            };
+            serde_json::from_slice(document).ok()
+        },
+        _ => return None,
     })
 }
 
