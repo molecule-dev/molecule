@@ -3,6 +3,7 @@ package sharp_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"image"
 	"image/color"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -90,6 +92,19 @@ for (const [name,result] of Object.entries({
 const limited=createProvider({limitInputPixels:12});
 assert.equal((await limited.getMetadata(source)).width,6);
 await assert.rejects(limited.resize(source,{width:2}),/pixel limit/i);
+const metadata = {};
+for (const [name, pipeline] of Object.entries({
+  'default-metadata.png':sharp(source).png(),
+  'density.png':sharp(source).withMetadata({density:300}).png(),
+  'density.jpg':sharp(source).withMetadata({density:300}).jpeg(),
+  'gray.png':sharp(source).toColourspace('b-w').png(),
+  'palette.png':sharp({create:{width:6,height:4,channels:4,background:'rgba(40,20,15,0.5)'}}).png({palette:true}),
+})) {
+  const result=await pipeline.toBuffer();
+  metadata[name]=await provider.getMetadata(result);
+  await writeFile(join(dir,name),result,{mode:0o600});
+}
+await writeFile(join(dir,'metadata.json'),JSON.stringify(metadata),{mode:0o600});
 `
 	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", reference, directory)
 	command.Dir = fixture
@@ -105,6 +120,25 @@ await assert.rejects(limited.resize(source,{width:2}),/pixel limit/i);
 		}
 		return data
 	}
+	t.Run("metadata", func(t *testing.T) {
+		var expectations map[string]bondimage.Metadata
+		if err := json.Unmarshal(read(t, "metadata.json"), &expectations); err != nil || len(expectations) != 5 {
+			t.Fatal("could not read the published metadata samples")
+		}
+		for name, expected := range expectations {
+			t.Run(name, func(t *testing.T) {
+				actual, err := provider.GetMetadata(ctx, read(t, name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(actual, expected) {
+					actualJSON, _ := json.Marshal(actual)
+					expectedJSON, _ := json.Marshal(expected)
+					t.Fatalf("metadata differed: Go %s, TypeScript %s", actualJSON, expectedJSON)
+				}
+			})
+		}
+	})
 	for _, transform := range []struct {
 		name string
 		run  func() ([]byte, error)

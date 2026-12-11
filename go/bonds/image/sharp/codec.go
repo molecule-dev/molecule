@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -146,9 +147,17 @@ func (p *Provider) GetMetadata(ctx context.Context, input []byte) (bondimage.Met
 	value := bondimage.Metadata{Width: width, Height: height, Format: string(format), Size: len(input)}
 	parts := strings.Fields(fields[2])
 	if len(parts) > 0 {
-		value.HasAlpha = strings.HasSuffix(strings.ToLower(parts[0]), "a")
+		channels := strings.ToLower(parts[0])
+		value.HasAlpha = strings.HasSuffix(channels, "a")
+		if channels == "gray" || channels == "graya" {
+			count := 1
+			if value.HasAlpha {
+				count++
+			}
+			value.Channels = &count
+		}
 	}
-	if len(parts) > 1 {
+	if value.Channels == nil && len(parts) > 1 {
 		if channels, err := strconv.ParseFloat(parts[len(parts)-1], 64); err == nil && channels >= 1 && channels <= 8 {
 			count := int(channels)
 			value.Channels = &count
@@ -156,10 +165,15 @@ func (p *Provider) GetMetadata(ctx context.Context, input []byte) (bondimage.Met
 	}
 	if density, err := strconv.ParseFloat(fields[3], 64); err == nil && density > 0 && density <= 100_000 {
 		switch fields[4] {
-		case "PixelsPerInch":
-			value.Density = &density
 		case "PixelsPerCentimeter":
 			density *= 2.54
+		case "PixelsPerInch":
+		default:
+			density = 0
+		}
+		// Sharp omits the default resolution of one pixel per millimeter.
+		if density > 25.4 {
+			density = math.Round(density)
 			value.Density = &density
 		}
 	}
