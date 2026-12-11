@@ -1,5 +1,8 @@
 use std::{
     collections::BTreeMap,
+    io::Write,
+    path::Path,
+    process::{Command, Stdio},
     sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -7,6 +10,7 @@ use std::{
     time::Duration,
 };
 
+use async_trait::async_trait;
 use axum::{
     Form, Json, Router,
     http::StatusCode,
@@ -17,14 +21,16 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::Utc;
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode};
 use molecule_api::{
+    analytics::{ANALYTICS, Analytics, AnalyticsError, BondFailures, Event, PageView, User},
+    bond::Registry,
     http::HttpError,
     oauth::{AuthorizeParams, OAuthProvider, PkceMethod, VerifyParams},
-    secrets::SecretValue,
+    secrets::{Definitions, SecretValue},
 };
 use molecule_api_oauth_apple::{
     APPLE_ISSUER, AppleOAuth, AuthorizationOptions, ClientCredentials,
     DEFAULT_CLIENT_SECRET_LIFETIME, MAX_CLIENT_SECRET_LIFETIME, Options, create_client_secret,
-    jwk_to_pem,
+    jwk_to_pem, register_secrets,
 };
 use openssl::{
     ec::{EcGroup, EcKey},
@@ -34,6 +40,8 @@ use openssl::{
 };
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
+use tokio::sync::mpsc;
+use tokio::time::timeout;
 use url::Url;
 
 const CLIENT: &str = "rust.synthetic.apple-client";
@@ -179,13 +187,18 @@ fn identity_token_with_lifetime(
     SecretValue::new(encode(&header, &wire, key).unwrap())
 }
 
-#[tokio::test]
-async fn apple_exchanges_tokens_rotates_keys_and_persists_only_verified_identity() {
-    let ecdsa = ec_signer();
+async fn boot_fixture(
+    ecdsa: &PKey<Private>,
+    active_jwk: Value,
+    rotated_jwk: Value,
+    id_token: SecretValue,
+) -> (
+    AppleOAuth,
+    String,
+    Arc<AtomicUsize>,
+    tokio::task::JoinHandle<()>,
+) {
     let client_pem = Arc::new(ecdsa.public_key_to_pem().unwrap());
-    let (active_key, active_jwk) = rsa_key("rust-active-apple-key");
-    let (rotated_key, rotated_jwk) = rsa_key("rust-rotated-apple-key");
-    let id_token = identity_token(&active_key, "rust-active-apple-key", CLIENT);
     let rotations = Arc::new(AtomicUsize::new(0));
     let token_route = post(move |Form(fields): Form<BTreeMap<String, String>>| {
         let isolated_token = id_token.clone();
@@ -217,8 +230,15 @@ async fn apple_exchanges_tokens_rotates_keys_and_persists_only_verified_identity
                     }
                 }
                 "refresh_token" => {
-                    assert_eq!(fields["refresh_token"], "rust-synthetic-refresh");
                     assert!(!fields.contains_key("redirect_uri"));
+                    if fields["refresh_token"] == "rust-refused-refresh" {
+                        return (
+                            StatusCode::BAD_REQUEST,
+                            Json(json!({"error":"invalid_grant"})),
+                        )
+                            .into_response();
+                    }
+                    assert_eq!(fields["refresh_token"], "rust-synthetic-refresh");
                     Json(json!({"access_token":"rust-refreshed-access","expires_in":3600,"token_type":"Bearer"})).into_response()
                 }
                 _ => panic!("unexpected synthetic grant type"),
@@ -237,11 +257,12 @@ async fn apple_exchanges_tokens_rotates_keys_and_persists_only_verified_identity
         }
     });
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!(
+        "http://{}/rust-apple-fixture",
+        listener.local_addr().unwrap()
+    );
     let options = Options {
-        base_url: format!(
-            "http://{}/rust-apple-fixture",
-            listener.local_addr().unwrap()
-        ),
+        base_url: base.clone(),
         fallback_redirect_uri: Some(REDIRECT.to_owned()),
         ..Options::default()
     };
@@ -251,7 +272,17 @@ async fn apple_exchanges_tokens_rotates_keys_and_persists_only_verified_identity
             .route("/rust-apple-fixture/auth/keys", keys_route);
         axum::serve(listener, router).await.unwrap();
     });
-    let apple = AppleOAuth::new(credentials(&ecdsa), options).unwrap();
+    let apple = AppleOAuth::new(credentials(ecdsa), options).unwrap();
+    (apple, base, rotations, task)
+}
+
+#[tokio::test]
+async fn apple_exchanges_tokens_rotates_keys_and_persists_only_verified_identity() {
+    let ecdsa = ec_signer();
+    let (active_key, active_jwk) = rsa_key("rust-active-apple-key");
+    let (rotated_key, rotated_jwk) = rsa_key("rust-rotated-apple-key");
+    let id_token = identity_token(&active_key, "rust-active-apple-key", CLIENT);
+    let (apple, _, rotations, task) = boot_fixture(&ecdsa, active_jwk, rotated_jwk, id_token).await;
     let properties = apple
         .verify(VerifyParams {
             code: "rust-fixture-code",
@@ -331,6 +362,229 @@ async fn apple_exchanges_tokens_rotates_keys_and_persists_only_verified_identity
     assert_eq!(apple.get_apple_jwks(false).await.unwrap().len(), 1);
     assert_eq!(rotations.load(Ordering::SeqCst), 3);
     task.abort();
+}
+
+struct FailureEvents(mpsc::UnboundedSender<Event>);
+
+#[async_trait]
+impl Analytics for FailureEvents {
+    async fn identify(&self, _: User) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+
+    async fn track(&self, event: Event) -> Result<(), AnalyticsError> {
+        let _ = self.0.send(event);
+        Ok(())
+    }
+
+    async fn page(&self, _: PageView) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned published Apple OAuth and HTTP fetch packages"]
+async fn apple_matches_published_form_post_exchange_refresh_and_key_rotation() {
+    let modules = std::env::var_os("MOLECULE_TEST_APPLE_OAUTH_JS_MODULES")
+        .expect("set the fixture's node_modules path");
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/apple-reference.mjs");
+    let ecdsa = ec_signer();
+    let (active_key, active_jwk) = rsa_key("rust-active-apple-key");
+    let (rotated_key, rotated_jwk) = rsa_key("rust-rotated-apple-key");
+    let id_token = identity_token(&active_key, "rust-active-apple-key", CLIENT);
+    let rotated_token = identity_token(&rotated_key, "rust-rotated-apple-key", CLIENT);
+    let reference_input = serde_json::to_vec(&json!({
+        "privateKey": credentials(&ecdsa).private_key.expose(),
+        "rotatedToken": rotated_token.expose(),
+    }))
+    .unwrap();
+    let (apple, base, rotations, server) =
+        boot_fixture(&ecdsa, active_jwk, rotated_jwk, id_token).await;
+    let registry = Arc::new(Registry::default());
+    let (sender, mut events) = mpsc::unbounded_channel();
+    registry.bond(ANALYTICS, Arc::new(FailureEvents(sender)));
+    let apple = apple.with_failure_tracking(Arc::new(BondFailures::attached(&registry)));
+    let definitions = Definitions::default();
+    register_secrets(&definitions);
+    let definitions = ["CLIENT_ID", "TEAM_ID", "KEY_ID", "PRIVATE_KEY"].map(|suffix| {
+        let definition = definitions.get(&format!("OAUTH_APPLE_{suffix}")).unwrap();
+        let mut value = json!({
+            "key": definition.key,
+            "required": definition.required,
+            "description": definition.description,
+            "helpUrl": definition.help_url,
+        });
+        if let Some(example) = definition.example {
+            value["example"] = json!(example);
+        }
+        value
+    });
+    let state = "rust-state &";
+    let initiation = AuthorizeParams {
+        redirect_uri: None,
+        state,
+        code_challenge: Some("rust-unused-pkce"),
+        code_challenge_method: PkceMethod::S256,
+    };
+    let invalid_state = apple
+        .authorize_url(AuthorizeParams {
+            state: "\u{feff}",
+            ..initiation
+        })
+        .is_err();
+    let compact_url = |value: String| {
+        Url::parse(&value)
+            .unwrap()
+            .query_pairs()
+            .into_owned()
+            .collect::<BTreeMap<_, _>>()
+    };
+    let redirects = [
+        compact_url(apple.authorize_url(initiation).unwrap().unwrap()),
+        compact_url(
+            apple
+                .authorization_url(AuthorizationOptions {
+                    state,
+                    redirect_uri: REDIRECT,
+                    scope: None,
+                    nonce: Some("rust-nonce"),
+                    response_mode: None,
+                })
+                .unwrap(),
+        ),
+        compact_url(
+            apple
+                .authorization_url(AuthorizationOptions {
+                    state,
+                    redirect_uri: REDIRECT,
+                    scope: Some("openid"),
+                    nonce: None,
+                    response_mode: None,
+                })
+                .unwrap(),
+        ),
+        compact_url(
+            apple
+                .authorization_url(AuthorizationOptions {
+                    state,
+                    redirect_uri: REDIRECT,
+                    scope: Some("openid,email"),
+                    nonce: None,
+                    response_mode: None,
+                })
+                .unwrap(),
+        ),
+    ];
+    let mut profiles = Vec::new();
+    for code in [
+        "rust-fixture-code",
+        "rust-invalid-grant",
+        "rust-invalid-client",
+        "rust-incomplete",
+    ] {
+        profiles.push(
+            match apple
+                .verify(VerifyParams {
+                    code,
+                    code_verifier: Some("rust-unused-pkce"),
+                    redirect_uri: None,
+                })
+                .await
+            {
+                Ok(profile) => json!(profile),
+                Err(_) => json!("error"),
+            },
+        );
+    }
+    assert!(
+        !profiles[0]["oauthData"]
+            .as_object()
+            .unwrap()
+            .contains_key("access_token")
+    );
+    let fresh = apple
+        .refresh_access_token(&SecretValue::new("rust-synthetic-refresh"))
+        .await
+        .unwrap();
+    let refresh_refused = apple
+        .refresh_access_token(&SecretValue::new("rust-refused-refresh"))
+        .await
+        .is_err();
+    let rotated = apple.verify_id_token(&rotated_token).await.unwrap();
+    let keys = apple.get_apple_jwks(false).await.unwrap();
+    let pem = jwk_to_pem(&keys["rust-rotated-apple-key"]).unwrap();
+    apple.clear_jwks().await;
+    let keys_after_reset = apple.get_apple_jwks(false).await.unwrap();
+    assert_eq!(rotations.swap(0, Ordering::SeqCst), 3);
+    let mut telemetry = BTreeMap::new();
+    for _ in 0..4 {
+        let event = timeout(Duration::from_secs(2), events.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(event.name, "bond.failure");
+        let properties = event.properties.unwrap();
+        let operation = properties["operation"].as_str().unwrap();
+        let class = properties["errorName"].as_str().unwrap();
+        assert!(
+            telemetry
+                .insert(format!("{operation}:{class}"), properties)
+                .is_none()
+        );
+    }
+    assert!(events.try_recv().is_err());
+    let reference = tokio::task::spawn_blocking(move || -> std::io::Result<_> {
+        let mut child = Command::new("node")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .arg(script)
+            .arg(modules)
+            .args([base.as_str(), CLIENT, TEAM, ASSERTION_KEY_ID, REDIRECT])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        child.stdin.take().unwrap().write_all(&reference_input)?;
+        child.wait_with_output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        reference.status.success(),
+        "published Apple OAuth fixture failed"
+    );
+    assert_eq!(rotations.load(Ordering::SeqCst), 3);
+    let reference: Value = serde_json::from_slice(&reference.stdout).unwrap();
+    let native = json!({
+        "definitions": definitions,
+        "serverName": apple.server_name(),
+        "redirects": redirects,
+        "invalidState": invalid_state,
+        "profiles": profiles,
+        "refresh": {
+            "expectedAccess": fresh.access_token.expose() == "rust-refreshed-access",
+            "expiresIn": fresh.expires_in,
+            "tokenType": fresh.token_type,
+            "hasIdToken": fresh.id_token.is_some(),
+        },
+        "refreshRefused": refresh_refused,
+        "rotatedSubject": rotated["sub"],
+        "keyIds": keys.keys().collect::<Vec<_>>(),
+        "keyIdsAfterReset": keys_after_reset.keys().collect::<Vec<_>>(),
+        "pem": pem,
+        "telemetry": telemetry,
+    });
+    let native = native.as_object().unwrap();
+    let reference = reference.as_object().unwrap();
+    assert_eq!(native.len(), reference.len());
+    for (field, value) in native {
+        assert!(
+            reference.get(field) == Some(value),
+            "published Apple OAuth differs for {field}"
+        );
+    }
+    server.abort();
 }
 
 #[test]

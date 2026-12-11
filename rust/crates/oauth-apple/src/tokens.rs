@@ -127,8 +127,15 @@ impl AppleOAuth {
         grant: &[(&str, &str)],
         exchange: bool,
     ) -> Result<Option<Tokens>> {
-        let client_secret =
-            create_client_secret(&self.credentials, DEFAULT_CLIENT_SECRET_LIFETIME)?;
+        let operation = if exchange {
+            "exchangeCodeForTokens"
+        } else {
+            "refreshAccessToken"
+        };
+        let report =
+            |error_name| self.report_failure(operation, error_name, "Apple token request failed");
+        let client_secret = create_client_secret(&self.credentials, DEFAULT_CLIENT_SECRET_LIFETIME)
+            .inspect_err(|_| report("OAuthConfigurationError"))?;
         let fields = [
             ("client_id", self.credentials.client_id.as_str()),
             ("client_secret", client_secret.expose()),
@@ -143,7 +150,8 @@ impl AppleOAuth {
         };
         let response = send(
             self.http
-                .request(Method::POST, &["auth", "token"])?
+                .request(Method::POST, &["auth", "token"])
+                .inspect_err(|_| report("OAuthTransportError"))?
                 .header(ACCEPT, "application/json")
                 .header(
                     http::header::CONTENT_TYPE,
@@ -151,23 +159,31 @@ impl AppleOAuth {
                 )
                 .body(encoded),
         )
-        .await?;
+        .await
+        .inspect_err(|_| report("OAuthTransportError"))?;
         let status = response.status();
         if !status.is_success() {
-            if exchange
-                && status == StatusCode::BAD_REQUEST
+            if status == StatusCode::BAD_REQUEST
                 && json::<Rejection>(response)
                     .await
                     .is_ok_and(|rejection| rejection.error == "invalid_grant")
             {
-                return Ok(None);
+                report("OAuthGrantRejected");
+                if exchange {
+                    return Ok(None);
+                }
+            } else {
+                report("OAuthTransportError");
             }
             return Err(HttpError::Rejected(status.as_u16()));
         }
-        let parsed: WireTokens = json(response).await?;
+        let parsed: WireTokens = json(response)
+            .await
+            .inspect_err(|_| report("OAuthResponseError"))?;
         if parsed.access_token.is_empty()
             || exchange && parsed.id_token.as_deref().is_none_or(str::is_empty)
         {
+            report("OAuthResponseError");
             return Err(HttpError::InvalidResponse);
         }
         Ok(Some(Tokens {

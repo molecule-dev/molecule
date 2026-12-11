@@ -3,11 +3,13 @@
 mod identity;
 mod tokens;
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use molecule_api::{
+    analytics::{BondFailure, BondFailures},
     http::HttpError,
+    middleware::validation::trim_coercion_whitespace,
     oauth::{AuthorizeParams, OAuthProvider, OAuthUserProps, VerifyParams},
     secrets::{Definition, Definitions, SecretValue},
 };
@@ -30,25 +32,36 @@ type Result<T> = std::result::Result<T, HttpError>;
 
 /// Register the values required for Sign in with Apple.
 pub fn register_secrets(definitions: &Definitions) {
-    for (name, description) in [
+    for (name, description, help_url, example) in [
         (
             "OAUTH_APPLE_CLIENT_ID",
-            "Apple Services ID registered for Sign in with Apple.",
+            "Apple Services ID — Apple Developer → Identifiers → create a Services ID with \"Sign in with Apple\" enabled.",
+            "https://developer.apple.com/account/resources/identifiers/list/serviceId",
+            Some("com.example.app.signin"),
         ),
         (
             "OAUTH_APPLE_TEAM_ID",
-            "Apple Developer team that owns the Services ID.",
+            "Apple Team ID — The 10-character Team ID from your Apple Developer membership details.",
+            "https://developer.apple.com/account",
+            Some("A1B2C3D4E5"),
         ),
         (
             "OAUTH_APPLE_KEY_ID",
-            "Apple Developer key identifier for the signing key.",
+            "Apple key ID — Create a \"Sign in with Apple\" key under Certificates, Identifiers & Profiles → Keys.",
+            "https://developer.apple.com/account/resources/authkeys/list",
+            None,
         ),
         (
             "OAUTH_APPLE_PRIVATE_KEY",
-            "PKCS8 signing key issued for Sign in with Apple.",
+            "Apple private key (.p8) — Download the .p8 file when creating the key (one-time download) and paste its PEM contents.",
+            "https://developer.apple.com/account/resources/authkeys/list",
+            Some("contents of AuthKey_ABC123DEF4.p8"),
         ),
     ] {
-        definitions.register(Definition::required(name, description));
+        let mut definition = Definition::required(name, description);
+        definition.help_url = Some(help_url.to_owned());
+        definition.example = example.map(str::to_owned);
+        definitions.register(definition);
     }
 }
 
@@ -99,6 +112,7 @@ pub struct AppleOAuth {
     credentials: ClientCredentials,
     fallback_redirect_uri: Option<String>,
     keys: AppleKeys,
+    failures: Option<Arc<BondFailures>>,
 }
 
 impl AppleOAuth {
@@ -120,6 +134,7 @@ impl AppleOAuth {
             credentials,
             fallback_redirect_uri: options.fallback_redirect_uri,
             keys,
+            failures: None,
         })
     }
 
@@ -145,7 +160,7 @@ impl AppleOAuth {
         }
         let scope = options.scope.unwrap_or(DEFAULT_APPLE_SCOPE);
         let requires_post = scope
-            .split_ascii_whitespace()
+            .split(|character: char| !(character.is_ascii_alphanumeric() || character == '_'))
             .any(|scope| matches!(scope, "name" | "email"));
         let mode = options.response_mode.unwrap_or(if requires_post {
             ResponseMode::FormPost
@@ -171,7 +186,7 @@ impl AppleOAuth {
         scope: &str,
         nonce: Option<&str>,
     ) -> Result<String> {
-        if state.trim().is_empty() {
+        if trim_coercion_whitespace(state).is_empty() {
             return Err(HttpError::InvalidRequest);
         }
         let mut url = self.base.clone();
@@ -207,6 +222,28 @@ impl AppleOAuth {
 
     pub async fn clear_jwks(&self) {
         self.keys.clear().await;
+    }
+
+    pub fn with_failure_tracking(mut self, failures: Arc<BondFailures>) -> Self {
+        self.failures = Some(failures);
+        self
+    }
+
+    fn report_failure(
+        &self,
+        operation: &'static str,
+        error_name: &'static str,
+        message: &'static str,
+    ) {
+        if let Some(failures) = &self.failures {
+            failures.track(BondFailure {
+                bond: "oauth-apple",
+                operation,
+                error_name,
+                message: Some(message),
+                detail: None,
+            });
+        }
     }
 
     fn redirect_uri<'a>(&'a self, requested: Option<&'a str>) -> Option<&'a str> {
