@@ -8972,12 +8972,25 @@
           "mode": "contract",
           "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
           "receipt": "rust/evidence/git-workspace-published-remote-tip-contract.json"
+        },
+        {
+          "case": "workspace_reconstruction_checks_hidden_changes_and_nested_mirrors",
+          "mode": "local-live",
+          "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
+          "receipt": "rust/evidence/git-workspace-reconstruction-published-local-live.json"
+        },
+        {
+          "case": "workspace_reconstruction_matches_published_gate",
+          "mode": "local-live",
+          "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
+          "receipt": "rust/evidence/git-workspace-reconstruction-published-local-live.json"
         }
       ],
       "implementation": [
         "rust/crates/git-workspace/src/lib.rs",
         "rust/crates/git-workspace/src/restore.rs",
-        "rust/crates/git-workspace/src/remote.rs"
+        "rust/crates/git-workspace/src/remote.rs",
+        "rust/crates/git-workspace/src/verify.rs"
       ]
     },
     "@molecule/api-hotels": {

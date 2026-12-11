@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "ad95b48299dc621d99bc23fbf11ff1f3cd50458c",
+  "sourceTree": "75c3953dc085458d281068a41391ef125034377b",
+  "reference": {
+    "npm": "@molecule/api-git-workspace@1.0.4",
+    "fixture": "rust/crates/git-workspace/tests/discovery-reference.mjs"
+  },
+  "scope": "Both providers restored actual bundles into isolated temporary directories. They agreed on success and repository counts for two clean archived repositories and an empty mirror. Both reported the same mismatch kinds and paths for hidden and untracked worktree content, a new branch, a nested unarchived mirror, and a corrupt bundle. The fixture confirmed the platform left the hidden source bytes intact. Five native and five published cases and strict Clippy passed.",
+  "services": {
+    "Local Git": {
+      "cases": [
+        {
+          "case": "workspace_reconstruction_checks_hidden_changes_and_nested_mirrors",
+          "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "workspace_reconstruction_matches_published_gate",
+          "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
