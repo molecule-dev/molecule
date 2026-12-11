@@ -21,7 +21,8 @@ var ErrConfig = errors.New("bullmq cron: invalid configuration or schedule")
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`)
 
 type Config struct {
-	RedisURL       string `json:"-"`
+	RedisURL       string      `json:"-"`
+	TLS            *TLSOptions `json:"-"`
 	QueueName      string
 	Prefix         string
 	Timezone       string
@@ -72,6 +73,10 @@ func New(ctx context.Context, cfg Config) (*Provider, error) {
 		destination.Scheme != "redis" && destination.Scheme != "rediss" {
 		return nil, ErrConfig
 	}
+	security, err := redisTLS(cfg.TLS)
+	if err != nil {
+		return nil, err
+	}
 	if cfg.QueueName == "" {
 		cfg.QueueName = "molecule-cron"
 	}
@@ -118,6 +123,9 @@ func New(ctx context.Context, cfg Config) (*Provider, error) {
 	provider.mu.Unlock()
 	config := map[string]any{"redis": cfg.RedisURL, "queue": cfg.QueueName, "prefix": cfg.Prefix, "concurrency": cfg.Concurrency,
 		"handlerTimeout": max(1, cfg.HandlerTimeout.Milliseconds()), "reportConnectionErrors": cfg.OnError != nil}
+	if security != nil {
+		config["tls"] = security
+	}
 	if _, err := provider.request(ctx, map[string]any{"op": "init", "config": config}); err != nil {
 		stop()
 		return nil, err

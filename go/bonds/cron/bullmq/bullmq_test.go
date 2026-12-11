@@ -17,7 +17,8 @@ import (
 
 func TestBullMQOptionsRejectMalformedInputs(t *testing.T) {
 	for _, input := range []Config{{RedisURL: "https://go-test.invalid"}, {QueueName: "go-invalid:queue"},
-		{Timezone: "Earth/Base"}, {Concurrency: 33}} {
+		{Timezone: "Earth/Base"}, {Concurrency: 33}, {TLS: &TLSOptions{RootCAPEM: []byte("go-invalid")}},
+		{TLS: &TLSOptions{ClientKeyPEM: []byte("go-unpaired")}}} {
 		if _, err := New(t.Context(), input); !errors.Is(err, ErrConfig) {
 			t.Fatalf("expected invalid configuration: %v", err)
 		}
@@ -80,16 +81,7 @@ func TestBullMQRedisLive(t *testing.T) {
 	client := redis.NewClient(redisOptions)
 	defer client.Close()
 	prefix := "go-bullmq-" + uuid.NewString()
-	defer func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		keys := client.Scan(ctx, 0, prefix+":*", 100).Iterator()
-		for keys.Next(ctx) {
-			if key := keys.Val(); strings.HasPrefix(key, prefix+":") {
-				_ = client.Del(ctx, key).Err()
-			}
-		}
-	}()
+	defer removeRedisPrefix(client, prefix)
 	conf := Config{RedisURL: endpoint, QueueName: "go-cron-fixture", Prefix: prefix, NodeDir: directory, HandlerTimeout: 5 * time.Second}
 	provider, err := New(t.Context(), conf)
 	if err != nil {

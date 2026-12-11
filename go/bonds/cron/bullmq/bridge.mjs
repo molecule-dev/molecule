@@ -31,7 +31,9 @@ async function init(config) {
   prefix = config.prefix
   const connectionError = (source) =>
     config.reportConnectionErrors ? reportConnectionError(source) : () => {}
-  connection = new Redis(config.redis, { maxRetriesPerRequest: null, connectTimeout: 5000 })
+  const redisOptions = { maxRetriesPerRequest: null, connectTimeout: 5000 }
+  if (config.tls) redisOptions.tls = { ...config.tls, rejectUnauthorized: true }
+  connection = new Redis(config.redis, redisOptions)
   connection.on('error', connectionError('redis_connection'))
   await connection.ping()
   queue = new Queue(queueName, { connection, prefix })
