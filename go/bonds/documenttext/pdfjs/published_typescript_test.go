@@ -68,6 +68,7 @@ func TestPublishedPDFTextWire(t *testing.T) {
 		{Name: "nested-form-text", Data: doctest.FormText().Data},
 		{Name: "compatibility-glyphs", Data: doctest.CompatibilityText().Data},
 		{Name: "compatibility-glyphs-truncated", Data: doctest.CompatibilityText().Data, MaxTextChars: 3},
+		{Name: "bidirectional-text", Data: doctest.BidirectionalText().Data},
 		{Name: "password", Data: locked, Password: &password},
 		{Name: "wrong-password", Data: locked, Password: &wrong},
 		{Name: "missing-password", Data: locked},

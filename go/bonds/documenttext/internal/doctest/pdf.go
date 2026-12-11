@@ -18,11 +18,41 @@ func TextOperators(stream string) documenttext.Input {
 
 // CompatibilityText supplies explicit Unicode glyphs independently of the host fonts.
 func CompatibilityText() documenttext.Input {
+	return mappedText("BT /F1 12 Tf 10 40 Td (ABCDEFGH) Tj ET", `8 beginbfchar
+<41> <004F>
+<42> <FB03>
+<43> <00A0>
+<44> <00B5>
+<45> <2126>
+<46> <FB05>
+<47> <2460>
+<48> <00E9>
+endbfchar`)
+}
+
+// BidirectionalText supplies a pure Hebrew line and another with Latin text and numerals.
+func BidirectionalText() documenttext.Input {
+	return mappedText("BT /F1 12 Tf 10 85 Td [(A) -5 (B) -5 (C)] TJ 0 -24 Td (DEFGDEF ABC 123) Tj ET", `11 beginbfchar
+<20> <0020>
+<31> <0031>
+<32> <0032>
+<33> <0033>
+<41> <05D2>
+<42> <05D1>
+<43> <05D0>
+<44> <0047>
+<45> <006F>
+<46> <006C>
+<47> <0061>
+endbfchar`)
+}
+
+func mappedText(content, mappings string) documenttext.Input {
 	return fixture([]string{
 		"<< /Type /Catalog /Pages 2 0 R >>",
 		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
 		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
-		streamObject("", "BT /F1 12 Tf 10 40 Td (ABCDEFGH) Tj ET"),
+		streamObject("", content),
 		"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 6 0 R >>",
 		streamObject("", `/CIDInit /ProcSet findresource begin
 12 dict begin
@@ -33,16 +63,7 @@ begincmap
 1 begincodespacerange
 <00> <FF>
 endcodespacerange
-8 beginbfchar
-<41> <004F>
-<42> <FB03>
-<43> <00A0>
-<44> <00B5>
-<45> <2126>
-<46> <FB05>
-<47> <2460>
-<48> <00E9>
-endbfchar
+`+mappings+`
 endcmap
 CMapName currentdict /CMap defineresource pop
 end

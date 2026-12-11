@@ -37,7 +37,7 @@ func pageText(ctx context.Context, page pdf.Page) string {
 	var text strings.Builder
 	remainingForms := maxFormsPerPage
 	interpretText(ctx, &text, content, page.Resources(), &remainingForms, 0)
-	return text.String()
+	return orderBidirectionalText(text.String())
 }
 
 func interpretText(ctx context.Context, text *strings.Builder, content, resources pdf.Value, remainingForms *int, depth int) {
