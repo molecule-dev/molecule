@@ -23742,6 +23742,30 @@
           "path": "go/app/conversation_typescript_test.go",
           "case": "TestPublishedConversationHistorySharesPostgreSQL",
           "receipt": "go/evidence/local-live-conversation-sse-ed3b065a3e.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/conversations_test.go",
+          "case": "TestPostgreSQLConversationHTTP",
+          "receipt": "go/evidence/local-live-conversation-request-validation-60d8c34532.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/conversation_typescript_test.go",
+          "case": "TestPublishedConversationHistorySharesPostgreSQL",
+          "receipt": "go/evidence/local-live-conversation-request-validation-60d8c34532.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/conversations_test.go",
+          "case": "TestSQLiteConversationHTTP",
+          "receipt": "go/evidence/local-live-conversation-request-validation-60d8c34532.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/conversations_test.go",
+          "case": "TestSQLiteConversationUnconfigured",
+          "receipt": "go/evidence/local-live-conversation-request-validation-60d8c34532.json"
         }
       ],
       "implementation": [
@@ -23749,7 +23773,8 @@
         "go/resources/aiconversation/history.go",
         "go/resources/aiconversation/chat.go",
         "go/app/conversations.go",
-        "go/resources/aiconversation/browser_js.go"
+        "go/resources/aiconversation/browser_js.go",
+        "go/resources/aiconversation/request.go"
       ]
     },
     "@molecule/api-resource-ai-models": {
