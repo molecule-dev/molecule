@@ -225,6 +225,57 @@ func TestRolloutResumeWithFailedListingAndSummary(t *testing.T) {
 	}
 }
 
+type timedRolloutFixture struct {
+	*fixture
+	stallList  bool
+	stallProbe string
+}
+
+func (f timedRolloutFixture) List(ctx context.Context) ([]deployrollout.Instance, error) {
+	if f.stallList {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	return f.fixture.List(ctx)
+}
+
+func (f timedRolloutFixture) IsServing(ctx context.Context, instance deployrollout.Instance) (bool, error) {
+	if instance.ID == f.stallProbe {
+		<-ctx.Done()
+		return false, ctx.Err()
+	}
+	return f.fixture.IsServing(ctx, instance)
+}
+
+func TestGrowRolloutBoundsListingAndCapacityProbes(t *testing.T) {
+	const timeout = 20 * time.Millisecond
+	t.Run("resume-fallback", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+		defer cancel()
+		provider := timedRolloutFixture{fixture: newFixture("go-old"), stallList: true}
+		out, err := (Provider{}).Run(ctx, deployrollout.Options{
+			Provider: provider, Current: provider.listed,
+			Policy: deployrollout.Policy{Replicas: 2, ReadinessTimeout: timeout},
+		})
+		if err != nil || ctx.Err() != nil || len(out.Retired) != 1 || len(out.Upstreams) != 1 {
+			t.Fatal("a stalled resume listing consumed the caller's rollout deadline")
+		}
+	})
+	t.Run("protect-old-capacity", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+		defer cancel()
+		provider := timedRolloutFixture{fixture: newFixture("go-old"), stallProbe: "copy-0"}
+		out, err := (Provider{}).Run(ctx, deployrollout.Options{
+			Provider: provider, Current: provider.listed,
+			Policy: deployrollout.Policy{Replicas: 2, ReadinessTimeout: timeout},
+		})
+		expectAbort(t, err, deployrollout.Capacity, "go-old")
+		if ctx.Err() != nil || !provider.serving["go-old"] || !reflect.DeepEqual(out.RolledBack, []string{"copy-0"}) {
+			t.Fatal("the rollout changed the old set or failed to remove the unconfirmed replacement")
+		}
+	})
+}
+
 func TestInPlaceRolloutCapacityAndRollback(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture("a", "b", "c")

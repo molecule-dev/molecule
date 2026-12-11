@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/core/deployrollout"
 )
@@ -104,8 +105,17 @@ func (Provider) Run(ctx context.Context, opts deployrollout.Options) (deployroll
 	}
 
 	if lister, ok := p.(deployrollout.Lister); ok && policy.Resume {
-		if listed, listErr := lister.List(ctx); listErr == nil && len(listed) == policy.Replicas {
-			if _, invalid := identities(listed); invalid == nil && allServing(ctx, listed, probe) {
+		var listed []deployrollout.Instance
+		listErr := bounded(ctx, policy.ReadinessTimeout, func(request context.Context) error {
+			var err error
+			listed, err = lister.List(request)
+			if err == nil {
+				err = request.Err()
+			}
+			return err
+		})
+		if listErr == nil && len(listed) == policy.Replicas {
+			if _, invalid := identities(listed); invalid == nil && allServing(ctx, listed, probe, policy.ReadinessTimeout) {
 				if hooks.canceled(ctx) {
 					return abort(deployrollout.Canceled, deployrollout.Instance{}, cancellation(ctx))
 				}
@@ -164,14 +174,14 @@ func (Provider) Run(ctx context.Context, opts deployrollout.Options) (deployroll
 	if opts.PrimaryServing {
 		requiredNew--
 	}
-	if len(out.Upstreams) < requiredNew || !allServing(ctx, out.Upstreams, probe) {
+	if len(out.Upstreams) < requiredNew || !allServing(ctx, out.Upstreams, probe, policy.ReadinessTimeout) {
 		return abort(deployrollout.Capacity, current[0], errNotServing)
 	}
 	for _, old := range current {
 		if hooks.canceled(ctx) {
 			return abort(deployrollout.Canceled, old, cancellation(ctx))
 		}
-		if !allServing(ctx, out.Upstreams, probe) {
+		if !allServing(ctx, out.Upstreams, probe, policy.ReadinessTimeout) {
 			return abort(deployrollout.Capacity, old, errNotServing)
 		}
 		// After attempting to change edge membership, preserve the replacement capacity.
@@ -193,13 +203,15 @@ func (Provider) Run(ctx context.Context, opts deployrollout.Options) (deployroll
 	return out, nil
 }
 
-func allServing(ctx context.Context, instances []deployrollout.Instance, probe func(context.Context, deployrollout.Instance) (bool, error)) bool {
+func allServing(ctx context.Context, instances []deployrollout.Instance, probe func(context.Context, deployrollout.Instance) (bool, error), timeout time.Duration) bool {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
 	for _, instance := range instances {
 		if ctx.Err() != nil {
 			return false
 		}
 		if probe != nil {
-			if healthy, err := probe(ctx, instance); err != nil || !healthy {
+			if healthy, err := probe(ctx, instance); err != nil || !healthy || ctx.Err() != nil {
 				return false
 			}
 		}
