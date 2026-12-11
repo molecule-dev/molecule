@@ -3,11 +3,14 @@ package embeddinggemma
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"image"
+	"image/color"
 	"image/png"
 	"math"
 	"os"
+	"os/exec"
 	"reflect"
 	"testing"
 	"time"
@@ -147,4 +150,102 @@ func TestGemmaONNXPythonReferenceLive(t *testing.T) {
 			t.Fatalf("vector %d cosine %.6f falls below the Python parity contract", i, cosine)
 		}
 	}
+}
+
+func TestGemmaMultimodalONNXMatchesPublishedProvider(t *testing.T) {
+	modules, modelPath := os.Getenv("MOLECULE_TEST_EMBEDDINGGEMMA_NODE_DIR"), os.Getenv("MOLECULE_TEST_EMBEDDINGGEMMA_MODEL_PATH")
+	if modules == "" || modelPath == "" {
+		t.Skip("requires the pinned published EmbeddingGemma provider and offline ONNX encoders")
+	}
+	bitmap := image.NewNRGBA(image.Rect(0, 0, 24, 32))
+	for y := range bitmap.Bounds().Dy() {
+		for x := range bitmap.Bounds().Dx() {
+			bitmap.SetNRGBA(x, y, color.NRGBA{R: uint8(x * 8), G: uint8(y * 7), B: 110, A: 255})
+		}
+	}
+	var pngImage bytes.Buffer
+	if err := png.Encode(&pngImage, bitmap); err != nil {
+		t.Fatal(err)
+	}
+	wave := mediaReferenceWave()
+	input, err := json.Marshal(map[string][]byte{"image": pngImage.Bytes(), "audio": wave})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const description = "Go fixture with a color gradient and a short tone"
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
+	defer cancel()
+	const program = `
+import {readFileSync} from 'node:fs';
+import {createProvider} from '@molecule/api-ai-embeddings-embeddinggemma';
+const [localModelPath, text] = process.argv.slice(1);
+const bytes = JSON.parse(readFileSync(0, 'utf8'));
+const image = {data: Buffer.from(bytes.image, 'base64'), mimeType:'image/png'};
+const audio = {data: Buffer.from(bytes.audio, 'base64'), mimeType:'audio/wav'};
+const provider = createProvider({localModelPath, allowRemoteModels:false, modalities:['text','image','audio'], device:'cpu', dtype:'q8'});
+process.stdout.write(JSON.stringify(await provider.embedContent({inputs:[{image},{audio},{text,image,audio}], dimensions:128})));`
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", program, modelPath, description)
+	command.Dir = modules
+	command.Env = []string{"PATH=" + os.Getenv("PATH")}
+	command.Stdin = bytes.NewReader(input)
+	publishedOutput, err := command.Output()
+	var published embeddings.Result
+	if err != nil || json.Unmarshal(publishedOutput, &published) != nil || len(published.Vectors) != 3 {
+		if failure, ok := err.(*exec.ExitError); ok {
+			t.Logf("Published provider diagnostics with synthetic media: %s", failure.Stderr)
+		}
+		t.Fatal("the published provider could not embed all three offline media inputs")
+	}
+	allowRemote := false
+	provider, err := New(Config{Model: DefaultModel, Dtype: "q8", Device: "cpu", NodeDir: modules, LocalModelPath: modelPath,
+		AllowRemoteModels: &allowRemote, Modalities: []embeddings.Modality{embeddings.Image, embeddings.Audio}, RequestTimeout: 3 * time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = provider.Close() })
+	imageMedia := &embeddings.Media{Bytes: pngImage.Bytes(), MIMEType: "image/png"}
+	audioMedia := &embeddings.Media{Bytes: wave, MIMEType: "audio/wav"}
+	actual, err := provider.EmbedContent(ctx, []embeddings.Content{
+		{Image: imageMedia}, {Audio: audioMedia}, {Text: description, Image: imageMedia, Audio: audioMedia},
+	}, embeddings.Options{Dimensions: 128})
+	if err != nil || len(actual.Vectors) != 3 || actual.Model != published.Model || actual.Usage != published.Usage {
+		t.Fatalf("Go changed the published multimodal result envelope: %v", err)
+	}
+	for i, name := range []string{"image", "audio", "interleaved text, image and audio"} {
+		got, want := actual.Vectors[i], published.Vectors[i]
+		if len(got) != 128 || len(want) != 128 {
+			t.Fatalf("%s did not return a 128-dimensional vector", name)
+		}
+		var dot, gotNorm, wantNorm float64
+		for j, component := range got {
+			dot += component * want[j]
+			gotNorm += component * component
+			wantNorm += want[j] * want[j]
+		}
+		if cosine := dot / math.Sqrt(gotNorm*wantNorm); !(cosine >= 0.999) {
+			t.Errorf("%s cosine %.6f falls below the published comparison threshold", name, cosine)
+		}
+	}
+}
+
+func mediaReferenceWave() []byte {
+	const rate, frames = 16000, 3200
+	wave := make([]byte, 44+2*frames)
+	copy(wave, "RIFF")
+	binary.LittleEndian.PutUint32(wave[4:], uint32(len(wave)-8))
+	copy(wave[8:], "WAVEfmt ")
+	binary.LittleEndian.PutUint32(wave[16:], 16)
+	binary.LittleEndian.PutUint16(wave[20:], 1)
+	binary.LittleEndian.PutUint16(wave[22:], 1)
+	binary.LittleEndian.PutUint32(wave[24:], rate)
+	binary.LittleEndian.PutUint32(wave[28:], rate*2)
+	binary.LittleEndian.PutUint16(wave[32:], 2)
+	binary.LittleEndian.PutUint16(wave[34:], 16)
+	copy(wave[36:], "data")
+	binary.LittleEndian.PutUint32(wave[40:], frames*2)
+	for index := range frames {
+		sample := int16(12000 * math.Sin(2*math.Pi*440*float64(index)/rate))
+		binary.LittleEndian.PutUint16(wave[44+index*2:], uint16(sample))
+	}
+	return wave
 }
