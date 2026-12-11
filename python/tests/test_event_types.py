@@ -146,7 +146,12 @@ def test_event_type_routes_and_atomic_replacement(resource_database):
                 "field": "date",
                 "message": "date must be YYYY-MM-DD",
                 "code": "invalid_format",
-            }
+            },
+            {
+                "field": "date",
+                "message": "date must be a valid calendar date",
+                "code": "custom",
+            },
         ]
         duplicate = client.get(slots_url + "?date=2026-03-02&date=2026-03-03")
         assert duplicate.status_code == 400
@@ -195,13 +200,16 @@ def test_event_type_routes_and_atomic_replacement(resource_database):
         assert (
             client.get(slots_url, params={"date": "2026-03-03"}).json()["slots"] == []
         )
-        assert (
-            client.get(slots_url, params={"date": "2026-02-30"}).json() == monday.json()
-        )
-        assert client.get(slots_url, params={"date": "2026-19-10"}).json() == {
-            "slots": [],
-            "duration_minutes": 30,
-        }
+        for impossible_date in ("2026-02-30", "2026-19-10"):
+            invalid_calendar = client.get(slots_url, params={"date": impossible_date})
+            assert invalid_calendar.status_code == 400
+            assert invalid_calendar.json()["errors"] == [
+                {
+                    "field": "date",
+                    "message": "date must be a valid calendar date",
+                    "code": "custom",
+                }
+            ]
 
         async def replace_concurrently():
             events = bonds.require("event-type", as_type=EventTypes)
@@ -290,7 +298,7 @@ async def test_event_type_validation_and_slot_generation_match_typescript():
                 registerHooks({ resolve(specifier, context, next) {
                   if (specifier === '@molecule/api-database') {
                     return next('data:text/javascript,' + encodeURIComponent(
-                      'export const create=0,deleteById=0,findById=0,findMany=0,findOne=0,updateById=0;'),
+                      'export const create=0,deleteById=0,findById=0,findMany=0,findOne=0,getPool=0,hasPool=0,updateById=0,withTransaction=0;'),
                       context);
                   }
                   return next(specifier, context);
