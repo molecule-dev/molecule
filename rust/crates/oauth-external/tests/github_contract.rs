@@ -1,12 +1,14 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     process::Command,
     sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
     },
+    time::Duration,
 };
 
+use async_trait::async_trait;
 use axum::{
     Form, Json, Router,
     extract::{Query, State},
@@ -15,12 +17,15 @@ use axum::{
     routing::{get, post},
 };
 use molecule_api::{
+    analytics::{ANALYTICS, Analytics, AnalyticsError, BondFailures, Event, PageView, User},
+    bond::Registry,
+    http::HttpError,
     oauth::{AuthorizeParams, OAuthProvider, PkceMethod, VerifyParams},
     secrets::{Definitions, SecretValue},
 };
 use molecule_api_oauth_external::{ExternalOAuth, Kind, Options};
 use serde_json::{Value, json};
-use tokio::{net::TcpListener, task::JoinHandle};
+use tokio::{net::TcpListener, sync::mpsc, task::JoinHandle, time::timeout};
 use url::Url;
 
 const CLIENT: &str = "rust-github-fixture-client";
@@ -40,6 +45,8 @@ const CASES: &[&str] = &[
     "rust-invalid-bearer",
     "rust-http-refusal",
     "rust-token-redirect",
+    "rust-profile-rate-limit",
+    "rust-profile-unauthorized",
 ];
 
 async fn token(
@@ -77,7 +84,7 @@ async fn token(
     }
 }
 
-async fn profile(headers: HeaderMap, Query(query): Query<BTreeMap<String, String>>) -> Json<Value> {
+async fn profile(headers: HeaderMap, Query(query): Query<BTreeMap<String, String>>) -> Response {
     assert_eq!(headers[header::ACCEPT], "application/json");
     assert_eq!(query["source"], "rust-profile");
     Json(match headers[header::AUTHORIZATION].to_str().unwrap() {
@@ -89,8 +96,14 @@ async fn profile(headers: HeaderMap, Query(query): Query<BTreeMap<String, String
         "Bearer rust-no-email" => json!({"id":101,"email":""}),
         "Bearer rust-unsafe-id" => json!({"id":9_007_199_254_740_992u64}),
         "Bearer rust-blank-id" => json!({"id":"\u{feff}"}),
+        "Bearer rust-profile-rate-limit" => {
+            return (StatusCode::TOO_MANY_REQUESTS, Json(json!({"detail": VERIFIER}))).into_response();
+        }
+        "Bearer rust-profile-unauthorized" => {
+            return (StatusCode::UNAUTHORIZED, Json(json!({"detail": SECRET}))).into_response();
+        }
         _ => panic!("unexpected synthetic profile request"),
-    })
+    }).into_response()
 }
 
 async fn emails(
@@ -148,7 +161,7 @@ async fn fixture() -> (String, Arc<AtomicUsize>, JoinHandle<()>) {
     (base, unexpected, server)
 }
 
-async fn rust_result(base: &str) -> Value {
+fn provider(base: &str, configured: bool) -> ExternalOAuth {
     let base = Url::parse(base).unwrap();
     let mut options = Options::for_provider(Kind::Github, None).unwrap();
     options.authorize_endpoint = base.join("authorize?keep=rust-fixture").unwrap();
@@ -156,13 +169,17 @@ async fn rust_result(base: &str) -> Value {
     options.profile_endpoint = base.join("profile?source=rust-profile").unwrap();
     options.emails_endpoint = Some(base.join("emails?source=rust-emails").unwrap());
     options.redirect_uri = Some(ORIGIN.into());
-    let provider = ExternalOAuth::new(
+    ExternalOAuth::new(
         Kind::Github,
-        Some(CLIENT.into()),
-        Some(SecretValue::new(SECRET)),
+        configured.then(|| CLIENT.into()),
+        configured.then(|| SecretValue::new(SECRET)),
         options,
     )
-    .unwrap();
+    .unwrap()
+}
+
+async fn rust_result(base: &str) -> Value {
+    let provider = provider(base, true);
     let url = provider
         .authorize_url(AuthorizeParams {
             redirect_uri: Some(REDIRECT),
@@ -224,9 +241,104 @@ async fn github_prefers_verified_email_and_falls_back_to_the_profile_identity() 
             Value::Null,
             json!("error"),
             json!("error"),
+            json!("error"),
+            json!("error"),
             json!("error")
         ]
     );
+    assert_eq!(unexpected.load(Ordering::Relaxed), 0);
+    server.abort();
+}
+
+struct FailureEvents(mpsc::UnboundedSender<Event>);
+
+#[async_trait]
+impl Analytics for FailureEvents {
+    async fn identify(&self, _: User) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+
+    async fn track(&self, event: Event) -> Result<(), AnalyticsError> {
+        self.0
+            .send(event)
+            .expect("the fixture is still receiving events");
+        Ok(())
+    }
+
+    async fn page(&self, _: PageView) -> Result<(), AnalyticsError> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn github_reports_oauth_failures_without_request_values() {
+    let (base, unexpected, server) = fixture().await;
+    let registry = Arc::new(Registry::default());
+    let (sender, mut events) = mpsc::unbounded_channel();
+    registry.bond(ANALYTICS, Arc::new(FailureEvents(sender)));
+    let failures = Arc::new(BondFailures::attached(&registry));
+    let unconfigured = provider(&base, false).with_failure_tracking(failures.clone());
+    let configured = provider(&base, true).with_failure_tracking(failures);
+    let request = |code| VerifyParams {
+        code,
+        code_verifier: Some(VERIFIER),
+        redirect_uri: None,
+    };
+    assert!(matches!(
+        unconfigured.verify(request("rust-grant-rejected")).await,
+        Err(HttpError::InvalidConfiguration)
+    ));
+    for code in ["rust-grant-rejected", "rust-no-token"] {
+        assert!(matches!(configured.verify(request(code)).await, Ok(None)));
+    }
+    for (code, error) in [
+        ("rust-http-refusal", HttpError::Rejected(400)),
+        ("rust-profile-rate-limit", HttpError::Rejected(429)),
+        ("rust-profile-unauthorized", HttpError::Rejected(401)),
+        ("rust-unsafe-id", HttpError::InvalidResponse),
+    ] {
+        assert!(matches!(configured.verify(request(code)).await, Err(actual) if actual == error));
+    }
+    assert!(
+        configured
+            .verify(request("rust-public-fallback"))
+            .await
+            .unwrap()
+            .is_some()
+    );
+
+    let mut observed = BTreeSet::new();
+    for _ in 0..7 {
+        let event = timeout(Duration::from_secs(2), events.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(event.name, "bond.failure");
+        let properties = event.properties.unwrap();
+        assert_eq!(properties["bond"], "oauth-github");
+        assert_eq!(properties.len(), 4);
+        let json = serde_json::to_string(&properties).unwrap();
+        assert!(
+            !json.contains(SECRET)
+                && !json.contains(VERIFIER)
+                && !json.contains("rust-profile-rate-limit")
+        );
+        observed.insert((
+            properties["operation"].as_str().unwrap().to_owned(),
+            properties["errorName"].as_str().unwrap().to_owned(),
+        ));
+    }
+    let expected = [
+        ("exchangeCodeForTokens", "OAuthConfigurationError"),
+        ("exchangeCodeForTokens", "OAuthGrantRejected"),
+        ("exchangeCodeForTokens", "OAuthResponseError"),
+        ("exchangeCodeForTokens", "OAuthTransportError"),
+        ("getUserInfo", "OAuthTransportError"),
+        ("getUserInfo", "OAuthResponseError"),
+        ("getEmails", "Error"),
+    ]
+    .map(|(operation, error)| (operation.to_owned(), error.to_owned()));
+    assert_eq!(observed, BTreeSet::from(expected));
     assert_eq!(unexpected.load(Ordering::Relaxed), 0);
     server.abort();
 }

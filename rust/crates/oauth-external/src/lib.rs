@@ -3,12 +3,13 @@
 pub mod client;
 mod jwks;
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, USER_AGENT};
 use http::{HeaderValue, Method, StatusCode};
+use molecule_api::analytics::{BondFailure, BondFailures};
 use molecule_api::http::HttpError;
 use molecule_api::middleware::validation::trim_coercion_whitespace;
 use molecule_api::oauth::{AuthorizeParams, OAuthProvider, OAuthUserProps, VerifyParams};
@@ -26,6 +27,8 @@ pub use jwks::{MicrosoftClaims, microsoft_issuers};
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
+const EXCHANGE_OPERATION: &str = "exchangeCodeForTokens";
+const PROFILE_OPERATION: &str = "getUserInfo";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Kind {
@@ -257,6 +260,16 @@ pub struct ExternalOAuth {
     microsoft_keys: Option<MicrosoftKeys>,
     redirect_uri: Option<String>,
     scope: String,
+    failures: Option<Arc<BondFailures>>,
+}
+
+enum GithubFailure {
+    Configuration,
+    Transport,
+    Response,
+    GrantRejected,
+    MissingToken,
+    EmailLookup,
 }
 
 struct OAuthEndpoint {
@@ -336,7 +349,37 @@ impl ExternalOAuth {
                 .map(|client| MicrosoftKeys::new(client, options.tenant)),
             redirect_uri: nonempty(options.redirect_uri),
             scope: options.scope,
+            failures: None,
         })
+    }
+
+    /// Report GitHub OAuth failures through the application's bounded analytics reporter.
+    pub fn with_failure_tracking(mut self, failures: Arc<BondFailures>) -> Self {
+        self.failures = Some(failures);
+        self
+    }
+
+    fn report_github_failure(&self, operation: &'static str, failure: GithubFailure) {
+        let Some(failures) = self.failures.as_ref().filter(|_| self.kind == Kind::Github) else {
+            return;
+        };
+        let request_failed = "OAuth provider request failed";
+        let missing_token = "Token response contained no access token";
+        let (error_name, message) = match failure {
+            GithubFailure::Configuration => ("OAuthConfigurationError", request_failed),
+            GithubFailure::Transport => ("OAuthTransportError", request_failed),
+            GithubFailure::Response => ("OAuthResponseError", request_failed),
+            GithubFailure::GrantRejected => ("OAuthGrantRejected", missing_token),
+            GithubFailure::MissingToken => ("OAuthResponseError", missing_token),
+            GithubFailure::EmailLookup => ("Error", "Email lookup failed"),
+        };
+        failures.track(BondFailure {
+            bond: "oauth-github",
+            operation,
+            error_name,
+            message: Some(message),
+            detail: None,
+        });
     }
 
     pub fn from_environment(kind: Kind) -> Result<Self, HttpError> {
@@ -433,8 +476,11 @@ impl ExternalOAuth {
         &self,
         access_token: &SecretValue,
     ) -> Result<OAuthUserProps, HttpError> {
-        let mut profile: Map<String, Value> =
-            fetch_bearer(&self.profile_endpoint, access_token).await?;
+        let mut profile: Map<String, Value> = fetch_bearer(&self.profile_endpoint, access_token)
+            .await
+            .inspect_err(|_| {
+                self.report_github_failure(PROFILE_OPERATION, GithubFailure::Transport)
+            })?;
         if self.kind == Kind::Slack && profile.get("ok") == Some(&Value::Bool(false)) {
             return Err(HttpError::InvalidResponse);
         }
@@ -444,11 +490,16 @@ impl ExternalOAuth {
             };
             profile = data;
         }
-        let id = profile_identifier(self.kind, &mut profile)?;
+        let id = profile_identifier(self.kind, &mut profile).inspect_err(|_| {
+            self.report_github_failure(PROFILE_OPERATION, GithubFailure::Response)
+        })?;
         let emails = match &self.emails_endpoint {
             Some(client) if self.kind == Kind::Github => {
                 fetch_bearer::<Vec<Value>>(client, access_token)
                     .await
+                    .inspect_err(|_| {
+                        self.report_github_failure("getEmails", GithubFailure::EmailLookup)
+                    })
                     .unwrap_or_default()
             }
             _ => Vec::new(),
@@ -460,14 +511,12 @@ impl ExternalOAuth {
         &self,
         exchange: &[(&str, Option<&str>)],
     ) -> Result<Option<TokenSet>, HttpError> {
-        let client_id = self
-            .client_id
-            .as_deref()
-            .ok_or(HttpError::InvalidConfiguration)?;
-        let secret = self
-            .client_secret
-            .as_ref()
-            .ok_or(HttpError::InvalidConfiguration)?;
+        let (Some(client_id), Some(secret)) =
+            (self.client_id.as_deref(), self.client_secret.as_ref())
+        else {
+            self.report_github_failure(EXCHANGE_OPERATION, GithubFailure::Configuration);
+            return Err(HttpError::InvalidConfiguration);
+        };
         let form = form_urlencoded::Serializer::new(String::new())
             .extend_pairs(
                 [
@@ -502,13 +551,18 @@ impl ExternalOAuth {
             basic.set_sensitive(true);
             request = request.header(AUTHORIZATION, basic);
         }
-        let response = send(request).await?;
+        let response = send(request).await.inspect_err(|_| {
+            self.report_github_failure(EXCHANGE_OPERATION, GithubFailure::Transport)
+        })?;
         let status = response.status();
         if !status.is_success() && (status != StatusCode::BAD_REQUEST || self.kind == Kind::Github)
         {
+            self.report_github_failure(EXCHANGE_OPERATION, GithubFailure::Transport);
             return Err(HttpError::Rejected(status.as_u16()));
         }
-        let body: TokenResponse = json(response).await?;
+        let body: TokenResponse = json(response).await.inspect_err(|_| {
+            self.report_github_failure(EXCHANGE_OPERATION, GithubFailure::Response)
+        })?;
         let error_code = body.error.as_ref().and_then(Value::as_str);
         if status == StatusCode::BAD_REQUEST {
             let rejected = error_code == Some("invalid_grant")
@@ -541,13 +595,21 @@ impl ExternalOAuth {
             return Err(HttpError::Rejected(status.as_u16()));
         }
         let Some(access_token) = nonempty(body.access_token) else {
+            let failure = if error_code == Some("bad_verification_code") {
+                GithubFailure::GrantRejected
+            } else {
+                GithubFailure::MissingToken
+            };
+            self.report_github_failure(EXCHANGE_OPERATION, failure);
             return if self.kind == Kind::Microsoft {
                 Err(HttpError::InvalidResponse)
             } else {
                 Ok(None)
             };
         };
-        bearer_value(&access_token)?;
+        bearer_value(&access_token).inspect_err(|_| {
+            self.report_github_failure(EXCHANGE_OPERATION, GithubFailure::Response)
+        })?;
         Ok(Some(TokenSet {
             access_token: SecretValue::new(access_token),
             id_token: nonempty(body.id_token).map(SecretValue::new),
