@@ -14515,6 +14515,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "draining_readiness_headers_match_the_published_express_routes",
+          "mode": "contract",
+          "path": "rust/crates/process-lifecycle/tests/lifecycle_contract.rs",
+          "receipt": "rust/evidence/express-published-draining-readiness-contract.json"
+        },
+        {
           "case": "bounded_parallel_warmup_and_readiness_streak",
           "mode": "contract",
           "path": "rust/crates/process-lifecycle/tests/lifecycle_contract.rs"
