@@ -4,6 +4,7 @@ use std::{
     sync::LazyLock,
 };
 
+use molecule_api::middleware::validation::trim_coercion_whitespace;
 use regex_lite::Regex;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Number, Value};
@@ -12,8 +13,7 @@ use uuid::Uuid;
 const MAX_PAYLOAD_BYTES: usize = 2 * 1024 * 1024;
 const MAX_DEPTH: usize = 128;
 static PLACEHOLDER: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}")
-        .expect("static resource template placeholder expression")
+    Regex::new(r"\{\{([^{}]*)\}\}").expect("static resource template placeholder expression")
 });
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -29,20 +29,22 @@ impl fmt::Display for Scalar {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Text(value) => formatter.write_str(value),
-            Self::Number(value) => {
-                if let Some(float) = value.as_f64().filter(|number| number.abs() < 1e21)
-                    && !value.is_i64()
-                    && !value.is_u64()
-                    && float.fract() == 0.0
-                {
-                    return write!(formatter, "{:.0}", if float == 0.0 { 0.0 } else { float });
-                }
-                write!(formatter, "{value}")
-            }
+            Self::Number(value) => match value.as_f64() {
+                Some(float) => formatter.write_str(ryu_js::Buffer::new().format(float)),
+                None => write!(formatter, "{value}"),
+            },
             Self::Boolean(value) => write!(formatter, "{value}"),
             Self::Null => Ok(()),
         }
     }
+}
+
+pub(crate) fn valid_variable(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    bytes
+        .next()
+        .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
 pub type VariableValues = BTreeMap<String, Scalar>;
@@ -262,7 +264,10 @@ impl<'a> Expansion<'a> {
         let mut consumed = 0;
         for captures in PLACEHOLDER.captures_iter(input) {
             let placeholder = captures.get(0).expect("placeholder match");
-            let name = &captures[1];
+            let name = trim_coercion_whitespace(&captures[1]);
+            if !valid_variable(name) {
+                continue;
+            }
             self.push(&mut output, &input[consumed..placeholder.start()])?;
             match self.variables.get(name) {
                 Some(Scalar::Text(text)) => self.push(&mut output, text)?,

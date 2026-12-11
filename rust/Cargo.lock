@@ -7515,12 +7515,12 @@ dependencies = [
  "molecule-api-auth",
  "molecule-api-sqlx",
  "regex-lite",
+ "ryu-js",
  "serde",
  "serde_json",
  "serde_path_to_error",
  "tokio",
  "tower",
- "url",
  "uuid",
 ]
 

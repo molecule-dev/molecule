@@ -11,10 +11,10 @@ chrono.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 molecule-api-auth = { path = "../auth", version = "=0.1.0" }
 regex-lite.workspace = true
+ryu-js = "=1.0.2"
 serde_path_to_error.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-url.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]

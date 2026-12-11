@@ -49,6 +49,14 @@ fn substitution_preserves_unknown_tokens_and_bounds_expansion() {
         ("name".to_owned(), Scalar::Text("Rust {{next}}".to_owned())),
         ("blank".to_owned(), Scalar::Null),
         (
+            "small".to_owned(),
+            Scalar::Number(serde_json::Number::from_f64(1e-7).unwrap()),
+        ),
+        (
+            "large".to_owned(),
+            Scalar::Number(serde_json::Number::from_f64(1e21).unwrap()),
+        ),
+        (
             "count".to_owned(),
             Scalar::Number(serde_json::Number::from_f64(3.0).unwrap()),
         ),
@@ -60,6 +68,13 @@ fn substitution_preserves_unknown_tokens_and_bounds_expansion() {
     .unwrap();
     assert_eq!(text, "Rust {{next}}  3 {{ unknown }} {{unknown}}");
     assert_eq!(missing, ["unknown"]);
+    let (text, missing) = substitute_string(
+        "{{\u{feff}name}} {{\u{85}name}} {{small}} {{large}}",
+        &variables,
+    )
+    .unwrap();
+    assert_eq!(text, "Rust {{next}} {{\u{85}name}} 1e-7 1e+21");
+    assert!(missing.is_empty());
     let wide = VariableValues::from([("wide".to_owned(), Scalar::Text("w".repeat(1024 * 1024)))]);
     assert!(substitute_string("{{wide}}{{wide}}{{wide}}", &wide).is_err());
 }
@@ -110,7 +125,7 @@ async fn exercise(app: Router, store: TemplateStore, resource: String) {
         "variables":[{"name":"label","defaultValue":"Rust"},
                      {"name":"optional","defaultValue":null},
                      {"name":"required","required":true}],
-        "tags":["rust-blue","rust-private"]
+        "tags":["rust-blue","rust-private","rust,compound"]
     });
     let (status, private) = call(&app, "POST", ROOT, Some(token), payload.clone()).await;
     assert_eq!(status, 201, "{private}");
@@ -189,6 +204,32 @@ async fn exercise(app: Router, store: TemplateStore, resource: String) {
     assert_eq!(result.1["data"][0]["id"], public["id"]);
     let mine = call(&app, "GET", &public_list, Some(token), Value::Null).await;
     assert_eq!(mine.1["total"], 2);
+    let query_path = format!("{ROOT}?resourceType={resource}");
+    for (query, total, limit, offset) in [
+        ("tags=rust%2Ccompound&tags=rust-other", 1, 50, 0),
+        ("tags=rust%2Ccompound", 0, 50, 0),
+        ("tags=%EF%BB%BFrust-blue", 2, 50, 0),
+        ("publicOnly=true&publicOnly=1", 2, 50, 0),
+        (
+            "publicOnly=1&limit=2tail&limit=4&offset=1&offset=0",
+            1,
+            2,
+            1,
+        ),
+    ] {
+        let response = call(
+            &app,
+            "GET",
+            &format!("{query_path}&{query}"),
+            Some(token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(response.0, 200);
+        assert_eq!(response.1["total"], total);
+        assert_eq!(response.1["limit"], limit);
+        assert_eq!(response.1["offset"], offset);
+    }
     let past = call(
         &app,
         "GET",

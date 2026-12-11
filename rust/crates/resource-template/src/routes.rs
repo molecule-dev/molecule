@@ -14,7 +14,10 @@ use molecule_api::{
     data_store::Page,
     database::ErrorKind,
     i18n::{TranslateOptions, translate},
-    middleware::body::JsonBody,
+    middleware::{
+        body::JsonBody,
+        validation::{query_values, trim_coercion_whitespace},
+    },
     resource::Error,
 };
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
@@ -23,7 +26,7 @@ use serde_json::Value;
 
 use crate::{
     Create, InstantiateResult, Paginated, Template, TemplateQuery, TemplateStore, TemplateVariable,
-    Update, VariableValues, instantiate_template,
+    Update, VariableValues, instantiate_template, model::valid_variable,
 };
 
 #[derive(Clone)]
@@ -146,41 +149,60 @@ async fn list(
     Extension(ResourceUser(actor)): Extension<ResourceUser>,
     RawQuery(raw): RawQuery,
 ) -> Result<Json<Paginated<Template>>, Error> {
+    let fields = query_values(raw.as_deref().unwrap_or_default());
+    let first = |key| {
+        fields.get(key).and_then(|value| {
+            value
+                .as_str()
+                .or_else(|| value.as_array()?.first()?.as_str())
+        })
+    };
+    let page = page(first("limit"), first("offset"));
+    // Express splits a single comma-delimited tag field. Repeated tags carry
+    // individual literal values, including commas inside a tag.
+    let tags = match fields.get("tags").or_else(|| fields.get("tags[]")) {
+        Some(Value::Array(values)) => values
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect(),
+        Some(Value::String(value)) => value
+            .split(',')
+            .map(trim_coercion_whitespace)
+            .filter(|tag| !tag.is_empty())
+            .map(str::to_owned)
+            .collect(),
+        _ => Vec::new(),
+    };
     let mut query = TemplateQuery {
         viewer: Some(actor),
-        ..TemplateQuery::default()
+        public_only: matches!(
+            fields.get("publicOnly").and_then(Value::as_str),
+            Some("true" | "1")
+        ),
+        resource_type: fields
+            .get("resourceType")
+            .and_then(Value::as_str)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned),
+        created_by: None,
+        tags,
     };
-    let mut created_by = None;
-    let mut offset = None;
-    let mut limit = None;
-    for (key, value) in url::form_urlencoded::parse(raw.as_deref().unwrap_or_default().as_bytes()) {
-        match key.as_ref() {
-            "publicOnly" => query.public_only = matches!(value.as_ref(), "true" | "1"),
-            "resourceType" => query.resource_type = Some(value.into_owned()),
-            "createdBy" if !value.is_empty() => created_by = Some(value.into_owned()),
-            "tags" | "tags[]" => query.tags.extend(
-                value
-                    .split(',')
-                    .map(str::trim)
-                    .filter(|tag| !tag.is_empty())
-                    .map(str::to_owned),
-            ),
-            "offset" => offset = Some(value.into_owned()),
-            "limit" => limit = Some(value.into_owned()),
-            _ => {}
-        }
-    }
-    let page = page(limit.as_deref(), offset.as_deref());
-    if let Some(created_by) = created_by {
-        let Ok(creator) = created_by.parse() else {
-            return Ok(Json(Paginated {
-                data: Vec::new(),
-                total: 0,
-                limit: page.limit.get(),
-                offset: page.offset,
-            }));
-        };
-        query.created_by = Some(creator);
+    let creator = fields
+        .get("createdBy")
+        .filter(|value| value.as_str() != Some(""));
+    query.created_by = creator
+        .and_then(Value::as_str)
+        .and_then(|value| value.parse().ok());
+    if creator.is_some() && query.created_by.is_none()
+        || fields.get("resourceType").is_some_and(Value::is_array)
+    {
+        return Ok(Json(Paginated {
+            data: Vec::new(),
+            total: 0,
+            limit: page.limit.get(),
+            offset: page.offset,
+        }));
     }
     app.store
         .list(&query, page)
@@ -336,14 +358,6 @@ fn valid_slug(slug: &str) -> bool {
         && bytes.all(|byte| {
             byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_')
         })
-}
-
-fn valid_variable(name: &str) -> bool {
-    let mut bytes = name.bytes();
-    bytes
-        .next()
-        .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
-        && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
 fn check_text(value: &str, min: usize, max: usize, path: &str) -> Result<(), Error> {
