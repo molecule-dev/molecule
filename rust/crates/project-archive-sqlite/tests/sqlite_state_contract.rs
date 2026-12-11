@@ -2,6 +2,7 @@ use std::{
     fs,
     num::NonZeroUsize,
     path::{Path, PathBuf},
+    process::Command,
     sync::Arc,
 };
 
@@ -158,6 +159,92 @@ async fn sqlite_external_state_fails_whole_capture_and_stages_every_database_bef
     provider.restore(restore()).await.unwrap();
     assert!(first.is_file() && second.is_file());
     assert_eq!(provider.restore(restore()).await, Err(Error::InvalidInput));
+}
+
+#[tokio::test]
+#[ignore = "requires sqlite3 and the pinned published SQLite external state provider"]
+async fn sqlite_archives_round_trip_with_the_published_provider() {
+    let root = tempfile::Builder::new()
+        .prefix("rust-sqlite-interop-")
+        .tempdir()
+        .unwrap();
+    let source = root.path().join("rust-source.sqlite");
+    let database = Connection::open(&source).unwrap();
+    database.execute_batch(
+        "PRAGMA journal_mode=WAL;
+         CREATE TABLE rust_records (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL, binary BLOB);
+         CREATE INDEX rust_body ON rust_records(body);
+         INSERT INTO rust_records (id, body, binary) VALUES (1, 'rust-with-quote''s', X'ff0028');
+         INSERT INTO rust_records (id, body) VALUES (9, 'rust-removed');
+         DELETE FROM rust_records WHERE id=9;",
+    ).unwrap();
+    let provider = state(vec![source.clone()]);
+    let rust = provider
+        .capture(CaptureInput {
+            project_id: "rust-project",
+            work_dir: root.path(),
+        })
+        .await
+        .unwrap();
+    let rust_dump = root.path().join("rust-native-dump.sql");
+    fs::write(&rust_dump, &rust.parts[0].content).unwrap();
+    database.close().unwrap();
+    fs::rename(&source, root.path().join("rust-original.sqlite")).unwrap();
+
+    let module = std::env::var_os("MOLECULE_TEST_SQLITE_ARCHIVE_JS_MODULE").unwrap();
+    let published = Command::new("node")
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/sqlite-state-reference.mjs"
+        ))
+        .arg(module)
+        .args([root.path(), &source, &rust_dump])
+        .output()
+        .unwrap();
+    assert!(
+        published.status.success(),
+        "published SQLite archive fixture failed"
+    );
+    assert_eq!(published.stdout, rust.parts[0].path.as_bytes());
+    check_archive_fixture(&source);
+
+    fs::rename(&source, root.path().join("rust-node-restored.sqlite")).unwrap();
+    let node_dump = root.path().join("rust-node-dump.sql");
+    let part_path = |part: &str| {
+        assert_eq!(part, rust.parts[0].path);
+        Ok(node_dump.clone())
+    };
+    provider
+        .restore(ExternalRestore {
+            project_id: "rust-project",
+            records: &rust.records,
+            part_path: &part_path,
+        })
+        .await
+        .unwrap();
+    check_archive_fixture(&source);
+}
+
+fn check_archive_fixture(path: &Path) {
+    let database = Connection::open(path).unwrap();
+    let row: (String, Vec<u8>, i64) = database.query_row(
+        "SELECT body, binary, (SELECT seq FROM sqlite_sequence WHERE name='rust_records') FROM rust_records WHERE id=1",
+        [], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+    ).unwrap();
+    assert_eq!(
+        row,
+        ("rust-with-quote's".to_owned(), vec![0xff, 0x00, 0x28], 9)
+    );
+    let indexes: i64 = database
+        .query_row(
+            "SELECT count(*) FROM sqlite_schema WHERE type='index' AND name='rust_body'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(indexes, 1);
 }
 
 struct Paths(Vec<PathBuf>);

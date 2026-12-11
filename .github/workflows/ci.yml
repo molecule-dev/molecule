@@ -1261,6 +1261,19 @@ jobs:
           npm install --prefix "$fixture" --no-audit --no-fund --no-package-lock @molecule/api-search-sqlite@1.0.2 @molecule/api-database-sqlite@1.5.0 @molecule/api-database@1.4.0 better-sqlite3@13.0.3
           export MOLECULE_TEST_SEARCH_SQLITE_PACKAGE_DIR="$fixture"
           cargo +stable test -p molecule-api-search --locked --test database_search_contract sqlite_search_shares_fts_and_numeric_queries_with_the_published_provider -- --exact --ignored
+      - name: Exchange SQLite archives with the published provider
+        working-directory: rust
+        timeout-minutes: 5
+        run: |
+          if ! command -v sqlite3 >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y sqlite3
+          fi
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-project-archive-external-state-sqlite@1.0.4
+          export MOLECULE_TEST_SQLITE_ARCHIVE_JS_MODULE="$fixture/node_modules/@molecule/api-project-archive-external-state-sqlite/dist/index.js"
+          cargo +stable test -p molecule-api-project-archive-external-state-sqlite --locked --test sqlite_state_contract sqlite_archives_round_trip_with_the_published_provider -- --ignored --exact
       - name: Compare firmware report cache headers with the published resource
         working-directory: rust
         timeout-minutes: 3
