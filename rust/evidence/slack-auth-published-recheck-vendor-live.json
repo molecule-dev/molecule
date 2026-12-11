@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "a12e406f121c152e803e2118a153857d81352a1a",
+  "sourceTree": "504b7148e368b79610154c1b80db1a1ca564f64d",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "vendor-live",
+  "case": "slack_live_auth_test_accepts_configured_bot_credential",
+  "scope": "Slack accepted the configured bot credential through read-only auth.test. The receipt omits the workspace and user details. Posted-message conformance used the pinned provider and an isolated local stub."
+}

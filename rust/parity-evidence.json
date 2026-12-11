@@ -3231,6 +3231,24 @@
   "@molecule/api-channel-slack": {
     "checks": [
       {
+        "case": "slack_formats_blocks_threads_and_attachments_at_chat_post_message",
+        "mode": "contract",
+        "path": "rust/crates/channels/tests/slack_contract.rs",
+        "receipt": "rust/evidence/slack-published-messages-and-webhooks-contract.json"
+      },
+      {
+        "case": "slack_live_auth_test_accepts_configured_bot_credential",
+        "mode": "vendor-live",
+        "path": "rust/crates/channels/tests/slack_contract.rs",
+        "receipt": "rust/evidence/slack-auth-published-recheck-vendor-live.json"
+      },
+      {
+        "case": "slack_configured_signing_key_verifies_one_synthetic_webhook",
+        "mode": "credential-live",
+        "path": "rust/crates/channels/tests/slack_contract.rs",
+        "receipt": "rust/evidence/slack-signing-published-recheck-credential-live.json"
+      },
+      {
         "case": "slack_signatures_enforce_freshness_and_normalize_events_and_commands",
         "mode": "contract",
         "path": "rust/crates/channels/tests/slack_contract.rs"

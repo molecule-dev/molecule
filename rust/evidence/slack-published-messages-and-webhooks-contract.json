@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "a12e406f121c152e803e2118a153857d81352a1a",
+  "sourceTree": "504b7148e368b79610154c1b80db1a1ca564f64d",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "contract",
+  "cases": [
+    "slack_formats_blocks_threads_and_attachments_at_chat_post_message"
+  ],
+  "reference": {
+    "npm": "@molecule/api-channel-slack@1.0.4",
+    "fixture": "rust/crates/channels/tests/slack-reference.mjs"
+  },
+  "scope": "The pinned provider and Rust matched the rich Slack request, delivery receipt, capability flags, lane/thread payloads, duplicate slash command fields, malformed URI encoding refusals, and five signature cases. The native tests also verified that duplicate signing headers are rejected. Strict Clippy passed."
+}
