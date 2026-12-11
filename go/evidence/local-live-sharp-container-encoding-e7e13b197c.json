@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "e7e13b197cd41939008e3da03be7a771ac44319a",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T10:31:27Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/image/sharp/sharp_test.go",
+      "case": "TestNativeImageMagickAndAVIFLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/image/sharp/published_typescript_test.go",
+      "case": "TestPublishedSharpRasterAndOrientation/alpha-and-tiff-encoding",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/image/sharp/published_typescript_test.go",
+      "case": "TestPublishedSharpRasterAndOrientation/avif-metadata-retention",
+      "status": "passed"
+    }
+  ]
+}

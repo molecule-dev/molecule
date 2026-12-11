@@ -28414,6 +28414,24 @@
         "path": "go/bonds/image/sharp/published_typescript_test.go",
         "case": "TestPublishedSharpRasterAndOrientation/avif-metadata-retention",
         "receipt": "go/evidence/local-live-sharp-avif-408df69b4d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/image/sharp/sharp_test.go",
+        "case": "TestNativeImageMagickAndAVIFLive",
+        "receipt": "go/evidence/local-live-sharp-container-encoding-e7e13b197c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/image/sharp/published_typescript_test.go",
+        "case": "TestPublishedSharpRasterAndOrientation/alpha-and-tiff-encoding",
+        "receipt": "go/evidence/local-live-sharp-container-encoding-e7e13b197c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/image/sharp/published_typescript_test.go",
+        "case": "TestPublishedSharpRasterAndOrientation/avif-metadata-retention",
+        "receipt": "go/evidence/local-live-sharp-container-encoding-e7e13b197c.json"
       }
     ]
   },
