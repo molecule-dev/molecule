@@ -2,7 +2,7 @@ use std::{num::NonZeroU32, sync::Arc};
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, Query, Request, State},
+    extract::{Path, RawQuery, Request, State},
     http::{HeaderMap, Method, StatusCode},
     middleware::{self, Next},
     response::Response,
@@ -12,11 +12,11 @@ use molecule_api::{
     bond::Registry,
     data_store::Page,
     i18n::{TranslateOptions, translate},
-    middleware::body::JsonBody,
+    middleware::{body::JsonBody, validation::query_values},
     resource::Error,
 };
 use molecule_api_auth::{Auth, AuthenticationError, ResourceUser};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -234,17 +234,6 @@ async fn delete(
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ListQuery {
-    page: Option<String>,
-    per_page: Option<String>,
-    status: Option<String>,
-    #[serde(rename = "type")]
-    kind: Option<String>,
-    city: Option<String>,
-}
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Listing {
@@ -255,23 +244,32 @@ struct Listing {
 
 async fn list(
     State(app): State<PropertyResource>,
-    Query(query): Query<ListQuery>,
+    RawQuery(query): RawQuery,
     headers: HeaderMap,
 ) -> Result<Json<Listing>, Error> {
     let default = NonZeroU32::new(20).expect("default page size is positive");
     let maximum = NonZeroU32::new(100).expect("maximum page size is positive");
-    let page = Page::from_query(None, query.page.as_deref(), default, maximum)
+    let filters = query_values(query.as_deref().unwrap_or_default());
+    let field = |name| filters.get(name).and_then(Value::as_str);
+    let first = |name| {
+        filters.get(name).and_then(|value| {
+            value
+                .as_str()
+                .or_else(|| value.as_array()?.first()?.as_str())
+        })
+    };
+    let page = Page::from_query(None, first("page"), default, maximum)
         .offset
         .max(1);
-    let mut window = Page::from_query(query.per_page.as_deref(), None, default, maximum);
+    let mut window = Page::from_query(first("perPage"), None, default, maximum);
     window.offset = (page - 1).saturating_mul(window.limit.get());
     let data = app
         .store
         .list(FilterProperties {
             viewer: app.viewer(&headers).await,
-            status: query.status.as_deref(),
-            kind: query.kind.as_deref(),
-            city: query.city.as_deref(),
+            status: field("status"),
+            kind: field("type"),
+            city: field("city"),
             page: window,
         })
         .await

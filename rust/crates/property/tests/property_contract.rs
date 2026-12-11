@@ -357,6 +357,16 @@ async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {
     )
     .await;
     assert_eq!(active, json!({"data":[published],"page":1,"perPage":1}));
+    let (status, repeated) = call(
+        &app,
+        "GET",
+        &format!("/properties?city={fixture}&page=1row&page=5&perPage=1row&perPage=100"),
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(repeated, active);
     let (status, _) = call(&app, "DELETE", &path, Some(&owner_token), Value::Null).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     for path in [&path, &units, &photos, &amenities] {
