@@ -47,6 +47,23 @@
         "path": "go/utilities/animationrenderer/animation_test.go",
         "case": "TestAnimationFFmpegGIFAndMP4Live",
         "receipt": "go/evidence/local-live-media-ffmpeg-f67062ec88.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/animationrenderer/download_test.go",
+        "case": "TestAnimationHTTPDownloadsCompletedRenders"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/animationrenderer/animation_test.go",
+        "case": "TestAnimationFFmpegGIFAndMP4Live",
+        "receipt": "go/evidence/local-live-animation-download-f20defaef1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/animationrenderer/download_test.go",
+        "case": "TestAnimationHTTPDownloadsCompletedRenders/published",
+        "receipt": "go/evidence/local-live-animation-download-f20defaef1.json"
       }
     ]
   },
