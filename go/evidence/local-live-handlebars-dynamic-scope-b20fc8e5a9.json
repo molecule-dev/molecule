@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "b20fc8e5a9cccee8cab000acf7078211a28787a5",
+  "mode": "local-live",
+  "recordedAt": "2026-12-11T12:19:32Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/templating/handlebars/handlebars_test.go",
+      "case": "TestHandlebarsDynamicPartialSelection",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/templating/handlebars/handlebars_test.go",
+      "case": "TestHandlebarsNodeCompatibilityLive",
+      "status": "passed"
+    }
+  ]
+}
