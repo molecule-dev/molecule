@@ -13300,6 +13300,12 @@
         "mode": "local-live",
         "path": "rust/crates/booking/tests/booking_contract.rs",
         "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
+      },
+      {
+        "case": "bookings_share_http_contract_and_database_with_the_published_provider",
+        "mode": "local-live",
+        "path": "rust/crates/booking/tests/booking_contract.rs",
+        "receipt": "rust/evidence/booking-published-express-postgres-live.json"
       }
     ],
     "implementation": [
@@ -13309,7 +13315,7 @@
       "rust/crates/booking/schema/postgresql.sql",
       "rust/crates/booking/schema/sqlite.sql"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-resource-bookmark": {
     "checks": [

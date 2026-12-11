@@ -16219,7 +16219,7 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_bookings_atomically_reserve_and_transition",
@@ -16251,6 +16251,12 @@
           "mode": "local-live",
           "path": "rust/crates/booking/tests/booking_contract.rs",
           "receipt": "rust/evidence/postgres-resource-schema-fixture-order-local-live.json"
+        },
+        {
+          "case": "bookings_share_http_contract_and_database_with_the_published_provider",
+          "mode": "local-live",
+          "path": "rust/crates/booking/tests/booking_contract.rs",
+          "receipt": "rust/evidence/booking-published-express-postgres-live.json"
         }
       ],
       "implementation": [

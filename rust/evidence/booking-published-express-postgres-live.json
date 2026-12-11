@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "b12c543e1f68f22399e793058279b234d1c00104",
+  "sourceTree": "5f8c53467db505f621c2c704a1f7bf45dc6297c9",
+  "environment": "Saved molecule Codex Cloud, native SQLite and Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "reference": {
+    "package": "@molecule/api-resource-booking@1.0.9",
+    "fixture": "rust/crates/booking/tests/booking-reference.mjs"
+  },
+  "scope": "The published Express and native Axum booking APIs passed all eight routes using a shared live PostgreSQL schema. The comparison covered UTC and offset timestamps, owner checks, invalid durations, cross-owner overlap, availability after rescheduling and cancellation, confirmation and completion, terminal-state errors, and filtered pagination. Native SQLite and PostgreSQL passed their full lifecycle suite, including concurrent reservations. Concurrent PostgreSQL schema initialization and strict Clippy passed.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_bookings_atomically_reserve_and_transition",
+          "path": "rust/crates/booking/tests/booking_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_bookings_atomically_reserve_and_transition",
+          "path": "rust/crates/booking/tests/booking_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "bookings_share_http_contract_and_database_with_the_published_provider",
+          "path": "rust/crates/booking/tests/booking_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 3, "failed": 0, "ignored": 0 }
+}
