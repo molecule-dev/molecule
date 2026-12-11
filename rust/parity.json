@@ -9656,7 +9656,7 @@
         "@molecule/api-database",
         "@molecule/api-import-export"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_import_export_and_limits",
@@ -9666,6 +9666,23 @@
         {
           "case": "postgres_import_export_and_limits",
           "mode": "local-live",
+          "path": "rust/crates/import-export-csv/tests/import_export_contract.rs"
+        },
+        {
+          "case": "postgres_import_export_and_limits",
+          "mode": "local-live",
+          "path": "rust/crates/import-export-csv/tests/import_export_contract.rs",
+          "receipt": "rust/evidence/csv-import-export-published-postgres-contract.json"
+        },
+        {
+          "case": "sqlite_import_export_and_limits",
+          "mode": "local-live",
+          "path": "rust/crates/import-export-csv/tests/import_export_contract.rs",
+          "receipt": "rust/evidence/csv-import-export-published-postgres-contract.json"
+        },
+        {
+          "case": "csv_format_helpers_match_published_bom_and_projection_behavior",
+          "mode": "contract",
           "path": "rust/crates/import-export-csv/tests/import_export_contract.rs"
         }
       ],

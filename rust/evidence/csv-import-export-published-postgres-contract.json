@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "9e0410bb216c7f8a3bfcb5188d24fdd83ee30bde",
+  "sourceTree": "d569cb1211538281ba2ed90f391e85666e3995c0",
+  "reference": {
+    "csv": "@molecule/api-import-export-csv@1.0.5",
+    "database": "@molecule/api-database-postgresql@1.4.5",
+    "fixture": "rust/crates/import-export-csv/tests/csv-export-reference.mjs"
+  },
+  "scope": "The pinned provider and Rust exercised CSV and JSON imports, completed and pending import jobs, projection and filtering, CSV/JSON/SpreadsheetML exports, and the public formatting functions. Tests covered a streamed BOM, quoted fields and CRLF, mapping, validation, duplicates, progress batches, bounded CSV input, formula escaping, and lossless PostgreSQL BIGINT fields. The Rust API exposes typed delimiters and bounded settings for input and job history. Both native database contracts, the live published PostgreSQL comparison, and strict Clippy passed.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_import_export_and_limits",
+          "path": "rust/crates/import-export-csv/tests/import_export_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_import_export_and_limits",
+          "path": "rust/crates/import-export-csv/tests/import_export_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
