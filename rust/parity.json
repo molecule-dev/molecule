@@ -13937,8 +13937,20 @@
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "vapid_push_signs_encrypts_and_preserves_batch_results",
+          "mode": "contract",
+          "path": "rust/crates/web-push/tests/web_push_contract.rs",
+          "receipt": "rust/evidence/web-push-published-encryption-and-refusals-contract.json"
+        },
+        {
+          "case": "configured_vapid_keys_sign_and_encrypt_to_isolated_receiver",
+          "mode": "credential-live",
+          "path": "rust/crates/web-push/tests/web_push_contract.rs",
+          "receipt": "rust/evidence/web-push-published-configured-vapid-recheck-live.json"
+        },
         {
           "case": "vapid_push_signs_encrypts_and_preserves_batch_results",
           "mode": "stub-server",
