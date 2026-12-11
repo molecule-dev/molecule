@@ -23,11 +23,114 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 	"github.com/aws/aws-sdk-go-v2/service/sesv2/types"
 
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/emails"
 	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/emailwire"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
+
+func TestSESResolvesProxyAgainstItsEndpoint(t *testing.T) {
+	for _, key := range []string{"HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy", "AWS_SES_ENDPOINT"} {
+		t.Setenv(key, "")
+	}
+	var connects atomic.Int32
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodConnect || r.Host != "go-ses.example.invalid:443" || r.Header.Get("Authorization") != "" {
+			t.Error("the HTTPS tunnel used the wrong authority or exposed AWS authorization")
+		}
+		connects.Add(1)
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer proxy.Close()
+	address := "https://go-ses.example.invalid"
+	config := Config{Endpoint: address, Credentials: credentials.NewStaticCredentialsProvider("go-proxy-fixture", "go-local-only", "")}
+	selected := func() (*Provider, bool) {
+		t.Helper()
+		provider, err := Open(t.Context(), config)
+		if err != nil {
+			t.Fatal("could not construct the SES proxy fixture")
+		}
+		client := provider.client.Options().HTTPClient.(*http.Client)
+		transport := client.Transport.(*http.Transport)
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, address, nil)
+		if err != nil {
+			t.Fatal("could not prepare the SES endpoint fixture")
+		}
+		upstream, err := transport.Proxy(request)
+		if err != nil {
+			t.Fatal("could not resolve the SES proxy")
+		}
+		return provider, upstream != nil
+	}
+	if _, usesProxy := selected(); usesProxy {
+		t.Fatal("an unconfigured environment selected a proxy")
+	}
+	t.Setenv("HTTPS_PROXY", proxy.URL)
+	provider, usesProxy := selected()
+	if !usesProxy {
+		t.Fatal("the configured HTTPS proxy was ignored")
+	}
+	mailbox := mail.Address{Address: "go-proxy-fixture@example.test"}
+	if _, err := provider.SendMail(t.Context(), emails.Message{From: mailbox, To: []mail.Address{mailbox}, Subject: "go-proxy", Text: "go-test"}); err == nil || connects.Load() != 1 {
+		t.Fatal("the signed SES request did not use exactly one isolated HTTPS tunnel")
+	}
+	t.Setenv("NO_PROXY", "go-ses.example.invalid")
+	if _, usesProxy := selected(); usesProxy {
+		t.Fatal("the configured SES endpoint did not honor NO_PROXY")
+	}
+}
+
+type sesDiagnostics struct{ events chan analytics.Event }
+
+func (d sesDiagnostics) Track(_ context.Context, event analytics.Event) error {
+	d.events <- event
+	return nil
+}
+func (sesDiagnostics) Identify(context.Context, analytics.User) error { return nil }
+func (sesDiagnostics) Page(context.Context, analytics.PageView) error { return nil }
+
+func TestSESReportsSanitizedDeliveryDiagnostics(t *testing.T) {
+	for _, scenario := range []struct {
+		name   string
+		status int
+		error  string
+	}{{"vendor-rejected", http.StatusForbidden, "SesHttp403"}, {"missing-message-id", http.StatusOK, "SesError"}} {
+		t.Run(scenario.name, func(t *testing.T) {
+			registry := &bond.Registry{}
+			events := make(chan analytics.Event, 2)
+			if err := analytics.SetProvider(registry, sesDiagnostics{events: events}); err != nil {
+				t.Fatal("could not configure the scoped analytics fixture")
+			}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(scenario.status)
+				_, _ = io.WriteString(w, `{"message":"go-private-upstream-detail"}`)
+			}))
+			defer server.Close()
+			provider, err := Open(t.Context(), Config{Endpoint: server.URL, Registry: registry,
+				Credentials: credentials.NewStaticCredentialsProvider("go-diagnostic-fixture", "go-private-fixture", "")})
+			if err != nil {
+				t.Fatal("could not configure SES diagnostics")
+			}
+			mailbox := mail.Address{Address: "go-private-fixture@example.test"}
+			_, err = provider.SendMail(t.Context(), emails.Message{From: mailbox, To: []mail.Address{mailbox}, Subject: "go-private-subject", Text: "go-private-message"})
+			if err == nil || strings.Contains(err.Error(), "go-private-") {
+				t.Fatal("the delivery failure was missing or contained a private value")
+			}
+			select {
+			case event := <-events:
+				want := analytics.Properties{"bond": "emails-ses", "operation": "send", "errorName": scenario.error}
+				if event.Name != "bond.failure" || !reflect.DeepEqual(event.Properties, want) {
+					t.Fatal("the diagnostics did not contain only the public SES failure classification")
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatal("the SES provider did not report its scoped failure event")
+			}
+		})
+	}
+}
 
 func TestSESUsesSignedRawMIMEAndPreservesEnvelope(t *testing.T) {
 	requests := make(chan struct {

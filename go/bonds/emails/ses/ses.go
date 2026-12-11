@@ -6,8 +6,10 @@ import (
 	"errors"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,9 +18,12 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 	"github.com/aws/aws-sdk-go-v2/service/sesv2/types"
 	smithyhttp "github.com/aws/smithy-go/transport/http"
+	"golang.org/x/net/http/httpproxy"
 
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/emails"
 	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/emailwire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
@@ -32,6 +37,7 @@ type Config struct {
 	Region      string
 	Endpoint    string                  `json:"-"`
 	Credentials aws.CredentialsProvider `json:"-"`
+	Registry    *bond.Registry          `json:"-"`
 }
 
 func (Config) String() string     { return "Amazon SES configuration" }
@@ -41,6 +47,7 @@ type Provider struct {
 	client      *sesv2.Client
 	region      string
 	credentials aws.CredentialsProvider
+	registry    *bond.Registry
 }
 
 func (*Provider) String() string     { return "Amazon SES provider" }
@@ -71,7 +78,11 @@ func Open(ctx context.Context, config Config) (*Provider, error) {
 			return nil, errors.New("ses: invalid endpoint")
 		}
 	}
-	httpClient := &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
+	proxy := httpproxy.FromEnvironment().ProxyFunc()
+	transport := &http.Transport{ForceAttemptHTTP2: true, IdleConnTimeout: 90 * time.Second, TLSHandshakeTimeout: 10 * time.Second,
+		Proxy: func(request *http.Request) (*url.URL, error) { return proxy(request.URL) },
+	}
+	httpClient := &http.Client{Transport: transport, Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}}
 	// An interrupted delivery can already have been accepted by SES.
@@ -92,10 +103,15 @@ func Open(ctx context.Context, config Config) (*Provider, error) {
 			o.BaseEndpoint = aws.String(config.Endpoint)
 		}
 	})
-	return &Provider{client: client, region: config.Region, credentials: settings.Credentials}, nil
+	return &Provider{client: client, region: config.Region, credentials: settings.Credentials, registry: config.Registry}, nil
 }
 
-func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails.Result, error) {
+func (p *Provider) SendMail(ctx context.Context, message emails.Message) (_ emails.Result, err error) {
+	defer func() {
+		if err != nil {
+			p.reportFailure(ctx, err)
+		}
+	}()
 	if err := emailwire.ValidateMIME(message); err != nil {
 		return emails.Result{}, err
 	}
@@ -156,6 +172,15 @@ func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails
 		mailID += "@" + p.region + ".amazonses.com"
 	}
 	return emails.Result{Accepted: recipients, Rejected: []string{}, MessageID: "<" + mailID + ">", Response: id}, nil
+}
+
+func (p *Provider) reportFailure(ctx context.Context, err error) {
+	name := "SesError"
+	var upstream *vendorwire.Failure
+	if errors.As(err, &upstream) && upstream.Status >= 300 && upstream.Status < 600 {
+		name = "SesHttp" + strconv.Itoa(upstream.Status)
+	}
+	analytics.TrackBondFailure(ctx, p.registry, analytics.BondFailure{Bond: "emails-ses", Operation: "send", ErrorName: name})
 }
 
 func requestFailure(ctx context.Context, operation string, err error) error {
