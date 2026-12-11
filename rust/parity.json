@@ -12794,7 +12794,7 @@
           "case": "gitlab_matches_the_published_oauth_provider_against_loopback",
           "mode": "stub-server",
           "path": "rust/crates/oauth-gitlab/tests/oauth_contract.rs",
-          "receipt": "rust/evidence/gitlab-oauth-published-exchange-stub.json"
+          "receipt": "rust/evidence/gitlab-oauth-published-confirmation-contract.json"
         }
       ],
       "implementation": [

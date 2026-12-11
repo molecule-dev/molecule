@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "8172c1dc5d5d69952478f64ca3ecec775e3d508c",
+  "sourceTree": "95628fdb5b4a459589c3fa132a61a438da561c92",
+  "verifiedAt": "2026-12-11T09:39:11Z",
+  "environment": "saved molecule Codex Cloud",
+  "isolationPrefix": "rust-",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "mode": "stub-server",
+  "cases": ["gitlab_matches_the_published_oauth_provider_against_loopback"],
+  "referencePackages": {
+    "@molecule/api-oauth-gitlab": "1.2.4",
+    "@molecule/api-analytics": "1.1.2"
+  },
+  "scope": "Native Rust and the published provider agreed on all 22 HTTP requests per runtime, PKCE exchange, numeric and opaque IDs, missing username fallback, confirmation timestamp syntax, grant and profile refusals, and five secret-free failure event classes. The configured application's external grant request returned HTTP 401."
+}
