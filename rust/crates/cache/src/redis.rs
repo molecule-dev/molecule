@@ -326,6 +326,22 @@ impl Cache for Redis {
         Box::pin(async move { Ok(self.delete_keys([key]).await? != 0) })
     }
 
+    fn set_many<'a>(
+        &'a self,
+        entries: Vec<(String, Value)>,
+        options: Options,
+    ) -> CacheFuture<'a, ()> {
+        Box::pin(async move {
+            for (key, _) in &entries {
+                self.check_data_key(key)?;
+            }
+            for (key, value) in entries {
+                self.set(&key, value, options.clone()).await?;
+            }
+            Ok(())
+        })
+    }
+
     fn delete_many<'a>(&'a self, keys: &'a [String]) -> CacheFuture<'a, usize> {
         Box::pin(self.delete_keys(keys.iter().map(String::as_str)))
     }
@@ -382,7 +398,7 @@ impl Cache for Redis {
             pattern.push('*');
             let mut cursor = 0;
             loop {
-                let (next, keys): (u64, Vec<String>) = redis::cmd("SCAN")
+                let (next, keys): (u64, Vec<Vec<u8>>) = redis::cmd("SCAN")
                     .arg(cursor)
                     .arg("MATCH")
                     .arg(&pattern)
@@ -393,7 +409,8 @@ impl Cache for Redis {
                     .map_err(|_| CacheError::Unavailable)?;
                 let scoped: Vec<_> = keys
                     .iter()
-                    .filter(|key| key.starts_with(&self.namespace))
+                    .map(Vec::as_slice)
+                    .filter(|key| key.starts_with(self.namespace.as_bytes()))
                     .collect();
                 for keys in scoped.chunks(200) {
                     redis::cmd("UNLINK")

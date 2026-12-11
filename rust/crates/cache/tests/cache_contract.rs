@@ -519,6 +519,19 @@ async fn redis_typescript_cache_keys_and_tag_index_remain_interoperable() {
     assert!(cache.get("_tags:rust-existing").await.is_err());
     assert_eq!(
         cache
+            .set_many(
+                vec![
+                    (key.to_owned(), json!("replacement")),
+                    ("_tags:rust-existing".to_owned(), json!(null)),
+                ],
+                Options::default(),
+            )
+            .await,
+        Err(CacheError::InvalidNamespace)
+    );
+    assert_eq!(cache.get(key).await.unwrap(), Some(json!({"from":"rust"})));
+    assert_eq!(
+        cache
             .delete_many(&[key.to_owned(), "_tags:rust-existing".to_owned()])
             .await,
         Err(CacheError::InvalidNamespace)
@@ -576,7 +589,23 @@ async fn redis_typescript_cache_keys_and_tag_index_remain_interoperable() {
         1
     );
     assert!(!cache.has(stale).await.unwrap());
+    let mut binary_key = prefix.as_bytes().to_vec();
+    binary_key.extend_from_slice(b"rust-legacy-\xff");
+    redis::cmd("SET")
+        .arg(binary_key.as_slice())
+        .arg("rust-binary-fixture")
+        .arg("EX")
+        .arg(60)
+        .query_async::<()>(&mut raw)
+        .await
+        .unwrap();
     cache.clear().await.unwrap();
+    let binary_exists: bool = redis::cmd("EXISTS")
+        .arg(binary_key.as_slice())
+        .query_async(&mut raw)
+        .await
+        .unwrap();
+    assert!(!binary_exists);
     let neighboring_value: String = redis::cmd("GET")
         .arg(&sibling)
         .query_async(&mut raw)
@@ -646,6 +675,14 @@ async fn redis_live_typescript_published_package_interoperates() {
         cache.get("rust-node").await.unwrap(),
         Some(json!({"writer":"node"}))
     );
+    assert!(cache.has("rust-node").await.unwrap());
+    assert_eq!(
+        cache
+            .get_many(&["rust-node".to_owned(), "rust-missing".to_owned()])
+            .await
+            .unwrap(),
+        BTreeMap::from([("rust-node".to_owned(), json!({"writer":"node"}))]),
+    );
     assert_eq!(
         cache
             .delete_many(&["rust-delete".to_owned(), "rust-missing".to_owned()])
@@ -669,9 +706,33 @@ async fn redis_live_typescript_published_package_interoperates() {
         cache.get("rust-node-reused").await.unwrap(),
         Some(Value::Null)
     );
+    assert_eq!(
+        get_or_set::<Value, CacheError, _>(
+            &cache,
+            "rust-node-reused",
+            Options::default(),
+            || async { panic!("cached null must bypass the factory") },
+        )
+        .await
+        .unwrap(),
+        Value::Null
+    );
+    assert_eq!(
+        get_or_set::<Value, CacheError, _>(
+            &cache,
+            "rust-native-factory",
+            Options::default(),
+            || async { Ok(json!({"writer":"rust"})) },
+        )
+        .await
+        .unwrap(),
+        json!({"writer":"rust"})
+    );
+    node("verify-factory").await;
     assert!(!cache.has("rust-native").await.unwrap());
     assert!(!cache.has("rust-node").await.unwrap());
     cache.clear().await.unwrap();
+    node("verify-clear").await;
     cache.close().await.unwrap();
 }
 

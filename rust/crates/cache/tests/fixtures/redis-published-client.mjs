@@ -15,14 +15,33 @@ try {
       ],
       { tags: ['rust-shared'], ttl: 30 },
     )
-  } else {
-    assert.equal(phase, 'verify')
+  } else if (phase === 'verify') {
     assert.deepEqual(await cache.get('rust-native'), { writer: 'rust' })
     assert.equal(await cache.get('rust-delete'), undefined)
     await cache.invalidateTag('rust-shared')
     assert.equal(await cache.get('rust-node'), undefined)
     assert.equal(await cache.get('rust-native'), undefined)
-    await cache.set('rust-node-reused', null, { ttl: 30 })
+    assert.equal(await cache.getOrSet('rust-node-reused', async () => null, { ttl: 30 }), null)
+  } else if (phase === 'verify-factory') {
+    assert.deepEqual(
+      await cache.getOrSet('rust-native-factory', async () => assert.fail('unexpected reload')),
+      { writer: 'rust' },
+    )
+    assert.deepEqual(
+      [
+        ...(
+          await cache.getMany(['rust-native-factory', 'rust-node-reused', 'rust-missing'])
+        ).entries(),
+      ],
+      [
+        ['rust-native-factory', { writer: 'rust' }],
+        ['rust-node-reused', null],
+      ],
+    )
+  } else {
+    assert.equal(phase, 'verify-clear')
+    assert.equal(await cache.has('rust-native-factory'), false)
+    assert.equal(await cache.has('rust-node-reused'), false)
   }
 } finally {
   await cache.close()
