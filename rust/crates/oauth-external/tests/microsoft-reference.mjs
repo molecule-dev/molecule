@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const [modules, base, tenant] = process.argv.slice(2)
+const [modules, base, tenant, otherTenant, personalTenant] = process.argv.slice(2)
 assert.equal(new URL(base).hostname, '127.0.0.1')
 const originalFetch = globalThis.fetch
 const upstream = new Map([
   [`https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`, 'token'],
+  [`https://login.microsoftonline.com/${tenant}/discovery/v2.0/keys`, 'jwks'],
   ['https://graph.microsoft.com/v1.0/me', 'profile'],
 ])
 globalThis.fetch = (input, options) => {
@@ -35,7 +36,14 @@ setProvider({
     telemetry[`${properties.operation}:${properties.errorName}`] = properties
   },
 })
-const { getAuthorizeUrl, provider, verify } = await load('api-oauth-microsoft')
+const {
+  allowedIssuers,
+  clearJwksCache,
+  getAuthorizeUrl,
+  oauthMicrosoftSecretDefinitions,
+  provider,
+  verify,
+} = await load('api-oauth-microsoft')
 const url = new URL(
   getAuthorizeUrl({
     redirectUri: callback,
@@ -66,8 +74,21 @@ for (const code of [
     outcomes.push('error')
   }
 }
+const idToken = (await Array.fromAsync(process.stdin.setEncoding('utf8'))).join('')
+const claims = await provider.verifyIdToken(idToken)
+assert.deepEqual(await provider.verifyIdToken(idToken), claims)
+clearJwksCache()
+assert.deepEqual(await provider.verifyIdToken(idToken), claims)
+const { sub, iss, aud, tid, name } = claims
+const issuers = [
+  allowedIssuers(tenant, otherTenant),
+  allowedIssuers('common', tenant),
+  allowedIssuers('organizations', personalTenant),
+  allowedIssuers('consumers', personalTenant),
+]
 process.stdout.write(
   JSON.stringify({
+    definitions: oauthMicrosoftSecretDefinitions,
     path: url.pathname,
     query: Object.fromEntries(url.searchParams),
     token,
@@ -75,5 +96,7 @@ process.stdout.write(
     refreshRefused,
     outcomes,
     telemetry,
+    issuers,
+    claims: { sub, iss, aud, tid, name },
   }),
 )

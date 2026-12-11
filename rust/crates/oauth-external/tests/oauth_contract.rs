@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
+use std::io::Write;
 use std::path::Path as FsPath;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -498,28 +499,10 @@ async fn social_oauth_matches_published_providers_against_loopback() {
         }
         assert!(events.try_recv().is_err());
         let missing_configuration = unconfigured.verify(grant(setup_case)).await.is_err();
-        let definitions = Definitions::default();
-        kind.register_secrets(&definitions);
-        let definition_json: Vec<_> = ["CLIENT_ID", "CLIENT_SECRET"]
-            .map(|suffix| {
-                let key = format!("OAUTH_{}_{suffix}", kind.name().to_ascii_uppercase());
-                let definition = definitions.get(&key).unwrap();
-                let mut value = json!({
-                    "key": definition.key,
-                    "required": definition.required,
-                    "description": definition.description,
-                    "helpUrl": definition.help_url,
-                });
-                if let Some(example) = definition.example {
-                    value["example"] = json!(example);
-                }
-                value
-            })
-            .into();
         assert_eq!(
             json!({
                 "serverName": provider.server_name(),
-                "definitions": definition_json,
+                "definitions": setup_definitions(kind, &["CLIENT_ID", "CLIENT_SECRET"]),
                 "path": url.path(),
                 "query": url.query_pairs().into_owned().collect::<BTreeMap<_, _>>(),
                 "outcomes": outcomes,
@@ -537,13 +520,43 @@ async fn social_oauth_matches_published_providers_against_loopback() {
     server.abort();
 }
 
+fn setup_definitions(kind: Kind, suffixes: &[&str]) -> Vec<Value> {
+    let definitions = Definitions::default();
+    kind.register_secrets(&definitions);
+    suffixes
+        .iter()
+        .map(|suffix| {
+            let key = format!("OAUTH_{}_{suffix}", kind.name().to_ascii_uppercase());
+            let definition = definitions.get(&key).unwrap();
+            let mut value = json!({
+                "key": definition.key,
+                "required": definition.required,
+                "description": definition.description,
+                "helpUrl": definition.help_url,
+            });
+            if let Some(example) = definition.example {
+                value["example"] = json!(example);
+            }
+            value
+        })
+        .collect()
+}
+
 #[tokio::test]
 #[ignore = "requires the pinned published Microsoft OAuth and HTTP fetch packages"]
 async fn microsoft_matches_published_token_refresh_and_graph_profiles() {
     let modules = std::env::var_os("MOLECULE_TEST_MICROSOFT_OAUTH_JS_MODULES")
         .expect("set the fixture's node_modules path");
     let script = FsPath::new(env!("CARGO_MANIFEST_DIR")).join("tests/microsoft-reference.mjs");
-    let state = Arc::new(Fixture::default());
+    let private = RsaPrivateKey::new(&mut OsRng, 2048).unwrap();
+    let state = Arc::new(Fixture {
+        current_key: Some(json!({
+            "kty":"RSA","kid":"rust-current","alg":"RS256","use":"sig",
+            "n":URL_SAFE_NO_PAD.encode(private.n().to_bytes_be()),
+            "e":URL_SAFE_NO_PAD.encode(private.e().to_bytes_be()),
+        })),
+        ..Fixture::default()
+    });
     let (base, server) = boot(state.clone()).await;
     let registry = Arc::new(Registry::default());
     let (sender, mut events) = mpsc::unbounded_channel();
@@ -627,15 +640,51 @@ async fn microsoft_matches_published_token_refresh_and_graph_profiles() {
         assert!(telemetry.insert(key, properties).is_none());
     }
     assert!(events.try_recv().is_err());
+    let der = private.to_pkcs1_der().unwrap();
+    let key = EncodingKey::from_rsa_der(der.as_bytes());
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let id_token = sign(&key, "rust-current", TENANT, "rust-client", now + 100);
+    let verified = provider.verify_id_token(&id_token).await.unwrap();
+    assert_eq!(
+        provider.verify_id_token(&id_token).await.unwrap().sub,
+        verified.sub
+    );
+    assert_eq!(state.jwks_calls.load(Ordering::SeqCst), 1);
+    provider.clear_jwks_cache().await.unwrap();
+    assert_eq!(
+        provider.verify_id_token(&id_token).await.unwrap().sub,
+        verified.sub
+    );
+    assert_eq!(state.jwks_calls.load(Ordering::SeqCst), 2);
+    let issuers = [
+        microsoft_issuers(TENANT, Some(OTHER_TENANT)),
+        microsoft_issuers("common", Some(TENANT)),
+        microsoft_issuers("organizations", Some(PERSONAL_TENANT)),
+        microsoft_issuers("consumers", Some(PERSONAL_TENANT)),
+    ];
     let output = tokio::task::spawn_blocking(move || {
-        Command::new("node")
+        let mut child = Command::new("node")
             .env_clear()
             .env("PATH", std::env::var_os("PATH").unwrap())
             .arg(script)
             .arg(modules)
             .arg(base.as_str())
             .arg(TENANT)
-            .output()
+            .arg(OTHER_TENANT)
+            .arg(PERSONAL_TENANT)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(id_token.expose().as_bytes())?;
+        child.wait_with_output()
     })
     .await
     .unwrap()
@@ -646,6 +695,7 @@ async fn microsoft_matches_published_token_refresh_and_graph_profiles() {
     );
     assert_eq!(
         json!({
+            "definitions": setup_definitions(Kind::Microsoft, &["CLIENT_ID", "CLIENT_SECRET", "TENANT_ID"]),
             "path": authorize.path(),
             "query": authorize.query_pairs().into_owned().collect::<BTreeMap<_, _>>(),
             "token": token_json(token),
@@ -653,10 +703,13 @@ async fn microsoft_matches_published_token_refresh_and_graph_profiles() {
             "refreshRefused": refresh_refused,
             "outcomes": outcomes,
             "telemetry": telemetry,
+            "issuers": issuers,
+            "claims": {"sub":verified.sub, "iss":verified.iss, "aud":verified.aud, "tid":verified.tid, "name":verified.name},
         }),
         serde_json::from_slice::<Value>(&output.stdout).unwrap()
     );
     assert_eq!(state.profile_calls.load(Ordering::SeqCst), 6);
+    assert_eq!(state.jwks_calls.load(Ordering::SeqCst), 4);
     server.abort();
 }
 
