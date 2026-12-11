@@ -19,7 +19,7 @@ url.workspace = true
 axum.workspace = true
 molecule-api-notification-center-database = { path = "../notification-center", version = "=0.1.0" }
 molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
-tokio.workspace = true
+tokio = { workspace = true, features = ["process"] }
 uuid.workspace = true
 
 [lints]

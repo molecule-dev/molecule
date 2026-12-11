@@ -1721,9 +1721,12 @@ jobs:
         timeout-minutes: 5
         run: |
           tools="$(mktemp -d)"
-          npm install --prefix "$tools" --ignore-scripts --no-audit --no-fund --no-package-lock wrangler@4.171.1
+          trap 'rm -rf "$tools"' EXIT
+          npm install --prefix "$tools" --ignore-scripts --no-audit --no-fund --no-package-lock wrangler@4.171.1 miniflare@5.20261203.0-beta @molecule/api-database-d1@1.1.7 @molecule/api-database@1.4.0 @molecule/api-database-sqlite@1.5.0 @molecule/api-notification-center-database@1.0.4
           export MOLECULE_TEST_WRANGLER="$tools/node_modules/.bin/wrangler"
           cargo +stable test -p molecule-api-project-archive-external-state-d1 --locked --test d1_archive_contract d1_archive_local_engine_roundtrips_rows_keys_triggers_and_indexes -- --exact --ignored
+          export MOLECULE_TEST_D1_WORKER_MODULES="$tools/node_modules"
+          cargo +stable test -p molecule-api-database-d1 --locked --test workerd_contract d1_workerd_shares_sql_and_notifications_with_the_published_providers -- --exact --ignored
       - name: Reopen a restored DuckDB archive with the pinned DuckDB engine
         working-directory: rust
         timeout-minutes: 5
