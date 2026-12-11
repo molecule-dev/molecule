@@ -6504,6 +6504,30 @@
           "path": "go/bonds/codesandbox/docker/readonly_test.go",
           "case": "TestDockerPassiveWorkspaceArchiveUsesNoExec",
           "receipt": "go/evidence/stub-server-docker-passive-9e1b5399d9.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/volumes_test.go",
+          "case": "TestLiveDockerVolumes/ImportPersistentWorkspace",
+          "receipt": "go/evidence/local-live-docker-import-7b58c927b0.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/codesandbox/e2b/archive_import_test.go",
+          "case": "TestE2BArchiveImportSanitizesMetadataAndPaths",
+          "receipt": "go/evidence/stub-server-e2b-shared-archive-7b58c927b0.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/codesandbox/e2b/archive_test.go",
+          "case": "TestE2BArchiveStreamsBoundedBytesAndCleansScratch",
+          "receipt": "go/evidence/stub-server-e2b-shared-archive-7b58c927b0.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/codesandbox/e2b/live_test.go",
+          "case": "TestE2BArchiveImportLive",
+          "receipt": "go/evidence/vendor-live-e2b-shared-archive-7b58c927b0.json"
         }
       ],
       "implementation": [
@@ -6624,6 +6648,12 @@
           "path": "go/bonds/codesandbox/docker/readonly_test.go",
           "case": "TestDockerPassiveWorkspaceArchiveUsesNoExec",
           "receipt": "go/evidence/stub-server-docker-passive-9e1b5399d9.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/volumes_test.go",
+          "case": "TestLiveDockerVolumes/ImportPersistentWorkspace",
+          "receipt": "go/evidence/local-live-docker-import-7b58c927b0.json"
         }
       ],
       "implementation": [
@@ -6636,7 +6666,9 @@
         "go/bonds/codesandbox/docker/volumes.go",
         "go/bonds/codesandbox/docker/capacity_linux.go",
         "go/bonds/codesandbox/docker/archive.go",
-        "go/bonds/codesandbox/docker/readonly.go"
+        "go/bonds/codesandbox/docker/readonly.go",
+        "go/bonds/codesandbox/docker/archive_import.go",
+        "go/internal/sandboxarchive/import.go"
       ]
     },
     "@molecule/api-code-sandbox-e2b": {
@@ -6910,6 +6942,24 @@
           "path": "go/bonds/codesandbox/e2b/live_test.go",
           "case": "TestE2BScopedSnapshotLive",
           "receipt": "go/evidence/vendor-live-e2b-capture-3761e73176.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/codesandbox/e2b/archive_import_test.go",
+          "case": "TestE2BArchiveImportSanitizesMetadataAndPaths",
+          "receipt": "go/evidence/stub-server-e2b-shared-archive-7b58c927b0.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/codesandbox/e2b/archive_test.go",
+          "case": "TestE2BArchiveStreamsBoundedBytesAndCleansScratch",
+          "receipt": "go/evidence/stub-server-e2b-shared-archive-7b58c927b0.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/codesandbox/e2b/live_test.go",
+          "case": "TestE2BArchiveImportLive",
+          "receipt": "go/evidence/vendor-live-e2b-shared-archive-7b58c927b0.json"
         }
       ],
       "implementation": [
@@ -6925,7 +6975,8 @@
         "go/bonds/codesandbox/e2b/archive_import.go",
         "go/bonds/codesandbox/e2b/network.go",
         "go/bonds/codesandbox/e2b/archive_lease.go",
-        "go/bonds/codesandbox/e2b/capture_gate.go"
+        "go/bonds/codesandbox/e2b/capture_gate.go",
+        "go/internal/sandboxarchive/import.go"
       ]
     },
     "@molecule/api-code-sandbox-flyio": {
