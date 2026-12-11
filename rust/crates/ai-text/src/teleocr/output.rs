@@ -12,6 +12,16 @@ const MAX_TEXT_BYTES: usize = 1024 * 1024;
 const MAX_TABLE_TOKENS: usize = 4096;
 static TOKENS: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("<(?:nl|fcel|ecel|lcel|ucel|xcel)>").expect("fixed OTSL grammar"));
+static TABLE_TAG: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"(?i)\A(?:",
+        r"/?(?:table|thead|tbody|tfoot|tr|td|th|caption|colgroup)[ \t\r\n]*|",
+        r"col[ \t\r\n]*/?|",
+        r#"(?:td|th)(?:[ \t\r\n]+(?:rowspan|colspan)[ \t\r\n]*=[ \t\r\n]*(?:"[0-9]{1,5}"|'[0-9]{1,5}'|[0-9]{1,5}))+[ \t\r\n]*"#,
+        r")\z",
+    ))
+    .expect("fixed attribute grammar for table-only HTML")
+});
 
 #[derive(Clone, Copy)]
 enum Cell<'a> {
@@ -27,7 +37,11 @@ pub fn convert_otsl_to_html(otsl: &str) -> String {
         return String::new();
     }
     if otsl.starts_with("<table") && otsl.ends_with("</table>") {
-        return sanitize_table(otsl);
+        return if contains_only_table_markup(otsl) {
+            otsl.to_owned()
+        } else {
+            sanitize_table(otsl)
+        };
     }
     let rows = match rows(otsl) {
         Some(rows) => rows,
@@ -131,6 +145,19 @@ fn sanitize_table(otsl: &str) -> String {
         .generic_attributes(HashSet::new())
         .clean(otsl)
         .to_string()
+}
+
+fn contains_only_table_markup(mut html: &str) -> bool {
+    while let Some((_, remainder)) = html.split_once('<') {
+        let Some((tag, remaining)) = remainder.split_once('>') else {
+            return false;
+        };
+        if !TABLE_TAG.is_match(tag) {
+            return false;
+        }
+        html = remaining;
+    }
+    true
 }
 
 /// Normalize one formula to display math unless already delimited.

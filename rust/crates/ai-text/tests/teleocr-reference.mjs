@@ -26,6 +26,10 @@ const ai = localProvider({ baseUrl })
 const model = 'rust-teleocr-fixture'
 const input = { data: Buffer.from('rust-png'), mimeType: 'image/png' }
 const first = await createProvider({ ai, model }).recognize(input, { language: 'Estonian' })
+const defaultResult = await createProvider({ ai }).recognize({
+  data: Buffer.from('rust-default-png'),
+  mimeType: 'image/png',
+})
 let truncation
 await assert.rejects(
   createProvider({ ai, model, maxOutputTokens: 8 }).recognize(input),
@@ -57,11 +61,12 @@ const tableCases = [
   "<fcel>A & 'Rust'<lcel><fcel>B<nl><ucel><xcel><fcel>C",
   '<fcel>\ufeff Rust <ecel><nl><fcel>B',
   'rust-no-table',
+  "<table><tr><th colspan='2'>Rust &amp; OCR</th></tr></table>",
 ]
 const formulaCases = ['\\[ a+b \\]', '$a+b$', '\ufeffRust LaTeX', '\u0085rust\u0085']
 process.stdout.write(
   JSON.stringify({
-    transcription: { first, truncation },
+    transcription: { first, defaultResult, truncation },
     system: TELEOCR_SYSTEM_PROMPT,
     layoutImageSize: TELEOCR_LAYOUT_IMAGE_SIZE,
     defaultModel: DEFAULT_TELEOCR_MODEL,

@@ -1111,7 +1111,8 @@ jobs:
           trap 'rm -rf "$fixture"' EXIT
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --no-package-lock @molecule/api-ocr-teleocr@1.0.2 @molecule/api-ai-local@1.0.11 @molecule/api-ai@1.6.3 @molecule/api-ocr@1.1.1
           export MOLECULE_TEST_TELEOCR_JS_MODULES="$fixture/node_modules"
-          cargo +stable test -p molecule-api-ai-text --locked --test teleocr_contract teleocr_matches_published_streaming_transcription_and_structured_outputs -- --exact --ignored
+          TELEOCR_MODEL= cargo +stable test -p molecule-api-ai-text --locked --test teleocr_contract teleocr_matches_published_streaming_transcription_and_structured_outputs -- --exact --ignored
+          TELEOCR_MODEL=rust-configured-vllm-model cargo +stable test -p molecule-api-ai-text --locked --test teleocr_contract teleocr_matches_published_streaming_transcription_and_structured_outputs -- --exact --ignored
       - name: Compare SMS request and delivery handling with the published providers
         working-directory: rust
         run: |

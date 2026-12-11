@@ -65,6 +65,16 @@ async fn verify_transcription(registry: &Arc<Registry>) -> Value {
     assert_eq!(first.text, "Rust OCR 文本");
     assert_eq!(first.pages[0].text, first.text);
     assert!(first.pages[0].confidence.is_none());
+    let default = TeleOcr::new(registry, Config::default())
+        .recognize(
+            Input {
+                data: b"rust-default-png",
+                mime_type: "image/png",
+            },
+            &Options::default(),
+        )
+        .await
+        .unwrap();
 
     let provider = TeleOcr::new(
         registry,
@@ -86,11 +96,10 @@ async fn verify_transcription(registry: &Arc<Registry>) -> Value {
     };
     assert_eq!(max_output_tokens, 8);
     assert_eq!(partial_text, first.text);
-    json!({"first": first, "truncation": {"message": message, "partialText": partial_text, "maxOutputTokens": max_output_tokens}})
+    json!({"first": first, "defaultResult": default, "truncation": {"message": message, "partialText": partial_text, "maxOutputTokens": max_output_tokens}})
 }
 
 async fn complete_fixture(Json(body): Json<Value>) -> ([(&'static str, &'static str); 1], String) {
-    assert_eq!(body["model"], "rust-teleocr-fixture");
     assert_eq!(body["temperature"], 0.0);
     assert_eq!(body["stream"], true);
     assert!(body.get("tools").is_none());
@@ -98,10 +107,17 @@ async fn complete_fixture(Json(body): Json<Value>) -> ([(&'static str, &'static 
     assert_eq!(body["messages"][0]["content"], TELEOCR_SYSTEM_PROMPT);
     let user = &body["messages"][1];
     assert_eq!(user["role"], "user");
-    assert_eq!(
-        user["content"][0]["image_url"]["url"],
-        "data:image/png;base64,cnVzdC1wbmc="
-    );
+    let image = user["content"][0]["image_url"]["url"].as_str().unwrap();
+    if image == "data:image/png;base64,cnVzdC1kZWZhdWx0LXBuZw==" {
+        let expected = std::env::var("TELEOCR_MODEL")
+            .ok()
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| DEFAULT_TELEOCR_MODEL.to_owned());
+        assert!(body["model"] == expected);
+    } else {
+        assert_eq!(image, "data:image/png;base64,cnVzdC1wbmc=");
+        assert_eq!(body["model"], "rust-teleocr-fixture");
+    }
     assert_eq!(
         user["content"][1]["text"],
         "Please output the text content from the image."
@@ -164,6 +180,10 @@ async fn teleocr_matches_published_streaming_transcription_and_structured_output
         Command::new("node")
             .env_clear()
             .env("PATH", std::env::var_os("PATH").unwrap())
+            .env(
+                "TELEOCR_MODEL",
+                std::env::var_os("TELEOCR_MODEL").unwrap_or_default(),
+            )
             .arg(fixture)
             .arg(packages)
             .arg(base)
@@ -190,6 +210,7 @@ async fn teleocr_matches_published_streaming_transcription_and_structured_output
         "<fcel>A & 'Rust'<lcel><fcel>B<nl><ucel><xcel><fcel>C",
         "<fcel>\u{feff} Rust <ecel><nl><fcel>B",
         "rust-no-table",
+        "<table><tr><th colspan='2'>Rust &amp; OCR</th></tr></table>",
     ];
     let formula_cases = [
         "\\[ a+b \\]",
