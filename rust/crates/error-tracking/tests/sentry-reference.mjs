@@ -18,6 +18,15 @@ const message = provider.captureMessage('rust-differential-message', 'warning', 
   tags: { fixture: 7 },
 })
 const flushed = await provider.flush(3000)
+for (const name of [
+  'rust-transaction-limit',
+  'rust-clear-retry',
+  'rust-error-limit',
+  'rust-throttled',
+]) {
+  provider.captureMessage(name)
+  await provider.flush(3000)
+}
 process.stdout.write(
   JSON.stringify({ disabled, flushed, idLengths: [exception.length, message.length] }),
 )

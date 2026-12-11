@@ -4,9 +4,10 @@ use std::{
 };
 
 use async_trait::async_trait;
-use chrono::{SecondsFormat, Utc};
-use http::{Method, header};
+use chrono::{DateTime, SecondsFormat, Utc};
+use http::{HeaderMap, Method, StatusCode, header};
 use molecule_api::config::ConfigProvider;
+use molecule_api::data_store::query_integer;
 use molecule_api::error_tracking::{
     Context, ErrorTrackingProvider, Severity, TrackingError, User, sanitized_data,
 };
@@ -17,6 +18,7 @@ use serde_json::{Map, Value, json};
 use tokio::{
     runtime::Handle,
     sync::{mpsc, oneshot},
+    time::Instant,
 };
 use url::Url;
 use uuid::Uuid;
@@ -25,6 +27,7 @@ const EVENT_QUEUE_CAPACITY: usize = 64;
 const MAX_EVENT_BYTES: usize = 192 * 1024;
 const CONTENT_TYPE: &str = "application/x-sentry-envelope";
 const FLUSH_TIMEOUT: Duration = Duration::from_secs(2);
+const DEFAULT_RETRY_AFTER: Duration = Duration::from_secs(60);
 
 pub struct SentryConfig {
     pub environment: Option<String>,
@@ -296,9 +299,18 @@ fn valid_key(key: &str) -> bool {
 
 async fn deliver(client: ServiceClient, project: String, mut work: mpsc::Receiver<Work>) {
     let mut delivered = true;
+    let mut limits = RateLimits::default();
     while let Some(item) = work.recv().await {
         match item {
             Work::Event(payload) => {
+                if limits
+                    .errors
+                    .or(limits.all)
+                    .is_some_and(|until| until > Instant::now())
+                {
+                    delivered = false;
+                    continue;
+                }
                 let request =
                     client.request_directory(Method::POST, &["api", &project, "envelope"]);
                 if let Ok(request) = request {
@@ -308,6 +320,9 @@ async fn deliver(client: ServiceClient, project: String, mut work: mpsc::Receive
                             .body(payload),
                     )
                     .await;
+                    if let Ok(response) = &response {
+                        limits.observe(response.status(), response.headers());
+                    }
                     delivered &= response.and_then(accepted).is_ok();
                 } else {
                     delivered = false;
@@ -320,4 +335,49 @@ async fn deliver(client: ServiceClient, project: String, mut work: mpsc::Receive
             }
         }
     }
+}
+
+#[derive(Default)]
+struct RateLimits {
+    all: Option<Instant>,
+    errors: Option<Instant>,
+}
+
+impl RateLimits {
+    fn observe(&mut self, status: StatusCode, headers: &HeaderMap) {
+        let now = Instant::now();
+        let until = |delay| now.checked_add(delay).unwrap_or(now + DEFAULT_RETRY_AFTER);
+        let header = |name| {
+            headers
+                .get(name)
+                .and_then(|value| value.to_str().ok())
+                .filter(|value| !value.is_empty())
+        };
+        if let Some(limits) = header("x-sentry-rate-limits") {
+            for limit in limits.trim().split(',') {
+                let mut parts = limit.split(':');
+                let delay = retry_seconds(parts.next()).unwrap_or(DEFAULT_RETRY_AFTER);
+                let categories = parts.next().unwrap_or_default();
+                if categories.is_empty() {
+                    self.all = Some(until(delay));
+                } else if categories.split(';').any(|category| category == "error") {
+                    self.errors = Some(until(delay));
+                }
+            }
+        } else if let Some(value) = header("retry-after") {
+            let delay = retry_seconds(Some(value))
+                .or_else(|| {
+                    let date = DateTime::parse_from_rfc2822(value).ok()?;
+                    Some((date.to_utc() - Utc::now()).to_std().unwrap_or_default())
+                })
+                .unwrap_or(DEFAULT_RETRY_AFTER);
+            self.all = Some(until(delay));
+        } else if status == StatusCode::TOO_MANY_REQUESTS {
+            self.all = Some(until(DEFAULT_RETRY_AFTER));
+        }
+    }
+}
+
+fn retry_seconds(value: Option<&str>) -> Option<Duration> {
+    query_integer(value).map(|seconds| Duration::from_secs(seconds.max(0) as u64))
 }

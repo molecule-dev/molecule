@@ -5,7 +5,13 @@ use std::{
     time::Duration,
 };
 
-use axum::{Router, body::Bytes, extract::State, routing::post};
+use axum::{
+    Router,
+    body::Bytes,
+    extract::State,
+    response::{IntoResponse, Response},
+    routing::post,
+};
 use http::{HeaderMap, StatusCode};
 use molecule_api::bond::Registry;
 use molecule_api::error_tracking::{
@@ -393,8 +399,25 @@ async fn sentry_events_match_the_published_application_contract() {
         32
     );
     assert!(tracker.flush(Some(Duration::from_secs(3))).await.unwrap());
+    for (message, delivered) in [
+        ("rust-transaction-limit", true),
+        ("rust-clear-retry", true),
+        ("rust-error-limit", false),
+        ("rust-throttled", false),
+    ] {
+        assert!(
+            tracker
+                .capture_message(message, Severity::Info, None)
+                .unwrap()
+                .is_some()
+        );
+        assert_eq!(
+            tracker.flush(Some(Duration::from_secs(3))).await.unwrap(),
+            delivered
+        );
+    }
     let native = std::mem::take(&mut *records.lock().unwrap());
-    assert_eq!(native.len(), 2);
+    assert_eq!(native.len(), 5);
     assert_eq!(fixture_events(native), fixture_events(published));
     server.abort();
 }
@@ -402,16 +425,33 @@ async fn sentry_events_match_the_published_application_contract() {
 async fn capture_fixture_envelope(
     State(records): State<Arc<Mutex<Vec<Value>>>>,
     bytes: Bytes,
-) -> StatusCode {
+) -> Response {
     let mut lines = bytes.splitn(3, |byte| *byte == b'\n');
     let header: Value = serde_json::from_slice(lines.next().unwrap()).unwrap();
     let item: Value = serde_json::from_slice(lines.next().unwrap()).unwrap();
+    if item["type"] == "client_report" {
+        return StatusCode::ACCEPTED.into_response();
+    }
     let event: Value = serde_json::from_slice(lines.next().unwrap()).unwrap();
     assert_eq!(item["type"], "event");
     assert_eq!(header["event_id"], event["event_id"]);
     assert!(event["timestamp"].is_number());
+    let response = match event["message"].as_str() {
+        Some("rust-transaction-limit") => (
+            StatusCode::ACCEPTED,
+            [("x-sentry-rate-limits", "60:transaction:organization")],
+        )
+            .into_response(),
+        Some("rust-clear-retry") => (StatusCode::ACCEPTED, [("retry-after", "0")]).into_response(),
+        Some("rust-error-limit") => (
+            StatusCode::TOO_MANY_REQUESTS,
+            [("x-sentry-rate-limits", "60:error;transaction:organization")],
+        )
+            .into_response(),
+        _ => StatusCode::ACCEPTED.into_response(),
+    };
     records.lock().unwrap().push(event);
-    StatusCode::ACCEPTED
+    response
 }
 
 fn fixture_events(events: Vec<Value>) -> Vec<Value> {
