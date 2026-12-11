@@ -4424,6 +4424,18 @@
         "mode": "contract",
         "path": "go/core/codesandbox/hosting_test.go",
         "case": "TestStartupPreservesArgvAndRejectsUnsafeRestartOptions"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/templates_test.go",
+        "case": "TestE2BScopedSnapshotProtocol",
+        "receipt": "go/evidence/stub-server-e2b-snapshot-b163bb4d66.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BScopedSnapshotLive",
+        "receipt": "go/evidence/vendor-live-e2b-snapshot-b163bb4d66.json"
       }
     ]
   },
@@ -4521,7 +4533,8 @@
       "go/bonds/codesandbox/e2b/e2b.go",
       "go/bonds/codesandbox/e2b/guest.go",
       "go/bonds/codesandbox/e2b/exec.go",
-      "go/bonds/codesandbox/e2b/volumes.go"
+      "go/bonds/codesandbox/e2b/volumes.go",
+      "go/bonds/codesandbox/e2b/templates.go"
     ],
     "checks": [
       {
@@ -4587,6 +4600,24 @@
         "path": "go/bonds/codesandbox/e2b/live_test.go",
         "case": "TestE2BScopedVolumeAPILive",
         "receipt": "go/evidence/vendor-live-e2b-volumes-621f45f3f5.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/templates_test.go",
+        "case": "TestE2BScopedSnapshotProtocol",
+        "receipt": "go/evidence/stub-server-e2b-snapshot-b163bb4d66.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/e2b/volumes_test.go",
+        "case": "TestE2BScopedVolumes",
+        "receipt": "go/evidence/stub-server-e2b-snapshot-b163bb4d66.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/codesandbox/e2b/live_test.go",
+        "case": "TestE2BScopedSnapshotLive",
+        "receipt": "go/evidence/vendor-live-e2b-snapshot-b163bb4d66.json"
       }
     ]
   },
