@@ -167,7 +167,7 @@ mod tests {
         assert_eq!(first["store"], false);
         assert_eq!(first["user"], "rust-alibaba-user");
         assert!(
-            matches!(output.last(), Some(Event::Done {usage,..}) if usage.web_search_requests == Some(3) && usage.input_tokens == 12 && usage.output_tokens == 6 && usage.cache_read_input_tokens == Some(5))
+            matches!(output.last(), Some(Event::Done {usage,..}) if usage.web_search_requests == Some(3) && usage.input_tokens == 12 && usage.output_tokens == 6 && usage.cache_read_input_tokens == Some(5) && usage.cache_creation_input_tokens == Some(3))
         );
         let signature = output
             .into_iter()

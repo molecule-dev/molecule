@@ -1,15 +1,17 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, path::Path, process::Command};
 
 use axum::extract::State;
 use axum::http::HeaderMap;
+use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use futures_util::StreamExt;
 use molecule_api::ai::{
-    AiProvider, CacheTtl, Chat, Content, Event, Message, Role, ServerTool, Thinking,
+    AiProvider, CacheTtl, Chat, Content, Event, Message, Role, ServerTool, Thinking, Tool,
+    ToolChoice,
 };
 use molecule_api_ai_openai::{Alibaba, AlibabaOptions};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use uuid::Uuid;
@@ -40,16 +42,32 @@ async fn reply(
     State(sender): State<mpsc::UnboundedSender<(HeaderMap, Value)>>,
     headers: HeaderMap,
     Json(body): Json<Value>,
-) -> ([(&'static str, &'static str); 1], &'static str) {
+) -> Response {
+    let streaming = body["stream"] == true;
     sender.send((headers, body)).unwrap();
+    if !streaming {
+        return Json(json!({
+            "id": "rust-dashscope-buffered",
+            "choices": [{"message": {
+                "content": "rust buffered text",
+                "tool_calls": [{"id": "rust-lookup", "function": {"name": "lookup", "arguments": "{\"rust\":true}"}}]
+            }}],
+            "usage": {
+                "prompt_tokens": 21, "completion_tokens": 5,
+                "prompt_tokens_details": {"cached_tokens": 4, "cache_creation_input_tokens": 3, "cache_write_tokens": 7},
+                "completion_tokens_details": {"reasoning_tokens": 2}
+            }
+        })).into_response();
+    }
     (
         [("content-type", "text/event-stream")],
         concat!(
             "data: {\"id\":\"rust-dashscope-fixture\",\"choices\":[{\"delta\":{\"reasoning_content\":\"rust reasoning\",\"content\":\"rust answer\"},\"finish_reason\":\"stop\"}]}\n\n",
-            "data: {\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"prompt_tokens_details\":{\"cached_tokens\":4}}}\n\n",
+            "data: {\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"prompt_tokens_details\":{\"cached_tokens\":4,\"cache_write_tokens\":2}}}\n\n",
+            "data: {\"usage\":{\"prompt_tokens_details\":{\"cache_creation_input_tokens\":0}}}\n\n",
             "data: [DONE]\n\n"
         ),
-    )
+    ).into_response()
 }
 
 async fn events(provider: &Alibaba, params: Chat) -> Vec<Event> {
@@ -114,9 +132,125 @@ async fn alibaba_chat_uses_native_thinking_and_keeps_search_off_compatible_hosts
     assert!(body.get("reasoning_effort").is_none());
     assert!(body.get("tools").is_none());
     assert!(
-        matches!(output.last(), Some(Event::Done {usage,..}) if usage.input_tokens == 6 && usage.cache_read_input_tokens == Some(4) && usage.output_tokens == 5)
+        matches!(output.last(), Some(Event::Done {usage,..}) if usage.input_tokens == 4 && usage.cache_read_input_tokens == Some(4) && usage.cache_creation_input_tokens == Some(2) && usage.output_tokens == 5)
     );
     server.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires the exact published Alibaba streaming and buffered provider"]
+async fn alibaba_matches_published_chat_controls_and_usage() {
+    let entry = std::env::var_os("MOLECULE_TEST_ALIBABA_JS_MODULE")
+        .expect("set the published Alibaba provider entry point");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/alibaba-reference.mjs");
+    let (tx, mut requests) = mpsc::unbounded_channel();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}/compatible-mode", listener.local_addr().unwrap());
+    let app = Router::new()
+        .route("/compatible-mode/v1/chat/completions", post(reply))
+        .with_state(tx);
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let output = tokio::task::spawn_blocking({
+        let base_url = base_url.clone();
+        move || {
+            Command::new("node")
+                .env_clear()
+                .env("PATH", std::env::var_os("PATH").unwrap())
+                .arg(fixture)
+                .arg(entry)
+                .arg(base_url)
+                .output()
+        }
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "published Alibaba chat fixture failed"
+    );
+    let published: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let expected = [requests.try_recv().unwrap(), requests.try_recv().unwrap()];
+
+    let provider = Alibaba::new(
+        Some("rust-dashscope-fixture"),
+        AlibabaOptions {
+            base_url,
+            model_map: BTreeMap::from([("qwen4-max".to_owned(), "rust-qwen-fixture".to_owned())]),
+            ..AlibabaOptions::default()
+        },
+    )
+    .unwrap();
+    let base = Chat {
+        system: Some("rust system prompt".to_owned()),
+        request_id: Some("rust-alibaba-published".to_owned()),
+        ..chat("rust fixture")
+    };
+    let streaming = events(
+        &provider,
+        Chat {
+            stream: true,
+            cache_ttl: Some(CacheTtl::Default),
+            thinking: Some(Thinking {
+                budget_tokens: 100,
+                effort: Some("medium".to_owned()),
+            }),
+            temperature: Some(0.5),
+            ..base.clone()
+        },
+    )
+    .await;
+    let buffered = events(
+        &provider,
+        Chat {
+            stream: false,
+            tool_choice: ToolChoice::Named("lookup".to_owned()),
+            tools: vec![Tool {
+                name: "lookup".to_owned(),
+                description: "Rust fixture lookup".to_owned(),
+                input_schema: json!({"type": "object"}),
+            }],
+            temperature: Some(0.25),
+            extra_body: Map::from_iter([
+                ("top_p".to_owned(), json!(0.9)),
+                ("model".to_owned(), json!("rust-ignored-override")),
+                ("stream".to_owned(), json!(true)),
+            ]),
+            ..base
+        },
+    )
+    .await;
+
+    for (headers, body) in expected {
+        let (actual_headers, actual_body) = requests.try_recv().unwrap();
+        for name in ["authorization", "content-type", "x-mol-request-id"] {
+            assert_eq!(headers[name], actual_headers[name]);
+        }
+        assert_eq!(actual_body, body);
+    }
+    assert!(requests.try_recv().is_err());
+    assert_eq!(snapshot(streaming, true), published["streaming"]);
+    assert_eq!(snapshot(buffered, false), published["buffered"]);
+    assert_eq!(
+        published["buffered"][2]["usage"]["cacheCreationInputTokens"],
+        3
+    );
+    server.abort();
+}
+
+fn snapshot(events: Vec<Event>, streaming: bool) -> Value {
+    Value::Array(events.into_iter().filter_map(|event| {
+        match event {
+            Event::Text { .. } | Event::Thinking { .. } | Event::ToolUse { .. } => Some(json!(event)),
+            Event::Done { usage, provider } if streaming => {
+                let meta = provider.expect("stream includes call metadata");
+                Some(json!({"type": "done", "usage": usage, "provider": {"requestId": meta.request_id, "endpoint": meta.endpoint}}))
+            }
+            Event::Done { usage, .. } => Some(json!({"type": "done", "usage": usage})),
+            Event::Error { .. } => panic!("Alibaba chat fixture emitted an error"),
+            _ => None,
+        }
+    }).collect())
 }
 
 #[tokio::test]
@@ -145,6 +279,9 @@ async fn alibaba_live_responses_reports_web_search_and_usage() {
     let provider =
         Alibaba::from_env().unwrap_or_else(|_| panic!("Alibaba configuration unavailable"));
     let output = events(&provider, Chat {
+        // Model Studio serves web-search Responses on Qwen Plus. The default
+        // Qwen4 Max model can return response.failed for this route with the same key.
+        model: Some("qwen3.7-plus".to_owned()),
         server_tools: vec![search()],
         max_tokens: Some(512),
         stream: true,

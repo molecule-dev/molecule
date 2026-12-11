@@ -130,6 +130,17 @@ impl ChatUsage {
                     .as_ref()
                     .and_then(|prior| prior.cached_tokens);
             }
+            if vendor == Vendor::Alibaba
+                && let Some(prior) = &self.prompt_tokens_details
+            {
+                if details.cached_tokens.flatten().unwrap_or_default() == 0 {
+                    details.cached_tokens = prior.cached_tokens;
+                }
+                if details.alibaba_cache_writes() == 0 {
+                    details.cache_creation_input_tokens = prior.cache_creation_input_tokens;
+                    details.cache_write_tokens = prior.cache_write_tokens;
+                }
+            }
             self.prompt_tokens_details = Some(details);
         }
         if let Some(mut details) = usage.completion_tokens_details {
@@ -168,7 +179,17 @@ struct ToolUsage {
 struct InputDetails {
     #[serde(deserialize_with = "present_count")]
     cached_tokens: Option<Option<u64>>,
+    cache_creation_input_tokens: Option<i64>,
     cache_write_tokens: u64,
+}
+
+impl InputDetails {
+    fn alibaba_cache_writes(&self) -> u64 {
+        self.cache_creation_input_tokens
+            .map_or(self.cache_write_tokens, |created| {
+                u64::try_from(created).unwrap_or_default()
+            })
+    }
 }
 
 #[derive(Deserialize)]
@@ -204,10 +225,19 @@ fn chat_usage(usage: &ChatUsage, vendor: Vendor) -> Usage {
     } else {
         cached
     };
+    let written = if vendor == Vendor::Alibaba {
+        usage
+            .prompt_tokens_details
+            .as_ref()
+            .map_or(0, InputDetails::alibaba_cache_writes)
+    } else {
+        0
+    };
     let input = usage
         .prompt_tokens
         .unwrap_or_default()
-        .saturating_sub(cached);
+        .saturating_sub(cached)
+        .saturating_sub(written);
     let (input, searches) = if vendor == Vendor::DeepSeek {
         let count = usage
             .server_tool_use
@@ -231,6 +261,7 @@ fn chat_usage(usage: &ChatUsage, vendor: Vendor) -> Usage {
                 Vendor::Alibaba | Vendor::MiniMax | Vendor::Moonshot | Vendor::Zhipu
             ))
         .then_some(cached),
+        cache_creation_input_tokens: (written > 0).then_some(written),
         web_search_requests: searches,
         ..Usage::default()
     }
@@ -246,6 +277,7 @@ fn response_usage(response: &Value, searches: u64, vendor: Vendor) -> Result<Usa
     let InputDetails {
         cached_tokens,
         mut cache_write_tokens,
+        ..
     } = usage.input_tokens_details.unwrap_or_default();
     let cached_tokens = cached_tokens.flatten().unwrap_or_default();
     let searches = match vendor {
@@ -276,8 +308,7 @@ fn response_usage(response: &Value, searches: u64, vendor: Vendor) -> Result<Usa
             .output_tokens_details
             .and_then(|detail| detail.reasoning_tokens.flatten()),
         cache_read_input_tokens: Some(cached_tokens),
-        cache_creation_input_tokens: (cache_write_tokens > 0 && vendor != Vendor::Alibaba)
-            .then_some(cache_write_tokens),
+        cache_creation_input_tokens: (cache_write_tokens > 0).then_some(cache_write_tokens),
         web_search_requests: (searches > 0).then_some(searches),
         ..Usage::default()
     })
