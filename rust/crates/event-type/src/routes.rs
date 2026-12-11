@@ -12,10 +12,7 @@ use chrono::NaiveDate;
 use molecule_api::{
     bond::Registry,
     i18n::{TranslateOptions, translate},
-    middleware::{
-        body::JsonBody,
-        validation::{Schema, ValidatedQuery, ValidationIssue},
-    },
+    middleware::validation::{Schema, ValidatedBody, ValidatedQuery, ValidationIssue},
     timestamp::{CalendarDateError, parse_iso_date_with_rollover},
 };
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
@@ -23,7 +20,8 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::{
-    CreateEventType, EventTypePatch, EventTypeStore, StoreError, WeeklyRule, generate_slots,
+    EventTypeStore, StoreError, generate_slots,
+    validation::{AvailabilityRules, EventCreate, EventUpdate},
 };
 
 #[derive(Clone)]
@@ -183,7 +181,7 @@ async fn read(
 async fn create(
     State(resource): State<Resource>,
     Extension(owner): Extension<ResourceUser>,
-    JsonBody { value, .. }: JsonBody<CreateEventType>,
+    ValidatedBody(value): ValidatedBody<EventCreate>,
 ) -> ApiResult {
     Ok((
         StatusCode::CREATED,
@@ -196,7 +194,7 @@ async fn update(
     State(resource): State<Resource>,
     Extension(owner): Extension<ResourceUser>,
     Path(id): Path<String>,
-    JsonBody { value, .. }: JsonBody<EventTypePatch>,
+    ValidatedBody(value): ValidatedBody<EventUpdate>,
 ) -> ApiResult {
     let event_type = resource
         .store
@@ -227,7 +225,7 @@ async fn list_rules(
 async fn replace_rules(
     State(resource): State<Resource>,
     Extension(owner): Extension<ResourceUser>,
-    JsonBody { value, .. }: JsonBody<Vec<WeeklyRule>>,
+    ValidatedBody(value): ValidatedBody<AvailabilityRules>,
 ) -> ApiResult {
     Ok(Json(resource.store.replace_rules(owner.0, &value).await?).into_response())
 }

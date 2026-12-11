@@ -2,6 +2,7 @@
 
 mod routes;
 mod store;
+mod validation;
 
 use chrono::{DateTime, Datelike, NaiveDate, TimeDelta, Utc};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -197,7 +198,7 @@ impl Validation {
     }
 
     fn text(&mut self, field: &str, value: &str, minimum: usize, maximum: usize) {
-        let length = value.chars().count();
+        let length = value.encode_utf16().count();
         if length < minimum {
             self.add(
                 field,
@@ -249,11 +250,7 @@ fn validate_event(
     }
     if let Some(slug) = slug {
         issues.text("slug", slug, 1, 80);
-        let alphanumeric = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit();
-        if !slug.bytes().all(|byte| alphanumeric(byte) || byte == b'-')
-            || slug.starts_with('-')
-            || slug.ends_with('-')
-        {
+        if !valid_slug(slug) {
             issues.add(
                 "slug",
                 "invalid_format",
@@ -299,6 +296,15 @@ fn validate_event(
         }
     }
     issues.finish()
+}
+
+fn valid_slug(slug: &str) -> bool {
+    !slug.is_empty()
+        && !slug.starts_with('-')
+        && !slug.ends_with('-')
+        && slug
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }
 
 fn validate_rules(rules: &[WeeklyRule]) -> Result<(), StoreError> {

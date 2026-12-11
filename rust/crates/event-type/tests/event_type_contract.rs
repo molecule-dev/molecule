@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{process::Command, sync::Arc};
 
 use axum::{
     Router,
@@ -14,6 +14,7 @@ use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_event_type::{Dialect, EventTypeStore, EventTypes};
 use molecule_api_password_bcrypt::Bcrypt;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -114,7 +115,7 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     .await;
     assert_eq!(invalid.0, StatusCode::BAD_REQUEST);
     assert_eq!(invalid.1["errors"][0]["field"], "slug");
-    let event_name = format!("rust-{}", "💚".repeat(115));
+    let event_name = format!("rust-{}x", "💚".repeat(57));
     let (status, event) = call(&api, "POST", root, as_owner, json!({
         "name": event_name, "slug": slug, "owner_id": other,
         "location_kind":"in_person", "location_value": { "address": "rust-synthetic" }, "max_per_day": 3
@@ -346,4 +347,139 @@ async fn postgres_event_catalog_and_atomic_availability() {
         .await
         .unwrap_or_else(|_| panic!("could not open PostgreSQL fixture"));
     contract(Arc::new(database), Dialect::Postgres).await;
+}
+
+#[derive(Deserialize)]
+struct ReferenceResponse {
+    events: Vec<Uuid>,
+    cases: Vec<ReferenceCase>,
+}
+
+#[derive(Deserialize)]
+struct ReferenceCase {
+    label: String,
+    method: String,
+    route: String,
+    actor: String,
+    input: Value,
+    status: u16,
+    body: Value,
+}
+
+#[tokio::test]
+#[ignore = "requires the pinned Express event type package and a rust-prefixed PostgreSQL database"]
+async fn event_types_share_http_and_availability_with_the_published_provider() {
+    let modules = std::env::var_os("MOLECULE_TEST_EVENT_TYPES_JS_MODULES").unwrap();
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").unwrap();
+    assert!(
+        url.rsplit_once('/')
+            .is_some_and(|(_, name)| name.starts_with("rust-"))
+    );
+    let database: Arc<dyn Database> = Arc::new(
+        Postgres::open(&url, FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let (store, parallel) = tokio::join!(
+        EventTypeStore::open(database.clone(), Dialect::Postgres),
+        EventTypeStore::open(database.clone(), Dialect::Postgres)
+    );
+    parallel.unwrap();
+    let seed = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::with_password_provider(
+        database.clone(),
+        &seed,
+        AuthConfig::default(),
+        Arc::new(Bcrypt::new(4).unwrap()),
+    )
+    .await
+    .unwrap();
+    let api = auth
+        .router()
+        .merge(EventTypes::new(store.unwrap(), auth, Arc::default()).router());
+    let (owner, token) = register(&api).await;
+    let (reader, reader_token) = register(&api).await;
+    let result =
+        tokio::spawn(async move {
+            let root = "/event-types";
+            let slug = format!("rust-{}", Uuid::new_v4().simple());
+            let (status, record) = call(&api, "POST", root, Some(&token), json!({
+            "slug": slug, "name": "Rust event created by Axum",
+            "location_kind": "in_person", "location_value": {"address":"rust-fixture-address"},
+        })).await;
+            assert_eq!(status, StatusCode::CREATED);
+            let event_id = record["id"].as_str().unwrap().to_owned();
+            let output = Command::new("node")
+                .env_clear()
+                .env("PATH", std::env::var_os("PATH").unwrap())
+                .env("MOLECULE_TEST_POSTGRESQL_URL", url)
+                .arg(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/tests/event-type-reference.mjs"
+                ))
+                .arg(modules)
+                .args([owner.to_string(), reader.to_string(), event_id, slug])
+                .output()
+                .unwrap();
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(
+                output.status.success(),
+                "published event types failed at {}",
+                stderr
+                    .lines()
+                    .find(|line| line.starts_with("rust-event-check-"))
+                    .unwrap_or("initialization")
+            );
+            let reference: ReferenceResponse = serde_json::from_slice(&output.stdout).unwrap();
+            assert_eq!(reference.cases.len(), 21);
+            for case in reference.cases {
+                let actor = match case.actor.as_str() {
+                    "owner" => Some(token.as_str()),
+                    "reader" => Some(reader_token.as_str()),
+                    "anonymous" => None,
+                    _ => panic!("unknown reference actor"),
+                };
+                let (status, body) = call(&api, &case.method, &case.route, actor, case.input).await;
+                assert_eq!(status.as_u16(), case.status, "{}", case.label);
+                assert_eq!(body, case.body, "{}", case.label);
+            }
+            assert_eq!(reference.events.len(), 2);
+            for event in reference.events {
+                assert_eq!(
+                    call(
+                        &api,
+                        "DELETE",
+                        &format!("{root}/{event}"),
+                        Some(&token),
+                        Value::Null
+                    )
+                    .await
+                    .0,
+                    204
+                );
+            }
+            let rules = format!("{root}/availability/rules");
+            assert_eq!(
+                call(&api, "PUT", &rules, Some(&token), json!([])).await,
+                (StatusCode::OK, json!([]))
+            );
+        })
+        .await;
+    for (table, actor_column) in [
+        ("event_types", "owner_id"),
+        ("availability_rules", "user_id"),
+        ("users", "id"),
+    ] {
+        database
+            .query(
+                &format!("DELETE FROM {table} WHERE {actor_column}::text IN ($1, $2)"),
+                &[
+                    Parameter::Text(&owner.to_string()),
+                    Parameter::Text(&reader.to_string()),
+                ],
+            )
+            .await
+            .unwrap();
+    }
+    result.unwrap();
 }
