@@ -19508,7 +19508,7 @@
         "@molecule/api-database",
         "@molecule/api-search"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "postgres_search_contract",
@@ -19536,6 +19536,12 @@
           "mode": "local-live",
           "path": "rust/crates/search/tests/database_search_contract.rs",
           "receipt": "rust/evidence/postgres-search-published-interoperation-live.json"
+        },
+        {
+          "case": "searches_existing_indexes_with_the_published_pg_provider",
+          "mode": "local-live",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "receipt": "rust/evidence/postgres-search-public-operations-docker-live.json"
         }
       ],
       "implementation": [

@@ -16106,13 +16106,19 @@
         "mode": "local-live",
         "path": "rust/crates/search/tests/database_search_contract.rs",
         "receipt": "rust/evidence/postgres-search-published-interoperation-live.json"
+      },
+      {
+        "case": "searches_existing_indexes_with_the_published_pg_provider",
+        "mode": "local-live",
+        "path": "rust/crates/search/tests/database_search_contract.rs",
+        "receipt": "rust/evidence/postgres-search-public-operations-docker-live.json"
       }
     ],
     "implementation": [
       "rust/crates/search/src/database.rs",
       "rust/crates/search/src/database/queries.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-search-sqlite": {
     "checks": [
