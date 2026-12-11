@@ -23138,6 +23138,24 @@
           "mode": "contract",
           "path": "go/app/resource_routes_test.go",
           "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-ai-conversation"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/conversations_test.go",
+          "case": "TestPostgreSQLConversationHTTP",
+          "receipt": "go/evidence/local-live-conversation-legacy-6ce09ce71d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/conversations_test.go",
+          "case": "TestSQLiteConversationHTTP",
+          "receipt": "go/evidence/local-live-conversation-legacy-6ce09ce71d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/conversations_test.go",
+          "case": "TestSQLiteConversationUnconfigured",
+          "receipt": "go/evidence/local-live-conversation-legacy-6ce09ce71d.json"
         }
       ],
       "implementation": [
